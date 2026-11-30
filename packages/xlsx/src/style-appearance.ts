@@ -159,10 +159,6 @@ function readDiagonal(entry: unknown, color: ReturnType<typeof colorReader>, dif
   return line && (up || down || line.width === 0) ? { line, up, down } : undefined;
 }
 
-export function readDifferentialStyles(styleSheet: unknown, color: ReturnType<typeof colorReader>): ParsedConditionalStyle[] {
-  return toArray(readPath(styleSheet, ['dxfs', 'dxf'])).map(entry => readDifferentialStyle(entry, color));
-}
-
 function readNumberFormatCode(entry: unknown): string | undefined {
   const code = readPath(entry, ['formatCode16']) ?? readPath(entry, ['formatCode']);
   return typeof code === 'string' ? decodeSpreadsheetText(code) : undefined;
@@ -216,8 +212,8 @@ function readAlignment(value: unknown): Pick<ParsedCellStyle, 'horizontal' | 're
   };
 }
 
-export function readStyleAppearance(styleSheet: unknown, color: ReturnType<typeof colorReader>, fontEntries: unknown[],
-  fonts: PreviewFontReference[], bases: unknown[], cells: unknown[]): ParsedCellStyle[] {
+export function createCellStyleReader(styleSheet: unknown, color: ReturnType<typeof colorReader>, fontEntries: unknown[],
+  fonts: PreviewFontReference[], bases: unknown[]): (cell: unknown) => ParsedCellStyle {
   const customFormats = new Map<number, string>();
   for (const entry of toArray(readPath(styleSheet, ['numFmts', 'numFmt']))) {
     const id = Number(readPath(entry, ['numFmtId']));
@@ -232,7 +228,7 @@ export function readStyleAppearance(styleSheet: unknown, color: ReturnType<typeo
     const font = readFontAppearance(entry, color);
     return { ...font, underline: font.underline === 'none' ? undefined : font.underline, strike: font.strike ?? false };
   });
-  return cells.map(cell => {
+  return cell => {
     const base = bases[Number(readPath(cell, ['xfId']) ?? 0)];
     const property = (key: string, apply: string) => {
       const inherited = readPath(base, [key]);
@@ -248,5 +244,5 @@ export function readStyleAppearance(styleSheet: unknown, color: ReturnType<typeo
       numberFormat: customFormats.get(formatId) ?? builtinNumberFormat(formatId),
       ...readAlignment(property('alignment', 'applyAlignment'))
     };
-  });
+  };
 }

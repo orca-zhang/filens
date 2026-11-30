@@ -4,7 +4,7 @@ import type { ParsedArrayFormula, ParsedCell, ParsedCellStyle, ParsedColumnStyle
 import { readSimpleRows, readSimpleWorksheet, type DeferredSharedStringCell, type WorksheetBatchState } from './simple-worksheet';
 import { xlsxColumnWidths } from './xlsx-column-widths';
 import { xlsxRowHeight } from './xlsx-row-heights';
-import { colorReader, readDifferentialStyles, readFontReference, readIndexedColors, readStyleAppearance } from './style-appearance';
+import { colorReader, createCellStyleReader, readDifferentialStyle, readFontReference, readIndexedColors } from './style-appearance';
 import { conditionalFormatExtensionUri, createBaseConditionalRules, createExtendedConditionalRules,
   readConditionalRules, rightToLeftConditionalRules, type ConditionalRuleBatches } from './conditional-rules';
 import { columnStyleLookup } from './column-styles';
@@ -876,7 +876,8 @@ async function readWorkbookStyles(zip: ReadonlyMap<string, ZipEntry>, relationsh
   const themePath = resolveWorkbookTarget(relationships.find(rel => rel.type?.endsWith('/theme'))?.target ?? 'theme/theme1.xml');
   const themeXml = await readZipText(zip.get(themePath), signal);
   const theme = themeXml ? parsers.parser.parse(themeXml) : undefined;
-  const styles = xml ? parseWorkbookPart(xml, parsers) : undefined;
+  const batches = xml && batchWorkbookStyles(xml, parsers);
+  const styles = batches ? batches.parse(batches.metadata) : xml ? parseWorkbookPart(xml, parsers) : undefined;
   const styleSheet = readPath(styles, ['styleSheet']);
   const indexedColors = readIndexedColors(styleSheet);
   const color = colorReader(indexedColors, theme);
@@ -884,20 +885,101 @@ async function readWorkbookStyles(zip: ReadonlyMap<string, ZipEntry>, relationsh
   const fontEntries = toArray(readPath(styles, ['styleSheet', 'fonts', 'font']));
   const fonts = fontEntries.map(font => readFontReference(font, theme));
   const bases = toArray(readPath(styles, ['styleSheet', 'cellStyleXfs', 'xf']));
-  const cells = toArray(readPath(styles, ['styleSheet', 'cellXfs', 'xf']));
   const normal = toArray(readPath(styles, ['styleSheet', 'cellStyles', 'cellStyle']))
     .find(style => String(readPath(style, ['builtinId'])) === '0' || readPath(style, ['name']) === 'Normal');
   const normalFontId = Number(readPath(bases[Number(readPath(normal, ['xfId']) ?? 0)], ['fontId']) ?? 0);
   const normalSize = Number(readPath(fontEntries[normalFontId], ['sz', 'val']));
+  const readCellStyle = createCellStyleReader(styleSheet, color, fontEntries, fonts, bases);
+  const readList = async <T>(group: StyleGroup, tag: string, read: (value: unknown) => T): Promise<T[]> => {
+    const path = ['styleSheet', group, tag];
+    const batch = batches && batches.groups.get(group);
+    if (!batch) return toArray(readPath(styles, path)).map(read);
+    const result: T[] = [];
+    let start = batch.start, lastYield = performance.now();
+    for (const end of batch.ends) {
+      checkAborted(signal);
+      const wrapped = batches.opening + batch.opening + xml.slice(start, end) + `</${batch.tag}>` + batches.closing;
+      for (const value of toArray(readPath(batches.parse(wrapped), path))) result.push(read(value));
+      start = end;
+      if (signal && performance.now() - lastYield >= 16) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        lastYield = performance.now();
+      }
+    }
+    checkAborted(signal);
+    return result;
+  };
   return {
     fonts,
     theme,
     color,
     ...(indexedColors.length ? { numberFormatPalette: Object.freeze(indexedColors.slice(0, 64)) } : {}),
     columnWidthFont: { font: fonts[normalFontId], fontSize: Number.isFinite(normalSize) && normalSize > 0 ? normalSize : 11 },
-    styles: readStyleAppearance(styleSheet, color, fontEntries, fonts, bases, cells),
-    differentialStyles: readDifferentialStyles(styleSheet, color)
+    styles: await readList('cellXfs', 'xf', readCellStyle),
+    differentialStyles: await readList('dxfs', 'dxf', entry => readDifferentialStyle(entry, color))
   };
+}
+
+type StyleGroup = 'cellXfs' | 'dxfs';
+
+function batchWorkbookStyles(xml: string, parsers: WorkbookXmlParsers) {
+  if (!canBatchXml(xml) || /<\?(?!xml[ \t\r\n])/.test(xml) || !parsers.validateXml(xml)) return undefined;
+  type Section = { name: StyleGroup; tag: string; opening: string; start: number; ends: number[]; last: number };
+  const sections: { section: Section; close: number }[] = [];
+  const seen = new Set<StyleGroup>();
+  let depth = 0, root: RegExpExecArray | undefined, group: Section | undefined;
+  const addEntry = (end: number) => {
+    if (!group) return;
+    const start = group.ends.at(-1) ?? group.start;
+    if (end - start > XML_BATCH_CHARS && group.last > start) group.ends.push(group.last);
+    group.last = end;
+  };
+  for (let at = xml.indexOf('<'); at >= 0;) {
+    let end: number;
+    if (xml[at + 1] === '/') {
+      end = xml.indexOf('>', at) + 1;
+      if (depth === 3) addEntry(end);
+      if (depth === 2 && group) {
+        if (group.ends.length) {
+          group.ends.push(at);
+          sections.push({ section: group, close: at });
+        }
+        group = undefined;
+      }
+      depth--;
+    } else if (xml[at + 1] === '?') end = xml.indexOf('?>', at) + 2;
+    else {
+      xmlOpeningAt.lastIndex = at;
+      const opening = xmlOpeningAt.exec(xml);
+      if (!opening) return undefined;
+      end = xmlOpeningAt.lastIndex;
+      const selfClosing = xml[end - 2] === '/';
+      const tag = opening[1], local = tag.slice(tag.indexOf(':') + 1);
+      if (depth === 0) {
+        if (local !== 'styleSheet') return undefined;
+        root = opening;
+      } else if (depth === 1 && (local === 'cellXfs' || local === 'dxfs')) {
+        if (seen.has(local)) return undefined;
+        seen.add(local);
+        if (!selfClosing) group = { name: local, tag, opening: opening[0], start: end, ends: [], last: end };
+      } else if (depth === 2 && selfClosing) addEntry(end);
+      if (!selfClosing) depth++;
+    }
+    at = xml.indexOf('<', end);
+  }
+  if (!root || !sections.length) return undefined;
+  const parts: string[] = [];
+  const groups = new Map<StyleGroup, Section>();
+  let offset = 0;
+  for (const { section, close } of sections) {
+    parts.push(xml.slice(offset, section.start));
+    offset = close;
+    groups.set(section.name, section);
+  }
+  parts.push(xml.slice(offset));
+  const parser = xml.includes('xmlns:') ? parsers.namespacedParser : parsers.parser;
+  return { opening: xml.slice(0, root.index + root[0].length), closing: `</${root[1]}>`, metadata: parts.join(''), groups,
+    parse: (source: string) => parser.parse(source) };
 }
 
 interface WorksheetOptions {
