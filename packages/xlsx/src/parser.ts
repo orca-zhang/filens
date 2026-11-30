@@ -529,9 +529,20 @@ function checkAborted(signal?: AbortSignal): void {
 
 const zipTextDecoder = new TextDecoder();
 
-async function readZipText(file: ZipEntry | undefined, signal?: AbortSignal): Promise<string | undefined> {
+async function readZipText(file: ZipEntry | undefined, signal?: AbortSignal, chunked = false): Promise<string | undefined> {
   checkAborted(signal);
   if (!file) return undefined;
+  const chunks = chunked && (file.size ?? 0) >= XML_BATCH_CHARS ? file.chunks?.(signal) : undefined;
+  if (chunks) {
+    const decoder = new TextDecoder(), text: string[] = [];
+    for await (const chunk of chunks) {
+      checkAborted(signal);
+      text.push(decoder.decode(chunk, { stream: true }));
+    }
+    checkAborted(signal);
+    text.push(decoder.decode());
+    return text.join('');
+  }
   const bytes = await file.bytes(undefined, signal);
   checkAborted(signal);
   return zipTextDecoder.decode(bytes);
@@ -872,11 +883,11 @@ async function readWorkbookStyles(zip: ReadonlyMap<string, ZipEntry>, relationsh
   theme: unknown; color: ReturnType<typeof colorReader>; numberFormatPalette?: ParsedSheet['numberFormatPalette'];
 }> {
   const stylePath = resolveWorkbookTarget(relationships.find(rel => rel.type?.endsWith('/styles'))?.target ?? 'styles.xml');
-  const xml = await readZipText(zip.get(stylePath), signal);
+  const xml = await readZipText(zip.get(stylePath), signal, true);
   const themePath = resolveWorkbookTarget(relationships.find(rel => rel.type?.endsWith('/theme'))?.target ?? 'theme/theme1.xml');
   const themeXml = await readZipText(zip.get(themePath), signal);
   const theme = themeXml ? parsers.parser.parse(themeXml) : undefined;
-  const batches = xml && batchWorkbookStyles(xml, parsers);
+  const batches = xml && await batchWorkbookStyles(xml, parsers, signal);
   const styles = batches ? batches.parse(batches.metadata) : xml ? parseWorkbookPart(xml, parsers) : undefined;
   const styleSheet = readPath(styles, ['styleSheet']);
   const indexedColors = readIndexedColors(styleSheet);
@@ -922,12 +933,13 @@ async function readWorkbookStyles(zip: ReadonlyMap<string, ZipEntry>, relationsh
 
 type StyleGroup = 'cellXfs' | 'dxfs';
 
-function batchWorkbookStyles(xml: string, parsers: WorkbookXmlParsers) {
-  if (!canBatchXml(xml) || /<\?(?!xml[ \t\r\n])/.test(xml) || !parsers.validateXml(xml)) return undefined;
+async function batchWorkbookStyles(xml: string, parsers: WorkbookXmlParsers, signal?: AbortSignal) {
+  if (!canBatchXml(xml) || /<\?(?!xml[ \t\r\n])/.test(xml)) return undefined;
   type Section = { name: StyleGroup; tag: string; opening: string; start: number; ends: number[]; last: number };
   const sections: { section: Section; close: number }[] = [];
   const seen = new Set<StyleGroup>();
-  let depth = 0, root: RegExpExecArray | undefined, group: Section | undefined;
+  const names: string[] = [];
+  let root: RegExpExecArray | undefined, group: Section | undefined, scanned = 0, lastYield = performance.now();
   const addEntry = (end: number) => {
     if (!group) return;
     const start = group.ends.at(-1) ?? group.start;
@@ -935,9 +947,11 @@ function batchWorkbookStyles(xml: string, parsers: WorkbookXmlParsers) {
     group.last = end;
   };
   for (let at = xml.indexOf('<'); at >= 0;) {
+    const depth = names.length;
     let end: number;
     if (xml[at + 1] === '/') {
       end = xml.indexOf('>', at) + 1;
+      if (end <= at || names.pop() !== xml.slice(at + 2, end - 1).trim()) return undefined;
       if (depth === 3) addEntry(end);
       if (depth === 2 && group) {
         if (group.ends.length) {
@@ -946,8 +960,10 @@ function batchWorkbookStyles(xml: string, parsers: WorkbookXmlParsers) {
         }
         group = undefined;
       }
-      depth--;
-    } else if (xml[at + 1] === '?') end = xml.indexOf('?>', at) + 2;
+    } else if (xml[at + 1] === '?') {
+      if (root) return undefined;
+      end = xml.indexOf('?>', at) + 2;
+    }
     else {
       xmlOpeningAt.lastIndex = at;
       const opening = xmlOpeningAt.exec(xml);
@@ -956,18 +972,24 @@ function batchWorkbookStyles(xml: string, parsers: WorkbookXmlParsers) {
       const selfClosing = xml[end - 2] === '/';
       const tag = opening[1], local = tag.slice(tag.indexOf(':') + 1);
       if (depth === 0) {
-        if (local !== 'styleSheet') return undefined;
+        if (root || local !== 'styleSheet') return undefined;
         root = opening;
       } else if (depth === 1 && (local === 'cellXfs' || local === 'dxfs')) {
         if (seen.has(local)) return undefined;
         seen.add(local);
         if (!selfClosing) group = { name: local, tag, opening: opening[0], start: end, ends: [], last: end };
       } else if (depth === 2 && selfClosing) addEntry(end);
-      if (!selfClosing) depth++;
+      if (!selfClosing) names.push(tag);
     }
+    if (end <= at) return undefined;
     at = xml.indexOf('<', end);
+    if (signal && ++scanned % 4096 === 0 && performance.now() - lastYield >= 16) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      checkAborted(signal);
+      lastYield = performance.now();
+    }
   }
-  if (!root || !sections.length) return undefined;
+  if (!root || names.length || !sections.length) return undefined;
   const parts: string[] = [];
   const groups = new Map<StyleGroup, Section>();
   let offset = 0;

@@ -1,7 +1,25 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createMergeBorderWorkbook, createStyledWorkbookFixture } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
+import { createLargeStyleWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
+
+test('preserves late XLSX cell styles and differential styles at the final cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'large-styles.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createLargeStyleWorkbook({ prefixed: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const first = grid.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]');
+  await expect(first).toHaveText('7.000');
+  await expect(first).toHaveCSS('font-weight', '700');
+  await expect(first).toHaveCSS('background-color', 'rgb(34, 102, 187)');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = grid.locator('tr[aria-rowindex="1048577"] td[aria-colindex="16385"]');
+  await expect(last).toHaveText('42.0');
+  await expect(last).toHaveCSS('font-weight', '700');
+  await expect(last).toHaveCSS('background-color', 'rgb(193, 241, 191)');
+  await expect(last).toBeInViewport();
+});
 
 test('paints stored XLSX merge perimeter segments across both virtual axes', async ({ page }) => {
   await page.setViewportSize({ width: 1260, height: 850 });

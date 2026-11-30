@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook } from '../src/parser';
 import { createSheetTable, SheetRowWindow } from '../src/table';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
-import { createDiagonalBorderWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture } from './fixtures/styled-workbook.mjs';
+import { createDiagonalBorderWorkbook, createLargeStyleWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture } from './fixtures/styled-workbook.mjs';
 import { createShrinkTextWorkbook } from './fixtures/shrink-text-workbook.mjs';
 import { createRotatedJustificationWorkbook, createRotatedWorkbook, createTrailingRotatedOverflowWorkbook } from './fixtures/rotated-workbook.mjs';
 import { createCenterAcrossWorkbook } from './fixtures/center-across-workbook.mjs';
@@ -15,6 +15,15 @@ beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockRetur
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 describe('XLSX cell appearance', () => {
+  it.each([false, true])('keeps cell and differential style indices across batches (prefixed: %s)', async prefixed => {
+    const actual = await loadXlsxWorkbook(await createLargeStyleWorkbook({ prefixed }));
+    expect(actual).toEqual(await loadXlsxWorkbook(await createLargeStyleWorkbook({ prefixed, buffered: true })));
+    const sheet = actual.sheets[0];
+    expect(sheet.cellStyles?.formats).toHaveLength(8002);
+    expect(sheet.cellStyles?.formats[8001]).toMatchObject({ horizontal: 'right', numberFormat: '0.000', bold: true });
+    expect(sheet.rows[1].cells[0]).toMatchObject({ ref: 'XFD1048576', styleIndex: 8001 });
+    expect(sheet.conditionalRules?.[0].style).toMatchObject({ numberFormat: '0.0', fill: { color: '#C1F1BF' } });
+  });
   it('retains valid direct and inherited reading order through the workbook cache', async () => {
     const { sheets: [sheet] } = clonePreviewWorkbook(await loadXlsxWorkbook(await createReadingOrderWorkbook()));
     expect(sheet.cellStyles!.formats.slice(0, 6).map(style => style.readingOrder)).toEqual([undefined, 0, 1, 2, 2, undefined]);

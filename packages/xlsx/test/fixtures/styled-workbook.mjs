@@ -1,4 +1,30 @@
 import JSZip from 'jszip';
+import { prefixXmlElements } from './worksheet-batches.mjs';
+
+export async function createLargeStyleWorkbook({ prefixed = false, buffered = false } = {}) {
+  const zip = new JSZip(), count = 8000;
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Large Styles" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  const xml = '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="0.000"/></numFmts>'
+    + '<fonts><font/><font><b/><name val="Calibri"/></font></fonts>'
+    + '<fills><fill/><fill><patternFill patternType="solid"><fgColor indexed="2"/></patternFill></fill></fills>'
+    + '<cellStyleXfs><xf fontId="1" numFmtId="164"/></cellStyleXfs><cellXfs><xf/>'
+    + '<xf numFmtId="1" xfId="0"><alignment vertical="center" wrapText="0"/></xf>'.repeat(count)
+    + '<xf fontId="0" applyFont="0" fillId="1" xfId="0"><alignment horizontal="right"/></xf></cellXfs>'
+    + '<dxfs><dxf><font><i/></font></dxf>'
+    + '<dxf><fill><patternFill><bgColor rgb="FFFDE68A"/></patternFill></fill></dxf>'.repeat(count)
+    + '<dxf><fill><patternFill><bgColor indexed="3"/></patternFill></fill><numFmt numFmtId="165" formatCode="0.0"/></dxf></dxfs>'
+    + '<colors><indexedColors><rgbColor rgb="FF000000"/><rgbColor rgb="FFFFFFFF"/>'
+    + '<rgbColor rgb="FF2266BB"/><rgbColor rgb="FFC1F1BF"/></indexedColors></colors></styleSheet>';
+  const styles = prefixed ? prefixXmlElements(xml, 'http://purl.oclc.org/ooxml/spreadsheetml/main') : xml;
+  zip.file('xl/styles.xml', buffered ? '<!-- whole stylesheet -->' + styles : styles);
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetData>'
+    + `<row r="1"><c r="A1" s="${count + 1}"><v>7</v></c></row>`
+    + `<row r="1048576"><c r="XFD1048576" s="${count + 1}"><v>42</v></c></row></sheetData>`
+    + `<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="${count + 1}">`
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
 
 export async function createMergeBorderWorkbook({ includeTail = true } = {}) {
   const zip = new JSZip();
