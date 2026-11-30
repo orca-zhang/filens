@@ -1,6 +1,63 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createPdfAttachmentIndexFixture, createPdfOutlineFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfAttachmentIndexFixture, createPdfFileAnnotationFixture, createPdfOutlineFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+
+test('defers PDF file annotation payloads and opens them from pins, links and bookmarks', async ({ page }) => {
+  const { bytes, specOffset, payloadOffset, unrelatedOffset } = createPdfFileAnnotationFixture();
+  const server = await servePdfFixture(bytes);
+  const reads = (offset: number) => server.requests.filter(request => request.partial && request.begin <= offset && offset < request.end);
+  const document = page.locator('.filens-attachments-document').first();
+  const panel = page.locator('.filens-attachment-panel').first();
+  const back = panel.getByRole('button', { name: 'Back to document', exact: true });
+  const pin = document.getByRole('button', { name: 'Open attachment', exact: true }).first();
+  const child = (index: number) => panel.locator(`canvas[data-page-index="${index}"][data-rendered="true"]`);
+  try {
+    server.pauseRanges(payloadOffset);
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(document.locator('canvas[data-page-index="0"][data-rendered="true"]')).toBeInViewport();
+    await expect(pin).toHaveAttribute('data-pdf-attachment-icon', 'paperclip');
+    await expect(pin.locator('span')).toHaveCSS('opacity', '0.75');
+    await expect(pin.locator('span')).toHaveCSS('background-image', /url/);
+    expect(reads(specOffset)).toHaveLength(0);
+    expect(reads(payloadOffset)).toHaveLength(0);
+
+    await pin.press('Enter');
+    await expect.poll(() => reads(payloadOffset)[0]?.bytesSent).toBe(0);
+    expect(reads(specOffset)).toHaveLength(1);
+    await back.click();
+    await expect.poll(() => reads(payloadOffset)[0]?.cancelled).toBe(true);
+    await expect(pin).toBeFocused();
+
+    server.resumeRanges();
+    server.pauseRanges(unrelatedOffset);
+    await pin.press('Space');
+    await expect(child(0)).toBeInViewport();
+    await expect(panel.locator('.filens-attachment-navigation')).toContainText('annotated-child.pdf');
+    await back.click();
+    await expect(pin).toBeFocused();
+
+    const numbered = document.getByRole('button', { name: 'Open numbered annotation' });
+    await numbered.press('Enter');
+    await expect(child(2)).toBeInViewport();
+    await back.click();
+    await expect(numbered).toBeFocused();
+
+    const named = document.getByRole('button', { name: 'Open named annotation' });
+    await named.press('Enter');
+    await expect(child(1)).toBeInViewport();
+    await back.click();
+    await expect(named).toBeFocused();
+
+    await document.locator('.pdfv-outline summary').click();
+    const bookmark = document.getByRole('button', { name: 'Open attachment bookmark' });
+    await bookmark.press('Enter');
+    await expect(child(1)).toBeInViewport();
+    await back.click();
+    await expect(bookmark).toBeFocused();
+    expect(reads(unrelatedOffset)).toHaveLength(0);
+    expect(reads(payloadOffset)).toHaveLength(2);
+  } finally { await server.close(); }
+});
 
 test('opens embedded PDF page links and bookmarks without opening the attachment index', async ({ page }) => {
   const { bytes, offset, targetOffset } = createPdfAttachmentIndexFixture(true, true);

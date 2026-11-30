@@ -7,6 +7,8 @@ export interface PdfPageLink extends PdfNavigationTarget {
   url?: string;
   label?: string;
   attachment?: PdfAttachmentLink;
+  attachmentIcon?: 'paperclip' | 'pushpin';
+  attachmentOpacity?: number;
 }
 
 type Rect = [number, number, number, number];
@@ -38,7 +40,7 @@ function positionLink(element: HTMLElement, rect: Rect, frame: Rect): void {
 
 export function createPdfPageLinks(page: PDFPageProxy, links: PdfPageLink[],
   follow: (target: PdfNavigationTarget) => void, fallback: string,
-  openAttachment?: (attachment: PdfAttachmentLink, trigger: HTMLElement) => void): HTMLDivElement {
+  openAttachment?: (attachment: PdfAttachmentLink, trigger: HTMLElement) => void, attachmentFallback = 'Open attachment'): HTMLDivElement {
   const viewport = page.getViewport({ scale: 1 });
   const frame: Rect = [0, 0, viewport.width, viewport.height];
   const layer = document.createElement('div');
@@ -52,14 +54,18 @@ export function createPdfPageLinks(page: PDFPageProxy, links: PdfPageLink[],
     if (!regions.length) continue;
     const control = url ? document.createElement('a') : document.createElement('button');
     const label = link.label?.trim() || attachment?.label || url || (typeof dest === 'string' ? dest : '');
-    control.setAttribute('aria-label', label || fallback);
+    control.setAttribute('aria-label', label || (attachment ? attachmentFallback : fallback));
     if (control instanceof HTMLAnchorElement) {
       control.href = url!;
       control.target = '_blank';
       control.rel = 'noopener noreferrer';
     } else {
       control.type = 'button';
-      if (!label) control.dataset.pdfLinkLabel = '';
+      if (!label) control.dataset.pdfLinkLabel = attachment ? 'Open attachment' : 'Go to destination';
+      if (attachment && link.attachmentIcon) {
+        control.dataset.pdfAttachmentIcon = link.attachmentIcon;
+        if (link.attachmentOpacity !== undefined) control.style.setProperty('--pdf-attachment-opacity', String(link.attachmentOpacity));
+      }
       control.addEventListener('click', () => {
         if (attachment) openAttachment!(attachment, control);
         else follow(link);

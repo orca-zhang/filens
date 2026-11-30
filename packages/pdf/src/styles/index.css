@@ -45,6 +45,13 @@
 .pdfv-page-links span { position: absolute; pointer-events: auto; cursor: pointer; }
 .pdfv-page-links span:hover { background: rgb(47 107 255 / 12%); }
 .pdfv-page-links :is(a, button):focus-visible { outline: 2px solid #2f6bff; outline-offset: 1px; }
+.pdfv-page-links [data-pdf-attachment-icon] span {
+  background: center / contain no-repeat url('pdfjs-dist/web/images/annotation-pushpin.svg');
+  opacity: var(--pdf-attachment-opacity, 1);
+}
+.pdfv-page-links [data-pdf-attachment-icon='paperclip'] span {
+  background-image: url('pdfjs-dist/web/images/annotation-paperclip.svg');
+}
 
 .pdfv-page-retry {
   position: sticky;

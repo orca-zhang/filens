@@ -30,7 +30,7 @@ import { PDF_SEARCH_MATCH_LIMIT, createPdfTextMatcher, highlightPdfRanges, highl
   type PdfTextMatch, type PdfTextProgress } from './search';
 import { createPdfBlobRange, PDF_RANGE_CHUNK_BYTES } from './blob-range';
 import { createLocalPdfWorker, type LocalPdfWorker } from './local-worker';
-import { PdfOutlineControls, pdfPageAction, type PdfAttachmentLink, type PdfDestination, type PdfNavigationTarget, type PdfOutlineBatch } from './outline';
+import { PdfOutlineControls, pdfPageAction, type PdfAnnotationAttachment, type PdfAttachmentLink, type PdfDestination, type PdfNavigationTarget, type PdfOutlineBatch } from './outline';
 import { createPdfPageLinks, type PdfPageLink } from './page-links';
 
 type PreviewListenerMap = {
@@ -42,7 +42,7 @@ type PdfDisplay = typeof import('./pdf-display');
 interface PdfAttachmentInfo { id: string; filename: string; content?: Uint8Array | null }
 type PdfAttachments = { entries: PdfAttachmentInfo[] } | PdfAttachmentInfo[] | Record<string, Omit<PdfAttachmentInfo, 'id'>> | null;
 interface PdfAttachmentList { filens: 'list'; limit: number }
-interface PdfAttachmentRead { filens: 'read'; id: string; key?: string; limit: number; cancelRanges?: boolean }
+interface PdfAttachmentRead { filens: 'read'; id: string; key?: string; target?: PdfAnnotationAttachment; limit: number; cancelRanges?: boolean }
 interface PdfLinkedAttachmentData { bytes: Uint8Array; filename: string }
 type PdfAttachmentStreamData = Uint8Array | PdfAttachments | PdfLinkedAttachmentData;
 interface PdfAttachmentMessages {
@@ -215,8 +215,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.outline?.refreshTranslations();
     for (const slot of this.pageSlots.values()) {
       this.labelPageRetry(slot);
-      for (const link of slot.linkLayer?.querySelectorAll('[data-pdf-link-label]') ?? []) {
-        link.setAttribute('aria-label', this.options.translate?.('Go to destination') ?? 'Go to destination');
+      for (const link of slot.linkLayer?.querySelectorAll<HTMLElement>('[data-pdf-link-label]') ?? []) {
+        const label = link.dataset.pdfLinkLabel!;
+        link.setAttribute('aria-label', this.options.translate?.(label) ?? label);
       }
     }
   }
@@ -602,7 +603,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       let filename = name;
       const bytes = await this.readAttachmentBytes(async limit => {
         const data = await readPdfAttachment<PdfLinkedAttachmentData>(messages,
-          { filens: 'read', id: link.label, key: link.key, limit, cancelRanges: this.cancelRangeReads }, loadSignal, signal);
+          { filens: 'read', id: link.label, key: link.key, target: link.target, limit, cancelRanges: this.cancelRangeReads }, loadSignal, signal);
         if (data) filename = attachmentFilename(data.filename);
         return data?.bytes;
       }, undefined, signal);
@@ -610,7 +611,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       return { source: bytes, name: filename, size: bytes.byteLength, pdfDestination: link.destination, ...(sensitive ? { sensitive: true } : {}) };
     };
     this.openAttachment({
-      id: link.key, name, readRaw,
+      id: link.key ?? JSON.stringify(link.target), name, readRaw,
       read: async signal => {
         const raw = await readRaw(signal);
         return { ...await unwrapOfficeAttachment(raw.source as Uint8Array, raw.name!), sensitive: raw.sensitive,
@@ -1522,7 +1523,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       if (signal.aborted || !links) return;
       const layer = slot.linkLayer = createPdfPageLinks(page, links, target => { void this.followPageLink(slot, target); },
         this.options.translate?.('Go to destination') ?? 'Go to destination',
-        this.openAttachment ? (link, trigger) => this.openLinkedAttachment(link, trigger) : undefined);
+        this.openAttachment ? (link, trigger) => this.openLinkedAttachment(link, trigger) : undefined,
+        this.options.translate?.('Open attachment') ?? 'Open attachment');
       if (layer.childElementCount) slot.element.append(layer);
     } catch { /* Links must not block the page's canvas or selectable text. */ }
     finally { if (slot.linkRequest === controller) slot.linkRequest = undefined; }

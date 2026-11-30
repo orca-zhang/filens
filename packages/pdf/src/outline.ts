@@ -19,11 +19,15 @@ export function pdfPageAction(action: string | null | undefined) {
   return action ? pageActions.get(action) : undefined;
 }
 
-export interface PdfAttachmentLink {
-  key: string;
+export interface PdfAnnotationAttachment {
+  page: number | string;
+  annotation: number | string;
+}
+
+export type PdfAttachmentLink = ({ key: string; target?: never } | { key?: never; target: PdfAnnotationAttachment }) & {
   label: string;
   destination?: SourceDescriptor['pdfDestination'];
-}
+};
 
 export interface PdfOutlineItem extends PdfNavigationTarget {
   title: string;

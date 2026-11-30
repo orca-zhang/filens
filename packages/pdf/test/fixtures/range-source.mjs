@@ -84,6 +84,55 @@ export function createPdfAttachmentIndexFixture(linkToAttachment = false, embedd
   return { bytes, text, offset: bytes.indexOf(marker), targetOffset: bytes.indexOf(embedded) };
 }
 
+export function createPdfFileAnnotationFixture() {
+  const padding = `% ${'x'.repeat(8192)}\n`.repeat(20);
+  const stream = (text, options = '') => `<< ${options} /Length ${text.length} >>\nstream\n${text}\nendstream`;
+  const text = label => stream(`BT /F1 24 Tf 40 380 Td (${label}) Tj ET`);
+  const resources = '/Resources << /Font << /F1 3 0 R >> >>';
+  const chapter = '<FEFF0063006800610070007400650072>';
+  const child = new TextDecoder().decode(encodePdfObjects([
+    `<< /Type /Catalog /Pages 2 0 R /Names << /Dests << /Names [${chapter} [6 0 R /XYZ 0 450 null]] >> >> >>`,
+    '<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ...[1, 2, 3].flatMap((number, index) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 800] ${resources} /Contents ${5 + index * 2} 0 R >>`,
+      text(`Attached page ${number}`)
+    ]),
+    stream('x'.repeat(4 * 1024 * 1024))
+  ]));
+  const name = '<EFBBBF7461726765742D70616765>';
+  const attachment = '/Type /Annot /Subtype /FileAttachment /FS 13 0 R';
+  const byIndex = '/P 1 /A 1';
+  const byName = `/P ${name} /A <FEFF00700069006E>`;
+  const action = (target, dest) => `/A << /S /GoToE /T << /R /C ${target} >> /D ${dest} >>`;
+  const bytes = Buffer.from(encodePdfObjects([
+    '<< /Type /Catalog /Pages 2 0 R /Names << /Dests 16 0 R >> /Outlines 19 0 R >>',
+    '<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 500] ${resources} /Contents 5 0 R /Annots [8 0 R 9 0 R 10 0 R] >>`,
+    text('File annotation page 1'),
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 500] ${resources} /Contents 7 0 R /Annots [11 0 R
+      << ${attachment} /Rect [30 90 54 114] /NM (pin) >>] >>`,
+    text('File annotation page 2'),
+    `<< ${attachment} /Rect [30 90 54 114] /Name /Paperclip /ca 0.75 >>`,
+    `<< /Type /Annot /Subtype /Link /Rect [30 130 150 156] /Contents (Open numbered annotation) ${action(byIndex, '[2 /XYZ 0 440 null]')} >>`,
+    `<< /Type /Annot /Subtype /Link /Rect [30 166 150 192] /Contents (Open named annotation) ${action(byName, chapter)} >>`,
+    '<< /Type /Annot /Subtype /Link /Rect [30 130 150 156] /A << /S /URI /URI (https://example.com/) >> >>',
+    `${padding}null`,
+    '<< /Type /Filespec /F (annotated-child.pdf) /EF << /F 14 0 R >> >>',
+    stream(child, '/Type /EmbeddedFile\n' + padding),
+    `${padding}null`,
+    '<< /Kids [17 0 R 18 0 R 21 0 R] >>',
+    `<< /Limits [(a) (a)] /Names [${padding}% unrelated destination branch\n${padding}(a) [4 0 R /Fit]] >>`,
+    `<< /Limits [${name} ${name}] /Names [${name} [6 0 R /Fit]] >>`,
+    '<< /Type /Outlines /First 20 0 R /Last 20 0 R /Count 1 >>',
+    `<< /Parent 19 0 R /Title (Open attachment bookmark) ${action(byName, chapter)} >>`,
+    '<< /Limits [<FEFF007A> <FEFF007A>] /Names [<FEFF007A> [4 0 R /Fit]] >>'
+  ]));
+  return { bytes, specOffset: bytes.indexOf('13 0 obj\n'), payloadOffset: bytes.indexOf(child), payloadSize: child.length,
+    unrelatedOffset: bytes.indexOf('unrelated destination branch') };
+}
+
 export function createPdfOutlineFixture({ extraBookmarks = 0, pageLinks = false, deferOutline = false, encodedDestination = false, namedActions = false } = {}) {
   const objects = ['', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
   const groups = [], pages = [];
