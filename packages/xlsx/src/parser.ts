@@ -529,20 +529,9 @@ function checkAborted(signal?: AbortSignal): void {
 
 const zipTextDecoder = new TextDecoder();
 
-async function readZipText(file: ZipEntry | undefined, signal?: AbortSignal, chunked = false): Promise<string | undefined> {
+async function readZipText(file: ZipEntry | undefined, signal?: AbortSignal): Promise<string | undefined> {
   checkAborted(signal);
   if (!file) return undefined;
-  const chunks = chunked && (file.size ?? 0) >= XML_BATCH_CHARS ? file.chunks?.(signal) : undefined;
-  if (chunks) {
-    const decoder = new TextDecoder(), text: string[] = [];
-    for await (const chunk of chunks) {
-      checkAborted(signal);
-      text.push(decoder.decode(chunk, { stream: true }));
-    }
-    checkAborted(signal);
-    text.push(decoder.decode());
-    return text.join('');
-  }
   const bytes = await file.bytes(undefined, signal);
   checkAborted(signal);
   return zipTextDecoder.decode(bytes);
@@ -883,7 +872,7 @@ async function readWorkbookStyles(zip: ReadonlyMap<string, ZipEntry>, relationsh
   theme: unknown; color: ReturnType<typeof colorReader>; numberFormatPalette?: ParsedSheet['numberFormatPalette'];
 }> {
   const stylePath = resolveWorkbookTarget(relationships.find(rel => rel.type?.endsWith('/styles'))?.target ?? 'styles.xml');
-  const xml = await readZipText(zip.get(stylePath), signal, true);
+  const xml = await readZipText(zip.get(stylePath), signal);
   const themePath = resolveWorkbookTarget(relationships.find(rel => rel.type?.endsWith('/theme'))?.target ?? 'theme/theme1.xml');
   const themeXml = await readZipText(zip.get(themePath), signal);
   const theme = themeXml ? parsers.parser.parse(themeXml) : undefined;

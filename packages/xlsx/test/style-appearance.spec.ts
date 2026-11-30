@@ -1,3 +1,4 @@
+import { XMLParser } from 'fast-xml-parser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook } from '../src/parser';
 import { createSheetTable, SheetRowWindow } from '../src/table';
@@ -16,13 +17,31 @@ afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 describe('XLSX cell appearance', () => {
   it.each([false, true])('keeps cell and differential style indices across batches (prefixed: %s)', async prefixed => {
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
     const actual = await loadXlsxWorkbook(await createLargeStyleWorkbook({ prefixed }));
+    const styleXml = parse.mock.calls.flatMap(([xml]) => typeof xml === 'string' && /<(?:main:)?(?:cellXfs|dxfs)>/.test(xml) ? [xml] : []);
+    expect(styleXml).toHaveLength(5);
+    expect(Math.max(...styleXml.map(xml => xml.length))).toBeLessThan(512 * 1024 + 256);
     expect(actual).toEqual(await loadXlsxWorkbook(await createLargeStyleWorkbook({ prefixed, buffered: true })));
     const sheet = actual.sheets[0];
     expect(sheet.cellStyles?.formats).toHaveLength(8002);
-    expect(sheet.cellStyles?.formats[8001]).toMatchObject({ horizontal: 'right', numberFormat: '0.000', bold: true });
+    expect(sheet.cellStyles?.formats[8001]).toMatchObject({ horizontal: 'right', numberFormat: '0.000', font: { traits: { weight: 700 } } });
     expect(sheet.rows[1].cells[0]).toMatchObject({ ref: 'XFD1048576', styleIndex: 8001 });
     expect(sheet.conditionalRules?.[0].style).toMatchObject({ numberFormat: '0.0', fill: { color: '#C1F1BF' } });
+  });
+  it('stops parsing styles when the workbook is cancelled between batches', async () => {
+    const source = await createLargeStyleWorkbook(), controller = new AbortController();
+    const original = XMLParser.prototype.parse;
+    let batches = 0;
+    vi.spyOn(XMLParser.prototype, 'parse').mockImplementation(function (this: XMLParser, ...args) {
+      if (typeof args[0] === 'string' && args[0].includes('<xf numFmtId="1" xfId="0">')) {
+        batches++;
+        controller.abort();
+      }
+      return original.apply(this, args);
+    });
+    await expect(loadXlsxWorkbook(source, { descriptor: { source }, signal: controller.signal })).rejects.toHaveProperty('name', 'AbortError');
+    expect(batches).toBe(1);
   });
   it('retains valid direct and inherited reading order through the workbook cache', async () => {
     const { sheets: [sheet] } = clonePreviewWorkbook(await loadXlsxWorkbook(await createReadingOrderWorkbook()));
