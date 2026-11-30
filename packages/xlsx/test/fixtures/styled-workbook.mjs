@@ -16,7 +16,8 @@ export async function createLargeStyleWorkbook({ prefixed = false, buffered = fa
     + '<dxf><fill><patternFill><bgColor indexed="3"/></patternFill></fill><numFmt numFmtId="165" formatCode="0.0"/></dxf></dxfs>'
     + '<colors><indexedColors><rgbColor rgb="FF000000"/><rgbColor rgb="FFFFFFFF"/>'
     + '<rgbColor rgb="FF2266BB"/><rgbColor rgb="FFC1F1BF"/></indexedColors></colors></styleSheet>';
-  const styles = prefixed ? prefixXmlElements(xml, 'http://purl.oclc.org/ooxml/spreadsheetml/main') : xml;
+  const styles = prefixed ? prefixXmlElements(xml, 'http://purl.oclc.org/ooxml/spreadsheetml/main')
+    .replace('</main:cellXfs>', '<ext:xf xmlns:ext="urn:ignored"/></main:cellXfs>') : xml;
   zip.file('xl/styles.xml', buffered ? '<!-- whole stylesheet -->' + styles : styles);
   zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetData>'
     + `<row r="1"><c r="A1" s="${count + 1}"><v>7</v></c></row>`

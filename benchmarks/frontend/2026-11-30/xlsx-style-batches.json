@@ -1,0 +1,81 @@
+{
+  "date": "2026-11-30",
+  "environment": {
+    "platform": "darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "xlsxWriter": "3.2.9"
+  },
+  "method": "Three fresh Node processes per build using a file-backed Blob and an AbortSignal. Run before and after in pairs. Measure the preview parser from open through complete model construction. Sample peak RSS before hashing and measure maximum event loop delay with a 5 ms monitor bracketed by 15 ms settling intervals.",
+  "scope": "The parser buffers styles.xml and builds the large cell style and differential style lists from complete-entry batches. The measurement includes the other workbook parts and excludes browser rendering.",
+  "parserBundles": {
+    "before": "bd6a808153dd340444ccf505cca9f7405a1f1b9fa31e52335e006560f9056518",
+    "after": "83c97addf8570cae471f8c8b8082aecaed9226b172f3e03f2225c01b56f6d944"
+  },
+  "workbook": {
+    "description": "An XlsxWriter constant-memory workbook with 65,488 distinct authored formats and a conditional fill at XFD1048576.",
+    "bytes": 892192,
+    "sha256": "8d9b27534e2d49652bdb2bae0bed83e6754befc9a463702a9c965a4351d7c3eb",
+    "stylesXmlBytes": 13356822,
+    "stylesCompressedBytes": 247792,
+    "matchingResults": {
+      "styles": 65489,
+      "rows": 65489,
+      "cell": "XFD1048576",
+      "index": 65488,
+      "value": "42",
+      "digest": "c069e3b37dd8f285351dc19cb5c677a6514883c132eb561b12b31c44382ed688"
+    },
+    "measurements": {
+      "before": {
+        "samples": [
+          {
+            "parseMs": 539.32525,
+            "peakRssKiB": 237440,
+            "maxEventLoopDelayMs": 405.274623
+          },
+          {
+            "parseMs": 541.4671669999999,
+            "peakRssKiB": 255424,
+            "maxEventLoopDelayMs": 418.381823
+          },
+          {
+            "parseMs": 533.178958,
+            "peakRssKiB": 248800,
+            "maxEventLoopDelayMs": 410.517503
+          }
+        ],
+        "median": {
+          "parseMs": 539.32525,
+          "peakRssKiB": 248800,
+          "maxEventLoopDelayMs": 410.517503
+        }
+      },
+      "after": {
+        "samples": [
+          {
+            "parseMs": 583.2762909999999,
+            "peakRssKiB": 222640,
+            "maxEventLoopDelayMs": 41.549823
+          },
+          {
+            "parseMs": 590.6972920000001,
+            "peakRssKiB": 226272,
+            "maxEventLoopDelayMs": 45.842431
+          },
+          {
+            "parseMs": 578.679667,
+            "peakRssKiB": 223584,
+            "maxEventLoopDelayMs": 42.008575
+          }
+        ],
+        "median": {
+          "parseMs": 583.2762909999999,
+          "peakRssKiB": 223584,
+          "maxEventLoopDelayMs": 42.008575
+        }
+      }
+    }
+  }
+}
