@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
-import { createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfPageTreeRangeFixture, createPdfSearchRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfFileAnnotationFixture, createPdfPageTreeRangeFixture, createPdfSearchRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 const bytes = Buffer.from(createPdfFixture(600, false, 0, undefined, 20));
 const canvas = (page: Page, index: number) => page.locator(`canvas.pdfv-page[data-page-index="${index}"][data-rendered="true"]`);
@@ -385,6 +385,32 @@ test('defers an embedded PDF link payload until annotations are requested', asyn
     await page.evaluate(() => (window as any).attachmentIndexPreview?.destroy());
     await server.close();
   }
+});
+
+test('returns annotated PDF files to explicit PDF.js annotation queries', async ({ page }) => {
+  const { bytes, payloadOffset, payloadSize } = createPdfFileAnnotationFixture();
+  const server = await servePdfFixture(bytes);
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    const result = await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host);
+      try {
+        await session.load(source, { descriptor: { source } });
+        const pdf = (session as any).document;
+        const [first] = await (await pdf.getPage(1)).getAnnotations();
+        const files = await pdf.getAnnotationsByType(new Set([17]));
+        const file = (entry: { filename: string; content: Uint8Array }) => [entry.filename, entry.content.byteLength];
+        return [file(first.file), ...files.map(({ file: attached }: { file: Parameters<typeof file>[0] }) => file(attached))];
+      } finally { session.destroy(); }
+    }, { moduleUrl, source: server.url });
+    expect(result).toEqual(Array.from({ length: 3 }, () => ['annotated-child.pdf', payloadSize]));
+    expect(server.requests.some(request => request.partial && request.begin <= payloadOffset && payloadOffset < request.end)).toBe(true);
+  } finally { await server.close(); }
 });
 
 test('lists remote PDF attachments and cancels held reads on return and replacement', async ({ page }, testInfo) => {
