@@ -78,6 +78,7 @@ test('plays the current slide’s object effects in click order and can restore 
   await expect(panel).toBeVisible();
   await expect(note).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(() => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
   await play.press('Enter');
   expect(await scrub(100)).toBe(5);
   await input.setInputFiles({ name: 'static-slides.pptx', mimeType, buffer: base });
@@ -285,7 +286,9 @@ test('shows legacy and modern comment threads with slide navigation and restores
   const body = comments.locator('.pptxv-slide-comments-text');
   await expect(summary).toHaveText('批注');
   await expect(body).toBeHidden();
-  await notes.locator('summary').press('Enter');
+  const notesSummary = notes.locator('summary');
+  await expect(notesSummary).toBeVisible();
+  await notesSummary.press('Enter');
   await expect(notes.locator('.pptxv-speaker-notes-text')).toContainText('先确认原始数据');
   await summary.press('Enter');
   await expect(notes.locator('.pptxv-speaker-notes-text')).toBeHidden();
@@ -309,7 +312,7 @@ test('shows legacy and modern comment threads with slide navigation and restores
   await expect(summary).toBeFocused();
   await expect(body).toBeHidden();
   await shell.press('ArrowLeft');
-  await notes.locator('summary').press('Enter');
+  await notesSummary.press('Enter');
   await expect(notes.locator('.pptxv-speaker-notes-text')).toContainText('Inherited body.');
   await expect(body).toBeHidden();
   await input.setInputFiles({ name: 'clean-slides.pptx', mimeType, buffer: base });

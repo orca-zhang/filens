@@ -28,6 +28,7 @@ import {
   type PreviewSource,
   type PreviewerInstance,
   type SourceDescriptor,
+  type TextPreviewState,
   type WorkbookPreviewState
 } from '@filens/core/preview-runtime';
 import type { MediaPreviewDriverOptions } from '@filens/media';
@@ -230,7 +231,10 @@ const isWorkbook = computed(() => previewState.value.family === 'workbook');
 const isEbook = computed(() => previewState.value.family === 'ebook');
 const pagedState = computed(() => (isPaged.value ? (previewState.value as PagedPreviewState) : null));
 const workbookState = computed(() => (isWorkbook.value ? (previewState.value as WorkbookPreviewState) : null));
-const hasWorkbookRows = computed(() => Boolean(workbookState.value?.sheets.length));
+const hasPreviewContent = computed(() => {
+  const state = previewState.value;
+  return Boolean(workbookState.value?.sheets.length || ((state.family === 'text' || state.family === 'code') && (state as TextPreviewState).lineCount));
+});
 const ebookState = computed(() => (isEbook.value ? (previewState.value as EbookPreviewState) : null));
 const imageState = computed(() =>
   previewState.value.family === 'image' || previewState.value.family === 'panorama' || previewState.value.family === 'panorama-video'
@@ -1639,7 +1643,7 @@ onUnmounted(() => {
               </div>
             </form>
           </div>
-          <div v-else-if="isLoading" class="pptxv-overlay" :class="{ 'is-progress': hasWorkbookRows }" :role="hasWorkbookRows ? 'status' : undefined">{{ t('Loading preview...') }}</div>
+          <div v-else-if="isLoading" class="pptxv-overlay" :class="{ 'is-progress': hasPreviewContent }" :role="hasPreviewContent ? 'status' : undefined">{{ t('Loading preview...') }}</div>
           <div v-else-if="errorMessage" class="pptxv-overlay is-error">
             <div v-if="passwordCancelled" class="pptxv-password-form"><p>{{ t('Opening cancelled.') }}</p><button type="button" class="pptxv-button" @click="loadSource">{{ t('Enter password again') }}</button></div>
             <template v-else>{{ errorMessage }}</template>

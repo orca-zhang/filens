@@ -6,6 +6,18 @@ export function docxPreviewZip({ notice = false } = {}): Plugin {
   const modulePath = '/docx-preview/dist/docx-preview.mjs';
   const bindings = [
     ['const zip = await JSZip.loadAsync(input);', 'const zip = options.filensZip ?? await JSZip.loadAsync(input);'],
+    ['load(path, type = "string") {\n        return this.get(path)?.async(type)',
+      'load(path, type = "string", signal) {\n        return this.get(path)?.async(type, undefined, signal)'],
+    ['async loadDocumentImage(id, part) {\n        const x = await this.loadResource(part ?? this.documentPart, id, "blob");',
+      'async loadDocumentImage(id, part, signal) {\n        const x = await this.loadResource(part ?? this.documentPart, id, "blob", signal);'],
+    ['loadResource(part, id, outputType) {', 'loadResource(part, id, outputType, signal) {'],
+    ['this._package.load(path, outputType)', 'this._package.load(path, outputType, signal)'],
+    ['this.tasks.push(this.document.loadDocumentImage(elem.src, this.currentPart).then(x => {\n                result.src = x;\n            }));',
+      `const document = this.document, part = this.currentPart, id = elem.src;
+            const load = signal => document.loadDocumentImage(id, part, signal);
+            if (!this.options.filensImage?.(result, load)) {
+                this.tasks.push(load().then(x => { result.src = x; }));
+            }`],
     ['case "keepLines":\n            props.keepLines',
       `case "widowControl":
             props.widowControl = xml.boolAttr(elem, "val", true);

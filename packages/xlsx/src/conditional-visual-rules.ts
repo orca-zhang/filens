@@ -12,21 +12,30 @@ const office2010Icons = new Set(['3Stars', '3Triangles', '5Boxes']);
 
 function readThreshold(node: unknown, extension = false): ConditionalThreshold | undefined {
   const type = readPath(node, ['type']);
-  const formula = extension ? readLocalPath(node, ['f']) : undefined;
+  const formulaNode = extension ? readLocalPath(node, ['f']) : undefined;
   // Older LibreOffice exports stored x14 thresholds in a value attribute.
-  const value = formula === undefined ? readPath(node, ['val']) ?? (extension ? readPath(node, ['value']) : undefined)
-    : readTextValue(formula);
+  const value = formulaNode === undefined ? readPath(node, ['val']) ?? (extension ? readPath(node, ['value']) : undefined)
+    : readTextValue(formulaNode);
+  const useDefault = extension && value === undefined;
   switch (type) {
     case 'autoMin': case 'autoMax': return extension ? { type } : undefined;
     case 'min': case 'max': return { type };
     case 'num': case 'percent': case 'percentile': {
+      if (useDefault) return { type, value: 0 };
       if (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) return undefined;
       const number = Number(value);
       return Number.isFinite(number) && (type === 'num' || number >= 0 && number <= 100) ? { type, value: number } : undefined;
     }
     case 'formula': {
-      const formula = typeof value === 'string' ? value.trim() : '';
-      return formula && formula.length <= MAX_FORMULA_LENGTH ? { type, formula } : undefined;
+      if (useDefault) return { type: 'num', value: 0 };
+      if (typeof value !== 'string') return undefined;
+      const formula = value.trim();
+      if (!formula || formula.length > MAX_FORMULA_LENGTH) return undefined;
+      // [MS-XLSX] §2.7.9 also uses zero when xm:f is a numerical constant alone.
+      if (formulaNode !== undefined && /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) {
+        return { type: 'num', value: 0 };
+      }
+      return { type, formula };
     }
     default: return undefined;
   }

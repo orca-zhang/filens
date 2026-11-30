@@ -100,11 +100,15 @@ export class SlideAnimationPlayer {
     }));
     this.active = running;
     this.syncControls();
-    this.motion?.addEventListener('change', this.finishStep, { once: true });
+    this.motion?.addEventListener('change', this.handleMotionChange);
     void Promise.all(running.map(animation => animation.finished)).then(() => {
       if (this.active === running) this.finishStep();
     }, () => {});
   }
+
+  private readonly handleMotionChange = () => {
+    if (this.motion?.matches) this.finishStep();
+  };
 
   private readonly finishStep = () => {
     this.paint();
@@ -112,7 +116,7 @@ export class SlideAnimationPlayer {
     if (this.active) {
       this.active.forEach(animation => animation.cancel());
       this.active = undefined;
-      this.motion?.removeEventListener('change', this.finishStep);
+      this.motion?.removeEventListener('change', this.handleMotionChange);
       this.onSettled();
     }
   };

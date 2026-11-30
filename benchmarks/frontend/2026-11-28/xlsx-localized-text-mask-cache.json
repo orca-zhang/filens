@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-28",
+  "environment": "macOS 26.6.2 arm64, Node v20.20.2",
+  "method": "In one process, load the formatter with and without the bounded normalized TEXT mask cache. Warm each formatter with 4,000 calls, then alternate their order over five trials. Time formatting and the same character checksum loop. Workbook loading, formula parsing, and browser rendering are outside the measurement.",
+  "workload": {
+    "locale": "it-IT",
+    "callsPerTrial": 40000,
+    "value": "1234.567 + index / 133",
+    "cycle": ["#.##0,00", "[$€-it-IT]#.##0,00", "0,00E+00", "0,0%"]
+  },
+  "withoutCacheMs": [126.325709, 118.800458, 118.876166, 115.087125, 115.309792],
+  "withCacheMs": [77.509666, 74.892709, 75.999125, 75.856166, 76.04525],
+  "medianWithoutCacheMs": 118.800458,
+  "medianWithCacheMs": 75.999125,
+  "resultChecksum": 252981293
+}

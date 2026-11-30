@@ -1,0 +1,149 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": "Open the same 18-slide Python-pptx 1.0.2 fixture at 1250 \u00d7 600. Count source bytes through the first rendered slide and PNG decode. In virtual builds hold the fourth slide image at zero bytes and open the last slide. Match native-resolution image crops and the original video bytes. CLI HTML runs offline and holds the equivalent Blob slice.",
+  "workload": {
+    "bytes": 27101906,
+    "sha256": "1d1b36cd32559b41f7ee4873930bbef61f3aa359698f373c125cdd19674f9727",
+    "slides": 18,
+    "mediaEntries": 20,
+    "sharedLogo": true,
+    "video": "H.264 MP4"
+  },
+  "splitEntrySha256": {
+    "before": "75d818f0f10c5b2f5f515dc1bfe73960a2f49e467fc77a1da863b490cc43226a",
+    "after": "1742cd9cf822c6cbeef8f75136f4f0e51bfcb1eaba44796e2225a9df87363c52"
+  },
+  "matchedPixelsAndVideo": {
+    "first": "e1e637c1b85b57137091bae248ce4e66ab7fdb5015ec64bbcbd64f858f55c936",
+    "last": "bcfb9fd58d5a9a946f7f930d90bf110da1f014bce3c42fa4f8e16a80d2d133ca",
+    "movie": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+  },
+  "checkedModes": [
+    {
+      "mode": "before",
+      "startup": {
+        "bytes": 26997635,
+        "media": [
+          "image1.png",
+          "image2.png",
+          "image3.png",
+          "image4.png",
+          "image5.png",
+          "image6.png",
+          "image7.png",
+          "image8.png",
+          "image9.png",
+          "image10.png",
+          "image11.png",
+          "image12.png",
+          "image13.png",
+          "image14.png",
+          "image15.png",
+          "image16.png",
+          "image17.png",
+          "image18.png",
+          "image19.png",
+          "media1.mp4"
+        ]
+      },
+      "reachedLastWhileHeld": false,
+      "sharedReads": 1,
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    {
+      "mode": "split",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "reachedLastWhileHeld": true,
+      "sharedReads": 1,
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    {
+      "mode": "all-in-one",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "reachedLastWhileHeld": true,
+      "sharedReads": 1,
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    {
+      "mode": "offline HTML",
+      "startup": {
+        "bytes": 3091229,
+        "media": [
+          "image1.png",
+          "image2.png",
+          "image3.png"
+        ]
+      },
+      "reachedLastWhileHeld": true,
+      "sharedReads": 1,
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    {
+      "mode": "nonvirtual split",
+      "startup": {
+        "bytes": 26997635,
+        "media": [
+          "image1.png",
+          "image2.png",
+          "image3.png",
+          "image4.png",
+          "image5.png",
+          "image6.png",
+          "image7.png",
+          "image8.png",
+          "image9.png",
+          "image10.png",
+          "image11.png",
+          "image12.png",
+          "image13.png",
+          "image14.png",
+          "image15.png",
+          "image16.png",
+          "image17.png",
+          "image18.png",
+          "image19.png",
+          "media1.mp4"
+        ]
+      },
+      "reachedLastWhileHeld": false,
+      "sharedReads": 1,
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    }
+  ],
+  "scope": "Startup accounts for PPTX source range responses or Blob slices. CLI setup reads media for both initially mounted slides. The viewer still parses all slide models before rendering, and previously requested media stays in the open presentation."
+}

@@ -3,7 +3,7 @@ export { frameIwa } from './iwa-archive.mjs';
 
 /** A serialized ZIP/IWA fixture exercises the real decoder, semantic builder and worker. */
 export async function createLargeMergedNumbersArchive({ rowCount = 100_000, columnCount = 1024, emptyAnchor = false,
-  hiddenTracks = false, styledBlanks = false, customStrokes = false } = {}) {
+  hiddenTracks = false, styledBlanks = false, customStrokes = false, frozenHeaders = false } = {}) {
   const reference = identifier => ({ identifier });
   const text = (key, legacy = false, style) => {
     const bytes = new Uint8Array(legacy || style ? 20 : 16), view = new DataView(bytes.buffer);
@@ -37,6 +37,7 @@ export async function createLargeMergedNumbersArchive({ rowCount = 100_000, colu
       ] } } } : {}),
       ...(styledBlanks ? { numberOfHeaderRows: 1, numberOfHeaderColumns: 1, numberOfFooterRows: 1,
         tableStyle: reference(12), headerRowStyle: reference(13), headerColumnStyle: reference(14), footerRowStyle: reference(15) } : {}),
+      ...(frozenHeaders ? { numberOfHeaderRows: 1, numberOfHeaderColumns: 1, headerRowsFrozen: true, headerColumnsFrozen: true } : {}),
       baseDataStore: { tiles: { tileSize: 256, tiles: positions.map((index, i) => ({ tileid: Math.floor(index / 256), tile: reference(tileIds[i]) })) },
         stringTable: reference(6), ...(customStrokes ? {} : { mergeRegionMap: reference(7) }), ...(hiddenTracks || styledBlanks ? {
           rowHeaders: { bucketHashFunction: 0, buckets: [reference(10)] }, columnHeaders: reference(11)
@@ -94,7 +95,7 @@ export async function createLargeMergedNumbersArchive({ rowCount = 100_000, colu
   return createIworkArchive(records);
 }
 
-export async function createWideSparseNumbersArchive({ rowCount = 4096, columnCount = 2048 } = {}) {
+export async function createWideSparseNumbersArchive({ rowCount = 4096, columnCount = 2048, frozenHeaders = false } = {}) {
   const ref = identifier => ({ identifier });
   const v5 = key => {
     const bytes = Buffer.alloc(16);
@@ -118,6 +119,7 @@ export async function createWideSparseNumbersArchive({ rowCount = 4096, columnCo
     [2, 2, 'TN.SheetArchive', { name: 'Wide sparse rows', drawableInfos: [ref(3)] }, [3]],
     [3, 6000, 'TST.TableInfoArchive', { super: { geometry: { position: { x: 0, y: 0 }, size: { width: 800, height: 600 } } }, tableModel: ref(4) }, [4]],
     [4, 6001, 'TST.TableModelArchive', { numberOfRows: rowCount, numberOfColumns: columnCount, numberOfHeaderRows: 1,
+      ...(frozenHeaders ? { numberOfHeaderColumns: 1, headerRowsFrozen: true, headerColumnsFrozen: true } : {}),
       defaultRowHeight: 26, defaultColumnWidth: 96, baseDataStore: { tiles: { tileSize: 256, tiles }, stringTable: ref(5) } },
     [5, ...tiles.map(tile => tile.tile.identifier)]],
     [5, 6005, 'TST.TableDataList', { listType: 1, nextListID: 4, entries: ['Row start', 'Modern edge', 'Legacy edge']
@@ -191,6 +193,7 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
   ];
   const last = cell(10, 0x5001, decimal(4250n, -2), key(2), key(5));
   const duration = (seconds, format) => cell(7, 0x11002, float(seconds), key(4), key(format));
+  const checkbox = checked => cell(6, 0x40002, float(Number(checked)), key(35));
   const number = (coefficient, exponent, format) => cell(2, 0x3001, decimal(coefficient, exponent), key(1), key(format));
   const currency = (coefficient, exponent, format) => cell(10, 0x5001, decimal(coefficient, exponent), key(2), key(format));
   const date = (seconds, format) => cell(5, 0x9004, float(seconds), key(3), key(format));
@@ -218,6 +221,7 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
     currency(4245n, -2, 30), number(125n, -3, 31),
     number(234n, -2, 32), number(12345n, -9, 33), number(-42125n, -3, 34)
   ]);
+  const controlRow = row(6, [checkbox(false), checkbox(true), ...[0n, 3n, 5n].map(stars => number(stars, 0, 36))]);
   const addLegacyNumber = (row, type, value, format) => {
     const bytes = Buffer.alloc(40);
     bytes[0] = 4;
@@ -228,9 +232,11 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
     bytes.writeUInt32LE(format, 20);
     bytes.writeDoubleLE(value, 28);
     bytes.writeUInt32LE(format, 36);
-    row.cellOffsetsPreBnc = Buffer.alloc((row.cellCount + 1) * 2, 255);
-    row.cellOffsetsPreBnc.writeUInt16LE(0, row.cellCount * 2);
-    row.cellStorageBufferPreBnc = bytes;
+    const offsets = Buffer.alloc((row.cellCount + 1) * 2, 255);
+    offsets.set(row.cellOffsetsPreBnc);
+    offsets.writeUInt16LE(row.cellStorageBufferPreBnc.length, row.cellCount * 2);
+    row.cellOffsetsPreBnc = offsets;
+    row.cellStorageBufferPreBnc = Buffer.concat([row.cellStorageBufferPreBnc, bytes]);
     row.cellCount += 1;
   };
   addLegacyNumber(durationRow, 7, 129600, 6);
@@ -238,7 +244,21 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
   addLegacyNumber(decimalRow, 2, 2.5, 19);
   addLegacyNumber(dateRow, 5, dateAt(1999, 12, 31, 23, 59, 59), 24);
   addLegacyNumber(customRow, 2, -2.5, 28);
+  addLegacyNumber(controlRow, 6, 0, 35);
+  addLegacyNumber(controlRow, 2, 2, 36);
+  const popupRow = row(rowCount - 2, [
+    cell(8, 0x840, key(2), key(1)),
+    cell(8, 0x800, key(99)),
+    cell(3, 8, key(1))
+  ]);
+  addLegacyNumber(popupRow, 2, 1, 37);
+  addLegacyNumber(popupRow, 2, 1, 38);
+  addLegacyNumber(popupRow, 2, 2, 37);
+  addLegacyNumber(popupRow, 2, 2, 38);
+  addLegacyNumber(popupRow, 2, 0, 38);
   const lastRow = Array(columnCount).fill(last);
+  lastRow[columnCount - 8] = checkbox(true);
+  lastRow[columnCount - 7] = number(3n, 0, 36);
   lastRow[columnCount - 6] = number(-123456n, -2, 28);
   lastRow[columnCount - 5] = date(0, 26);
   lastRow[columnCount - 4] = currency(-123456n, -2, 23);
@@ -292,7 +312,11 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
       requiresFractionReplacement: true, fractionAccuracy: 4
     }) },
     { formatType: 270, customFormat: customFormat('Custom scientific', 270, '0.##E+00') },
-    { formatType: 270, customFormat: customFormat('Custom padding', 270, '000,000.00') }
+    { formatType: 270, customFormat: customFormat('Custom padding', 270, '000,000.00') },
+    { formatType: 263 },
+    { formatType: 267 },
+    { formatType: 266, multipleChoiceListId: 2 },
+    { formatType: 266, multipleChoiceListId: 9 }
   ];
   return createIworkArchive([
     [1, 12002, 'TN.DocumentArchive', { super: { super: { localeIdentifier: locale, formattingSymbols }, customFormatList: ref(12) },
@@ -303,10 +327,11 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
       numberOfHeaderRows: 1, headerRowTextStyle: ref(17),
       defaultRowHeight: 26, defaultColumnWidth: 152, baseDataStore: {
         tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(5) }, { tileid: Math.floor((rowCount - 1) / 256), tile: ref(6) }] },
-        stringTable: ref(7), formatTable: ref(8), styleTable: ref(9), formatTablePreBnc: ref(11), richTextTable: ref(13)
-      } }, [5, 6, 7, 8, 9, 11, 13, 17]],
-    [5, 6002, 'TST.Tile', tile(row(0, first), durationRow, numberRow, decimalRow, dateRow, customRow), []],
-    [6, 6002, 'TST.Tile', tile(row(rowCount - 1, lastRow)), []],
+        stringTable: ref(7), formatTable: ref(8), styleTable: ref(9), formatTablePreBnc: ref(11), richTextTable: ref(13),
+        multipleChoiceListFormatTable: ref(19), formulaErrorTable: ref(22)
+      } }, [5, 6, 7, 8, 9, 11, 13, 17, 19, 22]],
+    [5, 6002, 'TST.Tile', tile(row(0, first), durationRow, numberRow, decimalRow, dateRow, customRow, controlRow), []],
+    [6, 6002, 'TST.Tile', tile(popupRow, row(rowCount - 1, lastRow)), []],
     [7, 6005, 'TST.TableDataList', { listType: 1, nextListID: 3, entries: [
       { key: 1, refcount: 1, string: 'Modern text' }, { key: 2, refcount: 1, string: 'A&B' }
     ] }, []],
@@ -316,8 +341,8 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
       { key: 1, refcount: 1, reference: ref(10) }, { key: 2, refcount: 1, reference: ref(18) }
     ] }, [10, 18]],
     [10, 6004, 'TST.CellStyleArchive', { super: {}, cellProperties: { cellFill: { color: { model: 1, r: 0, g: 1, b: 0, a: 1 } } } }, []],
-    [11, 6005, 'TST.TableDataList', { listType: 2, nextListID: 29,
-      entries: [6, 12, 19, 24, 28].map(key => ({ key, refcount: 1, format: formats[key - 1] })) }, []],
+    [11, 6005, 'TST.TableDataList', { listType: 2, nextListID: 39,
+      entries: [6, 12, 19, 24, 28, 35, 36, 37, 38].map(key => ({ key, refcount: 1, format: formats[key - 1] })) }, []],
     [12, 222, 'TSK.CustomFormatListArchive', {
       uuids: [secondDate, firstDate, customNumber, customText],
       customFormats: [
@@ -339,7 +364,22 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
     [16, 2021, 'TSWP.CharacterStyleArchive', { super: {}, charProperties: { bold: true } }, []],
     [17, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { bold: true, fontName: 'HelveticaNeue-Bold', fontSize: 16 } }, []],
     [18, 2022, 'TSWP.ParagraphStyleArchive', { super: { parent: ref(17) }, paraProperties: { alignment: 2 },
-      charProperties: { bold: false, italic: true, fontColor: { model: 1, r: .8, g: 0, b: .4, a: 1 } } }, [17]]
+      charProperties: { bold: false, italic: true, fontColor: { model: 1, r: .8, g: 0, b: .4, a: 1 } } }, [17]],
+    [19, 6005, 'TST.TableDataList', { listType: 7, nextListID: 10, entries: [
+      { key: 2, refcount: 1, reference: ref(20) }, { key: 9, refcount: 1, reference: ref(21) }
+    ] }, [20, 21]],
+    [20, 6206, 'TST.PopUpMenuModel', { item: [
+      { cellValueType: 5, stringValue: { value: '  Draft  ' } },
+      { cellValueType: 3, dateValue: { value: 0, format: { dateTimeFormat: 'yyyy-MM-dd' } } }
+    ] }, []],
+    [21, 6206, 'TST.PopUpMenuModel', { tsceItem: [
+      { cellValueType: 1 },
+      { cellValueType: 4, numberValue: { value: 1200, format: { formatType: 257, currencyCode: 'EUR',
+        decimalPlaces: 2, showThousandsSeparator: true } } },
+      { cellValueType: 2, booleanValue: { value: true, format: { boolTrueString: 'Open' } } }
+    ] }, []],
+    [22, 6005, 'TST.TableDataList', { listType: 5, nextListID: 2, entries: [{ key: 1, refcount: 1, reference: ref(23) }] }, [23]],
+    [23, 2001, 'TSWP.StorageArchive', { text: ['IF(A1<3, "<Example>", "No"))'] }, []]
   ]);
 }
 

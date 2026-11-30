@@ -1,0 +1,161 @@
+{
+  "date": "2026-11-29",
+  "environment": {
+    "platform": "darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Four fresh Node processes per build with alternate build order. Read the input into a Uint8Array before starting the timer. Measure preview model construction with an AbortSignal and no DOM. Peak RSS includes the process high-water mark before model hashing. Maximum event loop delay is sampled with a 5 ms monitor during parsing and two 10 ms settling intervals.",
+  "parserBundles": {
+    "before": "357168fbab828edba9b38712b9c27890a307a882d94cfcf68cb198247d913c9d",
+    "after": "2e6db1c6f57fbda9c145ba3e68bf6d8821454ffd3b75f9f0acdb64f557186b64"
+  },
+  "scope": "The first recognized Office 2010 extension is read in bounded XML batches. Large groups retain parsed rules until their ranges arrive. The models include normalized conditional rules, values and diagnostics. Reads of other extension shapes use general XML parsing.",
+  "workbooks": {
+    "repeated": {
+      "description": "A synthetic sparse sheet with 75,015 base and Office 2010 rule nodes, including duplicate formulas, GUID-linked data bars and diagnostics.",
+      "bytes": 230216,
+      "sha256": "53208bf35e9f5fe96968ccef297394ce252dc4cc4a91cae7468143f8b95bcab9",
+      "worksheetXmlBytes": 14766602,
+      "worksheetCompressedBytes": 229184,
+      "matchingModel": {
+        "rows": 4,
+        "rules": 12,
+        "digest": "61c406d6154a8dded9a0c2cb031b2f35d0c1cfa14adc90958b6f4989bca4774d"
+      },
+      "measurements": {
+        "before": {
+          "samples": [
+            {
+              "parseMs": 1132.7303749999999,
+              "peakRssKiB": 204080,
+              "maxEventLoopDelayMs": 221.642751
+            },
+            {
+              "parseMs": 1130.518333,
+              "peakRssKiB": 222816,
+              "maxEventLoopDelayMs": 215.744511
+            },
+            {
+              "parseMs": 1126.893084,
+              "peakRssKiB": 221552,
+              "maxEventLoopDelayMs": 217.841663
+            },
+            {
+              "parseMs": 1142.737709,
+              "peakRssKiB": 221072,
+              "maxEventLoopDelayMs": 220.987391
+            }
+          ],
+          "median": {
+            "parseMs": 1131.624354,
+            "peakRssKiB": 221312.0,
+            "maxEventLoopDelayMs": 219.41452700000002
+          }
+        },
+        "after": {
+          "samples": [
+            {
+              "parseMs": 1068.4321249999998,
+              "peakRssKiB": 173408,
+              "maxEventLoopDelayMs": 68.419583
+            },
+            {
+              "parseMs": 1087.6854589999998,
+              "peakRssKiB": 178080,
+              "maxEventLoopDelayMs": 67.567615
+            },
+            {
+              "parseMs": 1098.635209,
+              "peakRssKiB": 178320,
+              "maxEventLoopDelayMs": 69.271551
+            },
+            {
+              "parseMs": 1097.29025,
+              "peakRssKiB": 188576,
+              "maxEventLoopDelayMs": 69.468159
+            }
+          ],
+          "median": {
+            "parseMs": 1092.4878545,
+            "peakRssKiB": 178200.0,
+            "maxEventLoopDelayMs": 68.845567
+          }
+        }
+      }
+    },
+    "repeated-large": {
+      "description": "A prefixed sheet with 100,015 base and Office 2010 rule nodes. Its largest Office 2010 group places the range after 50,003 rule nodes.",
+      "bytes": 296786,
+      "sha256": "f6f00fff8b27d400be3c1d5de4fac3770956895bcc9076bdfb68258fcd00209c",
+      "worksheetXmlBytes": 14342182,
+      "worksheetCompressedBytes": 295754,
+      "matchingModel": {
+        "rows": 4,
+        "rules": 12,
+        "digest": "61c406d6154a8dded9a0c2cb031b2f35d0c1cfa14adc90958b6f4989bca4774d"
+      },
+      "measurements": {
+        "before": {
+          "samples": [
+            {
+              "parseMs": 1012.705792,
+              "peakRssKiB": 204368,
+              "maxEventLoopDelayMs": 225.837055
+            },
+            {
+              "parseMs": 997.900125,
+              "peakRssKiB": 203792,
+              "maxEventLoopDelayMs": 221.249535
+            },
+            {
+              "parseMs": 1007.234416,
+              "peakRssKiB": 210464,
+              "maxEventLoopDelayMs": 222.822399
+            },
+            {
+              "parseMs": 1007.795291,
+              "peakRssKiB": 208928,
+              "maxEventLoopDelayMs": 223.084543
+            }
+          ],
+          "median": {
+            "parseMs": 1007.5148535000001,
+            "peakRssKiB": 206648.0,
+            "maxEventLoopDelayMs": 222.95347099999998
+          }
+        },
+        "after": {
+          "samples": [
+            {
+              "parseMs": 979.0377500000001,
+              "peakRssKiB": 183376,
+              "maxEventLoopDelayMs": 69.730303
+            },
+            {
+              "parseMs": 971.737833,
+              "peakRssKiB": 189056,
+              "maxEventLoopDelayMs": 70.582271
+            },
+            {
+              "parseMs": 975.874,
+              "peakRssKiB": 188624,
+              "maxEventLoopDelayMs": 68.616191
+            },
+            {
+              "parseMs": 967.4850410000001,
+              "peakRssKiB": 173808,
+              "maxEventLoopDelayMs": 67.829759
+            }
+          ],
+          "median": {
+            "parseMs": 973.8059165,
+            "peakRssKiB": 186000.0,
+            "maxEventLoopDelayMs": 69.173247
+          }
+        }
+      }
+    }
+  }
+}

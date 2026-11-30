@@ -35,7 +35,7 @@ export async function createConditionalVisualWorkbook(forceGeneral = false) {
     + '<v:cfvo type="num"><m:f>-8</m:f></v:cfvo><v:cfvo type="formula"><m:f>Upper-2</m:f></v:cfvo>'
     + color('4466BB', 'v:fillColor') + color('111111', 'v:axisColor') + '</v:dataBar></v:cfRule><m:sqref>D1:D3</m:sqref></v:conditionalFormatting>'
     + `<v:conditionalFormatting xmlns:m="http://schemas.microsoft.com/office/excel/2006/main"><v:cfRule type="dataBar" id="${mergeLinkId}">`
-    + '<v:dataBar minLength="0" maxLength="100" axisPosition="none"><v:cfvo type="num" value="1"/><v:cfvo type="formula" value="Upper"/>'
+    + '<v:dataBar minLength="0" maxLength="100" axisPosition="none"><v:cfvo type="num"/><v:cfvo type="formula" value="Upper"/>'
     + '</v:dataBar></v:cfRule><m:sqref>H500 XFC1048576</m:sqref></v:conditionalFormatting></v:conditionalFormattings></ext></extLst>';
 
   zip.file('xl/worksheets/s1.xml', sheet([

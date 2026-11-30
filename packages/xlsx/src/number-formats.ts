@@ -15,26 +15,46 @@ const eraField = /^(?:g{1,3}|e{1,2})$/i;
 const cjkLiteral = /[\p{Script=Han}\p{Script=Hangul}]/u;
 const dateNameFormatters = new Map<string, Intl.DateTimeFormat | undefined>();
 const groupedDecimalFormatters = new Map<string, Intl.NumberFormat>();
-const MAX_GROUPED_DECIMAL_FORMATTERS = 64;
+const MAX_CACHED_NUMBER_FORMATS = 64;
 const regionalMasks = new Map<string, { code: string; sections: string[][]; numeric: boolean[] }>();
+const normalizedTextMasks = new Map<string, string>();
 let lastNumberLocale: string | undefined;
 let lastSeparators: { decimal: string; group: string } | undefined;
 const systemDateTimeDirective = /\[\$-(?:0*f[84]00|x-sys(?:date|time))\]/i;
 const systemDateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
 const formatTokens = /"[^"]*"|[\\_*][\s\S]|\[[^\]]*\]|general|am\/pm|[Ee][+-]|m+|d+|[\s\S]/giu;
 const dbDateTokens = new RegExp(String.raw`\[ss?\]\.0{1,3}(?!0)|\.0{1,3}(?!0)|y+|h+|s+|g+|e+|上午/下午|a/p|${formatTokens.source}`, 'giu');
-const textFormatTokens = new RegExp(`standard|am/pm|a/p|t+|j+|a+|${formatTokens.source}`, 'giu');
+const textFormatTokens = new RegExp(String.raw`standaard|standard|allmänt|general(?:e)?|geral|общий|r\$|am/pm|fm/em|a/p|t+|j+|a+|g+|u+|å+|д+|г+|ч+|м+|с+|${formatTokens.source}`, 'giu');
 const scientificFormat = /[Ee][+-][#0?]/;
 const spacedPercent = /[ \u00a0\u202f]%/;
 const dbNumberDirective = /\[DBNum([1-4])\]/i;
 const formatColor = /\[(black|white|red|green|blue|yellow|magenta|cyan|color *(\d{1,2}))\]/i;
 const namedColors = ['black', 'white', 'red', 'green', 'blue', 'yellow', 'magenta', 'cyan'];
 const formatCondition = /^\[(?:<=?|>=?|<>|=)-?\d+(?:\.\d*)?\]$/;
+const sectionLiteral = /"[^"]*[@[]|\\[@[]|\[\$[^-\]]*@/;
+const sectionLiteralMarkers = /[\u0008\u000b]/;
+const sectionLiteralAt = '\u0008', sectionLiteralBracket = '\u000b';
 const textFractionMarker = '\u0007';
-const textFormatColors = {
-  de: ['schwarz', 'weiß', 'rot', 'grün', 'blau', 'gelb', 'magenta', 'cyan'],
-  fr: ['noir', 'blanc', 'rouge', 'vert', 'bleu', 'jaune', 'magenta', 'cyan']
-};
+interface TextFormatLocale {
+  day: string;
+  year: string;
+  general: string;
+  clock?: Partial<Record<string, 'h' | 'm' | 's'>>;
+  dayPeriod?: string;
+  colors?: string[];
+  spaceScale?: boolean;
+}
+const textFormatLocales = new Map<string, TextFormatLocale>([
+  ['de', { day: 't', year: 'j', general: 'standard', colors: ['schwarz', 'weiß', 'rot', 'grün', 'blau', 'gelb', 'magenta', 'cyan'] }],
+  ['fr', { day: 'j', year: 'a', general: 'standard', colors: ['noir', 'blanc', 'rouge', 'vert', 'bleu', 'jaune', 'magenta', 'cyan'] }],
+  ['es', { day: 'd', year: 'a', general: 'general', colors: ['negro', 'blanco', 'rojo', 'verde', 'azul', 'amarillo', 'magenta', 'cian'] }],
+  ['it', { day: 'g', year: 'a', general: 'generale', colors: ['nero', 'bianco', 'rosso', 'verde', 'blu', 'giallo', 'magenta', 'ciano'] }],
+  ['pt', { day: 'd', year: 'a', general: 'geral', colors: ['preto', 'branco', 'vermelho', 'verde', 'azul', 'amarelo', 'magenta', 'ciano'] }],
+  ['nl', { day: 'd', year: 'j', clock: { u: 'h' }, general: 'standaard' }],
+  ['sv', { day: 'd', year: 'å', clock: { t: 'h' }, dayPeriod: 'fm/em', general: 'allmänt' }],
+  ['ru', { day: 'д', year: 'г', clock: { ч: 'h', м: 'm', с: 's' }, general: 'общий', spaceScale: true,
+    colors: ['черный', 'белый', 'красный', 'зеленый', 'синий', 'желтый', 'пурпурный', 'голубой'] }]
+]);
 // Excel's decimal numeral IDs with ten consecutive Unicode digits.
 const decimalNumerals = new Map(
   [...'٠۰०০੦૦୦௦౦೦൦๐໐༠၀ ០᠐'].flatMap((zero, index): [number, string][] => zero === ' ' ? [] :
@@ -127,7 +147,7 @@ function regionalNumericMask(code: string, value: number): string | undefined {
       ? token.startsWith('[$') ? token.replace(/^\[\$[^-\]]*/, protect) : protect(token)
       : token).join('')).join(';');
     mask = { code: prepared, sections, numeric };
-    if (regionalMasks.size >= MAX_GROUPED_DECIMAL_FORMATTERS) regionalMasks.delete(regionalMasks.keys().next().value!);
+    if (regionalMasks.size >= MAX_CACHED_NUMBER_FORMATS) regionalMasks.delete(regionalMasks.keys().next().value!);
     regionalMasks.set(code, mask);
   }
   if (mask.numeric.every(Boolean)) return mask.code;
@@ -135,20 +155,38 @@ function regionalNumericMask(code: string, value: number): string | undefined {
   return mask.numeric[activeSection(mask.sections, value)] ? mask.code : undefined;
 }
 
-function normalizeTextFormat(code: string, locale: string, language: keyof typeof textFormatColors,
+function normalizeTextFormat(code: string, locale: string, profile: TextFormatLocale,
   separators: ReturnType<typeof numberSeparators>): string {
   const group = separators?.group;
+  const key = `${locale}\0${separators?.decimal ?? ''}\0${group ?? ''}\0${code}`;
+  const cached = normalizedTextMasks.get(key);
+  if (cached !== undefined) return cached;
   const groupIsSpace = group === '\u00a0' || group === '\u202f' || group === ' ';
-  return formatSections(code, textFormatTokens).map(section => {
+  const normalized = formatSections(code, textFormatTokens).map(section => {
+    const directive = section.find(token => token.startsWith('[$') && numberFormatLocale(token));
+    const savedLocale = directive && numberFormatLocale(directive);
+    const day = profile.day === 'g' && savedLocale && numberFormatEra(savedLocale.locale, savedLocale.calendar) ? 'd' : profile.day;
     const tokens = section.map(token => {
-      if (/^standard$/i.test(token)) return 'General';
+      const lower = token.toLowerCase();
+      if (lower === profile.general) return 'General';
+      if (lower === 'r$') return `"${token}"`;
       if (/^\[(?:<=?|>=?|<>|=)-?\d+,\d+\]$/.test(token) && separators?.decimal === ',') return token.replace(',', '.');
-      if (token[0] === '[' && token.endsWith(']')) {
-        const color = namedColors[textFormatColors[language].indexOf(token.slice(1, -1).toLowerCase())];
+      if (profile.clock) {
+        const elapsed = lower[0] === '[' && lower.endsWith(']');
+        const source = elapsed ? lower.slice(1, -1) : lower;
+        const field = profile.clock[source[0]];
+        if (field && source.length <= (field === 'm' && !elapsed ? 5 : 2) && source === source[0].repeat(source.length)) {
+          const translated = field.repeat(source.length);
+          return elapsed ? `[${translated}]` : translated;
+        }
+      }
+      if (lower === profile.dayPeriod) return 'AM/PM';
+      if (profile.colors && token[0] === '[' && token.endsWith(']')) {
+        const color = namedColors[profile.colors.indexOf(lower.slice(1, -1))];
         if (color) return `[${color}]`;
       }
-      if (language === 'de' ? /^t{1,4}$/i.test(token) : /^j{1,4}$/i.test(token)) return 'd'.repeat(token.length);
-      if (language === 'de' ? /^(?:jj|jjjj)$/i.test(token) : /^(?:aa|aaaa)$/i.test(token)) return 'y'.repeat(token.length);
+      if (token.length <= 4 && lower === day.repeat(token.length)) return 'd'.repeat(token.length);
+      if ((token.length === 2 || token.length === 4) && lower === profile.year.repeat(token.length)) return 'y'.repeat(token.length);
       return token;
     });
     if (SSF.is_date(tokens.map(token => /^[Ee][+-]$/.test(token) ? token.toUpperCase() : token).join(''))) {
@@ -158,7 +196,7 @@ function normalizeTextFormat(code: string, locale: string, language: keyof typeo
         /"[^"]*"|[\\_*][\s\S]|(\[ss?\]|ss?),(0{1,3})(?!0)|\[[^\]]*\]/gi,
         (token, seconds?: string, fraction?: string) => seconds ? `${seconds}.${fraction}"${textFractionMarker}"` : token
       ) : clock;
-      if (tokens.some(token => numberFormatLocale(token)) || !tokens.some(token => dateName.test(token))) return format;
+      if (savedLocale || !tokens.some(token => dateName.test(token))) return format;
       // A TEXT formula uses the viewer's date names unless it requests a specific locale.
       return `[$-${locale}]${format}`;
     }
@@ -170,7 +208,9 @@ function normalizeTextFormat(code: string, locale: string, language: keyof typeo
       : groupIsSpace && /[#0?][ \u00a0\u202f][#0?]{3}(?![#0?])/.test(mask);
     const localDecimal = /,[#0?]/.test(mask) && !/#(?:,[#0?]{3})+(?![#0?,])/.test(mask);
     const regional = separators?.decimal === ',' && !canonical && (localGroup || localDecimal);
+    const scales = groupIsSpace && profile.spaceScale && !canonical ? /[#0?]([ \u00a0\u202f]+)$/.exec(mask)?.[1].length ?? 0 : 0;
     return tokens.map((token, index) => {
+      if (index >= tokens.length - scales) return ',';
       if (regional && token === ',') return '.';
       if (regional && group === '.' && token === '.') return ',';
       if (groupIsSpace && /^[ \u00a0\u202f]$/.test(token) && /[#0?]/.test(mask[index - 1] ?? '') &&
@@ -179,6 +219,9 @@ function normalizeTextFormat(code: string, locale: string, language: keyof typeo
       return token;
     }).join('');
   }).join(';');
+  if (normalizedTextMasks.size >= MAX_CACHED_NUMBER_FORMATS) normalizedTextMasks.delete(normalizedTextMasks.keys().next().value!);
+  normalizedTextMasks.set(key, normalized);
+  return normalized;
 }
 
 export function formatFormulaText(value: string | number, code: string, date1904 = false): string | undefined {
@@ -194,14 +237,16 @@ export function formatWorkbookValue(value: string | number, code: string | numbe
   if ((typeof code === 'string' && code.length > 255) || (typeof value === 'number' && !Number.isFinite(value))) return undefined;
   try {
     const separators = typeof value === 'number' ? numberSeparators() : undefined;
-    const language = textLocale?.split('-')[0];
-    if (textLocale && code && typeof code === 'string' && (language === 'de' || language === 'fr')) {
-      code = normalizeTextFormat(code, textLocale, language, separators);
+    const profile = textLocale && textFormatLocales.get(textLocale.split('-')[0].toLowerCase());
+    if (textLocale && profile && code && typeof code === 'string') {
+      code = normalizeTextFormat(code, textLocale, profile, separators);
     }
     const saved = typeof code === 'number' ? SSF.get_table()[code] ?? accountingFormats[code - 41] ?? code : code;
-    const regional = separators && typeof saved === 'string' && typeof value === 'number'
-      ? regionalNumericMask(saved, value) : undefined;
-    const original = regional ?? saved;
+    const mask = typeof saved === 'string' && sectionLiteral.test(saved) && !sectionLiteralMarkers.test(saved)
+      && !(typeof value === 'string' && sectionLiteralMarkers.test(value)) ? protectSectionLiterals(saved) : saved;
+    const regional = separators && typeof mask === 'string' && typeof value === 'number'
+      ? regionalNumericMask(mask, value) : undefined;
+    const original = regional ?? mask;
     const locale = typeof original === 'string' && original.includes('[$') ? activeLocale(original, value) : undefined;
     const extendedDb = locale && locale.numeral >= 0x1b && locale.numeral <= 0x27;
     const dbNumber = typeof original === 'string' && typeof value === 'number' && (extendedDb || dbNumberDirective.test(original))
@@ -239,6 +284,7 @@ export function formatWorkbookValue(value: string | number, code: string | numbe
       text = text.replace(/\u0002\d+\u0003|\u0004\d|\d/g, token => token.length === 1 ? digits[Number(token)]
         : token[0] === '\u0004' ? token[1] : token);
     }
+    if (mask !== saved) text = text.replace(/[\u0008\u000b]/g, mark => mark === sectionLiteralAt ? '@' : '[');
     const result: FormattedCellValue = text && selection?.color ? { text, color: selection.color } : { text };
     if (layout?.controls.length) {
       const spacing: NumberSpacing[] = [];
@@ -316,7 +362,7 @@ function formatGroupedDecimal(code: string, value: number): string | undefined {
   let formatter = groupedDecimalFormatters.get(key);
   if (!formatter) {
     formatter = new Intl.NumberFormat('en-US', { minimumIntegerDigits: integerDigits, minimumFractionDigits, maximumFractionDigits });
-    if (groupedDecimalFormatters.size >= MAX_GROUPED_DECIMAL_FORMATTERS) {
+    if (groupedDecimalFormatters.size >= MAX_CACHED_NUMBER_FORMATS) {
       groupedDecimalFormatters.delete(groupedDecimalFormatters.keys().next().value!);
     }
     groupedDecimalFormatters.set(key, formatter);
@@ -356,7 +402,17 @@ function formatSections(code: string, tokenizer = formatTokens): string[][] {
   return sections;
 }
 
-function hasTextPlaceholder(tokens: string[]): boolean { return tokens.some(token => token.includes('@')); }
+function hasTextPlaceholder(tokens: string[]): boolean { return tokens.includes('@'); }
+
+function protectSectionLiterals(code: string): string {
+  // SSF searches raw section text for placeholders and conditions before parsing literals.
+  return code.replace(formatTokens, token => {
+    if (token[0] === '"' || token[0] === '\\') {
+      return token.replace(/[@[]/g, character => character === '@' ? sectionLiteralAt : sectionLiteralBracket);
+    }
+    return token.startsWith('[$') ? token.replace(/^\[\$[^-\]]*/, symbol => symbol.replace(/@/g, sectionLiteralAt)) : token;
+  });
+}
 
 function activeSection(sections: string[][], value: string | number): number {
   const probes = sections.map((tokens, index) => `${tokens.filter(token => formatCondition.test(token)).join('')}`
@@ -495,6 +551,11 @@ function activeLocale(code: string, value: string | number): LocaleFormat | unde
   return undefined;
 }
 
+function numberFormatEra(locale?: string, calendar?: number): 'japanese' | 'roc' | undefined {
+  if (calendar === 3 || (!calendar && /^ja(?:-|$)/i.test(locale ?? ''))) return 'japanese';
+  if (calendar === 4 || (!calendar && /^zh-(?:hant-)?tw(?:-|$)/i.test(locale ?? ''))) return 'roc';
+}
+
 function formatLocalizedDate(code: string, value: number, date1904: boolean, dbDate?: DbDateFormat): string {
   const fields: { locale: string; token: string; native?: DbDateFormat; calendarUnit?: boolean;
     era?: 'japanese' | 'roc'; gannen?: boolean; yearOffset?: number }[] = [];
@@ -505,8 +566,7 @@ function formatLocalizedDate(code: string, value: number, date1904: boolean, dbD
     const locale = native?.locale ?? regional?.locale;
     if (!locale) return tokens.join('');
     const calendar = regional?.calendar;
-    const eraCalendar = calendar === 3 || (!calendar && /^ja(?:-|$)/i.test(locale)) ? 'japanese'
-      : calendar === 4 || (!calendar && /^zh-(?:hant-)?tw(?:-|$)/i.test(locale)) ? 'roc' : undefined;
+    const eraCalendar = numberFormatEra(locale, calendar);
     const yearOffset = calendar === 7 ? 543 : calendar === 5 ? 2333 : undefined;
     let previous = '';
     return tokens.map((token, at) => {
@@ -572,6 +632,11 @@ function localizedEraField(token: string, date: SSF.SSF$Date, calendar: 'japanes
 function localizedDateName(locale: string, token: string, date: SSF.SSF$Date, fallback: string): string {
   if (/^\d+$/.test(fallback)) return fallback;
   const part = token === 'am/pm' ? 'dayPeriod' : token[0] === 'm' ? 'month' : 'weekday';
+  if (part === 'dayPeriod') {
+    const language = locale.split('-')[0].toLowerCase();
+    if (language === 'nl') return fallback;
+    if (language === 'sv') return fallback === 'PM' ? 'EM' : 'FM';
+  }
   const width = token.length === 3 ? 'short' : 'long';
   const monthForm = token === 'mmmm'
     ? /^ru(?:-[a-z0-9]{1,8})*?-x-(genlower|genupper|nomlower)(?:-|$)/i.exec(locale)?.[1].toLowerCase()

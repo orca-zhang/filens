@@ -90,12 +90,26 @@ function patchDisplayRangeCleanup(source: string): string {
   source = replace(source, `    this._reader?.cancel(reason);
     this._abortController.abort();`, `    this._reader?.cancel(reason).catch(() => {});
     this._abortController.abort();`, 2);
+  source = replace(source, `  getRangeReader(begin, end) {
+    const reader = super.getRangeReader(begin, end);
+    if (reader) {
+      reader.onDone = () => this._rangeReaders.delete(reader);`, `  getRangeReader(begin, end) {
+    const transport = this._source.pdfDataRangeTransport;
+    if (transport.openBlobRange) {
+      const reader = transport.openBlobRange(begin, end);
+      this._rangeReaders.add(reader);
+      return reader;
+    }
+    const reader = super.getRangeReader(begin, end);
+    if (reader) {
+      reader.onDone = () => this._rangeReaders.delete(reader);`);
   const start = source.indexOf('    messageHandler.on("GetRangeReader",'), end = source.indexOf('    messageHandler.on("GetDoc",', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its range reader handler.');
   const original = source.slice(start, end);
   let handler = replace(original, '      const rangeReader = this.#networkStream.getRangeReader(data.begin, data.end);',
     `      const stream = this.#networkStream;
       const rangeReader = stream.getRangeReader(data.begin, data.end);`);
+  handler = replace(handler, '        rangeReader.read().then(function ({', '        return rangeReader.read().then(function ({');
   handler = replace(handler, '          if (done) {\n            sink.close();',
     '          if (done) {\n            stream._rangeReaders.delete(rangeReader);\n            sink.close();');
   handler = replace(handler, '        }).catch(reason => {\n          sink.error(reason);',
@@ -207,6 +221,9 @@ function patchRangeStorage(upstream: string, storage: string): string {
   stream = replace(stream, 'super(new Uint8Array(length), 0, length, null);', `const sparse = length > 16 * 1024 * 1024;
     super(new Uint8Array(sparse ? 0 : length), 0, length, null);
     if (sparse) this.bytes = new PdfRangeBytes(length, chunkSize);`);
+  stream = replace(stream, '    this.bytes.set(new Uint8Array(chunk), begin);',
+    `    if (chunk instanceof PdfRangeBytes) this.bytes.commitRange(chunk, begin);
+    else this.bytes.set(chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk), begin);`);
   stream = replace(stream, 'return this.bytes[this.pos++];',
     'return this.bytes instanceof PdfRangeBytes ? this.bytes.byteAt(this.pos++) : this.bytes[this.pos++];');
   stream = replace(stream, '  getBaseStreams() {', `  clone() {
@@ -235,23 +252,36 @@ function patchRangeRequests(source: string, requests: string): string {
   source = replace(source, 'class ChunkedStreamManager {', requests.replace('export class', 'class') + `
 class ChunkedStreamManager {
   #rangeRequests = new PdfRangeRequests(this);`);
-  source = replace(source, '  sendRequest(begin, end) {\n    const rangeReader = this.pdfStream.getRangeReader(begin, end);',
-    '  sendRequest(begin, end, rangeReader = this.pdfStream.getRangeReader(begin, end), signal) {');
-  source = replace(source, '    }).then(data => {\n      if (this.aborted) {', '    }).then(data => {\n      if (this.aborted || signal?.aborted) {');
-  source = replace(source, `        begin
-      });
-    });
+  const start = source.indexOf('  sendRequest(begin, end) {');
+  const end = source.indexOf('  requestAllChunks(', start);
+  if (start < 0 || end < 0) throw new Error('PDF.js changed its range request manager.');
+  source = replace(source, source.slice(start, end), `  async sendRequest(begin, end, rangeReader, signal) {
+    const chunkSize = this.stream.bytes instanceof PdfRangeBytes ? this.chunkSize : 0;
+    try {
+      const chunk = await PdfRangeBytes.read(rangeReader, end - begin, chunkSize, signal);
+      if (!this.aborted && !signal?.aborted) this.onReceiveData({ chunk, begin });
+    } finally {
+      this.pdfStream._rangeReaders.delete(rangeReader);
+    }
   }
-  requestAllChunks`, `        begin
-      });
-    }).finally(() => this.pdfStream._rangeReaders.delete(rangeReader));
-  }
-  requestAllChunks`);
+`);
+  source = replace(source, `    if (!noFetch) {
+      const missingChunks = this.stream.getMissingChunks();
+      this._requestChunks(missingChunks);
+    }
+    return this._loadedStreamCapability.promise;`, `    if (noFetch) return this._loadedStreamCapability.promise;
+    // Scope transfer failures to this call so a later read can fetch the missing bytes.
+    return this._requestChunks(this.stream.getMissingChunks()).then(() => {
+      if (this.aborted) throw new AbortException("PDF byte range reads cancelled.");
+      return this.stream;
+    });`);
+  source = replace(source, '        this._requestChunks([nextEmptyChunk]);',
+    '        void this._requestChunks([nextEmptyChunk]).catch(() => {});');
   source = replace(source, '  _requestChunks(chunks) {', '  _requestChunks(chunks, signal, canCancel) {\n    signal?.throwIfAborted();');
   source = replace(source, '    if (chunksNeeded.size === 0) {\n      return Promise.resolve();',
     '    if (chunksNeeded.size === 0) {\n      this._chunksNeededByRequest.delete(requestId);\n      return Promise.resolve();');
-  source = replace(source, '        this.sendRequest(begin, end).catch(capability.reject);', `        if (signal) void this.#rangeRequests.send(begin, end, canCancel);
-        else this.sendRequest(begin, end).catch(capability.reject);`);
+  source = replace(source, '        this.sendRequest(begin, end).catch(capability.reject);',
+    '        void this.#rangeRequests.send(begin, end, Boolean(signal && canCancel));');
   source = replace(source, '    return capability.promise.catch(reason => {\n      if (this.aborted) {', `    let ready = capability.promise;
     if (signal) {
       const abort = () => this.#rangeRequests.removeWaiter(requestId, signal.reason);
@@ -264,6 +294,11 @@ class ChunkedStreamManager {
   source = replace(source, 'return this._requestChunks(chunks);\n  }\n  requestRanges', 'return this._requestChunks(chunks, signal, canCancel);\n  }\n  requestRanges');
   source = replace(source, '  requestRanges(ranges = []) {', '  requestRanges(ranges = [], signal, canCancel) {');
   source = replace(source, 'return this._requestChunks(chunksToRequest);', 'return this._requestChunks(chunksToRequest, signal, canCancel);');
+  source = replace(source, '            loadDocument(true).then(onSuccess, onFailure);\n          });',
+    `            loadDocument(true).then(onSuccess, onFailure);
+          }, error => {
+            if (!terminated) onFailure(error);
+          });`);
   return replace(source, '    for (const requestId of loadedRequests) {', '    for (const requestId of loadedRequests) {\n      this._chunksNeededByRequest.delete(requestId);');
 }
 
@@ -471,6 +506,39 @@ function patchPageLookupRanges(source: string): string {
 }
 
 function patchNavigationRanges(source: string): string {
+  // Name trees are ordered by stored bytes. Decoded names alone can force a full scan.
+  source = replace(source, '        resultObj.dest = stringToPDFString(dest, true);', `        resultObj.dest = stringToPDFString(dest, true);
+        if (dest !== resultObj.dest) resultObj.filensDestinationKey = dest;`);
+  source = replace(source, '  getDestination(id) {', '  getDestination(id, key) {');
+  source = replace(source, '        const dest = fetchDest(obj.get(id));', `        const exact = key === undefined ? null : fetchDest(obj.get(key));
+        const dest = exact ?? fetchDest(obj.get(id));`);
+  source = replace(source, '  get documentOutline() {', `  async getFilensOutlineBatch(start, signal) {
+    let ref;
+    if (start) ref = Ref.fromString(start);
+    else {
+      const outline = await this.pdfManager.ensure(this.#catDict, "get", ["Outlines"], signal);
+      ref = outline instanceof Dict ? outline.getRaw("First") : null;
+    }
+    const items = [], seen = new RefSet();
+    while (ref instanceof Ref && !seen.has(ref) && items.length < 100) {
+      seen.put(ref);
+      const dict = await this.xref.fetchAsync(ref, undefined, signal);
+      if (!(dict instanceof Dict)) return { items };
+      items.push(await this.pdfManager.ensure(this, "readFilensOutlineItem", [dict, ref], signal));
+      ref = dict.getRaw("Next");
+    }
+    return { items, next: ref instanceof Ref && !seen.has(ref) ? ref.toString() : undefined };
+  }
+  readFilensOutlineItem(dict, ref) {
+    const data = { dest: null, url: null };
+    Catalog.parseDestDictionary({ destDict: dict, resultObj: data, docBaseUrl: this.baseUrl, deferAttachment: true });
+    const title = dict.get("Title"), flags = dict.get("F") || 0, child = dict.getRaw("First");
+    return { ref: ref.toString(), child: child instanceof Ref ? child.toString() : undefined,
+      title: typeof title === "string" ? stringToPDFString(title) : "", dest: data.dest, destKey: data.filensDestinationKey, url: data.url,
+      attachment: data.filensAttachment, action: data.action,
+      bold: !!(flags & 2), italic: !!(flags & 1) };
+  }
+  get documentOutline() {`);
   const start = source.indexOf('  getPageIndex(pageRef) {'), end = source.indexOf('  get baseUrl() {', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its outline page lookup.');
   const original = source.slice(start, end);
@@ -490,7 +558,7 @@ function patchNavigationRanges(source: string): string {
       return pagesBeforeRef(ref).then(args => {`);
   lookup = replace(lookup, '      return next(parentRef);\n    });', '        return next(parentRef);\n      });\n    };');
   source = replace(source, original, lookup);
-  return replace(source, '    handler.on("GetOptionalContentConfig", function (data) {', `    handler.on("GetFilensNavigation", function ({ destination, pageIndex }, sink) {
+  return replace(source, '    handler.on("GetOptionalContentConfig", function (data) {', `    handler.on("GetFilensNavigation", function ({ destination, destKey, pageIndex, outlineStart }, sink) {
       const controller = new AbortController(), signal = controller.signal;
       const task = new WorkerTask("PDF navigation");
       startWorkerTask(task);
@@ -500,12 +568,13 @@ function patchNavigationRanges(source: string): string {
           const page = await pdfManager.getPage(pageIndex, false, signal);
           const annotations = await page._loadParsedAnnotations(signal);
           return annotations.filter(annotation => annotation.data.subtype === "Link" && annotation.mustBeViewed()
-            && (annotation.data.dest || annotation.data.url)).map(({ data }) => ({
-              rect: data.rect, quadPoints: data.quadPoints, dest: data.dest, url: data.url, label: data.contentsObj?.str
+            && (annotation.data.dest || annotation.data.url || annotation.data.filensAttachment || annotation.data.action)).map(({ data }) => ({
+              rect: data.rect, quadPoints: data.quadPoints, dest: data.dest, destKey: data.filensDestinationKey, url: data.url,
+              label: data.contentsObj?.str, attachment: data.filensAttachment, action: data.action
             }));
         }
-        if (destination === undefined) return pdfManager.ensureCatalog("documentOutline", undefined, signal);
-        const dest = typeof destination === "string" ? await pdfManager.ensureCatalog("getDestination", [destination], signal) : destination;
+        if (destination === undefined) return pdfManager.ensureCatalog("getFilensOutlineBatch", [outlineStart, signal], signal);
+        const dest = typeof destination === "string" ? await pdfManager.ensureCatalog("getDestination", [destination, destKey], signal) : destination;
         if (!Array.isArray(dest)) return null;
         const target = dest[0];
         const index = Number.isInteger(target) ? target : target && Number.isInteger(target.num) && Number.isInteger(target.gen)
@@ -660,10 +729,35 @@ function patchAnnotationRanges(source: string): string {
 }
 
 function patchAttachments(source: string): string {
-  source = replace(source, '  get attachments() {\n    const obj = this.#catDict.get("Names");', `
+  source = replace(source, '  getAll(isRaw = false) {', '  getAll(isRaw = false, maxEntries = Infinity) {');
+  source = replace(source, '        map.set(xref.fetchIfRef(entries[i]), isRaw ? entries[i + 1] : xref.fetchIfRef(entries[i + 1]));', `
+        const key = xref.fetchIfRef(entries[i]);
+        if (map.size >= maxEntries && !map.has(key)) throw new FormatError("PDF contains too many attachments.");
+        map.set(key, isRaw ? entries[i + 1] : xref.fetchIfRef(entries[i + 1]));`);
+  source = replace(source, `  get attachments() {
+    const obj = this.#catDict.get("Names");
+    let attachments = null;
+    if (obj instanceof Dict && obj.has("EmbeddedFiles")) {
+      const nameTree = new NameTree(obj.getRaw("EmbeddedFiles"), this.xref);
+      for (const [key, value] of nameTree.getAll()) {`, `
   /*! FiLens modification: resolve named attachment payloads on demand. */
+  get filensAttachmentTree() {
+    const names = this.#catDict.get("Names");
+    const root = names instanceof Dict ? names.getRaw("EmbeddedFiles") : null;
+    return shadow(this, "filensAttachmentTree", root ? new NameTree(root, this.xref) : null);
+  }
+  get hasFilensAttachments() {
+    return !!this.filensAttachmentTree;
+  }
   get attachmentSpecs() {
-    const obj = this.#catDict.get("Names");`);
+    return this.readFilensAttachmentSpecs();
+  }
+  readFilensAttachmentSpecs(limit) {
+    if (Object.hasOwn(this, "attachmentSpecs")) return this.attachmentSpecs;
+    const tree = this.filensAttachmentTree;
+    let attachments = null;
+    if (tree) {
+      for (const [key, value] of tree.getAll(false, limit)) {`);
   source = replace(source, 'attachments[stringToPDFString(key, true)] = fs.serializable;',
     'attachments[stringToPDFString(key, true)] = fs;');
   source = replace(source, '    return shadow(this, "attachments", attachments);\n  }', `    return shadow(this, "attachmentSpecs", attachments);
@@ -674,12 +768,30 @@ function patchAttachments(source: string): string {
     if (specs) for (const id of Object.keys(specs)) attachments[id] = specs[id].serializable;
     return shadow(this, "attachments", attachments);
   }
-  get filensAttachmentList() {
-    return { entries: Object.entries(this.attachmentSpecs ?? {}).map(([id, spec]) => ({ id, filename: stripPath(spec.filename) || "unnamed" })) };
+  readFilensAttachmentList(limit) {
+    const specs = Object.entries(this.readFilensAttachmentSpecs(limit) ?? {});
+    if (specs.length > limit) throw new FormatError("PDF contains too many attachments.");
+    return { entries: specs.map(([id, spec]) => ({ id, filename: stripPath(spec.filename) || "unnamed" })) };
   }
-  readFilensAttachment(id, limit) {
+  readFilensAttachmentSpec(name) {
+    try {
+      const value = this.filensAttachmentTree?.get(name);
+      if (value instanceof Dict) return new FileSpec(value);
+    } catch (error) {
+      if (error instanceof MissingDataException) throw error;
+    }
+    // Some PDFs omit name-tree limits or use a different encoding for a link target.
+    return this.attachmentSpecs?.[stringToPDFString(name, true)];
+  }
+  readFilensLinkedAttachment(name) {
+    return this.readFilensAttachmentSpec(name)?.serializable;
+  }
+  readFilensAttachment(id, limit, key) {
     if (!Number.isSafeInteger(limit) || limit < 0) throw new Error("Invalid PDF attachment size limit.");
-    return this.attachmentSpecs?.[id]?.readContent(limit) ?? null;
+    if (key === undefined) return this.attachmentSpecs?.[id]?.readContent(limit) ?? null;
+    const spec = this.readFilensAttachmentSpec(key);
+    const bytes = spec?.readContent(limit);
+    return bytes ? { bytes, filename: stripPath(spec.filename) || "unnamed" } : null;
   }`);
   source = replace(source, '  get content() {\n    if (!this.#contentAvailable)', `  get content() {
     return this.readContent();
@@ -704,15 +816,57 @@ function patchAttachments(source: string): string {
       ef.reset();
       return size ? ef.getBytes(size).slice() : new Uint8Array(0);
     }`);
-  // Rendering ordinary annotations needs only the FileSpecs. A GoToE link still resolves its target.
-  source = replace(source, 'docAttachments: this.attachments', 'docAttachments: this.attachmentSpecs');
-  source = replace(source, 'pdfManager.ensureCatalog("attachments"),', 'pdfManager.ensureCatalog("attachmentSpecs"),');
-  source = replace(source, 'attachment = docAttachments[stringToPDFString(name, true)];',
-    'attachment = docAttachments[stringToPDFString(name, true)]?.serializable;');
+  // Page paint and link geometry need no attachment bytes. Explicit annotation requests still resolve the GoToE target.
+  source = replace(source, 'docAttachments: this.attachments', 'docAttachments: name => this.readFilensAttachmentSpec(name)');
+  source = replace(source, 'pdfManager.ensureCatalog("attachments"), ', '');
+  source = replace(source, ', baseUrl, attachments, globalColorSpaceCache])', ', baseUrl, globalColorSpaceCache])');
+  source = replace(source, '      attachments,\n      globalColorSpaceCache', '      globalColorSpaceCache');
+  source = replace(source, 'docAttachments: annotationGlobals.attachments', 'deferAttachment: true', 2);
+  source = replace(source, '    docAttachments = null\n  }) {', '    docAttachments = null,\n    deferAttachment = false\n  }) {');
+  source = replace(source, '          if (docAttachments && target instanceof Dict) {',
+    '          if ((docAttachments || deferAttachment) && target instanceof Dict) {');
+  source = replace(source, '              attachment = docAttachments[stringToPDFString(name, true)];', `
+              if (deferAttachment) {
+                if (!action.has("F") && !target.has("T")) {
+                  const raw = action.get("D");
+                  const key = raw instanceof Name ? raw.name : raw;
+                  const destination = typeof key === "string" ? { destination: stringToPDFString(key, true), destKey: key }
+                    : isValidExplicitDest(key) && Number.isInteger(key[0]) ? { destination: key } : undefined;
+                  resultObj.filensAttachment = { key: name, label: stringToPDFString(name, true), destination };
+                }
+              } else attachment = docAttachments(name)?.serializable;`);
+  source = replace(source, '          if (attachment) {\n            resultObj.attachment = attachment;', `
+          if (attachment || resultObj.filensAttachment) {
+            if (attachment) resultObj.attachment = attachment;`);
+  source = replace(source, '    return annotationsData;\n  }\n  get annotations() {', `
+    return Promise.all(annotationsData.map(async data => {
+      if (!data.filensAttachment) return data;
+      const { filensAttachment, ...properties } = data;
+      try {
+        const attachment = await this.pdfManager.ensureCatalog("readFilensLinkedAttachment", [filensAttachment.key]);
+        if (attachment) return { ...properties, attachment };
+      } catch (error) {
+        task.ensureNotTerminated();
+        warn("Could not read the linked PDF attachment.");
+      }
+      return properties;
+    }));
+  }
+  get annotations() {`);
   return replace(source, 'handler.on("GetAttachments", function (data) {', `handler.on("GetAttachments", function (data, sink) {
-      if (data?.filens === "list") return pdfManager.ensureCatalog("filensAttachmentList");
+      if (data?.filens === "has") return pdfManager.ensureCatalog("hasFilensAttachments");
+      if (data?.filens === "list") {
+        if (!sink) return pdfManager.ensureCatalog("readFilensAttachmentList", [data.limit]);
+        const controller = new AbortController();
+        sink.onCancel = reason => controller.abort(reason);
+        void pdfManager.ensureCatalog("readFilensAttachmentList", [data.limit], controller.signal).then(list => {
+          sink.enqueue(list);
+          sink.close();
+        }, error => sink.error(error));
+        return;
+      }
       if (data?.filens === "read") {
-        if (!sink) return pdfManager.ensureCatalog("readFilensAttachment", [data.id, data.limit]);
+        if (!sink) return pdfManager.ensureCatalog("readFilensAttachment", [data.id, data.limit, data.key]);
         const controller = new AbortController();
         sink.onCancel = () => controller.abort(new AbortException("PDF attachment read cancelled."));
         const read = async () => {
@@ -720,15 +874,15 @@ function patchAttachments(source: string): string {
           for (;;) {
             signal.throwIfAborted();
             try {
-              return pdfManager.pdfDocument.catalog.readFilensAttachment(data.id, data.limit);
+              return pdfManager.pdfDocument.catalog.readFilensAttachment(data.id, data.limit, data.key);
             } catch (error) {
               if (!(error instanceof MissingDataException) || !manager || manager.aborted) throw error;
               await manager.requestRange(error.begin, error.end, signal, data.cancelRanges);
             }
           }
         };
-        void read().then(bytes => {
-          if (bytes) sink.enqueue(bytes, 0, [bytes.buffer]);
+        void read().then(result => {
+          if (result) sink.enqueue(result, 0, [(result.bytes ?? result).buffer]);
           sink.close();
         }, error => sink.error(error));
         return;

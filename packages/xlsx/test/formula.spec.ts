@@ -8,6 +8,7 @@ import { clonePreviewWorkbook } from '../src/workbook-cache';
 import type { ParsedCell, ParsedSheet } from '../src/types';
 import { createFormulaWorkbook } from './fixtures/formula-workbook.mjs';
 import { createCriteriaFormulaWorkbook } from './fixtures/criteria-formula-workbook.mjs';
+import { createFinanceFormulaWorkbook } from './fixtures/finance-formula-workbook.mjs';
 import { createLookupFormulaWorkbook } from './fixtures/lookup-formula-workbook.mjs';
 import { createDateFormulaWorkbook } from './fixtures/date-formula-workbook.mjs';
 import { createTextFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
@@ -26,6 +27,490 @@ function sheet(values: string[], formula: string) {
   model.rows[0].cells.push(result);
   return { model, result };
 }
+
+describe('annuity and loan formulas', () => {
+  it.each([
+    ['PMT(0,12,1200)', '-100'],
+    ['PMT(0,12,1200,240)', '-120'],
+    ['ROUND(PMT(0.0199/12,36,25000,,1),2)', '-714.77'],
+    ['PMT(1E-16,10,1000)', '-100.00000000000006'],
+    ['PMT(-1,36,25000)', '0'],
+    ['PV(0,48,500,20000)', '-44000'],
+    ['ROUND(PV(0.08/12,48,,20000),2)', '-14538.41'],
+    ['FV(0,10,-100,-5000,TRUE)', '6000'],
+    ['ROUND(FV(0.04,2,750,2500),2)', '-4234'],
+    ['NPER(0,-150,600,900)', '10'],
+    ['ROUND(NPER(0.075/12,-150,5000),2)', '37.5'],
+    ['IPMT(0.05,1,7,15000)', '-750'],
+    ['IPMT(0.05,1,7,15000,0,1)', '0'],
+    ['PPMT(0,1,36,1200)', '-33.333333333333336'],
+    ['ROUND(PPMT(0.05,3,7,15000)+IPMT(0.05,3,7,15000)-PMT(0.05,7,15000),8)', '0'],
+    ['ROUND(IPMT(0.01,1048576,1048576,1200),8)', '-0.11881188'],
+    ['ROUND(PPMT(2,3,33,10000,0)*1E11,6)', '-3.237957'],
+    ['ROUND(CUMIPMT(0.09/12,360,125000,13,24,0),2)', '-11135.23'],
+    ['ROUND(CUMPRINC(0.09/12,360,125000,13,24,0),2)', '-934.11'],
+    ['ROUND(CUMPRINC(0.01,1048576,1200,1,1048576,0),2)', '-1200'],
+    ['ROUND(CUMIPMT(0.01,12,1200,1,1,1),5)', '0'],
+    ['ROUND(CUMPRINC(0.01,12,1200,1,3,1)-SUM(PPMT(0.01,{1,2,3},12,1200,0,1)),8)', '0'],
+    ['TEXTJOIN("|",TRUE,PMT({0,0},12,{1200,2400}))', '-100|-200'],
+    ['IPMT(0.01,13,12,1200)', '#NUM!'],
+    ['PMT(0.01,0,1200)', '#NUM!'],
+    ['NPER(0.05,0,1000,1000)', '#NUM!'],
+    ['CUMPRINC(0,12,1200,1,12,0)', '#NUM!'],
+    ['CUMIPMT(0.05,12,1200,1,12,2)', '#NUM!'],
+    ['CUMIPMT(0.05,12,1200,1,12,)', '#NUM!'],
+    ['CUMIPMT(TRUE,12,1200,1,12,0)', '#VALUE!'],
+    ['CUMPRINC(A1:A2,12,1200,1,12,0)', '#VALUE!'],
+    ['PMT(NA(),12,1200)', '#N/A'],
+    ['PMT("invalid",12,1200)', '#VALUE!'],
+    ['IPMT(0.01,1,12)', '#VALUE!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1', '2'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+});
+
+describe('interest rate for an annuity', () => {
+  it.each([
+    ['ROUND(RATE(60,-1500,,100000)*12,8)', '0.04218167'],
+    ['ROUND(RATE(60,-1500,0,100000,1,0.06),8)', '0.00340348'],
+    ['ROUND(RATE(60,-1500,0,100000,1,),8)', '0.00340348'],
+    ['ROUND(RATE(12,PMT(0.01,12,1000,0,1),1000,0,1),8)', '0.01'],
+    ['ROUND(RATE(1,-388,22000),8)', '-0.98236364'],
+    ['ROUND(RATE(0.5,0,-100,120),8)', '0.44'],
+    ['ROUND(RATE(0.5,-100,1000,-1134.5454545454545,1),8)', '0.44'],
+    ['ROUND(RATE(1.5,-100,1000,-1489.7454545454545,1),8)', '0.44'],
+    ['ROUND(RATE(1048576,-10,1000),8)', '0.01'],
+    ['ROUND(RATE(12,-100,1200),8)', '0'],
+    ['ROUND(RATE(2,230,-100,-362,0,0.05),8)', '0.1'],
+    ['ROUND(RATE(2,230,-100,-362,0,0.25),8)', '0.2'],
+    ['RATE(0,-100,1200)', '#NUM!'],
+    ['RATE(12,100,1200)', '#NUM!'],
+    ['RATE(1,-100,100,-5,1)', '#NUM!'],
+    ['RATE(12,-100,1200,0,0,-1)', '#NUM!'],
+    ['RATE(12,-100,NA())', '#N/A'],
+    ['RATE(12,-100)', '#VALUE!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+});
+
+describe('compound interest and growth', () => {
+  it.each([
+    ['ROUND(EFFECT(0.0525,4),12)', '0.053542667371'],
+    ['ROUND(NOMINAL(0.053543,4),12)', '0.052500319868'],
+    ['ROUND(EFFECT(0.6,11.3),12)', '0.793570056309'],
+    ['ROUND(NOMINAL(EFFECT(0.6,11.3),11.9),12)', '0.6'],
+    ['EFFECT(0.6,1.7)', '0.6'],
+    ['NOMINAL(0.6,1)', '0.6'],
+    ['ROUND(EFFECT(1E-16,1048576)*1E16,12)', '1'],
+    ['ROUND(NOMINAL(1E-16,1048576)*1E16,12)', '1'],
+    ['ROUND(PDURATION(2.5%,2000,2200),12)', '3.859866162623'],
+    ['ROUND(_xlfn.PDURATION(12,2,1),12)', '-0.270238154427'],
+    ['ROUND(_xlfn.RRI(2.5%,2000,2200),12)', '44.259255568176'],
+    ['RRI(1,-1,-3)', '2'],
+    ['RRI(5,0,0)', '0'],
+    ['RRI(2,8,0)', '-1'],
+    ['ROUND(RRI(1048576,1E-300,1E300),12)', '0.001318418109'],
+    ['TEXTJOIN("|",TRUE,ROUND(RRI(2,2,{2,8,0.5}),8))', '0|1|-0.5'],
+    ['EFFECT(0,4)', '#NUM!'],
+    ['NOMINAL(0.06,0.99)', '#NUM!'],
+    ['EFFECT(TRUE,4)', '#VALUE!'],
+    ['NOMINAL(0.1,NA())', '#N/A'],
+    ['EFFECT(0.06,)', '#NUM!'],
+    ['EFFECT(0.06)', '#VALUE!'],
+    ['PDURATION(0,100,200)', '#NUM!'],
+    ['PDURATION(0.1,100,0)', '#NUM!'],
+    ['PDURATION(0.1,-1,-1)', '#NUM!'],
+    ['PDURATION(-0.1,"invalid",100)', '#VALUE!'],
+    ['RRI(0,0,0)', '#NUM!'],
+    ['RRI(2,0,10)', '#NUM!'],
+    ['RRI(2,-8,2)', '#NUM!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it('uses the formula position for a range in a scalar Analysis ToolPak call', () => {
+    const { model, result } = sheet(['0.6'], 'EFFECT(A1:A3,1.7)');
+    expect(resolveCellValue(model, result)).toBe('0.6');
+    const outside = sheet(['0.6'], 'NOMINAL(C1:D1,4)');
+    expect(resolveCellValue(outside.model, outside.result)).toBe('#VALUE!');
+  });
+});
+
+describe('asset depreciation', () => {
+  it.each([
+    ['SLN(30000,7500,10)', '2250'],
+    ['SLN(1200,200,-5)', '-200'],
+    ['SLN(12,2,0)', '#DIV/0!'],
+    ['ROUND(SYD(30000,7500,10,10),2)', '409.09'],
+    ['ROUND(SYD(2.5%,2000,2200,0.1),8)', '-1.81807648'],
+    ['SYD(12,2,1,3)', '#NUM!'],
+    ['TEXTJOIN("|",TRUE,ROUND(DB(10000,1000,2,{1,2.4,3.2},3.6),2))', '1710|5670.36|1343.88'],
+    ['DB(10000,1000,2,3)', '#NUM!'],
+    ['DB(10000,1000,2,1,13)', '#NUM!'],
+    ['DB(25000,0,36,1,6)', '12500'],
+    ['ROUND(DDB(10000,1000,100,3.2,3),8)', '280.55568288'],
+    ['DDB(17000,1800,10,9,200)', '0'],
+    ['ROUND(DDB(100000,20000,10,8),2)', '971.52'],
+    ['DDB(25000,1000,36,1,)', '#NUM!'],
+    ['DDB(25000,1000,36,NA())', '#N/A'],
+    ['VDB(2400,300,10,0,0.875,1.5)', '315'],
+    ['ROUND(VDB(2400,300,120,4.2,18,1.4,TRUE),8)', '341.59973987'],
+    ['ROUND(VDB(100000,20000,10,7.25,7.75),2)', '485.76'],
+    ['ROUND(VDB(100000,20000,10,4,5,1),8)', '7557.14285714'],
+    ['ROUND(VDB(100000,20000,10,4,5,1,TRUE),8)', '6561'],
+    ['TEXTJOIN("|",TRUE,ROUND(VDB(1200,0,5,3.25,3.75,2,{FALSE,TRUE}),2))', '64.8|51.84'],
+    ['ROUND(VDB(12000000,0,1048576,1048575,1048576,1),8)', '11.4440918'],
+    ['VDB(1200,200,5,3,3)', '0'],
+    ['VDB(1200,200,5,0,6)', '#NUM!'],
+    ['VDB(1200,200,5,0,1,2,"invalid")', '#VALUE!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+});
+
+describe('dated depreciation and scheduled interest', () => {
+  it.each([
+    ['ROUND(AMORLINC(100,"1998-02-28","2000-02-29",10,0,7%,3),8)', '14'],
+    ['ROUND(AMORLINC(100,"1998-02-28","2000-02-29",10,11.3,7%,3),8)', '6'],
+    ['ROUND(AMORLINC(100,"1998-02-28","2000-02-29",90,0.3,7%,3),8)', '7'],
+    ['AMORDEGRC(100,"1998-02-28","2000-02-29",10,0,15%,1)', '75'],
+    ['AMORDEGRC(100,"1998-02-28","2000-02-29",0,13,7%,4)', '3'],
+    ['AMORDEGRC(120000000,"2024-01-01","2025-01-01",0,1000000,0.0000005)', '43'],
+    ['AMORDEGRC(100,"1998-02-28","2000-02-29",10,0,22%,1)', '#NUM!'],
+    ['AMORLINC(100,"1998-02-28","2000-02-29",10,0,7%,2)', '#NUM!'],
+    ['AMORLINC(100,"2000-02-29","1998-02-28",10,0,7%,3)', '#NUM!'],
+    ['AMORDEGRC(100,"1998-02-28","2000-02-29",TRUE,0,15%,1)', '#VALUE!'],
+    ['ISPMT(12%,0,12,1000)', '-120'],
+    ['ISPMT(12%,13,12,1000)', '10'],
+    ['ISPMT(12%,1,0,1000)', '#DIV/0!'],
+    ['ISPMT(NA(),1,12,1000)', '#N/A'],
+    ['ROUND(FVSCHEDULE(-300,{0.3,-0.5,0.2,0,-1.2}),8)', '46.8'],
+    ['TEXTJOIN("|",TRUE,FVSCHEDULE({2,4},{1,5}))', '24|48'],
+    ['FVSCHEDULE(100,{0.1,"0.2"})', '#VALUE!'],
+    ['FVSCHEDULE(100,{0.1,#N/A})', '#N/A'],
+    ['ROUND(FVSCHEDULE(100,SEQUENCE(1048576,1,1E-7,0)),2)', '111.06'],
+    ['FVSCHEDULE(0,SEQUENCE(1100,1,1,0))', '0'],
+    ['ROUND(FVSCHEDULE(1E-200,SEQUENCE(1100,1,1,0))/(1E-200*2^1000*2^100),8)', '1']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it.each([false, true])('uses the workbook date system (1904: %s)', date1904 => {
+    const { model, result } = sheet(['1'], 'TEXTJOIN("|",TRUE,AMORDEGRC(100,DATE(2005,1,15),DATE(2009,4,15),12,{0,1,2.1,3.3},20%))');
+    model.date1904 = date1904;
+    expect(resolveCellValue(model, result)).toBe('88|5|0|0');
+  });
+});
+
+describe('fractional dollar quotes', () => {
+  it.each([
+    ['DOLLARDE(1.02,16)', '1.125'],
+    ['DOLLARFR(1.125,16)', '1.02'],
+    ['ROUND(DOLLARDE(-1.125,16.9),12)', '-1.78125'],
+    ['DOLLARFR(-1.5,20)', '-1.1'],
+    ['ROUND(DOLLARDE(2.34,17),12)', '4'],
+    ['ROUND(DOLLARFR(DOLLARDE(1.125,32),32),12)', '1.125'],
+    ['DOLLARDE(1.25,10)', '1.25'],
+    ['DOLLARFR(1.25,1)', '1.25'],
+    ['TEXTJOIN("|",TRUE,ROUND(DOLLARDE(1.02,{16,32}),6))', '1.125|1.0625'],
+    ['DOLLARDE(1.02,0)', '#DIV/0!'],
+    ['DOLLARFR(1.125,0.9)', '#DIV/0!'],
+    ['DOLLARFR(1.125,-0.5)', '#NUM!'],
+    ['DOLLARDE(TRUE,16)', '#VALUE!'],
+    ['DOLLARFR(1.125,NA())', '#N/A'],
+    ['DOLLARDE(1.02,C1:D1)', '#VALUE!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+});
+
+describe('discount securities and treasury bills', () => {
+  it.each([
+    ['ROUND(DISC("2024-01-01","2024-07-01",95,100),8)', '0.1'],
+    ['ROUND(INTRATE("2024-01-01","2024-07-01",95,100,0.9),8)', '0.10526316'],
+    ['PRICEDISC("2024-01-01","2024-07-01",10%,100)', '95'],
+    ['ROUND(YIELDDISC("2024-01-01","2024-07-01",95,100),8)', '0.10526316'],
+    ['RECEIVED("2024-01-01","2024-07-01",950,10%)', '1000'],
+    ['ACCRINTM("2024-01-01","2024-07-01",10%)', '50'],
+    ['ACCRINTM("2024-01-01","2024-07-01",10%,,4)', '50'],
+    ['ROUND(ACCRINTM("1990-03-04","1992-03-04",7%,10000,1),8)', '1400.63868613'],
+    ['ROUND(PRICEDISC("1980-02-15","2000-02-28",1%,100,1),8)', '79.96636684'],
+    ['ROUND(RECEIVED("1980-02-15","2000-02-28",100,1%,1),8)', '125.05257392'],
+    ['TEXTJOIN("|",TRUE,ROUND(DISC("2024-01-01","2024-07-01",95,100,{0,1,2,3,4}),6))', '0.1|0.100549|0.098901|0.100275|0.1'],
+    ['ROUND(TBILLPRICE(12.9,42.8,1),8)', '91.66666667'],
+    ['TBILLYIELD(12,42,1)', '1188'],
+    ['ROUND(TBILLEQ(12,42,1),8)', '1.10606061'],
+    ['ROUND(TBILLEQ("2024-04-01","2025-03-04",30%),8)', '0.38836864'],
+    ['ROUND(TBILLPRICE("2023-03-01","2024-03-01",5%),8)', '94.91666667'],
+    ['ROUND(TBILLPRICE("2024-02-29","2025-02-28",5%),8)', '94.93055556'],
+    ['TBILLPRICE("2023-01-01","2024-01-02",5%)', '#NUM!'],
+    ['TBILLPRICE(12,42,12)', '#NUM!'],
+    ['TBILLYIELD(42,42,100)', '#NUM!'],
+    ['TBILLEQ(12,42,TRUE)', '#VALUE!'],
+    ['DISC(12,42,95,100,5)', '#NUM!'],
+    ['DISC(12,42,TRUE,100)', '#VALUE!'],
+    ['INTRATE(12,42,0,100)', '#NUM!'],
+    ['RECEIVED(12,42,100,12,2)', '#NUM!'],
+    ['ACCRINTM(12,42,10%,0)', '#NUM!'],
+    ['YIELDDISC(12,42,NA(),100)', '#N/A'],
+    ['PRICEDISC(12,42,0.1)', '#VALUE!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it.each([false, true])('reads settlement dates in the saved epoch (1904: %s)', date1904 => {
+    const { model, result } = sheet(['1'], 'PRICEDISC(DATE(2024,1,1),DATE(2024,7,1),10%,100)');
+    model.date1904 = date1904;
+    expect(resolveCellValue(model, result)).toBe('95');
+  });
+});
+
+describe('maturity-interest securities and coupon accrual', () => {
+  it.each([
+    ['ROUND(PRICEMAT("1993-12-31","2000-02-28","1990-03-04",7%,3%,1),8)', '116.61813743'],
+    ['ROUND(YIELDMAT("1993-12-31","2000-02-28","1990-03-04",7%,75,1),10)', '0.1086359174'],
+    ['ROUND(PRICEMAT("2024-07-01","2025-01-01","2024-01-01",8%,10%),8)', '98.85714286'],
+    ['ROUND(YIELDMAT("2024-07-01","2025-01-01","2024-01-01",8%,PRICEMAT("2024-07-01","2025-01-01","2024-01-01",8%,10%)),10)', '0.1'],
+    ['PRICEMAT("2024-01-01","2025-01-01","2024-01-01",0,0)', '100'],
+    ['PRICEMAT("2024-07-01","2025-01-01","2024-01-01",8%,0)', '104'],
+    ['ROUND(YIELDMAT("2005-04-15","2009-07-31","2000-04-15",5.75%,100),10)', '0.0446601942'],
+    ['TEXTJOIN("|",TRUE,ROUND(PRICEMAT("1993-12-31","2000-02-28","1990-03-04",7%,3%,{0,1,2,3,4}),4))',
+      '116.6167|116.6181|116.7605|116.6249|116.6261'],
+    ['PRICEMAT(22,23,24,0.1,0.02)', '#NUM!'],
+    ['PRICEMAT(22,22,20,0.1,0.02)', '#NUM!'],
+    ['YIELDMAT(22,23,20,0.1,0)', '#NUM!'],
+    ['YIELDMAT(22,23,20,-0.1,10)', '#NUM!'],
+    ['YIELDMAT(22,23,20,0.1,10,5)', '#NUM!'],
+    ['PRICEMAT(22,23,"invalid",0.1,0.02)', '#VALUE!'],
+    ['YIELDMAT(22,23,20,NA(),10)', '#N/A'],
+    ['ROUND(ACCRINT("1990-03-04","1993-03-31","1992-03-04",7%,10000,1,0),8)', '1401.94444444'],
+    ['ACCRINT("2023-01-01","2024-07-01","2025-01-01",8%,1000,2)', '160'],
+    ['ACCRINT("2023-01-01","2024-07-01","2025-01-01",8%,,2.9,0,FALSE)', '80'],
+    ['ROUND(ACCRINT("2000-02-14","2005-04-15","2009-07-27",1,1,4,0,FALSE),10)', '4.7027777778'],
+    ['ROUND(ACCRINT("1999-10-13","2005-04-15","2009-07-27",1,1,4,0,0),10)', '4.5388888889'],
+    ['ACCRINT("2005-01-15",3.2,"2009-04-15",1,1,4,0)', '4.25'],
+    ['ACCRINT("2018-08-15","2019-02-15","2019-02-15",2.125%,100,2,1)', '1.0625'],
+    ['ACCRINT("1904-01-01","1904-04-01","9999-01-01",10%,1000,4)', '809500'],
+    ['ACCRINT(20,24,20,10%,1000,4)', '#NUM!'],
+    ['ACCRINT(20,24,21,10%,1000,3)', '#NUM!'],
+    ['ACCRINT(20,24,21,0,1000,4)', '#NUM!'],
+    ['ACCRINT(20,24,21,10%,1000,4,0,"invalid")', '#VALUE!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it.each([false, true])('counts coupons in the saved date system (1904: %s)', date1904 => {
+    const { model, result } = sheet(['1'], 'ACCRINT(DATE(1904,1,1),DATE(1904,4,1),DATE(9999,1,1),10%,1000,4)');
+    model.date1904 = date1904;
+    expect(resolveCellValue(model, result)).toBe('809500');
+  });
+});
+
+describe('odd first and last bond coupons', () => {
+  it.each([
+    ['ROUND(ODDFPRICE("1999-02-28","2010-06-30","1998-02-28","2009-06-30",7%,3%,100,1,2),8)', '127.90312737'],
+    ['ROUND(ODDFPRICE("2005-04-30","2009-02-28","2004-08-29","2008-02-29",7%,3%,100,2,1),8)', '113.35853743'],
+    ['ROUND(ODDFYIELD("2008-11-11","2021-03-01","2008-10-15","2009-03-01",5.75%,84.5,100,2),10)', '0.0772455416'],
+    ['ROUND(ODDFYIELD("2005-04-15","2009-07-30","2000-06-13","2007-07-30",1,1242.9660440236632,100,4),8)', '-0.1882435'],
+    ['ROUND(ODDLPRICE("1999-02-28","2000-02-28","1998-02-28",7%,3%,130,2.9,2.8),8)', '132.80582524'],
+    ['ROUND(ODDLYIELD("1999-02-28","2000-02-28","1998-02-28",7%,100,100,1,1),8)', '0.06542056'],
+    ['ODDLPRICE("2024-01-01","2025-01-01","2023-01-01",0,0,0,1)', '0'],
+    ['ROUND(ODDLPRICE(30,395,0,7%,3%,100,4,1),8)', '103.87012926'],
+    ['ROUND(ODDLPRICE("1904-02-01","9999-01-01","1904-01-01",5%,5%,100,4,0),8)', '99.58436025'],
+    ['ROUND(ODDFPRICE("9998-02-01","9999-01-01","1904-01-01","9998-04-01",5%,5%,100,4),8)', '-233.77729478'],
+    ['ODDFPRICE("2008-11-11","2021-03-02","2008-10-15","2009-03-01",5.75%,5%,100,2)', '#NUM!'],
+    ['ODDFPRICE("2008-10-15","2021-03-01","2008-10-15","2009-03-01",5.75%,5%,100,2)', '#NUM!'],
+    ['ODDLYIELD("1999-02-28","2000-02-28","1998-02-28",7%,0,100,1)', '#NUM!'],
+    ['ODDLPRICE("1999-02-28","2000-02-28","1998-02-28",7%,3%,100,3)', '#NUM!'],
+    ['ODDLPRICE("1999-02-28","2000-02-28","1998-02-28",7%,3%,100,2,5)', '#NUM!'],
+    ['ODDLPRICE("1999-02-28","2000-02-28","1998-02-28",TRUE,3%,100,2)', '#VALUE!'],
+    ['ODDLPRICE("1999-02-28","2000-02-28",NA(),7%,3%,100,2)', '#N/A']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it.each([false, true])('evaluates across the saved date system (1904: %s)', date1904 => {
+    const formula = 'TEXTJOIN("|",TRUE,ROUND(ODDFPRICE(DATE(2005,4,15),DATE(2009,7,30),DATE(2000,6,13),DATE(2007,7,30),1,6.5%,100,4,{0,1,2,3,4}),4))';
+    const { model, result } = sheet(['1'], formula);
+    model.date1904 = date1904;
+    expect(resolveCellValue(model, result)).toBe('367.6117|367.6315|360.6673|367.2681|367.6117');
+  });
+});
+
+describe('bond coupon schedules', () => {
+  it.each([
+    ['COUPDAYBS("2011-01-25","2011-11-15",2,1)', '71'],
+    ['COUPDAYS("2011-01-25","2011-11-15",2,1)', '181'],
+    ['COUPDAYSNC("2011-01-25","2011-11-15",2,1)', '110'],
+    ['COUPDAYS("2011-01-25","2011-11-15",2,3)', '182.5'],
+    ['TEXT(COUPPCD("2024-02-29","2025-08-31",2),"yyyy-mm-dd")', '2024-02-29'],
+    ['TEXT(COUPNCD("2024-02-29","2025-08-31",2),"yyyy-mm-dd")', '2024-08-31'],
+    ['COUPDAYBS("2024-02-29","2025-08-31",2,0)', '0'],
+    ['COUPDAYSNC("2024-02-29","2025-08-31",2,0)', '180'],
+    ['COUPDAYBS("1981-03-31","2000-02-28",2,0)', '31'],
+    ['COUPDAYSNC("1981-03-31","2000-02-28",2,0)', '147'],
+    ['COUPDAYSNC("1993-02-28","2000-02-28",2,0)', '178'],
+    ['COUPNUM("2024-02-29","2025-08-31",2.9,4.9)', '3'],
+    ['TEXTJOIN("|",TRUE,COUPDAYS("2024-02-29","2025-08-31",{1,2,4},2))', '360|180|90'],
+    ['COUPDAYS(3.2,"2050-12-31",1,1)', '365'],
+    ['COUPDAYSNC(3.2,"2050-12-31",1,1)', '363'],
+    ['COUPPCD(3.2,"2050-12-31",1,1)', '0'],
+    ['COUPDAYBS(A2,40782,2,0)', '0'],
+    ['COUPDAYSNC(A2,40782,2,0)', '57'],
+    ['COUPNUM("1900-01-01","9999-12-31",4)', '32400'],
+    ['COUPNUM(2,1,4)', '#NUM!'],
+    ['COUPNUM(1,2,3)', '#NUM!'],
+    ['COUPNUM(1,2,4,5)', '#NUM!'],
+    ['COUPDAYBS(TRUE,2,4,0)', '#VALUE!'],
+    ['COUPNCD(1,2,NA())', '#N/A'],
+    ['COUPDAYSNC(1,2)', '#VALUE!'],
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it.each([false, true])('returns coupon serials in the workbook epoch (1904: %s)', date1904 => {
+    const { model, result } = sheet(['1'], 'COUPPCD("2024-02-29","2025-08-31",2)');
+    model.date1904 = date1904;
+    expect(resolveCellValue(model, result)).toBe(date1904 ? '43889' : '45351');
+  });
+});
+
+describe('regular coupon bond valuation', () => {
+  it.each([
+    ['ROUND(PRICE("1999-02-15","2007-11-15",5.75%,6.5%,100,2),8)', '95.0428744'],
+    ['ROUND(YIELD("1999-02-15","2007-11-15",5.75%,95.04287,100,2),8)', '0.06500001'],
+    ['ROUND(PRICE("2011-04-15","2011-07-31",5.75%,6.5%,100,4,0),8)', '99.78342394'],
+    ['ROUND(PRICE("2024-01-01","2024-07-01",4%,6%,100,1),8)', '98.97087379'],
+    ['ROUND(YIELD("2024-01-01","2024-07-01",4%,98.9708737864078,100,1),8)', '0.06'],
+    ['ROUND(YIELD("1993-02-28","1994-01-31",10%,348.603481406126,67,1,2),10)', '-0.8443778593'],
+    ['ROUND(YIELD("2007-10-31","2008-02-29",10%,339.169953977646,67,1,4),10)', '-2.3517598227'],
+    ['ROUND(YIELD("2024-01-01","2026-01-01",0,110,100,1),8)', '-0.04653741'],
+    ['PRICE("2024-01-01","2026-01-01",5%,0,100,1)', '110'],
+    ['ROUND(YIELD("2024-01-01","2026-01-01",5%,110,100,1),12)', '0'],
+    ['DURATION("2024-01-01","2026-01-01",0,10%,2)', '2'],
+    ['ROUND(MDURATION("2024-01-01","2026-01-01",0,10%,2),8)', '1.9047619'],
+    ['ROUND(DURATION(32000,43232,9%,8%,1),8)', '11.81696123'],
+    ['ROUND(MDURATION(32000,43232,9%,8%,1),8)', '10.94163077'],
+    ['ROUND(DURATION("1904-01-01","9999-01-01",0,100%,4,1),8)', '8095'],
+    ['TEXTJOIN("|",TRUE,ROUND(PRICE("2024-01-01","2026-01-01",0,{0,0.1},100,1),2))', '100|82.64'],
+    ['PRICE("2024-01-01","2026-01-01",1%,-1%,100,1)', '#NUM!'],
+    ['PRICE("2024-01-01","2026-01-01",1%,5%,0,1)', '#NUM!'],
+    ['YIELD("2024-01-01","2026-01-01",1%,0,100,1)', '#NUM!'],
+    ['MDURATION(5,4,5%,5%,2)', '#NUM!'],
+    ['DURATION(4,5,5%,5%,3)', '#NUM!'],
+    ['DURATION(4,5,5%,NA(),2)', '#N/A'],
+    ['DURATION(4,5,5%,TRUE,2)', '#VALUE!'],
+    ['PRICE(4,5,5%,5%,100)', '#VALUE!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+});
+
+describe('periodic cash flows', () => {
+  it.each([
+    ['ROUND(NPV(0.0875,10,20,30),8)', '49.43212104'],
+    ['ROUND(NPV(0.1,A:A),8)', '45.45454545'],
+    ['ROUND(NPV(0.1,{"cash flow",TRUE,-100,0,121}),8)', '0'],
+    ['NPV(-1,{10,20})', '#DIV/0!'],
+    ['NPV(-2,{10,20})', '10'],
+    ['NPV(0,{1,#N/A,2})', '#N/A'],
+    ['NPV(0,SEQUENCE(1048576,16384,1,0))', String(1_048_576 * 16_384)],
+    ['ROUND(IRR({-100,230,-132},0.05),8)', '0.1'],
+    ['ROUND(IRR({-100,230,-132},0.25),8)', '0.2'],
+    ['ROUND(IRR({-100,121}),8)', '0.21'],
+    ['ROUND(IRR(VSTACK(-1048575,SEQUENCE(1048575,1,1,0))),8)', '0'],
+    ['IRR({-100,-20})', '#NUM!'],
+    ['IRR({-100,200,#REF!})', '#VALUE!'],
+    ['IRR({-100,121},NA())', '#N/A'],
+    ['ROUND(MIRR({-10000,3400,6500,1000},0.065,0.1),8)', '0.07039494'],
+    ['ROUND(MIRR({-100,"note",0,TRUE,121},0.1,0.1),8)', '0.1'],
+    ['MIRR({100,200},0.1,0.1)', '#DIV/0!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['50'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it('compacts whole-column cash flows without reading empty worksheet positions', async () => {
+    const { sheets: [overview] } = await loadXlsxWorkbook(await createFinanceFormulaWorkbook());
+    const get = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    try {
+      const { cells } = overview.rows.find(row => row.index === 9)!;
+      const actual = cells.map(cell => Number(resolveCellValue(overview, cell)));
+      expect(actual[0]).toBeCloseTo(100 / 11, 12);
+      expect(actual[1]).toBeCloseTo(0.21, 12);
+      expect(actual[2]).toBeCloseTo(0.21, 12);
+      expect(get.mock.calls.length).toBeLessThan(30);
+    } finally { get.mockRestore(); }
+  });
+});
+
+describe('dated cash flows', () => {
+  it.each([
+    ['ROUND(XNPV(0.09,{-10000;2750;4250;3250;2750},{39448;39508;39751;39859;39904}),8)', '2086.64760203'],
+    ['ROUND(XIRR({-10000;2750;4250;3250;2750},{39448;39508;39751;39859;39904}),8)', '0.37336253'],
+    ['ROUND(XNPV(0.1,{-100,60,61},{1.9,366.1,366.9}),8)', '10'],
+    ['ROUND(XNPV(0.1,{-100,110,121},{1,731,366}),8)', '100.90909091'],
+    ['ROUND(XNPV(0.1,VSTACK(-1000000,SEQUENCE(1048575,1,1,0)),VSTACK(1,SEQUENCE(1048575,1,366,0))),2)', '-46750'],
+    ['ROUND(XIRR({-100,90},{1,366},-0.2),8)', '-0.1'],
+    ['XIRR({-100,90},{1,366})', '#NUM!'],
+    ['XIRR({-100,121},{1,366},-0.1)', '#NUM!'],
+    ['XIRR({-100,121},{2,1})', '#NUM!'],
+    ['XIRR({-100,121},{2,10000000})', '#VALUE!'],
+    ['XIRR({-100,121},{1,"later"})', '#VALUE!'],
+    ['XIRR({-100,#N/A},{1,#REF!})', '#REF!'],
+    ['XIRR({-100,121},{1,366},TRUE)', '#VALUE!'],
+    ['XNPV(0.1,{-100,121},{1;366;700})', '#NUM!'],
+    ['XNPV(0.1,{100,121},{1,366})', '#NUM!'],
+    ['XNPV(0,{-100,121},{1,366})', '#NUM!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it.each([false, true])('uses calculated dates in the workbook date system (1904: %s)', date1904 => {
+    const formula = 'ROUND(XIRR({-100,121},HSTACK(DATE(2021,1,1),DATE(2022,1,1))),8)';
+    const { model, result } = sheet(['1'], formula);
+    model.date1904 = date1904;
+    expect(resolveCellValue(model, result)).toBe('0.21');
+  });
+
+  it('pairs offscreen cash flows with their dates without reading blank rows', async () => {
+    const { sheets: [overview] } = await loadXlsxWorkbook(await createFinanceFormulaWorkbook());
+    const get = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    try {
+      const { cells } = overview.rows.find(row => row.index === 11)!;
+      const actual = cells.map(cell => Number(resolveCellValue(overview, cell)));
+      expect(actual[0]).toBeCloseTo(10, 12);
+      expect(actual[1]).toBeCloseTo(0.21, 12);
+      expect(actual[2]).toBe(0);
+      expect(displaySpillCell(overview, 12, 3)?.value).toBe('0.21');
+      expect(get.mock.calls.length).toBeLessThan(40);
+    } finally { get.mockRestore(); }
+  });
+});
+
+describe('INDEX array selectors', () => {
+  it.each([
+    ['TEXTJOIN("|",TRUE,IFERROR(INDEX(A1:A3,{3;5;1}),"invalid"))', '30|invalid|10'],
+    ['TEXTJOIN("|",TRUE,INDEX({10,20,30},{3,1}))', '30|10'],
+    ['TEXTJOIN("|",TRUE,INDEX({10,20;30,40},{1;2},{2,1}))', '20|10|40|30']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['10', '20', '30'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+});
 
 describe('IFS and SWITCH', () => {
   it.each([
@@ -120,6 +605,70 @@ describe('rounding to a multiple', () => {
   });
 });
 
+describe('nearest multiples and truncation', () => {
+  it.each([
+    ['MROUND(10,3)', '9'], ['MROUND(-10,-3)', '-9'], ['MROUND(1.3,0.2)', '1.4'],
+    ['MROUND(6.05,0.1)', '6'], ['MROUND(7.05,0.1)', '7.1'], ['MROUND(-4.5,-3)', '-6'],
+    ['MROUND(5,-2)', '#NUM!'], ['MROUND(-2,5)', '#NUM!'], ['MROUND(12,0)', '0'],
+    ['MROUND(0,-2)', '0'], ['MROUND(12,D1)', '0'], ['MROUND(1e300,1e-300)', '1e+300'],
+    ['MROUND(1.7e308,1e308)', '#NUM!'], ['MROUND(1)', '#VALUE!'], ['MROUND(1,)', '#VALUE!'],
+    ['MROUND("bad",2)', '#VALUE!'], ['MROUND(TRUE,0)', '#VALUE!'], ['MROUND(1,TRUE)', '#VALUE!'], ['MROUND(1,NA())', '#N/A'],
+    ['EVEN(2.3)', '4'], ['EVEN(-2.3)', '-4'], ['EVEN(2)', '2'], ['EVEN(0)', '0'], ['EVEN(-0.5)', '-2'],
+    ['ODD(2.3)', '3'], ['ODD(-2.3)', '-3'], ['ODD(-3)', '-3'], ['ODD(0)', '1'], ['ODD(D1)', '1'],
+    ['EVEN(NA())', '#N/A'], ['ODD()', '#VALUE!'], ['EVEN(2,3)', '#VALUE!'],
+    ['TRUNC(1.234,2)', '1.23'], ['TRUNC(-45.67)', '-45'], ['TRUNC(987.65,-2)', '900'],
+    ['TRUNC(-3.14159,1)', '-3.1'], ['TRUNC(31415.92654,3.3)', '31415.926'],
+    ['TRUNC(31415.92654,)', '31415'], ['TRUNC(0.29,2)', '0.29'], ['TRUNC(1.23,-309)', '0'],
+    ['TRUNC(1.23,309)', '1.23'], ['TRUNC(1,"bad")', '#VALUE!'], ['TRUNC(,1)', '#VALUE!'],
+    ['TRUNC(-0.49999999999999956,1)', '-0.5'], ['TRUNC(-0.39999999999999947,1)', '-0.3'],
+    ['TEXTJOIN("|",FALSE,IFERROR(MROUND({6.05,7.05,-1},0.1),"bad"))', '6|7.1|bad'],
+    ['TEXTJOIN("|",FALSE,TRUNC({123.45;-123.45},{2,-1}))', '123.45|120|-123.45|-120'],
+    ['INDEX(ODD(SEQUENCE(1048576)),1048576)', '1048577'],
+    ['INDEX(EVEN(SEQUENCE(1048576)-0.5),1048576)', '1048576']
+  ])('calculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : expected.includes('|') ? 'text' : undefined);
+  });
+
+  it('returns the legacy MROUND error throughout a fixed result area', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    for (const column of [1, 2]) expect(displaySpillCell(summary, 4, column)).toMatchObject({ value: '#VALUE!', valueType: 'error' });
+  });
+});
+
+describe('powers, logarithms and roots', () => {
+  it.each([
+    ['EXP(0)', '1'], ['EXP(1)', '2.718281828459045'], ['EXP(-1000)', '0'], ['EXP(1000)', '#NUM!'],
+    ['LN(EXP(5))', '5'], ['LN(1)', '0'], ['LN(0)', '#NUM!'], ['LN(-2)', '#NUM!'],
+    ['LOG(100)', '2'], ['LOG(100,)', '2'], ['LOG(8,2)', '3'], ['LOG(0.125,0.5)', '3'],
+    ['LOG(2,0)', '#NUM!'], ['LOG(2,-1)', '#NUM!'], ['LOG(2,1)', '#DIV/0!'], ['LOG(2,D1)', '#NUM!'],
+    ['LOG(0,1)', '#NUM!'], ['LOG10(1000)', '3'], ['LOG10(TRUE)', '0'], ['LOG10(0)', '#NUM!'],
+    ['PI()', '3.141592653589793'], ['PI(1)', '#VALUE!'],
+    ['POWER(5,2)', '25'], ['POWER(-8,3)', '-512'], ['POWER(-3,-2)', '0.1111111111111111'],
+    ['POWER(-8,1/3)', '#NUM!'], ['POWER(0,0)', '#NUM!'], ['POWER(0,-2)', '#DIV/0!'],
+    ['POWER(10,400)', '#NUM!'], ['POWER("3",2)', '9'], ['POWER(2,NA())', '#N/A'],
+    ['0^0', '#NUM!'], ['0^-2', '#DIV/0!'], ['(-8)^3', '-512'], ['(-8)^0.5', '#NUM!'],
+    ['2^(3^2)', '512'], ['(-2)^2^3', '64'],
+    ['SIGN(-0.5)', '-1'], ['SIGN(0)', '0'], ['SIGN(0.5)', '1'], ['SIGN(D1)', '0'], ['SIGN(1e400)', '#NUM!'],
+    ['SQRT(81)', '9'], ['SQRT(-1)', '#NUM!'], ['SQRT(TRUE)', '1'], ['SQRTPI(1)', '1.7724538509055159'],
+    ['SQRTPI(-1)', '#NUM!'], ['SQRTPI(TRUE)', '#VALUE!'], ['SQRTPI(D1)', '0'],
+    ['EXP()', '#VALUE!'], ['POWER(2)', '#VALUE!'], ['SQRT("bad")', '#VALUE!'],
+    ['TEXTJOIN("|",FALSE,ROUND(LOG({8;9},{2,3}),6))', '3|1.892789|3.169925|2'],
+    ['TEXTJOIN("|",FALSE,IFERROR(POWER({0,-2,4},{0,3,0.5}),"err"))', 'err|-8|2'],
+    ['INDEX(POWER(SEQUENCE(1048576),2),1048576)', '1099511627776']
+  ])('calculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : expected.includes('|') ? 'text' : undefined);
+  });
+
+  it('returns the legacy SQRTPI error throughout a fixed result area', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    for (const column of [4, 5]) expect(displaySpillCell(summary, 4, column)).toMatchObject({ value: '#VALUE!', valueType: 'error' });
+  });
+});
+
 describe('reference and value information', () => {
   it.each([
     ['ISREF(A1)', 'TRUE'], ['ISREF(D1)', 'TRUE'], ['ISREF(A:A)', 'TRUE'],
@@ -146,6 +695,37 @@ describe('reference and value information', () => {
     expect(resolveCellValue(model, result)).toBe(expected);
     expect(result.valueType).toBe(expected === 'TRUE' || expected === 'FALSE' ? 'boolean' :
       expected.startsWith('#') ? 'error' : expected.includes('|') ? 'text' : undefined);
+  });
+});
+
+describe('scalar calculation and saved error types', () => {
+  it.each([
+    ['COUNT(NA(),1,#REF!,TRUE,"7")', '3'],
+    ['COUNT((A1,A2%))', '0'],
+    ['COUNT((A1,A2%),C:C,A2)', '1'],
+    ['COUNT(,1,1/0,"unavailable")', '1'],
+    ['COUNT({1,#N/A,TRUE,"9"},A1:A3)', '4'],
+    ['_xlfn.UNIQUE(A1:A3)', '2'],
+    ['_xlfn.UNIQUE(A1:A3,,TRUE)', '5']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['2', '5', '2'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBeUndefined();
+  });
+
+  it.each([
+    ['UNREGISTERED_ADDIN(A1)', '#NAME?', 'error'],
+    ['PRICEMAT(A1,A2,A3,0.05,0.06,2)', '#NUM!', 'error'],
+    ['ODDLPRICE(A1,A2,A3,0.05,0.06,100,2)', '#NUM!', 'error'],
+    ['ISPMT(A1,A2,A3,100)', '#DIV/0!', 'error'],
+    ['PROB(A1:A2,B1:B2,1)', '=PROB(A1:A2,B1:B2,1)', undefined],
+    ['_xlfn.UNIMPLEMENTED(1)', '=_xlfn.UNIMPLEMENTED(1)', undefined],
+    ['_xll.UNREGISTERED_ADDIN(A1)', '=_xll.UNREGISTERED_ADDIN(A1)', undefined]
+  ] as const)('uses the saved error cell type when resolving %s', (formula, expected, type) => {
+    const { model, result } = sheet(['1'], formula);
+    result.valueType = 'error';
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
   });
 });
 
@@ -238,6 +818,36 @@ describe('remainder and parity formulas', () => {
     expect(resolveCellValue(model, result)).toBe(expected);
     if (expected === 'TRUE' || expected === 'FALSE') expect(result.valueType).toBe('boolean');
     else if (expected.startsWith('#')) expect(result.valueType).toBe('error');
+  });
+});
+
+describe('matrix products and absolute values', () => {
+  it.each([
+    ['TEXTJOIN("|",FALSE,MMULT({1,2;3,4},{5,6;7,8}))', '19|22|43|50'],
+    ['MMULT({1,2;3,4},{5,6;7,8})', '19'],
+    ['TEXTJOIN("|",FALSE,MMULT(A1:A3,{4,5}))', '8|10|12|15|20|25'],
+    ['MMULT({1,2,3},A1:A3)', '23'],
+    ['MMULT(2,3)', '6'],
+    ['MMULT({1,2},{1,2})', '#VALUE!'],
+    ['MMULT({1,1},C2:C3)', '#VALUE!'],
+    ['INDEX(MMULT(A1:A3,{1,"2"}),1,1)', '#VALUE!'],
+    ['MMULT({TRUE},1)', '#VALUE!'],
+    ['MMULT({#N/A},1)', '#N/A'],
+    ['MMULT(1e200,1e200)', '#NUM!'],
+    ['MMULT(1,)', '#VALUE!'],
+    ['SUM(MMULT(SEQUENCE(1048576,1,2,0),SEQUENCE(1,16384,-3,0)))', String(-6 * 1_048_576 * 16_384)],
+    ['INDEX(MMULT(SEQUENCE(1024,64),SEQUENCE(64,1024,1,0)),1024,1024)', String(64 * (65_473 + 65_536) / 2)],
+    ['SUM(TAKE(MMULT(SEQUENCE(1024,64),SEQUENCE(64,1024,1,0)),-1,-2))', String(64 * (65_473 + 65_536))],
+    ['SUM(MMULT(SEQUENCE(1024,64),SEQUENCE(64,1024,1,0)))', '=SUM(MMULT(SEQUENCE(1024,64),SEQUENCE(64,1024,1,0)))'],
+    ['ABS(-2)', '2'], ['ABS(A1:A3)', '2'], ['ABS(A2:A3)', '#VALUE!'], ['ABS("-3.5")', '3.5'],
+    ['ABS(NA())', '#N/A'], ['ABS()', '#VALUE!'],
+    ['SUM(ABS({-2,-3,1}))', '6'],
+    ['TEXTJOIN("|",FALSE,IFNA(ABS({-2,#N/A,3}),"error"))', '2|error|3'],
+    ['SUM(ABS(SEQUENCE(1048576,16384,-5,0)))', String(5 * 1_048_576 * 16_384)]
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['2', '3', '5'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : expected.includes('|') ? 'text' : undefined);
   });
 });
 
@@ -1046,6 +1656,33 @@ describe('workbook text formulas', () => {
     ['fr-FR', 'TEXT(0.285,"0,0 %")', '28,5 %'],
     ['fr-FR', 'TEXT(12200000,"0,00E+00")', '1,22E+07'],
     ['fr-FR', 'TEXT(-0.25,"0,00;[Rouge](0,00)")', '(0,25)'],
+    ['es-ES', 'TEXT(DATE(2024,2,29),"DDDD, DD/MM/AA")', 'jueves, 29/02/24'],
+    ['es-ES', 'TEXT(-1234.567,"#.##0,00 €;[Rojo](#.##0,00 €)")', '(1.234,57 €)'],
+    ['es-MX', 'TEXT(DATE(2024,2,29),"DD/MM/AAAA")&" "&TEXT(1234.56,"#,##0.00")', '29/02/2024 1,234.56'],
+    ['it-IT', 'TEXT(DATE(2024,2,29),"GGGG, GG/MM/AAAA")', 'giovedì, 29/02/2024'],
+    ['it-IT', 'TEXT(DATE(2024,2,29),"[$-409]GGGG")', 'Thursday'],
+    ['it-IT', 'TEXT(DATE(2024,2,29),"[$-ja-JP,3]ggge年")', '令和6年'],
+    ['it-IT', 'TEXT(TIME(17,5,0),"H.MM")', '17.05'],
+    ['it-IT', 'TEXT(1234.5,"Generale")', '1234,5'],
+    ['it-IT', 'TEXT(-1234.567,"€ #.##0,00_);[Rosso]($ #.##0,00)")', '($ 1.234,57)'],
+    ['pt-BR', 'TEXT(DATE(2024,2,29),"DDDD, DD/MM/AAAA")', 'quinta-feira, 29/02/2024'],
+    ['pt-BR', 'TEXT(-1234.567,"R$ #.##0,00;[Vermelho](R$ #.##0,00)")', '(R$ 1.234,57)'],
+    ['pt-BR', 'TEXT(1234.5,"Geral")', '1234,5'],
+    ['pt-BR', 'TEXT(1.25,"""R$ A.AA, ""0,00\\.")', 'R$ A.AA, 1,25.'],
+    ['pt-PT', 'TEXT(1234.567,"# ##0,00\\ [$€-x-euro1]")', '1\u00a0234,57 €'],
+    ['nl-NL', 'TEXT(1234.567,"€ #.##0,00")', '€ 1.234,57'],
+    ['nl-NL', 'TEXT(DATE(2024,2,29),"dddd dd-mm-jj")', 'donderdag 29-02-24'],
+    ['nl-NL', 'TEXT(TIME(13,29,0),"U:MM AM/PM")', '1:29 PM'],
+    ['nl-BE', 'TEXT(1.25,"[UU]:MM")', '30:00'],
+    ['nl-BE', 'TEXT(1234.5,"Standaard")', '1234,5'],
+    ['sv-SE', 'TEXT(1234.567,"$#\u00a0##0,00")', '$1\u00a0234,57'],
+    ['sv-SE', 'TEXT(DATE(2024,2,29),"ÅÅÅÅ-MM-DD")', '2024-02-29'],
+    ['sv-SE', 'TEXT(TIME(13,29,0),"T:MM FM/EM")', '1:29 EM'],
+    ['sv-SE', 'TEXT(TIME(1,29,0),"tt:mm fm/em")', '01:29 FM'],
+    ['sv-FI', 'TEXT(1.25,"[t]:mm")', '30:00'],
+    ['sv-FI', 'TEXT(TIME(13,29,0),"TT:MM ""FM/EM""")', '13:29 FM/EM'],
+    ['sv-SE', 'TEXT(DATE(2024,2,29),"[$-409]DDDD ÅÅÅÅ-MM-DD")', 'Thursday 2024-02-29'],
+    ['sv-SE', 'TEXT(1234.5,"Allmänt")', '1234,5'],
     ['en-US', 'TEXT(1234.567,"#,##0.00 €")', '1,234.57 €']
   ])('recalculates %s TEXT format arguments in %s', (language, formula, expected) => {
     vi.stubGlobal('navigator', { language });
@@ -1255,6 +1892,29 @@ describe('workbook date and time formulas', () => {
     expect(result.valueType).toBe(typeof expected === 'number' ? undefined : 'error');
   });
 
+  it.each([
+    ['DATEDIF(8,1987,"yd")', '153'],
+    ['DATEDIF(59.75,61.1,"D")', '2'],
+    ['DATEDIF(61.75,61.1,"D")', '0'],
+    ['DATEDIF("2020-02-29","2021-02-28","Y")', '0'],
+    ['DATEDIF("2025-01-31","2025-02-28","M")', '0'],
+    ['DATEDIF("2024-12-31","2025-01-02","MD")', '2'],
+    ['DATEDIF("2025-01-31","2025-03-01","MD")', '-2'],
+    ['DATEDIF("2015-01-03","2016-07-28","YD")', '206'],
+    ['DATEDIF("2016-01-21","2023-03-27","YD")', '66'],
+    ['DATEDIF("1988-06-22","2012-05-11","YD")', '323'],
+    ['DATEDIF("2016-02-29","2023-03-01","YD")', '1'],
+    ['DATEDIF("2025-02-28","2025-01-31","M")', '#NUM!'],
+    ['DATEDIF(0,0,"years")', '#NUM!'],
+    ['DATEDIF(-1,2,"D")', '#NUM!'],
+    ['DATEDIF("invalid",2,"D")', '#VALUE!'],
+    ['DATEDIF(0,2,NA())', '#N/A']
+  ])('calculates elapsed calendar units with %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : undefined);
+  });
+
   it.each([false, true])('uses the loaded workbook epoch and keeps distant dependencies lazy (1904=%s)', async date1904 => {
     const workbook = await loadXlsxWorkbook(await createDateFormulaWorkbook(date1904));
     const [calendar, inputs] = clonePreviewWorkbook(workbook).sheets;
@@ -1281,6 +1941,11 @@ describe('workbook date and time formulas', () => {
     expect(Number(resolveCellValue(calendar, spans[1]))).toBeCloseTo(211 / 366, 12);
     expect(resolveCellValue(calendar, spans[2])).toBe('#NUM!');
     expect(resolveCellValue(calendar, spans[3])).toBe('17');
+    expect([1, 2, 3, 4, 5, 6].map(column => displaySpillCell(calendar, 11, column)?.value))
+      .toEqual(['4', '48', '1462', '0', '1', '1']);
+    expect([1, 2, 3].map(column => displaySpillCell(calendar, 12, column)?.value)).toEqual(['0', '-1', '-2']);
+    const distantDifference = calendar.rows.find(row => row.index === 1048575)!.cells[0];
+    expect(resolveCellValue(calendar, distantDifference)).toBe('366');
     expect(workbook.sheets[0].rows[0].cells[0].needsCalculation).toBe(true);
     expect(inputs.rows.at(-1)?.cells[0].value).toBe('2024-02-29T22:10:45');
     expect(distantWorkday.needsCalculation).toBe(true);
@@ -1568,9 +2233,9 @@ describe('conditional workbook aggregates', () => {
 
 describe('formula range evaluation', () => {
   it.each([
-    ['2^3^2', '512'], ['-2^2', '4'], ['2^-2', '0.25'],
+    ['2^3^2', '64'], ['-2^2', '4'], ['2^-2', '0.25'],
     ['1-2-3', '-4'], ['8/4/2', '1'], ['1+2*3^2', '19']
-  ])('preserves existing arithmetic precedence and associativity: %s', (formula, expected) => {
+  ])('follows Excel arithmetic precedence and associativity: %s', (formula, expected) => {
     const { model, result } = sheet(['1'], formula);
     expect(resolveCellValue(model, result)).toBe(expected);
   });
@@ -1680,7 +2345,7 @@ describe('formula range evaluation', () => {
 
 describe('typed workbook formulas', () => {
   it.each([
-    ['-2^2+12.5%*8', '5', undefined], ['2^3^2', '512', undefined],
+    ['-2^2+12.5%*8', '5', undefined], ['2^3^2', '64', undefined],
     ['"a ""quote""" & TRUE & 3', 'a "quote"TRUE3', 'text'],
     ['_xlfn.CONCAT("項目 ",2,LEN("測試"))', '項目 22', 'text'],
     ['IF(3<>4,TRUE,1/0)', 'TRUE', 'boolean'],
@@ -1705,8 +2370,9 @@ describe('typed workbook formulas', () => {
     expect(row(0)).toEqual(['10', '15', '7.5', 'total: 15', 'safe', '2.68', '1', '1', '6']);
     expect(input.rows[0].cells[0].value).toBe('10');
     expect(row(1)).toEqual(['=Input!B1', 'missing', '#N/A', '4:TRUE', '5', "='[remote.xlsx]Sheet1'!A1", '3.4', '-3.2', '#DIV/0!']);
-    const last = summary.rows[2].cells[0];
-    expect(resolveCellValue(summary, last)).toBe('225.25');
+    expect(row(2)).toEqual(['9', '6', '7.1', '-4', '-5', '-3.33', '#NUM!', '-3']);
+    expect(row(4)).toEqual(['5', '3', '5', '10', '4', '-1', '5.605', '3.1416', 'domain']);
+    expect(row(5)).toEqual(['1099511627776', '6.5', '1048577', '225.25']);
     expect(summary.rows[0].cells[3].valueType).toBe('text');
     expect(summary.rows[1].cells[2].valueType).toBe('error');
   });

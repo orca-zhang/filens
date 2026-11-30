@@ -10,12 +10,16 @@ import { prefixXmlElements } from './fixtures/worksheet-batches.mjs';
 afterEach(() => vi.restoreAllMocks());
 
 describe('large XLSX shared string tables', () => {
-  it.each(['complete', 'fallback', 'abort', 'inline-first', 'oversized', 'abort-oversized'])('previews ready rows while a shared string block is held (%s)', async mode => {
-    const inlineFirst = mode === 'inline-first';
-    const bytes = await createDeferredSharedStringsWorkbook({ malformedTail: mode === 'fallback', inlineFirst, oversized: mode.endsWith('oversized') });
+  it.each(['complete', 'fallback', 'abort', 'inline-first', 'oversized', 'abort-oversized', 'direct-complete', 'direct-fallback', 'direct-abort', 'direct-inline-first', 'layout-formulas', 'layout-fallback'])('previews ready rows while a shared string block is held (%s)', async mode => {
+    const inlineFirst = mode.endsWith('inline-first'), direct = mode.startsWith('direct-'), fallback = mode.endsWith('fallback');
+    const layoutAndFormulas = mode.startsWith('layout-');
+    const bytes = await createDeferredSharedStringsWorkbook({ malformedTail: fallback, inlineFirst,
+      plainInline: direct, oversized: mode.endsWith('oversized'), layoutAndFormulas });
     const zipEntries = await openZipArchive(bytes);
     const entry = zipEntries.get('xl/catalog-strings.xml')!;
     const read = vi.spyOn(entry, 'bytes'), original = entry.chunks!.bind(entry);
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const parsedCatalogRows = () => parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('<c r="XFD1048576"'));
     let release!: () => void, waiting!: () => void, closed = false;
     const pause = new Promise<void>(resolve => { release = resolve; });
     const held = new Promise<void>(resolve => { waiting = resolve; });
@@ -34,12 +38,22 @@ describe('large XLSX shared string tables', () => {
       await held;
       expect(onRows).toHaveBeenCalledTimes(1);
       const snapshot = onRows.mock.calls[0][0];
-      const ready = ['First & 中', 'Shared rich text', 'Inline rich text'];
+      const ready = ['First & 中', 'Shared rich text', direct ? 'Inline plain text' : 'Inline rich text'];
       expect(snapshot.rows.map(row => row.cells[0].value)).toEqual(inlineFirst ? ready.slice(0, 1) : ready);
+      expect(snapshot).toMatchObject({ rowCount: layoutAndFormulas ? 10 : inlineFirst ? 1 : 3, columnCount: layoutAndFormulas ? 4 : 3 });
       expect(snapshot.rows[0].cells[1]).toMatchObject({ value: '17', needsCalculation: false });
       expect(snapshot.rows[0].cells[2]).toMatchObject({ value: '', needsCalculation: true });
+      if (!inlineFirst) expect(snapshot.rows[1].cells[0].richText?.runs[0]).toMatchObject({ color: '#336699' });
+      if (layoutAndFormulas) {
+        expect(snapshot.hiddenRows).toEqual([{ first: 2, last: 2 }]);
+        expect([...snapshot.rowHeightSource!.rows]).toEqual([[1, { height: 32, fixed: true }]]);
+        expect(snapshot.rows[1].cells[1]).toMatchObject({ sharedFormulaId: 0, value: '18', needsCalculation: false });
+        expect(snapshot.rows[2].cells[1]).toMatchObject({ sharedFormulaId: 0, needsCalculation: true });
+        expect(snapshot.rows[2].cells[2]).toMatchObject({ arrayFormula: true, value: '1' });
+      }
+      expect(parsedCatalogRows()).toBe(false);
       expect(onSheet).not.toHaveBeenCalled();
-      if (mode.startsWith('abort')) {
+      if (mode.includes('abort')) {
         controller.abort();
         release();
         await expect(loaded).rejects.toMatchObject({ name: 'AbortError' });
@@ -51,14 +65,26 @@ describe('large XLSX shared string tables', () => {
       release();
       const workbook = await loaded;
       if (inlineFirst) expect(onRows.mock.calls[1][0].rows.map(row => row.cells[0].value)).toEqual(ready);
-      expect(read).toHaveBeenCalledTimes(mode === 'fallback' ? 1 : 0);
+      expect(read).toHaveBeenCalledTimes(fallback ? 1 : 0);
       expect(closed).toBe(true);
+      const expectedFonts = [...(fallback ? [] : ['Courier New']), ...(direct ? [] : ['Georgia'])];
+      expect(workbook.fonts?.map(font => font.fontFamily)).toEqual(expectedFonts);
+      const catalog = workbook.sheets[0], tail = fallback ? '' : deferredSharedString;
+      expect(parsedCatalogRows()).toBe(fallback);
+      expect(snapshot.rows.map(row => row.cells[0].value)).toEqual(inlineFirst ? ready.slice(0, 1) : ready);
+      for (const [index, row] of snapshot.rows.entries()) {
+        expect(catalog.rows[index] === row).toBe(!fallback);
+      }
       expect(workbook).toEqual(await readXlsxWorkbook(bytes, undefined, {}));
-      expect(workbook.fonts?.map(font => font.fontFamily)).toEqual(mode === 'fallback' ? ['Georgia'] : ['Courier New', 'Georgia']);
-      const catalog = workbook.sheets[0], tail = mode === 'fallback' ? '' : deferredSharedString;
+      if (layoutAndFormulas) {
+        expect(catalog.rowHeightSource?.rows.get(4)).toEqual({ height: 48, fixed: true });
+        expect(resolveCellValue(catalog, catalog.rows[2].cells[1])).toBe('3');
+      }
       expect(catalog.rows.at(-1)?.cells[0].value).toBe(tail);
       expect(resolveCellValue(catalog, catalog.rows[0].cells[2])).toBe(String(tail.length));
       expect(catalog.rows[3].cells[0].value).toBe(tail);
+      const summary = workbook.sheets[1];
+      expect(resolveCellValue(summary, summary.rows[0].cells[1])).toBe(String(tail.length));
     } finally {
       release();
       await loaded.catch(() => {});
@@ -206,7 +232,7 @@ describe('large XLSX shared string tables', () => {
 
   it.each([
     { buffered: false, strict: false }, { buffered: true, strict: true }
-  ])('opens a workbook with explicit namespace prefixes (%o)', async ({ buffered, strict }) => {
+  ])('reads plain shared strings directly with explicit namespace prefixes (%o)', async ({ buffered, strict }) => {
     const canonical = await loadXlsxWorkbook(await createSharedStringsWorkbook(12_000, { styled: true }));
     const bytes = await createSharedStringsWorkbook(12_000, { styled: true, prefixed: true, strict });
     const zipEntries = await openZipArchive(bytes);
@@ -230,14 +256,37 @@ describe('large XLSX shared string tables', () => {
     expect(workbook).toEqual(canonical);
     const batches = parse.mock.calls.map(([xml]) => xml)
       .filter((xml): xml is string => typeof xml === 'string' && xml.includes('<main:si'));
-    expect(batches.length).toBeGreaterThan(1);
-    expect(batches.every(xml => xml.length < 513 * 1024)).toBe(true);
+    expect(batches).toHaveLength(2);
+    expect(batches[0]).toContain('<main:si/>');
+    expect(batches[1]).toContain('<main:rFont val="Courier New"/>');
+    expect(batches.every(xml => xml.length < 1024 && !xml.includes('Catalog entry'))).toBe(true);
     const [catalog, summary] = workbook.sheets;
     expect(summary.date1904).toBe(true);
     expect(catalog.rows.at(-1)?.cells[0].richText).toBe(summary.rows[0].cells[0].richText);
     const result = summary.rows[0].cells[1];
     expect(result.font?.fontFamily).toBe('Georgia');
     expect(resolveCellValue(summary, result)).toBe(String(sharedStringsLastValue.length));
+  });
+
+  it('preserves shared string indices when the worksheet namespace is rebound locally', async () => {
+    const path = 'xl/catalog-strings.xml';
+    const zip = await JSZip.loadAsync(await createSharedStringsWorkbook(12_000, { prefixed: true }));
+    const namespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    const xml = (await zip.file(path)!.async('string')).replaceAll('main:', 'catalog.ml:').replace('xmlns:main=', 'xmlns:catalog.ml=')
+      .replace('</catalog.ml:si>', '$&<catalog.ml:si xmlns:catalog.ml="urn:other"><catalog.ml:t>Foreign item</catalog.ml:t></catalog.ml:si>')
+      .replace(/<catalog\.ml:t>Catalog entry 6000:[^<]*<\/catalog\.ml:t>/,
+        '<catalog.ml:t xmlns:catalog.ml="urn:other">Foreign text</catalog.ml:t>'
+        + `<alias:t xmlns:alias="${namespace}" xml:space="preserve">  Shared &amp; &#x661F;  </alias:t>`);
+    zip.file(path, xml);
+    const workbook = await loadXlsxWorkbook(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
+    zip.file(path, xml.replace('</catalog.ml:sst>', '<!-- use original parser --></catalog.ml:sst>'));
+    const general = await loadXlsxWorkbook(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
+    expect(workbook).toEqual(general);
+    const [catalog, summary] = workbook.sheets;
+    expect(catalog.rows[0].cells[0].value).toBe('  Northern sky ★  ');
+    expect(catalog.rows[1].cells[0].value).toBe('');
+    expect(catalog.rows[6000].cells[0].value).toBe('  Shared & 星  ');
+    expect(catalog.rows.at(-1)!.cells[0].richText).toBe(summary.rows[0].cells[0].richText);
   });
 
   it.each([false, true])('skips worksheets after cancellation between string batches (prefixed=%s)', async prefixed => {

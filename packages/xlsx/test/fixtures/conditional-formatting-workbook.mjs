@@ -14,9 +14,9 @@ const f = (ref, formula, style = 0, type = '') => `<c r="${ref}"${style ? ` s="$
 const worksheet = (rows, metadata = '', general = false) => `<worksheet><sheetFormatPr defaultColWidth="13"/><sheetData>${general ? '<!-- general -->' : ''}`
   + rows.join('') + `</sheetData>${metadata}</worksheet>`;
 
-export async function createConditionalFormattingWorkbook(forceGeneral = false) {
+export async function createConditionalFormattingWorkbook(forceGeneral = false, { localRules = false, columnRules = false } = {}) {
   const zip = new JSZip();
-  const sheets = ['Formats', 'Numeric', 'Input'];
+  const sheets = ['Formats', 'Numeric', 'Input', ...(localRules ? ['Local Rules'] : []), ...(columnRules ? ['Column Rules'] : [])];
   zip.file('xl/workbook.xml', '<workbook><sheets>' + sheets.map((name, i) => `<sheet name="${name}" sheetId="${i + 1}" r:id="s${i + 1}"/>`).join('')
     + '</sheets><definedNames><definedName name="Limit">10</definedName></definedNames></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + sheets.map((_, i) => `<Relationship Id="s${i + 1}" Target="worksheets/s${i + 1}.xml"/>`).join('') + '</Relationships>');
@@ -64,5 +64,39 @@ export async function createConditionalFormattingWorkbook(forceGeneral = false) 
     area('A1:A1048576', compare('greaterThan', 1, 0, [3]))
     + '<extLst><ext uri="example">' + area('A2', compare('greaterThan', 1, 0, [0])) + '</ext></extLst>', forceGeneral));
   zip.file('xl/worksheets/s3.xml', worksheet([row(1, n('A1', 20))]));
+  if (localRules) {
+    const rows = [], rules = [
+      area('A1:B1048576 XFC1:XFD1048576', rule('expression', 1, 2, ['TRUE'])),
+      area('B1:B2 XFD1048575:XFD1048576', rule('expression', 2, 5, ['ISEVEN(ROW())']))
+    ];
+    let priority = 3;
+    for (const [start, left, right] of [[1, 'A', 'B'], [1048477, 'XFC', 'XFD']]) {
+      for (let index = start; index < start + 100; index++) {
+        const first = left + index, second = right + index;
+        rows.push(row(index, n(first, index % 2 ? -5 : 5), n(second, index)));
+        rules.push(area(first, compare('lessThan', priority++, undefined, [0], ' stopIfTrue="1"'),
+          rule('expression', priority++, 1, ['TRUE'])));
+        rules.push(area(second, rule('expression', priority++, 0, [`${first}>0`])));
+      }
+    }
+    zip.file('xl/worksheets/s4.xml', worksheet(rows, rules.join('')));
+  }
+  if (columnRules) {
+    const columns = ['A', 'B', 'C', 'D', 'XFA', 'XFB', 'XFC', 'XFD'];
+    const ranges = columns.map(column => `${column}1:${column}1048576`);
+    const rules = [
+      area('A1:D1048576 XFA1:XFD1048576', rule('expression', 1, 2, ['TRUE'])),
+      area(`${ranges[1]} ${ranges[7]}`, rule('expression', 2, 5, ['ISEVEN(ROW())']))
+    ];
+    let priority = 3;
+    for (const range of ranges) {
+      rules.push(area(range, compare('lessThan', priority++, undefined, [0], ' stopIfTrue="1"'),
+        compare('greaterThanOrEqual', priority++, 0, [60]), compare('greaterThan', priority++, 1, [0]),
+        ...Array.from({ length: 32 }, (_, index) => compare('equal', priority++, 3, [100 + index]))));
+    }
+    const rows = [[1, -5], [2, 5], [3, 75], [1048575, -5], [1048576, 63]].map(([index, value]) =>
+      row(index, ...columns.map(column => n(`${column}${index}`, value))));
+    zip.file(`xl/worksheets/s${sheets.length}.xml`, worksheet(rows, rules.join('')));
+  }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

@@ -1,0 +1,282 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": "At 1250 × 600, visit all 18 slides of the same Python-pptx 1.0.2 fixture, revisit slide 17, then revisit slide 1. Count unreleased image/png and video/mp4 object URL bytes after the initial 18 slides. Offscreen excludes media URLs referenced by mounted slide HTML images and videos. Count payload ranges or Blob slices and compare 32 × 24 native-resolution crops from every slide and the embedded MP4 bytes.",
+  "workload": {
+    "bytes": 27101906,
+    "sha256": "1d1b36cd32559b41f7ee4873930bbef61f3aa359698f373c125cdd19674f9727",
+    "slides": 18,
+    "mediaEntries": 20,
+    "sharedLogo": true,
+    "video": "H.264 MP4"
+  },
+  "splitEntrySha256": {
+    "before": "d92cbcd3566fb40569694d5f10e2d50757ec019a80c193062da722d944041650",
+    "after": "fb140e1a70c36ea0f0704f1bb176f38d57a807adb0d3ff4b93d7d5df926e7952"
+  },
+  "results": [
+    {
+      "engine": "chromium",
+      "mode": "before",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 25284933,
+        "offscreenParts": 17,
+        "encodedBlobBytes": 26891069
+      },
+      "firstImageReads": 1,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "retainedAfterDestroy": 0,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 7437069,
+        "offscreenParts": 5,
+        "encodedBlobBytes": 9043205
+      },
+      "firstImageReads": 2,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "retainedAfterDestroy": 0,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "chromium",
+      "mode": "all-in-one",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 7437069,
+        "offscreenParts": 5,
+        "encodedBlobBytes": 9043205
+      },
+      "firstImageReads": 2,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "retainedAfterDestroy": 0,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline HTML",
+      "startup": {
+        "bytes": 1603392,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 7437069,
+        "offscreenParts": 5,
+        "encodedBlobBytes": 9043205
+      },
+      "firstImageReads": 2,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "firefox",
+      "mode": "before",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 25284933,
+        "offscreenParts": 17,
+        "encodedBlobBytes": 26891069
+      },
+      "firstImageReads": 1,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "retainedAfterDestroy": 0,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 7437069,
+        "offscreenParts": 5,
+        "encodedBlobBytes": 9043205
+      },
+      "firstImageReads": 2,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "retainedAfterDestroy": 0,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "firefox",
+      "mode": "all-in-one",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 7437069,
+        "offscreenParts": 5,
+        "encodedBlobBytes": 9043205
+      },
+      "firstImageReads": 2,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "retainedAfterDestroy": 0,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline HTML",
+      "startup": {
+        "bytes": 1603392,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 7437069,
+        "offscreenParts": 5,
+        "encodedBlobBytes": 9043205
+      },
+      "firstImageReads": 2,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "webkit",
+      "mode": "before",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 25284933,
+        "offscreenParts": 17,
+        "encodedBlobBytes": 26891069
+      },
+      "firstImageReads": 1,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "retainedAfterDestroy": 0,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 7437069,
+        "offscreenParts": 5,
+        "encodedBlobBytes": 9043205
+      },
+      "firstImageReads": 2,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "retainedAfterDestroy": 0,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "webkit",
+      "mode": "all-in-one",
+      "startup": {
+        "bytes": 1603362,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 7437069,
+        "offscreenParts": 5,
+        "encodedBlobBytes": 9043205
+      },
+      "firstImageReads": 2,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "retainedAfterDestroy": 0,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline HTML",
+      "startup": {
+        "bytes": 1603392,
+        "media": [
+          "image1.png",
+          "image2.png"
+        ]
+      },
+      "afterAllSlides": {
+        "offscreenBytes": 7437069,
+        "offscreenParts": 5,
+        "encodedBlobBytes": 9043205
+      },
+      "firstImageReads": 2,
+      "recentImageReads": 1,
+      "sharedLogoReads": 1,
+      "pixelsSha256": "edb8c49777f9aff6b1eb8bc6966df2fdd547b27998ecd8d9a37e9b83ee9cf77a",
+      "videoSha256": "636eeee920134e213be1921ae10d816e85715755f07da4602dd2dfb6f8cca462"
+    }
+  ]
+}

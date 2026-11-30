@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook, resolveCellValue } from '../src/parser';
 import { createSheetTable, SheetRowWindow } from '../src/table';
-import { formatCellValue as format, formatWorkbookValue } from '../src/number-formats';
+import { formatCellValue as format, formatFormulaText, formatWorkbookValue } from '../src/number-formats';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { createNumberFormatWorkbook } from './fixtures/number-format-workbook.mjs';
 import { createSystemDateFormatWorkbook } from './fixtures/system-date-format-workbook.mjs';
@@ -40,6 +40,37 @@ describe('XLSX number formats', () => {
     expect(formatCellValue('1234.56', undefined, '"v1.2, total "#,##0.00\\.')).toBe('v1.2, total 1\u202f234,56.');
     language.mockReturnValue('en-US');
     expect(formatCellValue('1234.56', undefined, 4)).toBe('1,234.56');
+  });
+
+  it('keeps repeated TEXT masks tied to their locale and separator rules', () => {
+    const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('es-ES');
+    const mask = 'DDDD, DD/MM/AAAA';
+    expect(formatFormulaText(45351, mask)).toBe('jueves, 29/02/2024');
+    expect(formatFormulaText(1234.567, '#,##0.00')).toBe('1.234,57');
+    language.mockReturnValue('pt-PT');
+    expect(formatFormulaText(45351, mask)).toBe('quinta-feira, 29/02/2024');
+    expect(formatFormulaText(1234.567, '#,##0.00')).toBe('1\u00a0234,57');
+    language.mockReturnValue('es-MX');
+    expect(formatFormulaText(45351, mask)).toBe('jueves, 29/02/2024');
+    expect(formatFormulaText(1234.567, '#,##0.00')).toBe('1,234.57');
+  });
+
+  it('accepts Russian TEXT fields, scale separators and number sections', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('ru-RU');
+    expect(formatFormulaText(45351.5, 'ДДДД, ДД.ММ.ГГГГ ЧЧ:ММ')).toBe('четверг, 29.02.2024 12:00');
+    expect(formatFormulaText(45351, '[$-0409]ДДДД ММММ')).toBe('Thursday February');
+    expect(formatFormulaText(60.5, 'ДД.ММ.ГГГГ')).toBe('29.02.1900');
+    expect(formatFormulaText(60.5, 'ДД.ММ.ГГГГ', true)).toBe('01.03.1904');
+    expect(formatFormulaText(1.5, '[ч]:мм:сс')).toBe('36:00:00');
+    expect(formatFormulaText(0.04324074074074074, '[мм]:сс')).toBe('62:16');
+    expect(formatFormulaText(0.043238425925925923, '[сс],00')).toBe('3735,80');
+    expect(formatFormulaText(12_200_000, '# ##0,0 ')).toBe('12\u00a0200,0');
+    expect(formatFormulaText(12_200_000, '0,0  ')).toBe('12,2');
+    expect(formatFormulaText(12_200_000, '0" "')).toBe('12200000 ');
+    expect(formatFormulaText(1.5, 'Общий')).toBe('1,5');
+    expect(formatFormulaText(1.5, '0,0 "Общий"')).toBe('1,5 Общий');
+    expect(formatWorkbookValue(-1234.56, '[Синий]# ##0,00;[Красный](# ##0,00);0,00', false, undefined, undefined, 'ru-RU'))
+      .toEqual({ text: '(1\u00a0234,56)', color: '#FF0000' });
   });
 
   it.each([
@@ -413,5 +444,24 @@ describe('XLSX number formats', () => {
     expect(format('25', undefined, '"[Red]" 0')).toEqual({ text: '[Red] 25' });
     expect(format('25', undefined, '[Red]"unterminated')).toEqual({ text: '25' });
     expect(format('-123.5', undefined, '[Red]0.00E+00')).toEqual({ text: '-1.24E+02', color: '#FF0000' });
+  });
+
+  it('uses only actual placeholders and comparisons to select a section', () => {
+    const at = '[Blue]0;[Red]"@"0';
+    const comparison = '[Blue]0;[Red]"[<2] "0';
+    expect(format('-125', undefined, at)).toEqual({ text: '@125', color: '#FF0000' });
+    expect(format('001', 'text', at)).toEqual({ text: '001' });
+    expect(formatCellValue('-125', undefined, '0;\\@0')).toBe('@125');
+    expect(formatCellValue('-125', undefined, '0;[$@-409]0')).toBe('@125');
+    expect(format('125', undefined, comparison)).toEqual({ text: '125', color: '#0000FF' });
+    expect(format('-125', undefined, comparison)).toEqual({ text: '[<2] 125', color: '#FF0000' });
+    const conditioned = '[>=100][Blue]"[<10] "0;[Red][<0]"@"0;0;"@ "@';
+    expect(format('125', undefined, conditioned)).toEqual({ text: '[<10] 125', color: '#0000FF' });
+    expect(format('99', undefined, conditioned)).toEqual({ text: '99' });
+    expect(formatCellValue('id', 'text', conditioned)).toBe('@ id');
+    expect(formatFormulaText(-125, '0;"@"0')).toBe('@125');
+    expect(format('-125', undefined, '0;"@"0.0?_@')).toEqual({ text: '@125.0  ', alignRight: true, spacing: [
+      { kind: 'pad', glyph: '0', offset: 6 }, { kind: 'pad', glyph: '@', offset: 7 }
+    ] });
   });
 });

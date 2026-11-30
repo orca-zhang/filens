@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { openZipArchive } from '@filens/core/zip';
 import { applySlideFontMappings, collectSlideFontLoadingReferences, collectSlideFontReferences } from '@filens/core/presentation-support';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadPptx, readPptxPresentation } from '../src/parser/load-pptx';
 import { renderSlideToElement } from '../src/render/dom';
 import { resolveCommentLocation } from '../src/render/comment-location';
@@ -56,6 +56,22 @@ describe('loadPptx', () => {
     expect(wmf.preview?.contentType).toBe('image/svg+xml');
     expect(model.media['ppt/media/broken-ole-preview.emf'].preview).toBeUndefined();
     expect(model.slides).toHaveLength(3);
+  });
+
+  it('reads one deferred metafile for concurrent requests for the same slide', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const fixture = await buildOleObjectsFixture(base, new Uint8Array([1]), true);
+    const zipEntries = await openZipArchive(fixture);
+    const path = 'ppt/media/ole-preview.emf';
+    const entry = zipEntries.get(path)!;
+    const bytes = vi.spyOn(entry, 'bytes');
+    const { presentation, readSlideMedia } = await readPptxPresentation(fixture, { zipEntries, deferSlideMedia: true });
+    expect(presentation.media[path]).toBeUndefined();
+    expect(bytes).not.toHaveBeenCalled();
+    await Promise.all([readSlideMedia!(presentation.slides[1]), readSlideMedia!(presentation.slides[1])]);
+    expect(bytes).toHaveBeenCalledTimes(1);
+    expect(new TextDecoder().decode(presentation.media[path].preview?.data)).toContain('Embedded EMF');
+    expect(readSlideMedia!(presentation.slides[1])).toBeUndefined();
   });
 
   it('reads traditional and modern comment threads, metadata and only the referenced modern part', async () => {

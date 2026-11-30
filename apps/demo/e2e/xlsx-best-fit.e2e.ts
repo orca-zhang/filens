@@ -1,7 +1,78 @@
 import { expect, test } from '@playwright/test';
-import { createBestFitWorkbook } from '../../../packages/xlsx/test/fixtures/best-fit-workbook.mjs';
+import { createBestFitWorkbook, createTabularBestFitWorkbook, tabularDigitFont } from '../../../packages/xlsx/test/fixtures/best-fit-workbook.mjs';
 
 test.use({ timezoneId: 'UTC' });
+
+test('retains measured offscreen rows while a best-fit column widens', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'delayed-best-fit.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createBestFitWorkbook(false, { delayedGrowth: true }))
+  });
+  await page.getByRole('button', { name: 'Late Growth', exact: true }).click();
+  const grid = page.locator('.xlsxv-grid');
+  const row = (index: number) => grid.locator(`tr[aria-rowindex="${index + 1}"]`);
+  const height = (index: number) => row(index).evaluate(element => parseFloat(element.style.height));
+  const trackHeight = () => grid.evaluate(element => element.scrollHeight);
+  const width = () => grid.locator('.xlsxv-col-header[aria-colindex="2"]').evaluate(element => parseFloat(element.style.width));
+  await expect.poll(() => height(2)).toBeGreaterThan(100);
+  await expect.poll(() => height(3)).toBeGreaterThan(100);
+  const originalTrack = await trackHeight(), unrelated = await height(2), affected = await height(3);
+  expect(await width()).toBe(42);
+
+  const top = Math.floor(357 * 20 + unrelated + affected);
+  await grid.evaluate((element, scrollTop) => { element.scrollTop = scrollTop; }, top);
+  await expect(row(360)).toContainText('€9,876,543,210,123.50');
+  await expect(row(360)).toBeInViewport();
+  await expect(row(2)).toHaveCount(0);
+  await expect.poll(width).toBeGreaterThan(130);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(Math.abs(await trackHeight() - originalTrack)).toBeLessThanOrEqual(1);
+  expect(await grid.evaluate(element => element.scrollTop)).toBe(top);
+
+  await grid.evaluate(element => { element.scrollTop = 0; });
+  await expect.poll(() => height(3)).toBeLessThan(affected / 2);
+  expect(await height(2)).toBeCloseTo(unrelated, 2);
+  const adjustedTrack = originalTrack - affected + await height(3);
+  expect(Math.abs(await trackHeight() - adjustedTrack)).toBeLessThanOrEqual(1);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(row(1000)).toBeInViewport();
+});
+
+test('fits the painted tabular digits in a best-fit XLSX column', async ({ page }) => {
+  await page.goto('./?view=preview');
+  await page.evaluate(async base64 => {
+    const data = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+    const face = await new FontFace('Best Fit Digits', data.buffer).load();
+    document.fonts.add(face);
+  }, tabularDigitFont);
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({
+    name: 'tabular-best-fit.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createTabularBestFitWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const header = grid.locator('.xlsxv-col-header[aria-colindex="2"]');
+  const at = (row: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="2"]`);
+  const width = () => header.evaluate(el => Number.parseFloat(el.style.width));
+  const fits = (row: number) => at(row).evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const cell = getComputedStyle(element);
+    const text = range.getBoundingClientRect().width;
+    const available = element.clientWidth - parseFloat(cell.paddingLeft) - parseFloat(cell.paddingRight);
+    return { text, fits: text <= available + 1 };
+  });
+  await expect(at(1)).toContainText('1111111111.11');
+  await expect(at(1)).toHaveCSS('font-variant-numeric', 'tabular-nums');
+  expect((await fits(1)).text).toBeGreaterThan(150);
+  await expect.poll(() => width()).toBeGreaterThan(180);
+  expect((await fits(1)).fits).toBe(true);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(at(350)).toBeInViewport();
+  expect((await fits(350)).fits).toBe(true);
+});
 
 for (const rtl of [false, true]) test(`grows XLSX best-fit numeric columns on demand (RTL=${rtl})`, async ({ page }) => {
   await page.clock.setFixedTime(new Date('2024-01-01T12:00:00Z'));

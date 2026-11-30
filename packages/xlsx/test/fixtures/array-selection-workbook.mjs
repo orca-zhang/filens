@@ -128,6 +128,39 @@ export async function createFormulaDisplayWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createMatrixWorkbook() {
+  const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
+  zip.file('xl/worksheets/ledger.xml', sheet(
+    row(1, value('A1', 1), value('B1', 2), value('D1', -3)),
+    row(2, value('A2', 3), value('B2', 4)), row(1048576, value('D1048576', -7))));
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, spill('A1', 'A1:B2', 'MMULT(Ledger!A1:B2,{5,6;7,8})', '', 'n', 2)),
+    row(4, spill('A4', 'A4:B5', 'ABS(-_xlfn.ANCHORARRAY(A1))', '', 'n', 2)),
+    row(7, formula('A7', 'SUM(MMULT(_xlfn.SEQUENCE(1048576,1,2,0),_xlfn.SEQUENCE(1,16384,-3,0)))')),
+    row(8, formula('A8', 'MMULT(Ledger!A1:B2,Ledger!A4:B5)'))));
+  zip.file('xl/worksheets/large.xml', sheet(row(1,
+    formula('A1', 'INDEX(B1#,1048576,16383)'),
+    spill('B1', 'B1:XFD1048576', 'ABS(MMULT(Ledger!D:D-1,_xlfn.SEQUENCE(1,16383,2,0)))', '', 'n', 2))));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createScalarFormulaRulesWorkbook() {
+  const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
+  zip.file('xl/worksheets/ledger.xml', sheet(
+    row(1, formula('A1', 'SUM(60)'), spill('B1', 'B1', 'SEQUENCE(2)', '<v>#SPILL!</v>', 'e', 2), value('C1', 4),
+      '<c r="D1" t="e"><f>UNREGISTERED_ADDIN(C1)</f></c>', '<c r="E1"><f t="shared" si="1" ref="E1:E2">C1+1</f></c>'),
+    row(2, value('A2', 60), value('C2', 7), '<c r="E2"><f t="shared" si="1"/></c>'), row(3, value('C3', 4))));
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, formula('A1', 'SUM(Ledger!A1#)'), formula('B1', 'ROWS(_xlfn.ANCHORARRAY(Ledger!A1))'),
+      formula('C1', 'SUM(Ledger!E2#)')),
+    row(2, formula('A2', 'COUNT((Ledger!C1,Ledger!C2%),Ledger!A1#,1/0)'), formula('B2', 'ERROR.TYPE(Ledger!D1)'),
+      formula('C2', 'SUM(Ledger!A2#)'), formula('D2', 'SUM(Ledger!B1#)')),
+    row(3, formula('A3', '_xlfn.UNIQUE(Ledger!C1:C3)'), spill('B3', 'B3:B4', '_xlfn.UNIQUE(Ledger!C1:C3)', '', 'n', 2))));
+  zip.file('xl/worksheets/large.xml', sheet(row(1048576,
+    formula('XFD1048576', 'SUM(_xlfn.ANCHORARRAY(Ledger!A1))+ERROR.TYPE(Ledger!D1)+COUNT((Ledger!C1,Ledger!C2%))'))));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createCountBlankWorkbook() {
   const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
   const workbook = await zip.file('xl/workbook.xml').async('string');

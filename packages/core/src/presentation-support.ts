@@ -4,6 +4,7 @@ export { loadSourceBytes, throwIfAborted, type LoadSourceOptions } from './parse
 export { analyzePreviewFonts, collectSlideFontReferences } from './preview/fonts';
 export { analyzeLoadedPreviewFonts, bindPreviewFontLoading } from './preview/font-loading';
 export { bindPreviewEmbeddedFonts } from './preview/embedded-fonts';
+export { waitForContainerTask } from './preview/containers';
 export { fontFamilyKey, observeHostFontLoads } from './preview/host-fonts';
 export { applySlideFontMappings, collectSlideFontLoadingReferences } from './preview/font-scenes';
 export { chartLabelRuns } from './chart-label-fonts';

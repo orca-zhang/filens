@@ -53,10 +53,10 @@ export function slideRoot(xml: OrderedXmlNode | null): XmlElement | undefined {
 }
 
 // Parse once: the ordered view retains mixed run/field/line-break order, and
-// the lookup view groups repeated elements using the fixed options above.
+// the lookup view groups repeated elements from the same tree.
 const orderedCache = new WeakMap<PptxArchiveEntry, Promise<OrderedXmlNode>>();
 const reviewCache = new WeakMap<PptxArchiveEntry, Promise<OrderedXmlNode>>();
-const lookupCache = new WeakMap<PptxArchiveEntry, XmlNode>();
+const lookupCache = new WeakMap<PptxArchiveEntry, Promise<XmlNode>>();
 
 function orderedXml(file: PptxArchiveEntry, decodeCharacterReferences = false): Promise<OrderedXmlNode> {
   const cache = decodeCharacterReferences ? reviewCache : orderedCache;
@@ -80,27 +80,30 @@ function orderedXml(file: PptxArchiveEntry, decodeCharacterReferences = false): 
   return ordered;
 }
 
-export async function parseXmlFile(zip: PptxArchive, path: string): Promise<XmlNode | null> {
-  const file = zip.file(path);
-  if (!file) {
-    return null;
-  }
-
+function lookupXml(file: PptxArchiveEntry): Promise<XmlNode> {
   let lookup = lookupCache.get(file);
   if (!lookup) {
-    lookup = groupXmlNodes(await orderedXml(file));
+    lookup = orderedXml(file).then(groupXmlNodes);
     lookupCache.set(file, lookup);
   }
   return lookup;
 }
 
-export async function parseXmlFileOrdered(zip: PptxArchive, path: string, decodeCharacterReferences = false): Promise<OrderedXmlNode | null> {
-  const file = zip.file(path);
-  if (!file) {
-    return null;
-  }
+export async function parseXmlFile(zip: PptxArchive, path: string): Promise<XmlNode | null> {
+  const file = zip.xml(path);
+  return file ? lookupXml(file) : null;
+}
 
-  return orderedXml(file, decodeCharacterReferences);
+export async function parseXmlFileOrdered(zip: PptxArchive, path: string, decodeCharacterReferences = false): Promise<OrderedXmlNode | null> {
+  const file = zip.xml(path);
+  return file ? orderedXml(file, decodeCharacterReferences) : null;
+}
+
+export async function parseXmlFileViews(zip: PptxArchive, path: string) {
+  const file = zip.xml(path);
+  if (!file) return { xml: null, ordered: null };
+  const xml = await lookupXml(file);
+  return { xml, ordered: await orderedXml(file) };
 }
 
 function groupXmlNodes(nodes: OrderedXmlNode): XmlNode {

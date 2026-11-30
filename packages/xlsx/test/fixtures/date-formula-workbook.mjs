@@ -38,6 +38,12 @@ export async function createDateFormulaWorkbook(date1904 = false) {
       <c r="C10" s="4"><f>YEARFRAC(DATE(2012,7,30),DATE(2012,1,1),1)</f></c>
       <c r="D10"><f>YEARFRAC(A1,DATE(2024,2,29),5)</f></c>
       <c r="E10"><f>DAYS360(A1,DATE(2024,3,1))</f><v>17</v></c></row>
+    <row r="11"><c r="A11"><f t="array" ref="A11:F11">DATEDIF(DATE(2020,2,29),DATE(2024,3,1),{"Y","M","D","YM","MD","YD"})</f></c></row>
+    <row r="12"><c r="A12"><f t="array" ref="A12:C12">DATEDIF(DATE(2025,1,{29,30,31}),DATE(2025,3,1),"MD")</f></c>
+      <c r="D12"><f>DATEDIF("2015-01-03","2016-07-28","YD")</f></c>
+      <c r="E12"><f>DATEDIF("2016-01-21","2023-03-27","YD")</f></c>
+      <c r="F12"><f>DATEDIF(A1,0,"D")</f></c></row>
+    <row r="1048575"><c r="XFD1048575"><f>DATEDIF('Input Dates'!A1048576,DATE(2025,3,1),"D")</f></c></row>
     <row r="1048576"><c r="XFA1048576" s="4"><f>YEARFRAC('Input Dates'!A1048576,DATE(2024,3,31),1)</f></c>
       <c r="XFB1048576"><f>WEEKNUM('Input Dates'!A1048576,21)</f></c>
       <c r="XFC1048576" s="1"><f>WORKDAY(A1,1,'Input Dates'!B:B)</f></c>
@@ -47,7 +53,9 @@ export async function createDateFormulaWorkbook(date1904 = false) {
     <conditionalFormatting sqref="XFB1048576"><cfRule type="expression" priority="2" dxfId="0">
     <formula>_xlfn.ISOWEEKNUM('Input Dates'!$A$1048576)=9</formula></cfRule></conditionalFormatting>
     <conditionalFormatting sqref="XFA1048576"><cfRule type="expression" priority="3" dxfId="0">
-    <formula>DAYS360('Input Dates'!$A$1048576,DATE(2024,3,31))=30</formula></cfRule></conditionalFormatting></worksheet>`);
+    <formula>DAYS360('Input Dates'!$A$1048576,DATE(2024,3,31))=30</formula></cfRule></conditionalFormatting>
+    <conditionalFormatting sqref="XFD1048575"><cfRule type="expression" priority="4" dxfId="0">
+    <formula>DATEDIF('Input Dates'!$A$1048576,DATE(2025,3,1),"YM")=0</formula></cfRule></conditionalFormatting></worksheet>`);
   zip.file('xl/worksheets/inputs.xml', `<worksheet><sheetData>
     <row r="1"><c r="B1" t="d"><v>2024-03-01</v></c></row>
     <row r="4"><c r="B4" t="d"><v>2024-03-01T18:00:00</v></c></row>

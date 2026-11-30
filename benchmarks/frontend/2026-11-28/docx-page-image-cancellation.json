@@ -1,0 +1,96 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": "Open a 24-page Python-docx 1.2.0 fixture in each browser. On page four, hold the first four image payloads at zero bytes and leave one queued. Jump to page 24 before releasing the held reads, then return to page four. Compare the native-resolution decoded crops on both pages. CLI HTML runs offline with the first four Blob arrayBuffer promises held until after the visit and return.",
+  "workload": {
+    "bytes": 34498291,
+    "sha256": "c284e48c49868be9c0c2d5b710396f208c95aa7b834a97fe30dc9bd7dacbc2d4",
+    "pages": 24,
+    "placedImages": 53,
+    "mediaEntries": 30,
+    "sharedHeader": true
+  },
+  "splitEntrySha256": {
+    "before": "c3deb339dd8fa2e054d8d5b33817cd7bc851b8e3ff373268ba6c5db2c13649e4",
+    "after": "7b6838d2aab7fe0e766488ceb30840204e7db88ec91355598e5ab948ce792b24"
+  },
+  "startupSourceBytes": 2471954,
+  "heldImagesAtJump": 4,
+  "matchedPixels": {
+    "last": "ade6f7c6ccb8ba7eb01110c4892355bb6ef1a215e6f6127951920fe8bceebf6c",
+    "returnPage": "56758106fd0de5025c5650442e74d5e0cd45a1a09dc73b7bad24016947652966"
+  },
+  "checks": [
+    {
+      "mode": "before",
+      "destinationReachedDuringHold": false,
+      "cancelledHttpReads": 0,
+      "pageFourReads": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    {
+      "mode": "split",
+      "destinationReachedDuringHold": true,
+      "cancelledHttpReads": 4,
+      "pageFourReads": [
+        2,
+        2,
+        2,
+        2,
+        1
+      ],
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    {
+      "mode": "all-in-one",
+      "destinationReachedDuringHold": true,
+      "cancelledHttpReads": 4,
+      "pageFourReads": [
+        2,
+        2,
+        2,
+        2,
+        1
+      ],
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    {
+      "mode": "offline HTML",
+      "destinationReachedDuringHold": true,
+      "originalBlobSlicesPendingUntilAfterReturn": 4,
+      "pageFourReads": [
+        2,
+        2,
+        2,
+        2,
+        1
+      ],
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    }
+  ],
+  "scope": "HTTP cancellation closes the underlying range request. The offline test releases the viewer's wait and discards obsolete data after the Blob promise completes. Completed image URLs remain available until the document closes."
+}

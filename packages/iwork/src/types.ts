@@ -104,12 +104,21 @@ export interface IworkLine {
 }
 
 export interface IworkTableCell extends TableCell {
-  textFrame: TableCell['textFrame'] & { accounting?: true };
+  textFrame: TableCell['textFrame'] & {
+    accounting?: true;
+    control?: { kind: 'checkbox'; checked: boolean } | { kind: 'rating'; stars: number };
+    errorFormula?: string;
+  };
 }
 
 export interface IworkTable {
   id: string;
-  item: TableItem & { cells: IworkTableCell[]; blankCellStyles?: NumbersBlankCellStyles; strokeEdges?: TableStrokeEdges };
+  item: TableItem & {
+    cells: IworkTableCell[];
+    blankCellStyles?: NumbersBlankCellStyles;
+    strokeEdges?: TableStrokeEdges;
+    frozenPane?: { rows: number; columns: number };
+  };
 }
 
 export interface IworkCanvasModel {

@@ -1,0 +1,88 @@
+{
+  "date": "2026-11-28",
+  "node": "20.20.2",
+  "platform": "macOS arm64",
+  "jsdom": "25.0.1",
+  "workload": "File-backed UTF-8 log with alternating CRLF and LF, Chinese text and a unique Unicode checkpoint on the final line.",
+  "method": "Four fresh Node processes per build in alternating order. Compare the previous streaming preview, which rebuilt each snapshot, with the incremental window. Both open the same file-backed Blob in the core text preview session. Record time to first rendered text, total load, peak RSS at completion and retained JS heap above startup after collection. Afterwards verify the final search match and exact full-source copy. The final first viewport matches after removing inline heights from hidden spacers on the compressed scroll track.",
+  "builds": {
+    "before": "69452a0eba8b4a44e534eec17dbfc8d77983e5b4903fe01f92511bcd472cd5e5",
+    "after": "ee2ff15ed22beb32739b68db0470ec8f671254962991b0ab08cfff1c59b903b1"
+  },
+  "checked": {
+    "sourceBytes": 44275037,
+    "sourceHash": "e490f283fb57d4071f0f0854e7aae14a154e687d2b53a4b897b38b10aaa768a4",
+    "lineCount": 350001,
+    "firstLineCount": 2072,
+    "early": true,
+    "viewportMarkupSha256": "93b378ba817799a637c5eb66a5f2e9b126f905e81e7d9996b5185a31f9922bb7"
+  },
+  "samples": {
+    "before": [
+      {
+        "firstTextMs": 30.620041999999984,
+        "loadMs": 458.329292,
+        "peakRssKiB": 233440,
+        "retainedHeap": 91285296
+      },
+      {
+        "firstTextMs": 30.995041999999984,
+        "loadMs": 467.13325000000003,
+        "peakRssKiB": 234240,
+        "retainedHeap": 91205256
+      },
+      {
+        "firstTextMs": 29.112291,
+        "loadMs": 454.4780830000001,
+        "peakRssKiB": 239072,
+        "retainedHeap": 91025448
+      },
+      {
+        "firstTextMs": 29.95554199999998,
+        "loadMs": 454.18800000000005,
+        "peakRssKiB": 237952,
+        "retainedHeap": 91281136
+      }
+    ],
+    "after": [
+      {
+        "firstTextMs": 29.673541999999998,
+        "loadMs": 252.6845,
+        "peakRssKiB": 232608,
+        "retainedHeap": 90448576
+      },
+      {
+        "firstTextMs": 30.98245800000001,
+        "loadMs": 258.44108300000005,
+        "peakRssKiB": 228112,
+        "retainedHeap": 90406992
+      },
+      {
+        "firstTextMs": 29.45237499999999,
+        "loadMs": 245.378167,
+        "peakRssKiB": 234064,
+        "retainedHeap": 90672112
+      },
+      {
+        "firstTextMs": 29.907416000000012,
+        "loadMs": 245.81220800000003,
+        "peakRssKiB": 232640,
+        "retainedHeap": 90585096
+      }
+    ]
+  },
+  "medians": {
+    "before": {
+      "firstTextMs": 30.3,
+      "loadMs": 456.4,
+      "peakRssMiB": 230.6,
+      "retainedHeapMiB": 87.0
+    },
+    "after": {
+      "firstTextMs": 29.8,
+      "loadMs": 249.2,
+      "peakRssMiB": 227.2,
+      "retainedHeapMiB": 86.3
+    }
+  }
+}

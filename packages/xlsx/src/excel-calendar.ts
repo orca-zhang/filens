@@ -65,6 +65,33 @@ export function excelDateParts(day: number, date1904?: boolean): { year: number;
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 }
 
+export function excelDateDifference(first: number, last: number, unit: string, date1904?: boolean): number | undefined {
+  if (first > last) return undefined;
+  if (unit === 'D') return last - first;
+  const start = excelDateParts(first, date1904), end = excelDateParts(last, date1904);
+  const monthDifference = (end.year - start.year) * 12 + end.month - start.month;
+  const days = end.day - start.day;
+  const months = monthDifference - Number(days < 0);
+  switch (unit) {
+    case 'Y': return Math.floor(months / 12);
+    case 'M': return months;
+    case 'YM': return months % 12;
+    case 'MD': {
+      if (days >= 0) return days;
+      // Excel borrows the previous month's length even if the day would roll into the next month.
+      const previous = excelSerialFromTimestamp(Date.UTC(end.year, end.month - 2, 1), date1904);
+      const current = excelSerialFromTimestamp(Date.UTC(end.year, end.month - 1, 1), date1904);
+      return days + current - previous;
+    }
+    case 'YD': {
+      // Excel places the end month and day on the starting year's calendar, advancing a year if needed.
+      const nextYear = end.month < start.month || (end.month === start.month && days < 0);
+      const monthStart = excelSerialFromTimestamp(Date.UTC(start.year + Number(nextYear), end.month - 1, 1), date1904);
+      return monthStart + end.day - 1 - first;
+    }
+  }
+}
+
 export function excelWeekday(day: number, date1904?: boolean): number {
   // Sunday is zero. The 1900 epoch includes Excel's historical weekday shift before March.
   return (day + (date1904 ? 5 : 6)) % 7;
@@ -104,24 +131,26 @@ export function excelDays360(first: number, last: number, method: 'us' | 'europe
   return (end.year - start.year) * 360 + (end.month - start.month) * 30 + endDay - startDay;
 }
 
-export function excelYearFraction(first: number, last: number, basis: number, date1904?: boolean): number {
-  if (first === last) return 0;
-  const startDay = Math.min(first, last), endDay = Math.max(first, last);
-  const days = endDay - startDay;
-  if (basis === 0 || basis === 4) return excelDays360(startDay, endDay, basis === 0 ? 'yearfrac' : 'european', date1904) / 360;
-  if (basis === 2 || basis === 3) return days / (basis === 2 ? 360 : 365);
-
-  const start = excelDateParts(startDay, date1904), end = excelDateParts(endDay, date1904);
+export function excelDaysInYear(first: number, last: number, basis: number, date1904?: boolean): number {
+  if (basis !== 1) return basis === 3 ? 365 : 360;
+  const start = excelDateParts(first, date1904), end = excelDateParts(last, date1904);
   const years = end.year - start.year;
   if (years > 1 || (years === 1 && (end.month > start.month || (end.month === start.month && end.day > start.day)))) {
     // Use the average length of all calendar years touched by the interval.
     const firstJanuary = excelSerialFromTimestamp(Date.UTC(start.year, 0, 1), date1904);
     const lastJanuary = excelSerialFromTimestamp(Date.UTC(end.year + 1, 0, 1), date1904);
-    return days / ((lastJanuary - firstJanuary) / (years + 1));
+    return (lastJanuary - firstJanuary) / (years + 1);
   }
   const leap = (excelLeapYear(start.year) && (years === 0 || start.month <= 2))
     || (excelLeapYear(end.year) && (end.month > 2 || (end.month === 2 && end.day === 29)));
-  return days / (leap ? 366 : 365);
+  return leap ? 366 : 365;
+}
+
+export function excelYearFraction(first: number, last: number, basis: number, date1904?: boolean): number {
+  if (first === last) return 0;
+  const start = Math.min(first, last), end = Math.max(first, last);
+  const days = basis === 0 || basis === 4 ? excelDays360(start, end, basis === 0 ? 'yearfrac' : 'european', date1904) : end - start;
+  return days / excelDaysInYear(start, end, basis, date1904);
 }
 
 export function countExcelWorkingDays(first: number, last: number, weekend: number, date1904?: boolean): number {

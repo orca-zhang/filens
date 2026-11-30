@@ -43,9 +43,10 @@ describe('Numbers merge parsing memory', () => {
   });
 
   it('reads wide v5 offsets and legacy rows across tiles without filling sparse columns', async () => {
-    const document = await loadIwork(await createWideSparseNumbersArchive({ rowCount: 512 }));
+    const document = await loadIwork(await createWideSparseNumbersArchive({ rowCount: 512, frozenHeaders: true }));
     if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
     const table = document.sheets[0].tables[0].item;
+    expect(table.frozenPane).toEqual({ rows: 1, columns: 1 });
     expect([table.rows.length, table.columns.length, table.cells.length]).toEqual([512, 2048, 768]);
     const read = (cell: typeof table.cells[number]) => [cell.row, cell.column, cell.textFrame.paragraphs[0].runs[0].text];
     expect(table.cells.slice(0, 3).map(read)).toEqual([[0, 0, 'Row start'], [0, 2047, 'Modern edge'], [1, 2047, 'Legacy edge']]);
@@ -70,7 +71,7 @@ describe('Numbers merge parsing memory', () => {
     if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
     const table = document.sheets[0].tables[0].item;
     const text = (cell: typeof table.cells[number]) => cell.textFrame.paragraphs[0].runs.map(run => run.text).join('');
-    expect([table.rows.length, table.columns.length, table.cells.length]).toEqual([100_000, 2048, 2095]);
+    expect([table.rows.length, table.columns.length, table.cells.length]).toEqual([100_000, 2048, 2110]);
     expect(table.cells.filter(cell => cell.row === 0).map(cell => [cell.column, text(cell)])).toEqual([
       [0, '-12.50%'], [1, '1999-12-31 23:59:59'], [2, '36:00:00'], [3, 'Available'],
       [4, 'Modern text'], [5, '€123.45'], [6, '#ERROR!'], [8, '1e-10']
@@ -102,7 +103,18 @@ describe('Numbers merge parsing memory', () => {
     expect(custom[4].textFrame.paragraphs[0].runs.map(({ text, bold }) => [text, bold])).toEqual([
       ['Tag [', true], ['Styled', true], [' text', false], [']', false]
     ]);
+    const controls = table.cells.filter(cell => cell.row === 6);
+    expect(controls.map(text)).toEqual(['☐', '☑', '', '★★★', '★★★★★', '☐', '★★']);
+    expect(controls.map(cell => cell.textFrame.control)).toEqual([
+      { kind: 'checkbox', checked: false }, { kind: 'checkbox', checked: true },
+      { kind: 'rating', stars: 0 }, { kind: 'rating', stars: 3 }, { kind: 'rating', stars: 5 },
+      { kind: 'checkbox', checked: false }, { kind: 'rating', stars: 2 }
+    ]);
     expect(table.cells[0].fill).toMatchObject({ color: '#00ff00' });
+    const popupRow = table.cells.filter(cell => cell.row === 99_998);
+    expect(popupRow.map(text)).toEqual(['#ERROR!', '#ERROR!', 'Modern text', '  Draft  ', '€1,200.00', '2001-01-01', 'Open', '']);
+    expect(popupRow[0].textFrame.errorFormula).toBe('IF(A1<3, "<Example>", "No"))');
+    expect(popupRow[1].textFrame.errorFormula).toBeUndefined();
     const last = table.cells.at(-1)!;
     expect([last.row, last.column, text(last)]).toEqual([99_999, 2047, '€42.50']);
     expect(text(table.cells.at(-2)!)).toBe('1 day 1 hour');
@@ -134,6 +146,8 @@ describe('Numbers merge parsing memory', () => {
     const customs = document.sheets[0].tables[0].item.cells.filter(cell => cell.row === 5);
     expect(customs[2].textFrame.paragraphs[0].runs[0].text).toBe('Ref 007%: 1\u202f234,56');
     expect(customs[5].textFrame.paragraphs[0].runs[0].text).toBe('Fr.\u00a042,45 paid');
+    const popupCurrency = document.sheets[0].tables[0].item.cells.find(cell => cell.row === 99_998 && cell.column === 4);
+    expect(popupCurrency?.textFrame.paragraphs[0].runs[0].text).toBe('1\u00a0200,00\u00a0€');
   });
 
   it('keeps inherited blank-cell paint sparse and matches stored styling defaults', async () => {

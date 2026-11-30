@@ -2,6 +2,61 @@ import { expect, test } from '@playwright/test';
 import { createConditionalFormattingWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-formatting-workbook.mjs';
 import { createRepeatedConditionalWorkbook } from '../../../packages/xlsx/test/fixtures/repeated-conditional-workbook.mjs';
 
+test('applies full-column conditional rules in both worksheet windows', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'column-rules.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createConditionalFormattingWorkbook(false, { columnRules: true })) });
+  await page.getByRole('button', { name: 'Column Rules', exact: true }).click();
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(1, 1)).toHaveText('-5');
+  await expect(cell(1, 1)).toHaveCSS('font-weight', '700');
+  await expect(cell(1, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(cell(2, 1)).toHaveText('5.00');
+  await expect(cell(2, 1)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  await expect(cell(2, 2)).toHaveCSS('background-color', 'rgb(253, 230, 138)');
+  await expect(cell(3, 2)).toHaveCSS('background-color', 'rgb(255, 205, 210)');
+  await expect(cell(3, 5)).toHaveCSS('font-weight', '400');
+
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = cell(1048576, 16384);
+  await expect(final).toHaveText('63.00');
+  await expect(final).toHaveCSS('background-color', 'rgb(253, 230, 138)');
+  await expect(final).toHaveCSS('font-weight', '700');
+  await expect(final).toBeInViewport();
+  await expect(cell(1048576, 16383)).toHaveCSS('background-color', 'rgb(255, 205, 210)');
+  await expect(cell(1048575, 16384)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('applies row-local conditional formatting with global priorities in distant windows', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'local-rules.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createConditionalFormattingWorkbook(false, { localRules: true })) });
+  await page.getByRole('button', { name: 'Local Rules', exact: true }).click();
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(1, 1)).toHaveText('-5');
+  await expect(cell(1, 1)).toHaveCSS('font-weight', '700');
+  await expect(cell(1, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(cell(2, 1)).toHaveText('5.00');
+  await expect(cell(2, 1)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  await expect(cell(2, 2)).toHaveCSS('background-color', 'rgb(253, 230, 138)');
+  await expect(cell(4, 2)).toHaveCSS('background-color', 'rgb(255, 205, 210)');
+  await expect(cell(4, 3)).toHaveCSS('font-weight', '400');
+
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = cell(1048576, 16384);
+  await expect(final).toHaveText('1048576');
+  await expect(final).toHaveCSS('background-color', 'rgb(253, 230, 138)');
+  await expect(final).toHaveCSS('font-weight', '700');
+  await expect(final).toBeInViewport();
+  await expect(cell(1048575, 16384)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
 test('paints repeated base and Office 2010 conditional rules through the final Excel cell', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
   await page.locator('.wb-upload input[type=file]').setInputFiles({ name: 'repeated-conditions.xlsx',

@@ -1,0 +1,697 @@
+{
+  "date": "2026-11-28",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": {
+    "attachmentAllocations": "Open the ranged PDF in the split preview. After the first page and attachment listing are ready, reset a worker-only Uint8Array constructor probe and save the complete attachment. Count allocations of at least 1 MiB whose input is a length or typed array. ArrayBuffer views, smaller chunks, browser memory and process peak RSS are outside this measurement. Interleave four fresh Chromium processes per build and verify the saved bytes.",
+    "packagedAttachment": "Verify the saved attachment digest in split and all-in-one builds over HTTP byte ranges and in CLI offline HTML over Blob slices. Run offline HTML with its dedicated worker and with module worker creation blocked.",
+    "adobe": "Compare each browser with its preceding split build over HTTP. Compare first and last page RGBA and selectable-text hashes and search state after scanning all 756 pages. Run both new builds over HTTP and with a local File."
+  },
+  "workerAndAssetSha256": {
+    "beforeSplitWorker": "506ac5913999fe43a3507e6bf1c05b06394fee8e83191aa50f6e4e2b921ceadc",
+    "afterSplitWorker": "c79ae9c6b751c67f7fb90fb2f24ac514b0e027018a305a3be3634cfff9716ac9",
+    "afterAllInOne": "e7ebdc787ea71814b7af9f28a5482b29d0ff897d0d5408c16a3893c9f95f123f"
+  },
+  "attachmentFixture": {
+    "fileBytes": 20972652,
+    "payloadBytes": 20971520,
+    "payloadSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+    "largestRangeBytes": 20905984
+  },
+  "attachmentAllocationSummary": {
+    "before": {
+      "allocationsAtLeastOneMiB": 3,
+      "allocationBytes": 62783488,
+      "medianElapsedMs": 85.37591650000013
+    },
+    "after": {
+      "allocationsAtLeastOneMiB": 1,
+      "allocationBytes": 20971520,
+      "medianElapsedMs": 76.57264549999991
+    }
+  },
+  "allocationRuns": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "duration": 90.81516600000009,
+      "payloadRead": 20905984,
+      "allocations": [
+        {
+          "kind": "length",
+          "bytes": 20905984
+        },
+        {
+          "kind": "copy",
+          "bytes": 20905984
+        },
+        {
+          "kind": "length",
+          "bytes": 20971520
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "after",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "duration": 77.38316699999996,
+      "payloadRead": 20905984,
+      "allocations": [
+        {
+          "kind": "length",
+          "bytes": 20971520
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "after",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "duration": 76.46154199999978,
+      "payloadRead": 20905984,
+      "allocations": [
+        {
+          "kind": "length",
+          "bytes": 20971520
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "duration": 86.96849999999995,
+      "payloadRead": 20905984,
+      "allocations": [
+        {
+          "kind": "length",
+          "bytes": 20905984
+        },
+        {
+          "kind": "copy",
+          "bytes": 20905984
+        },
+        {
+          "kind": "length",
+          "bytes": 20971520
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "duration": 78.52795800000013,
+      "payloadRead": 20905984,
+      "allocations": [
+        {
+          "kind": "length",
+          "bytes": 20905984
+        },
+        {
+          "kind": "copy",
+          "bytes": 20905984
+        },
+        {
+          "kind": "length",
+          "bytes": 20971520
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "after",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "duration": 76.61929099999998,
+      "payloadRead": 20905984,
+      "allocations": [
+        {
+          "kind": "length",
+          "bytes": 20971520
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "after",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "duration": 76.52599999999984,
+      "payloadRead": 20905984,
+      "allocations": [
+        {
+          "kind": "length",
+          "bytes": 20971520
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "duration": 83.78333300000031,
+      "payloadRead": 20905984,
+      "allocations": [
+        {
+          "kind": "length",
+          "bytes": 20905984
+        },
+        {
+          "kind": "copy",
+          "bytes": 20905984
+        },
+        {
+          "kind": "length",
+          "bytes": 20971520
+        }
+      ]
+    }
+  ],
+  "packagedAttachmentChecks": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "payloadRead": 20905984
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "payloadRead": 20905984
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline worker",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "localReads": {
+        "dedicated": 1,
+        "blocked": 0,
+        "largestSlice": 20905984
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline fallback",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "localReads": {
+        "dedicated": 0,
+        "blocked": 1,
+        "largestSlice": 20905984
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "payloadRead": 20905984
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "payloadRead": 20905984
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "offline worker",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "localReads": {
+        "dedicated": 1,
+        "blocked": 0,
+        "largestSlice": 20905984
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "offline fallback",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "localReads": {
+        "dedicated": 0,
+        "blocked": 1,
+        "largestSlice": 20905984
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "payloadRead": 20905984
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "payloadRead": 20905984
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "offline worker",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "localReads": {
+        "dedicated": 1,
+        "blocked": 0,
+        "largestSlice": 20905984
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "offline fallback",
+      "sha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+      "localReads": {
+        "dedicated": 0,
+        "blocked": 1,
+        "largestSlice": 20905984
+      }
+    }
+  ],
+  "adobeReference": {
+    "bytes": 22491828,
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "results": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "baseline",
+        "first": {
+          "transfer": 2847412,
+          "image": "441:624:9ae94049f2bbdf888cec0c3a08ed9801da7a4f34afce78f86768ce6234211744",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 3044020,
+          "image": "441:624:63a74ce52d234e1cbff395d08af457bdae2a8f2df7ec1a286ecdd5e1892bbb7e",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 132.53445899999997,
+        "transfer": 10580660
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "local": false,
+        "first": {
+          "transfer": 2847412,
+          "image": "441:624:9ae94049f2bbdf888cec0c3a08ed9801da7a4f34afce78f86768ce6234211744",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 3044020,
+          "image": "441:624:63a74ce52d234e1cbff395d08af457bdae2a8f2df7ec1a286ecdd5e1892bbb7e",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 119.65604200000007,
+        "transfer": 10580660
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "local": true,
+        "first": {
+          "transfer": 0,
+          "image": "441:624:9ae94049f2bbdf888cec0c3a08ed9801da7a4f34afce78f86768ce6234211744",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 0,
+          "image": "441:624:63a74ce52d234e1cbff395d08af457bdae2a8f2df7ec1a286ecdd5e1892bbb7e",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 120.19395900000018,
+        "transfer": 0
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "local": false,
+        "first": {
+          "transfer": 2847412,
+          "image": "441:624:9ae94049f2bbdf888cec0c3a08ed9801da7a4f34afce78f86768ce6234211744",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 3044020,
+          "image": "441:624:63a74ce52d234e1cbff395d08af457bdae2a8f2df7ec1a286ecdd5e1892bbb7e",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 131.2435000000005,
+        "transfer": 10580660
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "local": true,
+        "first": {
+          "transfer": 0,
+          "image": "441:624:9ae94049f2bbdf888cec0c3a08ed9801da7a4f34afce78f86768ce6234211744",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 0,
+          "image": "441:624:63a74ce52d234e1cbff395d08af457bdae2a8f2df7ec1a286ecdd5e1892bbb7e",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 108.91116599999987,
+        "transfer": 0
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "baseline",
+        "first": {
+          "transfer": 2912948,
+          "image": "441:624:9ae94049f2bbdf888cec0c3a08ed9801da7a4f34afce78f86768ce6234211744",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 3044020,
+          "image": "441:624:63a74ce52d234e1cbff395d08af457bdae2a8f2df7ec1a286ecdd5e1892bbb7e",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 307.36720799999966,
+        "transfer": 10580660
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "local": false,
+        "first": {
+          "transfer": 2978484,
+          "image": "441:624:9ae94049f2bbdf888cec0c3a08ed9801da7a4f34afce78f86768ce6234211744",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 3044020,
+          "image": "441:624:63a74ce52d234e1cbff395d08af457bdae2a8f2df7ec1a286ecdd5e1892bbb7e",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 202.43558400000074,
+        "transfer": 10580660
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "local": true,
+        "first": {
+          "transfer": 0,
+          "image": "441:624:9ae94049f2bbdf888cec0c3a08ed9801da7a4f34afce78f86768ce6234211744",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 0,
+          "image": "441:624:63a74ce52d234e1cbff395d08af457bdae2a8f2df7ec1a286ecdd5e1892bbb7e",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 218.89849999999933,
+        "transfer": 0
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "local": false,
+        "first": {
+          "transfer": 2912948,
+          "image": "441:624:9ae94049f2bbdf888cec0c3a08ed9801da7a4f34afce78f86768ce6234211744",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 3044020,
+          "image": "441:624:63a74ce52d234e1cbff395d08af457bdae2a8f2df7ec1a286ecdd5e1892bbb7e",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 184.64800000000105,
+        "transfer": 10580660
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "local": true,
+        "first": {
+          "transfer": 0,
+          "image": "441:624:9ae94049f2bbdf888cec0c3a08ed9801da7a4f34afce78f86768ce6234211744",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 0,
+          "image": "441:624:63a74ce52d234e1cbff395d08af457bdae2a8f2df7ec1a286ecdd5e1892bbb7e",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 214.50470900000073,
+        "transfer": 0
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "baseline",
+        "first": {
+          "transfer": 2847412,
+          "image": "441:624:60dad0d0fd947944f6322d9e8d703bb637f6075ad6941511f9f3444814fadeb9",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 3044020,
+          "image": "441:624:1c3f9115f02b818df474476e2c08826b4325f0dd460583b7c1bc3742b91ec1bc",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 162.16037499999948,
+        "transfer": 10580660
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "local": false,
+        "first": {
+          "transfer": 2847412,
+          "image": "441:624:60dad0d0fd947944f6322d9e8d703bb637f6075ad6941511f9f3444814fadeb9",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 3044020,
+          "image": "441:624:1c3f9115f02b818df474476e2c08826b4325f0dd460583b7c1bc3742b91ec1bc",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 140.6965829999972,
+        "transfer": 10580660
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "local": true,
+        "first": {
+          "transfer": 0,
+          "image": "441:624:60dad0d0fd947944f6322d9e8d703bb637f6075ad6941511f9f3444814fadeb9",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 0,
+          "image": "441:624:1c3f9115f02b818df474476e2c08826b4325f0dd460583b7c1bc3742b91ec1bc",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 140.69766700000037,
+        "transfer": 0
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "local": false,
+        "first": {
+          "transfer": 2847412,
+          "image": "441:624:60dad0d0fd947944f6322d9e8d703bb637f6075ad6941511f9f3444814fadeb9",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 3044020,
+          "image": "441:624:1c3f9115f02b818df474476e2c08826b4325f0dd460583b7c1bc3742b91ec1bc",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 146.6700000000019,
+        "transfer": 10580660
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "local": true,
+        "first": {
+          "transfer": 0,
+          "image": "441:624:60dad0d0fd947944f6322d9e8d703bb637f6075ad6941511f9f3444814fadeb9",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "final": {
+          "transfer": 0,
+          "image": "441:624:1c3f9115f02b818df474476e2c08826b4325f0dd460583b7c1bc3742b91ec1bc",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "query": "thumbnail shared objects section",
+          "searching": false,
+          "total": 4,
+          "activeIndex": 0,
+          "pagesScanned": 756,
+          "pageCount": 756,
+          "truncated": false
+        },
+        "readyMs": 133.54624999999942,
+        "transfer": 0
+      }
+    ]
+  }
+}

@@ -54,12 +54,42 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
     return candidates.sort((a, b) => a.rule.priority - b.rule.priority || a.order - b.order);
   };
   const visible = intersect(firstRow, lastRow, firstColumn, lastColumn);
+  const hasShortRanges = (from: number, to: number, start: 'firstRow' | 'firstColumn', end: 'lastRow' | 'lastColumn') => {
+    if (visible.length <= 64) return false;
+    const half = (to - from + 1) / 2;
+    let broad = 0;
+    for (const { areas } of visible) {
+      if (areas.some(area => Math.min(to, area[end]) - Math.max(from, area[start]) + 1 >= half)
+        && ++broad >= visible.length / 2) return false;
+    }
+    return true;
+  };
+  const narrowByRow = hasShortRanges(firstRow, lastRow, 'firstRow', 'lastRow');
+  // Rows are consumed in order, while the same columns are reused across the window.
+  const columnCandidates = !narrowByRow && hasShortRanges(firstColumn, lastColumn, 'firstColumn', 'lastColumn')
+    ? new Map<number, typeof visible>() : undefined;
+  // A wide static table can ask for many more columns than a virtual window.
+  let columnCacheBudget = 16_384;
+  let selectedRow: number | undefined, rowCandidates = visible;
   let dateTests: Map<ParsedConditionalRule, RuleTest> | undefined;
   let today: Date | undefined;
   return (row: number, column: number, cell?: ParsedCell): ConditionalAppearance | undefined => {
     // A clipped merge can display a logical anchor outside the visible window.
-    const candidates = row >= firstRow && row <= lastRow && column >= firstColumn && column <= lastColumn
-      ? visible : intersect(row, row, column, column);
+    const inside = row >= firstRow && row <= lastRow && column >= firstColumn && column <= lastColumn;
+    if (inside && narrowByRow && row !== selectedRow) {
+      selectedRow = row;
+      rowCandidates = intersect(row, row, firstColumn, lastColumn);
+    }
+    let candidates = inside ? rowCandidates : intersect(row, row, column, column);
+    if (inside && columnCandidates) {
+      const saved = columnCandidates.get(column);
+      if (saved) candidates = saved;
+      else if (columnCacheBudget > 0) {
+        candidates = intersect(firstRow, lastRow, column, column);
+        columnCacheBudget -= Math.max(1, candidates.length);
+        if (columnCacheBudget >= 0) columnCandidates.set(column, candidates);
+      }
+    }
     if (cell && candidates.length) resolveCellValue(sheet, cell);
     let result: ConditionalAppearance | undefined;
     for (const { rule, areas } of candidates) {

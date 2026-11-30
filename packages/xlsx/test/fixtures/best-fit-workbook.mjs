@@ -1,8 +1,27 @@
 import JSZip from 'jszip';
 
-export async function createBestFitWorkbook(rtl = false) {
+// The proportional "1" advances by 210 units. OpenType tnum replaces it with an 800-unit digit.
+export const tabularDigitFont = 'd09GRgABAAAAAAMwAAsAAAAAA9AAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAABHU1VCAAAC+AAAADgAAABEuQHB/E9TLzIAAAF4AAAALgAAAGBFAEOhY21hcAAAAcAAAAA8AAAASAB4AMJnbHlmAAACDAAAAEkAAAB8jI2CImhlYWQAAAEIAAAANgAAADYwlxWkaGhlYQAAAUAAAAAdAAAAJAZCAndobXR4AAABqAAAABYAAAAWB+kAZGxvY2EAAAH8AAAADgAAAA4AbwBWbWF4cAAAAWAAAAAYAAAAIAAIAAZuYW1lAAACWAAAAH4AAADPgUL43HBvc3QAAALYAAAAIAAAADbP+Tb2AAEAAAABAAAnSp3GXw889QADA+gAAAAA5zBpDgAAAADnMGkOABkAAAMHAqgAAAADAAIAAAAAAAB4nGNgZGBgVvhvASIZJBkkmdkZgCIogBUAMVIBwQAAAHicY2BkYGBgY2BhANEMDEwMaAAAAX4AD3icY2BmvMw4gYGVgYWBMGBE5tgDAZBSYDBkVvhvwcDArMBwAk29AgMjAOfiBSYAAAH0ABkA+gAAAPAAGQDSABkDIAAZABkAAHicY2BgYGJgYGAGYhEgyQimWRhMgDQHEILkFBj0GAz//4eyDP7////w/xUgD6SWAaiWgYGVgRkA5RQJNQAAAA0ADQAYACQAMQA+AAB4nGNgZJBkYGC8zbSCgZmBwVhRUFGS8dA/OyCXASzDcJ1hGljG2FRZct++aVDRnVD1xoLKkgsWwFUzsyOZw/TurxBeGQAtUBWuAAAAeJxVir0KwjAURk9aibjUSUfJbOlLlFJwceji3CGEQCeTvr83P6B+w73nnvsBmieKFMU5z5SGo1yFNReutKjDScyNvnJDx6Oy5s5rtCGa2UczeedjWKzbt/WdrMjihioZsQQihhmf9yTbZQ4s8nXsbKx8u6X52xv+mx+55yKEAAB4nGNgYsAP2ICYmUGQQYSRiUGYPT8vVa8kMQkADycC9XicY2BkYGDgYpBj0GFgdHHzCWHgYGABijD8/88AkmEsySvNBYoxQHhAOQjNAcRsQAyCzADsdQV2';
+
+export async function createTabularBestFitWorkbook() {
   const zip = new JSZip();
-  const names = ['Best Fit', 'Formula View'];
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Numeric Width" sheetId="1" r:id="s1"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
+  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="0.00?"/></numFmts>'
+    + '<fonts><font><sz val="11"/></font><font><name val="Best Fit Digits"/><sz val="12"/></font></fonts>'
+    + '<cellXfs><xf fontId="0"/><xf fontId="1" numFmtId="164" applyFont="1" applyNumberFormat="1"/></cellXfs></styleSheet>');
+  const rows = Array.from({ length: 350 }, (_, index) => {
+    const row = index + 1;
+    return `<row r="${row}"><c r="A${row}" s="1"><v>1111111111.11</v></c></row>`;
+  });
+  zip.file('xl/worksheets/s1.xml', '<worksheet><cols><col min="1" max="1" width="6" bestFit="1" customWidth="1"/></cols>'
+    + '<sheetData>' + rows.join('') + '</sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createBestFitWorkbook(rtl = false, { delayedGrowth = false } = {}) {
+  const zip = new JSZip();
+  const names = ['Best Fit', 'Formula View', ...(delayedGrowth ? ['Late Growth'] : [])];
   zip.file('xl/workbook.xml', '<workbook><sheets>' + names.map((name, index) =>
     `<sheet name="${name}" sheetId="${index + 1}" r:id="s${index + 1}"/>`).join('') + '</sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + names.map((_, index) =>
@@ -35,5 +54,13 @@ export async function createBestFitWorkbook(rtl = false) {
   zip.file('xl/worksheets/s2.xml', '<worksheet><sheetViews><sheetView showFormulas="1"/></sheetViews>'
     + '<cols>' + column(1) + '</cols><sheetData><row r="1">' + number('A1', long)
     + formula('B1', 'A1*2') + '</row></sheetData></worksheet>');
+  if (delayedGrowth) {
+    const wrapped = ref => `<c r="${ref}" s="3" t="inlineStr"><is><t>Measured wrapped content across an offscreen row.</t></is></c>`;
+    zip.file('xl/worksheets/s3.xml', '<worksheet><sheetFormatPr defaultRowHeight="15"/><cols>'
+      + column(1) + column(2, false) + '</cols><sheetData>'
+      + `<row r="2">${wrapped('B2')}</row><row r="3">${wrapped('A3')}</row>`
+      + `<row r="360">${number('A360', long)}</row><row r="1000">${number('B1000', 1, 0)}</row>`
+      + '</sheetData></worksheet>');
+  }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

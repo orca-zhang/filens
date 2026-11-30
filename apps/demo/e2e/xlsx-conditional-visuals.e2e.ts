@@ -33,6 +33,11 @@ test('renders standalone Office 2010 rules with inline styles through the final 
   await expect(at(2, 10)).toHaveCSS('font-weight', '400');
   await expect(at(3, 10)).toHaveText('#VALUE!');
   await expect(at(3, 10)).toHaveCSS('font-weight', '400');
+  await grid.evaluate(element => { element.scrollLeft = 700; });
+  await expect(at(2, 11)).toHaveCSS('background-color', 'rgb(255, 128, 128)');
+  await expect(at(1, 12).getByRole('img')).toHaveAccessibleName('Down arrow');
+  await expect(at(2, 12).getByRole('img')).toHaveAccessibleName('Right arrow');
+  await expect(at(3, 12).getByRole('img')).toHaveAccessibleName('Up arrow');
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   const last = at(1048576, 16384);
   await expect(last).toHaveText('40');
@@ -71,7 +76,7 @@ test('renders XLSX scales and signed data bars across sparse windows', async ({ 
   const merge = grid.locator('[data-merge-ref="H500"]');
   const mergedFill = merge.locator('.xlsxv-data-bar-fill');
   await expect(mergedFill).toHaveCSS('background-image', /linear-gradient/);
-  expect(await mergedFill.evaluate(fill => parseFloat(fill.style.width))).toBeCloseTo(77.7778);
+  expect(await mergedFill.evaluate(fill => parseFloat(fill.style.width))).toBe(80);
   const geometry = await merge.locator('.xlsxv-data-bar-track').evaluate(track => ({
     width: track.getBoundingClientRect().width, offset: track.getBoundingClientRect().left - track.parentElement!.getBoundingClientRect().left
   }));
@@ -82,7 +87,7 @@ test('renders XLSX scales and signed data bars across sparse windows', async ({ 
   const last = at(1048576, 16384);
   await expect(last).toBeInViewport();
   await expect(last).toHaveAccessibleName('100');
-  expect(await fill(1048576, 16383).evaluate(fill => parseFloat(fill.style.width))).toBeCloseTo(77.7778);
+  expect(await fill(1048576, 16383).evaluate(fill => parseFloat(fill.style.width))).toBe(80);
   expect(await fill(1048576, 16384).evaluate(fill => (fill as HTMLElement).style.width)).toBe('80%');
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
   expect(await grid.locator('.xlsxv-cell').count()).toBeLessThanOrEqual(2400);

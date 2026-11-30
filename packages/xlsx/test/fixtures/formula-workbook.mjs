@@ -38,7 +38,26 @@ export async function createFormulaWorkbook() {
       formula('H2', '_xlfn.FLOOR.MATH(-Input!A1/3,0.2,1)'),
       formula('I2', 'FLOOR(Input!A1,0)')
     ]),
-    row(1048576, [formula('XFD1048576', 'SUM(' + data + 'A:A)*B1+_xlfn.CEILING.PRECISE(0.21,0.25)', ' s="1"')])
+    row(3, [
+      formula('A3', 'MROUND(Input!A1,3)'), formula('B3', 'MROUND(6.05,0.1)'), formula('C3', 'MROUND(7.05,0.1)'),
+      formula('D3', 'EVEN(-Input!A1/3)'), formula('E3', 'ODD(-Input!A1/3)'), formula('F3', 'TRUNC(-Input!A1/3,2)'),
+      formula('G3', 'MROUND(Input!A1,-3)'), formula('H3', 'TRUNC(-Input!A1/3)')
+    ]),
+    row(4, [
+      '<c r="A4"><f t="array" ref="A4:B4">MROUND(A3:B3,2)</f></c>',
+      '<c r="D4"><f t="array" ref="D4:E4">SQRTPI(A3:B3)</f></c>'
+    ]),
+    row(5, [
+      formula('A5', 'ROUND(LN(EXP(Input!A1/2)),8)'), formula('B5', 'LOG(Input!A1^3)'), formula('C5', 'LOG(32,2)'),
+      formula('D5', 'SQRT(POWER(Input!A1,2))'), formula('E5', 'LOG10(10000)'), formula('F5', 'SIGN(-Input!A1)'),
+      formula('G5', 'ROUND(SQRTPI(Input!A1),4)'), formula('H5', 'ROUND(PI(),4)'), formula('I5', 'IFERROR(POWER(0,0),"domain")')
+    ]),
+    row(1048576, [
+      formula('XFA1048576', 'INDEX(POWER(SEQUENCE(1048576),2),1048576)'),
+      formula('XFB1048576', `MROUND(${data}A1048576+0.25,0.5)`),
+      formula('XFC1048576', 'INDEX(ODD(SEQUENCE(1048576)),1048576)'),
+      formula('XFD1048576', 'SUM(' + data + 'A:A)*B1+_xlfn.CEILING.PRECISE(0.21,0.25)', ' s="1"')
+    ])
   ]));
   zip.file('xl/worksheets/sheet2.xml', worksheet([
     row(1, [formula('A1', data + 'A1+1'), formula('B1', 'Summary!A2')])

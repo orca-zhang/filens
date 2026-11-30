@@ -6,6 +6,37 @@ export class PdfRangeBytes {
     this.chunkSize = chunkSize;
   }
 
+  get byteLength() { return this.length; }
+
+  static async read(reader, length, chunkSize, signal) {
+    let staged = chunkSize ? new PdfRangeBytes(length, chunkSize) : undefined;
+    let offset = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      signal?.throwIfAborted();
+      if (done) break;
+      if (value.byteLength > length - offset) throw new Error('Invalid PDF byte range response length.');
+      if (!value.byteLength) continue;
+      const bytes = new Uint8Array(value);
+      // Small documents use contiguous storage and can adopt an entire transferred range.
+      if (!staged && bytes.length === length) staged = bytes;
+      else (staged ??= new Uint8Array(length)).set(bytes, offset);
+      offset += value.byteLength;
+    }
+    if (offset !== length) throw new Error('Invalid PDF byte range response length.');
+    return staged ?? new Uint8Array(0);
+  }
+
+  commitRange(staged, begin) {
+    const first = begin / this.chunkSize;
+    for (const [index, bytes] of staged.chunks) {
+      const chunk = this.chunks.get(first + index);
+      // An earlier progressive read may already have exposed a view of this chunk.
+      if (chunk) chunk.set(bytes);
+      else this.chunks.set(first + index, bytes);
+    }
+  }
+
   set(source, start) {
     const { length, chunkSize, chunks } = this;
     let offset = 0;

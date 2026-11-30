@@ -12,8 +12,8 @@ import { sheetTracks } from '../src/visible-tracks';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { createFrequencyWorkbook } from './fixtures/aggregate-workbook.mjs';
 import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
-  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createLambdaWorkbook, createMapWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
-  createSortSpillWorkbook, createStackSpillWorkbook, createTrimRangeWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from './fixtures/array-selection-workbook.mjs';
+  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createLambdaWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
+  createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTrimRangeWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from './fixtures/array-selection-workbook.mjs';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -89,6 +89,8 @@ describe('declared worksheet array formulas', () => {
     ['GROUPBY(INT({"2024-01-01 00:15";"2024-01-01 23:45";"2024-01-02 00:00"}+0),{2;4;7},SUM,0,0)', 2, 2,
       [45292, 6, 45293, 7]],
     ['TEXT({1;2.5},"0.00")', 2, 1, ['1.00', '2.50']],
+    ['ROUNDUP(IPMT(0.01,{1,2,13},12,1200),1)', 1, 3, [-12, -11.1, '#NUM!']],
+    ['ROUNDDOWN(PPMT(0.01,{1,2},12,1200),{1;2})', 2, 2, [-94.6, -95.5, -94.61, -95.56]],
     ['TRIMRANGE({"",0;FALSE,#N/A},3,3)', 2, 2, ['', 0, false, '#N/A']],
     ['LEN({"x";"drop"})', 2, 1, [1, 4]],
     ['UNICODE({"😀";""})', 2, 1, [128512, '#VALUE!']]
@@ -420,6 +422,33 @@ describe('declared worksheet array formulas', () => {
     expect(ledger.rows.flatMap(row => row.cells).every(cell => cell.needsCalculation)).toBe(true);
   });
 
+  it('multiplies worksheet matrices and reads the last cell of an absolute-value matrix spill', async () => {
+    const { sheets: [summary, , large] } = await loadXlsxWorkbook(await createMatrixWorkbook());
+    for (const row of [1, 4]) {
+      expect([[row, 1], [row, 2], [row + 1, 1], [row + 1, 2]].map(([r, c]) => displaySpillCell(summary, r, c)?.value))
+        .toEqual(['19', '22', '43', '50']);
+    }
+    expect(resolveCellValue(summary, summary.rows[2].cells[0])).toBe(String(-6 * 1_048_576 * 16_384));
+    expect(resolveCellValue(summary, summary.rows[3].cells[0])).toBe('#VALUE!');
+    expect(summary.rows[3].cells[0].valueType).toBe('error');
+    const get = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    expect(resolveCellValue(large, large.rows[0].cells[0])).toBe('16');
+    expect(displaySpillCell(large, 1, 2)?.value).toBe('8');
+    expect(displaySpillCell(large, 1048576, 16384)?.value).toBe('16');
+    expect(get.mock.calls.length).toBeLessThan(30);
+  });
+
+  it('handles scalar reference anchors, shared formulas and saved error types across worksheets', async () => {
+    const { sheets: [summary, ledger, large] } = clonePreviewWorkbook(await loadXlsxWorkbook(await createScalarFormulaRulesWorkbook()));
+    expect(summary.rows.slice(0, 2).map(row => row.cells.map(cell => resolveCellValue(summary, cell)))).toEqual([
+      ['60', '1', '8'], ['1', '5', '#REF!', '#REF!']
+    ]);
+    expect(ledger.rows[0].cells[3]).toMatchObject({ value: '#NAME?', valueType: 'error' });
+    expect(resolveCellValue(summary, summary.rows[2].cells[0])).toBe('4');
+    expect(displaySpillCell(summary, 4, 2)?.value).toBe('7');
+    expect(resolveCellValue(large, large.rows[0].cells[0])).toBe('65');
+  });
+
   it('keeps OFFSET references sparse and clips legacy outputs to the saved area', async () => {
     const { sheets: [summary, , large] } = await loadXlsxWorkbook(await createOffsetWorkbook());
     const read = vi.spyOn(WorksheetCellIndex.prototype, 'get');
@@ -451,6 +480,22 @@ describe('declared worksheet array formulas', () => {
     expect(forEachWorksheetRangeValue(sheet, range, (value, count) => values.push([value, count]))).toBe(true);
     expect(values).toEqual(expected);
     expect(read.mock.calls.length).toBeLessThan(20);
+  });
+
+  it('fills a legacy output with one scalar value and keeps the full-grid range sparse', () => {
+    const range = { firstRow: 1, lastRow: 1_048_576, firstColumn: 1, lastColumn: 16_384 };
+    const anchor: ParsedCell = { ref: 'A1', row: 1, column: 1, value: '', formula: 'SUM(2,3)', needsCalculation: true };
+    const sheet: ParsedSheet = {
+      id: 'legacy', name: 'Legacy', rowCount: range.lastRow, columnCount: range.lastColumn,
+      rows: [{ index: 1, cells: [anchor] }], arrayFormulas: [range]
+    };
+    const get = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    expect(resolveCellValue(sheet, anchor)).toBe('5');
+    expect(displaySpillCell(sheet, range.lastRow, range.lastColumn)?.value).toBe('5');
+    const values: unknown[] = [];
+    expect(forEachWorksheetRangeValue(sheet, range, (value, count) => values.push([value, count]))).toBe(true);
+    expect(values).toEqual([[5, 1], [5, range.lastRow * range.lastColumn - 1]]);
+    expect(get.mock.calls.length).toBeLessThan(20);
   });
 
   it('transposes typed cells and finds exact and wildcard matches for array criteria', async () => {
@@ -539,12 +584,15 @@ describe('declared worksheet array formulas', () => {
     expect(evaluate('SUM(A4#)')).toBe('1003');
     expect(evaluate('SUM(A4#*2)')).toBe('2006');
     expect(evaluate('SUM(F4#)')).toBe('7');
+    expect(evaluate('SUM(G2#)')).toBe('14');
+    expect(evaluate('SUM(_xlfn.ANCHORARRAY(G2))')).toBe('14');
+    expect(evaluate('ROWS(G2#)')).toBe('1');
     expect(evaluate('INDEX(\'Large Spill\'!$B$1#,1048576,16383)')).toBe('14');
     expect(evaluate('ROWS(A1#)*COLUMNS(A1#)')).toBe('9');
     expect(evaluate('COLUMNS({1,2,3;4,5,6})')).toBe('3');
     expect(evaluate('IFERROR(SUM(A1#),73)')).toBe('73');
     expect(evaluate('TEXTJOIN("#",TRUE,F4#,"done")')).toBe('7#done');
-    for (const reference of ['A2#', 'D4#', 'G4#', 'H4#', 'M1#', 'P1#', 'XFD1048576#', '_xlfn.ANCHORARRAY(A1:C3)']) {
+    for (const reference of ['A2#', 'A3#', 'B3#', 'D4#', 'G4#', 'H4#', 'M1#', 'P1#', 'XFD1048576#', '_xlfn.ANCHORARRAY(A1:C3)']) {
       expect(evaluate(`SUM(${reference})`), reference).toBe('#REF!');
     }
   });

@@ -1,7 +1,7 @@
 import { normalizeExtension } from './formats';
 import { AudioPreviewPlayer } from './audio-player';
 import { PreviewFindControls } from './find-controls';
-import { readPreviewText } from './text-source';
+import { countTextLines, readPreviewText, type DecodedPreviewText, type TextChunks } from './text-source';
 import { TextWindow } from './text-window';
 import { bindPreviewTouchGestures } from './touch-gestures';
 import { createVideoPreviewPlayer, resolveMediaDuration } from './video-player';
@@ -682,7 +682,7 @@ export class TextPreviewSession extends NativePreviewSession<TextPreviewState> {
   private readonly container: HTMLDivElement;
   private readonly findControls: PreviewFindControls;
   private readonly wrapButton = document.createElement('button');
-  private text = '';
+  private text: string | TextChunks = '';
   private pre: HTMLPreElement | null = null;
   private textWindow?: TextWindow;
   private searchGeneration = 0;
@@ -727,8 +727,7 @@ export class TextPreviewSession extends NativePreviewSession<TextPreviewState> {
     const abort = () => {
       controller.abort();
       if (generation === this.loadGeneration) {
-        this.releaseTextWindow();
-        this.text = ''; this.pre = null; this.marks = []; this.resetSearch('', false); this.root.replaceChildren();
+        this.discardText();
         this.state.loading = false; this.emit('statechange', this.getState());
       }
     };
@@ -746,21 +745,25 @@ export class TextPreviewSession extends NativePreviewSession<TextPreviewState> {
     try {
       if (context.signal?.aborted) abort();
       checkTextAborted(controller.signal);
-      const decoded = await readPreviewText(source, { ...context, signal: controller.signal });
+      const decoded = await readPreviewText(source, { ...context, signal: controller.signal },
+        this.options.virtual === false ? undefined : prefix => {
+          if (generation !== this.loadGeneration || controller.signal.aborted) return;
+          this.showDecodedText(prefix);
+          this.emit('statechange', this.getState());
+        });
       if (generation !== this.loadGeneration) return;
       checkTextAborted(controller.signal);
-      this.text = decoded.text;
-      this.state.encoding = decoded.encoding; this.state.warnings = decoded.warnings;
-      this.state.lineCount = countTextLines(this.text);
       this.state.search!.pageCount = 1;
       this.state.loading = false; this.state.error = null;
-      this.renderText();
+      this.showDecodedText(decoded);
+      const query = this.state.search?.query, searchGeneration = this.searchGeneration;
       if (decoded.warnings.length) this.emit('warnings', decoded.warnings.slice());
       this.emit('rendered', this.getState()); this.emit('statechange', this.getState());
+      if (query?.trim() && generation === this.loadGeneration && searchGeneration === this.searchGeneration
+        && !controller.signal.aborted) void this.find(query);
     } catch (error) {
       if (generation !== this.loadGeneration) return;
-      this.releaseTextWindow();
-      this.root.replaceChildren(); this.text = ''; this.pre = null; this.state.loading = false;
+      this.discardText(); this.state.loading = false;
       checkTextAborted(controller.signal); this.setError(this.state, error);
     } finally {
       if (generation !== this.loadGeneration || (!this.pre && !this.textWindow)) {
@@ -768,6 +771,30 @@ export class TextPreviewSession extends NativePreviewSession<TextPreviewState> {
         if (generation === this.loadGeneration) { this.loadController = null; this.removeAbortListener = null; }
       }
     }
+  }
+
+  private discardText(): void {
+    this.releaseTextWindow(); this.root.replaceChildren();
+    this.text = ''; this.pre = null; this.marks = [];
+    this.state.encoding = undefined; this.state.lineCount = undefined; this.state.warnings = [];
+    this.resetSearch('', false);
+  }
+
+  private showDecodedText(decoded: DecodedPreviewText): void {
+    this.state.encoding = decoded.encoding; this.state.warnings = decoded.warnings;
+    if (this.textWindow && (this.state.family !== 'code' || this.text.length > CODE_HIGHLIGHT_LIMIT)) {
+      this.text = decoded.text;
+      this.state.lineCount = this.textWindow.append(this.text);
+      return;
+    }
+    const { scrollTop, scrollLeft } = this.root;
+    const anchor = scrollTop > 0 ? this.textWindow?.anchorOffset() : undefined;
+    this.text = decoded.text;
+    this.state.lineCount = countTextLines(this.text);
+    this.renderText();
+    if (anchor !== undefined && this.textWindow) this.textWindow.reveal(anchor, true);
+    else this.root.scrollTop = scrollTop;
+    this.root.scrollLeft = scrollLeft;
   }
 
   setWrap(wrap: boolean): void {
@@ -786,14 +813,15 @@ export class TextPreviewSession extends NativePreviewSession<TextPreviewState> {
   private renderText(): void {
     this.releaseTextWindow(); this.pre = null; this.marks = [];
     this.root.className = 'pptxv-native-preview pptxv-native-preview--text';
-    const highlight = this.state.family === 'code' && this.text.length <= CODE_HIGHLIGHT_LIMIT;
-    const tokens = highlight ? indexCodeTokens(this.text, this.state.language) : undefined;
-    if (this.options.virtual !== false && (this.state.lineCount ?? 0) > 500) {
+    const code = this.state.family === 'code' && this.text.length <= CODE_HIGHLIGHT_LIMIT ? this.text.slice(0) : undefined;
+    const tokens = code !== undefined ? indexCodeTokens(code, this.state.language) : undefined;
+    const lineCount = this.state.lineCount ?? 0;
+    if (this.options.virtual !== false && lineCount > 500) {
       this.textWindow = new TextWindow(this.root, this.text, {
-        family: this.state.family, wrap: this.state.wrap, language: this.state.language,
+        family: this.state.family, wrap: this.state.wrap, language: this.state.language, lineCount,
         render: (pre, gutter, text, firstLine, lineCount, offset) => {
-          if (tokens) renderCodeSlice(pre, this.text, tokens, offset, offset + text.length); else pre.textContent = text;
-          pre.dataset.highlighted = String(highlight);
+          if (tokens) renderCodeSlice(pre, code!, tokens, offset, offset + text.length); else pre.textContent = text;
+          pre.dataset.highlighted = String(code !== undefined);
           wrapPreviewText(pre, gutter, text, { firstLine, lineCount, offset });
         },
         changed: () => this.applyMatches(false)
@@ -804,13 +832,14 @@ export class TextPreviewSession extends NativePreviewSession<TextPreviewState> {
     shell.dataset.family = this.state.family; shell.dataset.wrap = String(this.state.wrap);
     const body = document.createElement('div'); body.className = 'pptxv-native-text-body';
     const gutter = document.createElement('div'); gutter.className = 'pptxv-native-text-gutter'; gutter.setAttribute('aria-hidden', 'true');
-    gutter.textContent = Array.from({ length: this.state.lineCount ?? 0 }, (_, index) => String(index + 1)).join('\n');
+    gutter.textContent = Array.from({ length: lineCount }, (_, index) => String(index + 1)).join('\n');
     const pre = document.createElement('pre'); pre.className = 'pptxv-native-text';
     pre.dataset.family = this.state.family; pre.dataset.wrap = String(this.state.wrap);
     if (this.state.language) pre.dataset.language = this.state.language;
-    if (tokens) renderCodeSlice(pre, this.text, tokens, 0, this.text.length); else pre.textContent = this.text;
-    pre.dataset.highlighted = String(highlight);
-    if (this.state.wrap) wrapPreviewText(pre, gutter, this.text);
+    const text = code ?? this.text.slice(0);
+    if (tokens) renderCodeSlice(pre, text, tokens, 0, text.length); else pre.textContent = text;
+    pre.dataset.highlighted = String(code !== undefined);
+    if (this.state.wrap) wrapPreviewText(pre, gutter, text);
     body.append(gutter, pre); shell.append(body);
     this.pre = pre;
     this.marks = [];
@@ -822,7 +851,8 @@ export class TextPreviewSession extends NativePreviewSession<TextPreviewState> {
     this.findControls.cancelPending();
     const generation = ++this.searchGeneration;
     this.matches = []; this.clearMarks();
-    this.state.search = { query, searching: false, total: 0, activeIndex: -1, pagesScanned: 0, pageCount: this.pre || this.textWindow ? 1 : 0, truncated: false };
+    this.state.search = { query, searching: false, total: 0, activeIndex: -1, pagesScanned: 0,
+      pageCount: !this.state.loading && (this.pre || this.textWindow) ? 1 : 0, truncated: false };
     this.findControls.update(); if (notify) this.emit('statechange', this.getState());
     return generation;
   }
@@ -830,7 +860,7 @@ export class TextPreviewSession extends NativePreviewSession<TextPreviewState> {
   async find(query: string): Promise<void> {
     this.findControls.setQuery(query);
     const generation = this.resetSearch(query), text = this.text;
-    if (generation !== this.searchGeneration || (!this.pre && !this.textWindow) || !query.trim()) return;
+    if (generation !== this.searchGeneration || this.state.loading || (!this.pre && !this.textWindow) || !query.trim()) return;
     const search = this.state.search!, found: typeof this.matches = [];
     const current = () => generation === this.searchGeneration;
     search.searching = true; this.findControls.update(); this.emit('statechange', this.getState());
@@ -911,7 +941,11 @@ export class TextPreviewSession extends NativePreviewSession<TextPreviewState> {
     }
     if (!active || !scroll) return;
     const rect = active.getBoundingClientRect(), viewport = this.root.getBoundingClientRect();
-    if (rect.top < viewport.top || rect.bottom > viewport.bottom) this.root.scrollTop += rect.top - viewport.top - this.root.clientHeight / 2;
+    if (rect.top < viewport.top || rect.bottom > viewport.bottom) {
+      const distance = rect.top - viewport.top - this.root.clientHeight / 2;
+      if (this.textWindow) this.textWindow.scrollBy(distance);
+      else this.root.scrollTop += distance;
+    }
     if (rect.left < viewport.left || rect.right > viewport.right) this.root.scrollLeft += rect.left - viewport.left - this.root.clientWidth / 2;
     this.textWindow?.rememberPosition();
   }
@@ -1298,20 +1332,6 @@ function checkTextAborted(signal: AbortSignal): void {
 
 function checkElementAborted(signal: AbortSignal): void {
   if (signal.aborted) throw new DOMException('Preview loading aborted.', 'AbortError');
-}
-
-function countTextLines(text: string): number {
-  if (!text) return 0;
-  let count = 1;
-  for (let index = 0; index < text.length; index++) {
-    const code = text.charCodeAt(index);
-    if (code === 10) count++;
-    else if (code === 13) {
-      count++;
-      if (text.charCodeAt(index + 1) === 10) index++;
-    }
-  }
-  return count;
 }
 
 function sourceToHtmlBlobPart(source: PreviewSource): BlobPart {

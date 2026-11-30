@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySelectionWorkbook, createArraySpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
-  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createLambdaWorkbook, createMakeArrayWorkbook, createMapWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createRegexWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
-  createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from '../../../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
+  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createLambdaWorkbook, createMakeArrayWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createRegexWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
+  createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from '../../../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
 
 test('loads the XLSX regex engine on demand and formats the final spill cell', async ({ page }) => {
   const engineRequests: string[] = [];
@@ -420,6 +420,50 @@ test('renders Excel formula text from shared records and spilled references thro
   const last = cell(1_048_576, 16_384);
   await expect(last).toHaveText('=@$G$7:$G$9');
   await expect(last).toBeInViewport();
+});
+
+test('multiplies XLSX matrices and renders absolute values through the final Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'matrix.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createMatrixWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const row of [1, 4]) {
+    await expect(cell(row, 1)).toHaveText('19');
+    await expect(cell(row, 2)).toHaveText('22');
+    await expect(cell(row + 1, 1)).toHaveText('43');
+    await expect(cell(row + 1, 2)).toHaveText('50');
+  }
+  await expect(cell(7, 1)).toHaveText(String(-6 * 1_048_576 * 16_384));
+  await expect(cell(8, 1)).toHaveText('#VALUE!');
+
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
+  await expect(cell(1, 1)).toHaveText('16');
+  await expect(cell(1, 2)).toHaveText('8');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1_048_576, 16_384)).toHaveText('16');
+  await expect(cell(1_048_576, 16_384)).toBeInViewport();
+});
+
+test('recalculates scalar references and saved formula errors through the final Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'scalar-formulas.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createScalarFormulaRulesWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const expected = [['60', '1', '8'], ['1', '5', '#REF!', '#REF!'], ['4', '4']];
+  for (const [row, values] of expected.entries()) {
+    for (const [column, value] of values.entries()) await expect(cell(row + 1, column + 1)).toHaveText(value);
+  }
+  await expect(cell(4, 2)).toHaveText('7');
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1_048_576, 16_384)).toHaveText('65');
+  await expect(cell(1_048_576, 16_384)).toBeInViewport();
 });
 
 test('recalculates COUNTBLANK and formats the final Excel cell', async ({ page }) => {

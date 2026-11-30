@@ -11,8 +11,8 @@ const pngChunk = (name, bytes) => {
   for (const byte of chunk.subarray(4, -4)) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
   view.setUint32(chunk.length - 4, (crc ^ 0xffffffff) >>> 0); return chunk;
 };
-const png = (seed = 12345) => {
-  const size = 256, pixels = new Uint8Array((size * 4 + 1) * size);
+const png = (seed = 12345, size = 256) => {
+  const pixels = new Uint8Array((size * 4 + 1) * size);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const offset = y * (size * 4 + 1) + x * 4 + 1;
     seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
@@ -38,7 +38,7 @@ export function createDocxFixture(images = 400) {
     ['word/media/noise.png', [png(), { mtime: new Date(2020, 0, 1) }]]]), { level: 6 });
 }
 
-export function createDistinctDocxImagesFixture(count = 8) {
+export function createDistinctDocxImagesFixture(count = 8, size = 256) {
   const files = unzipSync(createDocxFixture(count + 1));
   const bodyPath = 'word/document.xml', relsPath = 'word/_rels/document.xml.rels';
   const template = strFromU8(files[relsPath]);
@@ -48,8 +48,41 @@ export function createDistinctDocxImagesFixture(count = 8) {
   files[relsPath] = strToU8(template.replace(/<Relationship Id="rIdImage"[^>]+\/>/, tag =>
     targets.map(i => tag.replace('rIdImage', `rIdImage${i}`).replace('noise.png', `image-${i}.png`)).join('')));
   delete files['word/media/noise.png'];
-  for (const i of targets) files[`word/media/image-${i}.png`] = png(12345 + i);
+  for (const i of targets) files[`word/media/image-${i}.png`] = png(12345 + i, size);
   files['word/media/tail.bin'] = new Uint8Array(128 * 1024);
+  return zipSync(files, { level: 0 });
+}
+
+export function createSharedDocxImagesFixture() {
+  const files = unzipSync(createDistinctDocxImagesFixture(3));
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const bodyPath = 'word/document.xml', relsPath = 'word/_rels/document.xml.rels';
+  const body = strFromU8(files[bodyPath]);
+  const namespaces = body.slice('<w:document'.length, body.indexOf('>'));
+  const picture = body.match(/<w:p>.*?<\/w:p>/)[0];
+  files[bodyPath] = strToU8(body.replace('<w:sectPr>', '<w:sectPr><w:headerReference w:type="default" r:id="header"/>'));
+  files[relsPath] = strToU8(strFromU8(files[relsPath]).replace('media/image-1.png', 'media/sub/../image-0.png')
+    .replace('</Relationships>', `<Relationship Id="header" Type="${rel}/header" Target="header.xml"/></Relationships>`));
+  files['word/header.xml'] = strToU8(`<w:hdr${namespaces}>${picture.replace('rIdImage0', 'rIdImage2')}</w:hdr>`);
+  files['word/_rels/header.xml.rels'] = strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + `<Relationship Id="rIdImage2" Type="${rel}/image" Target="/word/media/image-0.png"/></Relationships>`);
+  files['[Content_Types].xml'] = strToU8(strFromU8(files['[Content_Types].xml']).replace('</Types>',
+    '<Override PartName="/word/header.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>'));
+  return zipSync(files, { level: 0 });
+}
+
+export function createPagedDocxImagesFixture(saved = true, { grouped = false, shared = false, count = 8, size = 256 } = {}) {
+  const files = unzipSync(createDistinctDocxImagesFixture(count, size));
+  const path = 'word/document.xml';
+  const pageBreak = saved ? '<w:lastRenderedPageBreak/>' : '<w:br w:type="page"/>';
+  let body = strFromU8(files[path]);
+  if (shared) {
+    const picture = body.match(/<w:p><w:r><w:t>Image 2<\/w:t>.*?<\/w:p>/)[0].replace('Image 2', 'Shared page image');
+    body = body.replace(/<w:p><w:r><w:t>Image 7<\/w:t>.*?<\/w:p>/, part => part + picture);
+  }
+  files[path] = strToU8(body.replace(/<w:r><w:t>Image (\d+)<\/w:t>/g,
+    (part, number) => number !== '1' && (!grouped || number === '2' || Number(number) >= 7)
+      ? `<w:r>${pageBreak}<w:t>Image ${number}</w:t>` : part));
   return zipSync(files, { level: 0 });
 }
 

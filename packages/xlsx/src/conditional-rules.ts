@@ -12,7 +12,7 @@ const comparisons = new Map<string, ConditionalComparison>([
 ]);
 
 type ReadColor = ReturnType<typeof colorReader>;
-const extensionUri = '{78c0d931-6437-407d-a8ee-f0aad7539e65}';
+export const conditionalFormatExtensionUri = '{78c0d931-6437-407d-a8ee-f0aad7539e65}';
 const ruleExtensionUri = '{b025f937-c7b1-47d3-b67f-a62eff666e3e}';
 const isTrue = (value: unknown) => value === '1' || value === 'true';
 const visualTypes = new Set(['colorScale', 'dataBar', 'iconSet']);
@@ -96,9 +96,10 @@ function collectPreviewRules() {
   type RuleGroup = { ranges: ParsedConditionalRule['ranges']; rules: Map<string, ParsedConditionalRule> };
   const byGeometry = new Map<string, RuleGroup>();
   const byRange = new WeakMap<ParsedConditionalRule['ranges'], RuleGroup>();
-  const rules = new Set<ParsedConditionalRule>();
+  const rules = new Map<ParsedConditionalRule, number>();
+  let next = 0;
   return {
-    add(rule: ParsedConditionalRule) {
+    add(rule: ParsedConditionalRule, order = next++) {
       let group = byRange.get(rule.ranges);
       if (!group) {
         // Range order preserves the first area's relative formula anchor.
@@ -112,21 +113,23 @@ function collectPreviewRules() {
       }
       const key = JSON.stringify([rule.condition, rule.style, rule.activeFormula, rule.stopIfTrue]);
       const existing = group.rules.get(key);
-      if (existing && existing.priority <= rule.priority) return;
-      // Reinsert a higher-priority rule in source order to keep stable priority ties.
+      if (existing && (existing.priority < rule.priority
+        || (existing.priority === rule.priority && rules.get(existing)! <= order))) return;
       if (existing) rules.delete(existing);
       rule.ranges = group.ranges;
       group.rules.set(key, rule);
-      rules.add(rule);
+      rules.set(rule, order);
     },
-    rules
+    values: () => rules.keys(),
+    finish: () => [...rules.keys()].sort((a, b) => a.priority - b.priority || rules.get(a)! - rules.get(b)!)
   };
 }
 
 function collectRules(preview: boolean) {
   if (preview) return collectPreviewRules();
   const rules: ParsedConditionalRule[] = [];
-  return { rules, add: (rule: ParsedConditionalRule) => { rules.push(rule); } };
+  return { add: (rule: ParsedConditionalRule, _order?: number) => { rules.push(rule); },
+    values: () => rules.values(), finish: () => rules.sort((a, b) => a.priority - b.priority) };
 }
 
 interface ConditionalRuleGroup {
@@ -134,6 +137,72 @@ interface ConditionalRuleGroup {
   entries: Iterable<unknown[]> | AsyncIterable<unknown[]>;
 }
 export type ConditionalRuleBatches = (group: unknown) => AsyncIterable<ConditionalRuleGroup> | undefined;
+
+export function rightToLeftConditionalRules(worksheet: unknown): boolean {
+  return isTrue(readPath(toArray(readPath(worksheet, ['sheetViews', 'sheetView']))[0], ['rightToLeft']));
+}
+
+export function createBaseConditionalRules(styles: readonly ParsedConditionalStyle[], color: ReadColor,
+  rightToLeft: boolean, preview: boolean) {
+  const result = collectRules(preview);
+  const deferred: { rule: ParsedConditionalRule; id: string; order: number }[] = [];
+  let invalid = 0, unsupported = 0, nextOrder = 0;
+
+  function addLinked(rule: ParsedConditionalRule, id: string, order: number, linkedBars: Map<string, unknown>) {
+    const extension = linkedBars.get(id);
+    if (extension && rule.condition.type === 'dataBar') {
+      const condition = readDataBar(readLocalPath(extension, ['dataBar']), color, rightToLeft, true, rule.condition);
+      const formula = readActiveFormula(extension);
+      if (condition && formula !== false) {
+        rule.condition = condition;
+        if (formula) rule.activeFormula = formula;
+      } else invalid++;
+      linkedBars.delete(id);
+    }
+    result.add(rule, order);
+  }
+
+  function group(node: unknown, linkedBars?: Map<string, unknown>) {
+    const ranges = readRanges(String(readPath(node, ['sqref']) ?? ''));
+    return (entries: unknown[]) => {
+      if (!ranges) { invalid += entries.length; return; }
+      for (const entry of entries) {
+        const condition = readCondition(entry, color, rightToLeft);
+        if (condition === 'unsupported') { unsupported++; continue; }
+        const priority = Number(readPath(entry, ['priority']));
+        const dxf = readPath(entry, ['dxfId']);
+        const style = typeof dxf === 'string' && /^\d+$/.test(dxf) ? styles[Number(dxf)] : undefined;
+        if (!condition || !Number.isSafeInteger(priority) || priority < 1 || (dxf !== undefined && !style)) {
+          invalid++;
+          continue;
+        }
+        const order = nextOrder++;
+        const rule = { ranges, priority, condition, stopIfTrue: isTrue(readPath(entry, ['stopIfTrue'])), ...(style ? { style } : {}) };
+        const id = condition.type === 'dataBar' && linkedBars?.size !== 0 ? linkedDataBarId(entry) : undefined;
+        if (!id) result.add(rule, order);
+        else if (linkedBars) addLinked(rule, id, order, linkedBars);
+        else deferred.push({ rule, id, order });
+      }
+    };
+  }
+
+  return {
+    group, rightToLeft,
+    resolveBars(linkedBars: Map<string, unknown>) {
+      for (const { rule, id, order } of deferred) addLinked(rule, id, order, linkedBars);
+      deferred.length = 0;
+    },
+    finish(standalone: Iterable<ParsedConditionalRule> | undefined, warnings: string[], sheet: string, extraInvalid: number, extraUnsupported: number) {
+      // Equal priorities keep base rules before standalone extensions.
+      for (const rule of standalone ?? []) result.add(rule, nextOrder++);
+      invalid += extraInvalid;
+      unsupported += extraUnsupported;
+      if (invalid) warnings.push(`Ignored ${invalid} invalid conditional formatting rules in sheet ${sheet}.`);
+      if (unsupported) warnings.push(`Skipped ${unsupported} unsupported conditional formatting rules in sheet ${sheet}.`);
+      return result.finish();
+    }
+  };
+}
 
 async function* ruleGroups(groups: unknown[], extended: boolean, batches?: ConditionalRuleBatches): AsyncIterable<ConditionalRuleGroup> {
   const read = extended ? readLocalPath : readPath;
@@ -144,80 +213,86 @@ async function* ruleGroups(groups: unknown[], extended: boolean, batches?: Condi
   }
 }
 
-export async function readConditionalRules(document: unknown, styles: readonly ParsedConditionalStyle[],
-  color: ReadColor, warnings: string[], sheet: string, preview = false, batches?: ConditionalRuleBatches): Promise<ParsedConditionalRule[]> {
-  const worksheet = readPath(document, ['worksheet']);
-  const base = toArray(readPath(worksheet, ['conditionalFormatting']));
-  const extensions = toArray(readPath(worksheet, ['extLst', 'ext']));
-  if (!base.length && !extensions.length) return [];
-
-  const result = collectRules(preview);
-  const rightToLeft = isTrue(readPath(toArray(readPath(worksheet, ['sheetViews', 'sheetView']))[0], ['rightToLeft']));
+export function createExtendedConditionalRules(color: ReadColor, rightToLeft: boolean, preview: boolean) {
   const linkedBars = new Map<string, unknown>();
   let standalone: ReturnType<typeof collectRules> | undefined;
   let invalid = 0, unsupported = 0;
+
+  const rangesFor = (node: unknown) => readRanges(readTextValue(readLocalPath(node, ['sqref'])));
+  const add = (rule: ParsedConditionalRule) => { (standalone ??= collectRules(preview)).add(rule); };
+
+  function read(entries: unknown[], ranges: ParsedConditionalRule['ranges'] | undefined,
+    addRule: (rule: ParsedConditionalRule) => void) {
+    for (const entry of entries) {
+      const savedPriority = readPath(entry, ['priority']);
+      if (savedPriority === undefined) {
+        const id = readPath(entry, ['id']);
+        if (readPath(entry, ['type']) === 'dataBar' && typeof id === 'string' && id) linkedBars.set(id.toLowerCase(), entry);
+        continue;
+      }
+      const priority = Number(savedPriority);
+      const condition = readCondition(entry, color, rightToLeft, true);
+      if (condition === 'unsupported') { unsupported++; continue; }
+      const visual = condition && visualTypes.has(condition.type);
+      const activeFormula = visual ? readActiveFormula(entry) : undefined;
+      const dxf = readLocalPath(entry, ['dxf']);
+      if (!ranges || !condition || activeFormula === false || !Number.isSafeInteger(priority) || priority < 1
+        || (visual && dxf !== undefined)) { invalid++; continue; }
+      const style = dxf === undefined ? undefined : readDifferentialStyle(dxf, color, readLocalPath);
+      addRule({ ranges, priority, condition, stopIfTrue: isTrue(readPath(entry, ['stopIfTrue'])),
+        ...(style ? { style } : {}), ...(activeFormula ? { activeFormula } : {}) });
+    }
+  }
+
+  return {
+    group(node: unknown) {
+      const ranges = rangesFor(node);
+      return (entries: unknown[]) => read(entries, ranges, add);
+    },
+    pendingGroup() {
+      const unknownRanges: ParsedConditionalRule['ranges'] = [];
+      const staged = collectRules(preview);
+      let valid = 0;
+      return {
+        read: (entries: unknown[]) => read(entries, unknownRanges, rule => { valid++; staged.add(rule); }),
+        finish(node: unknown) {
+          const ranges = rangesFor(node);
+          if (!ranges) { invalid += valid; return; }
+          for (const rule of staged.values()) {
+            rule.ranges = ranges;
+            add(rule);
+          }
+        }
+      };
+    },
+    linkedBars, rightToLeft,
+    finish: () => ({ rules: standalone?.values(), invalid, unsupported })
+  };
+}
+
+export async function readConditionalRules(document: unknown, styles: readonly ParsedConditionalStyle[],
+  color: ReadColor, warnings: string[], sheet: string, preview = false, batches?: ConditionalRuleBatches,
+  streamed?: ReturnType<typeof createBaseConditionalRules>, streamedExtensions?: ReturnType<typeof createExtendedConditionalRules>): Promise<ParsedConditionalRule[]> {
+  const worksheet = readPath(document, ['worksheet']);
+  const base = toArray(readPath(worksheet, ['conditionalFormatting']));
+  const extensions = toArray(readPath(worksheet, ['extLst', 'ext']));
+  if (!base.length && !extensions.length && !streamed && !streamedExtensions) return [];
+
+  const rightToLeft = rightToLeftConditionalRules(worksheet);
+  const result = streamed ?? createBaseConditionalRules(styles, color, rightToLeft, preview);
+  const extended = streamedExtensions ?? createExtendedConditionalRules(color, rightToLeft, preview);
   for (const ext of extensions) {
-    if (String(readPath(ext, ['uri'])).toLowerCase() !== extensionUri) continue;
+    if (String(readPath(ext, ['uri'])).toLowerCase() !== conditionalFormatExtensionUri) continue;
     for await (const { group, entries } of ruleGroups(toArray(readLocalPath(ext, ['conditionalFormattings', 'conditionalFormatting'])), true, batches)) {
-      const ranges = readRanges(readTextValue(readLocalPath(group, ['sqref'])));
-      for await (const batch of entries) {
-        for (const entry of batch) {
-          const savedPriority = readPath(entry, ['priority']);
-          if (savedPriority === undefined) {
-            const id = readPath(entry, ['id']);
-            if (readPath(entry, ['type']) === 'dataBar' && typeof id === 'string' && id) linkedBars.set(id.toLowerCase(), entry);
-            continue;
-          }
-          const priority = Number(savedPriority);
-          const condition = readCondition(entry, color, rightToLeft, true);
-          if (condition === 'unsupported') { unsupported++; continue; }
-          const visual = condition && visualTypes.has(condition.type);
-          const activeFormula = visual ? readActiveFormula(entry) : undefined;
-          const dxf = readLocalPath(entry, ['dxf']);
-          if (!ranges || !condition || activeFormula === false || !Number.isSafeInteger(priority) || priority < 1
-            || (visual && dxf !== undefined)) { invalid++; continue; }
-          const style = dxf === undefined ? undefined : readDifferentialStyle(dxf, color, readLocalPath);
-          (standalone ??= collectRules(preview)).add({ ranges, priority, condition, stopIfTrue: isTrue(readPath(entry, ['stopIfTrue'])),
-            ...(style ? { style } : {}), ...(activeFormula ? { activeFormula } : {}) });
-        }
-      }
+      const add = extended.group(group);
+      for await (const batch of entries) add(batch);
     }
   }
+  result.resolveBars(extended.linkedBars);
   for await (const { group, entries } of ruleGroups(base, false, batches)) {
-    const ranges = readRanges(String(readPath(group, ['sqref']) ?? ''));
-    for await (const batch of entries) {
-      if (!ranges) { invalid += batch.length; continue; }
-      for (const entry of batch) {
-        let condition = readCondition(entry, color, rightToLeft);
-        if (condition === 'unsupported') { unsupported++; continue; }
-        const priority = Number(readPath(entry, ['priority']));
-        const dxf = readPath(entry, ['dxfId']);
-        const style = typeof dxf === 'string' && /^\d+$/.test(dxf) ? styles[Number(dxf)] : undefined;
-        if (!condition || !Number.isSafeInteger(priority) || priority < 1 || (dxf !== undefined && !style)) {
-          invalid++;
-          continue;
-        }
-        let activeFormula: string | undefined;
-        if (condition.type === 'dataBar' && linkedBars.size) {
-          const id = linkedDataBarId(entry);
-          const extension = id ? linkedBars.get(id) : undefined;
-          if (extension && id) {
-            const extended = readDataBar(readLocalPath(extension, ['dataBar']), color, rightToLeft, true, condition);
-            const formula = readActiveFormula(extension);
-            if (extended && formula !== false) { condition = extended; activeFormula = formula; }
-            else invalid++;
-            linkedBars.delete(id);
-          }
-        }
-        const stop = readPath(entry, ['stopIfTrue']);
-        result.add({ ranges, priority, condition, stopIfTrue: isTrue(stop), ...(style ? { style } : {}), ...(activeFormula ? { activeFormula } : {}) });
-      }
-    }
+    const add = result.group(group, extended.linkedBars);
+    for await (const batch of entries) add(batch);
   }
-  // Equal priorities keep base rules before standalone extensions.
-  for (const rule of standalone?.rules ?? []) result.add(rule);
-  if (invalid) warnings.push(`Ignored ${invalid} invalid conditional formatting rules in sheet ${sheet}.`);
-  if (unsupported) warnings.push(`Skipped ${unsupported} unsupported conditional formatting rules in sheet ${sheet}.`);
-  const rules = result.rules;
-  return (Array.isArray(rules) ? rules : [...rules]).sort((a, b) => a.priority - b.priority);
+  const { rules, invalid, unsupported } = extended.finish();
+  return result.finish(rules, warnings, sheet, invalid, unsupported);
 }

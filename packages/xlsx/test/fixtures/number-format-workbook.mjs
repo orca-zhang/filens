@@ -62,3 +62,21 @@ export async function createNumberFormatWorkbook({
     + '</worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createNumberSectionLiteralWorkbook() {
+  const zip = await JSZip.loadAsync(await createNumberFormatWorkbook());
+  const at = '[Blue]0;[Red]&quot;@&quot;0';
+  const comparison = '[Blue]0;[Red]&quot;[&lt;2] &quot;0';
+  zip.file('xl/styles.xml', '<styleSheet><numFmts>'
+    + `<numFmt numFmtId="164" formatCode="${at}"/><numFmt numFmtId="165" formatCode="${comparison}"/>`
+    + '</numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs>'
+    + `<dxfs><dxf><numFmt numFmtId="164" formatCode="${at}"/></dxf></dxfs></styleSheet>`);
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="19"/><sheetData>'
+    + '<row r="1"><c r="A1" s="1"><v>-125</v></c><c r="B1" s="2"><v>125</v></c>'
+    + '<c r="C1" s="1" t="s"><v>0</v></c><c r="D1"><f>TEXT(A1,"0;""@""0")</f></c>'
+    + '<c r="E1" s="2"><v>-125</v></c><c r="F1"><f>A1+1</f></c></row>'
+    + '<row r="1048576"><c r="XFD1048576"><f>F1</f></c></row></sheetData>'
+    + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

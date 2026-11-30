@@ -28,6 +28,7 @@ interface SimpleWorksheetOptions {
 
 interface WorksheetFormulaEntry {
   cell: ParsedCell;
+  rowOffset: number;
   type: 'shared' | 'array';
   si?: string;
   ref?: string;
@@ -35,10 +36,12 @@ interface WorksheetFormulaEntry {
   uncached: boolean;
 }
 
+export interface DeferredSharedStringCell { cell: ParsedCell; index: number; rowOffset: number }
+
 export interface WorksheetBatchState {
   formulaEntries?: WorksheetFormulaEntry[];
   inlineEntries?: { cell: ParsedCell; xml: string }[];
-  sharedStrings?: { through: number; missing?: { cell: ParsedCell; index: number }[] };
+  sharedStrings?: { through: number; missing?: DeferredSharedStringCell[] };
   usesTypedValues?: boolean;
   ambiguousValues?: boolean;
 }
@@ -140,7 +143,9 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       if (typeof value !== 'string' && !waiting) parsed.richText = value;
       if (batch?.sharedStrings && sharedIndex >= 0 && Number.isSafeInteger(sharedIndex)) {
         batch.sharedStrings.through = Math.max(batch.sharedStrings.through, sharedIndex);
-        if (sharedIndex >= sharedStrings.length && !waiting) (batch.sharedStrings.missing ??= []).push({ cell: parsed, index: sharedIndex });
+        if (sharedIndex >= sharedStrings.length && !waiting) {
+          (batch.sharedStrings.missing ??= []).push({ cell: parsed, index: sharedIndex, rowOffset: rows.length });
+        }
       }
       if (richInline) (batch!.inlineEntries ??= []).push({ cell: parsed, xml: valueBody });
       if (formula) {
@@ -148,7 +153,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
         parsed.needsCalculation = uncached;
       } else if (type && missing) parsed.missingValue = true;
       if (shared || (formulaType === 'array' && parsed.row === index)) {
-        formulaEntries!.push({ cell: parsed, type: formulaType, si: formulaAttrs?.si,
+        formulaEntries!.push({ cell: parsed, rowOffset: rows.length, type: formulaType, si: formulaAttrs?.si,
           ref: formulaAttrs?.ref, cm: attrs.cm, uncached });
       }
       if (styles?.length) {

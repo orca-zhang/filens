@@ -59,11 +59,11 @@ describe('PDF range cancellation', () => {
     await reopened;
   });
 
-  it('rejects all readers waiting on a failing transfer and frees its chunks for retry', async () => {
+  it.each([false, true])('rejects all readers on a failed transfer (can cancel: %s)', async canCancel => {
     const { manager, requests, wait, ranges } = rangeManager();
     const error = new Error('Range read failed');
     const first = wait(1, [8, 9]);
-    const sending = ranges.send(8, 10, true);
+    const sending = ranges.send(8, 10, canCancel);
     const second = wait(2, [9, 10]);
     const remaining = ranges.send(10, 11, true);
     requests[0].reject(error);
@@ -72,6 +72,8 @@ describe('PDF range cancellation', () => {
     expect(second).toHaveBeenCalledWith(error);
     expect(requests[1].reader.cancel).toHaveBeenCalledWith(error);
     expect(manager._requestsByChunk.size).toBe(0);
+    expect(manager._promisesByRequest.size).toBe(0);
+    expect(manager._chunksNeededByRequest.size).toBe(0);
     requests[1].resolve();
     await remaining;
   });

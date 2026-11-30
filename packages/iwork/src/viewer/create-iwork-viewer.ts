@@ -227,7 +227,7 @@ export function createIworkViewer(container: HTMLElement, options: IworkViewerOp
         section.appendChild(title);
       }
       tables.appendChild(section);
-      const windowed = options.virtual !== false && (rows.count > ROW_BATCH_SIZE || columns.count > COLUMN_BATCH_SIZE);
+      const windowed = options.virtual !== false && (sheet.frozenPane || rows.count > ROW_BATCH_SIZE || columns.count > COLUMN_BATCH_SIZE);
       if (windowed) {
         section.classList.add('is-windowed');
         const measurements = rowMeasurements.get(item) ?? { heights: new Map<number, number>() };
@@ -613,7 +613,7 @@ export function createIworkViewer(container: HTMLElement, options: IworkViewerOp
       // Hash owned, buffered ZIP inputs. Ranged and protected sources remain session-local.
       const key = ArrayBuffer.isView(input) && previewOptions.cache !== false && previewOptions.password === undefined
         && typeof source !== 'string' && input[0] === 0x50 && input[1] === 0x4b
-        ? await waitForLoad(previewContentKey(input, `iwork-v2:${JSON.stringify([options.type, sourceName])}`, controller.signal), controller.signal)
+        ? await waitForLoad(previewContentKey(input, `iwork-v5:${JSON.stringify([options.type, sourceName])}`, controller.signal), controller.signal)
         : undefined;
       let document = previewModelCache.get<ParsedIworkDocument>(key);
       if (!document) {
@@ -805,7 +805,7 @@ function numbersTableToSheet(table: IworkTable['item'], index: number, registry:
     const paint = blankCellPaint(blankCellStyles, row - 1, column - 1);
     const authored = strokeEdges && cellStrokeBorders(strokeEdges, row - 1, column - 1);
     if (authored) paint.borders = { ...paint.borders, ...authored };
-    if (paint.fill.type === 'picture') element.style.position = 'relative';
+    if (paint.fill.type === 'picture' && !element.classList.contains('xlsxv-frozen-column')) element.style.position = 'relative';
     if (paint.fill.pictureFit) element.classList.add('iworkv-picture-fill');
     applyTableCellPaint(element, paint, registry ?? undefined);
   } : undefined;
@@ -845,6 +845,7 @@ function numbersTableToSheet(table: IworkTable['item'], index: number, registry:
     rowCount: Math.max(table.rows.length, 1),
     hiddenRows: hiddenRanges(table.hiddenRows),
     hiddenColumns: hiddenRanges(table.hiddenColumns),
+    frozenPane: table.frozenPane,
     rowHeights: table.rows,
     columnWidths: table.columns,
     merges,
@@ -864,14 +865,40 @@ function numbersTableToSheet(table: IworkTable['item'], index: number, registry:
     const inlinePicture = source.fill.type === 'picture' && !source.fill.pictureFit;
     if (source.fill.pictureFit) {
       element.classList.add('iworkv-picture-fill');
-      element.style.position = 'relative';
+      if (!element.classList.contains('xlsxv-frozen-column')) element.style.position = 'relative';
     }
+    const control = frame.control;
+    const paragraphs = control ? frame.paragraphs.map(paragraph => ({
+      ...paragraph,
+      align: 'center' as const,
+      runs: control.kind === 'rating' ? Array.from({ length: 5 }, (_, index) => ({
+        ...paragraph.runs[0],
+        text: index < control.stars ? '★' : '•'
+      })) : paragraph.runs
+    })) : frame.paragraphs;
     const text = renderTableCellContent(element, { ...source,
       fill: inlinePicture ? { type: 'none' } : source.fill,
-      textFrame: { ...frame, verticalAlign: frame.verticalAlign ?? 'top', padding: frame.padding ?? { top: 4, right: 8, bottom: 4, left: 8 },
-        paragraphs: frame.paragraphs.map(paragraph => paragraph.runs.some(run => run.fontSize != null) ? paragraph
+      textFrame: { ...frame, verticalAlign: control ? 'middle' : frame.verticalAlign ?? 'top',
+        padding: frame.padding ?? { top: 4, right: 8, bottom: 4, left: 8 },
+        paragraphs: paragraphs.map(paragraph => paragraph.runs.some(run => run.fontSize != null) ? paragraph
           : { ...paragraph, runs: paragraph.runs.map(run => ({ ...run, fontSize: 12 })) }) }
     }, registry);
+    if (frame.errorFormula) {
+      element.title = frame.errorFormula;
+      element.setAttribute('aria-description', frame.errorFormula);
+    }
+    if (control && text.firstElementChild) {
+      const paragraph = text.firstElementChild;
+      if (control.kind === 'checkbox') {
+        paragraph.setAttribute('role', 'checkbox');
+        paragraph.setAttribute('aria-readonly', 'true');
+        paragraph.setAttribute('aria-checked', String(control.checked));
+      } else {
+        paragraph.classList.add('iworkv-star-rating');
+        paragraph.setAttribute('role', 'img');
+        paragraph.setAttribute('aria-label', `${control.stars}/5`);
+      }
+    }
     if (frame.accounting) text.classList.add('iworkv-accounting');
     if (source.fill.type === 'gradient') element.style.backgroundRepeat = 'no-repeat';
     if (!inlinePicture || !source.fill.mediaId) return;

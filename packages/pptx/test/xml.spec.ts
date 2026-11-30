@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { XMLParser } from 'fast-xml-parser';
 import JSZip from 'jszip';
 import { loadPptxArchive } from '../src/parser/archive';
-import { parseXmlFile, parseXmlFileOrdered } from '../src/parser/xml';
+import { parseXmlFile, parseXmlFileOrdered, parseXmlFileViews } from '../src/parser/xml';
 import { parseOpenXml } from '../src/parser/ordered-xml';
 import { readFixture } from '../../core/test/helpers';
 
@@ -70,6 +70,42 @@ describe('shared ordered and lookup XML views', () => {
     expect(await parseXmlFile(archive, 'slide.xml')).toEqual(reference.parse(source));
     expect(await parseXmlFileOrdered(archive, 'slide.xml')).toEqual(new XMLParser({ ...options, preserveOrder: true }).parse(source));
     expect(await parseXmlFile(archive, 'missing.xml')).toBeNull();
+  });
+
+  it('keeps the 32 most recently used XML parts within the archive cache', async () => {
+    const zip = new JSZip();
+    const names = Array.from({ length: 33 }, (_, index) => `slide${index}.xml`);
+    for (const name of names) zip.file(name, `<slide>${name}</slide>`);
+    const archive = await loadPptxArchive(await zip.generateAsync({ type: 'uint8array' }));
+    const first = await parseXmlFile(archive, names[0]);
+    const second = await parseXmlFile(archive, names[1]);
+    for (const name of names.slice(2, -1)) await parseXmlFile(archive, name);
+    expect(await parseXmlFile(archive, names[0])).toBe(first);
+    await parseXmlFile(archive, names[32]);
+    expect(await parseXmlFile(archive, names[0])).toBe(first);
+    const reopened = await parseXmlFile(archive, names[1]);
+    expect(reopened).toEqual(second);
+    expect(reopened).not.toBe(second);
+  });
+
+  it('reads both views of an oversized part once even when another part evicts it', async () => {
+    const encoder = new TextEncoder();
+    let resume!: (value: Uint8Array) => void;
+    const bytes = vi.fn(() => new Promise<Uint8Array>(resolve => { resume = resolve; }));
+    const small = encoder.encode('<small/>');
+    const archive = await loadPptxArchive(new Uint8Array(), { zipEntries: new Map([
+      ['large.xml', { name: 'large.xml', directory: false, size: 5 * 1024 * 1024, bytes, text: async () => '' }],
+      ['small.xml', { name: 'small.xml', directory: false, size: small.length, bytes: async () => small, text: async () => '' }]
+    ]) });
+    const earlier = archive.xml('large.xml');
+    const views = parseXmlFileViews(archive, 'large.xml');
+    await parseXmlFile(archive, 'small.xml');
+    expect(archive.xml('large.xml')).not.toBe(earlier);
+    resume(encoder.encode('<slide><p>Hello</p></slide>'));
+    await expect(views).resolves.toEqual({
+      xml: { slide: { p: 'Hello' } }, ordered: [{ slide: [{ p: [{ '#text': 'Hello' }] }] }]
+    });
+    expect(bytes).toHaveBeenCalledTimes(1);
   });
 
   it.each([

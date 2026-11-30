@@ -1,0 +1,112 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M4 Pro",
+  "jsdom": "25.0.1",
+  "method": "Four fresh Node processes per build, alternating build order. Open a file-backed Blob in XlsxPreviewSession in jsdom. Measure time to the first state-change event with a populated worksheet and time to complete preview load. Count worksheet row XML passed to the general parser, excluding the wrapper tags. Compare first and final grid markup, final cell models, three sampled row formulas and a recalculated cross-sheet total.",
+  "builds": {
+    "before": "ee6631bfe98726894695b80d5fd52472acf84b8b9c255fd1a8eca9436c860bf0",
+    "after": "0e5c27d6ff66726d0d1fb8beed9f32d948f25160683108dd97026c99a96c635b"
+  },
+  "workload": "XlsxWriter 3.2.9 workbook with 125,000 rows and eight columns containing numeric, shared text, Boolean and cached formula values. The shared table contains 125,000 unique strings, one of every 31 with styled runs.",
+  "workbooks": {
+    "mixed": {
+      "archiveBytes": 5848827,
+      "sha256": "f69c8ddcdb9bed9e18ce171d175f1da7d28a090f6d263a01d44e201f465a1584",
+      "matched": {
+        "firstRows": 1960,
+        "firstMarkupHash": "359af8905e0e712f2744fa0d66d368306fa6cfc504da00853b5decd70aa4b1dd",
+        "rows": 125000,
+        "cells": 1000000,
+        "modelHash": "08840b37a942d09c7561026376e5f92deeedee46eab7b7f1575c32adc2571f29",
+        "markupHash": "bb30b20f906e825c7bd8539404859814cca3d8932129546945bc605dca74b4bd",
+        "formula": "7812562500",
+        "resolved": [
+          "2",
+          "64",
+          "250000"
+        ]
+      },
+      "worksheetXml": {
+        "before": {
+          "calls": 1,
+          "chars": 524240
+        },
+        "after": {
+          "calls": 0,
+          "chars": 0
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "firstRowsMs": 177.392708,
+            "loadMs": 1757.548208,
+            "peakRssKiB": 373040,
+            "heapBytes": 142737360
+          },
+          {
+            "firstRowsMs": 170.874459,
+            "loadMs": 1686.6008339999998,
+            "peakRssKiB": 368304,
+            "heapBytes": 142732288
+          },
+          {
+            "firstRowsMs": 171.07245799999998,
+            "loadMs": 1689.17975,
+            "peakRssKiB": 371504,
+            "heapBytes": 142738416
+          },
+          {
+            "firstRowsMs": 170.654917,
+            "loadMs": 1694.101375,
+            "peakRssKiB": 365584,
+            "heapBytes": 142746168
+          }
+        ],
+        "after": [
+          {
+            "firstRowsMs": 120.03916699999996,
+            "loadMs": 1631.937083,
+            "peakRssKiB": 376048,
+            "heapBytes": 135702496
+          },
+          {
+            "firstRowsMs": 122.76495799999998,
+            "loadMs": 1652.2445,
+            "peakRssKiB": 371456,
+            "heapBytes": 135769336
+          },
+          {
+            "firstRowsMs": 119.26583299999999,
+            "loadMs": 1651.9459579999998,
+            "peakRssKiB": 388960,
+            "heapBytes": 135798360
+          },
+          {
+            "firstRowsMs": 120.27741699999999,
+            "loadMs": 1681.236709,
+            "peakRssKiB": 374960,
+            "heapBytes": 135739624
+          }
+        ]
+      },
+      "medians": {
+        "before": {
+          "firstRowsMs": 171.0,
+          "loadMs": 1691.6,
+          "peakRssMiB": 361.2,
+          "retainedHeapMiB": 136.1
+        },
+        "after": {
+          "firstRowsMs": 120.2,
+          "loadMs": 1652.1,
+          "peakRssMiB": 366.7,
+          "retainedHeapMiB": 129.5
+        }
+      }
+    }
+  }
+}

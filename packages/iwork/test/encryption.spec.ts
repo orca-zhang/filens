@@ -88,7 +88,7 @@ describe('iWork package encryption', () => {
     const source = new Blob([new Uint8Array(await encryptFixture(await zip.generateAsync({ type: 'uint8array' })))]);
     const document = await loadIwork(source, { ...options, hint: 'numbers' });
     expect(document.kind).toBe('numbers');
-    if (document.kind === 'numbers') expect(document.sheets[0].tables[0].item.cells).toHaveLength(2095);
+    if (document.kind === 'numbers') expect(document.sheets[0].tables[0].item.cells).toHaveLength(2110);
   });
 
   it.each([

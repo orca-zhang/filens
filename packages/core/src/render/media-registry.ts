@@ -3,6 +3,7 @@ import UTIF from 'utif';
 
 type PictureTint = NonNullable<FillStyle['pictureTint']>;
 type TintedPicture = { url: string; width: number; height: number };
+type TintRead = { result: Promise<TintedPicture | undefined>; url?: string };
 
 export interface MediaResolver {
   getUrl(mediaId: string): string;
@@ -11,8 +12,7 @@ export interface MediaResolver {
 
 export class MediaRegistry {
   private readonly cache = new Map<string, string>();
-  private readonly tints = new Map<string, Promise<TintedPicture | undefined>>();
-  private readonly tintedUrls = new Set<string>();
+  private readonly tints = new Map<string, Map<string, TintRead>>();
   private tintQueue = Promise.resolve();
 
   constructor(private readonly presentation: ParsedPresentation) {}
@@ -49,39 +49,46 @@ export class MediaRegistry {
   }
 
   getTintedPicture(mediaId: string, tint: PictureTint): Promise<TintedPicture | undefined> {
-    const key = JSON.stringify([mediaId, tint.color, tint.alpha]);
-    const cached = this.tints.get(key);
-    if (cached) return cached;
+    let pictures = this.tints.get(mediaId);
+    if (!pictures) this.tints.set(mediaId, pictures = new Map());
+    const key = JSON.stringify([tint.color, tint.alpha]);
+    const cached = pictures.get(key);
+    if (cached) return cached.result;
 
     // Keep only one tint raster in progress per preview, even for a wide window.
-    const task: Promise<TintedPicture | undefined> = this.tintQueue.then(async () => {
-      if (this.tints.get(key) !== task || typeof URL.createObjectURL !== 'function') return;
-      const source = this.getUrl(mediaId);
-      if (!source) return;
-      const picture = await tintPicture(source, tint);
-      if (!picture || this.tints.get(key) !== task) return;
-      const url = URL.createObjectURL(picture.blob);
-      this.tintedUrls.add(url);
-      return { url, width: picture.width, height: picture.height };
-    }).catch(() => undefined);
-    this.tintQueue = task.then(() => {});
-    this.tints.set(key, task);
-    return task;
+    const read: TintRead = {
+      result: this.tintQueue.then(async () => {
+        if (this.tints.get(mediaId) !== pictures || typeof URL.createObjectURL !== 'function') return;
+        const source = this.getUrl(mediaId);
+        if (!source) return;
+        const picture = await tintPicture(source, tint);
+        if (!picture || this.tints.get(mediaId) !== pictures) return;
+        const url = read.url = URL.createObjectURL(picture.blob);
+        return { url, width: picture.width, height: picture.height };
+      }).catch(() => undefined)
+    };
+    this.tintQueue = read.result.then(() => {});
+    pictures.set(key, read);
+    return read.result;
+  }
+
+  evict(mediaId: string): void {
+    const url = this.cache.get(mediaId);
+    const pictures = this.tints.get(mediaId);
+    this.cache.delete(mediaId);
+    this.tints.delete(mediaId);
+    if (typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') return;
+    if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+    if (pictures) {
+      for (const read of pictures.values()) {
+        if (read.url) URL.revokeObjectURL(read.url);
+      }
+    }
   }
 
   destroy(): void {
-    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-      for (const url of this.cache.values()) {
-        if (url.startsWith('blob:')) {
-          URL.revokeObjectURL(url);
-        }
-      }
-      for (const url of this.tintedUrls) URL.revokeObjectURL(url);
-    }
-
-    this.cache.clear();
-    this.tintedUrls.clear();
-    this.tints.clear();
+    for (const id of this.cache.keys()) this.evict(id);
+    for (const id of this.tints.keys()) this.evict(id);
   }
 }
 

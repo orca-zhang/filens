@@ -67,9 +67,13 @@ test('reads a large compressed worksheet in ranges and resolves its final-row de
   } finally { await server.close(); }
 });
 
-for (const ending of ['complete', 'fail', 'replace', 'oversized', 'replace-oversized', 'multiple-batches', 'replace-multiple-batches']) test(`shows ready rows before a shared string range ends (${ending})`, async ({ page }) => {
+for (const ending of ['complete', 'fail', 'replace', 'oversized', 'replace-oversized', 'multiple-batches', 'replace-multiple-batches',
+  'direct', 'replace-direct', 'layout-formulas', 'prefixed-strings', 'replace-prefixed-strings']) test(`shows ready rows before a shared string range ends (${ending})`, async ({ page }) => {
   const multipleBatches = ending.endsWith('multiple-batches'), tailRow = multipleBatches ? 6 : 4;
-  const bytes = Buffer.from(await createDeferredSharedStringsWorkbook({ oversized: ending.endsWith('oversized'), multipleBatches }));
+  const plainInline = ending.endsWith('direct');
+  const layoutAndFormulas = ending === 'layout-formulas';
+  const bytes = Buffer.from(await createDeferredSharedStringsWorkbook({ oversized: ending.endsWith('oversized'), multipleBatches,
+    plainInline, layoutAndFormulas, prefixedStrings: ending.endsWith('prefixed-strings') }));
   const { start, size } = streamedZipPayload(bytes, 'xl/catalog-strings.xml');
   const server = await serveZipFixture(bytes, 'xlsx');
   const waiting = () => server.requests.find(request => request.begin === start + entryRangeSize);
@@ -83,13 +87,19 @@ for (const ending of ['complete', 'fail', 'replace', 'oversized', 'replace-overs
     await expect(cell(1, 1)).toHaveText('First & 中');
     await expect(cell(1, 2)).toHaveText('17');
     await expect(cell(1, 3)).toHaveAttribute('aria-busy', 'true');
-    await expect(cell(2, 1).getByText('Shared rich text')).toHaveCSS('color', 'rgb(51, 102, 153)');
-    await expect(cell(3, 1)).toHaveText('Inline rich text');
+    if (layoutAndFormulas) {
+      await expect(grid.locator('tr[aria-rowindex="2"]')).toHaveCSS('height', '32px');
+      await expect(cell(2, 1)).toHaveCount(0);
+      await expect(cell(3, 2)).toHaveAttribute('aria-busy', 'true');
+      await expect(cell(3, 3)).toHaveText('1');
+    } else await expect(cell(2, 1).getByText('Shared rich text')).toHaveCSS('color', 'rgb(51, 102, 153)');
+    await expect(cell(3, 1)).toHaveText(plainInline ? 'Inline plain text' : 'Inline rich text');
     if (multipleBatches) {
       await expect(cell(5, 1)).toHaveText('Shared rich text');
       await expect(cell(5, 2)).toHaveText(laterWorksheetBatch);
     }
-    await expect(cell(tailRow, 1)).toHaveCount(0);
+    if (layoutAndFormulas) await expect(cell(tailRow, 1)).toHaveText('');
+    else await expect(cell(tailRow, 1)).toHaveCount(0);
     expect(waiting()?.sent).toBe(0);
     if (ending === 'fail') {
       server.disconnect();
@@ -108,6 +118,10 @@ for (const ending of ['complete', 'fail', 'replace', 'oversized', 'replace-overs
       await expect(state).toHaveText('Preview ready');
       await expect(cell(tailRow, 1)).toHaveText(deferredSharedString);
       await expect(cell(1, 3)).toHaveText(String(deferredSharedString.length));
+      if (layoutAndFormulas) {
+        await expect(cell(3, 2)).toHaveText('3');
+        await expect(grid.locator('tr[aria-rowindex="5"]')).toHaveCSS('height', '48px');
+      }
       if (ending === 'oversized') {
         await expect(cell(4, 4).getByText(oversizedSharedStringValue)).toHaveCSS('color', 'rgb(51, 102, 153)');
       }
@@ -116,6 +130,10 @@ for (const ending of ['complete', 'fail', 'replace', 'oversized', 'replace-overs
       await grid.evaluate(el => { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; });
       await expect(cell(1048576, 16384)).toHaveText(deferredSharedString);
       await expect(cell(1048576, 16384)).toBeInViewport();
+      if (plainInline || layoutAndFormulas) {
+        await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Summary', exact: true }).click();
+        await expect(cell(1, 2)).toHaveText(String(deferredSharedString.length));
+      }
     }
   } finally { await server.close(); }
 });
@@ -305,16 +323,19 @@ test('clears the first worksheet rows when the following range fails', async ({ 
   } finally { await server.close(); }
 });
 
-test('applies large trailing XLSX merge metadata in place after the final HTTP range', async ({ page }) => {
+for (const replace of [false, true]) test(replace
+  ? 'cancels a pending XLSX merge range when the workbook is replaced'
+  : 'applies large trailing XLSX merge metadata in place after the final HTTP range', async ({ page }) => {
   const bytes = Buffer.from(await createMergeBatchWorkbook(75_000, { stored: true, prefixed: true }));
   const server = await serveZipFixture(bytes, 'xlsx');
   const { start, size } = streamedWorksheetPayload(bytes, 's1');
   const final = start + Math.floor((size - 1) / entryRangeSize) * entryRangeSize;
   const ranges = () => server.requests.filter(request => request.begin >= start && request.begin < start + size);
+  const waiting = () => ranges().find(request => request.begin === final);
   server.pause(final);
   try {
     await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
-    await expect.poll(() => ranges().find(request => request.begin === final)?.sent).toBe(0);
+    await expect.poll(() => waiting()?.sent).toBe(0);
     const grid = page.locator('.xlsxv-grid');
     await expect(page.locator('.wb-status')).toHaveText('Opening file…');
     await expect(grid.locator('tr[aria-rowindex="2"] td[aria-colindex="3"]')).toHaveText('4');
@@ -324,6 +345,15 @@ test('applies large trailing XLSX merge metadata in place after the final HTTP r
     await expect(last).toBeInViewport();
     await expect(last).not.toHaveAttribute('data-merge-ref');
 
+    if (replace) {
+      await page.locator('.wb-upload input[type=file]').setInputFiles({
+        name: 'replacement.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement document')
+      });
+      await expect.poll(() => waiting()?.cancelled).toBe(true);
+      await expect(page.locator('.wb-preview-stage')).toContainText('Replacement document');
+      await expect(grid).toHaveCount(0);
+      return;
+    }
     server.resume();
     await expect(page.locator('.wb-status')).toHaveText('Preview ready');
     await expect(last).toHaveAttribute('data-merge-ref', 'XFC1048575');
@@ -523,8 +553,8 @@ async function pauseLocalZipSlice(page: Page, bytes: Buffer, start: number, size
   }, { archiveSize: bytes.length, start, end: start + size, finalBlock: blockedOffset });
 }
 
-test('shows ready rows while a local shared string slice is pending', async ({ page }) => {
-  const bytes = Buffer.from(await createDeferredSharedStringsWorkbook({ multipleBatches: true }));
+for (const prefixedStrings of [false, true]) test(`shows ready rows while a local shared string slice is pending (prefixed=${prefixedStrings})`, async ({ page }) => {
+  const bytes = Buffer.from(await createDeferredSharedStringsWorkbook({ multipleBatches: true, prefixedStrings }));
   const { start, size } = streamedZipPayload(bytes, 'xl/catalog-strings.xml');
   await pauseLocalZipSlice(page, bytes, start, size, start + entryRangeSize);
   await page.goto('./?view=preview&lang=en');

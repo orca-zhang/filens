@@ -1,0 +1,161 @@
+{
+  "date": "2026-11-29",
+  "environment": {
+    "platform": "darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Four fresh Node processes per build with alternate build order. Read the input into a Uint8Array before starting the timer. Measure preview model construction with an AbortSignal and no DOM. Peak RSS includes the process high-water mark before model hashing. Maximum event loop delay is sampled with a 5 ms monitor during parsing and two 10 ms settling intervals.",
+  "parserBundles": {
+    "before": "ae73caabbc467e13fd6da6afe0ef506ff566d81cf1891c87604b1b6b1dfc479a",
+    "after": "357168fbab828edba9b38712b9c27890a307a882d94cfcf68cb198247d913c9d"
+  },
+  "scope": "Base conditional formatting groups directly after sheetData or a streamed merge list are eligible. The read retains the parsed base rules needed by the preview. Office 2010 XML follows the existing buffered batch reader.",
+  "workbooks": {
+    "repeated": {
+      "description": "A synthetic sparse sheet with 75,015 base and Office 2010 rule nodes, including duplicate formulas, GUID-linked data bars and diagnostics.",
+      "bytes": 230216,
+      "sha256": "53208bf35e9f5fe96968ccef297394ce252dc4cc4a91cae7468143f8b95bcab9",
+      "worksheetXmlBytes": 14766602,
+      "worksheetCompressedBytes": 229184,
+      "matchingModel": {
+        "rows": 4,
+        "rules": 12,
+        "digest": "61c406d6154a8dded9a0c2cb031b2f35d0c1cfa14adc90958b6f4989bca4774d"
+      },
+      "measurements": {
+        "before": {
+          "samples": [
+            {
+              "parseMs": 1166.402625,
+              "peakRssKiB": 258432,
+              "maxEventLoopDelayMs": 332.398591
+            },
+            {
+              "parseMs": 1147.3941670000002,
+              "peakRssKiB": 262080,
+              "maxEventLoopDelayMs": 327.942143
+            },
+            {
+              "parseMs": 1146.718625,
+              "peakRssKiB": 261648,
+              "maxEventLoopDelayMs": 327.679999
+            },
+            {
+              "parseMs": 1166.9575419999999,
+              "peakRssKiB": 261376,
+              "maxEventLoopDelayMs": 335.020031
+            }
+          ],
+          "median": {
+            "parseMs": 1156.898396,
+            "peakRssKiB": 261512.0,
+            "maxEventLoopDelayMs": 330.170367
+          }
+        },
+        "after": {
+          "samples": [
+            {
+              "parseMs": 1140.311167,
+              "peakRssKiB": 221888,
+              "maxEventLoopDelayMs": 219.938815
+            },
+            {
+              "parseMs": 1141.903333,
+              "peakRssKiB": 210896,
+              "maxEventLoopDelayMs": 225.705983
+            },
+            {
+              "parseMs": 1133.766,
+              "peakRssKiB": 220928,
+              "maxEventLoopDelayMs": 217.186303
+            },
+            {
+              "parseMs": 1130.425666,
+              "peakRssKiB": 226640,
+              "maxEventLoopDelayMs": 204.472319
+            }
+          ],
+          "median": {
+            "parseMs": 1137.0385835000002,
+            "peakRssKiB": 221408.0,
+            "maxEventLoopDelayMs": 218.56255900000002
+          }
+        }
+      }
+    },
+    "openpyxl": {
+      "description": "An openpyxl workbook with 16,001 populated rows and 64,001 color-scale and expression rules in 16,001 groups.",
+      "bytes": 620871,
+      "sha256": "1658b6173ab261a8bf70c58f00f7fba70dbd6806eff0649f319d5bea4aab024a",
+      "worksheetXmlBytes": 12380905,
+      "worksheetCompressedBytes": 616311,
+      "matchingModel": {
+        "rows": 16001,
+        "rules": 64001,
+        "digest": "d9a1e2db56ce6e6f2be4b977d3b2cc50ab73197951ce63779fa8a30a1d4d8c52"
+      },
+      "measurements": {
+        "before": {
+          "samples": [
+            {
+              "parseMs": 789.465041,
+              "peakRssKiB": 270912,
+              "maxEventLoopDelayMs": 238.288895
+            },
+            {
+              "parseMs": 783.715916,
+              "peakRssKiB": 268752,
+              "maxEventLoopDelayMs": 237.502463
+            },
+            {
+              "parseMs": 777.467,
+              "peakRssKiB": 265968,
+              "maxEventLoopDelayMs": 236.847103
+            },
+            {
+              "parseMs": 791.098083,
+              "peakRssKiB": 269376,
+              "maxEventLoopDelayMs": 236.453887
+            }
+          ],
+          "median": {
+            "parseMs": 786.5904785,
+            "peakRssKiB": 269064.0,
+            "maxEventLoopDelayMs": 237.174783
+          }
+        },
+        "after": {
+          "samples": [
+            {
+              "parseMs": 772.887,
+              "peakRssKiB": 238176,
+              "maxEventLoopDelayMs": 71.892991
+            },
+            {
+              "parseMs": 780.132125,
+              "peakRssKiB": 238448,
+              "maxEventLoopDelayMs": 71.630847
+            },
+            {
+              "parseMs": 766.7385419999999,
+              "peakRssKiB": 237968,
+              "maxEventLoopDelayMs": 70.778879
+            },
+            {
+              "parseMs": 790.1945410000001,
+              "peakRssKiB": 215760,
+              "maxEventLoopDelayMs": 71.696383
+            }
+          ],
+          "median": {
+            "parseMs": 776.5095624999999,
+            "peakRssKiB": 238072.0,
+            "maxEventLoopDelayMs": 71.663615
+          }
+        }
+      }
+    }
+  }
+}

@@ -33,6 +33,7 @@ interface TableCellInfo {
   cellType: number;
   styleKey: number;
   textStyleKey?: number;
+  formulaErrorKey?: number;
   contentKey: number;
   formatKey: number;
   numberValue: number;
@@ -66,6 +67,7 @@ interface TableFormatEntry extends NumbersDurationFormat, BuiltInNumberFormat, D
   suppressTimeFormat?: boolean;
   boolTrueString?: string;
   boolFalseString?: string;
+  multipleChoiceListId?: number;
 }
 
 interface TableContentLookup {
@@ -74,7 +76,8 @@ interface TableContentLookup {
   styles: Map<number, number>;
   formats: Map<number, TableFormatEntry>;
   formatsPreBnc: Map<number, TableFormatEntry>;
-  controlMenus: string[][];
+  controlMenus: Map<number, string[]>;
+  formulaErrors: Map<number, string>;
   formatDuration: ReturnType<typeof createDurationFormatter>;
   formatDecimal: ReturnType<typeof createDecimalFormatter>;
   dateSymbols: ReturnType<typeof createDateSymbols>;
@@ -133,6 +136,10 @@ export function buildTableItem(
   const headerRowCount = Number(readField<number>(tableModel, ['numberOfHeaderRows', 'number_of_header_rows']) ?? 0);
   const headerColumnCount = Number(readField<number>(tableModel, ['numberOfHeaderColumns', 'number_of_header_columns']) ?? 0);
   const footerRowCount = Number(readField<number>(tableModel, ['numberOfFooterRows', 'number_of_footer_rows']) ?? 0);
+  const frozenRows = archive.type === 'numbers' && readField<boolean>(tableModel, ['headerRowsFrozen', 'header_rows_frozen']) === true
+    ? Math.min(headerRowCount, totalRows) : 0;
+  const frozenColumns = archive.type === 'numbers' && readField<boolean>(tableModel, ['headerColumnsFrozen', 'header_columns_frozen']) === true
+    ? Math.min(headerColumnCount, totalColumns) : 0;
   const rowHeaderStyles = resolveHeaderStyles(
     archive,
     readField(baseDataStore, ['rowHeaders', 'row_headers']),
@@ -381,6 +388,7 @@ export function buildTableItem(
     groupPath,
     columns: columnWidths,
     rows: rowHeights,
+    ...(frozenRows > 0 || frozenColumns > 0 ? { frozenPane: { rows: frozenRows, columns: frozenColumns } } : {}),
     ...(archive.type === 'pages' && !hasFittedRows ? { autoFitRows: true as const } : {}),
     hiddenColumns,
     hiddenRows,
@@ -666,16 +674,21 @@ function readTableSize(value: Record<string, unknown>): { rowSpan: number; colSp
 function buildContentLookup(archive: IworkArchiveIndex, baseDataStore: Record<string, unknown> | undefined,
   formatting?: NumbersFormatting): TableContentLookup {
   const readCustom = archive.type === 'numbers' ? createNumbersCustomFormatReader(formatting) : undefined;
+  const formatDecimal = createDecimalFormatter(formatting);
+  const dateSymbols = createDateSymbols(formatting);
   return {
     strings: createStringLookup(archive, readField(baseDataStore, ['stringTable', 'string_table'])),
     rich: createRichLookup(archive, readField(baseDataStore, ['richTextTable', 'rich_text_table'])),
     styles: createStyleLookup(archive, readField(baseDataStore, ['styleTable', 'style_table'])),
     formats: createFormatLookup(archive, readField(baseDataStore, ['formatTable', 'format_table']), readCustom),
     formatsPreBnc: createFormatLookup(archive, readField(baseDataStore, ['formatTablePreBnc', 'format_table_pre_bnc']), readCustom),
-    controlMenus: createControlMenus(archive, readField(baseDataStore, ['multipleChoiceListFormatTable', 'multiple_choice_list_format_table'])),
+    controlMenus: createControlMenus(archive, readField(baseDataStore, ['multipleChoiceListFormatTable', 'multiple_choice_list_format_table']),
+      { formatDecimal, dateSymbols }, readCustom),
+    formulaErrors: archive.type === 'numbers'
+      ? createFormulaErrorLookup(archive, readField(baseDataStore, ['formulaErrorTable', 'formula_error_table'])) : new Map(),
     formatDuration: createDurationFormatter(formatting?.locale),
-    formatDecimal: createDecimalFormatter(formatting),
-    dateSymbols: createDateSymbols(formatting)
+    formatDecimal,
+    dateSymbols
   };
 }
 
@@ -728,64 +741,70 @@ function createFormatLookup(archive: IworkArchiveIndex, ref: unknown,
     if (!key || !format) {
       continue;
     }
-    const formatType = readOptionalNumber(format, ['formatType', 'format_type']);
-    const nativeCustom = readCustom?.(format);
-    result.set(key, {
-      formatType,
-      nativeCustom,
-      decimalPlaces: readOptionalNumber(format, ['decimalPlaces', 'decimal_places']),
-      fractionAccuracy: readOptionalNumber(format, ['fractionAccuracy', 'fraction_accuracy']),
-      base: readOptionalNumber(format, ['base']),
-      basePlaces: readOptionalNumber(format, ['basePlaces', 'base_places']),
-      baseUseMinusSign: readOptionalBoolean(format, ['baseUseMinusSign', 'base_use_minus_sign']),
-      currencyCode: readOptionalString(format, ['currencyCode', 'currency_code']),
-      negativeStyle: readOptionalNumber(format, ['negativeStyle', 'negative_style']),
-      showThousandsSeparator: readOptionalBoolean(format, ['showThousandsSeparator', 'show_thousands_separator']),
-      useAccountingStyle: readOptionalBoolean(format, ['useAccountingStyle', 'use_accounting_style']),
-      scaleFactor: readOptionalNumber(format, ['scaleFactor', 'scale_factor']),
-      customFormatString: readOptionalString(format, ['customFormatString', 'custom_format_string']),
-      dateTimeFormat: nativeCustom?.date ?? readOptionalString(format, ['dateTimeFormat', 'date_time_format']),
-      durationStyle: readOptionalNumber(format, ['durationStyle', 'duration_style']),
-      durationUnitLargest: readOptionalNumber(format, ['durationUnitLargest', 'duration_unit_largest']),
-      durationUnitSmallest: readOptionalNumber(format, ['durationUnitSmallest', 'duration_unit_smallest']),
-      useAutomaticDurationUnits: readOptionalBoolean(format, ['useAutomaticDurationUnits', 'use_automatic_duration_units']),
-      suppressDateFormat: readOptionalBoolean(format, ['suppressDateFormat', 'suppress_date_format']),
-      suppressTimeFormat: readOptionalBoolean(format, ['suppressTimeFormat', 'suppress_time_format']),
-      usesPlusSign: readOptionalBoolean(format, ['usesPlusSign', 'uses_plus_sign']),
-      boolTrueString: readOptionalString(format, ['boolTrueString', 'bool_true_string']),
-      boolFalseString: readOptionalString(format, ['boolFalseString', 'bool_false_string'])
-    });
+    result.set(key, readTableFormat(format, readCustom));
   }
   return result;
 }
 
-function createControlMenus(archive: IworkArchiveIndex, ref: unknown): string[][] {
-  const menus: string[][] = [];
-  const entries = resolveTableDataListEntries(archive, ref);
-  for (const entry of entries) {
+function readTableFormat(format: Record<string, unknown>,
+  readCustom?: ReturnType<typeof createNumbersCustomFormatReader>): TableFormatEntry {
+  const nativeCustom = readCustom?.(format);
+  return {
+    formatType: readOptionalNumber(format, ['formatType', 'format_type']),
+    nativeCustom,
+    decimalPlaces: readOptionalNumber(format, ['decimalPlaces', 'decimal_places']),
+    fractionAccuracy: readOptionalNumber(format, ['fractionAccuracy', 'fraction_accuracy']),
+    base: readOptionalNumber(format, ['base']),
+    basePlaces: readOptionalNumber(format, ['basePlaces', 'base_places']),
+    baseUseMinusSign: readOptionalBoolean(format, ['baseUseMinusSign', 'base_use_minus_sign']),
+    currencyCode: readOptionalString(format, ['currencyCode', 'currency_code']),
+    negativeStyle: readOptionalNumber(format, ['negativeStyle', 'negative_style']),
+    showThousandsSeparator: readOptionalBoolean(format, ['showThousandsSeparator', 'show_thousands_separator']),
+    useAccountingStyle: readOptionalBoolean(format, ['useAccountingStyle', 'use_accounting_style']),
+    scaleFactor: readOptionalNumber(format, ['scaleFactor', 'scale_factor']),
+    customFormatString: readOptionalString(format, ['customFormatString', 'custom_format_string']),
+    dateTimeFormat: nativeCustom?.date ?? readOptionalString(format, ['dateTimeFormat', 'date_time_format']),
+    durationStyle: readOptionalNumber(format, ['durationStyle', 'duration_style']),
+    durationUnitLargest: readOptionalNumber(format, ['durationUnitLargest', 'duration_unit_largest']),
+    durationUnitSmallest: readOptionalNumber(format, ['durationUnitSmallest', 'duration_unit_smallest']),
+    useAutomaticDurationUnits: readOptionalBoolean(format, ['useAutomaticDurationUnits', 'use_automatic_duration_units']),
+    suppressDateFormat: readOptionalBoolean(format, ['suppressDateFormat', 'suppress_date_format']),
+    suppressTimeFormat: readOptionalBoolean(format, ['suppressTimeFormat', 'suppress_time_format']),
+    usesPlusSign: readOptionalBoolean(format, ['usesPlusSign', 'uses_plus_sign']),
+    boolTrueString: readOptionalString(format, ['boolTrueString', 'bool_true_string']),
+    boolFalseString: readOptionalString(format, ['boolFalseString', 'bool_false_string']),
+    multipleChoiceListId: readOptionalNumber(format, ['multipleChoiceListId', 'multiple_choice_list_id'])
+  };
+}
+
+function createControlMenus(archive: IworkArchiveIndex, ref: unknown,
+  formatting: Pick<TableContentLookup, 'formatDecimal' | 'dateSymbols'>,
+  readCustom?: ReturnType<typeof createNumbersCustomFormatReader>): Map<number, string[]> {
+  const menus = new Map<number, string[]>();
+  for (const entry of resolveTableDataListEntries(archive, ref)) {
+    const key = readOptionalNumber(entry, ['key']);
     const popup = getRecordValue<Record<string, unknown>>(archive, readField(entry, ['reference']));
-    if (!popup) {
-      continue;
-    }
-
-    const items = asArray<Record<string, unknown>>(readField(popup, ['item']));
-    if (items.length) {
-      const menu = items.map((item) => resolvePopupMenuItemText(item));
-      if (menu.some((text) => text.length > 0)) {
-        menus.push(menu);
-      }
-      continue;
-    }
-
-    const tsceItems = asArray<Record<string, unknown>>(readField(popup, ['tsceItem']));
-    if (tsceItems.length) {
-      const menu = tsceItems.map((item) => resolvePopupMenuTsceText(item));
-      if (menu.some((text) => text.length > 0)) {
-        menus.push(menu);
-      }
-    }
+    if (key === undefined || !popup) continue;
+    const tsceItems = asArray<Record<string, unknown>>(readField(popup, ['tsceItem', 'tsce_item']));
+    const items = tsceItems.length ? tsceItems : asArray<Record<string, unknown>>(readField(popup, ['item']));
+    if (!items.length) continue;
+    const values = items.map(item => formatPopupMenuItem(item, formatting, readCustom));
+    // Older menu models can omit the explicit nil option at index zero.
+    if (readField(items[0], ['cellValueType', 'cell_value_type']) !== 1) values.unshift('');
+    menus.set(key, values);
   }
   return menus;
+}
+
+function createFormulaErrorLookup(archive: IworkArchiveIndex, ref: unknown): Map<number, string> {
+  const formulas = new Map<number, string>();
+  for (const entry of resolveTableDataListEntries(archive, ref)) {
+    const key = readOptionalNumber(entry, ['key']);
+    const storage = getRecordValue<Record<string, unknown>>(archive, readField(entry, ['reference']));
+    const text = asArray<string>(readField(storage, ['text'])).filter(part => typeof part === 'string').join('');
+    if (key && text) formulas.set(key, text);
+  }
+  return formulas;
 }
 
 function resolveTableDataListEntries(archive: IworkArchiveIndex, ref: unknown): Array<Record<string, unknown>> {
@@ -1417,9 +1436,17 @@ function resolveTableCellTextFrame(
     }
   }
 
+  const control = archive.type === 'numbers' ? resolveNumbersCellControl(cellInfo, lookup) : undefined;
   const decimal = resolveDecimalDisplay(archive, cellInfo, lookup);
-  const text = decimal?.text ?? resolveCellPlainText(archive, cellInfo, lookup, headerText);
+  const text = control?.kind === 'checkbox' ? (control.checked ? '☑' : '☐')
+    : control?.kind === 'rating' ? '★'.repeat(control.stars)
+    : decimal?.text ?? resolveCellPlainText(archive, cellInfo, lookup, headerText);
   const frame = buildPlainTextFrame(archive, text, defaultTextStyleRef, padding, verticalAlign, wrap, plainTextStyles);
+  if (control) return { ...frame, control };
+  if (cellInfo.formulaErrorKey) {
+    const errorFormula = lookup.formulaErrors.get(cellInfo.formulaErrorKey);
+    if (errorFormula) return { ...frame, errorFormula };
+  }
   if (!decimal || (!decimal.red && !decimal.accounting)) return frame;
   const paragraph = frame.paragraphs[0];
   if (frame.paragraphs.length !== 1 || paragraph.runs.length !== 1) return frame;
@@ -1538,8 +1565,21 @@ function resolveCellTextWrap(cellProps: Record<string, unknown> | undefined): Te
 function resolveDecimalDisplay(archive: IworkArchiveIndex, cell: TableCellInfo, lookup: TableContentLookup) {
   if (archive.type !== 'numbers' || !cell.hasNumber || (cell.cellType !== 2 && cell.cellType !== 10)) return undefined;
   const format = (cell.usePreBnc ? lookup.formatsPreBnc : lookup.formats).get(cell.formatKey);
+  return formatNumbersDecimal(cell.numberValue, format, lookup.formatDecimal);
+}
+
+function formatNumbersDecimal(value: number, format: TableFormatEntry | undefined, formatDecimal: TableContentLookup['formatDecimal']) {
   if (!format || format.nativeCustom || format.customFormatString || format.dateTimeFormat) return undefined;
-  return lookup.formatDecimal(cell.numberValue, format);
+  return formatDecimal(value, format);
+}
+
+function resolveNumbersCellControl(cell: TableCellInfo, lookup: TableContentLookup): IworkTableCell['textFrame']['control'] {
+  if (!cell.hasNumber || (cell.cellType !== 6 && cell.cellType !== 2)) return undefined;
+  const format = (cell.usePreBnc ? lookup.formatsPreBnc : lookup.formats).get(cell.formatKey);
+  if (cell.cellType === 6 && format?.formatType === 263) return { kind: 'checkbox', checked: cell.numberValue > 0 };
+  if (cell.cellType === 2 && format?.formatType === 267 && cell.numberValue >= 0 && cell.numberValue <= 5) {
+    return { kind: 'rating', stars: Math.trunc(cell.numberValue) };
+  }
 }
 
 function resolveCellPlainText(
@@ -1550,6 +1590,10 @@ function resolveCellPlainText(
 ): string {
   const formatLookup = cellInfo.usePreBnc ? lookup.formatsPreBnc : lookup.formats;
   const format = formatLookup.get(cellInfo.formatKey);
+  if (archive.type === 'numbers' && !cellInfo.native && cellInfo.cellType === 2 && cellInfo.hasNumber && format?.formatType === 266) {
+    const label = lookup.controlMenus.get(format.multipleChoiceListId ?? 0)?.[cellInfo.numberValue];
+    if (label !== undefined) return label;
+  }
   if (archive.type === 'numbers' && cellInfo.cellType === 7 && cellInfo.hasNumber) {
     const seconds = cellInfo.numberValue;
     return (format && (formatDurationWithFormat(seconds / 86_400, format) || lookup.formatDuration(seconds, format)))
@@ -1561,13 +1605,7 @@ function resolveCellPlainText(
       return formatNumericCellValue(value, format, '');
     }
     if (cellInfo.cellType === 5 && cellInfo.hasNumber) {
-      const floor = Math.floor(value);
-      const micros = Math.round((value - floor) * 1_000_000);
-      const time = new Date(Date.UTC(2001, 0, 1) + floor * 1000 + Math.floor(micros / 1000));
-      const parts = dateTimeParts(time);
-      if (!parts) return '';
-      const fraction = String(micros % 1_000_000).padStart(6, '0');
-      return formatDateTimeParts(parts, format, lookup.dateSymbols, fraction);
+      return formatNativeNumbersDate(value, format, lookup.dateSymbols);
     }
     if (cellInfo.cellType === 6 && cellInfo.hasNumber) {
       return value ? format?.boolTrueString ?? 'TRUE' : format?.boolFalseString ?? 'FALSE';
@@ -1782,6 +1820,14 @@ function formatDateTimeWithFormat(value: number, format: TableFormatEntry): stri
 
   const parts = excelSerialDateTimeParts(value);
   return parts ? formatDateTimeParts(parts, format) : '';
+}
+
+function formatNativeNumbersDate(seconds: number, format: TableFormatEntry | undefined, symbols: TableContentLookup['dateSymbols']): string {
+  const floor = Math.floor(seconds);
+  const micros = Math.round((seconds - floor) * 1_000_000);
+  const parts = dateTimeParts(new Date(Date.UTC(2001, 0, 1) + floor * 1000 + Math.floor(micros / 1000)));
+  const fraction = String(micros % 1_000_000).padStart(6, '0');
+  return parts ? formatDateTimeParts(parts, format, symbols, fraction) : '';
 }
 
 function formatDateTimeParts(parts: NonNullable<ReturnType<typeof dateTimeParts>>, format?: TableFormatEntry,
@@ -3535,33 +3581,33 @@ function normalizeStoragePlainText(text: string): string {
 }
 
 function resolveControlCellText(key: number, lookup: TableContentLookup): string {
-  if (!Number.isFinite(key) || key <= 0 || key === 65535) {
-    return '';
-  }
-
-  const itemIndex = Math.trunc(key) - 1;
-  for (const menu of lookup.controlMenus) {
-    const text = menu[itemIndex];
-    if (typeof text === 'string' && text.trim().length > 0) {
-      return text.trim();
-    }
-  }
-
-  return '';
+  if (!Number.isInteger(key) || key <= 0 || key === 65535 || lookup.controlMenus.size !== 1) return '';
+  // Some older generic cells store an index without a format key.
+  return lookup.controlMenus.values().next().value?.[key] ?? '';
 }
 
-function resolvePopupMenuItemText(item: Record<string, unknown>): string {
-  const stringValue = asObject(readField(item, ['stringValue', 'string_value']));
-  return normalizeStoragePlainText(String(readField<string>(stringValue, ['value']) ?? ''));
-}
-
-function resolvePopupMenuTsceText(item: Record<string, unknown>): string {
-  const direct = readField<string>(item, ['stringValue', 'string_value']);
-  if (typeof direct === 'string') {
-    return normalizeStoragePlainText(direct);
+function formatPopupMenuItem(item: Record<string, unknown>,
+  formatting: Pick<TableContentLookup, 'formatDecimal' | 'dateSymbols'>,
+  readCustom?: ReturnType<typeof createNumbersCustomFormatReader>): string {
+  const kind = readOptionalNumber(item, ['cellValueType', 'cell_value_type']);
+  if (kind === 1) return '';
+  const label = readField(item, ['stringValue', 'string_value']);
+  if (typeof label === 'string') return normalizeStoragePlainText(label);
+  const stringValue = readField(asObject(label), ['value']);
+  if (typeof stringValue === 'string') return normalizeStoragePlainText(stringValue);
+  const payload = asObject(kind === 4 ? readField(item, ['numberValue', 'number_value'])
+    : kind === 3 ? readField(item, ['dateValue', 'date_value']) : readField(item, ['booleanValue', 'boolean_value']));
+  const formatValue = asObject(readField(payload, ['format']));
+  const format = formatValue && readTableFormat(formatValue, readCustom);
+  if (kind === 2) {
+    const checked = readField<boolean>(payload, ['value']);
+    return checked === true ? format?.boolTrueString ?? 'TRUE' : checked === false ? format?.boolFalseString ?? 'FALSE' : '';
   }
-  const value = asObject(readField(item, ['stringValue', 'string_value']));
-  return normalizeStoragePlainText(String(readField<string>(value, ['value']) ?? ''));
+  const value = readOptionalNumber(payload ?? {}, ['value']);
+  if (value === undefined) return '';
+  if (kind === 3) return formatNativeNumbersDate(value, format, formatting.dateSymbols);
+  const decimal = formatNumbersDecimal(value, format, formatting.formatDecimal);
+  return decimal?.text ?? formatNumericCellValue(value, format, '');
 }
 
 function padNumber(value: number): string {
@@ -3775,7 +3821,7 @@ function parseTableCellFromBuffer(
     const textStyleOffset = offset + (flags & 0x2 ? 16 : 12);
     if (flags & 0x2 && offset + 16 <= info.recordEnd) info.styleKey = view.getUint32(offset + 12, true);
     if (flags & 0x80 && textStyleOffset + 4 <= info.recordEnd) info.textStyleKey = view.getUint32(textStyleOffset, true);
-    if (info.cellType === 2 || info.cellType === 5 || info.cellType === 7) {
+    if (info.cellType === 2 || info.cellType === 5 || info.cellType === 6 || info.cellType === 7) {
       readLegacyNumbersValue(view, info, flags);
       if (info.hasNumber || info.cellType === 7) return info;
     }
@@ -3855,7 +3901,7 @@ function readLegacyNumbersValue(view: DataView, info: TableCellInfo, flags: numb
   info.keyOffset = valueOffset;
   info.numberValue = view.getFloat64(valueOffset, true);
   info.hasNumber = Number.isFinite(info.numberValue);
-  if (date && info.hasNumber) info.native = true;
+  if ((date || info.cellType === 6) && info.hasNumber) info.native = true;
   if (flags & 0x4) {
     info.formatKey = view.getUint32(formatOffset, true);
   } else if ((view.getUint16(offset + 10, true) & 0xff) && valueOffset + 12 <= recordEnd) {
@@ -3889,6 +3935,8 @@ function readNativeNumbersCell(view: DataView, info: TableCellInfo, fields: numb
     info.hasNumber = Number.isFinite(info.numberValue);
   } else if (type === 3 || type === 9) {
     info.contentKey = key(type === 3 ? 8 : 16);
+  } else if (type === 8 && (fields & 0x800)) {
+    info.formulaErrorKey = key(0x800);
   }
   info.styleKey = key(0x20);
   if (fields & 0x40) info.textStyleKey = key(0x40);

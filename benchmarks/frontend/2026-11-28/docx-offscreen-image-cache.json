@@ -1,0 +1,127 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": "Open the same 24-page Python-docx 1.2.0 fixture in each packaging mode at 1100 \u00d7 680. Visit each page, wait for its images to decode, and track the byte sizes behind viewer-owned Blob URLs. Revisit pages 23 and 1. Compare the first and last pages and the first-page revisit using native-resolution decoded crops.",
+  "workload": {
+    "bytes": 29769839,
+    "sha256": "e9d23d69481ee28a2ffec837b539b7f0d8f79c4625d8f507e90e37592f073822",
+    "pages": 24,
+    "placedImages": 49,
+    "mediaEntries": 26,
+    "sharedHeader": true
+  },
+  "splitEntrySha256": {
+    "before": "7b6838d2aab7fe0e766488ceb30840204e7db88ec91355598e5ab948ce792b24",
+    "after": "75d818f0f10c5b2f5f515dc1bfe73960a2f49e467fc77a1da863b490cc43226a"
+  },
+  "startup": {
+    "totalBytes": 2362921,
+    "idleBytes": 0,
+    "liveUrls": 2,
+    "issued": 2,
+    "released": 0,
+    "mountedSources": 2
+  },
+  "matchedPixels": {
+    "first": "6cc6c350fc2fcbe28d84b4f1cb81b8d066e972e2acb0266511966afe34d3bb8d",
+    "last": "ade6f7c6ccb8ba7eb01110c4892355bb6ef1a215e6f6127951920fe8bceebf6c"
+  },
+  "checkedModes": [
+    {
+      "mode": "before",
+      "final": {
+        "totalBytes": 29562055,
+        "idleBytes": 27175702,
+        "liveUrls": 26,
+        "issued": 26,
+        "released": 0,
+        "mountedSources": 49
+      },
+      "largestIdleBytes": 27175702,
+      "rereads": [
+        1,
+        1,
+        1
+      ],
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    {
+      "mode": "split",
+      "final": {
+        "totalBytes": 10656925,
+        "idleBytes": 8270572,
+        "liveUrls": 10,
+        "issued": 26,
+        "released": 16,
+        "mountedSources": 3
+      },
+      "largestIdleBytes": 8272114,
+      "rereads": [
+        1,
+        2,
+        1
+      ],
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    {
+      "mode": "all-in-one",
+      "final": {
+        "totalBytes": 10656925,
+        "idleBytes": 8270572,
+        "liveUrls": 10,
+        "issued": 26,
+        "released": 16,
+        "mountedSources": 3
+      },
+      "largestIdleBytes": 8272114,
+      "rereads": [
+        1,
+        2,
+        1
+      ],
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    {
+      "mode": "offline HTML",
+      "final": {
+        "totalBytes": 10656925,
+        "idleBytes": 8270572,
+        "liveUrls": 10,
+        "issued": 26,
+        "released": 16,
+        "mountedSources": 3
+      },
+      "largestIdleBytes": 8272114,
+      "rereads": [
+        1,
+        2,
+        1
+      ],
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    }
+  ],
+  "revisitReadOrder": [
+    "shared header",
+    "page 1 body image",
+    "page 23 body image"
+  ],
+  "scope": "Bytes are the encoded image contents behind live viewer-owned Blob URLs after each page renders. This measurement excludes decoded raster caches, document layout and other process memory. Eager layout images and nonvirtual print rendering do not use the offscreen image cache."
+}

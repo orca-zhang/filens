@@ -41,7 +41,11 @@ export async function createConditionalExtensionWorkbook({ streamed = false, pre
       rule('endsWith', 14, formula('RIGHT(I1,LEN("end"))="end"') + dxf(fill('DDCCFF')), ' text="end"')),
     group('J1:J3', rule('containsErrors', 15, formula('ISERROR(J1)') + dxf(fill('FFCCCC'))),
       rule('notContainsErrors', 16, formula('NOT(ISERROR(J1))') + dxf(fill('CCFFCC')))),
-    group('J1:J3 XFB1048576', rule('expression', 17, formula('_xlfn.ISFORMULA(J1)') + dxf('<s:font><s:b/></s:font>')))
+    group('J1:J3 XFB1048576', rule('expression', 17, formula('_xlfn.ISFORMULA(J1)') + dxf('<s:font><s:b/></s:font>'))),
+    group('K1:K3', rule('colorScale', 19, '<e:colorScale><e:cfvo type="percentile"/><e:cfvo type="percent"/>'
+      + '<e:cfvo type="max"/><e:color rgb="FF000000"/><e:color rgb="FFFF0000"/><e:color rgb="FFFFFFFF"/></e:colorScale>')),
+    group('L1:L3', rule('iconSet', 20, '<e:iconSet iconSet="3Arrows"><e:cfvo type="num"/><e:cfvo type="formula"/>'
+      + `<e:cfvo type="formula" gte="0">${formula('-2.5e+1')}</e:cfvo></e:iconSet>`))
   ].join('');
   const extraRows = streamed ? Array.from({ length: 14_000 }, (_, i) => row(i + 8, number(`H${i + 8}`, 1))).join('') : '';
   const worksheet = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
@@ -50,11 +54,11 @@ export async function createConditionalExtensionWorkbook({ streamed = false, pre
     + ' xmlns:m="http://schemas.microsoft.com/office/excel/2006/main">'
     + '<sheetFormatPr defaultColWidth="16"/><sheetData>'
     + row(1, number('A1', 10), number('B1', 15), number('C1', 9), number('D1', 0), text('E1', ' '), number('F1', 4),
-      text('H1', 'has A? marker'), text('I1', 'SKU-start'), '<c r="J1"><f>NA()</f></c>')
+      text('H1', 'has A? marker'), text('I1', 'SKU-start'), '<c r="J1"><f>NA()</f></c>', number('K1', -10), number('L1', -1))
     + row(2, number('A2', 20), number('B2', 25), number('C2', 12), number('D2', 1), text('E2', 'x'), number('F2', 7),
-      text('H2', 'has Ax marker'), text('I2', 'other-END'), number('J2', 7))
+      text('H2', 'has Ax marker'), text('I2', 'other-END'), number('J2', 7), number('K2', 0), number('L2', 0))
     + row(3, number('A3', 30), number('B3', 8), number('C3', 5), number('F3', 5), number('H3', 123),
-      text('I3', 'sKu-end'), '<c r="J3" t="e"><v>#VALUE!</v></c>')
+      text('I3', 'sKu-end'), '<c r="J3" t="e"><v>#VALUE!</v></c>', number('K3', 10), number('L3', 1))
     + extraRows + row(1048576, '<c r="XFB1048576"><f>1/0</f></c>', text('XFC1048576', 'Last a? marker'), number('XFD1048576', 40))
     + '</sheetData><conditionalFormatting sqref="B1:B3">'
     + '<cfRule type="expression" priority="9" dxfId="0"><formula>TRUE</formula></cfRule></conditionalFormatting>'

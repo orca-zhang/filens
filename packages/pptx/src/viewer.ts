@@ -14,12 +14,13 @@ import {
 import { preparePptxEmbeddedFonts } from './embedded-fonts';
 import { commentAnchors, slidesWithCommentSources } from './comment-references';
 import type { PptxArchiveOptions } from './parser/archive';
-import { readPptxPresentation } from './parser/load-pptx';
+import { readPptxPresentation, type SlideMediaReader } from './parser/load-pptx';
 import { renderCommentLocation, resolveCommentLocation, type CommentLocation } from './render/comment-location';
 import { renderSlideToElement, translateOleItem, type RenderSlideOptions } from './render/dom';
 import { renderSlideComments } from './render/slide-comments';
 import { playableSlideTransition, playSlideTransition } from './render/slide-transition';
 import { SlideAnimationPlayer } from './render/slide-animations';
+import { SlideMediaCache } from './slide-media-cache';
 
 type ListenerMap = {
   [K in ViewerEventName]: Set<(payload: ViewerEventMap[K]) => void>;
@@ -54,6 +55,9 @@ export class PptxViewer implements ViewerInstance {
   private mountedSlides = new Set<number>();
   private mountedStages = new Map<number, HTMLDivElement>();
   private slideRoots = new Map<number, HTMLElement>();
+  private readonly loadingSlides = new Map<number, { ready: Promise<void>; controller: AbortController }>();
+  private readSlideMedia?: SlideMediaReader;
+  private slideMediaCache?: SlideMediaCache;
   private requestToken = 0;
   private fallbackScrollRaf = 0;
   private activeAbortController: AbortController | null = null;
@@ -64,6 +68,8 @@ export class PptxViewer implements ViewerInstance {
   private navigationTargetSlide: number | null = null;
   private navigationSettleTimer = 0;
   private stopSlideTransition?: () => void;
+  private pendingSlideTransition?: () => void;
+  private releaseTransitionMedia?: () => void;
   private pendingFontRefresh = false;
   private locatedComment?: { anchor: SlideCommentAnchor; location: CommentLocation };
   private commentHighlight?: HTMLElement;
@@ -144,13 +150,15 @@ export class PptxViewer implements ViewerInstance {
     this.renderLoadingState();
 
     try {
-      const { presentation, embeddedFonts } = await readPptxPresentation(source, {
+      const { presentation, embeddedFonts, readSlideMedia } = await readPptxPresentation(source, {
         signal: controller?.signal,
-        zipEntries
+        zipEntries,
+        deferSlideMedia: !!zipEntries && this.options.virtual
       });
       if (token !== this.requestToken) return;
       throwIfAborted(controller?.signal);
       const loadFonts = preparePptxEmbeddedFonts(presentation, embeddedFonts, this.container.ownerDocument, controller?.signal);
+      this.readSlideMedia = readSlideMedia;
       this.applyPresentation(presentation);
       if (loadFonts) void loadFonts().then(loaded => {
         if (token !== this.requestToken || controller?.signal.aborted) return;
@@ -191,6 +199,8 @@ export class PptxViewer implements ViewerInstance {
     this.clearRenderedSlides();
     this.container.innerHTML = '';
     this.presentation = null;
+    this.readSlideMedia = undefined;
+    this.slideMediaCache = undefined;
     this.openAttachment = undefined;
     this.mediaRegistry = null;
     this.state.presentation = null;
@@ -239,29 +249,50 @@ export class PptxViewer implements ViewerInstance {
 
     const presentation = this.presentation;
     const previous = this.state.currentSlide;
+    const previousReady = this.slideRoots.has(previous);
     const transition = normalized !== previous ? playableSlideTransition(presentation?.slides[normalized]?.transition) : undefined;
     const preferred = getPreferredScrollBehavior();
     const behavior = transition ? 'instant' : preferred;
     this.beginProgrammaticNavigation(behavior);
+    const animate = transition && preferred !== 'instant' && previousReady
+      && (transition.effect !== 'cut' || transition.throughBlack) && transition.durationMs !== 0 ? transition : undefined;
+    const releaseMedia = animate && presentation ? this.slideMediaCache?.hold(presentation.slides[previous]) : undefined;
     this.navigationTargetSlide = normalized;
     shell.scrollIntoView({
       behavior,
       block: 'start'
     });
     this.setCurrentSlide(normalized);
-    if (!transition || preferred === 'instant' || !presentation || this.presentation !== presentation
-      || this.state.currentSlide !== normalized || !this.mediaRegistry || (transition.effect === 'cut' && !transition.throughBlack)
-      || transition.durationMs === 0) return;
-
     const stage = this.mountedStages.get(normalized);
-    const incoming = this.slideRoots.get(normalized);
-    if (!stage || !incoming || typeof incoming.animate !== 'function') return;
-    const outgoing = renderSlideToElement(presentation.slides[previous], presentation, {
-      mediaRegistry: this.mediaRegistry, thumbnail: true, translate: this.options.translate
-    });
-    outgoing.style.transform = incoming.style.transform;
-    outgoing.style.transformOrigin = 'top left';
-    this.stopSlideTransition = playSlideTransition(stage, incoming, outgoing, transition, this.releaseSlideTransition);
+    if (!animate || !presentation || this.presentation !== presentation || this.state.currentSlide !== normalized || !stage) {
+      releaseMedia?.();
+      return;
+    }
+    this.releaseTransitionMedia = releaseMedia;
+    const play = () => {
+      const incoming = this.slideRoots.get(normalized);
+      if (this.state.currentSlide !== normalized || this.mountedStages.get(normalized) !== stage || !this.mediaRegistry
+        || !incoming || typeof incoming.animate !== 'function') {
+        this.releaseSlideTransition();
+        return;
+      }
+      const outgoing = renderSlideToElement(presentation.slides[previous], presentation, {
+        mediaRegistry: this.mediaRegistry, thumbnail: true, translate: this.options.translate
+      });
+      outgoing.style.transform = incoming.style.transform;
+      outgoing.style.transformOrigin = 'top left';
+      this.stopSlideTransition = playSlideTransition(stage, incoming, outgoing, animate, this.releaseSlideTransition);
+    };
+    const loading = this.loadingSlides.get(normalized)?.ready;
+    if (loading) {
+      this.pendingSlideTransition = play;
+      void loading.then(() => {
+        if (this.pendingSlideTransition !== play) return;
+        this.pendingSlideTransition = undefined;
+        play();
+        if (!this.stopSlideTransition) this.flushFontRefresh();
+      });
+    } else play();
   }
 
   next(): void {
@@ -327,6 +358,7 @@ export class PptxViewer implements ViewerInstance {
 
     // Measuring the viewport should not lay out stale slides/loading text.
     this.clearRenderedSlides();
+    if (this.readSlideMedia) this.slideMediaCache = new SlideMediaCache(presentation, this.mediaRegistry);
     if (this.state.fit !== 'none') {
       this.applyFitScale();
     } else {
@@ -545,12 +577,6 @@ export class PptxViewer implements ViewerInstance {
       }
     }
 
-    for (const mounted of [...this.mountedSlides]) {
-      if (!allowed.has(mounted)) {
-        this.unmountSlide(mounted);
-      }
-    }
-
     for (const index of allowed) {
       if (this.mountedSlides.has(index)) {
         this.updateMountedSlide(index);
@@ -559,19 +585,25 @@ export class PptxViewer implements ViewerInstance {
 
       this.mountSlide(index);
     }
+    for (const mounted of [...this.mountedSlides]) {
+      if (!allowed.has(mounted)) this.unmountSlide(mounted);
+    }
+    const { slides } = this.presentation;
+    this.slideMediaCache?.update(Array.from(this.mountedSlides, index => slides[index]));
   }
 
   refreshFonts(): void {
     if (!this.presentation || this.state.loading) return;
-    if (this.stopSlideTransition || this.animation.playing) {
+    if (this.pendingSlideTransition || this.stopSlideTransition || this.animation.playing) {
       // Font relayout remounts slides. Keep the animated elements until playback settles.
       this.pendingFontRefresh = true;
       return;
     }
     const top = this.scrollArea.scrollTop, left = this.scrollArea.scrollLeft;
-    const mounted = [...this.mountedSlides];
+    // A pending slide renders with the updated font mappings when its media arrives.
+    const mounted = [...this.slideRoots.keys()];
     for (const index of mounted) this.unmountSlide(index);
-    for (const index of mounted) this.mountSlide(index);
+    for (const index of mounted) this.mountSlide(index, false);
     this.scrollArea.scrollTop = top; this.scrollArea.scrollLeft = left;
     this.animation.paint();
     this.paintCommentLocation();
@@ -579,8 +611,9 @@ export class PptxViewer implements ViewerInstance {
     this.emit('rendered', this.getState());
   }
 
-  private mountSlide(index: number): void {
-    if (!this.presentation || !this.mediaRegistry) {
+  private mountSlide(index: number, readMedia = true): void {
+    const presentation = this.presentation, registry = this.mediaRegistry;
+    if (!presentation || !registry) {
       return;
     }
 
@@ -592,18 +625,53 @@ export class PptxViewer implements ViewerInstance {
     const stage = document.createElement('div');
     stage.className = 'pptxv-slide-stage';
 
-    const slideElement = renderSlideToElement(this.presentation.slides[index], this.presentation, {
-      mediaRegistry: this.mediaRegistry,
-      translate: this.options.translate,
-      openAttachment: this.openAttachment
-    });
-
-    stage.appendChild(slideElement);
     shell.appendChild(stage);
     this.mountedStages.set(index, stage);
-    this.slideRoots.set(index, slideElement);
     this.mountedSlides.add(index);
     this.updateMountedSlide(index);
+
+    const slide = presentation.slides[index];
+    const render = () => {
+      const slideElement = renderSlideToElement(slide, presentation, {
+        mediaRegistry: registry,
+        translate: this.options.translate,
+        openAttachment: this.openAttachment
+      });
+      stage.replaceChildren(slideElement);
+      this.slideRoots.set(index, slideElement);
+      this.updateMountedSlide(index);
+    };
+    const controller = readMedia && this.readSlideMedia ? new AbortController() : undefined;
+    const loading = controller && this.readSlideMedia?.(slide, controller.signal);
+    if (!loading || !controller) {
+      render();
+      return;
+    }
+
+    const signal = this.activeAbortController?.signal;
+    const current = () => this.mountedStages.get(index) === stage && !signal?.aborted && !controller.signal.aborted;
+    const warn = (error: unknown) => {
+      if (!current()) return;
+      presentation.warnings.push(`Unable to load media for slide ${index + 1}: ${error instanceof Error ? error.message : String(error)}`);
+      this.emit('warnings', presentation.warnings);
+    };
+    stage.setAttribute('aria-busy', 'true');
+    const placeholder = document.createElement('div');
+    placeholder.className = 'pptxv-loading';
+    placeholder.textContent = this.options.translate('Loading preview...');
+    stage.appendChild(placeholder);
+    const ready = loading.catch(warn).then(() => {
+      if (!current()) return;
+      render();
+      if (this.state.currentSlide === index) this.animation.paint();
+      this.paintCommentLocation();
+    }).catch(warn).finally(() => {
+      if (!current()) return;
+      stage.removeAttribute('aria-busy');
+      if (placeholder.isConnected) placeholder.remove();
+      this.loadingSlides.delete(index);
+    });
+    this.loadingSlides.set(index, { ready, controller });
   }
 
   private updateMountedSlide(index: number): void {
@@ -614,19 +682,22 @@ export class PptxViewer implements ViewerInstance {
     const stage = this.mountedStages.get(index);
     const slideElement = this.slideRoots.get(index);
     const slide = this.presentation.slides[index];
-    if (!stage || !slideElement || !slide) {
+    if (!stage || !slide) {
       return;
     }
 
     stage.style.width = `${slide.width * this.state.scale}px`;
     stage.style.height = `${slide.height * this.state.scale}px`;
+    if (!slideElement) return;
     slideElement.style.transform = `scale(${this.state.scale})`;
     slideElement.style.transformOrigin = 'top left';
   }
 
   private unmountSlide(index: number): void {
+    this.loadingSlides.get(index)?.controller.abort();
     this.mountedStages.get(index)?.remove();
     this.mountedStages.delete(index);
+    this.loadingSlides.delete(index);
     this.slideRoots.delete(index);
     this.mountedSlides.delete(index);
   }
@@ -1017,13 +1088,16 @@ export class PptxViewer implements ViewerInstance {
   }
 
   private clearSlideTransition(): void {
-    if (!this.stopSlideTransition) return;
-    this.stopSlideTransition();
+    if (!this.pendingSlideTransition && !this.stopSlideTransition) return;
+    this.pendingSlideTransition = undefined;
+    this.stopSlideTransition?.();
     this.releaseSlideTransition();
   }
 
   private readonly releaseSlideTransition = () => {
     this.stopSlideTransition = undefined;
+    this.releaseTransitionMedia?.();
+    this.releaseTransitionMedia = undefined;
     this.flushFontRefresh();
   };
 
@@ -1058,6 +1132,8 @@ export class PptxViewer implements ViewerInstance {
   }
 
   private beginLoadingState(): void {
+    this.readSlideMedia = undefined;
+    this.slideMediaCache = undefined;
     this.mediaRegistry?.destroy();
     this.mediaRegistry = null;
     this.presentation = null;
@@ -1093,6 +1169,8 @@ export class PptxViewer implements ViewerInstance {
     this.shells = [];
     this.mountedSlides.clear();
     this.mountedStages.clear();
+    for (const { controller } of this.loadingSlides.values()) controller.abort();
+    this.loadingSlides.clear();
     this.slideRoots.clear();
     this.scrollArea.innerHTML = '';
   }

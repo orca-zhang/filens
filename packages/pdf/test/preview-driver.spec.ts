@@ -260,7 +260,8 @@ describe('PDF preview driver', () => {
     try {
       await session.load(new Uint8Array(), { descriptor: { source: new Uint8Array() } });
       expect(getAttachments).not.toHaveBeenCalled();
-      const attachments = await session.getAttachments!();
+      expect(await session.hasAttachments!()).toBe(true);
+      const attachments = await session.getAttachments!(new AbortController().signal);
       expect(attachments).toMatchObject([{ name: 'notes.txt', size: content.length }]);
       const attachment = await attachments[0].read();
       expect(attachment).toMatchObject({ name: 'notes.txt', source: content });

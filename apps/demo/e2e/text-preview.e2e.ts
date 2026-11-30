@@ -1,3 +1,4 @@
+import { createServer, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -80,4 +81,112 @@ test('previews highlighted code through the demo upload flow', async ({ page }) 
   await expect(page.locator('.pptxv-token--keyword').first()).toHaveText('const');
   await expect(page.locator('.wb-note.is-error')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+for (const ending of ['complete', 'replace', 'invalid'] as const) test(`reads complete text lines before the HTTP body ends (${ending})`, async ({ page }) => {
+  const moon = Buffer.from('🌙');
+  const first = Buffer.concat([Buffer.from('First available line\r\n' + 'readable log entry\r\n'.repeat(8_000) + 'Across reads '), moon.subarray(0, 2)]);
+  const later = Buffer.concat([moon.subarray(2), Buffer.from('\r\n' + 'later log entry\r\n'.repeat(20_000))]);
+  const final = Buffer.from(ending === 'invalid' ? 'Invalid\0data' : 'Final 🌙 checkpoint');
+  let response!: ServerResponse, cancelled = false, requests = 0, sent = 0;
+  const server = createServer((_request, res) => {
+    response = res; requests++;
+    res.on('close', () => { cancelled = !res.writableFinished; });
+    res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/plain;charset=utf-8',
+      'Content-Length': first.length + later.length + final.length, 'Cache-Control': 'no-store' });
+    res.write(first); sent += first.length;
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as { port: number };
+  const text = page.locator('.pptxv-native-preview--text'), status = page.locator('.wb-status');
+  const lineAtTop = () => text.evaluate(root => {
+    const top = root.getBoundingClientRect().top;
+    return [...root.querySelectorAll<HTMLElement>('.pptxv-text-line')].find(line => line.getBoundingClientRect().bottom > top)?.dataset.textStart;
+  });
+  try {
+    await page.goto(`./?url=${encodeURIComponent(`http://127.0.0.1:${port}/growing.log`)}&lang=en`);
+    await expect(text.getByText('First available line', { exact: false })).toBeInViewport();
+    await expect(status).toHaveText('Opening file…');
+    await expect(page.locator('.pptxv-overlay.is-progress')).toBeVisible();
+    expect(sent).toBe(first.length);
+    expect(requests).toBe(1);
+    if (ending === 'replace') {
+      await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'replacement.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement text') });
+      await expect(text).toHaveText('1Replacement text');
+      await expect(status).toHaveText('Preview ready');
+      await expect.poll(() => cancelled).toBe(true);
+    } else if (ending === 'invalid') {
+      response.end(Buffer.concat([later, final]));
+      await expect(status).toHaveText('Preview failed');
+      await expect(text.locator('pre')).toHaveCount(0);
+    } else {
+      await text.evaluate(root => { root.scrollTop = 4000; });
+      await expect.poll(lineAtTop).not.toBe('0');
+      const reading = await lineAtTop();
+      expect(reading).toBeDefined();
+      const height = await text.evaluate(root => root.scrollHeight);
+      await text.evaluate((root, offset) => {
+        const line = root.querySelector<HTMLElement>(`.pptxv-text-line[data-text-start="${offset}"]`)!;
+        const range = document.createRange(); range.selectNodeContents(line);
+        const selection = getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+        Object.assign(window, { streamedTextSelection: { line, text: selection.toString() } });
+      }, reading);
+      response.write(later); sent += later.length;
+      await expect.poll(() => text.evaluate(root => root.scrollHeight)).toBeGreaterThan(height);
+      await expect.poll(lineAtTop).toBe(reading);
+      expect(await text.evaluate(root => {
+        const { line, text } = (window as any).streamedTextSelection;
+        return root.contains(line) && text.trim() === 'readable log entry' && getSelection()?.toString() === text;
+      })).toBe(true);
+      await expect(status).toHaveText('Opening file…');
+      await page.locator('.pptxv-find-controls summary').click();
+      const find = page.getByRole('searchbox', { name: 'Find in document', exact: true });
+      await find.fill('Final 🌙 checkpoint'); await find.press('Enter');
+      await expect(page.locator('mark.is-active')).toHaveCount(0);
+      expect(sent).toBe(first.length + later.length);
+      response.end(final);
+      await expect(status).toHaveText('Preview ready');
+      await expect(page.locator('mark.is-active')).toHaveText('Final 🌙 checkpoint');
+      await expect(page.locator('mark.is-active')).toBeInViewport();
+      await find.fill('Across reads 🌙'); await find.press('Enter');
+      await expect(page.locator('mark.is-active')).toHaveText('Across reads 🌙');
+      await expect(page.locator('mark.is-active')).toBeInViewport();
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+test('opens a large local text file in bounded slices and displays its first lines during the second read', async ({ page }) => {
+  const name = 'local-history.log';
+  await page.addInitScript(name => {
+    const original = Blob.prototype.slice;
+    const reads: Array<{ start: number; end: number }> = [];
+    Object.assign(window, { textSliceReads: reads });
+    Blob.prototype.slice = function (start = 0, end = this.size, type?: string) {
+      const slice = original.call(this, start, end, type);
+      if (!(this instanceof File) || this.name !== name) return slice;
+      const arrayBuffer = slice.arrayBuffer.bind(slice);
+      slice.arrayBuffer = async () => {
+        reads.push({ start, end });
+        if (start === 256 * 1024) await new Promise(resolve => Object.assign(window, { releaseTextSlice: resolve }));
+        return arrayBuffer();
+      };
+      return slice;
+    };
+  }, name);
+  await page.goto('./?view=preview&lang=en');
+  const buffer = Buffer.from('Local text begins\r\n' + 'line in large file\r\n'.repeat(30_000) + 'Local text ends');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'text/plain', buffer });
+  const text = page.locator('.pptxv-native-preview--text'), status = page.locator('.wb-status');
+  await expect(text.getByText('Local text begins')).toBeInViewport();
+  await expect(status).toHaveText('Opening file…');
+  await expect.poll(() => page.evaluate(() => (window as any).textSliceReads)).toEqual([
+    { start: 0, end: 256 * 1024 }, { start: 256 * 1024, end: 512 * 1024 }
+  ]);
+  await page.evaluate(() => (window as any).releaseTextSlice());
+  await expect(status).toHaveText('Preview ready');
+  await text.evaluate(root => { root.scrollTop = root.scrollHeight; });
+  await expect(text.getByText('Local text ends')).toBeInViewport();
 });

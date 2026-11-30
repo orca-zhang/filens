@@ -208,6 +208,77 @@ export function createAttachmentPreviewSession(
     }
   };
 
+  function addAttachmentToolbar() {
+    const details = toolbar = doc.createElement('details');
+    details.className = 'filens-attachments';
+    details.inert = documentHost.inert;
+    details.dataset.previewControls = '';
+    const summary = doc.createElement('summary');
+    summary.textContent = t('Attachments');
+    details.append(summary);
+    root.prepend(details);
+    return { details, summary };
+  }
+
+  function showAttachmentList(details: HTMLDetailsElement, summary: HTMLElement, attachments: PreviewAttachment[]) {
+    summary.textContent = `${t('Attachments')} (${attachments.length})`;
+    const list = doc.createElement('ul');
+    for (const attachment of attachments) {
+      const row = doc.createElement('li');
+      row.append(button(attachment.name, () => { void open(attachment); }),
+        button(t('Download attachment'), () => { void open(attachment, true); }));
+      list.append(row);
+    }
+    details.append(list);
+  }
+
+  function setMetadataWarning(failed: boolean) {
+    if (failed === Boolean(metadataWarnings.length)) return;
+    metadataWarnings = failed ? [t('Some document attachments could not be read.')] : [];
+    emit('warnings', state().warnings);
+    emit('statechange', state());
+  }
+
+  function bindLazyAttachmentToolbar(signal: AbortSignal) {
+    const { details, summary } = addAttachmentToolbar();
+    const status = doc.createElement('div');
+    status.setAttribute('role', 'status');
+    details.append(status);
+    let inFlight: AbortController | undefined;
+    let loaded = false;
+    const read = async () => {
+      if (!details.open || signal.aborted || loaded || inFlight) return;
+      const current = inFlight = new AbortController();
+      signal.addEventListener('abort', () => current.abort(), { once: true, signal: current.signal });
+      status.textContent = t('Loading preview...');
+      try {
+        const attachments = await waitForContainerTask(inner.getAttachments!(current.signal), current.signal);
+        current.signal.throwIfAborted();
+        loaded = true;
+        availableAttachments = attachments;
+        status.remove();
+        if (attachments.length) showAttachmentList(details, summary, attachments);
+        else details.remove();
+        setMetadataWarning(false);
+      } catch {
+        if (current.signal.aborted) return;
+        const message = t('Some document attachments could not be read.');
+        status.replaceChildren(message, button(t('Retry'), () => { void read(); }));
+        setMetadataWarning(true);
+      } finally {
+        if (inFlight === current) inFlight = undefined;
+        current.abort();
+      }
+    };
+    details.addEventListener('toggle', () => {
+      if (details.open) void read();
+      else {
+        inFlight?.abort();
+        inFlight = undefined;
+      }
+    }, { signal });
+  }
+
   const overrides: Partial<PreviewSession> = {
     refreshTranslations() { inner.refreshTranslations?.(); child?.refreshTranslations?.(); },
     refreshFontLayout() { if (child) child.refreshFonts?.(); else inner.refreshFontLayout?.(); },
@@ -229,8 +300,13 @@ export function createAttachmentPreviewSession(
       parentName = loadContext.descriptor.name;
       parentSensitive = Boolean(loadContext.descriptor.sensitive || loadContext.descriptor.password !== undefined);
       const officeSource = async (activeSignal?: AbortSignal) => loadContext.zipEntries ?? await loadSourceBytes(source, { signal: activeSignal });
-      const openAttachment: PreviewLoadContext['openAttachment'] = format === 'pptx' ? (id, trigger) => {
+      const openAttachment: PreviewLoadContext['openAttachment'] = format === 'pptx' || format === 'pdf' ? (id, trigger) => {
         if (signal.aborted || !documentHost.contains(trigger)) return;
+        if (typeof id !== 'string') {
+          void open(id, false, trigger);
+          return;
+        }
+        if (format !== 'pptx') return;
         const listed = availableAttachments.find(entry => entry.id === id);
         const resolveAttachment = async (readSignal?: AbortSignal) => {
           const activeSignal = readSignal ?? signal;
@@ -246,34 +322,24 @@ export function createAttachmentPreviewSession(
       } : undefined;
       await inner.load(source, { ...loadContext, signal, openAttachment });
       signal.throwIfAborted();
+      if (inner.hasAttachments && inner.getAttachments && options.virtual !== false) {
+        void waitForContainerTask(inner.hasAttachments(), signal).then(hasAttachments => {
+          if (hasAttachments && !signal.aborted) bindLazyAttachmentToolbar(signal);
+        }).catch(() => { if (!signal.aborted) setMetadataWarning(true); });
+        return;
+      }
       try {
         const attachments = availableAttachments = await waitForContainerTask(inner.getAttachments ? inner.getAttachments()
           : ['docx', 'xlsx', 'pptx'].includes(format)
             ? readOfficeAttachments(await officeSource(signal), context, signal) : Promise.resolve([]), signal);
         signal.throwIfAborted();
         if (!attachments.length) return;
-        toolbar = doc.createElement('details');
-        toolbar.className = 'filens-attachments';
-        toolbar.inert = documentHost.inert;
-        toolbar.dataset.previewControls = '';
-        const summary = doc.createElement('summary');
-        summary.textContent = `${t('Attachments')} (${attachments.length})`;
-        toolbar.append(summary);
-        const list = doc.createElement('ul');
-        for (const attachment of attachments) {
-          const row = doc.createElement('li');
-          row.append(button(attachment.name, () => { void open(attachment); }),
-            button(t('Download attachment'), () => { void open(attachment, true); }));
-          list.append(row);
-        }
-        toolbar.append(list);
-        root.prepend(toolbar);
+        const { details, summary } = addAttachmentToolbar();
+        showAttachmentList(details, summary, attachments);
       } catch (error) {
         if (signal.aborted) throw error;
         // A damaged embedded object must not prevent reading the document.
-        metadataWarnings = [t('Some document attachments could not be read.')];
-        emit('warnings', state().warnings);
-        emit('statechange', state());
+        setMetadataWarning(true);
       }
     },
     getState: state,

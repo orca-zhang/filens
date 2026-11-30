@@ -1,11 +1,12 @@
 import type { XMLParser, X2jOptions } from 'fast-xml-parser';
 import { openZipArchive, type PreviewFontReference, type ZipEntry, type PreviewLoadContext, type PreviewSource } from '@filens/core';
 import type { ParsedArrayFormula, ParsedCell, ParsedCellStyle, ParsedColumnStyle, ParsedColumnWidthSource, ParsedConditionalStyle, ParsedDefinedName, ParsedMerge, ParsedRichText, ParsedRichTextRun, ParsedRow, ParsedRowHeight, ParsedSheet, ParsedTableRange, ParsedTrackRange, ParsedWorkbook } from './types';
-import { readSimpleRows, readSimpleWorksheet, type WorksheetBatchState } from './simple-worksheet';
+import { readSimpleRows, readSimpleWorksheet, type DeferredSharedStringCell, type WorksheetBatchState } from './simple-worksheet';
 import { xlsxColumnWidths } from './xlsx-column-widths';
 import { xlsxRowHeight } from './xlsx-row-heights';
 import { colorReader, readDifferentialStyles, readFontReference, readIndexedColors, readStyleAppearance } from './style-appearance';
-import { readConditionalRules, type ConditionalRuleBatches } from './conditional-rules';
+import { conditionalFormatExtensionUri, createBaseConditionalRules, createExtendedConditionalRules,
+  readConditionalRules, rightToLeftConditionalRules, type ConditionalRuleBatches } from './conditional-rules';
 import { columnStyleLookup } from './column-styles';
 import { decodePlainSpreadsheetXmlText, decodeSpreadsheetText, readLocalPath, readPath, toArray } from './xml-values';
 import { decodeTableColumn } from './structured-references';
@@ -545,32 +546,38 @@ async function readRequiredText(zip: ReadonlyMap<string, ZipEntry>, path: string
 const sharedStringOpening = new RegExp(String.raw`^[ \t\r\n]*(?:<\?xml[ \t\r\n][^?]*\?>[ \t\r\n]*)?<(${xmlPrefix}sst)${xmlTagTail}`);
 const sharedStringClosing = new RegExp(String.raw`^[ \t\r\n]*</(${xmlPrefix}sst)[ \t\r\n]*>[ \t\r\n]*$`);
 const sharedItemOpening = new RegExp(String.raw`^[ \t\r\n]*<(${xmlPrefix}si)${xmlTagTail}`);
-const plainSharedStringStart = /\s*<si\s*>\s*<t(?:\s+xml:space\s*=\s*(?:"(?:preserve|default)"|'(?:preserve|default)'))?\s*>/y;
-const plainSharedStringEnd = /<\/t\s*>\s*<\/si\s*>/y;
+function plainSharedStringTags(prefix: string) {
+  const qualified = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return {
+    start: new RegExp(String.raw`\s*<${qualified}si\s*>\s*<${qualified}t(?:\s+xml:space\s*=\s*(?:"(?:preserve|default)"|'(?:preserve|default)'))?\s*>`, 'y'),
+    end: new RegExp(String.raw`</${qualified}t\s*>\s*</${qualified}si\s*>`, 'y')
+  };
+}
 
-function readPlainSharedString(xml: string, offset: number): string | undefined {
-  plainSharedStringStart.lastIndex = offset;
-  if (!plainSharedStringStart.test(xml)) return undefined;
-  const begin = plainSharedStringStart.lastIndex, end = xml.indexOf('<', begin);
+function readPlainSharedString(xml: string, offset: number, tags: ReturnType<typeof plainSharedStringTags>): string | undefined {
+  tags.start.lastIndex = offset;
+  if (!tags.start.test(xml)) return undefined;
+  const begin = tags.start.lastIndex, end = xml.indexOf('<', begin);
   if (end < 0) return undefined;
-  plainSharedStringEnd.lastIndex = end;
-  if (!plainSharedStringEnd.test(xml)) return undefined;
+  tags.end.lastIndex = end;
+  if (!tags.end.test(xml)) return undefined;
   const text = xml.slice(begin, end);
   return /[\r>]/.test(text) ? undefined : decodePlainSpreadsheetXmlText(text);
 }
 
-function appendDirectSharedStrings(xml: string, values: SharedStringTable, parser: XMLParser,
-  readRichText: ReturnType<typeof createRichTextReader>, childEnd: ReturnType<typeof xmlChildEnd>): boolean {
+function appendDirectSharedStrings(xml: string, values: SharedStringTable, tags: ReturnType<typeof plainSharedStringTags>,
+  parse: (xml: string, validate?: boolean) => unknown, readRichText: ReturnType<typeof createRichTextReader>,
+  childEnd: ReturnType<typeof xmlChildEnd>): boolean {
   // Force V8 to flatten this batch separately before keeping its text slices.
   const batchXml = '\n' + xml;
   const start = values.length;
   let complex: { index: number; xml: string }[] | undefined;
   let offset = 0;
   while (offset < batchXml.length) {
-    const value = readPlainSharedString(batchXml, offset);
+    const value = readPlainSharedString(batchXml, offset, tags);
     if (value !== undefined) {
       values.push(value);
-      offset = plainSharedStringEnd.lastIndex;
+      offset = tags.end.lastIndex;
     } else {
       const end = childEnd(batchXml, offset);
       if (end === undefined) break;
@@ -584,7 +591,7 @@ function appendDirectSharedStrings(xml: string, values: SharedStringTable, parse
     if (complex.length < values.length - start) {
       let items: unknown[] | undefined;
       try {
-        const document = parser.parse('<sst>' + complex.map(item => item.xml).join('') + '</sst>', true);
+        const document = parse(complex.map(item => item.xml).join(''), true);
         items = toArray(readPath(document, sharedStringPath));
       } catch { /* Retry the batch in its original context before publishing indices. */ }
       if (items?.length === complex.length) {
@@ -640,6 +647,7 @@ async function* readStreamedSharedStrings(chunks: AsyncIterable<Uint8Array> | It
   const decoder = new TextDecoder();
   const childEnd = xmlChildEnd('si');
   let qualifiedChildEnd: ReturnType<typeof xmlChildEnd> | undefined;
+  let directTags: ReturnType<typeof plainSharedStringTags>;
   let wideItem: ReturnType<typeof bufferXmlChild>;
   const values: (string | ParsedRichText)[] = [];
   let pending = '', opening = '', closing = '', tag = '', rootHasAliases = false;
@@ -664,11 +672,13 @@ async function* readStreamedSharedStrings(chunks: AsyncIterable<Uint8Array> | It
       rootHasAliases = tag !== 'sst' || namespaceAlias.test(opening);
       const metadata = (rootHasAliases ? namespacedParser : parser).parse(opening + closing);
       if (readPath(metadata, ['sst']) === undefined || readPath(metadata, sharedStringPath) !== undefined) return false;
+      directTags = plainSharedStringTags(tag.slice(0, -3));
       pending = pending.slice(opening.length);
     }
     if (pending.includes('<?')) return false;
     const namespaced = rootHasAliases || namespaceAlias.test(pending);
-    const offset = xmlBatchEnd(pending, namespaced ? qualifiedChildEnd ??= xmlChildEnd('si', true) : childEnd, true);
+    const itemEnd = namespaced ? qualifiedChildEnd ??= xmlChildEnd('si', true) : childEnd;
+    const offset = xmlBatchEnd(pending, itemEnd, true);
     if (!offset && !final && pending.length >= XML_BATCH_CHARS) {
       const item = sharedItemOpening.exec(pending);
       if (item && !item[0].endsWith('/>') && (namespaced || item[1] === 'si')) {
@@ -680,8 +690,10 @@ async function* readStreamedSharedStrings(chunks: AsyncIterable<Uint8Array> | It
     }
     if (offset) {
       const batch = pending.slice(0, offset);
-      if (namespaced || !appendDirectSharedStrings(batch, values, parser, readRichText, childEnd)) {
-        const document = namespaced ? namespacedParser.parse(opening + batch + closing) : parser.parse('<sst>' + batch + '</sst>');
+      const parse = (xml: string, validate = false) => namespaced ? namespacedParser.parse(opening + xml + closing, validate)
+        : parser.parse('<sst>' + xml + '</sst>', validate);
+      if ((namespaced && !rootHasAliases) || !appendDirectSharedStrings(batch, values, directTags, parse, readRichText, itemEnd)) {
+        const document = parse(batch);
         for (const item of toArray(readPath(document, sharedStringPath))) values.push(readRichText(item));
       }
       pending = pending.slice(offset);
@@ -918,7 +930,14 @@ const worksheetEnd = new RegExp(`</${xmlPrefix}worksheet[ \\t\\r\\n]*>[ \\t\\r\\
 const lateWorksheetMetadata = new RegExp(`<${xmlPrefix}(?:sheetData|cols|sheetFormatPr)\\b`);
 const inlineFormatting = new RegExp(`<${xmlPrefix}rPr\\b`);
 const mergeGroupTags = new RegExp(`<(/?)${xmlPrefix}mergeCells${xmlTagTail}`, 'g');
+const mergeTailOpening = new RegExp(String.raw`^[ \t\r\n]*<(${xmlPrefix}mergeCells)(?:[ \t\r\n]+count[ \t\r\n]*=[ \t\r\n]*(?:"[0-9]+"|'[0-9]+'))?[ \t\r\n]*>`);
+const mergeTailClosing = new RegExp(String.raw`^[ \t\r\n]*</(${xmlPrefix}mergeCells)[ \t\r\n]*>`);
 const conditionalGroupTags = new RegExp(`<(/?)${xmlPrefix}conditionalFormatting${xmlTagTail}`, 'g');
+const conditionalTailOpening = new RegExp(`^[ \\t\\r\\n]*<(${xmlPrefix}conditionalFormatting)${xmlTagTail}`);
+const conditionalTailClosing = new RegExp(`^[ \\t\\r\\n]*</(${xmlPrefix}conditionalFormatting)[ \\t\\r\\n]*>`);
+const extensionListOpening = new RegExp(`[ \\t\\r\\n]*<(${xmlPrefix}(?:pageMargins|pageSetup|printOptions|drawing|legacyDrawing|extLst|ext|conditionalFormattings))${xmlTagTail}`, 'y');
+const extensionListClosing = new RegExp(`^[ \\t\\r\\n]*</(${xmlPrefix}conditionalFormattings)[ \\t\\r\\n]*>`);
+const namespaceDeclaration = /\bxmlns(?:[:\s=])/;
 const xmlOpeningAt = new RegExp(`<(${xmlPrefix}[^ \\t\\r\\n<>"'=:/!?]+)${xmlTagTail}`, 'y');
 const conditionalRuleOpening = new RegExp(`[ \\t\\r\\n]*<(${xmlPrefix}cfRule)${xmlTagTail}`, 'y');
 const mergeCellRef = new RegExp(String.raw`[ \t\r\n]*<(${xmlPrefix}mergeCell)[ \t\r\n]+ref[ \t\r\n]*=[ \t\r\n]*(?:"([^"<>&]*)"|'([^'<>&]*)')[ \t\r\n]*/>`, 'y');
@@ -944,7 +963,12 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
   let header = '', pending = '', closed = false, simple = false, ambiguous = false, typedValues = false, general = false, styled = false;
   let wideRow: ReturnType<typeof bufferXmlChild>;
   const trailingXml: string[] = [];
+  let mergeTail: ReturnType<typeof readWorksheetMergeTail> | undefined;
+  let conditionalTail: ReturnType<typeof readWorksheetConditionalTail> | undefined;
+  let extensionTail: ReturnType<typeof readWorksheetExtensionTail> | undefined;
+  let invalidTail = false;
   let sheetDataTag = '', batchHeader = '', batchFooter = '', headerHasAliases = false;
+  let removeRowPrefix: ((batch: string) => string | undefined) | undefined;
   let publishedRowCount = 0, nextRowUpdate = 1;
   let usedStrings: SharedStringTable | undefined;
   let lastYield = signal ? performance.now() : 0;
@@ -977,6 +1001,42 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
     }
   }
 
+  async function publishDirectSharedRows(sheet: ParsedSheet, missing: DeferredSharedStringCell[], loader: ReadSharedStrings,
+    formulaEntries: WorksheetBatchState['formulaEntries']): Promise<number> {
+    const dependencies = new Array<number>(sheet.rows.length).fill(-1);
+    for (const { rowOffset, index } of missing) dependencies[rowOffset] = Math.max(dependencies[rowOffset], index);
+    for (let i = 1; i < dependencies.length; i++) dependencies[i] = Math.max(dependencies[i - 1], dependencies[i]);
+    let resolved = 0, nextFormula = 0, nextHidden = 0;
+    const prefix = createWorksheetRows({ ...options, noteRegex() {} }, columnStyle);
+    await previewSharedStringPrefixes(dependencies, loader, async (start, end, strings) => {
+      for (; resolved < missing.length && missing[resolved].rowOffset < end; resolved++) {
+        const { cell, index } = missing[resolved];
+        setSharedStringCell(cell, strings[index]);
+        usedStrings = strings;
+      }
+      const ready = sheet.rows.slice(start, end);
+      const first = ready[0].index, last = ready[ready.length - 1].index;
+      const hiddenRows: ParsedTrackRange[] = [];
+      for (let range: ParsedTrackRange | undefined; (range = sheet.hiddenRows?.[nextHidden]) && range.first <= last; nextHidden++) {
+        if (range.last >= first) hiddenRows.push({ first: Math.max(first, range.first), last: Math.min(last, range.last) });
+        if (range.last > last) break;
+      }
+      const heights = sheet.rowHeightSource && new Map<number, ParsedRowHeight>();
+      let columnCount = 0;
+      for (const row of ready) {
+        for (const cell of row.cells) columnCount = Math.max(columnCount, cell.column);
+        const height = sheet.rowHeightSource?.rows.get(row.index);
+        if (height) heights!.set(row.index, height);
+      }
+      const formulaStart = nextFormula;
+      while (formulaEntries?.[nextFormula] && formulaEntries[nextFormula].rowOffset < end) nextFormula++;
+      prefix.append({ ...sheet, rows: ready, rowCount: last, columnCount, hiddenRows,
+        rowHeightSource: heights && { rows: heights } }, formulaEntries?.slice(formulaStart, nextFormula));
+      await publishRows(prefix.snapshot(), true);
+    });
+    return resolved;
+  }
+
   function readRowEntries(batch: string, namespaced: boolean): unknown[] | undefined {
     try {
       const document = namespaced ? namespacedParser.parse(batchHeader + batch + batchFooter)
@@ -994,8 +1054,20 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
     return undefined;
   }
 
+  function appendMetadata(text: string, final = false): boolean {
+    if (conditionalTail) return conditionalTail.append(text, final);
+    trailingXml.push(text);
+    return true;
+  }
+
+  function appendTail(text: string, final = false): void {
+    invalidTail ||= mergeTail ? !mergeTail.append(text, final) : !appendMetadata(text, final);
+    if (mergeTail && final) invalidTail ||= !appendMetadata('', true);
+    if (extensionTail && final) invalidTail ||= !extensionTail.append('', true);
+  }
+
   function appendChunk(text: string): void {
-    if (closed) trailingXml.push(text);
+    if (closed) appendTail(text);
     else if (wideRow) {
       const completed = wideRow(text);
       if (completed !== undefined) {
@@ -1023,11 +1095,26 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
       const xml = header + batchFooter;
       const document = worksheetMetadata(xml, headerHasAliases ? namespacedParser : parser);
       if (!document) return false;
+      if (options.forPreview) {
+        const rightToLeft = rightToLeftConditionalRules(readPath(document, ['worksheet']));
+        const metadataParser = headerHasAliases ? namespacedParser : parser;
+        extensionTail = readWorksheetExtensionTail(root, metadataParser, options, rightToLeft, trailingXml);
+        conditionalTail = readWorksheetConditionalTail(root, metadataParser, options, rightToLeft, extensionTail.append);
+        mergeTail = readWorksheetMergeTail(root, parsers, headerHasAliases, appendMetadata);
+      }
       if (onRows) headerMetadata = document;
       columnStyles = options.styles.length ? readColumnStyles(document) : [];
       columnStyle = columnStyleLookup(columnStyles);
       rows = createWorksheetRows(options, columnStyle);
       simple = !headerHasAliases && Boolean(readSimpleWorksheet(xml, { ...options, columnStyle }));
+      if (sheetDataTag !== 'sheetData' && !/\ssheetData\s*=/.test(root[0])) {
+        const prefix = sheetDataTag.slice(0, -'sheetData'.length);
+        const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const otherNamespace = new RegExp(String.raw`<(?!/?${escaped})|[ \t\r\n]xmlns(?=[:= \t\r\n])`);
+        const prefixedTag = new RegExp(`(</?)${escaped}`, 'g');
+        // The validated sheetData binds this prefix. A batch with other names or bindings needs the original scope.
+        removeRowPrefix = batch => otherNamespace.test(batch) ? undefined : batch.replace(prefixedTag, '$1');
+      }
       pending = pending.slice(end);
     }
     if (closed) return true;
@@ -1047,37 +1134,29 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
       const batch = pending.slice(0, offset);
       pending = pending.slice(offset);
       let entries: unknown[] | undefined;
-      if (options.pendingSharedStrings && onRows && !rows.count) {
-        entries = readRowEntries(batch, namespaced);
-        if (entries?.length) await previewRowsBeforeSharedStrings(entries, columnStyle, options, sheet => publishRows(sheet, true));
-      }
-      const formulas = simple && !namespaced && /<f\b/.test(batch);
-      const ambiguousBatch = simple && !namespaced && ambiguousSimpleRows.test(batch);
+      const directXml = namespaced ? removeRowPrefix?.(batch) : simple ? batch : undefined;
+      const formulas = directXml !== undefined && /<f\b/.test(directXml);
+      const ambiguousBatch = directXml !== undefined && ambiguousSimpleRows.test(directXml);
       // Registration stays local until the entire batch has passed direct parsing.
       const batchState: WorksheetBatchState = {
         formulaEntries: formulas ? [] : undefined,
         sharedStrings: options.pendingSharedStrings ? { through: -1 } : undefined
       };
-      const direct = simple && !namespaced && !(formulas && ambiguousBatch)
-        ? readSimpleRows(batch, { ...options, columnStyle }, rows.lastRow, batchState) : undefined;
+      const direct = directXml !== undefined && !(ambiguousBatch && (formulas || namespaced))
+        ? readSimpleRows(directXml, { ...options, columnStyle }, rows.lastRow, batchState) : undefined;
       const ambiguousValues = ambiguousBatch || batchState.ambiguousValues === true;
-      const typedBatch = batchState.usesTypedValues === true || (direct !== undefined && /<is\b/.test(batch));
-      const canAppend = direct && !(ambiguousValues && (general || typedValues || formulas || typedBatch));
-      const { inlineEntries } = batchState;
+      const typedBatch = batchState.usesTypedValues === true || (direct !== undefined && /<is\b/.test(directXml!));
+      const canAppend = direct && !(ambiguousValues && (namespaced || general || typedValues || formulas || typedBatch));
+      const { inlineEntries, sharedStrings: strings } = batchState;
       const inlineItems = canAppend && inlineEntries ? readInlineItems(inlineEntries) : undefined;
-      if (canAppend && (!inlineEntries || inlineItems)) {
+      const directSheet = canAppend && (!inlineEntries || inlineItems) ? direct : undefined;
+      let resolved = 0;
+      if (directSheet) {
         ambiguous ||= ambiguousValues;
         typedValues ||= typedBatch;
         general ||= formulas || inlineItems !== undefined;
         // Once a worksheet needs general XML semantics, earlier ambiguous values must be reread.
         if (ambiguous && (typedValues || general)) return false;
-        const strings = batchState.sharedStrings;
-        if (strings && !await resolveStrings(strings.through)) return false;
-        for (const { cell, index } of strings?.missing ?? []) {
-          const text = options.sharedStrings[index] ?? '';
-          cell.value = typeof text === 'string' ? text : text.value;
-          if (typeof text !== 'string') cell.richText = text;
-        }
         if (inlineEntries && inlineItems) {
           styled ||= inlineFormatting.test(batch);
           for (const [index, { cell }] of inlineEntries.entries()) {
@@ -1086,7 +1165,24 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
             if (typeof text !== 'string') cell.richText = text;
           }
         }
-        rows.append(direct, batchState.formulaEntries);
+      }
+      if (options.pendingSharedStrings && onRows && !rows.count) {
+        if (directSheet && strings && !ambiguousValues && !options.sharedStrings.length
+          && directSheet.rows.every((row, index, ordered) => !index || row.index > ordered[index - 1].index)) {
+          resolved = await publishDirectSharedRows(directSheet, strings.missing ?? [], options.pendingSharedStrings, batchState.formulaEntries);
+        } else {
+          entries = readRowEntries(batch, namespaced);
+          if (entries?.length) await previewRowsBeforeSharedStrings(entries, columnStyle, options, sheet => publishRows(sheet, true));
+        }
+      }
+      if (directSheet) {
+        if (strings && !await resolveStrings(strings.through)) return false;
+        const missing = strings?.missing;
+        if (missing) for (; resolved < missing.length; resolved++) {
+          const { cell, index } = missing[resolved];
+          setSharedStringCell(cell, options.sharedStrings[index] ?? '');
+        }
+        rows.append(directSheet, batchState.formulaEntries);
       } else {
         if (ambiguous) return false;
         general = true;
@@ -1114,6 +1210,7 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
   for await (const chunk of chunks) {
     checkAborted(signal);
     appendChunk(typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true }));
+    if (invalidTail) return undefined;
     while (!closed && (pending.length >= XML_BATCH_CHARS || (onRows && sheetDataEnd.test(pending)))) {
       const before = pending.length;
       if (!await readBatch(false) || (!closed && pending.length === before)) return undefined;
@@ -1128,7 +1225,8 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
       }
     }
     if (closed && pending) {
-      trailingXml.push(pending);
+      appendTail(pending);
+      if (invalidTail) return undefined;
       pending = '';
     }
     if ((closed || wideRow) && signal && performance.now() - lastYield >= 16) {
@@ -1145,8 +1243,10 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
       const before = pending.length;
       if (!await readBatch(true) || (!closed && pending.length === before)) return undefined;
     }
-    trailingXml.push(pending);
+    appendTail(pending);
   }
+  appendTail('', true);
+  if (invalidTail) return undefined;
   if (!rows) return undefined;
   if (options.pendingSharedStrings) {
     if (onRows && rows.count > publishedRowCount) await publishRows(rows.snapshot(), true);
@@ -1159,14 +1259,21 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
   pending = '';
   const tail = xml.slice(header.length + closing.length);
   if (tail.includes('<!') || lateWorksheetMetadata.test(tail)) return undefined;
-  const metadataParser = headerHasAliases || namespaceAlias.test(tail) ? namespacedParser : parser;
+  const metadataParser = headerHasAliases || mergeTail?.hasAliases() || namespaceAlias.test(tail) ? namespacedParser : parser;
   const batched = options.forPreview && tail.length >= XML_BATCH_CHARS &&
     (hasLargeMetadata(tail, mergeGroupTags) || hasLargeMetadata(tail, conditionalGroupTags))
     ? batchWorksheetMetadata(xml, metadataParser, parsers, signal) : undefined;
   const metadata = batched?.metadata ?? worksheetMetadata(xml, metadataParser);
   if (!metadata) return undefined;
+  const streamedMerges = mergeTail?.merges();
+  if (streamedMerges && readPath(metadata, mergeGroupPath) !== undefined) return undefined;
+  const streamedRules = conditionalTail?.rules();
+  const streamedExtensions = extensionTail?.rules();
+  const rightToLeft = (streamedRules ?? streamedExtensions)?.rightToLeft;
+  if (rightToLeft !== undefined && rightToLeft !== rightToLeftConditionalRules(readPath(metadata, ['worksheet']))) return undefined;
   const finish = await finishWorksheet(metadata, metadata, columnStyles, options,
-    general && (styled || inlineFormatting.test(header) || inlineFormatting.test(tail)), batched);
+    general && (styled || inlineFormatting.test(header) || inlineFormatting.test(tail)), batched, streamedMerges,
+    streamedRules, streamedExtensions);
   return finish(await rows.finish());
 }
 
@@ -1223,18 +1330,30 @@ async function previewRowsBeforeSharedStrings(entries: unknown[], columnStyle: (
   const previewOptions: WorksheetOptions = { ...options, pendingSharedStrings: undefined, warnings: [],
     readRichText: options.readRichText.fork(), noteRegex() {}, waitForRegex() { return undefined; } };
   const rows = createWorksheetRows(previewOptions, columnStyle);
+  await previewSharedStringPrefixes(dependencies, loader, async (start, end, strings) => {
+    previewOptions.sharedStrings = strings;
+    rows.read(entries.slice(start, end));
+    await publish(rows.snapshot());
+  });
+}
+
+async function previewSharedStringPrefixes(dependencies: number[], loader: ReadSharedStrings,
+  publish: (start: number, end: number, strings: SharedStringTable) => Promise<void>): Promise<void> {
   let start = 0, next = 1;
-  while (start < entries.length) {
+  while (start < dependencies.length) {
     const prefix = await loader(dependencies[next - 1]);
     if (prefix.done) return;
     let end = next;
-    while (end < entries.length && dependencies[end] < prefix.value.length) end++;
-    previewOptions.sharedStrings = prefix.value;
-    rows.read(entries.slice(start, end));
-    await publish(rows.snapshot());
+    while (end < dependencies.length && dependencies[end] < prefix.value.length) end++;
+    await publish(start, end, prefix.value);
     start = end;
-    next = Math.min(entries.length, end + Math.ceil(end / 4));
+    next = Math.min(dependencies.length, end + Math.ceil(end / 4));
   }
+}
+
+function setSharedStringCell(cell: ParsedCell, text: SharedStringTable[number]): void {
+  cell.value = typeof text === 'string' ? text : text.value;
+  if (typeof text !== 'string') cell.richText = text;
 }
 
 function hasLargeMetadata(xml: string, tags: RegExp): boolean {
@@ -1246,6 +1365,222 @@ function hasLargeMetadata(xml: string, tags: RegExp): boolean {
     } else if (!tag[0].endsWith('/>')) start = tag.index;
   }
   return false;
+}
+
+function directMergeReferences(xml: string, child: string): string[] | undefined {
+  const refs: string[] = [];
+  mergeCellRef.lastIndex = 0;
+  let offset = 0;
+  for (let match; (match = mergeCellRef.exec(xml)) && match[1] === child;) {
+    refs.push(match[2] ?? match[3]);
+    offset = mergeCellRef.lastIndex;
+  }
+  return offset === xml.length ? refs : undefined;
+}
+
+function readWorksheetMergeTail(root: RegExpExecArray, { parser, namespacedParser }: WorkbookXmlParsers,
+  rootHasAliases: boolean, appendMetadata: (text: string) => boolean) {
+  const tag = root[1].slice(0, -'worksheet'.length) + 'mergeCells';
+  const close = `</${tag}></${root[1]}>`;
+  const childEnd = xmlChildEnd('mergeCell', true);
+  let pending = '', opening = '', passthrough = false, aliases = false;
+  let ranges: WorksheetMergeRanges | undefined;
+
+  function append(text: string, final: boolean): boolean {
+    if (passthrough) {
+      return !text || appendMetadata(text);
+    }
+    pending += text;
+    if (!opening) {
+      if (pending.length < XML_BATCH_CHARS && !final) return true;
+      const group = pending.length >= XML_BATCH_CHARS ? mergeTailOpening.exec(pending) : null;
+      if (group?.[1] !== tag || readPath(namespacedParser.parse(root[0] + group[0] + close, true), mergeGroupPath) === undefined) {
+        passthrough = true;
+        const remainder = pending;
+        pending = '';
+        return appendMetadata(remainder);
+      }
+      opening = root[0] + group[0];
+      pending = pending.slice(group[0].length);
+      ranges = { ranges: [], invalid: 0 };
+    }
+    while (pending.length >= XML_BATCH_CHARS || final) {
+      const end = xmlBatchEnd(pending, childEnd);
+      if (end) {
+        const batch = pending.slice(0, end);
+        if (batch.includes('<!') || batch.includes('<?') || lateWorksheetMetadata.test(batch) || inlineFormatting.test(batch)) return false;
+        aliases ||= namespaceAlias.test(batch);
+        const refs = directMergeReferences(batch, tag.slice(0, -1));
+        try {
+          appendMergeRanges(ranges!, refs ?? readMergeReferences(
+            (rootHasAliases || aliases ? namespacedParser : parser).parse(opening + batch + close, true)));
+        } catch { return false; }
+        pending = pending.slice(end);
+      }
+      const closing = mergeTailClosing.exec(pending);
+      if (closing?.[1] === tag) {
+        const remainder = pending.slice(closing[0].length);
+        pending = '';
+        passthrough = true;
+        return appendMetadata(remainder);
+      }
+      if (!end) return false;
+    }
+    return true;
+  }
+  return { append, hasAliases: () => aliases, merges: () => ranges };
+}
+
+function readWorksheetConditionalTail(root: RegExpExecArray, parser: XMLParser, options: WorksheetOptions,
+  rightToLeft: boolean, appendRemainder: (text: string) => boolean) {
+  const tag = root[1].slice(0, -'worksheet'.length) + 'conditionalFormatting';
+  const close = `</${root[1]}>`;
+  const groupEnd = xmlChildEnd('conditionalFormatting', true);
+  const ruleEnd = xmlChildEnd('cfRule', true);
+  let pending = '', passthrough = false;
+  let reader: ReturnType<typeof createBaseConditionalRules> | undefined;
+  let current: { opening: string; add: (entries: unknown[]) => void } | undefined;
+
+  function append(text: string, final: boolean): boolean {
+    if (passthrough) return !text || appendRemainder(text);
+    pending += text;
+    while (pending.length >= XML_BATCH_CHARS || final) {
+      try {
+        const end = xmlBatchEnd(pending, current ? ruleEnd : (xml, offset) => groupEnd(xml, offset, tag));
+        if (end) {
+          const xml = pending.slice(0, end);
+          // Preserve original framing for locally rebound names, document-wide syntax and embedded row markup.
+          if (namespaceDeclaration.test(xml) || /<[!?]/.test(xml) || lateWorksheetMetadata.test(xml) || inlineFormatting.test(xml)) {
+            if (current) return false;
+            break;
+          }
+          if (current) {
+            const parsed = parser.parse(root[0] + current.opening + xml + `</${tag}>` + close, true);
+            current.add(toArray(readPath(readPath(parsed, conditionalGroupPath), ['cfRule'])));
+          } else {
+            const parsed = parser.parse(root[0] + xml + close, true);
+            reader ??= createBaseConditionalRules(options.differentialStyles, options.color, rightToLeft, true);
+            for (const node of toArray(readPath(parsed, conditionalGroupPath))) reader.group(node)(toArray(readPath(node, ['cfRule'])));
+          }
+          pending = pending.slice(end);
+        }
+        if (current) {
+          const closing = conditionalTailClosing.exec(pending);
+          if (closing?.[1] === tag) {
+            current = undefined;
+            pending = pending.slice(closing[0].length);
+          } else if (!end) return false;
+        } else if (!end) {
+          const group = !final && conditionalTailOpening.exec(pending);
+          if (!group || group[1] !== tag || namespaceDeclaration.test(group[0])) break;
+          const opening = group[0];
+          const node = readPath(parser.parse(root[0] + opening + `</${tag}>` + close, true), conditionalGroupPath);
+          if (node === undefined) break;
+          reader ??= createBaseConditionalRules(options.differentialStyles, options.color, rightToLeft, true);
+          current = { opening, add: reader.group(node) };
+          pending = pending.slice(opening.length);
+        }
+      } catch { return false; }
+    }
+    if (final || pending.length >= XML_BATCH_CHARS) {
+      const remainder = pending;
+      pending = '';
+      passthrough = true;
+      return appendRemainder(remainder);
+    }
+    return true;
+  }
+  return { append, rules: () => reader };
+}
+
+function openConditionalExtension(xml: string, root: RegExpExecArray, parser: XMLParser) {
+  const worksheetPrefix = root[1].slice(0, -'worksheet'.length);
+  extensionListOpening.lastIndex = 0;
+  let list = extensionListOpening.exec(xml);
+  while (list?.[0].endsWith('/>') && /(?:^|:)(?:pageMargins|pageSetup|printOptions|drawing|legacyDrawing)$/.test(list[1])) {
+    list = extensionListOpening.exec(xml);
+  }
+  if (list?.[1] !== worksheetPrefix + 'extLst' || list[0].endsWith('/>')) return;
+  const ext = extensionListOpening.exec(xml);
+  if (ext?.[1] !== worksheetPrefix + 'ext' || ext[0].endsWith('/>')) return;
+  const groups = extensionListOpening.exec(xml);
+  if (!groups || !/(?:^|:)conditionalFormattings$/.test(groups[1]) || groups[0].endsWith('/>')) return;
+  const offset = extensionListOpening.lastIndex;
+  const opening = root[0] + list[0] + ext[0] + groups[0];
+  if (namespaceAlias.test(xml.slice(0, offset))) return;
+  const closing = `</${groups[1]}></${ext[1]}></${list[1]}></${root[1]}>`;
+  const node = readPath(parser.parse(opening + closing, true), ['worksheet', 'extLst', 'ext']);
+  if (String(readPath(node, ['uri'])).toLowerCase() !== conditionalFormatExtensionUri) return;
+  const tag = groups[1].slice(0, -1);
+  return { opening, closing, offset, tag, listTag: groups[1] };
+}
+
+function readWorksheetExtensionTail(root: RegExpExecArray, parser: XMLParser, options: WorksheetOptions,
+  rightToLeft: boolean, tail: string[]) {
+  const groupEnd = xmlChildEnd('conditionalFormatting', true);
+  const ruleEnd = xmlChildEnd('cfRule', true);
+  const rangeEnd = xmlChildEnd('sqref', true);
+  let pending = '', passthrough = false;
+  let scope: ReturnType<typeof openConditionalExtension>;
+  let reader: ReturnType<typeof createExtendedConditionalRules> | undefined;
+  let current: { opening: string; rules: ReturnType<NonNullable<typeof reader>['pendingGroup']> } | undefined;
+
+  function pass() {
+    if (pending) tail.push(pending);
+    pending = '';
+    passthrough = true;
+    return true;
+  }
+
+  function append(text: string, final = false): boolean {
+    if (passthrough) { if (text) tail.push(text); return true; }
+    pending += text;
+    if (pending.length < XML_BATCH_CHARS) {
+      if (!final) return true;
+      if (!scope) return pass();
+    }
+    try {
+      if (!scope) {
+        scope = openConditionalExtension(pending, root, parser);
+        if (!scope) return pass();
+        reader = createExtendedConditionalRules(options.color, rightToLeft, true);
+        tail.push(pending.slice(0, scope.offset));
+        pending = pending.slice(scope.offset);
+      }
+      const { tag, opening, closing, listTag } = scope;
+      const groupClose = `</${tag}>`;
+      const readGroups = (xml: string) => readLocalPath(parser.parse(opening + xml + closing, true), extendedConditionalGroupPath);
+      while (pending.length >= XML_BATCH_CHARS || final) {
+        const end = xmlBatchEnd(pending, current ? ruleEnd : (xml, offset) => groupEnd(xml, offset, tag));
+        if (end) {
+          const xml = pending.slice(0, end);
+          if (namespaceAlias.test(xml) || /<[!?]/.test(xml) || lateWorksheetMetadata.test(xml) || inlineFormatting.test(xml)) return false;
+          if (current) current.rules.read(toArray(readLocalPath(readGroups(current.opening + xml + groupClose), ['cfRule'])));
+          else for (const node of toArray(readGroups(xml))) reader!.group(node)(toArray(readLocalPath(node, ['cfRule'])));
+          pending = pending.slice(end);
+        }
+        if (current) {
+          const range = rangeEnd(pending, 0) ?? 0;
+          const group = conditionalTailClosing.exec(pending.slice(range));
+          if (group?.[1] === tag) {
+            const xml = pending.slice(0, range);
+            if (namespaceAlias.test(xml) || /<[!?]/.test(xml) || lateWorksheetMetadata.test(xml) || inlineFormatting.test(xml)) return false;
+            current.rules.finish(readGroups(current.opening + xml + groupClose));
+            current = undefined;
+            pending = pending.slice(range + group[0].length);
+          } else if (!end) return false;
+        } else if (!end) {
+          if (extensionListClosing.exec(pending)?.[1] === listTag) return pass();
+          const group = !final && conditionalTailOpening.exec(pending);
+          if (!group || group[1] !== tag || namespaceAlias.test(group[0])) return false;
+          current = { opening: group[0], rules: reader!.pendingGroup() };
+          pending = pending.slice(group[0].length);
+        }
+      }
+      return true;
+    } catch { return false; }
+  }
+  return { append, rules: () => reader };
 }
 
 interface WorksheetMetadataBatches {
@@ -1395,14 +1730,7 @@ function batchWorksheetMetadata(xml: string, parser: XMLParser, { validateXml }:
       checkAborted(signal);
       const batch = xml.slice(start, end);
       // A child that inherits the group's qualified name can be read without an XML tree.
-      const refs: string[] = [];
-      mergeCellRef.lastIndex = 0;
-      let offset = 0;
-      for (let match; (match = mergeCellRef.exec(batch)) && match[1] === child;) {
-        refs.push(match[2] ?? match[3]);
-        offset = mergeCellRef.lastIndex;
-      }
-      yield offset === batch.length ? refs : readMergeReferences(parser.parse(header + batch + footer));
+      yield directMergeReferences(batch, child) ?? readMergeReferences(parser.parse(header + batch + footer));
       start = end;
       await yieldAfterBatch();
     }
@@ -1540,10 +1868,12 @@ async function readWorksheet(xml: string, options: WorksheetOptions,
 }
 
 async function finishWorksheet(document: unknown, layout: unknown, columnStyles: ParsedColumnStyle[],
-  options: WorksheetOptions, hasInlineFormatting: boolean, batches?: WorksheetMetadataBatches) {
-  const merges = await readMergedRanges(document, options.warnings, options.name, batches?.mergeReferences);
+  options: WorksheetOptions, hasInlineFormatting: boolean, batches?: WorksheetMetadataBatches, streamedMerges?: WorksheetMergeRanges,
+  streamedRules?: ReturnType<typeof createBaseConditionalRules>, streamedExtensions?: ReturnType<typeof createExtendedConditionalRules>) {
+  const { ranges: merges, invalid } = streamedMerges ?? await readMergedRanges(document, batches?.mergeReferences);
+  if (invalid) options.warnings.push(`Ignored ${invalid} invalid merged range(s) in sheet ${options.name}.`);
   const conditionalRules = await readConditionalRules(document, options.differentialStyles, options.color, options.warnings,
-    options.name, options.forPreview, batches?.rules);
+    options.name, options.forPreview, batches?.rules, streamedRules, streamedExtensions);
   for (const { condition, activeFormula } of conditionalRules) {
     if (activeFormula) options.noteRegex(activeFormula);
     if ('formula' in condition) options.noteRegex(condition.formula);
@@ -1635,6 +1965,7 @@ function createWorksheetRows(options: WorksheetOptions, columnStyle: (column: nu
   }
 
   function addArray(cell: ParsedCell, ref: unknown, cm: unknown): void {
+    cell.arrayFormula = true;
     const range = parseSheetRange(String(ref ?? '').trim());
     if (!range || range.firstRow !== cell.row || range.firstColumn !== cell.column) return;
     const index = Number(cm);
@@ -1718,7 +2049,7 @@ function canBatchXml(xml: string): boolean {
   return xml.length >= XML_BATCH_CHARS && !xml.includes('<!');
 }
 
-function xmlChildEnd(tag: 'row' | 'si' | 'cfRule' | 'sqref' | 'mergeCell', qualified = false) {
+function xmlChildEnd(tag: 'row' | 'si' | 'cfRule' | 'sqref' | 'mergeCell' | 'conditionalFormatting', qualified = false) {
   const name = qualified ? `(${xmlPrefix}${tag})` : tag;
   const opening = new RegExp(`[ \\t\\r\\n]*<${name}${xmlTagTail}`, 'y');
   const closing = new RegExp(`</${name}[ \\t\\r\\n]*>`, 'g');
@@ -1855,19 +2186,20 @@ function* readMergeReferences(document: unknown): Generator<string> {
   for (const entry of toArray(readPath(document, mergeCellPath))) yield String(readPath(entry, ['ref']) ?? '');
 }
 
-async function readMergedRanges(document: unknown, warnings: string[], name: string,
-  batches?: AsyncIterable<Iterable<string>>): Promise<ParsedMerge[]> {
-  const ranges: ParsedMerge[] = [];
-  let invalid = 0;
-  for await (const refs of batches ?? [readMergeReferences(document)]) {
-    for (const ref of refs) {
-      const range = parseSheetRange(ref.trim());
-      if (range) ranges.push(range);
-      else invalid++;
-    }
+interface WorksheetMergeRanges { ranges: ParsedMerge[]; invalid: number }
+
+function appendMergeRanges(target: WorksheetMergeRanges, refs: Iterable<string>): void {
+  for (const ref of refs) {
+    const range = parseSheetRange(ref.trim());
+    if (range) target.ranges.push(range);
+    else target.invalid++;
   }
-  if (invalid) warnings.push(`Ignored ${invalid} invalid merged range(s) in sheet ${name}.`);
-  return ranges;
+}
+
+async function readMergedRanges(document: unknown, batches?: AsyncIterable<Iterable<string>>): Promise<WorksheetMergeRanges> {
+  const result: WorksheetMergeRanges = { ranges: [], invalid: 0 };
+  for await (const refs of batches ?? [readMergeReferences(document)]) appendMergeRanges(result, refs);
+  return result;
 }
 
 function readColumnStyles(document: unknown): ParsedColumnStyle[] {

@@ -167,6 +167,72 @@ export function transposeArray(source: FormulaArray): FormulaArray {
   };
 }
 
+export function multiplyMatrices(left: FormulaArray, right: FormulaArray): FormulaArray {
+  const { rows, columns: inner } = left, { columns } = right;
+  if (inner !== right.rows) throw new FormulaError('#VALUE!');
+  const a = numericMatrix(left), b = numericMatrix(right);
+  const finite = (value: number) => {
+    if (!Number.isFinite(value)) throw new FormulaError('#NUM!');
+    return value;
+  };
+  if (a.uniform !== undefined && b.uniform !== undefined) {
+    const value = finite(a.uniform * b.uniform * inner);
+    return { rows, columns, implicitFirst: true, occupied: [], read: () => value };
+  }
+  const view = (firstRow: number, firstColumn: number, height: number, width: number): FormulaArray => {
+    const size = height * width;
+    // Keep point and window reads available when a scan of the entire product would be too expensive.
+    const dense = size <= MAX_DENSE_ARRAY_SCAN && size * inner <= MAX_DENSE_ARRAY_SCAN * 64;
+    return {
+      rows: height, columns: width, dense, implicitFirst: true,
+      occupied: dense ? [] : [() => { throw new FormulaCalculationLimit('Matrix product exceeds the preview scan limit.'); }],
+      read(position) {
+        if (position === undefined) return null;
+        const rowStart = (firstRow + Math.floor(position / width)) * inner;
+        const column = firstColumn + position % width;
+        let sum = 0;
+        for (let i = 0; i < inner; i++) sum += a.read(rowStart + i) * b.read(i * columns + column);
+        return finite(sum);
+      },
+      slice: (row, column, rowCount, columnCount) => view(firstRow + row, firstColumn + column, rowCount, columnCount)
+    };
+  };
+  return view(0, 0, rows, columns);
+}
+
+function numericMatrix(array: FormulaArray) {
+  const size = array.rows * array.columns;
+  const dense = size <= MAX_DENSE_ARRAY_SCAN ? new Float64Array(size) : undefined;
+  const sparse = dense ? undefined : new Map<number, number>();
+  let first: number | undefined, repeated: number | undefined, uniform = true, next = 0;
+  let remaining = MAX_DENSE_ARRAY_SCAN;
+  const readNumber = (position?: number) => {
+    const value = array.read(position);
+    if (typeof value !== 'number') throw new FormulaError('#VALUE!');
+    if (!Number.isFinite(value)) throw new FormulaError('#NUM!');
+    first ??= value;
+    uniform &&= value === first;
+    return value;
+  };
+  const fill = (end: number) => {
+    if (end <= next) return;
+    repeated ??= readNumber();
+    dense?.fill(repeated, next, end);
+  };
+  const positions = array.dense ? generatedArrayPositions(size) : mergeOccupiedPositions(array.occupied);
+  for (const position of positions) {
+    if (--remaining < 0) throw new FormulaCalculationLimit('Matrix input exceeds the preview scan limit.');
+    fill(position);
+    const value = readNumber(position);
+    if (dense) dense[position] = value;
+    else sparse!.set(position, value);
+    next = position + 1;
+  }
+  fill(size);
+  return { uniform: uniform ? first : undefined,
+    read: dense ? (position: number) => dense[position] : (position: number) => sparse!.get(position) ?? repeated! };
+}
+
 /** Flatten the source without enumerating its unstored positions. */
 export function flattenArray(source: FormulaArray, toColumn: boolean, byColumn: boolean, ignore: number, limit: number): FormulaArray {
   const { rows, columns } = source;

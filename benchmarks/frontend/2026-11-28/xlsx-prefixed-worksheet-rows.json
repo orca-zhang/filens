@@ -1,0 +1,354 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": {
+    "parser": "Open the same workbook with the public loadXlsxWorkbook entry over a file-backed Blob. Interleave four fresh Node processes per build. Measure elapsed time and peak process RSS through the complete read, then force GC to sample retained heap. Count characters passed to the XML parser in fragments containing worksheet rows. Hash the serialized models, including cells, styles, fonts and diagnostics, and check the final-cell and cross-sheet formulas separately.",
+    "browser": "Use the prefixed createLargeFirstWorksheetFixture with the second worksheet payload block held. Check first-row rich text and a saved formula before resuming. Then check the conditional fill, trailing merge, recalculated formula and final row. Load both web builds over HTTP ranges and the CLI offline HTML over Blob slices."
+  },
+  "workload": {
+    "generator": "XlsxWriter 3.2.9. Rewrite worksheet elements to use the sheet.ml Transitional SpreadsheetML prefix and append the sparse final-row formula.",
+    "bytes": 7182605,
+    "sha256": "b645a67b20c23643fb433051741216dea993a44366ae0d8ddcb66cfdf99d4dfc",
+    "catalogCompressedXmlBytes": 7174272,
+    "expandedWorksheetXmlBytes": 91094872,
+    "catalogRowsBeforeSparseTail": 250000,
+    "model": {
+      "rows": 250001,
+      "cells": 1000003,
+      "richRows": 12,
+      "lastValue": "500001",
+      "crossSheetFormula": "1500003",
+      "sha256": "b4312a58f72b0d3aea887dc42205d947e545e775e882b1d0dee4eddeb628abf3"
+    }
+  },
+  "standaloneEntrySha256": {
+    "before": "798a92d8c22ee12bd9b5401c778cff8e00699b1b27b6a36eb121a0b5eac7dd0f",
+    "after": "47c8000bad1f30e775ccc954bbd2175ad2975dd5c9fb2c60e3276e5fe7d47ce0"
+  },
+  "previewEntrySha256": {
+    "splitXlsxDriver": "fd96e4fb063f4344003e019b06e2a028cedeedb5cc85a4a21174bfb2b5b27730",
+    "all-in-one": "a6cd5fb5ce45959a062a6ce12e86236b371551877acf4b8e465a59686d4d633f"
+  },
+  "parserMedians": {
+    "before": {
+      "elapsedMs": 3754.2507705,
+      "peakRss": 621068288.0,
+      "heapUsed": 189907952.0
+    },
+    "after": {
+      "elapsedMs": 1069.881104,
+      "peakRss": 367771648.0,
+      "heapUsed": 189927044.0
+    }
+  },
+  "parserRuns": [
+    {
+      "mode": "before",
+      "read": {
+        "slices": 11,
+        "bytes": 7240149
+      },
+      "rowXml": {
+        "batches": 174,
+        "characters": 91134323
+      },
+      "model": {
+        "rows": 250001,
+        "cells": 1000003,
+        "richRows": 12,
+        "lastValue": "500001",
+        "crossSheetFormula": "1500003",
+        "sha256": "b4312a58f72b0d3aea887dc42205d947e545e775e882b1d0dee4eddeb628abf3"
+      },
+      "load": {
+        "elapsedMs": 3766.832291,
+        "peakRss": 601309184,
+        "heapUsed": 189802896
+      }
+    },
+    {
+      "mode": "after",
+      "read": {
+        "slices": 11,
+        "bytes": 7240149
+      },
+      "rowXml": {
+        "batches": 0,
+        "characters": 0
+      },
+      "model": {
+        "rows": 250001,
+        "cells": 1000003,
+        "richRows": 12,
+        "lastValue": "500001",
+        "crossSheetFormula": "1500003",
+        "sha256": "b4312a58f72b0d3aea887dc42205d947e545e775e882b1d0dee4eddeb628abf3"
+      },
+      "load": {
+        "elapsedMs": 1073.449292,
+        "peakRss": 372080640,
+        "heapUsed": 189924424
+      }
+    },
+    {
+      "mode": "after",
+      "read": {
+        "slices": 11,
+        "bytes": 7240149
+      },
+      "rowXml": {
+        "batches": 0,
+        "characters": 0
+      },
+      "model": {
+        "rows": 250001,
+        "cells": 1000003,
+        "richRows": 12,
+        "lastValue": "500001",
+        "crossSheetFormula": "1500003",
+        "sha256": "b4312a58f72b0d3aea887dc42205d947e545e775e882b1d0dee4eddeb628abf3"
+      },
+      "load": {
+        "elapsedMs": 1066.312916,
+        "peakRss": 379109376,
+        "heapUsed": 189929488
+      }
+    },
+    {
+      "mode": "before",
+      "read": {
+        "slices": 11,
+        "bytes": 7240149
+      },
+      "rowXml": {
+        "batches": 174,
+        "characters": 91134323
+      },
+      "model": {
+        "rows": 250001,
+        "cells": 1000003,
+        "richRows": 12,
+        "lastValue": "500001",
+        "crossSheetFormula": "1500003",
+        "sha256": "b4312a58f72b0d3aea887dc42205d947e545e775e882b1d0dee4eddeb628abf3"
+      },
+      "load": {
+        "elapsedMs": 3741.66925,
+        "peakRss": 640827392,
+        "heapUsed": 189969408
+      }
+    },
+    {
+      "mode": "before",
+      "read": {
+        "slices": 11,
+        "bytes": 7240149
+      },
+      "rowXml": {
+        "batches": 174,
+        "characters": 91134323
+      },
+      "model": {
+        "rows": 250001,
+        "cells": 1000003,
+        "richRows": 12,
+        "lastValue": "500001",
+        "crossSheetFormula": "1500003",
+        "sha256": "b4312a58f72b0d3aea887dc42205d947e545e775e882b1d0dee4eddeb628abf3"
+      },
+      "load": {
+        "elapsedMs": 3723.056417,
+        "peakRss": 586432512,
+        "heapUsed": 189846496
+      }
+    },
+    {
+      "mode": "after",
+      "read": {
+        "slices": 11,
+        "bytes": 7240149
+      },
+      "rowXml": {
+        "batches": 0,
+        "characters": 0
+      },
+      "model": {
+        "rows": 250001,
+        "cells": 1000003,
+        "richRows": 12,
+        "lastValue": "500001",
+        "crossSheetFormula": "1500003",
+        "sha256": "b4312a58f72b0d3aea887dc42205d947e545e775e882b1d0dee4eddeb628abf3"
+      },
+      "load": {
+        "elapsedMs": 1083.9395,
+        "peakRss": 363462656,
+        "heapUsed": 189933552
+      }
+    },
+    {
+      "mode": "after",
+      "read": {
+        "slices": 11,
+        "bytes": 7240149
+      },
+      "rowXml": {
+        "batches": 0,
+        "characters": 0
+      },
+      "model": {
+        "rows": 250001,
+        "cells": 1000003,
+        "richRows": 12,
+        "lastValue": "500001",
+        "crossSheetFormula": "1500003",
+        "sha256": "b4312a58f72b0d3aea887dc42205d947e545e775e882b1d0dee4eddeb628abf3"
+      },
+      "load": {
+        "elapsedMs": 1065.8562080000002,
+        "peakRss": 362250240,
+        "heapUsed": 189924600
+      }
+    },
+    {
+      "mode": "before",
+      "read": {
+        "slices": 11,
+        "bytes": 7240149
+      },
+      "rowXml": {
+        "batches": 174,
+        "characters": 91134323
+      },
+      "model": {
+        "rows": 250001,
+        "cells": 1000003,
+        "richRows": 12,
+        "lastValue": "500001",
+        "crossSheetFormula": "1500003",
+        "sha256": "b4312a58f72b0d3aea887dc42205d947e545e775e882b1d0dee4eddeb628abf3"
+      },
+      "load": {
+        "elapsedMs": 3772.6282079999996,
+        "peakRss": 657031168,
+        "heapUsed": 190027576
+      }
+    }
+  ],
+  "browser": {
+    "bytes": 3677915,
+    "entryBytes": 2628151,
+    "results": [
+      {
+        "engine": "chromium",
+        "mode": "split",
+        "blocks": [
+          1048576,
+          1048576,
+          530999
+        ],
+        "readyRowsWhileHeld": true,
+        "finalValue": 21,
+        "formula": 28
+      },
+      {
+        "engine": "chromium",
+        "mode": "all-in-one",
+        "blocks": [
+          1048576,
+          1048576,
+          530999
+        ],
+        "readyRowsWhileHeld": true,
+        "finalValue": 21,
+        "formula": 28
+      },
+      {
+        "engine": "chromium",
+        "mode": "offline HTML",
+        "blocks": [
+          1048576,
+          1048576,
+          530999
+        ],
+        "readyRowsWhileHeld": true,
+        "finalValue": 21,
+        "formula": 28
+      },
+      {
+        "engine": "firefox",
+        "mode": "split",
+        "blocks": [
+          1048576,
+          1048576,
+          530999
+        ],
+        "readyRowsWhileHeld": true,
+        "finalValue": 21,
+        "formula": 28
+      },
+      {
+        "engine": "firefox",
+        "mode": "all-in-one",
+        "blocks": [
+          1048576,
+          1048576,
+          530999
+        ],
+        "readyRowsWhileHeld": true,
+        "finalValue": 21,
+        "formula": 28
+      },
+      {
+        "engine": "firefox",
+        "mode": "offline HTML",
+        "blocks": [
+          1048576,
+          1048576,
+          530999
+        ],
+        "readyRowsWhileHeld": true,
+        "finalValue": 21,
+        "formula": 28
+      },
+      {
+        "engine": "webkit",
+        "mode": "split",
+        "blocks": [
+          1048576,
+          1048576,
+          530999
+        ],
+        "readyRowsWhileHeld": true,
+        "finalValue": 21,
+        "formula": 28
+      },
+      {
+        "engine": "webkit",
+        "mode": "all-in-one",
+        "blocks": [
+          1048576,
+          1048576,
+          530999
+        ],
+        "readyRowsWhileHeld": true,
+        "finalValue": 21,
+        "formula": 28
+      },
+      {
+        "engine": "webkit",
+        "mode": "offline HTML",
+        "blocks": [
+          1048576,
+          1048576,
+          530999
+        ],
+        "readyRowsWhileHeld": true,
+        "finalValue": 21,
+        "formula": 28
+      }
+    ]
+  }
+}

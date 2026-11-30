@@ -1,0 +1,198 @@
+{
+  "date": "2026-11-29",
+  "environment": {
+    "platform": "darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "xlsxWriter": "3.2.9"
+  },
+  "method": "Four fresh Node processes per build using a file-backed Blob and an AbortSignal. Alternate build order for each pair. Measure the XLSX preview reader from open through complete model construction. Sample peak RSS before DOM work or model hashing. Measure the maximum event loop delay with a 5 ms monitor during parsing, bracketed by two 10 ms settling intervals.",
+  "parserBundles": {
+    "before": "ac7fffe24f9e4a152b911595cb274371261e5fb0aee2abb7b5bffe841433d884",
+    "after": "ae73caabbc467e13fd6da6afe0ef506ff566d81cf1891c87604b1b6b1dfc479a"
+  },
+  "scope": "The preview retains parsed ranges and compact rows. A mergeCells group in the worksheet namespace immediately after sheetData is eligible for streaming. Other worksheet metadata and unsupported merge syntax use the existing XML reader.",
+  "workbooks": {
+    "merges.xlsx": {
+      "description": "An XlsxWriter sheet with 120,000 populated horizontal merges, a 2 × 2 merge at B1 and a styled 2 × 2 merge at B1048575.",
+      "bytes": 1500592,
+      "sha256": "44d1ec557218d7106204df839fa853380da256354712956ddc1eed3e1db9e08b",
+      "worksheetXmlBytes": 11445606,
+      "worksheetCompressedBytes": 1495868,
+      "matchingResults": {
+        "rows": 120004,
+        "merges": 120002,
+        "ranges": [
+          {
+            "firstRow": 1,
+            "lastRow": 2,
+            "firstColumn": 2,
+            "lastColumn": 3
+          },
+          {
+            "firstRow": 1048575,
+            "lastRow": 1048576,
+            "firstColumn": 2,
+            "lastColumn": 3
+          }
+        ],
+        "saved": "120007",
+        "shown": "120007",
+        "rules": 1,
+        "warnings": [],
+        "digest": "e5e575b803dbdbeecc62f6cda8c15c47a37bc8596461a530b6342bc8bad443fc"
+      },
+      "measurements": {
+        "before": {
+          "samples": [
+            {
+              "parseMs": 329.55325000000005,
+              "peakRssKiB": 177888,
+              "maxEventLoopDelayMs": 123.863039
+            },
+            {
+              "parseMs": 317.85620800000004,
+              "peakRssKiB": 174368,
+              "maxEventLoopDelayMs": 117.309439
+            },
+            {
+              "parseMs": 318.185,
+              "peakRssKiB": 180720,
+              "maxEventLoopDelayMs": 118.685695
+            },
+            {
+              "parseMs": 318.92337499999996,
+              "peakRssKiB": 177552,
+              "maxEventLoopDelayMs": 121.569279
+            }
+          ],
+          "median": {
+            "parseMs": 318.5541875,
+            "peakRssKiB": 177720.0,
+            "maxEventLoopDelayMs": 120.127487
+          }
+        },
+        "after": {
+          "samples": [
+            {
+              "parseMs": 254.35324999999997,
+              "peakRssKiB": 162608,
+              "maxEventLoopDelayMs": 26.771455
+            },
+            {
+              "parseMs": 252.221,
+              "peakRssKiB": 156816,
+              "maxEventLoopDelayMs": 26.492927
+            },
+            {
+              "parseMs": 251.64275,
+              "peakRssKiB": 166848,
+              "maxEventLoopDelayMs": 27.312127
+            },
+            {
+              "parseMs": 252.28004199999998,
+              "peakRssKiB": 160464,
+              "maxEventLoopDelayMs": 27.230207
+            }
+          ],
+          "median": {
+            "parseMs": 252.250521,
+            "peakRssKiB": 161536.0,
+            "maxEventLoopDelayMs": 27.000830999999998
+          }
+        }
+      }
+    },
+    "sparse-merges.xlsx": {
+      "description": "An XlsxWriter sheet with two populated rows, 500,000 blank horizontal merges and the same first and final 2 × 2 merges.",
+      "bytes": 2358047,
+      "sha256": "b5a9bd2f94a38b8825f35926bee4728fb6e1cf0cf72f82638481905199cd4f19",
+      "worksheetXmlBytes": 16778674,
+      "worksheetCompressedBytes": 2353367,
+      "matchingResults": {
+        "rows": 2,
+        "merges": 500002,
+        "ranges": [
+          {
+            "firstRow": 1,
+            "lastRow": 2,
+            "firstColumn": 2,
+            "lastColumn": 3
+          },
+          {
+            "firstRow": 1048575,
+            "lastRow": 1048576,
+            "firstColumn": 2,
+            "lastColumn": 3
+          }
+        ],
+        "saved": "120007",
+        "shown": "120007",
+        "rules": 1,
+        "warnings": [],
+        "digest": "debf276fc6056c0e67ec37f60cec09ca1899411065064d511143246158343e8a"
+      },
+      "measurements": {
+        "before": {
+          "samples": [
+            {
+              "parseMs": 585.4487909999999,
+              "peakRssKiB": 240832,
+              "maxEventLoopDelayMs": 317.980671
+            },
+            {
+              "parseMs": 570.65125,
+              "peakRssKiB": 243360,
+              "maxEventLoopDelayMs": 313.786367
+            },
+            {
+              "parseMs": 576.8642500000001,
+              "peakRssKiB": 238112,
+              "maxEventLoopDelayMs": 324.796415
+            },
+            {
+              "parseMs": 590.729666,
+              "peakRssKiB": 238080,
+              "maxEventLoopDelayMs": 336.592895
+            }
+          ],
+          "median": {
+            "parseMs": 581.1565204999999,
+            "peakRssKiB": 239472.0,
+            "maxEventLoopDelayMs": 321.388543
+          }
+        },
+        "after": {
+          "samples": [
+            {
+              "parseMs": 323.17949999999996,
+              "peakRssKiB": 168944,
+              "maxEventLoopDelayMs": 24.117247
+            },
+            {
+              "parseMs": 322.03000000000003,
+              "peakRssKiB": 170160,
+              "maxEventLoopDelayMs": 24.379391
+            },
+            {
+              "parseMs": 330.01554200000004,
+              "peakRssKiB": 175456,
+              "maxEventLoopDelayMs": 25.509887
+            },
+            {
+              "parseMs": 328.073375,
+              "peakRssKiB": 170160,
+              "maxEventLoopDelayMs": 24.690687
+            }
+          ],
+          "median": {
+            "parseMs": 325.62643749999995,
+            "peakRssKiB": 170160.0,
+            "maxEventLoopDelayMs": 24.535038999999998
+          }
+        }
+      }
+    }
+  }
+}

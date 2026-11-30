@@ -1044,11 +1044,13 @@ export class SheetRowWindow {
     // Numbers mounts several tables (and headings) inside one scroll viewport.
     const viewport = this.mount === this.grid ? undefined : this.grid.getBoundingClientRect();
     const bounds = viewport || this.heights ? this.table.getBoundingClientRect() : undefined;
-    const top = viewport && bounds ? viewport.top + this.grid.clientTop - bounds.top : this.grid.scrollTop;
+    const scrollTop = this.grid.scrollTop;
+    const top = viewport && bounds ? viewport.top + this.grid.clientTop - bounds.top : scrollTop;
     let left = viewport && bounds ? viewport.left + this.grid.clientLeft - bounds.left : this.columnOffset;
     let restoreLeft = false;
     const atRight = this.measureBestFit && left > 0 && left + this.grid.clientWidth >= this.grid.scrollWidth - 1;
     const rowTracks = this.rowTracks;
+    const { columnWidths, columnCount: sourceColumnCount } = this.sheet;
     const total = rowTracks.count, end = rowTracks.sourceCount + 1;
     const headerHeight = this.table.tHead!.getBoundingClientRect().height || 26;
     const frozen = Boolean(this.sheet.frozenPane);
@@ -1058,14 +1060,14 @@ export class SheetRowWindow {
     let rowTop = logicalTop ?? (frozen ? top * track.scale + this.rowOffset(this.frozenRowEnd)
       : track.scale > 1 ? top * track.scale : top - (this.heights ? headerHeight : 0));
     let restoreTop = logicalTop === undefined ? undefined : logicalTop / track.scale;
-    const atBottom = this.grid.scrollTop > 0 && this.grid.clientHeight > 0 && this.previousScrollHeight > 0
-      && this.grid.scrollTop + this.grid.clientHeight >= this.previousScrollHeight - 2;
+    const atBottom = scrollTop > 0 && this.grid.clientHeight > 0 && this.previousScrollHeight > 0
+      && scrollTop + this.grid.clientHeight >= this.previousScrollHeight - 2;
     if (this.heights) {
       const y = Math.max(0, rowTop), oldTotal = this.heights.before(end);
       const anchor = y >= oldTotal ? end : this.heights.at(y), oldOffset = this.heights.before(anchor);
       let changed = false;
       // Column spacers can change collapsed borders without changing cell layout.
-      const width = this.sheet.columnWidths ? this.widths.before(Math.max(1, this.sheet.columnCount) + 1)
+      const width = columnWidths ? this.widths.before(Math.max(1, sourceColumnCount) + 1)
         : this.table.querySelector('.xlsxv-col-header')?.getBoundingClientRect().width ?? 0;
       const widthChanged = width > 0 && this.measurements.width !== undefined && Math.abs(width - this.measurements.width) > .5;
       if (widthChanged && (!this.sheet.columnWidthSource || this.sheet.cellStyles?.formats.some(style => style.wrap || style.textRotation))) {
@@ -1100,10 +1102,14 @@ export class SheetRowWindow {
     }
     const rowEnd = this.firstScrollingRow(headerHeight), pinnedRows = rowTracks.before(rowEnd);
     const pinnedHeight = this.rowOffset(rowEnd);
-    if (savedView && track.scale > 1 && atBottom && logicalTop === undefined) {
+    if (savedView && track.scale > 1 && logicalTop === undefined) {
+      const trackEnd = Math.max(0, track.height - Math.max(0, this.grid.clientHeight - headerHeight));
+      const atTableBottom = viewport && bounds && top < bounds.height && top >= trackEnd - 1;
       // A row can grow while the thumb stays at the physical end of the track.
-      restoreTop = Math.max(0, track.height - Math.max(0, this.grid.clientHeight - headerHeight));
-      rowTop = restoreTop * track.scale + this.rowOffset(this.frozenRowEnd);
+      if (atBottom || atTableBottom) {
+        restoreTop = atTableBottom ? Math.max(top, trackEnd) : trackEnd;
+        rowTop = restoreTop * track.scale + this.rowOffset(this.frozenRowEnd);
+      }
     }
     if (frozen) rowTop += pinnedHeight - this.rowOffset(this.frozenRowEnd);
     const visibleHeight = Math.max(0, this.grid.clientHeight - (frozen ? headerHeight + pinnedHeight : 0));
@@ -1198,6 +1204,8 @@ export class SheetRowWindow {
         const column = this.widths.at(x), inset = x - this.widths.before(column);
         this.overflowWidths = undefined;
         this.setColumnExtent(this.widths.count);
+        // Best-fit only widens columns. Keep offscreen height estimates until their rows can be remeasured.
+        if (xlsxHeights && columnWidths) this.measurements.width = this.widths.before(Math.max(1, sourceColumnCount) + 1);
         left = Math.max(0, atRight ? 48 + this.widths.before(this.widths.count + 1) - this.grid.clientWidth
           : this.widths.before(column) + inset - this.widths.before(this.firstScrollingColumn()));
         restoreLeft = true;
@@ -1223,20 +1231,24 @@ export class SheetRowWindow {
       this.frozenRowEnd = rowEnd; this.frozenColumnEnd = columnEnd;
       body.prepend(this.spacer(before));
       body.append(this.spacer(after));
-      const bodies = this.table.tBodies;
-      if (bodies.length > 1) bodies[0].remove();
-      bodies[0].replaceWith(body);
       if (pinned) {
         pinned.className = 'xlsxv-frozen-rows';
         pinned.style.top = `${this.table.tHead!.getBoundingClientRect().height || headerHeight}px`;
-        body.before(pinned);
       }
+      const bodies = this.table.tBodies;
+      // Measure above so layout cannot clamp scrolling while the frozen rows are detached.
+      if (bodies.length > 1) bodies[0].remove();
+      if (pinned) bodies[0].replaceWith(pinned, body);
+      else bodies[0].replaceWith(body);
       if (xlsxHeights) this.schedule();
       break;
     }
     // The browser can clamp to a fractional endpoint even when scrollHeight is rounded.
     if (logicalTop === undefined && atBottom && (this.heights || track.scale > 1)) this.grid.scrollTop = this.grid.scrollHeight;
-    else if (restoreTop !== undefined) this.grid.scrollTop = restoreTop;
+    else if (restoreTop !== undefined) {
+      // A table inside a Numbers sheet restores an offset relative to its own start.
+      this.grid.scrollTop = scrollTop + restoreTop - top;
+    }
     if (restoreLeft) this.columnOffset = atRight ? this.grid.scrollWidth : left;
     this.previousScrollHeight = this.grid.scrollHeight;
   }

@@ -116,6 +116,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.iworkv-star-rating {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  white-space: nowrap;
+}
+
 .iworkv-numbers-objects {
   overflow: auto;
 }

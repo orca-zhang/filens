@@ -1,0 +1,407 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": {
+    "tabular": "Load a test font with a 210-unit default digit 1 and an 800-unit tabular digit 1. Inspect the rendered number range and available cell width on rows 1 and 350, across packaged builds and browsers at 1250 × 730.",
+    "repeated": "Use three fresh Chromium pages per build at 1250 × 730. Count Canvas measureText calls for displayed amounts during initial rendering and through a jump to row 24,000. Assert unchanged computed widths and compare values on the first and last rows."
+  },
+  "workloads": {
+    "tabular": {
+      "rows": 350,
+      "bytes": 2942,
+      "sha256": "1963ba029c0173d10c0feb7b26b46c8ceb94b2881daf4f586070ddd6055576fe",
+      "fontSha256": "671da1a3b01968e2fc7055a48ed08ee480ba7836affe3e73a9f5f6c0941b5708"
+    },
+    "repeated": {
+      "generator": "XlsxWriter 3.2.9",
+      "rows": 24000,
+      "columns": 16,
+      "numericCells": 384000,
+      "distinctAmounts": 64,
+      "bytes": 1233446,
+      "sha256": "05a822d23770aedc3a85702971d3396d5572e9124b38bdcc20728127e7596b4a"
+    }
+  },
+  "splitEntrySha256": {
+    "before": "6f8cf729844ae3c6f8342c8d1b829ffe48320e59fd98c9817744ce69c0952397",
+    "after": "816a86e962d70bd766d83de450058ea6fb0a69c82d328671d091a60bdae71956"
+  },
+  "rendered": {
+    "chromium": [
+      {
+        "mode": "before",
+        "columnWidth": 74,
+        "first": {
+          "paintedWidth": 170.25,
+          "available": 57
+        },
+        "last": {
+          "paintedWidth": 170.25,
+          "available": 57
+        }
+      },
+      {
+        "mode": "split",
+        "columnWidth": 188,
+        "first": {
+          "paintedWidth": 170.25,
+          "available": 171
+        },
+        "last": {
+          "paintedWidth": 170.25,
+          "available": 171
+        }
+      },
+      {
+        "mode": "all-in-one",
+        "columnWidth": 188,
+        "first": {
+          "paintedWidth": 170.25,
+          "available": 171
+        },
+        "last": {
+          "paintedWidth": 170.25,
+          "available": 171
+        }
+      },
+      {
+        "mode": "offline HTML",
+        "columnWidth": 188,
+        "first": {
+          "paintedWidth": 170.25,
+          "available": 171
+        },
+        "last": {
+          "paintedWidth": 170.25,
+          "available": 171
+        }
+      }
+    ],
+    "webkit": [
+      {
+        "mode": "before",
+        "columnWidth": 74,
+        "first": {
+          "paintedWidth": 170.234375,
+          "available": 57
+        },
+        "last": {
+          "paintedWidth": 170.234375,
+          "available": 57
+        }
+      },
+      {
+        "mode": "split",
+        "columnWidth": 188,
+        "first": {
+          "paintedWidth": 170.2368927001953,
+          "available": 171
+        },
+        "last": {
+          "paintedWidth": 170.2368927001953,
+          "available": 171
+        }
+      },
+      {
+        "mode": "all-in-one",
+        "columnWidth": 188,
+        "first": {
+          "paintedWidth": 170.2368927001953,
+          "available": 171
+        },
+        "last": {
+          "paintedWidth": 170.2368927001953,
+          "available": 171
+        }
+      },
+      {
+        "mode": "offline HTML",
+        "columnWidth": 188,
+        "first": {
+          "paintedWidth": 170.2368927001953,
+          "available": 171
+        },
+        "last": {
+          "paintedWidth": 170.2368927001953,
+          "available": 171
+        }
+      }
+    ],
+    "firefox": [
+      {
+        "mode": "before",
+        "columnWidth": 75,
+        "first": {
+          "paintedWidth": 170.23333740234375,
+          "available": 58
+        },
+        "last": {
+          "paintedWidth": 170.23333740234375,
+          "available": 58
+        }
+      },
+      {
+        "mode": "split",
+        "columnWidth": 188,
+        "first": {
+          "paintedWidth": 170.23333740234375,
+          "available": 171
+        },
+        "last": {
+          "paintedWidth": 170.23333740234375,
+          "available": 171
+        }
+      },
+      {
+        "mode": "all-in-one",
+        "columnWidth": 188,
+        "first": {
+          "paintedWidth": 170.23333740234375,
+          "available": 171
+        },
+        "last": {
+          "paintedWidth": 170.23333740234375,
+          "available": 171
+        }
+      },
+      {
+        "mode": "offline HTML",
+        "columnWidth": 188,
+        "first": {
+          "paintedWidth": 170.23333740234375,
+          "available": 171
+        },
+        "last": {
+          "paintedWidth": 170.23333740234375,
+          "available": 171
+        }
+      }
+    ]
+  },
+  "measures": {
+    "before": [
+      {
+        "initial": 3200,
+        "final": 4800,
+        "mountedRows": 100,
+        "headings": [
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103
+        ],
+        "sampleSha256": "77374f17357c6574e2a31228bade9db55fbeacfa636d9e746567388424e0a614"
+      },
+      {
+        "initial": 3200,
+        "final": 4800,
+        "mountedRows": 100,
+        "headings": [
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103
+        ],
+        "sampleSha256": "77374f17357c6574e2a31228bade9db55fbeacfa636d9e746567388424e0a614"
+      },
+      {
+        "initial": 3200,
+        "final": 4800,
+        "mountedRows": 100,
+        "headings": [
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103
+        ],
+        "sampleSha256": "77374f17357c6574e2a31228bade9db55fbeacfa636d9e746567388424e0a614"
+      }
+    ],
+    "split": [
+      {
+        "initial": 64,
+        "final": 64,
+        "mountedRows": 100,
+        "headings": [
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103
+        ],
+        "sampleSha256": "77374f17357c6574e2a31228bade9db55fbeacfa636d9e746567388424e0a614"
+      },
+      {
+        "initial": 64,
+        "final": 64,
+        "mountedRows": 100,
+        "headings": [
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103
+        ],
+        "sampleSha256": "77374f17357c6574e2a31228bade9db55fbeacfa636d9e746567388424e0a614"
+      },
+      {
+        "initial": 64,
+        "final": 64,
+        "mountedRows": 100,
+        "headings": [
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103
+        ],
+        "sampleSha256": "77374f17357c6574e2a31228bade9db55fbeacfa636d9e746567388424e0a614"
+      }
+    ],
+    "all-in-one": [
+      {
+        "initial": 64,
+        "final": 64,
+        "mountedRows": 100,
+        "headings": [
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103
+        ],
+        "sampleSha256": "77374f17357c6574e2a31228bade9db55fbeacfa636d9e746567388424e0a614"
+      },
+      {
+        "initial": 64,
+        "final": 64,
+        "mountedRows": 100,
+        "headings": [
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103
+        ],
+        "sampleSha256": "77374f17357c6574e2a31228bade9db55fbeacfa636d9e746567388424e0a614"
+      },
+      {
+        "initial": 64,
+        "final": 64,
+        "mountedRows": 100,
+        "headings": [
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103,
+          103
+        ],
+        "sampleSha256": "77374f17357c6574e2a31228bade9db55fbeacfa636d9e746567388424e0a614"
+      }
+    ]
+  }
+}

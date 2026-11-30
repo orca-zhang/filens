@@ -4,14 +4,21 @@ import { createAccountingWorkbook } from '../../../packages/xlsx/test/fixtures/a
 import { createDbNumberWorkbook } from '../../../packages/xlsx/test/fixtures/db-number-workbook.mjs';
 import { createExtendedLocaleWorkbook } from '../../../packages/xlsx/test/fixtures/extended-locale-workbook.mjs';
 import { createLocalizedTextWorkbook } from '../../../packages/xlsx/test/fixtures/localized-text-workbook.mjs';
-import { createNumberFormatWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
+import { createNumberFormatWorkbook, createNumberSectionLiteralWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { createRegionalNumberWorkbook } from '../../../packages/xlsx/test/fixtures/regional-number-workbook.mjs';
 import { createSystemDateFormatWorkbook } from '../../../packages/xlsx/test/fixtures/system-date-format-workbook.mjs';
 
-for (const [locale, amount, currency, date, percent, scientific] of [
+for (const [locale, amount, currency, date, percent, scientific, clock] of [
   ['en-US', '1,234.57', '1,234.57 €', 'Thursday, 29/02/2024', '28.5 %', '1.22E+07'],
   ['de-DE', '1.234,57', '1.234,57 €', 'Donnerstag, 29.02.2024', '28,5\u00a0%', '1,22E+07'],
-  ['fr-FR', '1\u202f234,57', '1\u202f234,57\u00a0€', 'jeudi, 29/02/2024', '28,5\u00a0%', '1,22E+07']
+  ['fr-FR', '1\u202f234,57', '1\u202f234,57\u00a0€', 'jeudi, 29/02/2024', '28,5\u00a0%', '1,22E+07'],
+  ['es-ES', '1.234,57', '1.234,57 €', 'jueves, 29/02/2024', '28,5 %', '1,22E+07'],
+  ['it-IT', '1.234,57', '€ 1.234,57', 'giovedì, 29/02/2024', '28,5%', '1,22E+07'],
+  ['pt-BR', '1.234,57', 'R$ 1.234,57', 'quinta-feira, 29/02/2024', '28,5%', '1,22E+07'],
+  ['pt-PT', '1\u00a0234,57', '1\u00a0234,57 €', 'quinta-feira, 29/02/2024', '28,5 %', '1,22E+07'],
+  ['nl-NL', '1.234,57', '€ 1.234,57', 'donderdag, 29-02-2024', '28,5%', '1,22E+07', '1:29 PM'],
+  ['sv-SE', '1\u00a0234,57', '$1\u00a0234,57', 'torsdag, 2024-02-29', '28,5\u00a0%', '1,22E+07', '1:29 EM'],
+  ['ru-RU', '1\u00a0234,57', '1\u00a0234,57 €', 'четверг, 29.02.2024', '28,5 %', '1,22E+07', '37:29:00']
 ]) {
   test.describe(`TEXT format arguments in ${locale}`, () => {
     test.use({ locale, viewport: { width: 1320, height: 740 } });
@@ -24,6 +31,7 @@ for (const [locale, amount, currency, date, percent, scientific] of [
       for (const [index, text] of [amount, currency, date, percent, 'Saved 1,234.57 €', amount].entries()) {
         await expect.poll(() => at(1, index + 1).textContent()).toBe(text);
       }
+      if (clock) await expect(at(1, 7)).toHaveText(clock);
       await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
       const last = at(1048576, 16384);
       await expect(last).toBeInViewport();
@@ -64,6 +72,25 @@ for (const locale of ['de-DE', 'ru-RU']) {
     });
   });
 }
+
+test('keeps literal at signs and comparisons in number sections, formulas and differential styles', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'section-literals.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createNumberSectionLiteralWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [index, text] of ['@125', '125', '00123', '@125', '[<2] 125', '-124'].entries()) {
+    await expect(at(1, index + 1)).toHaveText(text);
+  }
+  await expect(at(1, 1)).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await expect(at(1, 2)).toHaveCSS('color', 'rgb(0, 0, 255)');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = at(1048576, 16384);
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveText('@124');
+  await expect(last).toHaveCSS('color', 'rgb(255, 0, 0)');
+});
 
 test('fits accounting symbols, repeated glyphs and reserved spacing to source widths', async ({ page }) => {
   await page.setViewportSize({ width: 1060, height: 780 });

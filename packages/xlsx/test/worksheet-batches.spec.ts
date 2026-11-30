@@ -281,10 +281,14 @@ describe('large worksheet XML parsing', () => {
     expect(resolveCellValue(sheet, sheet.rows.at(-1)!.cells.at(-1)!)).toBe('40');
   });
 
-  it('publishes prefixed rows incrementally and gives the same model when ZIP access is buffered', async () => {
+  it.each([false, true])('reads prefixed rows directly around a namespace fallback (Strict: %s)', async strict => {
     const canonical = await createWorksheetBatchWorkbook();
     const zip = await JSZip.loadAsync(canonical), path = 'xl/worksheets/rows.xml';
-    zip.file(path, prefixXmlElements(await zip.file(path)!.async('string')));
+    const namespace = strict ? 'http://purl.oclc.org/ooxml/spreadsheetml/main' : undefined;
+    const xml = prefixXmlElements(await zip.file(path)!.async('string'), namespace)
+      .replaceAll('main:', 'sheet.ml:').replace('xmlns:main=', 'xmlns:sheet.ml=')
+      .replace('<sheet.ml:v>3500</sheet.ml:v>', '$&<sheet.ml:v xmlns:sheet.ml="urn:other">9999</sheet.ml:v>');
+    zip.file(path, xml);
     const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     const entries = await openZipArchive(bytes), entry = entries.get(path)!;
     const read = vi.spyOn(entry, 'bytes'), parse = vi.spyOn(XMLParser.prototype, 'parse');
@@ -303,9 +307,12 @@ describe('large worksheet XML parsing', () => {
     expect(await loadXlsxWorkbook(bytes, context)).toEqual(expected);
     expect(read).toHaveBeenCalledOnce();
     const batches = parse.mock.calls.map(([xml]) => xml)
-      .filter((xml): xml is string => typeof xml === 'string' && xml.includes('<main:row'));
-    expect(batches.length).toBeGreaterThan(1);
-    expect(batches.every(xml => xml.length < 513 * 1024)).toBe(true);
+      .filter((xml): xml is string => typeof xml === 'string' && xml.includes('<sheet.ml:row'));
+    expect(batches).toHaveLength(1);
+    expect(batches[0]).toContain('xmlns:sheet.ml="urn:other"');
+    expect(batches[0].length).toBeLessThan(513 * 1024);
+    expect(batches[0]).not.toContain('XFD1048576');
+    expect(parse.mock.calls.filter(([xml]) => typeof xml === 'string' && xml.startsWith(inlineBatchStart))).toHaveLength(1);
   });
 
   it.each([false, true])('uses in-scope SpreadsheetML aliases with buffered fallback=%s', async fallback => {
@@ -335,6 +342,17 @@ describe('large worksheet XML parsing', () => {
     expect(sheet.rows.map(row => row.index)).toEqual([1, 2]);
     expect(sheet.rows[0].cells[0].value).toBe('2');
     expect(resolveCellValue(sheet, sheet.rows[1].cells[0])).toBe('4');
+  });
+
+  it('keeps foreign rows out when a worksheet attribute is named sheetData', async () => {
+    const zip = await JSZip.loadAsync(await createWorksheetBatchWorkbook(2));
+    zip.file('xl/worksheets/rows.xml', '<m:worksheet xmlns:m="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+      + ' xmlns:ext="urn:foreign" sheetData="other"><ext:sheetData>'
+      + '<ext:row r="1"><ext:c r="A1"><ext:v>42</ext:v></ext:c></ext:row>'
+      + '</ext:sheetData></m:worksheet>');
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const [sheet] = (await loadXlsxWorkbook(source)).sheets;
+    expect(sheet.rows).toEqual([]);
   });
 
   it.each([false, true])('streams numeric rows across UTF-8 and tag boundaries, with final formula %s', async formula => {

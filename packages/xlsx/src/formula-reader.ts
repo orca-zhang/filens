@@ -1,11 +1,17 @@
 import { columnIndexToName, columnNameToIndex, parseCellRef } from './columns';
-import { countExcelHolidays, countExcelWorkingDays, dayMilliseconds, excelDateParts, excelDays360, excelSerialFromTimestamp,
+import { countExcelHolidays, countExcelWorkingDays, dayMilliseconds, excelDateDifference, excelDateParts, excelDays360, excelSerialFromTimestamp,
   excelWeekday, excelWeekNumber, excelWeekStart, excelYearFraction, indexExcelHolidays, isExcelDateSerial, offsetExcelWorkingDays } from './excel-calendar';
 import { parseFormulaDateText } from './local-date-text';
+import { excelFunctionNames } from './excel-function-names';
 import { readNumberText } from './local-number-text';
+import { internalReturn, modifiedReturn, netPresentValue, type CashFlow } from './formula-cash-flow';
+import { datedDepreciationValue, depreciationArguments, depreciationValue } from './formula-depreciation';
+import { accruedCouponValue, annuityNames, annuityValue, bondNames, bondValue, compoundRateArguments, compoundRateValue, couponNames, couponValue,
+  discountSecurityNames, discountSecurityValue, dollarQuoteValue, maturitySecurityNames, maturitySecurityValue,
+  oddBondDateCounts, oddFirstBondValue, oddLastBondValue, treasuryBillNames, treasuryBillValue } from './formula-finance';
 import { findLookupIndex, indexExactLookup, type VisitLookupKeys } from './formula-lookup';
 import { captureError, chooseArray, chooseValueArray, expandFormulaArray, filterArray, firstAfter, flattenArray, FormulaCalculationLimit, FormulaError, formulaSortComparator,
-  generatedArrayPositions, mapFormulaArray, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, reorderArray, sliceArray, stackArrays, transposeArray, trimArrayBounds, uniqueArray, weightedRankReader, wrapVector,
+  generatedArrayPositions, mapFormulaArray, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, multiplyMatrices, reorderArray, sliceArray, stackArrays, transposeArray, trimArrayBounds, uniqueArray, weightedRankReader, wrapVector,
   type FormulaArray, type SelectedInterval } from './formula-array';
 import { groupFormulaRows } from './formula-groupby';
 import type { GroupAggregate } from './formula-grouping';
@@ -48,13 +54,17 @@ const pairedStatisticNames = new Set(['CORREL', 'PEARSON', 'RSQ', 'COVAR', 'COVA
   'SLOPE', 'INTERCEPT', 'FORECAST', 'FORECAST.LINEAR']);
 const aggregateNames = new Set(['SUM', 'SUMSQ', 'PRODUCT', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA', 'AND', 'OR', 'CONCAT',
   ...statisticalAggregateModes.keys()]);
-const scalarNames = new Set(['ABS', 'ROUND', 'ROUNDUP', 'ROUNDDOWN', 'TRUE', 'FALSE', 'NA', 'CONCATENATE', 'CHAR']);
-const multipleRoundingNames = new Set(['CEILING', 'FLOOR', 'CEILING.MATH', 'FLOOR.MATH', 'CEILING.PRECISE', 'FLOOR.PRECISE', 'ISO.CEILING']);
+const scalarNames = new Set(['TRUE', 'FALSE', 'NA', 'CONCATENATE', 'CHAR']);
+const multipleRoundingNames = new Set(['CEILING', 'FLOOR', 'CEILING.MATH', 'FLOOR.MATH', 'CEILING.PRECISE', 'FLOOR.PRECISE', 'ISO.CEILING', 'MROUND']);
+const unaryMathFunctions = new Map<string, (value: number) => number>([
+  ['EXP', Math.exp], ['LN', Math.log], ['LOG10', Math.log10], ['SIGN', Math.sign],
+  ['SQRT', Math.sqrt], ['SQRTPI', value => Math.sqrt(value * Math.PI)]
+]);
 const typeCheckNames = new Set(['ISBLANK', 'ISERR', 'ISERROR', 'ISLOGICAL', 'ISNA', 'ISNONTEXT', 'ISNUMBER', 'ISTEXT', 'ERROR.TYPE']);
 const textPositionNames = new Set(['FIND', 'SEARCH', 'LEFT', 'RIGHT']);
 const dateArgumentCounts = new Map([
   ['DATE', 3], ['TIME', 3], ['YEAR', 1], ['MONTH', 1], ['DAY', 1], ['HOUR', 1], ['MINUTE', 1], ['SECOND', 1],
-  ['DAYS', 2], ['EDATE', 2], ['EOMONTH', 2], ['WEEKDAY', 1], ['DATEVALUE', 1], ['TIMEVALUE', 1]
+  ['DAYS', 2], ['DATEDIF', 3], ['EDATE', 2], ['EOMONTH', 2], ['WEEKDAY', 1], ['DATEVALUE', 1], ['TIMEVALUE', 1]
 ]);
 const workdayNames = new Set(['NETWORKDAYS', 'NETWORKDAYS.INTL', 'WORKDAY', 'WORKDAY.INTL']);
 const conditionalAggregateNames = new Set(['COUNTIFS', 'SUMIF', 'SUMIFS', 'AVERAGEIF', 'AVERAGEIFS', 'MINIFS', 'MAXIFS']);
@@ -143,6 +153,7 @@ export class FormulaReader {
   private end: number;
   private depth = 0;
   private arrayContext = false;
+  private legacyArrayContext = false;
   private spillArrayContext = false;
   private letBindings?: Map<string, FormulaOperand | FormulaError>;
   private remainingAccumulation = MAX_DENSE_ARRAY_SCAN;
@@ -159,7 +170,8 @@ export class FormulaReader {
     private readonly readSpillRange?: (anchor: Reference) => Reference | undefined,
     private readonly resolveSheetSpan?: (first: string, last: string) => readonly string[],
     private readonly visitDisplayedRangeValues?: (range: Reference, visit: (value: RangeValue, weight: number) => void) => void,
-    private readonly reuseRankSample?: (range: Reference, build: () => RankSample) => RankSample) {
+    private readonly reuseRankSample?: (range: Reference, build: () => RankSample) => RankSample,
+    private readonly uncachedErrorCell = false) {
     this.tokens = typeof formula === 'string' ? tokenizeFormula(formula) : formula;
     this.end = this.tokens.length;
   }
@@ -172,15 +184,19 @@ export class FormulaReader {
     return value;
   }
 
-  readResult(array = false): Scalar | FormulaArray {
-    const previous = this.arrayContext;
-    this.arrayContext ||= array;
+  readResult(array: boolean | 'legacy' = false): Scalar | FormulaArray {
+    const previous = this.arrayContext, previousLegacy = this.legacyArrayContext;
+    this.arrayContext ||= !!array;
+    this.legacyArrayContext ||= array === 'legacy';
     try {
       const result = this.expression();
       if (this.index !== this.end || result === undefined) throw new Error('Unsupported formula.');
       if (isLambda(result)) throw new FormulaError('#CALC!');
       return result;
-    } finally { this.arrayContext = previous; }
+    } finally {
+      this.arrayContext = previous;
+      this.legacyArrayContext = previousLegacy;
+    }
   }
 
   readDefinition(): FormulaOperand {
@@ -286,12 +302,14 @@ export class FormulaReader {
   }
 
   private power(): Value {
-    const value = this.percent();
-    if (this.peek() !== '^') return value;
-    this.take();
-    const left = !this.arrayContext && !isArray(value) ? this.arithmeticNumber(value) : value;
-    const right = this.nested(() => this.power());
-    return elementwise([left, right], read => this.arithmeticNumber(read(0)) ** this.arithmeticNumber(read(1)));
+    let value = this.percent();
+    while (this.peek() === '^') {
+      this.take();
+      const left = !this.arrayContext && !isArray(value) ? this.arithmeticNumber(value) : value;
+      const right = this.percent();
+      value = elementwise([left, right], read => excelPower(this.arithmeticNumber(read(0)), this.arithmeticNumber(read(1))));
+    }
+    return value;
   }
 
   private percent(): Value {
@@ -341,7 +359,7 @@ export class FormulaReader {
       const name = token.toUpperCase().replace(/^_XLFN\.(?:_XLWS\.)?/, '');
       const previous = this.spillArrayContext;
       this.spillArrayContext = true;
-      try { return this.nested(() => this.call(name)); }
+      try { return this.nested(() => this.call(name, token)); }
       finally { this.spillArrayContext = previous; }
     }
     const ref = this.referenceAt(start);
@@ -373,7 +391,7 @@ export class FormulaReader {
     throw new Error('Unsupported formula token.');
   }
 
-  private call(name: string): Value {
+  private call(name: string, token: string): Value {
     const local = this.letBindings?.get(bindingName(name));
     if (isLambda(local)) return this.invokeLambda(local);
     if (name === 'LAMBDA') return this.lambda();
@@ -395,6 +413,23 @@ export class FormulaReader {
     const percentRank = percentRankNames.has(name);
     if (percentRank || rankNames.has(name)) return this.rankOfValue(name, percentRank);
     if (pairedStatisticNames.has(name)) return this.pairedStatistic(name);
+    if (annuityNames.has(name)) return this.annuity(name);
+    const compoundRateCount = compoundRateArguments.get(name);
+    if (compoundRateCount) return this.compoundRate(name, compoundRateCount);
+    if (name === 'DOLLARDE' || name === 'DOLLARFR') return this.dollarQuote(name === 'DOLLARDE');
+    if (discountSecurityNames.has(name) || treasuryBillNames.has(name)) return this.shortSecurity(name);
+    if (name === 'ACCRINT' || maturitySecurityNames.has(name)) return this.interestSecurity(name);
+    const oddBondDates = oddBondDateCounts.get(name);
+    if (oddBondDates) return this.oddBond(name, oddBondDates);
+    if (couponNames.has(name)) return this.coupon(name, 3);
+    if (bondNames.has(name)) return this.coupon(name, name === 'PRICE' || name === 'YIELD' ? 6 : 5);
+    const depreciationCounts = depreciationArguments.get(name);
+    if (depreciationCounts) return this.depreciation(name, depreciationCounts);
+    if (name === 'AMORLINC' || name === 'AMORDEGRC') return this.datedDepreciation(name === 'AMORDEGRC');
+    if (name === 'ISPMT') return this.equalPrincipalInterest();
+    if (name === 'FVSCHEDULE') return this.scheduledFutureValue();
+    if (name === 'NPV' || name === 'IRR' || name === 'MIRR') return this.cashFlow(name);
+    if (name === 'XNPV' || name === 'XIRR') return this.datedCashFlow(name === 'XNPV');
     if (name === 'IFERROR' || name === 'IFNA') return this.conditional(name);
     if (typeCheckNames.has(name)) return this.typeCheck(name);
     if (name === 'ISREF' || name === 'AREAS' || name === 'TYPE') return this.referenceInfo(name);
@@ -432,6 +467,18 @@ export class FormulaReader {
       if (args.length !== 1 || args[0][0] === args[0][1]) throw new Error('Invalid NOT arguments.');
       return this.liftScalar(args, read => !logical(read(0)));
     }
+    if (name === 'ABS') {
+      const args = this.arguments();
+      if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+      const span = args[0];
+      const input = this.tokens[span[0]] === '{' ? this.arrayArgument(span) : this.argument(span, () => this.expression());
+      const absolute = (value: Scalar) => {
+        const magnitude = Math.abs(number(value));
+        if (!Number.isFinite(magnitude)) throw new FormulaError('#NUM!');
+        return magnitude;
+      };
+      return isArray(input) ? mapFormulaArray(input, (array, position) => absolute(array.read(position))) : absolute(scalar(input));
+    }
     if (name === 'INT') {
       const args = this.arguments();
       if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
@@ -441,7 +488,39 @@ export class FormulaReader {
         return Math.floor(value);
       });
     }
+    if (name === 'EVEN' || name === 'ODD') {
+      const args = this.arguments(), parity = name === 'ODD' ? 1 : 0;
+      if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+      return this.liftScalar(args, read => {
+        const value = number(read(0));
+        if (!Number.isFinite(value)) throw new FormulaError('#NUM!');
+        const magnitude = Math.ceil(Math.abs(value));
+        // Above the safe-integer range a single parity step cannot be represented.
+        const rounded = Number.isSafeInteger(magnitude) && magnitude % 2 !== parity ? magnitude + 1 : magnitude;
+        return value < 0 ? -rounded : rounded;
+      });
+    }
+    if (name === 'TRUNC') {
+      const args = this.arguments();
+      if (args.length > 2 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+      return this.liftScalar(args, read => round('ROUNDDOWN',
+        excelTruncationInput(number(read(0))), args.length === 1 ? 0 : number(read(1))));
+    }
+    if (name === 'ROUND' || name === 'ROUNDUP' || name === 'ROUNDDOWN') {
+      const args = this.arguments();
+      if (args.length !== 2 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+      const evaluate = (read: (index: number) => Scalar) => round(name, number(read(0)), number(read(1)));
+      if (this.arrayContext || args.some(([start]) => this.tokens[start] === '{')) return this.liftScalar(args, evaluate);
+      return elementwise(args.map(span => this.argument(span, () => this.expression())), evaluate);
+    }
     if (multipleRoundingNames.has(name)) return this.roundToMultiple(name);
+    if (name === 'PI') {
+      if (this.take() !== ')') throw new FormulaError('#VALUE!');
+      return Math.PI;
+    }
+    const unaryMath = unaryMathFunctions.get(name);
+    if (unaryMath) return this.unaryMath(unaryMath, name === 'SQRTPI');
+    if (name === 'LOG' || name === 'POWER') return this.logOrPower(name === 'LOG');
     if (name === 'MOD' || name === 'ISEVEN' || name === 'ISODD') {
       const args = this.arguments();
       if (args.length !== (name === 'MOD' ? 2 : 1) || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
@@ -482,7 +561,7 @@ export class FormulaReader {
     if (name === 'CHOOSEROWS' || name === 'CHOOSECOLS') return this.choose(name === 'CHOOSEROWS');
     if (name === 'TAKE' || name === 'DROP') return this.slice(name === 'TAKE');
     if (name === 'HSTACK' || name === 'VSTACK') return this.stack(name === 'VSTACK');
-    if (name === 'UNIQUE') return this.unique();
+    if (name === 'UNIQUE') return { ...this.unique(), implicitFirst: true };
     if (name === 'SORT') return this.sort();
     if (name === 'SORTBY') return this.sortBy();
     if (name === 'TOCOL' || name === 'TOROW') return this.flatten(name === 'TOCOL');
@@ -508,6 +587,11 @@ export class FormulaReader {
       return this.singleValue(this.arrayOperand(args[0]));
     }
     if (name === 'SUMPRODUCT') return this.sumProduct();
+    if (name === 'MMULT') {
+      const args = this.arguments();
+      if (args.length !== 2) throw new FormulaError('#VALUE!');
+      return multiplyMatrices(asArray(this.arrayArgument(args[0])), asArray(this.arrayArgument(args[1])));
+    }
     if (name === 'FREQUENCY') return this.frequency();
     if (name === 'ADDRESS') return this.address();
     if (this.readClock && (name === 'TODAY' || name === 'NOW')) {
@@ -522,6 +606,9 @@ export class FormulaReader {
     if (!scalarNames.has(name)) {
       const named = this.lookupName?.(name);
       if (isLambda(named)) return this.invokeLambda(named);
+      if (this.uncachedErrorCell && named === undefined && local === undefined && !token.includes('.') && !excelFunctionNames.has(name)) {
+        throw new FormulaError('#NAME?');
+      }
       throw new Error('Unsupported formula function.');
     }
     const args: Scalar[] = [];
@@ -532,10 +619,6 @@ export class FormulaReader {
     }
     this.expect(')');
     switch (name) {
-      case 'ABS': if (args.length === 1) return Math.abs(number(args[0])); break;
-      case 'ROUND':
-      case 'ROUNDUP':
-      case 'ROUNDDOWN': if (args.length === 2) return round(name, number(args[0]), number(args[1])); break;
       case 'CHAR': if (args.length === 1) {
         const code = Math.trunc(number(args[0]));
         if (code < 1 || code > 255 || !Number.isFinite(code)) throw new FormulaError('#VALUE!');
@@ -887,6 +970,333 @@ export class FormulaReader {
     // Keep single-cell function results scalar, including for aggregate coercion.
     return values.some(value => isArray(value) && value.rows * value.columns > 1)
       ? elementwise(values, read => evaluate(read, false)) : evaluate(index => scalar(values[index]), true);
+  }
+
+  private liftAnalysisToolPak(args: Argument[], evaluate: (read: (index: number) => Scalar) => Scalar): Value {
+    if (!this.legacyArrayContext) return this.liftScalar(args, evaluate);
+    return evaluate(index => {
+      const value = this.arrayArgument(args[index]);
+      if (isArray(value) && value.rows * value.columns > 1) throw new FormulaError('#VALUE!');
+      return scalar(value);
+    });
+  }
+
+  private annuity(name: string): Value {
+    const args = this.arguments();
+    const cumulative = name === 'CUMIPMT' || name === 'CUMPRINC';
+    const required = cumulative ? 6 : name === 'IPMT' || name === 'PPMT' ? 4 : 3;
+    const optional = cumulative ? 0 : name === 'RATE' ? 3 : 2;
+    if (args.length < required || args.length > required + optional) throw new FormulaError('#VALUE!');
+    const evaluate = (read: (index: number) => Scalar) => {
+      const result = annuityValue(name, args.map(([start, end], index) => {
+        if (name === 'RATE' && index === 5 && start === end) return 0.1;
+        const value = read(index);
+        if (cumulative && typeof value === 'boolean') throw new FormulaError('#VALUE!');
+        return this.arithmeticNumber(value);
+      }));
+      if (!Number.isFinite(result)) throw new FormulaError('#NUM!');
+      return result;
+    };
+    if (!cumulative) return this.liftScalar(args, evaluate);
+    if (args[5][0] === args[5][1]) throw new FormulaError('#NUM!');
+    return evaluate(index => {
+      const span = args[index];
+      if (span[0] === span[1]) return null;
+      const value = this.arrayArgument(span, true);
+      if (isArray(value) && value.rows * value.columns > 1) throw new FormulaError('#VALUE!');
+      return scalar(value);
+    });
+  }
+
+  private compoundRate(name: string, count: number): Value {
+    const args = this.arguments();
+    if (args.length !== count) throw new FormulaError('#VALUE!');
+    const toolPak = count === 2;
+    const evaluate = (read: (index: number) => Scalar) => finiteMath(compoundRateValue(name, args.map((_, index) => {
+      const value = read(index);
+      if (toolPak && typeof value === 'boolean') throw new FormulaError('#VALUE!');
+      return this.arithmeticNumber(value);
+    })));
+    if (!toolPak) return this.liftScalar(args, evaluate);
+    return this.financialArguments(args, evaluate, toolPak);
+  }
+
+  private financialArguments(args: Argument[], evaluate: (read: (index: number) => Scalar) => Scalar, toolPak = false): Value {
+    if (this.arrayContext) return toolPak ? this.liftAnalysisToolPak(args, evaluate) : this.liftScalar(args, evaluate);
+    if (!toolPak && args.some(([start]) => this.tokens[start] === '{')) return this.liftScalar(args, evaluate);
+    return evaluate(index => {
+      const span = args[index];
+      if (span[0] === span[1]) return null;
+      const value = this.argument(span, () => this.expression());
+      if (isArray(value) && value.rows * value.columns > 1) throw new FormulaError('#VALUE!');
+      return scalar(value);
+    });
+  }
+
+  private dollarQuote(decimal: boolean): Value {
+    const args = this.arguments();
+    if (args.length !== 2) throw new FormulaError('#VALUE!');
+    return this.financialArguments(args, read => {
+      const [quote, fraction] = args.map((_, index) => this.financialNumber(read(index)));
+      if (!Number.isFinite(fraction) || fraction < 0) throw new FormulaError('#NUM!');
+      const denominator = Math.trunc(fraction);
+      if (!denominator) throw new FormulaError('#DIV/0!');
+      return finiteMath(dollarQuoteValue(quote, denominator, decimal));
+    });
+  }
+
+  private shortSecurity(name: string): Value {
+    const args = this.arguments(), bill = treasuryBillNames.has(name), interest = name === 'ACCRINTM';
+    if (args.length < (bill || interest ? 3 : 4) || args.length > (bill ? 3 : 5)) throw new FormulaError('#VALUE!');
+    return this.financialArguments(args, read => {
+      const values = args.map(([start, end], index) => {
+        const value = read(index);
+        if (index < 2) return this.financialDate(value);
+        if (interest && index === 3 && start === end) return 1000;
+        return this.financialNumber(value);
+      });
+      const [first, last, amount, other = 1000, basis = 0] = values;
+      return finiteMath(bill ? treasuryBillValue(name, first, last, amount, this.date1904)
+        : discountSecurityValue(name, first, last, amount, other, Math.trunc(basis), this.date1904));
+    });
+  }
+
+  private interestSecurity(name: string): Value {
+    const args = this.arguments(), accrue = name === 'ACCRINT';
+    if (args.length < (accrue ? 6 : 5) || args.length > (accrue ? 8 : 6)) throw new FormulaError('#VALUE!');
+    return this.financialArguments(args, read => {
+      const values = args.map(([start, end], index) => {
+        const value = read(index);
+        if (index < 3) return this.financialDate(value);
+        if (accrue && index === 4 && start === end) return 1000;
+        if (index === 7) return Number(start === end || logical(value));
+        return this.financialNumber(value);
+      });
+      const [first, second, third, rate, amount, frequencyOrBasis = 0, basis = 0, accrueAll = 1] = values;
+      return finiteMath(accrue ? accruedCouponValue(first, second, third, rate, amount,
+        Math.trunc(frequencyOrBasis), Math.trunc(basis), Boolean(accrueAll), this.date1904)
+        : maturitySecurityValue(name, first, second, third, rate, amount, Math.trunc(frequencyOrBasis), this.date1904));
+    });
+  }
+
+  private oddBond(name: string, dateCount: number): Value {
+    const args = this.arguments();
+    if (args.length < dateCount + 4 || args.length > dateCount + 5) throw new FormulaError('#VALUE!');
+    return this.financialArguments(args, read => {
+      const values = args.map((_, index) => index < dateCount ? this.financialDate(read(index)) : this.financialNumber(read(index)));
+      const [settlement, maturity, interestDate] = values;
+      const [rate, quote, redemption, frequencyValue, basisValue = 0] = values.slice(dateCount);
+      const frequency = Math.trunc(frequencyValue), basis = Math.trunc(basisValue);
+      return finiteMath(dateCount === 4 ? oddFirstBondValue(name, settlement, maturity, interestDate, values[3], rate, quote, redemption,
+        frequency, basis, this.date1904) : oddLastBondValue(name, settlement, maturity, interestDate, rate, quote, redemption, frequency, basis, this.date1904));
+    });
+  }
+
+  private financialDate(value: Scalar): number {
+    if (typeof value === 'boolean') throw new FormulaError('#VALUE!');
+    return Math.trunc(this.dateSerial(value));
+  }
+
+  private financialNumber(value: Scalar): number {
+    if (typeof value === 'boolean') throw new FormulaError('#VALUE!');
+    return this.arithmeticNumber(value);
+  }
+
+  private coupon(name: string, required: number): Value {
+    const args = this.arguments();
+    if (args.length < required || args.length > required + 1) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const values = args.map((_, index) => {
+        const value = read(index);
+        if (typeof value === 'boolean') throw new FormulaError('#VALUE!');
+        if (index < 2) return Math.trunc(this.dateSerial(value));
+        const numeric = number(value);
+        return index >= required - 1 ? Math.trunc(numeric) : numeric;
+      });
+      const [settlement, maturity, rate, quote, redemption] = values;
+      const frequency = values[required - 1], basis = values[required] ?? 0;
+      return finiteMath(required === 3 ? couponValue(name, settlement, maturity, frequency, basis, this.date1904)
+        : bondValue(name, settlement, maturity, rate, quote, required === 6 ? redemption : 100, frequency, basis, this.date1904));
+    });
+  }
+
+  private depreciation(name: string, [required, maximum]: [number, number]): Value {
+    const args = this.arguments();
+    if (args.length < required || args.length > maximum) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const values = args.map((_, index) => index === 6 ? Number(logical(read(index))) : this.arithmeticNumber(read(index)));
+      const result = depreciationValue(name, values);
+      if (!Number.isFinite(result)) throw new FormulaError('#NUM!');
+      return result;
+    });
+  }
+
+  private datedDepreciation(degressive: boolean): Value {
+    const args = this.arguments();
+    if (args.length < 6 || args.length > 7) throw new FormulaError('#VALUE!');
+    return this.financialArguments(args, read => {
+      const [cost, purchased, firstPeriod, salvage, period, rate, basis = 0] = args.map((_, index) =>
+        index === 1 || index === 2 ? this.financialDate(read(index)) : this.financialNumber(read(index)));
+      return finiteMath(datedDepreciationValue(degressive, cost, purchased, firstPeriod, salvage, period, rate, Math.trunc(basis), this.date1904));
+    });
+  }
+
+  private equalPrincipalInterest(): Value {
+    const args = this.arguments();
+    if (args.length !== 4) throw new FormulaError('#VALUE!');
+    return this.financialArguments(args, read => {
+      const [rate, period, periods, present] = args.map((_, index) => this.arithmeticNumber(read(index)));
+      if (periods === 0) throw new FormulaError('#DIV/0!');
+      return finiteMath(-present * rate * ((periods - period) / periods));
+    });
+  }
+
+  private scheduledFutureValue(): Value {
+    const args = this.arguments();
+    if (args.length !== 2) throw new FormulaError('#VALUE!');
+    const smallestNormal = 2 ** -1022;
+    let growth: { factor: number; log: number; sign: number } | FormulaError | undefined;
+    return this.financialArguments(args.slice(0, 1), read => {
+      const present = this.financialNumber(read(0));
+      if (!Number.isFinite(present)) throw new FormulaError('#NUM!');
+      growth ??= captureError(() => {
+        let factor = 1, log = 0, sign = 1;
+        const add = (rate: RangeValue, count: number) => {
+          if (rate instanceof FormulaError) throw rate;
+          if (rate === null || rate === 0) return;
+          if (typeof rate !== 'number') throw new FormulaError('#VALUE!');
+          if (!Number.isFinite(rate)) throw new FormulaError('#NUM!');
+          const base = 1 + rate;
+          const block = base ** count;
+          factor = Math.abs(factor) >= smallestNormal && Math.abs(block) >= smallestNormal ? factor * block : NaN;
+          if (base === 0) sign = 0;
+          else {
+            log += Math.log(Math.abs(base)) * count;
+            if (base < 0 && count % 2) sign = -sign;
+          }
+        };
+        const span = args[1];
+        if (span[0] !== span[1]) {
+          const value = this.arrayOperand(span);
+          if (isReference(value)) visitFormulaArray(this.arrayReference(value), add);
+          else if (isArray(value)) visitFormulaArray(value, add);
+          else add(scalar(value), 1);
+        }
+        return { factor, log, sign };
+      });
+      if (growth instanceof FormulaError) throw growth;
+      if (!present || !growth.sign) return 0;
+      // Keep finite amounts when a long schedule's compound factor is outside the normal number range.
+      const { factor, log, sign } = growth;
+      return finiteMath(Number.isFinite(factor) && Math.abs(factor) >= smallestNormal
+        ? present * factor : Math.sign(present) * sign * Math.exp(Math.log(Math.abs(present)) + log));
+    });
+  }
+
+  private cashFlow(name: 'NPV' | 'IRR' | 'MIRR'): Value {
+    const args = this.arguments();
+    if (name === 'NPV' ? args.length < 2 || args.length > 255
+      : name === 'IRR' ? args.length > 2 : args.length !== 3) throw new FormulaError('#VALUE!');
+    if (args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    const options = name === 'NPV' ? args.slice(0, 1) : args.slice(1);
+    const input = name === 'NPV' ? args.slice(1) : args.slice(0, 1);
+    const flows: CashFlow[] = [];
+    let periods = 0, positive = false, negative = false;
+    const add = (amount: RangeValue, count: number) => {
+      if (amount instanceof FormulaError) throw name === 'IRR' ? new FormulaError('#VALUE!') : amount;
+      if (typeof amount === 'number') {
+        if (amount) {
+          const tail = flows[flows.length - 1];
+          if (tail?.amount === amount && tail.first + tail.count === periods) tail.count += count;
+          else flows.push({ amount, first: periods, count });
+          positive ||= amount > 0;
+          negative ||= amount < 0;
+        }
+        periods += count;
+      }
+    };
+    let prepared: true | FormulaError | undefined;
+    return this.liftScalar(options, read => {
+      const first = options.length ? this.arithmeticNumber(read(0)) : 0.1;
+      const second = name === 'MIRR' ? this.arithmeticNumber(read(1)) : 0;
+      if (name === 'NPV' && first === -1) throw new FormulaError('#DIV/0!');
+      if (!Number.isFinite(first) || !Number.isFinite(second)) throw new FormulaError('#NUM!');
+      prepared ??= captureError(() => {
+        for (const span of input) {
+          if (span[0] === span[1]) continue;
+          const value = this.arrayOperand(span);
+          if (isReference(value)) {
+            if (name !== 'NPV' && value.areas.length !== 1) throw new FormulaError('#VALUE!');
+            for (const area of value.areas) visitFormulaArray(this.arrayReference({ ...value, areas: [area] }), add);
+          } else if (isArray(value)) visitFormulaArray(value, add);
+          else add(scalar(value), 1);
+        }
+        return true as const;
+      });
+      if (prepared instanceof FormulaError) throw prepared;
+      if (name !== 'NPV' && !(positive && negative)) throw new FormulaError(name === 'IRR' ? '#NUM!' : '#DIV/0!');
+      const result = name === 'NPV' ? netPresentValue(flows, first) : name === 'IRR' ? internalReturn(flows, first)
+        : modifiedReturn(flows, periods, first, second);
+      if (!Number.isFinite(result)) throw new FormulaError('#NUM!');
+      return result;
+    });
+  }
+
+  private datedCashFlow(netPresent: boolean): number {
+    const args = this.arguments();
+    if (netPresent ? args.length !== 3 : args.length < 2 || args.length > 3) throw new FormulaError('#VALUE!');
+    const option = args[netPresent ? 0 : 2];
+    let rate = netPresent ? 0 : 0.1;
+    if (option && option[0] !== option[1]) {
+      const value = this.arrayArgument(option, true);
+      if (isArray(value) && value.rows * value.columns > 1) throw new FormulaError('#VALUE!');
+      const input = scalar(value);
+      if (typeof input === 'boolean') throw new FormulaError('#VALUE!');
+      rate = this.arithmeticNumber(input);
+    }
+    if (!Number.isFinite(rate) || (netPresent ? rate <= 0 : rate <= -1)) throw new FormulaError('#NUM!');
+    const series = (span: Argument) => {
+      const value = this.arrayOperand(span);
+      if (isReference(value)) return this.arrayReference(value);
+      if (isArray(value)) return value;
+      throw new FormulaError('#VALUE!');
+    };
+    const dates = series(args[netPresent ? 2 : 1]), values = series(args[netPresent ? 1 : 0]);
+    const size = dates.rows * dates.columns;
+    if (size !== values.rows * values.columns) throw new FormulaError('#NUM!');
+    const amounts = new Map<number, number>();
+    let origin: number | undefined, positive = false, negative = false;
+    const add = (date: Scalar, value: Scalar, count: number) => {
+      if (date === null && value === null) return;
+      if (typeof date !== 'number' || typeof value === 'boolean') throw new FormulaError('#VALUE!');
+      const day = Math.trunc(date);
+      if (day < 0) throw new FormulaError('#NUM!');
+      if (!isExcelDateSerial(day, this.date1904)) throw new FormulaError('#VALUE!');
+      origin ??= day;
+      if (day < origin) throw new FormulaError('#NUM!');
+      const amount = number(value);
+      if (!Number.isFinite(amount)) throw new FormulaError('#NUM!');
+      if (amount) {
+        amounts.set(day, (amounts.get(day) ?? 0) + amount * count);
+        positive ||= amount > 0;
+        negative ||= amount < 0;
+      }
+    };
+    const positions = dates.dense || values.dense ? generatedArrayPositions(size) : mergeOccupiedPositions([...dates.occupied, ...values.occupied]);
+    let next = 0;
+    for (const position of positions) {
+      if (position > next) add(dates.read(), values.read(), position - next);
+      add(dates.read(position), values.read(position), 1);
+      next = position + 1;
+    }
+    if (next < size) add(dates.read(), values.read(), size - next);
+    const startingDay = origin;
+    if (startingDay === undefined || !positive || !negative) throw new FormulaError('#NUM!');
+    const flows = [...amounts].filter(([, amount]) => amount !== 0).sort(([a], [b]) => a - b)
+      .map(([day, amount]) => ({ amount, first: (day - startingDay) / 365, count: 1 }));
+    const result = netPresent ? netPresentValue(flows, rate, 0) : internalReturn(flows, rate, true);
+    if (!Number.isFinite(result)) throw new FormulaError('#NUM!');
+    return result;
   }
 
   private sequence(): FormulaArray {
@@ -1505,12 +1915,18 @@ export class FormulaReader {
   private roundToMultiple(name: string): Value {
     const args = this.arguments(), ceiling = !name.startsWith('FLOOR');
     const legacy = name === 'CEILING' || name === 'FLOOR';
-    if (args[0][0] === args[0][1] || (legacy && args.length !== 2) || args.length > (name.endsWith('.MATH') ? 3 : 2)) {
+    const nearest = name === 'MROUND', requiredStep = legacy || nearest;
+    const [stepStart, stepEnd] = args[1] ?? [];
+    if (args[0][0] === args[0][1] || (requiredStep && args.length !== 2) || (nearest && stepStart === stepEnd)
+      || args.length > (name.endsWith('.MATH') ? 3 : 2)) {
       throw new FormulaError('#VALUE!');
     }
-    const [stepStart, stepEnd] = args[1] ?? [];
-    return this.liftScalar(args, read => {
-      const value = number(read(0)), significance = legacy || stepStart !== stepEnd ? number(read(1)) : 1;
+    const numeric = (value: Scalar) => {
+      if (nearest && typeof value === 'boolean') throw new FormulaError('#VALUE!');
+      return number(value);
+    };
+    const evaluate = (read: (index: number) => Scalar) => {
+      const value = numeric(read(0)), significance = requiredStep || stepStart !== stepEnd ? numeric(read(1)) : 1;
       const mode = args.length === 3 ? number(read(2)) : 0;
       if (!Number.isFinite(value) || !Number.isFinite(significance) || !Number.isFinite(mode)) throw new FormulaError('#NUM!');
       if (!value) return 0;
@@ -1518,16 +1934,46 @@ export class FormulaReader {
         if (name === 'FLOOR') throw new FormulaError('#DIV/0!');
         return 0;
       }
-      if (legacy && value > 0 && significance < 0) throw new FormulaError('#NUM!');
+      const differentSigns = (value < 0) !== (significance < 0);
+      if (differentSigns && (nearest || (legacy && value > 0))) throw new FormulaError('#NUM!');
       const step = Math.abs(significance);
       const reverse = value < 0 && (legacy ? significance < 0 : mode !== 0);
       const ratio = value / step;
       // At this scale the increment is smaller than the spacing between representable values.
       if (!Number.isFinite(ratio)) return value;
-      const quotient = excelTruncationInput(ratio) || Math.sign(value) * Number.MIN_VALUE;
-      const result = (ceiling !== reverse ? Math.ceil(quotient) : Math.floor(quotient)) * step;
+      // Keep the binary quotient for MROUND because decimal half ties can round either way in Excel.
+      const quotient = nearest ? ratio : excelTruncationInput(ratio) || Math.sign(value) * Number.MIN_VALUE;
+      const multiple = nearest ? Math.sign(value) * Math.round(Math.abs(quotient))
+        : ceiling !== reverse ? Math.ceil(quotient) : Math.floor(quotient);
+      const result = multiple * step;
       if (!Number.isFinite(result)) throw new FormulaError('#NUM!');
       return excelTruncationInput(result);
+    };
+    return nearest ? this.liftAnalysisToolPak(args, evaluate) : this.liftScalar(args, evaluate);
+  }
+
+  private unaryMath(calculate: (value: number) => number, toolPak: boolean): Value {
+    const args = this.arguments();
+    if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    const evaluate = (read: (index: number) => Scalar) => {
+      const value = read(0);
+      if (toolPak && typeof value === 'boolean') throw new FormulaError('#VALUE!');
+      return finiteMath(calculate(finiteMath(number(value))));
+    };
+    return toolPak ? this.liftAnalysisToolPak(args, evaluate) : this.liftScalar(args, evaluate);
+  }
+
+  private logOrPower(log: boolean): Value {
+    const args = this.arguments();
+    const [start, end] = args[1] ?? [];
+    if (args[0][0] === args[0][1] || args.length > 2 || (!log && start === end)) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const value = number(read(0));
+      const base = log && start === end ? 10 : number(read(1));
+      if (!log) return excelPower(value, base);
+      if (!(finiteMath(value) > 0) || !(finiteMath(base) > 0)) throw new FormulaError('#NUM!');
+      if (base === 1) throw new FormulaError('#DIV/0!');
+      return base === 10 ? Math.log10(value) : Math.log(value) / Math.log(base);
     });
   }
 
@@ -2185,6 +2631,12 @@ export class FormulaReader {
     const timePart = name === 'HOUR' || name === 'MINUTE' || name === 'SECOND';
     const value = this.dateSerial(args[0], timePart), day = Math.floor(value);
     if (name === 'DAYS') return day - Math.floor(this.dateSerial(args[1]));
+    if (name === 'DATEDIF') {
+      const end = Math.floor(this.dateSerial(args[1]));
+      const difference = excelDateDifference(day, end, text(args[2]).toUpperCase(), this.date1904);
+      if (difference === undefined) throw new FormulaError('#NUM!');
+      return difference;
+    }
     if (name === 'WEEKDAY') {
       const mode = Math.trunc(number(args[1] ?? 1));
       const start = mode === 3 ? 1 : excelWeekStart(mode);
@@ -2366,10 +2818,8 @@ export class FormulaReader {
     const args = this.arguments();
     if (args.length < 2 || args.length > 4) throw new FormulaError('#VALUE!');
     const present = (index: number) => args[index] && args[index][0] !== args[index][1];
-    const integer = (index: number, fallback: number) =>
-      present(index) ? this.argument(args[index], () => Math.trunc(number(this.expression()))) : fallback;
     const operand = this.arrayOperand(args[0]);
-    const area = integer(3, 1);
+    const area = present(3) ? this.argument(args[3], () => Math.trunc(number(this.expression()))) : 1;
     let source: LookupArea | undefined;
     if (isReference(operand)) {
       source = operand.areas[area - 1];
@@ -2383,13 +2833,25 @@ export class FormulaReader {
     if (!source) throw new FormulaError('#REF!');
 
     const { rows, columns } = lookupShape(source);
-    let row = integer(1, 0), column = integer(2, 0);
-    if (rows === 1 && columns > 1 && !present(2)) { column = row; row = 1; }
-    if (!(row >= 0 && row <= rows && column >= 0 && column <= columns)) throw new FormulaError('#REF!');
-    if (!row && rows === 1) row = 1;
-    if (!column && columns === 1) column = 1;
-    const result = this.lookupSlice(source, row, column);
-    return isReference(result) && isReference(operand) && operand.zeroForBlanks ? { ...result, zeroForBlanks: true } : result;
+    const select = (r: Scalar, c: Scalar): FormulaOperand => {
+      let row = Math.trunc(number(r)), column = Math.trunc(number(c));
+      if (rows === 1 && columns > 1 && !present(2)) { column = row; row = 1; }
+      if (!(row >= 0 && row <= rows && column >= 0 && column <= columns)) throw new FormulaError('#REF!');
+      if (!row && rows === 1) row = 1;
+      if (!column && columns === 1) column = 1;
+      const result = this.lookupSlice(source, row, column);
+      return isReference(result) && isReference(operand) && operand.zeroForBlanks ? { ...result, zeroForBlanks: true } : result;
+    };
+    const row = present(1) ? this.arrayArgument(args[1]) : 0;
+    const column = present(2) ? this.arrayArgument(args[2]) : 0;
+    if ([row, column].some(index => isArray(index) && index.rows * index.columns > 1)) {
+      return elementwise([row, column], read => {
+        const selected = this.lookupValue(select(read(0), read(1)));
+        if (isArray(selected) && selected.rows * selected.columns > 1) throw new FormulaError('#VALUE!');
+        return scalar(selected) ?? 0;
+      });
+    }
+    return select(scalar(row), scalar(column));
   }
 
   private xmatch(args: Argument[]): Value {
@@ -2683,14 +3145,23 @@ export class FormulaReader {
     this.arrayContext ||= squares || statisticalAggregateModes.has(name);
     try {
       return aggregateValues(name, add => {
+        const visit = (operand: FormulaOperand | undefined) => {
+          if (isArray(operand)) visitFormulaArray(operand, (value, weight) => add(value, true, weight));
+          else if (operand !== undefined && isReference(operand)) {
+            for (const area of operand.areas) this.visitReferenceValues(area, (value, weight) => add(value, true, weight));
+          } else add(scalar(operand), false);
+        };
+        if (name === 'COUNT') {
+          for (const span of this.arguments()) {
+            if (span[0] === span[1]) continue;
+            captureError(() => visit(this.tokens[span[0]] === '{' ? this.arrayOperand(span) : this.operandArgument(span)));
+          }
+          return;
+        }
         if (this.peek() !== ')') {
           do {
             const reference = this.referenceArgument();
-            const operand = reference === undefined ? this.expression() : reference;
-            if (isArray(operand)) visitFormulaArray(operand, (value, weight) => add(value, true, weight));
-            else if (operand !== undefined && isReference(operand)) {
-              for (const area of operand.areas) this.visitReferenceValues(area, (value, weight) => add(value, true, weight));
-            } else add(scalar(operand), false);
+            visit(reference === undefined ? this.expression() : reference);
           } while (this.peek() === ',' && this.take());
         }
         this.expect(')');
@@ -3415,7 +3886,7 @@ function aggregateValues(name: string, feed: (add: (value: RangeValue, fromRefer
     if (value === null) return;
     if (name === 'COUNTA') { count += weight; return; }
     if (value instanceof FormulaError) {
-      if (name === 'COUNT' && fromReference) return;
+      if (name === 'COUNT') return;
       throw value;
     }
     if (name === 'AND' || name === 'OR') {
@@ -3687,6 +4158,21 @@ function number(value: Value): number {
 function excelTruncationInput(value: number): number {
   // Keep integers and short binary fractions exact when applying Excel's 15-digit precision.
   return Number.isInteger(value) || Number.isInteger(value * 2 ** 11) ? value : Number(value.toPrecision(15));
+}
+
+function finiteMath(value: number): number {
+  if (!Number.isFinite(value)) throw new FormulaError('#NUM!');
+  return value;
+}
+
+function excelPower(value: number, exponent: number): number {
+  finiteMath(value);
+  finiteMath(exponent);
+  if (value === 0) {
+    if (exponent === 0) throw new FormulaError('#NUM!');
+    if (exponent < 0) throw new FormulaError('#DIV/0!');
+  }
+  return finiteMath(value ** exponent);
 }
 
 function weekendMask(value: Scalar): number {

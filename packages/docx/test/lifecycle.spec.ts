@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDocxPreviewDriver } from '../src';
+import { manageDocumentResources } from '../src/image-resources';
 import type { PreviewLoadContext, PreviewSource } from '@filens/core';
+import type { ZipEntry } from '@filens/core/zip';
 
 const mocks = vi.hoisted(() => ({ parse: vi.fn(), render: vi.fn(), legacyRender: vi.fn() }));
 vi.mock('docx-preview', () => ({ parseAsync: mocks.parse, renderDocument: mocks.render, renderAsync: mocks.legacyRender }));
@@ -146,6 +148,29 @@ describe('DOCX asynchronous loading and resource lifetime', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
   });
 
+  it('shares one image read and URL across relationships and numbering parts', async () => {
+    const { session } = setup(), held = pending<string>();
+    const body = { rels: [] }, numbering = { rels: [] };
+    const loadDocumentImage = vi.fn(() => held.promise);
+    const loadNumberingImage = vi.fn(async () => 'blob:bullet');
+    mocks.parse.mockResolvedValueOnce({ documentPart: body, numberingPart: numbering,
+      getPathById: (part: unknown) => part === body ? 'word/media/shared.png' : '/word/media/shared.png',
+      loadDocumentImage, loadNumberingImage });
+    let images: (string | null)[] = [];
+    mocks.render.mockImplementationOnce(async doc => {
+      images = await Promise.all([doc.loadDocumentImage('rId1'), doc.loadDocumentImage('rId2'), doc.loadNumberingImage('rId1')]);
+    });
+    const source = new Blob(), loading = session.load(source, context(source, 'images.docx'));
+    await vi.waitFor(() => expect(loadDocumentImage).toHaveBeenCalledTimes(1));
+    held.resolve('blob:shared');
+    await loading;
+    expect(loadDocumentImage).toHaveBeenCalledTimes(1);
+    expect(loadNumberingImage).not.toHaveBeenCalled();
+    expect(images).toEqual(['blob:shared', 'blob:shared', 'blob:shared']);
+    session.destroy();
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:shared');
+  });
+
   it('shares four image read slots across body and numbering resources', async () => {
     const { session } = setup(), held = Array.from({ length: 6 }, () => pending<string>());
     const started: number[] = [];
@@ -169,6 +194,42 @@ describe('DOCX asynchronous loading and resource lifetime', () => {
     held.forEach((entry, index) => entry.resolve(`blob:${index}`));
     await loading;
     expect(started).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('limits the count of idle images and drops oversized images after their last reader', async () => {
+    const tiny = 26, oversized = 'oversized';
+    const entries = new Map<string, ZipEntry>();
+    for (const name of [...Array.from({ length: tiny }, (_, index) => String(index)), oversized]) {
+      entries.set(name, { name, directory: false, size: name === oversized ? 9 * 1024 * 1024 : 1,
+        bytes: async () => new Uint8Array(), text: async () => '' });
+    }
+    const body = { rels: [] }, urls = new Set<string>(), lifetime = new AbortController();
+    const document = {
+      documentPart: body,
+      getPathById: (_part: unknown, id: string) => id,
+      loadDocumentImage: async (id: string, _part?: unknown, _reader?: AbortSignal) => `blob:${id}`
+    };
+    manageDocumentResources(document, lifetime.signal, urls, entries);
+    await document.loadDocumentImage('0');
+    for (let index = 1; index < tiny; index++) {
+      const page = new AbortController();
+      await document.loadDocumentImage(String(index), body, page.signal);
+      page.abort();
+    }
+    expect(urls.size).toBe(25);
+    expect(urls.has('blob:0')).toBe(true);
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:1');
+
+    const page = new AbortController(), neighbor = new AbortController();
+    await document.loadDocumentImage(oversized, body, page.signal);
+    await document.loadDocumentImage(oversized, body, neighbor.signal);
+    page.abort();
+    expect(urls.has('blob:oversized')).toBe(true);
+    neighbor.abort();
+    expect(urls.has('blob:oversized')).toBe(false);
+    expect(urls.size).toBe(25);
+    expect(URL.revokeObjectURL).toHaveBeenLastCalledWith('blob:oversized');
+    lifetime.abort();
   });
 
   it('discards queued image reads on replacement and revokes late image URLs', async () => {

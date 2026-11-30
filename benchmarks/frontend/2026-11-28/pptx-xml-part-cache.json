@@ -1,0 +1,324 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": {
+    "parser": "Compare the standalone public loadPptx entry in three fresh processes per build. Alternate baseline and current builds using a file-backed Blob. Record process peak RSS immediately after load and before hashing the full model. Retained heap and ArrayBuffer bytes are sampled after GC while holding the model.",
+    "browser": "Open the same deck at 1250 × 650 in the previous split build, final split and all-in-one builds via HTTP ranges, and final CLI offline HTML via Blob slices. Compare first and last slide markup within each browser, check the final chart title and six bars, and open the final speaker notes."
+  },
+  "workload": {
+    "generator": "Python-pptx 1.0.2",
+    "bytes": 1580778,
+    "sha256": "8219d6e3721cc9c9fe9c44948f6bb1153d8cb03ae1e338dbbbb5b8a13464215e",
+    "expandedXmlAndRelationshipBytes": 20641962,
+    "slides": 240,
+    "textBoxesPerSlide": 65,
+    "bodyParagraphsPerBox": 6,
+    "bodyRunsPerParagraph": 2,
+    "charts": 20,
+    "notes": 240
+  },
+  "standaloneEntrySha256": {
+    "before": "942f7edd278b91e99c9d8d4a44ecb47fe6f55d2f0cd2b4bc5d3d52fa523fb222",
+    "after": "602793f42b07688fddb056a1b7c730164e602f89aec415293ccd8923c4541b83"
+  },
+  "splitEntrySha256": {
+    "before": "fb140e1a70c36ea0f0704f1bb176f38d57a807adb0d3ff4b93d7d5df926e7952",
+    "after": "6c66a3709651b3f7bfbb52101e2feed92366549fa1ec25c2a01be240583f4fa9"
+  },
+  "parserMedians": {
+    "before": {
+      "elapsedMs": 937.8178330000001,
+      "maxRss": 508772352,
+      "heapUsedAfterGc": 106327552,
+      "arrayBuffersAfterGc": 219119
+    },
+    "after": {
+      "elapsedMs": 908.7441670000001,
+      "maxRss": 384843776,
+      "heapUsedAfterGc": 106279728,
+      "arrayBuffersAfterGc": 219119
+    }
+  },
+  "parserRuns": [
+    {
+      "mode": "before",
+      "slices": {
+        "count": 1500,
+        "bytes": 1433190
+      },
+      "model": {
+        "slides": 240,
+        "items": 15620,
+        "charts": 20,
+        "notes": 240,
+        "sha256": "c8121d7640bf2cc949118535a2cd437ac8f343277227b9782b5cafb88eb7d546"
+      },
+      "load": {
+        "elapsedMs": 949.505792,
+        "maxRss": 510754816,
+        "heapUsedAfterGc": 106317928,
+        "arrayBuffersAfterGc": 219119
+      }
+    },
+    {
+      "mode": "after",
+      "slices": {
+        "count": 1500,
+        "bytes": 1433190
+      },
+      "model": {
+        "slides": 240,
+        "items": 15620,
+        "charts": 20,
+        "notes": 240,
+        "sha256": "c8121d7640bf2cc949118535a2cd437ac8f343277227b9782b5cafb88eb7d546"
+      },
+      "load": {
+        "elapsedMs": 908.7441670000001,
+        "maxRss": 386383872,
+        "heapUsedAfterGc": 106281160,
+        "arrayBuffersAfterGc": 219119
+      }
+    },
+    {
+      "mode": "before",
+      "slices": {
+        "count": 1500,
+        "bytes": 1433190
+      },
+      "model": {
+        "slides": 240,
+        "items": 15620,
+        "charts": 20,
+        "notes": 240,
+        "sha256": "c8121d7640bf2cc949118535a2cd437ac8f343277227b9782b5cafb88eb7d546"
+      },
+      "load": {
+        "elapsedMs": 937.8178330000001,
+        "maxRss": 508772352,
+        "heapUsedAfterGc": 106561880,
+        "arrayBuffersAfterGc": 219119
+      }
+    },
+    {
+      "mode": "after",
+      "slices": {
+        "count": 1500,
+        "bytes": 1433190
+      },
+      "model": {
+        "slides": 240,
+        "items": 15620,
+        "charts": 20,
+        "notes": 240,
+        "sha256": "c8121d7640bf2cc949118535a2cd437ac8f343277227b9782b5cafb88eb7d546"
+      },
+      "load": {
+        "elapsedMs": 909.872875,
+        "maxRss": 384434176,
+        "heapUsedAfterGc": 106278720,
+        "arrayBuffersAfterGc": 219119
+      }
+    },
+    {
+      "mode": "before",
+      "slices": {
+        "count": 1500,
+        "bytes": 1433190
+      },
+      "model": {
+        "slides": 240,
+        "items": 15620,
+        "charts": 20,
+        "notes": 240,
+        "sha256": "c8121d7640bf2cc949118535a2cd437ac8f343277227b9782b5cafb88eb7d546"
+      },
+      "load": {
+        "elapsedMs": 930.6875,
+        "maxRss": 508248064,
+        "heapUsedAfterGc": 106327552,
+        "arrayBuffersAfterGc": 219119
+      }
+    },
+    {
+      "mode": "after",
+      "slices": {
+        "count": 1500,
+        "bytes": 1433190
+      },
+      "model": {
+        "slides": 240,
+        "items": 15620,
+        "charts": 20,
+        "notes": 240,
+        "sha256": "c8121d7640bf2cc949118535a2cd437ac8f343277227b9782b5cafb88eb7d546"
+      },
+      "load": {
+        "elapsedMs": 899.778625,
+        "maxRss": 384843776,
+        "heapUsedAfterGc": 106279728,
+        "arrayBuffersAfterGc": 219119
+      }
+    }
+  ],
+  "browserRuns": [
+    {
+      "engine": "chromium",
+      "mode": "before",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "4aa592659dd5e5f543ddf8bffb0d17ca477f6aaa11b46c526d9f26da3b5447a0",
+        "lastSlide": "531e49f3f78e9337a62f45edf20453f882ce05f6e5a20dd637d218614675a5b1",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "4aa592659dd5e5f543ddf8bffb0d17ca477f6aaa11b46c526d9f26da3b5447a0",
+        "lastSlide": "531e49f3f78e9337a62f45edf20453f882ce05f6e5a20dd637d218614675a5b1",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "chromium",
+      "mode": "all-in-one",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "4aa592659dd5e5f543ddf8bffb0d17ca477f6aaa11b46c526d9f26da3b5447a0",
+        "lastSlide": "531e49f3f78e9337a62f45edf20453f882ce05f6e5a20dd637d218614675a5b1",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline HTML",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "4aa592659dd5e5f543ddf8bffb0d17ca477f6aaa11b46c526d9f26da3b5447a0",
+        "lastSlide": "531e49f3f78e9337a62f45edf20453f882ce05f6e5a20dd637d218614675a5b1",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "firefox",
+      "mode": "before",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "20ae4b103a53574a8a13d74ff74496b06d5b8015722bc85437ad6ee711063aa9",
+        "lastSlide": "fe4be34a64b3442d319f27dedf3e49534941f3118c0613ca5f6dc46b5f97cc8e",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "20ae4b103a53574a8a13d74ff74496b06d5b8015722bc85437ad6ee711063aa9",
+        "lastSlide": "fe4be34a64b3442d319f27dedf3e49534941f3118c0613ca5f6dc46b5f97cc8e",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "firefox",
+      "mode": "all-in-one",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "20ae4b103a53574a8a13d74ff74496b06d5b8015722bc85437ad6ee711063aa9",
+        "lastSlide": "fe4be34a64b3442d319f27dedf3e49534941f3118c0613ca5f6dc46b5f97cc8e",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline HTML",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "20ae4b103a53574a8a13d74ff74496b06d5b8015722bc85437ad6ee711063aa9",
+        "lastSlide": "fe4be34a64b3442d319f27dedf3e49534941f3118c0613ca5f6dc46b5f97cc8e",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "webkit",
+      "mode": "before",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "eee79360b4554b82485827982954cf09c98f7994265cf66f8be9746b620010b7",
+        "lastSlide": "c157ca5f012dc2a96748361bc3dccf5e6aa0a5de4a0a62df232da84524e184af",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "eee79360b4554b82485827982954cf09c98f7994265cf66f8be9746b620010b7",
+        "lastSlide": "c157ca5f012dc2a96748361bc3dccf5e6aa0a5de4a0a62df232da84524e184af",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "webkit",
+      "mode": "all-in-one",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "eee79360b4554b82485827982954cf09c98f7994265cf66f8be9746b620010b7",
+        "lastSlide": "c157ca5f012dc2a96748361bc3dccf5e6aa0a5de4a0a62df232da84524e184af",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline HTML",
+      "read": {
+        "count": 1501,
+        "bytes": 1433191
+      },
+      "rendered": {
+        "firstSlide": "eee79360b4554b82485827982954cf09c98f7994265cf66f8be9746b620010b7",
+        "lastSlide": "c157ca5f012dc2a96748361bc3dccf5e6aa0a5de4a0a62df232da84524e184af",
+        "lastNotes": "Speaker notes for operations report 240."
+      }
+    }
+  ]
+}

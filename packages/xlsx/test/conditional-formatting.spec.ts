@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { XMLParser } from 'fast-xml-parser';
+import JSZip from 'jszip';
 import { openZipArchive } from '@filens/core';
 import { WorksheetCellIndex } from '../src/cell-index';
 import { conditionalFormattingWindow } from '../src/conditional-formatting';
@@ -13,17 +14,62 @@ import { createRepeatedConditionalWorkbook } from './fixtures/repeated-condition
 const getCell = (sheet: ParsedSheet, row: number, column: number) => sheet.rows.find(entry => entry.index === row)?.cells.find(cell => cell.column === column);
 
 describe('XLSX conditional formatting', () => {
+  it('selects column rules across rows and preserves overlapping priorities at distant cells', async () => {
+    const workbook = await loadXlsxWorkbook(await createConditionalFormattingWorkbook(false, { columnRules: true }));
+    const sheet = workbook.sheets[3];
+    expect(sheet.conditionalRules).toHaveLength(282);
+    const first = conditionalFormattingWindow(sheet, 1, 100, 1, 20)!;
+    const last = conditionalFormattingWindow(sheet, 1048477, 1048576, 16365, 16384)!;
+    for (const [row, column] of [[1, 1], [2, 1], [2, 2], [1, 3], [3, 1], [3, 5], [1, 5],
+      [1048575, 16383], [1048576, 16383], [1048576, 16384], [1048575, 16384], [2, 2]]) {
+      const cell = getCell(sheet, row, column);
+      const point = conditionalFormattingWindow(sheet, row, row, column, column)!(row, column, cell);
+      expect(first(row, column, cell)).toEqual(point);
+      expect(last(row, column, cell)).toEqual(point);
+    }
+    expect(first(1, 1, getCell(sheet, 1, 1))).toMatchObject({ bold: true });
+    expect(first(1, 1, getCell(sheet, 1, 1))?.fill).toBeUndefined();
+    expect(first(2, 2, getCell(sheet, 2, 2))).toMatchObject({ bold: true, fill: { color: '#FDE68A' } });
+    expect(last(1048576, 16383, getCell(sheet, 1048576, 16383))).toMatchObject({ fill: { color: '#FFCDD2' } });
+  });
+
+  it('matches point queries for row-local rules with overlapping priorities and offscreen coordinates', async () => {
+    const workbook = await loadXlsxWorkbook(await createConditionalFormattingWorkbook(false, { localRules: true }));
+    const sheet = workbook.sheets[3];
+    expect(workbook.warnings).toHaveLength(2);
+    expect(sheet.conditionalRules).toHaveLength(602);
+    const first = conditionalFormattingWindow(sheet, 1, 100, 1, 20)!;
+    const last = conditionalFormattingWindow(sheet, 1048477, 1048576, 16365, 16384)!;
+    for (const [row, column] of [[1, 1], [1, 2], [2, 1], [2, 2], [3, 1], [2, 3],
+      [100, 2], [1048477, 16383], [1048478, 16384], [1048575, 16384], [1048576, 16384], [2, 1]]) {
+      const cell = getCell(sheet, row, column);
+      const point = conditionalFormattingWindow(sheet, row, row, column, column)!(row, column, cell);
+      expect(first(row, column, cell)).toEqual(point);
+      expect(last(row, column, cell)).toEqual(point);
+    }
+    expect(first(1, 1, getCell(sheet, 1, 1))).toMatchObject({ bold: true });
+    expect(first(1, 1, getCell(sheet, 1, 1))?.fill).toBeUndefined();
+    expect(first(2, 1, getCell(sheet, 2, 1))).toMatchObject({ bold: true, fill: { color: '#DCFCE7' } });
+    expect(last(1048576, 16384, getCell(sheet, 1048576, 16384))).toMatchObject({ bold: true, fill: { color: '#FDE68A' } });
+  });
+
   it.each([[false, false], [true, false], [false, true], [true, true]])(
-    'batches trailing conditional metadata (prefixed=%s, separate groups=%s)', async (prefixed, separateGroups) => {
+    'reads base and Office 2010 conditional batches as they arrive (prefixed=%s, separate groups=%s)', async (prefixed, separateGroups) => {
     const source = await createRepeatedConditionalWorkbook(16_000, { prefixed, linkedBar: true, separateGroups });
     const zipEntries = await openZipArchive(source);
     const part = zipEntries.get('xl/worksheets/s1.xml')!;
-    const data = Buffer.from(await part.bytes());
-    const bytes = prefixed ? Buffer.from(data.toString().replace(/></g, '>\r\n<')) : data;
     const close = prefixed ? '</main:sheetData>' : '</sheetData>';
+    const data = Buffer.from(await part.bytes()).toString();
+    const bytes = Buffer.from(prefixed ? data.replace(close, close
+      + '<main:mergeCells><main:mergeCell ref="G3:H3"/></main:mergeCells>').replace(/></g, '>\r\n<') : data);
     const rowsEnd = bytes.indexOf(close) + close.length;
-    expect(bytes.length - rowsEnd).toBeGreaterThan(512 * 1024);
+    const extension = bytes.indexOf('{78C0D931-6437-407D-A8EE-F0AAD7539E65}', rowsEnd);
+    const held = separateGroups ? bytes.length - 32_768 : bytes.indexOf('<m:sqref>', extension);
+    expect(extension - rowsEnd).toBeGreaterThan(512 * 1024);
+    expect(held - extension).toBeGreaterThan(512 * 1024);
     const onRows = vi.fn();
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const baseTag = prefixed ? 'main:cfRule' : 'cfRule';
     part.chunks = async function* () {
       const first = rowsEnd + 20;
       yield bytes.subarray(0, first);
@@ -31,14 +77,21 @@ describe('XLSX conditional formatting', () => {
       const pending = onRows.mock.calls[0][0] as ParsedSheet;
       expect(pending.rows.at(-1)?.cells[0].value).toBe('9');
       expect(pending.conditionalRules).toBeUndefined();
-      for (let offset = first; offset < bytes.length; offset += 32_768) yield bytes.subarray(offset, offset + 32_768);
+      for (let offset = first; offset < extension; offset += 32_768) {
+        yield bytes.subarray(offset, Math.min(offset + 32_768, extension));
+      }
+      expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.length < 530_000 && xml.includes(`<${baseTag} `))).toBe(true);
+      for (let offset = extension; offset < held; offset += 32_768) {
+        yield bytes.subarray(offset, Math.min(offset + 32_768, held));
+      }
+      expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.length < 530_000 && xml.includes('<e:cfRule '))).toBe(true);
+      for (let offset = held; offset < bytes.length; offset += 32_768) yield bytes.subarray(offset, offset + 32_768);
     };
     const read = vi.spyOn(part, 'bytes').mockRejectedValue(new Error('Unexpected second ZIP entry read'));
-    const parse = vi.spyOn(XMLParser.prototype, 'parse');
     let streamed;
     try {
       streamed = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries, signal: new AbortController().signal }, { onRows });
-      for (const tag of [prefixed ? 'main:cfRule' : 'cfRule', 'e:cfRule']) {
+      for (const tag of [baseTag, 'e:cfRule']) {
         const batches = parse.mock.calls.map(([xml]) => String(xml)).filter(xml => xml.includes(`<${tag} `)
           && xml.length > 10_000 && xml.length < 530_000);
         expect(batches.length, tag).toBeGreaterThan(1);
@@ -64,6 +117,50 @@ describe('XLSX conditional formatting', () => {
     });
     expect(conditionalFormattingWindow(sheet, 1, 4, 1, 4)!(1_048_576, 16_384, sheet.rows.at(-1)?.cells[0]))
       .toMatchObject({ fill: { color: '#FFCDD2' }, numberFormat: '0.0', strike: true });
+  });
+
+  it('counts discarded duplicate extension rules when their trailing range is invalid', async () => {
+    const zip = await JSZip.loadAsync(await createRepeatedConditionalWorkbook(16_000, { linkedBar: true }));
+    const path = 'xl/worksheets/s1.xml';
+    const xml = (await zip.file(path)!.async('string'))
+      .replace('<m:sqref>A1:XFD1048576</m:sqref>', '<m:sqref>XFE1</m:sqref>')
+      .replace('<extLst><ext uri="{78C0D931', '<pageMargins left="0.7" right="0.7"/><extLst><ext uri="{78C0D931')
+      .replace('</ext></extLst></worksheet>',
+        '</ext><ext uri="{78C0D931-6437-407D-A8EE-F0AAD7539E65}"><e:conditionalFormattings>'
+        + '<e:conditionalFormatting><e:cfRule type="expression" priority="18"><m:f>TRUE</m:f></e:cfRule><m:sqref>F1</m:sqref>'
+        + '</e:conditionalFormatting></e:conditionalFormattings></ext></extLst></worksheet>');
+    zip.file(path, xml, { compression: 'DEFLATE' });
+    const source = await zip.generateAsync({ type: 'uint8array' });
+    const entries = await openZipArchive(source), part = entries.get(path)!;
+    const read = vi.spyOn(part, 'bytes');
+    const preview = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries: entries }, {});
+    expect(read).not.toHaveBeenCalled();
+    const reference = new Map(entries).set(path, { ...part, bytes: async () => Buffer.from(xml), chunks: undefined });
+    expect(preview).toEqual(await readXlsxWorkbook(source, { descriptor: { source }, zipEntries: reference }, {}));
+    expect(preview.warnings).toEqual([
+      'Ignored 8002 invalid conditional formatting rules in sheet Repeated Rules.',
+      'Skipped 1 unsupported conditional formatting rules in sheet Repeated Rules.'
+    ]);
+    const rules = preview.sheets[0].conditionalRules!;
+    expect(rules.find(rule => rule.priority === 12)?.activeFormula).toBe('A1>0');
+    expect(rules.find(rule => rule.priority === 18)?.condition).toEqual({ type: 'expression', formula: 'TRUE' });
+  });
+
+  it('keeps a delayed data bar ahead of a later base rule at the same priority', async () => {
+    const zip = await JSZip.loadAsync(await createRepeatedConditionalWorkbook(16_000, { linkedBar: true }));
+    const path = 'xl/worksheets/s1.xml';
+    const plainBar = '<cfRule type="dataBar" priority="12"><dataBar><cfvo type="min"/><cfvo type="max"/>'
+      + '<color rgb="FF0000FF"/></dataBar></cfRule>';
+    const xml = (await zip.file(path)!.async('string')).replace('<cfRule type="expression" priority="0"/>',
+      plainBar + '<cfRule type="expression" priority="0"/>');
+    zip.file(path, xml, { compression: 'DEFLATE' });
+    const source = await zip.generateAsync({ type: 'uint8array' });
+    const context = { descriptor: { source } };
+    const { sheets: [preview] } = await readXlsxWorkbook(source, context, {});
+    const { sheets: [original] } = await loadXlsxWorkbook(source, context);
+    const bars = (sheet: ParsedSheet) => sheet.conditionalRules?.filter(rule => rule.condition.type === 'dataBar');
+    expect(bars(preview)).toEqual(bars(original));
+    expect(bars(preview)?.map(rule => rule.activeFormula)).toEqual(['A1>0', undefined]);
   });
 
   it.each([false, true])('stops parsing on replacement between conditional batches (separate groups=%s)', async separateGroups => {

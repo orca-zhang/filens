@@ -1,11 +1,15 @@
+import { countTextLines, type TextChunks } from './text-source';
+
 const BLOCK_LINES = 128;
+const TEXT_PADDING = 18;
+const TEXT_SCROLL_HEIGHT = 8_000_000;
 
 interface TextBlock { firstLine: number; lastLine: number; start: number; end: number; height: number }
 export interface TextWindowView { body: HTMLDivElement; pre: HTMLPreElement; start: number }
 
 /** Bound layout to visible text blocks; measured wrapped heights replace initial estimates. */
 export class TextWindow {
-  private readonly starts: number[] = [0];
+  private starts: Uint32Array;
   private readonly blocks: TextBlock[] = [];
   private prefix: number[] = [0];
   private readonly shell = document.createElement('div');
@@ -17,27 +21,26 @@ export class TextWindow {
   private readonly observer?: ResizeObserver;
   private frame: number | null = null;
   private width = 0;
+  private viewportHeight = 0;
   private lineHeight = 20.15;
   private charWidth = 7.8;
-  private gutterWidth = 60;
+  private gutterWidth = 0;
+  private widest = 1;
   private allSelected = false;
   private destroyed = false;
   private anchor = 0;
+  private firstBlock = 0;
+  private compressed = false;
 
-  constructor(private readonly root: HTMLElement, private readonly text: string, private readonly options: {
-    family: 'text' | 'code'; wrap: boolean; language?: string;
+  constructor(private readonly root: HTMLElement, private text: string | TextChunks, private readonly options: {
+    family: 'text' | 'code'; wrap: boolean; language?: string; lineCount: number;
     render(pre: HTMLPreElement, gutter: HTMLElement, text: string, firstLine: number, lineCount: number, offset: number): void;
     changed(): void;
   }) {
-    for (let index = 0; index < text.length; index++) {
-      const code = text.charCodeAt(index);
-      if (code === 13) { if (text.charCodeAt(index + 1) === 10) index++; this.starts.push(index + 1); }
-      else if (code === 10) this.starts.push(index + 1);
-    }
-    for (let first = 0; first < this.starts.length; first += BLOCK_LINES) {
-      const last = Math.min(this.starts.length, first + BLOCK_LINES);
-      this.blocks.push({ firstLine: first, lastLine: last, start: this.starts[first], end: this.starts[last] ?? text.length, height: 0 });
-    }
+    this.starts = new Uint32Array(options.lineCount);
+    let line = 1;
+    countTextLines(text, offset => { this.starts[line++] = offset; });
+    this.appendBlocks(0);
     this.shell.className = 'pptxv-native-text-shell'; this.shell.dataset.virtual = 'true';
     this.shell.dataset.family = options.family; this.shell.dataset.wrap = String(options.wrap);
     this.content.className = 'pptxv-text-window';
@@ -47,8 +50,8 @@ export class TextWindow {
     probe.style.cssText = 'position:absolute;visibility:hidden;min-width:0;width:max-content;padding:0;white-space:pre';
     root.append(probe); const rect = probe.getBoundingClientRect(); probe.remove();
     this.charWidth = rect.width / 10 || this.charWidth; this.lineHeight = rect.height || this.lineHeight;
-    this.gutterWidth = Math.max(52, String(this.starts.length).length * this.charWidth + 15);
-    this.shell.style.setProperty('--pptxv-text-gutter-width', `${this.gutterWidth}px`);
+    this.updateGutter();
+    this.viewportHeight = root.clientHeight;
     this.estimateHeights();
     const signal = this.controller.signal;
     root.addEventListener('scroll', this.schedule, { passive: true, signal });
@@ -65,7 +68,7 @@ export class TextWindow {
       const start = range && this.selectionOffset(range.startContainer, range.startOffset);
       const end = range && this.selectionOffset(range.endContainer, range.endOffset);
       if (this.allSelected || (start !== undefined && end !== undefined && end > start)) {
-        event.preventDefault(); event.clipboardData.setData('text/plain', this.allSelected ? this.text : this.text.slice(start, end));
+        event.preventDefault(); event.clipboardData.setData('text/plain', this.allSelected ? this.text.slice(0) : this.text.slice(start, end));
       }
     }, { signal });
     root.ownerDocument.addEventListener('selectionchange', () => {
@@ -80,6 +83,53 @@ export class TextWindow {
     }
   }
 
+  append(text: string | TextChunks): number {
+    let start = this.text.length;
+    this.text = text;
+    if (start === text.length) return this.starts.length;
+    const logicalTop = this.root.scrollTop * this.scrollRatio();
+    const anchor = logicalTop > 0 ? this.anchorOffset() : undefined;
+    // A CR at the end of the previous view may be the first half of a newline.
+    if (text.charCodeAt(start - 1) === 13 && text.charCodeAt(start) === 10) this.starts[this.starts.length - 1] = ++start;
+    const added = countTextLines(text, undefined, start) - 1;
+    if (added > 0) {
+      const starts = new Uint32Array(this.starts.length + added);
+      starts.set(this.starts);
+      let line = this.starts.length;
+      countTextLines(text, offset => { starts[line++] = offset; }, start);
+      this.starts = starts;
+    }
+    const { firstLine } = this.blocks.pop()!, tail = this.blocks.length;
+    this.appendBlocks(firstLine);
+    const view = this.mounted.get(tail);
+    if (view) {
+      this.observer?.unobserve(view.body);
+      view.body.remove();
+      this.mounted.delete(tail);
+    }
+    const gutterChanged = this.updateGutter(), resized = (this.root.clientWidth || 800) !== this.width;
+    this.estimateHeights(gutterChanged || resized ? 0 : tail);
+    this.root.scrollTop = logicalTop / this.scrollRatio();
+    if ((gutterChanged || resized) && anchor !== undefined) this.reveal(anchor, true);
+    else this.update();
+    return this.starts.length;
+  }
+
+  private appendBlocks(from: number): void {
+    for (let first = from; first < this.starts.length; first += BLOCK_LINES) {
+      const last = Math.min(this.starts.length, first + BLOCK_LINES);
+      this.blocks.push({ firstLine: first, lastLine: last, start: this.starts[first], end: this.starts[last] ?? this.text.length, height: 0 });
+    }
+  }
+
+  private updateGutter(): boolean {
+    const width = Math.max(52, String(this.starts.length).length * this.charWidth + 15);
+    if (width === this.gutterWidth) return false;
+    this.gutterWidth = width;
+    this.shell.style.setProperty('--pptxv-text-gutter-width', `${width}px`);
+    return true;
+  }
+
   views(): TextWindowView[] { return [...this.mounted].sort(([a], [b]) => a - b).map(([, view]) => view); }
 
   rememberPosition(): void { if (!this.destroyed) this.anchor = this.anchorOffset(); }
@@ -92,7 +142,7 @@ export class TextWindow {
         if (rect.height && rect.bottom > top) return Number(line.dataset.textStart);
       }
     }
-    const y = Math.max(0, this.root.scrollTop - 18), index = this.blockAt(y), block = this.blocks[index];
+    const y = this.logicalTop(), index = this.blockAt(y), block = this.blocks[index];
     const line = block.firstLine + Math.floor((y - this.prefix[index]) / this.lineHeight);
     return this.starts[Math.min(block.lastLine - 1, line)];
   }
@@ -100,13 +150,21 @@ export class TextWindow {
   reveal(offset: number, align = false): void {
     const line = Math.max(0, upperBound(this.starts, offset) - 1), index = Math.floor(line / BLOCK_LINES);
     if (!this.mounted.has(index) || align) {
-      this.root.scrollTop = 18 + this.prefix[index]; this.update();
+      this.root.scrollTop = (TEXT_PADDING + this.prefix[index]) / this.scrollRatio(); this.update();
     }
-    if (align) {
-      const element = this.mounted.get(index)?.body.querySelector<HTMLElement>(`.pptxv-text-line[data-text-start="${this.starts[line]}"]`);
-      if (element) this.root.scrollTop += element.getBoundingClientRect().top - this.root.getBoundingClientRect().top + 1;
-    }
+    if (align) this.alignLine(this.starts[line]);
     this.rememberPosition();
+  }
+
+  scrollBy(distance: number, alignToLine = false): void {
+    const top = this.root.scrollTop + distance / this.scrollRatio();
+    this.root.scrollTop = alignToLine && this.compressed ? Math.ceil(top) : top;
+    if (this.compressed) this.positionContent();
+  }
+
+  private alignLine(offset: number): void {
+    const line = this.content.querySelector<HTMLElement>(`.pptxv-text-line[data-text-start="${offset}"]`);
+    if (line) this.scrollBy(line.getBoundingClientRect().top - this.root.getBoundingClientRect().top + 1, true);
   }
 
   refresh(): void { this.update(true); }
@@ -114,7 +172,7 @@ export class TextWindow {
   destroy(): void {
     this.destroyed = true; this.controller.abort(); this.observer?.disconnect();
     if (this.frame !== null) cancelAnimationFrame(this.frame);
-    this.frame = null; this.mounted.clear(); this.blocks.length = 0; this.starts.length = 0; this.prefix = [];
+    this.frame = null; this.mounted.clear(); this.blocks.length = 0; this.prefix = [];
   }
 
   private readonly schedule = () => {
@@ -137,45 +195,89 @@ export class TextWindow {
     return Number(line.dataset.textStart) + range.toString().length;
   }
 
-  private estimateHeights(): void {
+  private estimateHeights(from = 0): void {
     this.width = this.root.clientWidth || 800;
     const columns = Math.max(1, Math.floor((this.width - 36 - this.gutterWidth - 14) / this.charWidth));
-    let widest = 1;
-    for (const block of this.blocks) {
+    let widest = from ? this.widest : 1;
+    for (let index = from; index < this.blocks.length; index++) {
+      const block = this.blocks[index];
       let rows = 0;
       for (let line = block.firstLine; line < block.lastLine; line++) {
+        const start = this.starts[line];
         let end = this.starts[line + 1] ?? this.text.length;
-        while (end > this.starts[line] && /[\r\n]/.test(this.text[end - 1])) end--;
-        const length = end - this.starts[line]; widest = Math.max(widest, length);
+        if (end > start) {
+          const last = this.text.charCodeAt(end - 1);
+          if (last === 10 || last === 13) end--;
+          if (last === 10 && end > start && this.text.charCodeAt(end - 1) === 13) end--;
+        }
+        const length = end - start; widest = Math.max(widest, length);
         rows += this.options.wrap ? Math.max(1, Math.ceil(length / columns)) : 1;
       }
       block.height = rows * this.lineHeight;
     }
+    this.widest = widest;
     this.shell.style.minWidth = this.options.wrap ? '100%' : `${Math.max(this.width, widest * this.charWidth + this.gutterWidth + 50)}px`;
-    this.reindex();
+    this.reindex(from);
+    this.positionWindow(this.firstBlock, this.firstBlock + this.mounted.size - 1);
   }
 
-  private reindex(): void {
-    this.prefix = [0];
-    for (const block of this.blocks) this.prefix.push(this.prefix[this.prefix.length - 1] + block.height);
+  private reindex(from = 0): void {
+    this.prefix.length = from + 1;
+    for (let index = from; index < this.blocks.length; index++) {
+      this.prefix.push(this.prefix[index] + this.blocks[index].height);
+    }
+    const compressed = this.prefix[this.blocks.length] + 2 * TEXT_PADDING > TEXT_SCROLL_HEIGHT;
+    if (compressed !== this.compressed) {
+      this.compressed = compressed;
+      this.shell.toggleAttribute('data-compressed', compressed);
+      this.shell.style.height = compressed ? `${TEXT_SCROLL_HEIGHT}px` : '';
+      if (!compressed) this.content.style.top = '';
+    }
+  }
+
+  private scrollRatio(): number {
+    if (!this.compressed) return 1;
+    const height = this.viewportHeight;
+    return (this.prefix[this.blocks.length] + 2 * TEXT_PADDING - height) / Math.max(1, TEXT_SCROLL_HEIGHT - height);
+  }
+
+  private logicalTop(): number { return Math.max(0, this.root.scrollTop * this.scrollRatio() - TEXT_PADDING); }
+
+  private positionContent(): void {
+    const physical = this.root.scrollTop;
+    // Map the visible blocks onto the track without shrinking their line height.
+    this.content.style.top = `${TEXT_PADDING + this.prefix[this.firstBlock] + physical * (1 - this.scrollRatio())}px`;
+  }
+
+  private positionWindow(first: number, last: number): void {
+    this.firstBlock = first;
+    if (this.compressed) this.positionContent();
+    else {
+      this.before.style.height = `${this.prefix[first]}px`;
+      this.after.style.height = `${this.prefix[this.blocks.length] - this.prefix[last + 1]}px`;
+    }
   }
 
   private blockAt(pixel: number): number { return Math.min(this.blocks.length - 1, Math.max(0, upperBound(this.prefix, pixel) - 1)); }
 
   private update(force = false): void {
     if (this.destroyed) return;
-    const atBottom = this.root.scrollTop > 0 && this.root.clientHeight > 0 && this.root.scrollHeight > 0
-      && this.root.scrollTop + this.root.clientHeight >= this.root.scrollHeight - 2;
-    let y = Math.max(0, this.root.scrollTop - 18);
+    const height = this.root.clientHeight, resizedHeight = this.compressed && height !== this.viewportHeight;
+    const resizedWidth = (this.root.clientWidth || 800) !== this.width;
+    const atBottom = this.root.scrollTop > 0 && height > 0 && this.root.scrollHeight > 0
+      && this.root.scrollTop + height >= this.root.scrollHeight - 2;
+    this.viewportHeight = height;
+    let y = this.logicalTop();
     let resizedLine: number | undefined;
-    if ((this.root.clientWidth || 800) !== this.width) {
+    if (resizedWidth || resizedHeight) {
       const line = Math.max(0, upperBound(this.starts, this.anchor) - 1), index = Math.floor(line / BLOCK_LINES);
       resizedLine = this.starts[line];
-      this.estimateHeights(); this.root.scrollTop = 18 + this.prefix[index];
-      y = Math.max(0, this.root.scrollTop - 18); force = true;
+      if (resizedWidth) this.estimateHeights();
+      this.root.scrollTop = (TEXT_PADDING + this.prefix[index]) / this.scrollRatio();
+      y = this.logicalTop(); force = true;
     }
     const first = Math.max(0, this.blockAt(y) - 1);
-    const last = Math.min(this.blocks.length - 1, this.blockAt(y + (this.root.clientHeight || 600)) + 1);
+    const last = Math.min(this.blocks.length - 1, this.blockAt(y + (height || 600)) + 1);
     let changed = force;
     for (const [index, view] of this.mounted) {
       if (index < first || index > last) { this.observer?.unobserve(view.body); view.body.remove(); this.mounted.delete(index); changed = true; }
@@ -196,25 +298,23 @@ export class TextWindow {
       if (next !== view.body) this.content.insertBefore(view.body, next);
       next = view.body.nextSibling;
     }
-    this.before.style.height = `${this.prefix[first]}px`;
-    this.after.style.height = `${this.prefix[this.blocks.length] - this.prefix[last + 1]}px`;
+    this.positionWindow(first, last);
     if (changed) this.options.changed();
     const anchor = this.blockAt(y), oldTop = this.prefix[anchor];
+    const scrollTop = this.root.scrollTop * this.scrollRatio();
     let measured = false;
     for (const [index, { body }] of this.mounted) {
       const height = body.getBoundingClientRect().height;
       if (height && Math.abs(height - this.blocks[index].height) > .5) { this.blocks[index].height = height; measured = true; }
     }
     if (measured) {
-      this.reindex(); this.before.style.height = `${this.prefix[first]}px`;
-      this.after.style.height = `${this.prefix[this.blocks.length] - this.prefix[last + 1]}px`;
-      this.root.scrollTop += this.prefix[anchor] - oldTop;
-      if (atBottom) this.root.scrollTop = this.root.scrollHeight - this.root.clientHeight;
+      this.reindex(); this.positionWindow(first, last);
+      this.root.scrollTop = atBottom ? this.root.scrollHeight : (scrollTop + this.prefix[anchor] - oldTop) / this.scrollRatio();
+      if (this.compressed) this.positionContent();
       this.schedule();
     }
     if (resizedLine !== undefined) {
-      const line = this.content.querySelector<HTMLElement>(`.pptxv-text-line[data-text-start="${resizedLine}"]`);
-      if (line) this.root.scrollTop += line.getBoundingClientRect().top - this.root.getBoundingClientRect().top + 1;
+      this.alignLine(resizedLine);
       this.schedule();
     }
     if (changed) this.selectVisible();
@@ -222,7 +322,7 @@ export class TextWindow {
   }
 }
 
-function upperBound(values: readonly number[], value: number): number {
+function upperBound(values: ArrayLike<number>, value: number): number {
   let low = 0, high = values.length;
   while (low < high) { const mid = (low + high) >>> 1; if (values[mid] <= value) low = mid + 1; else high = mid; }
   return low;

@@ -64,6 +64,35 @@ describe('MediaRegistry binary URLs', () => {
     } finally { media.destroy(); }
   });
 
+  it('revokes finished picture tints and discards late tints for an evicted media part', async () => {
+    let finishDecode!: () => void;
+    const decode = vi.fn().mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(() => new Promise<void>(resolve => { finishDecode = resolve; }))
+      .mockResolvedValue(undefined);
+    const original = document.createElement.bind(document);
+    const create = vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
+      if (tag === 'img') return { decode, naturalWidth: 2, naturalHeight: 2 };
+      if (tag === 'canvas') return { getContext: () => ({ drawImage() {}, fillRect() {} }), toBlob: (callback: BlobCallback) => callback(new Blob()) };
+      return original(tag);
+    }) as typeof document.createElement);
+    let sequence = 0;
+    const objectUrl = vi.fn(() => `blob:media-${++sequence}`);
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL: objectUrl, revokeObjectURL: revoke });
+    const media = registry(new Uint8Array([1]), 'image/png');
+    const red = { color: '#ff0000', alpha: 0.5 };
+    try {
+      expect((await media.getTintedPicture('image', red))?.url).toBe('blob:media-2');
+      const held = media.getTintedPicture('image', { color: '#0000ff', alpha: 0.5 });
+      await vi.waitFor(() => expect(decode).toHaveBeenCalledTimes(2));
+      media.evict('image');
+      expect(revoke.mock.calls).toEqual([['blob:media-1'], ['blob:media-2']]);
+      finishDecode();
+      expect(await held).toBeUndefined();
+      expect((await media.getTintedPicture('image', red))?.url).toBe('blob:media-4');
+    } finally { media.destroy(); create.mockRestore(); }
+  });
+
   it.each([0, 1, 2, 3, 32767, 32768, 32769, 131077])('preserves all bytes in browser Base64 fallback (%i bytes)', length => {
     const bytes = Uint8Array.from({ length: length + 7 }, (_, index) => index % 256);
     const view = bytes.subarray(3, length + 3);

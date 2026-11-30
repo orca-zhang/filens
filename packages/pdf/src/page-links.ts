@@ -1,12 +1,12 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
-import { safePdfUrl, type PdfDestination } from './outline';
+import { pdfPageAction, safePdfUrl, type PdfAttachmentLink, type PdfNavigationTarget } from './outline';
 
-export interface PdfPageLink {
+export interface PdfPageLink extends PdfNavigationTarget {
   rect: number[];
   quadPoints?: Float32Array;
-  dest?: PdfDestination;
   url?: string;
   label?: string;
+  attachment?: PdfAttachmentLink;
 }
 
 type Rect = [number, number, number, number];
@@ -37,7 +37,8 @@ function positionLink(element: HTMLElement, rect: Rect, frame: Rect): void {
 }
 
 export function createPdfPageLinks(page: PDFPageProxy, links: PdfPageLink[],
-  follow: (destination: PdfDestination) => void, fallback: string): HTMLDivElement {
+  follow: (target: PdfNavigationTarget) => void, fallback: string,
+  openAttachment?: (attachment: PdfAttachmentLink, trigger: HTMLElement) => void): HTMLDivElement {
   const viewport = page.getViewport({ scale: 1 });
   const frame: Rect = [0, 0, viewport.width, viewport.height];
   const layer = document.createElement('div');
@@ -45,11 +46,12 @@ export function createPdfPageLinks(page: PDFPageProxy, links: PdfPageLink[],
   for (const link of links) {
     const url = safePdfUrl(link.url) ? link.url : undefined;
     const dest = typeof link.dest === 'string' || Array.isArray(link.dest) ? link.dest : undefined;
-    if (!url && !dest) continue;
+    const attachment = openAttachment ? link.attachment : undefined;
+    if (!url && !dest && !attachment && !pdfPageAction(link.action)) continue;
     const regions = linkRegions(link, viewport);
     if (!regions.length) continue;
     const control = url ? document.createElement('a') : document.createElement('button');
-    const label = link.label?.trim() || url || (typeof dest === 'string' ? dest : '');
+    const label = link.label?.trim() || attachment?.label || url || (typeof dest === 'string' ? dest : '');
     control.setAttribute('aria-label', label || fallback);
     if (control instanceof HTMLAnchorElement) {
       control.href = url!;
@@ -58,7 +60,10 @@ export function createPdfPageLinks(page: PDFPageProxy, links: PdfPageLink[],
     } else {
       control.type = 'button';
       if (!label) control.dataset.pdfLinkLabel = '';
-      control.addEventListener('click', () => follow(dest!));
+      control.addEventListener('click', () => {
+        if (attachment) openAttachment!(attachment, control);
+        else follow(link);
+      });
     }
     const box = regions.reduce<Rect>(([left, top, right, bottom], rect) => [
       Math.min(left, rect[0]), Math.min(top, rect[1]), Math.max(right, rect[2]), Math.max(bottom, rect[3])

@@ -226,11 +226,15 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
     formulaRangeArray(referenceSheet(sheet, ref.sheet), ref, current, compactOnly), ref => {
     const target = referenceSheet(sheet, ref.sheet);
     const spill = spillAt(target, ref.firstRow, ref.firstColumn);
-    if (!spill?.dynamic || spill.firstRow !== ref.firstRow || spill.firstColumn !== ref.firstColumn) return undefined;
-    return { ...ref, lastRow: spill.lastRow, lastColumn: spill.lastColumn };
+    if (spill) return spill.dynamic && spill.firstRow === ref.firstRow && spill.firstColumn === ref.firstColumn
+      ? { ...ref, lastRow: spill.lastRow, lastColumn: spill.lastColumn } : undefined;
+    const source = formulaIndex(target).get(ref.firstRow, ref.firstColumn);
+    if (!source || source.arrayFormula || (source.valueType === 'error' && source.value === '#SPILL!')) return undefined;
+    if (source.formula || (source.sharedFormulaId !== undefined && target.sharedFormulas?.[source.sharedFormulaId])) return ref;
   }, (first, last) => referenceSheetSpan(sheet, first, last), (ref, visit) =>
     visitDisplayedRangeValues(referenceSheet(sheet, ref.sheet), ref, current(), visit),
-  (ref, build) => reuseRankSample(sheet, cell, ref, current(), build));
+  (ref, build) => reuseRankSample(sheet, cell, ref, current(), build),
+  'needsCalculation' in cell && cell.needsCalculation === true && 'valueType' in cell && cell.valueType === 'error');
 }
 
 function reuseRankSample(sheet: ParsedSheet, cell: CellPosition, range: Reference, calculation: Calculation,
@@ -443,7 +447,8 @@ function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calcul
     if (fresh) {
       const rows = spill.lastRow - spill.firstRow + 1, columns = spill.lastColumn - spill.firstColumn + 1;
       try {
-        const value = formulaReader(sheet, spill.anchor.formula!, () => plan.current!, sheet, spill.anchor).readResult(true);
+        const value = formulaReader(sheet, spill.anchor.formula!, () => plan.current!, sheet, spill.anchor)
+          .readResult(spill.dynamic ? true : 'legacy');
         if (value !== null && typeof value === 'object') {
           if (value.rows === rows && value.columns === columns) plan.array = value;
           else if (!spill.dynamic) {
@@ -452,8 +457,8 @@ function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calcul
             plan.array = clipped.rows === rows && clipped.columns === columns
               ? clipped : stackArrays([clipped], true, columns, undefined, rows);
           }
-        } else if (rows === 1 && columns === 1) {
-          plan.array = { rows: 1, columns: 1, occupied: [], read: () => value ?? 0 };
+        } else if (!spill.dynamic || (rows === 1 && columns === 1)) {
+          plan.array = { rows, columns, occupied: [], read: () => value ?? 0 };
         }
       } catch (error) {
         if (error instanceof FormulaCalculationLimit || error instanceof CircularReference) throw error;

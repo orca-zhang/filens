@@ -193,33 +193,47 @@ test('reads a large PDF upload by slices and aborts a held distant page read on 
   expect(errors).toEqual([]);
 });
 
-test('cancels a local PDF attachment slice and lets the same attachment reopen', async ({ page }) => {
-  const { bytes, payloadOffset } = createPdfAttachmentRangeFixture();
-  const name = 'sliced-attachment.pdf';
-  const probe = await trackPdfReads(page, name);
-  const errors: Error[] = [];
-  page.on('pageerror', error => errors.push(error));
-  await page.goto('./?view=preview&lang=en');
-  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
-  await expect(canvas(page, 0)).toBeVisible();
-  await page.locator('.filens-attachments summary').click();
-  const large = page.getByRole('button', { name: 'large.bin', exact: true });
-  await expect(large).toBeVisible();
-  const held = async () => (await probe()).reads.filter(read => read.held);
-  await page.evaluate(offset => { (window as Window & { pdfReadProbe: ReadProbe }).pdfReadProbe.pauseAt = offset; }, payloadOffset);
-  await large.click();
-  await expect.poll(async () => (await held())[0]?.aborted).toBe(false);
-  await page.getByRole('button', { name: 'Back to document', exact: true }).click();
-  await expect.poll(async () => (await held())[0]?.aborted).toBe(true);
-  await expect(canvas(page, 0)).toBeVisible();
-  await page.evaluate(() => { (window as Window & { pdfReadProbe: ReadProbe }).pdfReadProbe.pauseAt = -1; });
-  const [attachment] = await Promise.all([page.waitForEvent('download'),
-    page.locator('.filens-attachments li').filter({ hasText: 'large.bin' }).getByRole('button', { name: 'Download attachment' }).click()]);
-  const downloaded = await readFile((await attachment.path())!);
-  expect(downloaded).toEqual(bytes.subarray(payloadOffset - downloaded.length / 2, payloadOffset + downloaded.length / 2));
-  expect((await probe()).whole).toBe(0);
-  expect(errors).toEqual([]);
-});
+for (const sizeMiB of [4, 20]) {
+  test(`bounds local PDF attachment slices and retries a cancelled ${sizeMiB} MiB attachment`, async ({ page }) => {
+    const maxSliceBytes = 1024 * 1024;
+    const payloadBytes = sizeMiB * maxSliceBytes;
+    const { bytes, payloadOffset } = createPdfAttachmentRangeFixture(false, true, payloadBytes);
+    const name = 'sliced-attachment.pdf';
+    const probe = await trackPdfReads(page, name);
+    const errors: Error[] = [];
+    page.on('pageerror', error => errors.push(error));
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+    await expect(canvas(page, 0)).toBeVisible();
+    await page.locator('.filens-attachments summary').click();
+    const large = page.getByRole('button', { name: 'large.bin', exact: true });
+    await expect(large).toBeVisible();
+    const held = async () => (await probe()).reads.filter(read => read.held);
+    await page.evaluate(offset => { (window as Window & { pdfReadProbe: ReadProbe }).pdfReadProbe.pauseAt = offset; }, payloadOffset);
+    await large.click();
+    await expect.poll(async () => (await held())[0]?.aborted).toBe(false);
+    const stoppedAt = (await held())[0].begin;
+    const interior = (await probe()).reads.filter(read => read.begin > 0 && read.end <= bytes.length - 64 * 1024);
+    expect(interior.some(read => !read.held && read.end === stoppedAt)).toBe(true);
+    expect(interior.every(read => read.begin <= stoppedAt)).toBe(true);
+    expect(interior.every(read => read.end - read.begin <= maxSliceBytes)).toBe(true);
+    await page.getByRole('button', { name: 'Back to document', exact: true }).click();
+    await expect.poll(async () => (await held())[0]?.aborted).toBe(true);
+    await expect(canvas(page, 0)).toBeVisible();
+    await page.evaluate(() => { (window as Window & { pdfReadProbe: ReadProbe }).pdfReadProbe.pauseAt = -1; });
+    const [attachment] = await Promise.all([page.waitForEvent('download'),
+      page.locator('.filens-attachments li').filter({ hasText: 'large.bin' }).getByRole('button', { name: 'Download attachment' }).click()]);
+    const downloaded = await readFile((await attachment.path())!);
+    const payloadStart = payloadOffset - payloadBytes / 2;
+    expect(downloaded.length).toBe(payloadBytes);
+    expect(downloaded.equals(bytes.subarray(payloadStart, payloadStart + payloadBytes))).toBe(true);
+    const result = await probe();
+    expect(result.whole).toBe(0);
+    expect(result.reads.every(read => read.end - read.begin <= maxSliceBytes)).toBe(true);
+    expect(result.reads.filter(read => read.begin === stoppedAt)).toHaveLength(2);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('uses local PDF ranges for a password-protected file after retrying the password', async ({ page }) => {
   const fixture = (await readFile('packages/converter-client/test/fixtures/password/encrypted.pdf')).toString('latin1');

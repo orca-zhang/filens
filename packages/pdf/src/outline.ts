@@ -1,17 +1,50 @@
+import type { SourceDescriptor } from '@filens/core';
+
 export type PdfDestination = string | readonly unknown[];
 
-export interface PdfOutlineItem {
+export interface PdfNavigationTarget {
+  dest?: PdfDestination | null;
+  destKey?: string;
+  action?: string | null;
+}
+
+const pageActions = new Map<string, (index: number, count: number) => number>([
+  ['FirstPage', () => 0],
+  ['PrevPage', index => index - 1],
+  ['NextPage', index => index + 1],
+  ['LastPage', (_index, count) => count - 1]
+]);
+
+export function pdfPageAction(action: string | null | undefined) {
+  return action ? pageActions.get(action) : undefined;
+}
+
+export interface PdfAttachmentLink {
+  key: string;
+  label: string;
+  destination?: SourceDescriptor['pdfDestination'];
+}
+
+export interface PdfOutlineItem extends PdfNavigationTarget {
   title: string;
-  dest: PdfDestination | null;
   url: string | null;
+  attachment?: PdfAttachmentLink;
   bold?: boolean;
   italic?: boolean;
+  ref?: string;
+  child?: string;
+  items?: PdfOutlineItem[];
+}
+
+export interface PdfOutlineBatch {
   items: PdfOutlineItem[];
+  next?: string;
 }
 
 interface OutlineSource {
-  read(signal: AbortSignal): Promise<PdfOutlineItem[] | null>;
-  navigate(destination: PdfDestination, signal: AbortSignal): Promise<boolean>;
+  read(signal: AbortSignal, start?: string): Promise<PdfOutlineBatch | null>;
+  navigate(target: PdfNavigationTarget, signal: AbortSignal): Promise<boolean>;
+  openAttachment?(attachment: PdfAttachmentLink, trigger: HTMLElement): void;
 }
 
 export class PdfOutlineControls {
@@ -20,6 +53,8 @@ export class PdfOutlineControls {
   private readonly panel = document.createElement('div');
   private readonly status = document.createElement('p');
   private readonly retry = document.createElement('button');
+  private readonly seen = new Set<string>();
+  private readonly listReads = new Map<HTMLUListElement, AbortController>();
   private source?: OutlineSource;
   private loading?: AbortController;
   private navigating?: AbortController;
@@ -56,6 +91,7 @@ export class PdfOutlineControls {
     this.cancelReads();
     this.source = source;
     this.loaded = false;
+    this.seen.clear();
     this.element.open = false;
     this.element.hidden = !source;
     this.panel.replaceChildren(this.status, this.retry);
@@ -83,8 +119,13 @@ export class PdfOutlineControls {
   private cancelReads(): void {
     this.loading?.abort();
     this.loading = undefined;
+    this.cancelListReads(this.panel);
     this.cancelNavigation();
     this.panel.removeAttribute('aria-busy');
+  }
+
+  private cancelListReads(container: HTMLElement): void {
+    for (const [list, controller] of this.listReads) if (container.contains(list)) controller.abort();
   }
 
   private setMessage(message: string, retry = false): void {
@@ -101,13 +142,13 @@ export class PdfOutlineControls {
     this.setMessage('Loading document...');
     this.panel.setAttribute('aria-busy', 'true');
     try {
-      const items = await source.read(controller.signal);
+      const batch = await source.read(controller.signal);
       if (controller.signal.aborted) return;
-      if (!items?.length) this.setMessage('No table of contents');
+      if (!batch?.items.length) this.setMessage('No table of contents');
       else {
         this.setMessage('');
         const list = document.createElement('ul');
-        this.appendItems(list, items);
+        this.appendBatch(list, batch);
         this.panel.append(list);
       }
       this.loaded = true;
@@ -121,26 +162,41 @@ export class PdfOutlineControls {
     }
   }
 
+  private appendBatch(list: HTMLUListElement, { items, next }: PdfOutlineBatch): void {
+    this.appendItems(list, items);
+    if (next && !this.seen.has(next)) this.appendRemoteItems(list, next);
+  }
+
   private appendItems(list: HTMLUListElement, items: PdfOutlineItem[], start = 0): void {
     const end = Math.min(items.length, start + 100);
     for (const item of items.slice(start, end)) {
+      if (item.ref) {
+        if (this.seen.has(item.ref)) continue;
+        this.seen.add(item.ref);
+      }
       const entry = document.createElement('li'), row = document.createElement('div');
-      const title = document.createElement(item.dest !== null ? 'button' : safePdfUrl(item.url) ? 'a' : 'span');
+      const attachment = this.source?.openAttachment ? item.attachment : undefined;
+      const navigate = item.dest != null || pdfPageAction(item.action);
+      const title = document.createElement(navigate || attachment ? 'button' : safePdfUrl(item.url) ? 'a' : 'span');
       title.textContent = item.title || this.translate('Untitled');
       if (!item.title) title.dataset.outlineLabel = 'Untitled';
       if (item.bold) title.style.fontWeight = 'bold';
       if (item.italic) title.style.fontStyle = 'italic';
       if (title instanceof HTMLButtonElement) {
         title.type = 'button';
-        const dest = item.dest!;
-        title.addEventListener('click', () => { void this.navigate(dest); });
+        title.addEventListener('click', () => {
+          if (attachment) this.source?.openAttachment?.(attachment, title);
+          else void this.navigate(item);
+        });
       } else if (title instanceof HTMLAnchorElement) {
         title.href = item.url!;
         title.rel = 'noopener noreferrer';
         title.target = '_blank';
       }
-      if (item.items.length) {
+      const child = item.child && !this.seen.has(item.child) ? item.child : undefined;
+      if (child || item.items?.length) {
         const toggle = document.createElement('button'), children = document.createElement('ul');
+        let readChildren: (() => Promise<void>) | undefined;
         toggle.type = 'button';
         toggle.className = 'pdfv-outline-expand';
         toggle.textContent = '›';
@@ -150,7 +206,14 @@ export class PdfOutlineControls {
           toggle.dataset.outlineLabel = open ? 'Collapse' : 'Expand';
           toggle.setAttribute('aria-label', `${this.translate(toggle.dataset.outlineLabel)} ${item.title}`.trim());
           children.hidden = !open;
-          if (open && !children.childElementCount) this.appendItems(children, item.items);
+          if (!open) this.cancelListReads(children);
+          else {
+            if (!children.childElementCount) {
+              if (child) readChildren ??= this.appendRemoteItems(children, child);
+              else this.appendItems(children, item.items!);
+            }
+            void readChildren?.();
+          }
         };
         expand(false);
         toggle.addEventListener('click', () => expand(children.hidden));
@@ -161,29 +224,64 @@ export class PdfOutlineControls {
       list.append(entry);
     }
     if (end < items.length) {
-      const row = document.createElement('li'), more = document.createElement('button');
-      more.type = 'button';
-      more.dataset.outlineLabel = 'Show more';
-      more.textContent = this.translate('Show more');
+      const { row, more } = this.appendMoreButton(list);
       more.addEventListener('click', () => {
         const previous = row.previousElementSibling;
         row.remove();
         this.appendItems(list, items, end);
         previous?.nextElementSibling?.querySelector<HTMLElement>('button, a')?.focus();
       }, { once: true });
-      row.append(more);
-      list.append(row);
     }
   }
 
-  private async navigate(destination: PdfDestination): Promise<void> {
+  private appendMoreButton(list: HTMLUListElement) {
+    const row = document.createElement('li'), more = document.createElement('button');
+    more.type = 'button';
+    more.dataset.outlineLabel = 'Show more';
+    more.textContent = this.translate('Show more');
+    row.append(more);
+    list.append(row);
+    return { row, more };
+  }
+
+  private appendRemoteItems(list: HTMLUListElement, start: string): () => Promise<void> {
+    const { row, more } = this.appendMoreButton(list);
+    const setLabel = (label: string) => { more.dataset.outlineLabel = label; more.textContent = this.translate(label); };
+    const load = async () => {
+      const source = this.source;
+      if (!source || !row.parentElement || this.listReads.has(list)) return;
+      if (this.seen.has(start)) { row.remove(); return; }
+      const controller = new AbortController();
+      this.listReads.set(list, controller);
+      list.setAttribute('aria-busy', 'true');
+      setLabel('Loading document...');
+      try {
+        const batch = await source.read(controller.signal, start);
+        if (controller.signal.aborted) { setLabel('Show more'); return; }
+        const previous = row.previousElementSibling;
+        const focused = more === more.ownerDocument.activeElement;
+        row.remove();
+        if (batch) this.appendBatch(list, batch);
+        if (focused) (previous ? previous.nextElementSibling : list.firstElementChild)?.querySelector<HTMLElement>('button, a')?.focus();
+      } catch {
+        setLabel(controller.signal.aborted ? 'Show more' : 'Retry');
+      } finally {
+        this.listReads.delete(list);
+        list.removeAttribute('aria-busy');
+      }
+    };
+    more.addEventListener('click', () => { void load(); });
+    return load;
+  }
+
+  private async navigate(target: PdfNavigationTarget): Promise<void> {
     const source = this.source;
     if (!source) return;
     this.cancelNavigation();
     const controller = this.navigating = new AbortController();
     this.setMessage('Loading document...');
     try {
-      const found = await source.navigate(destination, controller.signal);
+      const found = await source.navigate(target, controller.signal);
       if (controller.signal.aborted) return;
       if (found) {
         this.setMessage('');

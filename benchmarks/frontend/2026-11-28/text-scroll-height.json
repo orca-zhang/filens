@@ -1,0 +1,131 @@
+{
+  "date": "2026-11-28",
+  "platform": "macOS arm64",
+  "viewport": {
+    "width": 560,
+    "height": 500
+  },
+  "workload": {
+    "description": "Generated text log with mixed LF and CRLF, 30 long lines containing Chinese text, and two distinct checkpoint lines.",
+    "bytes": 9915686,
+    "sha256": "41363a4b69e83b53b1d28e3d1fb0f8bbbd0dbdf4ce396c3909040156c5993be2",
+    "logicalLines": 2200000
+  },
+  "method": "Set the text viewport to its native scrollbar end and let three animation frames settle. Record physical scroll height and top in CSS pixels, the last mounted line number, mounted row count and the last line's height. The updated builds also assert that the final line is visible and that the find controls can select the middle and final checkpoints. CLI offline HTML blocks HTTP(S) requests.",
+  "splitBuilds": {
+    "before": "5f8151d57c54194e1237ffc242c1deafae8ac2aa95576b7686a3d9a5c7a25a11",
+    "after": "6a6570bcdcc7816697d2ec3b85142258f5e9bc9cbdbd17e9730c60ba0e79d0a4"
+  },
+  "before": [
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "height": 33554432,
+      "top": 33554076,
+      "lastLine": 1666048,
+      "rows": 512,
+      "lineHeight": 20.140625
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "height": 10353,
+      "top": 4837.39990234375,
+      "lastLine": 512,
+      "rows": 512,
+      "lineHeight": 20.149993896484375
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "height": 33554432,
+      "top": 33554076,
+      "lastLine": 1666048,
+      "rows": 512,
+      "lineHeight": 20.140625
+    }
+  ],
+  "after": [
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "height": 8000000,
+      "top": 7999643,
+      "lastLine": 2200000,
+      "rows": 192,
+      "lineHeight": 20.140625
+    },
+    {
+      "engine": "chromium",
+      "mode": "all-in-one",
+      "height": 8000000,
+      "top": 7999643,
+      "lastLine": 2200000,
+      "rows": 192,
+      "lineHeight": 20.140625
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline",
+      "height": 8000000,
+      "top": 7999699,
+      "lastLine": 2200000,
+      "rows": 192,
+      "lineHeight": 20.140625
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "height": 8000000,
+      "top": 7999643,
+      "lastLine": 2200000,
+      "rows": 192,
+      "lineHeight": 20.150009155273438
+    },
+    {
+      "engine": "firefox",
+      "mode": "all-in-one",
+      "height": 8000000,
+      "top": 7999643,
+      "lastLine": 2200000,
+      "rows": 192,
+      "lineHeight": 20.150009155273438
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline",
+      "height": 8000000,
+      "top": 7999699,
+      "lastLine": 2200000,
+      "rows": 192,
+      "lineHeight": 20.150009155273438
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "height": 8000000,
+      "top": 7999643,
+      "lastLine": 2200000,
+      "rows": 192,
+      "lineHeight": 20.140625
+    },
+    {
+      "engine": "webkit",
+      "mode": "all-in-one",
+      "height": 8000000,
+      "top": 7999643,
+      "lastLine": 2200000,
+      "rows": 192,
+      "lineHeight": 20.140625
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline",
+      "height": 8000000,
+      "top": 7999699,
+      "lastLine": 2200000,
+      "rows": 192,
+      "lineHeight": 20.140625
+    }
+  ]
+}

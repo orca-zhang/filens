@@ -540,6 +540,9 @@
 .pptxv-text-match.is-active { background: rgb(255 136 0 / 65%); }
 
 .pptxv-native-text-shell[data-virtual="true"] { min-height: 0; overflow-anchor: none; }
+.pptxv-native-text-shell[data-compressed] { position: relative; overflow-y: clip; }
+.pptxv-native-text-shell[data-compressed] > .pptxv-text-window { position: absolute; inset-inline: 18px; }
+.pptxv-native-text-shell[data-compressed] > .pptxv-text-spacer { display: none; }
 .pptxv-native-text-shell[data-virtual="true"] .pptxv-native-text-body { grid-template-columns: var(--pptxv-text-gutter-width) minmax(0, 1fr); }
 .pptxv-native-text-shell[data-virtual="true"] .pptxv-native-text,
 .pptxv-native-text-shell[data-virtual="true"] .pptxv-native-text-gutter { display: contents; }

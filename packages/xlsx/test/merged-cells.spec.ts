@@ -1,3 +1,5 @@
+import { openZipArchive } from '@filens/core';
+import { XMLParser } from 'fast-xml-parser';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook, readXlsxWorkbook } from '../src/parser';
@@ -10,22 +12,56 @@ beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockRetur
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 describe('merged workbook cells', () => {
-  it.each([false, true])('batches large merge declarations with source namespaces (prefixed: %s)', async prefixed => {
-    const bytes = await createMergeBatchWorkbook(20_000, { prefixed });
+  it.each([false, true])('parses large merge batches while worksheet chunks are still arriving (prefixed: %s)', async prefixed => {
+    const bytes = await createMergeBatchWorkbook(24_000, { prefixed });
     const full = await loadXlsxWorkbook(bytes);
+    const entries = await openZipArchive(bytes), entry = entries.get('xl/worksheets/s1.xml')!;
+    const xml = await entry.bytes();
+    const read = vi.spyOn(entry, 'bytes');
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const head = 700_005;
+    expect(xml.length).toBeGreaterThan(head);
+    entry.chunks = async function* () {
+      yield xml.subarray(0, head);
+      expect(parse.mock.calls.some(([source]) => typeof source === 'string' && source.includes('B&#49;:C2'))).toBe(true);
+      yield xml.subarray(head);
+    };
     const partial: number[] = [];
-    const preview = await readXlsxWorkbook(bytes, { descriptor: { source: bytes, extension: 'xlsx' }, signal: new AbortController().signal },
+    const preview = await readXlsxWorkbook(bytes, { descriptor: { source: bytes, extension: 'xlsx' },
+      zipEntries: entries, signal: new AbortController().signal },
       { onRows: sheet => partial.push(sheet.merges?.length ?? 0) });
+    expect(read).not.toHaveBeenCalled();
     const [sheet] = preview.sheets;
     expect(partial).toEqual([0]);
     expect(sheet.merges).toEqual(full.sheets[0].merges);
-    expect(sheet.merges).toHaveLength(20_002);
+    expect(sheet.merges).toHaveLength(24_002);
     expect(preview.warnings).toEqual(['Ignored 1 invalid merged range(s) in sheet Merge batches.']);
     expect(preview.warnings).toEqual(full.warnings);
     expect([sheet.rowCount, sheet.columnCount]).toEqual([1_048_576, 16_384]);
     expect(sheet.conditionalRules).toEqual(full.sheets[0].conditionalRules);
     const final = new SheetMerges(sheet).window(1_048_575, 1_048_576, 16_383, 16_384).get(1_048_575)?.[0];
     expect(final?.cell?.value).toBe('8');
+  });
+
+  it('restarts a merge group with an unrecognized child near the end', async () => {
+    const zip = await JSZip.loadAsync(await createMergeBatchWorkbook(24_000));
+    const path = 'xl/worksheets/s1.xml';
+    const xml = (await zip.file(path)!.async('string')).replace('</mergeCells>', '<other:ignored/></mergeCells>');
+    zip.file(path, xml);
+    const source = await zip.generateAsync({ type: 'uint8array' });
+    const full = await loadXlsxWorkbook(source);
+    const entries = await openZipArchive(source), entry = entries.get(path)!;
+    const bytes = new TextEncoder().encode(xml);
+    entry.chunks = async function* () {
+      yield bytes.subarray(0, 700_005);
+      yield bytes.subarray(700_005);
+    };
+    const read = vi.spyOn(entry, 'bytes');
+    const preview = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries: entries }, {});
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(preview.sheets[0].merges).toEqual(full.sheets[0].merges);
+    expect(preview.sheets[0].conditionalRules).toEqual(full.sheets[0].conditionalRules);
+    expect(preview.warnings).toEqual(full.warnings);
   });
 
   it('splits eager spans at HTML limits and suppresses overlapping declarations', () => {

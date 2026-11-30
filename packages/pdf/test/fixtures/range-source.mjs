@@ -2,10 +2,10 @@ import { createServer } from 'node:http';
 import { deflateSync } from 'node:zlib';
 import { encodePdfObjects } from './document.mjs';
 
-export function createPdfAttachmentRangeFixture(linkToAttachment = false, compressed = true) {
+export function createPdfAttachmentRangeFixture(linkToAttachment = false, compressed = true, largeSize = 4 * 1024 * 1024) {
   const text = 'Small attachment decoded from the PDF.';
   const marker = 'final payload belongs to the large attachment';
-  const large = Buffer.alloc(4 * 1024 * 1024, 0x61);
+  const large = Buffer.alloc(largeSize, 0x61);
   large.write(marker, large.length / 2);
   const stream = (dict, bytes) => Buffer.concat([Buffer.from(`<< ${dict} /Length ${bytes.length} >>\nstream\n`),
     bytes, Buffer.from('\nendstream')]);
@@ -38,7 +38,53 @@ export function createPdfAttachmentRangeFixture(linkToAttachment = false, compre
   return { bytes, text, payloadOffset: bytes.indexOf(marker) };
 }
 
-export function createPdfOutlineFixture({ extraBookmarks = 0, pageLinks = false } = {}) {
+export function createPdfAttachmentIndexFixture(linkToAttachment = false, embeddedPdf = false) {
+  const text = 'Named attachment content.';
+  const marker = 'held PDF attachment FileSpec';
+  const padding = `% ${'x'.repeat(8192)}\n`.repeat(16);
+  const stream = (body, slack = '') => `<< /Length ${body.length}\n${slack}>>\nstream\n${body}\nendstream`;
+  const page = number => stream(`BT /F1 24 Tf 40 380 Td (Attachment index page ${number}) Tj ET`);
+  const name = embeddedPdf ? 'child.pdf' : 'notes.txt';
+  const key = embeddedPdf ? '<EFBBBF6368696C642D7265636F7264>' : `(${name})`;
+  const unrelated = embeddedPdf ? '<FEFF006300680069006C0064002D007200650063006F00720064>' : '(unrelated.txt)';
+  const chapter = '<FEFF0063006800610070007400650072>';
+  const embedded = embeddedPdf ? new TextDecoder().decode(encodePdfObjects([
+    `<< /Type /Catalog /Pages 2 0 R /Names << /Dests << /Names [${chapter} [6 0 R /XYZ 18 420 null]] >> >> >>`,
+    '<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ...[1, 2, 3].flatMap((number, index) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 800] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + index * 2} 0 R >>`,
+      stream(`BT /F1 24 Tf 40 400 Td (Embedded document page ${number}) Tj ET`)
+    ])
+  ])) : text;
+  const action = destination => `/A << /S /GoToE /T << /R /C /N ${key} >> /D ${destination} >>`;
+  const bytes = Buffer.from(encodePdfObjects([
+    `<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles 10 0 R >> ${embeddedPdf ? '/Outlines 18 0 R' : ''} >>`,
+    '<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 500] /Resources << /Font << /F1 3 0 R >> >>
+      /Contents 5 0 R /Annots [8 0 R ${linkToAttachment ? '9 0 R' : ''}] >>`,
+    page(1),
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 500] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>',
+    page(2),
+    '<< /Type /Annot /Subtype /Link /Rect [30 30 150 60] /A << /S /URI /URI (https://example.com/) >> >>',
+    `<< /Type /Annot /Subtype /Link /Rect [30 70 150 100] /Contents (Open linked attachment)
+      ${action(embeddedPdf ? '[2 /XYZ 20 440 null]' : '[0 /Fit]')} >>`,
+    '<< /Kids [11 0 R 12 0 R] >>',
+    `<< /Limits [${key} ${key}] /Names [${key} 13 0 R] >>`,
+    `<< /Limits [${unrelated} ${unrelated}] /Names [${unrelated} 15 0 R] >>`,
+    `<< /Type /Filespec /F (${name}) /EF << /F 14 0 R >> >>`,
+    stream(embedded, linkToAttachment ? padding : ''),
+    `<<\n${padding}% ${marker}\n${padding}/Type /Filespec /F (unrelated.txt) /EF << /F 16 0 R >> >>`,
+    stream('Other attachment'),
+    `${padding}null`,
+    '<< /Type /Outlines /First 19 0 R /Last 19 0 R /Count 1 >>',
+    `<< /Parent 18 0 R /Title (Open embedded chapter) ${action(chapter)} >>`
+  ]));
+  return { bytes, text, offset: bytes.indexOf(marker), targetOffset: bytes.indexOf(embedded) };
+}
+
+export function createPdfOutlineFixture({ extraBookmarks = 0, pageLinks = false, deferOutline = false, encodedDestination = false, namedActions = false } = {}) {
   const objects = ['', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
   const groups = [], pages = [];
   for (let index = 0; index < 24; index++) {
@@ -53,40 +99,66 @@ export function createPdfOutlineFixture({ extraBookmarks = 0, pageLinks = false 
   }
   const padding = `% ${'x'.repeat(8192)}\n`.repeat(12);
   const outlineMarker = 'held PDF outline', destinationMarker = 'held PDF named destination';
+  const childMarker = 'held PDF child bookmark', nextMarker = 'held PDF next bookmark batch';
+  const hold = marker => deferOutline ? `\n${padding}% ${marker}\n${padding}` : '';
   const outline = objects.push(''), chapter = objects.push(''), sub = objects.push('');
   const link = objects.push(''), names = objects.push('');
-  const extra = Array.from({ length: extraBookmarks }, () => objects.push(''));
+  const actions = namedActions ? ['FirstPage', 'PrevPage', 'NextPage', 'LastPage', 'Print'] : [];
+  const namedAction = action => `/A << /S /Named /N /${action} >>`;
+  const extra = Array.from({ length: extraBookmarks + actions.length }, () => objects.push(''));
+  const destinationName = encodedDestination ? '<FEFF7AE08282>' : '(rotated)';
+  const unrelatedMarker = 'unrelated PDF named destination';
   objects[0] = `<< /Type /Catalog /Pages 2 0 R /Outlines ${outline} 0 R /Names << /Dests ${names} 0 R >> >>`;
   objects[1] = `<< /Type /Pages /Count 24 /Kids [${groups.map(group => `${group.id} 0 R`).join(' ')}] >>`;
   for (const group of groups) objects[group.id - 1] = `<< /Type /Pages /Parent 2 0 R /Count 6 /Kids [${group.pages.map(id => `${id} 0 R`).join(' ')}] >>`;
   objects[outline - 1] = `<< /Type /Outlines\n${padding}% ${outlineMarker}\n${padding}/First ${chapter} 0 R /Last ${extra.at(-1) ?? link} 0 R /Count ${2 + extra.length} >>`;
   objects[chapter - 1] = `<< /Title (Main chapter) /Parent ${outline} 0 R /Next ${link} 0 R /First ${sub} 0 R /Last ${sub} 0 R /Count -1 /Dest [${pages[5]} 0 R /XYZ 0 380 null] >>`;
-  objects[sub - 1] = `<< /Title (Rotated subject) /Parent ${chapter} 0 R /Dest (rotated) >>`;
+  objects[sub - 1] = `<<${hold(childMarker)} /Title (Rotated subject) /Parent ${chapter} 0 R /Dest ${destinationName} >>`;
   objects[link - 1] = `<< /Title (Online reference) /Parent ${outline} 0 R /Prev ${chapter} 0 R /A << /S /URI /URI (https://example.com/spec) >> ${extra.length ? `/Next ${extra[0]} 0 R` : ''} >>`;
   for (const [index, ref] of extra.entries()) {
     const next = index + 1 < extra.length ? `/Next ${extra[index + 1]} 0 R` : '';
-    objects[ref - 1] = `<< /Title (Extra bookmark ${index + 1}) /Parent ${outline} 0 R /Prev ${extra[index - 1] ?? link} 0 R ${next} /Dest [${pages[0]} 0 R /Fit] >>`;
+    const action = actions[index - extraBookmarks];
+    const title = action ? `Bookmark ${action}` : `Extra bookmark ${index + 1}`;
+    const destination = action ? namedAction(action) : `/Dest [${pages[0]} 0 R /Fit]`;
+    objects[ref - 1] = `<<${index === 98 ? hold(nextMarker) : ''} /Title (${title}) /Parent ${outline} 0 R /Prev ${extra[index - 1] ?? link} 0 R ${next} ${destination} >>`;
   }
-  objects[names - 1] = `<<\n${padding}% ${destinationMarker}\n${padding}/Names [(rotated) [${pages[22]} 0 R /XYZ 200 350 null]] >>`;
+  const target = `[${pages[22]} 0 R /XYZ 200 350 null]`;
+  const destination = `${destinationName} ${target}`;
+  const heldDestination = `${padding}% ${destinationMarker}\n${padding}`;
+  if (encodedDestination) {
+    const first = objects.push(`<< /Limits [(aaa) (aaa)] /Names [(aaa) [${pages[0]} 0 R /Fit]] >>`);
+    const middle = objects.push(`<<\n${heldDestination}/Limits [${destinationName} ${destinationName}] /Names [${destination}] >>`);
+    const last = objects.push(`<<\n${padding}% ${unrelatedMarker}\n${padding}/Limits [<FEFF7B2C> <FEFF7B2C>]
+      /Names [<FEFF7B2C> [${pages[0]} 0 R /Fit]] >>`);
+    objects[names - 1] = `<< /Kids [${first} 0 R ${middle} 0 R ${last} 0 R] >>`;
+  } else objects[names - 1] = `<<\n${heldDestination}/Names [${destination}] >>`;
   if (pageLinks) {
     const addLinks = (page, links) => {
       const ids = links.map(data => objects.push(`<< /Type /Annot /Subtype /Link ${data} >>`));
       objects[page - 1] = objects[page - 1].slice(0, -2) + `/Annots [${ids.map(id => `${id} 0 R`).join(' ')}] >>`;
     };
+    const actionLink = (action, y) => `/Rect [24 ${y} 200 ${y + 32}] /Contents (Link ${action}) ${namedAction(action)}`;
     addLinks(pages[0], [
       `/Rect [24 696 200 760] /QuadPoints [24 760 180 760 24 740 180 740 24 720 120 720 24 700 120 700]
         /Contents (Jump to chapter) /Dest [${pages[5]} 0 R /XYZ 0 380 null]`,
-      '/Rect [24 640 210 672] /Contents (Jump to rotated page) /A << /S /GoTo /D (rotated) >>',
+      `/Rect [24 640 210 672] /Contents (Jump to rotated page) /A << /S /GoTo /D ${destinationName} >>`,
       '/Rect [24 575 200 608] /Contents (Web reference) /A << /S /URI /URI (https://example.com/spec) >>',
       '/Rect [24 524 200 556] /Contents (Unactionable protocol) /A << /S /URI /URI (javascript:void%280%29) >>',
-      `/F 2 /Rect [24 480 200 512] /Contents (Hidden link) /Dest [${pages[5]} 0 R /Fit]`
+      `/F 2 /Rect [24 480 200 512] /Contents (Hidden link) /Dest [${pages[5]} 0 R /Fit]`,
+      ...(encodedDestination ? ['/Rect [24 440 210 472] /Contents (Alternate destination encoding) /Dest <EFBBBFE7ABA0E88A82>'] : []),
+      ...(namedActions ? [actionLink('PrevPage', 390), actionLink('NextPage', 345), actionLink('LastPage', 300), actionLink('Print', 255)] : [])
     ]);
     addLinks(pages[22], [`/Rect [210 370 245 420] /Contents (Return to first page) /Dest [${pages[0]} 0 R /Fit]`]);
+    if (namedActions) {
+      addLinks(pages[1], [actionLink('PrevPage', 730)]);
+      addLinks(pages[23], [actionLink('NextPage', 730), actionLink('FirstPage', 685)]);
+    }
   }
   // Separate the named index from the final xref range, which is read during open.
   objects.push(`${padding}null`);
-  const bytes = Buffer.from(encodePdfObjects(objects));
-  return { bytes, outlineOffset: bytes.indexOf(outlineMarker), destinationOffset: bytes.indexOf(destinationMarker) };
+  const bytes = Buffer.from(encodePdfObjects(objects, encodedDestination ? '2.0' : '1.7'));
+  return { bytes, outlineOffset: bytes.indexOf(outlineMarker), destinationOffset: bytes.indexOf(destinationMarker),
+    childOffset: bytes.indexOf(childMarker), nextOffset: bytes.indexOf(nextMarker), unrelatedOffset: bytes.indexOf(unrelatedMarker) };
 }
 
 export function createPdfSearchRangeFixture(heldResource = false) {

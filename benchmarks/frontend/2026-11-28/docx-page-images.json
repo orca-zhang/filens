@@ -1,0 +1,112 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": "Open a 24-page Python-docx 1.2.0 fixture in each browser with a 1100 \u00d7 680 viewport. Compare initial source bytes and the image entries requested. Leave a page-four image request at zero bytes while jumping to page 24. Compare page sizes, authored image sizes and native-resolution decoded crops at the first and last pages against the previous split build. CLI HTML uses network-disabled Blob slices. Nonvirtual split uses virtual: false.",
+  "workload": {
+    "bytes": 29769839,
+    "sha256": "e9d23d69481ee28a2ffec837b539b7f0d8f79c4625d8f507e90e37592f073822",
+    "pages": 24,
+    "placedImages": 49,
+    "mediaEntries": 26,
+    "sharedHeader": true
+  },
+  "splitEntrySha256": {
+    "before": "acf967997363bf332b5904bf980c816e41cec8d7f85bfe97410385019f967d3f",
+    "after": "c3deb339dd8fa2e054d8d5b33817cd7bc851b8e3ff373268ba6c5db2c13649e4"
+  },
+  "matchedVisuals": {
+    "first": {
+      "height": 1056,
+      "width": 816,
+      "images": [
+        [
+          "43.2pt",
+          "28.8pt"
+        ],
+        [
+          "180pt",
+          "120pt"
+        ]
+      ]
+    },
+    "last": {
+      "height": 1056,
+      "width": 816,
+      "images": [
+        [
+          "43.2pt",
+          "28.8pt"
+        ],
+        [
+          "180pt",
+          "120pt"
+        ],
+        [
+          "72pt",
+          "60pt"
+        ]
+      ]
+    },
+    "imagePixels": "568494a1657471749c7dfc1a0e35f1563840b554ea4b2c305326be03b007159d"
+  },
+  "measurements": [
+    {
+      "mode": "before",
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ],
+      "startupBytes": 29680088,
+      "startupMediaEntries": 26,
+      "mediaEntriesRequestedThroughJump": 26
+    },
+    {
+      "mode": "split",
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ],
+      "startupBytes": 2471829,
+      "startupMediaEntries": 2,
+      "mediaEntriesRequestedThroughJump": 5
+    },
+    {
+      "mode": "all-in-one",
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ],
+      "startupBytes": 2471829,
+      "startupMediaEntries": 2,
+      "mediaEntriesRequestedThroughJump": 5
+    },
+    {
+      "mode": "offline HTML",
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ],
+      "startupBytes": 2471829,
+      "startupMediaEntries": 2,
+      "mediaEntriesRequestedThroughJump": 5
+    },
+    {
+      "mode": "nonvirtual split",
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ],
+      "startupBytes": 29680088,
+      "startupMediaEntries": 26,
+      "mediaEntriesRequestedThroughJump": 26
+    }
+  ],
+  "scope": "Startup counts source bytes sent in ZIP range responses or read from Blob slices. It excludes HTML, JavaScript and CSS transport. The renderer still mounts all page elements. Images without fixed dimensions and legacy VML and bullet resources retain eager loading."
+}

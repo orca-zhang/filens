@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-28",
+  "browser": "Chromium",
+  "platform": "macOS arm64",
+  "method": "Three fresh browser launches per split build, alternating build order. Open the Adobe PDF reference over HTTP ranges, wait for the first page, open the outline, expand two branches and follow 14.8.1 General to page 581. Sum PDF payload bytes sent by the server, including the initial range probe, after the first page becomes visible, after the first outline becomes visible and after destination pixels and selectable text appear at the saved position.",
+  "workload": {
+    "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "pages": 756,
+    "bytes": 22491828,
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff"
+  },
+  "builds": {
+    "before": "74fb13cef8f75e8a134c8b093d7495e0ff8706c8efcbb2e011bf4b1eff2e8dd1",
+    "after": "5f8151d57c54194e1237ffc242c1deafae8ac2aa95576b7686a3d9a5c7a25a11"
+  },
+  "samples": {
+    "before": [
+      {
+        "startupBytes": 2978484,
+        "rootOutlineBytes": 3371700,
+        "destinationBytes": 3568308
+      },
+      {
+        "startupBytes": 2978484,
+        "rootOutlineBytes": 3371700,
+        "destinationBytes": 3568308
+      },
+      {
+        "startupBytes": 2978484,
+        "rootOutlineBytes": 3371700,
+        "destinationBytes": 3568308
+      }
+    ],
+    "after": [
+      {
+        "startupBytes": 2978484,
+        "rootOutlineBytes": 3306164,
+        "destinationBytes": 3568308
+      },
+      {
+        "startupBytes": 2978484,
+        "rootOutlineBytes": 3306164,
+        "destinationBytes": 3568308
+      },
+      {
+        "startupBytes": 2978484,
+        "rootOutlineBytes": 3306164,
+        "destinationBytes": 3568308
+      }
+    ]
+  },
+  "initialOutlineBytes": {
+    "before": 393216,
+    "after": 327680
+  }
+}

@@ -32,6 +32,16 @@ describe('presentation archive', () => {
     await expect(loaded).rejects.toMatchObject({ name: 'AbortError' });
   });
 
+  it('reuses successful bytes after retrying an interrupted entry read', async () => {
+    const read = vi.fn(async () => new TextEncoder().encode('<slide/>'))
+      .mockRejectedValueOnce(new Error('Range interrupted'));
+    const entry = new PptxArchiveEntry(read);
+    await expect(entry.async('text')).rejects.toThrow('Range interrupted');
+    await expect(entry.async('text')).resolves.toBe('<slide/>');
+    await expect(entry.async('text')).resolves.toBe('<slide/>');
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it.each([false, true])('cancels later and cached reads in the %s fallback archive', async fallback => {
     const bytes = zipSync({ 'slide.xml': new TextEncoder().encode('<slide/>'), 'unused.bin': new Uint8Array(16) });
     if (fallback) {

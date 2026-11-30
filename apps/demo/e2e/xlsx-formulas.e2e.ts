@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { createClockFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/clock-formula-workbook.mjs';
 import { createDefinedNameWorkbook } from '../../../packages/xlsx/test/fixtures/defined-name-workbook.mjs';
 import { createDateFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/date-formula-workbook.mjs';
+import { createFinanceFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/finance-formula-workbook.mjs';
 import { createFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/formula-workbook.mjs';
 import { createLookupFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/lookup-formula-workbook.mjs';
 import { createLocaleDateWorkbook } from '../../../packages/xlsx/test/fixtures/locale-date-workbook.mjs';
@@ -14,6 +15,73 @@ import { createSumProductWorkbook } from '../../../packages/xlsx/test/fixtures/s
 import { createTextFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
 
 const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+test('recalculates uncached financial formulas through the final Excel row', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 730 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'loan.xlsx', mimeType, buffer: Buffer.from(await createFinanceFormulaWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  for (const [row, values] of [
+    [1, ['-106.62', '1200.00', '1200.00', '12']],
+    [3, ['-12', '-11.05', '-10.1']],
+    [4, ['-94.62', '-95.56', '-96.52']],
+    [5, ['-79.42', '-1200.00', '-105.56', '0.00', '#NUM!']],
+    [7, ['5|0|11']],
+    [9, ['9.09', '0.21', '0.21']],
+    [10, ['21', '9.09']],
+    [11, ['10.00', '0.21', '0.00']],
+    [12, ['0.21', '0.21', '0.21']],
+    [13, ['1.00', '1.00', '4.22', '4.08']],
+    [14, ['#NUM!', '-91.67', '0']],
+    [16, ['200.00', '333.33', '15845.10', '288.00', '259.20']],
+    [17, ['480.00', '259.2', '51.84', '#NUM!', '#DIV/0!']],
+    [19, ['2024-02-29', '2024-08-31', '32', '152', '184', '4']],
+    [20, ['365', '182.5', '91.25']],
+    [21, ['31', '147']],
+    [22, ['95.04', '6.50', '11.82', '10.94']],
+    [23, ['100.00', '82.64']],
+    [24, ['5.35', '5.25', '3.86', '14.87']],
+    [25, ['0', '1', '-0.5']],
+    [26, ['1.125', '1.02', '#DIV/0!']],
+    [27, ['10.00', '10.53', '95.00', '10.53', '1000.00', '50.00']],
+    [28, ['91.67', '109.09', '110.61', '38.84']],
+    [29, ['1.125', '1.0625']],
+    [30, ['98.86', '10.00', '116.62']],
+    [31, ['160.00', '80.00', '4.70']],
+    [32, ['116.6167', '116.6181', '116.7605']],
+    [33, ['127.90', '3.00', '132.81', '3.00']],
+    [34, ['367.6117', '367.6315', '360.6673', '367.2681', '367.6117']],
+    [35, ['6.00', '43.00', '-144.00']],
+    [36, ['88', '5', '0', '0']]
+  ] as const) {
+    for (const [column, value] of values.entries()) await expect(at(row, column + 1)).toHaveText(value);
+  }
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = at(1048576, 16384);
+  await expect(at(1048576, 16377)).toHaveText('1584.00');
+  await expect(at(1048576, 16378)).toHaveText('99.58');
+  await expect(at(1048576, 16379)).toHaveText('971400.00');
+  await expect(at(1048576, 16379)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  await expect(at(1048576, 16380)).toHaveText('1200.00');
+  await expect(at(1048576, 16380)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  await expect(at(1048576, 16381)).toHaveText('1.00');
+  await expect(at(1048576, 16382)).toHaveText('10.00');
+  await expect(at(1048576, 16383)).toHaveText('9.09');
+  await expect(at(1048575, 16382)).toHaveText('32384');
+  await expect(at(1048575, 16383)).toHaveText('2024-08-31');
+  await expect(at(1048575, 16383)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  await expect(at(1048575, 16384)).toHaveText('11.44');
+  await expect(at(1048575, 16384)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  await expect(at(1048574, 16383)).toHaveText('100.00');
+  await expect(at(1048574, 16383)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  await expect(at(1048574, 16384)).toHaveText('8095.00');
+  await expect(last).toHaveText('-1200.00');
+  await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  await expect(last).toBeInViewport();
+});
 
 test('renders uncached SUMPRODUCT over sparse cross-sheet ranges through the final cell', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 730 });
@@ -245,7 +313,11 @@ test('calculates dates, day counts, week numbers and workdays in both workbook e
     await expect(at(8, 1)).toHaveText('9');
     await expect(at(9, 1)).toHaveText(date1904 ? '53' : '52');
     for (const [index, value] of ['1', '2', '57.65%', '#NUM!', '17'].entries()) await expect(at(10, index + 1)).toHaveText(value);
+    for (const [index, value] of ['4', '48', '1462', '0', '1', '1'].entries()) await expect(at(11, index + 1)).toHaveText(value);
+    for (const [index, value] of ['0', '-1', '-2', '206', '66', '#NUM!'].entries()) await expect(at(12, index + 1)).toHaveText(value);
     await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+    await expect(at(1048575, 16384)).toHaveText('366');
+    await expect(at(1048575, 16384)).toHaveCSS('color', 'rgb(0, 128, 0)');
     await expect(at(1048576, 16381)).toHaveText('8.47%');
     await expect(at(1048576, 16381)).toHaveCSS('color', 'rgb(0, 128, 0)');
     await expect(at(1048576, 16382)).toHaveText('9');
@@ -307,7 +379,20 @@ test('evaluates uncached cross-sheet formulas through Excel’s final cell', asy
   await expect(at(2, 7)).toHaveText('3.4');
   await expect(at(2, 8)).toHaveText('-3.2');
   await expect(at(2, 9)).toHaveText('#DIV/0!');
+  for (const [column, value] of ['9', '6', '7.1', '-4', '-5', '-3.33', '#NUM!', '-3'].entries()) {
+    await expect(at(3, column + 1)).toHaveText(value);
+  }
+  await expect(at(4, 1)).toHaveText('#VALUE!');
+  await expect(at(4, 2)).toHaveText('#VALUE!');
+  await expect(at(4, 4)).toHaveText('#VALUE!');
+  await expect(at(4, 5)).toHaveText('#VALUE!');
+  for (const [column, value] of ['5', '3', '5', '10', '4', '-1', '5.605', '3.1416', 'domain'].entries()) {
+    await expect(at(5, column + 1)).toHaveText(value);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(at(1048576, 16381)).toHaveText('1099511627776');
+  await expect(at(1048576, 16382)).toHaveText('6.5');
+  await expect(at(1048576, 16383)).toHaveText('1048577');
   await expect(at(1048576, 16384)).toHaveText('225.25');
   await expect(at(1048576, 16384)).toBeInViewport();
   await expect(table.locator('tbody tr[aria-rowindex]')).toHaveCount(100);

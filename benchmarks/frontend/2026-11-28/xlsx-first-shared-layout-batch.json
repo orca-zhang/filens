@@ -1,0 +1,119 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M4 Pro",
+  "jsdom": "25.0.1",
+  "method": "Four fresh Node processes per build in alternating order. Load a file-backed Blob in XlsxPreviewSession in jsdom. Measure time to the first populated grid, complete load, process peak RSS and retained heap after explicit garbage collection. Count characters passed to the general XML parser, including wrapper tags, for the first worksheet batch and the rich inline cell.",
+  "builds": {
+    "before": "bf7d47647c9368c0ae88f2c18cb6b2ed932c751da3cf0ffe8200a7364f03eca5",
+    "after": "839c4edb92aab3830907d03ec3e723454dbc4b1ac84f8bb9c3e96a126755305b"
+  },
+  "workload": {
+    "description": "XlsxWriter 3.2.9 workbook with 125,000 data rows, shared strings, fixed and hidden rows, rich inline text, cached and uncached shared formulas, and one final cell at XFD1048576.",
+    "bytes": 10253815,
+    "sha256": "dd48585f0c71f20ae828d77ab5edbc94e48e5ea9d5689943fe80124c01f9879d"
+  },
+  "matched": {
+    "firstGridRows": 1823,
+    "firstMarkupHash": "4924511c40ad9e12dc1a469e6ceac20bd6fdba4125228f961d3582ef01e320fb",
+    "finalMarkupHash": "7ccde9dea729b8fba22b38248c4d49252a7a0a7b9428b13154cdb7afd741ff58",
+    "modelHash": "f1844f8dbf4463d80ff0b1a5a03ba74692865e88b30c054c3c50633b9486f2b1",
+    "cells": 1000001,
+    "formulas": [
+      "6",
+      "7812562500"
+    ]
+  },
+  "worksheetXml": {
+    "before": {
+      "firstBatch": {
+        "calls": 1,
+        "chars": 524065
+      },
+      "richInline": {
+        "calls": 1,
+        "chars": 128
+      }
+    },
+    "after": {
+      "firstBatch": {
+        "calls": 0,
+        "chars": 0
+      },
+      "richInline": {
+        "calls": 1,
+        "chars": 128
+      }
+    }
+  },
+  "samples": {
+    "before": [
+      {
+        "firstGridMs": 169.88195800000003,
+        "completeMs": 1667.0728749999998,
+        "peakRssMiB": 441.078125,
+        "retainedHeapMiB": 170.42472076416016
+      },
+      {
+        "firstGridMs": 171.087125,
+        "completeMs": 1658.2026250000001,
+        "peakRssMiB": 450.765625,
+        "retainedHeapMiB": 170.4465560913086
+      },
+      {
+        "firstGridMs": 171.79899999999998,
+        "completeMs": 1653.319125,
+        "peakRssMiB": 454.28125,
+        "retainedHeapMiB": 170.42589569091797
+      },
+      {
+        "firstGridMs": 171.67004200000002,
+        "completeMs": 1674.852459,
+        "peakRssMiB": 416.953125,
+        "retainedHeapMiB": 170.409912109375
+      }
+    ],
+    "after": [
+      {
+        "firstGridMs": 118.52633299999997,
+        "completeMs": 1673.338208,
+        "peakRssMiB": 406.984375,
+        "retainedHeapMiB": 170.27848052978516
+      },
+      {
+        "firstGridMs": 117.02666700000003,
+        "completeMs": 1618.226792,
+        "peakRssMiB": 447.640625,
+        "retainedHeapMiB": 170.27233123779297
+      },
+      {
+        "firstGridMs": 119.71395800000002,
+        "completeMs": 1674.199208,
+        "peakRssMiB": 405.109375,
+        "retainedHeapMiB": 170.29805755615234
+      },
+      {
+        "firstGridMs": 117.607,
+        "completeMs": 1644.82375,
+        "peakRssMiB": 454.765625,
+        "retainedHeapMiB": 170.28269958496094
+      }
+    ]
+  },
+  "medians": {
+    "before": {
+      "firstGridMs": 171.4,
+      "completeMs": 1662.6,
+      "peakRssMiB": 445.9,
+      "retainedHeapMiB": 170.4
+    },
+    "after": {
+      "firstGridMs": 118.1,
+      "completeMs": 1659.1,
+      "peakRssMiB": 427.3,
+      "retainedHeapMiB": 170.3
+    }
+  }
+}

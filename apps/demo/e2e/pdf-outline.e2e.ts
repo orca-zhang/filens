@@ -4,7 +4,7 @@ import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.m
 import { createPdfOutlineFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 test('reads PDF bookmarks on demand and cancels displaced outline and destination reads', async ({ page }) => {
-  const { bytes, outlineOffset, destinationOffset } = createPdfOutlineFixture({ extraBookmarks: 104 });
+  const { bytes, outlineOffset, destinationOffset, childOffset, nextOffset } = createPdfOutlineFixture({ extraBookmarks: 104, deferOutline: true });
   const server = await servePdfFixture(bytes);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -42,18 +42,40 @@ test('reads PDF bookmarks on demand and cancels displaced outline and destinatio
     await expect(summary).toBeFocused();
 
     server.resumeRanges();
+    server.pauseRanges([childOffset, nextOffset]);
     await summary.press('Enter');
     const chapter = outline.getByRole('button', { name: 'Main chapter', exact: true });
     await expect(chapter).toBeVisible();
     await expect(outline.getByRole('link', { name: 'Online reference' })).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(requests(childOffset)).toHaveLength(0);
+    expect(requests(nextOffset)).toHaveLength(0);
     const lastBookmark = outline.getByRole('button', { name: 'Extra bookmark 104', exact: true });
     await expect(lastBookmark).toHaveCount(0);
+    server.pauseRanges(nextOffset);
     await outline.getByRole('button', { name: 'Show more' }).click();
+    await expect.poll(() => requests(nextOffset)[0]?.bytesSent).toBe(0);
+    await expect(chapter).toBeAttached();
+    await expect(lastBookmark).toHaveCount(0);
+    server.disconnectRange(nextOffset);
+    await expect(outline.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+    server.resumeRanges();
+    await outline.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(lastBookmark).toHaveCount(1);
-    await expect(outline.getByRole('button', { name: 'Rotated subject' })).toHaveCount(0);
-    await outline.getByRole('button', { name: 'Expand Main chapter' }).click();
+    expect(requests(nextOffset)).toHaveLength(2);
+    expect(requests(childOffset)).toHaveLength(0);
     const subject = outline.getByRole('button', { name: 'Rotated subject' });
+    const expand = outline.getByRole('button', { name: 'Expand Main chapter' });
+    await expect(subject).toHaveCount(0);
+    server.pauseRanges(childOffset);
+    await expand.click();
+    await expect.poll(() => requests(childOffset)[0]?.bytesSent).toBe(0);
+    await outline.getByRole('button', { name: 'Collapse Main chapter' }).click();
+    await expect.poll(() => requests(childOffset)[0]?.cancelled).toBe(true);
+    await expect(subject).toHaveCount(0);
+    server.resumeRanges();
+    await expand.click();
     await expect(subject).toBeVisible();
+    expect(requests(childOffset)).toHaveLength(2);
     await chapter.click();
     await expect.poll(state).toMatchObject({ pageIndex: 5, pageCount: 24, scale: 1 });
     await expect.poll(async () => Math.abs((await position(5)).y - 420)).toBeLessThan(2);

@@ -39,6 +39,8 @@ export interface SourceDescriptor {
   size?: number;
   /** Original video total in seconds; a positive finite value overrides partial stream durations. */
   durationSeconds?: number;
+  /** Initial view when following an embedded PDF link. */
+  pdfDestination?: { destination: string | readonly unknown[]; destKey?: string };
 }
 
 export interface PreviewLoadContext {
@@ -48,7 +50,7 @@ export interface PreviewLoadContext {
   /** An indexed package shared by the document renderer and its attachment list for this load. */
   zipEntries?: ReadonlyMap<string, ZipEntry>;
   /** Open a package part explicitly referenced by the rendered document. */
-  openAttachment?: (id: string, trigger: HTMLElement) => void;
+  openAttachment?: (attachment: string | PreviewAttachment, trigger: HTMLElement) => void;
 }
 
 export interface PreviewFontResolveRequest {
@@ -574,7 +576,8 @@ export interface PreviewSession<TState extends PreviewItemState = PreviewItemSta
   findNext?(backward?: boolean): void;
   setWrap?(wrap: boolean): void;
   refreshTranslations?(): void;
-  getAttachments?(): Promise<PreviewAttachment[]>;
+  hasAttachments?(): Promise<boolean>;
+  getAttachments?(signal?: AbortSignal): Promise<PreviewAttachment[]>;
   getFontReferences?(): readonly PreviewFontReference[];
   refreshFonts?(update: PreviewFontRefresh): Promise<void> | void;
   refreshFontLayout?(): void;

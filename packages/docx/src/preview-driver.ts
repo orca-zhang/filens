@@ -18,6 +18,8 @@ import { createDocxEmbeddedFonts } from './embedded-fonts';
 import { createDocxPagination, renderDocxColumns, renderDocxFootnoteColumns, someDocxElement, type DocxMeasuredPages, type HeaderFooterType, type PageSection } from './pagination';
 import { indexDocxFlow, measureDocxFlow, recordDocxFlow, type DocxFlowAreas, type DocxPageFrames } from './flow-pagination';
 import { findEndnoteBreaks, paginateNotes, type DocxNotes, type NotePart } from './notes';
+import { deferDocxImage, observeDocxPageImages, type DocxImageLoader } from './page-images';
+import { manageDocumentResources } from './image-resources';
 
 type PreviewListenerMap = {
   [K in PreviewEventName]: Set<(payload: PreviewEventMap[K]) => void>;
@@ -95,12 +97,14 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
     container.className = 'docxv-document';
     this.documentHost = container;
     let activeContainer = container;
+    let stopImages: (() => void) | undefined;
     this.root.replaceChildren(container);
     this.root.scrollTop = 0;
     const urls = new Set<string>();
     const abort = () => controller.abort();
     signal.addEventListener('abort', () => {
       context.signal?.removeEventListener('abort', abort);
+      stopImages?.();
       for (const url of urls) URL.revokeObjectURL(url);
       urls.clear();
       activeContainer.replaceChildren();
@@ -119,6 +123,7 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
       loading: true,
       error: null,
       title: context.descriptor.name,
+      capabilities: { ...this.state.capabilities, print: true },
       fonts: [],
       warnings: []
     };
@@ -129,6 +134,7 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
       if (context.signal?.aborted) controller.abort();
       checkAborted(signal);
       const entries = context.zipEntries;
+      const deferImages = entries && this.options.virtual !== false && typeof IntersectionObserver === 'function';
       const data = entries ? undefined : await sourceToData(source, { ...context, signal });
       if (signal.aborted) {
         if (context.signal?.aborted) checkAborted(signal);
@@ -146,7 +152,7 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
         if (context.signal?.aborted) checkAborted(signal);
         return;
       }
-      manageDocumentResources(document, signal, urls);
+      manageDocumentResources(document, signal, urls, deferImages ? entries : undefined);
       const fontTraits = await readDocxFontTraits(document, this.host.ownerDocument);
       if (signal.aborted) {
         if (context.signal?.aborted) checkAborted(signal);
@@ -167,8 +173,10 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
         const templates: NonNullable<DocxPageFrames['templates']> = new Map();
         const endnotes: DocxNotes[] = [];
         const footnotes: DocxNotes[] = [];
+        const images: DocxImageLoader[] = [];
         const options = {
           ...renderOptions, className,
+          filensImage: deferImages ? (image: HTMLImageElement, load: DocxImageLoader) => deferDocxImage(images, image, load) : undefined,
           filensPaginate: (...[elements, props, process]: Parameters<typeof paginator.paginate>) =>
             paginator.paginate(elements, props, process, measured, afterEndnotes),
           filensSharedFlow: (sections: PageSection[]) => measureFlow && canMeasureSharedPage(sections, evenAndOdd),
@@ -231,7 +239,7 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
           finally { for (const { list, parent, sibling } of lists.reverse()) parent.insertBefore(list, sibling); }
         }
         for (const article of candidates.keys()) article.parentElement!.style.contentVisibility = '';
-        return { wrapper, className, areas, plan, endnotes, footnotes, needsSectionBreak };
+        return { wrapper, className, areas, plan, endnotes, footnotes, needsSectionBreak, images };
       };
       const render = async (target: HTMLDivElement) => {
         const afterEndnotes = new Set<number>();
@@ -256,7 +264,13 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
       };
       // Keep the container attached for renderer layout work, but give every
       // load its own container so late tasks cannot write into a new document.
-      const { wrapper, className, flow } = await render(container);
+      const { wrapper, className, flow, images } = await render(container);
+      if (!signal.aborted && images.length) {
+        const initial = observeDocxPageImages(this.root, container, images);
+        stopImages = initial.stop;
+        this.state.capabilities.print = !initial.pending;
+        await initial.ready;
+      }
       if (signal.aborted) {
         if (context.signal?.aborted) checkAborted(signal);
         return;
@@ -287,6 +301,7 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
             const viewportTop = this.root.getBoundingClientRect().top + this.root.clientTop;
             const anchor = position && activeFlow?.anchor(position.page, viewportTop);
             const reading = anchor && rendered.flow?.locate(anchor);
+            const stopPreviousImages = stopImages;
             next.style.visibility = '';
             activeContainer = this.documentHost = next;
             activeFlow = rendered.flow;
@@ -307,6 +322,10 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
               page.style.contentVisibility = previous;
             } else this.root.scrollTop = top;
             this.root.scrollLeft = left;
+            const nextImages = rendered.images.length ? observeDocxPageImages(this.root, next, rendered.images, page) : undefined;
+            stopImages = nextImages?.stop;
+            if (nextImages?.pending) this.state.capabilities.print = false;
+            stopPreviousImages?.();
           } finally {
             if (activeContainer !== next) next.remove();
           }
@@ -442,9 +461,11 @@ function indexedDocxZip(entries: ReadonlyMap<string, ZipEntry>, signal: AbortSig
       const entry = entries.get(path);
       if (!entry || entry.directory) return undefined;
       return {
-        async async(type: string) {
-          const bytes = await entry.bytes(undefined, signal);
+        async async(type: string, _update?: unknown, readSignal = signal) {
           signal.throwIfAborted();
+          const bytes = await entry.bytes(undefined, readSignal);
+          signal.throwIfAborted();
+          readSignal.throwIfAborted();
           if (type === 'string') return decoder.decode(bytes);
           if (type === 'blob') {
             const data = bytes.buffer instanceof ArrayBuffer
@@ -465,68 +486,4 @@ function normalizeFormat(format: string): string {
 
 function checkAborted(signal: AbortSignal): void {
   if (signal.aborted) throw new DOMException('DOCX preview aborted.', 'AbortError');
-}
-
-type ResourceLoader = (...args: unknown[]) => Promise<string | null>;
-type ResourceDocument = {
-  documentPart?: unknown;
-  loadDocumentImage?: ResourceLoader;
-  loadNumberingImage?: ResourceLoader;
-};
-const MAX_DOCX_IMAGE_READS = 4;
-
-function manageDocumentResources(document: ResourceDocument, signal: AbortSignal, urls: Set<string>): void {
-  let reading = 0;
-  const waiting = new Set<{ start(): void; reject(error: DOMException): void }>();
-  signal.addEventListener('abort', () => {
-    const error = new DOMException('DOCX preview aborted.', 'AbortError');
-    for (const job of waiting) job.reject(error);
-    waiting.clear();
-  }, { once: true });
-
-  const readImage = (load: () => Promise<string | null>) => new Promise<string | null>((resolve, reject) => {
-    const start = () => {
-      reading++;
-      void Promise.resolve().then(() => {
-        checkAborted(signal);
-        return load();
-      }).then(resolve, reject).finally(() => {
-        reading--;
-        const next = waiting.values().next().value;
-        if (next) { waiting.delete(next); next.start(); }
-      });
-    };
-    if (reading < MAX_DOCX_IMAGE_READS) start();
-    else waiting.add({ start, reject });
-  });
-
-  // docx-preview exposes no disposal API. Scope its resource loaders to this
-  // parsed document; never intercept the global URL API or another session.
-  for (const name of ['loadDocumentImage', 'loadNumberingImage'] as const) {
-    const load = document[name];
-    if (!load) continue;
-    const parts = new Map<unknown, Map<string, Promise<string | null>>>();
-    document[name] = (...args) => {
-      if (signal.aborted) return Promise.reject(new DOMException('DOCX preview aborted.', 'AbortError'));
-      const part = name === 'loadDocumentImage' ? args[1] ?? document.documentPart : undefined;
-      const key = String(args[0]);
-      let cache = parts.get(part);
-      if (!cache) parts.set(part, cache = new Map());
-      let result = cache.get(key);
-      if (!result) {
-        result = readImage(() => load.apply(document, args)).then(url => {
-          if (url?.startsWith('blob:')) {
-            if (signal.aborted) {
-              URL.revokeObjectURL(url);
-              return null;
-            }
-            urls.add(url);
-          }
-          return url;
-        });
-        cache.set(key, result);
-      }
-      return result;
-    };
-  }
 }

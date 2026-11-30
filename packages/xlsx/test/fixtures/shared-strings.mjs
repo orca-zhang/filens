@@ -13,16 +13,18 @@ export function oversizedSharedStringItem() {
 }
 
 export async function createDeferredSharedStringsWorkbook({
-  malformedTail = false, inlineFirst = false, oversized = false, multipleBatches = false, tailDependency = true, prefixed = false
+  malformedTail = false, inlineFirst = false, plainInline = false, oversized = false, multipleBatches = false,
+  tailDependency = true, prefixed = false, prefixedStrings = false, layoutAndFormulas = false
 } = {}) {
   const zip = await JSZip.loadAsync(await createSharedStringsWorkbook(2));
   const padding = Array.from({ length: 12_000 }, (_, index) =>
     oversized && index === 0 ? oversizedSharedStringItem()
       : multipleBatches && index === 11_999 ? '<si><r><rPr><rFont val="Cambria"/></rPr><t>Late rich text</t></r></si>'
         : `<si><t>Catalog item ${index}: ${'A saved observation from the northern sky. '.repeat(5)}</t></si>`).join('');
-  zip.file('xl/catalog-strings.xml', '<sst><si><t>First &amp; &#20013;</t></si>'
+  const strings = '<sst><si><t>First &amp; &#20013;</t></si>'
     + '<si><r><rPr><rFont val="Courier New"/><b/><color rgb="FF336699"/></rPr><t>Shared rich text</t></r></si>'
-    + padding + '<si><t>Last &amp; 星表</t></si></sst>' + (malformedTail ? '<sst/>' : ''), { compression: 'STORE' });
+    + padding + '<si><t>Last &amp; 星表</t></si></sst>' + (malformedTail ? '<sst/>' : '');
+  zip.file('xl/catalog-strings.xml', prefixedStrings ? prefixXmlElements(strings) : strings, { compression: 'STORE' });
   const first = inlineFirst ? '<c r="A1" t="inlineStr"><is><t>First &amp; &#20013;</t></is></c>' : '<c r="A1" t="s"><v>0</v></c>';
   const paddingCells = row => Array.from({ length: 12 }, (_, col) =>
     `<c r="X${String.fromCharCode(65 + col)}${row}" t="inlineStr"><is><t>${'x'.repeat(30_000)}</t></is></c>`).join('');
@@ -32,14 +34,22 @@ export async function createDeferredSharedStringsWorkbook({
     + paddingCells(5) + '</row>' : '';
   const tailRow = multipleBatches ? 6 : 4;
   const tailIndex = tailDependency ? 12002 : 0;
-  const worksheet = '<worksheet><sheetFormatPr defaultColWidth="24"/><sheetData>'
+  const inline = plainInline ? '<t>Inline plain text</t>' : '<r><rPr><rFont val="Georgia"/></rPr><t>Inline rich text</t></r>';
+  let worksheet = '<worksheet><sheetFormatPr defaultColWidth="24"/><sheetData>'
     + `<row r="1">${first}<c r="B1"><f>1+2</f><v>17</v></c><c r="C1"><f>LEN(A${tailRow})</f></c></row>`
     + '<row r="2"><c r="A2" t="s"><v>1</v></c></row>'
-    + '<row r="3"><c r="A3" t="inlineStr"><is><r><rPr><rFont val="Georgia"/></rPr><t>Inline rich text</t></r></is></c></row>'
+    + `<row r="3"><c r="A3" t="inlineStr"><is>${inline}</is></c></row>`
     + extraRows + `<row r="${tailRow}"><c r="A${tailRow}" t="s"><v>${tailIndex}</v></c>`
     + (oversized ? '<c r="D4" t="s"><v>2</v></c>' : '') + (multipleBatches ? paddingCells(tailRow) : '') + '</row>'
     + `<row r="1048576"><c r="XFD1048576" t="s"><v>${tailIndex}</v></c></row>`
     + '</sheetData></worksheet>';
+  if (layoutAndFormulas) worksheet = worksheet
+    .replace('<row r="1">', '<row r="1" ht="24" customHeight="1">')
+    .replace('<f>1+2</f>', '<f t="shared" si="0" ref="B1:B3">1+2</f>')
+    .replace('<row r="2">', '<row r="2" hidden="1">')
+    .replace('</c></row><row r="3">', '</c><c r="B2"><f t="shared" si="0"/><v>18</v></c></row><row r="3">')
+    .replace('</c></row><row r="4">', '</c><c r="B3"><f t="shared" si="0"/></c>'
+      + '<c r="C3"><f t="array" ref="C3:D10">1</f><v>1</v></c></row><row r="4" ht="36" customHeight="1">');
   zip.file('xl/worksheets/catalog.xml', prefixed ? prefixXmlElements(worksheet) : worksheet);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

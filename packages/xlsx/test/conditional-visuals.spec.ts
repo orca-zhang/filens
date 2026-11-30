@@ -29,9 +29,9 @@ describe('conditional visual rules', () => {
       'Ignored 2 invalid conditional formatting rules in sheet Extended Rules.',
       'Skipped 1 unsupported conditional formatting rules in sheet Extended Rules.'
     ]);
-    expect(sheet.conditionalRules?.map(rule => rule.priority)).toEqual([1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15, 16, 17, 18]);
+    expect(sheet.conditionalRules?.map(rule => rule.priority)).toEqual([1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
     expect(sheet.conditionalRules?.[4].ranges).toBe(sheet.conditionalRules?.[5].ranges);
-    const format = conditionalFormattingWindow(sheet, 1, 3, 1, 10)!;
+    const format = conditionalFormattingWindow(sheet, 1, 3, 1, 12)!;
     const at = (row: number, column: number) => format(row, column, cellAt(sheet, row, column));
     expect(at(1, 1)).toBeUndefined();
     expect(at(2, 1)?.fill?.color).toBe('#555555');
@@ -55,6 +55,8 @@ describe('conditional visual rules', () => {
     expect([1, 2, 3].map(row => at(row, 10)?.fill?.color)).toEqual(['#FFCCCC', '#CCFFCC', '#FFCCCC']);
     expect([1, 2, 3].map(row => at(row, 10)?.bold)).toEqual([true, undefined, undefined]);
     expect([1, 2, 3].map(row => at(row, 10)?.color)).toEqual(['#990099', undefined, undefined]);
+    expect([1, 2, 3].map(row => at(row, 11)?.fill?.color)).toEqual(['#FF0000', '#FF8080', '#FFFFFF']);
+    expect([1, 2, 3].map(row => at(row, 12)?.iconSet?.icon?.index)).toEqual([0, 1, 2]);
     expect(at(1_048_576, 16_382)).toEqual({ bold: true });
     expect(cellAt(sheet, 1, 10)).toMatchObject({ value: '#N/A', valueType: 'error', needsCalculation: false });
 
@@ -98,15 +100,17 @@ describe('conditional visual rules', () => {
     expect(bar(1, 4)).toMatchObject({ start: 50, width: 25, gradient: 'right', color: '#4466BB', axis: { position: 50, color: '#111111' } });
     expect(bar(2, 4)).toMatchObject({ start: 37.5, width: 12.5, gradient: 'left', color: '#4466BB' });
     const merged = view(500, 8, cellAt(sheet, 500, 8))?.dataBar;
-    expect(merged?.width).toBeCloseTo(77.77778);
+    expect(merged?.width).toBe(80);
     expect(bar(1_048_576, 16_383)).toEqual(merged);
   });
 
-  it('keeps the legacy bar if its linked extension is damaged', async () => {
+  it.each([
+    '<v:cfvo type="invalid"/>', '<v:cfvo type="num" val=""/>', '<v:cfvo type="num"><m:f/></v:cfvo>'
+  ])('keeps the legacy bar if its linked extension has a damaged threshold (%s)', async threshold => {
     const zip = await JSZip.loadAsync(await createConditionalVisualWorkbook());
     const path = 'xl/worksheets/s1.xml';
     const xml = await zip.file(path)!.async('string');
-    zip.file(path, xml.replace('v:cfvo type="autoMin"', 'v:cfvo type="invalid"'));
+    zip.file(path, xml.replace('<v:cfvo type="autoMin"/>', threshold));
     const { sheets: [sheet], warnings } = await loadXlsxWorkbook(await zip.generateAsync({ type: 'uint8array' }));
     const view = conditionalFormattingWindow(sheet, 1, 8, 1, 7)!;
     const bar = view(2, 3, cellAt(sheet, 2, 3))?.dataBar;
@@ -122,7 +126,10 @@ describe('conditional visual rules', () => {
     const xml = await zip.file(path)!.async('string');
     zip.file(path, xml.replace('<v:cfvo type="autoMin"/><v:cfvo type="autoMax"/>',
       '<v:cfvo type="percentile" value="0"/><v:cfvo type="percent" value="100"/>')
-      .replace('<v:cfvo type="num"><m:f>-8</m:f>', '<v:cfvo type="num" value="-100"><m:f>-8</m:f>'));
+      .replace('<v:cfvo type="num"><m:f>-8</m:f>', '<v:cfvo type="num" value="-100"><m:f>-8</m:f>')
+      .replace('<m:f>Upper-2</m:f>', '<m:f>+8</m:f>')
+      .replace('type="formula" val="Upper"', 'type="formula" val="10"')
+      .replace('type="formula" value="Upper"', 'type="formula" value="10"'));
     const workbook = await loadXlsxWorkbook(await zip.generateAsync({ type: 'uint8array' }));
     const { sheets: [sheet] } = workbook;
     expect(workbook.warnings).toEqual(['Ignored 1 invalid conditional formatting rules in sheet Visual Rules.']);
@@ -131,8 +138,12 @@ describe('conditional visual rules', () => {
       thresholds: [{ type: 'percentile', value: 0 }, { type: 'percent', value: 100 }]
     });
     expect(sheet.conditionalRules?.find(rule => rule.priority === 4)?.condition).toMatchObject({
-      thresholds: [{ type: 'num', value: -8 }, { type: 'formula', formula: 'Upper-2' }]
+      thresholds: [{ type: 'num', value: -8 }, { type: 'formula', formula: '+8' }]
     });
+    const view = conditionalFormattingWindow(sheet, 1, 3, 4, 8)!;
+    expect(view(1, 4, cellAt(sheet, 1, 4))?.dataBar?.width).toBe(25);
+    expect(view(2, 5, cellAt(sheet, 2, 5))?.fill?.color).toBe('#004433');
+    expect(view(500, 8, cellAt(sheet, 500, 8))?.dataBar?.width).toBe(80);
   });
 
   it('shares percentile scans per range, preserves fast-path metadata and isolates cached sessions', async () => {

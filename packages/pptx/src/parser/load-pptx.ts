@@ -47,9 +47,9 @@ import type {
 } from '@filens/core/presentation-support';
 import {
   angleToDegrees, applyLumMod, applyLumOff, applyShade, applyTint, asArray, clamp, createMetafileDecoder, deepClone,
-  emuToPx, resolvePartPath, resolveThemeColor, throwIfAborted, toNumber, type LoadSourceOptions
+  emuToPx, resolvePartPath, resolveThemeColor, throwIfAborted, toNumber, waitForContainerTask, type LoadSourceOptions
 } from '@filens/core/presentation-support';
-import { parseXmlFile, parseXmlFileOrdered, type OrderedXmlNode, type XmlNode } from './xml';
+import { parseXmlFile, parseXmlFileOrdered, parseXmlFileViews, type OrderedXmlNode, type XmlNode } from './xml';
 import type { EmbeddedPptxFont } from '../embedded-fonts';
 
 type XmlRecord = Record<string, any>;
@@ -354,7 +354,11 @@ export async function loadPptx(source: PptxSource, options: LoadSourceOptions = 
   return (await readPptxPresentation(source, options)).presentation;
 }
 
-export async function readPptxPresentation(source: PptxSource, options: PptxArchiveOptions = {}) {
+type PresentationReadOptions = PptxArchiveOptions & { deferSlideMedia?: boolean };
+
+export type SlideMediaReader = (slide: SlideModel, reader?: AbortSignal) => Promise<void> | undefined;
+
+export async function readPptxPresentation(source: PptxSource, options: PresentationReadOptions = {}) {
   const zip = await loadPptxArchive(source, options);
   const warnings: string[] = [];
   const contentTypes = await parseContentTypes(zip);
@@ -414,7 +418,8 @@ export async function readPptxPresentation(source: PptxSource, options: PptxArch
         caches,
         slideWarnings,
         slideIndexByPath,
-        options.signal
+        options.signal,
+        options.deferSlideMedia && slides.length > 0
       );
       throwIfAborted(options.signal);
       activeTheme = parsed.theme;
@@ -434,7 +439,10 @@ export async function readPptxPresentation(source: PptxSource, options: PptxArch
   const presentation: ParsedPresentation = {
     size, theme: activeTheme, slides, media: caches.media, warnings, ...(commentSources?.length ? { commentSources } : {})
   };
-  return { presentation, embeddedFonts: readEmbeddedFonts(zip, presentationNode, presentationRels) };
+  const embeddedFonts = readEmbeddedFonts(zip, presentationNode, presentationRels);
+  const readSlideMedia = options.deferSlideMedia ? createSlideMediaReader(zip, contentTypes, caches.media, options.signal) : undefined;
+  if (readSlideMedia) zip.clearCache();
+  return { presentation, embeddedFonts, readSlideMedia };
 }
 
 function readEmbeddedFonts(zip: PptxArchive, presentation: XmlRecord, relationships: Record<string, RelationshipEntry>): EmbeddedPptxFont[] {
@@ -509,8 +517,7 @@ async function parseTheme(zip: PptxArchive, themePath: string, caches: ParseCach
   }
 
   const promise = (async () => {
-    const xml = await parseXmlFile(zip, themePath);
-    const orderedXml = await parseXmlFileOrdered(zip, themePath);
+    const { xml, ordered: orderedXml } = await parseXmlFileViews(zip, themePath);
     const node = xml?.['a:theme'] as XmlRecord | undefined;
     if (!node) {
       return {
@@ -644,8 +651,7 @@ async function parseMaster(zip: PptxArchive, masterPath: string, contentTypes: C
   }
 
   const promise = (async () => {
-    const xml = await parseXmlFile(zip, masterPath);
-    const orderedXml = await parseXmlFileOrdered(zip, masterPath);
+    const { xml, ordered: orderedXml } = await parseXmlFileViews(zip, masterPath);
     const relsPath = toRelationshipPath(masterPath);
     const relationships = await parseRelationships(zip, relsPath);
     const tableStyles = await parseTableStyles(zip, caches);
@@ -749,8 +755,7 @@ async function parseLayout(zip: PptxArchive, layoutPath: string, contentTypes: C
   }
 
   const promise = (async () => {
-    const xml = await parseXmlFile(zip, layoutPath);
-    const orderedXml = await parseXmlFileOrdered(zip, layoutPath);
+    const { xml, ordered: orderedXml } = await parseXmlFileViews(zip, layoutPath);
     const relsPath = toRelationshipPath(layoutPath);
     const relationships = await parseRelationships(zip, relsPath);
     const tableStyles = await parseTableStyles(zip, caches);
@@ -919,10 +924,10 @@ async function parseSlide(
   caches: ParseCaches,
   warnings: string[],
   slideIndexByPath: Record<string, number>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  deferMedia = false
 ): Promise<{ slide: SlideModel; theme: ThemeModel }> {
-  const xml = await parseXmlFile(zip, slidePath);
-  const orderedXml = await parseXmlFileOrdered(zip, slidePath);
+  const { xml, ordered: orderedXml } = await parseXmlFileViews(zip, slidePath);
   const relsPath = toRelationshipPath(slidePath);
   const relationships = await parseRelationships(zip, relsPath);
   const node = xml?.['p:sld'] as XmlRecord | undefined;
@@ -1018,7 +1023,7 @@ async function parseSlide(
   resolveRuntimePlaceholderFields(visibleItems, runtimeSlideIndex);
   applyThemeScriptFontFallbacksToItems(visibleItems, theme);
 
-  await loadSlideMedia(zip, visibleItems, background, contentTypes, caches, signal);
+  if (!deferMedia) await loadSlideMedia(zip, visibleItems, background, contentTypes, caches, signal);
 
   const title =
     extractItemText(visibleItems.find((item) => item.placeholder?.type === 'title' && hasRenderableText(item))) ??
@@ -3041,11 +3046,11 @@ async function preloadDiagramParts(
       continue;
     }
 
-    const drawingXml = await parseXmlFile(zip, drawingRelationship.target);
+    const { xml: drawingXml, ordered } = await parseXmlFileViews(zip, drawingRelationship.target);
     const tree = asXmlRecordNode(asXmlRecordNode(drawingXml?.['dsp:drawing'])?.['dsp:spTree']);
     drawings[drawingRelationship.target] = tree ? {
       tree: renameXmlNamespace(tree, 'dsp:', 'p:'),
-      ordered: renameXmlNamespace(await parseXmlFileOrdered(zip, drawingRelationship.target), 'dsp:', 'p:')
+      ordered: renameXmlNamespace(ordered, 'dsp:', 'p:')
     } : null;
   }
 
@@ -3063,14 +3068,12 @@ async function preloadChartParts(
   const chartRelationships = Object.values(relationships).filter((entry) => entry.type === REL_TYPES.chart);
 
   for (const relationship of chartRelationships) {
-    const xml = await parseXmlFile(zip, relationship.target);
+    const { xml, ordered } = await parseXmlFileViews(zip, relationship.target);
     const node = xml?.['c:chartSpace'] as XmlRecord | undefined;
     if (!node) {
       chartSpaces[relationship.target] = null;
       continue;
     }
-    // Reuse the cached ordered parse for chart and axis title content.
-    const ordered = await parseXmlFileOrdered(zip, relationship.target);
     const space = ordered ? getOrderedChild(ordered, 'c:chartSpace') : undefined;
     chartSpaces[relationship.target] = { node, orderedChart: space ? getOrderedChild(space, 'c:chart') : undefined };
   }
@@ -6521,16 +6524,79 @@ function collectPictureFillMediaIds(fill: FillStyle | undefined, target: Set<str
   }
 }
 
-async function loadSlideMedia(zip: PptxArchive, items: SlideItem[], background: SlideBackground,
-  contentTypes: ContentTypes, caches: ParseCaches, signal?: AbortSignal): Promise<void> {
+export function slideMediaIds(items: SlideItem[], background: SlideBackground): Set<string> {
   const mediaIds = new Set<string>();
   collectPictureFillMediaIds(background, mediaIds);
   for (const item of items) collectItemMediaIds(item, mediaIds);
-  for (const id of mediaIds) await loadMediaAsset(zip, id, contentTypes, caches, signal);
+  return mediaIds;
+}
+
+async function loadSlideMedia(zip: PptxArchive, items: SlideItem[], background: SlideBackground,
+  contentTypes: ContentTypes, caches: ParseCaches, signal?: AbortSignal): Promise<void> {
+  for (const id of slideMediaIds(items, background)) await loadMediaAsset(zip, id, contentTypes, caches, signal);
+}
+
+function createSlideMediaReader(zip: PptxArchive, contentTypes: ContentTypes, media: ParseCaches['media'],
+  signal?: AbortSignal): SlideMediaReader {
+  type MediaRead = { readers: number; request?: { controller: AbortController; result: Promise<void> } };
+  const reads = new Map<string, MediaRead>();
+  signal?.addEventListener('abort', () => {
+    for (const read of reads.values()) read.request?.controller.abort();
+  }, { once: true });
+  return (slide, reader) => {
+    if (signal?.aborted || reader?.aborted) return;
+    const pending = [...slideMediaIds(slide.items, slide.background)].filter(id => !media[id] && zip.file(id));
+    if (!pending.length) return;
+
+    // Reserve the complete list before unmounting neighboring slides. Their read
+    // may still be needed later in this slide's sequential media load.
+    const parts = pending.map(id => {
+      let read = reads.get(id);
+      if (!read) reads.set(id, read = { readers: 0 });
+      read.readers++;
+      return { id, read };
+    });
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      reader?.removeEventListener('abort', release);
+      for (const { id, read } of parts) {
+        if (--read.readers > 0) continue;
+        reads.delete(id);
+        if (!media[id]) read.request?.controller.abort();
+      }
+    };
+    reader?.addEventListener('abort', release, { once: true });
+    return (async () => {
+      let failure: unknown;
+      for (const { id, read } of parts) {
+        throwIfAborted(signal);
+        throwIfAborted(reader);
+        if (media[id]) continue;
+        if (!read.request) {
+          // The metafile worker handles one image at a time.
+          const controller = new AbortController();
+          const caches: Pick<ParseCaches, 'media' | 'metafileDecoder'> = { media };
+          const work = loadMediaAsset(zip, id, contentTypes, caches, signal, controller.signal);
+          const result = waitForContainerTask(work, controller.signal).finally(() => caches.metafileDecoder?.destroy());
+          read.request = { controller, result };
+        }
+        try { await waitForContainerTask(read.request.result, reader); }
+        catch (error) {
+          throwIfAborted(signal);
+          throwIfAborted(reader);
+          failure ??= error;
+        }
+      }
+      if (failure !== undefined) throw failure;
+    })().finally(release);
+  };
 }
 
 async function loadMediaAsset(
-  zip: PptxArchive, mediaPath: string, contentTypes: ContentTypes, caches: ParseCaches, signal?: AbortSignal
+  zip: PptxArchive, mediaPath: string, contentTypes: ContentTypes, caches: Pick<ParseCaches, 'media' | 'metafileDecoder'>,
+  signal?: AbortSignal, reader?: AbortSignal
 ): Promise<void> {
   if (caches.media[mediaPath]?.data?.length) {
     return;
@@ -6542,9 +6608,10 @@ async function loadMediaAsset(
 
   const contentType = getContentTypeForPart(mediaPath, contentTypes);
   const metafile = /\.(?:emf|wmf)$/i.test(mediaPath) || /^(?:image\/(?:x-)?(?:emf|wmf)|application\/x-msmetafile)$/i.test(contentType);
-  const data = await file.async('uint8array');
-  const svg = metafile ? await (caches.metafileDecoder ??= createMetafileDecoder(signal)).render(data) : undefined;
+  const data = await file.async('uint8array', reader);
+  const svg = metafile ? await (caches.metafileDecoder ??= createMetafileDecoder(reader ?? signal)).render(data) : undefined;
   throwIfAborted(signal);
+  throwIfAborted(reader);
   caches.media[mediaPath] = {
     id: mediaPath,
     path: mediaPath,

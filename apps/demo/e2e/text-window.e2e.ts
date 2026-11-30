@@ -90,3 +90,50 @@ test('enables text windows by default through the demo upload and localized find
   await expect(page.locator('.wb-note.is-error')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('scrolls and searches beyond native scroll height while retaining normal text rows', async ({ page }) => {
+  await page.setViewportSize({ width: 560, height: 500 });
+  await page.goto('./?view=preview&lang=en');
+  const wrapped = `${'long log text 中文 '.repeat(25)}\n`;
+  const source = 'log\r\n'.repeat(1_100_000) + 'middle checkpoint\n' + wrapped.repeat(30) + 'log\n'.repeat(1_099_968) + 'final checkpoint';
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'history.log', mimeType: 'text/plain', buffer: Buffer.from(source) });
+  const root = page.locator('.pptxv-native-preview--text');
+  const lines = root.locator('.pptxv-text-line'), numbers = root.locator('.pptxv-text-number');
+  await expect(numbers.first()).toHaveText('1');
+  await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+  await root.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(numbers.last()).toHaveText('2200000');
+  await expect(lines.last()).toHaveText('final checkpoint');
+  await expect(lines.last()).toBeInViewport();
+  expect(await root.evaluate(element => element.scrollHeight)).toBeLessThanOrEqual(8_000_000);
+  expect(await lines.last().evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThan(15);
+
+  await page.locator('.pptxv-find-controls summary').click();
+  const input = page.getByRole('searchbox', { name: 'Find in document', exact: true });
+  await input.fill('checkpoint'); await input.press('Enter');
+  const active = page.locator('mark.is-active');
+  await expect(active.locator('..')).toHaveText('middle checkpoint');
+  await expect(active).toBeInViewport();
+  await input.press('Enter');
+  await expect(active.locator('..')).toHaveText('final checkpoint');
+  await expect(active).toBeInViewport();
+  await input.press('Shift+Enter');
+  await expect(active.locator('..')).toHaveText('middle checkpoint');
+  await expect(active).toBeInViewport();
+
+  const anchor = () => root.evaluate(element => {
+    const top = element.getBoundingClientRect().top;
+    return [...element.querySelectorAll<HTMLElement>('.pptxv-text-line')].find(line => line.getBoundingClientRect().bottom > top)?.dataset.textStart;
+  });
+  const reading = await anchor();
+  await page.setViewportSize({ width: 380, height: 500 });
+  await expect.poll(anchor).toBe(reading);
+  await page.setViewportSize({ width: 380, height: 700 });
+  await expect.poll(anchor).toBe(reading);
+  await page.getByRole('button', { name: 'Wrap lines', exact: true }).click();
+  await expect.poll(anchor).toBe(reading);
+  await root.evaluate(element => { element.scrollTop = 0; });
+  await expect(numbers.first()).toHaveText('1');
+  await expect(lines.first()).toBeInViewport();
+  expect(await lines.count()).toBeLessThanOrEqual(512);
+});

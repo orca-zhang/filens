@@ -1,0 +1,171 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": "Open a Python-docx 1.2.0 fixture in each browser with a new preview per build. Compare identical native-resolution RGBA crops from every decoded image across builds on the same browser. Count ZIP image payload responses and distinct displayed blob URLs. The CLI HTML loads the same file with networking disabled.",
+  "workload": {
+    "bytes": 1400938,
+    "sha256": "2901f3dc1a9470fd8b2e7a38b53ea6dfd039a534311817c4a2421312c504c84c",
+    "pages": 24,
+    "images": 49,
+    "sharedHeaderParts": 24,
+    "entries": [
+      {
+        "name": "word/media/image1.png",
+        "start": 36216,
+        "length": 1182158
+      },
+      {
+        "name": "word/media/image2.png",
+        "start": 1240479,
+        "length": 23198
+      }
+    ]
+  },
+  "splitEntrySha256": {
+    "before": "898f6610b18d8b19055e724a0fde0b4e6c770014a28802da2b7357cfb47c9647",
+    "after": "acf967997363bf332b5904bf980c816e41cec8d7f85bfe97410385019f967d3f"
+  },
+  "results": [
+    {
+      "engine": "chromium",
+      "mode": "before",
+      "urls": 26,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b",
+      "imageReads": [
+        25,
+        1
+      ],
+      "imageBytes": 29577148,
+      "archiveBytes": 29685845
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "urls": 2,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b",
+      "imageReads": [
+        1,
+        1
+      ],
+      "imageBytes": 1205356,
+      "archiveBytes": 1313333
+    },
+    {
+      "engine": "chromium",
+      "mode": "all-in-one",
+      "urls": 2,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b",
+      "imageReads": [
+        1,
+        1
+      ],
+      "imageBytes": 1205356,
+      "archiveBytes": 1313333
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline HTML",
+      "urls": 2,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b"
+    },
+    {
+      "engine": "firefox",
+      "mode": "before",
+      "urls": 26,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b",
+      "imageReads": [
+        25,
+        1
+      ],
+      "imageBytes": 29577148,
+      "archiveBytes": 29685845
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "urls": 2,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b",
+      "imageReads": [
+        1,
+        1
+      ],
+      "imageBytes": 1205356,
+      "archiveBytes": 1313333
+    },
+    {
+      "engine": "firefox",
+      "mode": "all-in-one",
+      "urls": 2,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b",
+      "imageReads": [
+        1,
+        1
+      ],
+      "imageBytes": 1205356,
+      "archiveBytes": 1313333
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline HTML",
+      "urls": 2,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b"
+    },
+    {
+      "engine": "webkit",
+      "mode": "before",
+      "urls": 26,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b",
+      "imageReads": [
+        25,
+        1
+      ],
+      "imageBytes": 29577148,
+      "archiveBytes": 29685845
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "urls": 2,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b",
+      "imageReads": [
+        1,
+        1
+      ],
+      "imageBytes": 1205356,
+      "archiveBytes": 1313333
+    },
+    {
+      "engine": "webkit",
+      "mode": "all-in-one",
+      "urls": 2,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b",
+      "imageReads": [
+        1,
+        1
+      ],
+      "imageBytes": 1205356,
+      "archiveBytes": 1313333
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline HTML",
+      "urls": 2,
+      "images": 49,
+      "pixels": "347851140f321456c4ab42f1ec822d500a3234cadaf2ced124d49c9992d8fd1b"
+    }
+  ],
+  "scope": "The comparison counts bytes served for DOCX ranges, excluding JavaScript and CSS assets. It uses a synthetic document with repeated references to one image. The renderer still reads referenced images during initial rendering."
+}

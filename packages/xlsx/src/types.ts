@@ -195,6 +195,8 @@ export interface ParsedCell {
   valueType?: 'text' | 'boolean' | 'error' | 'date';
   richText?: ParsedRichText;
   formula?: string;
+  /** The source formula declared an array, even if its result range was invalid. */
+  arrayFormula?: true;
   sharedFormulaId?: number;
   needsCalculation?: boolean;
   /** The source cell declared a value type without storing a value. */

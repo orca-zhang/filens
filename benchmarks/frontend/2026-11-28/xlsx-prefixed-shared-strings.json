@@ -1,0 +1,278 @@
+{
+  "date": "2026-11-28",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "method": {
+    "parser": "Open the same workbook with the public loadXlsxWorkbook entry and a file-backed Blob. Interleave three fresh Node processes per build. Sample peak process RSS immediately after reading and retained heap after forced GC before hashing the worksheet rows, fonts and warnings.",
+    "browser": "Hold the second shared-string payload block of a stored fixture with a prefixed string table. Check the available rows, decoded strings and rich text before allowing that block to finish. Compare block sizes, the dependent formula and XFD1048576 after resuming. Both network previews use HTTP ranges and CLI HTML uses Blob slices."
+  },
+  "workload": {
+    "generator": "XlsxWriter 3.2.9 with shared-string tags rewritten to use catalog.ml",
+    "sha256": "cb32a6720136c4c82dca46f052531cdbb70df56b6c9bb3d1e3d52aa57e95abb8",
+    "bytes": 2342618,
+    "expandedSharedStringXmlBytes": 35645318,
+    "catalogRows": 220000,
+    "richStringsInCatalog": 11,
+    "sharedStringsIncludingSummary": 220001
+  },
+  "standaloneEntrySha256": {
+    "before": "fbba5a37ca2ba383b7f3074484af664e7e199a26ccf4c7c1ebcff4dda34ca622",
+    "after": "798a92d8c22ee12bd9b5401c778cff8e00699b1b27b6a36eb121a0b5eac7dd0f"
+  },
+  "splitEntrySha256": {
+    "before": "816a86e962d70bd766d83de450058ea6fb0a69c82d328671d091a60bdae71956",
+    "after": "ec8c738f614d96cf15b22e0fd53404acd6ed00e08ca2fc740d938e7a02438baa"
+  },
+  "parserMedians": {
+    "before": {
+      "elapsedMs": 1067.868708,
+      "peakRss": 300351488,
+      "heapUsed": 106451408
+    },
+    "after": {
+      "elapsedMs": 452.16875,
+      "peakRss": 247758848,
+      "heapUsed": 106553080
+    }
+  },
+  "parserRuns": [
+    {
+      "mode": "before",
+      "read": {
+        "slices": 12,
+        "bytes": 2403974
+      },
+      "model": {
+        "rows": 220000,
+        "richRows": 11,
+        "lastValue": "Observed Catalog entry 219999 — Northern sky 星表 and viewing logs & observations from several seasons.",
+        "crossSheetFormula": "101",
+        "sha256": "c2fb44c6d9db236baa68ad50cd6f3addea152edb13aa6eaf54fc8080157c77a9"
+      },
+      "load": {
+        "elapsedMs": 1056.69675,
+        "peakRss": 300892160,
+        "heapUsed": 106433864
+      }
+    },
+    {
+      "mode": "after",
+      "read": {
+        "slices": 12,
+        "bytes": 2403974
+      },
+      "model": {
+        "rows": 220000,
+        "richRows": 11,
+        "lastValue": "Observed Catalog entry 219999 — Northern sky 星表 and viewing logs & observations from several seasons.",
+        "crossSheetFormula": "101",
+        "sha256": "c2fb44c6d9db236baa68ad50cd6f3addea152edb13aa6eaf54fc8080157c77a9"
+      },
+      "load": {
+        "elapsedMs": 449.736875,
+        "peakRss": 247054336,
+        "heapUsed": 106447176
+      }
+    },
+    {
+      "mode": "before",
+      "read": {
+        "slices": 12,
+        "bytes": 2403974
+      },
+      "model": {
+        "rows": 220000,
+        "richRows": 11,
+        "lastValue": "Observed Catalog entry 219999 — Northern sky 星表 and viewing logs & observations from several seasons.",
+        "crossSheetFormula": "101",
+        "sha256": "c2fb44c6d9db236baa68ad50cd6f3addea152edb13aa6eaf54fc8080157c77a9"
+      },
+      "load": {
+        "elapsedMs": 1067.868708,
+        "peakRss": 300351488,
+        "heapUsed": 106451408
+      }
+    },
+    {
+      "mode": "after",
+      "read": {
+        "slices": 12,
+        "bytes": 2403974
+      },
+      "model": {
+        "rows": 220000,
+        "richRows": 11,
+        "lastValue": "Observed Catalog entry 219999 — Northern sky 星表 and viewing logs & observations from several seasons.",
+        "crossSheetFormula": "101",
+        "sha256": "c2fb44c6d9db236baa68ad50cd6f3addea152edb13aa6eaf54fc8080157c77a9"
+      },
+      "load": {
+        "elapsedMs": 454.96308300000004,
+        "peakRss": 248463360,
+        "heapUsed": 106630128
+      }
+    },
+    {
+      "mode": "before",
+      "read": {
+        "slices": 12,
+        "bytes": 2403974
+      },
+      "model": {
+        "rows": 220000,
+        "richRows": 11,
+        "lastValue": "Observed Catalog entry 219999 — Northern sky 星表 and viewing logs & observations from several seasons.",
+        "crossSheetFormula": "101",
+        "sha256": "c2fb44c6d9db236baa68ad50cd6f3addea152edb13aa6eaf54fc8080157c77a9"
+      },
+      "load": {
+        "elapsedMs": 1068.666,
+        "peakRss": 297336832,
+        "heapUsed": 106472248
+      }
+    },
+    {
+      "mode": "after",
+      "read": {
+        "slices": 12,
+        "bytes": 2403974
+      },
+      "model": {
+        "rows": 220000,
+        "richRows": 11,
+        "lastValue": "Observed Catalog entry 219999 — Northern sky 星表 and viewing logs & observations from several seasons.",
+        "crossSheetFormula": "101",
+        "sha256": "c2fb44c6d9db236baa68ad50cd6f3addea152edb13aa6eaf54fc8080157c77a9"
+      },
+      "load": {
+        "elapsedMs": 452.16875,
+        "peakRss": 247758848,
+        "heapUsed": 106553080
+      }
+    }
+  ],
+  "browser": {
+    "bytes": 3243990,
+    "entryBytes": 3241093,
+    "results": [
+      {
+        "engine": "chromium",
+        "mode": "split",
+        "blocks": [
+          1048576,
+          1048576,
+          1048576,
+          95365
+        ],
+        "readyRowsWhileHeld": true,
+        "finalText": "Last & 星表",
+        "formula": 9
+      },
+      {
+        "engine": "webkit",
+        "mode": "split",
+        "blocks": [
+          1048576,
+          1048576,
+          1048576,
+          95365
+        ],
+        "readyRowsWhileHeld": true,
+        "finalText": "Last & 星表",
+        "formula": 9
+      },
+      {
+        "engine": "chromium",
+        "mode": "all-in-one",
+        "blocks": [
+          1048576,
+          1048576,
+          1048576,
+          95365
+        ],
+        "readyRowsWhileHeld": true,
+        "finalText": "Last & 星表",
+        "formula": 9
+      },
+      {
+        "engine": "webkit",
+        "mode": "all-in-one",
+        "blocks": [
+          1048576,
+          1048576,
+          1048576,
+          95365
+        ],
+        "readyRowsWhileHeld": true,
+        "finalText": "Last & 星表",
+        "formula": 9
+      },
+      {
+        "engine": "chromium",
+        "mode": "offline HTML",
+        "blocks": [
+          1048576,
+          1048576,
+          1048576,
+          95365
+        ],
+        "readyRowsWhileHeld": true,
+        "finalText": "Last & 星表",
+        "formula": 9
+      },
+      {
+        "engine": "firefox",
+        "mode": "split",
+        "blocks": [
+          1048576,
+          1048576,
+          1048576,
+          95365
+        ],
+        "readyRowsWhileHeld": true,
+        "finalText": "Last & 星表",
+        "formula": 9
+      },
+      {
+        "engine": "webkit",
+        "mode": "offline HTML",
+        "blocks": [
+          1048576,
+          1048576,
+          1048576,
+          95365
+        ],
+        "readyRowsWhileHeld": true,
+        "finalText": "Last & 星表",
+        "formula": 9
+      },
+      {
+        "engine": "firefox",
+        "mode": "all-in-one",
+        "blocks": [
+          1048576,
+          1048576,
+          1048576,
+          95365
+        ],
+        "readyRowsWhileHeld": true,
+        "finalText": "Last & 星表",
+        "formula": 9
+      },
+      {
+        "engine": "firefox",
+        "mode": "offline HTML",
+        "blocks": [
+          1048576,
+          1048576,
+          1048576,
+          95365
+        ],
+        "readyRowsWhileHeld": true,
+        "finalText": "Last & 星表",
+        "formula": 9
+      }
+    ]
+  }
+}

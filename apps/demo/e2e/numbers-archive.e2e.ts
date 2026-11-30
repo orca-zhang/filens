@@ -186,7 +186,23 @@ test('renders modern Numbers values in the worker across a wide table', async ({
   await expect(cell(6, 7)).toHaveText('5% of 12.5%');
   await expect.poll(() => cell(6, 10).textContent()).toBe('-    42.12');
   await expect(cell(6, 11)).toHaveText('Zero or below 2.5');
+  await expect(cell(7, 1).getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+  await expect(cell(7, 2).getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+  await expect(cell(7, 2).getByRole('checkbox')).toHaveAttribute('aria-readonly', 'true');
+  await expect(cell(7, 3).getByRole('img', { name: '0/5' })).toHaveText('•••••');
+  await expect(cell(7, 5).getByRole('img', { name: '5/5' })).toHaveText('★★★★★');
+  await expect(cell(7, 6).getByRole('checkbox')).toHaveText('☐');
+  await expect(cell(7, 7).getByRole('img', { name: '2/5' })).toHaveText('★★•••');
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(cell(100_000, 2041).getByRole('checkbox')).toHaveText('☑');
+  const rating = cell(100_000, 2042).getByRole('img', { name: '3/5' });
+  await expect(rating).toHaveText('★★★••');
+  await rating.scrollIntoViewIfNeeded();
+  await expect(rating).toBeInViewport();
+  const slots = await rating.locator('.pptxv-run').evaluateAll(runs => runs.map(run => run.getBoundingClientRect().width));
+  expect(slots[0]).toBeGreaterThan(12);
+  expect(Math.max(...slots) - Math.min(...slots)).toBeLessThan(1);
+  await grid.evaluate(grid => { grid.scrollLeft = grid.scrollWidth; });
   await expect(cell(100_000, 2043)).toHaveText('Zero or below 1,234.56');
   await expect(cell(100_000, 2044)).toHaveText('Epoch 2001/01/01 24:00 0');
   const accounting = cell(100_000, 2045).locator('.iworkv-accounting .pptxv-paragraph');
@@ -200,6 +216,19 @@ test('renders modern Numbers values in the worker across a wide table', async ({
   await expect(cell(100_000, 2048).locator('.pptxv-run')).toHaveCSS('color', 'rgb(204, 0, 102)');
   await expect(cell(100_000, 2048)).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+  await grid.evaluate(grid => { grid.scrollLeft = 0; });
+  const savedError = cell(99_999, 1);
+  await expect(savedError).toHaveText('#ERROR!');
+  await expect(savedError).toBeInViewport();
+  await expect(savedError).toHaveAccessibleDescription('IF(A1<3, "<Example>", "No"))');
+  await expect(savedError).toHaveAttribute('title', 'IF(A1<3, "<Example>", "No"))');
+  await expect(cell(99_999, 2)).toHaveText('#ERROR!');
+  await expect(cell(99_999, 2)).not.toHaveAttribute('title');
+  await expect(cell(99_999, 4)).toHaveText('Draft');
+  await expect(cell(99_999, 5)).toHaveText('€1,200.00');
+  await expect(cell(99_999, 6)).toHaveText('2001-01-01');
+  await expect(cell(99_999, 7)).toHaveText('Open');
+  await expect(cell(99_999, 8)).toHaveText('');
 });
 
 test('renders modern and legacy stored cells at the end of a wide sparse Numbers table', async ({ page }) => {
@@ -216,6 +245,52 @@ test('renders modern and legacy stored cells at the end of a wide sparse Numbers
   await expect(last).toHaveText('Legacy edge');
   await expect(last).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('keeps saved Numbers header rows and columns visible through both scroll axes', async ({ page }) => {
+  await page.goto('./?view=preview&lang=zh');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({
+    name: 'frozen-headers.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createWideSparseNumbersArchive({ frozenHeaders: true }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(at(1, 1)).toHaveText('Row start');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(4096, 2048)).toHaveText('Legacy edge');
+  await expect(at(4096, 2048)).toBeInViewport();
+  await expect(at(1, 2048)).toHaveText('Modern edge');
+  await expect(at(1, 2048)).toBeInViewport();
+  await expect(at(4095, 1)).toHaveText('Row start');
+  await expect(at(4095, 1)).toBeInViewport();
+  await expect(at(1, 1)).toBeInViewport();
+  await expect(grid.locator('.xlsxv-frozen-rows tr[aria-rowindex]')).toHaveCount(1);
+  await expect(grid.locator('tbody:not(.xlsxv-frozen-rows) tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('retains the frozen Numbers merge when the scroll track is compressed', async ({ page }) => {
+  const rowCount = 350_000, columnCount = 64;
+  await page.goto('./?view=preview&lang=zh');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({
+    name: 'frozen-merge.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createLargeMergedNumbersArchive({ rowCount, columnCount, styledBlanks: true, frozenHeaders: true }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const anchor = grid.locator('.xlsxv-frozen-rows .xlsxv-frozen-column[data-merge-ref="1:1"]');
+  await expect(anchor).toHaveText('Large merge origin');
+  await expect.poll(() => grid.evaluate(element => element.scrollHeight)).toBeLessThan(8_001_000);
+  await grid.evaluate(async element => {
+    const table = element.querySelector('table')!;
+    const viewportBottom = element.getBoundingClientRect().top + element.clientTop + element.clientHeight;
+    element.scrollTop += table.getBoundingClientRect().bottom - viewportBottom;
+    element.scrollLeft = element.scrollWidth;
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  const last = grid.locator(`tr[aria-rowindex="${rowCount + 1}"] td[aria-colindex="${columnCount + 1}"]`);
+  await expect(last).toHaveText('Last sparse cell');
+  await expect(last).toBeInViewport({ ratio: 0.5 });
+  await expect(anchor).toBeInViewport();
+  await expect(anchor).toHaveCSS('background-color', 'rgb(153, 204, 255)');
 });
 
 for (const [emptyAnchor, hiddenTracks] of [[false, false], [true, false], [false, true]]) {
