@@ -709,6 +709,36 @@ describe('powers, logarithms and roots', () => {
   });
 });
 
+describe('trigonometry and angle conversions', () => {
+  it.each([
+    ['ROUND(SIN(RADIANS(30)),12)', '0.5'], ['COS(0)', '1'], ['ROUND(TAN(PI()/4),12)', '1'],
+    ['ROUND(DEGREES(ASIN(-0.5)),12)', '-30'], ['ROUND(DEGREES(ACOS(-1)),12)', '180'],
+    ['ROUND(DEGREES(ATAN(1)),12)', '45'], ['ROUND(DEGREES(_xlfn.ACOT(-1)),12)', '135'],
+    ['ROUND(DEGREES(ATAN2(-1,1)),12)', '135'], ['ROUND(DEGREES(ATAN2(0,-2)),12)', '-90'],
+    ['ROUND(DEGREES(ATAN2(-1,-0)),12)', '180'], ['ATAN2(D1,0)', '#DIV/0!'],
+    ['ATAN2("bad",NA())', '#VALUE!'], ['ATAN2(NA(),1)', '#N/A'], ['ATAN2(1)', '#VALUE!'],
+    ['ROUND(_xlfn.COT(PI()/4),12)', '1'], ['ROUND(_xlfn.CSC(-PI()/2),12)', '-1'],
+    ['_xlfn.SEC(0)', '1'], ['_xlfn.COT(0)', '#DIV/0!'], ['_xlfn.CSC(D1)', '#DIV/0!'],
+    ['_xlfn.COT(2^27)', '#NUM!'], ['_xlfn.CSC(-2^27)', '#NUM!'], ['_xlfn.SEC(2^27)', '#NUM!'],
+    ['ROUND(SINH(ASINH(-2.3)),12)', '-2.3'], ['ROUND(COSH(ACOSH(2.3)),12)', '2.3'],
+    ['ROUND(TANH(ATANH(0.25)),12)', '0.25'], ['ROUND(_xlfn.COTH(_xlfn.ACOTH(-2)),12)', '-2'],
+    ['ROUND(_xlfn.CSCH(1),12)', '0.850918128239'], ['_xlfn.SECH(0)', '1'],
+    ['_xlfn.COTH(0)', '#DIV/0!'], ['_xlfn.CSCH(0)', '#DIV/0!'],
+    ['_xlfn.COTH(2^27)', '#NUM!'], ['_xlfn.CSCH(-2^27)', '#NUM!'], ['_xlfn.SECH(2^27)', '#NUM!'],
+    ['ACOS(-2)', '#NUM!'], ['ASIN(2)', '#NUM!'], ['ACOSH(0)', '#NUM!'],
+    ['ATANH(1)', '#NUM!'], ['_xlfn.ACOTH(-1)', '#NUM!'], ['COSH(1000)', '#NUM!'],
+    ['SIN(D1)', '0'], ['ROUND(SIN(TRUE),12)', '0.841470984808'], ['SIN("bad")', '#VALUE!'],
+    ['DEGREES(NA())', '#N/A'],
+    ['TEXTJOIN("|",FALSE,ROUND(DEGREES(ATAN2({1;0},{0,1})),8))', '0|45|#DIV/0!|90'],
+    ['TEXTJOIN("|",FALSE,ROUND(SIN(RADIANS({0,30,90})),12))', '0|0.5|1'],
+    ['INDEX(COS(SEQUENCE(1048576)*0),1048576)', '1']
+  ])('recalculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.includes('|') ? 'text' : expected.startsWith('#') ? 'error' : undefined);
+  });
+});
+
 describe('factorials and permutations', () => {
   it.each([
     ['FACT(5.7)', '120'], ['FACT(TRUE)', '1'], ['FACT(D1)', '1'],

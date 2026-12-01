@@ -19,24 +19,31 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const result = { node: process.version, cpu: os.cpus()[0].model, checks: [], bindings: {}, cases: {} };
 try {
   const engines = {};
-  for (const name of ['current', ...(baseline ? ['baseline'] : [])]) {
+  for (const name of ['current', 'read-only', ...(baseline ? ['baseline'] : [])]) {
     let configFile = path.resolve('packages/preview/vite.config.ts');
-    if (name === 'baseline') {
-      configFile = path.join(directory, 'baseline-vite.config.mjs');
-      await writeFile(configFile, `import { sharedCompression } from ${JSON.stringify(path.resolve(baseline))}; export default {plugins:[sharedCompression()]};`);
+    if (name !== 'current') {
+      const plugin = name === 'baseline' ? baseline : 'scripts/shared-compression.ts';
+      configFile = path.join(directory, `${name}-vite.config.mjs`);
+      await writeFile(configFile, `import { sharedCompression } from ${JSON.stringify(path.resolve(plugin))};
+        export default {plugins:[sharedCompression({readOnlyZip:${name === 'read-only'}})]};`);
     }
     const loaded = await loadConfigFromFile({ command: 'build', mode: 'production' }, configFile);
     const compression = loaded.config.plugins.find(plugin => plugin.name === 'filens-shared-compression');
     assert(compression);
-    let hasPakoDeflate = false;
+    let hasPakoDeflate = false, hasZipWriter = false;
     await build({ configFile: false, logLevel: 'silent', plugins: [compression, {
-      name: 'inspect-compression', generateBundle() { hasPakoDeflate = [...this.getModuleIds()].some(id => /\/pako\/lib\/(?:zlib\/)?deflate\.js/.test(id)); }
+      name: 'inspect-compression', generateBundle() {
+        const modules = [...this.getModuleIds()];
+        hasPakoDeflate = modules.some(id => /\/pako\/lib\/(?:zlib\/)?deflate\.js/.test(id));
+        hasZipWriter = modules.some(id => id.includes('/jszip/lib/generate/'));
+      }
     }], define: { 'process.env.NODE_ENV': '"production"' }, build: {
       outDir: path.join(directory, name), lib: { entry: path.resolve('scripts/shared-compression-test-entry.mjs'), formats: ['es'], fileName: () => 'index.js' }
     } });
     assert.equal(hasPakoDeflate, name === 'baseline');
+    assert.equal(hasZipWriter, name !== 'read-only');
     const file = path.join(directory, name, 'index.js');
-    result.bindings[name] = { sha256: hash(await readFile(file)), hasPakoDeflate };
+    result.bindings[name] = { sha256: hash(await readFile(file)), hasPakoDeflate, hasZipWriter };
     engines[name] = await import(pathToFileURL(file).href);
   }
   const { JSZip, openUnencryptedZipArchive } = engines.current;
@@ -65,6 +72,19 @@ try {
     assert.equal(await entries.get('中文/notes.txt').text(), inputs['中文/notes.txt']);
     result.checks.push(`read/write DEFLATE level ${level ?? 'default'}, Unicode, binary strings, views and empty entries`);
   }
+  for (const compression of ['STORE', 'DEFLATE']) {
+    const original = await fill(new OriginalJSZip()).generateAsync({ type: 'uint8array', compression });
+    const withTrailer = new Uint8Array(original.length + 16);
+    withTrailer.set(original);
+    const reader = engines['read-only'];
+    await check(await reader.JSZip.loadAsync(withTrailer, { checkCRC32: true }));
+    const archive = await reader.openUnencryptedZipArchive(withTrailer);
+    const entry = archive.get('中文/notes.txt');
+    assert.equal(entry.chunks, undefined, 'The trailing bytes must exercise the compatibility loader.');
+    assert.equal(await entry.text(), inputs['中文/notes.txt']);
+  }
+  delete engines['read-only'];
+  result.checks.push('read-only compatibility ZIP extraction with trailing archive data');
   const chunks = [], stream = fill(new JSZip()).generateInternalStream({ type: 'uint8array', compression: 'DEFLATE', streamFiles: true });
   await new Promise((resolve, reject) => {
     stream.on('data', (chunk, metadata) => {

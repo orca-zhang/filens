@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const decoderDirectory = path.join(root, 'packages/preview/vendor/lzma');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const encoderProfile = 'lzma-2.3.2-9-pb0-cut768';
-const gzipIterations = 250;
+const gzipIterations = 50;
 const require = createRequire(import.meta.url);
 let encoder;
 

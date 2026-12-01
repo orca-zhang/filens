@@ -1,0 +1,95 @@
+{
+  "date": "2026-12-01",
+  "platform": "darwin-arm64",
+  "node": "v20.20.2",
+  "method": "Compare the same application and converter inputs with and without JSZip archive generation in the all-in-one module graph. Compare both deployable gzip iteration counts after verifying each stream round-trips exactly. All 162 packed asset bytes, their nine groups, and the decoder match.",
+  "limitBytes": 4000000,
+  "builds": {
+    "before": {
+      "moduleSha256": "a36612543ff3a312a3497ddf30b20c51af7bb4f8ecad2da494f8174f641863d5",
+      "rawBytes": 7597880,
+      "gzip50Bytes": 4000527,
+      "gzip250Bytes": 3999811,
+      "brotliBytes": 3831882
+    },
+    "readOnlyZip": {
+      "moduleSha256": "898ef2c4094a297c9577193544a6ab6ccda62af0c96b53627ff81b7ee4f13dde",
+      "rawBytes": 7591983,
+      "gzip50Bytes": 3998860,
+      "gzip250Bytes": 3998206,
+      "brotliBytes": 3830165
+    }
+  },
+  "releaseGzipIterations": 50,
+  "verification": {
+    "sameStaticAssets": true,
+    "compressedTransport": true,
+    "realPreviewChecks": 45,
+    "compatibilityWorkbook": "Two-sheet DEFLATE XLSX with 16 bytes after the ZIP directory trailer, using the compatibility reader.",
+    "compatibilityChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "finalRow": 240,
+        "summary": 21
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "finalRow": 240,
+        "summary": 21
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "finalRow": 240,
+        "summary": 21
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "finalRow": 240,
+        "summary": 21
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "finalRow": 240,
+        "summary": 21
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "finalRow": 240,
+        "summary": 21
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "finalRow": 240,
+        "summary": 21
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "finalRow": 240,
+        "summary": 21
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "finalRow": 240,
+        "summary": 21
+      }
+    ]
+  }
+}

@@ -3,8 +3,10 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 /** Share compression across formats, including copies hidden in vendor builds. */
-export function sharedCompression(): Plugin {
-  const jszipSource = createRequire(import.meta.url).resolve('jszip');
+export function sharedCompression({ readOnlyZip = false } = {}): Plugin {
+  const require = createRequire(import.meta.url);
+  const jszipSource = require.resolve('jszip');
+  const jszipObject = readOnlyZip ? require.resolve('jszip/lib/object.js').replaceAll('\\', '/') : undefined;
   const jszipFlate = fileURLToPath(new URL('./jszip-flate.mjs', import.meta.url));
   let build = false;
   return {
@@ -32,12 +34,30 @@ export function sharedCompression(): Plugin {
         importer?.replaceAll('\\', '/').includes('/three/examples/jsm/');
       if (direct || fromThree) return this.resolve('fflate', importer, { skipSelf: true });
     },
+    transform(code, id) {
+      if (!build || id !== jszipObject) return;
+      // JSZip's compatibility loader only needs the file API. Its CommonJS
+      // prototype otherwise keeps the archive writer reachable in the bundle.
+      const importWriter = 'var generate = require("./generate");';
+      const writer = code.indexOf('    generate: function() {');
+      const start = code.lastIndexOf('    /**', writer);
+      const end = code.indexOf('\n};\nmodule.exports = out;', writer);
+      if (!code.includes(importWriter) || writer < 0 || start < 0 || end < 0 ||
+          !code.slice(writer, end).includes('    generateNodeStream: function(')) {
+        this.error('JSZip writer layout changed. Verify the read-only bundle.');
+      }
+      return { code: (code.slice(0, start) + code.slice(end)).replace(importWriter, ''), map: null };
+    },
     generateBundle() {
-      if ([...this.getModuleIds()].some(id => id.replaceAll('\\', '/').endsWith('/jszip/dist/jszip.min.js'))) {
+      const modules = [...this.getModuleIds()].map(id => id.replaceAll('\\', '/'));
+      if (modules.some(id => id.endsWith('/jszip/dist/jszip.min.js'))) {
         this.error('JSZip must use shared compression dependencies instead of its bundled browser copy.');
       }
-      if ([...this.getModuleIds()].some(id => /\/pako\/lib\/(?:zlib\/)?deflate\.js/.test(id.replaceAll('\\', '/')))) {
+      if (modules.some(id => /\/pako\/lib\/(?:zlib\/)?deflate\.js/.test(id))) {
         this.error('JSZip must reuse fflate instead of bundling a second DEFLATE encoder.');
+      }
+      if (readOnlyZip && modules.some(id => id.includes('/jszip/lib/generate/'))) {
+        this.error('The read-only preview includes the JSZip writer.');
       }
     }
   };
