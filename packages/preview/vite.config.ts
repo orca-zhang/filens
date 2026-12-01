@@ -232,7 +232,9 @@ export default defineConfig({
       }
     }
   }] : [])], rollupOptions: { output: { inlineDynamicImports: true } } },
-  plugins: [archiveEngineAssets(), ifcEngineAssets(!mobile), cadEngineAssets(!mobile), motionPhotoAsset(), sharedCompression({ readOnlyZip: single }), docxPreviewZip(), xmlParserOnly(), xlsxRegexAsset(), pdfDocumentPages(), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
+  plugins: [archiveEngineAssets(), ifcEngineAssets(!mobile), cadEngineAssets(!mobile), motionPhotoAsset(),
+    sharedCompression({ readOnlyContainers: single }), docxPreviewZip(), xmlParserOnly(), xlsxRegexAsset(),
+    pdfDocumentPages({ browserOnly: single }), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
     ...(single || mobile ? [packedLocaleDictionaries()] : []),
     ...(single ? [deferredPreviewWorkers(), packedPreviewAssets()] : [])],
   resolve: { alias, preserveSymlinks: true },

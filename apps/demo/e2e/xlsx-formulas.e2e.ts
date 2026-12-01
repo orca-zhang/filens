@@ -442,10 +442,25 @@ test('evaluates uncached cross-sheet formulas through Excel’s final cell', asy
   for (const [column, value] of ['12', '12', '96', '#VALUE!', '#N/A'].entries()) {
     await expect(at(8, column + 1)).toHaveText(value);
   }
+  for (const [column, value] of ['135', '#DIV/0!', '0.5', '1', '-2'].entries()) {
+    await expect(at(9, column + 1)).toHaveText(value);
+  }
+  for (const [column, value] of ['00001010', '10', '7777777766', '0087', '#VALUE!', '#VALUE!', '0', '1'].entries()) {
+    await expect(at(10, column + 1)).toHaveText(value);
+  }
+  await expect(at(11, 4)).toHaveText('03F2');
+  for (const [column, value] of ['10+4j', '10-4j', '4', '#VALUE!', '#VALUE!', '20', '#NUM!'].entries()) {
+    await expect(at(12, column + 1)).toHaveText(value);
+  }
+  await expect(at(13, 3)).toHaveText('2');
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
   await expect(at(1048575, 16382)).toHaveText('42');
   await expect(at(1048575, 16383)).toHaveText('1260');
   await expect(at(1048575, 16384)).toHaveText('56');
+  await expect(at(1048576, 16376)).toHaveText('8+3j');
+  await expect(at(1048576, 16377)).toHaveText('211106232532992');
+  await expect(at(1048576, 16378)).toHaveText('FFFFFFFFFA');
+  await expect(at(1048576, 16379)).toHaveText('135');
   await expect(at(1048576, 16380)).toHaveText('120');
   await expect(at(1048576, 16381)).toHaveText('1099511627776');
   await expect(at(1048576, 16382)).toHaveText('6.5');

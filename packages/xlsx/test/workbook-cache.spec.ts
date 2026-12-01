@@ -97,12 +97,13 @@ describe('workbook preview reuse', () => {
     await expect(loadPreviewWorkbook(bytes, { ...context(), signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' });
   });
 
-  it('skips cell text accounting when the number of cells already exceeds the cache budget', async () => {
+  it.each(['cells', 'merges'])('skips cell text accounting when %s already exceed the cache budget', async kind => {
     let reads = 0;
     const cell = { ref: 'A1', row: 1, column: 1, get value() { reads++; return 'identifier'; } };
-    const cells = Array(20).fill(cell);
-    const rows = Array(20_000).fill({ index: 1, cells });
-    const model = { sheets: [{ id: 'data', name: 'Data', columnCount: 20, rowCount: rows.length, rows }], warnings: [] };
+    const rows = kind === 'cells' ? Array(20_000).fill({ index: 1, cells: Array(20).fill(cell) })
+      : [{ index: 1, cells: [cell] }];
+    const merges = kind === 'merges' ? Array(1_000_000).fill({ firstRow: 1, lastRow: 2, firstColumn: 1, lastColumn: 1 }) : undefined;
+    const model = { sheets: [{ id: 'data', name: 'Data', columnCount: 20, rowCount: 1_048_576, rows, merges }], warnings: [] };
     const parse = vi.spyOn(parser, 'readXlsxWorkbook').mockResolvedValue(model);
     const bytes = new Uint8Array([80, 75]);
     for (let pass = 0; pass < 2; pass++) expect(await loadPreviewWorkbook(bytes, context())).toBe(model);
@@ -217,6 +218,9 @@ describe('workbook preview reuse', () => {
     const second = await loadPreviewWorkbook(bytes, context());
     expect(parse).toHaveBeenCalledOnce();
     expect(second.sheets[0].rows[0].cells[0]).not.toBe(first.sheets[0].rows[0].cells[0]);
+    const firstMerges = first.sheets[0].merges!, secondMerges = second.sheets[0].merges!;
+    expect(secondMerges).not.toBe(firstMerges);
+    expect(secondMerges[0]).not.toBe(firstMerges[0]);
     const expected = [['A1', 'b1', 'XFD1048576'], ['A1', 'B1', 'C01', 'D1', 'e1']];
     for (const workbook of [publicWorkbook, first, second]) {
       expect(workbook.sheets.map(sheet => sheet.rows.flatMap(row => row.cells.map(cell => cell.ref)))).toEqual(expected);
@@ -234,6 +238,11 @@ describe('workbook preview reuse', () => {
     expect(ownRefs(second.sheets[1])).toEqual([false, false, true, false, true]);
     expect(second.sheets[1].rows[0].cells[3]).toBeInstanceOf(WorksheetValueCell);
     expect((second.sheets[1].rows[0].cells[3] as WorksheetValueCell).numericValue).toBe(17);
+    firstMerges[0].lastRow = 17;
+    secondMerges.pop();
+    const third = await loadPreviewWorkbook(bytes, context());
+    expect(third.sheets[0].merges).toEqual(publicWorkbook.sheets[0].merges);
+    expect(parse).toHaveBeenCalledOnce();
   });
 
   it('keeps integer text, numeric-looking strings and formula values equivalent across both worksheet readers', async () => {

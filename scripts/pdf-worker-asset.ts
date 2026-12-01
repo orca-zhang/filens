@@ -140,13 +140,18 @@ export function pdfWorkerAsset(): Plugin {
   };
 }
 
-export function pdfDocumentPages(): Plugin {
+export function pdfDocumentPages({ browserOnly = false } = {}): Plugin {
   return {
     name: 'filens-pdf-document-pages',
     enforce: 'pre',
     config: () => ({ optimizeDeps: { exclude: ['pdfjs-dist'] } }),
     transform(code, id) {
       if (!id.split('?')[0].replaceAll('\\', '/').endsWith('/pdfjs-dist/build/pdf.mjs')) return;
+      if (browserOnly) {
+        // The browser bundle can discard PDF.js's Node stream and factory implementations.
+        code = replace(code, 'const isNodeJS = typeof process === "object" && process + "" === "[object process]" && !process.versions.nw && !(process.versions.electron && process.type && process.type !== "browser");',
+          'const isNodeJS = false;');
+      }
       // The display module is imported privately by the preview and uses ES exports.
       const globals = /\{\n  globalThis\._pdfjsTestingUtils = \{[\s\S]*?\n\}\nglobalThis\.pdfjsLib = \{[\s\S]*?\n\};/.exec(code)?.[0];
       if (!globals) throw new Error('PDF.js changed its display globals.');
@@ -681,37 +686,72 @@ function patchNavigationRanges(source: string): string {
       }
     }
     return null;
-  }`, `  getDestination(id, key) {
+  }`, `  getDestination(id, key, signal) {
     if (key === undefined && Object.hasOwn(this, "destinations")) return this.destinations[id] ?? null;
-    const rawKey = key ?? id;
     const scopes = this.#readDests().filter(obj => obj instanceof NameTree || obj instanceof Dict);
-    const read = raw => fetchDest(this.xref.fetchIfRef(raw));
+    return this.findFilensDestination(scopes, key ?? id, id, signal);
+  }
+  async findFilensDestination(scopes, rawKey, id, signal) {
+    const { pdfManager } = this;
+    const read = raw => pdfManager.ensure(this, "readFilensDestination", [raw], signal);
     for (const obj of scopes) {
-      const exact = read(obj.getRaw(rawKey));
+      const exact = await read(await pdfManager.ensure(obj, "getRaw", [rawKey], signal));
       if (exact) return exact;
     }
-    // An invalid index can hide the byte key. Scan keys before dereferencing decoded aliases.
     const aliases = [];
     for (const obj of scopes) {
-      const tree = obj instanceof NameTree;
-      const entries = tree ? obj.getAll(true) : obj.getRawEntries();
-      const matches = [];
-      for (const [name, value] of entries) {
-        if (name === rawKey) {
-          const exact = read(value);
-          if (exact) return exact;
-        } else if (typeof name === "string" && stringToPDFString(name, true) === id) {
-          matches.push(value);
+      if (obj instanceof NameTree) {
+        const result = await this.findFilensNameTreeEntry(obj, rawKey, id, read, signal);
+        if (result.exact) return result.exact;
+        aliases.push(result.aliases);
+      } else {
+        const matches = [];
+        for (const [name, value] of obj.getRawEntries()) {
+          if (name !== rawKey && stringToPDFString(name, true) === id) matches.push(value);
         }
+        aliases.push(matches);
       }
-      // Match the full destination map's precedence for both dictionary forms.
-      aliases.push(tree ? matches.reverse() : matches);
     }
     for (const matches of aliases) for (const value of matches) {
-      const dest = read(value);
+      const dest = await read(value);
       if (dest) return dest;
     }
     return null;
+  }
+  readFilensDestination(raw) {
+    return fetchDest(this.xref.fetchIfRef(raw));
+  }
+  async findFilensNameTreeEntry(tree, rawKey, id, read, signal) {
+    const { pdfManager, xref } = this;
+    const queue = [tree.root], seen = new Set(), aliases = new Map();
+    for (let index = 0; index < queue.length; index++) {
+      signal?.throwIfAborted();
+      const ref = queue[index];
+      const key = ref instanceof Ref ? ref.toString() : ref;
+      if (seen.has(key)) throw new FormatError('Duplicate entry in "Names" tree.');
+      seen.add(key);
+      const dict = ref instanceof Ref ? await xref.fetchAsync(ref, undefined, signal) : ref;
+      if (!(dict instanceof Dict)) continue;
+      const branch = dict.has("Kids");
+      const entries = await pdfManager.ensure(dict, "get", [branch ? "Kids" : "Names"], signal);
+      if (!Array.isArray(entries)) continue;
+      if (branch) {
+        for (const kid of entries) queue.push(kid);
+        continue;
+      }
+      for (let i = 0; i < entries.length; i += 2) {
+        const raw = entries[i], value = entries[i + 1];
+        const name = raw instanceof Ref ? await xref.fetchAsync(raw, undefined, signal) : raw;
+        if (name === rawKey) {
+          const exact = await read(value);
+          if (exact) return { exact };
+        } else if (typeof name === "string" && stringToPDFString(name, true) === id) {
+          aliases.set(name, value);
+        }
+      }
+    }
+    // Match the decoded name's precedence in the complete map.
+    return { aliases: [...aliases.values()].reverse() };
   }`);
   source = replace(source, '  get documentOutline() {', `  async getFilensOutlineBatch(start, signal) {
     let ref;
@@ -823,7 +863,7 @@ function patchNavigationRanges(source: string): string {
           });
         }
         if (destination === undefined) return pdfManager.ensureCatalog("getFilensOutlineBatch", [outlineStart, signal], signal);
-        const dest = typeof destination === "string" ? await pdfManager.ensureCatalog("getDestination", [destination, destKey ?? destination], signal) : destination;
+        const dest = typeof destination === "string" ? await pdfManager.ensureCatalog("getDestination", [destination, destKey ?? destination, signal], signal) : destination;
         if (!Array.isArray(dest)) return null;
         const target = dest[0];
         const index = Number.isInteger(target) ? target : target && Number.isInteger(target.num) && Number.isInteger(target.gen)
@@ -1103,27 +1143,29 @@ function patchAttachments(source: string): string {
     if (specs?.size > limit) throw new FormatError("PDF contains too many attachments.");
     return { entries: Array.from(specs ?? [], ([id, spec]) => ({ id, filename: stripPath(spec.filename) || "unnamed" })) };
   }
-  readFilensAttachmentSpec(name) {
-    const tree = this.filensAttachmentTree;
-    if (!tree) return undefined;
+  readFilensFileSpec(raw) {
+    const value = this.xref.fetchIfRef(raw);
+    return value instanceof Dict ? new FileSpec(value) : undefined;
+  }
+  readFilensIndexedFileSpec(tree, name) {
     try {
-      const value = tree.get(name);
-      if (value instanceof Dict) return new FileSpec(value);
+      return this.readFilensFileSpec(tree.getRaw(name));
     } catch (error) {
       if (error instanceof MissingDataException) throw error;
     }
-    // Search raw keys before decoded aliases without fetching unrelated file specifications.
-    const entries = tree.getAll(true);
-    const exact = this.xref.fetchIfRef(entries.get(name));
-    if (exact instanceof Dict) return new FileSpec(exact);
-    const decoded = stringToPDFString(name, true);
-    const matches = [];
-    for (const [key, ref] of entries) {
-      if (key !== name && typeof key === "string" && stringToPDFString(key, true) === decoded) matches.push(ref);
-    }
-    while (matches.length) {
-      const value = this.xref.fetchIfRef(matches.pop());
-      if (value instanceof Dict) return new FileSpec(value);
+  }
+  async readFilensAttachmentSpec(name, signal) {
+    const { pdfManager } = this;
+    const tree = await pdfManager.ensure(this, "filensAttachmentTree", undefined, signal);
+    if (!tree) return undefined;
+    const indexed = await pdfManager.ensure(this, "readFilensIndexedFileSpec", [tree, name], signal);
+    if (indexed) return indexed;
+    const read = raw => pdfManager.ensure(this, "readFilensFileSpec", [raw], signal);
+    const { exact, aliases } = await this.findFilensNameTreeEntry(tree, name, stringToPDFString(name, true), read, signal);
+    if (exact) return exact;
+    for (const raw of aliases) {
+      const spec = await read(raw);
+      if (spec) return spec;
     }
     return undefined;
   }
@@ -1131,7 +1173,7 @@ function patchAttachments(source: string): string {
     const { pdfManager, xref } = this;
     let index = page;
     if (typeof page === "string") {
-      const destination = await pdfManager.ensureCatalog("getDestination", [stringToPDFString(page, true), page], signal);
+      const destination = await pdfManager.ensureCatalog("getDestination", [stringToPDFString(page, true), page, signal], signal);
       const ref = destination?.[0];
       index = ref instanceof Ref ? await this.getPageIndex(ref, signal) : ref;
     }
@@ -1149,20 +1191,23 @@ function patchAttachments(source: string): string {
         if (typeof id !== "string" || stringToPDFString(id, true) !== name) continue;
       }
       const spec = await pdfManager.ensure(dict, "get", ["FS"], signal);
-      return spec instanceof Dict ? spec : null;
+      return pdfManager.ensure(this, "readFilensFileSpec", [spec], signal);
     }
     return null;
   }
-  readFilensLinkedAttachment(key, targetSpec) {
-    const spec = targetSpec ? new FileSpec(targetSpec) : this.readFilensAttachmentSpec(key);
-    return spec?.serializable;
+  readFilensLinkSpec({ key, target }, signal) {
+    return target ? this.readFilensAnnotationSpec(target, signal) : this.readFilensAttachmentSpec(key, signal);
   }
-  readFilensAttachment(id, limit, key, targetSpec) {
+  async readFilensLinkedAttachment(link) {
+    const spec = await this.readFilensLinkSpec(link);
+    return spec ? this.pdfManager.ensure(spec, "serializable") : undefined;
+  }
+  readFilensAttachment(id, limit, spec) {
     if (!Number.isSafeInteger(limit) || limit < 0) throw new Error("Invalid PDF attachment size limit.");
-    if (key === undefined && !targetSpec) return this.attachmentSpecs?.get(id)?.readContent(limit) ?? null;
-    const spec = targetSpec ? new FileSpec(targetSpec) : this.readFilensAttachmentSpec(key);
-    const bytes = spec?.readContent(limit);
-    return bytes ? { bytes, filename: stripPath(spec.filename) || "unnamed" } : null;
+    if (!spec) return this.attachmentSpecs?.get(id)?.readContent(limit) ?? null;
+    const filename = stripPath(spec.filename) || "unnamed";
+    const bytes = spec.readContent(limit);
+    return bytes ? { bytes, filename } : null;
   }`);
   source = replace(source, '  get content() {\n    if (!this.#contentAvailable)', `  get content() {
     return this.readContent();
@@ -1188,19 +1233,34 @@ function patchAttachments(source: string): string {
       return size ? ef.getBytes(size).slice() : new Uint8Array(0);
     }`);
   // Page paint and link geometry need no attachment bytes. Explicit annotation requests still resolve the GoToE target.
-  source = replace(source, 'docAttachments: this.attachments', 'docAttachments: name => this.readFilensAttachmentSpec(name)');
+  // Resolve file specifications after the legacy outline walk completes.
+  source = replace(source, 'docAttachments: this.attachments', 'outlineAttachments: true');
+  source = replace(source, `handler.on("GetOutline", function (data) {
+      return pdfManager.ensureCatalog("documentOutline");
+    });`, `handler.on("GetOutline", async function () {
+      const outline = await pdfManager.ensureCatalog("documentOutline");
+      const pending = outline?.slice() ?? [];
+      while (pending.length) {
+        const item = pending.pop();
+        if (item.attachment?.key !== undefined) {
+          item.attachment = await pdfManager.ensureCatalog("readFilensLinkedAttachment", [item.attachment]);
+        }
+        for (const child of item.items) pending.push(child);
+      }
+      return outline;
+    });`);
   source = replace(source, 'pdfManager.ensureCatalog("attachments"), ', '');
   source = replace(source, ', baseUrl, attachments, globalColorSpaceCache])', ', baseUrl, globalColorSpaceCache])');
   source = replace(source, '      attachments,\n      globalColorSpaceCache', '      globalColorSpaceCache');
   source = replace(source, 'docAttachments: annotationGlobals.attachments', 'deferAttachment: true', 2);
-  source = replace(source, '    docAttachments = null\n  }) {', '    docAttachments = null,\n    deferAttachment = false\n  }) {');
+  source = replace(source, '    docAttachments = null\n  }) {', '    outlineAttachments = false,\n    deferAttachment = false\n  }) {');
   source = replace(source, `          if (docAttachments && target instanceof Dict) {
             const relationship = target.get("R");
             const name = target.get("N");
             if (isName(relationship, "C") && typeof name === "string") {
               attachment = docAttachments[stringToPDFString(name, true)];
             }
-          }`, `          if ((docAttachments || deferAttachment) && target instanceof Dict && isName(target.get("R"), "C")) {
+          }`, `          if ((outlineAttachments || deferAttachment) && target instanceof Dict && isName(target.get("R"), "C")) {
             const name = target.get("N");
             if (deferAttachment) {
               if (!action.has("F") && !target.has("T")) {
@@ -1221,7 +1281,7 @@ function patchAttachments(source: string): string {
                   resultObj.filensAttachment = { ...location, destination };
                 }
               }
-            } else if (typeof name === "string") attachment = docAttachments(name)?.serializable;
+            } else if (typeof name === "string") attachment = { key: name };
           }`);
   source = replace(source, '          if (attachment) {\n            resultObj.attachment = attachment;', `
           if (attachment || resultObj.filensAttachment) {
@@ -1260,9 +1320,7 @@ function patchAttachments(source: string): string {
       if (!data.filensAttachment) return data;
       const { filensAttachment, ...properties } = data;
       try {
-        const { key, target } = filensAttachment;
-        const spec = target ? await this.pdfManager.ensureCatalog("readFilensAnnotationSpec", [target]) : undefined;
-        const attachment = target && !spec ? null : await this.pdfManager.ensureCatalog("readFilensLinkedAttachment", [key, spec]);
+        const attachment = await this.pdfManager.ensureCatalog("readFilensLinkedAttachment", [filensAttachment]);
         if (attachment) return { ...properties, attachment };
       } catch (error) {
         task.ensureNotTerminated();
@@ -1289,12 +1347,14 @@ function patchAttachments(source: string): string {
         if (sink) sink.onCancel = reason => controller.abort(reason);
         const read = async () => {
           const signal = controller?.signal, manager = pdfManager.streamManager;
-          const spec = data.target ? await pdfManager.ensureCatalog("readFilensAnnotationSpec", [data.target, signal], signal) : undefined;
-          if (data.target && !spec) return null;
+          const catalog = pdfManager.pdfDocument.catalog;
+          const linked = data.target || data.key !== undefined;
+          const spec = linked ? await catalog.readFilensLinkSpec(data, signal) : undefined;
+          if (linked && !spec) return null;
           for (;;) {
             signal?.throwIfAborted();
             try {
-              return pdfManager.pdfDocument.catalog.readFilensAttachment(data.id, data.limit, data.key, spec);
+              return catalog.readFilensAttachment(data.id, data.limit, spec);
             } catch (error) {
               if (!(error instanceof MissingDataException) || !manager || manager.aborted) throw error;
               await manager.requestRange(error.begin, error.end, signal, data.cancelRanges);

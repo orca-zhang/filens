@@ -21,8 +21,8 @@ export async function createConditionalExtensionWorkbook({ streamed = false, pre
   const scale = '<e:colorScale><e:cfvo type="min"/>'
     + `<e:cfvo type="formula">${formula('Cap')}</e:cfvo><e:color rgb="FF000000"/><e:color rgb="FFFFFFFF"/></e:colorScale>`;
   const extensions = [
-    group('A1:A3 XFD1048576', rule('colorScale', 1, formula('A1>=20') + scale, ' activePresent="1"')),
-    group('B1:B3', rule('cellIs', 2, formula('C1') + formula('$C$2+10') + dxf(
+    group('XFD1048576 A1:A3', rule('colorScale', 1, formula('A1>=20') + scale, ' activePresent="1"')),
+    group('M3 B1:B3', rule('cellIs', 2, formula('C1') + formula('$C$2+10') + dxf(
       '<s:font><s:b/><s:color rgb="FF006644"/></s:font>', '<s:numFmt numFmtId="164" formatCode="0.00&quot; units&quot;"/>',
       fill('CCFFCC'), '<s:border><s:top style="thin"><s:color rgb="FF112233"/></s:top></s:border>'),
     ' operator="between" stopIfTrue="1"')),
@@ -33,7 +33,7 @@ export async function createConditionalExtensionWorkbook({ streamed = false, pre
     group('G1', rule('colorScale', 7, scale, ' activePresent="1"')),
     group('G1', rule('cellIs', 8, formula('0'), ' operator="between"')),
     group('G2', rule('futureType', 10, '')),
-    group('H1:H3 XFC1048576', rule('containsText', 11, formula('ISNUMBER(SEARCH("a~?*",H1))') + dxf(fill('CCFFEE')),
+    group('XFC1048576 H1:H3', rule('containsText', 11, formula('ISNUMBER(SEARCH("a~?*",H1))') + dxf(fill('CCFFEE')),
       ' text="a~?*"')),
     group('H1:H3', rule('notContainsText', 12, formula('ISERROR(SEARCH("a~?*",H1))') + dxf(fill('FFEECC')),
       ' text="a~?*"')),
@@ -41,7 +41,7 @@ export async function createConditionalExtensionWorkbook({ streamed = false, pre
       rule('endsWith', 14, formula('RIGHT(I1,LEN("end"))="end"') + dxf(fill('DDCCFF')), ' text="end"')),
     group('J1:J3', rule('containsErrors', 15, formula('ISERROR(J1)') + dxf(fill('FFCCCC'))),
       rule('notContainsErrors', 16, formula('NOT(ISERROR(J1))') + dxf(fill('CCFFCC')))),
-    group('J1:J3 XFB1048576', rule('expression', 17, formula('_xlfn.ISFORMULA(J1)') + dxf('<s:font><s:b/></s:font>'))),
+    group('XFB1048576 J1:J3', rule('expression', 17, formula('_xlfn.ISFORMULA(J1)') + dxf('<s:font><s:b/></s:font>'))),
     group('K1:K3', rule('colorScale', 19, '<e:colorScale><e:cfvo type="percentile"/><e:cfvo type="percent"/>'
       + '<e:cfvo type="max"/><e:color rgb="FF000000"/><e:color rgb="FFFF0000"/><e:color rgb="FFFFFFFF"/></e:colorScale>')),
     group('L1:L3', rule('iconSet', 20, '<e:iconSet iconSet="3Arrows"><e:cfvo type="num"/><e:cfvo type="formula"/>'
@@ -64,6 +64,8 @@ export async function createConditionalExtensionWorkbook({ streamed = false, pre
     + '<cfRule type="expression" priority="9" dxfId="0"><formula>TRUE</formula></cfRule></conditionalFormatting>'
     + '<conditionalFormatting sqref="J1:J3"><cfRule type="expression" priority="18" dxfId="0">'
     + '<formula>_xlfn.ISFORMULA(J1)</formula></cfRule></conditionalFormatting>'
+    + '<conditionalFormatting sqref="D2 C3"><cfRule type="expression" priority="21" dxfId="0">'
+    + '<formula>C2&gt;3</formula></cfRule></conditionalFormatting>'
     + `<extLst><ext uri="{78C0D931-6437-407D-A8EE-F0AAD7539E65}"><e:conditionalFormattings>${extensions}`
     + '</e:conditionalFormattings></ext></extLst></worksheet>';
   zip.file('xl/worksheets/s1.xml', prefixed ? prefixXmlElements(worksheet) : worksheet);

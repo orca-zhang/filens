@@ -5,6 +5,8 @@ import { parseFormulaDateText } from './local-date-text';
 import { excelFunctionNames } from './excel-function-names';
 import { readNumberText } from './local-number-text';
 import { internalReturn, modifiedReturn, netPresentValue, type CashFlow } from './formula-cash-flow';
+import { complexPair, complexPower, complexProductPower, complexUnary, complexUnaryNames, formatComplex, mergeComplexUnits,
+  multiplyComplex, parseComplex, type ComplexNumber } from './formula-complex';
 import { datedDepreciationValue, depreciationArguments, depreciationValue } from './formula-depreciation';
 import { accruedCouponValue, annuityNames, annuityValue, bondNames, bondValue, compoundRateArguments, compoundRateValue, couponNames, couponValue,
   discountSecurityNames, discountSecurityValue, dollarQuoteValue, maturitySecurityNames, maturitySecurityValue,
@@ -74,6 +76,10 @@ const unaryMathFunctions = new Map<string, (value: number) => number>([
   ['COTH', reciprocalTrig(Math.tanh)], ['CSCH', reciprocalTrig(Math.sinh)], ['SECH', reciprocalTrig(Math.cosh)],
   ['DEGREES', value => value * (180 / Math.PI)], ['RADIANS', value => value * (Math.PI / 180)]
 ]);
+const legacyRadix = { BIN: 2, OCT: 8, DEC: 10, HEX: 16 } as const;
+const legacyRadixName = /^(BIN|OCT|DEC|HEX)2(BIN|OCT|DEC|HEX)$/;
+const bitOperationNames = new Set(['BITAND', 'BITOR', 'BITXOR', 'BITLSHIFT', 'BITRSHIFT']);
+const bitValueLimit = 2 ** 48;
 const typeCheckNames = new Set(['ISBLANK', 'ISERR', 'ISERROR', 'ISLOGICAL', 'ISNA', 'ISNONTEXT', 'ISNUMBER', 'ISTEXT', 'ERROR.TYPE']);
 const textPositionNames = new Set(['FIND', 'SEARCH', 'LEFT', 'RIGHT']);
 const textEditArgumentCounts = new Map([['LOWER', 1], ['UPPER', 1], ['REPT', 2], ['MID', 3], ['REPLACE', 4]]);
@@ -564,6 +570,16 @@ export class FormulaReader {
       });
     }
     if (name === 'COMBIN' || name === 'COMBINA' || name === 'PERMUT' || name === 'PERMUTATIONA') return this.arrangementCount(name);
+    if (name === 'BASE' || name === 'DECIMAL') return this.radixConversion(name === 'BASE');
+    const bases = legacyRadixName.exec(name);
+    if (bases && bases[1] !== bases[2]) {
+      return this.legacyRadixConversion(legacyRadix[bases[1] as keyof typeof legacyRadix], legacyRadix[bases[2] as keyof typeof legacyRadix]);
+    }
+    if (bitOperationNames.has(name)) return this.bitOperation(name);
+    if (name === 'IMSUM' || name === 'IMPRODUCT') return this.complexAggregate(name === 'IMPRODUCT');
+    if (name === 'COMPLEX' || name === 'IMPOWER' || name === 'IMDIV' || name === 'IMSUB' || complexUnaryNames.has(name)) {
+      return this.complexMath(name);
+    }
     if (name === 'LOG' || name === 'POWER') return this.logOrPower(name === 'LOG');
     if (name === 'MOD' || name === 'ISEVEN' || name === 'ISODD') {
       const args = this.arguments();
@@ -1068,10 +1084,10 @@ export class FormulaReader {
       return this.arithmeticNumber(value);
     })));
     if (!toolPak) return this.liftScalar(args, evaluate);
-    return this.financialArguments(args, evaluate, toolPak);
+    return this.scalarFunctionArguments(args, evaluate, toolPak);
   }
 
-  private financialArguments(args: Argument[], evaluate: (read: (index: number) => Scalar) => Scalar, toolPak = false): Value {
+  private scalarFunctionArguments(args: Argument[], evaluate: (read: (index: number) => Scalar) => Scalar, toolPak = false): Value {
     if (this.arrayContext) return toolPak ? this.liftAnalysisToolPak(args, evaluate) : this.liftScalar(args, evaluate);
     if (!toolPak && args.some(([start]) => this.tokens[start] === '{')) return this.liftScalar(args, evaluate);
     return evaluate(index => {
@@ -1086,7 +1102,7 @@ export class FormulaReader {
   private dollarQuote(decimal: boolean): Value {
     const args = this.arguments();
     if (args.length !== 2) throw new FormulaError('#VALUE!');
-    return this.financialArguments(args, read => {
+    return this.scalarFunctionArguments(args, read => {
       const [quote, fraction] = args.map((_, index) => this.financialNumber(read(index)));
       if (!Number.isFinite(fraction) || fraction < 0) throw new FormulaError('#NUM!');
       const denominator = Math.trunc(fraction);
@@ -1098,7 +1114,7 @@ export class FormulaReader {
   private shortSecurity(name: string): Value {
     const args = this.arguments(), bill = treasuryBillNames.has(name), interest = name === 'ACCRINTM';
     if (args.length < (bill || interest ? 3 : 4) || args.length > (bill ? 3 : 5)) throw new FormulaError('#VALUE!');
-    return this.financialArguments(args, read => {
+    return this.scalarFunctionArguments(args, read => {
       const values = args.map(([start, end], index) => {
         const value = read(index);
         if (index < 2) return this.financialDate(value);
@@ -1114,7 +1130,7 @@ export class FormulaReader {
   private interestSecurity(name: string): Value {
     const args = this.arguments(), accrue = name === 'ACCRINT';
     if (args.length < (accrue ? 6 : 5) || args.length > (accrue ? 8 : 6)) throw new FormulaError('#VALUE!');
-    return this.financialArguments(args, read => {
+    return this.scalarFunctionArguments(args, read => {
       const values = args.map(([start, end], index) => {
         const value = read(index);
         if (index < 3) return this.financialDate(value);
@@ -1132,7 +1148,7 @@ export class FormulaReader {
   private oddBond(name: string, dateCount: number): Value {
     const args = this.arguments();
     if (args.length < dateCount + 4 || args.length > dateCount + 5) throw new FormulaError('#VALUE!');
-    return this.financialArguments(args, read => {
+    return this.scalarFunctionArguments(args, read => {
       const values = args.map((_, index) => index < dateCount ? this.financialDate(read(index)) : this.financialNumber(read(index)));
       const [settlement, maturity, interestDate] = values;
       const [rate, quote, redemption, frequencyValue, basisValue = 0] = values.slice(dateCount);
@@ -1184,7 +1200,7 @@ export class FormulaReader {
   private datedDepreciation(degressive: boolean): Value {
     const args = this.arguments();
     if (args.length < 6 || args.length > 7) throw new FormulaError('#VALUE!');
-    return this.financialArguments(args, read => {
+    return this.scalarFunctionArguments(args, read => {
       const [cost, purchased, firstPeriod, salvage, period, rate, basis = 0] = args.map((_, index) =>
         index === 1 || index === 2 ? this.financialDate(read(index)) : this.financialNumber(read(index)));
       return finiteMath(datedDepreciationValue(degressive, cost, purchased, firstPeriod, salvage, period, rate, Math.trunc(basis), this.date1904));
@@ -1194,7 +1210,7 @@ export class FormulaReader {
   private equalPrincipalInterest(): Value {
     const args = this.arguments();
     if (args.length !== 4) throw new FormulaError('#VALUE!');
-    return this.financialArguments(args, read => {
+    return this.scalarFunctionArguments(args, read => {
       const [rate, period, periods, present] = args.map((_, index) => this.arithmeticNumber(read(index)));
       if (periods === 0) throw new FormulaError('#DIV/0!');
       return finiteMath(-present * rate * ((periods - period) / periods));
@@ -1206,7 +1222,7 @@ export class FormulaReader {
     if (args.length !== 2) throw new FormulaError('#VALUE!');
     const smallestNormal = 2 ** -1022;
     let growth: { factor: number; log: number; sign: number } | FormulaError | undefined;
-    return this.financialArguments(args.slice(0, 1), read => {
+    return this.scalarFunctionArguments(args.slice(0, 1), read => {
       const present = this.financialNumber(read(0));
       if (!Number.isFinite(present)) throw new FormulaError('#NUM!');
       growth ??= captureError(() => {
@@ -2030,6 +2046,126 @@ export class FormulaReader {
       return finiteMath(calculate(finiteMath(number(value))));
     };
     return toolPak ? this.liftAnalysisToolPak(args, evaluate) : this.liftScalar(args, evaluate);
+  }
+
+  private radixConversion(encode: boolean): Value {
+    const args = this.arguments();
+    if (args.length < 2 || args.length > (encode ? 3 : 2) ||
+        args.slice(0, 2).some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const input = read(0);
+      const value = encode ? Math.trunc(number(input)) : 0;
+      const radix = Math.trunc(number(read(1)));
+      if (!(radix >= 2 && radix <= 36)) throw new FormulaError('#NUM!');
+      if (!encode) {
+        const digits = text(input);
+        if (digits.length > 255) throw new FormulaError('#VALUE!');
+        return readRadixDigits(digits, radix);
+      }
+      const places = args.length === 3 ? Math.trunc(number(read(2))) : 0;
+      if (!(value >= 0 && value < 2 ** 53 && places >= 0 && places <= 255)) throw new FormulaError('#NUM!');
+      return value.toString(radix).toUpperCase().padStart(places, '0');
+    });
+  }
+
+  private legacyRadixConversion(source: number, target: number): Value {
+    const args = this.arguments();
+    if (!args.length || args.length > (target === 10 ? 1 : 2) || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    const padded = args.length === 2 && args[1][0] !== args[1][1];
+    return this.liftAnalysisToolPak(args, read => {
+      const input = read(0);
+      if (typeof input === 'boolean') throw new FormulaError('#VALUE!');
+      let value: number;
+      if (source === 10) value = Math.trunc(finiteMath(number(input)));
+      else {
+        const digits = text(input);
+        if (digits.length > 10) throw new FormulaError('#NUM!');
+        value = readRadixDigits(digits, source);
+        const modulus = source ** 10;
+        if (value >= modulus / 2) value -= modulus;
+      }
+      if (target === 10) return value;
+      const modulus = target ** 10;
+      if (value < -modulus / 2 || value >= modulus / 2) throw new FormulaError('#NUM!');
+      const places = padded ? Math.trunc(number(read(1))) : 10;
+      if (!(places >= 1 && places <= 10)) throw new FormulaError('#NUM!');
+      if (value < 0) return (value + modulus).toString(target).toUpperCase();
+      const result = value.toString(target).toUpperCase();
+      if (result.length > places) throw new FormulaError('#NUM!');
+      return padded ? result.padStart(places, '0') : result;
+    });
+  }
+
+  private bitOperation(name: string): Value {
+    const args = this.arguments();
+    if (args.length !== 2 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+    const shift = name.endsWith('SHIFT');
+    return this.liftScalar(args, read => {
+      const left = number(read(0)), right = number(read(1));
+      if (!Number.isInteger(left) || left < 0 || left >= bitValueLimit) throw new FormulaError('#NUM!');
+      if (shift) {
+        const offset = Math.trunc(right);
+        if (Math.abs(offset) > 53) throw new FormulaError('#NUM!');
+        const value = Math.floor(left * 2 ** (name === 'BITLSHIFT' ? offset : -offset));
+        if (value >= bitValueLimit) throw new FormulaError('#NUM!');
+        return value;
+      }
+      if (!Number.isInteger(right) || right < 0 || right >= bitValueLimit) throw new FormulaError('#NUM!');
+      // Excel accepts 48-bit inputs. JavaScript number bitwise operators keep only 32 bits.
+      const a = BigInt(left), b = BigInt(right);
+      return Number(name === 'BITAND' ? a & b : name === 'BITOR' ? a | b : a ^ b);
+    });
+  }
+
+  private complexMath(name: string): Value {
+    const args = this.arguments();
+    const construct = name === 'COMPLEX', count = complexUnaryNames.has(name) ? 1 : 2;
+    if (args.length < count || args.length > count + Number(construct)
+        || args.slice(0, count).some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+    const numeric = (value: Scalar) => {
+      if (typeof value === 'boolean') throw new FormulaError('#VALUE!');
+      return finiteMath(number(value));
+    };
+    return this.scalarFunctionArguments(args, read => {
+      if (construct) {
+        const real = numeric(read(0)), imaginary = numeric(read(1));
+        const unit = args[2] && args[2][0] !== args[2][1] ? read(2) : 'i';
+        if (unit !== 'i' && unit !== 'j') throw new FormulaError('#VALUE!');
+        return formatComplex(real, imaginary, unit);
+      }
+      const input = parseComplex(read(0));
+      if (name === 'IMPOWER') return complexPower(input, numeric(read(1)));
+      if (name === 'IMDIV' || name === 'IMSUB') return complexPair(name, input, parseComplex(read(1)));
+      return complexUnary(name, input);
+    }, true);
+  }
+
+  private complexAggregate(product: boolean): string {
+    const args = this.arguments();
+    if (args.length > 255 || (args.length === 1 && args[0][0] === args[0][1])) throw new FormulaError('#VALUE!');
+    let real = product ? 1 : 0, imaginary = 0, unit: ComplexNumber['unit'];
+    const add = (value: RangeValue, weight = 1) => {
+      if (value instanceof FormulaError) throw value;
+      const input = parseComplex(value);
+      unit = mergeComplexUnits(unit, input.unit, '#VALUE!');
+      if (product) {
+        const [x, y] = weight === 1 ? [input.real, input.imaginary] : complexProductPower(input.real, input.imaginary, weight);
+        [real, imaginary] = multiplyComplex(real, imaginary, x, y);
+      } else {
+        real += input.real * weight;
+        imaginary += input.imaginary * weight;
+      }
+    };
+    const addRange = (value: RangeValue, weight: number) => { if (value !== null) add(value, weight); };
+    for (const span of args) {
+      const operand = span[0] === span[1] ? null : this.arrayOperand(span);
+      if (isArray(operand)) visitFormulaArray(operand, addRange);
+      else if (isReference(operand)) {
+        if (operand.isRange) for (const area of operand.areas) this.visitReferenceValues(area, addRange);
+        else add(this.intersectReference(operand));
+      } else add(scalar(operand));
+    }
+    return formatComplex(real, imaginary, unit);
   }
 
   private arrangementCount(name: 'COMBIN' | 'COMBINA' | 'PERMUT' | 'PERMUTATIONA'): Value {
@@ -4580,6 +4716,16 @@ function excelTruncationInput(value: number): number {
 function finiteMath(value: number): number {
   if (!Number.isFinite(value)) throw new FormulaError('#NUM!');
   return value;
+}
+
+function readRadixDigits(input: string, radix: number): number {
+  let value = 0;
+  for (const character of input) {
+    const digit = parseInt(character, 36);
+    if (!(digit < radix)) throw new FormulaError('#NUM!');
+    value = value * radix + digit;
+  }
+  return finiteMath(value);
 }
 
 function reciprocalTrig(calculate: (value: number) => number): (value: number) => number {

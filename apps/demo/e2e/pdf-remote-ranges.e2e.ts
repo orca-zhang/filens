@@ -577,6 +577,11 @@ test('keeps colliding PDF attachment keys distinct after a legacy attachment que
         await session.load(source, { descriptor: { source } });
         const pdf = (session as any).document;
         const legacy = await pdf.getAttachments();
+        const [bookmark] = await pdf.getOutline();
+        const annotations = await (await pdf.getPage(1)).getAnnotations();
+        const linked = annotations.find((annotation: { attachment?: unknown }) => annotation.attachment);
+        const file = (entry: { filename: string; content: Uint8Array }) =>
+          [entry.filename, new TextDecoder().decode(entry.content.subarray(0, 5))];
         const limited = await pdf._transport.messageHandler.sendWithPromise('GetAttachments', { filens: 'list', limit: 1 })
           .then(() => '', (error: Error) => error.message);
         const entries = await session.getAttachments();
@@ -585,11 +590,13 @@ test('keeps colliding PDF attachment keys distinct after a legacy attachment que
           return new TextDecoder().decode(entry.name.endsWith('.pdf') ? raw.source.subarray(0, 5) : raw.source);
         }));
         return { legacyKeys: Object.keys(legacy), legacyName: legacy['child-record'].filename,
+          bookmark: file(bookmark.attachment), link: file(linked.attachment),
           limited, names: entries.map((entry: { name: string }) => entry.name),
           ids: new Set(entries.map((entry: { id: string }) => entry.id)).size, content };
       } finally { session.destroy(); }
     }, { moduleUrl, source: server.url });
     expect(result).toEqual({ legacyKeys: ['child-record'], legacyName: 'unrelated.txt', limited: 'PDF contains too many attachments.',
+      bookmark: ['child.pdf', '%PDF-'], link: ['child.pdf', '%PDF-'],
       names: ['child.pdf', 'unrelated.txt'], ids: 2, content: ['%PDF-', 'Other attachment'] });
   } finally { await server.close(); }
 });

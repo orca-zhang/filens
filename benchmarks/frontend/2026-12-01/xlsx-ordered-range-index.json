@@ -1,0 +1,259 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "jsdom": "25.0.1",
+    "xlsxWriter": "3.2.9"
+  },
+  "method": {
+    "builds": "Standalone Vite builds of the same worktree immediately before and after the row-range index change.",
+    "trials": "Three pairs of fresh Node processes per workbook, alternating build order. Parse the file-backed Blob before measuring. Mount SheetRowWindow at 900 by 640 in jsdom, then jump to four or five row and column positions through the last Excel row. Hash and compare the initial and all subsequent viewport HTML.",
+    "memory": "Float64Array allocation bytes counted during mount and navigation. Retained ArrayBuffer bytes are the difference from two explicit garbage collections at each end of that stage. This excludes worksheet parsing, object heap, browser paint and GPU memory.",
+    "timing": "Measure mount time and combined grid update time for the scripted jumps. Timing includes index work and DOM updates, excluding parsing and HTML hashing."
+  },
+  "workloads": {
+    "column": {
+      "archiveBytes": 3240962,
+      "archiveSha256": "8ba3bdd89279a4fd6076cd909d21bc567db18d2f5edd2b3361bbc10b10a5b8d3",
+      "viewportHtmlSha256": "58b8f45717a2a75caa8c5b8ded270bcc4b36f82783cd0c8dff2cbe08ffac31bd",
+      "visibleMergeSamples": [
+        [
+          "8",
+          "9"
+        ],
+        [
+          "262132",
+          "262133"
+        ],
+        [],
+        [
+          "Final merge"
+        ],
+        []
+      ],
+      "before": {
+        "median": {
+          "firstMs": 114.56624999999997,
+          "windowMs": 284.1899989999997,
+          "float64Bytes": 16908296,
+          "retainedArrayBufferBytes": 16908296
+        },
+        "samples": [
+          {
+            "firstMs": 115.00091700000007,
+            "windowMs": 282.8971250000002,
+            "float64Bytes": 16908296,
+            "retainedArrayBufferBytes": 16908296
+          },
+          {
+            "firstMs": 114.56624999999997,
+            "windowMs": 284.1899989999997,
+            "float64Bytes": 16908296,
+            "retainedArrayBufferBytes": 16908296
+          },
+          {
+            "firstMs": 113.89558399999987,
+            "windowMs": 286.1991659999999,
+            "float64Bytes": 16908296,
+            "retainedArrayBufferBytes": 16908296
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "firstMs": 112.96000000000004,
+          "windowMs": 287.2875419999998,
+          "float64Bytes": 131080,
+          "retainedArrayBufferBytes": 131080
+        },
+        "samples": [
+          {
+            "firstMs": 112.14304200000015,
+            "windowMs": 287.2875419999998,
+            "float64Bytes": 131080,
+            "retainedArrayBufferBytes": 131080
+          },
+          {
+            "firstMs": 112.98983300000009,
+            "windowMs": 286.75383399999964,
+            "float64Bytes": 131080,
+            "retainedArrayBufferBytes": 131080
+          },
+          {
+            "firstMs": 112.96000000000004,
+            "windowMs": 287.97345900000005,
+            "float64Bytes": 131080,
+            "retainedArrayBufferBytes": 131080
+          }
+        ]
+      },
+      "fixture": "XlsxWriter writes 262,144 consecutive rows with numeric A:B merges. The worksheet XML adds XFD1, an A:B merge on row 1,048,576 and a saved formula result in XFD1048576.",
+      "merges": 262145
+    },
+    "wide": {
+      "archiveBytes": 2580295,
+      "archiveSha256": "236d29d61e289ab9da2814a60bb4e05e15b0ea3bee3cecd65a0e75e1d8d6e4d9",
+      "viewportHtmlSha256": "91f527bf558d3d24e03bf3aae2a680e006b5f96b25884dd32360b1ca23eca2fc",
+      "visibleMergeSamples": [
+        [
+          "111087",
+          "111089"
+        ],
+        [
+          "473083",
+          "473085"
+        ],
+        [],
+        [
+          "22"
+        ]
+      ],
+      "before": {
+        "median": {
+          "firstMs": 136.3838340000001,
+          "windowMs": 233.96254199999998,
+          "float64Bytes": 8519688,
+          "retainedArrayBufferBytes": 12713992
+        },
+        "samples": [
+          {
+            "firstMs": 136.19120799999996,
+            "windowMs": 237.4024579999998,
+            "float64Bytes": 8519688,
+            "retainedArrayBufferBytes": 12713992
+          },
+          {
+            "firstMs": 137.94454199999996,
+            "windowMs": 233.96254199999998,
+            "float64Bytes": 8519688,
+            "retainedArrayBufferBytes": 12713992
+          },
+          {
+            "firstMs": 136.3838340000001,
+            "windowMs": 231.80421,
+            "float64Bytes": 8519688,
+            "retainedArrayBufferBytes": 12713992
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "firstMs": 136.68041699999992,
+          "windowMs": 229.71266699999978,
+          "float64Bytes": 131080,
+          "retainedArrayBufferBytes": 4325384
+        },
+        "samples": [
+          {
+            "firstMs": 137.650708,
+            "windowMs": 231.8259999999998,
+            "float64Bytes": 131080,
+            "retainedArrayBufferBytes": 4325384
+          },
+          {
+            "firstMs": 136.02270899999996,
+            "windowMs": 228.86504200000013,
+            "float64Bytes": 131080,
+            "retainedArrayBufferBytes": 4325384
+          },
+          {
+            "firstMs": 136.68041699999992,
+            "windowMs": 229.71266699999978,
+            "float64Bytes": 131080,
+            "retainedArrayBufferBytes": 4325384
+          }
+        ]
+      },
+      "fixture": "XlsxWriter writes 128 rows of 2,048 horizontal two-cell merges with numeric anchors. The worksheet XML adds XFD1 and the cached formula anchor for XBT1048400:XFD1048576.",
+      "merges": 262145
+    },
+    "nested": {
+      "archiveBytes": 3241010,
+      "archiveSha256": "73589a464ef85d8564770c21ca6cf0b49e15df6f30d88aaddc9797a34e68c72f",
+      "viewportHtmlSha256": "5c4f2b3e8788c626601313ed322c38266dd9dd83e0d79c7192aaf563287c0a5b",
+      "visibleMergeSamples": [
+        [
+          "8",
+          "9"
+        ],
+        [
+          "262132",
+          "Long range"
+        ],
+        [
+          "Long range"
+        ],
+        [
+          "Final merge"
+        ],
+        []
+      ],
+      "before": {
+        "median": {
+          "firstMs": 116.53845799999999,
+          "windowMs": 284.09562500000015,
+          "float64Bytes": 16908296,
+          "retainedArrayBufferBytes": 25296904
+        },
+        "samples": [
+          {
+            "firstMs": 117.13741700000014,
+            "windowMs": 282.732043,
+            "float64Bytes": 16908296,
+            "retainedArrayBufferBytes": 25296904
+          },
+          {
+            "firstMs": 116.24145900000008,
+            "windowMs": 285.76341699999966,
+            "float64Bytes": 16908296,
+            "retainedArrayBufferBytes": 25296904
+          },
+          {
+            "firstMs": 116.53845799999999,
+            "windowMs": 284.09562500000015,
+            "float64Bytes": 16908296,
+            "retainedArrayBufferBytes": 25296904
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "firstMs": 116.20866699999988,
+          "windowMs": 284.84674900000005,
+          "float64Bytes": 16908296,
+          "retainedArrayBufferBytes": 25296904
+        },
+        "samples": [
+          {
+            "firstMs": 116.20866699999988,
+            "windowMs": 285.7846669999999,
+            "float64Bytes": 16908296,
+            "retainedArrayBufferBytes": 25296904
+          },
+          {
+            "firstMs": 116.434125,
+            "windowMs": 282.3222490000003,
+            "float64Bytes": 16908296,
+            "retainedArrayBufferBytes": 25296904
+          },
+          {
+            "firstMs": 115.63083299999994,
+            "windowMs": 284.84674900000005,
+            "float64Bytes": 16908296,
+            "retainedArrayBufferBytes": 25296904
+          }
+        ]
+      },
+      "fixture": "The workbook with A:B merges also has an independent D20:D600000 merge. Sorting by the first row puts it ahead of A:B merges that end sooner.",
+      "merges": 262146
+    }
+  },
+  "allInOneTransport": {
+    "limitPerEncodingBytes": 4000000,
+    "gzipBytes": 3997612,
+    "brotliBytes": 3829619
+  }
+}

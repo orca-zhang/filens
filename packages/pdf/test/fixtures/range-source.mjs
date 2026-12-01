@@ -62,6 +62,7 @@ export function createPdfAttachmentRangeFixture(linkToAttachment = false, compre
 export function createPdfAttachmentIndexFixture(linkToAttachment = false, embeddedPdf = false, fallback) {
   const text = 'Named attachment content.';
   const marker = 'held PDF attachment FileSpec';
+  const branchMarker = 'later PDF attachment name-tree leaf';
   const padding = `% ${'x'.repeat(8192)}\n`.repeat(16);
   const stream = (body, slack = '') => `<< /Length ${body.length}\n${slack}>>\nstream\n${body}\nendstream`;
   const page = number => stream(`BT /F1 24 Tf 40 380 Td (Attachment index page ${number}) Tj ET`);
@@ -69,7 +70,7 @@ export function createPdfAttachmentIndexFixture(linkToAttachment = false, embedd
   const key = embeddedPdf ? '<EFBBBF6368696C642D7265636F7264>' : `(${name})`;
   const unrelated = embeddedPdf && fallback !== 'decoded' ? '<FEFF006300680069006C0064002D007200650063006F00720064>' : '(unrelated.txt)';
   const targetKey = fallback === 'decoded' ? '(child-record)' : key;
-  const limitKey = fallback === 'exact' ? '(absent)' : key;
+  const limitKey = fallback === 'exact' ? '<FFFF>' : key;
   const chapter = '<FEFF0063006800610070007400650072>';
   const embedded = embeddedPdf ? new TextDecoder().decode(encodePdfObjects([
     `<< /Type /Catalog /Pages 2 0 R /Names << /Dests << /Names [${chapter} [6 0 R /XYZ 18 420 null]] >> >> >>`,
@@ -95,7 +96,7 @@ export function createPdfAttachmentIndexFixture(linkToAttachment = false, embedd
       ${action(embeddedPdf ? '[2 /XYZ 20 440 null]' : '[0 /Fit]')} >>`,
     '<< /Kids [11 0 R 12 0 R] >>',
     `<< /Limits [${limitKey} ${limitKey}] /Names [${key} 13 0 R] >>`,
-    `<< /Limits [${unrelated} ${unrelated}] /Names [${unrelated} 15 0 R] >>`,
+    `<< ${fallback ? `\n${padding}% ${branchMarker}\n${padding}` : ''}/Limits [${unrelated} ${unrelated}] /Names [${unrelated} 15 0 R] >>`,
     `<< /Type /Filespec /F (${name}) /EF << /F 14 0 R >> >>`,
     stream(embedded, linkToAttachment ? padding : ''),
     `<<\n${padding}% ${marker}\n${padding}/Type /Filespec /F (unrelated.txt) /EF << /F 16 0 R >> >>`,
@@ -104,7 +105,8 @@ export function createPdfAttachmentIndexFixture(linkToAttachment = false, embedd
     '<< /Type /Outlines /First 19 0 R /Last 19 0 R /Count 1 >>',
     `<< /Parent 18 0 R /Title (Open embedded chapter) ${action(chapter)} >>`
   ]));
-  return { bytes, text, offset: bytes.indexOf(marker), targetOffset: bytes.indexOf(embedded) };
+  return { bytes, text, offset: bytes.indexOf(marker), targetOffset: bytes.indexOf(embedded),
+    branchOffset: bytes.indexOf(branchMarker) };
 }
 
 export function createPdfFileAnnotationFixture() {
@@ -254,16 +256,19 @@ export function createPdfDestinationFallbackFixture(missingLimits = false) {
   const leaf = objects.push('');
   const pad = `% ${'d'.repeat(8192)}\n`.repeat(16);
   const unrelatedMarker = 'unrelated destination value', destinationMarker = 'selected destination value';
+  const branchMarker = 'unrelated destination name-tree leaf';
   add(`${pad}null`);
   const unrelated = add(`<<\n${pad}% ${unrelatedMarker}\n${pad}/D [${pages[0]} 0 R /Fit] >>`);
   const target = add(`<<\n${pad}% ${destinationMarker}\n${pad}/D [${pages[2]} 0 R /XYZ 0 720 null] >>`);
+  const branch = add(`<<\n${pad}% ${branchMarker}\n${pad}/Limits [(other) (other)] /Names [(other) [${pages[0]} 0 R /Fit]] >>`);
   add(`${pad}null`);
-  objects[0] = `<< /Type /Catalog /Pages 2 0 R /Outlines ${outlines} 0 R /Names << /Dests << /Kids [${leaf} 0 R] >> >> >>`;
+  objects[0] = `<< /Type /Catalog /Pages 2 0 R /Outlines ${outlines} 0 R /Names << /Dests << /Kids [${leaf} 0 R ${branch}] >> >> >>`;
   objects[1] = `<< /Type /Pages /Count 3 /Kids [${pages.map(page => `${page} 0 R`).join(' ')}] >>`;
-  objects[leaf - 1] = `<< ${missingLimits ? '' : '/Limits [(aaa) (zzz)]'} /Names [(aaa) ${unrelated}
+  objects[leaf - 1] = `<< ${missingLimits ? '' : '/Limits [<FFFF> <FFFF>]'} /Names [(aaa) ${unrelated}
     ${utf8} [${pages[1]} 0 R /Fit] ${utf16} ${target}] >>`;
   const bytes = Buffer.from(encodePdfObjects(objects, '2.0'));
-  return { bytes, destinationOffset: bytes.indexOf(destinationMarker), unrelatedOffset: bytes.indexOf(unrelatedMarker) };
+  return { bytes, destinationOffset: bytes.indexOf(destinationMarker), unrelatedOffset: bytes.indexOf(unrelatedMarker),
+    branchOffset: bytes.indexOf(branchMarker) };
 }
 
 export function createPdfSearchRangeFixture(heldResource = false) {

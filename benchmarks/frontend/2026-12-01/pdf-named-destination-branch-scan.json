@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-01",
+  "platform": "darwin-arm64",
+  "chromium": "159.0.8154.6",
+  "method": "Serve the same split preview with either PDF worker. Use three fresh Chromium contexts per worker and PDF, alternating worker order. Count HTTP response body bytes through painting the linked page and compare first-page and target-page raster hashes. The saved-key fixtures place the exact key in the first leaf and separate the later leaf from the destination values by at least one range.",
+  "fixtures": {
+    "staleLimits": {
+      "sourceBytes": 1051392,
+      "sourceSha256": "897179b7d7234aeaa71175c4d961f8e34b9e53f1390fe247454ad80246dfc91b",
+      "firstPaintBytes": 84736,
+      "throughTargetBytes": { "before": 674560, "after": 412416 },
+      "laterLeafRequests": { "before": 1, "after": 0 },
+      "targetRasterSha256": "9e09441d6195648ba29f1939b5ccc67a7e1e2f57e78c082780f9c62c1565d2a1"
+    },
+    "missingLimits": {
+      "sourceBytes": 1051369,
+      "sourceSha256": "685ad305781c5e877adca5d04a88408d888d5b10e3c77dd0ce39d26e6a608533",
+      "firstPaintBytes": 84713,
+      "throughTargetBytes": { "before": 674537, "after": 412393 },
+      "laterLeafRequests": { "before": 1, "after": 0 },
+      "targetRasterSha256": "9e09441d6195648ba29f1939b5ccc67a7e1e2f57e78c082780f9c62c1565d2a1"
+    },
+    "validLimitsPyMuPDFControl": {
+      "sourceBytes": 1165938,
+      "sourceSha256": "30aaa41596898943124499cff56a9d368b5af3c64ceb61a8c0806bc57a382dc1",
+      "firstPaintBytes": 133746,
+      "throughTargetBytes": { "before": 461426, "after": 461426 },
+      "targetRasterSha256": "5cb8350af95efce009eadf5a87fb03787ec224894075864bf0e2f158c1d38618"
+    }
+  },
+  "verification": {
+    "matchingFirstAndTargetRasters": true,
+    "unrelatedDestinationValueRequests": 0,
+    "selectedDestinationValueRequests": 1
+  }
+}

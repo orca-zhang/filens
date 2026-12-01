@@ -2,6 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { RowRangeIndex } from '../src/row-range-index';
 
 describe('worksheet range windows', () => {
+  it.each([false, true])('queries ordered end rows across a partial final subtree (varied columns: %s)', varied => {
+    const ranges = Array.from({ length: 129 }, (_, id) => {
+      const firstRow = Math.floor(id / 3) * 2 + 1;
+      const firstColumn = varied ? id % 3 * 5 + 1 : 1;
+      return { id, firstRow, lastRow: firstRow + 2, firstColumn, lastColumn: firstColumn + 1 };
+    });
+    const input = ranges.slice();
+    if (varied) input.reverse();
+    const index = new RowRangeIndex(input);
+    for (const [first, last] of [[1, 1], [82, 84], [85, 86], [87, 87], [88, 90]]) {
+      for (const columns of [undefined, [1, 2], [4, 8], [7, 11]] as const) {
+        const found: number[] = [];
+        index.forEach(first, last, range => found.push(range.id), columns);
+        const expected = ranges.filter(range => range.firstRow <= last && range.lastRow >= first
+          && (!columns || (range.firstColumn <= columns[1] && range.lastColumn >= columns[0]))).map(range => range.id);
+        expect(found).toEqual(expected);
+      }
+    }
+  });
+
   it('preserves intersection and callback order with overlapping and duplicate ranges', () => {
     const ranges = Array.from({ length: 77 }, (_, id) => {
       const firstRow = id % 9 + 1, firstColumn = (id * 13) % 31 + 1;

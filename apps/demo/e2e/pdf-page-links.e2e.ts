@@ -143,7 +143,7 @@ test('opens embedded PDF page links and bookmarks without opening the attachment
 });
 
 for (const fallback of ['exact', 'decoded']) test(`resolves ${fallback} embedded PDF links without reading unrelated file specifications`, async ({ page }) => {
-  const { bytes, offset, targetOffset } = createPdfAttachmentIndexFixture(true, true, fallback);
+  const { bytes, offset, targetOffset, branchOffset } = createPdfAttachmentIndexFixture(true, true, fallback);
   const server = await servePdfFixture(bytes);
   const reads = (at: number) => server.requests.filter(request => request.partial && request.begin <= at && at < request.end);
   const document = page.locator('.filens-attachments-document').first();
@@ -153,21 +153,33 @@ for (const fallback of ['exact', 'decoded']) test(`resolves ${fallback} embedded
   const target = (index: number) => panel.locator(`.pdfv-page-slot[data-page-index="${index}"] .pdfv-text-layer`);
   const expectDestination = async (index: number) => expect.poll(async () => {
     if (reads(offset).length) return 'unrelated file specification requested';
+    if (fallback === 'exact' && reads(branchOffset).length) return 'later name-tree branch requested';
     const layer = target(index);
     return await layer.count() ? await layer.textContent() : '';
   }).toBe(`Embedded document page ${index + 1}`);
   try {
-    server.pauseRanges([offset, targetOffset]);
+    server.pauseRanges([offset, targetOffset, branchOffset]);
     await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
     await expect(link).toBeVisible();
     expect(reads(targetOffset)).toHaveLength(0);
     await link.press('Enter');
-    await expect.poll(() => reads(targetOffset)[0]?.bytesSent).toBe(0);
+    if (fallback === 'decoded') {
+      await expect.poll(() => reads(branchOffset)[0]?.bytesSent).toBe(0);
+      await back.click();
+      await expect.poll(() => reads(branchOffset)[0]?.cancelled).toBe(true);
+      await expect(link).toBeFocused();
+      expect(reads(targetOffset)).toHaveLength(0);
+      server.resumeRanges();
+      server.pauseRanges([offset, targetOffset]);
+      await link.press('Enter');
+    }
+    await expect.poll(() => fallback === 'exact' && reads(branchOffset).length ? 'later name-tree branch requested'
+      : reads(targetOffset)[0]?.bytesSent).toBe(0);
     await back.click();
     await expect.poll(() => reads(targetOffset)[0]?.cancelled).toBe(true);
     await expect(link).toBeFocused();
     server.resumeRanges();
-    server.pauseRanges(offset);
+    server.pauseRanges(fallback === 'exact' ? [offset, branchOffset] : offset);
     await link.press('Enter');
     await expectDestination(2);
     await expect(panel.locator('.filens-attachment-navigation')).toContainText('child.pdf');
@@ -304,8 +316,8 @@ test('follows encoded PDF destinations while an unrelated name-tree branch is un
   } finally { await server.close(); }
 });
 
-for (const missingLimits of [false, true]) test(`reads only matching PDF destination values with ${missingLimits ? 'missing' : 'stale'} name-tree limits`, async ({ page }) => {
-  const { bytes, destinationOffset, unrelatedOffset } = createPdfDestinationFallbackFixture(missingLimits);
+for (const missingLimits of [false, true]) test(`stops at an exact PDF destination with ${missingLimits ? 'missing' : 'stale'} name-tree limits`, async ({ page }) => {
+  const { bytes, destinationOffset, unrelatedOffset, branchOffset } = createPdfDestinationFallbackFixture(missingLimits);
   const server = await servePdfFixture(bytes);
   const reads = (offset: number) => server.requests.filter(request => request.partial && request.begin <= offset && offset < request.end);
   const root = page.locator('.pdfv-preview');
@@ -319,7 +331,7 @@ for (const missingLimits of [false, true]) test(`reads only matching PDF destina
     await expect(text).toBeInViewport();
   };
   try {
-    server.pauseRanges([destinationOffset, unrelatedOffset]);
+    server.pauseRanges([destinationOffset, unrelatedOffset, branchOffset]);
     await page.goto('./');
     const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
     await page.evaluate(async ({ moduleUrl, source }) => {
@@ -333,14 +345,14 @@ for (const missingLimits of [false, true]) test(`reads only matching PDF destina
     }, { moduleUrl, source: server.url });
 
     await link('Exact destination').press('Enter');
-    await expect.poll(() => reads(unrelatedOffset).length ? 'unrelated destination value requested'
-      : reads(destinationOffset)[0]?.bytesSent).toBe(0);
+    await expect.poll(() => reads(branchOffset).length ? 'later name-tree branch requested'
+      : reads(unrelatedOffset).length ? 'unrelated destination value requested' : reads(destinationOffset)[0]?.bytesSent).toBe(0);
     await go(1);
     await expect.poll(() => reads(destinationOffset)[0]?.cancelled).toBe(true);
     await reached(1);
 
     server.resumeRanges();
-    server.pauseRanges(unrelatedOffset);
+    server.pauseRanges([unrelatedOffset, branchOffset]);
     await outline.locator('summary').press('Enter');
     await outline.getByRole('button', { name: 'Exact destination bookmark' }).press('Enter');
     await reached(2);
@@ -349,8 +361,18 @@ for (const missingLimits of [false, true]) test(`reads only matching PDF destina
     await go(0);
     await link('Distinct byte key').press('Enter');
     await reached(1);
+    expect(reads(branchOffset)).toHaveLength(0);
     await go(0);
     await link('Decoded alias').press('Enter');
+    await expect.poll(() => reads(branchOffset)[0]?.bytesSent).toBe(0);
+    await go(1);
+    await expect.poll(() => reads(branchOffset)[0]?.cancelled).toBe(true);
+    await reached(1);
+    await go(0);
+    await link('Decoded alias').press('Enter');
+    await expect.poll(() => reads(branchOffset)[1]?.bytesSent).toBe(0);
+    server.resumeRanges();
+    server.pauseRanges(unrelatedOffset);
     await reached(2);
 
     server.resumeRanges();

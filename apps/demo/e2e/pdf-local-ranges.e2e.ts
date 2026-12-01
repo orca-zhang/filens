@@ -4,11 +4,11 @@ import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.m
 import { createPdfAnnotationRangeFixture, createPdfAttachmentRangeFixture, createPdfPageTreeRangeFixture, createPdfSearchRangeFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 interface SliceRead { begin: number; end: number; held: boolean; aborted: boolean }
-interface ReadProbe { whole: number; pauseAt: number; reads: SliceRead[] }
+interface ReadProbe { whole: number; pauseAt: number; failAt: number; failures: number; reads: SliceRead[] }
 
 async function trackPdfReads(page: Page, name: string) {
   await page.addInitScript(name => {
-    const probe: ReadProbe = { whole: 0, pauseAt: -1, reads: [] };
+    const probe: ReadProbe = { whole: 0, pauseAt: -1, failAt: -1, failures: 0, reads: [] };
     Object.assign(window, { pdfReadProbe: probe });
     const spans = new WeakMap<Blob, { begin: number; end: number }>();
     const held = new WeakMap<FileReader, SliceRead>();
@@ -29,6 +29,12 @@ async function trackPdfReads(page: Page, name: string) {
         const read = { ...span, held: span.begin <= probe.pauseAt && probe.pauseAt < span.end, aborted: false };
         probe.reads.push(read);
         if (read.held) { held.set(this, read); return; }
+        if (span.begin <= probe.failAt && probe.failAt < span.end) {
+          probe.failAt = -1;
+          probe.failures++;
+          queueMicrotask(() => this.dispatchEvent(new Event('error')));
+          return;
+        }
       }
       return readAsArrayBuffer.call(this, blob);
     };
@@ -45,6 +51,71 @@ const canvas = (page: Page, index: number) => page.locator(`canvas.pdfv-page[dat
 const scrollToPage = (page: Page, index: number) => page.locator('.pdfv-preview').evaluate((viewport, index) => {
   viewport.scrollTop = viewport.scrollHeight * index / 600;
 }, index);
+
+const failSliceAt = (page: Page, offset: number) =>
+  page.evaluate(at => { (window as Window & { pdfReadProbe: ReadProbe }).pdfReadProbe.failAt = at; }, offset);
+
+test('reports a local PDF slice failure during document initialization', async ({ page }) => {
+  const { bytes } = createPdfSearchRangeFixture();
+  const name = 'startup-failure.pdf', probe = await trackPdfReads(page, name);
+  await page.goto('./?view=preview&lang=en');
+  await failSliceAt(page, 0);
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await expect(page.getByRole('alert')).toContainText('Could not read the selected PDF.');
+  await expect(canvas(page, 0)).toHaveCount(0);
+  expect((await probe()).failures).toBe(1);
+});
+
+test('retries a failed PDF page dictionary slice without closing the document', async ({ page }) => {
+  const { bytes, offset } = createPdfPageTreeRangeFixture();
+  const name = 'page-read-failure.pdf', probe = await trackPdfReads(page, name);
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await expect(canvas(page, 0)).toBeInViewport();
+  await failSliceAt(page, offset);
+  await page.locator('.pdfv-preview').evaluate(viewport => { viewport.scrollTop = viewport.scrollHeight * 5 / 12; });
+  const slot = page.locator('.pdfv-page-slot[data-page-index="5"]');
+  const retry = slot.getByRole('button', { name: 'Retry (Page 6)' });
+  await expect(retry).toBeInViewport({ timeout: 5000 });
+  await retry.focus();
+  await retry.press('Enter');
+  await expect(canvas(page, 5)).toBeInViewport();
+  await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Page 6');
+  const { failures, reads } = await probe();
+  expect(failures).toBe(1);
+  expect(reads.filter(read => read.begin <= offset && offset < read.end)).toHaveLength(2);
+  expect(errors).toEqual([]);
+});
+
+test('keeps other PDF search hits when a local content slice fails and retries the missing page', async ({ page }) => {
+  const { bytes, offset, match } = createPdfSearchRangeFixture();
+  const name = 'search-read-failure.pdf', probe = await trackPdfReads(page, name);
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await expect(canvas(page, 0)).toBeVisible();
+  await failSliceAt(page, offset);
+  const controls = page.locator('.pdfv-search-controls');
+  await controls.locator('summary').click();
+  const search = controls.getByRole('searchbox', { name: 'Find in document', exact: true });
+  await search.fill('Document page');
+  await search.press('Enter');
+  await expect(controls.locator('output')).toHaveAttribute('title', /Search incomplete: PDF page 6:/, { timeout: 5000 });
+  await expect(controls.locator('output')).toHaveText('1 / 11 · Search incomplete');
+  await expect(canvas(page, 0)).toBeVisible();
+  await search.fill(match);
+  await search.press('Enter');
+  await expect(controls.locator('output')).toHaveAttribute('title', '');
+  await expect(controls.locator('output')).toHaveText('1 / 1');
+  await expect(page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-search-match.is-active')).toHaveText(match);
+  const { failures, reads } = await probe();
+  expect(failures).toBe(1);
+  expect(reads.filter(read => read.begin <= offset && offset < read.end)).toHaveLength(2);
+  expect(errors).toEqual([]);
+});
 
 test('releases a displaced PDF lookup of a page dictionary Blob slice', async ({ page }) => {
   const { bytes, offset } = createPdfPageTreeRangeFixture();

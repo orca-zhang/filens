@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-01",
+  "platform": "darwin-arm64",
+  "node": "v20.20.2",
+  "method": "Build the same application and converter inputs with the production all-in-one build. First specialize the PDF.js display module for browsers, then limit the compound file dependency to the reader and lookup used by Office attachments. Compare deployable Zopfli gzip and Brotli files.",
+  "limitBytes": 4000000,
+  "gzipIterations": 50,
+  "brotliQuality": 11,
+  "builds": {
+    "before": {
+      "moduleSha256": "bca0905ca660d61fad8fdcf449f6ea06cde422f01bef3e0c678e91c4eac8dc25",
+      "rawBytes": 7595041,
+      "gzipBytes": 3999799,
+      "brotliBytes": 3831374
+    },
+    "browserPdf": {
+      "moduleSha256": "c6217e719c2759fa45fdde18d24b2246e7ebaa9b4da0b42c949143f7ddbb4cfc",
+      "rawBytes": 7591842,
+      "gzipBytes": 3999021,
+      "brotliBytes": 3830744
+    },
+    "browserPdfAndReadOnlyCfb": {
+      "moduleSha256": "346972facbd385b7163e5c2c68cfa8de28c7d593d5b5e62c8401af0450ed11cc",
+      "rawBytes": 7581710,
+      "gzipBytes": 3995563,
+      "brotliBytes": 3827478
+    }
+  },
+  "verification": {
+    "matchingStaticAssets": 162,
+    "matchingAssetGroups": 9,
+    "exactTransportRoundTrips": ["gzip", "brotli"],
+    "allInOneRealPreviewChecks": 45,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "pdf": "Adobe PDF Reference (756 pages). HTTP range startup, matching first and last page rasters in both web builds, search and concurrent preview, and CLI offline HTML in worker and main-thread fallback modes.",
+    "ole": "DOCX with an Ole10Native workbook and a Package text stream. Both web builds and CLI offline HTML open both attachments and restore the parent view."
+  }
+}

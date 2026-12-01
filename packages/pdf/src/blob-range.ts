@@ -16,7 +16,11 @@ export function createPdfBlobRange(RangeTransport: typeof PDFDataRangeTransport,
   const fail = (reason: unknown, reject?: (error: Error) => void) => {
     if (stopped) return;
     const error = reason instanceof Error ? reason : new Error(reason instanceof DOMException ? reason.message : String(reason));
-    reject?.(error);
+    if (reject) {
+      reject(error);
+      return;
+    }
+    // The legacy push transport has no way to report an individual range failure.
     abort();
     onError(error);
   };

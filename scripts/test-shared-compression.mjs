@@ -6,6 +6,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { pathToFileURL } from 'node:url';
 import { gzipSync, deflateSync } from 'node:zlib';
+import * as OriginalCfb from 'cfb';
 import OriginalJSZip from 'jszip';
 import OriginalUTIF from 'utif';
 import { build, loadConfigFromFile } from 'vite';
@@ -25,25 +26,27 @@ try {
       const plugin = name === 'baseline' ? baseline : 'scripts/shared-compression.ts';
       configFile = path.join(directory, `${name}-vite.config.mjs`);
       await writeFile(configFile, `import { sharedCompression } from ${JSON.stringify(path.resolve(plugin))};
-        export default {plugins:[sharedCompression({readOnlyZip:${name === 'read-only'}})]};`);
+        export default {plugins:[sharedCompression({readOnlyContainers:${name === 'read-only'}})]};`);
     }
     const loaded = await loadConfigFromFile({ command: 'build', mode: 'production' }, configFile);
     const compression = loaded.config.plugins.find(plugin => plugin.name === 'filens-shared-compression');
     assert(compression);
-    let hasPakoDeflate = false, hasZipWriter = false;
+    let hasPakoDeflate = false, hasZipWriter = false, hasCfbWriter = false;
     await build({ configFile: false, logLevel: 'silent', plugins: [compression, {
-      name: 'inspect-compression', generateBundle() {
+      name: 'inspect-compression', generateBundle(_options, bundle) {
         const modules = [...this.getModuleIds()];
         hasPakoDeflate = modules.some(id => /\/pako\/lib\/(?:zlib\/)?deflate\.js/.test(id));
         hasZipWriter = modules.some(id => id.includes('/jszip/lib/generate/'));
+        hasCfbWriter = Object.values(bundle).some(item => item.type === 'chunk' && /\b_deflateRaw\s*:/.test(item.code));
       }
     }], define: { 'process.env.NODE_ENV': '"production"' }, build: {
       outDir: path.join(directory, name), lib: { entry: path.resolve('scripts/shared-compression-test-entry.mjs'), formats: ['es'], fileName: () => 'index.js' }
     } });
     assert.equal(hasPakoDeflate, name === 'baseline');
     assert.equal(hasZipWriter, name !== 'read-only');
+    assert.equal(hasCfbWriter, name !== 'read-only');
     const file = path.join(directory, name, 'index.js');
-    result.bindings[name] = { sha256: hash(await readFile(file)), hasPakoDeflate, hasZipWriter };
+    result.bindings[name] = { sha256: hash(await readFile(file)), hasPakoDeflate, hasZipWriter, hasCfbWriter };
     engines[name] = await import(pathToFileURL(file).href);
   }
   const { JSZip, openUnencryptedZipArchive } = engines.current;
@@ -83,8 +86,23 @@ try {
     assert.equal(entry.chunks, undefined, 'The trailing bytes must exercise the compatibility loader.');
     assert.equal(await entry.text(), inputs['中文/notes.txt']);
   }
+  const compound = (name, data) => {
+    const file = OriginalCfb.utils.cfb_new();
+    OriginalCfb.utils.cfb_add(file, name, data);
+    return new Uint8Array(OriginalCfb.write(file, { type: 'array' }));
+  };
+  const unpack = engines['read-only'].unwrapOfficeAttachment;
+  const packaged = new TextEncoder().encode('Embedded OLE package');
+  const workbook = compound('Workbook', bytes);
+  const payload = await unpack(compound('Package', packaged), 'notes.txt');
+  assert.equal(payload.name, 'notes.txt');
+  assert.deepEqual(payload.source, packaged);
+  const native = await unpack(workbook, 'object.bin');
+  assert.equal(native.name, 'object.xls');
+  assert.deepEqual(native.source, workbook);
   delete engines['read-only'];
   result.checks.push('read-only compatibility ZIP extraction with trailing archive data');
+  result.checks.push('read-only OLE package extraction and native workbook detection');
   const chunks = [], stream = fill(new JSZip()).generateInternalStream({ type: 'uint8array', compression: 'DEFLATE', streamFiles: true });
   await new Promise((resolve, reject) => {
     stream.on('data', (chunk, metadata) => {

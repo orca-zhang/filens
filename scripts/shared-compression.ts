@@ -3,10 +3,11 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 /** Share compression across formats, including copies hidden in vendor builds. */
-export function sharedCompression({ readOnlyZip = false } = {}): Plugin {
+export function sharedCompression({ readOnlyContainers = false } = {}): Plugin {
   const require = createRequire(import.meta.url);
   const jszipSource = require.resolve('jszip');
-  const jszipObject = readOnlyZip ? require.resolve('jszip/lib/object.js').replaceAll('\\', '/') : undefined;
+  const jszipObject = readOnlyContainers ? require.resolve('jszip/lib/object.js').replaceAll('\\', '/') : undefined;
+  const cfbSource = readOnlyContainers ? require.resolve('cfb').replaceAll('\\', '/') : undefined;
   const jszipFlate = fileURLToPath(new URL('./jszip-flate.mjs', import.meta.url));
   let build = false;
   return {
@@ -35,7 +36,16 @@ export function sharedCompression({ readOnlyZip = false } = {}): Plugin {
       if (direct || fromThree) return this.resolve('fflate', importer, { skipSelf: true });
     },
     transform(code, id) {
-      if (!build || id !== jszipObject) return;
+      if (!build) return;
+      const file = id.replaceAll('\\', '/');
+      if (file === cfbSource) {
+        // Office attachment extraction only calls CFB's read and find methods.
+        const start = code.indexOf('exports.parse = parse;\nexports.write = write;');
+        const end = code.indexOf('return exports;\n})();', start);
+        if (start < 0 || end < start) this.error('CFB export layout changed. Verify the read-only bundle.');
+        return { code: code.slice(0, start) + code.slice(end), map: null };
+      }
+      if (file !== jszipObject) return;
       // JSZip's compatibility loader only needs the file API. Its CommonJS
       // prototype otherwise keeps the archive writer reachable in the bundle.
       const importWriter = 'var generate = require("./generate");';
@@ -56,7 +66,7 @@ export function sharedCompression({ readOnlyZip = false } = {}): Plugin {
       if (modules.some(id => /\/pako\/lib\/(?:zlib\/)?deflate\.js/.test(id))) {
         this.error('JSZip must reuse fflate instead of bundling a second DEFLATE encoder.');
       }
-      if (readOnlyZip && modules.some(id => id.includes('/jszip/lib/generate/'))) {
+      if (readOnlyContainers && modules.some(id => id.includes('/jszip/lib/generate/'))) {
         this.error('The read-only preview includes the JSZip writer.');
       }
     }

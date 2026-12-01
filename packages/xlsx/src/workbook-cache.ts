@@ -4,8 +4,7 @@ import { registerWorkbookFormulas, wasCalculatedWithClock } from './cell-value';
 import type { ParsedCell, ParsedCellStyle, ParsedConditionalStyle, ParsedMerge, ParsedRichText, ParsedSheet, ParsedWorkbook } from './types';
 import { WorksheetValueCell } from './worksheet-cell';
 
-// Cells and font mappings are mutable during preview. Preserve font aliases
-// inside each workbook, without sharing mutable cells/fonts between sessions.
+// Preserve font aliases within each workbook while isolating mutable preview data.
 export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
   const fonts = new Map<PreviewFontReference, PreviewFontReference>();
   const copyFont = (font: PreviewFontReference) => {
@@ -53,6 +52,7 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
       ...(sheet.hiddenColumns ? { hiddenColumns: sheet.hiddenColumns.map(range => ({ ...range })) } : {}),
       ...(sheet.rowHeightSource ? { rowHeightSource: structuredClone(sheet.rowHeightSource) } : {}),
       ...(sheet.sharedFormulas ? { sharedFormulas: structuredClone(sheet.sharedFormulas) } : {}),
+      ...(sheet.merges ? { merges: sheet.merges.map(range => ({ ...range })) } : {}),
       ...(sheet.arrayFormulas ? { arrayFormulas: sheet.arrayFormulas.map(range => ({ ...range })) } : {}),
       ...(sheet.tables ? { tables: structuredClone(sheet.tables) } : {}),
       ...(sheet.autoFilterRows ? { autoFilterRows: { ...sheet.autoFilterRows } } : {}),
@@ -67,11 +67,14 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
   return clone;
 }
 
+const rangeBytes = 70;
+
 function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
   let bytes = 256;
   // The fixed cost alone can rule out a large workbook before reading cells or styles.
   for (const sheet of workbook.sheets) {
     bytes += sheet.rows.length * 80;
+    if (sheet.merges) bytes += 48 + sheet.merges.length * rangeBytes;
     if (bytes > limit) return bytes;
     for (const row of sheet.rows) {
       bytes += row.cells.length * 192;
@@ -115,7 +118,7 @@ function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
   }
   for (const styles of formats) bytes += JSON.stringify(styles).length * 2;
   for (const style of conditionalStyles) bytes += 80 + JSON.stringify(style).length * 2;
-  for (const ranges of conditionalRanges) bytes += 48 + ranges.length * 70;
+  for (const ranges of conditionalRanges) bytes += 48 + ranges.length * rangeBytes;
   for (const text of richTexts) {
     bytes += 64;
     for (const run of text.runs) bytes += 128 + run.text.length * 2;

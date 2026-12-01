@@ -18,7 +18,9 @@ test('renders standalone Office 2010 rules with inline styles through the final 
   await expect(at(1, 2)).toHaveCSS('font-style', 'normal');
   await expect(at(2, 2)).toHaveCSS('font-style', 'italic');
   await expect(at(3, 2)).toHaveText('8.00 units');
+  await expect(at(3, 3)).toHaveCSS('color', 'rgb(153, 0, 153)');
   await expect(at(2, 4)).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+  await expect(at(2, 4)).toHaveCSS('font-style', 'normal');
   await expect(at(3, 5)).toHaveCSS('background-color', 'rgb(221, 255, 238)');
   await expect(at(2, 6)).toHaveCSS('background-color', 'rgb(204, 221, 255)');
   await expect(at(1, 8)).toHaveCSS('background-color', 'rgb(204, 255, 238)');

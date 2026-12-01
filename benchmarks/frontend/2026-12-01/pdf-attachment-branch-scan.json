@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-01",
+  "platform": "darwin-arm64",
+  "chromium": "159.0.8154.6",
+  "method": "Serve the same split preview with the preceding or current PDF worker. Use three fresh Chromium contexts per worker and fixture and alternate worker order. Count HTTP response body bytes through rendering page 3 of the linked child PDF. The first name-tree leaf contains the target and the later leaf references an unrelated file specification.",
+  "fixtures": {
+    "exactKeyWithStaleLimits": {
+      "sourceBytes": 790453,
+      "sourceSha256": "3128962fe6444c3fecb6e10538303aa9050907637eb864502fa1e2893b64bff3",
+      "firstPaintBytes": 85941,
+      "throughChildPageBytes": { "before": 479157, "after": 282549 },
+      "laterLeafRequests": { "before": 1, "after": 0 }
+    },
+    "decodedAlias": {
+      "sourceBytes": 790352,
+      "sourceSha256": "9e39a462d33843afab027f9ce1818d5fc81d39f769097ad6784241e1c6484a96",
+      "firstPaintBytes": 85840,
+      "throughChildPageBytes": { "before": 479056, "after": 479056 },
+      "laterLeafRequests": { "before": 1, "after": 1 }
+    }
+  },
+  "verification": {
+    "targetRasterSha256": "2a9df2187899817ac48366f5d504b433458245ef468d05c07bfb1c01226bce07",
+    "unrelatedFileSpecRequests": 0,
+    "legacyOutlineAndAnnotationChildBytes": 1250,
+    "legacyOutlineAndAnnotationChildSha256": "7cba81fca4a15979dd874a08302e97296e69bbc9cd1561584953d8638be18c93"
+  }
+}

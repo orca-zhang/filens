@@ -739,6 +739,97 @@ describe('trigonometry and angle conversions', () => {
   });
 });
 
+describe('radix conversions and bit operations', () => {
+  it.each([
+    ['_xlfn.BASE(16,2,8)', '00010000', 'text'], ['_xlfn.BASE(31.9,16.6,1)', '1F', 'text'],
+    ['_xlfn.BASE(2^53-1,16)', '1FFFFFFFFFFFFF', 'text'], ['_xlfn.BASE(2^53,2)', '#NUM!', 'error'],
+    ['_xlfn.BASE(1,1)', '#NUM!', 'error'], ['_xlfn.BASE(1,2,256)', '#NUM!', 'error'],
+    ['LEN(_xlfn.BASE(1,2,255))', '255'], ['_xlfn.BASE("bad",2)', '#VALUE!', 'error'],
+    ['_xlfn.DECIMAL("fF",16.6)', '255'], ['_xlfn.DECIMAL(111,2.5)', '7'],
+    ['_xlfn.DECIMAL("zz",36)', '1295'], ['_xlfn.DECIMAL("11z",2)', '#NUM!', 'error'],
+    ['_xlfn.DECIMAL(REPT("0",256),2)', '#VALUE!', 'error'],
+    ['BIN2DEC(1000000000)', '-512'], ['BIN2HEX(1111111111,2)', 'FFFFFFFFFF', 'text'],
+    ['BIN2OCT(1001,4)', '0011', 'text'], ['BIN2DEC("11111111111")', '#NUM!', 'error'],
+    ['BIN2DEC(TRUE)', '#VALUE!', 'error'], ['BIN2DEC(D1)', '0'],
+    ['DEC2BIN(511.7)', '111111111', 'text'], ['DEC2BIN(-512.7)', '1000000000', 'text'],
+    ['DEC2BIN(512)', '#NUM!', 'error'], ['DEC2BIN(3,1)', '#NUM!', 'error'],
+    ['DEC2HEX(64,3.8)', '040', 'text'], ['DEC2OCT(-536870912)', '4000000000', 'text'],
+    ['HEX2BIN("FFFFFFFFFE",6)', '1111111110', 'text'], ['HEX2BIN("FFFFFFFF00")', '1100000000', 'text'],
+    ['HEX2DEC("f000000000")', '-68719476736'], ['HEX2DEC("ff!")', '#NUM!', 'error'],
+    ['HEX2OCT("fffffffffe")', '7777777776', 'text'], ['HEX2OCT("20000000")', '#NUM!', 'error'],
+    ['OCT2BIN("7777777777")', '1111111111', 'text'], ['OCT2DEC("4000000000")', '-536870912'],
+    ['OCT2HEX("7777777777")', 'FFFFFFFFFF', 'text'], ['OCT2HEX("8")', '#NUM!', 'error'],
+    ['_xlfn.BITAND(2^48-1,2^47+1)', '140737488355329'],
+    ['_xlfn.BITOR(2^47,2^32+1)', '140741783322625'],
+    ['_xlfn.BITXOR(2^48-1,2^47)', '140737488355327'],
+    ['_xlfn.BITAND(2.3,1)', '#NUM!', 'error'], ['_xlfn.BITOR(2^48,1)', '#NUM!', 'error'],
+    ['_xlfn.BITXOR("bad",1)', '#VALUE!', 'error'], ['_xlfn.BITAND(NA(),1)', '#N/A', 'error'],
+    ['_xlfn.BITLSHIFT(25,2.3)', '100'], ['_xlfn.BITRSHIFT(99,-1)', '198'],
+    ['_xlfn.BITLSHIFT(99,-1)', '49'], ['_xlfn.BITLSHIFT(1,47)', '140737488355328'],
+    ['_xlfn.BITLSHIFT(1,48)', '#NUM!', 'error'], ['_xlfn.BITRSHIFT(1,-48)', '#NUM!', 'error'],
+    ['_xlfn.BITRSHIFT(2^48-1,53)', '0'], ['_xlfn.BITRSHIFT(0,54)', '#NUM!', 'error'],
+    ['_xlfn.BITRSHIFT(,1)', '#VALUE!', 'error'],
+    ['TEXTJOIN("|",FALSE,_xlfn.BASE({1;15},{2,16},4))', '0001|0001|1111|000F', 'text'],
+    ['INDEX(_xlfn.BITOR(SEQUENCE(1048576),2^47),1048576)', '140737489403904']
+  ])('recalculates %s', (formula, expected, type?: string) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
+  });
+
+  it('preserves shared, legacy array and lifted array calculation in a parsed workbook', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    const shared = summary.rows.find(row => row.index === 11)!.cells[0];
+    expect(resolveCellValue(summary, shared)).toBe('03F2');
+    expect(shared.valueType).toBe('text');
+    for (const column of [5, 6]) expect(displaySpillCell(summary, 10, column)).toMatchObject({ value: '#VALUE!', valueType: 'error' });
+    expect(displaySpillCell(summary, 10, 7)?.value).toBe('0');
+    expect(displaySpillCell(summary, 10, 8)?.value).toBe('1');
+  });
+});
+
+describe('complex-number formulas', () => {
+  it.each([
+    ['COMPLEX(3,1,"j")', '3+j', 'text'], ['COMPLEX(D1,-1)', '-i', 'text'],
+    ['COMPLEX(0,0)', '0', 'text'], ['COMPLEX(1,0)', '1', 'text'],
+    ['COMPLEX(3,4,"J")', '#VALUE!', 'error'], ['COMPLEX(TRUE,1)', '#VALUE!', 'error'],
+    ['COMPLEX(0,-1E-8,"j")', '-1E-08j', 'text'],
+    ['IMREAL("-3.25E-3+4E+2j")', '-0.00325'], ['IMAGINARY("-3.25E-3+4E+2j")', '400'],
+    ['IMAGINARY("-j")', '-1'], ['IMREAL("i")', '0'], ['IMREAL(D1)', '0'], ['IMABS("3-4i")', '5'],
+    ['ROUND(IMARGUMENT("-i"),12)', '-1.570796326795'], ['IMARGUMENT(0)', '#DIV/0!', 'error'],
+    ['IMABS("not complex")', '#NUM!', 'error'], ['IMABS("3+4j trailing")', '#NUM!', 'error'],
+    ['IMABS(TRUE)', '#VALUE!', 'error'], ['IMABS(NA())', '#N/A', 'error'],
+    ['IMABS(A2:A3)', '#VALUE!', 'error'],
+    ['IMCONJUGATE("7+25j")', '7-25j', 'text'], ['IMCONJUGATE(15)', '15', 'text'],
+    ['IMDIV("-238+240i","10+24i")', '5+12i', 'text'], ['IMDIV("3+i",0)', '#NUM!', 'error'],
+    ['IMDIV("3+i","3+j")', '#NUM!', 'error'], ['IMSUB("3+i","3+j")', '#NUM!', 'error'],
+    ['IMSUB(3,"2+j")', '1-j', 'text'], ['IMSUM("3+6i","5-2i")', '8+4i', 'text'],
+    ['IMPRODUCT("3+4i","5-3i")', '27+11i', 'text'], ['IMPRODUCT("1+2j",30)', '30+60j', 'text'],
+    ['IMSUM("3+i","3+j")', '#VALUE!', 'error'], ['IMPRODUCT(D1,"1+j")', '0', 'text'],
+    ['IMSUM({"1+j",2,"-j"})', '3', 'text'], ['IMPRODUCT({1,"1+j","1-j"})', '2', 'text'],
+    ['IMEXP(0)', '1', 'text'], ['IMLN(0)', '#NUM!', 'error'],
+    ['IMLN("3+4i")', '1.6094379124341+0.927295218001612i', 'text'],
+    ['IMLOG10("3+4i")', '0.698970004336019+0.402719196273373i', 'text'],
+    ['IMLOG2("3+4i")', '2.32192809488736+1.33780421245098i', 'text'],
+    ['ROUND(IMREAL(IMPOWER("2+3i",3)),12)', '-46'], ['ROUND(IMAGINARY(IMPOWER("2+3j",3)),12)', '9'],
+    ['IMSQRT("3+4i")', '2+i', 'text'], ['IMSQRT("3-4j")', '2-j', 'text'],
+    ['ROUND(IMAGINARY(IMSQRT(-4)),12)', '2'],
+    ['IMSIN(0)', '0', 'text'], ['IMCOS(0)', '1', 'text'], ['_xlfn.IMSINH(0)', '0', 'text'],
+    ['_xlfn.IMCOSH(0)', '1', 'text'], ['_xlfn.IMTAN(0)', '0', 'text'],
+    ['_xlfn.IMCOT(0)', '#NUM!', 'error'], ['_xlfn.IMCSC(0)', '#NUM!', 'error'], ['_xlfn.IMCSCH(0)', '#NUM!', 'error'],
+    ['_xlfn.IMCOT(1E-200)', '1E+200', 'text'],
+    ['_xlfn.IMSEC(0)', '1', 'text'], ['_xlfn.IMSECH(0)', '1', 'text'],
+    ['ROUND(IMAGINARY(_xlfn.IMTAN("4+3i")),12)', '1.000709536067'],
+    ['IMABS(IMDIV("1E300+1E300i","1E300+1E300i"))', '1'],
+    ['LET(values,COMPLEX({1;2},{1,2},"j"),TEXTJOIN("|",FALSE,IMCONJUGATE(values)))', '1-j|1-2j|2-j|2-2j', 'text'],
+    ['INDEX(IMREAL(COMPLEX(SEQUENCE(1048576),1)),1048576)', '1048576']
+  ])('recalculates %s', (formula, expected, type?: string) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
+  });
+});
+
 describe('factorials and permutations', () => {
   it.each([
     ['FACT(5.7)', '120'], ['FACT(TRUE)', '1'], ['FACT(D1)', '1'],
@@ -2664,8 +2755,14 @@ describe('typed workbook formulas', () => {
     expect(row(5)).toEqual(['5', '3', '5', '10', '4', '-1', '5.605', '3.1416', 'domain']);
     expect(row(7)).toEqual(['120', '220', '100', '#NUM!', '0']);
     expect(displaySpillCell(summary, 7, 4)?.value).toBe('1000');
+    expect(row(9)).toEqual(['135', '#DIV/0!', '0.5', '-2']);
+    expect(displaySpillCell(summary, 9, 4)?.value).toBe('1');
+    expect(row(10)).toEqual(['00001010', '10', '7777777766', '0087', '#VALUE!', '0']);
+    expect(row(12)).toEqual(['10+4j', '10-4j', '4', '#VALUE!', '20', '#NUM!']);
+    expect(displaySpillCell(summary, 12, 5)).toMatchObject({ value: '#VALUE!', valueType: 'error' });
+    expect(row(13)).toEqual(['3+2j', '2']);
     expect(row(1048575)).toEqual(['42', '1260', '56']);
-    expect(row(1048576)).toEqual(['120', '1099511627776', '6.5', '1048577', '225.25']);
+    expect(row(1048576)).toEqual(['8+3j', '211106232532992', 'FFFFFFFFFA', '135', '120', '1099511627776', '6.5', '1048577', '225.25']);
     expect(summary.rows[0].cells[3].valueType).toBe('text');
     expect(summary.rows[1].cells[2].valueType).toBe('error');
   });

@@ -29,7 +29,7 @@ describe('conditional visual rules', () => {
       'Ignored 2 invalid conditional formatting rules in sheet Extended Rules.',
       'Skipped 1 unsupported conditional formatting rules in sheet Extended Rules.'
     ]);
-    expect(sheet.conditionalRules?.map(rule => rule.priority)).toEqual([1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(sheet.conditionalRules?.map(rule => rule.priority)).toEqual([1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
     expect(sheet.conditionalRules?.[4].ranges).toBe(sheet.conditionalRules?.[5].ranges);
     const format = conditionalFormattingWindow(sheet, 1, 3, 1, 12)!;
     const at = (row: number, column: number) => format(row, column, cellAt(sheet, row, column));
@@ -41,8 +41,9 @@ describe('conditional visual rules', () => {
       numberFormat: '0.00" units"', borders: { top: { color: '#112233', width: 1 } } });
     expect(at(2, 2)).toEqual({ italic: true, color: '#990099' });
     expect(at(3, 2)?.color).toBe('#006644');
+    expect(at(3, 3)).toEqual({ italic: true, color: '#990099' });
     expect(at(1, 4)).toBeUndefined();
-    expect(at(2, 4)?.fill?.color).toBe('#FFEEDD');
+    expect(at(2, 4)).toEqual({ fill: { type: 'solid', color: '#FFEEDD' } });
     expect(at(1, 5)?.fill?.color).toBe('#DDFFEE');
     expect(at(2, 5)).toBeUndefined();
     expect(at(3, 5)?.fill?.color).toBe('#DDFFEE');

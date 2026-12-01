@@ -1,0 +1,485 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "jsdom": "25.0.1",
+    "xlsxWriter": "3.2.9"
+  },
+  "method": {
+    "fixture": "An XlsxWriter workbook with two populated rows, A1:B1 holding a text label and XFC1048576:XFD1048576 holding the cached result 22. Additional nonoverlapping empty A:B merges are written to the worksheet XML.",
+    "trials": "Three paired fresh Node processes per workload, alternating builds. Each process opens the same Uint8Array twice in XlsxPreviewSession with Web Crypto enabled. Each open mounts the first viewport and checks the last merged cell before destroying the session. Both viewport snapshots from both opens contribute to the HTML digest.",
+    "timing": "Measures session.load through the first completed viewport, including the cache probe, parse or clone, and mount. The later scroll and close are excluded.",
+    "heap": "V8 heap used above startup after closing the preview, allowing one event-loop turn and running two explicit garbage collections. The shared parsed-model cache stays active until the cleared measurement. This is a post-close measurement, excluding buffer, browser GPU and peak memory.",
+    "decode": "Count calls to TextDecoder.decode returning a string with a mergeCell opening tag."
+  },
+  "cacheLimitBytes": 67108864,
+  "workloads": {
+    "eligible": {
+      "archiveBytes": 386134,
+      "archiveSha256": "04be40a5f2dc8ba95a30ae3dd4765b268962b868a75a22d6272bc69304bdc22b",
+      "rowsWithValues": 2,
+      "mergeRanges": 75000,
+      "viewportHtmlSha256": "3f6c9f6062521b6fbb9a72b4429f63f50c6866add33f7b2e490b91472fbc09a2",
+      "before": {
+        "medians": {
+          "passes": [
+            {
+              "loadMs": 330.156125,
+              "mergeChunks": 94,
+              "cacheEntries": 1,
+              "accountedBytes": 133320,
+              "retainedHeapBytes": 43512120
+            },
+            {
+              "loadMs": 65.85358299999996,
+              "mergeChunks": 0,
+              "cacheEntries": 1,
+              "accountedBytes": 133320,
+              "retainedHeapBytes": 43741496
+            }
+          ],
+          "clearedHeapBytes": 38785184
+        },
+        "samples": [
+          {
+            "passes": [
+              {
+                "loadMs": 336.0375,
+                "mergeChunks": 94,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 43512120
+              },
+              {
+                "loadMs": 65.80174999999997,
+                "mergeChunks": 0,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 43755152
+              }
+            ],
+            "clearedHeapBytes": 38792264
+          },
+          {
+            "passes": [
+              {
+                "loadMs": 329.44666699999993,
+                "mergeChunks": 94,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 43521392
+              },
+              {
+                "loadMs": 65.85358299999996,
+                "mergeChunks": 0,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 43741496
+              }
+            ],
+            "clearedHeapBytes": 38785184
+          },
+          {
+            "passes": [
+              {
+                "loadMs": 330.156125,
+                "mergeChunks": 94,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 43404336
+              },
+              {
+                "loadMs": 65.96000000000004,
+                "mergeChunks": 0,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 43653688
+              }
+            ],
+            "clearedHeapBytes": 38687600
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "passes": [
+            {
+              "loadMs": 331.194333,
+              "mergeChunks": 94,
+              "cacheEntries": 1,
+              "accountedBytes": 5383368,
+              "retainedHeapBytes": 43512824
+            },
+            {
+              "loadMs": 73.61033399999997,
+              "mergeChunks": 0,
+              "cacheEntries": 1,
+              "accountedBytes": 5383368,
+              "retainedHeapBytes": 43741304
+            }
+          ],
+          "clearedHeapBytes": 38795392
+        },
+        "samples": [
+          {
+            "passes": [
+              {
+                "loadMs": 331.194333,
+                "mergeChunks": 94,
+                "cacheEntries": 1,
+                "accountedBytes": 5383368,
+                "retainedHeapBytes": 43513600
+              },
+              {
+                "loadMs": 74.12241700000004,
+                "mergeChunks": 0,
+                "cacheEntries": 1,
+                "accountedBytes": 5383368,
+                "retainedHeapBytes": 43741360
+              }
+            ],
+            "clearedHeapBytes": 38795448
+          },
+          {
+            "passes": [
+              {
+                "loadMs": 330.98637499999995,
+                "mergeChunks": 94,
+                "cacheEntries": 1,
+                "accountedBytes": 5383368,
+                "retainedHeapBytes": 43512824
+              },
+              {
+                "loadMs": 72.571958,
+                "mergeChunks": 0,
+                "cacheEntries": 1,
+                "accountedBytes": 5383368,
+                "retainedHeapBytes": 43741304
+              }
+            ],
+            "clearedHeapBytes": 38795392
+          },
+          {
+            "passes": [
+              {
+                "loadMs": 331.68379200000004,
+                "mergeChunks": 94,
+                "cacheEntries": 1,
+                "accountedBytes": 5383368,
+                "retainedHeapBytes": 43502840
+              },
+              {
+                "loadMs": 73.61033399999997,
+                "mergeChunks": 0,
+                "cacheEntries": 1,
+                "accountedBytes": 5383368,
+                "retainedHeapBytes": 43741104
+              }
+            ],
+            "clearedHeapBytes": 38795192
+          }
+        ]
+      }
+    },
+    "oversized": {
+      "archiveBytes": 4663928,
+      "archiveSha256": "8fbe1e7b537dd92f5407ff377ffccf3f34ae5acbcc68a0c58f44fe1f265bfc7e",
+      "rowsWithValues": 2,
+      "mergeRanges": 1000000,
+      "viewportHtmlSha256": "3f6c9f6062521b6fbb9a72b4429f63f50c6866add33f7b2e490b91472fbc09a2",
+      "before": {
+        "medians": {
+          "passes": [
+            {
+              "loadMs": 878.3508750000001,
+              "mergeChunks": 1138,
+              "cacheEntries": 1,
+              "accountedBytes": 133320,
+              "retainedHeapBytes": 105277160
+            },
+            {
+              "loadMs": 100.55166599999984,
+              "mergeChunks": 0,
+              "cacheEntries": 1,
+              "accountedBytes": 133320,
+              "retainedHeapBytes": 105459752
+            }
+          ],
+          "clearedHeapBytes": 38879600
+        },
+        "samples": [
+          {
+            "passes": [
+              {
+                "loadMs": 878.3508750000001,
+                "mergeChunks": 1138,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 105227344
+              },
+              {
+                "loadMs": 100.55166599999984,
+                "mergeChunks": 0,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 105459752
+              }
+            ],
+            "clearedHeapBytes": 38879600
+          },
+          {
+            "passes": [
+              {
+                "loadMs": 870.9229999999999,
+                "mergeChunks": 1138,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 105277160
+              },
+              {
+                "loadMs": 99.69241699999998,
+                "mergeChunks": 0,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 105466608
+              }
+            ],
+            "clearedHeapBytes": 38882472
+          },
+          {
+            "passes": [
+              {
+                "loadMs": 883.140458,
+                "mergeChunks": 1138,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 105315336
+              },
+              {
+                "loadMs": 100.92050000000017,
+                "mergeChunks": 0,
+                "cacheEntries": 1,
+                "accountedBytes": 133320,
+                "retainedHeapBytes": 105450528
+              }
+            ],
+            "clearedHeapBytes": 38870816
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "passes": [
+            {
+              "loadMs": 872.4411670000001,
+              "mergeChunks": 1138,
+              "cacheEntries": 0,
+              "accountedBytes": 0,
+              "retainedHeapBytes": 38708440
+            },
+            {
+              "loadMs": 807.117125,
+              "mergeChunks": 1138,
+              "cacheEntries": 0,
+              "accountedBytes": 0,
+              "retainedHeapBytes": 39032696
+            }
+          ],
+          "clearedHeapBytes": 39020496
+        },
+        "samples": [
+          {
+            "passes": [
+              {
+                "loadMs": 872.1382920000001,
+                "mergeChunks": 1138,
+                "cacheEntries": 0,
+                "accountedBytes": 0,
+                "retainedHeapBytes": 38643320
+              },
+              {
+                "loadMs": 807.117125,
+                "mergeChunks": 1138,
+                "cacheEntries": 0,
+                "accountedBytes": 0,
+                "retainedHeapBytes": 39032696
+              }
+            ],
+            "clearedHeapBytes": 39020496
+          },
+          {
+            "passes": [
+              {
+                "loadMs": 881.4749579999999,
+                "mergeChunks": 1138,
+                "cacheEntries": 0,
+                "accountedBytes": 0,
+                "retainedHeapBytes": 38840976
+              },
+              {
+                "loadMs": 812.1385,
+                "mergeChunks": 1138,
+                "cacheEntries": 0,
+                "accountedBytes": 0,
+                "retainedHeapBytes": 39058744
+              }
+            ],
+            "clearedHeapBytes": 39046848
+          },
+          {
+            "passes": [
+              {
+                "loadMs": 872.4411670000001,
+                "mergeChunks": 1138,
+                "cacheEntries": 0,
+                "accountedBytes": 0,
+                "retainedHeapBytes": 38708440
+              },
+              {
+                "loadMs": 805.696459,
+                "mergeChunks": 1138,
+                "cacheEntries": 0,
+                "accountedBytes": 0,
+                "retainedHeapBytes": 39006496
+              }
+            ],
+            "clearedHeapBytes": 38994752
+          }
+        ]
+      }
+    }
+  },
+  "allInOneTransport": {
+    "limitPerEncodingBytes": 4000000,
+    "gzipBytes": 3997715,
+    "brotliBytes": 3829919
+  },
+  "browserVerification": [
+    {
+      "browser": "chromium",
+      "build": "split",
+      "input": "eligible",
+      "mergeDecodeCalls": [
+        94,
+        0
+      ]
+    },
+    {
+      "browser": "chromium",
+      "build": "split",
+      "input": "oversized",
+      "mergeDecodeCalls": [
+        1138,
+        1138
+      ]
+    },
+    {
+      "browser": "chromium",
+      "build": "all-in-one",
+      "input": "eligible",
+      "mergeDecodeCalls": [
+        94,
+        0
+      ]
+    },
+    {
+      "browser": "chromium",
+      "build": "all-in-one",
+      "input": "oversized",
+      "mergeDecodeCalls": [
+        1138,
+        1138
+      ]
+    },
+    {
+      "browser": "chromium",
+      "build": "offline",
+      "bothWorkbooks": "passed"
+    },
+    {
+      "browser": "firefox",
+      "build": "split",
+      "input": "eligible",
+      "mergeDecodeCalls": [
+        94,
+        0
+      ]
+    },
+    {
+      "browser": "firefox",
+      "build": "split",
+      "input": "oversized",
+      "mergeDecodeCalls": [
+        1138,
+        1138
+      ]
+    },
+    {
+      "browser": "firefox",
+      "build": "all-in-one",
+      "input": "eligible",
+      "mergeDecodeCalls": [
+        94,
+        0
+      ]
+    },
+    {
+      "browser": "firefox",
+      "build": "all-in-one",
+      "input": "oversized",
+      "mergeDecodeCalls": [
+        1138,
+        1138
+      ]
+    },
+    {
+      "browser": "firefox",
+      "build": "offline",
+      "bothWorkbooks": "passed"
+    },
+    {
+      "browser": "webkit",
+      "build": "split",
+      "input": "eligible",
+      "mergeDecodeCalls": [
+        94,
+        0
+      ]
+    },
+    {
+      "browser": "webkit",
+      "build": "split",
+      "input": "oversized",
+      "mergeDecodeCalls": [
+        1138,
+        1138
+      ]
+    },
+    {
+      "browser": "webkit",
+      "build": "all-in-one",
+      "input": "eligible",
+      "mergeDecodeCalls": [
+        94,
+        0
+      ]
+    },
+    {
+      "browser": "webkit",
+      "build": "all-in-one",
+      "input": "oversized",
+      "mergeDecodeCalls": [
+        1138,
+        1138
+      ]
+    },
+    {
+      "browser": "webkit",
+      "build": "offline",
+      "bothWorkbooks": "passed"
+    }
+  ]
+}
