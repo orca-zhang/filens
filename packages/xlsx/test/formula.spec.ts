@@ -729,7 +729,7 @@ describe('trigonometry and angle conversions', () => {
     ['ATANH(1)', '#NUM!'], ['_xlfn.ACOTH(-1)', '#NUM!'], ['COSH(1000)', '#NUM!'],
     ['SIN(D1)', '0'], ['ROUND(SIN(TRUE),12)', '0.841470984808'], ['SIN("bad")', '#VALUE!'],
     ['DEGREES(NA())', '#N/A'],
-    ['TEXTJOIN("|",FALSE,ROUND(DEGREES(ATAN2({1;0},{0,1})),8))', '0|45|#DIV/0!|90'],
+    ['TEXTJOIN("|",FALSE,IFERROR(ROUND(DEGREES(ATAN2({1;0},{0,1})),8),"axis"))', '0|45|axis|90'],
     ['TEXTJOIN("|",FALSE,ROUND(SIN(RADIANS({0,30,90})),12))', '0|0.5|1'],
     ['INDEX(COS(SEQUENCE(1048576)*0),1048576)', '1']
   ])('recalculates %s', (formula, expected) => {

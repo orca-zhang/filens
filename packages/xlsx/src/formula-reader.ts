@@ -65,7 +65,14 @@ const multipleRoundingNames = new Set(['CEILING', 'FLOOR', 'CEILING.MATH', 'FLOO
 const unaryMathFunctions = new Map<string, (value: number) => number>([
   ['EXP', Math.exp], ['LN', Math.log], ['LOG10', Math.log10], ['SIGN', Math.sign],
   ['SQRT', Math.sqrt], ['SQRTPI', value => Math.sqrt(value * Math.PI)],
-  ['FACT', value => factorial(value, 1)], ['FACTDOUBLE', value => factorial(value, 2)]
+  ['FACT', value => factorial(value, 1)], ['FACTDOUBLE', value => factorial(value, 2)],
+  ['SIN', Math.sin], ['COS', Math.cos], ['TAN', Math.tan],
+  ['ASIN', Math.asin], ['ACOS', Math.acos], ['ATAN', Math.atan], ['ACOT', value => Math.atan2(1, value)],
+  ['COT', reciprocalTrig(Math.tan)], ['CSC', reciprocalTrig(Math.sin)], ['SEC', reciprocalTrig(Math.cos)],
+  ['SINH', Math.sinh], ['COSH', Math.cosh], ['TANH', Math.tanh],
+  ['ASINH', Math.asinh], ['ACOSH', Math.acosh], ['ATANH', Math.atanh], ['ACOTH', value => Math.atanh(1 / value)],
+  ['COTH', reciprocalTrig(Math.tanh)], ['CSCH', reciprocalTrig(Math.sinh)], ['SECH', reciprocalTrig(Math.cosh)],
+  ['DEGREES', value => value * (180 / Math.PI)], ['RADIANS', value => value * (Math.PI / 180)]
 ]);
 const typeCheckNames = new Set(['ISBLANK', 'ISERR', 'ISERROR', 'ISLOGICAL', 'ISNA', 'ISNONTEXT', 'ISNUMBER', 'ISTEXT', 'ERROR.TYPE']);
 const textPositionNames = new Set(['FIND', 'SEARCH', 'LEFT', 'RIGHT']);
@@ -546,6 +553,16 @@ export class FormulaReader {
     }
     const unaryMath = unaryMathFunctions.get(name);
     if (unaryMath) return this.unaryMath(unaryMath, name === 'SQRTPI' || name === 'FACTDOUBLE');
+    if (name === 'ATAN2') {
+      const args = this.arguments();
+      if (args.length !== 2 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+      return this.liftScalar(args, read => {
+        const x = finiteMath(number(read(0))), y = finiteMath(number(read(1)));
+        if (!x && !y) throw new FormulaError('#DIV/0!');
+        // Excel orders arguments as (x, y) and uses +π on the negative x axis.
+        return Math.atan2(y || 0, x);
+      });
+    }
     if (name === 'COMBIN' || name === 'COMBINA' || name === 'PERMUT' || name === 'PERMUTATIONA') return this.arrangementCount(name);
     if (name === 'LOG' || name === 'POWER') return this.logOrPower(name === 'LOG');
     if (name === 'MOD' || name === 'ISEVEN' || name === 'ISODD') {
@@ -4563,6 +4580,15 @@ function excelTruncationInput(value: number): number {
 function finiteMath(value: number): number {
   if (!Number.isFinite(value)) throw new FormulaError('#NUM!');
   return value;
+}
+
+function reciprocalTrig(calculate: (value: number) => number): (value: number) => number {
+  return value => {
+    if (Math.abs(value) >= 2 ** 27) throw new FormulaError('#NUM!');
+    const denominator = calculate(value);
+    if (denominator === 0) throw new FormulaError('#DIV/0!');
+    return 1 / denominator;
+  };
 }
 
 function greatestCommonDivisor(left: number, right: number): number {
