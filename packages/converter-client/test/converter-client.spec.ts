@@ -86,7 +86,32 @@ describe('converter client adapters', () => {
       cacheKey: 'cache:1'
     });
     expect(new TextDecoder().decode(result.source as Uint8Array)).toBe('converted');
+    expect(result.releaseSensitiveSource).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledWith('/convert', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it.each([
+    { password: undefined, sensitive: true },
+    { password: '', sensitive: undefined },
+    { password: 'secret', sensitive: undefined }
+  ])('releases owned bytes from a protected JSON HTTP conversion', async ({ password, sensitive }) => {
+    const source = new Uint8Array([1, 2, 3]);
+    const client = createHttpConverterClient({
+      endpoint: '/convert',
+      fetch: async (_url, init) => {
+        expect((init?.body as FormData).get('password')).toBe(password ?? null);
+        return Response.json({ base64: btoa('plaintext'), format: 'docx' });
+      }
+    });
+    const result = await client.convert({ source, sourceFormat: 'doc', targetFormat: 'docx', password }, {
+      descriptor: { source, sensitive }
+    });
+    const output = result.source as Uint8Array;
+    expect(new TextDecoder().decode(output)).toBe('plaintext');
+    expect(result.releaseSensitiveSource).toBeTypeOf('function');
+    result.releaseSensitiveSource!();
+    expect(output).toEqual(new Uint8Array(output.length));
+    expect(source).toEqual(new Uint8Array([1, 2, 3]));
   });
 
   it('converts through a blob HTTP endpoint', async () => {
@@ -1095,7 +1120,7 @@ describe('converter client adapters', () => {
   );
 
   it(
-    'surfaces password errors from converter-core.wasm',
+    'surfaces a damaged Office envelope regardless of the credential',
     async () => {
       const wasm = await readFile(path.join(repoRoot, 'wasm/converter-core/dist/converter-core.wasm'));
       const client = createWasmConverterClient({
@@ -1104,10 +1129,7 @@ describe('converter client adapters', () => {
       });
       const encryptedDoc = buildEncryptedCompoundFile();
 
-      for (const testCase of [
-        { password: undefined, errorCode: 'password_required' },
-        { password: 'secret', errorCode: 'parse_error' }
-      ]) {
+      for (const password of [undefined, 'secret']) {
         await expect(
           client.convert(
             {
@@ -1115,7 +1137,7 @@ describe('converter client adapters', () => {
               sourceFormat: 'doc',
               targetFormat: 'docx',
               name: 'encrypted.doc',
-              password: testCase.password
+              password
             },
             {
               descriptor: {
@@ -1128,7 +1150,7 @@ describe('converter client adapters', () => {
         ).rejects.toMatchObject({
           result: {
             ok: false,
-            errorCode: testCase.errorCode,
+            errorCode: 'parse_error',
             backend: 'office-encryption'
           }
         } satisfies Partial<WasmConversionError>);

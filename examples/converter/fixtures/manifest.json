@@ -58,6 +58,18 @@
       "targetFormat": "dxf"
     },
     {
+      "inputPath": "./fixtures/graphics/sample.dgn",
+      "outputPath": "./tmp/sample.dgn.cad-json",
+      "sourceFormat": "dgn",
+      "targetFormat": "cad-json"
+    },
+    {
+      "inputPath": "./fixtures/graphics/sample.rvt",
+      "outputPath": "./tmp/sample.rvt.glb",
+      "sourceFormat": "rvt",
+      "targetFormat": "glb"
+    },
+    {
       "inputPath": "./fixtures/graphics/sample.tif",
       "outputPath": "./tmp/sample.tif.png",
       "sourceFormat": "tif",

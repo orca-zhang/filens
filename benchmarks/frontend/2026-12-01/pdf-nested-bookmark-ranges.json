@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": "Three alternating fresh Chromium pages per split build with an 800 × 600 preview. Open page 1, activate the bookmark for page 35, hold a preceding page dictionary response at zero bytes, sample after 350 ms, close the outline, and retry via the first-page link. Counts include HTTP response bodies and the cancelled initial response prefix. The later-range column counts requests covering the saved offsets for the later siblings in the fixture.",
+  "baseline": "Split build with the flat-tree suffix optimization and unbounded preceding-sibling reads for nested navigation.",
+  "fixture": {
+    "source": "createPdfNestedLinkRangeFixture in packages/pdf/test/fixtures/range-source.mjs",
+    "pdfBytes": 2521729,
+    "pdfSha256": "c5f2155004363b19a5029801ad4bb00c965a179968bd816fd4c34f82873c70bc",
+    "pages": 36,
+    "destinationPage": 35
+  },
+  "workerSha256": {
+    "baseline": "76e4e6832f8d0ddaa8d661b6d31250a6f842d51631e4855d2f69deade37612ad",
+    "current": "d2518689ca35c96dc8151eafdb9d1ef021f11e033bac238c006badbf7438354d"
+  },
+  "canvasDataUrlSha256": {
+    "firstPage": "a132fb50e2d7fa8ba5cccce771d59900b8a1941f80563a2a209b6bdc2ef19ce6",
+    "destinationPage": "b46d9eb7ea2c229cfe8d495545d1acea035e8061bccfbe080c5d45b38d7c1d2f"
+  },
+  "responseBodyBytesAndRequests": {
+    "before": [
+      {
+        "firstPaintBytes": 113281,
+        "pausedBytes": 2210433,
+        "laterRanges": 20,
+        "throughRetryBytes": 2275969
+      },
+      {
+        "firstPaintBytes": 113281,
+        "pausedBytes": 2210433,
+        "laterRanges": 20,
+        "throughRetryBytes": 2275969
+      },
+      {
+        "firstPaintBytes": 113281,
+        "pausedBytes": 2210433,
+        "laterRanges": 20,
+        "throughRetryBytes": 2275969
+      }
+    ],
+    "after": [
+      {
+        "firstPaintBytes": 113281,
+        "pausedBytes": 572033,
+        "laterRanges": 0,
+        "throughRetryBytes": 2275969
+      },
+      {
+        "firstPaintBytes": 113281,
+        "pausedBytes": 572033,
+        "laterRanges": 0,
+        "throughRetryBytes": 2275969
+      },
+      {
+        "firstPaintBytes": 113281,
+        "pausedBytes": 572033,
+        "laterRanges": 0,
+        "throughRetryBytes": 2275969
+      }
+    ]
+  }
+}

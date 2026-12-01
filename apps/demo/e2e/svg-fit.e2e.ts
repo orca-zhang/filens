@@ -124,7 +124,7 @@ test('keeps the demo fit toolbar and zoom percentage in sync for both SVG driver
     ['mindmap', 'plan.mm', createWideMmFixture(30, true)],
     ['diagram', 'flow.drawio', diagram]
   ]) {
-    await page.locator('input[type="file"]').setInputFiles({ name, mimeType: 'application/xml', buffer: Buffer.from(xml) });
+    await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name, mimeType: 'application/xml', buffer: Buffer.from(xml) });
     const canvas = page.locator(`svg.${family}v-canvas`);
     await expect(canvas).toBeVisible();
     const shell = page.locator('.pptxv-generic-shell');

@@ -1,0 +1,262 @@
+{
+  "date": "2026-11-30",
+  "platform": "darwin-arm64",
+  "cpu": "Apple M4 Pro",
+  "model": {
+    "id": "openai/whisper-tiny.en",
+    "version": "87c7102498dcde7456f24cfd30239ca606ed9063"
+  },
+  "weightBytes": 151060136,
+  "weightsSha256": "db59695928ded6043adaef491a53ef4e12da9611184d77c53baa691a60b958ad",
+  "elapsedMs": 2278.2818749999997,
+  "spoken": "The meeting starts at nine. Bring the blue notebook.",
+  "transcript": {
+    "model": {
+      "id": "openai/whisper-tiny.en",
+      "version": "87c7102498dcde7456f24cfd30239ca606ed9063"
+    },
+    "status": "complete",
+    "segments": [
+      {
+        "startMs": 0,
+        "endMs": 2760.0000000000005,
+        "text": "The meeting starts at 9, bring the Blue Notebook"
+      }
+    ],
+    "language": "en",
+    "sourcePath": "spoken.wav",
+    "audioStartMs": 0,
+    "audioEndMs": 2821.6875,
+    "audioTruncated": false
+  },
+  "citation": {
+    "boundsScope": "source-block",
+    "endByte": 48,
+    "endMs": 2760.0000000000005,
+    "language": "en",
+    "source": "transcript",
+    "startByte": 0,
+    "startMs": 0
+  },
+  "silence": {
+    "sourcePath": "silent.wav",
+    "audioStartMs": 0,
+    "audioEndMs": 1000,
+    "audioTruncated": false,
+    "status": "complete",
+    "speech": "silence",
+    "segments": []
+  },
+  "limits": [
+    "The speech control and silence check use WAVE inputs, macOS Samantha synthesized English, and a local CPU Whisper runtime.",
+    "Music observations, when requested, are recorded separately. Diarization and cross-language accuracy are outside this check."
+  ],
+  "musicAssessment": {
+    "vad": {
+      "id": "snakers4/silero-vad",
+      "revision": "5cd7945676eb32225748052e2e6a0580e4686a08",
+      "file": "silero_vad.onnx",
+      "sha256": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3",
+      "threshold": 0.5,
+      "minimumConsecutiveMs": 256
+    },
+    "control": {
+      "text": "The meeting starts at 9, bring the Blue Notebook"
+    },
+    "sources": [
+      {
+        "file": "debussy.ogg",
+        "commons": "Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg",
+        "sha256": "2f7a1e833f4e2408d9d1b893131863d790ba75cd5fbcf81292dc5ed6f25918fe",
+        "starts": [
+          0
+        ]
+      },
+      {
+        "file": "beethoven.ogg",
+        "commons": "Sonate_Clair_de_lune.ogg",
+        "sha256": "171c66d745d8ab6870bff988349968f262abc67f61c10fce95fe0387505b453f",
+        "starts": [
+          0
+        ]
+      },
+      {
+        "file": "grace-harp.ogg",
+        "commons": "Amazing_Grace_-_Sacred_Harp_Singing_Society.ogg",
+        "sha256": "98ce2a4d6adef257909bd603aa79a1d1355b467c0c0ae0594387e4e4663783fc",
+        "starts": [
+          90,
+          120
+        ],
+        "referencePhrases": [
+          "amazing grace",
+          "how sweet the sound",
+          "saved a wretch like me",
+          "once was lost",
+          "now am found"
+        ]
+      },
+      {
+        "file": "auld-melba.ogg",
+        "commons": "Auld_Lang_Syne_-_Nelly_Melba_(1905).ogg",
+        "sha256": "1b6265f0c449799e732329ef538287c6f28ae369fa1c97aee1c175a003069dca",
+        "starts": [
+          60,
+          90
+        ],
+        "referencePhrases": [
+          "auld acquaintance",
+          "brought to mind",
+          "auld lang syne",
+          "cup of kindness"
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "file": "debussy.ogg",
+        "startSeconds": 0,
+        "requestedDurationSeconds": 30,
+        "whisper": {
+          "elapsedMs": 2201.1025,
+          "audioMs": 30000,
+          "status": "complete",
+          "speech": null,
+          "segmentCount": 1,
+          "text": "Thank you.",
+          "referencePhrasesFound": null
+        },
+        "withVad": {
+          "elapsedMs": 274.610584,
+          "audioMs": 30000,
+          "status": "complete",
+          "speech": "no-speech",
+          "segmentCount": 0,
+          "text": "",
+          "referencePhrasesFound": null
+        }
+      },
+      {
+        "file": "beethoven.ogg",
+        "startSeconds": 0,
+        "requestedDurationSeconds": 30,
+        "whisper": {
+          "elapsedMs": 2191.7583330000007,
+          "audioMs": 30000,
+          "status": "complete",
+          "speech": null,
+          "segmentCount": 1,
+          "text": ".",
+          "referencePhrasesFound": null
+        },
+        "withVad": {
+          "elapsedMs": 268.2116249999999,
+          "audioMs": 30000,
+          "status": "complete",
+          "speech": "no-speech",
+          "segmentCount": 0,
+          "text": "",
+          "referencePhrasesFound": null
+        }
+      },
+      {
+        "file": "grace-harp.ogg",
+        "startSeconds": 90,
+        "requestedDurationSeconds": 30,
+        "whisper": {
+          "elapsedMs": 2308.342958000001,
+          "audioMs": 29989.8125,
+          "status": "complete",
+          "speech": null,
+          "segmentCount": 2,
+          "text": "I will be proud of the happy, the brave, I will be proud of the brave.\nBye!",
+          "referencePhrasesFound": []
+        },
+        "withVad": {
+          "elapsedMs": 267.55683300000055,
+          "audioMs": 29989.8125,
+          "status": "complete",
+          "speech": "no-speech",
+          "segmentCount": 0,
+          "text": "",
+          "referencePhrasesFound": []
+        }
+      },
+      {
+        "file": "grace-harp.ogg",
+        "startSeconds": 120,
+        "requestedDurationSeconds": 30,
+        "whisper": {
+          "elapsedMs": 2388.050500000001,
+          "audioMs": 30000,
+          "status": "truncated",
+          "speech": null,
+          "segmentCount": 5,
+          "text": "Oh, I'm afraid, I'm afraid\nI'm afraid, I'm afraid\nI'm afraid, I'm afraid\nI'm afraid, I'm afraid\nAh!",
+          "referencePhrasesFound": []
+        },
+        "withVad": {
+          "elapsedMs": 270.22704200000044,
+          "audioMs": 30000,
+          "status": "truncated",
+          "speech": "no-speech",
+          "segmentCount": 0,
+          "text": "",
+          "referencePhrasesFound": []
+        }
+      },
+      {
+        "file": "auld-melba.ogg",
+        "startSeconds": 60,
+        "requestedDurationSeconds": 30,
+        "whisper": {
+          "elapsedMs": 3375.437667,
+          "audioMs": 30000,
+          "status": "complete",
+          "speech": null,
+          "segmentCount": 0,
+          "text": "",
+          "referencePhrasesFound": []
+        },
+        "withVad": {
+          "elapsedMs": 274.24562499999956,
+          "audioMs": 30000,
+          "status": "complete",
+          "speech": "no-speech",
+          "segmentCount": 0,
+          "text": "",
+          "referencePhrasesFound": []
+        }
+      },
+      {
+        "file": "auld-melba.ogg",
+        "startSeconds": 90,
+        "requestedDurationSeconds": 30,
+        "whisper": {
+          "elapsedMs": 2357.840874999998,
+          "audioMs": 30000,
+          "status": "complete",
+          "speech": null,
+          "segmentCount": 2,
+          "text": "I want to be the one who will ever move the path of the world.\nAnd the fun of me before the sea won't lie",
+          "referencePhrasesFound": []
+        },
+        "withVad": {
+          "elapsedMs": 270.7690419999999,
+          "audioMs": 30000,
+          "status": "complete",
+          "speech": "no-speech",
+          "segmentCount": 0,
+          "text": "",
+          "referencePhrasesFound": []
+        }
+      }
+    ],
+    "limits": [
+      "Two instrumental piano recordings and four excerpts from two archival vocal recordings listed as public domain on Wikimedia Commons.",
+      "Only fixed excerpts and selected reference phrases were assessed. Reference phrases have no time-aligned annotations, so this is not a word-error-rate measurement.",
+      "FFmpeg prepares cropped WAVE fixtures. FiLens decodes the WAVE file and prepares model PCM. Model and voice-activity detection run locally on CPU.",
+      "No-speech is the VAD gate result, which may suppress real singing. No lyrics support is inferred."
+    ]
+  }
+}

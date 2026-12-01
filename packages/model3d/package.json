@@ -43,7 +43,8 @@
   "dependencies": {
     "filens-step": "0.1.0-rc.1",
     "three": "^0.176.0",
-    "@types/three": "^0.176.0"
+    "@types/three": "^0.176.0",
+    "web-ifc": "0.0.81"
   },
   "peerDependencies": {
     "@filens/core": "^0.1.2"

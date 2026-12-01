@@ -52,7 +52,26 @@ export async function createFormulaWorkbook() {
       formula('D5', 'SQRT(POWER(Input!A1,2))'), formula('E5', 'LOG10(10000)'), formula('F5', 'SIGN(-Input!A1)'),
       formula('G5', 'ROUND(SQRTPI(Input!A1),4)'), formula('H5', 'ROUND(PI(),4)'), formula('I5', 'IFERROR(POWER(0,0),"domain")')
     ]),
+    row(6, [
+      formula('A6', 'FACT(Input!A1/2)'), formula('B6', 'FACTDOUBLE(Input!A1/2)'),
+      '<c r="C6"><f t="array" ref="C6:D6">PERMUT(Input!A1,{2,3})</f></c>',
+      '<c r="E6"><f t="array" ref="E6:F6">FACTDOUBLE({5,7})</f></c>'
+    ]),
+    row(7, [
+      formula('A7', 'COMBIN(Input!A1,3)'), formula('B7', '_xlfn.COMBINA(Input!A1,3)'),
+      '<c r="C7"><f t="array" ref="C7:D7">_xlfn.PERMUTATIONA(Input!A1,{2,3})</f></c>',
+      formula('E7', 'COMBIN(1000000000,500000000)'), formula('F7', '_xlfn.COMBINA(0,0)')
+    ]),
+    row(8, [
+      '<c r="A8"><f t="array" ref="A8:B8">GCD({24,36})</f></c>',
+      formula('C8', 'LCM({16,32,24})'), formula('D8', 'GCD(-0.4,TRUE)'), formula('E8', 'LCM(0,NA())')
+    ]),
+    row(1048575, [
+      formula('XFB1048575', 'GCD(' + data + 'E:E)'), formula('XFC1048575', 'LCM(' + data + 'E:E)'),
+      formula('XFD1048575', '_xlfn.COMBINA(' + data + 'A1048576,3)')
+    ]),
     row(1048576, [
+      formula('XEZ1048576', 'PERMUT(' + data + 'A1048576,3)'),
       formula('XFA1048576', 'INDEX(POWER(SEQUENCE(1048576),2),1048576)'),
       formula('XFB1048576', `MROUND(${data}A1048576+0.25,0.5)`),
       formula('XFC1048576', 'INDEX(ODD(SEQUENCE(1048576)),1048576)'),
@@ -66,7 +85,9 @@ export async function createFormulaWorkbook() {
     row(1, ['<c r="A1"><v>9</v></c>', '<c r="B1" t="e"><v>#N/A</v></c>']),
     row(2, ['<c r="A2" t="inlineStr"><is><t>4</t></is></c>', '<c r="B2" t="inlineStr"><is><t></t></is></c>']),
     row(3, ['<c r="A3" t="b"><v>1</v></c>', formula('B3', 'IF(FALSE,"unused","")', ' t="str"', '<v/>')]),
-    row(1048576, ['<c r="A1048576"><v>6</v></c>'])
+    row(5, ['<c r="E5"><v>84</v></c>']),
+    row(524288, ['<c r="E524288"><v>126</v></c>']),
+    row(1048576, ['<c r="A1048576"><v>6</v></c>', '<c r="E1048576"><v>210</v></c>'])
   ]));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

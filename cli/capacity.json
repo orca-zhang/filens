@@ -132,6 +132,14 @@
       }
     },
     {
+      "name": "transcript",
+      "description": "Read a saved media transcript or search its utterances with BM25 or exact matching. Return UTF-8 byte spans and media timeline evidence without running speech recognition.",
+      "parameters": {
+        "required": ["input"],
+        "optional": ["query", "searchMode", "format"]
+      }
+    },
+    {
       "name": "capabilities",
       "description": "Query operation signatures, format support and declared conversion pairs. Conditions combine; default output is compact.",
       "parameters": {
@@ -282,7 +290,8 @@
           "excerpt",
           "duplicates",
           "similar-images",
-          "inspect"
+          "inspect",
+          "transcript"
         ]
       },
       "format": {

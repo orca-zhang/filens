@@ -42,31 +42,25 @@ export function createPackedAssetReader(decoderBase64, packedBase64, layout, out
       }
       if (total !== outputSize) invalid();
       const inputLength = input.length - 13;
-      let memory;
       const module = getDecoderModule
         ? getDecoderModule(() => new WebAssembly.Module(fromBase64(decoderBase64)))
         : new WebAssembly.Module(fromBase64(decoderBase64));
-      const instance = new WebAssembly.Instance(module, { a: {
-        a: invalid, b: () => {}, c: invalid, d: invalid,
-        e: size => {
-          try {
-            memory.grow(Math.ceil((size >>> 0) / 65536) - memory.buffer.byteLength / 65536);
-            return 1;
-          } catch { return 0; }
-        }
-      } });
-      const api = instance.exports;
-      memory = api.f;
-      api.g(); // __wasm_call_ctors
-      const pointer = api.j(17 + inputLength + outputSize) >>> 0; // malloc
-      if (!pointer) invalid();
+      const { memory, __heap_base, decode } = new WebAssembly.Instance(module).exports;
+      const pointer = __heap_base.value;
+      const source = pointer + 17, output = source + inputLength;
+      const end = output + outputSize;
+      if (end >= 0x80000000) invalid();
+      const pages = Math.ceil(end / 65536) - memory.buffer.byteLength / 65536;
+      if (pages > 0) {
+        try { memory.grow(pages); }
+        catch { invalid(); }
+      }
       const urls = [];
       try {
-        const source = pointer + 17, output = source + inputLength;
         const heap = new Uint8Array(memory.buffer);
         heap.set(input.subarray(0, 5), pointer + 12);
         heap.set(input.subarray(13), source);
-        const code = api.h(source, inputLength, pointer + 12, output, outputSize, pointer);
+        const code = decode(source, inputLength, pointer + 12, output, outputSize, pointer);
         const summary = new DataView(memory.buffer, pointer, 12);
         if (code !== 0 || summary.getUint32(0, true) !== inputLength || summary.getUint32(4, true) !== outputSize ||
             ![1, 4].includes(summary.getUint32(8, true))) invalid();
@@ -118,7 +112,7 @@ export function createPackedAssetReader(decoderBase64, packedBase64, layout, out
       } catch (error) {
         for (const url of urls) URL.revokeObjectURL(url);
         throw error;
-      } finally { api.k(pointer); } // free
+      }
     }
     return values[index];
   };

@@ -1,7 +1,7 @@
 import type { ParsedCell, ParsedCellStyle, ParsedRichText, ParsedRow, ParsedRowHeight, ParsedSheet, ParsedTrackRange } from './types';
 import { columnNameToIndex } from './columns';
 import { addHiddenTrack } from './visible-tracks';
-import { createWorksheetCell } from './worksheet-cell';
+import { copyCellText, createWorksheetCell } from './worksheet-cell';
 import { xlsxRowHeight } from './xlsx-row-heights';
 import { decodePlainSpreadsheetXmlText, decodePlainXmlText, decodeSpreadsheetText } from './xml-values';
 
@@ -24,6 +24,7 @@ interface SimpleWorksheetOptions {
   styles?: ParsedCellStyle[];
   columnStyle?: (column: number) => number;
   forPreview?: boolean;
+  storeFormula?: (formula: string, column: number) => string;
 }
 
 interface WorksheetFormulaEntry {
@@ -57,7 +58,7 @@ export function readSimpleWorksheet(xml: string, options: SimpleWorksheetOptions
   return readSimpleRows(xml.slice(start, end), options);
 }
 
-export function readSimpleRows(data: string, { id, name, sharedStrings, styles, columnStyle, forPreview }: SimpleWorksheetOptions,
+export function readSimpleRows(data: string, { id, name, sharedStrings, styles, columnStyle, forPreview, storeFormula }: SimpleWorksheetOptions,
   previousRow = 0, batch?: WorksheetBatchState): ParsedSheet | undefined {
   if (!batch && /<(?:f|is)\b/.test(data)) return undefined;
   const formulaEntries = batch?.formulaEntries;
@@ -139,7 +140,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       const uncached = missing || (!type && !trimmed);
       const waiting = uncached && savedFormula;
       const parsed = createWorksheetCell(attrs.r, ref ? Number(ref[2]) : index, column,
-        waiting ? '' : typeof value === 'string' ? value : value.value, type, forPreview && !savedFormula);
+        waiting ? '' : typeof value === 'string' ? value : value.value, type, forPreview);
       if (typeof value !== 'string' && !waiting) parsed.richText = value;
       if (batch?.sharedStrings && sharedIndex >= 0 && Number.isSafeInteger(sharedIndex)) {
         batch.sharedStrings.through = Math.max(batch.sharedStrings.through, sharedIndex);
@@ -149,7 +150,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       }
       if (richInline) (batch!.inlineEntries ??= []).push({ cell: parsed, xml: valueBody });
       if (formula) {
-        parsed.formula = copyCellText(formula, valueUnits);
+        parsed.formula = storeFormula ? storeFormula(formula, column) : copyCellText(formula, valueUnits);
         parsed.needsCalculation = uncached;
       } else if (type && missing) parsed.missingValue = true;
       if (shared || (formulaType === 'array' && parsed.row === index)) {
@@ -172,19 +173,6 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
   }
   return { id, name, rows, columnCount: maxColumn, rowCount: maxRow,
     ...(hiddenRows.length ? { hiddenRows } : {}), ...(heights.size ? { rowHeightSource: { rows: heights } } : {}) };
-}
-
-function copyCellText(raw: string, units: number[]): string {
-  // V8 copies slices shorter than 13 code units. Longer captures can keep
-  // the whole worksheet XML block alive through a single cell value.
-  if (raw.length < 13) return raw;
-  let copy = '';
-  for (let start = 0; start < raw.length; start += units.length) {
-    units.length = Math.min(1024, raw.length - start);
-    for (let i = 0; i < units.length; i++) units[i] = raw.charCodeAt(start + i);
-    copy += String.fromCharCode(...units);
-  }
-  return copy;
 }
 
 function attributes(source: string) {

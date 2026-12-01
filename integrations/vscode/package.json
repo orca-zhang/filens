@@ -1,0 +1,77 @@
+{
+  "name": "filens-vscode",
+  "displayName": "FiLens",
+  "description": "Local previews for Office, PDF, iWork, ebooks, archives, CAD and more.",
+  "version": "0.1.2",
+  "publisher": "orca-zhang",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/orca-zhang/filens.git",
+    "directory": "integrations/vscode"
+  },
+  "main": "./extension.cjs",
+  "scripts": {
+    "package": "node package.mjs"
+  },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "filens.document",
+        "displayName": "FiLens Preview",
+        "selector": [
+          {
+            "filenamePattern": "*.{pdf,doc,docx,xls,xlsx,xlsm,xlsb,ppt,pptx,pps,ppsx,odt,ods,odp,pages,numbers,key,epub,mobi,azw3}"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "filens.other",
+        "displayName": "FiLens Preview",
+        "selector": [
+          {
+            "filenamePattern": "*.{zip,rar,7z,tar,gz,tgz,bz2,xz,cbz,cbr,dwg,dxf,stl,obj,step,stp,glb,gltf,psd,psb,ai,heic,heif,avif,tif,tiff,mhtml,xmind,drawio,csv,tsv,rtf,svg}"
+          }
+        ],
+        "priority": "option"
+      }
+    ],
+    "commands": [
+      {
+        "command": "filens.preview",
+        "title": "%preview.title%",
+        "category": "FiLens"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "filens.preview",
+          "when": "!explorerResourceIsFolder",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "icon": "dist/runtime/filens-icon.png",
+  "homepage": "https://github.com/orca-zhang/filens/tree/main/integrations/vscode",
+  "bugs": {
+    "url": "https://github.com/orca-zhang/filens/issues"
+  },
+  "keywords": [
+    "preview",
+    "pdf",
+    "office",
+    "docx",
+    "xlsx",
+    "iwork",
+    "wasm"
+  ]
+}

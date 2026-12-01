@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { prefixXmlElements } from './worksheet-batches.mjs';
 
-export async function createLargeStyleWorkbook({ prefixed = false, buffered = false } = {}) {
+export async function createLargeStyleWorkbook({ prefixed = false, buffered = false, storedStyles = false } = {}) {
   const zip = new JSZip(), count = 8000;
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Large Styles" sheetId="1" r:id="sheet"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
@@ -18,7 +18,8 @@ export async function createLargeStyleWorkbook({ prefixed = false, buffered = fa
     + '<rgbColor rgb="FF2266BB"/><rgbColor rgb="FFC1F1BF"/></indexedColors></colors></styleSheet>';
   const styles = prefixed ? prefixXmlElements(xml, 'http://purl.oclc.org/ooxml/spreadsheetml/main')
     .replace('</main:cellXfs>', '<ext:xf xmlns:ext="urn:ignored"/></main:cellXfs>') : xml;
-  zip.file('xl/styles.xml', buffered ? '<!-- whole stylesheet -->' + styles : styles);
+  zip.file('xl/styles.xml', buffered ? styles.replace(/<\/(?:main:)?styleSheet>$/, '<!-- whole stylesheet -->$&') : styles,
+    storedStyles ? { compression: 'STORE' } : undefined);
   zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetData>'
     + `<row r="1"><c r="A1" s="${count + 1}"><v>7</v></c></row>`
     + `<row r="1048576"><c r="XFD1048576" s="${count + 1}"><v>42</v></c></row></sheetData>`

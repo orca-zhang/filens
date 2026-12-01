@@ -1,0 +1,9 @@
+{
+  "project": "PAQ8L",
+  "source": "https://mattmahoney.net/dc/paq8l.zip",
+  "upstreamArchiveSha256": "fb72db122f89faedcc729fe1e3324cac57c9c48903e72107c8350cdbe5e374cf",
+  "upstreamSourceSha256": "03273911dae5f5385ba7f058b29808f9d488550037ee7423e6bb51ea1fb4baa8",
+  "sourceSha256": "8b41f86dc3af5e0f2e2d83311fef34353dba174b4d8caaffac05e6d207e1f135",
+  "license": "GPL-2.0-or-later",
+  "changes": "Normalize CRLF to LF and use a pointer-width integer for heap alignment on 64-bit Windows. Compile paq8l.cpp with NOASM as a separate developer-side program."
+}

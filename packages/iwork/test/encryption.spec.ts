@@ -1,39 +1,31 @@
 // @vitest-environment node
-import { createCipheriv, createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import JSZip from 'jszip';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { detectIworkType, loadIwork } from '../src';
-import { readFixture, repackageIworkFixture } from './helpers';
+import { openIworkPackage } from '../src/parser/encryption';
+import { encryptIworkFixture, readFixture, repackageIworkFixture } from './helpers';
 import { createModernNumbersArchive, frameIwa } from './fixtures/numbers-archive.mjs';
 
 const readEncryptedNumbers = () => readFixture('test/fixtures/password/encrypted-non-latin.numbers');
 const options = { password: '秘密' };
 
-async function encryptFixture(source: Uint8Array): Promise<Uint8Array> {
-  const zip = await JSZip.loadAsync(source);
-  const salt = randomBytes(16), iv = randomBytes(16);
-  const key = pbkdf2Sync(options.password, salt, 100_000, 16, 'sha1');
-  const encrypt = (data: Uint8Array, iv: Uint8Array, pad = true) => {
-    const cipher = createCipheriv('aes-128-cbc', key, iv).setAutoPadding(pad);
-    return Buffer.concat([cipher.update(data), cipher.final()]);
-  };
-  const prefix = Buffer.alloc(8);
-  prefix.writeUInt16LE(2, 0);
-  prefix.writeUInt16LE(1, 2);
-  prefix.writeUInt32LE(100_000, 4);
-  const challenge = randomBytes(32);
-  const digest = createHash('sha256').update(challenge).digest();
-  zip.file('.iwpv2', Buffer.concat([prefix, salt, iv, encrypt(Buffer.concat([challenge, digest]), iv, false)]));
-  for (const entry of Object.values(zip.files)) {
-    if (entry.dir || !(entry.name.endsWith('.iwa') || entry.name.startsWith('Data/') || entry.name === 'Metadata/BuildVersionHistory.plist')) continue;
-    const entryIv = randomBytes(16);
-    const data = Buffer.concat([randomBytes(16), await entry.async('uint8array')]);
-    zip.file(entry.name, Buffer.concat([entryIv, encrypt(data, entryIv), randomBytes(20)]));
-  }
-  return zip.generateAsync({ type: 'uint8array' });
-}
-
 describe('iWork package encryption', () => {
+  it('clears Web Crypto plaintext if a member read is cancelled just before decryption finishes', async () => {
+    const source = await readEncryptedNumbers();
+    const archive = await openIworkPackage(source, options);
+    const member = archive.get('Index/Document.iwa')!;
+    const controller = new AbortController();
+    const decrypted = Uint8Array.from({ length: 36 }, (_, i) => i + 1);
+    const decrypt = vi.spyOn(globalThis.crypto.subtle, 'decrypt').mockImplementationOnce(async () => {
+      controller.abort();
+      return decrypted.buffer;
+    });
+    try {
+      await expect(member.bytes(undefined, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+      expect(decrypted.every(byte => byte === 0)).toBe(true);
+    } finally { decrypt.mockRestore(); }
+  });
   it('requires a password and uses it for unnamed Numbers detection and content', async () => {
     const source = await readEncryptedNumbers();
     await expect(loadIwork(source, { hint: 'numbers' })).rejects.toMatchObject({ code: 'password_required' });
@@ -59,7 +51,7 @@ describe('iWork package encryption', () => {
   it.each(['pages', 'key'] as const)('parses an encrypted %s fixture and preserves its media bytes', async format => {
     const source = await readFixture(`vendor/iwork-converter/testdata/a.${format}`);
     const original = await loadIwork(source, { hint: format });
-    const opened = await loadIwork(await encryptFixture(source), { ...options, hint: format });
+    const opened = await loadIwork(await encryptIworkFixture(source, options.password), { ...options, hint: format });
     expect(opened.kind).toBe(format);
     if (opened.kind === 'numbers' || original.kind === 'numbers') throw new Error('Expected paged documents');
     expect(opened.kind === 'key' ? opened.slides.length : opened.pages.length).toBeGreaterThan(0);
@@ -85,7 +77,7 @@ describe('iWork package encryption', () => {
     const entry = zip.file('Index/Document.iwa')!;
     const frames = Buffer.concat([await entry.async('nodebuffer'), frameIwa([new Uint8Array([0]), randomBytes(300 * 1024)])]);
     zip.file(entry.name, frames);
-    const source = new Blob([new Uint8Array(await encryptFixture(await zip.generateAsync({ type: 'uint8array' })))]);
+    const source = new Blob([new Uint8Array(await encryptIworkFixture(await zip.generateAsync({ type: 'uint8array' }), options.password))]);
     const document = await loadIwork(source, { ...options, hint: 'numbers' });
     expect(document.kind).toBe('numbers');
     if (document.kind === 'numbers') expect(document.sheets[0].tables[0].item.cells).toHaveLength(2110);

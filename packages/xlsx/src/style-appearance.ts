@@ -175,12 +175,15 @@ export function readDifferentialStyle(entry: unknown, color: ReturnType<typeof c
   const id = Number(readPath(number, ['numFmtId']));
   const code = readNumberFormatCode(number);
   const numberFormat = code || (id === 0 ? 'General' : builtinNumberFormat(id));
+  const relative = read(entry, ['alignment', 'relativeIndent']);
+  const relativeIndent = typeof relative === 'string' && /^[+-]?\d+$/.test(relative) ? Number(relative) : NaN;
   return {
     ...(bold !== undefined ? { bold } : {}), ...(italic !== undefined ? { italic } : {}),
     ...(appearance.underline ? { underline: appearance.underline } : {}),
     ...(appearance.strike !== undefined ? { strike: appearance.strike } : {}),
     ...(appearance.color ? { color: appearance.color } : {}),
     ...(fill ? { fill } : {}), ...readBorders(border, color, true, read), ...(diagonal ? { diagonal } : {}),
+    ...(relativeIndent >= -0x80000000 && relativeIndent <= 0x7fffffff ? { relativeIndent } : {}),
     ...(numberFormat !== undefined ? { numberFormat } : {})
   };
 }

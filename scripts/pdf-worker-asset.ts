@@ -25,13 +25,93 @@ export async function readPdfWorker(minified: boolean): Promise<Buffer> {
   source = patchPageLookupRanges(source);
   source = patchNavigationRanges(source);
   source = patchOperatorRanges(source);
+  source = patchGlobalImageCache(source);
   source = patchAnnotationRanges(source);
   source = patchAttachments(source);
+  source = patchEncryptionDiagnostics(source);
+  source = replace(source, '        fingerprints,\n        htmlForXfa\n',
+    '        fingerprints,\n        filensEncrypted: Boolean(pdfManager.pdfDocument.xref.encrypt),\n        htmlForXfa\n');
   if (!minified) return Buffer.from(source);
   const { code } = await minify(source, {
     module: true, ecma: 2020, format: { comments: /@license|@licstart|@preserve|^!|pdfjsVersion/ }
   });
   return Buffer.from(code!);
+}
+
+function patchGlobalImageCache(source: string): string {
+  const start = source.indexOf('class GlobalImageCache {');
+  const end = source.indexOf('\n}\n', start);
+  if (start < 0 || end < 0) throw new Error('PDF.js changed its shared image cache.');
+  const original = source.slice(start, end + 2);
+  const size = original.indexOf('  get #byteSize() {');
+  const sizeEnd = original.indexOf('  get #cacheLimitReached() {', size);
+  const admission = original.indexOf('  shouldCache(ref, pageIndex) {');
+  const admissionEnd = original.indexOf('  addDecodeFailed(ref) {', admission);
+  const lookup = original.indexOf('  getData(ref, pageIndex) {', admissionEnd);
+  const lookupEnd = original.indexOf('  setData(ref, data) {', lookup);
+  if (size < 0 || sizeEnd < 0 || admission < 0 || admissionEnd < 0 || lookup < 0 || lookupEnd < 0) {
+    throw new Error('PDF.js changed its shared image cache.');
+  }
+  let cache = replace(original, original.slice(lookup, lookupEnd), `  getData(ref) {
+    return this._refCache.get(ref) === -1 ? this._imageCache.get(ref) ?? null : null;
+  }
+`);
+  cache = replace(cache, original.slice(admission, admissionEnd), `  shouldCache(ref, pageIndex) {
+    const firstPage = this._refCache.get(ref);
+    if (firstPage === undefined) {
+      this._refCache.put(ref, pageIndex);
+      return false;
+    }
+    if (firstPage === pageIndex) return false;
+    // A second distinct page permanently qualifies this reference for sharing.
+    if (firstPage !== -1) this._refCache.put(ref, -1);
+    return this._imageCache.has(ref) || !this.#cacheLimitReached;
+  }
+`);
+  cache = replace(cache, '  static NUM_PAGES_THRESHOLD = 2;\n', '');
+  // Decodes and local image copies both publish their size through addByteSize.
+  cache = replace(cache, original.slice(size, sizeEnd), '  #byteSize = 0;\n');
+  cache = replace(cache, '    imageData.byteSize = byteSize;',
+    '    imageData.byteSize = byteSize;\n    this.#byteSize += byteSize;');
+  cache = replace(cache, '    this._imageCache.put(ref, data);',
+    '    this._imageCache.put(ref, data);\n    this.#byteSize += data.byteSize;');
+  cache = replace(cache, '    this._imageCache.clear();', '    this._imageCache.clear();\n    this.#byteSize = 0;');
+  source = replace(source, original, cache);
+  return replace(source, 'self.globalImageCache.getData(xobj, self.pageIndex)', 'self.globalImageCache.getData(xobj)', 2);
+}
+
+function patchEncryptionDiagnostics(source: string): string {
+  source = replace(source, `    if (!isName(filter, "Standard")) {
+      throw new FormatError("unknown encryption method");
+    }`, `    if (!(filter instanceof Name)) {
+      throw new InvalidPDFException("The PDF encryption metadata is damaged.");
+    }
+    if (filter.name === "Adobe.PubSec") {
+      throw new FormatError("This PDF uses certificate-based encryption and requires the recipient's private key.");
+    }
+    if (filter.name === "EBX_HANDLER") {
+      throw new FormatError("This PDF uses digital rights management and requires an authorized PDF application.");
+    }
+    if (filter.name !== "Standard") {
+      throw new FormatError("This PDF uses an unsupported security handler.");
+    }`);
+  source = replace(source, `    if (!Number.isInteger(algorithm) || algorithm !== 1 && algorithm !== 2 && algorithm !== 4 && algorithm !== 5) {
+      throw new FormatError("unsupported encryption algorithm");
+    }`, `    if (!Number.isInteger(algorithm)) {
+      throw new InvalidPDFException("The PDF encryption metadata is damaged.");
+    }
+    if (algorithm !== 1 && algorithm !== 2 && algorithm !== 4 && algorithm !== 5) {
+      throw new FormatError("This PDF uses an unsupported encryption algorithm.");
+    }`);
+  return replace(source, `    const ownerBytes = stringToBytes(dict.get("O")),
+      userBytes = stringToBytes(dict.get("U"));`, `    const owner = dict.get("O"), user = dict.get("U");
+    const ownerLength = algorithm === 5 ? 48 : 32;
+    const userLength = algorithm === 5 ? 48 : dict.get("R") >= 3 ? 16 : 32;
+    if (typeof owner !== "string" || owner.length < ownerLength ||
+        typeof user !== "string" || user.length < userLength) {
+      throw new InvalidPDFException("The PDF encryption metadata is damaged.");
+    }
+    const ownerBytes = stringToBytes(owner), userBytes = stringToBytes(user);`);
 }
 
 export function pdfWorkerAsset(): Plugin {
@@ -331,7 +411,13 @@ function patchTextRanges(source: string): string {
     '    this.xref = xref;\n  }\n  async load(signal) {\n    const {\n      keys,\n      dict');
   source = replace(source, 'await this.#walk(nodesToVisit);', 'await this.#walk(nodesToVisit, signal);');
   source = replace(source, '  async #walk(nodesToVisit) {', '  async #walk(nodesToVisit, signal) {\n    signal?.throwIfAborted();');
-  source = replace(source, '            await this.xref.stream.manager.requestAllChunks();', `            const manager = this.xref.stream.manager;
+  source = replace(source, '            warn(`ObjectLoader.#walk - requesting all data: "${ex}".`);\n            await this.xref.stream.manager.requestAllChunks();', `            const manager = this.xref.stream.manager;
+            if (manager.disableAutoFetch) {
+              // The evaluator still resolves resources it uses. More bytes cannot repair this reference.
+              warn("ObjectLoader.#walk - could not prefetch " + currentNode + ": " + ex);
+              continue;
+            }
+            warn("ObjectLoader.#walk - requesting all data: " + ex);
             if (signal) await manager.requestRange(0, manager.length, signal, true);
             else await manager.requestAllChunks();`);
   source = replace(source, 'await this.xref.stream.manager.requestRanges(pendingRequests);',
@@ -460,18 +546,80 @@ function patchPageLookupRanges(source: string): string {
   const end = source.indexOf('  async getAllPageDicts(', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its page tree lookup.');
   const original = source.slice(start, end);
-  let lookup = replace(original, 'getPageDict(pageIndex)', 'getPageDict(pageIndex, signal)');
+  let lookup = replace(original, '  async getPageDict(pageIndex) {', `  #filensPageTail;
+  async #getFilensLastPageDict(pageIndex) {
+    const root = this.toplevelPagesDict, parent = this.#catDict.getRaw("Pages");
+    const kids = await this.pdfManager.ensure(root, "get", ["Kids"]);
+    if (!(parent instanceof Ref) || !Array.isArray(kids) || kids.length !== pageIndex + 1) return;
+    const numbers = new Set();
+    for (const ref of kids) {
+      if (!(ref instanceof Ref) || ref.num === parent.num || numbers.has(ref.num)) return;
+      const entry = this.xref.getEntry(ref.num);
+      if (!entry || ref.gen !== (entry.uncompressed ? entry.gen : 0)) return;
+      numbers.add(ref.num);
+    }
+    const leaf = dict => {
+      if (!(dict instanceof Dict) || dict.has("Kids") || !isName(dict.getRaw("Type"), "Page")) return false;
+      const ref = dict.getRaw("Parent");
+      return ref instanceof Ref && ref.num === parent.num && ref.gen === parent.gen;
+    };
+    // The first dictionary is already open. Check the opposite endpoint without reading intermediate siblings.
+    if (!leaf(await this.xref.fetchAsync(kids[0]))) return;
+    const ref = kids.at(-1), last = await this.xref.fetchAsync(ref);
+    if (!leaf(last)) return;
+    this.pageKidsCountCache.put(ref, 1);
+    this.#filensPageTail = { kids, leaf, first: pageIndex };
+    return [last, ref];
+  }
+  async #getFilensTailPageDict(pageIndex, signal) {
+    const tail = this.#filensPageTail;
+    if (!tail || pageIndex < Math.floor(tail.kids.length / 2)) return;
+    while (this.#filensPageTail === tail && tail.first > pageIndex) {
+      const index = tail.first - 1, ref = tail.kids[index];
+      let dict;
+      try {
+        dict = await this.xref.fetchAsync(ref, undefined, signal);
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (!(error instanceof XRefEntryException || error instanceof FormatError)) throw error;
+      }
+      signal?.throwIfAborted();
+      if (!tail.leaf(dict)) {
+        this.#filensPageTail = undefined;
+        return;
+      }
+      this.pageKidsCountCache.put(ref, 1);
+      tail.first = Math.min(tail.first, index);
+    }
+    if (this.#filensPageTail !== tail) return;
+    const ref = tail.kids[pageIndex];
+    if (ref) return [await this.xref.fetchAsync(ref, undefined, signal), ref];
+  }
+  async getPageDict(pageIndex, signal, checkLastPage) {
+    const endpoint = checkLastPage && this.pdfManager.streamManager?.disableAutoFetch;
+    if (endpoint || this.#filensPageTail) {
+      const match = endpoint ? await this.#getFilensLastPageDict(pageIndex) : await this.#getFilensTailPageDict(pageIndex, signal);
+      if (match) return match;
+    }`);
   for (const reference of ['currentNode', 'type', 'count', 'kids']) lookup = replace(lookup,
     `xref.fetchAsync(${reference})`, `xref.fetchAsync(${reference}, undefined, signal)`, reference === 'type' ? 2 : 1);
-  lookup = replace(lookup, 'if (currentNode === this.toplevelPagesDict &&', 'if (!signal && currentNode === this.toplevelPagesDict &&');
+  lookup = replace(lookup, 'if (currentNode === this.toplevelPagesDict &&',
+    'if (!signal && !this.pdfManager.streamManager?.disableAutoFetch && currentNode === this.toplevelPagesDict &&');
+  lookup = replace(lookup, '        nodesToVisit.push(obj);\n        continue;', `        // A branch or invalid child found by the regular walk invalidates the flat-tree shortcut.
+        this.#filensPageTail = undefined;
+        nodesToVisit.push(obj);
+        continue;`);
   source = replace(source, original, lookup);
+  source = replace(source, '    this.#actualNumPages = num;', '    this.#actualNumPages = num;\n    this.#filensPageTail = undefined;');
+  source = replace(source, '  getPage(pageIndex, cache = true, signal) {', '  getPage(pageIndex, cache = true, signal, checkLastPage) {');
+  source = replace(source, 'await this.getPage(numPages - 1);', 'await this.getPage(numPages - 1, true, undefined, !recoveryMode && !this.linearization);');
   source = replace(source, 'async #getLinearizationPage(pageIndex) {', 'async #getLinearizationPage(pageIndex, signal) {');
   source = replace(source, '      const obj = await xref.fetchAsync(ref);\n      if (obj instanceof Dict) {\n        let type = obj.getRaw("Type");\n        if (type instanceof Ref) {\n          type = await xref.fetchAsync(type);',
     '      const obj = await xref.fetchAsync(ref, undefined, signal);\n      if (obj instanceof Dict) {\n        let type = obj.getRaw("Type");\n        if (type instanceof Ref) {\n          type = await xref.fetchAsync(type, undefined, signal);');
   source = replace(source, '      warn(`_getLinearizationPage: "${reason.message}".`);\n      return catalog.getPageDict(pageIndex);',
     '      signal?.throwIfAborted();\n      warn(`_getLinearizationPage: "${reason.message}".`);\n      return catalog.getPageDict(pageIndex, signal);');
   source = replace(source, 'promise = this.#getLinearizationPage(pageIndex);', 'promise = this.#getLinearizationPage(pageIndex, signal);');
-  source = replace(source, 'promise = catalog.getPageDict(pageIndex);', 'promise = catalog.getPageDict(pageIndex, signal);');
+  source = replace(source, 'promise = catalog.getPageDict(pageIndex);', 'promise = catalog.getPageDict(pageIndex, signal, checkLastPage);');
   return replace(source, `    handler.on("GetPage", function (data) {
       return pdfManager.getPage(data.pageIndex).then(function (page) {
         return Promise.all([pdfManager.ensure(page, "rotate"), pdfManager.ensure(page, "ref"), pdfManager.ensure(page, "userUnit"), pdfManager.ensure(page, "view")]).then(function ([rotate, ref, userUnit, view]) {
@@ -509,9 +657,62 @@ function patchNavigationRanges(source: string): string {
   // Name trees are ordered by stored bytes. Decoded names alone can force a full scan.
   source = replace(source, '        resultObj.dest = stringToPDFString(dest, true);', `        resultObj.dest = stringToPDFString(dest, true);
         if (dest !== resultObj.dest) resultObj.filensDestinationKey = dest;`);
-  source = replace(source, '  getDestination(id) {', '  getDestination(id, key) {');
-  source = replace(source, '        const dest = fetchDest(obj.get(id));', `        const exact = key === undefined ? null : fetchDest(obj.get(key));
-        const dest = exact ?? fetchDest(obj.get(id));`);
+  source = replace(source, '    let kidsOrEntries = xref.fetchIfRef(this.root);', `    let kidsOrEntries = xref.fetchIfRef(this.root);
+    if (!(kidsOrEntries instanceof Dict)) return null;`);
+  source = replace(source, '        const limits = kid.get("Limits");', `        const limits = kid instanceof Dict ? kid.get("Limits") : null;
+        if (!Array.isArray(limits) || limits.length !== 2) return null;`);
+  source = replace(source, `  getDestination(id) {
+    if (this.hasOwnProperty("destinations")) {
+      return this.destinations[id] ?? null;
+    }
+    const rawDests = this.#readDests();
+    for (const obj of rawDests) {
+      if (obj instanceof NameTree || obj instanceof Dict) {
+        const dest = fetchDest(obj.get(id));
+        if (dest) {
+          return dest;
+        }
+      }
+    }
+    if (rawDests.length) {
+      const dest = this.destinations[id];
+      if (dest) {
+        return dest;
+      }
+    }
+    return null;
+  }`, `  getDestination(id, key) {
+    if (key === undefined && Object.hasOwn(this, "destinations")) return this.destinations[id] ?? null;
+    const rawKey = key ?? id;
+    const scopes = this.#readDests().filter(obj => obj instanceof NameTree || obj instanceof Dict);
+    const read = raw => fetchDest(this.xref.fetchIfRef(raw));
+    for (const obj of scopes) {
+      const exact = read(obj.getRaw(rawKey));
+      if (exact) return exact;
+    }
+    // An invalid index can hide the byte key. Scan keys before dereferencing decoded aliases.
+    const aliases = [];
+    for (const obj of scopes) {
+      const tree = obj instanceof NameTree;
+      const entries = tree ? obj.getAll(true) : obj.getRawEntries();
+      const matches = [];
+      for (const [name, value] of entries) {
+        if (name === rawKey) {
+          const exact = read(value);
+          if (exact) return exact;
+        } else if (typeof name === "string" && stringToPDFString(name, true) === id) {
+          matches.push(value);
+        }
+      }
+      // Match the full destination map's precedence for both dictionary forms.
+      aliases.push(tree ? matches.reverse() : matches);
+    }
+    for (const matches of aliases) for (const value of matches) {
+      const dest = read(value);
+      if (dest) return dest;
+    }
+    return null;
+  }`);
   source = replace(source, '  get documentOutline() {', `  async getFilensOutlineBatch(start, signal) {
     let ref;
     if (start) ref = Ref.fromString(start);
@@ -542,14 +743,54 @@ function patchNavigationRanges(source: string): string {
   const start = source.indexOf('  getPageIndex(pageRef) {'), end = source.indexOf('  get baseUrl() {', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its outline page lookup.');
   const original = source.slice(start, end);
-  let lookup = replace(original, 'getPageIndex(pageRef)', 'getPageIndex(pageRef, signal)');
-  lookup = replace(lookup, '    const xref = this.xref;', '    const { xref, pdfManager } = this;');
-  for (const ref of ['kidRef', 'kid']) lookup = replace(lookup, `xref.fetchAsync(${ref})`, `xref.fetchAsync(${ref}, undefined, signal)`);
+  let lookup = replace(original, 'getPageIndex(pageRef)', 'async getPageIndex(pageRef, signal)');
+  lookup = replace(lookup, '    const xref = this.xref;', `    signal?.throwIfAborted();
+    const tail = this.#filensPageTail;
+    if (tail) {
+      const index = tail.kids.findIndex(ref => isRefsEqual(ref, pageRef));
+      // Reuse the checked suffix before the regular lookup reads all preceding siblings.
+      if (index >= Math.floor(tail.kids.length / 2) &&
+          (index >= tail.first || await this.#getFilensTailPageDict(index, signal))) return index;
+    }
+    const { xref, pdfManager, pageKidsCountCache } = this;
+    const readAhead = signal && pdfManager.streamManager?.disableAutoFetch ? 8 : Infinity;`);
+  lookup = replace(lookup, 'xref.fetchAsync(kidRef)', 'xref.fetchAsync(kidRef, undefined, signal)');
   lookup = replace(lookup, 'return node.getAsync("Parent");', 'return pdfManager.ensure(node, "get", ["Parent"], signal);');
   lookup = replace(lookup, 'return parent.getAsync("Kids");', 'return pdfManager.ensure(parent, "get", ["Kids"], signal);');
-  lookup = replace(lookup, 'kidPromises.push(xref.fetchAsync(kid, undefined, signal).then(function (obj) {',
-    'kidPromises.push(xref.fetchAsync(kid, undefined, signal).then(async function (obj) {');
-  lookup = replace(lookup, 'total += obj.get("Count");', 'const count = await pdfManager.ensure(obj, "get", ["Count"], signal);\n              total += count;');
+  const siblingStart = lookup.indexOf('        const kidPromises = [];');
+  const siblingEnd = lookup.indexOf('\n      });', siblingStart);
+  if (siblingStart < 0 || siblingEnd < 0) throw new Error('PDF.js changed its page-reference sibling lookup.');
+  lookup = replace(lookup, lookup.slice(siblingStart, siblingEnd), `        const { promise, resolve, reject } = Promise.withResolvers();
+        const readSiblings = async () => {
+          const pending = [];
+          for (const kid of kids) {
+            if (!(kid instanceof Ref)) throw new FormatError("Kid must be a reference.");
+            if (isRefsEqual(kid, kidRef)) {
+              await Promise.all(pending);
+              return [total, parentRef];
+            }
+            const cachedCount = pageKidsCountCache.get(kid);
+            if (cachedCount >= 0) {
+              total += cachedCount;
+              continue;
+            }
+            const read = xref.fetchAsync(kid, undefined, signal).then(async obj => {
+              if (!(obj instanceof Dict)) throw new FormatError("Kid node must be a dictionary.");
+              const count = obj.has("Count") ? await pdfManager.ensure(obj, "get", ["Count"], signal) : 1;
+              total += count;
+            });
+            // A later failure must settle the lookup even when the oldest range is still held.
+            read.catch(reject);
+            pending.push(read);
+            if (pending.length === readAhead) {
+              await pending.shift();
+              signal.throwIfAborted();
+            }
+          }
+          throw new FormatError("Kid reference not found in parent's kids.");
+        };
+        readSiblings().then(resolve, reject);
+        return promise;`);
   lookup = replace(lookup, '    const next = ref => pagesBeforeRef(ref).then(args => {', `    const visited = new RefSet();
     const next = ref => {
       signal?.throwIfAborted();
@@ -582,7 +823,7 @@ function patchNavigationRanges(source: string): string {
           });
         }
         if (destination === undefined) return pdfManager.ensureCatalog("getFilensOutlineBatch", [outlineStart, signal], signal);
-        const dest = typeof destination === "string" ? await pdfManager.ensureCatalog("getDestination", [destination, destKey], signal) : destination;
+        const dest = typeof destination === "string" ? await pdfManager.ensureCatalog("getDestination", [destination, destKey ?? destination], signal) : destination;
         if (!Array.isArray(dest)) return null;
         const target = dest[0];
         const index = Number.isInteger(target) ? target : target && Number.isInteger(target.num) && Number.isInteger(target.gen)
@@ -691,6 +932,18 @@ function patchOperatorRanges(source: string): string {
 }
 
 function patchAnnotationRanges(source: string): string {
+  source = replace(source, '  static _create(xref, ref, annotationGlobals,', `  static needsFilensOrphanParent(xref, ref) {
+    const dict = xref.fetch(ref);
+    return dict instanceof Dict && !dict.has("Parent") && isName(dict.get("Subtype"), "Widget");
+  }
+  static _create(xref, ref, annotationGlobals,`);
+  source = replace(source, '  get fieldObjects() {', `  get filensFieldRoots() {
+    if (!this.formInfo.hasFields) return shadow(this, "filensFieldRoots", null);
+    const roots = new RefSet();
+    for (const ref of this.catalog.acroForm.get("Fields")) if (ref instanceof Ref) roots.put(ref);
+    return shadow(this, "filensFieldRoots", roots);
+  }
+  get fieldObjects() {`);
   source = replace(source, 'static async create(xref, ref, annotationGlobals, idFactory, collectFields, orphanFields, collectByType, pageRef) {',
     'static async create(xref, ref, annotationGlobals, idFactory, collectFields, orphanFields, collectByType, pageRef, signal) {');
   source = replace(source, 'annotationGlobals.pdfManager.ensure(this, "_create", [xref, ref, annotationGlobals, idFactory, collectFields, orphanFields, collectByType, pageIndex, pageRef]);',
@@ -699,13 +952,59 @@ function patchAnnotationRanges(source: string): string {
     const promise = this.pdfManager.ensure(this, "annotations").then(async annots => {`, `  get _parsedAnnotations() {
     return this._loadParsedAnnotations();
   }
+  #readFilensAnnotations(items, read, signal) {
+    const limit = 8;
+    if (items.length <= limit || !this.pdfManager.streamManager?.disableAutoFetch) return Promise.all(items.map(read));
+    // Bound in-flight ranges while keeping the source order for drawing.
+    const results = new Array(items.length);
+    let next = 0;
+    return Promise.all(Array.from({ length: limit }, async () => {
+      while (next < items.length) {
+        signal?.throwIfAborted();
+        const index = next++;
+        results[index] = await read(items[index]);
+      }
+    })).then(() => results);
+  }
   _loadParsedAnnotations(signal) {
     if (this.#areAnnotationsCached) return this._parsedAnnotations;
     const promise = this.pdfManager.ensure(this, "annotations", undefined, signal).then(async annots => {`);
-  source = replace(source, '      const orphanFields = fieldObjects?.orphanFields;\n      const annotationPromises = [];',
-    '      signal?.throwIfAborted();\n      const orphanFields = fieldObjects?.orphanFields;\n      const annotationPromises = [];');
-  source = replace(source, 'this._localIdFactory, false, orphanFields, null, this.ref).catch(function (reason) {',
-    'this._localIdFactory, false, orphanFields, null, this.ref, signal).catch(function (reason) {\n          signal?.throwIfAborted();');
+  source = replace(source, `      const [annotationGlobals, fieldObjects] = await Promise.all([this.pdfManager.ensureDoc("annotationGlobals"), this.pdfManager.ensureDoc("fieldObjects")]);
+      if (!annotationGlobals) {
+        return [];
+      }
+      const orphanFields = fieldObjects?.orphanFields;
+      const annotationPromises = [];
+      for (const annotationRef of annots) {
+        annotationPromises.push(AnnotationFactory.create(this.xref, annotationRef, annotationGlobals, this._localIdFactory, false, orphanFields, null, this.ref).catch(function (reason) {`, `      const annotationGlobals = await this.pdfManager.ensureDoc("annotationGlobals");
+      signal?.throwIfAborted();
+      if (!annotationGlobals) return [];
+      // The field tree is needed only to repair a widget missing its parent.
+      const hasFields = annotationGlobals.acroForm.has("Fields");
+      const readAnnotation = async ref => {
+        let orphanFields;
+        if (hasFields && ref instanceof Ref &&
+            await this.pdfManager.ensure(AnnotationFactory, "needsFilensOrphanParent", [this.xref, ref], signal)) {
+          const roots = await this.pdfManager.ensureDoc("filensFieldRoots", undefined, signal);
+          if (roots && !roots.has(ref)) orphanFields = (await this.pdfManager.ensureDoc("fieldObjects"))?.orphanFields;
+        }
+        signal?.throwIfAborted();
+        return AnnotationFactory.create(this.xref, ref, annotationGlobals, this._localIdFactory, false, orphanFields, null, this.ref, signal);
+      };
+      const annotations = await this.#readFilensAnnotations(annots, ref => readAnnotation(ref).catch(function (reason) {
+        signal?.throwIfAborted();`);
+  source = replace(source, `          warn(\`_parsedAnnotations: "\${reason}".\`);
+          return null;
+        }));
+      }
+      const sortedAnnotations = [];
+      let popupAnnotations, widgetAnnotations;
+      for (const annotation of await Promise.all(annotationPromises)) {`, `        warn(\`_parsedAnnotations: "\${reason}".\`);
+        return null;
+      }), signal);
+      const sortedAnnotations = [];
+      let popupAnnotations, widgetAnnotations;
+      for (const annotation of annotations) {`);
   source = replace(source, `    this.#areAnnotationsCached = true;
     return shadow(this, "_parsedAnnotations", promise);`, `    const cache = value => {
       this.#areAnnotationsCached = true;
@@ -718,10 +1017,29 @@ function patchAnnotationRanges(source: string): string {
     }) : cache(promise);`);
   source = replace(source, 'await Promise.all([pageListPromise, this._parsedAnnotations, newAnnotationsPromise]);',
     'await Promise.all([pageListPromise, this._loadParsedAnnotations(signal), newAnnotationsPromise]);\n    signal?.throwIfAborted();');
-  source = replace(source, '        opListPromises.push(annotation.getOperatorList(partialEvaluator, task, intent, annotationStorage).catch(function (reason) {',
-    '        opListPromises.push(annotation.getOperatorList(partialEvaluator, task, intent, annotationStorage).catch(function (reason) {\n          signal?.throwIfAborted();');
-  source = replace(source, '    const opLists = await Promise.all(opListPromises);',
-    '    const opLists = await Promise.all(opListPromises);\n    signal?.throwIfAborted();');
+  source = replace(source, `    const opListPromises = [];
+    for (const annotation of annotations) {
+      if (intentAny || intentDisplay && annotation.mustBeViewed(annotationStorage, renderForms) && annotation.mustBeViewedWhenEditing(isEditing, modifiedIds) || intentPrint && annotation.mustBePrinted(annotationStorage)) {
+        opListPromises.push(annotation.getOperatorList(partialEvaluator, task, intent, annotationStorage).catch(function (reason) {
+          warn("getOperatorList - ignoring annotation data during " + \`"\${task.name}" task: "\${reason}".\`);
+          return {
+            opList: null,
+            separateForm: false,
+            separateCanvas: false
+          };
+        }));
+      }
+    }
+    const opLists = await Promise.all(opListPromises);`, `    const renderableAnnotations = annotations.filter(annotation => intentAny ||
+      intentDisplay && annotation.mustBeViewed(annotationStorage, renderForms) && annotation.mustBeViewedWhenEditing(isEditing, modifiedIds) ||
+      intentPrint && annotation.mustBePrinted(annotationStorage));
+    const opLists = await this.#readFilensAnnotations(renderableAnnotations,
+      annotation => annotation.getOperatorList(partialEvaluator, task, intent, annotationStorage).catch(reason => {
+        signal?.throwIfAborted();
+        warn("getOperatorList - ignoring annotation data during " + \`"\${task.name}" task: "\${reason}".\`);
+        return { opList: null, separateForm: false, separateCanvas: false };
+      }), signal);
+    signal?.throwIfAborted();`);
   source = replace(source, '  async getAsync(key1, key2, key3) {', '  async getAsync(key1, key2, key3, signal) {');
   source = replace(source, 'return this.xref.fetchAsync(value, this.suppressEncryption);',
     'return this.xref.fetchAsync(value, this.suppressEncryption, signal);');
@@ -765,31 +1083,49 @@ function patchAttachments(source: string): string {
     const tree = this.filensAttachmentTree;
     let attachments = null;
     if (tree) {
-      for (const [key, value] of tree.getAll(false, limit)) {`);
-  source = replace(source, 'attachments[stringToPDFString(key, true)] = fs.serializable;',
-    'attachments[stringToPDFString(key, true)] = fs;');
+      for (const [key, value] of tree.getAll(false, limit)) {
+        if (typeof key !== "string") continue;`);
+  source = replace(source, 'attachments ??= Object.create(null);\n        attachments[stringToPDFString(key, true)] = fs.serializable;',
+    'attachments ??= new Map();\n        attachments.set(key, fs);');
   source = replace(source, '    return shadow(this, "attachments", attachments);\n  }', `    return shadow(this, "attachmentSpecs", attachments);
   }
   get attachments() {
     const specs = this.attachmentSpecs;
     const attachments = specs && Object.create(null);
-    if (specs) for (const id of Object.keys(specs)) attachments[id] = specs[id].serializable;
+    if (specs) {
+      for (const [key, spec] of specs) attachments[stringToPDFString(key, true)] = spec;
+      for (const id of Object.keys(attachments)) attachments[id] = attachments[id].serializable;
+    }
     return shadow(this, "attachments", attachments);
   }
   readFilensAttachmentList(limit) {
-    const specs = Object.entries(this.readFilensAttachmentSpecs(limit) ?? {});
-    if (specs.length > limit) throw new FormatError("PDF contains too many attachments.");
-    return { entries: specs.map(([id, spec]) => ({ id, filename: stripPath(spec.filename) || "unnamed" })) };
+    const specs = this.readFilensAttachmentSpecs(limit);
+    if (specs?.size > limit) throw new FormatError("PDF contains too many attachments.");
+    return { entries: Array.from(specs ?? [], ([id, spec]) => ({ id, filename: stripPath(spec.filename) || "unnamed" })) };
   }
   readFilensAttachmentSpec(name) {
+    const tree = this.filensAttachmentTree;
+    if (!tree) return undefined;
     try {
-      const value = this.filensAttachmentTree?.get(name);
+      const value = tree.get(name);
       if (value instanceof Dict) return new FileSpec(value);
     } catch (error) {
       if (error instanceof MissingDataException) throw error;
     }
-    // Some PDFs omit name-tree limits or use a different encoding for a link target.
-    return this.attachmentSpecs?.[stringToPDFString(name, true)];
+    // Search raw keys before decoded aliases without fetching unrelated file specifications.
+    const entries = tree.getAll(true);
+    const exact = this.xref.fetchIfRef(entries.get(name));
+    if (exact instanceof Dict) return new FileSpec(exact);
+    const decoded = stringToPDFString(name, true);
+    const matches = [];
+    for (const [key, ref] of entries) {
+      if (key !== name && typeof key === "string" && stringToPDFString(key, true) === decoded) matches.push(ref);
+    }
+    while (matches.length) {
+      const value = this.xref.fetchIfRef(matches.pop());
+      if (value instanceof Dict) return new FileSpec(value);
+    }
+    return undefined;
   }
   async readFilensAnnotationSpec({ page, annotation }, signal) {
     const { pdfManager, xref } = this;
@@ -813,18 +1149,18 @@ function patchAttachments(source: string): string {
         if (typeof id !== "string" || stringToPDFString(id, true) !== name) continue;
       }
       const spec = await pdfManager.ensure(dict, "get", ["FS"], signal);
-      return spec instanceof Dict ? new FileSpec(spec) : null;
+      return spec instanceof Dict ? spec : null;
     }
     return null;
   }
-  async readFilensLinkedAttachment({ key, target }) {
-    const spec = target ? await this.readFilensAnnotationSpec(target) : this.readFilensAttachmentSpec(key);
+  readFilensLinkedAttachment(key, targetSpec) {
+    const spec = targetSpec ? new FileSpec(targetSpec) : this.readFilensAttachmentSpec(key);
     return spec?.serializable;
   }
   readFilensAttachment(id, limit, key, targetSpec) {
     if (!Number.isSafeInteger(limit) || limit < 0) throw new Error("Invalid PDF attachment size limit.");
-    if (key === undefined && !targetSpec) return this.attachmentSpecs?.[id]?.readContent(limit) ?? null;
-    const spec = targetSpec ?? this.readFilensAttachmentSpec(key);
+    if (key === undefined && !targetSpec) return this.attachmentSpecs?.get(id)?.readContent(limit) ?? null;
+    const spec = targetSpec ? new FileSpec(targetSpec) : this.readFilensAttachmentSpec(key);
     const bytes = spec?.readContent(limit);
     return bytes ? { bytes, filename: stripPath(spec.filename) || "unnamed" } : null;
   }`);
@@ -902,8 +1238,8 @@ function patchAttachments(source: string): string {
     return { ...data, file: new FileSpec(this.filensFileDict.get("FS")).serializable };
   }
 }`);
-  source = replace(source, '      for (const annotation of await Promise.all(annotationPromises)) {',
-    '      for (const [index, annotation] of (await Promise.all(annotationPromises)).entries()) {\n        if (annotation?.hasFilensFile) annotation.data.filensFileIndex = index;');
+  source = replace(source, '      for (const annotation of annotations) {',
+    '      for (const [index, annotation] of annotations.entries()) {\n        if (annotation?.hasFilensFile) annotation.data.filensFileIndex = index;');
   source = replace(source, '        annotationsData.push(annotation.data);', `        annotationsData.push(annotation instanceof FileAttachmentAnnotation
           ? await this.pdfManager.ensure(annotation, "getFilensFileData") : annotation.data);`);
   source = replace(source, `      for (const {
@@ -924,7 +1260,9 @@ function patchAttachments(source: string): string {
       if (!data.filensAttachment) return data;
       const { filensAttachment, ...properties } = data;
       try {
-        const attachment = await this.pdfManager.ensureCatalog("readFilensLinkedAttachment", [filensAttachment]);
+        const { key, target } = filensAttachment;
+        const spec = target ? await this.pdfManager.ensureCatalog("readFilensAnnotationSpec", [target]) : undefined;
+        const attachment = target && !spec ? null : await this.pdfManager.ensureCatalog("readFilensLinkedAttachment", [key, spec]);
         if (attachment) return { ...properties, attachment };
       } catch (error) {
         task.ensureNotTerminated();
@@ -965,7 +1303,14 @@ function patchAttachments(source: string): string {
         };
         if (!sink) return read();
         void read().then(result => {
-          if (result) sink.enqueue(result, 0, [(result.bytes ?? result).buffer]);
+          if (result) {
+            const bytes = result.bytes ?? result;
+            if (controller.signal.aborted) {
+              bytes.fill(0);
+              return;
+            }
+            sink.enqueue(result, 0, [bytes.buffer]);
+          }
           sink.close();
         }, error => sink.error(error));
         return;

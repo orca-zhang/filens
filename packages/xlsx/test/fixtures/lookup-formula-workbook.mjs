@@ -13,6 +13,7 @@ export async function createLookupFormulaWorkbook() {
     '<sheet name="' + name + '" sheetId="' + (index + 1) + '" r:id="s' + index + '"/>').join('')
     + '</sheets><definedNames><definedName name="StockKeys">' + stock + '$A:$A</definedName>'
     + '<definedName name="StockValues">' + stock + '$B:$B</definedName>'
+    + '<definedName name="RateKeys">Rates!$G:$G</definedName><definedName name="RateValues">Rates!$H:$H</definedName>'
     + '<definedName name="LastStockValue">_xlfn.XLOOKUP("id-1",StockKeys,StockValues,,0,-1)</definedName></definedNames></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + sheets.map((_, index) =>
     '<Relationship Id="s' + index + '" Target="worksheets/s' + index + '.xml"/>').join('') + '</Relationships>');
@@ -32,7 +33,9 @@ export async function createLookupFormulaWorkbook() {
       formula('C2', 'INDEX((Rates!D2:F2,Rates!D3:F3),1,2,2)'),
       formula('D2', '_xlfn.XLOOKUP(8,Rates!D2:F2,Rates!D3:F3,,1,2)'),
       formula('E2', 'VLOOKUP(8,Rates!D5:E10,2)'),
-      formula('F2', 'VLOOKUP(8,Rates!D5:E10,2)', '', '<v>777</v>')),
+      formula('F2', 'VLOOKUP(8,Rates!D5:E10,2)', '', '<v>777</v>'),
+      formula('G2', 'LOOKUP(8,Rates!D2:F3)'),
+      formula('H2', 'LOOKUP(4,{1;4;9},{100,200,300})')),
     row(3, formula('A3', '_xlfn.ISFORMULA(INDEX(StockValues,1048576))'),
       formula('B3', '_xlfn.FORMULATEXT(LastStockValue)'),
       formula('C3', 'COUNTIF(INDEX(StockValues,1):LastStockValue,"Pallet*")'),
@@ -40,7 +43,9 @@ export async function createLookupFormulaWorkbook() {
       formula('E3', 'SUM(INDEX(Rates!D2:F2,0,0))'),
       formula('F3', '_xlfn.FORMULATEXT(_xlfn.XLOOKUP("id-1",StockKeys,StockValues,,0,-1))'),
       formula('G3', 'SUM(_xlfn.XLOOKUP("Tier A",Rates!D3:F3,Rates!D2:F2):_xlfn.XLOOKUP("Tier C",Rates!D3:F3,Rates!D2:F2))')),
-    row(1048576, formula('XFD1048576', 'INDEX(StockValues,_xlfn.XMATCH("ID-1",StockKeys,0,-1))', ' s="1"'))
+    row(4, '<c r="A4"><f t="array" ref="A4:C4">LOOKUP({0,8,10},Rates!D2:F2,Rates!D3:F3)</f></c>'),
+    row(1048576, formula('XFC1048576', 'LOOKUP(11,RateKeys,RateValues)', ' s="1"'),
+      formula('XFD1048576', 'INDEX(StockValues,_xlfn.XMATCH("ID-1",StockKeys,0,-1))', ' s="1"'))
   ], '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
     + '<formula>_xlfn.ISFORMULA(_xlfn.XLOOKUP("id-1",StockKeys,StockValues,,0,-1))</formula></cfRule></conditionalFormatting>'));
   zip.file('xl/worksheets/s1.xml', worksheet([
@@ -53,12 +58,13 @@ export async function createLookupFormulaWorkbook() {
     row(1048576, scalar('A1048576', 'iD-1', 'str'), formula('B1048576', 'Rates!A1*2'))
   ]));
   zip.file('xl/worksheets/s2.xml', worksheet([
-    row(1, scalar('A1', 10)),
+    row(1, scalar('A1', 10), scalar('G1', -1), formula('H1', '1/0')),
     row(2, scalar('D2', 2), scalar('E2', 6), scalar('F2', 10)),
     row(3, scalar('D3', 'Tier A', 'str'), scalar('E3', 'Tier B', 'str'), scalar('F3', 'Tier C', 'str')),
     row(5, scalar('D5', 2), scalar('E5', 'Low', 'str')),
     row(7, scalar('D7', 6), scalar('E7', 'Middle', 'str')),
-    row(10, scalar('D10', 10), scalar('E10', 'High', 'str'))
+    row(10, scalar('D10', 10), scalar('E10', 'High', 'str')),
+    row(1048576, scalar('G1048576', 10), formula('H1048576', 'A1*12'))
   ]));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

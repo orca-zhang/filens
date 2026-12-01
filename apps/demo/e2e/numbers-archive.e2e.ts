@@ -1,6 +1,9 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createLargeMergedNumbersArchive, createModernNumbersArchive, createNumbersPictureFillArchive, createWideSparseNumbersArchive } from '../../../packages/iwork/test/fixtures/numbers-archive.mjs';
+import {
+  createLargeMergedNumbersArchive, createModernNumbersArchive, createNumbersPictureFillArchive, createNumbersTrackHeadersArchive,
+  createWideSparseNumbersArchive, numbersEnglishGreece, numbersEnglishTurkey, numbersPersian
+} from '../../../packages/iwork/test/fixtures/numbers-archive.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
 for (const virtual of [true, false]) test(`paints saved Numbers picture modes with virtual=${virtual}`, async ({ page }) => {
@@ -231,6 +234,77 @@ test('renders modern Numbers values in the worker across a wide table', async ({
   await expect(cell(99_999, 8)).toHaveText('');
 });
 
+test('preserves exact Numbers decimals in numeric formats and distant grid cells', async ({ page }) => {
+  await page.goto('./?view=preview&lang=zh');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({
+    name: 'decimal-precision.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createModernNumbersArchive({ decimalPrecision: true }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  const expected = ['1.00', '1.01', '$ (1.00)', '1.00%', '1.00%', '9,007,199,254,740,993.00',
+    'CHF\u00a01.01 paid', '5% of 1.3%'];
+  for (const [index, text] of expected.entries()) await expect(cell(8, index + 1)).toHaveText(text);
+  const otherFormats = ['1.00E+01', '1.23456789012345678901E+00', '-1 1/4', '9007199254740993 1/8',
+    '20000000000001', '-0001', '1 1/4', '1E-400'];
+  for (const [index, text] of otherFormats.entries()) await expect(cell(9, index + 1)).toHaveText(text);
+  await expect(cell(8, 3).locator('.iworkv-accounting')).toHaveText('$ (1.00)');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = cell(100_000, 2048);
+  await expect(cell(100_000, 2047)).toHaveText('5FFFFFFFFFFFFF');
+  await expect(last).toHaveText('€9007199254740994.00');
+  await expect(last).toBeInViewport();
+  await expect(last.locator('.pptxv-run')).toHaveCSS('color', 'rgb(204, 0, 102)');
+});
+
+test('honors the saved Numbers currency and percent symbol positions', async ({ page }) => {
+  await page.goto('./?view=preview&lang=zh');
+  const pick = page.getByLabel('导入文件', { exact: true });
+  const open = async (options: Parameters<typeof createModernNumbersArchive>[0]) => pick.setInputFiles({
+    name: `number-formats-${options?.locale}.numbers`, mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createModernNumbersArchive(options))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  await open(numbersEnglishTurkey);
+  await expect(cell(1, 1)).toHaveText('-%12,50');
+  await expect(cell(4, 3)).toHaveText('%12,35');
+  await expect(cell(4, 3).locator('.pptxv-run')).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await open(numbersEnglishGreece);
+  await expect.poll(() => cell(1, 6).textContent()).toBe('123,45\u00a0€');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const accounting = cell(100_000, 2045).locator('.iworkv-accounting .pptxv-paragraph');
+  await expect(accounting).toHaveText('(1.234,56) US$');
+  await expect.poll(() => accounting.locator('.pptxv-run').evaluateAll(runs => {
+    if (runs.length !== 2) return 0;
+    const [amount, currency] = runs.map(run => run.getBoundingClientRect());
+    return currency.left - amount.right;
+  })).toBeGreaterThan(20);
+  const last = cell(100_000, 2048);
+  await expect.poll(() => last.textContent()).toBe('42,50\u00a0€');
+  await expect(last).toBeInViewport();
+  await grid.evaluate(element => { element.scrollLeft = 0; });
+  await expect.poll(() => cell(99_999, 5).textContent()).toBe('1.200,00\u00a0€');
+});
+
+test('renders localized scientific notation from Numbers cells across virtual windows', async ({ page }) => {
+  await page.goto('./?view=preview&lang=zh');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({
+    name: 'persian-scientific.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createModernNumbersArchive(numbersPersian))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  await expect.poll(() => cell(3, 1).textContent()).toBe('\u200e−۱٫۲۳×۱۰^\u200e−۰۵');
+  await expect.poll(() => cell(3, 8).textContent()).toBe('۱٫۲۳×۱۰^\u200e+۰۳');
+  await expect.poll(() => cell(6, 9).textContent()).toBe('۱٫۲۳×۱۰^\u200e−۰۵');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const lastScientific = cell(100_000, 2046);
+  await expect.poll(() => lastScientific.textContent()).toBe('۱٫۰۰×۱۰^\u200e+۰۱');
+  await expect(lastScientific).toBeInViewport();
+  await expect(cell(100_000, 2048)).toBeInViewport();
+});
+
 test('renders modern and legacy stored cells at the end of a wide sparse Numbers table', async ({ page }) => {
   await page.goto('./?view=preview&lang=zh');
   await page.getByLabel('导入文件', { exact: true }).setInputFiles({
@@ -245,6 +319,37 @@ test('renders modern and legacy stored cells at the end of a wide sparse Numbers
   await expect(last).toHaveText('Legacy edge');
   await expect(last).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('keeps sparse indexed Numbers sizes, visibility and styles on their own tracks', async ({ page }) => {
+  await page.goto('./?view=preview&lang=zh');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({
+    name: 'indexed-tracks.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createNumbersTrackHeadersArchive())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  const rowStyle = cell(1, 1), columnStyle = cell(2, 1), localStyle = cell(1, 3), normal = cell(2, 2);
+  await expect(rowStyle).toHaveText('Row wins');
+  await expect(rowStyle).toHaveCSS('background-color', 'rgb(153, 204, 255)');
+  await expect(rowStyle.locator('.pptxv-run')).toHaveCSS('font-size', '17px');
+  await expect(columnStyle).toHaveCSS('background-color', 'rgb(204, 238, 204)');
+  await expect(columnStyle.locator('.pptxv-run')).toHaveCSS('font-size', '13px');
+  await expect(localStyle).toHaveCSS('background-color', 'rgb(255, 230, 102)');
+  await expect(localStyle.locator('.pptxv-run')).toHaveCSS('font-size', '21px');
+  await expect(normal).toHaveText('Default');
+  await expect(cell(1, 6)).toHaveCSS('background-color', 'rgb(153, 204, 255)');
+  await expect(grid.locator('tr[aria-rowindex="5"], td[aria-colindex="5"]')).toHaveCount(0);
+  await expect(cell(5, 5)).toHaveText('After hidden');
+  const firstSize = (await rowStyle.boundingBox())!, normalSize = (await normal.boundingBox())!;
+  expect([firstSize.width, firstSize.height]).toEqual([124, 46]);
+  expect([normalSize.width, normalSize.height]).toEqual([96, 26]);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = cell(4096, 128);
+  await expect(last).toHaveText('Last cell');
+  await expect(last).toBeInViewport();
+  const lastSize = (await last.boundingBox())!;
+  expect([lastSize.width, lastSize.height]).toEqual([144, 51]);
 });
 
 test('keeps saved Numbers header rows and columns visible through both scroll axes', async ({ page }) => {

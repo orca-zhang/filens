@@ -7,6 +7,9 @@ export async function createExtendedLocaleWorkbook(date1904 = false) {
   const russianGenitive = '[$-ru-RU-x-genlower]d mmmm yyyy';
   const russianNominative = '[$-ru-RU-x-nomlower]d mmmm yyyy';
   const russianUpper = '[$-ru-RU-x-genupper]d mmmm yyyy';
+  const saka = '[$-ar-SA,10]dd-mm-yyyy';
+  const sakaClock = '[$-hi-IN,0410]dd mmmm yyyy hh:mm:ss';
+  const sakaSerial = date1904 ? 41151 : 42613;
   zip.file('xl/workbook.xml', `<workbook><workbookPr date1904="${Number(date1904)}"/>
     <sheets><sheet name="Formats" sheetId="1" r:id="sheet"/></sheets></workbook>`);
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
@@ -19,12 +22,19 @@ export async function createExtendedLocaleWorkbook(date1904 = false) {
       <numFmt numFmtId="167" formatCode="0.00" other:formatCode16="[$-th-TH,0D00]0"/>
       <numFmt numFmtId="169" formatCode="yyyy/mm/dd" fmt:formatCode16="${russianGenitive}"/>
       <numFmt numFmtId="170" formatCode="yyyy/mm/dd" fmt:formatCode16="${russianNominative}"/>
+      <numFmt numFmtId="172" formatCode="dd-mm-yyyy" fmt:formatCode16="${saka}"/>
+      <numFmt numFmtId="174" formatCode="[$-101009]dddd d mmmm yyyy"/>
+      <numFmt numFmtId="175" formatCode="dd-mm-yyyy" fmt:formatCode16="[$-he-IL,08]d mmmm yyyy"/>
+      <numFmt numFmtId="177" formatCode="dd-mm-yyyy" fmt:formatCode16="[$-ar-SA,06]dd-mm-yyyy"/>
     </numFmts>
     <cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="166"/><xf numFmtId="167"/>
-      <xf numFmtId="169"/><xf numFmtId="170"/></cellXfs>
+      <xf numFmtId="169"/><xf numFmtId="170"/><xf numFmtId="172"/><xf numFmtId="174"/><xf numFmtId="175"/><xf numFmtId="177"/></cellXfs>
     <dxfs>
       <dxf><numFmt numFmtId="168" formatCode="0.0" fmt:formatCode16="[Blue][$-x-systime]h:mm:ss"/></dxf>
       <dxf><numFmt numFmtId="171" formatCode="0" fmt:formatCode16="[Red]${russianUpper}"/></dxf>
+      <dxf><numFmt numFmtId="173" formatCode="0" fmt:formatCode16="[Blue]${sakaClock}"/></dxf>
+      <dxf><numFmt numFmtId="176" formatCode="0" fmt:formatCode16="[Blue][$-en-US,0208]dd mmmm yyyy hh:mm:ss"/></dxf>
+      <dxf><numFmt numFmtId="178" formatCode="0" fmt:formatCode16="[Blue][$-en-US,0206]dd mmmm yyyy hh:mm:ss"/></dxf>
     </dxfs>
     </styleSheet>`);
   zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetFormatPr defaultColWidth="34"/><sheetData>
@@ -40,20 +50,69 @@ export async function createExtendedLocaleWorkbook(date1904 = false) {
       <c r="A2" s="1"><f>DATE(2019,4,30)</f></c>
       <c r="B2"><f>B1+1</f></c>
       <c r="C2"><f>TEXT(B1,"${thai}")</f></c>
+      <c r="D2" s="9"><f>DATE(2024,3,11)+TIME(14,30,45)</f></c>
+      <c r="E2"><f>TEXT(DATE(2016,8,31),"[$-80401]dd-mm-yyyy")</f></c>
+      <c r="F2"><f>D2</f></c>
     </row>
     <row r="3">
       <c r="A3" s="5"><f>DATE(2024,2,29)</f></c>
       <c r="B3" s="6" t="d"><v>2024-02-29</v></c>
       <c r="C3"><f>TEXT(A3,"${russianUpper}")</f></c>
       <c r="D3"><f>A3</f><v>${date1904 ? 43889 : 45351}</v></c>
+      <c r="E3" s="10"><f>DATE(2016,8,31)</f></c>
+      <c r="F3"><f>TEXT(E3,"B2dd-mm-yyyy")</f></c>
+    </row>
+    <row r="4">
+      <c r="A4" s="7"><v>${sakaSerial}</v></c>
+      <c r="B4"><f>TEXT(A4,"[$-100401]dd-mm-yyyy")</f></c>
+      <c r="C4"><f>DATE(2024,3,21)+TIME(14,30,45)</f></c>
+      <c r="D4"><f>A4+1</f></c>
+      <c r="E4" s="8" t="d"><v>2011-12-30</v></c>
+      <c r="F4"><f>DATE(2024,3,10)+TIME(14,30,45)</f></c>
     </row>
     <row r="5"><c r="A5" s="1" t="d"><v>2024-05-28</v></c></row>
-    <row r="1048576"><c r="XFB1048576"><f>A3</f></c><c r="XFC1048576" s="1"><f>DATE(2019,5,1)</f></c>
+    <row r="1048576"><c r="XEY1048576"><f>F4</f></c><c r="XEZ1048576"><f>D2</f></c><c r="XFA1048576"><f>C4</f></c><c r="XFB1048576"><f>A3</f></c><c r="XFC1048576" s="1"><f>DATE(2019,5,1)</f></c>
       <c r="XFD1048576" s="2"><f>DATE(2024,2,29)</f></c></row>
     </sheetData><mergeCells><mergeCell ref="A5:BL1500"/></mergeCells>
     <conditionalFormatting sqref="E1"><cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="0">
       <formula>0</formula></cfRule></conditionalFormatting>
     <conditionalFormatting sqref="D3 XFB1048576"><cfRule type="cellIs" operator="greaterThan" priority="2" dxfId="1">
+      <formula>0</formula></cfRule></conditionalFormatting>
+    <conditionalFormatting sqref="C4 XFA1048576"><cfRule type="cellIs" operator="greaterThan" priority="3" dxfId="2">
+      <formula>0</formula></cfRule></conditionalFormatting>
+    <conditionalFormatting sqref="F2 XEZ1048576"><cfRule type="cellIs" operator="greaterThan" priority="4" dxfId="3">
+      <formula>0</formula></cfRule></conditionalFormatting>
+    <conditionalFormatting sqref="F4 XEY1048576"><cfRule type="cellIs" operator="greaterThan" priority="5" dxfId="4">
       <formula>0</formula></cfRule></conditionalFormatting></worksheet>`);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createUmmAlQuraWorkbook(date1904 = false) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', `<workbook><workbookPr date1904="${Number(date1904)}"/>
+    <sheets><sheet name="Calendar" sheetId="1" r:id="sheet"/></sheets></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  zip.file('xl/styles.xml', `<styleSheet xmlns:fmt="http://schemas.microsoft.com/office/spreadsheetml/2015/02/main">
+    <numFmts>
+      <numFmt numFmtId="164" formatCode="dd-mm-yyyy" fmt:formatCode16="[$-ar-SA,17]dd-mm-yyyy"/>
+      <numFmt numFmtId="165" formatCode="[$-170409]d mmmm yyyy"/>
+    </numFmts>
+    <cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs>
+    <dxfs><dxf><numFmt numFmtId="166" formatCode="0"
+      fmt:formatCode16="[Blue][$-en-US,0217]dd mmmm yyyy hh:mm:ss"/></dxf></dxfs>
+    </styleSheet>`);
+  zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetFormatPr defaultColWidth="28"/><sheetData>
+    <row r="1">
+      <c r="A1" s="1"><v>${date1904 ? 41154 : 42616}</v></c>
+      <c r="B1"><f>TEXT(A1,"[$-170401]dd-mm-yyyy")</f></c>
+      <c r="C1"><f>TEXT(A1,"[$-60401]dd-mm-yyyy")</f></c>
+      <c r="D1" s="2" t="d"><v>1905-03-07</v></c>
+      <c r="E1"><f>A1+1</f></c>
+      <c r="F1"><f>DATE(1905,3,7)+TIME(14,30,45)</f></c>
+    </row>
+    <row r="1048576"><c r="XFD1048576"><f>F1</f></c></row>
+    </sheetData><conditionalFormatting sqref="F1 XFD1048576">
+      <cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="0"><formula>0</formula></cfRule>
+    </conditionalFormatting></worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

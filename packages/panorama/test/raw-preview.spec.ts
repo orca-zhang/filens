@@ -95,17 +95,25 @@ describe('RAW preview', () => {
   it('routes ordinary DNG through the configured converter and forwards its warnings', async () => {
     const processor = createWasmPanoramaProcessor({ wasm });
     const converted = new Uint8Array([255, 216, 255, 217]);
-    const converter = { convert: vi.fn().mockResolvedValue({ source: converted, format: 'jpg', contentType: 'image/jpeg', warnings: ['Lightweight RAW preview'] }) };
+    const releaseSensitiveSource = vi.fn(() => converted.fill(0));
+    const converter = { convert: vi.fn().mockResolvedValue({ source: converted, format: 'jpg', contentType: 'image/jpeg', warnings: ['Lightweight RAW preview'], releaseSensitiveSource }) };
     const host = document.createElement('div');
-    const session = createRawImagePreviewDriver({ processor, converter }).createSession(host);
+    const motionPhoto = vi.fn().mockResolvedValue(undefined);
+    const session = createRawImagePreviewDriver({ processor, converter }).createSession(host, { motionPhoto });
     const source = dngFixture('ordinary');
-    const createUrl = vi.fn(() => 'blob:raw-preview');
+    const createUrl = vi.fn(() => {
+      expect(releaseSensitiveSource).not.toHaveBeenCalled();
+      return 'blob:raw-preview';
+    });
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() }));
     try {
       await session.load(source, { descriptor: { source, name: 'normal.dng', extension: 'dng' } });
       const image = host.querySelector('img')!;
       image.dispatchEvent(new Event('load'));
       expect(converter.convert).toHaveBeenCalledWith(expect.objectContaining({ source, sourceFormat: 'dng', targetFormat: 'jpg' }), expect.anything());
+      expect(releaseSensitiveSource).toHaveBeenCalledOnce();
+      expect(converted).toEqual(new Uint8Array(4));
+      expect(motionPhoto).not.toHaveBeenCalled();
       expect(session.getState()).toMatchObject({ family: 'image', loading: false, warnings: ['Lightweight RAW preview'] });
       expect(host.querySelector('canvas')).toBeNull();
     } finally { session.destroy(); vi.unstubAllGlobals(); }

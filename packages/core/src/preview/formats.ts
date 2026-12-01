@@ -1,6 +1,8 @@
 import type { FormatRoute, PreviewFamily, SourceDescriptor } from './types';
 import conversionManifest from '../../../../wasm/converter-core/manifest/conversions.json';
 
+declare const __FILENS_CAD_ENGINES_ENABLED__: boolean;
+
 export type PreviewFormatGroup =
   | 'office-modern'
   | 'office-legacy'
@@ -102,7 +104,7 @@ const IWORK_FORMATS = new Set(['pages', 'numbers', 'key']);
 const CAD_DRAWING_FORMATS = new Set(['dxf', 'dwg', 'dgn']);
 const CAD_PARAMETRIC_FORMATS = new Set(['fcstd']);
 const CAD_EXCHANGE_FORMATS = new Set(['step', 'stp', 'iges', 'igs', 'brep', 'brp']);
-const BIM_FORMATS = new Set(['ifc']);
+const BIM_FORMATS = new Set(['ifc', 'rvt']);
 const STRUCTURED_DATA_FORMATS = new Set(['csv', 'tsv', 'tab', 'psv', 'json', 'jsonl', 'jsonlines', 'ndjson', 'ldjson', 'xml', 'yaml', 'yml', 'toml', 'ini']);
 const PANORAMA_FORMATS = new Set(['pano', 'panorama', '360', 'insv', 'insp', 'osv']);
 const ARCHIVE_FORMATS = new Set(['zip', 'zipx', 'rar', '7z', 'tar', 'gz', 'bz', 'bz2', 'xz', 'z', 'zst', 'tgz', 'tbz', 'tbz2', 'txz', 'lz', 'lzma', 'cab', 'iso', 'ar', 'cpio', 'ace', 'lha', 'lzh', 'zoo', 'xar', 'sit', 'sitx', 'apk', 'ipa', 'jar', 'war', 'ear', 'xpi', 'crx', 'deb', 'rpm', 'dmg', 'img', 'wim', 'swm', 'esd', 'pak', '001', 'cbz', 'cbr', 'cb7', 'cbt']);
@@ -551,7 +553,7 @@ export function listPreviewFormats(options: ListPreviewFormatsOptions = {}): Pre
         conversionReason: route.conversion?.reason,
         group,
         groupLabel: FORMAT_GROUP_LABELS[group],
-        applications: [...(route.applications ?? applicationsForFormatGroup(group))]
+        applications: [...(route.applications ?? applicationsForFormatGroup(group, extension))]
       };
     }))
     .filter((format) => allowedGroups.size === 0 || allowedGroups.has(format.group))
@@ -621,7 +623,7 @@ export function classifyPreviewFormat(extension: string, family: PreviewFamily):
   }
 }
 
-function applicationsForFormatGroup(group: PreviewFormatGroup): string[] {
+function applicationsForFormatGroup(group: PreviewFormatGroup, format: string): string[] {
   switch (group) {
     case 'office-modern': return ['Microsoft Office', 'ONLYOFFICE', 'LibreOffice', 'WPS Office'];
     case 'office-legacy': return ['Microsoft Office', 'LibreOffice', 'WPS Office'];
@@ -632,7 +634,7 @@ function applicationsForFormatGroup(group: PreviewFormatGroup): string[] {
     case 'cad-drawing': return ['AutoCAD', 'QCAD', 'LibreCAD', 'FreeCAD'];
     case 'cad-parametric': return ['FreeCAD'];
     case 'cad-exchange': return ['FreeCAD', 'OpenCascade'];
-    case 'bim': return ['FreeCAD'];
+    case 'bim': return format === 'rvt' ? ['Autodesk Revit'] : ['FreeCAD'];
     default: return [];
   }
 }
@@ -791,13 +793,22 @@ function createConversionRoutes(
     // Same-format operations are available for decryption; plain documents use
     // the native reader and only encrypted envelopes invoke the converter.
     if (!sourceFormat || !targetFormat || sourceFormat === targetFormat || routedSources.has(sourceFormat)) return [];
+    if (typeof __FILENS_CAD_ENGINES_ENABLED__ !== 'undefined' && !__FILENS_CAD_ENGINES_ENABLED__
+      && (sourceFormat === 'dgn' || sourceFormat === 'rvt')) return [];
     routedSources.add(sourceFormat);
+    if (targetFormat === 'glb') {
+      return defineRoute([sourceFormat], 'model3d', 'model3d', {
+        targetFormat,
+        contentTypes: ['application/x-revit', 'application/vnd.autodesk.revit'],
+        conversion: { required: true, reason: 'Revit project geometry is read in the WASM core for 3D preview' }
+      });
+    }
     if (targetFormat === 'dxf' || targetFormat === 'cad-json') {
       return defineRoute([sourceFormat], 'cad', 'cad', {
         targetFormat,
         contentTypes: legacyContentTypesForSource(sourceFormat),
         conversion: { required: true, reason: targetFormat === 'cad-json'
-          ? 'DWG drawings are read directly into a drawing model in the WASM core for 2D preview'
+          ? `${sourceFormat.toUpperCase()} drawings are read directly into a drawing model in the WASM core for 2D preview`
           : 'DWG drawings are converted to UTF-8 DXF in the WASM conversion core for 2D preview' }
       });
     }
@@ -868,6 +879,8 @@ function legacyContentTypesForSource(sourceFormat: string): string[] {
     case 'ff': return ['image/x-farbfeld'];
     case 'dwg':
       return ['image/vnd.dwg', 'application/acad', 'application/x-acad', 'application/dwg'];
+    case 'dgn':
+      return ['image/vnd.dgn', 'application/x-dgn'];
     case 'tif':
     case 'tiff':
       return ['image/tiff', 'image/x-tiff'];

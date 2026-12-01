@@ -1,7 +1,9 @@
 import JSZip from 'jszip';
 import { prefixXmlElements } from './worksheet-batches.mjs';
 
-export async function createRepeatedConditionalWorkbook(duplicates = 2000, { storeWorksheet = false, prefixed = false, linkedBar = false, separateGroups = false } = {}) {
+export async function createRepeatedConditionalWorkbook(duplicates = 2000,
+  { storeWorksheet = false, prefixed = false, linkedBar = false, separateGroups = false, precedingExtensions = false,
+    phoneticProperties = false, dataValidation = false } = {}) {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Repeated Rules" sheetId="1" r:id="s1"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
@@ -36,12 +38,20 @@ export async function createRepeatedConditionalWorkbook(duplicates = 2000, { sto
   const extension = extensionGroup(whole, red(1) + (separateGroups ? '' : repeatedExtension.join('')) + barExtension)
     + (separateGroups ? repeatedExtension.map(rule => extensionGroup(whole, rule)).join('') : '')
     + extensionGroup(values, '<e:cfRule type="aboveAverage" priority="6"><e:dxf><font><strike/></font></e:dxf></e:cfRule>');
+  const siblings = precedingExtensions ? '<ext uri="{CCE6A557-97BC-4B89-ADB6-D9C93CAAB3DF}"><e:dataValidations count="1">'
+    + '<e:dataValidation type="whole" operator="greaterThan"><e:formula1><m:f>0</m:f></e:formula1>'
+    + '<m:sqref>F1</m:sqref></e:dataValidation></e:dataValidations></ext><ext uri="urn:fixture:empty"/>'
+    + '<ext uri="urn:fixture:metadata" xmlns:e="urn:fixture:other"><e:meta><extLst><ext uri="urn:fixture:nested">'
+    + '<e:item value="a > b"/></ext></extLst></e:meta></ext>' : '';
   const worksheet = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
     + ' xmlns:e="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:m="http://schemas.microsoft.com/office/excel/2006/main">'
     + '<sheetData><row r="1"><c r="A1"><v>4</v></c><c r="B1"><v>5</v></c><c r="C1"><v>1</v></c><c r="F1"><v>0</v></c></row>'
     + '<row r="2"><c r="A2"><v>-1</v></c><c r="B2"><v>1</v></c></row><row r="3"><c r="A3"><v>6</v></c></row>'
-    + '<row r="1048576"><c r="XFD1048576"><v>9</v></c></row></sheetData>' + base
-    + '<extLst><ext uri="{78C0D931-6437-407D-A8EE-F0AAD7539E65}"><e:conditionalFormattings>' + extension
+    + '<row r="1048576"><c r="XFD1048576"><v>9</v></c></row></sheetData>'
+    + (phoneticProperties ? '<phoneticPr fontId="0"/>' : '') + base
+    + (dataValidation ? '<dataValidations count="1"><dataValidation type="whole" operator="greaterThan" sqref="F1">'
+      + '<formula1>0</formula1></dataValidation></dataValidations><pageMargins left="0.7" right="0.7"/>' : '')
+    + '<extLst>' + siblings + '<ext uri="{78C0D931-6437-407D-A8EE-F0AAD7539E65}"><e:conditionalFormattings>' + extension
     + '</e:conditionalFormattings></ext></extLst></worksheet>';
   zip.file('xl/worksheets/s1.xml', prefixed ? prefixXmlElements(worksheet) : worksheet,
     { compression: storeWorksheet ? 'STORE' : 'DEFLATE' });

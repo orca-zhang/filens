@@ -42,6 +42,9 @@ Android 使用 `org.brotli:dec:0.1.2` 的 `BrotliInputStream` 按流解码。XLS
 升级时请同步替换原生宿主源码和生成资源；宿主仍兼容旧的 gzip 和未压缩资源。
 
 打包脚本要求每端完整源码 SDK ZIP 小于 **3 MiB**。[已发布包的精确体积](../docs/mobile-sdk-sizes.json)。
+当前源码构建用 PAQ8L 压缩离线资源，并在 `tooling/` 附带独立工具的 GPL-2.0-or-later
+源码。开发机上的 `prepare-runtime.mjs` 编译工具、还原并验证每项资源，再生成应用使用的
+Brotli 文件。首次准备可能需要几分钟。
 转换模块合并为同一份共享 WASM，减少重复代码并保留全部格式能力；首次转换会编译
 较大的完整核心，解析时的内存仍取决于文件和格式。ZIP 包含开发机准备工具和全部资源；
 准备后仅将原生模块及 Brotli 资源打入应用，ZIP 下载体积不等于应用安装体积。

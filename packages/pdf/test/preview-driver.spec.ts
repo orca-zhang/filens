@@ -226,6 +226,35 @@ describe('PDF preview driver', () => {
     } finally { session.destroy(); pdfPageCache.clear(); vi.unstubAllGlobals(); }
   });
 
+  it.each(['buffer', 'view'])('paints a large %s without hashing or caching its raster', async kind => {
+    const digest = vi.fn(async () => new ArrayBuffer(32));
+    vi.stubGlobal('crypto', { subtle: { digest } });
+    const page = { getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale, scale }), render };
+    vi.mocked(getDocument).mockReturnValueOnce({ promise: Promise.resolve({
+      numPages: 1, getPage: async () => page, _pdfInfo: { filensEncrypted: false }
+    }), destroy } as never);
+    const write = vi.spyOn(pdfPageCache, 'write');
+    const session = createPdfPreviewDriver().createSession(document.createElement('div'));
+    const bytes = kind === 'view' ? new Uint8Array(16 * 1024 * 1024 + 3).subarray(1, -1)
+      : new Uint8Array(16 * 1024 * 1024 + 1);
+    bytes.set([37, 80, 68, 70]);
+    const source = kind === 'view' ? bytes : bytes.buffer;
+    try {
+      await session.load(source, { descriptor: { source } });
+      expect(digest).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(render).toHaveBeenCalledOnce();
+      const { data } = vi.mocked(getDocument).mock.calls[0][0] as { data: Uint8Array };
+      expect(data.buffer).not.toBe(bytes.buffer);
+      expect(data.byteOffset).toBe(0);
+      expect(data.byteLength).toBe(bytes.byteLength);
+      expect(data.subarray(0, 4)).toEqual(bytes.subarray(0, 4));
+    } finally {
+      session.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('stops waiting for cache eligibility when the PDF is replaced', async () => {
     vi.stubGlobal('crypto', webcrypto);
     const write = vi.spyOn(pdfPageCache, 'write');
@@ -264,10 +293,50 @@ describe('PDF preview driver', () => {
       const attachments = await session.getAttachments!(new AbortController().signal);
       expect(attachments).toMatchObject([{ name: 'notes.txt', size: content.length }]);
       const attachment = await attachments[0].read();
-      expect(attachment).toMatchObject({ name: 'notes.txt', source: content });
+      expect(attachment.name).toBe('notes.txt');
+      expect(Array.from(attachment.source as Uint8Array)).toEqual(Array.from(content));
       expect(attachment.sensitive).toBe(filter === null ? undefined : true);
+      if (filter === null) expect(attachment.releaseSensitiveSource).toBeUndefined();
+      else {
+        expect(attachment.releaseSensitiveSource).toBeTypeOf('function');
+        attachment.releaseSensitiveSource!();
+        expect((attachment.source as Uint8Array).every(byte => byte === 0)).toBe(true);
+        expect(new TextDecoder().decode(content)).toBe('PDF attachment text');
+        const next = await attachments[0].read();
+        expect(new TextDecoder().decode(next.source as Uint8Array)).toBe('PDF attachment text');
+        next.releaseSensitiveSource?.();
+      }
       session.destroy();
       await expect(attachments[0].read()).rejects.toMatchObject({ name: 'AbortError' });
+    } finally { session.destroy(); }
+  });
+
+  it('clears an owned PDF attachment arriving as its stream is cancelled', async () => {
+    const content = new TextEncoder().encode('Protected stream payload');
+    let finish!: (item: { value: Uint8Array; done: false }) => void;
+    const read = vi.fn(() => new Promise<{ value: Uint8Array; done: false }>(resolve => { finish = resolve; }));
+    const cancel = vi.fn(async () => {});
+    const messages = {
+      sendWithPromise: vi.fn(async () => ({ entries: [{ id: 'id', filename: 'notes.txt' }] })),
+      sendWithStream: vi.fn(() => ({ getReader: () => ({ read, cancel, releaseLock: () => {} }) }))
+    };
+    const page = { getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale, scale }), render };
+    const pdf = { numPages: 1, getPage: async () => page, _pdfInfo: { filensEncrypted: true }, _transport: { messageHandler: messages } };
+    vi.mocked(getDocument).mockReturnValueOnce({ promise: Promise.resolve(pdf), destroy } as never);
+    const session = createPdfPreviewDriver().createSession(document.createElement('div'));
+    const controller = new AbortController();
+    const source = new Uint8Array();
+    try {
+      await session.load(source, { descriptor: { source } });
+      const [attachment] = await session.getAttachments!();
+      const pending = attachment.readRaw!(controller.signal);
+      const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+      finish({ value: content, done: false });
+      controller.abort();
+      await rejected;
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(content.every(byte => byte === 0)).toBe(true);
     } finally { session.destroy(); }
   });
 
@@ -731,6 +800,33 @@ describe('PDF preview driver', () => {
       expect(session.getState().loading).toBe(false);
       expect(ready).toHaveBeenCalledTimes(1);
     } finally { finishLast(); session.destroy(); }
+  });
+
+  it('reuses fitted page offsets during zoom and recalculates them when fit or viewport changes', async () => {
+    mockLayout();
+    const host = document.body.appendChild(document.createElement('div'));
+    const session = createPdfPreviewDriver().createSession(host);
+    try {
+      const source = new Uint8Array([37, 80, 68, 70]);
+      await session.load(source, { descriptor: { source } });
+      const { layout } = session as unknown as { layout: PdfPageLayout };
+      const resize = vi.spyOn(layout, 'resize');
+      layout.measure(1, 900, 600);
+      session.setScale?.(1.5);
+      expect(resize).not.toHaveBeenCalled();
+      expect(layout.scaleFor(1)).toBeCloseTo(800 / 900 * 1.5);
+      expect(layout.offset(1)).toBe(916);
+
+      session.fit?.('width');
+      expect(resize).toHaveBeenCalledOnce();
+      expect(layout.offset(1)).toBeCloseTo(1616);
+
+      const root = host.querySelector<HTMLElement>('.pdfv-preview')!;
+      Object.defineProperty(root, 'clientWidth', { value: 400 });
+      session.setScale?.(2);
+      expect(resize).toHaveBeenCalledTimes(2);
+      expect(layout.offset(1)).toBeCloseTo(800 * (400 / 600) * 2 + 16);
+    } finally { session.destroy(); }
   });
 
   it('matches full visibility scans at page edges, gaps and mixed heights without reading page elements', async () => {

@@ -1,0 +1,172 @@
+{
+  "date": "2026-11-30",
+  "environment": {
+    "platform": "darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Five paired fresh Node processes per archive and parser. Read the complete preview model from a file-backed Blob with an AbortSignal. Measure process peak RSS before hashing and maximum event loop delay with a 5 ms monitor. Excludes browser rendering.",
+  "sampleColumns": [
+    "parseMs",
+    "peakRssKiB",
+    "maxEventLoopDelayMs"
+  ],
+  "workbook": {
+    "styleXmlBytes": 13356822,
+    "styles": 65489,
+    "rows": 65489,
+    "lastCell": "XFD1048576",
+    "lastValue": "42",
+    "modelSha256": "c069e3b37dd8f285351dc19cb5c677a6514883c132eb561b12b31c44382ed688",
+    "source": "XlsxWriter fixture documented in xlsx-style-batches.json. The stored version repacks only the stylesheet compression method."
+  },
+  "archives": {
+    "deflate": {
+      "fileSha256": "8d9b27534e2d49652bdb2bae0bed83e6754befc9a463702a9c965a4351d7c3eb",
+      "measurements": {
+        "before": {
+          "samples": [
+            [
+              552.61,
+              217680,
+              37.03
+            ],
+            [
+              539.63,
+              228976,
+              39.29
+            ],
+            [
+              539.82,
+              224400,
+              39.19
+            ],
+            [
+              558.21,
+              216768,
+              39.03
+            ],
+            [
+              547.65,
+              223728,
+              42.17
+            ]
+          ],
+          "medians": [
+            547.65,
+            223728,
+            39.19
+          ]
+        },
+        "after": {
+          "samples": [
+            [
+              579.21,
+              195328,
+              35.09
+            ],
+            [
+              578.79,
+              217968,
+              44.27
+            ],
+            [
+              562.35,
+              192496,
+              33.0
+            ],
+            [
+              583.04,
+              215520,
+              46.92
+            ],
+            [
+              591.56,
+              221200,
+              47.55
+            ]
+          ],
+          "medians": [
+            579.21,
+            215520,
+            44.27
+          ]
+        }
+      }
+    },
+    "stored": {
+      "fileSha256": "bf70223bc4e274338ced5c28fc966d88b10ca347eeb9a7090663ae71c204d987",
+      "measurements": {
+        "before": {
+          "samples": [
+            [
+              525.6,
+              208672,
+              39.75
+            ],
+            [
+              527.93,
+              221392,
+              40.53
+            ],
+            [
+              525.81,
+              217520,
+              40.17
+            ],
+            [
+              526.12,
+              209808,
+              39.65
+            ],
+            [
+              525.94,
+              202624,
+              39.42
+            ]
+          ],
+          "medians": [
+            525.94,
+            209808,
+            39.75
+          ]
+        },
+        "after": {
+          "samples": [
+            [
+              547.93,
+              217840,
+              32.6
+            ],
+            [
+              566.34,
+              212832,
+              35.29
+            ],
+            [
+              556.82,
+              213456,
+              34.57
+            ],
+            [
+              545.94,
+              218144,
+              32.65
+            ],
+            [
+              550.52,
+              212496,
+              35.49
+            ]
+          ],
+          "medians": [
+            550.52,
+            213456,
+            34.57
+          ]
+        }
+      }
+    }
+  }
+}

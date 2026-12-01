@@ -20,7 +20,7 @@
 | | Agent CLI | Pure frontend previews |
 | --- | --- | --- |
 | Use it for | Give Agents source text, search results, OCR and cited evidence. | Preview Office, iWork, PDF, CAD / 3D, RAW, panoramas and more in your app. |
-| Format coverage | **349** | **450**, including previews after local WASM conversion. |
+| Format coverage | **349** | **467**, including previews after local WASM conversion. |
 | Archive size | **Lite 7.09–7.72 MiB · Full 24.87–27.48 MiB** | **Split-only npm 5.64 MiB · dual-build npm 9.76 MiB** |
 | Start here | [Install the CLI](#agent-cli) | [Integrate previews](#pure-frontend-previews) · [Try online](https://filens.cc/?lang=en) |
 
@@ -142,7 +142,7 @@ npm run build:wasm
 npm run dev --workspace @filens/demo
 ```
 
-Open [the local demo](http://localhost:5173/modules/filens/?lang=en), then choose a sample or drop in a file. [Deployment guide](docs/deploy-vercel.md).
+Open [the local demo](http://localhost:5173/modules/filens/?lang=en) (if you haven’t deployed it locally, [click here](https://filens.cc/?lang=en)), then choose a sample or drop in a file. [Deployment guide](docs/deploy-vercel.md).
 
 ## Documentation
 

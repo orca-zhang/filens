@@ -29,6 +29,8 @@ export interface ZipArchiveOptions {
   password?: string;
   signal?: AbortSignal;
   maxEntryBytes?: number;
+  /** Return fresh owned bytes from entry.bytes(), without caching its output. */
+  sensitive?: boolean;
 }
 
 /** ZIP reader for document containers. Reports password_required without importing an encryption engine. */
@@ -49,15 +51,16 @@ export async function openUnencryptedZipArchive(bytes: Uint8Array, options: ZipA
   const cache = { remaining: 8 * 1024 * 1024 };
   return new Map(Object.values(zip.files).map(file => {
     const metadata = file as typeof file & { _data?: { uncompressedSize?: number } };
-    const read = entryReader(() => {
+    const read = entryReader(async () => {
       if ((metadata._data?.uncompressedSize ?? 0) > (options.maxEntryBytes ?? defaultEntryLimit)) {
         throw new Error('Archive entry exceeds the preview size limit.');
       }
-      return file.async('uint8array');
-    }, metadata._data?.uncompressedSize, cache, options.signal);
+      const data = await file.async('uint8array');
+      return options.sensitive ? new Uint8Array(data) : data;
+    }, metadata._data?.uncompressedSize, cache, options);
     return [file.name, {
       name: file.name, directory: file.dir, size: metadata._data?.uncompressedSize,
-      modified: file.date?.getTime(), bytes: read, text: async () => decoder.decode(await read())
+      modified: file.date?.getTime(), bytes: read, text: () => readEntryText(read, options.sensitive)
     }];
   }));
 }
@@ -266,11 +269,14 @@ function indexDirectory(bytes: Uint8Array, count: number, options: ZipArchiveOpt
       signal?.throwIfAborted();
       const compressed = await readRange(0, compressedSize);
       signal?.throwIfAborted();
-      const data = method === 0 ? compressed : await inflateEntry(compressed, originalSize, signal);
-      if (data.length !== originalSize) throw new Error(`Invalid ZIP entry size: ${name}.`);
-      return data;
-    }, originalSize, cache, options.signal);
-    const entry: ZipEntry = { name, directory, size: originalSize, modified, bytes: read, text: async () => decoder.decode(await read()) };
+      const data = method === 0 ? compressed : await inflateEntry(compressed, originalSize, signal, options.sensitive);
+      if (data.length !== originalSize) {
+        if (options.sensitive && method === 8) data.fill(0);
+        throw new Error(`Invalid ZIP entry size: ${name}.`);
+      }
+      return options.sensitive && method === 0 ? new Uint8Array(data) : data;
+    }, originalSize, cache, options);
+    const entry: ZipEntry = { name, directory, size: originalSize, modified, bytes: read, text: () => readEntryText(read, options.sensitive) };
     if ((method === 0 || method === 8) && originalSize >= streamThreshold) {
       entry.chunks = (signal = options.signal) => streamEntry(openCompressed, compressedSize, originalSize, method, signal, options.signal);
     }
@@ -280,14 +286,19 @@ function indexDirectory(bytes: Uint8Array, count: number, options: ZipArchiveOpt
   return offset === end ? entries : undefined;
 }
 
+async function readEntryText(read: ZipEntry['bytes'], sensitive?: boolean): Promise<string> {
+  const bytes = await read();
+  try { return decoder.decode(bytes); }
+  finally { if (sensitive) bytes.fill(0); }
+}
 
 function entryReader(read: (signal?: AbortSignal) => Promise<Uint8Array>, size: number | undefined,
-  cache: { remaining: number } | undefined, signal?: AbortSignal): ZipEntry['bytes'] {
+  cache: { remaining: number } | undefined, { signal, sensitive }: ZipArchiveOptions): ZipEntry['bytes'] {
   let loaded: Promise<Uint8Array> | undefined;
   return async (_password, readSignal = signal) => {
     signal?.throwIfAborted();
     readSignal?.throwIfAborted();
-    const cacheable = cache && size !== undefined && size <= cache.remaining;
+    const cacheable = !sensitive && cache && size !== undefined && size <= cache.remaining;
     const result = loaded ?? Promise.resolve().then(() => {
       // Shared cache fills follow archive lifetime; cancelling one reader must not fail its peers.
       const activeSignal = cacheable ? signal : readSignal;
@@ -301,6 +312,7 @@ function entryReader(read: (signal?: AbortSignal) => Promise<Uint8Array>, size: 
       void result.catch(() => { if (loaded === result) { loaded = undefined; cache.remaining += size!; } });
     }
     const data = await result;
+    if (sensitive && (signal?.aborted || readSignal?.aborted)) data.fill(0);
     signal?.throwIfAborted();
     readSignal?.throwIfAborted();
     return data;
@@ -361,7 +373,7 @@ async function* streamEntry(open: OpenEntry, compressedSize: number, size: numbe
 }
 
 async function* inflateChunks(compressed: Uint8Array, size: number, stream: DecompressionStream,
-  signal?: AbortSignal): AsyncGenerator<Uint8Array> {
+  signal?: AbortSignal, sensitive?: boolean): AsyncGenerator<Uint8Array> {
   signal?.throwIfAborted();
   let offset = 0;
   const input = new ReadableStream({ pull(controller) {
@@ -377,11 +389,15 @@ async function* inflateChunks(compressed: Uint8Array, size: number, stream: Deco
   try {
     for (;;) {
       const { value, done } = await reader.read();
-      signal?.throwIfAborted();
-      if (done) break;
-      length += value.byteLength;
-      if (length > size) throw new Error('Invalid ZIP entry size.');
-      yield value;
+      try {
+        signal?.throwIfAborted();
+        if (done) break;
+        length += value.byteLength;
+        if (length > size) throw new Error('Invalid ZIP entry size.');
+        yield value;
+      } finally {
+        if (sensitive) value?.fill(0);
+      }
     }
     if (length !== size) throw new Error('Invalid ZIP entry size.');
   } finally {
@@ -390,19 +406,29 @@ async function* inflateChunks(compressed: Uint8Array, size: number, stream: Deco
   }
 }
 
-async function inflateEntry(compressed: Uint8Array, size: number, signal?: AbortSignal): Promise<Uint8Array> {
+async function inflateEntry(compressed: Uint8Array, size: number, signal?: AbortSignal, sensitive?: boolean): Promise<Uint8Array> {
   // Small entries use fflate to avoid stream setup for every XML/text fragment.
   const stream = size >= streamThreshold ? nativeInflater() : undefined;
   if (stream) {
     const data = new Uint8Array(size);
     let length = 0;
-    for await (const value of inflateChunks(compressed, size, stream, signal)) {
-      data.set(value, length);
-      length += value.byteLength;
+    try {
+      for await (const value of inflateChunks(compressed, size, stream, signal, sensitive)) {
+        data.set(value, length);
+        length += value.byteLength;
+      }
+      return data;
+    } catch (error) {
+      if (sensitive) data.fill(0);
+      throw error;
     }
-    return data;
   }
   // One spare byte makes undersized directory metadata detectable as well as
   // oversized metadata, while avoiding repeated buffer growth on small files.
-  return inflateSync(compressed, { out: new Uint8Array(size + 1) });
+  const out = new Uint8Array(size + 1);
+  try { return inflateSync(compressed, { out }); }
+  catch (error) {
+    if (sensitive) out.fill(0);
+    throw error;
+  }
 }

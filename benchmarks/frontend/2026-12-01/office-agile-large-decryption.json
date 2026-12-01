@@ -1,0 +1,145 @@
+{
+  "date": "2026-12-01",
+  "runtime": {
+    "node": "v20.20.2",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "macOS": "26.6.2"
+  },
+  "fixture": {
+    "generator": "python scripts/generate-password-fixtures.py --large-office-output tmp/large-agile.docx",
+    "format": "ECMA-376 Agile AES-256 DOCX with a 32 MiB stored ZIP member",
+    "inputBytes": 33827840,
+    "sha256": "3a111136f139dfe5826a8c57b7eb5f8ac5b2dd00827bb63d823a3964bfd2db11"
+  },
+  "baseline": "Buffered Office path before the streaming change, with the same converter client and fixture.",
+  "scope": "At end of each WASI invocation, read the guest WebAssembly.Memory buffer length from the instance registered on InMemoryWasiHost. Linear memory grows monotonically for that instance. Values exclude JavaScript host memory, input copies outside the guest, and browser process RSS.",
+  "results": [
+    {
+      "variant": "baseline",
+      "build": "split",
+      "attempt": "missing",
+      "result": "password_required",
+      "invocationBytes": [
+        69926912
+      ],
+      "maxInvocationBytes": 69926912
+    },
+    {
+      "variant": "baseline",
+      "build": "split",
+      "attempt": "incorrect",
+      "result": "password_invalid",
+      "invocationBytes": [
+        203423744,
+        203292672
+      ],
+      "maxInvocationBytes": 203423744
+    },
+    {
+      "variant": "baseline",
+      "build": "split",
+      "attempt": "correct",
+      "result": "docx",
+      "invocationBytes": [
+        203423744,
+        203292672,
+        35192832
+      ],
+      "maxInvocationBytes": 203423744
+    },
+    {
+      "variant": "baseline",
+      "build": "combined",
+      "attempt": "missing",
+      "result": "password_required",
+      "invocationBytes": [
+        72024064
+      ],
+      "maxInvocationBytes": 72024064
+    },
+    {
+      "variant": "baseline",
+      "build": "combined",
+      "attempt": "incorrect",
+      "result": "password_invalid",
+      "invocationBytes": [
+        205586432
+      ],
+      "maxInvocationBytes": 205586432
+    },
+    {
+      "variant": "baseline",
+      "build": "combined",
+      "attempt": "correct",
+      "result": "docx",
+      "invocationBytes": [
+        205586432
+      ],
+      "maxInvocationBytes": 205586432
+    },
+    {
+      "variant": "current",
+      "build": "split",
+      "attempt": "missing",
+      "result": "password_required",
+      "invocationBytes": [
+        3670016
+      ],
+      "maxInvocationBytes": 3670016
+    },
+    {
+      "variant": "current",
+      "build": "split",
+      "attempt": "incorrect",
+      "result": "password_invalid",
+      "invocationBytes": [
+        3670016,
+        3538944
+      ],
+      "maxInvocationBytes": 3670016
+    },
+    {
+      "variant": "current",
+      "build": "split",
+      "attempt": "correct",
+      "result": "docx",
+      "invocationBytes": [
+        3670016,
+        36831232,
+        35192832
+      ],
+      "maxInvocationBytes": 36831232
+    },
+    {
+      "variant": "current",
+      "build": "combined",
+      "attempt": "missing",
+      "result": "password_required",
+      "invocationBytes": [
+        5767168
+      ],
+      "maxInvocationBytes": 5767168
+    },
+    {
+      "variant": "current",
+      "build": "combined",
+      "attempt": "incorrect",
+      "result": "password_invalid",
+      "invocationBytes": [
+        5767168
+      ],
+      "maxInvocationBytes": 5767168
+    },
+    {
+      "variant": "current",
+      "build": "combined",
+      "attempt": "correct",
+      "result": "docx",
+      "invocationBytes": [
+        72613888
+      ],
+      "maxInvocationBytes": 72613888
+    }
+  ]
+}

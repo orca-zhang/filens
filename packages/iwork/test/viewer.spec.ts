@@ -197,7 +197,7 @@ describe('iWork viewer', () => {
     const url = 'https://example.com/files/Quarterly%20Report.pages?download=1';
     await viewer.preview(url);
 
-    expect(parseMock).toHaveBeenCalledWith(url, undefined, 'Quarterly Report.pages', undefined);
+    expect(parseMock).toHaveBeenCalledWith(url, undefined, 'Quarterly Report.pages', undefined, false);
     expect(viewer.getState().fit).toBe('width');
     viewer.destroy();
   });

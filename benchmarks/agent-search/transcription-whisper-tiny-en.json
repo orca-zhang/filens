@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-30",
+  "platform": "darwin-arm64",
+  "cpu": "Apple M4 Pro",
+  "model": {
+    "id": "openai/whisper-tiny.en",
+    "version": "87c7102498dcde7456f24cfd30239ca606ed9063"
+  },
+  "weightBytes": 151060136,
+  "weightsSha256": "db59695928ded6043adaef491a53ef4e12da9611184d77c53baa691a60b958ad",
+  "elapsedMs": 2270.609292,
+  "spoken": "The meeting starts at nine. Bring the blue notebook.",
+  "transcript": {
+    "model": {
+      "id": "openai/whisper-tiny.en",
+      "version": "87c7102498dcde7456f24cfd30239ca606ed9063"
+    },
+    "status": "complete",
+    "segments": [
+      {
+        "startMs": 0,
+        "endMs": 2760.0000000000005,
+        "text": "The meeting starts at 9, bring the Blue Notebook"
+      }
+    ],
+    "language": "en",
+    "sourcePath": "spoken.wav",
+    "audioStartMs": 0,
+    "audioEndMs": 2821.6875,
+    "audioTruncated": false
+  },
+  "citation": {
+    "boundsScope": "source-block",
+    "endByte": 48,
+    "endMs": 2760.0000000000005,
+    "language": "en",
+    "source": "transcript",
+    "startByte": 0,
+    "startMs": 0
+  },
+  "silence": {
+    "sourcePath": "silent.wav",
+    "audioStartMs": 0,
+    "audioEndMs": 1000,
+    "audioTruncated": false,
+    "status": "complete",
+    "speech": "silence",
+    "segments": []
+  },
+  "limits": [
+    "macOS Samantha synthesized English speech and digital silence. Local CPU Whisper runtime.",
+    "WAVE input with no external service. This check does not measure music, lyrics, diarization, or cross-language accuracy."
+  ]
+}

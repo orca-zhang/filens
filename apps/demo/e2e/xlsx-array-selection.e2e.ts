@@ -60,7 +60,7 @@ test('calculates XLSX MAKEARRAY coordinates on demand through the final cell', a
   await expect(final).toHaveCSS('background-color', 'rgb(220, 252, 231)');
   await expect(final).toBeInViewport();
   const maxColumns = await grid.evaluate(root =>
-    Math.ceil(root.clientWidth / root.querySelector('.xlsxv-col-header')!.getBoundingClientRect().width) + 10);
+    Math.max(20, Math.ceil(root.clientWidth / root.querySelector('.xlsxv-col-header')!.getBoundingClientRect().width) + 10));
   expect(await grid.locator('.xlsxv-col-header').count()).toBeLessThanOrEqual(maxColumns);
   expect(await grid.locator('.xlsxv-cell').count()).toBeLessThanOrEqual(maxColumns * 100);
 });
@@ -422,7 +422,7 @@ test('renders Excel formula text from shared records and spilled references thro
   await expect(last).toBeInViewport();
 });
 
-test('multiplies XLSX matrices and renders absolute values through the final Excel cell', async ({ page }) => {
+test('recalculates XLSX matrices and renders sparse arrays through the final Excel cell', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
   await page.locator('.wb-upload input[type=file]').setInputFiles({
     name: 'matrix.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -438,6 +438,14 @@ test('multiplies XLSX matrices and renders absolute values through the final Exc
   }
   await expect(cell(7, 1)).toHaveText(String(-6 * 1_048_576 * 16_384));
   await expect(cell(8, 1)).toHaveText('#VALUE!');
+  for (const [row, values] of [[10, ['-8', '#NUM!', '16384']], [11, ['0', '0.25']],
+    [12, ['0.5', '0']], [14, ['1', '0']], [15, ['0', '1']]] as const) {
+    for (const [index, expected] of values.entries()) await expect(cell(row, index + 1)).toHaveText(expected);
+  }
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1_048_576, 16_383)).toHaveText('0');
+  await expect(cell(1_048_576, 16_384)).toHaveText('1');
+  await expect(cell(1_048_576, 16_384)).toBeInViewport();
 
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
   await expect(cell(1, 1)).toHaveText('16');

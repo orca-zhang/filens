@@ -28,6 +28,12 @@ describe('regional XLSX date and time text', () => {
     expect(parseFormulaDateText('01/02/2024', false, () => 2024, false, locale)?.day).toBe(expected);
   });
 
+  it.each([['en-GB', '29/02/1900 12:00'], ['en-US', 'February 29, 1900 12:00'], ['en-US', '1900-02-29 12:00']])(
+    'recognizes the Excel 1900 leap day in %s from %s', (locale, value) => {
+      expect(parseFormulaDateText(value, false, () => 2024, false, locale)).toEqual({ day: 60, time: 0.5 });
+      expect(parseFormulaDateText(value, true, () => 2024, false, locale)).toBeUndefined();
+    });
+
   it.each([
     ['es-ES', '29 de febrero de 2024 4:30 p. m.'],
     ['ja-JP', '2024年2月29日午後4:30'],

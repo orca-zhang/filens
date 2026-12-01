@@ -18,6 +18,10 @@ const observe = (pending: Promise<unknown>) => {
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 const encode = (value: string) => new TextEncoder().encode(value);
 const context = (source: PreviewSource = new Uint8Array([1]), name = 'current.zip', signal?: AbortSignal): PreviewLoadContext => ({ descriptor: { source, name, extension: 'zip' }, signal });
+function protectedSource(source: PreviewSource, name: string, signal?: AbortSignal): PreviewLoadContext {
+  const load = context(source, name, signal);
+  return { ...load, descriptor: { ...load.descriptor, sensitive: true } };
+}
 function archive(files: Record<string, string | Uint8Array | ReturnType<typeof vi.fn>> = { 'current.txt': 'current' }) {
   return new Map(Object.entries(files).map(([name, value]) => [name, { name, directory: name.endsWith('/'), size: typeof value === 'string' ? encode(value).length : 3, modified: 1700000000000,
     bytes: typeof value === 'function' ? value : vi.fn(async () => typeof value === 'string' ? encode(value) : value) }]));
@@ -51,6 +55,19 @@ beforeEach(() => {
 afterEach(() => { sessions.splice(0).forEach(session => session.destroy()); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
 
 describe('archive source lifetime', () => {
+  it('clears its protected archive input copy without mutating the caller buffer', async () => {
+    const { session } = setup();
+    const supplied = encode('Source archive');
+    const input = context(supplied);
+    await session.load(supplied, { ...input, descriptor: { ...input.descriptor, sensitive: true } });
+    const indexed = mocks.open.mock.calls[0][0] as Uint8Array;
+    expect([...indexed]).toEqual([...supplied]);
+    expect(indexed.buffer).not.toBe(supplied.buffer);
+    session.destroy();
+    expect(indexed.every(byte => byte === 0)).toBe(true);
+    expect(supplied).toEqual(encode('Source archive'));
+  });
+
   it.each(['replace', 'destroy', 'abort'] as const)('cancels a held companion volume on %s and ignores its late bytes', async action => {
     const { session, errors } = setup(), held = deferred<ArrayBuffer>(), controller = new AbortController();
     const companion = new Blob(), read = vi.fn(() => held.promise);
@@ -79,7 +96,7 @@ describe('archive source lifetime', () => {
       if (source instanceof Blob) Object.defineProperty(source, 'arrayBuffer', { value: read });
       if (stage === 'index') mocks.open.mockReturnValueOnce(held.promise);
       const fetch = vi.fn(() => stage === 'fetch' ? held.promise : Promise.resolve(response)); vi.stubGlobal('fetch', fetch);
-      const result = observe(session.load(source, context(source, 'old.zip', controller.signal)));
+      const result = observe(session.load(source, protectedSource(source, 'old.zip', controller.signal)));
       if (stage === 'body') await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
       if (stage === 'index') await vi.waitFor(() => expect(mocks.open).toHaveBeenCalledOnce());
       try {
@@ -101,7 +118,7 @@ describe('archive source lifetime', () => {
       if (source instanceof Blob) Object.defineProperty(source, 'arrayBuffer', { value: read });
       if (stage === 'index') mocks.open.mockReturnValueOnce(held.promise);
       vi.stubGlobal('fetch', vi.fn(() => stage === 'fetch' ? held.promise : Promise.resolve({ ok: true, arrayBuffer: read, body: { cancel: async () => {} } })));
-      const result = observe(session.load(source, context(source, 'old.zip')));
+      const result = observe(session.load(source, protectedSource(source, 'old.zip')));
       if (stage === 'body' || stage === 'index') await vi.waitFor(() => expect(stage === 'body' ? read : mocks.open).toHaveBeenCalledOnce());
       try { await load(session); await vi.waitFor(() => expect(result.done).toBe(true), { timeout: 500, interval: 5 }); }
       finally { held.reject(new Error('obsolete failure')); await flush(); }
@@ -112,7 +129,7 @@ describe('archive source lifetime', () => {
   it.each(['http', 'body'] as const)('releases a failed %s response and keeps the original error', async kind => {
     const { session } = setup(), cancel = vi.fn(async () => { throw new Error('cancel failed'); });
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: kind !== 'http', status: 404, statusText: 'Not Found', arrayBuffer: async () => { throw new Error('body failed'); }, body: { cancel } })));
-    await expect(session.load('/missing.zip', context('/missing.zip'))).rejects.toThrow(kind === 'http' ? '404 Not Found' : 'body failed');
+    await expect(session.load('/missing.zip', protectedSource('/missing.zip', 'missing.zip'))).rejects.toThrow(kind === 'http' ? '404 Not Found' : 'body failed');
     expect(cancel).toHaveBeenCalledOnce(); expect(session.getState().loading).toBe(false);
   });
 
@@ -147,6 +164,78 @@ describe('archive navigation and embedded previews', () => {
     await raw.openEntryPreview('inside.txt');
     expect(child.children[2].preview.mock.calls[0][1]).toMatchObject({ sensitive: true, name: 'inside.txt' });
     expect(child.children[2].preview.mock.calls[0][1]).not.toHaveProperty('password');
+  });
+
+  it('clears decrypted entry and asset bytes after the child closes and leaves ordinary reads intact', async () => {
+    const child = childFactory();
+    const { session, raw } = setup({ previewerFactory: child.factory });
+    const primary = encode('Protected payload'), asset = encode('Protected asset'), ordinary = encode('Ordinary payload');
+    const entries = archive({ 'locked.gltf': primary, 'asset.bin': asset, 'ordinary.txt': ordinary });
+    for (const name of ['locked.gltf', 'asset.bin']) Object.assign(entries.get(name)!, { encrypted: true });
+    mocks.open.mockResolvedValueOnce(entries);
+    await load(session);
+    await raw.openEntryPreview('locked.gltf');
+    expect((await child.options[0].resourceResolver!({ source: 'asset.bin' }))?.source).toBe(asset);
+    child.children[0].destroy.mockImplementation(() => {
+      expect(primary[0]).not.toBe(0);
+      expect(asset[0]).not.toBe(0);
+    });
+    await raw.openEntryPreview('ordinary.txt');
+    expect(primary.every(byte => byte === 0)).toBe(true);
+    expect(asset.every(byte => byte === 0)).toBe(true);
+    raw.closeEntryPreview();
+    expect(ordinary).toEqual(encode('Ordinary payload'));
+  });
+
+  it('clears a cancelled encrypted read that finishes after the table is restored', async () => {
+    const held = deferred<Uint8Array>(), value = encode('Late plaintext');
+    const read = vi.fn(() => held.promise), entries = archive({ 'locked.txt': read });
+    Object.assign(entries.get('locked.txt')!, { encrypted: true });
+    const { session, raw } = setup();
+    mocks.open.mockResolvedValueOnce(entries);
+    await load(session);
+    const pending = raw.openEntryPreview('locked.txt');
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+    raw.closeEntryPreview();
+    await pending;
+    held.resolve(value);
+    await flush();
+    expect(value.every(byte => byte === 0)).toBe(true);
+  });
+
+  it('clears a protected nested archive on return while keeping its parent usable', async () => {
+    const { session, raw } = setup();
+    const read = vi.fn(async () => encode('Nested archive bytes'));
+    const outer = archive({ 'inner.zip': read, 'parent.txt': 'Parent remains' });
+    Object.assign(outer.get('inner.zip')!, { encrypted: true });
+    mocks.open.mockResolvedValueOnce(outer).mockResolvedValue(archive({ 'inside.txt': 'Nested payload' }));
+    await load(session);
+    await raw.openNestedArchive('inner.zip');
+    const nested = await read.mock.results[0].value;
+    expect(nested).toEqual(encode('Nested archive bytes'));
+    raw.popArchive();
+    expect(nested.every(byte => byte === 0)).toBe(true);
+    expect(session.getState().entries.map(entry => entry.name)).toContain('parent.txt');
+    await raw.openNestedArchive('inner.zip');
+    expect(await read.mock.results[1].value).toEqual(encode('Nested archive bytes'));
+  });
+
+  it('clears available and late protected volumes when leaving a pending nested archive', async () => {
+    const primary = encode('First volume'), remainder = encode('Second volume'), held = deferred<Uint8Array>();
+    const read = vi.fn(() => held.promise);
+    const { session, raw } = setup();
+    const outer = archive({ 'split.7z.001': primary, 'split.7z.002': read });
+    for (const entry of outer.values()) Object.assign(entry, { encrypted: true });
+    mocks.open.mockResolvedValueOnce(outer);
+    await load(session);
+    const pending = raw.openNestedArchive('split.7z.001');
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+    raw.closeEntryPreview();
+    await pending;
+    expect(primary.every(byte => byte === 0)).toBe(true);
+    held.resolve(remainder);
+    await flush();
+    expect(remainder.every(byte => byte === 0)).toBe(true);
   });
 
   it('aborts a password request when leaving an entry and ignores a late answer', async () => {

@@ -45,6 +45,7 @@
 }
 
 .xlsxv-table {
+  --xlsxv-grid-color: #d8dee8;
   --xlsxv-row-padding-height: 8px;
   --xlsxv-row-border-height: 1px;
   width: 100%;
@@ -60,7 +61,7 @@
 .xlsxv-cell {
   box-sizing: border-box;
   height: 26px;
-  border: 1px solid #d8dee8;
+  border: 1px solid var(--xlsxv-grid-color);
   padding: 4px 8px;
   font-size: 12px;
   line-height: 1.3;
@@ -181,6 +182,9 @@
   vertical-align: top;
 }
 
+.xlsxv-no-gridlines .xlsxv-cell,
+.xlsxv-fill-gridlines .xlsxv-cell { border-color: transparent; }
+
 .xlsxv-cell[dir='rtl'] {
   text-align: left;
 }
@@ -282,11 +286,8 @@
   border-right-color: transparent;
 }
 
-.xlsxv-custom-borders:not([dir='rtl']) .xlsxv-overflow-edge {
+.xlsxv-overflow-edge {
   --xlsxv-grid-right: transparent;
-}
-
-.xlsxv-custom-borders[dir='rtl'] .xlsxv-overflow-edge {
   --xlsxv-grid-left: transparent;
 }
 
@@ -585,12 +586,18 @@
 
 .xlsxv-custom-borders .xlsxv-cell {
   border-width: 0;
-  box-shadow: inset -1px 0 var(--xlsxv-grid-right, #d8dee8), inset 0 -1px var(--xlsxv-grid-bottom, #d8dee8);
 }
 
-.xlsxv-custom-borders[dir='rtl'] .xlsxv-cell {
-  box-shadow: inset 1px 0 var(--xlsxv-grid-left, #d8dee8), inset 0 -1px var(--xlsxv-grid-bottom, #d8dee8);
+:is(.xlsxv-custom-borders, .xlsxv-fill-gridlines) .xlsxv-cell {
+  box-shadow: inset -1px 0 var(--xlsxv-grid-right, var(--xlsxv-grid-color)), inset 0 -1px var(--xlsxv-grid-bottom, var(--xlsxv-grid-color));
 }
+
+.xlsxv-table[dir='rtl'] .xlsxv-fill-gridlines .xlsxv-cell,
+.xlsxv-custom-borders[dir='rtl'] .xlsxv-cell {
+  box-shadow: inset 1px 0 var(--xlsxv-grid-left, var(--xlsxv-grid-color)), inset 0 -1px var(--xlsxv-grid-bottom, var(--xlsxv-grid-color));
+}
+
+.xlsxv-no-gridlines.xlsxv-custom-borders .xlsxv-cell { box-shadow: none; }
 
 .xlsxv-has-panes {
   border-collapse: separate;

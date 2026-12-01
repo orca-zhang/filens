@@ -1,0 +1,207 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "renderer": "jsdom"
+  },
+  "method": "Four fresh Node processes per build and workbook, alternating build order. Load time covers ZIP reads, worksheet parsing and mounting the first viewport through XlsxPreviewSession with a file-backed Blob. Peak RSS includes process startup and loading. Retained V8 heap measures bytes above startup after two explicit collections with the preview still mounted. After memory sampling, compare hashes of the first viewport HTML and all data-sheet cell addresses, saved values, types, formulas and styles. Force the last cell and the cross-sheet SUM to recalculate and compare with the saved results.",
+  "baseline": "Current workspace build with compact preview formula cells, before reusing formula text within each worksheet column.",
+  "buildSha256": {
+    "baseline": {
+      "entry": "40878a6e63cb5b1bb57b196c5289be69aef71c514ff7fb08dac1e04531858069",
+      "table": "f93b9e6fdf32698d85101c50ee023b4fa3c25338d26368d7c14521527d96ef90"
+    },
+    "current": {
+      "entry": "8d828d2597cda4772ce6777d2b569c67e791f0fb7dc40f559ee5ebeb59f6a0fd",
+      "table": "099cdc082859f39fbc3b66d990e7fdb06bed0762aa024689db71b751f72f1500"
+    }
+  },
+  "workbooks": {
+    "repeated": {
+      "source": "XlsxWriter constant-memory workbook with 125,000 rows by 8 columns. Column c repeats =ROW()*c with a saved integer. Summary!A1 holds =SUM(Data!A:A).",
+      "bytes": 6092975,
+      "sha256": "049eaa78c65bf670d90064ac17e7f1b4f38bd4c5817193085881cfa321e95f7d",
+      "model": {
+        "rows": 125000,
+        "cells": 1000000,
+        "formulas": 1000000,
+        "lastRef": "H125000",
+        "lastResult": "1000000",
+        "modelHash": "01e919777d07eed96e540a5f2f945c03e6d7bd4cd8f567f999b4901dfe04dd7d",
+        "markupHash": "90d71a98c9caaa5e047b398231fb700dd6d37429e3c1ce7e93b287cfab4df15f",
+        "crossSheetResult": "7812562500"
+      },
+      "samples": {
+        "baseline": [
+          {
+            "loadMs": 1512.381375,
+            "peakProcessRssKiB": 350160,
+            "retainedHeapBytes": 128627632
+          },
+          {
+            "loadMs": 1546.105458,
+            "peakProcessRssKiB": 398288,
+            "retainedHeapBytes": 128603560
+          },
+          {
+            "loadMs": 1575.318,
+            "peakProcessRssKiB": 365584,
+            "retainedHeapBytes": 128636608
+          },
+          {
+            "loadMs": 1549.162417,
+            "peakProcessRssKiB": 385456,
+            "retainedHeapBytes": 128727872
+          }
+        ],
+        "current": [
+          {
+            "loadMs": 1466.723959,
+            "peakProcessRssKiB": 341744,
+            "retainedHeapBytes": 104731120
+          },
+          {
+            "loadMs": 1497.919166,
+            "peakProcessRssKiB": 347408,
+            "retainedHeapBytes": 104865968
+          },
+          {
+            "loadMs": 1599.5443329999998,
+            "peakProcessRssKiB": 348032,
+            "retainedHeapBytes": 104694864
+          },
+          {
+            "loadMs": 1521.054375,
+            "peakProcessRssKiB": 350672,
+            "retainedHeapBytes": 104693304
+          }
+        ]
+      }
+    },
+    "mixed": {
+      "source": "XlsxWriter workbook with 125,000 rows by 8 columns of numeric cells, plain inline text and a cached =Ar*2 formula for each row r in column H. Summary!A1 holds =SUM(Data!A:A).",
+      "bytes": 4614851,
+      "sha256": "35409a346aeed9d6b1062bd0b25e5efbca0057b10a88d1983ccf94e4a13e426a",
+      "model": {
+        "rows": 125000,
+        "cells": 1000000,
+        "formulas": 125000,
+        "lastRef": "H125000",
+        "lastResult": "250000",
+        "modelHash": "4d66dcf5852fbe933a533197ea320ccd4044c038c665444e9eec8e0210818c36",
+        "markupHash": "763babd18253e8c6e5a4e1223bdb8a1b65d36c7a1f1cc0408e08de77ac22d279",
+        "crossSheetResult": "7812562500"
+      },
+      "samples": {
+        "baseline": [
+          {
+            "loadMs": 1434.088,
+            "peakProcessRssKiB": 356144,
+            "retainedHeapBytes": 114809344
+          },
+          {
+            "loadMs": 1495.5614580000001,
+            "peakProcessRssKiB": 369616,
+            "retainedHeapBytes": 114889848
+          },
+          {
+            "loadMs": 1442.520792,
+            "peakProcessRssKiB": 367696,
+            "retainedHeapBytes": 114889496
+          },
+          {
+            "loadMs": 1444.1505,
+            "peakProcessRssKiB": 361744,
+            "retainedHeapBytes": 114878832
+          }
+        ],
+        "current": [
+          {
+            "loadMs": 1433.527083,
+            "peakProcessRssKiB": 365424,
+            "retainedHeapBytes": 114834344
+          },
+          {
+            "loadMs": 1455.383292,
+            "peakProcessRssKiB": 363792,
+            "retainedHeapBytes": 114858024
+          },
+          {
+            "loadMs": 1468.055375,
+            "peakProcessRssKiB": 366144,
+            "retainedHeapBytes": 114687248
+          },
+          {
+            "loadMs": 1438.350708,
+            "peakProcessRssKiB": 367856,
+            "retainedHeapBytes": 114758856
+          }
+        ]
+      }
+    },
+    "distinct": {
+      "source": "XlsxWriter constant-memory workbook with 125,000 rows by 8 columns. Row r and column c use =ROW()*c+0*r with a saved integer. Summary!A1 holds =SUM(Data!A:A).",
+      "bytes": 8471636,
+      "sha256": "72233cbf03b6ce9a72f70f8cfb0166bc66d770fc1bac12f734a7048ffdb92650",
+      "model": {
+        "rows": 125000,
+        "cells": 1000000,
+        "formulas": 1000000,
+        "lastRef": "H125000",
+        "lastResult": "1000000",
+        "modelHash": "95b72fede65efc3ee659f9a6b6caac80600118294187ac0aaa31caf9bc0c03e1",
+        "markupHash": "90d71a98c9caaa5e047b398231fb700dd6d37429e3c1ce7e93b287cfab4df15f",
+        "crossSheetResult": "7812562500"
+      },
+      "samples": {
+        "baseline": [
+          {
+            "loadMs": 1742.430333,
+            "peakProcessRssKiB": 350720,
+            "retainedHeapBytes": 136643608
+          },
+          {
+            "loadMs": 1656.227292,
+            "peakProcessRssKiB": 348112,
+            "retainedHeapBytes": 136558728
+          },
+          {
+            "loadMs": 1754.5185000000001,
+            "peakProcessRssKiB": 366640,
+            "retainedHeapBytes": 136649432
+          },
+          {
+            "loadMs": 1770.881875,
+            "peakProcessRssKiB": 377360,
+            "retainedHeapBytes": 136645320
+          }
+        ],
+        "current": [
+          {
+            "loadMs": 1705.465625,
+            "peakProcessRssKiB": 368048,
+            "retainedHeapBytes": 136489056
+          },
+          {
+            "loadMs": 1707.509584,
+            "peakProcessRssKiB": 349104,
+            "retainedHeapBytes": 136646544
+          },
+          {
+            "loadMs": 1749.980916,
+            "peakProcessRssKiB": 351936,
+            "retainedHeapBytes": 136606160
+          },
+          {
+            "loadMs": 1726.443792,
+            "peakProcessRssKiB": 353024,
+            "retainedHeapBytes": 136649216
+          }
+        ]
+      }
+    }
+  }
+}

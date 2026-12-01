@@ -1,0 +1,249 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro"
+  },
+  "method": "Seven alternating decoder samples per browser. For each sample a new grouped reader restores static asset group 0 and then the combined conversion WASM group, reusing the compiled decoder module. Timings are the synchronous reader call elapsed time after transport. Memory values are WASM linear memory sizes immediately after instantiation and after the read.",
+  "packingInputSha256": "6a4bcd3be45ed278fcb3abf685e463a59cce41e8703b0d1ea3f5562eebf6d5e1",
+  "decodedAssets": {
+    "groups": 9,
+    "count": 162,
+    "bytes": 11676623,
+    "sha256": "3ca94813409a8dd9602e73cebbad1684cf6244f3f5fa5e0e57ca1b6b71c4660c"
+  },
+  "builds": {
+    "baseline": {
+      "moduleSha256": "f3fedddac2937ed5e91ae49cc63823e766bf83d70f5eca040803d61f35febe78",
+      "decoder": {
+        "bytes": 20283,
+        "sha256": "2c899b6e3e5dee43d7326348f5a411e2097ef900272132e28ec97df3de91c3f1"
+      },
+      "delivery": {
+        "gzip": {
+          "bytes": 3999970,
+          "sha256": "ae925c5a9c1bf2b66b538c0226535c0403603e82cc4cf253c26a9be6e483ce0a",
+          "encoder": "Zopfli 50 iterations, unrestricted block splitting"
+        },
+        "brotli": {
+          "bytes": 3831853,
+          "sha256": "3394f3476cf27b6727202ba17f44d00f86d5d061b4b25aa7be5ae1818930279d",
+          "encoder": "Brotli quality 11"
+        },
+        "limit": 4000000
+      }
+    },
+    "current": {
+      "moduleSha256": "1d7b519e749cfd3c3a1aa92c1dc542b98d0f47123864f296b3b078e3a9e18902",
+      "decoder": {
+        "bytes": 10201,
+        "sha256": "9b390f779bd6b15e0520ddcadb2bdadfaf8aa2a3b5f5d9f87de964e04c4a2076"
+      },
+      "delivery": {
+        "gzip": {
+          "bytes": 3994210,
+          "sha256": "4d6c299ccb55848bd759a6f623718febde99cfa1e35c8f96b3ba7fcd57c37e99",
+          "encoder": "Zopfli 50 iterations, unrestricted block splitting"
+        },
+        "brotli": {
+          "bytes": 3826820,
+          "sha256": "f8eb82c66196fb0f7386c61ab7ec15ee108b50d9342828791e185d89c917359b",
+          "encoder": "Brotli quality 11"
+        },
+        "limit": 4000000
+      }
+    }
+  },
+  "browsers": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "baseline": {
+        "linearMemoryBytes": {
+          "startupGroup": {
+            "initial": 1048576,
+            "final": 1048576
+          },
+          "conversionWasmGroup": {
+            "initial": 1048576,
+            "final": 7077888
+          }
+        },
+        "startupGroupMs": [
+          14.6,
+          4.3,
+          4.4,
+          4.2,
+          3.9,
+          8.3,
+          4.1
+        ],
+        "conversionWasmGroupMs": [
+          59.2,
+          57.3,
+          58,
+          57.6,
+          56.7,
+          57.7,
+          56.7
+        ]
+      },
+      "current": {
+        "linearMemoryBytes": {
+          "startupGroup": {
+            "initial": 65536,
+            "final": 589824
+          },
+          "conversionWasmGroup": {
+            "initial": 65536,
+            "final": 7012352
+          }
+        },
+        "startupGroupMs": [
+          7,
+          4,
+          3.9,
+          4,
+          4.2,
+          6.3,
+          4
+        ],
+        "conversionWasmGroupMs": [
+          58.4,
+          58.4,
+          57.8,
+          58.2,
+          61.6,
+          58.3,
+          57.7
+        ]
+      }
+    },
+    "firefox": {
+      "version": "159.0",
+      "baseline": {
+        "linearMemoryBytes": {
+          "startupGroup": {
+            "initial": 1048576,
+            "final": 1048576
+          },
+          "conversionWasmGroup": {
+            "initial": 1048576,
+            "final": 7077888
+          }
+        },
+        "startupGroupMs": [
+          10,
+          10,
+          8,
+          8,
+          10,
+          11,
+          9
+        ],
+        "conversionWasmGroupMs": [
+          57,
+          61,
+          56,
+          56,
+          56,
+          56,
+          56
+        ]
+      },
+      "current": {
+        "linearMemoryBytes": {
+          "startupGroup": {
+            "initial": 65536,
+            "final": 589824
+          },
+          "conversionWasmGroup": {
+            "initial": 65536,
+            "final": 7012352
+          }
+        },
+        "startupGroupMs": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          9,
+          8
+        ],
+        "conversionWasmGroupMs": [
+          59,
+          57,
+          59,
+          56,
+          56,
+          56,
+          57
+        ]
+      }
+    },
+    "webkit": {
+      "version": "27.2",
+      "baseline": {
+        "linearMemoryBytes": {
+          "startupGroup": {
+            "initial": 1048576,
+            "final": 1048576
+          },
+          "conversionWasmGroup": {
+            "initial": 1048576,
+            "final": 7077888
+          }
+        },
+        "startupGroupMs": [
+          19,
+          9,
+          7,
+          9,
+          6,
+          6,
+          5
+        ],
+        "conversionWasmGroupMs": [
+          62,
+          55,
+          55,
+          54,
+          54,
+          54,
+          53
+        ]
+      },
+      "current": {
+        "linearMemoryBytes": {
+          "startupGroup": {
+            "initial": 65536,
+            "final": 589824
+          },
+          "conversionWasmGroup": {
+            "initial": 65536,
+            "final": 7012352
+          }
+        },
+        "startupGroupMs": [
+          11,
+          9,
+          7,
+          6,
+          6,
+          6,
+          6
+        ],
+        "conversionWasmGroupMs": [
+          57,
+          56,
+          53,
+          53,
+          53,
+          53,
+          53
+        ]
+      }
+    }
+  }
+}

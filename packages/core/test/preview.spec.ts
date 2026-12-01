@@ -488,6 +488,7 @@ describe('preview format routing', () => {
       xlsx: 'workbook',
       jpg: 'image',
       png: 'image',
+      glb: 'model3d',
       dxf: 'cad',
       'cad-json': 'cad'
     } as const;
@@ -500,7 +501,9 @@ describe('preview format routing', () => {
         sourceFormat: pair.sourceFormat,
         targetFormat: pair.targetFormat,
         family: expectedFamilies[pair.targetFormat as keyof typeof expectedFamilies],
-        driverId: ['dxf', 'cad-json'].includes(pair.targetFormat) ? 'cad' : ['jpg', 'png'].includes(pair.targetFormat) ? 'image' : pair.targetFormat,
+        driverId: ['dxf', 'cad-json'].includes(pair.targetFormat) ? 'cad'
+          : ['jpg', 'png'].includes(pair.targetFormat) ? 'image'
+          : pair.targetFormat === 'glb' ? 'model3d' : pair.targetFormat,
         conversion: { required: true }
       });
     }

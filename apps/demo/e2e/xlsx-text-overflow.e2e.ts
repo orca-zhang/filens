@@ -39,6 +39,11 @@ test('paints XLSX text into blank columns and keeps its source position across w
   const rightAligned = await box(overflow(2));
   expect(Math.abs(rightAligned.x - leftLimit.x - leftLimit.width)).toBeLessThan(2);
   expect(Math.abs(rightAligned.x + rightAligned.width - rightAnchor.x - rightAnchor.width)).toBeLessThan(2);
+  const hiddenLeft = await box(cell(15, 1)), hiddenRight = await box(cell(15, 5));
+  const overHidden = await box(overflow(15));
+  expect(Math.abs(overHidden.x - hiddenLeft.x - hiddenLeft.width)).toBeLessThan(2);
+  expect(Math.abs(overHidden.x + overHidden.width - hiddenRight.x - hiddenRight.width)).toBeLessThan(2);
+  await expect(cell(15, 2)).toHaveCount(0);
   const center = await box(cell(3, 8)), centered = await box(overflow(3).locator('.xlsxv-overflow-value'));
   expect(Math.abs(centered.x + centered.width / 2 - center.x - center.width / 2)).toBeLessThan(2);
   await expect(overflow(4)).toHaveCount(0);

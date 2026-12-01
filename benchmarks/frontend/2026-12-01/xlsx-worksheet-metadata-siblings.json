@@ -1,0 +1,303 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Four fresh Node processes per build and source with a file-backed Blob and AbortSignal. Alternate build order per pair. Measure the XLSX preview parser through the complete workbook model. Sample process peak RSS before computing a model digest or rendering. Measure maximum event-loop delay using a 5 ms monitor bracketed by 10 ms settling intervals.",
+  "scope": "Known worksheet siblings within the initial decoded metadata buffer retain their XML scope. Eligible merge and conditional groups that follow use streaming parser batches. These results measure Node parser processes.",
+  "parserBundles": {
+    "before": "bb063b960be168b2cda68d48a6c70d1db72cda44c3a3b31aaba1df65044c6074",
+    "after": "ff3028c6355db8c8d63f88c0a498fb6dd24b72aa3580ce3b131c4e6bed81163a"
+  },
+  "workbooks": {
+    "protected-filtered.xlsx": {
+      "description": "XlsxWriter 3.2.9 workbook with 120,002 merges and 120,004 populated rows, native sheet protection, and an active AutoFilter before mergeCells.",
+      "archiveBytes": 1500878,
+      "sha256": "e1bd7267356812bdde7fe34f9f05fdc680f7ddc9887d7c021a7e8bf85d8b83d5",
+      "worksheetXmlBytes": 11445917,
+      "worksheetCompressedBytes": 1496080,
+      "matchingModel": {
+        "rows": 120004,
+        "merges": 120002,
+        "rules": 1,
+        "autoFilterRows": {
+          "first": 4,
+          "last": 120003
+        },
+        "lastRef": "C1048576",
+        "shown": "",
+        "warnings": [],
+        "digest": "8049b6dedae7e07cda8633634de67dcc525d907663b90d9ca7d70ef385c1c526"
+      },
+      "before": {
+        "medianElapsedMs": 303.2,
+        "medianPeakRssMiB": 169.3,
+        "medianMaxEventLoopDelayMs": 119.7,
+        "runs": [
+          {
+            "elapsedMs": 302.543,
+            "maxEventLoopDelayMs": 120.193,
+            "rssKiB": 174992
+          },
+          {
+            "elapsedMs": 300.226,
+            "maxEventLoopDelayMs": 119.472,
+            "rssKiB": 172176
+          },
+          {
+            "elapsedMs": 303.844,
+            "maxEventLoopDelayMs": 118.424,
+            "rssKiB": 173088
+          },
+          {
+            "elapsedMs": 305.051,
+            "maxEventLoopDelayMs": 119.996,
+            "rssKiB": 173664
+          }
+        ]
+      },
+      "after": {
+        "medianElapsedMs": 238.9,
+        "medianPeakRssMiB": 159.8,
+        "medianMaxEventLoopDelayMs": 25.0,
+        "runs": [
+          {
+            "elapsedMs": 234.541,
+            "maxEventLoopDelayMs": 24.986,
+            "rssKiB": 164512
+          },
+          {
+            "elapsedMs": 238.27,
+            "maxEventLoopDelayMs": 24.789,
+            "rssKiB": 172960
+          },
+          {
+            "elapsedMs": 240.892,
+            "maxEventLoopDelayMs": 25.035,
+            "rssKiB": 162144
+          },
+          {
+            "elapsedMs": 239.496,
+            "maxEventLoopDelayMs": 25.231,
+            "rssKiB": 162672
+          }
+        ]
+      }
+    },
+    "protected-filtered-sparse.xlsx": {
+      "description": "Existing XlsxWriter sparse test workbook with 500,002 merges and two populated rows. Copy the worksheet-level sheetProtection and active AutoFilter XML from the other XlsxWriter sample immediately before mergeCells.",
+      "archiveBytes": 2358173,
+      "sha256": "0156c495af99b4841368567943ffdc5d8d4f7c89332d6381548e822f791bf492",
+      "worksheetXmlBytes": 16778894,
+      "worksheetCompressedBytes": 2353493,
+      "matchingModel": {
+        "rows": 2,
+        "merges": 500002,
+        "rules": 1,
+        "autoFilterRows": {
+          "first": 4,
+          "last": 120003
+        },
+        "lastRef": "B1048575",
+        "shown": "120007",
+        "warnings": [],
+        "digest": "265c760c9bf9bf1f48b30ba7ce6a93d02a5b32b43ea457e62dc2a44db5b13213"
+      },
+      "before": {
+        "medianElapsedMs": 554.8,
+        "medianPeakRssMiB": 240.9,
+        "medianMaxEventLoopDelayMs": 309.1,
+        "runs": [
+          {
+            "elapsedMs": 558.279,
+            "maxEventLoopDelayMs": 317.456,
+            "rssKiB": 246416
+          },
+          {
+            "elapsedMs": 560.073,
+            "maxEventLoopDelayMs": 307.233,
+            "rssKiB": 241760
+          },
+          {
+            "elapsedMs": 551.327,
+            "maxEventLoopDelayMs": 310.378,
+            "rssKiB": 250592
+          },
+          {
+            "elapsedMs": 549.377,
+            "maxEventLoopDelayMs": 307.757,
+            "rssKiB": 246912
+          }
+        ]
+      },
+      "after": {
+        "medianElapsedMs": 314.4,
+        "medianPeakRssMiB": 164.5,
+        "medianMaxEventLoopDelayMs": 24.0,
+        "runs": [
+          {
+            "elapsedMs": 312.464,
+            "maxEventLoopDelayMs": 24.232,
+            "rssKiB": 167792
+          },
+          {
+            "elapsedMs": 321.557,
+            "maxEventLoopDelayMs": 24.461,
+            "rssKiB": 170464
+          },
+          {
+            "elapsedMs": 313.693,
+            "maxEventLoopDelayMs": 23.478,
+            "rssKiB": 167744
+          },
+          {
+            "elapsedMs": 315.099,
+            "maxEventLoopDelayMs": 23.773,
+            "rssKiB": 169136
+          }
+        ]
+      }
+    },
+    "phonetic-conditions.xlsx": {
+      "description": "Existing openpyxl sample with 64,001 ordinary conditional rules. Insert phoneticPr with fontId=0 between sheetData and the first conditionalFormatting group.",
+      "archiveBytes": 620893,
+      "sha256": "6d03303a8052439e51ccea7df7fe3b73b84ef5d41507ed287f2bd5398f38ca68",
+      "worksheetXmlBytes": 12380929,
+      "worksheetCompressedBytes": 616333,
+      "matchingModel": {
+        "rows": 16001,
+        "rules": 64001,
+        "lastRef": "XFD1048576",
+        "shown": "17",
+        "warnings": [],
+        "digest": "d9a1e2db56ce6e6f2be4b977d3b2cc50ab73197951ce63779fa8a30a1d4d8c52"
+      },
+      "before": {
+        "medianElapsedMs": 760.9,
+        "medianPeakRssMiB": 264.4,
+        "medianMaxEventLoopDelayMs": 230.5,
+        "runs": [
+          {
+            "elapsedMs": 751.231,
+            "maxEventLoopDelayMs": 244.187,
+            "rssKiB": 268512
+          },
+          {
+            "elapsedMs": 761.689,
+            "maxEventLoopDelayMs": 229.507,
+            "rssKiB": 273280
+          },
+          {
+            "elapsedMs": 761.751,
+            "maxEventLoopDelayMs": 231.473,
+            "rssKiB": 268672
+          },
+          {
+            "elapsedMs": 760.072,
+            "maxEventLoopDelayMs": 225.837,
+            "rssKiB": 272864
+          }
+        ]
+      },
+      "after": {
+        "medianElapsedMs": 738.4,
+        "medianPeakRssMiB": 235.0,
+        "medianMaxEventLoopDelayMs": 68.3,
+        "runs": [
+          {
+            "elapsedMs": 743.056,
+            "maxEventLoopDelayMs": 68.223,
+            "rssKiB": 238656
+          },
+          {
+            "elapsedMs": 717.546,
+            "maxEventLoopDelayMs": 68.289,
+            "rssKiB": 242576
+          },
+          {
+            "elapsedMs": 740.015,
+            "maxEventLoopDelayMs": 68.944,
+            "rssKiB": 243760
+          },
+          {
+            "elapsedMs": 736.762,
+            "maxEventLoopDelayMs": 68.157,
+            "rssKiB": 238000
+          }
+        ]
+      }
+    },
+    "validated-extensions.xlsx": {
+      "description": "Existing XlsxWriter workbook with 18,001 linked data bars. Insert a standard whole-number dataValidation before pageMargins, which precedes the Office 2010 conditional-format extension.",
+      "archiveBytes": 555010,
+      "sha256": "8533ed89254d5218abf1e6fd6c442647013d3fe69f404929150fcb60c6cdbbc5",
+      "worksheetXmlBytes": 18810658,
+      "worksheetCompressedBytes": 550310,
+      "matchingModel": {
+        "rows": 18002,
+        "rules": 18001,
+        "lastRef": "XFD1048576",
+        "shown": "9",
+        "warnings": [],
+        "digest": "c9ec01b32e3f21ab9afaeef16926a0153b377cf95eaf2e752702f2c05a3c3a79"
+      },
+      "before": {
+        "medianElapsedMs": 1155.9,
+        "medianPeakRssMiB": 239.0,
+        "medianMaxEventLoopDelayMs": 694.2,
+        "runs": [
+          {
+            "elapsedMs": 1158.886,
+            "maxEventLoopDelayMs": 697.303,
+            "rssKiB": 244720
+          },
+          {
+            "elapsedMs": 1147.013,
+            "maxEventLoopDelayMs": 685.244,
+            "rssKiB": 249760
+          },
+          {
+            "elapsedMs": 1157.831,
+            "maxEventLoopDelayMs": 697.303,
+            "rssKiB": 240464
+          },
+          {
+            "elapsedMs": 1153.899,
+            "maxEventLoopDelayMs": 691.012,
+            "rssKiB": 244832
+          }
+        ]
+      },
+      "after": {
+        "medianElapsedMs": 1025.1,
+        "medianPeakRssMiB": 208.7,
+        "medianMaxEventLoopDelayMs": 116.0,
+        "runs": [
+          {
+            "elapsedMs": 1013.783,
+            "maxEventLoopDelayMs": 116.064,
+            "rssKiB": 211952
+          },
+          {
+            "elapsedMs": 1020.771,
+            "maxEventLoopDelayMs": 115.278,
+            "rssKiB": 213648
+          },
+          {
+            "elapsedMs": 1029.522,
+            "maxEventLoopDelayMs": 115.999,
+            "rssKiB": 213856
+          },
+          {
+            "elapsedMs": 1034.857,
+            "maxEventLoopDelayMs": 121.176,
+            "rssKiB": 214016
+          }
+        ]
+      }
+    }
+  }
+}

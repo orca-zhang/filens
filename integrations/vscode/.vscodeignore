@@ -1,0 +1,8 @@
+**
+!package.json
+!package.nls*.json
+!README.md
+!LICENSE
+!extension.cjs
+!dist/runtime/**
+dist/*.vsix

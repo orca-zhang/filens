@@ -243,10 +243,10 @@ test('discards replaced, aborted and destroyed CSV/XLSX reads without stale even
     for (const format of ['csv', 'xlsx']) for (const action of ['replace', 'abort', 'destroy']) {
       const host = document.createElement('div'); document.body.replaceChildren(host);
       const session = createXlsxPreviewDriver().createSession(host);
-      let rendered = 0, reportedErrors = 0, finish!: (value: any) => void;
+      let rendered = 0, reportedErrors = 0, finish!: (value: ArrayBuffer) => void;
       session.on('rendered', () => rendered++); session.on('error', () => reportedErrors++);
       const source = new Blob([]);
-      Object.defineProperty(source, format === 'csv' ? 'text' : 'arrayBuffer', { value: () => new Promise(resolve => { finish = resolve; }) });
+      Object.defineProperty(source, 'arrayBuffer', { value: () => new Promise<ArrayBuffer>(resolve => { finish = resolve; }) });
       const controller = new AbortController();
       const pending = session.load(source, { descriptor: { source, extension: format }, signal: controller.signal })
         .then(() => 'settled', (error: Error) => error.name);
@@ -255,7 +255,7 @@ test('discards replaced, aborted and destroyed CSV/XLSX reads without stale even
         await session.load(current, { descriptor: { source: current, extension: 'csv', name: 'current.csv' } });
       } else if (action === 'abort') controller.abort();
       else session.destroy();
-      finish(format === 'csv' ? 'Stale,7' : new ArrayBuffer(0));
+      finish(format === 'csv' ? new TextEncoder().encode('Stale,7').buffer : new ArrayBuffer(0));
       const outcome = await pending;
       const correctContent = action === 'replace' ? host.querySelector('.xlsxv-table')?.textContent?.includes('Current') : !host.querySelector('.xlsxv-table');
       const state = session.getState(); session.destroy();
@@ -374,6 +374,67 @@ test('cancels a remote CSV body after the first rows render and the file is repl
     await expect.poll(server.cancelled).toBe(true);
     await expect(page.getByRole('alert')).toHaveCount(0);
   } finally { await server.close(); }
+});
+
+test('renders a CSV byte buffer in batches and can replace it during loading', async ({ page }) => {
+  await page.goto('./?view=preview&format=csv&lang=en');
+  await expect(page.locator('.xlsxv-grid .xlsxv-table')).toBeVisible();
+  const moduleUrl = new URL(`@fs${resolve('packages/xlsx/src/preview-driver.ts')}`, page.url()).href;
+  const state = await page.evaluate(async url => {
+    const { XlsxPreviewSession } = await import(/* @vite-ignore */ url);
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;top:0;left:0;width:480px;height:360px';
+    document.body.append(host);
+    const session = new XlsxPreviewSession(host);
+    const grid = host.querySelector<HTMLElement>('.xlsxv-grid')!;
+    const encode = (text: string) => new TextEncoder().encode(text);
+    const source = encode('First record,begin\r\n' + 'Record,value\r\n'.repeat(60_000) + 'Final record,EOF');
+    const descriptor = (name: string) => ({ descriptor: { name, extension: 'csv' } });
+    const rendered: string[] = [];
+    session.on('rendered', state => rendered.push(state.title ?? ''));
+    const open = () => {
+      let unsubscribe: () => void;
+      const first = new Promise<number>(resolve => {
+        unsubscribe = session.on('statechange', state => {
+          if (state.loading && grid.textContent?.includes('First record')) {
+            unsubscribe();
+            requestAnimationFrame(() => resolve(session.getState().loading
+              ? Number(grid.querySelector('table')?.getAttribute('aria-rowcount')) : 0));
+          }
+        });
+      });
+      const done = session.load(source, descriptor('large.csv'));
+      return { first: Promise.race([first, done.then(() => 0)]).finally(() => unsubscribe()), done };
+    };
+    try {
+      const load = open();
+      const firstCount = await load.first;
+      grid.scrollTop = 2400;
+      const position = grid.scrollTop;
+      await load.done;
+      const finalPosition = grid.scrollTop;
+      const finalCount = Number(grid.querySelector('table')?.getAttribute('aria-rowcount'));
+      grid.scrollTop = grid.scrollHeight;
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const tail = grid.querySelector('tr[aria-rowindex="60003"] td')?.textContent;
+      const rows = grid.querySelectorAll('tbody tr[aria-rowindex]').length;
+      const stale = open();
+      const staleCount = await stale.first;
+      await Promise.all([stale.done, session.load(encode('Current,42'), descriptor('replacement.csv'))]);
+      return { firstCount, finalCount, position, finalPosition, tail, rows, staleCount, rendered, current: grid.textContent };
+    } finally { session.destroy(); host.remove(); }
+  }, moduleUrl);
+  expect(state.firstCount).toBeGreaterThan(1);
+  expect(state.firstCount).toBeLessThan(state.finalCount);
+  expect(state.finalCount).toBe(60_003);
+  expect(state.position).toBeGreaterThan(0);
+  expect(state.finalPosition).toBe(state.position);
+  expect(state.tail).toBe('Final record');
+  expect(state.rows).toBe(100);
+  expect(state.staleCount).toBe(state.firstCount);
+  expect(state.rendered).toEqual(['large.csv', 'replacement.csv']);
+  expect(state.current).toContain('Current');
+  expect(state.current).not.toContain('First record');
 });
 
 test('preserves the logical CSV reading row when the growing grid exceeds the browser scroll limit', async ({ page }) => {

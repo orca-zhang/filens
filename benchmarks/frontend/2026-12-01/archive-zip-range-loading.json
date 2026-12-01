@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "synthetic": {
+    "fixture": "createArchiveRangeFixture in packages/archive/test/fixtures/lifecycle.mjs",
+    "zipBytes": 8520154,
+    "zipSha256": "15035aa29ec8875f25cc9f17a98a7f59a8346baa5f6da4a599533e9164d0a3a0",
+    "unusedPayloadOffset": 4194498,
+    "method": "Alternate the preceding and current split builds in three fresh Chromium contexts per build. Serve the same ZIP from a local HTTP server with range support. Count ZIP response body bytes through the visible root listing and again through opening notes.txt and reading its download bytes.",
+    "previous": {
+      "throughListingBytes": [8520154, 8520154, 8520154],
+      "throughFirstEntryBytes": [8520154, 8520154, 8520154],
+      "requestsCoveringUnusedPayload": [1, 1, 1]
+    },
+    "current": {
+      "throughListingBytes": [65578, 65578, 65578],
+      "throughFirstEntryBytes": [65641, 65641, 65641],
+      "requestsCoveringUnusedPayload": [0, 0, 0]
+    },
+    "matchingFirstEntrySha256": "b075ebd62b9e9aaea3c7e5c640a3d5ec5011444c8566252e7d1dc4aff1d7c3c2"
+  },
+  "publicReference": {
+    "source": "CPython v3.12.0 source archive",
+    "url": "https://codeload.github.com/python/cpython/zip/refs/tags/v3.12.0",
+    "zipBytes": 29577805,
+    "zipSha256": "98185fcaa7a89cc361157296460989cb529fcdd697258512f5e82dce324bc3c0",
+    "centralDirectoryEntries": 4927,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "method": "Serve the public archive from the same local range server. Compare the preceding split build with the current split and all-in-one builds in each browser. Count ZIP response bodies through the root listing and through opening README.rst and Lib/this.py. Match the ordered project directory names and the two download hashes.",
+    "previousSplit": { "throughListingBytes": 29577805, "throughBothEntriesBytes": 29577805 },
+    "currentSplitAndAllInOne": { "throughListingBytes": 554141, "throughBothEntriesBytes": 558377 },
+    "matchingSha256": {
+      "projectDirectoryNames": "cb4f96a1b39bc7f3c05f356febe57b87eb3cbce00fe9120dfacfbd33eeeae0b1",
+      "README.rst": "1fe5f8952eada8e38b1967615269caf289d0792d2fca488a36b550f9135044d2",
+      "Lib/this.py": "481d0cb3de511eae0b5713dad18542b07eafd9c013bb7690f7497bad49923a71"
+    }
+  },
+  "packagedSynthetic": {
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "httpBuilds": ["split", "all-in-one", "standalone archive"],
+    "httpBytesThroughFirstEntryAndCancelledThenRetriedEntry": 65744,
+    "httpCancelledPayloadBytes": 0,
+    "cliOfflineBlobSliceBytesThroughBothEntries": 65713,
+    "cliOfflineWholeFileReads": 0,
+    "requestsCoveringUnusedPayload": 0
+  },
+  "verification": {
+    "archiveUnitTestsPassed": 316,
+    "archiveBrowserCasesPassed": 93,
+    "compressedEntryLimitBytes": 4000000,
+    "allInOneGzipBytes": 3996048,
+    "allInOneBrotliBytes": 3825958,
+    "packedTransportPassed": true
+  }
+}

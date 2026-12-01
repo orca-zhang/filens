@@ -10,6 +10,9 @@ import officeWasm from '../../../wasm/converter-core/dist/converter-office.wasm?
 import postscriptWasm from '../../../wasm/converter-core/dist/converter-postscript.wasm?url';
 import graphicsWasm from '../../../wasm/converter-core/dist/converter-raster.wasm?url';
 import cadWasm from '../../../wasm/converter-core/dist/converter-cad.wasm?url';
+import dgnWasm from 'virtual:filens-dgn-wasm';
+import revitWasm from 'virtual:filens-revit-wasm';
+import motionPhoto from 'virtual:filens-motion-photo';
 export { isArchiveVolumeName, selectArchiveVolumes } from '@filens/core/archive-volumes';
 export { createFileSetResourceResolver } from '@filens/core';
 
@@ -37,7 +40,8 @@ export interface BrowserPreviewOptions extends PreviewOptions {
 export function createPreview(element: Element | string, options: BrowserPreviewOptions) {
   const props = shallowReactive({
     ...options,
-    converter: options.converter ?? createWasmConverterClient({ wasm: coreWasm, imageWasm, officeWasm, postscriptWasm, graphicsWasm, cadWasm }),
+    motionPhoto: options.motionPhoto ?? motionPhoto,
+    converter: options.converter ?? createWasmConverterClient({ wasm: coreWasm, imageWasm, officeWasm, postscriptWasm, graphicsWasm, cadWasm, dgnWasm, revitWasm }),
     panoramaProcessor: options.panoramaProcessor ?? createWasmPanoramaProcessor({ wasm: coreWasm, imageWasm })
   });
   const preview = shallowRef<InstanceType<typeof Preview>>();

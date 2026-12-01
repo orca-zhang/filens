@@ -21,6 +21,7 @@ import {
 } from '@filens/core';
 import type { CadModel, ModelEntity, ModelStyle, ModelGeometry, ModelHatchEdge, ModelPoint } from './cad-model';
 import { layoutShxText, MAX_SHX_BYTES, parseShxFont, type ShxFont, type ShxTextPath } from './shx-font';
+import { fabricationFiletype } from './routes';
 
 type PreviewListenerMap = {
   [K in PreviewEventName]: Set<(payload: PreviewEventMap[K]) => void>;
@@ -164,6 +165,7 @@ export interface CadPolylineEntity {
   closed: boolean;
   bulges?: number[];
   strokeWidth?: number;
+  fillColor?: string;
   layer?: string;
   colorIndex?: number;
   trueColor?: string;
@@ -511,44 +513,45 @@ export class CadPreviewSession implements PreviewSession<CadPreviewState> {
     try {
       if (context.signal?.aborted) controller.abort();
       checkCadAborted(signal);
-      const format = normalizeFormat(context.route?.sourceFormat ?? context.descriptor.extension);
-      if (format !== 'dxf' && format !== 'cad-json') {
-        throw new Error(`CAD preview supports DXF and native CAD drawing models, got ${format || 'unknown'}.`);
+      const format = normalizeFormat(context.route?.sourceFormat || context.descriptor.extension || context.route?.targetFormat);
+      const filetype = fabricationFiletype(format);
+      if (filetype) {
+        const { loadFabrication } = await import('./fabrication-client');
+        const owner = this.host.ownerDocument;
+        const drawing = await loadFabrication(source, filetype, owner, signal);
+        checkCadAborted(signal);
+        const svg = owner.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.classList.add('cadv-canvas', 'cadv-fabrication');
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', context.descriptor.name ?? format);
+        const [x, y] = 'origin' in drawing ? drawing.origin : [0, 0];
+        svg.setAttribute('viewBox', `${x} ${y} ${drawing.width} ${drawing.height}`);
+        svg.setAttribute('data-units', drawing.units);
+        const layers = 'layers' in drawing ? drawing.layers.map(({ svg, ...layer }) => layer) : [];
+        const activeLayerIds = layers.filter(layer => layer.visible).map(layer => layer.id);
+        this.knownLayers = new Set(layers.map(layer => layer.id));
+        for (const entry of 'layers' in drawing ? drawing.layers : [{ id: '', svg: drawing.svg }]) {
+          const url = URL.createObjectURL(new Blob([entry.svg], { type: 'image/svg+xml' }));
+          resourceUrls.add(url);
+          const image = owner.createElementNS('http://www.w3.org/2000/svg', 'image');
+          image.setAttribute('href', url);
+          image.setAttribute('width', String(drawing.width));
+          image.setAttribute('height', String(drawing.height));
+          if (entry.id) {
+            image.setAttribute('x', String(x));
+            image.setAttribute('y', String(y));
+            image.dataset.layer = entry.id;
+            this.layerElements.set(entry.id, [image]);
+          }
+          svg.append(image);
+        }
+        this.state = { ...this.state, loading: false, warnings: drawing.warnings,
+          layers, activeLayerIds, capabilities: { ...this.state.capabilities, layers: Boolean(layers.length) } };
+        this.mount(svg);
+        this.applyLayerVisibility(true);
+      } else {
+        await this.loadCadDrawing(source, format, resourceUrls, signal);
       }
-
-      const text = await sourceToText(source, format, signal);
-      checkCadAborted(signal);
-      const parsedDrawing = format === 'cad-json' ? loadCadDrawing(text) : loadDxfDrawing(text);
-      const resourceResolvedDrawing = await applyCadResourceResolver(
-        parsedDrawing,
-        this.options.resourceResolver,
-        format,
-        resourceUrls,
-        signal
-      );
-      checkCadAborted(signal);
-      const mappedDrawing = applyCadFontResolver(resourceResolvedDrawing, this.options.fontResolver, format);
-      const drawing: RenderedCadDrawing = this.options.resourceResolver
-        ? await applyCadShxResources(resourceResolvedDrawing, mappedDrawing, this.options.resourceResolver, format, signal)
-        : mappedDrawing;
-      checkCadAborted(signal);
-      this.fontReferences = collectCadFontReferences(resourceResolvedDrawing, drawing);
-      const fontAnalysis = analyzePreviewFonts(this.fontReferences, this.host.ownerDocument);
-      // Drawing warnings already identify unsupported SHX files, including Big Fonts.
-      const fontWarnings = getPreviewFontWarnings(fontAnalysis.fonts.filter((font) => font.status !== 'unsupported'));
-      const activeLayerIds = drawing.layerStyles.length
-        ? drawing.layerStyles.filter((layer) => layer.visible).map((layer) => layer.name)
-        : drawing.layers;
-      this.state = {
-        ...this.state,
-        loading: false,
-        error: null,
-        warnings: [...new Set([...drawing.warnings, ...fontWarnings])],
-        fonts: [...(drawing.shxFonts ?? []), ...fontAnalysis.fonts],
-        layers: drawingLayersToState(drawing),
-        activeLayerIds
-      };
-      this.render(drawing);
       bindPreviewTouchGestures(this.root, {
         getScale: () => this.state.scale,
         setScale: scale => this.setScale(scale),
@@ -573,6 +576,35 @@ export class CadPreviewSession implements PreviewSession<CadPreviewState> {
       this.emit('statechange', this.state);
       throw normalizedError;
     }
+  }
+
+  private async loadCadDrawing(source: PreviewSource, format: string, resourceUrls: Set<string>, signal: AbortSignal): Promise<void> {
+    if (format !== 'dxf' && format !== 'cad-json') {
+      throw new Error(`CAD preview supports DXF, native CAD models, Gerber, Excellon and KiCad PCB, got ${format || 'unknown'}.`);
+    }
+    const text = await sourceToText(source, format, signal);
+    checkCadAborted(signal);
+    const parsedDrawing = format === 'cad-json' ? loadCadDrawing(text) : loadDxfDrawing(text);
+    const resourceResolvedDrawing = await applyCadResourceResolver(
+      parsedDrawing, this.options.resourceResolver, format, resourceUrls, signal
+    );
+    checkCadAborted(signal);
+    const mappedDrawing = applyCadFontResolver(resourceResolvedDrawing, this.options.fontResolver, format);
+    const drawing: RenderedCadDrawing = this.options.resourceResolver
+      ? await applyCadShxResources(resourceResolvedDrawing, mappedDrawing, this.options.resourceResolver, format, signal)
+      : mappedDrawing;
+    checkCadAborted(signal);
+    this.fontReferences = collectCadFontReferences(resourceResolvedDrawing, drawing);
+    const fontAnalysis = analyzePreviewFonts(this.fontReferences, this.host.ownerDocument);
+    // Drawing warnings already identify unsupported SHX files, including Big Fonts.
+    const fontWarnings = getPreviewFontWarnings(fontAnalysis.fonts.filter(font => font.status !== 'unsupported'));
+    const activeLayerIds = drawing.layerStyles.length
+      ? drawing.layerStyles.filter(layer => layer.visible).map(layer => layer.name)
+      : drawing.layers;
+    this.state = { ...this.state, loading: false, error: null, capabilities: { ...this.state.capabilities, layers: true },
+      warnings: [...new Set([...drawing.warnings, ...fontWarnings])],
+      fonts: [...(drawing.shxFonts ?? []), ...fontAnalysis.fonts], layers: drawingLayersToState(drawing), activeLayerIds };
+    this.render(drawing);
   }
 
   destroy(): void {
@@ -702,21 +734,25 @@ export class CadPreviewSession implements PreviewSession<CadPreviewState> {
   private render(drawing: RenderedCadDrawing): void {
     this.drawing = drawing;
     this.knownLayers = new Set(drawing.layers);
-    const stage = document.createElement('div');
-    stage.className = 'cadv-stage';
     this.layerElements.clear();
     const svg = renderDrawingToSvg(drawing, this.layerElements);
-    this.canvas = svg;
     this.appliedLayers = new Set(this.state.activeLayerIds);
-    stage.appendChild(svg);
-    this.canvasResizeObserver?.disconnect();
-    this.root.replaceChildren(stage);
-    this.applyTransform();
+    this.mount(svg);
     this.updateDefaultStrokeWidth();
     if (typeof ResizeObserver !== 'undefined') {
       this.canvasResizeObserver ??= new ResizeObserver(() => this.updateDefaultStrokeWidth());
       this.canvasResizeObserver.observe(svg);
     }
+  }
+
+  private mount(svg: SVGSVGElement): void {
+    const stage = document.createElement('div');
+    stage.className = 'cadv-stage';
+    this.canvas = svg;
+    stage.appendChild(svg);
+    this.canvasResizeObserver?.disconnect();
+    this.root.replaceChildren(stage);
+    this.applyTransform();
   }
 
   private applyLayerVisibility(force = false): void {
@@ -767,15 +803,18 @@ export function createCadPreviewDriver(): PreviewDriver<CadPreviewState> {
   return {
     id: 'cad',
     family: 'cad',
-    supports: (format) => ['dxf', 'cad-json'].includes(normalizeFormat(format)),
+    supports: (format) => {
+      const extension = normalizeFormat(format);
+      return extension === 'dxf' || extension === 'cad-json' || Boolean(fabricationFiletype(extension));
+    },
     createSession: (host, options) => new CadPreviewSession(host, options)
   };
 }
 
-/** Load the native DWG drawing model emitted by the CAD WASM reader. */
+/** Load the native drawing model emitted by the DWG or DGN WASM reader. */
 export function loadCadDrawing(source: string): CadDrawing {
   const model = JSON.parse(source) as CadModel;
-  if (model.schema_version !== 1 || model.source?.format !== 'dwg'
+  if (model.schema_version !== 1 || !['dwg', 'dgn_v7', 'dgn_v8'].includes(model.source?.format)
     || !Array.isArray(model.models) || !Array.isArray(model.blocks) || !Array.isArray(model.layers)) {
     throw new Error('Invalid CAD drawing model.');
   }
@@ -802,7 +841,7 @@ export function loadCadDrawing(source: string): CadDrawing {
         const name = geometry.block!;
         const block = blocks.get(name);
         if (!block || stack.includes(name)) {
-          warnings.push(`DWG block "${name}" is missing or cyclic; skipped.`);
+          warnings.push(`${model.source.format === 'dwg' ? 'DWG' : 'DGN'} block "${name}" is missing or cyclic; skipped.`);
           if (stack.includes(name)) for (const ancestor of stack) cyclicBlocks.add(ancestor);
           if (geometry.type === 'dimension') {
             for (const child of modelGeometryEntities(entity, styles, warnings)) output.push({ ...style, ...child });
@@ -879,9 +918,11 @@ export function loadCadDrawing(source: string): CadDrawing {
 
 function modelEntityStyle(entity: ModelStyle): CadEntityMetadataSource {
   const color = entity.color;
+  const foreground = entity.props['dgn.color_index'] === 0 && color.type === 'rgb'
+    && color.r === 255 && color.g === 255 && color.b === 255;
   return { layer: entity.layer ?? undefined,
-    colorIndex: color.type === 'aci' ? color.index : color.type === 'by_block' ? 0 : undefined,
-    trueColor: color.type === 'rgb' ? parseTrueColor((color.r! << 16) | (color.g! << 8) | color.b!) : undefined,
+    colorIndex: foreground ? 7 : color.type === 'aci' ? color.index : color.type === 'by_block' ? 0 : undefined,
+    trueColor: color.type === 'rgb' && !foreground ? parseTrueColor((color.r! << 16) | (color.g! << 8) | color.b!) : undefined,
     entityVisible: entity.visible, lineType: normalizeLineType(entity.linetype ?? undefined),
     lineWeight: entity.lineweight.type === 'millimeters' ? normalizeLineWeight(entity.lineweight.value! * 100) : undefined,
     lineTypeScale: typeof entity.props['dwg.linetype_scale'] === 'number' ? entity.props['dwg.linetype_scale'] : undefined };
@@ -905,6 +946,11 @@ function modelText(geometry: Extract<ModelGeometry, { type: 'text' | 'm_text' }>
 
 function modelGeometryEntities(entity: ModelEntity, styles: Map<string, CadTextStyle>, warnings: string[]): CadEntity[] {
   const g = entity.kind;
+  const colorIndex = entity.props['dgn.color_index'];
+  if (entity.color.type === 'by_layer' && typeof colorIndex === 'number' && colorIndex >= 256 && colorIndex < 0xffff_fffe
+    && !warnings.includes('Some extended DGN colors use their layer colors.')) {
+    warnings.push('Some extended DGN colors use their layer colors.');
+  }
   switch (g.type) {
     case 'point': return [{ type: 'point', point: g.position }];
     case 'line': return [{ type: 'line', start: g.start, end: g.end }];
@@ -915,9 +961,18 @@ function modelGeometryEntities(entity: ModelEntity, styles: Map<string, CadTextS
     case 'ellipse': return [{ type: 'ellipse', center: g.center, majorAxis: g.major_axis, ratio: g.ratio,
       startParameter: g.normal.z < 0 ? -g.end_param : g.start_param,
       endParameter: g.normal.z < 0 ? -g.start_param : g.end_param }];
-    case 'polyline': return [{ type: 'polyline', points: g.vertices.map(vertex => vertex.position), closed: g.closed,
-      bulges: g.vertices.map(vertex => vertex.bulge * (g.normal.z < 0 ? -1 : 1)),
-      strokeWidth: resolvePolylineStrokeWidth(undefined, g.vertices.map(vertex => resolvePolylineVertexWidth(vertex.start_width, vertex.end_width))) }];
+    case 'polyline': {
+      const fill = entity.props['dgn.fill_color'];
+      const color = entity.color;
+      const fillColor = g.closed && typeof fill === 'number' && fill === entity.props['dgn.color_index'] && color.type === 'rgb'
+        ? parseTrueColor((color.r! << 16) | (color.g! << 8) | color.b!) : undefined;
+      if (typeof fill === 'number' && !fillColor && !warnings.includes('Some DGN fill colors are unavailable.')) {
+        warnings.push('Some DGN fill colors are unavailable.');
+      }
+      return [{ type: 'polyline', points: g.vertices.map(vertex => vertex.position), closed: g.closed, ...(fillColor ? { fillColor } : {}),
+        bulges: g.vertices.map(vertex => vertex.bulge * (g.normal.z < 0 ? -1 : 1)),
+        strokeWidth: resolvePolylineStrokeWidth(undefined, g.vertices.map(vertex => resolvePolylineVertexWidth(vertex.start_width, vertex.end_width))) }];
+    }
     case 'spline': return [{ type: 'spline', points: g.fit_points.length >= 2 ? g.fit_points : g.control_points, degree: g.degree, closed: g.closed }];
     case 'text': case 'm_text': return [modelText(g, styles)];
     case 'face': return [{ type: 'face', points: g.points }];
@@ -2349,7 +2404,7 @@ function renderDrawingToSvg(drawing: RenderedCadDrawing, layerElements: Map<stri
     empty.classList.add('cadv-empty');
     empty.setAttribute('x', '0');
     empty.setAttribute('y', '0');
-    empty.textContent = 'No supported DXF entities found.';
+    empty.textContent = 'No supported CAD entities found.';
     svg.appendChild(empty);
   }
 
@@ -2475,6 +2530,7 @@ function renderEntity(entity: CadEntity, bounds: CadDrawing['bounds'], layerElem
     case 'polyline': {
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('d', polylinePath(entity, bounds));
+      if (entity.fillColor) path.setAttribute('fill', entity.fillColor);
       if (entity.strokeWidth != null && entity.strokeWidth > 0) {
         path.setAttribute('stroke-width', String(entity.strokeWidth));
       }

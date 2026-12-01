@@ -15,6 +15,10 @@ export async function runWasiConverterBatch({ rootDir, baseDir, coreWasmPath, im
     readFile(imageManifestPath, 'utf8').then(JSON.parse)
   ]);
   const imagePairs = new Set(imageManifest.map(pair => `${pair.sourceFormat}>${pair.targetFormat}`));
+  const cadModules = new Map(await Promise.all([['dgn', 'dgn'], ['rvt', 'revit']]
+    .filter(([source]) => jobs.some(job => job.sourceFormat === source))
+    .map(async ([source, engine]) => [source,
+      await WebAssembly.compile(await readFile(path.join(path.dirname(coreWasmPath), `converter-${engine}.wasm`)))])));
   const results = [];
 
   for (const [index, job] of jobs.entries()) {
@@ -22,7 +26,8 @@ export async function runWasiConverterBatch({ rootDir, baseDir, coreWasmPath, im
     const outputPath = within(base, job.outputPath);
     const optionsPath = path.join(workDir, `${index}.options.json`);
     const resultPath = path.join(workDir, `${index}.result.json`);
-    const module = imagePairs.has(`${job.sourceFormat}>${job.targetFormat}`) ? imageModule : coreModule;
+    const module = cadModules.get(job.sourceFormat)
+      ?? (imagePairs.has(`${job.sourceFormat}>${job.targetFormat}`) ? imageModule : coreModule);
     await mkdir(path.dirname(outputPath), { recursive: true });
     await writeFile(optionsPath, JSON.stringify({ ...defaults, ...(job.options ?? {}) }));
     await rm(resultPath, { force: true });

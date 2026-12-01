@@ -2,6 +2,10 @@ import JSZip from 'jszip';
 import { describe, expect, it, vi } from 'vitest';
 import { appendSheetRows, createSheetTable, createXlsxPreviewDriver, createXlsxPreviewRoutes, loadCsvWorkbook, loadXlsxWorkbook, resolveCellValue, type ParsedSheet } from '../src';
 
+function csvBlob(bytes: Uint8Array<ArrayBuffer>, type: string): Blob {
+  return Object.assign(new Blob([bytes], { type }), { arrayBuffer: async () => bytes.slice().buffer });
+}
+
 describe('XLSX preview driver', () => {
   it('returns identical cells for the fast and general worksheet parsers', async () => {
     const zip = await JSZip.loadAsync(await createWorkbookFixture());
@@ -70,6 +74,54 @@ describe('XLSX preview driver', () => {
         sheets: [sheet], warnings: []
       });
     } finally { fetch.mockRestore(); }
+  });
+
+  it.each(['utf-16le', 'utf-16be'])('decodes %s CSV from buffers, Blobs, data URLs and split HTTP responses', async encoding => {
+    const text = '\uFEFF编号,"天空😀, ""蓝色""\r\n第二行"\r\n2,结束';
+    const bytes = Buffer.from(text, 'utf16le');
+    if (encoding === 'utf-16be') bytes.swap16();
+    const expected = [['编号', '天空😀, "蓝色"\r\n第二行'], ['2', '结束']];
+    const check = async (source: Parameters<typeof loadCsvWorkbook>[0]) => {
+      const { sheets: [sheet] } = await loadCsvWorkbook(source, {
+        descriptor: { source, contentType: 'text/csv;charset=windows-1252' }
+      });
+      expect(sheet.rows.map(row => row.cells.map(cell => cell.value))).toEqual(expected);
+    };
+    await check(bytes);
+    await check(new Uint8Array(bytes).buffer);
+    await check(csvBlob(new Uint8Array(bytes), 'text/csv'));
+    await check('data:text/csv;base64,' + bytes.toString('base64'));
+    await check('data:text/csv,' + Array.from(bytes, byte => '%' + byte.toString(16).padStart(2, '0')).join(''));
+    let offset = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (offset === bytes.length) controller.close();
+        else controller.enqueue(bytes.subarray(offset, ++offset));
+      }
+    });
+    const response = new Response(body);
+    const buffer = vi.spyOn(response, 'arrayBuffer');
+    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response);
+    try {
+      await check('https://files.example.test/utf16.csv');
+      expect(buffer).not.toHaveBeenCalled();
+      expect(body.locked).toBe(false);
+    } finally { request.mockRestore(); }
+  });
+
+  it('decodes a declared CSV charset from source metadata and HTTP headers', async () => {
+    const bytes = Uint8Array.of(0x43, 0x61, 0x66, 0xe9, 0x2c, 0x80);
+    const expected = ['Café', '€'];
+    const contentType = 'text/csv; charset="windows-1252"';
+    const data = 'data:' + contentType + ',Caf%E9,%80';
+    const header = await loadCsvWorkbook(csvBlob(bytes, contentType));
+    expect(header.sheets[0].rows[0].cells.map(cell => cell.value)).toEqual(expected);
+    expect((await loadCsvWorkbook(data)).sheets).toEqual(header.sheets);
+    const response = new Response(bytes, { headers: { 'Content-Type': contentType } });
+    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response);
+    try {
+      expect((await loadCsvWorkbook('https://files.example.test/legacy.csv')).sheets).toEqual(header.sheets);
+    } finally { request.mockRestore(); }
   });
 
   it('cancels a pending CSV body read and releases its reader', async () => {
@@ -339,9 +391,9 @@ describe('XLSX preview driver', () => {
       const session = createXlsxPreviewDriver().createSession(host);
       const rendered = vi.fn(), errors = vi.fn();
       session.on('rendered', rendered); session.on('error', errors);
-      let finish!: (value: any) => void;
+      let finish!: (value: ArrayBuffer) => void;
       const source = new Blob([]);
-      Object.defineProperty(source, format === 'csv' ? 'text' : 'arrayBuffer', {
+      Object.defineProperty(source, 'arrayBuffer', {
         value: () => new Promise(resolve => { finish = resolve; })
       });
       const controller = new AbortController();
@@ -353,7 +405,7 @@ describe('XLSX preview driver', () => {
         const replacement = new TextEncoder().encode('Current,42');
         await session.load(replacement, { descriptor: { source: replacement, name: 'current.csv', extension: 'csv' } });
       }
-      finish(format === 'csv' ? 'Stale,7' : bytes.buffer);
+      finish((format === 'csv' ? new TextEncoder().encode('Stale,7') : new Uint8Array(bytes)).buffer);
       const error = await pending;
       expect(error?.name).toBe(action === 'abort' ? 'AbortError' : undefined);
       expect(rendered).toHaveBeenCalledTimes(action === 'replace' ? 1 : 0);
@@ -375,7 +427,7 @@ describe('XLSX preview driver', () => {
     const errors = vi.fn(); session.on('error', errors);
     let fail!: (error: Error) => void;
     const source = new Blob([]);
-    source.text = () => new Promise((_, reject) => { fail = reject; });
+    source.arrayBuffer = () => new Promise((_, reject) => { fail = reject; });
     const pending = session.load(source, { descriptor: { source, extension: 'csv' } }).catch(error => error);
     const current = new TextEncoder().encode('Current,42');
     await session.load(current, { descriptor: { source: current, extension: 'csv' } });

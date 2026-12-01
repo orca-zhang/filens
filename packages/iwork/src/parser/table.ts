@@ -1,7 +1,7 @@
 import type { TableCell, TableItem, TextFrame } from '@filens/core';
 import type { IworkArchiveIndex, IworkTable, IworkTableCell } from '../types';
 import { createNumbersCustomFormatReader, type NumbersCustomFormat } from './custom-formats';
-import { createDecimalFormatter, type DecimalNumberFormat, type NumbersFormatting } from './decimal-format';
+import { createDecimalFormatter, type DecimalNumberFormat, type NumbersFormatting, type SavedDecimal } from './decimal-format';
 import { createDateSymbols } from './date-symbols';
 import { createDurationFormatter, type NumbersDurationFormat } from './duration';
 import { approximateFraction, formatBuiltInNumber, type BuiltInNumberFormat } from './number-formats';
@@ -37,6 +37,7 @@ interface TableCellInfo {
   contentKey: number;
   formatKey: number;
   numberValue: number;
+  savedDecimal?: SavedDecimal;
   hasNumber: boolean;
   usePreBnc: boolean;
   native?: boolean;
@@ -93,9 +94,10 @@ interface TableMergeMap {
   coveredAt(row: number): (column: number) => boolean;
 }
 
-interface TableHeaderStyles {
+interface TableTrackHeaders {
   cellStyles: Map<number, number>;
   textStyles: Map<number, number>;
+  hidden: Set<number>;
 }
 
 interface TableStyleDefaults {
@@ -140,19 +142,16 @@ export function buildTableItem(
     ? Math.min(headerRowCount, totalRows) : 0;
   const frozenColumns = archive.type === 'numbers' && readField<boolean>(tableModel, ['headerColumnsFrozen', 'header_columns_frozen']) === true
     ? Math.min(headerColumnCount, totalColumns) : 0;
-  const rowHeaderStyles = resolveHeaderStyles(
-    archive,
-    readField(baseDataStore, ['rowHeaders', 'row_headers']),
-    totalColumns
-  );
-  const columnHeaderStyles = resolveHeaderStyles(
-    archive,
-    readField(baseDataStore, ['columnHeaders', 'column_headers']),
-    totalRows
-  );
+  const fallbackWidth = positiveTableTrackSize(readField(tableModel, ['defaultColumnWidth', 'default_column_width']), 72);
+  const fallbackHeight = positiveTableTrackSize(readField(tableModel, ['defaultRowHeight', 'default_row_height']), 22);
+  const fittedRows = resolveFittedRowHeights(archive, tableDrawable, tableModel, totalRows);
+  const columnWidths = Array.from({ length: totalColumns }, () => fallbackWidth);
+  const rowHeights = fittedRows ?? Array.from({ length: totalRows }, () => fallbackHeight);
+  const rowHeaderStyles = applyTrackHeaders(archive, readField(baseDataStore, ['rowHeaders', 'row_headers']),
+    rowHeights, totalColumns, fittedRows ? 0 : fallbackHeight, fittedRows !== undefined);
+  const columnHeaderStyles = applyTrackHeaders(archive, readField(baseDataStore, ['columnHeaders', 'column_headers']),
+    columnWidths, totalRows, fallbackWidth);
   const styleDefaults = resolveTableStyleDefaults(archive, tableModel);
-  const columnWidths = resolveColumnWidths(archive, tableModel, baseDataStore);
-  const { heights: rowHeights, hasFittedRows } = resolveRowHeights(archive, tableDrawable, tableModel, baseDataStore);
   const regions = { rowCount: rowHeights.length, columnCount: columnWidths.length, headerRowCount, headerColumnCount, footerRowCount };
   const strokeEdges = archive.type === 'numbers' || archive.type === 'pages'
     ? readTableStrokeEdges(archive, readField(tableModel, ['strokeSidecar', 'stroke_sidecar']), regions.rowCount, regions.columnCount) : undefined;
@@ -170,22 +169,8 @@ export function buildTableItem(
     headerColumn: getRefId(readField(tableModel, ['headerColumnStyle', 'header_column_style']) ?? styleDefaults.headerColumnStyle),
     footerRow: getRefId(readField(tableModel, ['footerRowStyle', 'footer_row_style']) ?? styleDefaults.footerRowStyle)
   };
-  const hiddenColumns = mergeIndexes(
-    resolveHiddenHeaderIndexes(
-      archive,
-      readField(baseDataStore, ['columnHeaders', 'column_headers']),
-      totalRows
-    ),
-    resolveHiddenStateIndexes(archive, tableModel, 'column')
-  );
-  const hiddenRows = mergeIndexes(
-    resolveHiddenHeaderIndexes(
-      archive,
-      readField(baseDataStore, ['rowHeaders', 'row_headers']),
-      totalColumns
-    ),
-    resolveHiddenStateIndexes(archive, tableModel, 'row')
-  );
+  const hiddenColumns = mergeIndexes(columnHeaderStyles.hidden, resolveHiddenStateIndexes(archive, tableModel, 'column'));
+  const hiddenRows = mergeIndexes(rowHeaderStyles.hidden, resolveHiddenStateIndexes(archive, tableModel, 'row'));
   const mergeMap = resolveTableMergeMap(archive, tableModel, baseDataStore, rowHeights.length, columnWidths.length);
   const cells: IworkTableCell[] = [];
   const plainTextStyles = new Map<unknown, PlainTextTemplates>();
@@ -364,16 +349,16 @@ export function buildTableItem(
       const id = defaultCellStyles[region];
       if (id !== undefined) defaults[region] = getCellStyle(id).paint;
     }
-    const trackPaint = (headers: TableHeaderStyles, count: number) => {
+    const trackPaint = (headers: TableTrackHeaders) => {
       const paint: Record<number, SourceCellPaint> = {};
       for (const [index, id] of headers.cellStyles) {
-        if (Number.isInteger(index) && index >= 0 && index < count) paint[index] = getCellStyle(id).paint;
+        paint[index] = getCellStyle(id).paint;
       }
       return paint;
     };
     // Reuse the resolved paint per style. Empty coordinates are resolved by the mounted grid.
     blankCellStyles = { gridPaint: styleDefaults.paint, regions, defaults,
-      rows: trackPaint(rowHeaderStyles, rowHeights.length), columns: trackPaint(columnHeaderStyles, columnWidths.length) };
+      rows: trackPaint(rowHeaderStyles), columns: trackPaint(columnHeaderStyles) };
   }
 
   return {
@@ -389,7 +374,7 @@ export function buildTableItem(
     columns: columnWidths,
     rows: rowHeights,
     ...(frozenRows > 0 || frozenColumns > 0 ? { frozenPane: { rows: frozenRows, columns: frozenColumns } } : {}),
-    ...(archive.type === 'pages' && !hasFittedRows ? { autoFitRows: true as const } : {}),
+    ...(archive.type === 'pages' && !fittedRows ? { autoFitRows: true as const } : {}),
     hiddenColumns,
     hiddenRows,
     ...(blankCellStyles ? { blankCellStyles } : {}),
@@ -821,78 +806,23 @@ function resolveTableDataListEntries(archive: IworkArchiveIndex, ref: unknown): 
   return [...entries, ...segmentedEntries];
 }
 
-function resolveColumnWidths(
-  archive: IworkArchiveIndex,
-  tableModel: Record<string, unknown>,
-  baseDataStore: Record<string, unknown> | undefined
-): number[] {
-  const fallbackWidth = positiveTableTrackSize(readField<number>(tableModel, ['defaultColumnWidth', 'default_column_width']), 72);
-  const total = Number(readField<number>(tableModel, ['numberOfColumns', 'number_of_columns']) ?? 0);
-  const headers = resolveHeaderStorage(archive, readField(baseDataStore, ['columnHeaders', 'column_headers']));
-  if (!headers.length) {
-    return Array.from({ length: total }, () => fallbackWidth);
-  }
-
-  const widths = Array.from({ length: total }, () => fallbackWidth);
-  for (const header of headers) {
-    const index = Number(readField<number>(header, ['index']) ?? -1);
-    // In current iWork files numberOfCells is the perpendicular table size
-    // (rows for column headers), not a column span. Older archives used it as
-    // a span, so only treat it as one when it does not match that size.
-    const span = resolveHeaderCellSpan(
-      header,
-      Number(readField<number>(tableModel, ['numberOfRows', 'number_of_rows']) ?? 0)
-    );
-    if (index >= 0 && index < widths.length) {
-      const width = positiveTableTrackSize(readField<number>(header, ['size']), fallbackWidth);
-      for (let offset = 0; offset < span && index + offset < widths.length; offset += 1) {
-        widths[index + offset] = width;
-      }
-    }
-  }
-  return widths;
-}
-
-function resolveRowHeights(
+function resolveFittedRowHeights(
   archive: IworkArchiveIndex,
   tableDrawable: Record<string, unknown>,
   tableModel: Record<string, unknown>,
-  baseDataStore: Record<string, unknown> | undefined
-): { heights: number[]; hasFittedRows: boolean } {
-  const fallbackHeight = positiveTableTrackSize(readField<number>(tableModel, ['defaultRowHeight', 'default_row_height']), 22);
-  const total = Number(readField<number>(tableModel, ['numberOfRows', 'number_of_rows']) ?? 0);
-  let fittedRows: number[] | undefined;
-  if (archive.type === 'pages') {
-    const layoutEngine = asObject(readField(tableDrawable, ['layoutEngine', 'layout_engine']));
-    const widthHeightCache = asObject(readField(layoutEngine, ['widthHeightCache', 'width_height_cache']));
-    const rows = asArray<Record<string, unknown>>(readField(widthHeightCache, ['rowsFittingEntries', 'rows_fitting_entries']))
-      .map((entry) => positiveTableTrackSize(readField<number>(entry, ['fittingSize', 'fitting_size']), 0));
-    const fittedColumnCount = readField<number>(widthHeightCache, ['columnsCount', 'columns_count']);
-    const columnCount = readField<number>(tableModel, ['numberOfColumns', 'number_of_columns']);
-    if ((fittedColumnCount == null || fittedColumnCount === columnCount) && rows.length === total && rows.every(height => height > 0)) {
-      fittedRows = rows;
-    }
+  rowCount: number
+): number[] | undefined {
+  if (archive.type !== 'pages') return undefined;
+  const layoutEngine = asObject(readField(tableDrawable, ['layoutEngine', 'layout_engine']));
+  const widthHeightCache = asObject(readField(layoutEngine, ['widthHeightCache', 'width_height_cache']));
+  const rows = asArray<Record<string, unknown>>(readField(widthHeightCache, ['rowsFittingEntries', 'rows_fitting_entries']))
+    .map((entry) => positiveTableTrackSize(readField(entry, ['fittingSize', 'fitting_size']), 0));
+  const fittedColumnCount = readField<number>(widthHeightCache, ['columnsCount', 'columns_count']);
+  const columnCount = readField<number>(tableModel, ['numberOfColumns', 'number_of_columns']);
+  if ((fittedColumnCount == null || fittedColumnCount === columnCount) && rows.length === rowCount && rows.every(height => height > 0)) {
+    return rows;
   }
-  const rowHeadersRef = readField(baseDataStore, ['rowHeaders', 'row_headers']);
-  const rowHeaders = resolveHeaderStorage(archive, rowHeadersRef);
-
-  const heights = fittedRows ?? Array.from({ length: total }, () => fallbackHeight);
-  for (const header of rowHeaders) {
-    const index = Number(readField<number>(header, ['index']) ?? -1);
-    // See resolveColumnWidths: row headers normally report the column count.
-    const span = resolveHeaderCellSpan(
-      header,
-      Number(readField<number>(tableModel, ['numberOfColumns', 'number_of_columns']) ?? 0)
-    );
-    if (index >= 0 && index < heights.length) {
-      const height = positiveTableTrackSize(readField<number>(header, ['size']), fittedRows ? 0 : fallbackHeight);
-      for (let offset = 0; offset < span && index + offset < heights.length; offset += 1) {
-        const row = index + offset;
-        heights[row] = fittedRows ? Math.max(heights[row], height) : height;
-      }
-    }
-  }
-  return { heights, hasFittedRows: fittedRows !== undefined };
+  return undefined;
 }
 
 function positiveTableTrackSize(value: unknown, fallback: number): number {
@@ -900,89 +830,45 @@ function positiveTableTrackSize(value: unknown, fallback: number): number {
   return Number.isFinite(size) && size > 0 ? size : fallback;
 }
 
-function resolveHeaderStorage(archive: IworkArchiveIndex, headersRef: unknown): Array<Record<string, unknown>> {
-  const headerStorage = getRecordValue<Record<string, unknown>>(archive, headersRef) ?? asObject(headersRef);
-  if (!headerStorage) {
-    return [];
-  }
-  const directHeaders = asArray<Record<string, unknown>>(readField(headerStorage, ['headers']));
-  if (directHeaders.length) {
-    return directHeaders;
-  }
-  const buckets = asArray<Record<string, unknown>>(readField(headerStorage, ['buckets']));
-  return buckets.flatMap((bucketRef) => {
-    const bucket = getRecordValue<Record<string, unknown>>(archive, bucketRef);
-    return asArray<Record<string, unknown>>(readField(bucket, ['headers']));
-  });
-}
-
-function resolveHeaderStyles(
+function applyTrackHeaders(
   archive: IworkArchiveIndex,
-  headersRef: unknown,
-  expectedCellCount?: number
-): TableHeaderStyles {
+  ref: unknown,
+  sizes: number[],
+  perpendicularCount: number,
+  fallbackSize: number,
+  fitted = false
+): TableTrackHeaders {
+  const storage = getRecordValue<Record<string, unknown>>(archive, ref) ?? asObject(ref);
+  const buckets = asArray(readField(storage, ['headers'])).length ? [storage]
+    : asArray(readField(storage, ['buckets'])).map(bucket => getRecordValue<Record<string, unknown>>(archive, bucket));
+  const usesIndex = (record: Record<string, unknown> | undefined) => readField(record, ['bucketHashFunction', 'bucket_hash_function']) === 1;
+  const indexedStorage = archive.type === 'numbers' && usesIndex(storage);
   const cellStyles = new Map<number, number>();
   const textStyles = new Map<number, number>();
-  for (const header of resolveHeaderStorage(archive, headersRef)) {
-    const index = Number(readField<number>(header, ['index']) ?? -1);
-    if (index < 0) {
-      continue;
-    }
-    const span = resolveHeaderCellSpan(header, expectedCellCount);
-    const cellStyleRefId = getRefId(readField(header, ['cellStyle', 'cell_style']));
-    if (cellStyleRefId) {
-      for (let offset = 0; offset < span; offset += 1) {
-        cellStyles.set(index + offset, cellStyleRefId);
+  const hidden = new Set<number>();
+  for (const bucket of buckets) {
+    const indexed = indexedStorage || (archive.type === 'numbers' && usesIndex(bucket));
+    for (const header of asArray<Record<string, unknown>>(readField(bucket, ['headers']))) {
+      const index = Number(readField<number>(header, ['index']) ?? -1);
+      if (!Number.isInteger(index) || index < 0 || index >= sizes.length) continue;
+      // Indexed Numbers headers count cells across one track, including partially occupied tracks.
+      const cells = Number(readField(header, ['numberOfCells', 'number_of_cells']));
+      const span = !indexed && cells !== perpendicularCount && Number.isFinite(cells) && cells >= 1 ? Math.trunc(cells) : 1;
+      const end = Math.min(sizes.length, index + span);
+      const size = positiveTableTrackSize(readField(header, ['size']), fallbackSize);
+      const cellStyle = getRefId(readField(header, ['cellStyle', 'cell_style']));
+      const textStyle = getRefId(readField(header, ['textStyle', 'text_style']));
+      const hidingState = readField<number>(header, ['hidingState', 'hiding_state']);
+      const isHidden = typeof hidingState === 'number' && Number.isFinite(hidingState) && hidingState !== 0;
+      for (let track = index; track < end; track++) {
+        sizes[track] = fitted ? Math.max(sizes[track], size) : size;
+        if (cellStyle) cellStyles.set(track, cellStyle);
+        if (textStyle) textStyles.set(track, textStyle);
+        if (isHidden) hidden.add(track);
       }
     }
-    const textStyleRefId = getRefId(readField(header, ['textStyle', 'text_style']));
-    if (textStyleRefId) {
-      for (let offset = 0; offset < span; offset += 1) {
-        textStyles.set(index + offset, textStyleRefId);
-      }
-    }
   }
-  return {
-    cellStyles,
-    textStyles
-  };
-}
-
-function resolveHeaderCellSpan(header: Record<string, unknown>, expectedCellCount?: number): number {
-  const span = Number(readField<number>(header, ['numberOfCells', 'number_of_cells']) ?? 1);
-  // HeaderStorage records describe one track. In modern archives
-  // numberOfCells is the count across that track, while a few older files
-  // used it as a run length for sparse headers.
-  if (expectedCellCount != null && expectedCellCount > 0 && span === expectedCellCount) {
-    return 1;
-  }
-  return Number.isFinite(span) && span > 0 ? Math.trunc(span) : 1;
-}
-
-function resolveHiddenHeaderIndexes(
-  archive: IworkArchiveIndex,
-  headersRef: unknown,
-  expectedCellCount?: number
-): number[] | undefined {
-  const hiddenIndexes = new Set<number>();
-  for (const header of resolveHeaderStorage(archive, headersRef)) {
-    const index = Number(readField<number>(header, ['index']) ?? -1);
-    if (index < 0 || !isHeaderHidden(header)) {
-      continue;
-    }
-
-    const span = resolveHeaderCellSpan(header, expectedCellCount);
-    for (let offset = 0; offset < span; offset += 1) {
-      hiddenIndexes.add(index + offset);
-    }
-  }
-
-  return hiddenIndexes.size ? [...hiddenIndexes].sort((left, right) => left - right) : undefined;
-}
-
-function isHeaderHidden(header: Record<string, unknown>): boolean {
-  const hidingState = readField<number>(header, ['hidingState', 'hiding_state']);
-  return typeof hidingState === 'number' && Number.isFinite(hidingState) && hidingState !== 0;
+  return { cellStyles, textStyles, hidden };
 }
 
 function resolveCellUidListUids(cellUidList: Record<string, unknown> | undefined, axis: 'row' | 'column'): string[] {
@@ -1091,7 +977,7 @@ function readUuidList(value: unknown): string[] {
     .filter((entry): entry is string => Boolean(entry));
 }
 
-function mergeIndexes(...indexes: Array<number[] | undefined>): number[] | undefined {
+function mergeIndexes(...indexes: Array<Iterable<number> | undefined>): number[] | undefined {
   const merged = new Set<number>();
   for (const values of indexes) {
     for (const value of values ?? []) {
@@ -1565,12 +1451,13 @@ function resolveCellTextWrap(cellProps: Record<string, unknown> | undefined): Te
 function resolveDecimalDisplay(archive: IworkArchiveIndex, cell: TableCellInfo, lookup: TableContentLookup) {
   if (archive.type !== 'numbers' || !cell.hasNumber || (cell.cellType !== 2 && cell.cellType !== 10)) return undefined;
   const format = (cell.usePreBnc ? lookup.formatsPreBnc : lookup.formats).get(cell.formatKey);
-  return formatNumbersDecimal(cell.numberValue, format, lookup.formatDecimal);
+  return formatNumbersDecimal(cell.numberValue, format, lookup.formatDecimal, cell.savedDecimal);
 }
 
-function formatNumbersDecimal(value: number, format: TableFormatEntry | undefined, formatDecimal: TableContentLookup['formatDecimal']) {
+function formatNumbersDecimal(value: number, format: TableFormatEntry | undefined, formatDecimal: TableContentLookup['formatDecimal'],
+  saved?: SavedDecimal) {
   if (!format || format.nativeCustom || format.customFormatString || format.dateTimeFormat) return undefined;
-  return formatDecimal(value, format);
+  return formatDecimal(value, format, saved);
 }
 
 function resolveNumbersCellControl(cell: TableCellInfo, lookup: TableContentLookup): IworkTableCell['textFrame']['control'] {
@@ -1602,7 +1489,7 @@ function resolveCellPlainText(
   if (cellInfo.native) {
     const value = cellInfo.numberValue;
     if (cellInfo.hasNumber && (cellInfo.cellType === 2 || cellInfo.cellType === 10)) {
-      return formatNumericCellValue(value, format, '');
+      return formatNumericCellValue(value, format, '', cellInfo.savedDecimal);
     }
     if (cellInfo.cellType === 5 && cellInfo.hasNumber) {
       return formatNativeNumbersDate(value, format, lookup.dateSymbols);
@@ -1750,9 +1637,9 @@ function isCustomTextSectionTokenBoundary(section: string, index: number): boole
   return char == null || !/[A-Za-z]/.test(char);
 }
 
-function formatNumericCellValue(value: number, format: TableFormatEntry | undefined, headerText: string): string {
+function formatNumericCellValue(value: number, format: TableFormatEntry | undefined, headerText: string, saved?: SavedDecimal): string {
   if (format) {
-    if (format.nativeCustom?.number) return format.nativeCustom.number(value) ?? formatNumber(value);
+    if (format.nativeCustom?.number) return format.nativeCustom.number(value, saved) ?? formatNumber(value);
     const boolText = formatBooleanWithFormat(value, format);
     if (boolText) {
       return boolText;
@@ -1769,7 +1656,7 @@ function formatNumericCellValue(value: number, format: TableFormatEntry | undefi
     }
 
     if (!format.customFormatString) {
-      const builtInNumber = formatBuiltInNumber(value, format);
+      const builtInNumber = formatBuiltInNumber(value, format, saved);
       if (builtInNumber) return builtInNumber;
     }
   }
@@ -3925,7 +3812,8 @@ function readNativeNumbersCell(view: DataView, info: TableCellInfo, fields: numb
     const high = view.getBigUint64(decimalOffset + 8, true);
     const coefficient = ((high & 0x1ffffffffffffn) << 64n) | view.getBigUint64(decimalOffset, true);
     const exponent = Number((high >> 49n) & 0x3fffn) - 6176;
-    info.numberValue = Number(`${high >> 63n ? '-' : ''}${coefficient}e${exponent}`);
+    info.savedDecimal = `${high >> 63n ? -coefficient : coefficient}e${exponent}`;
+    info.numberValue = Number(info.savedDecimal);
     info.hasNumber = Number.isFinite(info.numberValue);
   } else if ((type === 6 || type === 7) && (fields & 2)) {
     info.numberValue = view.getFloat64(doubleOffset, true);
@@ -3983,6 +3871,7 @@ function mergeNumbersCellInfo(primary: TableCellInfo, fallback: TableCellInfo): 
   if (fallback.hasNumber) {
     merged.hasNumber = true;
     merged.numberValue = fallback.numberValue;
+    merged.savedDecimal = fallback.savedDecimal;
     if (fallback.formatKey) {
       merged.formatKey = fallback.formatKey;
     }

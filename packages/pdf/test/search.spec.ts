@@ -55,7 +55,8 @@ function findPdfText(text: string, query: string, pageIndex: number, limit: numb
   return createPdfTextMatcher(query, pageIndex, limit)(text, true);
 }
 
-async function open(texts: (string | TextRun[][])[], sensitive = false) {
+async function open(texts: (string | TextRun[][])[], sensitive = false, encrypted: boolean | null = false,
+  source: Uint8Array | string = new Uint8Array()) {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   const pages = texts.map(text => ({
     getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale, scale }),
@@ -64,11 +65,13 @@ async function open(texts: (string | TextRun[][])[], sensitive = false) {
   }));
   const destroy = vi.fn(async () => undefined), getPage = vi.fn(async (page: number) => pages[page - 1]);
   const pdf = { numPages: pages.length, destroy, getPage,
+    _pdfInfo: encrypted === null ? {} : { filensEncrypted: encrypted },
+    getMetadata: vi.fn(async () => ({ info: { EncryptFilterName: encrypted ? 'Standard' : null } })),
     _transport: undefined as { messageHandler: { sendWithStream(action: string, data: { pageIndex: number }): ReadableStream } } | undefined };
   vi.mocked(getDocument).mockReturnValueOnce({ destroy, promise: Promise.resolve(pdf) } as never);
   const host = document.body.appendChild(document.createElement('div'));
   const session = new PdfPreviewSession(host);
-  await session.load(new Uint8Array(), { descriptor: { source: new Uint8Array(), name: 'find.pdf', sensitive } });
+  await session.load(source, { descriptor: { source, name: 'find.pdf', sensitive } });
   return { host, session, pages, getPage, pdf };
 }
 
@@ -360,14 +363,18 @@ describe('PDF full-document search', () => {
     } finally { session.destroy(); }
   });
 
-  it.each([false, true])('reopens offscreen text only for a sensitive PDF (%s)', async sensitive => {
-    const { session, pages, getPage } = await open(['Opening page', [[{ str: 'Prefix', hasEOL: true }], [{ str: '世界 😀' }]]], sensitive);
+  it.each([[false, false], [true, false], [false, true], [false, null]] as const)(
+    'reuses offscreen text only when the PDF is known to be ordinary (sensitive=%s, encrypted=%s)', async (sensitive, encrypted) => {
+    const { session, pages, getPage, pdf } = await open(['Opening page', [[{ str: 'Prefix', hasEOL: true }], [{ str: '世界 😀' }]]],
+      sensitive, encrypted, 'https://example.test/find.pdf');
     try {
       await session.find('missing');
       getPage.mockClear();
       await session.find('other absent');
-      expect(pages[1].streamTextContent).toHaveBeenCalledTimes(sensitive ? 2 : 1);
-      expect(getPage.mock.calls.filter(([page]) => page === 2)).toHaveLength(sensitive ? 1 : 0);
+      const cache = !sensitive && encrypted === false;
+      expect(pages[1].streamTextContent).toHaveBeenCalledTimes(cache ? 1 : 2);
+      expect(getPage.mock.calls.filter(([page]) => page === 2)).toHaveLength(cache ? 0 : 1);
+      expect(pdf.getMetadata).not.toHaveBeenCalled();
       await session.find('FIX 世界 😀');
       expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 2, activeIndex: 0 });
 

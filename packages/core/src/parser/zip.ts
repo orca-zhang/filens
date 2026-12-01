@@ -38,33 +38,44 @@ async function openEncryptedZip(bytes: Uint8Array, options: ZipArchiveOptions): 
         if (loaded) return loaded;
         if (entry.directory) return new Uint8Array();
         if (entry.encrypted && !password) throw new PreviewPasswordError('password_required');
+        const sensitive = options.sensitive || entry.encrypted;
         const limit = options.maxEntryBytes ?? 128 * 1024 * 1024;
         if (entry.uncompressedSize > limit) throw new Error('Archive entry exceeds the preview size limit.');
+        const chunks: Uint8Array[] = [];
         try {
           let size = 0;
-          const chunks: Uint8Array[] = [];
           await entry.getData(new WritableStream<Uint8Array>({ write(chunk) {
             size += chunk.byteLength;
-            if (size > limit) throw new Error('Archive entry exceeds the preview size limit.');
+            if (size > limit) {
+              if (sensitive) chunk.fill(0);
+              throw new Error('Archive entry exceeds the preview size limit.');
+            }
             chunks.push(chunk);
           } }), {
             password, signal, checkSignature: true
           });
+          signal?.throwIfAborted();
           const data = new Uint8Array(size);
           let offset = 0;
           for (const chunk of chunks) { data.set(chunk, offset); offset += chunk.byteLength; }
-          // Keep successful small reads, never a rejected password attempt.
-          if (data.byteLength <= 8 * 1024 * 1024) loaded = data;
+          // Reopening an encrypted entry must validate the supplied credential again.
+          if (!sensitive && data.byteLength <= 8 * 1024 * 1024) loaded = data;
           return data;
         } catch (error) {
           if (error instanceof Error && error.message === ERR_INVALID_PASSWORD) throw new PreviewPasswordError('password_invalid');
           throw error;
+        } finally {
+          if (sensitive) for (const chunk of chunks) chunk.fill(0);
         }
       };
       entries.set(entry.filename, {
         name: entry.filename, directory: entry.directory, encrypted: entry.encrypted,
         size: entry.uncompressedSize, modified: entry.lastModDate?.getTime(),
-        bytes: read, text: async () => decoder.decode(await read())
+        bytes: read, async text() {
+          const data = await read();
+          try { return decoder.decode(data); }
+          finally { if (options.sensitive || entry.encrypted) data.fill(0); }
+        }
       });
     }
     return entries;

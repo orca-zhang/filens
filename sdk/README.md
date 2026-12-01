@@ -57,11 +57,13 @@ Packaging enforces a **3 MiB** ceiling for each complete source SDK ZIP.
 See the [measured release sizes](../docs/mobile-sdk-sizes.json). One shared complete conversion
 WASM removes duplicate code while retaining format support. Its first conversion
 compiles a larger core; parsing memory still depends on the document and format.
-The ZIP bundles a host-only preparation tool and all resources; after preparation,
-only the native module and its Brotli resources go into the app. ZIP size does not
-represent installed app size. Measurements exclude compiled native code and Maven
-dependencies. Measure the
-final AAR / IPA / APK to determine application size.
+The current source build bundles a PAQ8L archive and the standalone tool's
+GPL-2.0-or-later source under `tooling/`. On the developer computer,
+`prepare-runtime.mjs` compiles the tool, restores the runtime, and verifies every
+asset before staging the Brotli files. The first preparation can take several
+minutes. The native module and its Brotli resources go into the app. ZIP size
+measures the source distribution. Measure the final AAR / IPA / APK to determine
+application size.
 
 ## iOS: Swift Package
 

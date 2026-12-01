@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook } from '../src/parser';
 import { appendSheetRows, createSheetTable, SheetRowWindow } from '../src/table';
+import { columnIndexToName } from '../src/columns';
 import { sheetTracks, VisibleTracks } from '../src/visible-tracks';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
+import type { ParsedRow, ParsedSheet } from '../src/types';
 import { createHiddenTracksWorkbook } from './fixtures/hidden-tracks-workbook.mjs';
 
 describe('hidden workbook tracks', () => {
@@ -12,6 +14,8 @@ describe('hidden workbook tracks', () => {
     expect(tracks.count).toBe(2);
     expect([1, 2, 3].map(index => tracks.source(index))).toEqual([3, 6, 9]);
     expect(Array.from({ length: 9 }, (_, i) => tracks.before(i + 1))).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2]);
+    expect([...tracks.visibleRanges(2, 7)]).toEqual([{ first: 3, last: 3 }, { first: 6, last: 6 }]);
+    expect([...tracks.visibleRanges(4, 5)]).toEqual([]);
   });
 
   it('preserves hidden metadata on both XML paths and isolates cache copies', async () => {
@@ -27,6 +31,29 @@ describe('hidden workbook tracks', () => {
     expect(copy.sheets[0].hiddenRows).toEqual(sheet.hiddenRows);
     expect(copy.sheets[0].hiddenRows?.[0]).not.toBe(sheet.hiddenRows?.[0]);
     expect(copy.sheets[0].hiddenColumns?.[0]).not.toBe(sheet.hiddenColumns?.[0]);
+  });
+
+  it('mounts across populated hidden intervals without filtering every stored row or cell', () => {
+    const rows: ParsedRow[] = Array.from({ length: 20_150 }, (_, index) => ({ index: index + 1,
+      cells: [{ ref: `A${index + 1}`, row: index + 1, column: 1, value: String(index + 1) }] }));
+    rows[0].cells = Array.from({ length: 16_001 }, (_, index) => ({
+      ref: columnIndexToName(index + 1) + '1', row: 1, column: index + 1, value: String(index + 1)
+    }));
+    rows[19_999].cells.push({ ref: columnIndexToName(16_001) + '20000', row: 20_000, column: 16_001, value: '', formula: 'B1+A19999', needsCalculation: true });
+    const sheet: ParsedSheet = {
+      id: 'hidden', name: 'Hidden tracks', rows, rowCount: rows.length, columnCount: 16_384,
+      hiddenRows: [{ first: 2, last: 19_999 }], hiddenColumns: [{ first: 2, last: 16_000 }], columnWidths: [30]
+    };
+    const included = vi.spyOn(VisibleTracks.prototype, 'includes');
+    const grid = document.createElement('div');
+    const window = new SheetRowWindow(sheet, grid);
+    try {
+      const mounted = [...grid.querySelectorAll('tbody tr[aria-rowindex]')];
+      expect(mounted.slice(0, 2).map(row => row.getAttribute('aria-rowindex'))).toEqual(['2', '20001']);
+      expect(mounted[0].querySelector('td[aria-colindex="16002"]')?.textContent).toBe('16001');
+      expect(mounted[1].querySelector('td[aria-colindex="16002"]')?.textContent).toBe('20001');
+      expect(included.mock.calls.length).toBeLessThan(1_000);
+    } finally { window.destroy(); included.mockRestore(); }
   });
 
   it('preserves the hidden merge anchor and formula references across visible batches', async () => {

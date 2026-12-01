@@ -11,6 +11,11 @@ path = "examples/detect_web.rs"
 crate-type = ["cdylib"]
 required-features = ["format-detection"]
 
+[[example]]
+name = "motion-photo"
+path = "examples/motion_photo.rs"
+crate-type = ["cdylib"]
+
 [[bin]]
 name = "converter-detect"
 path = "src/detect_main.rs"
@@ -50,6 +55,18 @@ required-features = ["graphics-preview"]
 test = false
 
 [[bin]]
+name = "converter-dgn"
+path = "src/dgn_main.rs"
+required-features = ["dgn-preview"]
+test = false
+
+[[bin]]
+name = "converter-revit"
+path = "src/revit_main.rs"
+required-features = ["revit-preview"]
+test = false
+
+[[bin]]
 name = "converter-raster"
 path = "src/raster_main.rs"
 required-features = ["graphics-preview"]
@@ -62,10 +79,12 @@ format-detection-simd = ["format-detection"]
 search-simd = []
 format-detection-containers = ["format-detection"]
 format-detection-expanded = ["format-detection-containers", "dep:snap"]
-format-detection-compound = ["format-detection-expanded", "dep:cfb"]
+format-detection-compound = ["format-detection-expanded"]
 office-crypto = ["msoffice-crypto/legacy-binary"]
 postscript = ["dep:efterscript-remelt", "dep:efterscript-vm"]
 graphics-preview = ["dep:cadkit-dwg", "dep:cadkit-dxf", "dep:cadkit-core", "dep:raster-codec", "dep:pcx", "dep:jxl-oxide", "raster-codec/tiff", "raster-codec/tga", "raster-codec/pnm", "raster-codec/dds", "raster-codec/hdr", "raster-codec/exr", "raster-codec/ico", "raster-codec/qoi", "raster-codec/ff"]
+dgn-preview = ["dep:cadkit-dgn", "dep:cadkit-core"]
+revit-preview = ["dep:rvt"]
 text-extraction = ["format-detection-expanded", "graphics-preview", "dep:calamine", "dep:iwork", "dep:djvu-rs", "dep:sha2", "dep:acadrust", "dep:cadkit-core", "dep:raster-codec", "raster-codec/pnm", "raster-codec/hdr", "raster-codec/exr", "raster-codec/png", "raster-codec/jpeg", "raster-codec/webp", "raster-codec/gif", "raster-codec/bmp", "raster-codec/tiff", "dep:matfile", "dep:fitsrs", "dep:lopdf", "dep:ttf-parser", "dep:unicode-normalization", "dep:tar"]
 
 [dependencies]
@@ -77,7 +96,7 @@ quick-xml = "0.41.0"
 serde = { version = "1.0.219", features = ["derive"] }
 serde_json = "1.0.142"
 zeroize = "1.9"
-cfb = { version = "=0.15.0", optional = true }
+cfb = "=0.15.0"
 snap = { version = "=1.1.2", optional = true }
 # Share flate2's Rust/miniz backend with PNG and CgBI. zip's broad "deflate"
 # feature also links zopfli and zlib-rs, which preview conversions do not need.
@@ -89,6 +108,8 @@ acadrust = { version = "=0.6.8", default-features = false, optional = true }
 cadkit-core = { version = "=0.5.2", optional = true }
 cadkit-dwg = { version = "=0.5.2", optional = true }
 cadkit-dxf = { version = "=0.5.2", optional = true }
+cadkit-dgn = { version = "=0.5.2", default-features = false, optional = true }
+rvt = { version = "=0.27.0", default-features = false, optional = true }
 sha2 = { version = "0.10", optional = true }
 raster-codec = { package = "image", version = "=0.25.10", default-features = false, optional = true }
 pcx = { version = "=0.2.5", optional = true }

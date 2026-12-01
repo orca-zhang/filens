@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPreviewAcceptAttribute, resolveFormatRoute, type ConverterClient, type PreviewSession } from '@filens/core';
+import { createPreviewAcceptAttribute, resolveFormatRoute, type ConversionResult, type ConverterClient, type PreviewSession } from '@filens/core';
 import { createCodecPreviewDrivers } from '../src/codec-preview-driver';
 import { createMediaPreviewRoutes } from '../src';
 
@@ -33,13 +33,17 @@ describe('native media with optional HEIF decoding', () => {
   });
 
   it('decodes HEIC into the native image viewer and preserves the original title', async () => {
-    const convert = vi.fn(async () => ({ source: new Uint8Array([137, 80]), format: 'png', contentType: 'image/png' }));
+    const output = new Uint8Array([137, 80]);
+    const releaseSensitiveSource = vi.fn(() => output.fill(0));
+    const convert = vi.fn(async () => ({ source: output, format: 'png', contentType: 'image/png', releaseSensitiveSource }));
     const { host, session } = setup({ convert }, true);
     const load = context('iPhone.HEIC');
     await session.load(load.descriptor.source, load);
     expect(convert).not.toHaveBeenCalled();
     host.querySelector('img')!.dispatchEvent(new Event('error'));
-    await vi.waitFor(() => expect(convert).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(releaseSensitiveSource).toHaveBeenCalledOnce());
+    expect(convert).toHaveBeenCalledOnce();
+    expect(output).toEqual(new Uint8Array(2));
     expect(convert.mock.calls[0]).toMatchObject([{ sourceFormat: 'heic', targetFormat: 'png' }, { signal: expect.any(AbortSignal) }]);
     const image = host.querySelector('img')!;
     image.dispatchEvent(new Event('load'));
@@ -130,9 +134,9 @@ describe('native media with optional HEIF decoding', () => {
   });
 
   it('cancels conversion on replacement and ignores late results', async () => {
-    let complete!: (result: { source: Uint8Array; format: string }) => void;
-    const convert = vi.fn(async () => ({ source: new Uint8Array([2]), format: 'png' }))
-      .mockImplementationOnce(() => new Promise<{ source: Uint8Array; format: string }>(resolve => { complete = resolve; }));
+    let complete!: (result: ConversionResult) => void;
+    const convert = vi.fn<ConverterClient['convert']>(async () => ({ source: new Uint8Array([2]), format: 'png' }))
+      .mockImplementationOnce(() => new Promise<ConversionResult>(resolve => { complete = resolve; }));
     const { host, session } = setup({ convert }, true);
     const first = context('first.heic');
     const pending = session.load(first.descriptor.source, first);
@@ -145,8 +149,9 @@ describe('native media with optional HEIF decoding', () => {
     host.querySelector('img')!.dispatchEvent(new Event('error'));
     await vi.waitFor(() => expect(convert).toHaveBeenCalledTimes(2));
     expect(signal.aborted).toBe(true);
-    complete({ source: new Uint8Array([1]), format: 'png' });
-    await pending;
+    const releaseSensitiveSource = vi.fn();
+    complete({ source: new Uint8Array([1]), format: 'png', releaseSensitiveSource });
+    await vi.waitFor(() => expect(releaseSensitiveSource).toHaveBeenCalledOnce());
     host.querySelector('img')!.dispatchEvent(new Event('load'));
     expect(session.getState().title).toBe('second.heif');
     expect(session.getState()).toMatchObject({ loading: false, error: null });

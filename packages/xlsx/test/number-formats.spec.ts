@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook, resolveCellValue } from '../src/parser';
 import { createSheetTable, SheetRowWindow } from '../src/table';
-import { formatCellValue as format, formatFormulaText, formatWorkbookValue } from '../src/number-formats';
+import { fitGeneralNumber, formatCellValue as format, formatFormulaText, formatWorkbookValue } from '../src/number-formats';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
-import { createNumberFormatWorkbook } from './fixtures/number-format-workbook.mjs';
+import { createFormulaGeneralWorkbook, createNumberFormatWorkbook } from './fixtures/number-format-workbook.mjs';
 import { createSystemDateFormatWorkbook } from './fixtures/system-date-format-workbook.mjs';
-import { createExtendedLocaleWorkbook } from './fixtures/extended-locale-workbook.mjs';
+import { createExtendedLocaleWorkbook, createUmmAlQuraWorkbook } from './fixtures/extended-locale-workbook.mjs';
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
@@ -15,6 +15,67 @@ const select = (table: HTMLElement, row: number, column: number) =>
 const formatCellValue = (...args: Parameters<typeof format>) => format(...args).text;
 
 describe('XLSX number formats', () => {
+  it('fills the cell when every numeric condition rejects the value', () => {
+    const fill = { text: '#', overflow: true, spacing: [{ kind: 'fill', glyph: '#', offset: 0 }] };
+    expect(format('5', undefined, '[>100]0;[<0]0')).toEqual(fill);
+    expect(format('0', undefined, '[>0]0')).toEqual(fill);
+    expect(format('-5', undefined, '[>=0]0;@')).toEqual(fill);
+    expect(format('5', undefined, '[Red][>100]0;[Blue][<0]0;;"ID "@')).toEqual({ text: '' });
+    expect(format('5', 'text', '[Red][>100]0;[Blue][<0]0;;"ID "@')).toEqual({ text: 'ID 5' });
+    expect(format('0', undefined, '[>0]0;"fallback"')).toEqual({ text: 'fallback' });
+  });
+
+  it('keeps the remaining sections when General is the first number format', () => {
+    const mask = 'General;[Red](0.00);"zero";"ID "@';
+    expect(format('5', undefined, mask)).toEqual({ text: '5' });
+    expect(format('-5.5', undefined, mask)).toEqual({ text: '(5.50)', color: '#FF0000' });
+    expect(format('0', undefined, mask)).toEqual({ text: 'zero' });
+    expect(format('A', 'text', mask)).toEqual({ text: 'ID A' });
+    expect(formatFormulaText(-5.5, mask)).toBe('(5.50)');
+    expect(formatFormulaText(0, mask)).toBe('zero');
+  });
+
+  it.each([
+    [1000, '[>=1E+3][Blue]0;[Red]0', '1000', '#0000FF'],
+    [999, '[>=1E+3][Blue]0;[Red]0', '999', '#FF0000'],
+    [0.5, '[>=+.5][Blue]0.0;[Red]0.0', '0.5', '#0000FF'],
+    [-0.006, '[<-.005][Blue](0.000);[Red]0.000', '(0.006)', '#0000FF'],
+    [0, '[=+0][Blue]0;[Red]0', '0', '#0000FF'],
+    [0.5, '[<>5e-1][Blue]0.0;[Red]0.0', '0.5', '#FF0000']
+  ] as const)('chooses the numeric section for %s with %s', (value, mask, text, color) => {
+    expect(format(String(value), undefined, mask)).toEqual({ text, color });
+    expect(formatFormulaText(value, mask)).toBe(text);
+  });
+
+  it('keeps the most useful General digits that fit without rounding a tiny result to zero', () => {
+    const canvas = { measureText: (text: string) => ({ width: text.length }) } as CanvasRenderingContext2D;
+    const fit = (raw: string, width: number) => fitGeneralNumber(raw, formatCellValue(raw, undefined, 0), width, 1, canvas);
+    expect(fit('12.3456789', 5)).toBe('12.35');
+    expect(fit('99999999', 5)).toBe('1E+08');
+    expect(fit('0.00012345', 7)).toBe('0.00012');
+    expect(fit('0.000012345', 7)).toBe('1.2E-05');
+    expect(fit('0.000012345', 4)).toBe('####');
+    expect(fit('0.30000000000000004', 19)).toBe('0.30000000000000004');
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE');
+    expect(fit('-0.00000012', 8)).toBe('-1,2E-07');
+  });
+
+  it('rounds calculated General text while retaining stored numbers and formula dependencies', async () => {
+    const workbook = await loadXlsxWorkbook(await createFormulaGeneralWorkbook({ far: false }));
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE');
+    const check = ([sheet]: typeof workbook.sheets) => {
+      const table = createSheetTable(sheet, 3);
+      expect(Array.from({ length: 6 }, (_, i) => select(table, 1, i + 1)?.textContent)).toEqual([
+        '0,3', '0,3', '0,30000000000000004', '0,30000000000000004', '0,3000', 'raw'
+      ]);
+      expect(select(table, 3, 1)?.textContent).toBe('0,3');
+      expect(select(table, 3, 2)?.textContent).toBe('0,8');
+      expect(sheet.rows[0].cells.slice(0, 4).map(cell => cell.value)).toEqual(Array(4).fill('0.30000000000000004'));
+    };
+    check(workbook.sheets);
+    check(clonePreviewWorkbook(workbook).sheets);
+  });
+
   it('uses the host separators for numbers and preserves explicit punctuation, date fields, and raw text', () => {
     const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE');
     expect(formatCellValue('1234.56', undefined, 4)).toBe('1.234,56');
@@ -164,6 +225,80 @@ describe('XLSX number formats', () => {
   });
 
   it.each([
+    ['1000000', '##,00.00', '1,000,000.00'],
+    ['10000', '#000000.##', '010000.'],
+    ['1', '000000.##', '000001.'],
+    ['0', '000000.##', '000000.'],
+    ['-12.345', '$000000.##', '-$000012.35'],
+    ['12', '000,000.##', '000,012.'],
+    ['-0.004', '000000.##', '000000.'],
+    ['999.995', '##,00.00', '1,000.00'],
+    ['1000000', '#,##0.00', '1,000,000.00'],
+    ['1000000', '#,##0,', '1,000']
+  ])('formats %s with decimal mask %s in cells and TEXT', (value, mask, expected) => {
+    expect(formatCellValue(value, undefined, mask)).toBe(expected);
+    expect(formatFormulaText(Number(value), mask)).toBe(expected);
+  });
+
+  it.each([
+    ['1.000000001', '00###.##.0000.00', '001..0000.00'],
+    ['10.93', '#".505#"°F"#"', '11.505#°F#'],
+    ['1.23', '# ### %%%', '1230 000 %%%'],
+    ['1234567890', '0,## ##, ##', '1,234,56 7,8 90'],
+    ['1234567890', '+0,## ## ##', '+1,234,56 7,8 90'],
+    ['1234567890', '0,## ## ,##', '1,234,56 7,8 ,90'],
+    ['1000000.555', '0 .  # ,0.00.0,00', '1000000 .  5 ,5.50.000'],
+    ['1234567.555', '#,##000######## .  # ,0.00.0,00', '00,01,234,567 .  5 ,5.50.000'],
+    ['1234578.555', '#,##000000070###### .  # ,0.00.0,00', '00,000,0071,234,578 .  5 ,5.50.000'],
+    ['1234578.555', '#,##00000,  ,00 , 0########    .  # ,0.00.0,00', '0,000,0  ,00, , 01,234,578    .  5 ,5.50.000'],
+    ['1234578.555', '0cc###,00', '1,2cc34,579'],
+    ['1234', '5000700', '5012734'],
+    ['1234500', '0"-"0,.0', '123-4.5'],
+    ['12.3', '0"."0.0"/"0', '1.2.3/0'],
+    ['-12.3', '0"."0.0"/"0;(0"."0.0"/"0);"zero"', '(1.2.3/0)'],
+    ['0', '0"."0.0"/"0;(0"."0.0"/"0);"zero"', 'zero']
+  ])('formats %s with interleaved decimal mask %s', (value, mask, expected) => {
+    expect(formatCellValue(value, undefined, mask)).toBe(expected);
+    expect(formatFormulaText(Number(value), mask)).toBe(expected);
+  });
+
+  it('applies regional separators to padded and irregularly grouped decimals', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE');
+    expect(formatCellValue('1000000', undefined, '##,00.00')).toBe('1.000.000,00');
+    expect(formatFormulaText(1000000, '##.00,00')).toBe('1.000.000,00');
+    expect(formatFormulaText(1, '000000,##')).toBe('000001,');
+    expect(formatCellValue('12.3', undefined, '0"."0.0"/"0')).toBe('1.2,3/0');
+    expect(formatFormulaText(12.3, '0"."0,0"/"0')).toBe('1.2,3/0');
+  });
+
+  it.each([
+    ['130.31322', 's ss sss ssss', '2 02 02 02'],
+    ['130.63332', 'h hh hhh hhhh', '15 15 15 15'],
+    ['130.33332', 'h hh hhh hhhh', '7 07 07 07'],
+    ['130.33332', '"hhh" hh HHH:mm:ssss \\ssss AM/PM', 'hhh 07 07:59:59 s59 AM'],
+    ['130.33332', '[$-409]hhh:mm:ssss', '07:59:59'],
+    ['130.33332', '[hh]:mm:ssss', '3127:59:59']
+  ])('allows extra hour and second placeholders in %s with %s', (value, mask, expected) => {
+    expect(formatCellValue(value, undefined, mask)).toBe(expected);
+    expect(formatFormulaText(Number(value), mask)).toBe(expected);
+  });
+
+  it.each([
+    ['130.33332', 'hm hmm hmmm hmmmm', false, '759 759 7May 7May'],
+    ['60.5', 'hh:mm mmm mmmm mmmmm', false, '12:00 Feb February F'],
+    ['60.5', 'hh:mm mmm mmmm mmmmm', true, '12:00 Mar March M'],
+    ['60.5', 'mmmm:ss', false, 'February:00'],
+    ['60.5', '[$-fr-FR]hh:mm mmmm', false, '12:00 février'],
+    ['60.5', '[$-ru-RU-x-genlower]hh:mm mmmm', false, '12:00 февраля'],
+    ['60.5', '[>=100]0;hh:mm mmmm', false, '12:00 February'],
+    ['100', '[>=100]0;hh:mm mmmm', false, '100'],
+    ['60.5', 'hh:mm "mmmm"', false, '12:00 mmmm']
+  ] as const)('distinguishes month names and minutes in %s with %s (1904: %s)', (value, mask, date1904, expected) => {
+    expect(formatCellValue(value, undefined, mask, date1904)).toBe(expected);
+    expect(formatFormulaText(Number(value), mask, date1904)).toBe(expected);
+  });
+
+  it.each([
     ['8.9', '0.0?', '8.9 ', [3]], ['88.99', '0.0?', '88.99', []],
     ['44.398', '???.???', ' 44.398', [0]], ['102.65', '???.???', '102.65 ', [6]],
     ['2.8', '???.???', '  2.8  ', [0, 1, 5, 6]], ['0', '0.???', '0.   ', [2, 3, 4]],
@@ -183,6 +318,70 @@ describe('XLSX number formats', () => {
     expect(result.alignRight).toBe(true);
     expect((result.spacing ?? []).map(item => item.offset)).toEqual(offsets);
     expect((result.spacing ?? []).every(item => item.kind === 'pad' && item.glyph === '0')).toBe(true);
+  });
+
+  it.each([
+    ['12.3', '??"-"0.0"·"?', ' 1-2.3· ', [0, 7]],
+    ['123.34', '?0"."0.0\\/?', '12.3.3/4', []],
+    ['1.2', '#"  "?/?', '1  1/5', []],
+    ['-12.3', '0;[Red](??"-"0.0"/"?);0', '( 1-2.3/ )', [1, 8]],
+    ['0', '??"-"0.0"/"?', '  -0.0/ ', [0, 1, 7]],
+    ['12.3', '.0"·"?', '12.3· ', [5]],
+    ['1200', '0.0"·"?E+?0', '1.2· E+ 3', [4, 7]],
+    ['999.995', '??"·"0.00E+?0', '  ·1.00E+ 3', [0, 1, 9]],
+    ['0.0012', '0."["0?"]"e-?0', '1.[2 ]e- 3', [4, 8]],
+    ['1200', '0.0?E+?0"·"0', '1.2 E+ 0·3', [3, 6]]
+  ] as const)('reserves digit widths between literals in %s with %s', (value, code, expected, offsets) => {
+    const result = format(value, undefined, code);
+    expect(result.text).toBe(expected);
+    expect(result.alignRight).toBe(true);
+    expect(result.spacing ?? []).toEqual(offsets.map(offset => ({ kind: 'pad', glyph: '0', offset })));
+    expect(formatFormulaText(Number(value), code)).toBe(expected);
+  });
+
+  it('preserves a quoted fraction gap when the fractional part is hidden', () => {
+    const code = '#"  "??/16';
+    expect(format('5', undefined, code)).toEqual({ text: '5       ', alignRight: true, spacing: [
+      { kind: 'pad', glyph: '0', offset: 3 }, { kind: 'pad', glyph: '0', offset: 4 },
+      { kind: 'pad', glyph: '/', offset: 5 }, { kind: 'pad', glyph: '1', offset: 6 }, { kind: 'pad', glyph: '6', offset: 7 }
+    ] });
+    expect(formatFormulaText(5, code)).toBe('5       ');
+  });
+
+  it.each([
+    [Math.PI, '000" "000/000', '003 016/113'],
+    [Math.PI, '#" string "?/???', '3 string 16/113'],
+    [-Math.PI, '#\\ ?/?;[Red]\\-#\\ #/#####', '-3 14093/99532'],
+    [1.2345667, '"before "?/?" after"', 'before 11/9 after'],
+    [1.2345667, '# ?/" divisor "?', '1 2/ divisor 9'],
+    [1.2345667, '# ?/"divided by "?', '1 2/divided by 9'],
+    [1.2345667, '?/" "12', '15/ 12'],
+    [1.2345667, '?/\\ 12', '15/ 12'],
+    [2.379, '# ?/16" inch"', '2 6/16 inch'],
+    [1e-19, '#/?', '0/1'],
+    [2.05, '0/8', '16/8'],
+    [2.05, '# ?/10', '2 1/10'],
+    [1234.25, '#,##0 ?/?', '1,234 1/4'],
+    [1.96, '# #/#', '2'],
+    [1.96, '# ?/ ?', '2     '],
+    [1.5, '#"; "?/\\"?', '1; 1/"2'],
+    [2, '0 0/00', '2 0/01']
+  ] as const)('renders fraction %s with %s', (value, mask, expected) => {
+    expect(formatCellValue(String(value), undefined, mask)).toBe(expected);
+    expect(formatFormulaText(value, mask)).toBe(expected);
+  });
+
+  it('preserves numeral glyphs, colors, percentage and locale punctuation across interleaved slots', () => {
+    expect(format('12.3', undefined, '[Blue][DBNum3][$-411]??"-"0.0"·"?_7')).toEqual({
+      text: ' １-２.３·  ', color: '#0000FF', alignRight: true, spacing: [
+        { kind: 'pad', glyph: '０', offset: 0 }, { kind: 'pad', glyph: '０', offset: 7 }, { kind: 'pad', glyph: '7', offset: 8 }
+      ]
+    });
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE');
+    expect(formatCellValue('0.089', undefined, '0.0"·"?%')).toBe('8,9· %');
+    expect(formatFormulaText(0.089, '0,0"·"?%')).toBe('8,9· %');
+    expect(formatCellValue('1200', undefined, '[$-409]0.0"."?e+?0')).toBe('1,2. e+ 3');
+    expect(formatFormulaText(1200, '0,0"."?e+?0')).toBe('1,2. e+ 3');
   });
 
   it('reserves the missing fraction glyphs while retaining literal spaces and section colors', () => {
@@ -375,6 +574,123 @@ describe('XLSX number formats', () => {
     expect(formatCellValue(value, type, code, date1904)).toBe(expected);
   });
 
+  it.each([false, true])('formats Saka dates and preserves clock fields (1904: %s)', date1904 => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
+    // Excel's fixed results in the Calendars sheet of TDF attachment 127253, E11 and E23.
+    const serial = date1904 ? 41151 : 42613;
+    for (const calendar of ['010', '090']) {
+      expect(formatFormulaText(serial, `[$-${calendar}0401]jj-mm-aaaa`, date1904)).toBe('09-06-1938');
+    }
+    const fields = '[$-en-IN,10]yyyy-mm-dd';
+    for (const [iso, expected] of [
+      ['2023-03-21', '1944-12-30'], ['2023-03-22', '1945-01-01'],
+      ['2024-03-20', '1945-12-30'], ['2024-03-21', '1946-01-01'], ['2024-04-21', '1946-02-01']
+    ]) {
+      expect(formatCellValue(iso, 'date', fields, date1904)).toBe(expected);
+    }
+    expect(formatCellValue('2007-12-17', 'date', '[$-en-US,10]d mmmm yyyy', date1904)).toBe('26 Agrahayana 1929');
+    expect(formatCellValue('2024-03-21T14:30:45Z', 'date', '[$-hi-IN,0410]dd mmmm yyyy hh:mm:ss "Q2"', date1904))
+      .toBe('०१ चैत्र १९४६ १४:३०:४५ Q2');
+    expect(formatCellValue('2024-03-21T14:30:45Z', 'date', '[$-en-US,10]yy m dd mm:ss hh:mm', date1904))
+      .toBe('46 1 01 30:45 14:30');
+    expect(formatCellValue('2024-03-21T14:30:45Z', 'date', '[$-en-US,10]mmm hh:mm mmmmm', date1904))
+      .toBe('Chaitra 14:30 C');
+    const sections = '[>=40000][Red][$-100401]d/m/yyyy;[>0][Blue][$-409]d/m/yyyy;0';
+    expect(format(String(serial), undefined, sections, date1904)).toEqual({ text: '9/6/1938', color: '#FF0000' });
+    expect(format('1', undefined, sections, date1904)).toEqual({
+      text: date1904 ? '2/1/1904' : '1/1/1900', color: '#0000FF'
+    });
+    expect(formatCellValue('60', undefined, fields, date1904)).toBe(date1904 ? '1825-12-11' : '1900-02-29');
+    expect(formatCellValue('0', undefined, fields, date1904)).toBe(date1904 ? '1825-10-11' : '1900-01-00');
+  });
+
+  it.each([false, true])('formats Hebrew month boundaries and leap Adar (1904: %s)', date1904 => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
+    // Excel's fixed results in the Calendars sheet of TDF attachment 127253, E8 and E20.
+    const serial = date1904 ? 41151 : 42613;
+    for (const calendar of ['008', '088']) {
+      expect(formatFormulaText(serial, `[$-${calendar}0401]jj-mm-aaaa`, date1904)).toBe('27-12-5776');
+    }
+    const fields = '[$-he-IL,08]yyyy-mm-dd';
+    for (const [iso, expected] of [
+      ['2023-03-23', '5783-07-01'], ['2023-09-16', '5784-01-01'],
+      ['2024-02-09', '5784-05-30'], ['2024-02-10', '5784-06-01'],
+      ['2024-03-10', '5784-06-30'], ['2024-03-11', '5784-07-01'],
+      ['2024-04-08', '5784-07-29'], ['2024-04-09', '5784-08-01']
+    ]) {
+      expect(formatCellValue(iso, 'date', fields, date1904)).toBe(expected);
+    }
+    expect(formatCellValue('2024-02-10', 'date', '[$-he-IL,08]d mmmm yyyy', date1904)).toBe('1 אדר א׳ 5784');
+    expect(formatCellValue('2024-03-11', 'date', '[$-he-IL,08]d mmmm yyyy', date1904)).toBe('1 אדר ב׳ 5784');
+    expect(formatCellValue('2007-12-17', 'date', '[$-en-US,08]d mmmm yyyy', date1904)).toBe('8 Tevet 5768');
+    expect(formatCellValue('2024-03-11T14:30:45Z', 'date', '[$-en-US,0208]dd mmmm yyyy hh:mm:ss "Q2"', date1904))
+      .toBe('٠١ Adar II ٥٧٨٤ ١٤:٣٠:٤٥ Q2');
+    expect(formatCellValue('60', undefined, fields, false)).toBe('1900-02-29');
+  });
+
+  it.each([false, true])('formats tabular Hijri dates and legacy B2 masks (1904: %s)', date1904 => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
+    const serial = date1904 ? 41151 : 42613;
+    // Excel's fixed results in the Calendars sheet of TDF attachment 127253, E6 and E18.
+    for (const calendar of ['006', '086']) {
+      expect(formatFormulaText(serial, `[$-${calendar}0401]jj-mm-aaaa`, date1904)).toBe('28-11-1437');
+    }
+    expect(formatFormulaText(serial, 'b2jj-mm-aaaa', date1904)).toBe('28-11-1437');
+    expect(formatFormulaText(serial, 'B1jj-mm-aaaa', date1904)).toBe('31-08-2016');
+    const fields = '[$-ar-SA,06]yyyy-mm-dd';
+    for (const [iso, expected] of [
+      ['2024-03-09', '1445-08-29'], ['2024-03-10', '1445-09-01'],
+      ['2024-04-08', '1445-09-30'], ['2024-04-09', '1445-10-01']
+    ]) {
+      expect(formatCellValue(iso, 'date', fields, date1904)).toBe(expected);
+    }
+    expect(formatCellValue('2024-03-10T14:30:45Z', 'date', '[$-en-US,0206]dd mmmm yyyy hh:mm:ss "Q2"', date1904))
+      .toBe('٠١ Ramadan ١٤٤٥ ١٤:٣٠:٤٥ Q2');
+    expect(formatCellValue('2024-03-10', 'date', '[$-ar-SA]B2d mmmm yyyy', date1904)).toBe('1 رمضان 1445');
+    const sections = '[>=40000][Red]B2dd-mm-yyyy;[>0][Blue]B1dd-mm-yyyy;0';
+    expect(format(String(serial), undefined, sections, date1904)).toEqual({ text: '28-11-1437', color: '#FF0000' });
+    expect(format('1', undefined, sections, date1904)).toEqual({
+      text: date1904 ? '02-01-1904' : '01-01-1900', color: '#0000FF'
+    });
+    expect(formatCellValue('0', undefined, '"B2 "0;B2dd-mm-yyyy', date1904)).toBe('B2 0');
+    expect(formatCellValue('0', undefined, 'B2dd-mm-yyyy', false)).toBe('29-08-1317');
+    expect(formatCellValue('60', undefined, 'B2dd-mm-yyyy', false)).toBe('29-10-1317');
+  });
+
+  it.each([false, true])('uses Microsoft month boundaries for Umm al-Qura (1904: %s)', date1904 => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
+    const serial = date1904 ? 41154 : 42616;
+    // The dates in the Calendars sheet of Excel attachment 127136 distinguish these IDs.
+    expect(formatFormulaText(serial, '[$-0060401]jj-mm-aaaa', date1904)).toBe('01-12-1437');
+    for (const calendar of ['017', '097']) {
+      expect(formatFormulaText(serial, `[$-${calendar}0401]jj-mm-aaaa`, date1904)).toBe('02-12-1437');
+    }
+    const fields = '[$-ar-SA,17]yyyy-mm-dd';
+    for (const [iso, expected] of [
+      ['1905-03-06', '1322-12-30'], ['1905-03-07', '1323-01-01'],
+      ['2024-03-10', '1445-08-29'], ['2024-03-11', '1445-09-01'],
+      ['2077-11-16', '1500-12-30'], ['2077-11-17', '1501-01-01']
+    ]) {
+      expect(formatCellValue(iso, 'date', fields, date1904)).toBe(expected);
+    }
+    expect(formatCellValue('1905-03-07T14:30:45Z', 'date', '[$-en-US,0217]dd mmmm yyyy hh:mm:ss "Q2"', date1904))
+      .toBe('٠١ Muharram ١٣٢٣ ١٤:٣٠:٤٥ Q2');
+    expect(formatCellValue('1900-04-29', 'date', fields)).toBe('1317-12-29');
+    expect(formatCellValue('1900-04-30', 'date', fields)).toBe('1318-01-01');
+    expect(formatCellValue('1900-05-29', 'date', '[$-en-US,17]d mmmm yyyy')).toBe('1 Safar 1318');
+    expect(formatCellValue('60', undefined, fields)).toBe('1900-02-29');
+  });
+
+  it.each([false, true])('renders Umm al-Qura styles and uncached TEXT with raw serials (1904: %s)', async date1904 => {
+    const sheet = (await loadXlsxWorkbook(await createUmmAlQuraWorkbook(date1904))).sheets[0];
+    const table = createSheetTable(sheet, 1);
+    expect(Array.from({ length: 6 }, (_, i) => select(table, 1, i + 1)?.textContent)).toEqual([
+      '02-12-1437', '02-12-1437', '01-12-1437', '1 Muharram 1323', date1904 ? '41155' : '42617',
+      '٠١ Muharram ١٣٢٣ ١٤:٣٠:٤٥'
+    ]);
+    expect(select(table, 1, 6)?.style.color).toBe('rgb(0, 0, 255)');
+  });
+
   it('takes Russian month forms from the active section and changes only full month fields', () => {
     const code = '[>45000][Blue][$-ru-RU-x-genupper]mmmm;[>0][Red][$-ru-RU-x-genlower]mmmm;0;"mmmm "@';
     expect(format('45351', undefined, code)).toEqual({ text: 'ФЕВРАЛЯ', color: '#0000FF' });
@@ -389,7 +705,7 @@ describe('XLSX number formats', () => {
   it.each([false, true])('uses formatCode16 with styles, TEXT and original serials (1904: %s)', async date1904 => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-GB');
     const sheet = (await loadXlsxWorkbook(await createExtendedLocaleWorkbook(date1904))).sheets[0];
-    const table = createSheetTable(sheet, 3);
+    const table = createSheetTable(sheet, 4);
     expect(Array.from({ length: 6 }, (_, i) => select(table, 1, i + 1)?.textContent)).toEqual([
       '令和元年5月1日', '๑๑-๐๒-๒๕๖๓', '令和元', 'Thursday, 29 February 2024', '14:30:45', '42.00'
     ]);
@@ -397,11 +713,23 @@ describe('XLSX number formats', () => {
     expect(select(table, 2, 1)?.textContent).toBe('平成31年4月30日');
     expect(select(table, 2, 2)?.textContent).toBe(date1904 ? '42411' : '43873');
     expect(select(table, 2, 3)?.textContent).toBe('๑๑-๐๒-๒๕๖๓');
+    expect(Array.from({ length: 3 }, (_, i) => select(table, 2, i + 4)?.textContent)).toEqual([
+      '1 אדר ב׳ 5784', '27-12-5776', '٠١ Adar II ٥٧٨٤ ١٤:٣٠:٤٥'
+    ]);
+    expect(select(table, 2, 6)?.style.color).toBe('rgb(0, 0, 255)');
     expect(Array.from({ length: 4 }, (_, i) => select(table, 3, i + 1)?.textContent)).toEqual([
       '29 февраля 2024', '29 февраль 2024', '29 ФЕВРАЛЯ 2024', '29 ФЕВРАЛЯ 2024'
     ]);
     expect(select(table, 3, 4)?.style.color).toBe('rgb(255, 0, 0)');
     expect(resolveCellValue(sheet, sheet.rows[2].cells[0])).toBe(date1904 ? '43889' : '45351');
+    expect(select(table, 3, 5)?.textContent).toBe('28-11-1437');
+    expect(select(table, 3, 6)?.textContent).toBe('28-11-1437');
+    expect(Array.from({ length: 4 }, (_, i) => select(table, 4, i + 1)?.textContent)).toEqual([
+      '09-06-1938', '09-06-1938', '०१ चैत्र १९४६ १४:३०:४५', date1904 ? '41152' : '42614'
+    ]);
+    expect(select(table, 4, 3)?.style.color).toBe('rgb(0, 0, 255)');
+    expect(select(table, 4, 6)?.textContent).toBe('٠١ Ramadan ١٤٤٥ ١٤:٣٠:٤٥');
+    expect(select(table, 4, 6)?.style.color).toBe('rgb(0, 0, 255)');
   });
 
   it.each([false, true])('renders system formats from the workbook and differential styles (1904: %s)', async date1904 => {

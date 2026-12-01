@@ -13,6 +13,7 @@ import { openIworkPackage } from './encryption';
 import { detectIworkTypeFromZip } from './detect';
 import type { IworkArchiveSource } from './load-source';
 import { DOCUMENT_IWA_PATH, readIwaMessages, type IwaMessage } from './iwa';
+import { clearIworkBytes, clearIworkMedia } from '../media-bytes';
 
 interface IndexedArchivePackage {
   type: IworkType;
@@ -33,6 +34,7 @@ export interface LoadArchivePackageOptions {
   sourceName?: string;
   password?: string;
   signal?: AbortSignal;
+  sensitive?: boolean;
 }
 
 export async function loadArchivePackage(
@@ -41,7 +43,8 @@ export async function loadArchivePackage(
   options: LoadArchivePackageOptions = {}
 ): Promise<LoadedArchivePackage> {
   const indexed = await indexArchivePackage(source, hint, options);
-  const media = await readArchiveMedia(indexArchiveMedia(indexed.zip, indexed.archive));
+  const sensitive = Boolean(options.sensitive || options.password !== undefined);
+  const media = await readArchiveMedia(indexArchiveMedia(indexed.zip, indexed.archive), options.signal, sensitive);
   return { ...indexed, media };
 }
 
@@ -51,12 +54,19 @@ export async function indexArchivePackage(
   options: LoadArchivePackageOptions = {}
 ): Promise<IndexedArchivePackage> {
   const zip = await openIworkPackage(source, options);
+  const sensitive = Boolean(options.sensitive || options.password !== undefined);
   const documentMessages: IwaMessage[] = [];
-  const type = hint === 'auto'
-    ? await detectIworkTypeFromZip(zip, options.signal, message => { documentMessages.push(message); })
-    : hint;
-  const archive = await decodeArchiveZip(zip, type, options, hint === 'auto' ? documentMessages : undefined);
-  return { type, archive, zip };
+  try {
+    const type = hint === 'auto'
+      ? await detectIworkTypeFromZip(zip, options.signal, message => {
+        documentMessages.push(sensitive ? { ...message, payload: new Uint8Array(message.payload) } : message);
+      }, sensitive)
+      : hint;
+    const archive = await decodeArchiveZip(zip, type, { ...options, sensitive }, hint === 'auto' ? documentMessages : undefined);
+    return { type, archive, zip };
+  } finally {
+    if (sensitive) for (const message of documentMessages) clearIworkBytes(message.payload);
+  }
 }
 
 async function decodeArchiveZip(
@@ -91,7 +101,7 @@ async function decodeArchiveZip(
       dataReferences: info.dataReferences ?? []
     };
     if (typeName) {
-      deferRecordValue(nextRecord, () => {
+      const decode = () => {
         try {
           return decodeTypedMessage(typeName, payload);
         } catch (error) {
@@ -100,7 +110,10 @@ async function decodeArchiveZip(
           );
           return null;
         }
-      });
+      };
+      // Protected IWA visitors consume each frame before its bytes are cleared.
+      if (options.sensitive) nextRecord.value = decode();
+      else deferRecordValue(nextRecord, decode);
     }
 
     const existing = records[String(archiveId)];
@@ -111,12 +124,15 @@ async function decodeArchiveZip(
     options.signal?.throwIfAborted();
     if (entryName === DOCUMENT_IWA_PATH && documentMessages) {
       // Replay type detection's messages in ZIP path order for duplicate records.
-      for (const message of documentMessages) visit(message);
+      for (const message of documentMessages) {
+        visit(message);
+        if (options.sensitive) clearIworkBytes(message.payload);
+      }
       documentMessages.length = 0;
       continue;
     }
     const file = zip.get(entryName);
-    if (file) await readIwaMessages(file, visit, { signal: options.signal });
+    if (file) await readIwaMessages(file, visit, { signal: options.signal, sensitive: options.sensitive });
   }
 
   const references = buildReferenceMaps(records);
@@ -351,14 +367,23 @@ export function indexArchiveMedia(zip: Map<string, ZipEntry>, archive: IworkArch
   return media;
 }
 
-export async function readArchiveMedia(entries: ReadonlyMap<string, ArchiveMediaEntry>): Promise<Record<string, IworkImageAsset>> {
+export async function readArchiveMedia(entries: ReadonlyMap<string, ArchiveMediaEntry>, signal?: AbortSignal, sensitive = false): Promise<Record<string, IworkImageAsset>> {
   const media: Record<string, IworkImageAsset> = {};
-  for (const [id, entry] of entries) media[id] = await readMediaEntry(entry);
-  return media;
+  try {
+    for (const [id, entry] of entries) media[id] = await readMediaEntry(entry, signal, sensitive);
+    return media;
+  } catch (error) {
+    if (sensitive) clearIworkMedia(media);
+    throw error;
+  }
 }
 
-export async function readMediaEntry({ file, asset }: ArchiveMediaEntry): Promise<IworkImageAsset> {
-  return { ...asset, data: await file.bytes() };
+export async function readMediaEntry({ file, asset }: ArchiveMediaEntry, signal?: AbortSignal, sensitive = false): Promise<IworkImageAsset> {
+  const bytes = await file.bytes(undefined, signal);
+  const data = sensitive && !file.encrypted ? new Uint8Array(bytes) : bytes;
+  if (signal?.aborted && (sensitive || file.encrypted)) clearIworkBytes(data);
+  signal?.throwIfAborted();
+  return { ...asset, data };
 }
 
 function resolveMediaRole(path: string): IworkImageAsset['role'] {

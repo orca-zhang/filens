@@ -67,10 +67,13 @@ test('inline workers keep their Blob URL through startup and release it on respo
 
 test('fallback Base64 and sliced CRC preserve arbitrary bytes and reject corruption', async () => {
   const decoder = (await readFile(new URL('../packages/preview/vendor/lzma/decoder.wasm', import.meta.url))).toString('base64');
+  const module = new WebAssembly.Module(Buffer.from(decoder, 'base64'));
+  assert.deepEqual(WebAssembly.Module.imports(module), []);
   const descriptor = Object.getOwnPropertyDescriptor(Uint8Array, 'fromBase64');
   Object.defineProperty(Uint8Array, 'fromBase64', { configurable: true, value: undefined });
   try {
-    for (const size of [1, 2, 7, 8, 9, 15, 16, 17, 255, 256, 257, 65539]) {
+    // A 27,000-byte input leaves too little room in the first page for the decoder's probability table.
+    for (const size of [1, 2, 7, 8, 9, 15, 16, 17, 255, 256, 257, 27000, 65539]) {
       const bytes = randomBytes(size), gzip = gzipSync(bytes);
       // Use zlib's gzip trailer as an independent CRC-32 reference.
       const checksum = gzip.readUInt32LE(gzip.length - 8);
@@ -85,6 +88,7 @@ test('fallback Base64 and sliced CRC preserve arbitrary bytes and reject corrupt
     const compressed = await new Promise((resolve, reject) => lzma.compress(bytes, 1,
       (result, error) => error ? reject(error) : resolve(Buffer.from(result).toString('base64'))));
     assert.equal(createPackedAssetReader(decoder, compressed, [[0, 9]], 9, 0xcbf43926)(0), '123456789');
+    assert.throws(() => createPackedAssetReader(decoder, compressed, [[0, 0x7fffffff]], 0x7fffffff, 0)(0), /Invalid packed/);
   } finally {
     if (descriptor) Object.defineProperty(Uint8Array, 'fromBase64', descriptor);
     else delete Uint8Array.fromBase64;

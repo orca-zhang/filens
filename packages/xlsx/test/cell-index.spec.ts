@@ -93,6 +93,27 @@ describe('worksheet cell index', () => {
     expect(found).toEqual([far]);
   });
 
+  it('keeps bitmap offsets before and after empty and duplicate rows in ordered input', () => {
+    const first = cell(65), replacement = cell(33, 'replacement'), last = cell(97);
+    const input = sheet([
+      { index: 1, cells: [cell(2), first] },
+      { index: 2, cells: [] },
+      { index: 3, cells: [cell(1), cell(33, 'original')] },
+      { index: 3, cells: [replacement] },
+      { index: 6, cells: [cell(32), last] }
+    ]);
+    const snapshot = JSON.stringify(input), index = new WorksheetCellIndex(input);
+    expect(index.get(1, 65)).toBe(first);
+    expect(index.get(2, 33)).toBeUndefined();
+    expect(index.get(3, 33)).toBe(replacement);
+    expect(index.get(6, 97)).toBe(last);
+    const found: ParsedCell[] = [];
+    index.forEachInRange(1, 6, 33, 97, cell => found.push(cell), true);
+    expect(found).toEqual([last, replacement, first]);
+    expect([...index.occupiedPositions(1, 6, 33, 97)]).toEqual([32, 130, 389]);
+    expect(JSON.stringify(input)).toBe(snapshot);
+  });
+
   it('merges out-of-order row declarations and ignores invalid coordinates', () => {
     const first = cell(1, 'first'), replacement = cell(1, 'last'), boundary = cell(32), next = cell(33);
     const model = sheet([

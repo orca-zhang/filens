@@ -4,7 +4,7 @@ const row = (index, ...cells) => `<row r="${index}">${cells.join('')}</row>`;
 const cell = (ref, value, type = 'n') => `<c r="${ref}" t="${type}"><v>${value}</v></c>`;
 const formula = (ref, expression, cached) =>
   `<c r="${ref}"><f>${expression.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</f>${cached === undefined ? '' : `<v>${cached}</v>`}</c>`;
-const sheet = (...rows) => `<worksheet><sheetData>${rows.join('')}</sheetData></worksheet>`;
+const sheet = (...rows) => `<worksheet><sheetFormatPr defaultColWidth="24"/><sheetData>${rows.join('')}</sheetData></worksheet>`;
 
 export async function createAggregateWorkbook() {
   const zip = new JSZip();
@@ -41,7 +41,13 @@ export async function createStatisticalFormulaWorkbook() {
       formula('C1', 'ROUND(_xlfn.VAR.S(Strength),8)'), formula('D1', 'ROUND(_xlfn.VAR.P(Strength),8)'), formula('E1', 'MEDIAN(Strength)')),
     row(2, formula('A2', 'VARA(Data!B:B)'), formula('B2', 'VARPA(Data!B:B)'), formula('C2', 'MEDIAN(Data!B:B)'),
       formula('D2', '_xlfn.VAR.P(IF(ISNUMBER(Data!A:XFD),6,2))'), formula('E2', 'MEDIAN(Strength)', 997)),
-    row(1048576, formula('XFD1048576', 'ROUND(STDEV(Strength),8)+MEDIAN(IF(ISNUMBER(Data!A:XFD),6,2))'))));
+    row(3, formula('A3', 'ROUND(AVEDEV(Strength),8)'), formula('B3', 'DEVSQ(Strength)'),
+      formula('C3', 'ROUND(GEOMEAN(Strength),8)'), formula('D3', 'ROUND(HARMEAN(Strength),8)'),
+      formula('E3', 'DEVSQ(58,"1900-02-29",62)')),
+    row(1048576,
+      formula('XFB1048576', 'ROUND(AVEDEV(IF(ISNUMBER(Data!A:XFD),6,2))*ROWS(Data!A:A)*COLUMNS(Data!A:XFD),6)'),
+      formula('XFC1048576', 'ROUND(DEVSQ(IF(ISNUMBER(Data!A:XFD),6,2)),6)'),
+      formula('XFD1048576', 'ROUND(STDEV(Strength),8)+MEDIAN(IF(ISNUMBER(Data!A:XFD),6,2))'))));
   const strength = [1345, 1301, 1368, 1322, 1310, 1370, 1318, 1350, 1303, 1299];
   const mixed = [cell('B1', 3), cell('B2', 1, 'b'), cell('B3', '9', 'str')];
   zip.file('xl/worksheets/data.xml', sheet(...strength.map((number, index) => row(index + 1, cell(`A${index + 1}`, number), mixed[index] ?? ''))));
@@ -130,7 +136,11 @@ export async function createLinearRegressionWorkbook() {
       formula('E1', 'ROUND(COVAR(TrainingX,TrainingY),8)'), formula('F1', '_xlfn.COVARIANCE.S(TrainingX,TrainingY)')),
     row(2, formula('A2', 'FORECAST(8,Missing!A1,TrainingX)', 997),
       formula('B2', 'FORECAST(12,IF(ISNUMBER(Training!A:XFD),7,3),IF(ISNUMBER(Training!A:XFD),5,1))')),
-    row(1048576, '<c r="XFB1048576"><f t="array" ref="XFB1048576:XFD1048576">'
+    row(3, formula('A3', 'SUMX2MY2(TrainingX,TrainingY)'), formula('B3', 'SUMX2PY2(TrainingX,TrainingY)'),
+      formula('C3', 'SUMXMY2(TrainingX,TrainingY)'), formula('D3', 'STEYX(TrainingY,TrainingX)'),
+      formula('E3', 'ROUND(STEYX({2,5,3},{1,2,3}),8)')),
+    row(1048576, formula('XFA1048576', 'SUMXMY2(Training!A:XFD+3,Training!A:XFD+2)'),
+      '<c r="XFB1048576"><f t="array" ref="XFB1048576:XFD1048576">'
       + '_xlfn.FORECAST.LINEAR({0,9,50},TrainingY,TrainingX)</f></c>')).replace('</worksheet>',
     '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
     + '<formula>XFD1048576=102</formula></cfRule></conditionalFormatting></worksheet>'));

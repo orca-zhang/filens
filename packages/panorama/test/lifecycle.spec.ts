@@ -143,7 +143,11 @@ describe('RAW load ownership', () => {
     const pending = deferred<any>(), converter = { convert: vi.fn(() => pending.promise) }, { host, s } = raw(undefined, converter), abort = new AbortController();
     const work = s.load(new Blob(['raw']), context('old.dng', abort.signal)), rejected = expect(work).rejects.toMatchObject({ name: 'AbortError' });
     await vi.waitFor(() => expect(converter.convert).toHaveBeenCalledOnce()); abort.abort(); await rejected; expect(s.getState()).toMatchObject({ loading: false, error: null });
-    pending.resolve({ source: new Uint8Array([1]), format: 'jpg' }); await Promise.resolve(); expect(host.querySelector('img')).toBeNull(); expect(urls.size).toBe(0);
+    const releaseSensitiveSource = vi.fn();
+    pending.resolve({ source: new Uint8Array([1]), format: 'jpg', releaseSensitiveSource });
+    await Promise.resolve();
+    expect(releaseSensitiveSource).toHaveBeenCalledOnce();
+    expect(host.querySelector('img')).toBeNull(); expect(urls.size).toBe(0);
   });
   it('ignores late failures without closing or removing the replacement', async () => {
     const pending = deferred<any>(), converter = { convert: vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue({ source: new Uint8Array([1]), format: 'jpg' }) }, { host, s, p } = raw(undefined, converter);

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { brotliDecompressSync } from 'node:zlib';
+import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { buildCodec, prepareRuntime, validateIndex } from '../sdk/mobile/prepare-runtime.mjs';
-import { stageRuntimeDecoder } from './mobile-runtime-pack.mjs';
+import { packMobileRuntime, stageRuntimeDecoder } from './mobile-runtime-pack.mjs';
 
 const sha = value => createHash('sha256').update(value).digest('hex');
 const raw = Buffer.from('Complete offline assets: 中文\n');
@@ -25,8 +25,35 @@ test('runtime index rejects traversal, output collisions and invalid size/layout
     index => { index.entries[0].offset = 1; },
     index => { index.entries[0].bytes = -1; },
     index => { index.entries[0].sha256 = 'bad'; },
+    index => { index.codec = 'paq8l'; index.encoderLevel = 9; },
     index => { index.entries.push({ ...index.entries[0], file: 'FILENS.JS.br', offset: raw.length, bytes: 0, brotli: false }); }
   ]) { const index = base(); mutate(index); assert.throws(() => validateIndex(index)); }
+});
+
+test('the SDK archive restores PAQ8L assets and rejects a different output filename', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'filens-paq-sdk-'));
+  try {
+    const runtime = path.join(root, 'runtime'), sdk = path.join(root, 'sdk');
+    await mkdir(runtime);
+    await mkdir(sdk);
+    await writeFile(path.join(runtime, 'filens.js.br'), brotliCompressSync(raw));
+    const packed = await packMobileRuntime(runtime, path.join(root, 'build'));
+    const archive = await readFile(packed.archivePath), archiveFile = path.join(sdk, path.basename(packed.archivePath));
+    const indexFile = path.join(sdk, 'runtime-index.json');
+    assert.equal(packed.index.codec, 'paq8l');
+    await stageRuntimeDecoder(path.join(sdk, 'tooling'), packed.index.codec);
+    await writeFile(path.join(sdk, 'manifest.json'), JSON.stringify({ platform: 'android' }));
+    await writeFile(indexFile, JSON.stringify(packed.index));
+    await writeFile(archiveFile, archive);
+    const destination = await prepareRuntime(sdk);
+    const asset = path.join(destination, 'filens.js.br');
+    assert.deepEqual(brotliDecompressSync(await readFile(asset)), raw);
+    archive[archive.indexOf('runtime.bin')] = 'x'.charCodeAt(0);
+    await writeFile(archiveFile, archive);
+    await writeFile(indexFile, JSON.stringify({ ...packed.index, archiveSha256: sha(archive) }));
+    await assert.rejects(prepareRuntime(sdk), /invalid SDK runtime archive header/i);
+    assert.deepEqual(brotliDecompressSync(await readFile(asset)), raw);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('offline preparation roundtrip, cache, recovery and failure preserve existing assets', async () => {

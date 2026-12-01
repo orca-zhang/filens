@@ -32,30 +32,42 @@ export class VisibleTracks {
 
   before(source: number): number {
     if (!this.blocks) return Math.min(this.count, Math.max(0, source - 1));
-    const block = firstAtLeast(this.blocks, source, 'last');
+    const block = this.blocks[firstAtLeast(this.blocks, source, 'last')];
     return block ? block.prior + Math.max(0, source - block.first) : this.count;
   }
 
   source(ordinal: number): number {
     if (ordinal > this.count) return this.sourceCount + 1;
     if (!this.blocks) return ordinal;
-    const block = firstAtLeast(this.blocks, ordinal, 'through');
+    const block = this.blocks[firstAtLeast(this.blocks, ordinal, 'through')];
     return block ? block.first + ordinal - block.prior - 1 : this.sourceCount + 1;
   }
 
   includes(source: number): boolean {
     return this.before(source + 1) > this.before(source);
   }
+
+  *visibleRanges(first: number, last: number): Iterable<ParsedTrackRange> {
+    first = Math.max(1, first);
+    last = Math.min(last, this.sourceCount);
+    if (first > last) return;
+    const blocks = this.blocks;
+    if (!blocks) { yield { first, last }; return; }
+    for (let index = firstAtLeast(blocks, first, 'last'); index < blocks.length && blocks[index].first <= last; index++) {
+      const block = blocks[index];
+      yield { first: Math.max(first, block.first), last: Math.min(last, block.last) };
+    }
+  }
 }
 
-function firstAtLeast(blocks: readonly VisibleBlock[], value: number, key: 'last' | 'through'): VisibleBlock | undefined {
+function firstAtLeast(blocks: readonly VisibleBlock[], value: number, key: 'last' | 'through'): number {
   let low = 0, high = blocks.length;
   while (low < high) {
     const middle = (low + high) >>> 1;
     if (blocks[middle][key] < value) low = middle + 1;
     else high = middle;
   }
-  return blocks[low];
+  return low;
 }
 
 const tracks = new WeakMap<ParsedSheet, { rows: VisibleTracks; columns: VisibleTracks }>();

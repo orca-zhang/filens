@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-01",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M4 Pro",
+  "scope": "Locate the first PDF page ending after a given vertical position in an already configured page-height index.",
+  "method": {
+    "lookupsPerRun": 100000,
+    "pairs": 7,
+    "fit": "Contain in 679 × 557 CSS px without enlargement before zoom.",
+    "zoom": 1.35,
+    "queries": "The same 100,000 pseudorandom positions from an unsigned 32-bit LCG (seed 87191, multiplier 1664525, increment 1013904223), scaled to total scroll height.",
+    "validation": "Compare page indices for every position and for positions at and 1 CSS px on either side of every 20th sampled page boundary.",
+    "timing": "Warm both implementations once, then alternate order across seven pairs in Node. Time only lookup and a checksum of page indices."
+  },
+  "scenarios": {
+    "uniform-15000": {
+      "pages": 15000,
+      "sizes": "600 × 800 pt on all pages.",
+      "medianMs": {
+        "before": 29.67,
+        "after": 1.035
+      },
+      "samplesMs": {
+        "before": [
+          31.357,
+          29.715,
+          29.868,
+          29.67,
+          29.666,
+          29.592,
+          29.386
+        ],
+        "after": [
+          1.004,
+          1.121,
+          1.077,
+          0.989,
+          0.985,
+          1.036,
+          1.035
+        ]
+      }
+    },
+    "mixed-15000": {
+      "pages": 15000,
+      "sizes": "600 × 800, 800 × 600 and 600 × 1000 pt repeating. All sizes measured in reverse page order.",
+      "medianMs": {
+        "before": 59.03,
+        "after": 53.907
+      },
+      "samplesMs": {
+        "before": [
+          58.383,
+          59.059,
+          59.271,
+          59.03,
+          60.722,
+          57.923,
+          56.932
+        ],
+        "after": [
+          54.964,
+          53.199,
+          55.066,
+          53.907,
+          53.515,
+          53.025,
+          54.826
+        ]
+      }
+    },
+    "sparse-two-million": {
+      "pages": 2000000,
+      "sizes": "64 measured size changes starting at zero-based index 100, spaced 31,300 pages apart. The measured sizes alternate 600 × 1000 and 800 × 600 pt. The other pages use 600 × 800 pt.",
+      "medianMs": {
+        "before": 187.419,
+        "after": 84.332
+      },
+      "samplesMs": {
+        "before": [
+          187.274,
+          188.009,
+          187.419,
+          190.969,
+          186.634,
+          189.039,
+          186.848
+        ],
+        "after": [
+          85.265,
+          84.012,
+          84.332,
+          83.945,
+          85.901,
+          84.285,
+          84.626
+        ]
+      }
+    }
+  }
+}

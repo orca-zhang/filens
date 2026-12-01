@@ -13,6 +13,7 @@ mod request;
 mod runtime;
 mod search;
 mod similarity;
+mod transcript;
 #[path = "../../wasm/converter-core-rust/src/text/catalog.rs"]
 mod text_catalog;
 mod walk;
@@ -97,7 +98,7 @@ fn run() -> Result<i32> {
         let archive_member = parts.len() > 1
             && !matches!(
                 options.request.operation.as_str(),
-                "search" | "similar" | "convert" | "inspect"
+                "search" | "similar" | "convert" | "inspect" | "transcript"
             )
             && std::fs::metadata(text_catalog::unescape_archive_path(parts[0]))
                 .is_ok_and(|m| m.is_file())
@@ -140,6 +141,9 @@ fn run() -> Result<i32> {
                 return Ok(finish(&options.request.format, &value, 2));
             }
             value["source"] = json!({"path":std::fs::canonicalize(&options.request.input)?,"kind":if archive {"archive"}else{"directory"}});
+        } else if options.request.operation == "transcript" && (!metadata.is_file() || metadata.len() > transcript::INPUT_LIMIT as u64) {
+            failure(&mut value, "invalid_input", "input must be a regular transcript JSON file no larger than 8 MiB");
+            return Ok(finish(&options.request.format, &value, 2));
         } else if !metadata.is_file()
             || (options.request.operation != "inspect" && metadata.len() > 256 << 20) {
             failure(
@@ -329,7 +333,7 @@ fn execute(
         && std::env::var_os("FILENS_TEXT_WASM").is_none();
     let initialized = if bundled_search {
         runtime::Runtime::native_search(&wasm, work, bundle, provider)
-    } else if matches!(o.request.operation.as_str(), "search" | "inspect") {
+    } else if matches!(o.request.operation.as_str(), "search" | "inspect" | "transcript") {
         runtime::Runtime::for_search(&wasm, work, bundle, provider)
     } else {
         runtime::Runtime::new(&wasm, work, bundle, provider)
@@ -350,6 +354,9 @@ fn execute(
     }
     if o.request.operation == "inspect" {
         return inspect::execute(o, response, engine);
+    }
+    if o.request.operation == "transcript" {
+        return transcript::execute(o, response, engine, work);
     }
     if o.request.operation == "search" && matches!(o.request.search_mode.as_str(), "files" | "glob") {
         // Filename search needs neither document capabilities nor extraction/OCR.

@@ -9,6 +9,8 @@ import { sharedCompression } from '../../scripts/shared-compression';
 import { docxPreviewZip } from '../../scripts/docx-preview-zip';
 import { xmlParserOnly } from '../../scripts/xml-parser-plugin';
 import { archiveEngineAssets } from '../../scripts/archive-engine-assets';
+import { ifcEngineAssets } from '../../scripts/ifc-engine-assets';
+import { motionPhotoAsset } from '../../scripts/motion-photo-asset';
 import { optionalEngineChunk } from '../../scripts/optional-engine-chunks';
 import { pdfDocumentPages, pdfWorkerAsset } from '../../scripts/pdf-worker-asset';
 
@@ -78,6 +80,8 @@ const converterImageWasmOutput = 'externals/converter-image.wasm';
 const externalConverterAssets = [
   { source: path.resolve(__dirname, '../../wasm/converter-core/dist/converter-raster.wasm'), output: 'externals/converter-raster.wasm' },
   { source: path.resolve(__dirname, '../../wasm/converter-core/dist/converter-cad.wasm'), output: 'externals/converter-cad.wasm' },
+  { source: path.resolve(__dirname, '../../wasm/converter-core/dist/converter-dgn.wasm'), output: 'externals/converter-dgn.wasm' },
+  { source: path.resolve(__dirname, '../../wasm/converter-core/dist/converter-revit.wasm'), output: 'externals/converter-revit.wasm' },
   { source: path.resolve(__dirname, '../../wasm/converter-core/dist/converter-postscript.wasm'), output: 'externals/converter-postscript.wasm' },
   { source: converterCoreWasmSource, output: converterCoreWasmOutput },
   { source: converterOfficeWasmSource, output: converterOfficeWasmOutput },
@@ -296,7 +300,7 @@ const externalSampleProxy = {
 export default defineConfig({
   worker: { plugins: () => [archiveEngineAssets()], rollupOptions: { output: { inlineDynamicImports: true } } },
   base: process.env.VITE_BASE_PATH || '/modules/filens/',
-  plugins: [previewLinkNavigation(), archiveEngineAssets(), sharedCompression(), docxPreviewZip(), xmlParserOnly(), pdfDocumentPages(), pdfWorkerAsset(), vue(), stepWasmAsset(), externalConverterWasms(), agentSkillAsset(), precompressAssets()],
+  plugins: [previewLinkNavigation(), archiveEngineAssets(), ifcEngineAssets(), motionPhotoAsset(), sharedCompression(), docxPreviewZip(), xmlParserOnly(), pdfDocumentPages(), pdfWorkerAsset(), vue(), stepWasmAsset(), externalConverterWasms(), agentSkillAsset(), precompressAssets()],
   // Prebundle dependencies from lazy routes before opening an uploaded file.
   optimizeDeps: { include: ['libheif-js/libheif-wasm/libheif.js', 'ssf'] },
   server: { proxy: externalSampleProxy },

@@ -25,10 +25,10 @@ export async function detectIworkType(source: IworkSource, options: DetectIworkT
 }
 
 export async function detectIworkTypeFromZip(zip: Map<string, ZipEntry>, signal?: AbortSignal,
-  onDocumentMessage?: (message: IwaMessage) => void): Promise<IworkType> {
+  onDocumentMessage?: (message: IwaMessage) => void, sensitive?: boolean): Promise<IworkType> {
   const entryNames = [...zip.keys()];
 
-  const byArchiveTypes = await detectIworkTypeByArchiveTypes(zip, signal, onDocumentMessage);
+  const byArchiveTypes = await detectIworkTypeByArchiveTypes(zip, signal, onDocumentMessage, sensitive);
   if (byArchiveTypes) {
     return byArchiveTypes;
   }
@@ -74,7 +74,7 @@ function detectIworkTypeFromPath(path: string): IworkType | null {
 }
 
 async function detectIworkTypeByArchiveTypes(zip: Map<string, ZipEntry>, signal?: AbortSignal,
-  onDocumentMessage?: (message: IwaMessage) => void): Promise<IworkType | null> {
+  onDocumentMessage?: (message: IwaMessage) => void, sensitive?: boolean): Promise<IworkType | null> {
   const file = zip.get(DOCUMENT_IWA_PATH);
   if (!file) {
     return null;
@@ -84,7 +84,7 @@ async function detectIworkTypeByArchiveTypes(zip: Map<string, ZipEntry>, signal?
   await readIwaMessages(file, message => {
     if (typeof message.info.type === 'number') seenTypes.add(message.info.type);
     onDocumentMessage?.(message);
-  }, { signal, readPayload: Boolean(onDocumentMessage) });
+  }, { signal, sensitive, readPayload: Boolean(onDocumentMessage) });
   const typeIds = [...seenTypes];
   if (typeIds.some((typeId) => typeId >= 10000 && typeId < 11000)) {
     return 'pages';

@@ -136,7 +136,75 @@ export async function createWideSparseNumbersArchive({ rowCount = 4096, columnCo
   ]);
 }
 
-export async function createModernNumbersArchive({ locale, formattingSymbols } = {}) {
+export async function createNumbersTrackHeadersArchive() {
+  const ref = identifier => ({ identifier });
+  const rowCount = 4096, columnCount = 128;
+  const text = ['Row wins', 'Row only', 'Cell wins', 'Column only', 'Default', 'After hidden', 'Last cell'];
+  const tileRow = (tileRowIndex, cells) => {
+    const cellOffsets = Buffer.alloc(columnCount * 2, 255);
+    let offset = 0;
+    const records = cells.map(([column, key, localStyle]) => {
+      const bytes = Buffer.alloc(localStyle ? 24 : 16);
+      bytes[0] = 5; bytes[1] = 3;
+      bytes.writeUInt32LE(localStyle ? 0x68 : 0x08, 8);
+      bytes.writeUInt32LE(key, 12);
+      if (localStyle) {
+        bytes.writeUInt32LE(1, 16);
+        bytes.writeUInt32LE(2, 20);
+      }
+      cellOffsets.writeUInt16LE(offset, column * 2);
+      offset += bytes.length;
+      return bytes;
+    });
+    return { tileRowIndex, cellCount: cells.length, storageVersion: 5, cellOffsets, cellStorageBuffer: Buffer.concat(records),
+      cellOffsetsPreBnc: Buffer.alloc(0), cellStorageBufferPreBnc: Buffer.alloc(0) };
+  };
+  const track = (index, size, numberOfCells, hidingState, cellStyle, textStyle) => ({
+    index, size, numberOfCells, hidingState, ...(cellStyle ? { cellStyle: ref(cellStyle), textStyle: ref(textStyle) } : {})
+  });
+  const tile = (id, numrows, numCells, rowInfos) =>
+    [id, 6002, 'TST.Tile', { maxRow: numrows - 1, maxColumn: columnCount - 1, numrows, numCells, rowInfos }, []];
+  const fill = (id, r, g, b) => [id, 6004, 'TST.CellStyleArchive', { super: {}, cellProperties: {
+    cellFill: { color: { model: 1, r: r / 255, g: g / 255, b: b / 255, a: 1 } }
+  } }, []];
+  const font = (id, fontSize) => [id, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { fontSize } }, []];
+  return createIworkArchive([
+    [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2)] }, [2]],
+    [2, 2, 'TN.SheetArchive', { name: 'Indexed tracks', drawableInfos: [ref(3)] }, [3]],
+    [3, 6000, 'TST.TableInfoArchive', { super: { geometry: { position: { x: 0, y: 0 }, size: { width: 800, height: 600 } } },
+      tableModel: ref(4) }, [4]],
+    [4, 6001, 'TST.TableModelArchive', { numberOfRows: rowCount, numberOfColumns: columnCount, defaultRowHeight: 26, defaultColumnWidth: 96,
+      baseDataStore: { storageVersionPreBnc: 4, rowHeaders: { bucketHashFunction: 1, buckets: [ref(7)] }, columnHeaders: ref(8),
+        tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(5) }, { tileid: 15, tile: ref(6) }] }, stringTable: ref(9), styleTable: ref(10) } },
+      [5, 6, 7, 8, 9, 10]],
+    tile(5, 5, 6, [tileRow(0, [[0, 1], [1, 2], [2, 3, true]]), tileRow(1, [[0, 4], [1, 5]]), tileRow(4, [[4, 6]])]),
+    tile(6, 256, 1, [tileRow(255, [[columnCount - 1, 7]])]),
+    [7, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 1,
+      headers: [track(0, 46, 3, 0, 11, 12), track(3, 24, 3, 1), track(rowCount - 1, 51, 1, 0)] }, [11, 12]],
+    [8, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 1,
+      headers: [track(0, 124, 2, 0, 13, 14), track(3, 79, 3, 1), track(columnCount - 1, 144, 1, 0)] }, [13, 14]],
+    [9, 6005, 'TST.TableDataList', { listType: 1, nextListID: text.length + 1,
+      entries: text.map((string, index) => ({ key: index + 1, refcount: 1, string })) }, []],
+    [10, 6005, 'TST.TableDataList', { listType: 3, nextListID: 3,
+      entries: [15, 16].map((id, index) => ({ key: index + 1, refcount: 1, reference: ref(id) })) }, [15, 16]],
+    fill(11, 153, 204, 255), font(12, 17), fill(13, 204, 238, 204), font(14, 13), fill(15, 255, 230, 102), font(16, 21)
+  ]);
+}
+
+// Formatting metadata from the public issue-32 and issue-56 Numbers workbooks.
+export const numbersEnglishGreece = { locale: 'en_GR', formattingSymbols: {
+  decimalSeparator: ',', groupingSeparator: '.', currencyCode: 'EUR', currencyPattern: '#,##0.00\u00a0¤',
+  currencySymbols: [{ code: 'EUR', symbol: '€' }, { code: 'GBP', symbol: '£' }, { code: 'USD', symbol: 'US$' }]
+} };
+export const numbersEnglishTurkey = { locale: 'en_TR', formattingSymbols: {
+  decimalSeparator: ',', groupingSeparator: '.', percentPattern: '%#,##0', percentSymbol: '%'
+} };
+// Scientific symbols reported by macOS Foundation for Persian (Iran).
+export const numbersPersian = { locale: 'fa_IR', formattingSymbols: {
+  numberingSystem: 'arabext', decimalSeparator: '٫', exponentialSymbol: '×۱۰^', minusSign: '\u200e−', plusSign: '\u200e+'
+} };
+
+export async function createModernNumbersArchive({ locale, formattingSymbols, decimalPrecision = false } = {}) {
   const ref = identifier => ({ identifier });
   const rowCount = 100_000, columnCount = 2048;
   const key = value => {
@@ -209,6 +277,18 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
     number(25n, -1, 19), number(-123456789n, -3, 20), number(-12345n, -5, 21), number(12345n, -5, 21),
     currency(-9876543215n, -3, 22), currency(-123456n, -2, 23), number(0n, 0, 20)
   ]);
+  const precisionRow = decimalPrecision ? [row(7, [
+    number(100499999999999999999n, -20, 20), number(1005n, -3, 20),
+    currency(-100499999999999999999n, -20, 23),
+    number(100499999999999999999n, -22, 21), number(100499999999999999999n, -21, 39),
+    number(9007199254740993n, 0, 20),
+    currency(100500000000000000001n, -20, 30), number(125000000000000000001n, -22, 31)
+  ]), row(8, [
+    number(999500000000000000001n, -20, 12), number(123456789012345678901n, -20, 18),
+    number(-112500000000000001n, -17, 14), number(9007199254740993125n, -3, 13),
+    number(9007199254740993n, 0, 16), number(-500000000000000001n, -18, 16),
+    number(112500000000000001n, -17, 32), number(1n, -400, 18)
+  ])] : [];
   const dateAt = (year, month, day, hour = 0, minute = 0, second = 0) =>
     (Date.UTC(year, month - 1, day, hour, minute, second) - Date.UTC(2001, 0, 1)) / 1000;
   const dateRow = row(4, [
@@ -265,6 +345,10 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
   lastRow[columnCount - 3] = number(9999n, -3, 12);
   lastRow[columnCount - 2] = duration(90_000, 8);
   lastRow[columnCount - 1] = cell(10, 0x5041, decimal(4250n, -2), key(2), key(2), key(5));
+  if (decimalPrecision) {
+    lastRow[columnCount - 2] = number(-9007199254740993n, 0, 15);
+    lastRow[columnCount - 1] = cell(10, 0x5041, decimal(9007199254740993995n, -3), key(2), key(2), key(5));
+  }
   const firstDate = { lower: { high: -1, low: -1 }, upper: 7 };
   const secondDate = { lower: { high: -1, low: -2 }, upper: 7 };
   const customNumber = { lower: { high: -1, low: -3 }, upper: 7 };
@@ -318,6 +402,7 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
     { formatType: 266, multipleChoiceListId: 2 },
     { formatType: 266, multipleChoiceListId: 9 }
   ];
+  if (decimalPrecision) formats.push({ formatType: 258, decimalPlaces: 2, scaleFactor: 10 });
   return createIworkArchive([
     [1, 12002, 'TN.DocumentArchive', { super: { super: { localeIdentifier: locale, formattingSymbols }, customFormatList: ref(12) },
       stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2)] }, [2, 12]],
@@ -330,7 +415,7 @@ export async function createModernNumbersArchive({ locale, formattingSymbols } =
         stringTable: ref(7), formatTable: ref(8), styleTable: ref(9), formatTablePreBnc: ref(11), richTextTable: ref(13),
         multipleChoiceListFormatTable: ref(19), formulaErrorTable: ref(22)
       } }, [5, 6, 7, 8, 9, 11, 13, 17, 19, 22]],
-    [5, 6002, 'TST.Tile', tile(row(0, first), durationRow, numberRow, decimalRow, dateRow, customRow, controlRow), []],
+    [5, 6002, 'TST.Tile', tile(row(0, first), durationRow, numberRow, decimalRow, dateRow, customRow, controlRow, ...precisionRow), []],
     [6, 6002, 'TST.Tile', tile(popupRow, row(rowCount - 1, lastRow)), []],
     [7, 6005, 'TST.TableDataList', { listType: 1, nextListID: 3, entries: [
       { key: 1, refcount: 1, string: 'Modern text' }, { key: 2, refcount: 1, string: 'A&B' }

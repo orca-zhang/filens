@@ -25,11 +25,23 @@ describe('Shared ZIP reader', () => {
     await expect(entries.get('hello.txt')?.text()).resolves.toBe('hello');
   });
 
-  it('inflates a large binary entry without changing its bytes', async () => {
+  it.each(['STORE', 'DEFLATE'] as const)('returns independent %s entry bytes from a protected ZIP source', async compression => {
+    const zip = new JSZip().file('entry.txt', 'Protected payload');
+    const input = await zip.generateAsync({ type: 'uint8array', compression });
+    const original = input.slice();
+    const entry = (await openZipArchive(input, { sensitive: true })).get('entry.txt')!;
+    const first = await entry.bytes(), second = await entry.bytes();
+    first.fill(0);
+    expect(new TextDecoder().decode(second)).toBe('Protected payload');
+    expect(await entry.text()).toBe('Protected payload');
+    expect(input).toEqual(original);
+  });
+
+  it.each([false, true])('inflates a large binary entry without changing its bytes (sensitive=%s)', async sensitive => {
     const data = Uint8Array.from({ length: 1024 * 1024 }, (_, index) => index % 251);
     const zip = new JSZip();
     zip.file('large.bin', data);
-    const archive = await openZipArchive(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
+    const archive = await openZipArchive(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }), { sensitive });
     expect(Buffer.compare(await archive.get('large.bin')!.bytes(), data)).toBe(0);
   });
 

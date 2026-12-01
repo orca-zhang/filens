@@ -1,4 +1,5 @@
 import { createArchivePreviewRoutes } from '@filens/archive/routes';
+import { createCadPreviewRoutes } from '@filens/cad/routes';
 import { createDefaultPreviewRoutes, type FormatDefinition } from '@filens/core/preview-runtime';
 import { createDesignPreviewRoutes } from '@filens/design/routes';
 import { createMediaPreviewRoutes } from '@filens/media/routes';
@@ -9,7 +10,7 @@ export function createVueDefaultPreviewRoutes(options: { rawPreview?: boolean } 
   return createOfficePreviewRoutes(
     createArchivePreviewRoutes(
       createDesignPreviewRoutes(
-        createTextPreviewRoutes(createMediaPreviewRoutes(createDefaultPreviewRoutes(), options))
+        createTextPreviewRoutes(createCadPreviewRoutes(createMediaPreviewRoutes(createDefaultPreviewRoutes(), options)))
       )
     )
   );

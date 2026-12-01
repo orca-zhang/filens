@@ -1,0 +1,338 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Four fresh Node processes per build in alternating order. The inputs are loaded into memory and indexed before timing. The preview reader uses the shared ZIP decoder with an AbortSignal. The worksheet byte count tracks decoded chunks handed to the XLSX reader at the first XML parse containing x14 cfRule nodes. A second worksheet read fails the run. Peak RSS is sampled before hashing the model. The event loop delay monitor uses a 5 ms resolution and a 10 ms settling interval on each side of parsing.",
+  "scope": "The opening of the first Office 2010 conditional-format extension must be in the initial metadata buffer. Earlier worksheet extensions remain in their original XML scope. Conventional local x14 declarations on linked base rules are supported. Visible conditional styles still await worksheet completion.",
+  "parserBundles": {
+    "before": "38c0ee3d5247be3f69e9f01cdf372cda3bb729b71ee8065c5fc8aeacad93e53c",
+    "after": "bb063b960be168b2cda68d48a6c70d1db72cda44c3a3b31aaba1df65044c6074"
+  },
+  "workbooks": {
+    "groups": {
+      "description": "Synthetic workbook with 75,015 base and x14 rule nodes across many groups. Its x14 conditional-format extension follows an x14 data-validation extension and two unknown extensions, including nested extLst markup.",
+      "bytes": 230496,
+      "sha256": "72bfac0a089bd57ee582d52553057d41a4815348a5f5a5883f88b025222bc9b0",
+      "worksheetXmlBytes": 14767027,
+      "worksheetCompressedBytes": 229464,
+      "matchingModel": {
+        "rows": 4,
+        "rules": 12,
+        "warnings": [
+          "Ignored 1 invalid conditional formatting rules in sheet Repeated Rules.",
+          "Skipped 1 unsupported conditional formatting rules in sheet Repeated Rules."
+        ],
+        "digest": "61c406d6154a8dded9a0c2cb031b2f35d0c1cfa14adc90958b6f4989bca4774d"
+      },
+      "measurements": {
+        "before": {
+          "samples": [
+            {
+              "parseMs": 1237.660333,
+              "rssKiB": 201040,
+              "maxEventLoopDelayMs": 228.589567,
+              "firstX14BatchMs": 659.162333,
+              "worksheetBytesAtFirstX14Batch": 14767027,
+              "worksheetEndedAtFirstX14Batch": true
+            },
+            {
+              "parseMs": 1210.387125,
+              "rssKiB": 212768,
+              "maxEventLoopDelayMs": 220.463103,
+              "firstX14BatchMs": 633.692042,
+              "worksheetBytesAtFirstX14Batch": 14767027,
+              "worksheetEndedAtFirstX14Batch": true
+            },
+            {
+              "parseMs": 1209.629333,
+              "rssKiB": 215904,
+              "maxEventLoopDelayMs": 225.050623,
+              "firstX14BatchMs": 645.191375,
+              "worksheetBytesAtFirstX14Batch": 14767027,
+              "worksheetEndedAtFirstX14Batch": true
+            },
+            {
+              "parseMs": 1220.6035419999998,
+              "rssKiB": 213872,
+              "maxEventLoopDelayMs": 230.031359,
+              "firstX14BatchMs": 653.078917,
+              "worksheetBytesAtFirstX14Batch": 14767027,
+              "worksheetEndedAtFirstX14Batch": true
+            }
+          ],
+          "median": {
+            "parseMs": 1215.4953335,
+            "rssKiB": 213320.0,
+            "maxEventLoopDelayMs": 226.82009499999998,
+            "firstX14BatchMs": 649.1351460000001,
+            "worksheetBytesAtFirstX14Batch": 14767027.0
+          }
+        },
+        "after": {
+          "samples": [
+            {
+              "parseMs": 1151.730167,
+              "rssKiB": 193552,
+              "maxEventLoopDelayMs": 77.135871,
+              "firstX14BatchMs": 453.5801670000001,
+              "worksheetBytesAtFirstX14Batch": 6424709,
+              "worksheetEndedAtFirstX14Batch": false
+            },
+            {
+              "parseMs": 1138.05375,
+              "rssKiB": 186368,
+              "maxEventLoopDelayMs": 76.677119,
+              "firstX14BatchMs": 446.880583,
+              "worksheetBytesAtFirstX14Batch": 6424709,
+              "worksheetEndedAtFirstX14Batch": false
+            },
+            {
+              "parseMs": 1154.588,
+              "rssKiB": 186512,
+              "maxEventLoopDelayMs": 77.660159,
+              "firstX14BatchMs": 459.713375,
+              "worksheetBytesAtFirstX14Batch": 6424709,
+              "worksheetEndedAtFirstX14Batch": false
+            },
+            {
+              "parseMs": 1152.040084,
+              "rssKiB": 186080,
+              "maxEventLoopDelayMs": 80.347135,
+              "firstX14BatchMs": 452.4879169999999,
+              "worksheetBytesAtFirstX14Batch": 6424709,
+              "worksheetEndedAtFirstX14Batch": false
+            }
+          ],
+          "median": {
+            "parseMs": 1151.8851255,
+            "rssKiB": 186440.0,
+            "maxEventLoopDelayMs": 77.39801499999999,
+            "firstX14BatchMs": 453.034042,
+            "worksheetBytesAtFirstX14Batch": 6424709.0
+          }
+        }
+      }
+    },
+    "large-group": {
+      "description": "SpreadsheetML-prefixed synthetic workbook with 100,015 base and x14 rule nodes. The largest extension group has 50,003 rules before its sqref. It uses the same preceding worksheet extensions as groups.",
+      "bytes": 297055,
+      "sha256": "f448e4c45fe58733bee526e380e3e08b1e41ce74380af98bf46bf1a64b4868eb",
+      "worksheetXmlBytes": 14342652,
+      "worksheetCompressedBytes": 296023,
+      "matchingModel": {
+        "rows": 4,
+        "rules": 12,
+        "warnings": [
+          "Ignored 1 invalid conditional formatting rules in sheet Repeated Rules.",
+          "Skipped 1 unsupported conditional formatting rules in sheet Repeated Rules."
+        ],
+        "digest": "61c406d6154a8dded9a0c2cb031b2f35d0c1cfa14adc90958b6f4989bca4774d"
+      },
+      "measurements": {
+        "before": {
+          "samples": [
+            {
+              "parseMs": 1060.6841670000001,
+              "rssKiB": 230864,
+              "maxEventLoopDelayMs": 225.837055,
+              "firstX14BatchMs": 594.754125,
+              "worksheetBytesAtFirstX14Batch": 14342652,
+              "worksheetEndedAtFirstX14Batch": true
+            },
+            {
+              "parseMs": 1053.709958,
+              "rssKiB": 194832,
+              "maxEventLoopDelayMs": 224.133119,
+              "firstX14BatchMs": 593.267,
+              "worksheetBytesAtFirstX14Batch": 14342652,
+              "worksheetEndedAtFirstX14Batch": true
+            },
+            {
+              "parseMs": 1037.6643749999998,
+              "rssKiB": 208032,
+              "maxEventLoopDelayMs": 228.196351,
+              "firstX14BatchMs": 584.448959,
+              "worksheetBytesAtFirstX14Batch": 14342652,
+              "worksheetEndedAtFirstX14Batch": true
+            },
+            {
+              "parseMs": 1071.6131670000002,
+              "rssKiB": 221440,
+              "maxEventLoopDelayMs": 222.560255,
+              "firstX14BatchMs": 597.9823749999999,
+              "worksheetBytesAtFirstX14Batch": 14342652,
+              "worksheetEndedAtFirstX14Batch": true
+            }
+          ],
+          "median": {
+            "parseMs": 1057.1970625,
+            "rssKiB": 214736.0,
+            "maxEventLoopDelayMs": 224.985087,
+            "firstX14BatchMs": 594.0105625000001,
+            "worksheetBytesAtFirstX14Batch": 14342652.0
+          }
+        },
+        "after": {
+          "samples": [
+            {
+              "parseMs": 1022.5224580000001,
+              "rssKiB": 202640,
+              "maxEventLoopDelayMs": 78.970879,
+              "firstX14BatchMs": 389.760583,
+              "worksheetBytesAtFirstX14Batch": 5928569,
+              "worksheetEndedAtFirstX14Batch": false
+            },
+            {
+              "parseMs": 1023.393125,
+              "rssKiB": 187632,
+              "maxEventLoopDelayMs": 76.480511,
+              "firstX14BatchMs": 395.845292,
+              "worksheetBytesAtFirstX14Batch": 5928569,
+              "worksheetEndedAtFirstX14Batch": false
+            },
+            {
+              "parseMs": 1012.5603749999999,
+              "rssKiB": 187072,
+              "maxEventLoopDelayMs": 75.628543,
+              "firstX14BatchMs": 389.147083,
+              "worksheetBytesAtFirstX14Batch": 5928569,
+              "worksheetEndedAtFirstX14Batch": false
+            },
+            {
+              "parseMs": 1011.621792,
+              "rssKiB": 174368,
+              "maxEventLoopDelayMs": 72.613887,
+              "firstX14BatchMs": 392.429667,
+              "worksheetBytesAtFirstX14Batch": 5928569,
+              "worksheetEndedAtFirstX14Batch": false
+            }
+          ],
+          "median": {
+            "parseMs": 1017.5414165,
+            "rssKiB": 187352.0,
+            "maxEventLoopDelayMs": 76.05452700000001,
+            "firstX14BatchMs": 391.095125,
+            "worksheetBytesAtFirstX14Batch": 5928569.0
+          }
+        }
+      }
+    },
+    "writer-reordered": {
+      "description": "Generated with XlsxWriter 3.2.9. It has 18,002 data rows, 18,001 GUID-linked data bars and one sparkline group. The two writer-generated worksheet extensions were reordered so that sparklineGroups precedes conditionalFormattings. The rule and row XML is original XlsxWriter output.",
+      "bytes": 554873,
+      "sha256": "7e7b62710f58104fa97d1a38c7f83dde69e31f87fa25b05e294778bcb2876645",
+      "worksheetXmlBytes": 18810511,
+      "worksheetCompressedBytes": 550173,
+      "matchingModel": {
+        "rows": 18002,
+        "rules": 18001,
+        "warnings": [],
+        "digest": "c9ec01b32e3f21ab9afaeef16926a0153b377cf95eaf2e752702f2c05a3c3a79"
+      },
+      "measurements": {
+        "before": {
+          "samples": [
+            {
+              "parseMs": 1294.724208,
+              "rssKiB": 335312,
+              "maxEventLoopDelayMs": 823.132159,
+              "firstX14BatchMs": 411.657917,
+              "worksheetBytesAtFirstX14Batch": 18810511,
+              "worksheetEndedAtFirstX14Batch": true
+            },
+            {
+              "parseMs": 1268.1720830000002,
+              "rssKiB": 335328,
+              "maxEventLoopDelayMs": 815.267839,
+              "firstX14BatchMs": 403.64695800000004,
+              "worksheetBytesAtFirstX14Batch": 18810511,
+              "worksheetEndedAtFirstX14Batch": true
+            },
+            {
+              "parseMs": 1278.603209,
+              "rssKiB": 335424,
+              "maxEventLoopDelayMs": 811.597823,
+              "firstX14BatchMs": 411.396875,
+              "worksheetBytesAtFirstX14Batch": 18810511,
+              "worksheetEndedAtFirstX14Batch": true
+            },
+            {
+              "parseMs": 1273.684458,
+              "rssKiB": 346416,
+              "maxEventLoopDelayMs": 810.024959,
+              "firstX14BatchMs": 412.625916,
+              "worksheetBytesAtFirstX14Batch": 18810511,
+              "worksheetEndedAtFirstX14Batch": true
+            }
+          ],
+          "median": {
+            "parseMs": 1276.1438335,
+            "rssKiB": 335376.0,
+            "maxEventLoopDelayMs": 813.432831,
+            "firstX14BatchMs": 411.527396,
+            "worksheetBytesAtFirstX14Batch": 18810511.0
+          }
+        },
+        "after": {
+          "samples": [
+            {
+              "parseMs": 1112.8010829999998,
+              "rssKiB": 223904,
+              "maxEventLoopDelayMs": 127.991807,
+              "firstX14BatchMs": 494.691917,
+              "worksheetBytesAtFirstX14Batch": 9395046,
+              "worksheetEndedAtFirstX14Batch": false
+            },
+            {
+              "parseMs": 1115.951667,
+              "rssKiB": 225872,
+              "maxEventLoopDelayMs": 128.319487,
+              "firstX14BatchMs": 495.10129199999994,
+              "worksheetBytesAtFirstX14Batch": 9395046,
+              "worksheetEndedAtFirstX14Batch": false
+            },
+            {
+              "parseMs": 1139.8115420000001,
+              "rssKiB": 226672,
+              "maxEventLoopDelayMs": 152.436735,
+              "firstX14BatchMs": 497.72662499999996,
+              "worksheetBytesAtFirstX14Batch": 9395046,
+              "worksheetEndedAtFirstX14Batch": false
+            },
+            {
+              "parseMs": 1135.532708,
+              "rssKiB": 205792,
+              "maxEventLoopDelayMs": 130.744319,
+              "firstX14BatchMs": 497.357208,
+              "worksheetBytesAtFirstX14Batch": 9395046,
+              "worksheetEndedAtFirstX14Batch": false
+            }
+          ],
+          "median": {
+            "parseMs": 1125.7421875,
+            "rssKiB": 224888.0,
+            "maxEventLoopDelayMs": 129.531903,
+            "firstX14BatchMs": 496.22925,
+            "worksheetBytesAtFirstX14Batch": 9395046.0
+          }
+        }
+      },
+      "writerOriginalOrderCheck": {
+        "sha256": "d92b8728b8aaef19d542c4dea2d66e00bb65a95ca4ca832f0f77d4bfed4c6ada",
+        "matchingModel": true,
+        "worksheetBytesAtFirstX14Batch": {
+          "before": 18810511,
+          "after": 9411260
+        },
+        "worksheetEndedAtFirstX14Batch": {
+          "before": true,
+          "after": false
+        }
+      }
+    }
+  }
+}

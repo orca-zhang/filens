@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync, zipSync } from 'fflate';
 import protobuf from 'protobufjs/light.js';
 import { createModernNumbersArchive, createNumbersMediaArchive, frameIwa } from '../../../packages/iwork/test/fixtures/numbers-archive.mjs';
-import { repackageIworkFixture } from '../../../packages/iwork/test/helpers';
+import { encryptIworkFixture, repackageIworkFixture } from '../../../packages/iwork/test/helpers';
 import { serveZipFixture } from './zip-range-fixture';
 
 async function padArchive(file: string): Promise<Buffer> {
@@ -170,6 +171,45 @@ test('cancels a pending Numbers media range when replacing the workbook', async 
   } finally { await server.close(); }
 });
 
+test('keeps protected Numbers media usable on demand and clears viewer bytes on close', async ({ page }) => {
+  const { server, offsets: [, later, blank, unused], readsAt } = await numbersMediaFixture();
+  try {
+    await page.goto('./?view=preview&lang=en');
+    const moduleUrl = new URL(`@fs${resolve('packages/iwork/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { createIworkViewer } = await import(/* @vite-ignore */ moduleUrl) as typeof import('../../../packages/iwork/src');
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px;background:white';
+      document.body.replaceChildren(host);
+      const viewer = createIworkViewer(host);
+      await viewer.preview(source, { sensitive: true });
+      const documentModel = viewer.getState().document;
+      if (documentModel?.kind !== 'numbers') throw new Error('Could not open the protected workbook.');
+      Object.assign(window, { protectedNumbers: { viewer, media: documentModel.media } });
+    }, { moduleUrl, source: server.url });
+    const image = page.locator('.iworkv-numbers-objects img').first();
+    const width = () => image.evaluate((node: HTMLImageElement) => node.naturalWidth);
+    await expect.poll(width).toBe(32);
+    for (const offset of [later, blank, unused]) expect(readsAt(offset)).toHaveLength(0);
+
+    await selectSheet(page, 'Pictures');
+    await expect.poll(width).toBe(96);
+    expect(readsAt(later)).toHaveLength(1);
+    expect(readsAt(blank)).toHaveLength(1);
+    expect(readsAt(unused)).toHaveLength(0);
+    const released = await page.evaluate(() => {
+      const { viewer, media } = (window as Window & { protectedNumbers: {
+        viewer: { destroy(): void }; media: Record<string, { data: Uint8Array }>;
+      } }).protectedNumbers;
+      const assets = Object.values(media);
+      const live = assets.map(asset => asset.data.some(byte => byte !== 0));
+      viewer.destroy();
+      return { live, cleared: assets.map(asset => asset.data.every(byte => byte === 0)) };
+    });
+    expect(released).toEqual({ live: [true, true, true], cleared: [true, true, true] });
+  } finally { await server.close(); }
+});
+
 test('sends a large Numbers upload to the worker as a Blob', async ({ page }) => {
   const bytes = await fixture('numbers');
   await page.addInitScript(size => {
@@ -229,6 +269,24 @@ test('unlocks a range-loaded iWork package after a Unicode password retry', asyn
     expect(server.requests.filter(request => request.range === 'bytes=0-0')).toHaveLength(3);
     expect(server.requests.every(request => request.range)).toBe(true);
     expect(server.requests.reduce((total, request) => total + request.sent, 0)).toBeLessThan(bytes.length / 2);
+  } finally { await server.close(); }
+});
+
+test('rebuilds later sheets and renders their media after unlocking a Numbers workbook', async ({ page }) => {
+  const credential = '测试 密码';
+  const bytes = await encryptIworkFixture(await createNumbersMediaArchive(), credential);
+  const server = await serveZipFixture(Buffer.from(bytes), 'numbers');
+  try {
+    await openRemote(page, server.url, 'zh_CN');
+    const field = page.getByLabel('文档密码', { exact: true });
+    await field.fill(credential);
+    await field.press('Enter');
+    const image = page.locator('.iworkv-numbers-objects img').first();
+    const width = () => image.evaluate((node: HTMLImageElement) => node.naturalWidth);
+    await expect.poll(width).toBe(32);
+    await selectSheet(page, 'Pictures');
+    await expect.poll(width).toBe(96);
+    await expect.poll(() => numbersGrid(page).locator('td .pptxv-fill-image').first().evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(48);
   } finally { await server.close(); }
 });
 

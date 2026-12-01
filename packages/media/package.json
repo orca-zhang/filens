@@ -26,6 +26,10 @@
     "./codecs": {
       "types": "./dist/codec-preview-driver.d.ts",
       "import": "./dist/codecs.js"
+    },
+    "./transcription": {
+      "types": "./dist/transcription.d.ts",
+      "import": "./dist/transcription.js"
     }
   },
   "files": [

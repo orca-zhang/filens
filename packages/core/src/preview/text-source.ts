@@ -7,7 +7,7 @@ const CONTROL_SAMPLE_UNITS = 32_768;
 const FIRST_PREFIX_UNITS = 64 * 1024;
 
 /** BOMs take precedence over an explicit MIME charset; undeclared legacy encodings are never guessed. */
-function strictDecoder(bytes: Uint8Array, contentType?: string): TextDecoder {
+export function createPreviewTextDecoder(bytes: Uint8Array, contentType?: string, options?: TextDecoderOptions): TextDecoder {
   if ((bytes[0] === 0xff && bytes[1] === 0xfe && bytes[2] === 0 && bytes[3] === 0)
     || (bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 0xfe && bytes[3] === 0xff)) {
     throw new Error('UTF-32 text previews are not supported.');
@@ -17,12 +17,12 @@ function strictDecoder(bytes: Uint8Array, contentType?: string): TextDecoder {
     : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be'
       : bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 'utf-8'
         : charset?.slice(1).find(Boolean)?.trim() ?? 'utf-8';
-  try { return new TextDecoder(label, { fatal: true }); }
+  try { return new TextDecoder(label, options); }
   catch { throw new Error(`Unsupported text encoding: ${label}.`); }
 }
 
 export function decodePreviewText(bytes: Uint8Array, contentType?: string): DecodedPreviewText<string> {
-  const decoder = strictDecoder(bytes, contentType);
+  const decoder = createPreviewTextDecoder(bytes, contentType, { fatal: true });
   const encoding = decoder.encoding, warnings: string[] = [];
   let text: string;
   try { text = decoder.decode(bytes); }
@@ -174,7 +174,7 @@ async function decodeTextChunks(chunks: AsyncIterable<Uint8Array>, contentType?:
   }
 
   function start(bytes: Uint8Array): void {
-    validator = strictDecoder(bytes, contentType);
+    validator = createPreviewTextDecoder(bytes, contentType, { fatal: true });
     decoder = new TextDecoder(validator.encoding);
     append(bytes, true);
   }

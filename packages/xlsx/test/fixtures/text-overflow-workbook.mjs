@@ -37,6 +37,7 @@ export async function createTextOverflowWorkbook() {
     row(12, text('A12', 'Fit')),
     row(13, text('A13', long)),
     row(14, text('CC14', long, 2)),
+    row(15, text('A15', 'Stop'), text('B15', 'Hidden'), text('E15', label, 2)),
     row(1_048_576, text('XFD1048576', 'Final ' + 'W'.repeat(30), 2))
   ], '<mergeCells><mergeCell ref="D5:F5"/></mergeCells>'));
   zip.file('xl/worksheets/s2.xml', sheet([row(1, text('A1', 'Text spans saved widths in blank columns'))]));

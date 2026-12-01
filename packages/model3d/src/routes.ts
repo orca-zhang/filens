@@ -1,6 +1,14 @@
 import { createDefaultPreviewRoutes, type FormatDefinition } from '@filens/core/preview-runtime';
 
+export const ifcPreviewEnabled = typeof __FILENS_IFC_ENABLED__ === 'undefined' || __FILENS_IFC_ENABLED__;
+
+const ifcRoute: FormatDefinition = {
+  extensions: ['ifc'], family: 'model3d', driverId: 'model3d',
+  contentTypes: ['application/x-step-ifc', 'model/ifc'], group: 'bim'
+};
+
 export const MODEL3D_FORMAT_ROUTES: FormatDefinition[] = [
+  ...(ifcPreviewEnabled ? [ifcRoute] : []),
   {
     extensions: ['step', 'stp', 'stl', 'obj', 'ply', 'gltf', 'glb', '3mf', 'amf', 'dae', 'fbx', '3ds', 'usdz', 'gcode', 'gco', 'nc', 'wrl', 'vrml', 'pcd', 'xyz', 'vtk', 'vox', 'ldr', 'mpd', 'kmz', 'md2', 'lwo', 'bvh', 'pdb', 'nrrd', 'nhdr'],
     family: 'model3d',

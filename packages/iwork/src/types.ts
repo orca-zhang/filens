@@ -264,7 +264,7 @@ export interface IworkViewerEventMap {
 
 export interface IworkViewerInstance {
   refreshFonts?(): void;
-  preview(source: IworkSource, options?: { signal?: AbortSignal; cache?: boolean; password?: string }): Promise<void>;
+  preview(source: IworkSource, options?: { signal?: AbortSignal; cache?: boolean; password?: string; sensitive?: boolean }): Promise<void>;
   destroy(): void;
   setScale(scale: number): void;
   fit(mode?: IworkFitMode): void;

@@ -3,7 +3,7 @@ import { attachmentFilename, readOfficeAttachments } from '../parser/attachments
 import { createPreviewContainerContext, descendPreviewContainer, waitForContainerTask } from './containers';
 import { previewPasswordErrorCode } from './password';
 import { isArchiveVolumeName, selectArchiveVolumes } from '../parser/archive-volumes';
-import type { PreviewAttachment, PreviewEventMap, PreviewEventName, PreviewItemState, PreviewLoadContext, PreviewOptions, PreviewSession, PreviewSource, PreviewerInstance, SourceDescriptor } from './types';
+import type { PreviewAttachment, PreviewAttachmentSource, PreviewEventMap, PreviewEventName, PreviewItemState, PreviewLoadContext, PreviewOptions, PreviewSession, PreviewSource, PreviewerInstance, SourceDescriptor } from './types';
 
 /** Keep the document mounted while a child is open, preserving renderer state,
  * scroll position and virtual pages. Errors in a child stay inside its panel. */
@@ -25,7 +25,7 @@ export function createAttachmentPreviewSession(
   const unsubscribes: Array<() => void> = [];
   const urls = new Set<string>();
   let controller: AbortController | undefined;
-  let operation: AbortController | undefined;
+  let operation: { controller: AbortController; releases: Set<() => void> } | undefined;
   let child: PreviewerInstance | undefined;
   let childPanel: HTMLDivElement | undefined;
   let toolbar: HTMLDetailsElement | undefined;
@@ -46,13 +46,21 @@ export function createAttachmentPreviewSession(
     unsubscribes.push(inner.on(event, value => { if (!operation) emit(event, value); }));
   }
   const back = () => {
-    operation?.abort();
+    const previous = operation, previousChild = child, panel = childPanel;
     operation = undefined;
-    childUnsubscribes.splice(0).forEach(unsubscribe => unsubscribe());
-    child?.destroy();
     child = undefined;
-    childPanel?.remove();
     childPanel = undefined;
+    previous?.controller.abort();
+    try { childUnsubscribes.splice(0).forEach(unsubscribe => unsubscribe()); }
+    finally {
+      try { previousChild?.destroy(); }
+      finally {
+        previous?.releases.forEach(release => release());
+        previous?.releases.clear();
+      }
+    }
+    panel?.remove();
+    if (operation) return;
     const inline = root.classList.contains('filens-attachments-shell--inline-child');
     root.classList.remove('filens-attachments-shell--inline-child');
     documentHost.hidden = false;
@@ -81,9 +89,17 @@ export function createAttachmentPreviewSession(
     return element;
   };
   const download = async (descriptor: SourceDescriptor, signal?: AbortSignal) => {
-    const bytes = await loadSourceBytes(descriptor.source, { signal });
-    signal?.throwIfAborted();
-    const url = URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer], { type: descriptor.contentType ?? 'application/octet-stream' }));
+    const source = descriptor.source;
+    const view = ArrayBuffer.isView(source) && source.buffer instanceof ArrayBuffer
+      ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength) : undefined;
+    const bytes = view ?? new Uint8Array(await loadSourceBytes(source, { signal }));
+    let url: string;
+    try {
+      signal?.throwIfAborted();
+      url = URL.createObjectURL(new Blob([bytes], { type: descriptor.contentType ?? 'application/octet-stream' }));
+    } finally {
+      if (!view && descriptor.sensitive) bytes.fill(0);
+    }
     urls.add(url);
     const anchor = doc.createElement('a');
     anchor.href = url;
@@ -93,18 +109,20 @@ export function createAttachmentPreviewSession(
     setTimeout(() => { if (urls.delete(url)) URL.revokeObjectURL(url); }, 1000);
   };
   const open = async (attachment: PreviewAttachment, downloadOnly = false, trigger?: HTMLElement) => {
-    if (!controller || controller.signal.aborted) return;
+    const parent = controller;
+    if (!parent || parent.signal.aborted) return;
     const sensitive = parentSensitive;
     const focus = returnFocus ?? trigger ?? (doc.activeElement instanceof HTMLElement ? doc.activeElement : undefined);
     back();
+    if (controller !== parent || parent.signal.aborted || operation) return;
     returnFocus = focus;
     const current = new AbortController();
-    operation = current;
-    const abort = () => current.abort();
-    const parentSignal = controller.signal;
+    const active = operation = { controller: current, releases: new Set<() => void>() };
+    const abort = () => { if (operation === active) back(); };
+    const parentSignal = parent.signal;
     parentSignal.addEventListener('abort', abort, { once: true });
     current.signal.addEventListener('abort', () => parentSignal.removeEventListener('abort', abort), { once: true });
-    const isCurrent = () => operation === current && !current.signal.aborted;
+    const isCurrent = () => operation === active && !current.signal.aborted;
     if (trigger) {
       // Keep the slide laid out so the inline trigger stays mounted and in view.
       root.classList.add('filens-attachments-shell--inline-child');
@@ -139,24 +157,44 @@ export function createAttachmentPreviewSession(
       status.setAttribute('role', 'alert');
       // Failed children remain retryable without reopening the parent document.
     };
-    let descriptor: SourceDescriptor | undefined;
-    const readDownload = async (): Promise<SourceDescriptor> => {
+    let descriptor: PreviewAttachmentSource | undefined;
+    const releaseRead = (value: PreviewAttachmentSource) => {
+      const release = value.releaseSensitiveSource;
+      if (!release) return;
+      active.releases.delete(release);
+      release();
+    };
+    const read = async (get: PreviewAttachment['read']): Promise<PreviewAttachmentSource> => {
+      current.signal.throwIfAborted();
+      const value = await waitForContainerTask(get(current.signal), current.signal, releaseRead);
+      if (current.signal.aborted) {
+        releaseRead(value);
+        current.signal.throwIfAborted();
+      }
+      if (!value.releaseSensitiveSource) return value;
+      active.releases.add(value.releaseSensitiveSource);
+      return { ...value, sensitive: true };
+    };
+    const readDownload = async (): Promise<PreviewAttachmentSource> => {
       if (descriptor) return descriptor;
-      try { return await waitForContainerTask(attachment.read(current.signal), current.signal); }
+      try { return await read(signal => attachment.read(signal)); }
       catch (error) {
         current.signal.throwIfAborted();
         if (previewPasswordErrorCode(error) || !attachment.readRaw) throw error;
-        return waitForContainerTask(attachment.readRaw(current.signal), current.signal);
+        return read(signal => attachment.readRaw!(signal));
       }
     };
     navigation.append(button(t('Download attachment'), () => {
-      void readDownload().then(value => download(value, current.signal)).catch(showError);
+      void readDownload().then(async value => {
+        try { await download(value, current.signal); }
+        finally { if (value !== descriptor && isCurrent()) releaseRead(value); }
+      }).catch(showError);
     }));
     navigation.append(button(t('Retry'), () => { void open(attachment, false, trigger); }));
     backButton.focus({ preventScroll: true });
     try {
       const childContext = downloadOnly ? context : descendPreviewContainer(context);
-      descriptor = downloadOnly ? await readDownload() : await waitForContainerTask(attachment.read(current.signal), current.signal);
+      descriptor = downloadOnly ? await readDownload() : await read(signal => attachment.read(signal));
       if (!isCurrent()) return;
       if (!downloadOnly && descriptor.name && (isArchiveVolumeName(descriptor.name) ||
           (/\.(rar|zip)$/i.test(descriptor.name) && availableAttachments.some(part => part !== attachment &&
@@ -165,8 +203,9 @@ export function createAttachmentPreviewSession(
         for (const sibling of availableAttachments) {
           if (sibling === attachment || (!isArchiveVolumeName(sibling.name) && !/\.(rar|zip|bin)$/i.test(sibling.name))) continue;
           try {
-            const value = await waitForContainerTask(sibling.read(current.signal), current.signal);
+            const value = await read(signal => sibling.read(signal));
             if (value.name) named.push({ ...value, name: value.name });
+            else releaseRead(value);
           } catch (error) {
             current.signal.throwIfAborted();
             if (previewPasswordErrorCode(error) || (error instanceof Error && /limit/.test(error.message))) throw error;
@@ -174,6 +213,9 @@ export function createAttachmentPreviewSession(
           }
         }
         const set = selectArchiveVolumes(descriptor.name, named);
+        for (const part of named) {
+          if (set ? !set.files.includes(part) : part !== named[0]) releaseRead(part);
+        }
         if (set) descriptor = {
           ...set.primary,
           sensitive: set.files.some(part => part.sensitive),
@@ -197,7 +239,8 @@ export function createAttachmentPreviewSession(
         child.on('warnings', warnings => { if (isCurrent()) emit('warnings', warnings); }),
         child.on('rendered', () => { if (isCurrent()) emit('rendered', state()); })
       ];
-      await waitForContainerTask(child.preview(sensitive ? { ...descriptor, sensitive: true } : descriptor), current.signal);
+      const { releaseSensitiveSource: _, ...childSource } = descriptor;
+      await waitForContainerTask(child.preview(sensitive ? { ...childSource, sensitive: true } : childSource), current.signal);
       if (!isCurrent()) return;
       if (child.getState().error) showError(new Error(child.getState().error!));
       else status.hidden = true;
@@ -283,8 +326,8 @@ export function createAttachmentPreviewSession(
     refreshTranslations() { inner.refreshTranslations?.(); child?.refreshTranslations?.(); },
     refreshFontLayout() { if (child) child.refreshFonts?.(); else inner.refreshFontLayout?.(); },
     async load(source: PreviewSource, loadContext: PreviewLoadContext) {
-      controller?.abort();
       back();
+      controller?.abort();
       toolbar?.remove();
       toolbar = undefined;
       metadataWarnings = [];
@@ -310,7 +353,7 @@ export function createAttachmentPreviewSession(
         const listed = availableAttachments.find(entry => entry.id === id);
         const resolveAttachment = async (readSignal?: AbortSignal) => {
           const activeSignal = readSignal ?? signal;
-          const [part] = await readOfficeAttachments(await officeSource(activeSignal), context, activeSignal, id);
+          const [part] = await readOfficeAttachments(await officeSource(activeSignal), context, activeSignal, id, parentSensitive);
           if (!part) throw new Error(t('Some document attachments could not be read.'));
           return part;
         };
@@ -329,10 +372,11 @@ export function createAttachmentPreviewSession(
         return;
       }
       try {
-        const attachments = availableAttachments = await waitForContainerTask(inner.getAttachments ? inner.getAttachments()
+        const attachments = await waitForContainerTask(inner.getAttachments ? inner.getAttachments()
           : ['docx', 'xlsx', 'pptx'].includes(format)
-            ? readOfficeAttachments(await officeSource(signal), context, signal) : Promise.resolve([]), signal);
+            ? readOfficeAttachments(await officeSource(signal), context, signal, undefined, parentSensitive) : Promise.resolve([]), signal);
         signal.throwIfAborted();
+        availableAttachments = attachments;
         if (!attachments.length) return;
         const { details, summary } = addAttachmentToolbar();
         showAttachmentList(details, summary, attachments);
@@ -350,8 +394,9 @@ export function createAttachmentPreviewSession(
       return () => callbacks.delete(callback as (value: never) => void);
     },
     destroy() {
-      controller?.abort();
       back();
+      controller?.abort();
+      availableAttachments = [];
       unsubscribes.splice(0).forEach(unsubscribe => unsubscribe());
       listeners.clear();
       inner.destroy();

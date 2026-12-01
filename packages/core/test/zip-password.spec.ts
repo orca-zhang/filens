@@ -18,6 +18,11 @@ describe('encrypted ZIP entries', () => {
     expect(first.encrypted).toBe(true);
     await expect(first.bytes()).rejects.toMatchObject({ code: 'password_required' });
     await expect(first.bytes('wrong')).rejects.toMatchObject({ code: 'password_invalid' });
+    const plaintext = await first.bytes(' first 密码🔐 ');
+    expect(new TextDecoder().decode(plaintext)).toBe('First encrypted attachment');
+    plaintext.fill(0);
+    await expect(first.bytes()).rejects.toMatchObject({ code: 'password_required' });
+    await expect(first.bytes('wrong')).rejects.toMatchObject({ code: 'password_invalid' });
     expect(new TextDecoder().decode(await first.bytes(' first 密码🔐 '))).toBe('First encrypted attachment');
     await expect(zip.get('second.txt')!.bytes(' first 密码🔐 ')).rejects.toMatchObject({ code: 'password_invalid' });
     expect(new TextDecoder().decode(await zip.get('second.txt')!.bytes('second'))).toBe('Different password');
@@ -29,6 +34,8 @@ describe('encrypted ZIP entries', () => {
     await writer.add('secret.txt', new TextReader('A secret attachment'), { password: 'secret' });
     const bytes = await writer.close();
     const zip = await openZipArchive(bytes, { password: 'secret' });
+    await expect(zip.get('secret.txt')!.text()).resolves.toBe('A secret attachment');
+    await expect(zip.get('secret.txt')!.bytes('wrong')).rejects.toMatchObject({ code: 'password_invalid' });
     await expect(zip.get('secret.txt')!.text()).resolves.toBe('A secret attachment');
     const limited = await openZipArchive(bytes, { password: 'secret', maxEntryBytes: 4 });
     await expect(limited.get('secret.txt')!.bytes()).rejects.toThrow('size limit');

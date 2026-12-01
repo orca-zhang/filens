@@ -35,6 +35,10 @@ export interface ParsedSheet {
   columnWidthSource?: ParsedColumnWidthSource;
   /** Saved XLSX worksheet view displays expressions at twice the normal column widths. */
   showFormulas?: boolean;
+  /** Saved XLSX worksheet view hides the default cell gridlines. */
+  showGridLines?: false;
+  /** Custom gridline color from the worksheet's indexed palette entry. */
+  gridLineColor?: string;
   /** Saved XLSX worksheet view starts with column A on the right. */
   rightToLeft?: boolean;
   /** Saved origin of an XLSX worksheet without frozen panes, in source coordinates. */
@@ -43,6 +47,8 @@ export interface ParsedSheet {
   frozenPane?: { rows: number; columns: number; topLeft?: { row: number; column: number } };
   /** Whether numeric dates are measured from 1904-01-01. */
   date1904?: boolean;
+  /** Excel Compatibility Version 2 counts a surrogate pair as one character in text formulas. */
+  textCodePoints?: true;
   /** Workbook RGB overrides for indexed number-format colors. */
   numberFormatPalette?: readonly (string | undefined)[];
   /** Workbook formats and sheet-local column defaults. Indices refer to cellXfs. */
@@ -178,6 +184,8 @@ export interface ParsedConditionalRule {
 export interface ParsedConditionalStyle extends Pick<ParsedCellStyle, 'color' | 'fill' | 'borders' | 'rtlBorders' | 'diagonal' | 'numberFormat' | 'underline' | 'strike'> {
   bold?: boolean;
   italic?: boolean;
+  /** Signed adjustment in Normal-font spaces. */
+  relativeIndent?: number;
 }
 
 export interface ParsedRow {

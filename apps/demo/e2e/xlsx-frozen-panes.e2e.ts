@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFrozenPanesWorkbook } from '../../../packages/xlsx/test/fixtures/frozen-panes-workbook.mjs';
+import { countNearbyPixels } from './screenshot-pixels';
 
 test('pins saved XLSX rows and columns with bounded windows in LTR and RTL sheets', async ({ page }) => {
   await page.setViewportSize({ width: 1080, height: 760 });
@@ -40,6 +41,11 @@ test('pins saved XLSX rows and columns with bounded windows in LTR and RTL sheet
     await expect(fragments).toHaveCount(4);
     await expect(grid.locator('[data-merge-ref="C3"]:not([aria-hidden])')).toHaveText('Across panes');
     for (const merge of await fragments.all()) await expect(merge).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+    const fill = await geometry(3, 3), plain = await geometry(1, 1);
+    const gridline = (x: number, y: number) => countNearbyPixels(page, x, y, [216, 222, 232], 4, true);
+    expect(await gridline((plain.left + plain.right) / 2, plain.bottom)).toBeGreaterThan(5);
+    expect(await gridline((fill.left + fill.right) / 2, fill.top)).toBe(0);
+    expect(await gridline(direction === 'RTL' ? fill.right : fill.left, (fill.top + fill.bottom) / 2)).toBe(0);
     await expect(cell(4, 1)).toHaveText('After split');
     await expect(row(6).locator('.xlsxv-column-spacer .xlsxv-center-across-content')).toHaveText('Spans both panes');
 

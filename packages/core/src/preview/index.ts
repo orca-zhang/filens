@@ -13,6 +13,7 @@ export * from './lazy-driver';
 export * from './model-cache';
 export * from './default-drivers';
 export * from './audio-lyrics';
+export { createPreviewTextDecoder } from './text-source';
 export { createPptxPreviewDriver, PptxPreviewSession, pptxPreviewDriver, toPagedPreviewState } from '@filens/pptx';
 export * from './previewer';
 export * from './password';

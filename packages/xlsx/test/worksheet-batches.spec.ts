@@ -169,6 +169,10 @@ describe('large worksheet XML parsing', () => {
         extra = '<c t="inlineStr"><is><t>Requires general XML&nbsp;</t></is></c>';
       } else if (row === 12000) formula = '<f t="shared" si="4"/>';
       else if (row === 12001) extra = '<c cm="1"><f t="array" ref="C12001:F12001">_xlfn.SEQUENCE(1,4)</f></c>';
+      if (row === 4 || row === 6001 || row === 11999) {
+        const saved = row === 6001 ? '' : `<v>${row * 7}</v>`;
+        extra += `<c r="G${row}"><f>ROW()*COLUMN()+0</f>${saved}</c>`;
+      } else if (row === 12001) extra += '<c r="G12001"><f>ROW()*COLUMN()+1</f></c>';
       return `<row${row === 12000 ? '' : ` r="${row}"`}><c r="A${row}"><v>${row}</v></c>`
         + `<c${row === 12000 ? ' t="str"' : ` r="B${row}"`}>${formula}</c>${extra}</row>` + ' '.repeat(65);
     });
@@ -194,6 +198,8 @@ describe('large worksheet XML parsing', () => {
     expect(parsedBatches).toHaveLength(1);
     expect(parsedBatches[0]).toContain('Requires general XML');
     expect(parsedBatches[0]).toContain('si="5" ref=');
+    expect(parsedBatches[0]).toContain('r="G6001"');
+    expect(parsedBatches[0]).not.toMatch(/r="G(?:4|11999|12001)"/);
     expect(parsedBatches[0]).not.toMatch(/r="B(?:2|12000)"|cm="1"/);
     entry.chunks = undefined;
     expect(workbook).toEqual(await readXlsxWorkbook(source, context, {}));
@@ -206,6 +212,13 @@ describe('large worksheet XML parsing', () => {
     expect(resolveCellValue(sheet, cells[7])).toBe('TRUE');
     expect(resolveCellValue(sheet, sheet.rows[6000].cells[1])).toBe('6002');
     expect(resolveCellValue(sheet, sheet.rows[2].cells[1])).toBe('40');
+    for (const row of [4, 6001, 11999, 12001]) {
+      const cell = sheet.rows[row - 1].cells.at(-1)!;
+      const uncached = row === 6001 || row === 12001;
+      expect(cell).toMatchObject({ ref: `G${row}`, value: uncached ? '' : String(row * 7), needsCalculation: uncached,
+        formula: `ROW()*COLUMN()+${row === 12001 ? 1 : 0}` });
+      expect(resolveCellValue(sheet, cell)).toBe(String(row * 7 + Number(row === 12001)));
+    }
     const follower = sheet.rows[11999].cells[1];
     expect(follower).toMatchObject({ ref: 'B12000', sharedFormulaId: 4, value: '', valueType: 'text', missingValue: true, needsCalculation: true });
     expect(resolveCellValue(sheet, follower)).toBe('12001');
@@ -245,6 +258,29 @@ describe('large worksheet XML parsing', () => {
     expect(sheet.rows.at(-1)?.cells[2].richText?.runs[0]).toMatchObject({ text: 'Last & 南', color: '#336699' });
     expect(resolveCellValue(sheet, sheet.rows[0].cells[2])).toBe('4');
     expect(resolveCellValue(sheet, sheet.rows.at(-1)!.cells.at(-1)!)).toBe('6430');
+  });
+
+  it('reuses identical inline rich text within preview row batches and keeps distinct styling', async () => {
+    const zip = await JSZip.loadAsync(await createWorksheetBatchWorkbook(2));
+    const rows = Array.from({ length: 4000 }, (_, index) => {
+      const color = index === 2 ? '008844' : '336699';
+      return `<row r="${index + 1}"><c t="inlineStr"><is><r><t>Order </t></r>`
+        + `<r><rPr><rFont val="Courier New"/><color rgb="FF${color}"/></rPr><t>中文 &amp; paid</t></r></is></c></row>`;
+    });
+    zip.file('xl/worksheets/rows.xml', '<worksheet><sheetData>' + rows.join('') + '</sheetData></worksheet>');
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const context = { descriptor: { source } };
+    const preview = await readXlsxWorkbook(source, context, { onRows: vi.fn() });
+    const workbook = await loadXlsxWorkbook(source, context);
+    const previewRows = preview.sheets[0].rows, publicRows = workbook.sheets[0].rows;
+    const [first, repeat, other] = previewRows.slice(0, 3).map(row => row.cells[0]);
+    expect(first).not.toBe(repeat);
+    expect(first.richText).toBe(repeat.richText);
+    expect(other.richText).not.toBe(first.richText);
+    expect(first.richText?.runs[1]).toMatchObject({ text: '中文 & paid', color: '#336699', font: { fontFamily: 'Courier New' } });
+    expect(other.richText?.runs[1].color).toBe('#008844');
+    expect(publicRows[0].cells[0].richText).not.toBe(publicRows[1].cells[0].richText);
+    expect(previewRows.map(row => row.cells[0].richText)).toEqual(publicRows.map(row => row.cells[0].richText));
   });
 
   it.each([false, true])('streams a row larger than the XML batch even when its closing tag splits (prefixed: %s)', async prefixed => {

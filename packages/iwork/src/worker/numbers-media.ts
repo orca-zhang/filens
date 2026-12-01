@@ -1,15 +1,26 @@
 import type { FillStyle } from '@filens/core';
 import { readMediaEntry, type ArchiveMediaEntry } from '../parser/archive';
+import { clearIworkBytes, clearIworkMedia } from '../media-bytes';
 import type { IworkImageAsset, ParsedNumbersSheet } from '../types';
 
 export class NumbersPreviewMedia {
   private readonly sent = new Set<string>();
   private readonly reads = new Map<string, Promise<IworkImageAsset>>();
+  private closed = false;
 
-  constructor(private readonly entries: ReadonlyMap<string, ArchiveMediaEntry>) {}
+  constructor(private readonly entries: ReadonlyMap<string, ArchiveMediaEntry>, private readonly sensitive = false) {}
+
+  close(): void {
+    this.closed = true;
+    if (this.sensitive) for (const read of this.reads.values()) {
+      void read.then(asset => clearIworkBytes(asset.data), () => {});
+    }
+    this.reads.clear();
+  }
 
   async publish(sheets: readonly ParsedNumbersSheet[], send: (media: Record<string, IworkImageAsset>) => void): Promise<void> {
     const media: Record<string, IworkImageAsset> = {};
+    this.checkOpen();
     if (this.sent.size !== this.entries.size) {
       for (const sheet of sheets) {
         for (const id of sheetMediaIds(sheet)) {
@@ -18,11 +29,14 @@ export class NumbersPreviewMedia {
           if (!entry) continue;
           let read = this.reads.get(id);
           if (!read) {
-            read = readMediaEntry(entry).then(asset => {
+            read = readMediaEntry(entry, undefined, this.sensitive).then(asset => {
               // A stored member can be a view into the complete ZIP or its tail.
               // Clone only that member when the result crosses the worker boundary.
               const { data } = asset;
-              if (data.byteLength !== data.buffer.byteLength) asset.data = data.slice();
+              if (data.byteLength !== data.buffer.byteLength) {
+                asset.data = new Uint8Array(data);
+                if (this.sensitive) clearIworkBytes(data);
+              }
               return asset;
             }).catch(error => {
               this.reads.delete(id);
@@ -31,6 +45,7 @@ export class NumbersPreviewMedia {
             this.reads.set(id, read);
           }
           media[id] = await read;
+          this.checkOpen();
         }
       }
     }
@@ -43,6 +58,11 @@ export class NumbersPreviewMedia {
       this.sent.add(id);
       this.reads.delete(id);
     }
+    if (this.sensitive) clearIworkMedia(media);
+  }
+
+  private checkOpen(): void {
+    if (this.closed) throw new DOMException('Numbers media read cancelled.', 'AbortError');
   }
 }
 

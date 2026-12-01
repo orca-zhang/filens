@@ -12,8 +12,9 @@ beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockRetur
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 describe('merged workbook cells', () => {
-  it.each([false, true])('parses large merge batches while worksheet chunks are still arriving (prefixed: %s)', async prefixed => {
-    const bytes = await createMergeBatchWorkbook(24_000, { prefixed });
+  it.each([[false, false], [true, false], [false, true], [true, true]])(
+    'parses large merge batches before the last chunk (prefixed: %s, filter metadata: %s)', async (prefixed, beforeMerges) => {
+    const bytes = await createMergeBatchWorkbook(24_000, { prefixed, beforeMerges });
     const full = await loadXlsxWorkbook(bytes);
     const entries = await openZipArchive(bytes), entry = entries.get('xl/worksheets/s1.xml')!;
     const xml = await entry.bytes();
@@ -22,7 +23,13 @@ describe('merged workbook cells', () => {
     const head = 700_005;
     expect(xml.length).toBeGreaterThan(head);
     entry.chunks = async function* () {
-      yield xml.subarray(0, head);
+      if (beforeMerges) {
+        const bytes = Buffer.from(xml.buffer, xml.byteOffset, xml.byteLength);
+        const split = bytes.indexOf(prefixed ? '<main:filterColumn' : '<filterColumn') + 8;
+        expect(split).toBeGreaterThan(8);
+        yield xml.subarray(0, split);
+        yield xml.subarray(split, head);
+      } else yield xml.subarray(0, head);
       expect(parse.mock.calls.some(([source]) => typeof source === 'string' && source.includes('B&#49;:C2'))).toBe(true);
       yield xml.subarray(head);
     };
@@ -34,6 +41,8 @@ describe('merged workbook cells', () => {
     const [sheet] = preview.sheets;
     expect(partial).toEqual([0]);
     expect(sheet.merges).toEqual(full.sheets[0].merges);
+    expect(sheet.autoFilterRows).toEqual(beforeMerges ? { first: 2, last: 3 } : undefined);
+    expect(sheet.autoFilterRows).toEqual(full.sheets[0].autoFilterRows);
     expect(sheet.merges).toHaveLength(24_002);
     expect(preview.warnings).toEqual(['Ignored 1 invalid merged range(s) in sheet Merge batches.']);
     expect(preview.warnings).toEqual(full.warnings);

@@ -4,6 +4,7 @@ import { captureError, FormulaCalculationLimit, MAX_DENSE_ARRAY_SCAN, mergeOccup
 import { containsNestedAggregate, FormulaError, FormulaReader, isLambda, type FormulaLambda, type FormulaOperand, type RankSample, type Reference, type Scalar } from './formula-reader';
 import { excelDateSerial, excelLocalDateSerial } from './excel-calendar';
 import { formulaClock, shareFormulaClock, type FormulaClock } from './formula-clock';
+import { isGeneralNumberFormat } from './number-formats';
 import { RowRangeIndex } from './row-range-index';
 import { resolveSharedFormula } from './shared-formulas';
 import type { TableReferenceSource } from './structured-references';
@@ -17,6 +18,8 @@ const MAX_RANK_SAMPLE_VALUES = 1_048_576;
 const cellIndexes = new WeakMap<ParsedSheet, WorksheetCellIndex>();
 const formulaWorkbooks = new WeakMap<ParsedSheet, FormulaWorkbook>();
 const calculatedAt = new WeakMap<ParsedCell, number>();
+const calculatedNumber = Symbol();
+type CalculatedCell = ParsedCell & { [calculatedNumber]?: string };
 const spillIndexes = new WeakMap<ParsedSheet, RowRangeIndex<SpillRange>>();
 class CircularReference extends Error {}
 
@@ -99,6 +102,12 @@ export function evaluateWorksheetFormula(sheet: ParsedSheet, formula: string, po
 
 export function wasCalculatedWithClock(cell: ParsedCell): boolean { return calculatedAt.has(cell); }
 
+export function roundedGeneralValue(cell: ParsedCell, raw: string, format?: string | number): string | undefined {
+  if (raw.length <= 15 || cell.valueType || (cell as CalculatedCell)[calculatedNumber] !== raw || !isGeneralNumberFormat(format)) return;
+  const rounded = Number(Number(raw).toPrecision(15));
+  if (Number.isFinite(rounded)) return String(rounded);
+}
+
 function newCalculation(sheet: ParsedSheet, active?: Calculation['active']): Calculation {
   const clock = formulaClock(sheet);
   return { active: active ?? new Set(), remainingNames: MAX_NAME_EXPANSIONS, remainingDenseSpillCells: MAX_DENSE_ARRAY_SCAN, lambdaDepth: 0,
@@ -177,7 +186,7 @@ function evaluateCell(sheet: ParsedSheet, cell: ParsedCell, formula: string, cal
 }
 
 function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calculation, caller: ParsedSheet,
-  cell: CellPosition, definition = false): FormulaReader {
+  cell: CellPosition, definition = false, databaseField?: (name: string) => Reference | undefined): FormulaReader {
   return new FormulaReader(formula, ref => {
     const target = referenceSheet(sheet, ref.sheet);
     return readPosition(target, ref.firstRow, ref.firstColumn, current());
@@ -203,7 +212,10 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
       }
       return visit(value, row, column);
     }, reverse);
-  }, (name, qualifier) => readDefinedName(sheet, name, qualifier, current, caller, cell),
+  }, (name, qualifier) => {
+    const field = qualifier === undefined ? databaseField?.(name) : undefined;
+    return field ? { areas: [field], isRange: false } : readDefinedName(sheet, name, qualifier, current, caller, cell);
+  },
   definition ? { sheet: sheet.name, currentSheet: caller.name, row: cell.row, column: cell.column } : undefined,
   name => referenceSheet(sheet, name).name.toLowerCase(), sheet.date1904, dayOnly => {
     const calculation = current();
@@ -234,7 +246,21 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
   }, (first, last) => referenceSheetSpan(sheet, first, last), (ref, visit) =>
     visitDisplayedRangeValues(referenceSheet(sheet, ref.sheet), ref, current(), visit),
   (ref, build) => reuseRankSample(sheet, cell, ref, current(), build),
-  'needsCalculation' in cell && cell.needsCalculation === true && 'valueType' in cell && cell.valueType === 'error');
+  'needsCalculation' in cell && cell.needsCalculation === true && 'valueType' in cell && cell.valueType === 'error',
+  sheet.textCodePoints, (source, formula, field) => {
+    const target = referenceSheet(sheet, source.sheet), calculation = current();
+    const key = 'database:' + target.name.toLowerCase() + ':' + source.firstRow + ':' + source.firstColumn;
+    if (calculation.active.has(key)) throw new CircularReference('Circular database criterion.');
+    if (calculation.active.size >= MAX_DEPENDENCY_DEPTH) throw new FormulaCalculationLimit('Formula dependencies exceed the preview limit.');
+    calculation.active.add(key);
+    try {
+      return formulaReader(target, formula, current, target, { row: source.firstRow, column: source.firstColumn },
+        false, name => {
+          const ref = field(name);
+          return ref && { ...ref, sheet: ref.sheet ?? sheet.name };
+        }).read();
+    } finally { calculation.active.delete(key); }
+  });
 }
 
 function reuseRankSample(sheet: ParsedSheet, cell: CellPosition, range: Reference, calculation: Calculation,
@@ -499,7 +525,7 @@ function readSpillDefault(sheet: ParsedSheet, spill: SpillRange, calculation: Ca
   return withSpill(sheet, spill, calculation, ({ array }) => array && !array.dense ? readSpillValue(array, undefined, forDisplay) : null);
 }
 
-function writeValue(cell: ParsedCell, value: Scalar): void {
+function writeValue(cell: ParsedCell, value: Scalar, trackGeneral = true): void {
   if (typeof value === 'boolean') {
     cell.valueType = 'boolean';
     cell.value = value ? 'TRUE' : 'FALSE';
@@ -509,6 +535,8 @@ function writeValue(cell: ParsedCell, value: Scalar): void {
   } else {
     delete cell.valueType;
     cell.value = value === null ? '' : String(value);
+    // Keep the arithmetic value and apply precision only when rendering General text.
+    if (trackGeneral && cell.value.length > 15) (cell as CalculatedCell)[calculatedNumber] = cell.value;
   }
 }
 
@@ -526,7 +554,7 @@ function projectedCell(sheet: ParsedSheet, row: number, column: number, cell: Pa
   if (value instanceof FormulaError) {
     output.value = value.message;
     output.valueType = 'error';
-  } else writeValue(output, value);
+  } else writeValue(output, value, forDisplay);
   delete output.missingValue;
   return output;
 }

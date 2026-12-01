@@ -3,18 +3,21 @@ import { dbNumberProfile, formatDbDateField, formatDbGeneral, type DbNumberProfi
 import { dayMilliseconds, excelDateParts, excelDateSerial, excelWeekday, isExcelDateSerial } from './excel-calendar';
 import { indexedColor } from './indexed-colors';
 import { numberFormatLocales } from './number-format-locales';
-import { formatLayoutNumber } from './question-number-formats';
+import { formatLayoutNumber, roundedDecimal, roundedScientific, signedExponent } from './question-number-formats';
 import type { ParsedCell, ParsedSheet } from './types';
+import { ummAlQuraDateParts } from './umm-al-qura-calendar';
 
 const numericValue = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const localeDirective = /^\[\$[^\]]*?-([0-9a-f]{3,8})\]$/i;
 const namedLocaleDirective = /^\[\$[^\]]*?-([a-z]{2,3}(?:-[a-z0-9]{1,8})*)(?:,([0-9a-f]{1,4}))?\]$/i;
 const dateName = /^(?:m{3,5}|d{3,4}|am\/pm)$/i;
+const monthName = /^m{3,5}$/i;
+const clockField = /^(?:h{1,2}|s{1,2}|\[(?:h{1,2}|s{1,2})\](?:\.0{1,3})?)$/i;
 const dateField = /^(?:y{1,4}|[mdhs]{1,2}|\[[hms]{1,2}\](?:\.0{1,3})?|\.0{1,3})$/i;
 const eraField = /^(?:g{1,3}|e{1,2})$/i;
 const cjkLiteral = /[\p{Script=Han}\p{Script=Hangul}]/u;
 const dateNameFormatters = new Map<string, Intl.DateTimeFormat | undefined>();
-const groupedDecimalFormatters = new Map<string, Intl.NumberFormat>();
+const decimalFormatters = new Map<string, Intl.NumberFormat>();
 const MAX_CACHED_NUMBER_FORMATS = 64;
 const regionalMasks = new Map<string, { code: string; sections: string[][]; numeric: boolean[] }>();
 const normalizedTextMasks = new Map<string, string>();
@@ -22,15 +25,19 @@ let lastNumberLocale: string | undefined;
 let lastSeparators: { decimal: string; group: string } | undefined;
 const systemDateTimeDirective = /\[\$-(?:0*f[84]00|x-sys(?:date|time))\]/i;
 const systemDateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
-const formatTokens = /"[^"]*"|[\\_*][\s\S]|\[[^\]]*\]|general|am\/pm|[Ee][+-]|m+|d+|[\s\S]/giu;
+const formatTokens = /"[^"]*"|[\\_*][\s\S]|\[[^\]]*\]|general|am\/pm|b[12]|[Ee][+-]|m+|d+|[\s\S]/giu;
 const dbDateTokens = new RegExp(String.raw`\[ss?\]\.0{1,3}(?!0)|\.0{1,3}(?!0)|y+|h+|s+|g+|e+|上午/下午|a/p|${formatTokens.source}`, 'giu');
 const textFormatTokens = new RegExp(String.raw`standaard|standard|allmänt|general(?:e)?|geral|общий|r\$|am/pm|fm/em|a/p|t+|j+|a+|g+|u+|å+|д+|г+|ч+|м+|с+|${formatTokens.source}`, 'giu');
 const scientificFormat = /[Ee][+-][#0?]/;
+const exponentMarker = /^[Ee][+-]$/;
 const spacedPercent = /[ \u00a0\u202f]%/;
+const fractionFormat = /[#0?][\s\S]*\/[\s\S]*[#0-9?]/;
 const dbNumberDirective = /\[DBNum([1-4])\]/i;
+const calendarSwitch = /^b[12]$/i;
 const formatColor = /\[(black|white|red|green|blue|yellow|magenta|cyan|color *(\d{1,2}))\]/i;
 const namedColors = ['black', 'white', 'red', 'green', 'blue', 'yellow', 'magenta', 'cyan'];
 const formatCondition = /^\[(?:<=?|>=?|<>|=)-?\d+(?:\.\d*)?\]$/;
+const extendedFormatCondition = /^\[(<=?|>=?|<>|=)([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\]$/i;
 const sectionLiteral = /"[^"]*[@[]|\\[@[]|\[\$[^-\]]*@/;
 const sectionLiteralMarkers = /[\u0008\u000b]/;
 const sectionLiteralAt = '\u0008', sectionLiteralBracket = '\u000b';
@@ -89,14 +96,25 @@ interface NumberSpacing {
   offset: number;
 }
 
-export interface FormattedCellValue { text: string; color?: string; spacing?: NumberSpacing[]; alignRight?: boolean }
+export interface FormattedCellValue { text: string; color?: string; spacing?: NumberSpacing[]; alignRight?: boolean; overflow?: true }
 interface DbDateFormat { section: number; locale: string; kind: number; profile: DbNumberProfile }
 interface LocaleFormat { locale?: string; calendar: number; numeral: number; gannen: boolean }
+type ConvertedDateCalendar = 'hebrew' | 'indian' | 'islamic-tbla' | 'islamic-umalqura';
+const convertedDateCalendars: Partial<Record<number, ConvertedDateCalendar>> = {
+  0x06: 'islamic-tbla', 0x08: 'hebrew', 0x10: 'indian', 0x17: 'islamic-umalqura'
+};
+const convertedDateLocales: Record<ConvertedDateCalendar, string> = {
+  hebrew: 'he-IL', indian: 'en-IN', 'islamic-tbla': 'ar-SA', 'islamic-umalqura': 'ar-SA'
+};
+
+export function isGeneralNumberFormat(code?: string | number): boolean {
+  return code === undefined || code === 0 || (typeof code === 'string' && /^general$/i.test(code));
+}
 
 export function formatCellValue(raw: string, type: ParsedCell['valueType'], code: string | number,
   date1904 = false, palette?: ParsedSheet['numberFormatPalette']): FormattedCellValue {
   // Number format codes in Excel can be up to 255 characters.
-  if (code === 0 || (typeof code === 'string' && /^general$/i.test(code))) return { text: formatGeneralNumber(raw, type) };
+  if (isGeneralNumberFormat(code)) return { text: formatGeneralNumber(raw, type) };
   if (!raw || type === 'boolean' || type === 'error' || (typeof code === 'string' && (!code || code.length > 255))) return { text: raw };
   let value: string | number = raw;
   if (type === 'date') {
@@ -133,13 +151,44 @@ export function formatGeneralNumber(value: string, type: ParsedCell['valueType']
   return separators && numericValue.test(value.trim()) ? value.replace('.', separators.decimal) : value;
 }
 
+export function fitGeneralNumber(raw: string, text: string, width: number, digitWidth: number, canvas: CanvasRenderingContext2D): string {
+  if (canvas.measureText(text).width <= width || !numericValue.test(raw.trim())) return text;
+  const value = Number(raw), magnitude = Math.abs(value);
+  if (!Number.isFinite(value)) return text;
+  const [coefficient, power] = magnitude.toExponential().split('e');
+  const exponent = Number(power), precision = Math.min(15, coefficient.replace('.', '').length);
+  const separator = numberSeparators()?.decimal ?? '.';
+  let fixed = '', fixedDigits = 0;
+  // Leave a glyph of headroom and measure the actual candidate for rounding carry and kerning.
+  const decimalPlaces = Math.floor(width / digitWidth) - Math.max(0, exponent);
+  // A decimal that rounds a nonzero number to zero cannot represent it at this width.
+  for (let places = Math.max(0, Math.min(decimalPlaces, precision - 1 - exponent)); places >= 0 && exponent >= -15; places--) {
+    const decimal = roundedDecimal(value, places);
+    if (magnitude && !Number(decimal)) break;
+    const candidate = decimal.replace('.', separator);
+    if (candidate === text || canvas.measureText(candidate).width > width) continue;
+    if (exponent >= -3) return candidate;
+    fixed = candidate;
+    fixedDigits = decimal.replace(/\D/g, '').replace(/^0+/, '').length;
+    break;
+  }
+  const suffix = (power: number) => signedExponent('E+', power) + String(Math.abs(power)).padStart(2, '0');
+  const sign = value < 0 ? '-' : '', tail = suffix(exponent), mantissa = Number(coefficient);
+  const scientificPlaces = Math.max(0, Math.floor((width - canvas.measureText(sign + tail).width) / digitWidth));
+  for (let places = Math.min(precision - 1, scientificPlaces); magnitude && places >= fixedDigits; places--) {
+    const digits = roundedDecimal(mantissa, places);
+    const candidate = sign + (digits === '10' ? '1' + suffix(exponent + 1) : digits.replace('.', separator) + tail);
+    if (canvas.measureText(candidate).width <= width) return candidate;
+  }
+  return fixed || '#'.repeat(Math.max(1, Math.floor(width / (canvas.measureText('#').width || 1))));
+}
+
 function regionalNumericMask(code: string, value: number): string | undefined {
   if (!code) return code;
   let mask = regionalMasks.get(code);
   if (!mask) {
     const sections = formatSections(code);
-    const numeric = sections.map(tokens => !SSF.is_date(tokens.map(token =>
-      /^e[+-]$/.test(token) ? token.toUpperCase() : token).join('')));
+    const numeric = sections.map(tokens => !isDateMask(tokens));
     // Keep authored literals separate from separators produced by the numeric mask.
     const protect = (token: string) => token.replace(/[.,]/g, mark => mark === '.' ? '\u0005' : '\u0006');
     const prepared = sections.map((tokens, index) => tokens.map(token => numeric[index]
@@ -170,7 +219,10 @@ function normalizeTextFormat(code: string, locale: string, profile: TextFormatLo
       const lower = token.toLowerCase();
       if (lower === profile.general) return 'General';
       if (lower === 'r$') return `"${token}"`;
-      if (/^\[(?:<=?|>=?|<>|=)-?\d+,\d+\]$/.test(token) && separators?.decimal === ',') return token.replace(',', '.');
+      if (separators?.decimal === ',' && token.includes(',')) {
+        const canonical = token.replace(',', '.');
+        if (extendedFormatCondition.test(canonical)) return canonical;
+      }
       if (profile.clock) {
         const elapsed = lower[0] === '[' && lower.endsWith(']');
         const source = elapsed ? lower.slice(1, -1) : lower;
@@ -189,7 +241,7 @@ function normalizeTextFormat(code: string, locale: string, profile: TextFormatLo
       if ((token.length === 2 || token.length === 4) && lower === profile.year.repeat(token.length)) return 'y'.repeat(token.length);
       return token;
     });
-    if (SSF.is_date(tokens.map(token => /^[Ee][+-]$/.test(token) ? token.toUpperCase() : token).join(''))) {
+    if (isDateMask(tokens)) {
       const clock = tokens.map(token => /^[\u00a0\u202f]$/.test(token) ? `"${token}"` : token).join('');
       // Keep SSF's time rounding while preserving a comma authored before fractional seconds.
       const format = separators?.decimal === ',' ? clock.replace(
@@ -233,7 +285,7 @@ export function formatFormulaText(value: string | number, code: string, date1904
 }
 
 export function formatWorkbookValue(value: string | number, code: string | number, date1904 = false,
-  palette?: ParsedSheet['numberFormatPalette'], invalidDateFallback?: string, textLocale?: string): FormattedCellValue | undefined {
+  palette?: ParsedSheet['numberFormatPalette'], cellFallback?: string, textLocale?: string): FormattedCellValue | undefined {
   if ((typeof code === 'string' && code.length > 255) || (typeof value === 'number' && !Number.isFinite(value))) return undefined;
   try {
     const separators = typeof value === 'number' ? numberSeparators() : undefined;
@@ -244,10 +296,22 @@ export function formatWorkbookValue(value: string | number, code: string | numbe
     const saved = typeof code === 'number' ? SSF.get_table()[code] ?? accountingFormats[code - 41] ?? code : code;
     const mask = typeof saved === 'string' && sectionLiteral.test(saved) && !sectionLiteralMarkers.test(saved)
       && !(typeof value === 'string' && sectionLiteralMarkers.test(value)) ? protectSectionLiterals(saved) : saved;
-    const regional = separators && typeof mask === 'string' && typeof value === 'number'
-      ? regionalNumericMask(mask, value) : undefined;
-    const original = regional ?? mask;
-    const locale = typeof original === 'string' && original.includes('[$') ? activeLocale(original, value) : undefined;
+    const conditionalMask = typeof mask === 'string' && typeof value === 'number' && /\[[<>=]/.test(mask)
+      ? prepareConditionalMask(mask, value, cellFallback !== undefined) : mask;
+    if (conditionalMask === undefined) {
+      return { text: '#', overflow: true, spacing: [{ kind: 'fill', glyph: '#', offset: 0 }] };
+    }
+    const regional = separators && typeof conditionalMask === 'string' && typeof value === 'number'
+      ? regionalNumericMask(conditionalMask, value) : undefined;
+    let original = regional ?? conditionalMask;
+    // SSF checks a leading General before choosing a section.
+    if (typeof original === 'string' && /^general;/i.test(original)) original = '""' + original;
+    if (typeof original === 'string' && /h{3}|s{3}/i.test(original)) {
+      // Excel treats longer hour and second fields as their two-digit forms.
+      original = original.replace(dbDateTokens, token => /^(?:h{3,}|s{3,})$/i.test(token) ? token.slice(0, 2) : token);
+    }
+    const locale = typeof original === 'string' && (original.includes('[$') || /b2/i.test(original))
+      ? activeLocale(original, value) : undefined;
     const extendedDb = locale && locale.numeral >= 0x1b && locale.numeral <= 0x27;
     const dbNumber = typeof original === 'string' && typeof value === 'number' && (extendedDb || dbNumberDirective.test(original))
       ? prepareDbNumberFormat(original, value, extendedDb ? locale?.numeral : undefined) : undefined;
@@ -255,25 +319,28 @@ export function formatWorkbookValue(value: string | number, code: string | numbe
     const prepared = dbNumber?.code ?? (nativeDigits && typeof original === 'string'
       ? original.replace(formatTokens, protectFormatDigits) : original);
     const digits = dbNumber?.digits ?? nativeDigits;
-    const layout = typeof prepared === 'string' && (/[_*?]/.test(prepared) || scientificFormat.test(prepared) || spacedPercent.test(prepared))
+    const layout = typeof prepared === 'string' && (/[_*?]/.test(prepared) || scientificFormat.test(prepared)
+      || spacedPercent.test(prepared) || fractionFormat.test(prepared))
       ? prepareNumberLayout(prepared, value, digits) : undefined;
     const source = layout?.code ?? prepared;
     const selection = typeof source === 'string' && (formatColor.test(source) || systemDateTimeDirective.test(source))
       ? selectNumberFormat(source, value, palette) : undefined;
     const selected = selection?.code ?? source;
     const format = typeof selected === 'string' && !dbNumber?.date ? normalizeFormatLiterals(selected, value, date1904) : selected;
-    let text: string;
+    let text: string, questionNumber = layout?.questionNumber;
     if (typeof value === 'number' && selection?.systemFormat) {
       if (isExcelDateSerial(value, date1904)) text = formatSystemDateTime(selection.systemFormat, value, date1904);
-      else if (invalidDateFallback !== undefined) text = invalidDateFallback;
+      else if (cellFallback !== undefined) text = cellFallback;
       else return undefined;
-    } else if (typeof value === 'number' && typeof format === 'string' && (dbNumber?.date || (locale && SSF.is_date(format)))) {
+    } else if (typeof value === 'number' && typeof format === 'string' && (dbNumber?.date || locale?.date
+      || (/m{3}/i.test(format) && /[hs]/i.test(format)))) {
       text = formatLocalizedDate(format, value, date1904, dbNumber?.date);
     } else {
       const numericFormat = typeof format === 'string' && format.includes('[$-') ? format.replace(formatTokens, token =>
         token.startsWith('[$-') && numberFormatLocale(token) ? '' : token) : format;
-      text = (typeof value === 'number' && typeof numericFormat === 'string' ? formatGroupedDecimal(numericFormat, value) : undefined)
-        ?? SSF.format(numericFormat, value, { date1904 });
+      const number = typeof value === 'number' && typeof numericFormat === 'string' ? formatDecimal(numericFormat, value, layout?.pad) : undefined;
+      text = number?.text ?? SSF.format(numericFormat, value, { date1904 });
+      if (number?.questionNumber) questionNumber = true;
     }
     // SSF resolves these legacy built-in aliases internally.
     if (separators && (regional !== undefined || (typeof saved === 'number' && saved >= 59 && saved <= 70))) {
@@ -299,7 +366,7 @@ export function formatWorkbookValue(value: string | number, code: string | numbe
       });
       if (spacing.length) result.spacing = spacing;
     }
-    if (layout?.questionNumber) result.alignRight = true;
+    if (questionNumber) result.alignRight = true;
     return result;
   } catch {
     return undefined;
@@ -314,63 +381,158 @@ function prepareNumberLayout(code: string, value: string | number, digits?: stri
     // Controls excluded from SpreadsheetML literals let SSF carry layout through formatting.
     return `\u0002${index}\u0003`;
   };
+  const pad = (glyph: string) => marker('pad', digits?.[Number(glyph)] ?? glyph);
   code = code.replace(formatTokens, token => {
     if (token.length < 2 || (token[0] !== '_' && token[0] !== '*')) return token;
     return `"${marker(token[0] === '_' ? 'pad' : 'fill', token.slice(1))}"`;
   });
-  if (typeof value === 'number' && (code.includes('?') || scientificFormat.test(code) || spacedPercent.test(code))) {
+  if (typeof value === 'number' && (code.includes('?') || scientificFormat.test(code) || spacedPercent.test(code) || fractionFormat.test(code))) {
     const sections = formatSections(code);
     const index = sections.length <= 4 ? activeSection(sections, value) : -1;
     const tokens = sections[index];
     const first = tokens?.findIndex(token => /^[#0?.]$/.test(token)) ?? -1;
     if (tokens && first >= 0) {
+      const fraction = tokens.includes('/');
       let end = first + 1;
-      while (end < tokens.length && /^(?:[#0-9?., /%\u00a0\u202f]|[Ee][+-])$/.test(tokens[end])) end++;
-      while (/^[ \u00a0\u202f]$/.test(tokens[end - 1])) end--;
+      while (end < tokens.length && (/^(?:[#0-9?., /%\u00a0\u202f]|[Ee][+-])$/.test(tokens[end])
+        || (fraction && /^["\\][\s\S]+$/.test(tokens[end])))) end++;
+      while (end > first && (fraction ? /^[ "\\\u00a0\u202f]/.test(tokens[end - 1]) : /^[ \u00a0\u202f]$/.test(tokens[end - 1]))) end--;
       const mask = tokens.slice(first, end).join('');
       const scientific = scientificFormat.test(mask);
-      // SSF recognizes lowercase e as a year token, so normalize the exponent for this check.
-      const dateCode = scientific ? tokens.slice(0, first).join('') + mask.toUpperCase() + tokens.slice(end).join('') : tokens.join('');
-      if ((tokens.includes('?') || scientific || spacedPercent.test(mask)) && !SSF.is_date(dateCode) &&
+      if ((tokens.includes('?') || scientific || fraction || spacedPercent.test(mask)) && !isDateMask(tokens) &&
         !tokens.slice(end).some(token => /^[#0?]$/.test(token))) {
-        const number = formatLayoutNumber(mask, Math.abs(value), glyph => marker('pad', digits?.[Number(glyph)] ?? glyph));
+        const number = formatLayoutNumber(mask, Math.abs(value), pad);
         if (number) {
-          tokens.splice(first, end - first, `"${number.text}"`);
+          questionNumber = tokens.slice(first, end).includes('?');
+          tokens.splice(first, end - first, `"${number.text.replace(/[;"\\]/g, character => `"\\${character}"`)}"`);
           const count = sections.length < 4 && hasTextPlaceholder(sections.at(-1)!) ? sections.length - 1 : sections.length;
           if (number.nonzero && value < 0 && count === 1) tokens.unshift('"-"');
           code = sections.map(section => section.join('')).join(';');
-          questionNumber = mask.includes('?');
         }
       }
     }
   }
-  return { code, controls, questionNumber };
+  return { code, controls, questionNumber, pad };
 }
 
-function formatGroupedDecimal(code: string, value: number): string | undefined {
-  // SSF handles the common #,##0 masks, but cannot write padded integer groups or optional grouped decimals.
-  const match = /^(\$?)([#0]{1,3}(?:,[#0]{3})+)(?:\.([#0]+))?$/.exec(code);
-  if (!match) return undefined;
+function formatDecimal(code: string, value: number, pad?: (glyph: string) => string): { text: string; questionNumber?: boolean } | undefined {
+  const match = /^(\$?)([#0]+(?:,[#0]+)*)(?:\.([#0]+))?$/.exec(code);
+  if (!match) return formatCompoundDecimal(code, value, pad);
   const [, prefix, integerMask, fraction = ''] = match;
+  const useGrouping = integerMask.includes(',');
   const integer = integerMask.replace(/,/g, ''), firstZero = integer.indexOf('0');
   const minimumIntegerDigits = firstZero < 0 ? 0 : integer.length - firstZero;
-  if (minimumIntegerDigits <= 1 && !fraction.includes('#')) return undefined;
+  // Excel groups by threes even if a grouping comma is elsewhere in the mask.
+  if (useGrouping) {
+    if (minimumIntegerDigits <= 1 && !fraction.includes('#') && /^[#0]{1,3}(?:,[#0]{3})+$/.test(integerMask)) return undefined;
+  } else if (minimumIntegerDigits <= 1 || !fraction.includes('#')) return undefined;
   if (minimumIntegerDigits > 21 || fraction.length > 20) return undefined;
   const integerDigits = Math.max(1, minimumIntegerDigits);
   const minimumFractionDigits = fraction.lastIndexOf('0') + 1, maximumFractionDigits = fraction.length;
-  const key = `${integerDigits}/${minimumFractionDigits}/${maximumFractionDigits}`;
-  let formatter = groupedDecimalFormatters.get(key);
+  const key = `${useGrouping}/${integerDigits}/${minimumFractionDigits}/${maximumFractionDigits}`;
+  let formatter = decimalFormatters.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat('en-US', { minimumIntegerDigits: integerDigits, minimumFractionDigits, maximumFractionDigits });
-    if (groupedDecimalFormatters.size >= MAX_CACHED_NUMBER_FORMATS) {
-      groupedDecimalFormatters.delete(groupedDecimalFormatters.keys().next().value!);
+    formatter = new Intl.NumberFormat('en-US', { useGrouping, minimumIntegerDigits: integerDigits, minimumFractionDigits, maximumFractionDigits });
+    if (decimalFormatters.size >= MAX_CACHED_NUMBER_FORMATS) {
+      decimalFormatters.delete(decimalFormatters.keys().next().value!);
     }
-    groupedDecimalFormatters.set(key, formatter);
+    decimalFormatters.set(key, formatter);
   }
   const unsigned = formatter.format(Math.abs(value));
   const [whole, decimals = ''] = unsigned.split('.');
   const sign = value < 0 && /[1-9]/.test(unsigned) ? '-' : '';
-  return sign + prefix + (whole === '0' && !minimumIntegerDigits ? '' : whole) + (fraction ? '.' + decimals : '');
+  return { text: sign + prefix + (whole === '0' && !minimumIntegerDigits ? '' : whole) + (fraction ? '.' + decimals : '') };
+}
+
+function decimalSlot(token: string | undefined): boolean { return token === '#' || token === '0' || token === '?'; }
+
+function findExponent(tokens: string[]): number {
+  const index = tokens.findIndex((token, at) => exponentMarker.test(token) && decimalSlot(tokens[at + 1]));
+  return index > 0 && tokens.slice(0, index).some(decimalSlot) ? index : -1;
+}
+
+function isDateMask(tokens: string[]): boolean {
+  const exponent = findExponent(tokens);
+  // SSF reads an exponent as an era field after an interleaved literal or a question mark.
+  return SSF.is_date(exponent < 0 ? tokens.join('') : tokens.slice(0, exponent).join('') + tokens.slice(exponent + 1).join(''));
+}
+
+function writeIntegerSlots(parts: string[], tokens: string[], slots: number[], whole: string, pad: (glyph: string) => string, grouping = false) {
+  const digits = (grouping ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : whole).match(/,?\d/g) ?? [];
+  for (let at = slots.length - 1; at >= 0; at--) {
+    const index = slots[at], remaining = slots.length - 1 - at;
+    const digit = digits.pop();
+    if (digit !== undefined) parts[index] = digit;
+    else if (tokens[index] === '?') parts[index] = pad('0');
+    else if (tokens[index] === '0') parts[index] = grouping && remaining > 0 && remaining % 3 === 0 ? '0,' : '0';
+    else parts[index] = '';
+  }
+  parts[slots[0]] = digits.join('') + parts[slots[0]];
+}
+
+function formatCompoundDecimal(code: string, value: number, pad: (glyph: string) => string = () => ' '):
+  { text: string; questionNumber: boolean } | undefined {
+  if (!/[#0?]/.test(code) || !/[1-9]|[#0?.][^#0?.,][\s\S]*[#0?]|\.[\s\S]*\.|%[\s\S]*%/.test(code)
+    || /^general/i.test(code)) return undefined;
+  const sections = formatSections(code);
+  if (sections.length > 4) return undefined;
+  const tokens = sections[sections.length === 1 ? 0 : activeSection(sections, value)]?.filter(token =>
+    !formatCondition.test(token) && formatColor.exec(token)?.[0] !== token);
+  if (!tokens) return undefined;
+  const exponentAt = findExponent(tokens);
+  if (tokens.some((token, index) => token.startsWith('[') || /^(?:[@/"\\]|general|e)$/i.test(token)
+    || (index !== exponentAt && exponentMarker.test(token)))) return undefined;
+  const slots = tokens.flatMap((token, index) => decimalSlot(token) ? [index] : []);
+  const first = slots[0], last = slots.at(-1);
+  if (first === undefined || last === undefined) return undefined;
+  const mantissaEnd = exponentAt < 0 ? tokens.length : exponentAt;
+  const point = tokens.findIndex((token, index) => token === '.' && index < mantissaEnd);
+  const mantissaSlots = exponentAt < 0 ? slots : slots.filter(index => index < exponentAt);
+  const integerSlots = point < 0 ? mantissaSlots : mantissaSlots.filter(index => index < point);
+  const fractionSlots = mantissaSlots.slice(integerSlots.length);
+  const start = point >= 0 && point < first ? point : first;
+  const internalLiteral = tokens.slice(start + 1, last).some(token => !/^[#0?.,]$/.test(token));
+  if (!internalLiteral && !tokens.slice(point + 1).includes('.') && tokens.filter(token => token === '%').length < 2
+    && !tokens.some(token => /^[1-9A-Za-z]$/.test(token))) return undefined;
+  if (isDateMask(tokens)) return undefined;
+
+  const parts = tokens.map(token => token[0] === '"' ? token.slice(1, -1) : token[0] === '\\' ? token.slice(1) : token);
+  const lastInteger = integerSlots.at(-1), lastMantissa = mantissaSlots.at(-1);
+  let grouping = false, scaleCommas = 0, percentSigns = 0;
+  for (let index = 0; index < tokens.length; index++) {
+    if (tokens[index] === '%') percentSigns++;
+    if (index >= mantissaEnd || tokens[index] !== ',' || !decimalSlot(tokens[index - 1])) continue;
+    let end = index + 1;
+    while (tokens[end] === ',') end++;
+    // An integer comma between slots groups the digits. A run after the last slot scales the value.
+    const group = (point < 0 || end < point) && end === index + 1 && decimalSlot(tokens[end]);
+    grouping ||= group;
+    if (!group && (index - 1 === lastInteger || index - 1 === lastMantissa)) scaleCommas += end - index;
+    parts.fill('', index, end);
+    index = end - 1;
+  }
+  let scaled = Math.abs(value);
+  for (let i = 0; i < scaleCommas; i++) scaled /= 1000;
+  for (let i = 0; i < percentSigns; i++) scaled *= 100;
+  if (!Number.isFinite(scaled)) return undefined;
+  const scientific = exponentAt >= 0 ? roundedScientific(scaled, Math.max(1, integerSlots.length), fractionSlots.length) : undefined;
+  const [whole, fraction = ''] = (scientific?.digits ?? roundedDecimal(scaled, fractionSlots.length)).split('.');
+  const integer = whole === '0' ? '' : whole;
+  if (integerSlots.length) writeIntegerSlots(parts, tokens, integerSlots, integer, pad, grouping);
+  else parts[point] = integer + parts[point];
+  for (const [at, index] of fractionSlots.entries()) {
+    parts[index] = fraction[at] ?? (tokens[index] === '?' ? pad('0') : tokens[index] === '0' ? '0' : '');
+  }
+  if (scientific) {
+    const exponentSlots = slots.slice(mantissaSlots.length);
+    const firstZero = exponentSlots.findIndex(index => tokens[index] === '0');
+    const exponent = String(Math.abs(scientific.exponent)).padStart(firstZero < 0 ? 0 : exponentSlots.length - firstZero, '0');
+    parts[exponentAt] = signedExponent(tokens[exponentAt], scientific.exponent);
+    writeIntegerSlots(parts, tokens, exponentSlots, exponent, pad);
+  }
+  const numericSections = sections.length - Number(sections.length < 4 && hasTextPlaceholder(sections.at(-1)!));
+  const sign = value < 0 && numericSections === 1 && /[1-9]/.test(whole + fraction) ? '-' : '';
+  return { text: sign + parts.join(''), questionNumber: tokens.includes('?') };
 }
 
 function normalizeFormatLiterals(code: string, value: string | number, date1904: boolean): string {
@@ -404,6 +566,40 @@ function formatSections(code: string, tokenizer = formatTokens): string[][] {
 
 function hasTextPlaceholder(tokens: string[]): boolean { return tokens.includes('@'); }
 
+function prepareConditionalMask(code: string, value: number, showOverflow: boolean): string | undefined {
+  const sections = formatSections(code);
+  if (sections.length > 4) return code;
+  const count = sections.length - Number(sections.length === 4 || hasTextPlaceholder(sections.at(-1)!));
+  if (!count) return code;
+  let eligible = false, changed = false;
+  for (const tokens of sections.slice(0, count)) {
+    let matches: boolean | undefined;
+    for (const [index, token] of tokens.entries()) {
+      const condition = extendedFormatCondition.exec(token);
+      if (!condition) continue;
+      const threshold = Number(condition[2]);
+      if (!Number.isFinite(threshold)) continue;
+      switch (condition[1]) {
+        case '<': matches = value < threshold; break;
+        case '<=': matches = value <= threshold; break;
+        case '>': matches = value > threshold; break;
+        case '>=': matches = value >= threshold; break;
+        case '<>': matches = value !== threshold; break;
+        default: matches = value === threshold;
+      }
+      if (!formatCondition.test(token)) {
+        // Encode the result as a condition SSF understands, without changing the formatted value.
+        tokens[index] = matches === (value >= 0) ? '[>=0]' : '[<0]';
+        changed = true;
+      }
+      break;
+    }
+    eligible ||= matches !== false;
+  }
+  if (!eligible && showOverflow) return undefined;
+  return changed ? sections.map(tokens => tokens.join('')).join(';') : code;
+}
+
 function protectSectionLiterals(code: string): string {
   // SSF searches raw section text for placeholders and conditions before parsing literals.
   return code.replace(formatTokens, token => {
@@ -434,9 +630,7 @@ function prepareDbNumberFormat(code: string, value: number, numeral?: number):
   const index = activeSection(sections, value), tokens = sections[index];
   const directive = tokens?.find(token => dbNumberDirective.exec(token)?.[0] === token);
   if (!tokens || (!directive && numeral === undefined)) return undefined;
-  const dateCode = tokens.map(token => /^general$/i.test(token) ? 'General'
-    : /^[Ee][+-]$/.test(token) ? token.toUpperCase() : token).join('');
-  if (systemDateTimeDirective.test(dateCode)) return undefined;
+  if (tokens.some(token => systemDateTimeDirective.test(token))) return undefined;
   const localeTag = tokens.find(token => numberFormatLocale(token));
   const extendedLocale = numeral === 0x27 ? 'ko-KR' : numeral === undefined ? undefined
     : ['ja-JP', 'zh-CN', 'zh-TW', 'ko-KR'][Math.floor((numeral - 0x1b) / 3)];
@@ -444,7 +638,7 @@ function prepareDbNumberFormat(code: string, value: number, numeral?: number):
     ?? (localeTag ? numberFormatLocale(localeTag)?.locale : globalThis.navigator?.language);
   const kind = directive ? Number(directive.at(-2)) : numeral === 0x27 ? 4 : (numeral! - 0x1b) % 3 + 1;
   const profile = dbNumberProfile(locale, kind);
-  if (SSF.is_date(dateCode)) {
+  if (isDateMask(tokens)) {
     if (!locale || !profile || (!/^ja(?:-|$)/i.test(locale) && tokens.some(token => /^[ge]$/i.test(token)))) return undefined;
     return { code, date: { section: index, locale, kind, profile } };
   }
@@ -540,13 +734,16 @@ function numberFormatLocale(directive: string): LocaleFormat | undefined {
   return { locale, calendar, numeral, gannen: /^ja(?:-|$).*?-x-gannen(?:-|$)/i.test(locale ?? '') };
 }
 
-function activeLocale(code: string, value: string | number): LocaleFormat | undefined {
+function activeLocale(code: string, value: string | number): (LocaleFormat & { date: boolean }) | undefined {
   const sections = formatSections(code);
   if (sections.length > 4) return undefined;
-  const tokens = sections[sections.length === 1 ? 0 : activeSection(sections, value)];
-  for (const token of tokens ?? []) {
+  const tokens = sections[sections.length === 1 ? 0 : activeSection(sections, value)] ?? [];
+  for (const token of tokens) {
     const locale = numberFormatLocale(token);
-    if (locale) return locale;
+    if (locale) return { ...locale, date: isDateMask(tokens) };
+  }
+  if (tokens.find(token => calendarSwitch.test(token))?.toLowerCase() === 'b2') {
+    return { calendar: 6, numeral: 0, gannen: false, date: true };
   }
   return undefined;
 }
@@ -557,55 +754,105 @@ function numberFormatEra(locale?: string, calendar?: number): 'japanese' | 'roc'
 }
 
 function formatLocalizedDate(code: string, value: number, date1904: boolean, dbDate?: DbDateFormat): string {
-  const fields: { locale: string; token: string; native?: DbDateFormat; calendarUnit?: boolean;
-    era?: 'japanese' | 'roc'; gannen?: boolean; yearOffset?: number }[] = [];
+  const fields: { locale?: string; token: string; native?: DbDateFormat; calendarUnit?: boolean; monthFromSerial?: boolean;
+    era?: 'japanese' | 'roc'; gannen?: boolean; yearOffset?: number; calendar?: ConvertedDateCalendar }[] = [];
+  const date = SSF.parse_date_code(value, { date1904 });
+  const syntheticDay = !date1904 && (date?.D === 0 || date?.D === 60);
   const localized = formatSections(code, dbDateTokens).map((tokens, section) => {
     const native = dbDate?.section === section ? dbDate : undefined;
     const directive = tokens.find(token => numberFormatLocale(token));
     const regional = directive ? numberFormatLocale(directive) : undefined;
-    const locale = native?.locale ?? regional?.locale;
-    if (!locale) return tokens.join('');
-    const calendar = regional?.calendar;
+    const marker = tokens.find(token => calendarSwitch.test(token));
+    const legacyHijri = marker?.toLowerCase() === 'b2';
+    // The B2 formatter already carries the legacy values for Excel's synthetic days.
+    if (legacyHijri && syntheticDay) return tokens.join('');
+    const calendar = regional?.calendar || (legacyHijri ? 6 : 0);
+    const convertedCalendar = convertedDateCalendars[calendar];
+    const locale = native?.locale ?? regional?.locale ?? (convertedCalendar && convertedDateLocales[convertedCalendar]);
+    const monthWithClock = tokens.some(token => monthName.test(token)) && tokens.some(token => clockField.test(token));
+    if (!locale && !monthWithClock) return tokens.join('');
     const eraCalendar = numberFormatEra(locale, calendar);
     const yearOffset = calendar === 7 ? 543 : calendar === 5 ? 2333 : undefined;
     let previous = '';
     return tokens.map((token, at) => {
       if (token === directive && token.startsWith('[$-')) return '';
+      if (legacyHijri && /^b2$/i.test(token)) return '';
+      const monthFromSerial = monthWithClock && monthName.test(token);
+      if (!locale && !monthFromSerial) return token;
       const era = eraCalendar && eraField.test(token) ? eraCalendar : undefined;
       const offsetYear = yearOffset && /^y{1,4}$/i.test(token) ? yearOffset : undefined;
-      const numeric = native && (era || dateField.test(token));
-      if (!numeric && !era && !offsetYear && !dateName.test(token)) {
-        if (/^(?:a\/p|上午\/下午)$/i.test(token)) previous = token;
-        return token;
-      }
-      // Keep the field so SSF still selects sections, resolves minutes and rounds time.
-      const index = fields.length, field = token.toLowerCase();
-      const minutes = numeric && /^m/.test(field) && (/^(?:h|\[h)/.test(previous)
+      const numericField = dateField.test(token), name = dateName.test(token);
+      const numeric = native && (era || numericField);
+      const field = token.toLowerCase();
+      const minutes = (numeric || convertedCalendar) && /^m{1,2}$/.test(field) && (/^(?:h|\[h)/.test(previous)
         || /^s/i.test(tokens.slice(at + 1).find(part => dateField.test(part) || dateName.test(part)) ?? ''));
-      fields.push({ locale, token: field, era, gannen: regional?.gannen, yearOffset: offsetYear, native: numeric ? native : undefined,
-        calendarUnit: Boolean(numeric && /^[mde]/.test(field) && !minutes) });
-      previous = field;
-      return `"\u0000${index}:"${token}"\u0001"`;
+      const fieldCalendar = convertedCalendar && !minutes && /^(?:[yd]{1,4}|m{1,5})$/.test(field) ? convertedCalendar : undefined;
+      if (numericField || name || era || /^(?:a\/p|上午\/下午)$/i.test(token)) previous = field;
+      if (!numeric && !era && !offsetYear && !fieldCalendar && !name) return token;
+      // Keep the field so SSF still selects sections, resolves minutes and rounds time.
+      const index = fields.length;
+      fields.push({ locale, token: field, era, gannen: regional?.gannen, yearOffset: offsetYear, monthFromSerial, native: numeric ? native : undefined,
+        calendarUnit: Boolean(numeric && /^[mde]/.test(field) && !minutes), calendar: fieldCalendar });
+      // SSF treats long month fields next to clock fields as minutes. A day field keeps their date boundary.
+      return `"\u0000${index}:"${monthFromSerial ? 'd' : token}"\u0001"`;
     }).join('');
   }).join(';');
   const formatted = SSF.format(dbDate ? normalizeFormatLiterals(localized, value, date1904) : localized, value, { date1904 });
   if (!fields.length || !formatted.includes('\u0000')) return formatted;
-  const date = SSF.parse_date_code(value, { date1904 });
+  let calendarTimestamp: number | undefined, calendarParts: Intl.DateTimeFormatPart[] | undefined;
+  let ummAlQuraDate: ReturnType<typeof ummAlQuraDateParts> | undefined;
   return formatted.replace(/\u0000(\d+):([^\u0001]*)\u0001/g, (_, index: string, fallback: string) => {
     const field = fields[Number(index)];
     if (!field) return fallback;
+    if (date && field.monthFromSerial) fallback = SSF.format(field.token, value, { date1904 });
     if (date && field.era) {
       fallback = localizedEraField(field.token, date, field.era, field.gannen) ?? fallback;
       if (field.token.startsWith('g') || fallback === '元') return fallback;
     } else if (date && field.yearOffset) {
       const year = date.y + field.yearOffset;
       fallback = field.token.length <= 2 ? String(year % 100).padStart(2, '0') : String(year).padStart(4, '0');
+    } else if (date && field.calendar && !syntheticDay) {
+      // Keep the workbook's synthetic Gregorian days instead of rolling them into real dates.
+      if (field.token.startsWith('d') && field.token.length >= 3 && field.locale) {
+        return localizedDateName(field.locale, field.token, { ...date, q: excelWeekday(date.D, date1904) }, fallback);
+      }
+      if (calendarTimestamp === undefined) {
+        const { year, month, day } = excelDateParts(date.D, date1904);
+        calendarTimestamp = Date.UTC(year, month - 1, day);
+      }
+      if (field.calendar === 'islamic-umalqura' && ummAlQuraDate === undefined) {
+        ummAlQuraDate = ummAlQuraDateParts(calendarTimestamp);
+      }
+      if (field.locale && monthName.test(field.token)) {
+        // Use the middle of the table's month so ICU's different start day cannot select its neighbor.
+        const sample = ummAlQuraDate ? calendarTimestamp + (15 - ummAlQuraDate.day) * dayMilliseconds : calendarTimestamp;
+        return localizedDateName(field.locale, field.token, date, fallback, sample, field.calendar);
+      }
+      if (!ummAlQuraDate && !calendarParts) {
+        const key = `${field.calendar}/numeric`;
+        let formatter = dateNameFormatters.get(key);
+        if (!formatter) {
+          // Arabic's numeric Hebrew pattern emits civil month numbers, including both Adars.
+          formatter = new Intl.DateTimeFormat(field.calendar === 'hebrew' ? 'ar-SA' : 'en-US', {
+            calendar: field.calendar, numberingSystem: 'latn', timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric'
+          });
+          dateNameFormatters.set(key, formatter);
+        }
+        calendarParts = formatter.formatToParts(calendarTimestamp);
+      }
+      const kind = field.token[0] === 'y' ? 'year' : field.token[0] === 'm' ? 'month' : 'day';
+      const part = ummAlQuraDate ? String(ummAlQuraDate[kind]) : calendarParts?.find(item => item.type === kind)?.value;
+      if (part) {
+        const shortYear = kind === 'year' && field.token.length <= 2;
+        const width = kind === 'year' ? (shortYear ? 2 : 4) : field.token.length;
+        fallback = (shortYear ? part.slice(-2) : part).padStart(width, '0');
+      }
     }
     if (field.native) {
       const { profile, locale, kind } = field.native;
       return formatDbDateField(fallback, profile, locale, kind, Boolean(field.calendarUnit));
     }
-    return date && dateName.test(field.token) ? localizedDateName(field.locale, field.token, date, fallback) : fallback;
+    return date && field.locale && dateName.test(field.token) ? localizedDateName(field.locale, field.token, date, fallback) : fallback;
   });
 }
 
@@ -629,8 +876,9 @@ function localizedEraField(token: string, date: SSF.SSF$Date, calendar: 'japanes
   return token === 'gg' ? [...part][0] : part;
 }
 
-function localizedDateName(locale: string, token: string, date: SSF.SSF$Date, fallback: string): string {
-  if (/^\d+$/.test(fallback)) return fallback;
+function localizedDateName(locale: string, token: string, date: SSF.SSF$Date, fallback: string,
+  calendarTimestamp?: number, calendar: ConvertedDateCalendar | 'gregory' = 'gregory'): string {
+  if (calendarTimestamp === undefined && /^\d+$/.test(fallback)) return fallback;
   const part = token === 'am/pm' ? 'dayPeriod' : token[0] === 'm' ? 'month' : 'weekday';
   if (part === 'dayPeriod') {
     const language = locale.split('-')[0].toLowerCase();
@@ -638,15 +886,15 @@ function localizedDateName(locale: string, token: string, date: SSF.SSF$Date, fa
     if (language === 'sv') return fallback === 'PM' ? 'EM' : 'FM';
   }
   const width = token.length === 3 ? 'short' : 'long';
-  const monthForm = token === 'mmmm'
+  const monthForm = token === 'mmmm' && calendar === 'gregory'
     ? /^ru(?:-[a-z0-9]{1,8})*?-x-(genlower|genupper|nomlower)(?:-|$)/i.exec(locale)?.[1].toLowerCase()
     : undefined;
   const genitive = monthForm === 'genlower' || monthForm === 'genupper';
-  const key = `${locale}/${part}/${width}${genitive ? '/genitive' : ''}`;
+  const key = `${locale}/${part}/${width}/${calendar}${genitive ? '/genitive' : ''}`;
   if (!dateNameFormatters.has(key)) {
     const options: Intl.DateTimeFormatOptions = {
       timeZone: 'UTC',
-      calendar: 'gregory',
+      calendar,
       // ICU uses the contextual (genitive) month when the day is included.
       ...(genitive ? { day: 'numeric' } : {}),
       ...(part === 'dayPeriod' ? { hour: 'numeric', hour12: true } : { [part]: width }),
@@ -657,9 +905,9 @@ function localizedDateName(locale: string, token: string, date: SSF.SSF$Date, fa
   const formatter = dateNameFormatters.get(key);
   if (!formatter) return fallback;
   // Use representative dates so Excel's fictitious February 29, 1900 keeps its names.
-  const sample = part === 'month' ? Date.UTC(2024, date.m - 1, 1)
+  const sample = calendarTimestamp ?? (part === 'month' ? Date.UTC(2024, date.m - 1, 1)
     : part === 'weekday' ? Date.UTC(2024, 0, 7 + date.q)
-    : Date.UTC(2024, 0, 1, fallback === 'PM' ? 15 : 3);
+    : Date.UTC(2024, 0, 1, fallback === 'PM' ? 15 : 3));
   if (part === 'dayPeriod') return formatter.formatToParts(sample).find(item => item.type === part)?.value ?? fallback;
   if (monthForm) {
     const month = formatter.formatToParts(sample).find(item => item.type === 'month')?.value;

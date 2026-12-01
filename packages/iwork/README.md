@@ -46,6 +46,8 @@ const numbers = await loadIwork('/samples/a.numbers');
 
 Pass `{ password }` as the second argument to `preview()` or `loadIwork()` to open a modern `.iwpv2`-encrypted iWork ZIP package. Content-based `detectIworkType()` accepts the same option. The shared preview runtime prompts and retries for missing or incorrect passwords. Decryption uses Web Crypto, and previews opened with a password bypass the shared parsed-model cache. [Fixture coverage](test/encryption.spec.ts)
 
+Pass `{ sensitive: true }` to `preview()` for content from a protected parent container. The viewer keeps its media session-local and clears its owned media bytes on close, replacement, or a cancelled result. Copy any bytes from viewer state that need to survive the preview. `loadIwork()` returns a caller-owned document and media.
+
 ## Source Types
 
 `preview()`, `detectIworkType()`, and `loadIwork()` support:
@@ -76,7 +78,7 @@ interface IworkViewerOptions {
 
 ```ts
 interface IworkViewerInstance {
-  preview(source: IworkSource, options?: { signal?: AbortSignal; cache?: boolean; password?: string }): Promise<void>;
+  preview(source: IworkSource, options?: { signal?: AbortSignal; cache?: boolean; password?: string; sensitive?: boolean }): Promise<void>;
   destroy(): void;
   setScale(scale: number): void;
   fit(mode?: IworkFitMode): void;

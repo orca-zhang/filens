@@ -5,7 +5,7 @@ import type {
   PreviewLoadContext,
   PreviewSource
 } from '@filens/core';
-import { base64ToBytes, isConversionSourceUrl, isDataUrl, readDataUrl, throwIfAborted, waitForConversion } from './source';
+import { base64ToBytes, isConversionSourceUrl, isDataUrl, readDataUrl, releaseSensitiveBytes, throwIfAborted, waitForConversion } from './source';
 
 export * from './wasm-client';
 export { createMediaConverterClient } from './media-client';
@@ -68,7 +68,7 @@ export function createHttpConverterClient(options: HttpConverterClientOptions): 
       body.set('sourceFormat', request.sourceFormat);
       body.set('targetFormat', request.targetFormat);
       if (request.name) body.set('name', request.name);
-      if (request.password) body.set('password', request.password);
+      if (request.password !== undefined) body.set('password', request.password);
       if (request.locale) body.set('locale', request.locale);
       body.set('file', await sourceToBlob(request.source, request, fetchImpl, signal), inferUploadFileName(request));
       throwIfAborted(signal);
@@ -94,7 +94,11 @@ export function createHttpConverterClient(options: HttpConverterClientOptions): 
 
       const payload = await waitForConversion(response.json(), signal);
       throwIfAborted(signal);
-      return jsonResponseToConversionResult(payload, request, response);
+      const result = jsonResponseToConversionResult(payload, request, response);
+      if (result.source instanceof Uint8Array && (context.descriptor?.sensitive || request.password !== undefined)) {
+        result.releaseSensitiveSource = releaseSensitiveBytes(result.source);
+      }
+      return result;
     }
   };
 }
@@ -325,6 +329,8 @@ function inferContentType(name: string | undefined, fallbackFormat?: string): st
     case 'qoi': return 'image/qoi';
     case 'ff': return 'image/x-farbfeld';
     case 'dwg': return 'image/vnd.dwg';
+    case 'dgn': return 'image/vnd.dgn';
+    case 'rvt': return 'application/x-revit';
     case 'tif':
     case 'tiff': return 'image/tiff';
     case 'tga': return 'image/x-tga';

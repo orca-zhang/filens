@@ -3,6 +3,26 @@ import { expect, test } from '@playwright/test';
 import { createPdfFixture, createPdfImagePageFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
 import { createPdfPageTreeRangeFixture, createWidePdfRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
+test('keeps PDF fit controls reachable in a narrow host on a desktop viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'mixed.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.from(createPdfFixture(3, true)) });
+  await page.getByRole('button', { name: 'Show toolbar', exact: true }).click();
+  const shell = page.locator('.pptxv-generic-shell');
+  const canvas = shell.locator('.pdfv-page-slot[data-page-index="0"] canvas[data-rendered="true"]');
+  await expect(canvas).toBeVisible();
+  await shell.locator('[data-action="fit-width"]').click();
+  await shell.evaluate(element => { Object.assign(element.style, { width: '440px', height: '490px' }); });
+  const geometry = () => shell.locator('.pdfv-preview').evaluate(element => {
+    const rendered = element.querySelector('.pdfv-page-slot[data-page-index="0"] canvas[data-rendered="true"]');
+    return { width: rendered?.getBoundingClientRect().width ?? NaN, viewport: element.clientWidth };
+  });
+  await expect.poll(async () => { const { width, viewport } = await geometry(); return Math.abs(width - viewport); }).toBeLessThanOrEqual(1);
+  await shell.locator('[data-action="fit-contain"]').click({ timeout: 5000 });
+  await expect.poll(async () => { const { width, viewport } = await geometry(); return viewport - width; }).toBeGreaterThan(20);
+});
+
 test('isolates page navigation and search across simultaneous PDF previews', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -167,6 +187,56 @@ test('discards late PDF images from a released page proxy when that page is revi
     return [...canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height * 0.3, 1, 1).data];
   })).toEqual([255, 0, 0, 255]);
   await page.evaluate(() => (window as any).delayedPdfImages.session.destroy());
+  expect(errors).toEqual([]);
+});
+
+test('shares an image after it appears on a second distinct PDF page', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes }) => {
+    const images: (number | 'shared')[] = [];
+    window.Worker = new Proxy(window.Worker, {
+      construct(target, args) {
+        const worker = Reflect.construct(target, args) as Worker;
+        worker.addEventListener('message', ({ data }) => {
+          if (data?.action === 'obj' && data.data[2] === 'Image') images.push(data.data[1]);
+          if (data?.action === 'commonobj' && data.data[1] === 'Image') images.push('shared');
+        });
+        return worker;
+      }
+    });
+    const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.style.cssText = 'width:800px;height:600px';
+    document.body.replaceChildren(host);
+    const session = new PdfPreviewSession(host, { fit: 'none' });
+    Object.assign(window, { sharedImagePdf: { session, images } });
+    const source = new Uint8Array(bytes);
+    await session.load(source, { descriptor: { source, name: 'shared-image.pdf' } });
+  }, { moduleUrl, bytes: [...createPdfImagePageFixture([3, 7, 11])] });
+  const canvas = (index: number) => page.locator(`canvas[data-page-index="${index}"][data-rendered="true"]`);
+  const images = () => page.evaluate(() => (window as any).sharedImagePdf.images);
+  const visit = async (index: number) => {
+    await page.evaluate(index => (window as any).sharedImagePdf.session.goToPage(index), index);
+    await expect(canvas(index)).toHaveCount(1);
+  };
+  await visit(3);
+  expect(await images()).toEqual([3]);
+  await visit(0);
+  await expect(canvas(3)).toHaveCount(0);
+  await visit(3);
+  expect(await images()).toEqual([3, 3]);
+  for (const index of [7, 11, 3]) {
+    await visit(index);
+    expect(await canvas(index).evaluate(element => {
+      const canvas = element as HTMLCanvasElement;
+      return [...canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height * 0.3, 1, 1).data];
+    })).toEqual([255, 0, 0, 255]);
+    expect(await images()).toEqual([3, 3, 'shared']);
+  }
+  await page.evaluate(() => (window as any).sharedImagePdf.session.destroy());
   expect(errors).toEqual([]);
 });
 

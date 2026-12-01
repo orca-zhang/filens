@@ -1,0 +1,79 @@
+html,body,#preview{height:100%;width:100%;margin:0;padding:0}
+body{background:var(--vscode-editor-background);color:var(--vscode-editor-foreground);font-family:var(--vscode-font-family)}
+#preview > .pptxv-shell{--pptxv-height:100%;height:100%;min-height:0;border:0;box-sizing:border-box}
+#state{display:grid;place-content:center;height:100%;padding:24px;box-sizing:border-box}
+#state[hidden]{display:none}
+#state article{max-width:420px;border:1px solid var(--vscode-widget-border,var(--vscode-panel-border));border-radius:8px;background:var(--vscode-editorWidget-background);padding:20px 24px}
+#name{margin:0 0 8px;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+#status{margin:0;color:var(--vscode-descriptionForeground);overflow-wrap:anywhere}
+
+body.vscode-light, body.vscode-high-contrast-light { color-scheme: light; }
+body.vscode-dark, body.vscode-high-contrast { color-scheme: dark; }
+
+#preview > .pptxv-shell {
+  --pptxv-panel: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  --pptxv-surface: var(--vscode-editor-background);
+  --pptxv-border: var(--vscode-panel-border);
+  --pptxv-border-strong: var(--vscode-focusBorder);
+  --pptxv-text: var(--vscode-editor-foreground);
+  --pptxv-muted: var(--vscode-descriptionForeground);
+  --pptxv-accent: var(--vscode-textLink-foreground);
+}
+
+#preview :is(.pptxv-sidebar, .pptxv-overlay, .xlsxv-sheet-tabs, .pdfv-outline-panel, .ebookv-sidebar, .archivev-summary, .archivev-toolbar, .archivev-table) {
+  background: var(--pptxv-panel);
+  color: var(--pptxv-text);
+  border-color: var(--pptxv-border);
+}
+
+#preview :is(.pdfv-preview, .docxv-preview, .iworkv-root, .pptxv-native-preview--image, .ebookv-preview, .archivev-preview) {
+  background: var(--pptxv-surface);
+  color: var(--pptxv-text);
+}
+
+#preview :is(.xlsxv-sheet-tab, .archivev-button, .archivev-sort, .archivev-item-count) {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  border-color: var(--pptxv-border);
+}
+
+#preview .xlsxv-sheet-tab.is-active { border-color: var(--pptxv-accent); }
+
+#preview :is(.ebookv-chapter-tab, .archivev-filename, .archivev-breadcrumb-current, .archivev-search input) {
+  color: var(--pptxv-text);
+}
+
+#preview :is(.ebookv-chapter-tab:hover, .ebookv-chapter-tab.is-active, .ebookv-contents button:hover,
+  .ebookv-contents button[aria-current], .archivev-row:hover td, .archivev-row:focus-visible td) {
+  background: var(--vscode-list-hoverBackground);
+  color: var(--pptxv-text);
+}
+
+#preview :is(.archivev-table th, .archivev-search) {
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+}
+
+#preview .archivev-breadcrumb { color: var(--pptxv-accent); }
+#preview .archivev-breadcrumb:hover { background: var(--vscode-list-hoverBackground); }
+
+#state.is-slow {
+  position: absolute;
+  inset: auto 16px 16px auto;
+  height: auto;
+  padding: 0;
+  z-index: 20;
+}
+
+#retry {
+  margin-top: 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 4px 10px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  cursor: pointer;
+}
+
+#retry:hover { background: var(--vscode-button-hoverBackground); }
+#retry:focus-visible { outline: 2px solid var(--vscode-focusBorder); }

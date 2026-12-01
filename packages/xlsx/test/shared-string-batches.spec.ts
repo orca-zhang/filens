@@ -4,12 +4,69 @@ import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook, readXlsxWorkbook, resolveCellValue } from '../src/parser';
 import type { ParsedSheet } from '../src/types';
-import { createDeferredSharedStringsWorkbook, createSharedStringsWorkbook, deferredSharedString, laterWorksheetBatch, oversizedSharedStringItem, oversizedSharedStringValue, sharedStringsLastValue } from './fixtures/shared-strings.mjs';
+import { createDeferredSharedStringsWorkbook, createSharedStringsWorkbook, createUnusedSharedStringsWorkbook, deferredSharedString, laterWorksheetBatch, oversizedSharedStringItem, oversizedSharedStringValue, sharedStringsLastValue } from './fixtures/shared-strings.mjs';
 import { prefixXmlElements } from './fixtures/worksheet-batches.mjs';
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('large XLSX shared string tables', () => {
+  it('leaves an unused shared string table unread and registers the inline fonts at completion', async () => {
+    const bytes = await createUnusedSharedStringsWorkbook();
+    const zipEntries = await openZipArchive(bytes);
+    const entry = zipEntries.get('xl/catalog-strings.xml')!;
+    const chunks = vi.spyOn(entry, 'chunks'), read = vi.spyOn(entry, 'bytes');
+    const workbook = await readXlsxWorkbook(bytes, { descriptor: { source: bytes }, zipEntries }, { onRows() {} });
+    expect(chunks).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    const [catalog, summary] = workbook.sheets;
+    expect(workbook.activeSheetIndex).toBe(1);
+    expect(workbook.fonts?.map(font => font.fontFamily)).toEqual(['Courier New', 'Verdana']);
+    expect(catalog.rows[0].cells[0].richText?.runs[0].font).toBe(workbook.fonts?.[0]);
+    expect(summary.rows[1].cells[0].richText?.runs[0].font).toBe(workbook.fonts?.[0]);
+    expect(catalog.rows[1].cells[0].value).toBe('Final & 星');
+    const publicWorkbook = await loadXlsxWorkbook(bytes);
+    expect(publicWorkbook.fonts?.map(font => font.fontFamily)).toContain('Georgia');
+    expect(resolveCellValue(catalog, catalog.rows[0].cells[1])).toBe('43');
+  });
+
+  it.each([false, true])('finishes an independent saved sheet before reading the string table (fallback=%s)', async malformedTail => {
+    const bytes = await createDeferredSharedStringsWorkbook({ summaryFirst: true, malformedTail });
+    const zipEntries = await openZipArchive(bytes);
+    const entry = zipEntries.get('xl/catalog-strings.xml')!;
+    const original = entry.chunks!.bind(entry);
+    let wait!: () => void, release!: () => void;
+    const held = new Promise<void>(resolve => { wait = resolve; });
+    const paused = new Promise<void>(resolve => { release = resolve; });
+    entry.chunks = async function* (signal) {
+      wait();
+      await paused;
+      yield* original(signal)!;
+    };
+    const onSheet = vi.fn<(sheet: ParsedSheet, sourceIndex: number) => void>();
+    const loaded = readXlsxWorkbook(bytes, { descriptor: { source: bytes }, zipEntries }, { onSheet, onRows() {} });
+    try {
+      await held;
+      expect(onSheet).toHaveBeenCalledTimes(1);
+      const [summary, sourceIndex] = onSheet.mock.calls[0];
+      expect(sourceIndex).toBe(1);
+      expect(summary.rows[0].cells[0].value).toBe('42');
+      expect(summary.merges).toEqual([{ firstRow: 2, lastRow: 2, firstColumn: 1, lastColumn: 3 }]);
+      release();
+      const workbook = await loaded;
+      const [catalog, completedSummary] = workbook.sheets;
+      expect(completedSummary).toBe(summary);
+      expect(workbook.activeSheetIndex).toBe(1);
+      expect(workbook.fonts?.map(font => font.fontFamily)).toEqual(['Courier New', 'Verdana', 'Georgia']);
+      expect(summary.rows[1].cells[0].richText?.runs[0].font).toBe(workbook.fonts?.[0]);
+      if (!malformedTail) expect(catalog.rows[1].cells[0].richText?.runs[0].font).toBe(workbook.fonts?.[0]);
+      expect(resolveCellValue(summary, summary.rows[0].cells[1])).toBe('84');
+      expect(catalog.rows.at(-1)?.cells[0].value).toBe(malformedTail ? '' : deferredSharedString);
+    } finally {
+      release();
+      await loaded.catch(() => {});
+    }
+  });
+
   it.each(['complete', 'fallback', 'abort', 'inline-first', 'oversized', 'abort-oversized', 'direct-complete', 'direct-fallback', 'direct-abort', 'direct-inline-first', 'layout-formulas', 'layout-fallback'])('previews ready rows while a shared string block is held (%s)', async mode => {
     const inlineFirst = mode.endsWith('inline-first'), direct = mode.startsWith('direct-'), fallback = mode.endsWith('fallback');
     const layoutAndFormulas = mode.startsWith('layout-');

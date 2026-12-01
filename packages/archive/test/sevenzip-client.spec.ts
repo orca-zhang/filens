@@ -33,12 +33,14 @@ describe('archive WASM worker lifetime', () => {
     await expect(pending).rejects.toMatchObject({ code });
     expect(workers[0].terminate).toHaveBeenCalledOnce();
   });
-  it('terminates a busy worker immediately on cancellation and ignores late output', async () => {
+  it('terminates a busy worker immediately on cancellation and clears late output', async () => {
     const controller = new AbortController();
     const pending = runArchiveWorker(request, controller.signal);
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
-    workers[0].onmessage({ data: { result: { entries: [] } } });
+    const bytes = new Uint8Array([1, 2, 3]);
+    workers[0].onmessage({ data: { result: { bytes } } });
+    expect(bytes).toEqual(new Uint8Array(3));
     expect(workers[0].terminate).toHaveBeenCalledOnce();
   });
   it('does not start a worker for an already cancelled request', async () => {

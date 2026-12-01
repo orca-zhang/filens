@@ -35,6 +35,10 @@
       "types": "./dist/zip.d.ts",
       "import": "./dist/zip.js"
     },
+    "./inference": {
+      "types": "./dist/inference.d.ts",
+      "import": "./dist/inference.js"
+    },
     "./preview-runtime": {
       "types": "./dist/preview-runtime.d.ts",
       "import": "./dist/preview-runtime.js"

@@ -249,9 +249,10 @@ describe('Previewer load ownership', () => {
 
   it.each(['replace', 'destroy'] as const)('does not start a converted session after a warning listener requests %s', async action => {
     const fixture = setup();
+    const releaseSensitiveSource = vi.fn();
     const previewer = createPreviewer(fixture.host, {
       drivers: [fixture.driver], routes: conversionRoutes,
-      converter: { convert: async () => ({ source: input, format: 'txt', warnings: ['converted'] }) }
+      converter: { convert: async () => ({ source: input, format: 'txt', warnings: ['converted'], releaseSensitiveSource }) }
     });
     let replacement: Promise<void> | undefined;
     previewer.on('warnings', () => {
@@ -260,6 +261,7 @@ describe('Previewer load ownership', () => {
     });
     await previewer.preview(input, { name: 'old.legacy' }); await replacement;
     expect(fixture.sessions).toHaveLength(action === 'replace' ? 1 : 0);
+    expect(releaseSensitiveSource).toHaveBeenCalledOnce();
     previewer.destroy();
   });
 
@@ -337,21 +339,76 @@ describe('Previewer load ownership', () => {
     expect(fixture.sessions).toHaveLength(0);
   });
 
-  it('discards a late successful conversion and its warnings', async () => {
+  it.each(['replace', 'destroy'] as const)('discards a late successful conversion and its warnings on %s', async action => {
     const fixture = setup(); const work = deferred<ConversionResult>();
+    const releaseSensitiveSource = vi.fn();
     const previewer = createPreviewer(fixture.host, {
       drivers: [fixture.driver], routes: conversionRoutes,
       converter: { convert: () => work.promise }
     });
     const warnings = vi.fn(); previewer.on('warnings', warnings);
     const old = previewer.preview(input, { name: 'old.legacy' });
-    await previewer.preview(input, { name: 'new.txt' });
-    work.resolve({ source: input, format: 'txt', warnings: ['obsolete'] }); await old; await nextTurn();
+    if (action === 'replace') await previewer.preview(input, { name: 'new.txt' });
+    else previewer.destroy();
+    work.resolve({ source: input, format: 'txt', warnings: ['obsolete'], releaseSensitiveSource }); await old; await nextTurn();
     expect(warnings).not.toHaveBeenCalled();
-    expect(fixture.sessions).toHaveLength(1);
-    expect(previewer.getState().title).toBe('new.txt');
+    expect(fixture.sessions).toHaveLength(action === 'replace' ? 1 : 0);
+    expect(releaseSensitiveSource).toHaveBeenCalledOnce();
     previewer.destroy();
   });
+
+  it('releases the converted source when a deferred driver is still loading at close', async () => {
+    const fixture = setup();
+    const pendingDriver = deferred<PreviewDriver>();
+    fixture.driver.loadDriver = vi.fn(() => pendingDriver.promise);
+    const releaseSensitiveSource = vi.fn();
+    const previewer = createPreviewer(fixture.host, {
+      drivers: [fixture.driver], routes: conversionRoutes,
+      converter: { convert: async () => ({ source: input, format: 'txt', releaseSensitiveSource }) }
+    });
+    const pending = previewer.preview(input, { name: 'locked.legacy' });
+    await vi.waitFor(() => expect(fixture.driver.loadDriver).toHaveBeenCalledOnce());
+    expect(releaseSensitiveSource).not.toHaveBeenCalled();
+    previewer.destroy();
+    await pending;
+    expect(releaseSensitiveSource).toHaveBeenCalledOnce();
+    pendingDriver.resolve(fixture.driver);
+    await nextTurn();
+    expect(fixture.sessions).toHaveLength(0);
+  });
+
+  it.each(['replace', 'destroy', 'load error', 'unsupported result'] as const)(
+    'releases converter-owned sensitive data after %s', async action => {
+      const bytes = new Uint8Array([2, 3]);
+      const releaseSensitiveSource = vi.fn(() => { bytes.fill(0); });
+      const expectLiveResult = () => {
+        expect(bytes).toEqual(new Uint8Array([2, 3]));
+        expect(releaseSensitiveSource).not.toHaveBeenCalled();
+      };
+      const fixture = setup(async (session, context) => {
+        if (context.descriptor.name !== 'old.legacy') return;
+        expect(context.descriptor).toMatchObject({ source: bytes, sensitive: true });
+        expectLiveResult();
+        vi.mocked(session.destroy).mockImplementation(expectLiveResult);
+        if (action === 'load error') throw new Error('could not load converted data');
+      });
+      const previewer = createPreviewer(fixture.host, {
+        drivers: [fixture.driver], routes: conversionRoutes,
+        converter: { convert: async () => ({ source: bytes, format: action === 'unsupported result' ? 'unknown-format' : 'txt', releaseSensitiveSource }) }
+      });
+      await previewer.preview(input, { name: 'old.legacy' });
+      if (action === 'replace' || action === 'destroy') {
+        expectLiveResult();
+        expect(previewer.getState().error).toBeNull();
+        if (action === 'replace') await previewer.preview(input, { name: 'new.txt' });
+        else previewer.destroy();
+      }
+      expect(releaseSensitiveSource).toHaveBeenCalledOnce();
+      expect(bytes).toEqual(new Uint8Array(2));
+      expect(input).toEqual(new Uint8Array([1]));
+      previewer.destroy();
+      expect(releaseSensitiveSource).toHaveBeenCalledOnce();
+    });
 
   it('destroys a session superseded inside its factory without loading it', async () => {
     const fixture = setup(); const original = fixture.driver.createSession;

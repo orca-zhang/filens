@@ -12,6 +12,16 @@ filens inspect '/path/unknown.bin' --json
 
 `filens preview '/path/report.pdf'` creates an offline HTML containing the source and viewer, opens it and exits. `--output report-preview.html --no-open --json` exports without launching a browser; `--mode serve` uses a loopback HTTP server. Offline release bundles include the viewer; other installs can run `filens setup-preview` once in advance. Preview is a visual rendering path; use `read` or `layout` for evidence and structured text. The same file may have different preview, reading and conversion coverage.
 
+## Cite a saved media transcript
+
+When the user supplies a saved FiLens `MediaTranscript` JSON file, use
+`filens transcript '/path/meeting.transcript.json' --query 'budget risk'`.
+For an exact spoken phrase, add `--search-mode exact`. Cite the media label
+from `search.results[].path` and the millisecond interval in
+`search.results[].excerpts[].layout.blocks`. Omit `--query` to extract the
+transcript and its full timeline. Exit 3 retains partial evidence. Check
+`capacity --op transcript` when using an older CLI build.
+
 ## Find duplicate files and similar image variants
 
 Check `capacity.operations` for `similar`; older builds may lack it. Current Full and Lite bundles include it without OCR or model setup.

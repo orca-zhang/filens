@@ -62,6 +62,7 @@ class RawImagePreviewSession implements PreviewSession {
     this.emit('loading', this.state);
     this.emit('statechange', this.state);
     const processor = this.dependencies.processor;
+    let releaseConversionSource: (() => void) | undefined;
     try {
       if (context.signal?.aborted) controller.abort();
       checkPanoramaLoad(signal);
@@ -79,13 +80,15 @@ class RawImagePreviewSession implements PreviewSession {
         processor?.close();
         const preview = await waitForPanoramaLoad(this.dependencies.converter.convert({
           source, sourceFormat: 'dng', targetFormat: 'jpg', name: context.descriptor.name
-        }, loadContext), signal);
+        }, loadContext), signal, result => result.releaseSensitiveSource?.());
+        releaseConversionSource = preview.releaseSensitiveSource;
         checkPanoramaLoad(signal);
         const warnings = [...(manifest?.warnings ?? []), ...(preview.warnings ?? [])];
         this.state.warnings = warnings;
         if (warnings.length) this.emit('warnings', warnings);
         checkPanoramaLoad(signal);
-        const child = createImagePreviewDriver().createSession(this.host, this.options);
+        // The converted JPEG is a still image generated from the DNG.
+        const child = createImagePreviewDriver().createSession(this.host, { ...this.options, motionPhoto: undefined });
         this.attach(child, warnings);
         await waitForPanoramaLoad(child.load(preview.source, {
           ...loadContext,
@@ -101,6 +104,9 @@ class RawImagePreviewSession implements PreviewSession {
       this.emit('error', normalized);
       this.emit('statechange', this.state);
       throw normalized;
+    } finally {
+      // The native image session copies the bytes into its object URL during load.
+      releaseConversionSource?.();
     }
   }
 

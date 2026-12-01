@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-01",
+  "platform": "darwin",
+  "arch": "arm64",
+  "browsers": {
+    "chromium": "159.0.8154.6",
+    "firefox": "159.0",
+    "webkit": "27.2"
+  },
+  "method": "Open the same stored-entry XLSX fixture in each build and browser. Measure HTTP response body bytes through preview readiness, sheet switch and final-cell scroll, including ZIP metadata. The baseline waits for the first table range to resume. Updated HTTP tests hold that range and still complete. For offline HTML, observe slices of the embedded File and verify no outgoing HTTP requests. The source is embedded in full in offline HTML.",
+  "fixture": {
+    "generator": "packages/xlsx/test/fixtures/shared-strings.mjs#createUnusedSharedStringsWorkbook",
+    "archiveBytes": 3133813,
+    "sha256": "a92d862011653c44800217fa85e236e3449d9369a7a06ed30c7e2dccaaa1457d",
+    "tableBytes": 3001140,
+    "checkedResults": [
+      "Summary!C1 = 84",
+      "Catalog!B1 = 43",
+      "Catalog!XFD1048576 = Final & 星"
+    ]
+  },
+  "builds": {
+    "before-split": {
+      "tableRequests": 3,
+      "tableBytesRead": 3001140,
+      "zipBytesRead": 3067537
+    },
+    "split": {
+      "tableRequests": 0,
+      "tableBytesRead": 0,
+      "zipBytesRead": 66367
+    },
+    "all-in-one": {
+      "tableRequests": 0,
+      "tableBytesRead": 0,
+      "zipBytesRead": 66367
+    },
+    "offline": {
+      "tableRequests": 0,
+      "tableBytesRead": 0,
+      "sourceSlices": 10
+    }
+  }
+}

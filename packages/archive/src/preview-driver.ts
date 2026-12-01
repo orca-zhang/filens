@@ -90,6 +90,7 @@ type ArchiveFrame = {
   sensitive: boolean;
   entries: ArchiveEntryRecord[];
   containerContext: PreviewContainerContext;
+  ownedBytes?: Set<Uint8Array>;
   resources?: Map<string, ArchiveEntryRecord>;
   listings?: Map<string, ArchivePreviewState['entries']>;
   directories?: Map<string, ArchiveEntryRecord[]>;
@@ -113,6 +114,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
   private entryPreviewer: PreviewerInstance | null = null;
   private entryPreviewUnsubscribes: Array<() => void> = [];
   private entryObjectUrl: string | null = null;
+  private entryBytes?: Set<Uint8Array>;
   private loadController: AbortController | null = null;
   private entryController: AbortController | null = null;
   private renderVersion = 0;
@@ -166,18 +168,17 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
     this.emit('loading', this.state);
     this.emit('statechange', this.state);
 
+    const sensitive = Boolean(context.descriptor.sensitive || context.descriptor.password !== undefined);
+    const owned = sensitive ? new Set<Uint8Array>() : undefined;
+    let retained = false;
     try {
       if (context.signal?.aborted) controller.abort();
       checkArchiveLoadAborted(signal);
-      const { bytes, volumes } = await readArchiveInput(source, { ...context, signal });
+      const archive = await readSourceArchive(source, { ...context, signal }, this.options,
+        this.options.containerContext ?? createPreviewContainerContext(), owned);
       checkArchiveLoadAborted(signal);
-      const label = context.descriptor.name ?? 'archive';
-      const format = detectArchiveFormat(label, context.route?.sourceFormat ?? context.descriptor.extension);
-      const archive = await readArchive(bytes, format, label, signal, this.options,
-        this.options.containerContext ?? createPreviewContainerContext(), context.descriptor.password, volumes);
-      checkArchiveLoadAborted(signal);
-      archive.sensitive ||= Boolean(context.descriptor.sensitive || context.descriptor.password !== undefined);
       this.archiveStack = [archive];
+      retained = true;
 
       this.state = {
         ...this.state,
@@ -199,6 +200,8 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
       this.emit('error', normalizedError);
       this.emit('statechange', this.state);
       throw normalizedError;
+    } finally {
+      if (!retained) clearArchiveBuffers(owned);
     }
   }
 
@@ -211,10 +214,12 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
 
   private stopLoad(): void {
     const controller = this.loadController;
+    const frames = this.archiveStack;
     this.loadController = null;
-    controller?.abort();
-    this.closeEntryPreview(false);
     this.archiveStack = [];
+    controller?.abort();
+    try { this.closeEntryPreview(false); }
+    finally { for (const frame of frames) clearArchiveBuffers(frame.ownedBytes); }
     this.searchQuery = '';
     this.sortOrder = 'name';
     this.listingPosition = null;
@@ -290,9 +295,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
     if (!this.activeEntry) navigation.append(upButton, rootButton);
     toolbar.append(navigation);
     if (this.activeEntry && typeof URL.createObjectURL === 'function') {
-      this.entryObjectUrl ??= URL.createObjectURL(new Blob([copyBytesToArrayBuffer(this.activeEntry.source)], {
-        type: this.activeEntry.contentType ?? 'application/octet-stream'
-      }));
+      this.entryObjectUrl ??= URL.createObjectURL(archiveBlob(this.activeEntry.source, this.activeEntry.contentType ?? 'application/octet-stream'));
       const download = document.createElement('a');
       download.className = 'archivev-button archivev-download';
       download.append(createArchiveIcon('download'), t('Download attachment'));
@@ -567,6 +570,8 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
     const controller = this.startEntryOperation();
     if (!controller) return;
     const signal = controller.signal;
+    const owned = this.entryBytes = new Set<Uint8Array>();
+    const sensitive = frame.sensitive || entry.encrypted;
     const isCurrent = () => this.entryController === controller && !signal.aborted;
 
     this.state = { ...this.state, loading: true, error: null };
@@ -575,7 +580,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
     this.render();
 
     try {
-      const source = await waitForArchiveLoad(entry.read(signal), signal);
+      const source = await readArchiveEntryBytes(entry, signal, sensitive ? owned : undefined);
       checkArchiveLoadAborted(signal);
       this.activeEntry = {
         name,
@@ -591,7 +596,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
         const previewer = previewerFactory(this.entryPreviewHost, {
           ...this.options,
           containerContext: descendPreviewContainer(frame.containerContext),
-          resourceResolver: this.createEntryResourceResolver(frame, entry.name, signal)
+          resourceResolver: this.createEntryResourceResolver(frame, entry.name, signal, owned)
         });
         this.entryPreviewer = previewer;
         this.entryPreviewUnsubscribes = [
@@ -607,7 +612,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
           name,
           extension: extensionFromName(name),
           contentType: this.activeEntry.contentType,
-          ...(frame.sensitive || entry.encrypted ? { sensitive: true } : {})
+          ...(sensitive ? { sensitive: true } : {})
         }), signal);
         checkArchiveLoadAborted(signal);
       } else {
@@ -643,11 +648,18 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
 
   private closeEntryPreview(shouldRender = true): void {
     const controller = this.entryController;
+    const owned = this.entryBytes;
+    const previewer = this.entryPreviewer;
     this.entryController = null;
-    controller?.abort();
-    this.entryPreviewUnsubscribes.splice(0).forEach((unsubscribe) => unsubscribe());
-    this.entryPreviewer?.destroy();
+    this.entryBytes = undefined;
     this.entryPreviewer = null;
+    controller?.abort();
+    try {
+      this.entryPreviewUnsubscribes.splice(0).forEach((unsubscribe) => unsubscribe());
+    } finally {
+      try { previewer?.destroy(); }
+      finally { clearArchiveBuffers(owned); }
+    }
     for (const media of this.entryPreviewHost?.querySelectorAll('audio, video') ?? []) {
       const element = media as HTMLMediaElement;
       element.pause();
@@ -684,7 +696,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
       return;
     }
     this.closeEntryPreview(false);
-    this.archiveStack.splice(index + 1);
+    for (const frame of this.archiveStack.splice(index + 1)) clearArchiveBuffers(frame.ownedBytes);
     this.setRoute('/');
   }
 
@@ -736,7 +748,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
     return current.entries.find((entry) => entry.type === 'file' && entry.name === `${routePrefix}${name}`);
   }
 
-  private createEntryResourceResolver(frame: ArchiveFrame, name: string, signal: AbortSignal): PreviewResourceResolver {
+  private createEntryResourceResolver(frame: ArchiveFrame, name: string, signal: AbortSignal, owned: Set<Uint8Array>): PreviewResourceResolver {
     const externalResolver = this.options.resourceResolver;
     const directory = name.slice(0, name.lastIndexOf('/') + 1);
     const entries = frame.resources ??= new Map(frame.entries.filter(entry => entry.type === 'file').map(entry => [normalizeZipEntryName(entry.name), entry]));
@@ -748,7 +760,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
         const entry = (!rooted ? entries.get(normalizeZipEntryName(directory + source)) : undefined)
           ?? entries.get(normalizeZipEntryName(source));
         if (entry) {
-          const bytes = await waitForArchiveLoad(entry.read(signal), signal);
+          const bytes = await readArchiveEntryBytes(entry, signal, frame.sensitive || entry.encrypted ? owned : undefined);
           checkArchiveLoadAborted(signal);
           return {
             source: bytes,
@@ -764,7 +776,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
     const extension = extensionFromName(name);
     const type = contentType ?? '';
     if (type.startsWith('image/')) {
-      this.entryObjectUrl ??= URL.createObjectURL(new Blob([copyBytesToArrayBuffer(source)], { type }));
+      this.entryObjectUrl ??= URL.createObjectURL(archiveBlob(source, type));
       const image = document.createElement('img');
       image.className = 'archivev-entry-image';
       image.alt = name;
@@ -773,7 +785,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
       return;
     }
     if (type === 'application/pdf' || extension === 'pdf') {
-      this.entryObjectUrl ??= URL.createObjectURL(new Blob([copyBytesToArrayBuffer(source)], { type: 'application/pdf' }));
+      this.entryObjectUrl ??= URL.createObjectURL(archiveBlob(source, 'application/pdf'));
       const frame = document.createElement('iframe');
       frame.className = 'archivev-entry-frame';
       frame.title = name;
@@ -782,7 +794,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
       return;
     }
     if (type.startsWith('audio/') || type.startsWith('video/')) {
-      this.entryObjectUrl ??= URL.createObjectURL(new Blob([copyBytesToArrayBuffer(source)], { type }));
+      this.entryObjectUrl ??= URL.createObjectURL(archiveBlob(source, type));
       const media = document.createElement(type.startsWith('audio/') ? 'audio' : 'video');
       media.className = 'archivev-entry-media';
       media.controls = true;
@@ -821,28 +833,32 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
     this.emit('statechange', this.state);
     this.render();
 
+    let owned: Set<Uint8Array> | undefined;
+    let retained = false;
     try {
       const set = selectArchiveVolumes(archiveEntry.name, current.entries.filter(entry => entry.type === 'file'));
       const primary = set?.primary ?? archiveEntry;
       const label = primary.name.split('/').pop() ?? primary.name;
       const nestedContext = descendPreviewContainer(current.containerContext);
-      const bytes = await waitForArchiveLoad(primary.read(signal), signal);
+      if (current.sensitive || primary.encrypted || set?.files.some(part => part.encrypted)) owned = new Set();
+      const read = (part: ArchiveEntryRecord) => readArchiveEntryBytes(part, signal, owned, !current.sensitive && !part.encrypted);
+      const bytes = await read(primary);
       const volumes: ArchiveVolumeBytes[] = [];
       let total = bytes.byteLength;
       for (const part of set?.files.slice(1) ?? []) {
         if (total + (part.size ?? 0) > ARCHIVE_VOLUME_LIMITS.maxBytes) throw new Error('Archive volumes exceed the preview input size limit.');
-        const data = await waitForArchiveLoad(part.read(signal), signal);
+        const data = await read(part);
         total += data.byteLength;
         if (total > ARCHIVE_VOLUME_LIMITS.maxBytes) throw new Error('Archive volumes exceed the preview input size limit.');
         volumes.push({ name: part.name.split('/').pop()!, bytes: data });
       }
       checkArchiveLoadAborted(signal);
       const archive = await readArchive(bytes, detectArchiveFormat(label), label, signal,
-        this.options, nestedContext, undefined, volumes, this.loadController?.signal);
+        this.options, nestedContext, undefined, volumes, this.loadController?.signal, owned);
       checkArchiveLoadAborted(signal);
-      archive.sensitive ||= Boolean(current.sensitive || primary.encrypted || set?.files.some(part => part.encrypted));
       this.closeEntryPreview(false);
       this.archiveStack.push(archive);
+      retained = true;
       this.state = {
         ...this.state,
         loading: false,
@@ -855,6 +871,8 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
       if (previewPasswordErrorCode(error) === 'password_cancelled') { this.closeEntryPreview(); return; }
       const normalizedError = error instanceof Error ? error : new Error(String(error));
       this.setEntryPreviewError(normalizedError);
+    } finally {
+      if (!retained) clearArchiveBuffers(owned);
     }
   }
 
@@ -862,8 +880,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
     if (this.archiveStack.length <= 1) {
       return;
     }
-    this.archiveStack.pop();
-    this.setRoute('/');
+    this.popToArchive(this.archiveStack.length - 2);
   }
 
   private emit<T extends PreviewEventName>(event: T, payload: PreviewEventMap[T]): void {
@@ -887,11 +904,7 @@ export async function createArchiveResourceIndex(
   context: PreviewLoadContext,
   options: ArchiveResourceResolverOptions = {}
 ): Promise<ArchiveResourceIndex> {
-  const label = context.descriptor.name ?? 'archive';
-  const format = detectArchiveFormat(label, context.route?.sourceFormat ?? context.descriptor.extension);
-  const { bytes, volumes } = await readArchiveInput(source, context);
-  const archive = await readArchive(bytes, format, label, context.signal,
-    options, options.containerContext ?? createPreviewContainerContext(), context.descriptor.password, volumes);
+  const archive = await readSourceArchive(source, context, options, options.containerContext ?? createPreviewContainerContext());
   checkArchiveLoadAborted(context.signal);
   const root = normalizeZipEntryName(options.root ?? '');
   // readArchive already sorts entries. Build every lookup from the same
@@ -956,33 +969,70 @@ export async function createZipResourceResolver(
   return index.resolve;
 }
 
+async function readSourceArchive(
+  source: PreviewSource, context: PreviewLoadContext, options: Pick<PreviewOptions, 'requestPassword' | 'archiveEngine'>,
+  containerContext: PreviewContainerContext, owned?: Set<Uint8Array>
+): Promise<ArchiveFrame> {
+  const { descriptor, route, signal } = context;
+  const label = descriptor.name ?? 'archive';
+  const format = detectArchiveFormat(label, route?.sourceFormat ?? descriptor.extension);
+  const { input, volumes } = await readArchiveInput(source, context, format, owned);
+  return readArchive(input, format, label, signal, options, containerContext, descriptor.password, volumes, signal, owned);
+}
+
 async function readArchive(
-  bytes: Uint8Array, format: string, label: string, signal: AbortSignal | undefined,
+  input: Uint8Array | string | Blob, format: string, label: string, signal: AbortSignal | undefined,
   options: Pick<PreviewOptions, 'requestPassword' | 'archiveEngine'>, containerContext: PreviewContainerContext, password?: string,
-  volumes: readonly ArchiveVolumeBytes[] = [], archiveSignal = signal
+  volumes: readonly ArchiveVolumeBytes[] = [], archiveSignal = signal, owned?: Set<Uint8Array>
 ): Promise<ArchiveFrame> {
   checkArchiveLoadAborted(signal);
+  const discard = owned ? clearArchiveBuffer : undefined;
   const frame = (entries: ArchiveEntryRecord[], sensitive = false): ArchiveFrame => {
     if (entries.length > PREVIEW_CONTAINER_LIMITS.maxEntries) throw new Error('Archive contains too many entries.');
-    return { label, sensitive, containerContext, entries: entries.map(entry => ({ ...entry,
-      read: (readSignal = archiveSignal) => readPreviewContainerEntry(() => entry.read(readSignal), entry.size, containerContext, readSignal)
+    return { label, sensitive: Boolean(owned) || sensitive, containerContext, ownedBytes: owned, entries: entries.map(entry => ({ ...entry,
+      read: (readSignal = archiveSignal) => readPreviewContainerEntry(() => entry.read(readSignal), entry.size, containerContext, readSignal,
+        sensitive || entry.encrypted ? clearArchiveBuffer : discard)
     })) };
   };
-  const volumeSet = selectArchiveVolumes(label, [{ name: label, bytes }, ...volumes]);
+  const bytes = ArrayBuffer.isView(input) ? input : undefined;
+  const volumeSet = bytes && selectArchiveVolumes(label, [{ name: label, bytes }, ...volumes]);
+  if (!volumeSet && isZipFormat(format)) {
+    // Indexed ZIP entries outlive the navigation operation that opened their frame.
+    const zip = await waitForArchiveLoad(openZipArchive(input, {
+      password, signal: archiveSignal, maxEntryBytes: PREVIEW_CONTAINER_LIMITS.maxEntryBytes, sensitive: Boolean(owned)
+    }).catch(error => {
+      if (error instanceof Error && /multi.?volume|multi.?disk/i.test(error.message)) {
+        throw new Error('Archive volumes are missing. Select the .zip file and all .z01, .z02 parts together.');
+      }
+      throw error;
+    }), signal);
+    checkArchiveLoadAborted(signal);
+    return frame([...zip.values()].map(entry => ({
+      name: entry.name,
+      type: entry.directory ? 'directory' as const : 'file' as const,
+      size: entry.directory ? undefined : entry.size,
+      modified: entry.modified,
+      encrypted: entry.encrypted,
+      read: (readSignal = signal) => readWithPreviewPassword(value => entry.bytes(value, readSignal), options, `${label} › ${entry.name}`,
+        readSignal, password, entry.encrypted ? clearArchiveBuffer : discard)
+    })).sort(compareArchiveEntries));
+  }
+  if (!bytes) throw new Error(`Archive preview does not support streaming ${format} files.`);
   const streamFormat = COMPRESSED_STREAM_FORMATS.get(format);
   if (streamFormat) {
     const { runArchiveWorker } = await import('./sevenzip/client');
     const expanded = await readPreviewContainerEntry(async () => {
       const result = await runArchiveWorker({ bytes, format: streamFormat, stream: true }, signal, options.archiveEngine);
       return result.bytes!;
-    }, undefined, containerContext, signal);
+    }, undefined, containerContext, signal, discard);
+    owned?.add(expanded);
     checkArchiveLoadAborted(signal);
     const name = label.replace(/\.(tbz2?|txz|tlz|tzst|taz)$/i, '.tar').replace(/\.(bz2|bzip2|xz|lzma|lzma86|zst|zstd|z)$/i, '') || 'file';
     if (['tbz', 'tbz2', 'txz', 'tlz', 'tzst', 'taz'].includes(format) || /\.tar$/i.test(name) || looksLikeTar(expanded)) {
       if (expanded.byteLength < 512) throw new Error('Truncated TAR archive in compressed stream.');
       return frame(readTarEntries(expanded));
     }
-    if (/\.cpio$/i.test(name)) return readArchive(expanded, 'cpio', label, signal, options, containerContext);
+    if (/\.cpio$/i.test(name)) return readArchive(expanded, 'cpio', label, signal, options, containerContext, undefined, [], archiveSignal, owned);
     return frame([{ name, type: 'file', size: expanded.byteLength, read: async () => expanded.slice() }]);
   }
   const containerFormat = WASM_CONTAINER_FORMATS.get(format);
@@ -1015,36 +1065,17 @@ async function readArchive(
       read: (readSignal = signal) => readWithPreviewPassword(async value => {
         const extracted = await runArchiveWorker({ ...input, entry, password: value }, readSignal, options.archiveEngine);
         return extracted.bytes!;
-      }, options, `${label} › ${entry.path}`, readSignal, archivePassword)
+      }, options, `${label} › ${entry.path}`, readSignal, archivePassword,
+        archivePassword !== undefined || entry.encrypted ? clearArchiveBuffer : discard)
     })).sort(compareArchiveEntries), archivePassword !== undefined);
   }
-  if (isZipFormat(format)) {
-    // Indexed ZIP entries outlive the navigation operation that opened their frame.
-    const zip = await waitForArchiveLoad(openZipArchive(bytes, {
-      password, signal: archiveSignal, maxEntryBytes: PREVIEW_CONTAINER_LIMITS.maxEntryBytes
-    }).catch(error => {
-      if (error instanceof Error && /multi.?volume|multi.?disk/i.test(error.message)) {
-        throw new Error('Archive volumes are missing. Select the .zip file and all .z01, .z02 parts together.');
-      }
-      throw error;
-    }), signal);
-    checkArchiveLoadAborted(signal);
-    return frame([...zip.values()].map((entry) => ({
-        name: entry.name,
-        type: entry.directory ? 'directory' as const : 'file' as const,
-        size: entry.directory ? undefined : entry.size,
-        modified: entry.modified,
-        encrypted: entry.encrypted,
-        read: (readSignal = signal) => readWithPreviewPassword(value => entry.bytes(value, readSignal), options, `${label} › ${entry.name}`, readSignal, password)
-      })).sort(compareArchiveEntries));
-  }
-
   if (format === 'tar') {
     return frame(readTarEntries(bytes));
   }
 
   if (format === 'gz' || format === 'tgz') {
-    const expanded = await readPreviewContainerEntry(() => decompressGzip(bytes), undefined, containerContext, signal);
+    const expanded = await readPreviewContainerEntry(() => decompressGzip(bytes, discard), undefined, containerContext, signal, discard);
+    owned?.add(expanded);
     checkArchiveLoadAborted(signal);
     if (format === 'tgz' || looksLikeTar(expanded)) {
       return frame(readTarEntries(expanded));
@@ -1146,21 +1177,25 @@ function readPaxNumber(value: string, integer: boolean): number {
   return result;
 }
 
-async function decompressGzip(bytes: Uint8Array): Promise<Uint8Array> {
+async function decompressGzip(bytes: Uint8Array, discard?: (bytes: Uint8Array) => void): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   const gzip = new Gunzip(chunk => {
     size += chunk.byteLength;
-    if (size > PREVIEW_CONTAINER_LIMITS.maxEntryBytes) throw new Error('Expanded GZIP exceeds the preview size limit.');
     chunks.push(chunk);
+    if (size > PREVIEW_CONTAINER_LIMITS.maxEntryBytes) throw new Error('Expanded GZIP exceeds the preview size limit.');
   });
-  for (let offset = 0; offset < bytes.length; offset += 4096) {
-    gzip.push(bytes.subarray(offset, offset + 4096), offset + 4096 >= bytes.length);
+  try {
+    for (let offset = 0; offset < bytes.length; offset += 4096) {
+      gzip.push(bytes.subarray(offset, offset + 4096), offset + 4096 >= bytes.length);
+    }
+    const result = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
+    return result;
+  } finally {
+    if (discard) chunks.forEach(discard);
   }
-  const result = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
-  return result;
 }
 
 function looksLikeTar(bytes: Uint8Array): boolean {
@@ -1305,7 +1340,8 @@ function isSupportedArchiveFile(name: string): boolean {
   return isArchiveVolumeName(name) || isSupportedArchiveFormat(detectArchiveFormat(name));
 }
 
-async function readArchiveInput(source: PreviewSource, context: PreviewLoadContext): Promise<{ bytes: Uint8Array; volumes: ArchiveVolumeBytes[] }> {
+async function readArchiveInput(source: PreviewSource, context: PreviewLoadContext, format: string, owned?: Set<Uint8Array>):
+  Promise<{ input: Uint8Array | string | Blob; volumes: ArchiveVolumeBytes[] }> {
   checkArchiveLoadAborted(context.signal);
   const companions = context.descriptor.archiveVolumes ?? [];
   if (companions.length >= ARCHIVE_VOLUME_LIMITS.maxVolumes) throw new Error('Archive contains too many volumes.');
@@ -1315,7 +1351,16 @@ async function readArchiveInput(source: PreviewSource, context: PreviewLoadConte
   if (sources.reduce((sum, part) => sum + sourceSize(part.source), 0) > ARCHIVE_VOLUME_LIMITS.maxBytes) throw new Error('Archive volumes exceed the preview input size limit.');
   const set = selectArchiveVolumes(label, sources);
   if (companions.length && (!set || set.files.length !== sources.length)) throw new Error('Archive volumes do not belong to the same archive.');
-  const read = async (part: { source: PreviewSource }) => new Uint8Array(await sourceToArrayBuffer(part.source, context));
+  if (!set && !owned && !context.descriptor.sensitive && context.descriptor.password === undefined && isZipFormat(format)
+    && (typeof source === 'string' || (source instanceof Blob && source.size > 128 * 1024))) {
+    return { input: source, volumes: [] };
+  }
+  const read = async (part: { source: PreviewSource }) => {
+    const bytes = new Uint8Array(await sourceToArrayBuffer(part.source, context, Boolean(owned)));
+    owned?.add(bytes);
+    checkArchiveLoadAborted(context.signal);
+    return bytes;
+  };
   const bytes = await read(sources[0]);
   let total = bytes.byteLength;
   const volumes: ArchiveVolumeBytes[] = [];
@@ -1327,7 +1372,7 @@ async function readArchiveInput(source: PreviewSource, context: PreviewLoadConte
     if (total > ARCHIVE_VOLUME_LIMITS.maxBytes) throw new Error('Archive volumes exceed the preview input size limit.');
     volumes.push({ name: part.name, bytes: data });
   }
-  return { bytes, volumes };
+  return { input: bytes, volumes };
 }
 
 function isSupportedArchiveFormat(format: string): boolean {
@@ -1339,9 +1384,10 @@ function isZipFormat(format: string): boolean {
   return ['zip', 'jar', 'war', 'ear', 'apk', 'ipa', 'xpi', 'crx'].includes(format);
 }
 
-async function sourceToArrayBuffer(source: PreviewSource, context: PreviewLoadContext): Promise<ArrayBuffer> {
+async function sourceToArrayBuffer(source: PreviewSource, context: PreviewLoadContext, sensitive: boolean): Promise<ArrayBuffer> {
   const signal = context.signal;
   checkArchiveLoadAborted(signal);
+  const discard = sensitive ? (bytes: ArrayBuffer) => clearArchiveBuffer(new Uint8Array(bytes)) : undefined;
   if (typeof source === 'string') {
     const release = (response: Response): void => { void response.body?.cancel().catch(() => {}); };
     const response = await waitForArchiveLoad(fetch(source, { signal }), signal, release);
@@ -1350,7 +1396,7 @@ async function sourceToArrayBuffer(source: PreviewSource, context: PreviewLoadCo
       if (!response.ok) {
         throw new Error(`Failed to load archive source: ${response.status} ${response.statusText}`.trim());
       }
-      return await waitForArchiveLoad(response.arrayBuffer(), signal);
+      return await waitForArchiveLoad(response.arrayBuffer(), signal, discard);
     } catch (error) {
       release(response);
       throw error;
@@ -1366,13 +1412,35 @@ async function sourceToArrayBuffer(source: PreviewSource, context: PreviewLoadCo
     return source.slice(0);
   }
   if (source instanceof Blob) {
-    return waitForArchiveLoad(source.arrayBuffer(), signal);
+    return waitForArchiveLoad(source.arrayBuffer(), signal, discard);
   }
   return new TextEncoder().encode(String(source)).buffer as ArrayBuffer;
 }
 
 function checkArchiveLoadAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DOMException('Archive preview aborted.', 'AbortError');
+}
+
+function clearArchiveBuffer(bytes: Uint8Array): void {
+  if (bytes.byteLength) bytes.fill(0);
+}
+
+function clearArchiveBuffers(buffers?: Set<Uint8Array>): void {
+  buffers?.forEach(clearArchiveBuffer);
+  buffers?.clear();
+}
+
+async function readArchiveEntryBytes(entry: ArchiveEntryRecord, signal: AbortSignal, owned?: Set<Uint8Array>, borrow = false): Promise<Uint8Array> {
+  checkArchiveLoadAborted(signal);
+  const clear = owned && !borrow ? clearArchiveBuffer : undefined;
+  const bytes = await waitForArchiveLoad(entry.read(signal), signal, clear);
+  if (signal.aborted) {
+    clear?.(bytes);
+    checkArchiveLoadAborted(signal);
+  }
+  const result = owned && borrow ? new Uint8Array(bytes) : bytes;
+  owned?.add(result);
+  return result;
 }
 
 function waitForArchiveLoad<T>(pending: Promise<T>, signal?: AbortSignal, discard?: (value: T) => void): Promise<T> {
@@ -1531,7 +1599,7 @@ function createArchiveResource(
       checkArchiveLoadAborted(signal);
       const bytes = await waitForArchiveLoad(entry.read(signal), signal);
       checkArchiveLoadAborted(signal);
-      return new Blob([copyBytesToArrayBuffer(bytes)], contentType ? { type: contentType } : undefined);
+      return archiveBlob(bytes, contentType);
     },
     readAsText: async () => {
       checkArchiveLoadAborted(signal);
@@ -1580,10 +1648,12 @@ function normalizeZipEntryName(name: string): string {
   return parts.join('/');
 }
 
-function copyBytesToArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return copy.buffer;
+function archiveBlob(bytes: Uint8Array, type?: string): Blob {
+  const buffer = bytes.buffer;
+  if (buffer instanceof ArrayBuffer) return new Blob([new Uint8Array(buffer, bytes.byteOffset, bytes.byteLength)], { type });
+  const copy = new Uint8Array(bytes);
+  try { return new Blob([copy], { type }); }
+  finally { copy.fill(0); }
 }
 
 function decodeUriPart(part: string): string {

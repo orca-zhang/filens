@@ -31,6 +31,21 @@ The module uses the `graphics-preview` feature and is loaded only when needed.
 Browser hosts configure `createWasmConverterClient({ wasm, graphicsWasm: rasterWasm, cadWasm })`.
 `converter-graphics.wasm` remains a compatible combined CAD/raster engine for
 existing hosts configured with `graphicsWasm`.
+The optional `converter-dgn.wasm` uses the `dgn-preview` feature to emit a
+versioned `cad-json` model for DGN V7 and V8. Browser hosts enable the separate
+worker with `createWasmConverterClient({ wasm, dgnWasm })`. [DGN coverage and limits](../../packages/cad/README.md#dgn-drawings)
+
+The optional `converter-revit.wasm` uses the `revit-preview` feature to
+recover 3D geometry from Revit 2023–2025 projects for the shared GLB viewer.
+Browser hosts configure `createWasmConverterClient({ wasm, revitWasm })`.
+[Revit fixtures and reference geometry](../../examples/converter/fixtures/graphics/revit.md)
+
+The small `motion-photo.wasm` browser module reads JPEG XMP and Samsung SEF
+metadata to locate embedded MP4 bytes. The desktop and mobile build scripts
+build the same Rust module, and browser distributions include it in the
+on-demand `media/motion-photo.js` asset.
+[Motion Photo fixtures and limits](../../docs/browser-media-engine.md#jpeg-motion-photos)
+
 The combined `converter-core-full.wasm` includes it. TIFF shows only the first
 image, DDS only the first surface, JPEG XL only the first frame, and CUR only
 the largest image without its hotspot. OpenEXR uses the default image and color

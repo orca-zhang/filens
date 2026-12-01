@@ -7,6 +7,21 @@ export async function createArchiveFixture(files, compression = 'DEFLATE') {
   return zip.generateAsync({ type: 'uint8array', compression });
 }
 
+export async function createArchiveRangeFixture() {
+  const zip = new JSZip(), date = new Date('2020-01-01T00:00:00Z');
+  const text = 'This entry was read on demand.\n';
+  const held = 'This entry was retried after cancellation.\n';
+  const marker = 'Unread ZIP payload';
+  const padding = Buffer.alloc(8 * 1024 * 1024);
+  padding.write(marker, padding.length / 2);
+  zip.file('notes.txt', text, { date, compression: 'DEFLATE' });
+  zip.file('held.txt', held, { date });
+  zip.file('padding.bin', padding, { date });
+  zip.file('tail.bin', new Uint8Array(128 * 1024), { date });
+  const bytes = await zip.generateAsync({ type: 'nodebuffer' });
+  return { bytes, text, held, heldOffset: bytes.indexOf(held), unusedOffset: bytes.indexOf(marker) };
+}
+
 export function createArchiveBitmap() {
   const bytes = new Uint8Array(70), view = new DataView(bytes.buffer);
   bytes.set([66, 77]); view.setUint32(2, bytes.length, true); view.setUint32(10, 54, true); view.setUint32(14, 40, true);

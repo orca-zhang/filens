@@ -19,3 +19,22 @@ test('previews multiline CSV and loads its final empty quoted row', async ({ pag
   await expect(page.locator('.wb-note.is-error')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('previews a large UTF-16BE CSV through its final multiline record', async ({ page }) => {
+  const note = '中文😀, say "hello"\r\nnext line';
+  const csv = '\uFEFF编号,说明\r\n' + '1,ordinary record\r\n'.repeat(12_000)
+    + '尾行,"' + note.replace(/"/g, '""') + '"';
+  const buffer = Buffer.from(csv, 'utf16le').swap16();
+  await page.goto('./?view=preview');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({
+    name: 'utf16be.csv', mimeType: 'text/csv', buffer
+  });
+  const grid = page.locator('.xlsxv-grid');
+  await expect(grid.getByRole('cell', { name: '编号', exact: true })).toBeInViewport();
+  await expect(grid.getByRole('cell', { name: '说明', exact: true })).toBeInViewport();
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  const last = grid.locator('tr[aria-rowindex="12003"]');
+  await expect(last).toBeInViewport();
+  expect(await last.locator('td').allTextContents()).toEqual(['尾行', note]);
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});

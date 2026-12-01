@@ -19,14 +19,18 @@ function largeWorksheetRows(finalColumn = false) {
 }
 
 export async function createLargeFirstWorksheetFixture({ rotatedTitle = false, prefixed = false, wideFirstRow = false, rightToLeft = false,
-  frozenOrigin = '', viewOrigin = '' } = {}) {
+  frozenOrigin = '', viewOrigin = '', wrappedReadingRow = false, mergeReadingRow = false, bestFitNumbers = false,
+  hideGridLines = false, gridColorId } = {}) {
   const zip = await JSZip.loadAsync(await createWorkbookFixture());
   const date = new Date('2020-01-01T00:00:00Z');
   const worksheet = 'xl/worksheets/sheet1.xml';
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="First" sheetId="1" r:id="rId1"/></sheets></workbook>', { date });
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>', { date });
+  const formats = '<xf/>'
+    + (rotatedTitle ? `<xf><alignment textRotation="1"${rightToLeft ? ' horizontal="right"' : ''}/></xf>` : '')
+    + (wrappedReadingRow ? '<xf><alignment wrapText="1"/></xf>' : '');
   zip.file('xl/styles.xml', '<styleSheet><dxfs><dxf><fill><patternFill patternType="solid"><fgColor rgb="FF00FF00"/></patternFill></fill></dxf></dxfs>'
-    + (rotatedTitle ? `<cellXfs><xf/><xf><alignment textRotation="1"${rightToLeft ? ' horizontal="right"' : ''}/></xf></cellXfs>` : '') + '</styleSheet>', { date });
+    + (rotatedTitle || wrappedReadingRow ? `<cellXfs>${formats}</cellXfs>` : '') + '</styleSheet>', { date });
   zip.remove('xl/worksheets/sheet2.xml');
   let xml = (await zip.file(worksheet).async('text'))
     .replace('<sheetData>', '<sheetFormatPr defaultRowHeight="20"/><sheetData>')
@@ -38,9 +42,23 @@ export async function createLargeFirstWorksheetFixture({ rotatedTitle = false, p
     .replace('</worksheet>', '<conditionalFormatting sqref="C1"><cfRule type="expression" priority="1" dxfId="0"><formula>B1048576=21</formula></cfRule></conditionalFormatting></worksheet>');
   if (rotatedTitle) xml = xml.replace('<row r="110">', '<row r="110"><c r="E110" s="1" t="str"><v>'
     + 'A rotated title opened from the first range. '.repeat(18).trimEnd() + '</v></c>');
-  if (rightToLeft || frozenOrigin || viewOrigin) {
+  if (wrappedReadingRow) xml = xml.replace('<c r="A54" t="inlineStr"><is><t>First 54',
+    `<c r="A54" s="${rotatedTitle ? 2 : 1}" t="inlineStr"><is><t>`
+    + Array.from({ length: 18 }, (_, i) => `Note ${i + 1}`).join('&#10;'));
+  if (mergeReadingRow) xml = xml.replace('</mergeCells>', '<mergeCell ref="A53:A54"/></mergeCells>');
+  if (bestFitNumbers) {
+    const columns = [2, 3, 5, 7].map(column =>
+      `<col min="${column}" max="${column}" width="6" bestFit="1"${column === 7 ? ' hidden="1"' : ''}/>`).join('');
+    xml = xml.replace('<sheetData>', `<cols>${columns}</cols><sheetData>`)
+      .replace('<c r="B1"><v>7</v></c>', '<c r="B1"><v>9876543210123.5</v></c>')
+      .replace('</row>', '<c r="E1"><v>123456789012345</v></c><c r="G1"><v>123456789012345</v></c><c r="AH1"><v>5</v></c></row>')
+      .replace('</mergeCells>', '<mergeCell ref="E1:F1"/></mergeCells>');
+  }
+  if (rightToLeft || frozenOrigin || viewOrigin || hideGridLines || gridColorId !== undefined) {
     const topLeft = viewOrigin ? ` topLeftCell="${viewOrigin}"` : '';
-    xml = xml.replace('<sheetFormatPr', `<sheetViews><sheetView workbookViewId="0" rightToLeft="${Number(rightToLeft)}"${topLeft}>`
+    const gridLines = hideGridLines ? ' showGridLines="0"' : '';
+    const gridColor = gridColorId === undefined ? '' : ` defaultGridColor="0" colorId="${gridColorId}"`;
+    xml = xml.replace('<sheetFormatPr', `<sheetViews><sheetView workbookViewId="0" rightToLeft="${Number(rightToLeft)}"${topLeft}${gridLines}${gridColor}>`
       + (frozenOrigin ? `<pane state="frozen" ySplit="2" xSplit="1" topLeftCell="${frozenOrigin}"/>` : '')
       + '</sheetView></sheetViews><sheetFormatPr');
   }

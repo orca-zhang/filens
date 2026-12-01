@@ -12,6 +12,9 @@ import { optionalEngineChunk } from '../../scripts/optional-engine-chunks';
 import { deferredPreviewWorkers, packedPreviewAssets } from '../../scripts/preview-asset-packing.mjs';
 import { isPdfWorker, pdfDocumentPages, readPdfWorker } from '../../scripts/pdf-worker-asset';
 import { xlsxRegexAsset } from '../../scripts/xlsx-regex-asset';
+import { ifcEngineAssets, readIfcEngineNotices } from '../../scripts/ifc-engine-assets';
+import { cadEngineAssets } from '../../scripts/cad-engine-assets';
+import { motionPhotoAsset } from '../../scripts/motion-photo-asset';
 
 const root = path.resolve(__dirname, '../..');
 const single = process.env.FILENS_PREVIEW_BUILD === 'all-in-one';
@@ -19,6 +22,8 @@ const mobile = process.env.FILENS_PREVIEW_BUILD === 'mobile';
 // Embedded application hosts share a DOM and may serve modules across origins.
 // Keep CSS separate for host-owned lifetime and use Blob workers in that case.
 const embeddedHost = process.env.FILENS_PREVIEW_BUILD === 'embedded';
+// VS Code webviews require Blob or data workers.
+const inlineWorkers = embeddedHost || process.env.FILENS_PREVIEW_BUILD === 'vscode';
 const packages = ['archive', 'cad', 'core', 'converter-client', 'design', 'diagram', 'docx',
   'ebook', 'iwork', 'media', 'mindmap', 'model3d', 'office', 'panorama', 'pdf', 'pptx', 'text', 'vue', 'xlsx'];
 const alias = packages.flatMap(directory => {
@@ -99,18 +104,28 @@ function embeddedAssets() {
       return `export default import.meta.ROLLUP_FILE_URL_${reference};`;
     },
     transform(code: string, id: string) {
-      if ((single || embeddedHost) && id.endsWith('/iwork/src/worker/client.ts')) {
+      if ((single || inlineWorkers) && id.endsWith('/iwork/src/worker/client.ts')) {
         return `import EmbeddedIworkWorker from './iwork-worker.ts?worker&inline';\n${code.replace(
           /new Worker\(new URL\('\.\/iwork-worker\.ts', import\.meta\.url\),\s*\{\s*type: 'module'\s*\}\)/,
           'new EmbeddedIworkWorker()'
         )}`;
       }
-      if (embeddedHost && id.endsWith('/archive/src/sevenzip/client.ts')) {
+      if (inlineWorkers && id.endsWith('/archive/src/sevenzip/client.ts')) {
         return code.replace("'./archive-worker.ts?worker'", "'./archive-worker.ts?worker&inline'");
+      }
+      if (inlineWorkers && id.endsWith('/cad/src/fabrication-client.ts')) {
+        return code.replace("'./fabrication-worker.ts?worker'", "'./fabrication-worker.ts?worker&inline'");
+      }
+      if (inlineWorkers && id.endsWith('/model3d/src/ifc-client.ts')) {
+        return code.replace("'./ifc-worker.ts?worker'", "'./ifc-worker.ts?worker&inline'");
+      }
+      if (inlineWorkers && id.endsWith('/converter-client/src/cad-runtime.ts')) {
+        return code.replace("'./cad-worker.ts?worker'", "'./cad-worker.ts?worker&inline'");
       }
     },
     async generateBundle() {
       const notices = ['LICENSE', 'packages/step/vendor/THIRD-PARTY-NOTICES.txt', 'packages/archive/THIRD-PARTY-NOTICES.txt',
+        'packages/cad/vendor/gerber-to-svg/THIRD-PARTY-NOTICES.txt',
         'packages/pptx/vendor/libeot/NOTICE.txt', 'packages/xlsx/vendor/pcre2/NOTICE.txt', 'packages/xlsx/vendor/pcre2/LICENCE.md',
         'packages/core/vendor/metafile/NOTICE.txt',
         'wasm/converter-core/THIRD-PARTY-NOTICES.txt',
@@ -118,9 +133,10 @@ function embeddedAssets() {
         'packages/converter-client/vendor/libheif/NOTICE.txt', 'packages/converter-client/vendor/libheif/COPYING.libheif',
         'packages/converter-client/vendor/libheif/COPYING.libde265'];
       const texts = await Promise.all(notices.map(file => readFile(path.join(root, file), 'utf8')));
+      if (!mobile) texts.push(await readIfcEngineNotices());
       if (single) {
-        const decoderNotices = ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'LZMA-SDK.txt', 'compiler-rt.txt', 'emscripten-LICENSE.txt', 'musl.txt'];
-        texts.push('Packed asset decoder: lzma-sdk-decode@0.1.1\n\n' + (await Promise.all(
+        const decoderNotices = ['THIRD_PARTY_NOTICES.md', 'LZMA-SDK.txt'];
+        texts.push('Packed asset decoder: LZMA SDK 26.05\n\n' + (await Promise.all(
           decoderNotices.map(file => readFile(path.join(root, 'packages/preview/vendor/lzma', file), 'utf8'))
         )).join('\n\n'));
       }
@@ -210,15 +226,18 @@ export default defineConfig({
       // Embedded workers compress better with LZMA when Terser runs last.
       order: single ? 'post' as const : null,
       async handler(code: string, chunk: { facadeModuleId: string | null }) {
-        if (single && chunk.facadeModuleId?.replaceAll('\\', '/').endsWith('/archive/src/sevenzip/archive-worker.ts')) return;
+        const entry = chunk.facadeModuleId?.replaceAll('\\', '/') ?? '';
+        if (entry.endsWith('/ifc-worker.ts') || (single && /\/(?:archive|fabrication|cad)-worker\.ts$/.test(entry))) return;
         return { code: await minifyWorker(code, false), map: null };
       }
     }
   }] : [])], rollupOptions: { output: { inlineDynamicImports: true } } },
-  plugins: [archiveEngineAssets(), sharedCompression(), docxPreviewZip(), xmlParserOnly(), xlsxRegexAsset(), pdfDocumentPages(), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
-    ...(single ? [packedLocaleDictionaries(), deferredPreviewWorkers(), packedPreviewAssets()] : [])],
+  plugins: [archiveEngineAssets(), ifcEngineAssets(!mobile), cadEngineAssets(!mobile), motionPhotoAsset(), sharedCompression(), docxPreviewZip(), xmlParserOnly(), xlsxRegexAsset(), pdfDocumentPages(), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
+    ...(single || mobile ? [packedLocaleDictionaries()] : []),
+    ...(single ? [deferredPreviewWorkers(), packedPreviewAssets()] : [])],
   resolve: { alias, preserveSymlinks: true },
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', __FILENS_IFC_ENABLED__: JSON.stringify(!mobile),
+    __FILENS_CAD_ENGINES_ENABLED__: JSON.stringify(!mobile), __FILENS_BROWSER_MEDIA_ENABLED__: JSON.stringify(!mobile) },
   build: {
     outDir: `dist/${mobile ? 'mobile' : single ? 'all-in-one' : 'split'}`,
     lib: { entry: './src/index.ts', formats: ['es'], fileName: () => 'filens.js' },

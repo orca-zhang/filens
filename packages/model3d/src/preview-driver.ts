@@ -74,6 +74,7 @@ import { VTKLoader } from 'three/examples/jsm/loaders/VTKLoader.js';
 import { VOXLoader, VOXMesh } from 'three/examples/jsm/loaders/VOXLoader.js';
 import { XYZLoader } from 'three/examples/jsm/loaders/XYZLoader.js';
 import type { StepImporter } from './rust-step-importer';
+import { ifcPreviewEnabled } from './routes';
 import {
   normalizeResourceResolverResult, unpackResourceResolverResult, normalizeResolvedPreviewSource,
   gltfResourceContentType, objResourceContentType, dirname, joinResourcePath, resolveModelTextureUrl
@@ -216,7 +217,7 @@ type Model3dObjectNode = Object3D & {
   };
 };
 
-const MODEL3D_DIRECT_FORMATS = new Set(['step', 'stp', 'stl', 'obj', 'ply', 'gltf', 'glb', '3mf', 'amf', 'dae', 'fbx', '3ds', 'usdz', 'gcode', 'gco', 'nc', 'wrl', 'vrml', 'pcd', 'xyz', 'vtk', 'vox', 'ldr', 'mpd', 'kmz', 'md2', 'lwo', 'bvh', 'pdb', 'nrrd', 'nhdr']);
+const MODEL3D_DIRECT_FORMATS = new Set([...(ifcPreviewEnabled ? ['ifc'] : []), 'step', 'stp', 'stl', 'obj', 'ply', 'gltf', 'glb', '3mf', 'amf', 'dae', 'fbx', '3ds', 'usdz', 'gcode', 'gco', 'nc', 'wrl', 'vrml', 'pcd', 'xyz', 'vtk', 'vox', 'ldr', 'mpd', 'kmz', 'md2', 'lwo', 'bvh', 'pdb', 'nrrd', 'nhdr']);
 const VTK_HEADER_PROBE_BYTES = 250;
 const MAX_SECTION_HELPER_TRIANGLES = 12000;
 const MAX_SECTION_HELPER_CACHE_ENTRIES = 24;
@@ -403,9 +404,15 @@ export class Model3dPreviewSession implements PreviewSession<Model3dPreviewState
       checkModelLoadAborted(signal);
       const format = normalizeFormat(context.route?.sourceFormat ?? context.descriptor.extension);
       if (!MODEL3D_DIRECT_FORMATS.has(format)) {
-        throw new Error(`3D preview currently supports browser-WASM STEP/STP plus browser-native STL, OBJ, PLY, glTF, GLB, 3MF, AMF, DAE, FBX, 3DS, USDA-backed USDZ, G-code, VRML, PCD, XYZ, VTK, VOX, LDraw, KMZ, MD2, LWO, BVH, PDB, NRRD, and NHDR files, got ${format || 'unknown'}.`);
+        throw new Error(`3D preview currently supports browser-WASM IFC and STEP/STP plus browser-native STL, OBJ, PLY, glTF, GLB, 3MF, AMF, DAE, FBX, 3DS, USDA-backed USDZ, G-code, VRML, PCD, XYZ, VTK, VOX, LDraw, KMZ, MD2, LWO, BVH, PDB, NRRD, and NHDR files, got ${format || 'unknown'}.`);
       }
 
+      if (ifcPreviewEnabled && format === 'ifc') {
+        const { loadIfcObject } = await waitForModelLoad(import('./ifc-client'), signal);
+        const { object, warnings } = await loadIfcObject(source, this.root.ownerDocument, signal);
+        this.renderLoadedObject(object, format, signal, warnings);
+        return;
+      }
       const buffer = await previewSourceToArrayBuffer(source, signal);
       checkModelLoadAborted(signal);
       if (format === 'step' || format === 'stp') {
@@ -4956,7 +4963,8 @@ function resolveExplodeContainer(root: Object3D): Object3D {
 }
 
 function modelTreeNodeLabel(object: Object3D, id: string): string {
-  const explicitName = object.name?.trim();
+  const authoredName: unknown = object.userData.name;
+  const explicitName = (typeof authoredName === 'string' ? authoredName.trim() : '') || object.name?.trim();
   if (explicitName) {
     return explicitName;
   }
@@ -5041,7 +5049,7 @@ function collectObjectPreviewMetadata(object: Object3D, format?: string): Model3
     }
   });
 
-  const boundsBox = new Box3().setFromObject(object);
+  const boundsBox = new Box3().setFromObject(object, format === 'ifc');
   const bounds = boundsBox.isEmpty()
     ? undefined
     : (() => {

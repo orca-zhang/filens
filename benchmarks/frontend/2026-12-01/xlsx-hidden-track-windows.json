@@ -1,0 +1,222 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "renderer": "jsdom"
+  },
+  "method": "Four fresh Node processes per build and workbook, alternating build order. Load the workbook through XlsxPreviewSession with a file-backed Blob and wait for the saved Summary tab. Collect twice and record baseline heap. Mount Data through goToPage and time that call, then visit subsequent positions through the window scroll restoration path. Visit time includes recording mounted row coordinates. Sample peak process RSS from startup through the visit sequence. Collect twice with the final viewport mounted and subtract the pre-mount heap. Compare the first and final viewport HTML hashes, stored grid dimensions, hidden cell values and visited row counts.",
+  "baseline": "Workspace build that filtered every stored row at mount and kept filtered copies of visited rows with hidden columns.",
+  "buildSha256": {
+    "baseline": {
+      "entry": "bea6e91acf677fb2117f132fbf9f6fc0a52988eb298ad31385dc193c26d913c9",
+      "table": "0b64455c96c30bd78c2009c3add077ee54e3da6e69dc1f20ea26f8b7c773bfdd"
+    },
+    "current": {
+      "entry": "ce4e8b2059aebb9ecb03f30b3706b62bfb2bda8ac7a14f6e6ac420e4c13c2f9d",
+      "table": "d9a1638c3fe54de5bb386f9878e6c543c69bfc50c77b2c68c99ef8be9fd6be4e"
+    }
+  },
+  "workbooks": {
+    "rows-hidden": {
+      "source": "XlsxWriter constant-memory workbook with 1,000,000 rows, one numeric column and source row 500,001 hidden. Visit the opening, midpoint and final row windows.",
+      "bytes": 7537410,
+      "sha256": "884069dc049e139c80e07a9250802621ec60a77b0411a7384776e72d54162735",
+      "model": {
+        "firstViewport": "f94d7e0d4f3f2593ddc88489b01b55a2c066ac213b6db6e2eb1336c153069eab",
+        "finalViewport": "56f44369ee4859f184ef3d4478214ff8eb6ea721f8cd887bae458466d1ec4e86",
+        "visitedRows": 300,
+        "workbookRows": 1000000,
+        "workbookColumns": 1
+      },
+      "samples": {
+        "baseline": [
+          {
+            "mountMs": 48.44791600000008,
+            "visitMs": 26.052167000000054,
+            "peakProcessKiB": 417744,
+            "retainedHeapBytes": 18147768
+          },
+          {
+            "mountMs": 47.477499999999964,
+            "visitMs": 25.267040999999836,
+            "peakProcessKiB": 417664,
+            "retainedHeapBytes": 18149736
+          },
+          {
+            "mountMs": 48.171790999999985,
+            "visitMs": 25.9312910000001,
+            "peakProcessKiB": 416592,
+            "retainedHeapBytes": 18171152
+          },
+          {
+            "mountMs": 48.890290999999934,
+            "visitMs": 26.51366699999994,
+            "peakProcessKiB": 421408,
+            "retainedHeapBytes": 18149024
+          }
+        ],
+        "current": [
+          {
+            "mountMs": 27.242958000000044,
+            "visitMs": 25.094333000000006,
+            "peakProcessKiB": 415728,
+            "retainedHeapBytes": 7866792
+          },
+          {
+            "mountMs": 26.437625000000025,
+            "visitMs": 24.51216700000009,
+            "peakProcessKiB": 415168,
+            "retainedHeapBytes": 7737704
+          },
+          {
+            "mountMs": 26.62149999999997,
+            "visitMs": 24.015333000000055,
+            "peakProcessKiB": 413216,
+            "retainedHeapBytes": 7702200
+          },
+          {
+            "mountMs": 26.82820800000013,
+            "visitMs": 25.42220899999984,
+            "peakProcessKiB": 412160,
+            "retainedHeapBytes": 7719088
+          }
+        ]
+      }
+    },
+    "rows-control": {
+      "source": "The same 1,000,000-row workload with every row visible. Visit the same three windows in source coordinates.",
+      "bytes": 7537380,
+      "sha256": "23f6b2c3e90087821d01d355e0b2fac39b8d78a1b6ba315d986441b42e31f506",
+      "model": {
+        "firstViewport": "c3b11d1c917a6fe3ed8aab3754157494d160cc4857d3fa348e4fd916415a45ee",
+        "finalViewport": "de11c158aa6c1bdc80312f1b7f5d903dd3f97ae58d2ac525d4f7475e55a819d4",
+        "visitedRows": 300,
+        "workbookRows": 1000000,
+        "workbookColumns": 1
+      },
+      "samples": {
+        "baseline": [
+          {
+            "mountMs": 27.335667000000058,
+            "visitMs": 25.886124999999993,
+            "peakProcessKiB": 418832,
+            "retainedHeapBytes": 7744576
+          },
+          {
+            "mountMs": 26.670333000000028,
+            "visitMs": 23.89037499999995,
+            "peakProcessKiB": 424272,
+            "retainedHeapBytes": 7661672
+          },
+          {
+            "mountMs": 26.635999999999967,
+            "visitMs": 24.356958000000077,
+            "peakProcessKiB": 416192,
+            "retainedHeapBytes": 7667024
+          },
+          {
+            "mountMs": 27.12845900000002,
+            "visitMs": 25.797375000000102,
+            "peakProcessKiB": 432720,
+            "retainedHeapBytes": 7785832
+          }
+        ],
+        "current": [
+          {
+            "mountMs": 26.575792000000092,
+            "visitMs": 25.032040999999936,
+            "peakProcessKiB": 430848,
+            "retainedHeapBytes": 7775016
+          },
+          {
+            "mountMs": 26.396833000000015,
+            "visitMs": 24.5530839999999,
+            "peakProcessKiB": 421568,
+            "retainedHeapBytes": 7694360
+          },
+          {
+            "mountMs": 25.80141700000013,
+            "visitMs": 24.067207999999937,
+            "peakProcessKiB": 425600,
+            "retainedHeapBytes": 7709656
+          },
+          {
+            "mountMs": 26.715583999999808,
+            "visitMs": 24.10866699999997,
+            "peakProcessKiB": 418432,
+            "retainedHeapBytes": 7725352
+          }
+        ]
+      }
+    },
+    "columns-hidden": {
+      "source": "XlsxWriter constant-memory workbook with 1,200 rows by 1,024 populated numeric columns and column K hidden. Visit successive vertical windows until all 1,200 rows have mounted.",
+      "bytes": 4735648,
+      "sha256": "8c0b7ab594f71bad87e51fcc333410c56a5b38b68f03aa466527e193eea1086c",
+      "model": {
+        "firstViewport": "6e19c02f7a793a6eb5787e1d74e12d76e9eb70a76a4c076d7846c1fed902295f",
+        "finalViewport": "35a960bececc92a1235afe4fc113f69e242a261b692a8a66a008359649fbe078",
+        "visitedRows": 1200,
+        "workbookRows": 1200,
+        "workbookColumns": 1024
+      },
+      "samples": {
+        "baseline": [
+          {
+            "mountMs": 89.4295830000001,
+            "visitMs": 767.847458,
+            "peakProcessKiB": 405984,
+            "retainedHeapBytes": 66514088
+          },
+          {
+            "mountMs": 92.43600000000015,
+            "visitMs": 794.0749999999998,
+            "peakProcessKiB": 474848,
+            "retainedHeapBytes": 66495672
+          },
+          {
+            "mountMs": 92.06604199999992,
+            "visitMs": 768.6115,
+            "peakProcessKiB": 399424,
+            "retainedHeapBytes": 66516720
+          },
+          {
+            "mountMs": 89.375,
+            "visitMs": 778.8222080000003,
+            "peakProcessKiB": 471856,
+            "retainedHeapBytes": 66312048
+          }
+        ],
+        "current": [
+          {
+            "mountMs": 88.48137500000007,
+            "visitMs": 732.9752500000002,
+            "peakProcessKiB": 380320,
+            "retainedHeapBytes": 53922072
+          },
+          {
+            "mountMs": 87.22129100000006,
+            "visitMs": 729.070459,
+            "peakProcessKiB": 374640,
+            "retainedHeapBytes": 54096080
+          },
+          {
+            "mountMs": 88.39208299999996,
+            "visitMs": 730.505167,
+            "peakProcessKiB": 447104,
+            "retainedHeapBytes": 54238704
+          },
+          {
+            "mountMs": 88.31475,
+            "visitMs": 744.1404170000001,
+            "peakProcessKiB": 460368,
+            "retainedHeapBytes": 54162128
+          }
+        ]
+      }
+    }
+  }
+}

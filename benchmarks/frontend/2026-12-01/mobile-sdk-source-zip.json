@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "20.20.2",
+    "compiler": "Apple clang 21.0.0"
+  },
+  "method": "Both codecs received the same 68 assets in the same order. The package limit applies to each complete source SDK ZIP, including its host source, decoder source and notices. Preparation was timed from fresh ZIP extractions, with the two platform runs in parallel.",
+  "zipLimitBytes": 3145728,
+  "runtime": {
+    "assets": 68,
+    "decodedBytes": 17396454,
+    "preparedBytes": 4359147,
+    "sha256": "e1540915b6ea81c72ae7893372c802552ceae1f87dde87ffb7ac7b2f51206f44"
+  },
+  "baseline": {
+    "codec": "zpaq",
+    "archiveBytes": 3355407,
+    "iosZipBytes": 3423198,
+    "androidZipBytes": 3427363,
+    "rejectedBySizeGate": true,
+    "priorZipAndReceiptHashesVerifiedAfterFailure": true
+  },
+  "current": {
+    "sdkVersion": "0.1.9",
+    "previewVersion": "0.3.8",
+    "codec": "paq8l",
+    "level": 5,
+    "archiveBytes": 2885853,
+    "archiveSha256": "be2b99b5a1e4cc393f6192d92e0bbd3ac9ae8f0c2148d142a070b093d2af138f",
+    "decoderSourceSha256": "8b41f86dc3af5e0f2e2d83311fef34353dba174b4d8caaffac05e6d207e1f135",
+    "coldPackagingSeconds": 502.69,
+    "level5TrialCodecReportedMemoryBytes": 233736450,
+    "packages": [
+      {
+        "platform": "ios",
+        "zipBytes": 2967665,
+        "remainingBytes": 178063,
+        "sha256": "dd3722fba29018291ee7bb8e00cc1b3d00fb90941d5b7346a1c34253349bc5c3",
+        "firstPrepareSeconds": 273.11,
+        "cachedPrepareSeconds": 0.03
+      },
+      {
+        "platform": "android",
+        "zipBytes": 2971814,
+        "remainingBytes": 173914,
+        "sha256": "168b3dd64edfa872f68cbddd673d71df1114c302db5157dfe66195776e58333d",
+        "firstPrepareSeconds": 273.31,
+        "cachedPrepareSeconds": 0.03
+      }
+    ]
+  },
+  "verification": {
+    "macos": "Both prepares rebuilt the tool from the packaged source. All 68 prepared files matched the staged app resources byte for byte, and each decoded asset matched its index hash.",
+    "bridges": {
+      "browsers": ["Chromium", "WebKit"],
+      "checksPassed": 40,
+      "command": "node scripts/test-mobile-sdk.mjs <prepared-ios-sdk-root> <prepared-android-sdk-root>"
+    },
+    "linuxArm64": {
+      "environment": "Debian arm64 guest with hardware virtualization, networking disabled, Node 20.20.2 and Zig 0.16.0 c++",
+      "package": "ios",
+      "firstPrepareSeconds": 295.18,
+      "result": "Compiled the packaged source in the guest. Verified the size and SHA-256 of all 68 decoded resources and of the combined runtime. A second preparation reused the restored resources."
+    },
+    "windowsX64": "The shipped C++ source cross-compiled to a Windows x64 executable. Execution remains unverified.",
+    "physicalMobileDevices": "Pending."
+  }
+}

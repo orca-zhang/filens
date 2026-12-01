@@ -5,8 +5,8 @@ import { createPngFixture } from '../../../packages/cad/test/fixtures/resources.
 test('converts an image DOCM and previews every preserved picture through the demo', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   const png = await createPngFixture(128), bytes = await createImageDocmFixture(png, 4);
-  await page.goto('./?view=preview');
-  await page.locator('input[type=file]').setInputFiles({ name: 'image-document.docm', mimeType: 'application/vnd.ms-word.document.macroEnabled.12', buffer: Buffer.from(bytes) });
+  await page.goto('./?view=preview&lang=zh_CN');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name: 'image-document.docm', mimeType: 'application/vnd.ms-word.document.macroEnabled.12', buffer: Buffer.from(bytes) });
   await expect(page.locator('.wb-preview-title strong')).toHaveText('image-document.docm');
   const sections = page.locator('section.docx'), images = sections.locator('img');
   await expect(images).toHaveCount(4);
@@ -16,7 +16,7 @@ test('converts an image DOCM and previews every preserved picture through the de
     return result;
   });
   expect(sizes).toEqual([[128,128], [128,128], [128,128], [128,128]]);
-  for (let index = 1; index <= 4; index++) await expect(sections).toContainText(`Image ${index} / WASI output check`);
+  for (let index = 1; index <= 4; index++) await expect(sections.filter({ hasText: `Image ${index} / WASI output check` })).toBeVisible();
   await expect(page.locator('.wb-note.is-error')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -1,10 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { loadIwork } from '../src/parser/load-iwork';
+import { createNumbersCustomFormatReader } from '../src/parser/custom-formats';
 import { buildTableItem } from '../src/parser/table';
 import { blankCellPaint } from '../src/table-paint';
 import { cellStrokeBorders } from '../src/table-strokes';
-import { createLargeMergedNumbersArchive, createModernNumbersArchive, createNumbersMediaArchive, createWideSparseNumbersArchive } from './fixtures/numbers-archive.mjs';
+import {
+  createLargeMergedNumbersArchive, createModernNumbersArchive, createNumbersMediaArchive, createWideSparseNumbersArchive,
+  numbersEnglishGreece, numbersEnglishTurkey, numbersPersian
+} from './fixtures/numbers-archive.mjs';
 
 describe('Numbers merge parsing memory', () => {
   it('reads authored border layers and keeps full-axis stroke runs sparse', async () => {
@@ -64,6 +68,23 @@ describe('Numbers merge parsing memory', () => {
     expect(Object.values(document.media).map(asset => asset.path)).toEqual(['Data/First.svg', 'Data/Later.svg', 'Data/Blank.svg', 'Data/Unused.svg']);
     expect(new TextDecoder().decode(document.media['104'].data)).toContain('numbers-unreferenced-image');
     expect(document.sheets.map(sheet => sheet.loaded)).toEqual([true, true, true]);
+  });
+
+  it('rounds v5 decimals, currency and scaled percentages from the saved coefficient', async () => {
+    const document = await loadIwork(await createModernNumbersArchive({ decimalPrecision: true }));
+    if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const cells = document.sheets[0].tables[0].item.cells;
+    const text = (cell: typeof cells[number]) => cell.textFrame.paragraphs[0].runs.map(run => run.text).join('');
+    expect(cells.filter(cell => cell.row === 7).map(text)).toEqual([
+      '1.00', '1.01', '$ (1.00)', '1.00%', '1.00%', '9,007,199,254,740,993.00',
+      'CHF\u00a01.01 paid', '5% of 1.3%'
+    ]);
+    expect(cells.filter(cell => cell.row === 8).map(text)).toEqual([
+      '1.00E+01', '1.23456789012345678901E+00', '-1 1/4', '9007199254740993 1/8',
+      '20000000000001', '-0001', '1 1/4', '1E-400'
+    ]);
+    expect(text(cells.at(-2)!)).toBe('5FFFFFFFFFFFFF');
+    expect(text(cells.at(-1)!)).toBe('€9007199254740994.00');
   });
 
   it('loads typed values and saved formats through wide row offsets', async () => {
@@ -148,6 +169,47 @@ describe('Numbers merge parsing memory', () => {
     expect(customs[5].textFrame.paragraphs[0].runs[0].text).toBe('Fr.\u00a042,45 paid');
     const popupCurrency = document.sheets[0].tables[0].item.cells.find(cell => cell.row === 99_998 && cell.column === 4);
     expect(popupCurrency?.textFrame.paragraphs[0].runs[0].text).toBe('1\u00a0200,00\u00a0€');
+  });
+
+  it.each([
+    [numbersEnglishGreece, [[0, 5, ['123,45\u00a0€']], [3, 5, ['(1.234,56) ', 'US$']], [99_998, 4, ['1.200,00\u00a0€']],
+      [99_999, 2047, ['42,50\u00a0€']]]],
+    [numbersEnglishTurkey, [[0, 0, ['-%12,50']], [3, 2, ['%12,35']], [3, 3, ['%12,35']]]],
+    [{ locale: 'en_GB', formattingSymbols: { currencyPattern: '¤#,##0.00', currencySymbols: [{ code: 'EUR', symbol: 'EUR' }] } },
+      [[0, 5, ['EUR\u00a0123.45']]]]
+  ] as const)('places saved currency and percent symbols in $locale', async (options, values) => {
+    const document = await loadIwork(await createModernNumbersArchive(options));
+    if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const { cells } = document.sheets[0].tables[0].item;
+    for (const [row, column, runs] of values) {
+      const cell = cells.find(cell => cell.row === row && cell.column === column);
+      expect(cell?.textFrame.paragraphs[0].runs.map(run => run.text)).toEqual(runs);
+    }
+  });
+
+  it.each([
+    [numbersEnglishTurkey, ['-1,23E-05', '1,23E+03', '0E+00', '1,23E-05', '1,00E+01']],
+    [{ locale: 'fr_FR' }, ['-1,23E-05', '1,23E+03', '0E+00', '1,23E-05', '1,00E+01']],
+    [numbersPersian, ['\u200e−۱٫۲۳×۱۰^\u200e−۰۵', '۱٫۲۳×۱۰^\u200e+۰۳', '۰×۱۰^\u200e+۰۰',
+      '۱٫۲۳×۱۰^\u200e−۰۵', '۱٫۰۰×۱۰^\u200e+۰۱']],
+    [{ ...numbersPersian, locale: 'en_US' }, ['\u200e−۱٫۲۳×۱۰^\u200e−۰۵', '۱٫۲۳×۱۰^\u200e+۰۳', '۰×۱۰^\u200e+۰۰',
+      '۱٫۲۳×۱۰^\u200e−۰۵', '۱٫۰۰×۱۰^\u200e+۰۱']]
+  ] as const)('localizes built-in and custom scientific notation for $locale', async (options, expected) => {
+    const document = await loadIwork(await createModernNumbersArchive(options));
+    if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const { cells } = document.sheets[0].tables[0].item;
+    const values = [[2, 0], [2, 7], [2, 6], [5, 8], [99_999, 2045]].map(([row, column]) =>
+      cells.find(cell => cell.row === row && cell.column === column)?.textFrame.paragraphs[0].runs[0].text);
+    expect(values).toEqual(expected);
+  });
+
+  it('preserves a quoted literal and the absence of a positive exponent sign in a custom scientific format', () => {
+    const readFormat = createNumbersCustomFormatReader(numbersPersian);
+    const format = readFormat({ formatType: 270, customFormat: { defaultFormat: {
+      formatType: 270, customFormatString: "'E10: '0.00E00"
+    } } });
+    expect(format?.number?.(12345)).toBe('E10: ۱٫۲۳×۱۰^۰۴');
+    expect(format?.number?.(-0.000012345)).toBe('\u200e−E10: ۱٫۲۳×۱۰^\u200e−۰۵');
   });
 
   it('keeps inherited blank-cell paint sparse and matches stored styling defaults', async () => {

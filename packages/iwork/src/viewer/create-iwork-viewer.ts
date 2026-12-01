@@ -18,6 +18,7 @@ import type {
 } from '../types';
 import { loadSourceBytes } from '../parser/load-source';
 import { IworkWorkerClient } from '../worker/client';
+import { clearIworkBytes, clearIworkDocumentMedia, clearIworkMedia } from '../media-bytes';
 import { blankCellPaint } from '../table-paint';
 import { cellStrokeBorders, visibleStrokeRuns } from '../table-strokes';
 import { createCanvasElement, createMediaRegistry, documentCanvases, fitSavedPagesText, observePagesTableGrowth, samePagesTableGeometry,
@@ -29,6 +30,7 @@ export function createIworkViewer(container: HTMLElement, options: IworkViewerOp
   const listeners = new Map<IworkViewerEventName, Set<(payload: unknown) => void>>();
   let worker: IworkWorkerClient | null = null;
   let workerHasDocument = false;
+  let documentSensitive = false;
   const getWorker = () => worker ??= new IworkWorkerClient();
   const usePagedWidthFitByDefault = options.fit === undefined;
   let mediaRegistry: MediaRegistry | null = null;
@@ -127,6 +129,8 @@ export function createIworkViewer(container: HTMLElement, options: IworkViewerOp
     sheetLoads.clear();
     mediaRegistry?.destroy();
     mediaRegistry = null;
+    if (documentSensitive && state.document) clearIworkDocumentMedia(state.document);
+    documentSensitive = false;
     Object.assign(state, {
       document: null, kind: null, loading: false, error: null, warnings: [],
       currentPage: 0, pageCount: 0, currentSheet: 0, sheetCount: 0
@@ -550,9 +554,11 @@ export function createIworkViewer(container: HTMLElement, options: IworkViewerOp
     if (sheetLoads.has(index)) {
       return;
     }
+    const sensitive = documentSensitive;
     const task = (workerHasDocument ? getWorker().parseSheet(index) : getWorker().parseSheet(index, numbers))
       .then(({ sheet, media }) => {
         if (state.document !== numbers) {
+          if (sensitive) clearIworkMedia(media);
           return;
         }
         workerHasDocument = true;
@@ -603,27 +609,36 @@ export function createIworkViewer(container: HTMLElement, options: IworkViewerOp
     state.error = null;
     setStatus();
     emit('loadingchange', getState());
+    const sensitive = Boolean(previewOptions.sensitive || previewOptions.password !== undefined);
+    const discardDocument = sensitive ? clearIworkDocumentMedia : undefined;
+    let input: string | Blob | Uint8Array | undefined;
     try {
       const url = typeof source === 'string' ? new URL(source, container.ownerDocument.baseURI) : undefined;
       const rangeSource = url && /^https?:$/.test(url.protocol) ? url.href
         : typeof Blob !== 'undefined' && source instanceof Blob && source.size > 128 * 1024 ? source : undefined;
-      const input = rangeSource ?? await waitForLoad(loadSourceBytes(source, { signal: controller.signal }), controller.signal);
+      input = rangeSource ?? await waitForLoad(loadSourceBytes(source, { signal: controller.signal, sensitive }),
+        controller.signal, sensitive ? clearIworkBytes : undefined);
       if (controller.signal.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
       const sourceName = resolveSourceName(source);
       // Hash owned, buffered ZIP inputs. Ranged and protected sources remain session-local.
-      const key = ArrayBuffer.isView(input) && previewOptions.cache !== false && previewOptions.password === undefined
+      const key = ArrayBuffer.isView(input) && previewOptions.cache !== false && !sensitive
         && typeof source !== 'string' && input[0] === 0x50 && input[1] === 0x4b
         ? await waitForLoad(previewContentKey(input, `iwork-v5:${JSON.stringify([options.type, sourceName])}`, controller.signal), controller.signal)
         : undefined;
       let document = previewModelCache.get<ParsedIworkDocument>(key);
       if (!document) {
-        document = await waitForLoad(getWorker().parse(input, options.type, sourceName, previewOptions.password), controller.signal);
-        if (controller.signal.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
+        document = await waitForLoad(getWorker().parse(input, options.type, sourceName, previewOptions.password, sensitive),
+          controller.signal, discardDocument);
+        if (controller.signal.aborted) {
+          discardDocument?.(document);
+          throw new DOMException('The operation was aborted.', 'AbortError');
+        }
         workerHasDocument = true;
         previewModelCache.put(key, document);
       }
       if (controller.signal.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
       state.document = document;
+      documentSensitive = sensitive;
       state.kind = document.kind;
       state.warnings = document.warnings.slice();
       // Paged iWork canvases are best read at viewport width. The toolbar
@@ -666,6 +681,8 @@ export function createIworkViewer(container: HTMLElement, options: IworkViewerOp
       emit('loadingchange', getState());
       if (!destroyed && generation === currentGeneration) emit('error', normalized);
       if (previewPasswordErrorCode(normalized)) throw normalized;
+    } finally {
+      if (sensitive && ArrayBuffer.isView(input)) clearIworkBytes(input);
     }
   };
 
@@ -789,11 +806,14 @@ export function createIworkViewer(container: HTMLElement, options: IworkViewerOp
 
 // Blob reads and third-party source promises may not implement cancellation.
 // Settle the caller promptly while still handling any late rejection.
-function waitForLoad<T>(task: Promise<T>, signal: AbortSignal): Promise<T> {
+function waitForLoad<T>(task: Promise<T>, signal: AbortSignal, discard?: (value: T) => void): Promise<T> {
   return new Promise((resolve, reject) => {
     const abort = () => reject(new DOMException('The operation was aborted.', 'AbortError'));
     signal.addEventListener('abort', abort, { once: true });
-    task.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+    void task.then(value => {
+      if (signal.aborted) discard?.(value);
+      else resolve(value);
+    }, reject).finally(() => signal.removeEventListener('abort', abort)).catch(() => {});
     if (signal.aborted) abort();
   });
 }

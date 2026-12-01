@@ -53,17 +53,28 @@ describe('XLSX conditional formatting', () => {
     expect(last(1048576, 16384, getCell(sheet, 1048576, 16384))).toMatchObject({ bold: true, fill: { color: '#FDE68A' } });
   });
 
-  it.each([[false, false], [true, false], [false, true], [true, true]])(
-    'reads base and Office 2010 conditional batches as they arrive (prefixed=%s, separate groups=%s)', async (prefixed, separateGroups) => {
-    const source = await createRepeatedConditionalWorkbook(16_000, { prefixed, linkedBar: true, separateGroups });
+  it.each([
+    [false, false, false, false, false], [true, false, false, false, false],
+    [false, true, false, false, false], [true, true, false, false, false],
+    [false, false, true, false, false], [true, true, true, false, false],
+    [false, false, true, true, false], [true, true, true, false, true]
+  ])('reads conditional batches as they arrive (prefixed=%s, separate groups=%s, preceding extensions=%s, phonetics=%s, validation=%s)',
+    async (prefixed, separateGroups, precedingExtensions, phoneticProperties, dataValidation) => {
+    const source = await createRepeatedConditionalWorkbook(16_000, {
+      prefixed, linkedBar: true, separateGroups, precedingExtensions, phoneticProperties, dataValidation
+    });
     const zipEntries = await openZipArchive(source);
     const part = zipEntries.get('xl/worksheets/s1.xml')!;
     const close = prefixed ? '</main:sheetData>' : '</sheetData>';
-    const data = Buffer.from(await part.bytes()).toString();
+    let data = Buffer.from(await part.bytes()).toString();
+    if (precedingExtensions && prefixed) data = data.replace('<main:ext uri="{B025F937-',
+      '<main:ext xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" uri="{B025F937-')
+      .replace('<e:id>{BAR}</e:id>', '<x14:id>{BAR}</x14:id>');
     const bytes = Buffer.from(prefixed ? data.replace(close, close
       + '<main:mergeCells><main:mergeCell ref="G3:H3"/></main:mergeCells>').replace(/></g, '>\r\n<') : data);
     const rowsEnd = bytes.indexOf(close) + close.length;
     const extension = bytes.indexOf('{78C0D931-6437-407D-A8EE-F0AAD7539E65}', rowsEnd);
+    const siblings = precedingExtensions ? bytes.indexOf('urn:fixture:nested', rowsEnd) + 'urn:fixture:'.length : extension;
     const held = separateGroups ? bytes.length - 32_768 : bytes.indexOf('<m:sqref>', extension);
     expect(extension - rowsEnd).toBeGreaterThan(512 * 1024);
     expect(held - extension).toBeGreaterThan(512 * 1024);
@@ -77,9 +88,10 @@ describe('XLSX conditional formatting', () => {
       const pending = onRows.mock.calls[0][0] as ParsedSheet;
       expect(pending.rows.at(-1)?.cells[0].value).toBe('9');
       expect(pending.conditionalRules).toBeUndefined();
-      for (let offset = first; offset < extension; offset += 32_768) {
-        yield bytes.subarray(offset, Math.min(offset + 32_768, extension));
+      for (let offset = first; offset < siblings; offset += 32_768) {
+        yield bytes.subarray(offset, Math.min(offset + 32_768, siblings));
       }
+      if (precedingExtensions) yield bytes.subarray(siblings, extension);
       expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.length < 530_000 && xml.includes(`<${baseTag} `))).toBe(true);
       for (let offset = extension; offset < held; offset += 32_768) {
         yield bytes.subarray(offset, Math.min(offset + 32_768, held));

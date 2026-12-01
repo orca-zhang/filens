@@ -14,7 +14,7 @@ export function oversizedSharedStringItem() {
 
 export async function createDeferredSharedStringsWorkbook({
   malformedTail = false, inlineFirst = false, plainInline = false, oversized = false, multipleBatches = false,
-  tailDependency = true, prefixed = false, prefixedStrings = false, layoutAndFormulas = false
+  tailDependency = true, prefixed = false, prefixedStrings = false, layoutAndFormulas = false, summaryFirst = false
 } = {}) {
   const zip = await JSZip.loadAsync(await createSharedStringsWorkbook(2));
   const padding = Array.from({ length: 12_000 }, (_, index) =>
@@ -51,6 +51,30 @@ export async function createDeferredSharedStringsWorkbook({
     .replace('</c></row><row r="4">', '</c><c r="B3"><f t="shared" si="0"/></c>'
       + '<c r="C3"><f t="array" ref="C3:D10">1</f><v>1</v></c></row><row r="4" ht="36" customHeight="1">');
   zip.file('xl/worksheets/catalog.xml', prefixed ? prefixXmlElements(worksheet) : worksheet);
+  if (summaryFirst) {
+    const book = await zip.file('xl/workbook.xml').async('string');
+    zip.file('xl/workbook.xml', book.replace('<sheets>', '<bookViews><workbookView activeTab="1"/></bookViews><sheets>'));
+    zip.file('xl/worksheets/summary.xml', '<worksheet><sheetData>'
+      + '<row r="1"><c r="A1"><v>42</v></c><c r="C1"><f>A1*2</f></c></row>'
+      + '<row r="2"><c r="A2" t="inlineStr"><is><r><rPr><rFont val="Courier New"/><b/><color rgb="FF336699"/>'
+      + '</rPr><t>Ready summary</t></r><r><rPr><rFont val="Verdana"/></rPr><t> in two fonts</t></r></is></c></row>'
+      + '</sheetData><mergeCells count="1"><mergeCell ref="A2:C2"/></mergeCells></worksheet>');
+  }
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createUnusedSharedStringsWorkbook() {
+  const zip = await JSZip.loadAsync(await createDeferredSharedStringsWorkbook({ summaryFirst: true }));
+  const stringsPath = 'xl/catalog-strings.xml';
+  const strings = await zip.file(stringsPath).async('string');
+  zip.file(stringsPath, strings.replace('</sst>', '<si><r><rPr><rFont val="Georgia"/></rPr><t>Unused font</t></r></si></sst>'),
+    { compression: 'STORE' });
+  zip.file('xl/worksheets/catalog.xml', '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr">'
+    + '<is><r><rPr><rFont val="Courier New"/><b/></rPr><t>Inline catalog</t></r></is></c>'
+    + '<c r="B1"><f>Summary!A1+1</f></c></row>'
+    + '<row r="1048576"><c r="XFD1048576" t="inlineStr"><is><t>Final &amp; 星</t></is></c></row></sheetData></worksheet>');
+  // Keep the tail probe away from the string-table payload.
+  zip.file('xl/unused-padding.bin', new Uint8Array(128 * 1024), { compression: 'STORE' });
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

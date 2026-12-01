@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 const row = (number, ...cells) => `<row r="${number}">${cells.join('')}</row>`;
 const cell = (ref, value, type = 'n') => `<c r="${ref}" t="${type}"><v>${value}</v></c>`;
 const formula = (ref, expression, cached) => `<c r="${ref}"><f>${expression}</f>${cached ? `<v>${cached}</v>` : ''}</c>`;
-const worksheet = (...rows) => `<worksheet><sheetData>${rows.join('')}</sheetData></worksheet>`;
+const worksheet = (...rows) => `<worksheet><sheetFormatPr defaultColWidth="21"/><sheetData>${rows.join('')}</sheetData></worksheet>`;
 
 export async function createSumProductWorkbook() {
   const zip = new JSZip(), orders = "'Orders'!";

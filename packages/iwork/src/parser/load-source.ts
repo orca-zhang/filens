@@ -12,6 +12,7 @@ export async function loadIworkPackageSource(source: IworkSource, options: LoadS
 
 export interface LoadSourceOptions {
   signal?: AbortSignal;
+  sensitive?: boolean;
 }
 
 export async function loadSourceBytes(source: IworkSource, options: LoadSourceOptions = {}): Promise<Uint8Array> {
@@ -26,6 +27,7 @@ export async function loadSourceBytes(source: IworkSource, options: LoadSourceOp
     }
 
     const bytes = new Uint8Array(await response.arrayBuffer());
+    if (options.sensitive && options.signal?.aborted) bytes.fill(0);
     throwIfAborted(options.signal);
     return bytes;
   }
@@ -41,6 +43,7 @@ export async function loadSourceBytes(source: IworkSource, options: LoadSourceOp
   if (isBlobLike(source)) {
     throwIfAborted(options.signal);
     const bytes = new Uint8Array(await source.arrayBuffer());
+    if (options.sensitive && options.signal?.aborted) bytes.fill(0);
     throwIfAborted(options.signal);
     return bytes;
   }

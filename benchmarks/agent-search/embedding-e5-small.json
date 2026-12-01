@@ -1,0 +1,3846 @@
+{
+  "date": "2026-11-30",
+  "platform": "darwin-arm64",
+  "os": "25.6.0",
+  "cpu": "Apple M4 Pro",
+  "node": "v20.20.2",
+  "onnxRuntime": "1.25.1",
+  "model": {
+    "id": "Xenova/multilingual-e5-small",
+    "version": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+    "dimensions": 384,
+    "normalization": "l2"
+  },
+  "modelAssets": [
+    {
+      "file": "onnx/model_quantized.onnx",
+      "bytes": 118308185,
+      "sha256": "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193"
+    },
+    {
+      "file": "tokenizer.json",
+      "bytes": 17082730,
+      "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+    }
+  ],
+  "totalAssetBytes": 135390915,
+  "observedDownloadSeconds": 3.54,
+  "wasmSha256": "3a480a0392d8285b483f6870dbd4f4b85c11d23d61671200c21eee0be9375615",
+  "wasmBytes": 11353260,
+  "topicsSha256": "472eebc89aa6ac1ad3fcf9bfc2e2b7f6f7ad1f13f143762f4b12f79372b21e74",
+  "corpusSha256": "5f5fdd8252ffeed8d2521d9e8d7025377d6f561272dcf6d630032fb2a6bdb0aa",
+  "files": 48,
+  "queries": 48,
+  "jsHostPeakRssBytes": 218005504,
+  "summary": {
+    "bm25": {
+      "byCategory": {
+        "paraphrase": {
+          "hit1": 0.08333333333333333,
+          "hit5": 0.3333333333333333,
+          "hit10": 0.4166666666666667,
+          "recall5": 0.3333333333333333,
+          "candidateRecall": 0.4166666666666667,
+          "candidatePrecision": 0.14375000000000002,
+          "mrr10": 0.21666666666666667,
+          "ndcg10": 0.2651545072526884,
+          "falsePositive": null,
+          "evidenceHit": null,
+          "offsetsValid": null
+        },
+        "cross-language": {
+          "hit1": 0,
+          "hit5": 0,
+          "hit10": 0,
+          "recall5": 0,
+          "candidateRecall": 0,
+          "candidatePrecision": 0,
+          "mrr10": 0,
+          "ndcg10": 0,
+          "falsePositive": null,
+          "evidenceHit": null,
+          "offsetsValid": null
+        },
+        "identifier": {
+          "hit1": 1,
+          "hit5": 1,
+          "hit10": 1,
+          "recall5": 1,
+          "candidateRecall": 1,
+          "candidatePrecision": 1,
+          "mrr10": 1,
+          "ndcg10": 1,
+          "falsePositive": null,
+          "evidenceHit": null,
+          "offsetsValid": null
+        },
+        "absent-identifier": {
+          "hit1": null,
+          "hit5": null,
+          "hit10": null,
+          "recall5": null,
+          "candidateRecall": null,
+          "candidatePrecision": null,
+          "mrr10": null,
+          "ndcg10": null,
+          "falsePositive": 0,
+          "evidenceHit": null,
+          "offsetsValid": null
+        }
+      },
+      "elapsedMs": {
+        "p50": 0.8638329999994312,
+        "p95": 2.858249999999316
+      },
+      "loadMs": {
+        "p50": null,
+        "p95": null
+      },
+      "providerPeakRssBytes": {
+        "p50": null,
+        "p95": null
+      }
+    },
+    "vector": {
+      "byCategory": {
+        "paraphrase": {
+          "hit1": 0.4166666666666667,
+          "hit5": 0.9166666666666666,
+          "hit10": 1,
+          "recall5": 0.9166666666666666,
+          "candidateRecall": 1,
+          "candidatePrecision": 0.09999999999999999,
+          "mrr10": 0.6416666666666667,
+          "ndcg10": 0.7305649173856995,
+          "falsePositive": null,
+          "evidenceHit": null,
+          "offsetsValid": null
+        },
+        "cross-language": {
+          "hit1": 0,
+          "hit5": 0.4166666666666667,
+          "hit10": 0.5,
+          "recall5": 0.4166666666666667,
+          "candidateRecall": 0.5,
+          "candidatePrecision": 0.049999999999999996,
+          "mrr10": 0.20833333333333337,
+          "ndcg10": 0.281660516782821,
+          "falsePositive": null,
+          "evidenceHit": null,
+          "offsetsValid": null
+        },
+        "identifier": {
+          "hit1": 0,
+          "hit5": 0.75,
+          "hit10": 0.8333333333333334,
+          "recall5": 0.75,
+          "candidateRecall": 0.8333333333333334,
+          "candidatePrecision": 0.08333333333333333,
+          "mrr10": 0.35555555555555557,
+          "ndcg10": 0.47546442510984094,
+          "falsePositive": null,
+          "evidenceHit": null,
+          "offsetsValid": null
+        },
+        "absent-identifier": {
+          "hit1": null,
+          "hit5": null,
+          "hit10": null,
+          "recall5": null,
+          "candidateRecall": null,
+          "candidatePrecision": null,
+          "mrr10": null,
+          "ndcg10": null,
+          "falsePositive": 1,
+          "evidenceHit": null,
+          "offsetsValid": null
+        }
+      },
+      "elapsedMs": {
+        "p50": 668.4724170000045,
+        "p95": 683.8048749999998
+      },
+      "loadMs": {
+        "p50": 394.9362500000025,
+        "p95": 413.71587499999987
+      },
+      "providerPeakRssBytes": {
+        "p50": 625393664,
+        "p95": 630128640
+      }
+    },
+    "hybrid": {
+      "byCategory": {
+        "paraphrase": {
+          "hit1": 0.3333333333333333,
+          "hit5": 0.9166666666666666,
+          "hit10": 0.9166666666666666,
+          "recall5": 0.9166666666666666,
+          "candidateRecall": 0.9166666666666666,
+          "candidatePrecision": 0.09166666666666666,
+          "mrr10": 0.5333333333333333,
+          "ndcg10": 0.6279637601343332,
+          "falsePositive": null,
+          "evidenceHit": null,
+          "offsetsValid": null
+        },
+        "cross-language": {
+          "hit1": 0,
+          "hit5": 0.25,
+          "hit10": 0.3333333333333333,
+          "recall5": 0.25,
+          "candidateRecall": 0.3333333333333333,
+          "candidatePrecision": 0.03333333333333333,
+          "mrr10": 0.13333333333333333,
+          "ndcg10": 0.18182117391935504,
+          "falsePositive": null,
+          "evidenceHit": null,
+          "offsetsValid": null
+        },
+        "identifier": {
+          "hit1": 1,
+          "hit5": 1,
+          "hit10": 1,
+          "recall5": 1,
+          "candidateRecall": 1,
+          "candidatePrecision": 0.09999999999999999,
+          "mrr10": 1,
+          "ndcg10": 1,
+          "falsePositive": null,
+          "evidenceHit": null,
+          "offsetsValid": null
+        },
+        "absent-identifier": {
+          "hit1": null,
+          "hit5": null,
+          "hit10": null,
+          "recall5": null,
+          "candidateRecall": null,
+          "candidatePrecision": null,
+          "mrr10": null,
+          "ndcg10": null,
+          "falsePositive": 1,
+          "evidenceHit": null,
+          "offsetsValid": null
+        }
+      },
+      "elapsedMs": {
+        "p50": 668.247583999997,
+        "p95": 728.9320420000004
+      },
+      "loadMs": {
+        "p50": 393.4536669999943,
+        "p95": 453.2490830000006
+      },
+      "providerPeakRssBytes": {
+        "p50": 625360896,
+        "p95": 629456896
+      }
+    }
+  },
+  "observations": [
+    {
+      "category": "paraphrase",
+      "id": "budget",
+      "mode": "bm25",
+      "elapsedMs": 25.142083,
+      "found": [
+        "f025.txt",
+        "f024.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "budget",
+      "mode": "vector",
+      "elapsedMs": 1130.490791,
+      "loadMs": 521.346208,
+      "peakRssBytes": 641073152,
+      "found": [
+        "f025.txt",
+        "f000.txt",
+        "f024.txt",
+        "f001.txt",
+        "f002.txt",
+        "f032.txt",
+        "f033.txt",
+        "f016.txt",
+        "f034.txt",
+        "f026.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "budget",
+      "mode": "hybrid",
+      "elapsedMs": 1716.144708,
+      "loadMs": 1043.37875,
+      "peakRssBytes": 628752384,
+      "found": [
+        "f025.txt",
+        "f024.txt",
+        "f000.txt",
+        "f001.txt",
+        "f002.txt",
+        "f032.txt",
+        "f033.txt",
+        "f016.txt",
+        "f034.txt",
+        "f026.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.3333333333333333,
+        "ndcg10": 0.5
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "budget",
+      "mode": "vector",
+      "elapsedMs": 1075.932542,
+      "loadMs": 773.1741660000002,
+      "peakRssBytes": 638140416,
+      "found": [
+        "f001.txt",
+        "f000.txt",
+        "f025.txt",
+        "f045.txt",
+        "f029.txt",
+        "f024.txt",
+        "f005.txt",
+        "f028.txt",
+        "f037.txt",
+        "f003.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "budget",
+      "mode": "hybrid",
+      "elapsedMs": 770.5152080000003,
+      "loadMs": 484.288,
+      "peakRssBytes": 626049024,
+      "found": [
+        "f001.txt",
+        "f000.txt",
+        "f025.txt",
+        "f045.txt",
+        "f029.txt",
+        "f024.txt",
+        "f005.txt",
+        "f028.txt",
+        "f037.txt",
+        "f003.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "budget",
+      "mode": "bm25",
+      "elapsedMs": 0.9427089999999225,
+      "found": [],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "budget",
+      "mode": "hybrid",
+      "elapsedMs": 728.9320420000004,
+      "loadMs": 453.2490830000006,
+      "peakRssBytes": 631488512,
+      "found": [
+        "f000.txt",
+        "f001.txt",
+        "f033.txt",
+        "f017.txt",
+        "f005.txt",
+        "f016.txt",
+        "f025.txt",
+        "f026.txt",
+        "f034.txt",
+        "f002.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "budget",
+      "mode": "bm25",
+      "elapsedMs": 2.422958999999537,
+      "found": [
+        "f000.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "budget",
+      "mode": "vector",
+      "elapsedMs": 663.560125,
+      "loadMs": 391.65149999999994,
+      "peakRssBytes": 625426432,
+      "found": [
+        "f001.txt",
+        "f000.txt",
+        "f033.txt",
+        "f017.txt",
+        "f005.txt",
+        "f016.txt",
+        "f025.txt",
+        "f026.txt",
+        "f034.txt",
+        "f002.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "budget",
+      "mode": "bm25",
+      "elapsedMs": 1.1784159999997428,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "budget",
+      "mode": "vector",
+      "elapsedMs": 683.8048749999998,
+      "loadMs": 413.71587499999987,
+      "peakRssBytes": 625311744,
+      "found": [
+        "f042.txt",
+        "f017.txt",
+        "f018.txt",
+        "f033.txt",
+        "f034.txt",
+        "f010.txt",
+        "f041.txt",
+        "f009.txt",
+        "f026.txt",
+        "f005.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "budget",
+      "mode": "hybrid",
+      "elapsedMs": 664.4844590000002,
+      "loadMs": 391.67183300000033,
+      "peakRssBytes": 625262592,
+      "found": [
+        "f042.txt",
+        "f017.txt",
+        "f018.txt",
+        "f033.txt",
+        "f034.txt",
+        "f010.txt",
+        "f041.txt",
+        "f009.txt",
+        "f026.txt",
+        "f005.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "release",
+      "mode": "vector",
+      "elapsedMs": 663.9737920000007,
+      "loadMs": 390.8309159999999,
+      "peakRssBytes": 625491968,
+      "found": [
+        "f005.txt",
+        "f004.txt",
+        "f037.txt",
+        "f013.txt",
+        "f021.txt",
+        "f045.txt",
+        "f012.txt",
+        "f006.txt",
+        "f036.txt",
+        "f020.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "release",
+      "mode": "hybrid",
+      "elapsedMs": 662.8842920000006,
+      "loadMs": 391.4841670000005,
+      "peakRssBytes": 625557504,
+      "found": [
+        "f005.txt",
+        "f004.txt",
+        "f037.txt",
+        "f045.txt",
+        "f036.txt",
+        "f044.txt",
+        "f029.txt",
+        "f028.txt",
+        "f013.txt",
+        "f021.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "release",
+      "mode": "bm25",
+      "elapsedMs": 1.0236249999998108,
+      "found": [
+        "f005.txt",
+        "f004.txt",
+        "f037.txt",
+        "f029.txt",
+        "f036.txt",
+        "f028.txt",
+        "f045.txt",
+        "f044.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.125,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "release",
+      "mode": "hybrid",
+      "elapsedMs": 662.5658750000002,
+      "loadMs": 390.70908300000156,
+      "peakRssBytes": 625295360,
+      "found": [
+        "f033.txt",
+        "f017.txt",
+        "f016.txt",
+        "f032.txt",
+        "f010.txt",
+        "f018.txt",
+        "f008.txt",
+        "f042.txt",
+        "f041.txt",
+        "f034.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "release",
+      "mode": "bm25",
+      "elapsedMs": 2.858249999999316,
+      "found": [
+        "f017.txt",
+        "f033.txt",
+        "f016.txt",
+        "f032.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "release",
+      "mode": "vector",
+      "elapsedMs": 666.4461250000004,
+      "loadMs": 391.3417499999996,
+      "peakRssBytes": 626884608,
+      "found": [
+        "f033.txt",
+        "f016.txt",
+        "f032.txt",
+        "f017.txt",
+        "f010.txt",
+        "f018.txt",
+        "f008.txt",
+        "f042.txt",
+        "f041.txt",
+        "f034.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "release",
+      "mode": "bm25",
+      "elapsedMs": 0.766749999998865,
+      "found": [
+        "f004.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "release",
+      "mode": "vector",
+      "elapsedMs": 661.101541,
+      "loadMs": 391.53970800000025,
+      "peakRssBytes": 625426432,
+      "found": [
+        "f005.txt",
+        "f009.txt",
+        "f004.txt",
+        "f010.txt",
+        "f017.txt",
+        "f016.txt",
+        "f026.txt",
+        "f008.txt",
+        "f018.txt",
+        "f037.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.3333333333333333,
+        "ndcg10": 0.5
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "release",
+      "mode": "hybrid",
+      "elapsedMs": 664.8180829999983,
+      "loadMs": 391.85962499999914,
+      "peakRssBytes": 625491968,
+      "found": [
+        "f004.txt",
+        "f005.txt",
+        "f009.txt",
+        "f010.txt",
+        "f017.txt",
+        "f016.txt",
+        "f026.txt",
+        "f008.txt",
+        "f018.txt",
+        "f037.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "release",
+      "mode": "vector",
+      "elapsedMs": 667.578375000001,
+      "loadMs": 397.92191600000115,
+      "peakRssBytes": 625491968,
+      "found": [
+        "f042.txt",
+        "f018.txt",
+        "f034.txt",
+        "f010.txt",
+        "f026.txt",
+        "f033.txt",
+        "f017.txt",
+        "f005.txt",
+        "f002.txt",
+        "f009.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "release",
+      "mode": "hybrid",
+      "elapsedMs": 663.0208340000008,
+      "loadMs": 392.3547499999986,
+      "peakRssBytes": 625311744,
+      "found": [
+        "f042.txt",
+        "f018.txt",
+        "f034.txt",
+        "f010.txt",
+        "f026.txt",
+        "f033.txt",
+        "f017.txt",
+        "f005.txt",
+        "f002.txt",
+        "f009.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "release",
+      "mode": "bm25",
+      "elapsedMs": 0.8029999999998836,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "ocr",
+      "mode": "hybrid",
+      "elapsedMs": 664.885459000001,
+      "loadMs": 391.28712500000074,
+      "peakRssBytes": 625246208,
+      "found": [
+        "f008.txt",
+        "f009.txt",
+        "f010.txt",
+        "f041.txt",
+        "f018.txt",
+        "f040.txt",
+        "f033.txt",
+        "f017.txt",
+        "f016.txt",
+        "f034.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "ocr",
+      "mode": "bm25",
+      "elapsedMs": 0.8411660000001575,
+      "found": [
+        "f009.txt",
+        "f008.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.5,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "ocr",
+      "mode": "vector",
+      "elapsedMs": 661.0818749999999,
+      "loadMs": 389.97499999999854,
+      "peakRssBytes": 625213440,
+      "found": [
+        "f008.txt",
+        "f009.txt",
+        "f010.txt",
+        "f041.txt",
+        "f018.txt",
+        "f040.txt",
+        "f033.txt",
+        "f017.txt",
+        "f016.txt",
+        "f034.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "ocr",
+      "mode": "bm25",
+      "elapsedMs": 0.9276669999999285,
+      "found": [
+        "f005.txt",
+        "f004.txt",
+        "f037.txt",
+        "f029.txt",
+        "f036.txt",
+        "f028.txt",
+        "f045.txt",
+        "f044.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "ocr",
+      "mode": "vector",
+      "elapsedMs": 661.3794589999998,
+      "loadMs": 390.95987499999865,
+      "peakRssBytes": 625360896,
+      "found": [
+        "f009.txt",
+        "f008.txt",
+        "f010.txt",
+        "f013.txt",
+        "f037.txt",
+        "f012.txt",
+        "f005.txt",
+        "f014.txt",
+        "f036.txt",
+        "f021.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "ocr",
+      "mode": "hybrid",
+      "elapsedMs": 665.2176250000011,
+      "loadMs": 390.96820900000057,
+      "peakRssBytes": 625278976,
+      "found": [
+        "f005.txt",
+        "f037.txt",
+        "f036.txt",
+        "f004.txt",
+        "f045.txt",
+        "f029.txt",
+        "f044.txt",
+        "f028.txt",
+        "f009.txt",
+        "f008.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 1,
+        "recall5": 0,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.1,
+        "ndcg10": 0.2890648263178879
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "ocr",
+      "mode": "vector",
+      "elapsedMs": 662.3642920000002,
+      "loadMs": 393.06266700000015,
+      "peakRssBytes": 625475584,
+      "found": [
+        "f009.txt",
+        "f008.txt",
+        "f005.txt",
+        "f013.txt",
+        "f041.txt",
+        "f016.txt",
+        "f004.txt",
+        "f012.txt",
+        "f017.txt",
+        "f010.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "ocr",
+      "mode": "hybrid",
+      "elapsedMs": 670.9118340000005,
+      "loadMs": 390.68945899999926,
+      "peakRssBytes": 625459200,
+      "found": [
+        "f008.txt",
+        "f009.txt",
+        "f005.txt",
+        "f013.txt",
+        "f041.txt",
+        "f016.txt",
+        "f004.txt",
+        "f012.txt",
+        "f017.txt",
+        "f010.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "ocr",
+      "mode": "bm25",
+      "elapsedMs": 0.7694579999988491,
+      "found": [
+        "f008.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "ocr",
+      "mode": "hybrid",
+      "elapsedMs": 665.5514579999981,
+      "loadMs": 392.8599580000009,
+      "peakRssBytes": 625197056,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f017.txt",
+        "f041.txt",
+        "f018.txt",
+        "f010.txt",
+        "f033.txt",
+        "f009.txt",
+        "f034.txt",
+        "f013.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "ocr",
+      "mode": "bm25",
+      "elapsedMs": 0.7320829999989655,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "ocr",
+      "mode": "vector",
+      "elapsedMs": 666.1978329999984,
+      "loadMs": 390.8870410000018,
+      "peakRssBytes": 629358592,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f017.txt",
+        "f041.txt",
+        "f018.txt",
+        "f010.txt",
+        "f033.txt",
+        "f009.txt",
+        "f034.txt",
+        "f013.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "cache",
+      "mode": "bm25",
+      "elapsedMs": 0.8638329999994312,
+      "found": [],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "cache",
+      "mode": "vector",
+      "elapsedMs": 668.7010410000003,
+      "loadMs": 395.4254580000015,
+      "peakRssBytes": 627212288,
+      "found": [
+        "f005.txt",
+        "f004.txt",
+        "f013.txt",
+        "f014.txt",
+        "f012.txt",
+        "f018.txt",
+        "f006.txt",
+        "f019.txt",
+        "f023.txt",
+        "f027.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.2,
+        "ndcg10": 0.38685280723454163
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "cache",
+      "mode": "hybrid",
+      "elapsedMs": 664.2914579999997,
+      "loadMs": 393.24075000000084,
+      "peakRssBytes": 625328128,
+      "found": [
+        "f005.txt",
+        "f004.txt",
+        "f013.txt",
+        "f014.txt",
+        "f012.txt",
+        "f018.txt",
+        "f006.txt",
+        "f019.txt",
+        "f023.txt",
+        "f027.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.2,
+        "ndcg10": 0.38685280723454163
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "cache",
+      "mode": "vector",
+      "elapsedMs": 672.6167080000014,
+      "loadMs": 399.4810000000034,
+      "peakRssBytes": 625311744,
+      "found": [
+        "f016.txt",
+        "f017.txt",
+        "f018.txt",
+        "f033.txt",
+        "f032.txt",
+        "f010.txt",
+        "f009.txt",
+        "f008.txt",
+        "f034.txt",
+        "f002.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "cache",
+      "mode": "hybrid",
+      "elapsedMs": 665.6694169999973,
+      "loadMs": 392.82216699999844,
+      "peakRssBytes": 625328128,
+      "found": [
+        "f016.txt",
+        "f017.txt",
+        "f018.txt",
+        "f033.txt",
+        "f032.txt",
+        "f010.txt",
+        "f009.txt",
+        "f008.txt",
+        "f034.txt",
+        "f002.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "cache",
+      "mode": "bm25",
+      "elapsedMs": 0.7618340000008175,
+      "found": [],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "cache",
+      "mode": "hybrid",
+      "elapsedMs": 669.1102919999976,
+      "loadMs": 398.33416699999725,
+      "peakRssBytes": 625311744,
+      "found": [
+        "f012.txt",
+        "f013.txt",
+        "f005.txt",
+        "f045.txt",
+        "f037.txt",
+        "f038.txt",
+        "f026.txt",
+        "f017.txt",
+        "f016.txt",
+        "f036.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "cache",
+      "mode": "bm25",
+      "elapsedMs": 0.7676659999997355,
+      "found": [
+        "f012.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "cache",
+      "mode": "vector",
+      "elapsedMs": 667.5021670000024,
+      "loadMs": 393.48954199999935,
+      "peakRssBytes": 625442816,
+      "found": [
+        "f013.txt",
+        "f012.txt",
+        "f005.txt",
+        "f045.txt",
+        "f037.txt",
+        "f038.txt",
+        "f026.txt",
+        "f017.txt",
+        "f016.txt",
+        "f036.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "cache",
+      "mode": "bm25",
+      "elapsedMs": 0.7553750000006403,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "cache",
+      "mode": "vector",
+      "elapsedMs": 666.7309580000001,
+      "loadMs": 395.01116700000057,
+      "peakRssBytes": 629243904,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f018.txt",
+        "f010.txt",
+        "f034.txt",
+        "f017.txt",
+        "f033.txt",
+        "f013.txt",
+        "f009.txt",
+        "f041.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "cache",
+      "mode": "hybrid",
+      "elapsedMs": 669.778166,
+      "loadMs": 397.33174999999756,
+      "peakRssBytes": 625278976,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f018.txt",
+        "f010.txt",
+        "f034.txt",
+        "f017.txt",
+        "f033.txt",
+        "f013.txt",
+        "f009.txt",
+        "f041.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "backup",
+      "mode": "vector",
+      "elapsedMs": 664.448292000001,
+      "loadMs": 393.10941699999967,
+      "peakRssBytes": 625393664,
+      "found": [
+        "f016.txt",
+        "f017.txt",
+        "f018.txt",
+        "f041.txt",
+        "f040.txt",
+        "f033.txt",
+        "f032.txt",
+        "f010.txt",
+        "f042.txt",
+        "f009.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "backup",
+      "mode": "hybrid",
+      "elapsedMs": 674.8683749999982,
+      "loadMs": 395.7760420000013,
+      "peakRssBytes": 626393088,
+      "found": [
+        "f041.txt",
+        "f040.txt",
+        "f016.txt",
+        "f017.txt",
+        "f018.txt",
+        "f033.txt",
+        "f032.txt",
+        "f010.txt",
+        "f042.txt",
+        "f009.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.3333333333333333,
+        "ndcg10": 0.5
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "backup",
+      "mode": "bm25",
+      "elapsedMs": 0.923624999999447,
+      "found": [
+        "f041.txt",
+        "f040.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "backup",
+      "mode": "hybrid",
+      "elapsedMs": 663.9250829999983,
+      "loadMs": 393.0373330000002,
+      "peakRssBytes": 625164288,
+      "found": [
+        "f021.txt",
+        "f013.txt",
+        "f020.txt",
+        "f012.txt",
+        "f037.txt",
+        "f045.txt",
+        "f044.txt",
+        "f036.txt",
+        "f005.txt",
+        "f017.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "backup",
+      "mode": "bm25",
+      "elapsedMs": 0.8940000000002328,
+      "found": [
+        "f021.txt",
+        "f020.txt",
+        "f037.txt",
+        "f036.txt",
+        "f013.txt",
+        "f045.txt",
+        "f012.txt",
+        "f044.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "backup",
+      "mode": "vector",
+      "elapsedMs": 664.2671669999982,
+      "loadMs": 393.34400000000096,
+      "peakRssBytes": 625147904,
+      "found": [
+        "f021.txt",
+        "f005.txt",
+        "f017.txt",
+        "f013.txt",
+        "f004.txt",
+        "f016.txt",
+        "f012.txt",
+        "f020.txt",
+        "f006.txt",
+        "f018.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 1,
+        "recall5": 0,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.16666666666666666,
+        "ndcg10": 0.3562071871080222
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "backup",
+      "mode": "bm25",
+      "elapsedMs": 0.7514999999984866,
+      "found": [
+        "f016.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "backup",
+      "mode": "vector",
+      "elapsedMs": 677.1090000000004,
+      "loadMs": 396.76850000000195,
+      "peakRssBytes": 625442816,
+      "found": [
+        "f017.txt",
+        "f016.txt",
+        "f005.txt",
+        "f010.txt",
+        "f026.txt",
+        "f013.txt",
+        "f042.txt",
+        "f038.txt",
+        "f037.txt",
+        "f009.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "backup",
+      "mode": "hybrid",
+      "elapsedMs": 665.1698329999999,
+      "loadMs": 392.6086670000004,
+      "peakRssBytes": 629784576,
+      "found": [
+        "f016.txt",
+        "f017.txt",
+        "f005.txt",
+        "f010.txt",
+        "f026.txt",
+        "f013.txt",
+        "f042.txt",
+        "f038.txt",
+        "f037.txt",
+        "f009.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "backup",
+      "mode": "vector",
+      "elapsedMs": 669.944958,
+      "loadMs": 394.9362500000025,
+      "peakRssBytes": 625426432,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f017.txt",
+        "f034.txt",
+        "f018.txt",
+        "f010.txt",
+        "f033.txt",
+        "f026.txt",
+        "f009.txt",
+        "f013.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "backup",
+      "mode": "hybrid",
+      "elapsedMs": 666.7421670000003,
+      "loadMs": 394.3106250000019,
+      "peakRssBytes": 625491968,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f017.txt",
+        "f034.txt",
+        "f018.txt",
+        "f010.txt",
+        "f033.txt",
+        "f026.txt",
+        "f009.txt",
+        "f013.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "backup",
+      "mode": "bm25",
+      "elapsedMs": 1.9702919999981532,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "security",
+      "mode": "hybrid",
+      "elapsedMs": 710.0507079999988,
+      "loadMs": 434.5695000000014,
+      "peakRssBytes": 627507200,
+      "found": [
+        "f037.txt",
+        "f013.txt",
+        "f045.txt",
+        "f012.txt",
+        "f036.txt",
+        "f044.txt",
+        "f004.txt",
+        "f005.txt",
+        "f021.txt",
+        "f006.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "security",
+      "mode": "bm25",
+      "elapsedMs": 0.8814170000005106,
+      "found": [
+        "f037.txt",
+        "f036.txt",
+        "f013.txt",
+        "f045.txt",
+        "f012.txt",
+        "f044.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "security",
+      "mode": "vector",
+      "elapsedMs": 670.4455420000013,
+      "loadMs": 398.38979200000176,
+      "peakRssBytes": 625360896,
+      "found": [
+        "f004.txt",
+        "f005.txt",
+        "f021.txt",
+        "f006.txt",
+        "f013.txt",
+        "f020.txt",
+        "f037.txt",
+        "f012.txt",
+        "f045.txt",
+        "f014.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 1,
+        "recall5": 0,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.16666666666666666,
+        "ndcg10": 0.3562071871080222
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "security",
+      "mode": "bm25",
+      "elapsedMs": 0.8066670000007434,
+      "found": [],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "security",
+      "mode": "vector",
+      "elapsedMs": 664.9960419999989,
+      "loadMs": 393.3404580000024,
+      "peakRssBytes": 625344512,
+      "found": [
+        "f016.txt",
+        "f017.txt",
+        "f018.txt",
+        "f033.txt",
+        "f032.txt",
+        "f041.txt",
+        "f021.txt",
+        "f009.txt",
+        "f040.txt",
+        "f008.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "security",
+      "mode": "hybrid",
+      "elapsedMs": 667.5176670000001,
+      "loadMs": 392.0326660000028,
+      "peakRssBytes": 627671040,
+      "found": [
+        "f016.txt",
+        "f017.txt",
+        "f018.txt",
+        "f033.txt",
+        "f032.txt",
+        "f041.txt",
+        "f021.txt",
+        "f009.txt",
+        "f040.txt",
+        "f008.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "security",
+      "mode": "vector",
+      "elapsedMs": 666.3110419999975,
+      "loadMs": 391.82012499999837,
+      "peakRssBytes": 625311744,
+      "found": [
+        "f021.txt",
+        "f020.txt",
+        "f005.txt",
+        "f013.txt",
+        "f045.txt",
+        "f004.txt",
+        "f017.txt",
+        "f012.txt",
+        "f044.txt",
+        "f016.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "security",
+      "mode": "hybrid",
+      "elapsedMs": 663.6936249999999,
+      "loadMs": 393.4078330000011,
+      "peakRssBytes": 627032064,
+      "found": [
+        "f020.txt",
+        "f021.txt",
+        "f005.txt",
+        "f013.txt",
+        "f045.txt",
+        "f004.txt",
+        "f017.txt",
+        "f012.txt",
+        "f044.txt",
+        "f016.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "security",
+      "mode": "bm25",
+      "elapsedMs": 0.7470420000026934,
+      "found": [
+        "f020.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "security",
+      "mode": "hybrid",
+      "elapsedMs": 663.669624999995,
+      "loadMs": 392.8913329999996,
+      "peakRssBytes": 625360896,
+      "found": [
+        "f005.txt",
+        "f042.txt",
+        "f017.txt",
+        "f033.txt",
+        "f018.txt",
+        "f010.txt",
+        "f034.txt",
+        "f041.txt",
+        "f009.txt",
+        "f026.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "security",
+      "mode": "bm25",
+      "elapsedMs": 2.1595830000005662,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "security",
+      "mode": "vector",
+      "elapsedMs": 675.6253329999963,
+      "loadMs": 401.8576669999966,
+      "peakRssBytes": 625278976,
+      "found": [
+        "f005.txt",
+        "f042.txt",
+        "f017.txt",
+        "f033.txt",
+        "f018.txt",
+        "f010.txt",
+        "f034.txt",
+        "f041.txt",
+        "f009.txt",
+        "f026.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "travel",
+      "mode": "bm25",
+      "elapsedMs": 0.8250829999960843,
+      "found": [
+        "f024.txt",
+        "f025.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.5,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "travel",
+      "mode": "vector",
+      "elapsedMs": 663.4802909999999,
+      "loadMs": 392.6034579999978,
+      "peakRssBytes": 625344512,
+      "found": [
+        "f024.txt",
+        "f025.txt",
+        "f026.txt",
+        "f001.txt",
+        "f000.txt",
+        "f002.txt",
+        "f016.txt",
+        "f017.txt",
+        "f033.txt",
+        "f034.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "travel",
+      "mode": "hybrid",
+      "elapsedMs": 666.999834000002,
+      "loadMs": 392.7990409999984,
+      "peakRssBytes": 625524736,
+      "found": [
+        "f024.txt",
+        "f025.txt",
+        "f026.txt",
+        "f001.txt",
+        "f000.txt",
+        "f002.txt",
+        "f016.txt",
+        "f017.txt",
+        "f033.txt",
+        "f034.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "travel",
+      "mode": "vector",
+      "elapsedMs": 668.4724170000045,
+      "loadMs": 394.00800000000163,
+      "peakRssBytes": 630128640,
+      "found": [
+        "f025.txt",
+        "f024.txt",
+        "f026.txt",
+        "f045.txt",
+        "f021.txt",
+        "f001.txt",
+        "f041.txt",
+        "f017.txt",
+        "f000.txt",
+        "f029.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "travel",
+      "mode": "hybrid",
+      "elapsedMs": 679.6766669999997,
+      "loadMs": 393.3891670000012,
+      "peakRssBytes": 625180672,
+      "found": [
+        "f025.txt",
+        "f024.txt",
+        "f026.txt",
+        "f045.txt",
+        "f021.txt",
+        "f001.txt",
+        "f041.txt",
+        "f017.txt",
+        "f000.txt",
+        "f029.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "travel",
+      "mode": "bm25",
+      "elapsedMs": 0.8516250000029686,
+      "found": [],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "travel",
+      "mode": "hybrid",
+      "elapsedMs": 664.929333,
+      "loadMs": 392.65866699999606,
+      "peakRssBytes": 625410048,
+      "found": [
+        "f024.txt",
+        "f025.txt",
+        "f033.txt",
+        "f045.txt",
+        "f005.txt",
+        "f032.txt",
+        "f017.txt",
+        "f026.txt",
+        "f016.txt",
+        "f034.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "travel",
+      "mode": "bm25",
+      "elapsedMs": 0.7336250000007567,
+      "found": [
+        "f024.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "travel",
+      "mode": "vector",
+      "elapsedMs": 664.0457090000054,
+      "loadMs": 392.53870800000004,
+      "peakRssBytes": 625295360,
+      "found": [
+        "f025.txt",
+        "f033.txt",
+        "f045.txt",
+        "f005.txt",
+        "f032.txt",
+        "f017.txt",
+        "f026.txt",
+        "f016.txt",
+        "f034.txt",
+        "f024.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 1,
+        "recall5": 0,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.1,
+        "ndcg10": 0.2890648263178879
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "travel",
+      "mode": "bm25",
+      "elapsedMs": 1.4005839999954333,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "travel",
+      "mode": "vector",
+      "elapsedMs": 670.9113329999964,
+      "loadMs": 395.224083000001,
+      "peakRssBytes": 625098752,
+      "found": [
+        "f042.txt",
+        "f033.txt",
+        "f005.txt",
+        "f018.txt",
+        "f017.txt",
+        "f041.txt",
+        "f034.txt",
+        "f010.txt",
+        "f026.txt",
+        "f025.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "travel",
+      "mode": "hybrid",
+      "elapsedMs": 664.6177499999976,
+      "loadMs": 391.5482919999995,
+      "peakRssBytes": 625295360,
+      "found": [
+        "f042.txt",
+        "f033.txt",
+        "f005.txt",
+        "f018.txt",
+        "f017.txt",
+        "f041.txt",
+        "f034.txt",
+        "f010.txt",
+        "f026.txt",
+        "f025.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "invoice",
+      "mode": "vector",
+      "elapsedMs": 668.8676669999986,
+      "loadMs": 394.80129199999647,
+      "peakRssBytes": 625180672,
+      "found": [
+        "f029.txt",
+        "f028.txt",
+        "f045.txt",
+        "f037.txt",
+        "f044.txt",
+        "f030.txt",
+        "f005.txt",
+        "f004.txt",
+        "f013.txt",
+        "f046.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "invoice",
+      "mode": "hybrid",
+      "elapsedMs": 661.1212079999968,
+      "loadMs": 390.0371670000022,
+      "peakRssBytes": 626065408,
+      "found": [
+        "f037.txt",
+        "f045.txt",
+        "f044.txt",
+        "f029.txt",
+        "f028.txt",
+        "f036.txt",
+        "f013.txt",
+        "f005.txt",
+        "f004.txt",
+        "f012.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.2,
+        "ndcg10": 0.38685280723454163
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "invoice",
+      "mode": "bm25",
+      "elapsedMs": 2.91570800000045,
+      "found": [
+        "f037.txt",
+        "f036.txt",
+        "f045.txt",
+        "f044.txt",
+        "f013.txt",
+        "f012.txt",
+        "f005.txt",
+        "f004.txt",
+        "f029.txt",
+        "f028.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 1,
+        "recall5": 0,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.1,
+        "ndcg10": 0.2890648263178879
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "invoice",
+      "mode": "hybrid",
+      "elapsedMs": 670.6520830000009,
+      "loadMs": 393.4536669999943,
+      "peakRssBytes": 625246208,
+      "found": [
+        "f025.txt",
+        "f001.txt",
+        "f000.txt",
+        "f024.txt",
+        "f009.txt",
+        "f008.txt",
+        "f033.txt",
+        "f032.txt",
+        "f034.txt",
+        "f002.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "invoice",
+      "mode": "bm25",
+      "elapsedMs": 0.8789589999942109,
+      "found": [
+        "f025.txt",
+        "f001.txt",
+        "f024.txt",
+        "f000.txt",
+        "f009.txt",
+        "f008.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "invoice",
+      "mode": "vector",
+      "elapsedMs": 662.1322500000024,
+      "loadMs": 391.27704200000153,
+      "peakRssBytes": 625410048,
+      "found": [
+        "f033.txt",
+        "f032.txt",
+        "f034.txt",
+        "f002.txt",
+        "f026.txt",
+        "f000.txt",
+        "f025.txt",
+        "f001.txt",
+        "f010.txt",
+        "f024.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "invoice",
+      "mode": "bm25",
+      "elapsedMs": 0.7600419999944279,
+      "found": [
+        "f028.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "invoice",
+      "mode": "vector",
+      "elapsedMs": 667.8384159999987,
+      "loadMs": 393.43579099999624,
+      "peakRssBytes": 625377280,
+      "found": [
+        "f005.txt",
+        "f010.txt",
+        "f017.txt",
+        "f042.txt",
+        "f026.txt",
+        "f016.txt",
+        "f004.txt",
+        "f033.txt",
+        "f025.txt",
+        "f002.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "invoice",
+      "mode": "hybrid",
+      "elapsedMs": 678.6381249999977,
+      "loadMs": 400.3496660000019,
+      "peakRssBytes": 625410048,
+      "found": [
+        "f028.txt",
+        "f005.txt",
+        "f010.txt",
+        "f017.txt",
+        "f042.txt",
+        "f026.txt",
+        "f016.txt",
+        "f004.txt",
+        "f033.txt",
+        "f025.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "invoice",
+      "mode": "vector",
+      "elapsedMs": 666.5674999999974,
+      "loadMs": 394.55804199999693,
+      "peakRssBytes": 625197056,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f033.txt",
+        "f017.txt",
+        "f034.txt",
+        "f018.txt",
+        "f010.txt",
+        "f013.txt",
+        "f041.txt",
+        "f026.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "invoice",
+      "mode": "hybrid",
+      "elapsedMs": 665.5000830000063,
+      "loadMs": 395.12262499999633,
+      "peakRssBytes": 625328128,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f033.txt",
+        "f017.txt",
+        "f034.txt",
+        "f018.txt",
+        "f010.txt",
+        "f013.txt",
+        "f041.txt",
+        "f026.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "invoice",
+      "mode": "bm25",
+      "elapsedMs": 0.7100419999987935,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "onboarding",
+      "mode": "hybrid",
+      "elapsedMs": 675.4240829999981,
+      "loadMs": 397.48537499999657,
+      "peakRssBytes": 625197056,
+      "found": [
+        "f032.txt",
+        "f033.txt",
+        "f016.txt",
+        "f034.txt",
+        "f017.txt",
+        "f008.txt",
+        "f009.txt",
+        "f018.txt",
+        "f010.txt",
+        "f001.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "onboarding",
+      "mode": "bm25",
+      "elapsedMs": 0.8168750000040745,
+      "found": [
+        "f033.txt",
+        "f032.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.5,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "onboarding",
+      "mode": "vector",
+      "elapsedMs": 674.771249999998,
+      "loadMs": 395.15954200000124,
+      "peakRssBytes": 625410048,
+      "found": [
+        "f032.txt",
+        "f033.txt",
+        "f016.txt",
+        "f034.txt",
+        "f017.txt",
+        "f008.txt",
+        "f009.txt",
+        "f018.txt",
+        "f010.txt",
+        "f001.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "onboarding",
+      "mode": "bm25",
+      "elapsedMs": 0.8056250000008731,
+      "found": [],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "onboarding",
+      "mode": "vector",
+      "elapsedMs": 678.1446250000008,
+      "loadMs": 402.374625000004,
+      "peakRssBytes": 625655808,
+      "found": [
+        "f033.txt",
+        "f032.txt",
+        "f045.txt",
+        "f021.txt",
+        "f005.txt",
+        "f004.txt",
+        "f020.txt",
+        "f013.txt",
+        "f044.txt",
+        "f034.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "onboarding",
+      "mode": "hybrid",
+      "elapsedMs": 688.0500840000022,
+      "loadMs": 413.88350000000355,
+      "peakRssBytes": 625295360,
+      "found": [
+        "f033.txt",
+        "f032.txt",
+        "f045.txt",
+        "f021.txt",
+        "f005.txt",
+        "f004.txt",
+        "f020.txt",
+        "f013.txt",
+        "f044.txt",
+        "f034.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "onboarding",
+      "mode": "vector",
+      "elapsedMs": 672.0729589999974,
+      "loadMs": 400.20158299999457,
+      "peakRssBytes": 625393664,
+      "found": [
+        "f033.txt",
+        "f005.txt",
+        "f032.txt",
+        "f025.txt",
+        "f016.txt",
+        "f017.txt",
+        "f013.txt",
+        "f045.txt",
+        "f004.txt",
+        "f001.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.3333333333333333,
+        "ndcg10": 0.5
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "onboarding",
+      "mode": "hybrid",
+      "elapsedMs": 668.7037079999936,
+      "loadMs": 395.0592500000057,
+      "peakRssBytes": 625410048,
+      "found": [
+        "f032.txt",
+        "f033.txt",
+        "f005.txt",
+        "f025.txt",
+        "f016.txt",
+        "f017.txt",
+        "f013.txt",
+        "f045.txt",
+        "f004.txt",
+        "f001.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "onboarding",
+      "mode": "bm25",
+      "elapsedMs": 0.732916999993904,
+      "found": [
+        "f032.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "onboarding",
+      "mode": "hybrid",
+      "elapsedMs": 681.6202499999999,
+      "loadMs": 401.4308749999982,
+      "peakRssBytes": 625229824,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f010.txt",
+        "f018.txt",
+        "f034.txt",
+        "f009.txt",
+        "f017.txt",
+        "f033.txt",
+        "f041.txt",
+        "f026.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "onboarding",
+      "mode": "bm25",
+      "elapsedMs": 2.1155409999992116,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "onboarding",
+      "mode": "vector",
+      "elapsedMs": 670.8673750000016,
+      "loadMs": 395.7234580000004,
+      "peakRssBytes": 625278976,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f010.txt",
+        "f018.txt",
+        "f034.txt",
+        "f009.txt",
+        "f017.txt",
+        "f033.txt",
+        "f041.txt",
+        "f026.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "calibration",
+      "mode": "bm25",
+      "elapsedMs": 0.7460409999985131,
+      "found": [],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "calibration",
+      "mode": "vector",
+      "elapsedMs": 674.0869579999999,
+      "loadMs": 395.0900000000038,
+      "peakRssBytes": 625262592,
+      "found": [
+        "f037.txt",
+        "f036.txt",
+        "f021.txt",
+        "f013.txt",
+        "f038.txt",
+        "f020.txt",
+        "f022.txt",
+        "f045.txt",
+        "f014.txt",
+        "f005.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "calibration",
+      "mode": "hybrid",
+      "elapsedMs": 664.8291660000032,
+      "loadMs": 392.87104199999885,
+      "peakRssBytes": 625360896,
+      "found": [
+        "f037.txt",
+        "f036.txt",
+        "f021.txt",
+        "f013.txt",
+        "f038.txt",
+        "f020.txt",
+        "f022.txt",
+        "f045.txt",
+        "f014.txt",
+        "f005.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "calibration",
+      "mode": "vector",
+      "elapsedMs": 670.1550829999978,
+      "loadMs": 391.8863749999946,
+      "peakRssBytes": 625049600,
+      "found": [
+        "f033.txt",
+        "f032.txt",
+        "f041.txt",
+        "f016.txt",
+        "f017.txt",
+        "f040.txt",
+        "f002.txt",
+        "f034.txt",
+        "f010.txt",
+        "f009.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "calibration",
+      "mode": "hybrid",
+      "elapsedMs": 670.2044590000005,
+      "loadMs": 394.8145000000004,
+      "peakRssBytes": 625147904,
+      "found": [
+        "f041.txt",
+        "f040.txt",
+        "f033.txt",
+        "f032.txt",
+        "f016.txt",
+        "f017.txt",
+        "f002.txt",
+        "f034.txt",
+        "f010.txt",
+        "f009.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "calibration",
+      "mode": "bm25",
+      "elapsedMs": 0.8038329999981215,
+      "found": [
+        "f041.txt",
+        "f040.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "calibration",
+      "mode": "hybrid",
+      "elapsedMs": 674.7518329999948,
+      "loadMs": 394.0971669999999,
+      "peakRssBytes": 625508352,
+      "found": [
+        "f036.txt",
+        "f037.txt",
+        "f038.txt",
+        "f005.txt",
+        "f013.txt",
+        "f010.txt",
+        "f042.txt",
+        "f041.txt",
+        "f009.txt",
+        "f012.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "calibration",
+      "mode": "bm25",
+      "elapsedMs": 0.9354999999995925,
+      "found": [
+        "f036.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "calibration",
+      "mode": "vector",
+      "elapsedMs": 666.3465419999993,
+      "loadMs": 396.02029200000106,
+      "peakRssBytes": 625393664,
+      "found": [
+        "f037.txt",
+        "f036.txt",
+        "f038.txt",
+        "f005.txt",
+        "f013.txt",
+        "f010.txt",
+        "f042.txt",
+        "f041.txt",
+        "f009.txt",
+        "f012.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "calibration",
+      "mode": "bm25",
+      "elapsedMs": 0.7189169999983278,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "calibration",
+      "mode": "vector",
+      "elapsedMs": 674.9279160000006,
+      "loadMs": 399.87079200000153,
+      "peakRssBytes": 625344512,
+      "found": [
+        "f005.txt",
+        "f042.txt",
+        "f017.txt",
+        "f033.txt",
+        "f034.txt",
+        "f018.txt",
+        "f010.txt",
+        "f013.txt",
+        "f041.txt",
+        "f021.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "calibration",
+      "mode": "hybrid",
+      "elapsedMs": 670.6623330000002,
+      "loadMs": 396.6010419999948,
+      "peakRssBytes": 625360896,
+      "found": [
+        "f005.txt",
+        "f042.txt",
+        "f017.txt",
+        "f033.txt",
+        "f034.txt",
+        "f018.txt",
+        "f010.txt",
+        "f013.txt",
+        "f041.txt",
+        "f021.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "temperature",
+      "mode": "vector",
+      "elapsedMs": 672.1244589999988,
+      "loadMs": 398.87633300000016,
+      "peakRssBytes": 625426432,
+      "found": [
+        "f040.txt",
+        "f041.txt",
+        "f042.txt",
+        "f033.txt",
+        "f032.txt",
+        "f016.txt",
+        "f010.txt",
+        "f034.txt",
+        "f017.txt",
+        "f018.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "temperature",
+      "mode": "hybrid",
+      "elapsedMs": 668.6965830000045,
+      "loadMs": 394.00125000000116,
+      "peakRssBytes": 625344512,
+      "found": [
+        "f040.txt",
+        "f041.txt",
+        "f042.txt",
+        "f033.txt",
+        "f032.txt",
+        "f016.txt",
+        "f010.txt",
+        "f034.txt",
+        "f017.txt",
+        "f018.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "temperature",
+      "mode": "bm25",
+      "elapsedMs": 2.046374999998079,
+      "found": [],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "temperature",
+      "mode": "hybrid",
+      "elapsedMs": 678.8770839999997,
+      "loadMs": 402.424500000001,
+      "peakRssBytes": 625229824,
+      "found": [
+        "f003.txt",
+        "f007.txt",
+        "f011.txt",
+        "f015.txt",
+        "f019.txt",
+        "f023.txt",
+        "f027.txt",
+        "f031.txt",
+        "f035.txt",
+        "f039.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "temperature",
+      "mode": "bm25",
+      "elapsedMs": 0.9505410000056145,
+      "found": [
+        "f003.txt",
+        "f007.txt",
+        "f011.txt",
+        "f015.txt",
+        "f019.txt",
+        "f023.txt",
+        "f027.txt",
+        "f031.txt",
+        "f035.txt",
+        "f039.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "temperature",
+      "mode": "vector",
+      "elapsedMs": 677.1422919999968,
+      "loadMs": 402.5175420000014,
+      "peakRssBytes": 625147904,
+      "found": [
+        "f041.txt",
+        "f037.txt",
+        "f040.txt",
+        "f036.txt",
+        "f013.txt",
+        "f038.txt",
+        "f042.txt",
+        "f003.txt",
+        "f007.txt",
+        "f011.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.3333333333333333,
+        "ndcg10": 0.5
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "temperature",
+      "mode": "bm25",
+      "elapsedMs": 1.477459000001545,
+      "found": [
+        "f040.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "temperature",
+      "mode": "vector",
+      "elapsedMs": 675.8027080000029,
+      "loadMs": 395.471000000005,
+      "peakRssBytes": 625311744,
+      "found": [
+        "f005.txt",
+        "f009.txt",
+        "f045.txt",
+        "f037.txt",
+        "f008.txt",
+        "f041.txt",
+        "f016.txt",
+        "f017.txt",
+        "f013.txt",
+        "f010.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "temperature",
+      "mode": "hybrid",
+      "elapsedMs": 671.4872500000056,
+      "loadMs": 394.5580840000039,
+      "peakRssBytes": 625393664,
+      "found": [
+        "f040.txt",
+        "f005.txt",
+        "f009.txt",
+        "f045.txt",
+        "f037.txt",
+        "f008.txt",
+        "f041.txt",
+        "f016.txt",
+        "f017.txt",
+        "f013.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "temperature",
+      "mode": "vector",
+      "elapsedMs": 665.6610830000063,
+      "loadMs": 393.9812079999974,
+      "peakRssBytes": 625557504,
+      "found": [
+        "f005.txt",
+        "f042.txt",
+        "f033.txt",
+        "f009.txt",
+        "f017.txt",
+        "f018.txt",
+        "f041.txt",
+        "f010.txt",
+        "f034.txt",
+        "f026.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "temperature",
+      "mode": "hybrid",
+      "elapsedMs": 668.247583999997,
+      "loadMs": 394.5817079999979,
+      "peakRssBytes": 625180672,
+      "found": [
+        "f005.txt",
+        "f042.txt",
+        "f033.txt",
+        "f009.txt",
+        "f017.txt",
+        "f018.txt",
+        "f041.txt",
+        "f010.txt",
+        "f034.txt",
+        "f026.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "temperature",
+      "mode": "bm25",
+      "elapsedMs": 0.7007920000032755,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "legal",
+      "mode": "hybrid",
+      "elapsedMs": 666.0170419999995,
+      "loadMs": 392.93079099999886,
+      "peakRssBytes": 625295360,
+      "found": [
+        "f045.txt",
+        "f037.txt",
+        "f044.txt",
+        "f046.txt",
+        "f029.txt",
+        "f036.txt",
+        "f021.txt",
+        "f028.txt",
+        "f013.txt",
+        "f005.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.3333333333333333,
+        "ndcg10": 0.5
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "legal",
+      "mode": "bm25",
+      "elapsedMs": 2.336915999992925,
+      "found": [],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "paraphrase",
+      "id": "legal",
+      "mode": "vector",
+      "elapsedMs": 670.6703750000015,
+      "loadMs": 392.2413749999978,
+      "peakRssBytes": 625344512,
+      "found": [
+        "f045.txt",
+        "f037.txt",
+        "f044.txt",
+        "f046.txt",
+        "f029.txt",
+        "f036.txt",
+        "f021.txt",
+        "f028.txt",
+        "f013.txt",
+        "f005.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.3333333333333333,
+        "ndcg10": 0.5
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "legal",
+      "mode": "bm25",
+      "elapsedMs": 0.9267499999987194,
+      "found": [
+        "f034.txt",
+        "f025.txt",
+        "f026.txt",
+        "f024.txt",
+        "f033.txt",
+        "f032.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "legal",
+      "mode": "vector",
+      "elapsedMs": 667.9110000000001,
+      "loadMs": 394.9456250000003,
+      "peakRssBytes": 625311744,
+      "found": [
+        "f025.txt",
+        "f033.txt",
+        "f024.txt",
+        "f032.txt",
+        "f001.txt",
+        "f026.txt",
+        "f034.txt",
+        "f000.txt",
+        "f041.txt",
+        "f009.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "cross-language",
+      "id": "legal",
+      "mode": "hybrid",
+      "elapsedMs": 669.0227909999958,
+      "loadMs": 394.934500000003,
+      "peakRssBytes": 629456896,
+      "found": [
+        "f025.txt",
+        "f033.txt",
+        "f024.txt",
+        "f034.txt",
+        "f026.txt",
+        "f032.txt",
+        "f001.txt",
+        "f000.txt",
+        "f041.txt",
+        "f009.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 0,
+        "hit10": 0,
+        "recall5": 0,
+        "candidateRecall": 0,
+        "candidatePrecision": 0,
+        "mrr10": 0,
+        "ndcg10": 0
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "legal",
+      "mode": "vector",
+      "elapsedMs": 672.2497500000027,
+      "loadMs": 397.0841670000009,
+      "peakRssBytes": 625475584,
+      "found": [
+        "f045.txt",
+        "f044.txt",
+        "f005.txt",
+        "f004.txt",
+        "f037.txt",
+        "f046.txt",
+        "f034.txt",
+        "f016.txt",
+        "f013.txt",
+        "f033.txt"
+      ],
+      "metrics": {
+        "hit1": 0,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 0.5,
+        "ndcg10": 0.6309297535714575
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "legal",
+      "mode": "hybrid",
+      "elapsedMs": 674.0107080000016,
+      "loadMs": 397.3321670000005,
+      "peakRssBytes": 625557504,
+      "found": [
+        "f044.txt",
+        "f045.txt",
+        "f005.txt",
+        "f004.txt",
+        "f037.txt",
+        "f046.txt",
+        "f034.txt",
+        "f016.txt",
+        "f013.txt",
+        "f033.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 0.1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "identifier",
+      "id": "legal",
+      "mode": "bm25",
+      "elapsedMs": 0.9017919999969308,
+      "found": [
+        "f044.txt"
+      ],
+      "metrics": {
+        "hit1": 1,
+        "hit5": 1,
+        "hit10": 1,
+        "recall5": 1,
+        "candidateRecall": 1,
+        "candidatePrecision": 1,
+        "mrr10": 1,
+        "ndcg10": 1
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "legal",
+      "mode": "hybrid",
+      "elapsedMs": 671.1518750000032,
+      "loadMs": 397.0272909999985,
+      "peakRssBytes": 625475584,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f018.txt",
+        "f034.txt",
+        "f010.txt",
+        "f017.txt",
+        "f033.txt",
+        "f041.txt",
+        "f026.txt",
+        "f013.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "legal",
+      "mode": "bm25",
+      "elapsedMs": 2.117540999999619,
+      "found": [],
+      "metrics": {
+        "empty": true,
+        "falsePositive": false
+      }
+    },
+    {
+      "category": "absent-identifier",
+      "id": "legal",
+      "mode": "vector",
+      "elapsedMs": 671.8614159999997,
+      "loadMs": 398.03724999999395,
+      "peakRssBytes": 625475584,
+      "found": [
+        "f042.txt",
+        "f005.txt",
+        "f018.txt",
+        "f034.txt",
+        "f010.txt",
+        "f017.txt",
+        "f033.txt",
+        "f041.txt",
+        "f026.txt",
+        "f013.txt"
+      ],
+      "metrics": {
+        "empty": false,
+        "falsePositive": true
+      }
+    }
+  ],
+  "limits": [
+    "Synthetic relevance labels with archived, vocabulary and unrelated distractors. One relevant file per answerable query.",
+    "One Node host and a fresh two-thread CPU ONNX subprocess per modeled request. Timing excludes downloads and can include warm filesystem cache.",
+    "Host peak RSS covers all three modes together. Model subprocess peak RSS is sampled after inference batches and summarized per modeled mode.",
+    "Search receives extracted text. This run does not measure extraction, browser or remote inference, concurrent searches, or production relevance."
+  ]
+}

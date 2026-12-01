@@ -31,6 +31,46 @@ Workers can import `openZipArchive` and the `ZipEntry` type from
 npm install @filens/core
 ```
 
+## Optional inference
+
+Import `createInferenceClient` from `@filens/core/inference` to use a
+host-supplied embedding or transcription provider. The entry has no runtime
+dependencies and ships without models. Register a provider with
+`createInferenceClient({ embedding, transcription })`. Each provider declares
+its model, limits, availability and `local` or `remote` kind. The host must
+set `allowRemote: true` before a configured remote provider can receive input.
+
+- `getCapabilities()` reads provider metadata without calling `load()`.
+- `embed({ kind, texts }, signal)` accepts a document or query batch. Its
+  limits cap the item count and total UTF-8 bytes. Results have one
+  `Float32Array` per input, with the model ID, version, dimensions and
+  normalization convention.
+- `embedBatches(requests, onResult, signal)` accepts an iterable of
+  document or query batches. It uses one runtime and calls `onResult` for
+  each batch in order. The timeout covers the full sequence.
+- `transcribe({ samples, sampleRateHz, channels }, signal)` accepts decoded,
+  interleaved Float32 PCM. Limits cover sample rates, channels, duration, PCM
+  bytes, segment count and UTF-8 bytes per segment. Results contain audio-relative
+  millisecond timestamps and a `complete`, `partial` or `truncated` status.
+  Providers can include language, speaker, confidence and speech classification.
+  The shared cap is 4,096 segments, 16 KiB per segment and 1 MiB of transcript text.
+  Applications with media files can use the [shared file-to-PCM path](../media/README.md#optional-media-transcription).
+
+Each valid request calls the provider's `load(signal)` and disposes its runtime
+after use. Providers must release any resources they acquire before a failed
+load, and `dispose()` must be safe to call while cancelled work is still
+unwinding. PCM is borrowed for the call. Providers must stop reading it on
+abort or copy it before asynchronous use that can outlive the request.
+Cancellation or timeout rejects the caller even if the provider keeps working.
+Stopping underlying work requires the provider to honor the signal or terminate
+the work in `dispose()`. Returned vectors and transcript segments are owned by
+the caller.
+
+`InferenceError.code` identifies `provider_unavailable`, `invalid_input`,
+`limit_exceeded`, `invalid_result`, `cancelled` and `timeout`. Provider
+errors are propagated. The timeout covers runtime loading, inference and
+disposal. Hosts own any transport, temporary files and model/runtime setup.
+
 ## Usage
 
 ```ts
@@ -81,6 +121,11 @@ A known password can be supplied per load with
 Passwords retain spaces and Unicode, are not included in preview state, and are
 not reused for subsequent documents. Stable `password_cancelled`, `password_required`
 and `password_invalid` errors can be recognized with `previewPasswordErrorCode()`.
+Converters returning owned sensitive bytes can supply `releaseSensitiveSource`.
+The previewer marks that source sensitive, keeps it available while the driver
+and attachments use it, and calls the callback after driver teardown or when a
+late result is discarded. The callback must clear its bytes synchronously and
+be safe to call more than once.
 
 With `@filens/archive` registered, encrypted ZIP entries use the same password
 callback. ZIP directories are listed without decrypting their files; a password
@@ -88,6 +133,11 @@ is requested when an encrypted entry is opened. Both ZipCrypto and AES ZIPs are
 supported, including entries with different passwords. A cancelled entry returns
 to the archive. Low-level callers can pass `{ password, signal }` as the second
 argument to `openZipArchive()`, or supply a password to `entry.bytes(password)`.
+Each encrypted entry read validates its credential and returns a fresh buffer.
+With `sensitive: true`, `openZipArchive()` also returns fresh, uncached buffers
+from `entry.bytes()` for ordinary ZIP entries inside protected content. The
+archive preview clears its own protected entry and companion asset buffers
+after closing a child preview.
 
 DOCX, XLSX and PPTX previews expose files in their package's `embeddings` directory
 in an **Attachments** panel. PDF drivers expose PDF attachments through the same
@@ -99,11 +149,17 @@ Returning keeps the parent renderer and scroll position. The default nested
 previewer shares the parent's registry and converter; custom `previewerFactory`
 implementations must forward `containerContext`, `requestPassword`, and other
 received options. Custom document drivers may implement `getAttachments()`.
+Attachment readers that return owned sensitive bytes can supply
+`releaseSensitiveSource`. The attachment panel calls it after child teardown,
+when a cancelled read resolves late, or after a download-only operation creates
+its Blob. Direct consumers of those attachment readers can call it after their
+last read. Borrowed input should have its own lifetime or be copied first.
 
 Nested previews share limits of 8 levels, 20,000 entries per container, 128 MiB
 per expanded entry, and 512 MiB of expanded data per top-level preview. Office
-payloads are read on demand; PDF.js supplies PDF attachment contents when the
-attachment list is requested. Linked external objects are not fetched as
+payloads are read on demand. The bundled PDF worker lists attachment metadata
+and reads payloads on demand. The compatibility PDF.js path can supply payloads
+with the list. Linked external objects are not fetched as
 attachments. Legacy Office conversion only exposes attachments preserved in its
 OpenXML output. RAR 4/5 and 7z use a lazy-loaded 7-Zip WASM worker, including
 encrypted filenames, encrypted entries and solid archives. Header passwords are

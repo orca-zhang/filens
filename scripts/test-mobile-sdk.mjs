@@ -9,8 +9,11 @@ import { chromium, expect, webkit } from '@playwright/test';
 import { createRegexWorkbook } from '../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const assets = path.join(root, 'sdk/ios/Sources/FilensPreview/Resources/filens');
-const androidAssets = path.join(root, 'sdk/android/filens-preview/src/main/assets/filens');
+const sdkRoots = process.argv.slice(2);
+assert.ok([0, 2].includes(sdkRoots.length), 'Supply both unpacked SDK roots in iOS, Android order.');
+const [iosRoot = root, androidRoot = root] = sdkRoots;
+const assets = path.resolve(iosRoot, 'sdk/ios/Sources/FilensPreview/Resources/filens');
+const androidAssets = path.resolve(androidRoot, 'sdk/android/filens-preview/src/main/assets/filens');
 const policy = (await readFile(path.join(assets, 'mobile.html'), 'utf8')).match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
 for (const file of ['mobile.html', 'mobile.js', 'filens.js.br', 'archive/7zz.wasm.br', 'THIRD-PARTY-NOTICES.txt.br', 'LICENSE']) {
   assert.deepEqual(await readFile(path.join(assets, file)), await readFile(path.join(androidAssets, file)), `SDK assets differ: ${file}`);
@@ -23,6 +26,7 @@ async function verifyRuntime(relative = '') {
     const file = path.join(relative, entry.name);
     if (entry.isDirectory()) { await verifyRuntime(file); continue; }
     if (file === 'index.html') continue;
+    assert.doesNotMatch(file, /(?:browser-video-session-|mp4box\.)/i, `Unexpected browser video recovery asset: ${file}`);
     const original = await readFile(path.join(runtime, file));
     if (file === 'THIRD-PARTY-NOTICES.txt') {
       for (const directory of [assets, androidAssets]) {
@@ -66,10 +70,11 @@ const server = createServer(async (request, response) => {
     let bytes;
     if (relative === 'document') bytes = source.bytes;
     else {
-      try { bytes = await readFile(path.join(assets, relative)); }
+      const directory = source.transport === 'br' ? assets : androidAssets;
+      try { bytes = await readFile(path.join(directory, relative)); }
       catch (error) {
         if (error.code !== 'ENOENT') throw error;
-        const compressed = await readFile(path.join(assets, `${relative}.br`));
+        const compressed = await readFile(path.join(directory, `${relative}.br`));
         compressedRequests.add(`${id}/${relative}`);
         // iOS sends Brotli over loopback; Android supplies a decoded asset stream.
         if (source.transport === 'br') { bytes = compressed; response.setHeader('Content-Encoding', 'br'); }
@@ -92,6 +97,7 @@ const server = createServer(async (request, response) => {
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
+const motionPhotoName = 'galaxy-a34-motion-photo.jpg';
 const cases = [
   { name: '中文 <script>.txt', bytes: Buffer.from('FILENS_MOBILE_LOCAL 中文\n<script>window.injected = true</script>'), text: 'FILENS_MOBILE_LOCAL' },
   { name: 'table.csv', bytes: Buffer.from('name,value\nMOBILE_WASM_TABLE,42\n'), text: 'MOBILE_WASM_TABLE' },
@@ -104,6 +110,7 @@ const cases = [
     'apps/demo/public/samples/a.pages',
     'apps/demo/public/samples/pepper-carrot.epub',
     'apps/demo/public/samples/sample-video.mp4',
+    `apps/demo/public/samples/live-photo/${motionPhotoName}`,
     'examples/converter/fixtures/doc/sample.doc',
     'examples/converter/fixtures/design/sample.eps',
     'examples/converter/fixtures/graphics/sample.tiff',
@@ -117,6 +124,7 @@ const cases = [
 for (const source of cases) {
   if (source.file) source.bytes = await readFile(path.join(root, source.file));
   if (source.name.endsWith('.mp4')) source.contentType = 'video/mp4';
+  if (source.name === motionPhotoName) source.contentType = 'image/jpeg';
 }
 const selections = (process.env.FILENS_MOBILE_TEST_BROWSERS || 'chromium,webkit').split(',');
 let checks = 0;
@@ -171,6 +179,18 @@ try {
         }
         if (source.text) assert.ok((await page.locator('body').innerText()).includes(source.text));
         if (source.frameText) await page.frameLocator('iframe').getByText(source.frameText).waitFor();
+        if (source.name === 'sample-video.mp4') {
+          await page.locator('video').evaluate(async video => { video.muted = true; await video.play(); });
+          await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.05);
+        }
+        if (source.name === motionPhotoName) {
+          await page.getByRole('button', { name: '播放动态照片' }).click();
+          const clip = page.getByRole('link', { name: '下载视频' });
+          const length = await clip.evaluate(async link => (await (await fetch(link.href)).blob()).size);
+          assert.equal(length, 4299219);
+          await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.05);
+          assert.ok(compressedRequests.has(`${id}/media/motion-photo.js`));
+        }
         assert.equal(await page.evaluate(() => window.injected), undefined);
         if (source.name.endsWith('.rar')) {
           await page.locator('tr.archivev-row').filter({ hasText: 'c.txt' }).click();

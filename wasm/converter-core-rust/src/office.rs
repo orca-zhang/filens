@@ -1,8 +1,8 @@
 //! Office decryption belongs to the shared WASM core, including legacy formats.
 use super::*;
-use msoffice_crypto::{Family, classify};
 #[cfg(feature = "office-crypto")]
-use msoffice_crypto::{Error, decrypt_binary_office, decrypt_ooxml};
+use msoffice_crypto::{Error, IntegrityPolicy, decrypt_binary_office, decrypt_ooxml_to};
+use msoffice_crypto::{Family, classify_from};
 
 pub(super) fn convert_encrypted(request: &mut Request) -> Option<Result<(), ConvertError>> {
     decrypt(request).map(|result| {
@@ -33,47 +33,69 @@ fn decrypt(request: &mut Request) -> Option<Result<(Zeroizing<Vec<u8>>, bool), C
         return None;
     }
     let mut header = [0; 8];
-    File::open(&request.input)
-        .ok()?
-        .read_exact(&mut header)
-        .ok()?;
+    let mut input = File::open(&request.input).ok()?;
+    input.read_exact(&mut header).ok()?;
     if header != [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] {
         return None;
     }
-    if fs::metadata(&request.input).ok()?.len() > MAX_PACKAGE_BYTES {
+    if input.metadata().ok()?.len() > MAX_PACKAGE_BYTES {
         return Some(Err(parse_error(
             "Encrypted document exceeds the 256 MiB limit.".into(),
         )));
     }
-    let input = match fs::read(&request.input) {
-        Ok(input) => input,
-        Err(_) => return Some(Err(io_error("Could not read encrypted document.".into()))),
+    let class = classify_from(&mut input);
+    let package_size = match cfb::CompoundFile::open(&mut input) {
+        Ok(mut file)
+            if file.is_stream("/EncryptionInfo") || file.is_stream("/EncryptedPackage") =>
+        {
+            Some(encrypted_package_size(&mut file))
+        }
+        Ok(file) if file.walk().nth(1).is_some() => None,
+        _ => {
+            // The legacy parser also recognizes damaged files with unlinked directory entries.
+            let bytes = fs::read(&request.input).ok()?;
+            let file = CompoundFile::parse(&bytes).ok()?;
+            let envelope = file.entries.iter().any(|entry| {
+                entry.kind == 2
+                    && !entry.path.contains('/')
+                    && matches!(entry.name.as_str(), "EncryptionInfo" | "EncryptedPackage")
+            });
+            envelope.then(|| {
+                Err(parse_error(
+                    "The Office encryption metadata is damaged.".into(),
+                ))
+            })
+        }
     };
-    let class = classify(&input);
-    // Also recognize damaged OOXML envelopes, without calling a wrong password
-    // the cause of a malformed encryption header.
-    let envelope = CompoundFile::parse(&input).ok().is_some_and(|file| {
-        file.entries
-            .iter()
-            .filter(|entry| entry.kind == 2 && !entry.path.contains('/'))
-            .any(|entry| entry.name == "EncryptionInfo" || entry.name == "EncryptedPackage")
-    });
-    if !class.is_encrypted() && !envelope {
+    if !class.is_encrypted() && package_size.is_none() {
         return None;
     }
     Some((|| {
-        if matches!(class.family, Family::Unsupported | Family::Irm) {
+        if class.family == Family::Irm {
+            return Err(ConvertError {
+                code: "unsupported_format",
+                message: "This document uses Office rights management and requires an authorized Office application.".into(),
+            });
+        }
+        if !class.is_encrypted()
+            || (class.family == Family::Agile
+                && (class.key_data.is_none() || class.password_key.is_none()))
+        {
+            return Err(parse_error(
+                "The Office encryption metadata is damaged.".into(),
+            ));
+        }
+        if !class.is_supported() {
             return Err(ConvertError {
                 code: "unsupported_format",
                 message: "This document's encryption method is not supported.".into(),
             });
         }
-        if password.is_empty() {
-            return Err(ConvertError {
-                code: "password_required",
-                message: "This document requires a password.".into(),
-            });
-        }
+        let package_size = package_size.transpose()?;
+        let password = password.ok_or_else(|| ConvertError {
+            code: "password_required",
+            message: "This document requires a password.".into(),
+        })?;
         if class
             .password_key
             .as_ref()
@@ -84,54 +106,92 @@ fn decrypt(request: &mut Request) -> Option<Result<(Zeroizing<Vec<u8>>, bool), C
                 "Document password derivation exceeds the supported work limit.".into(),
             ));
         }
-        // Check the declared plaintext length before the crypto library allocates it.
-        if envelope {
-            let file = CompoundFile::parse(&input)?;
-            let entry = file
-                .entries
-                .iter()
-                .filter(|entry| entry.kind == 2 && !entry.path.contains('/'))
-                .find(|entry| entry.name == "EncryptedPackage")
-                .ok_or_else(|| parse_error("Encrypted package is missing.".into()))?;
-            if entry.size > MAX_PACKAGE_BYTES + (1 << 20) {
-                return Err(parse_error(
-                    "Encrypted package exceeds the supported size limit.".into(),
-                ));
-            }
-            let package = file.read_stream(entry)?;
-            let size = package
-                .get(..8)
-                .and_then(|bytes| bytes.try_into().ok())
-                .map(u64::from_le_bytes)
-                .ok_or_else(|| parse_error("Encrypted package is truncated.".into()))?;
-            if size > MAX_PACKAGE_BYTES {
-                return Err(parse_error(
-                    "Decrypted package exceeds the 256 MiB limit.".into(),
-                ));
-            }
-        }
         #[cfg(not(feature = "office-crypto"))]
-        return Err(ConvertError {
-            code: "engine_unavailable",
-            message: "Office decryption requires the optional converter-office WASM module.".into(),
-        });
+        {
+            drop((password, package_size));
+            Err(ConvertError {
+                code: "engine_unavailable",
+                message: "Office decryption requires the optional converter-office WASM module."
+                    .into(),
+            })
+        }
         #[cfg(feature = "office-crypto")]
         {
-            let decrypted = if envelope {
-                decrypt_ooxml(&input, &password)
-            } else {
-                decrypt_binary_office(&input, &password)
+            if let Some(size) = package_size {
+                let mut output = PackageBuffer {
+                    size,
+                    bytes: Zeroizing::default(),
+                };
+                decrypt_ooxml_to(input, &mut output, &password, IntegrityPolicy::default())
+                    .map_err(map_error)?;
+                if output.bytes.len() != size {
+                    return Err(parse_error("Incorrect decrypted package size.".into()));
+                }
+                return Ok((output.bytes, true));
             }
-            .map(Zeroizing::new)
-            .map_err(map_error)?;
+            let bytes = fs::read(&request.input)
+                .map_err(|_| io_error("Could not read encrypted document.".into()))?;
+            let decrypted = decrypt_binary_office(&bytes, &password)
+                .map(Zeroizing::new)
+                .map_err(map_error)?;
             if decrypted.len() as u64 > MAX_PACKAGE_BYTES {
                 return Err(parse_error(
                     "Decrypted document exceeds the 256 MiB limit.".into(),
                 ));
             }
-            Ok((decrypted, envelope))
+            Ok((decrypted, false))
         }
     })())
+}
+
+fn encrypted_package_size(file: &mut cfb::CompoundFile<&mut File>) -> Result<usize, ConvertError> {
+    let mut package = file
+        .open_stream("/EncryptedPackage")
+        .map_err(|_| parse_error("Encrypted package is missing or damaged.".into()))?;
+    if package.len() > MAX_PACKAGE_BYTES + (1 << 20) {
+        return Err(parse_error(
+            "Encrypted package exceeds the supported size limit.".into(),
+        ));
+    }
+    let mut size = [0; 8];
+    package
+        .read_exact(&mut size)
+        .map_err(|_| parse_error("Encrypted package is truncated.".into()))?;
+    let size = u64::from_le_bytes(size);
+    if size > MAX_PACKAGE_BYTES {
+        return Err(parse_error(
+            "Decrypted package exceeds the 256 MiB limit.".into(),
+        ));
+    }
+    Ok(size as usize)
+}
+
+#[cfg(feature = "office-crypto")]
+struct PackageBuffer {
+    size: usize,
+    bytes: Zeroizing<Vec<u8>>,
+}
+
+#[cfg(feature = "office-crypto")]
+impl Write for PackageBuffer {
+    fn write(&mut self, segment: &[u8]) -> std::io::Result<usize> {
+        if segment.len() > self.size - self.bytes.len() {
+            return Err(std::io::Error::other(
+                "Decrypted package exceeds declared size",
+            ));
+        }
+        if self.bytes.is_empty() {
+            self.bytes
+                .try_reserve_exact(self.size)
+                .map_err(std::io::Error::other)?;
+        }
+        self.bytes.extend_from_slice(segment);
+        Ok(segment.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 #[cfg(feature = "office-crypto")]
@@ -168,16 +228,35 @@ pub(super) fn decrypt_main() {
     let converted = match parsed {
         Err(message) => Err(io_error(message)),
         Ok(()) => decrypt(&mut request)
-            .unwrap_or_else(|| Err(ConvertError {
-                code: "unsupported_format",
-                message: "The Office decryption module requires an encrypted Office document.".into(),
-            }))
-            .and_then(|(bytes, _)| fs::write(&request.output, bytes.as_slice())
-                .map_err(|_| io_error("Could not write decrypted document.".into()))),
+            .unwrap_or_else(|| {
+                Err(ConvertError {
+                    code: "unsupported_format",
+                    message: "The Office decryption module requires an encrypted Office document."
+                        .into(),
+                })
+            })
+            .and_then(|(bytes, envelope)| {
+                fs::write(&request.output, bytes.as_slice())
+                    .map(|()| envelope)
+                    .map_err(|_| io_error("Could not write decrypted document.".into()))
+            }),
     };
     let result = match converted {
-        Ok(()) => success(&request, input_size, "office-encryption", ""),
-        Err(error) => failure(&request, error.code, error.message, input_size, Some("office-encryption")),
+        Ok(envelope) => {
+            let mut result = success(&request, input_size, "office-encryption", "");
+            // The next invocation's source is the decrypted package, even on a legacy route.
+            if envelope {
+                result.source_format.clone_from(&request.target);
+            }
+            result
+        }
+        Err(error) => failure(
+            &request,
+            error.code,
+            error.message,
+            input_size,
+            Some("office-encryption"),
+        ),
     };
     let ok = result.ok;
     let written = write_result(&request.result, result, started.elapsed().as_millis());

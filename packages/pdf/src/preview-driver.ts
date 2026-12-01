@@ -10,6 +10,7 @@ import {
   readPreviewContainerEntry,
   waitForContainerTask,
   attachmentFilename,
+  describeAttachmentSource,
   unwrapOfficeAttachment,
   type PreviewAttachment,
   type PagedPreviewState,
@@ -122,6 +123,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
   private matches: PdfTextMatch[] = [];
   private readonly pageMatches = new Map<number, PdfTextMatch[]>();
   private readonly searchPageText = new Map<number, string>();
+  private searchTextCacheAllowed = false;
   private searchTextUnits = 0;
   private document: PDFDocumentProxy | null = null;
   private loadingTask: PDFDocumentLoadingTask | null = null;
@@ -450,7 +452,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const reader = stream.getReader();
     const cancel = () => { void reader.cancel(new AbortException('PDF search cancelled.')).catch(() => {}); };
     signal.addEventListener('abort', cancel, { once: true });
-    const capacity = this.sensitive || this.searchPageText.size >= PDF_SEARCH_CACHE_PAGES ? 0
+    const capacity = !this.searchTextCacheAllowed || this.searchPageText.size >= PDF_SEARCH_CACHE_PAGES ? 0
       : Math.min(PDF_SEARCH_CACHE_PAGE_UNITS, PDF_SEARCH_CACHE_UNITS - this.searchTextUnits);
     let completeText = capacity ? '' : undefined;
     try {
@@ -537,14 +539,15 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     return typeof value === 'boolean' ? value : Boolean(value && Object.keys(value).length);
   }
 
-  private readAttachmentBytes(read: (limit: number) => Promise<Uint8Array | null | undefined>, size?: number, signal?: AbortSignal) {
+  private readAttachmentBytes(read: (limit: number) => Promise<Uint8Array | null | undefined>, size: number | undefined,
+    signal: AbortSignal | undefined, sensitive: boolean) {
     return readPreviewContainerEntry(async () => {
       const limit = Math.min(PREVIEW_CONTAINER_LIMITS.maxEntryBytes,
         PREVIEW_CONTAINER_LIMITS.maxExpandedBytes - this.containerContext.budget.expandedBytes);
       const bytes = await read(limit);
       if (!bytes) throw new Error('Could not read the embedded PDF attachment.');
       return bytes;
-    }, size, this.containerContext, signal);
+    }, size, this.containerContext, signal, sensitive ? clearPdfAttachmentBytes : undefined);
   }
 
   async getAttachments(signal?: AbortSignal): Promise<PreviewAttachment[]> {
@@ -566,25 +569,26 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     if (entries.length > PREVIEW_CONTAINER_LIMITS.maxEntries) throw new Error('PDF contains too many attachments.');
     const sensitive = this.sensitive || !(await waitForContainerTask(isUnencryptedPdf(pdf), signal ?? loadSignal));
     if (pdf !== this.document) return [];
-    const sourceFlags = sensitive ? { sensitive: true } : {};
     return entries.map(({ id, filename, content }) => {
       const name = attachmentFilename(filename);
       const size = content?.byteLength;
       const readRaw: NonNullable<PreviewAttachment['readRaw']> = async signal => {
         if (pdf !== this.document) throw new DOMException('PDF preview closed.', 'AbortError');
+        const discard = sensitive ? clearPdfAttachmentBytes : undefined;
         const bytes = await this.readAttachmentBytes(async limit => {
+          if (content) return sensitive ? new Uint8Array(content) : content;
           const request: PdfAttachmentRead = { filens: 'read', id, limit, cancelRanges: this.cancelRangeReads };
-          return content ?? (streamed && messages ? await readPdfAttachment<Uint8Array>(messages, request, loadSignal, signal)
+          return streamed && messages ? await readPdfAttachment<Uint8Array>(messages, request, loadSignal, signal, discard)
             : Array.isArray(attachments) && messages
-              ? await waitForContainerTask(messages.sendWithPromise('GetAttachments', request), loadSignal) : null);
-        }, size, signal);
-        return { source: bytes, name, size: bytes.byteLength, ...sourceFlags };
+              ? await waitForContainerTask(messages.sendWithPromise('GetAttachments', request), loadSignal, discard) : null;
+        }, size, signal ?? loadSignal, sensitive);
+        return describeAttachmentSource(bytes, { name, size: bytes.byteLength }, sensitive);
       };
       return {
         id, name, size, readRaw,
         read: async signal => {
           const raw = await readRaw(signal);
-          return { ...await unwrapOfficeAttachment(raw.source as Uint8Array, raw.name!), ...sourceFlags };
+          return unwrapOfficeAttachment(raw.source as Uint8Array, raw.name!, sensitive);
         }
       };
     });
@@ -600,21 +604,22 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const name = attachmentFilename(link.label);
     const readRaw: NonNullable<PreviewAttachment['readRaw']> = async signal => {
       if (pdf !== this.document) throw new DOMException('PDF preview closed.', 'AbortError');
+      const sensitive = this.sensitive || !(await waitForContainerTask(isUnencryptedPdf(pdf), signal ?? loadSignal));
       let filename = name;
       const bytes = await this.readAttachmentBytes(async limit => {
         const data = await readPdfAttachment<PdfLinkedAttachmentData>(messages,
-          { filens: 'read', id: link.label, key: link.key, target: link.target, limit, cancelRanges: this.cancelRangeReads }, loadSignal, signal);
+          { filens: 'read', id: link.label, key: link.key, target: link.target, limit, cancelRanges: this.cancelRangeReads }, loadSignal, signal,
+          sensitive ? value => clearPdfAttachmentBytes(value?.bytes) : undefined);
         if (data) filename = attachmentFilename(data.filename);
         return data?.bytes;
-      }, undefined, signal);
-      const sensitive = this.sensitive || !(await waitForContainerTask(isUnencryptedPdf(pdf), signal ?? loadSignal));
-      return { source: bytes, name: filename, size: bytes.byteLength, pdfDestination: link.destination, ...(sensitive ? { sensitive: true } : {}) };
+      }, undefined, signal ?? loadSignal, sensitive);
+      return describeAttachmentSource(bytes, { name: filename, size: bytes.byteLength, pdfDestination: link.destination }, sensitive);
     };
     this.openAttachment({
       id: link.key ?? JSON.stringify(link.target), name, readRaw,
       read: async signal => {
         const raw = await readRaw(signal);
-        return { ...await unwrapOfficeAttachment(raw.source as Uint8Array, raw.name!), sensitive: raw.sensitive,
+        return { ...await unwrapOfficeAttachment(raw.source as Uint8Array, raw.name!, raw.sensitive),
           pdfDestination: raw.pdfDestination };
       }
     }, trigger);
@@ -677,7 +682,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       const workerUrl = workerSource as string | (() => string);
       const pdfWorkerUrl = typeof workerUrl === 'function' ? workerUrl() : workerUrl;
       pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-      if (typeof location !== 'undefined' && location.protocol === 'file:') {
+      if (typeof location !== 'undefined' && ['file:', 'vscode-webview:'].includes(location.protocol)) {
         const worker = await createLocalPdfWorker(pdfjs.PDFWorker, pdfWorkerUrl, controller.signal, handleReadError);
         if (controller.signal.aborted || generation !== this.loadGeneration) {
           await worker?.close();
@@ -725,10 +730,11 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       this.root.replaceChildren();
       const [first, unencrypted] = await waitForContainerTask(Promise.all([
         pdf.getPage(1),
-        contentKey ? isUnencryptedPdf(pdf) : false
+        !this.sensitive && isUnencryptedPdf(pdf, Boolean(contentKey))
       ]), controller.signal);
       if (generation !== this.loadGeneration) return;
       this.contentKey = unencrypted ? contentKey : undefined;
+      this.searchTextCacheAllowed = unencrypted;
       const viewport = first.getViewport({ scale: 1 });
       this.layout = new PdfPageLayout(pdf.numPages, viewport);
       if (this.virtual) this.root.append(this.pageTrack);
@@ -903,7 +909,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
   setScale(scale: number): void {
     if (!Number.isFinite(scale) || scale <= 0 || scale === this.state.scale) return;
     this.state.scale = scale;
-    this.relayout();
+    this.relayout('zoom');
   }
 
   fit(mode: PagedPreviewState['fit'] = 'contain'): void {
@@ -926,21 +932,24 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     }
   }
 
-  private pageScale(width: number, height: number, containerWidth: number, containerHeight: number): number {
-    const widthScale = containerWidth > 0 ? containerWidth / width : 1;
-    const heightScale = containerHeight > 0 ? containerHeight / height : 1;
-    if (this.state.fit === 'width') return widthScale * this.state.scale;
-    if (this.state.fit === 'height') return heightScale * this.state.scale;
-    if (this.state.fit === 'contain') return Math.min(widthScale, heightScale, 1) * this.state.scale;
-    return this.state.scale;
-  }
-
   private rootDimensions(): string { return `${this.root.clientWidth}:${this.root.clientHeight}`; }
 
-  private layoutPages(): void {
+  private layoutPages(change?: 'zoom'): void {
     const width = this.root.clientWidth, height = this.root.clientHeight;
-    this.dimensions = `${width}:${height}`;
-    this.layout?.resize((pageWidth, pageHeight) => this.pageScale(pageWidth, pageHeight, width, height));
+    const dimensions = `${width}:${height}`;
+    if (change !== 'zoom' || this.dimensions !== dimensions) {
+      const { fit } = this.state;
+      this.layout?.resize((pageWidth, pageHeight) => {
+        const widthScale = width > 0 ? width / pageWidth : 1;
+        const heightScale = height > 0 ? height / pageHeight : 1;
+        if (fit === 'width') return widthScale;
+        if (fit === 'height') return heightScale;
+        if (fit === 'contain') return Math.min(widthScale, heightScale, 1);
+        return 1;
+      });
+    }
+    this.layout?.setZoom(this.state.scale);
+    this.dimensions = dimensions;
     if (this.virtual) this.positionPageWindow();
     else for (const slot of this.pageSlots.values()) this.sizeSlot(slot);
   }
@@ -1093,7 +1102,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     }
   }
 
-  private relayout(): void {
+  private relayout(change?: 'zoom'): void {
     if (!this.layout) return;
     const index = this.state.pageIndex;
     const anchor = this.pageSlots.get(index)?.element;
@@ -1104,7 +1113,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.renderGeneration++;
     this.renderAgain = true;
     for (const slot of this.pageSlots.values()) this.clearCanvas(slot, true);
-    this.layoutPages();
+    this.layoutPages(change);
     if (this.virtual) {
       this.restorePagePosition(index, offset, atEnd, keepTarget);
       const bookmark = this.bookmarkTarget;
@@ -1733,6 +1742,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.contentKey = undefined;
     this.sensitive = false;
     this.searchPageText.clear();
+    this.searchTextCacheAllowed = false;
     this.searchTextUnits = 0;
     this.findControls.close();
     this.resetSearch('', false);
@@ -1848,7 +1858,8 @@ function bindPdfPageLookup(pdf: PDFDocumentProxy, pdfjs: PdfDisplay): PdfPageLoo
 }
 
 async function readPdfAttachment<T extends PdfAttachmentStreamData>(messages: PdfAttachmentMessages,
-  request: PdfAttachmentRead | PdfAttachmentList, loadSignal?: AbortSignal, readSignal?: AbortSignal): Promise<T | undefined> {
+  request: PdfAttachmentRead | PdfAttachmentList, loadSignal?: AbortSignal, readSignal?: AbortSignal,
+  discard?: (value: T) => void): Promise<T | undefined> {
   loadSignal?.throwIfAborted();
   readSignal?.throwIfAborted();
   const reader = (messages.sendWithStream('GetAttachments', request) as ReadableStream<T>).getReader();
@@ -1857,6 +1868,7 @@ async function readPdfAttachment<T extends PdfAttachmentStreamData>(messages: Pd
   readSignal?.addEventListener('abort', abort, { once: true });
   try {
     const { value } = await reader.read();
+    if (value !== undefined && (loadSignal?.aborted || readSignal?.aborted)) discard?.(value);
     loadSignal?.throwIfAborted();
     readSignal?.throwIfAborted();
     return value;
@@ -1867,13 +1879,20 @@ async function readPdfAttachment<T extends PdfAttachmentStreamData>(messages: Pd
   }
 }
 
+function clearPdfAttachmentBytes(bytes?: Uint8Array | null): void {
+  if (bytes?.byteLength) bytes.fill(0);
+}
+
 function setTextLayerScale(element: HTMLElement, scale: number, userUnit = 1): void {
   element.style.setProperty('--total-scale-factor', String(scale * userUnit));
 }
 
 function abortError(): DOMException { return new DOMException('PDF loading was aborted.', 'AbortError'); }
 
-async function isUnencryptedPdf(pdf: PDFDocumentProxy): Promise<boolean> {
+async function isUnencryptedPdf(pdf: PDFDocumentProxy, readMetadata = true): Promise<boolean> {
+  const encrypted: unknown = pdf._pdfInfo?.filensEncrypted;
+  if (typeof encrypted === 'boolean') return !encrypted;
+  if (!readMetadata) return false;
   try {
     // PDF.js reports the active encryption handler here even when the user password is empty.
     const { info } = await pdf.getMetadata();

@@ -1,4 +1,4 @@
-// cadkit-core 0.5.2's versioned drawing model, emitted by the frontend WASM core.
+// cadkit-core 0.5.2's versioned DWG and DGN model, emitted by the frontend WASM core.
 import type { CadPoint } from './preview-driver';
 
 export type ModelPoint = CadPoint & { z: number };

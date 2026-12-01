@@ -6,8 +6,10 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createWasmConverterClient } from '../src';
 import { InMemoryWasiHost } from '../src/wasi-runner';
 import type { ConverterClient } from '@filens/core';
+import { officeProtectionFixtures } from './fixtures/office-protection.mjs';
 
 const password = ' filens 密码🔐 ';
+const largeOfficeFixture = process.env.FILENS_LARGE_OFFICE_FIXTURE;
 let client: ConverterClient;
 let combinedClient: ConverterClient;
 let coreWasm: Uint8Array;
@@ -123,6 +125,10 @@ describe('optional Office WASM loading', () => {
         expect(sentPasswords).toEqual([password, password, undefined]);
         const zip = await JSZip.loadAsync(result.source as Uint8Array);
         expect(await zip.file('word/document.xml')?.async('string')).toContain('Fixture DOCX document');
+        expect(result.releaseSensitiveSource).toBeTypeOf('function');
+        result.releaseSensitiveSource!();
+        result.releaseSensitiveSource!();
+        expect(written[1].every(byte => byte === 0)).toBe(true);
       }
       expect(written[0].length).toBeGreaterThan(0);
       expect(written[0].every(byte => byte === 0)).toBe(true);
@@ -173,8 +179,77 @@ describe.each(['split', 'combined'])('Office document decryption in the %s WASM 
     expect((result.source as Uint8Array).slice(0, 2)).toEqual(new Uint8Array([80, 75]));
   });
 
+  it.each([
+    ['docx', 'wps', 'word/document.xml'],
+    ['xlsx', 'et', 'xl/worksheets/sheet1.xml'],
+    ['pptx', 'dps', 'ppt/slides/slide1.xml']
+  ])('preserves a decrypted %s package from the %s conversion route', async (target, source, part) => {
+    await expect(convert(`agile.${target}`, source, target)).rejects.toMatchObject({ result: { errorCode: 'password_required' } });
+    const result = await convert(`agile.${target}`, source, target, password);
+    const zip = await JSZip.loadAsync(result.source as Uint8Array);
+    expect(await zip.file(part)?.async('string')).toContain('Fixture');
+  });
+
+  it('distinguishes an explicit empty credential from an omitted or incorrect credential on each open', async () => {
+    const open = (value?: string) => convert('empty-agile.docx', 'docx', 'docx', value);
+    for (let i = 0; i < 2; i++) {
+      await expect(open()).rejects.toMatchObject({ result: { errorCode: 'password_required' } });
+      await expect(open('wrong')).rejects.toMatchObject({ result: { errorCode: 'password_invalid' } });
+      const result = await open('');
+      const output = result.source as Uint8Array;
+      const zip = await JSZip.loadAsync(output);
+      expect(await zip.file('word/document.xml')?.async('string')).toContain('Fixture DOCX document');
+      expect(result.releaseSensitiveSource).toBeTypeOf('function');
+      result.releaseSensitiveSource!();
+      expect(output.every(byte => byte === 0)).toBe(true);
+    }
+  });
+
+  it.runIf(Boolean(largeOfficeFixture))('decrypts an independently generated 32 MiB package with bounded WASM memory', async () => {
+    const converter = build === 'combined' ? combinedClient : client;
+    const source = new Uint8Array(await readFile(path.resolve(root, largeOfficeFixture!)));
+    const invocationMemories: WebAssembly.Memory[] = [];
+    const setInstance = InMemoryWasiHost.prototype.setInstance;
+    const instances = vi.spyOn(InMemoryWasiHost.prototype, 'setInstance').mockImplementation(function (this: InMemoryWasiHost, instance) {
+      invocationMemories.push(instance.exports.memory as WebAssembly.Memory);
+      setInstance.call(this, instance);
+    });
+    const open = (key?: string) => converter.convert({ source, sourceFormat: 'docx', targetFormat: 'docx', password: key }, { descriptor: { source } });
+    const peakBytes = () => Math.max(...invocationMemories.splice(0).map(memory => memory.buffer.byteLength));
+    try {
+      expect(source.byteLength).toBeGreaterThan(32 << 20);
+      await expect(open()).rejects.toMatchObject({ result: { errorCode: 'password_required' } });
+      expect(peakBytes()).toBeLessThan(source.byteLength);
+      await expect(open('wrong')).rejects.toMatchObject({ result: { errorCode: 'password_invalid' } });
+      expect(peakBytes()).toBeLessThan(source.byteLength);
+      const result = await open(password);
+      try {
+        expect(peakBytes()).toBeLessThan(3 * source.byteLength);
+        const zip = await JSZip.loadAsync(result.source as Uint8Array);
+        expect(await zip.file('word/document.xml')?.async('string')).toContain('Fixture DOCX document');
+        const padding = await zip.file('filens-test-padding.txt')!.async('uint8array');
+        expect(padding.length).toBe(32 << 20);
+        expect(padding.every(byte => byte === 112)).toBe(true);
+      } finally { result.releaseSensitiveSource?.(); }
+    } finally { instances.mockRestore(); }
+  }, 15000);
+
   it('rejects damaged ciphertext as a document error after a correct password', async () => {
     await expect(convert('tampered.docx', 'docx', 'docx', password)).rejects.toMatchObject({ result: { errorCode: 'parse_error' } });
+  });
+
+  it('classifies damaged metadata and unsupported protection independently of the supplied credential', async () => {
+    const converter = build === 'combined' ? combinedClient : client;
+    const agile = await readFile(path.join(root, 'packages/converter-client/test/fixtures/password/agile.docx'));
+    for (const fixture of officeProtectionFixtures(agile)) {
+      const source = new Uint8Array(fixture.bytes);
+      for (const key of [undefined, password]) {
+        await expect(converter.convert({ source, sourceFormat: 'docx', targetFormat: 'docx', password: key },
+          { descriptor: { source, name: fixture.name } }), fixture.name).rejects.toMatchObject({
+          result: { errorCode: fixture.code, errorMessage: fixture.message }
+        });
+      }
+    }
   });
 
   it.each([

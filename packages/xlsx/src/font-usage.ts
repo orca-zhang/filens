@@ -1,5 +1,6 @@
 import { classifyPreviewFont, type PreviewFontReference } from '@filens/core';
-import { formatCellValue, formatGeneralNumber } from './number-formats';
+import { roundedGeneralValue } from './cell-value';
+import { formatCellValue, formatGeneralNumber, isGeneralNumberFormat } from './number-formats';
 import { RowRangeIndex } from './row-range-index';
 import { resolveSharedFormula } from './shared-formulas';
 import type { ParsedRichText, ParsedRichTextRun, ParsedWorkbook } from './types';
@@ -61,6 +62,7 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
   };
 
   const richTexts = new Map<ParsedRichText, boolean>();
+  const generalGlyphs = byFont.size ? formatGeneralNumber('0.123456789', undefined) + 'E+-#' : '';
   for (const sheet of workbook.sheets) {
     const widthFont = sheet.columnWidthSource?.font;
     if (widthFont) { used.add(widthFont); append(widthFont, '0123456789'); }
@@ -137,8 +139,10 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
           for (const part of parts) append(font, part);
           if (parts.length > 1) for (const run of rich.runs) addRun(run, font);
         } else if (cell.value) {
-          append(font, numberFormat === undefined ? formatGeneralNumber(cell.value, cell.valueType)
-            : formattedFontSample(cell.value, cell.valueType, numberFormat, sheet.date1904, sheet.numberFormatPalette));
+          const display = roundedGeneralValue(cell, cell.value, numberFormat) ?? cell.value;
+          if (sheet.columnWidthSource && !cell.valueType && isGeneralNumberFormat(numberFormat)) append(font, generalGlyphs);
+          append(font, numberFormat === undefined ? formatGeneralNumber(display, cell.valueType)
+            : formattedFontSample(display, cell.valueType, numberFormat, sheet.date1904, sheet.numberFormatPalette));
         }
       }
     }

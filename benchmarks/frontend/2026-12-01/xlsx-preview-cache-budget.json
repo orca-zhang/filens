@@ -1,0 +1,384 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "renderer": "jsdom"
+  },
+  "method": {
+    "cacheEstimate": "Call the unchanged baseline and current estimator bodies on the same parsed preview workbook loaded from a file-backed Blob. Warm each version 12 times. Record 21 pairs of per-call means from 20 repeats for oversized workloads and 100 repeats for the eligible workbook, alternating build order. This stage excludes parsing, rendering and hashing.",
+    "open": "Five paired runs in fresh Node processes with alternating build order and 1,024 MiB V8 old-space. Open a Uint8Array through XlsxPreviewSession with Web Crypto enabled. Load includes hashing, ZIP parsing, cache accounting and first viewport. Peak RSS includes the process baseline and source bytes. Retained heap is above startup after two explicit collections."
+  },
+  "workbooks": {
+    "shipment-ids": {
+      "source": "XlsxWriter workbook with 400,000 unique identifiers, using a mixture of Latin and CJK text, and one numeric column.",
+      "bytes": 6488904,
+      "sha256": "b3ba0674549af80698d4716f928291db707f0a01a93cee525e04bb181a95b815",
+      "cells": 800001,
+      "cacheLimitBytes": 67108864,
+      "accounting": {
+        "estimatedBytes": {
+          "before": 201602172,
+          "after": 67108992
+        },
+        "mediansMs": {
+          "before": 3.9852583500000036,
+          "after": 0.17136454999999842
+        },
+        "samplesMs": {
+          "before": [
+            4.0414582999999995,
+            4.436572949999993,
+            4.305368750000002,
+            4.058360400000003,
+            3.945150000000001,
+            3.9852583500000036,
+            4.011947899999996,
+            3.888956250000001,
+            3.926431249999996,
+            3.9084520999999994,
+            3.78875415,
+            3.9818250000000033,
+            4.229091649999987,
+            3.8283167000000047,
+            3.715606250000019,
+            3.8356228999999984,
+            3.729814599999986,
+            4.126437499999997,
+            4.112485400000014,
+            4.120533299999988,
+            4.119168749999995
+          ],
+          "after": [
+            0.1675624999999968,
+            0.15234585000000606,
+            0.17480414999999994,
+            0.15688125000000355,
+            0.17638954999999895,
+            0.15898329999999988,
+            0.19520835000000716,
+            0.15987085000001572,
+            0.17798329999998258,
+            0.17136454999999842,
+            0.18071875000000545,
+            0.1550166499999932,
+            0.19155419999999596,
+            0.1597083499999826,
+            0.18646460000002207,
+            0.15791249999999762,
+            0.18922499999998763,
+            0.1607979000000114,
+            0.19810625000000073,
+            0.16706874999999854,
+            0.20011460000000625
+          ]
+        }
+      },
+      "previewLoad": {
+        "medians": {
+          "before": {
+            "loadMs": 1349.189542,
+            "peakRssKiB": 363408,
+            "retainedHeapBytes": 131963608
+          },
+          "after": {
+            "loadMs": 1332.326542,
+            "peakRssKiB": 362464,
+            "retainedHeapBytes": 131938624
+          }
+        },
+        "samples": {
+          "before": [
+            {
+              "loadMs": 1349.825542,
+              "peakRssKiB": 368832,
+              "retainedHeapBytes": 131968296
+            },
+            {
+              "loadMs": 1317.653417,
+              "peakRssKiB": 353568,
+              "retainedHeapBytes": 131910176
+            },
+            {
+              "loadMs": 1350.013292,
+              "peakRssKiB": 363408,
+              "retainedHeapBytes": 131963608
+            },
+            {
+              "loadMs": 1349.189542,
+              "peakRssKiB": 370528,
+              "retainedHeapBytes": 131974120
+            },
+            {
+              "loadMs": 1314.969375,
+              "peakRssKiB": 360784,
+              "retainedHeapBytes": 131935664
+            }
+          ],
+          "after": [
+            {
+              "loadMs": 1311.074958,
+              "peakRssKiB": 366448,
+              "retainedHeapBytes": 131927704
+            },
+            {
+              "loadMs": 1355.628542,
+              "peakRssKiB": 363968,
+              "retainedHeapBytes": 131964168
+            },
+            {
+              "loadMs": 1345.230208,
+              "peakRssKiB": 362464,
+              "retainedHeapBytes": 131972208
+            },
+            {
+              "loadMs": 1319.054,
+              "peakRssKiB": 351008,
+              "retainedHeapBytes": 131938624
+            },
+            {
+              "loadMs": 1332.326542,
+              "peakRssKiB": 352432,
+              "retainedHeapBytes": 131882880
+            }
+          ]
+        }
+      },
+      "model": {
+        "tableXml": {
+          "calls": 0,
+          "chars": 0
+        },
+        "rows": 400000,
+        "cells": 800000,
+        "modelHash": "b68be709ca8b86119dd037e309cd391aa2887bc6dcf81dc5454029ce11f251db",
+        "markupHash": "affb58a85beaac46d84a349abc486c268bc94c303df0271be1237e57e4ee44e0",
+        "formula": "80000200000",
+        "resolved": [
+          "入库-SHIP-000000000001",
+          "入库-SHIP-000000001025",
+          "ID-SHIP-000000125000",
+          "ID-SHIP-000000400000"
+        ]
+      }
+    },
+    "mixed": {
+      "source": "XlsxWriter workbook with 125,000 rows, eight columns, and rich text in one of every 31 shared strings.",
+      "bytes": 5848827,
+      "sha256": "f69c8ddcdb9bed9e18ce171d175f1da7d28a090f6d263a01d44e201f465a1584",
+      "cells": 1000001,
+      "cacheLimitBytes": 67108864,
+      "accounting": {
+        "estimatedBytes": {
+          "before": 224128472,
+          "after": 67110272
+        },
+        "mediansMs": {
+          "before": 4.866268749999994,
+          "after": 0.0924750000000131
+        },
+        "samplesMs": {
+          "before": [
+            4.848172900000009,
+            5.034322950000001,
+            4.705064549999998,
+            5.108004200000005,
+            4.960933350000005,
+            5.059595849999982,
+            5.022741649999989,
+            5.002014599999984,
+            5.035916650000013,
+            4.866268749999994,
+            4.7877792,
+            5.004872950000004,
+            4.873968749999994,
+            4.765556249999986,
+            5.081879150000009,
+            4.806722949999994,
+            4.721372900000006,
+            4.751354149999997,
+            4.861543749999987,
+            4.800379150000003,
+            4.827810399999999
+          ],
+          "after": [
+            0.10883335000000897,
+            0.08013545000001158,
+            0.09796249999999418,
+            0.08500209999999697,
+            0.1022521000000097,
+            0.08950834999998278,
+            0.09733749999998054,
+            0.08515419999998812,
+            0.10170835000001262,
+            0.08414169999998648,
+            0.11261875000000146,
+            0.08333959999999933,
+            0.10779170000000704,
+            0.0837624999999889,
+            0.0924750000000131,
+            0.08052294999999958,
+            0.09934579999999187,
+            0.08319170000002032,
+            0.10119165000000976,
+            0.07837295000001632,
+            0.10018540000000939
+          ]
+        }
+      },
+      "previewLoad": {
+        "medians": {
+          "before": {
+            "loadMs": 1706.277833,
+            "peakRssKiB": 359840,
+            "retainedHeapBytes": 127007128
+          },
+          "after": {
+            "loadMs": 1708.3120000000001,
+            "peakRssKiB": 373472,
+            "retainedHeapBytes": 126982488
+          }
+        },
+        "samples": {
+          "before": [
+            {
+              "loadMs": 1667.5742089999999,
+              "peakRssKiB": 359840,
+              "retainedHeapBytes": 126999840
+            },
+            {
+              "loadMs": 1660.5315,
+              "peakRssKiB": 382736,
+              "retainedHeapBytes": 127007128
+            },
+            {
+              "loadMs": 1706.277833,
+              "peakRssKiB": 364528,
+              "retainedHeapBytes": 127051664
+            },
+            {
+              "loadMs": 1757.5395839999999,
+              "peakRssKiB": 357168,
+              "retainedHeapBytes": 126875736
+            },
+            {
+              "loadMs": 1844.820917,
+              "peakRssKiB": 349168,
+              "retainedHeapBytes": 127168672
+            }
+          ],
+          "after": [
+            {
+              "loadMs": 1676.26925,
+              "peakRssKiB": 377456,
+              "retainedHeapBytes": 127053192
+            },
+            {
+              "loadMs": 1708.3120000000001,
+              "peakRssKiB": 350992,
+              "retainedHeapBytes": 126893456
+            },
+            {
+              "loadMs": 1665.6729169999999,
+              "peakRssKiB": 373472,
+              "retainedHeapBytes": 127026680
+            },
+            {
+              "loadMs": 1736.717875,
+              "peakRssKiB": 379008,
+              "retainedHeapBytes": 126969672
+            },
+            {
+              "loadMs": 1745.4405,
+              "peakRssKiB": 353168,
+              "retainedHeapBytes": 126982488
+            }
+          ]
+        }
+      },
+      "model": {
+        "tableXml": {
+          "calls": 22,
+          "chars": 1443814
+        },
+        "rows": 125000,
+        "cells": 1000000,
+        "modelHash": "08840b37a942d09c7561026376e5f92deeedee46eab7b7f1575c32adc2571f29",
+        "markupHash": "3af4b0c36bde12e00159edf42ce36248a4cc3b5ffdd852ca57e8ea845861c9ce",
+        "formula": "7812562500",
+        "resolved": [
+          "2",
+          "64",
+          "250000"
+        ]
+      }
+    },
+    "eligible": {
+      "source": "XlsxWriter workbook with 14,000 rows of seven columns, containing two numbers, an identifier, TRUE, FALSE, CJK text and another number.",
+      "bytes": 467161,
+      "sha256": "fe5e454021051f5ecb10d3127ec4f9b768287a260c55a6b6ada90f2bfbefa43c",
+      "cells": 98000,
+      "cacheLimitBytes": 67108864,
+      "accounting": {
+        "estimatedBytes": {
+          "before": 20783314,
+          "after": 20783314
+        },
+        "mediansMs": {
+          "before": 0.32386250000000016,
+          "after": 0.35902749999999967
+        },
+        "samplesMs": {
+          "before": [
+            0.31672249999999963,
+            0.3297104100000001,
+            0.32647334,
+            0.32753083999999943,
+            0.32780666999999997,
+            0.32178999999999974,
+            0.32386250000000016,
+            0.32403124999999816,
+            0.32484333000000104,
+            0.3238354200000003,
+            0.3203212499999995,
+            0.32368541999999934,
+            0.3181899999999996,
+            0.32308790999999926,
+            0.32941042000000154,
+            0.3325850000000014,
+            0.3212020800000005,
+            0.3222958300000005,
+            0.3308745799999997,
+            0.32600332999999865,
+            0.3222916699999996
+          ],
+          "after": [
+            0.3537216699999999,
+            0.3574350000000004,
+            0.35902749999999967,
+            0.3617929099999992,
+            0.3687520900000004,
+            0.3665745800000002,
+            0.3642791700000021,
+            0.3586537499999986,
+            0.3600466699999993,
+            0.3686920800000007,
+            0.3602324999999996,
+            0.3609633299999996,
+            0.34278375000000094,
+            0.3420862499999998,
+            0.37006374999999936,
+            0.3703379199999995,
+            0.3468062500000019,
+            0.34870832999999946,
+            0.3550733300000002,
+            0.3535541699999999,
+            0.34387958000000024
+          ]
+        }
+      }
+    }
+  }
+}

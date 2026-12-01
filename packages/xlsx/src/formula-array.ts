@@ -200,6 +200,85 @@ export function multiplyMatrices(left: FormulaArray, right: FormulaArray): Formu
   return view(0, 0, rows, columns);
 }
 
+export function identityMatrix(size: number): FormulaArray {
+  const stride = size + 1;
+  return { rows: size, columns: size, implicitFirst: true,
+    read: position => Number(position !== undefined && position % stride === 0),
+    occupied: [function* () { for (let i = 0; i < size; i++) yield i * stride; }]
+  };
+}
+
+export function eliminateMatrix(array: FormulaArray, inverse: boolean): number | FormulaArray {
+  const { rows, columns } = array;
+  if (rows !== columns || !rows) throw new FormulaError('#VALUE!');
+  // Elimination is cubic. Use the same work budget as a full matrix product.
+  if (rows ** 3 > MAX_DENSE_ARRAY_SCAN * 64) throw new FormulaCalculationLimit('Matrix elimination exceeds the preview scan limit.');
+  const width = inverse ? rows * 2 : rows;
+  const scales = new Float64Array(rows), pivots: number[] = [];
+  const matrix = Array.from({ length: rows }, (_, row) => {
+    const values = new Float64Array(width);
+    for (let column = 0; column < rows; column++) {
+      const value = values[column] = matrixNumber(array, row * rows + column);
+      if (inverse) scales[column] = Math.max(scales[column], Math.abs(value));
+    }
+    if (inverse) values[rows + row] = 1;
+    return values;
+  });
+  let sign = 1;
+  for (let column = 0; column < rows; column++) {
+    let pivot = column;
+    for (let row = column + 1; row < rows; row++) {
+      if (Math.abs(matrix[row][column]) > Math.abs(matrix[pivot][column])) pivot = row;
+    }
+    const values = matrix[pivot], divisor = values[column];
+    if (!Number.isFinite(divisor)) throw new FormulaError('#NUM!');
+    if (!divisor) {
+      if (inverse) throw new FormulaError('#NUM!');
+      return 0;
+    }
+    if (pivot !== column) {
+      matrix[pivot] = matrix[column];
+      matrix[column] = values;
+      sign = -sign;
+    }
+    if (inverse) for (let j = column + 1; j < width; j++) values[j] /= divisor;
+    else {
+      if (divisor < 0) sign = -sign;
+      pivots.push(Math.abs(divisor));
+    }
+    for (let row = inverse ? 0 : column + 1; row < rows; row++) {
+      if (row === column) continue;
+      const target = matrix[row], factor = inverse ? target[column] : target[column] / divisor;
+      if (factor === 0) continue;
+      for (let j = column + 1; j < width; j++) target[j] -= factor * values[j];
+    }
+  }
+  if (inverse) {
+    // Check the inverse of the column-scaled input for rank lost to rounding.
+    const limit = 1 / (Number.EPSILON * rows);
+    for (let row = 0; row < rows; row++) {
+      for (let column = rows; column < width; column++) {
+        if (!(Math.abs(matrix[row][column]) * scales[row] <= limit)) throw new FormulaError('#NUM!');
+      }
+    }
+    return { rows, columns, dense: true, implicitFirst: true, occupied: [], read: position =>
+      position === undefined ? null : matrix[Math.floor(position / rows)][rows + position % rows] };
+  }
+  // Balance large and small pivots before multiplying to avoid intermediate overflow.
+  pivots.sort((a, b) => a - b);
+  let product = 1, first = 0, last = pivots.length - 1;
+  while (first <= last) product *= pivots[product > 1 ? first++ : last--];
+  if (!Number.isFinite(product)) throw new FormulaError('#NUM!');
+  return sign * product;
+}
+
+function matrixNumber(array: FormulaArray, position?: number): number {
+  const value = array.read(position);
+  if (typeof value !== 'number') throw new FormulaError('#VALUE!');
+  if (!Number.isFinite(value)) throw new FormulaError('#NUM!');
+  return value;
+}
+
 function numericMatrix(array: FormulaArray) {
   const size = array.rows * array.columns;
   const dense = size <= MAX_DENSE_ARRAY_SCAN ? new Float64Array(size) : undefined;
@@ -207,9 +286,7 @@ function numericMatrix(array: FormulaArray) {
   let first: number | undefined, repeated: number | undefined, uniform = true, next = 0;
   let remaining = MAX_DENSE_ARRAY_SCAN;
   const readNumber = (position?: number) => {
-    const value = array.read(position);
-    if (typeof value !== 'number') throw new FormulaError('#VALUE!');
-    if (!Number.isFinite(value)) throw new FormulaError('#NUM!');
+    const value = matrixNumber(array, position);
     first ??= value;
     uniform &&= value === first;
     return value;

@@ -10,6 +10,7 @@ use unicode_normalization::UnicodeNormalization;
 mod simd;
 
 const MAX_CHUNKS: usize = 65536;
+const MAX_VECTOR_CHUNKS: usize = 4096;
 const CHARS: usize = 640;
 const OVERLAP: usize = 80;
 
@@ -26,6 +27,7 @@ struct Corpus {
 #[serde(rename_all = "camelCase")]
 struct Source {
     path: String,
+    #[serde(default)]
     sha256: String,
     text: String,
     #[serde(default)]
@@ -38,11 +40,15 @@ struct Source {
     warnings: Value,
     #[serde(default)]
     archive: Value,
+    #[serde(default)]
+    text_only: bool,
     complete: bool,
 }
 impl Source {
     fn name(&self) -> &str {
-        if self.relative_path.is_empty() {
+        if self.text_only {
+            ""
+        } else if self.relative_path.is_empty() {
             std::path::Path::new(&self.path)
                 .file_name()
                 .and_then(|s| s.to_str())
@@ -200,10 +206,10 @@ impl<'a> ChunkTerms<'a> {
         (length, found, body_phrase)
     }
 }
-fn spans(file: usize, text: &str, emit: &mut Vec<Span>) -> bool {
+fn spans(file: usize, text: &str, emit: &mut Vec<Span>, limit: usize) -> bool {
     let mut start = 0;
     while start < text.len() {
-        if emit.len() == MAX_CHUNKS {
+        if emit.len() == limit {
             return false;
         }
         let mut end = text[start..]
@@ -230,6 +236,37 @@ fn spans(file: usize, text: &str, emit: &mut Vec<Span>) -> bool {
         start = next.max(start + text[start..].chars().next().unwrap().len_utf8());
     }
     true
+}
+
+fn body_spans(files: &[Source], limit: usize) -> (Vec<Span>, bool) {
+    let mut chunks = Vec::new();
+    let complete = files.iter().enumerate()
+        .all(|(i, file)| spans(i, &file.text, &mut chunks, limit));
+    (chunks, complete)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct VectorOptions {
+    max_chunks: usize,
+    #[serde(default)]
+    scores: Option<Vec<f64>>,
+}
+
+fn fuse(mut vector: Vec<(usize, f64)>, mut lexical: Vec<(usize, f64)>, chunks: &[Span], files: &[Source]) -> Vec<(Span, f64)> {
+    let mut fused = vec![0.0; chunks.len()];
+    for ranking in [&mut lexical, &mut vector] {
+        ranking.sort_unstable_by(|&(a, x), &(b, y)| {
+            y.total_cmp(&x)
+                .then_with(|| files[chunks[a].file].path.cmp(&files[chunks[b].file].path))
+                .then_with(|| chunks[a].start.cmp(&chunks[b].start))
+                .then(a.cmp(&b))
+        });
+        for (rank, &(index, _)) in ranking.iter().enumerate() {
+            fused[index] += 1.0 / (61 + rank) as f64;
+        }
+    }
+    chunks.iter().copied().zip(fused).filter(|&(_, score)| score > 0.0).collect()
 }
 
 // Rank files by their best chunk before sorting excerpts. Keep every chunk of
@@ -279,14 +316,23 @@ fn rank_matches(scored: &mut Vec<(Span, f64)>, files: &[Source], limit: usize) -
 }
 
 fn evaluate(corpus: Corpus) -> Result<Value, String> {
-    evaluate_with_feature_budget(corpus, 8 << 20)
+    evaluate_ranked(corpus, 8 << 20, None)
 }
 
+#[cfg(test)]
 fn evaluate_with_feature_budget(corpus: Corpus, feature_budget: usize) -> Result<Value, String> {
+    evaluate_ranked(corpus, feature_budget, None)
+}
+
+fn evaluate_ranked(corpus: Corpus, feature_budget: usize, vectors: Option<VectorOptions>) -> Result<Value, String> {
+    let vector_only = corpus.mode == "vector";
+    let hybrid = corpus.mode == "hybrid";
+    let semantic = vector_only || hybrid;
     if corpus.query.trim().is_empty()
         || corpus.query.len() > 4096
         || !(1..=100).contains(&corpus.limit)
-        || !["bm25", "exact", "files", "glob"].contains(&corpus.mode.as_str())
+        || !["bm25", "exact", "files", "glob", "vector", "hybrid"].contains(&corpus.mode.as_str())
+        || semantic != vectors.is_some()
     {
         return Err("invalid search query, limit or mode".into());
     }
@@ -297,26 +343,30 @@ fn evaluate_with_feature_budget(corpus: Corpus, feature_budget: usize) -> Result
     };
     let files_only = matches!(corpus.mode.as_str(), "files" | "glob");
     let literal = corpus.mode == "exact" || glob.is_some();
-    let query = if literal {
+    let query = if literal || vector_only {
         BTreeMap::new()
     } else {
         terms(&corpus.query)
     };
-    if query.is_empty() && !literal {
+    if query.is_empty() && !literal && !semantic {
         return Err("query contains no searchable terms".into());
     }
-    let mut chunks = Vec::new();
-    let mut complete = true;
-    for (i, file) in corpus.files.iter().enumerate() {
+    let (mut chunks, mut complete) = if files_only || corpus.mode == "exact" {
+        (Vec::new(), true)
+    } else {
+        body_spans(&corpus.files, vectors.as_ref().map_or(MAX_CHUNKS, |options| options.max_chunks))
+    };
+    let whole_file_modes = if files_only || corpus.mode == "exact" { corpus.files.as_slice() } else { &[] };
+    for (i, file) in whole_file_modes.iter().enumerate() {
         if chunks.len() >= MAX_CHUNKS {
             complete = false;
             break;
         }
         if files_only {
-            if glob.as_ref().is_none_or(|glob| glob.is_match(file.name())) {
+            if !file.text_only && glob.as_ref().is_none_or(|glob| glob.is_match(file.name())) {
                 chunks.push(Span { file: i, start: 0, end: 0 });
             }
-        } else if corpus.mode == "exact" {
+        } else {
             let first_chunk = chunks.len();
             for (at, phrase) in file.text.match_indices(corpus.query.trim()) {
                 if chunks.len() >= MAX_CHUNKS {
@@ -351,31 +401,41 @@ fn evaluate_with_feature_budget(corpus: Corpus, feature_budget: usize) -> Result
                     end,
                 });
             }
-        } else if !spans(i, &file.text, &mut chunks) {
-            complete = false;
-            break;
         }
     }
+    let vector_ranking = if let Some(vectors) = vectors {
+        complete &= corpus.files.iter().all(|file| file.complete);
+        let scores = vectors.scores.ok_or("missing vector scores")?;
+        if scores.len() != chunks.len() || scores.iter().any(|s| !(-1.0..=1.0).contains(s)) {
+            return Err("vector scores must match the shared chunks and fall within [-1, 1]".into());
+        }
+        scores.into_iter().enumerate().filter(|&(_, score)| score > 0.0).collect()
+    } else {
+        Vec::new()
+    };
+    let lexical_enabled = !vector_only && (!hybrid || !query.is_empty());
+    let lexical_chunks = if lexical_enabled { chunks.as_slice() } else { &[] };
     let mut tokens = ChunkTerms::new(&corpus.files, files_only, &query);
     let exact = normalized(corpus.query.trim());
     // Retain one phrase-hit byte per BM25 chunk, at most MAX_CHUNKS bytes.
     // Reuse its tokenization normalization without retaining body strings.
-    let mut body_phrases = Vec::with_capacity(if corpus.mode == "bm25" { chunks.len() } else { 0 });
+    let bm25 = corpus.mode == "bm25" || hybrid;
+    let mut body_phrases = Vec::with_capacity(if bm25 { lexical_chunks.len() } else { 0 });
     // Query keys have a stable order, so frequencies need no per-chunk map lookup.
     let mut df = vec![0usize; query.len()];
     let mut total = 0.0;
-    let mut lengths = Vec::with_capacity(chunks.len());
-    let mut features = Vec::with_capacity(chunks.len());
+    let mut lengths = Vec::with_capacity(lexical_chunks.len());
+    let mut features = Vec::with_capacity(lexical_chunks.len());
     let mut feature_bytes = 0usize;
     // Only query-term document frequencies are needed: memory remains bounded.
-    for &span in &chunks {
+    for &span in lexical_chunks {
         if literal {
             lengths.push(0.0);
             features.push(None);
             continue;
         }
         let (length, current, body_phrase) = tokens.get(span, &exact);
-        if corpus.mode == "bm25" {
+        if bm25 {
             body_phrases.push(body_phrase);
         }
         total += length;
@@ -406,11 +466,12 @@ fn evaluate_with_feature_budget(corpus: Corpus, feature_budget: usize) -> Result
         .collect();
     let strong: Vec<_> = query.keys().enumerate().filter(|(_, t)| t.chars().count() > 1).map(|(index, _)| index).collect();
     let mut scored = Vec::<(Span, f64)>::new();
+    let mut lexical_ranking = Vec::new();
     // Chunks are emitted in file order. Cache only the last filename phrase;
     // body hits and rejected chunks still avoid filename normalization entirely.
     let mut phrase_file = usize::MAX;
     let mut filename_phrase = false;
-    for (chunk_index, &span) in chunks.iter().enumerate() {
+    for (chunk_index, &span) in lexical_chunks.iter().enumerate() {
         let source = &corpus.files[span.file];
         let value = &source.text[span.start..span.end];
         let score = if glob.is_some() {
@@ -435,7 +496,7 @@ fn evaluate_with_feature_budget(corpus: Corpus, feature_budget: usize) -> Result
                 continue;
             }
             let length = lengths[chunk_index];
-            let phrase = (corpus.mode == "bm25" && body_phrases[chunk_index]) || {
+            let phrase = (bm25 && body_phrases[chunk_index]) || {
                 if phrase_file != span.file {
                     filename_phrase = normalized(source.name()).contains(&exact);
                     phrase_file = span.file;
@@ -461,8 +522,18 @@ fn evaluate_with_feature_budget(corpus: Corpus, feature_budget: usize) -> Result
                 + if phrase { 3.0 } else { 0.0 }
         };
         if score > 0.0 {
-            scored.push((span, score));
+            if hybrid {
+                lexical_ranking.push((chunk_index, score));
+            } else {
+                scored.push((span, score));
+            }
         }
+    }
+    let no_lexical_match = if hybrid { lexical_ranking.is_empty() } else { scored.is_empty() };
+    if hybrid {
+        scored = fuse(vector_ranking, lexical_ranking, &chunks, &corpus.files);
+    } else if vector_only {
+        scored = vector_ranking.into_iter().map(|(i, score)| (chunks[i], score)).collect();
     }
     let matched_files = rank_matches(&mut scored, &corpus.files, corpus.limit);
     let mut order = Vec::new();
@@ -532,22 +603,38 @@ fn evaluate_with_feature_budget(corpus: Corpus, feature_budget: usize) -> Result
             ));
         }
     }
-    let search = json!({"version":"filens-search-v1","method":if glob.is_some() {"filename-glob"} else if corpus.mode=="files" {"filename-bm25"} else if corpus.mode=="exact" {"literal"} else {"bm25-exact"},
-        "semantic":false,"query":corpus.query,"indexedFiles":corpus.files.len(),"matchedFiles":matched_files,"returnedFiles":results.len(),
-        "chunks":chunks.len(),"complete":complete,"truncated":!complete,"noLexicalMatch":results.is_empty(),"results":results});
+    let method = match corpus.mode.as_str() {
+        "glob" => "filename-glob",
+        "files" => "filename-bm25",
+        "exact" => "literal",
+        "vector" => "vector-cosine",
+        "hybrid" => "bm25-vector-rrf",
+        _ => "bm25-exact",
+    };
+    let mut search = json!({"version":"filens-search-v1","method":method,
+        "semantic":semantic,"query":corpus.query,"indexedFiles":corpus.files.len(),"matchedFiles":matched_files,"returnedFiles":results.len(),
+        "chunks":chunks.len(),"complete":complete,"truncated":!complete,"results":results});
+    if !vector_only {
+        search["noLexicalMatch"] = json!(no_lexical_match);
+    }
     let rendered = render(&search, &text, &corpus.format);
     Ok(
         json!({"search":search,"content":{"text":text,"rendered":rendered,"complete":complete,"truncated":!complete,"warnings":[]}}),
     )
 }
 
-fn escape(value: &str) -> String {
+pub(super) fn escape(value: &str) -> String {
     value
         .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
 }
+pub(super) fn delimited_row(cells: impl IntoIterator<Item = impl AsRef<str>>, separator: &str) -> String {
+    cells.into_iter().map(|s| format!("\"{}\"", s.as_ref().replace('"', "\"\"")))
+        .collect::<Vec<_>>().join(separator) + "\n"
+}
+
 fn render(search: &Value, text: &str, format: &str) -> String {
     match format {
         "html" => format!(
@@ -560,15 +647,8 @@ fn render(search: &Value, text: &str, format: &str) -> String {
             .collect(),
         "csv" | "tsv" => {
             let separator = if format == "csv" { "," } else { "\t" };
-            let row = |cells: Vec<String>| {
-                cells
-                    .iter()
-                    .map(|s| format!("\"{}\"", s.replace('"', "\"\"")))
-                    .collect::<Vec<_>>()
-                    .join(separator)
-                    + "\n"
-            };
-            let mut out = row([
+            let row = |cells: Vec<String>| delimited_row(cells, separator);
+            let mut out = delimited_row([
                 "path",
                 "score",
                 "startByte",
@@ -576,10 +656,7 @@ fn render(search: &Value, text: &str, format: &str) -> String {
                 "startLine",
                 "endLine",
                 "text",
-            ]
-            .into_iter()
-            .map(String::from)
-            .collect());
+            ], separator);
             for hit in search["results"].as_array().unwrap() {
                 let excerpts = hit["excerpts"].as_array().unwrap();
                 if excerpts.is_empty() {
@@ -617,6 +694,23 @@ pub(super) fn evaluate_value(value: Value) -> Result<Value, String> {
         .and_then(evaluate)
 }
 
+pub(super) fn evaluate_optional_vectors(value: Value, options: &Value) -> Result<Value, String> {
+    if options.get("maxChunks").is_none() {
+        return evaluate_value(value);
+    }
+    let options: VectorOptions = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
+    if !(1..=MAX_VECTOR_CHUNKS).contains(&options.max_chunks) {
+        return Err("invalid vector chunk limit".into());
+    }
+    let corpus: Corpus = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    if options.scores.is_none() && matches!(corpus.mode.as_str(), "vector" | "hybrid") {
+        let (spans, _) = body_spans(&corpus.files, options.max_chunks);
+        let chunks: Vec<_> = spans.iter().map(|span| &corpus.files[span.file].text[span.start..span.end]).collect();
+        return Ok(json!({"chunks": chunks}));
+    }
+    evaluate_ranked(corpus, 8 << 20, Some(options))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -630,6 +724,7 @@ mod tests {
             document: Value::Null,
             warnings: Value::Null,
             archive: Value::Null,
+            text_only: false,
             complete: true,
         }
     }
@@ -645,6 +740,22 @@ mod tests {
             files,
         })
         .unwrap()
+    }
+    #[test]
+    fn vector_wire_checks_chunk_alignment_and_distinguishes_partial_corpus() {
+        let corpus = json!({"query":"🦀","mode":"hybrid","limit":1,"format":"json","files":[
+            {"path":"a.txt","text":"甲","complete":true},
+            {"path":"b.txt","text":"乙","complete":true}
+        ]});
+        let prepare = evaluate_optional_vectors(corpus.clone(), &json!({"maxChunks":1})).unwrap();
+        assert_eq!(prepare["chunks"], json!(["甲"]));
+        for scores in [json!([]), json!([0.5, 0.5]), json!([1.1])] {
+            assert!(evaluate_optional_vectors(corpus.clone(), &json!({"maxChunks":1,"scores":scores})).is_err());
+        }
+        let rank = evaluate_optional_vectors(corpus, &json!({"maxChunks":1,"scores":[0.5]})).unwrap();
+        assert_eq!(rank["search"]["complete"], false);
+        assert_eq!(rank["search"]["noLexicalMatch"], true);
+        assert_eq!(rank["search"]["results"][0]["excerpts"][0]["endByte"], 3);
     }
     #[test]
     fn file_limit_preserves_lexical_ranking_and_total_matches() {

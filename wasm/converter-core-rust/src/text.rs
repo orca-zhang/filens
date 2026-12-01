@@ -23,6 +23,7 @@ mod search;
 mod search_wire;
 mod similarity;
 mod stopwords;
+mod transcript;
 
 pub(super) fn inspect_file(request: &Request, started: Instant) {
     let detected = File::open(&request.input).and_then(|mut file| {
@@ -47,6 +48,10 @@ pub(super) fn similarity(request: &Request, started: Instant) {
 
 pub(super) fn search(request: &Request, started: Instant) {
     search_wire::execute(request, started);
+}
+
+pub(super) fn transcript(request: &Request, started: Instant) {
+    transcript::execute(request, started);
 }
 
 const MAX_INPUT: u64 = 256 << 20;

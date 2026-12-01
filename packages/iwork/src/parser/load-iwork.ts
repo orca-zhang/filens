@@ -3,6 +3,7 @@ import { loadIworkPackageSource } from './load-source';
 import { detectIworkTypeByName } from './detect';
 import { loadArchivePackage } from './archive';
 import { buildParsedDocument } from './semantic';
+import { clearIworkMedia } from '../media-bytes';
 
 export async function loadIwork(source: unknown, options: LoadIworkOptions = {}): Promise<ParsedIworkDocument> {
   const input = await loadIworkPackageSource(source as IworkSource, options);
@@ -11,10 +12,12 @@ export async function loadIwork(source: unknown, options: LoadIworkOptions = {})
     ...options,
     sourceName: options.sourceName ?? resolveSourceName(source)
   });
-  return buildParsedDocument({
-    archive: archivePackage.archive,
-    media: archivePackage.media
-  });
+  try {
+    return buildParsedDocument({ archive: archivePackage.archive, media: archivePackage.media });
+  } catch (error) {
+    if (options.password !== undefined) clearIworkMedia(archivePackage.media);
+    throw error;
+  }
 }
 
 function resolveSourceName(source: unknown): string | undefined {

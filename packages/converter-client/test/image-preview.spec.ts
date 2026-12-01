@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it, vi } from 'vitest';
 import { createWasmConverterClient, createWasmCoreRunner } from '../src';
+import { InMemoryWasiHost } from '../src/wasi-runner';
 
 const root = new URL('../../../', import.meta.url);
 const imageBytes = () => readFile(new URL('wasm/converter-image/dist/converter-image.wasm', root));
@@ -50,6 +51,28 @@ describe('direct image core preview', () => {
       const view = new DataView(jpeg.buffer, jpeg.byteOffset, jpeg.byteLength);
       // The fixture's embedded JPEG is only 2x2; these are developed sensor pixels.
       expect([view.getUint16(sof + 7), view.getUint16(sof + 5)]).toEqual([40, 24]);
+    }
+  });
+
+  it('clears guest memory and releases the output of a protected image conversion', async () => {
+    const wasm = await WebAssembly.compile(await imageBytes());
+    const original = new Uint8Array(await x3fSource());
+    const input = original.slice();
+    const client = createWasmConverterClient({ wasm, imageWasm: wasm });
+    const request = { source: input, sourceFormat: 'x3f', targetFormat: 'jpg' };
+    const ordinary = await client.convert(request, context);
+    const clear = vi.spyOn(InMemoryWasiHost.prototype, 'clearSensitiveData');
+    try {
+      const result = await client.convert(request, { descriptor: { source: input, sensitive: true } });
+      const output = result.source as Uint8Array;
+      expect(output).toEqual(ordinary.source);
+      expect(clear).toHaveBeenCalledOnce();
+      expect(result.releaseSensitiveSource).toBeTypeOf('function');
+      result.releaseSensitiveSource!();
+      expect(output).toEqual(new Uint8Array(output.length));
+      expect(input).toEqual(original);
+    } finally {
+      clear.mockRestore();
     }
   });
 

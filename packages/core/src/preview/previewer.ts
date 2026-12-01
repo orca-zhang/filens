@@ -48,6 +48,8 @@ export class Previewer implements PreviewerInstance {
 
   private activeSession: PreviewSession | null = null;
   private activeUnsubscribes: Array<() => void> = [];
+  private activeConversionRelease?: () => void;
+  private activeConversionWarnings?: string[];
   private activeAbortController: AbortController | null = null;
   private requestToken = 0;
   private state: PreviewItemState = createIdleState();
@@ -74,6 +76,7 @@ export class Previewer implements PreviewerInstance {
       resourceResolver: options.resourceResolver,
       archiveEngine: options.archiveEngine,
       audio: options.audio,
+      motionPhoto: options.motionPhoto,
       previewerFactory: options.previewerFactory ?? ((host, childOptions) => new Previewer(host, {
         ...childOptions, registry: this.registry, converter: this.converter
       }))
@@ -200,7 +203,9 @@ export class Previewer implements PreviewerInstance {
   }
 
   getState(): PreviewItemState {
-    return this.state.error ? this.state : this.activeSession?.getState() ?? this.state;
+    return this.state.error || !this.activeSession
+      ? this.state
+      : this.withConversionWarnings(this.activeSession.getState());
   }
 
   on<T extends PreviewEventName>(event: T, handler: (payload: PreviewEventMap[T]) => void): () => void {
@@ -401,11 +406,15 @@ export class Previewer implements PreviewerInstance {
       },
       context
     );
-    if (token !== this.requestToken) {
+    const release = conversion.releaseSensitiveSource;
+    if (token !== this.requestToken || signal?.aborted) {
+      release?.();
       return null;
     }
+    // Keep the result through deferred driver loading and all reads in the active session.
+    this.activeConversionRelease = release;
 
-    const sensitive = descriptor.sensitive || descriptor.password !== undefined || encryptedOffice;
+    const sensitive = release || descriptor.sensitive || descriptor.password !== undefined || encryptedOffice;
     const convertedDescriptor = normalizeSourceDescriptor(conversion.source, {
       name: descriptor.name,
       extension: conversion.format,
@@ -420,6 +429,7 @@ export class Previewer implements PreviewerInstance {
     }
 
     if (conversion.warnings?.length) {
+      this.activeConversionWarnings = conversion.warnings;
       this.emit('warnings', conversion.warnings);
     }
 
@@ -459,8 +469,14 @@ export class Previewer implements PreviewerInstance {
     event: T,
     state: PreviewItemState
   ): void {
-    this.setState(state);
-    this.emit(event, state);
+    const combined = this.withConversionWarnings(state);
+    this.setState(combined);
+    this.emit(event, combined);
+  }
+
+  private withConversionWarnings(state: PreviewItemState): PreviewItemState {
+    if (!this.activeConversionWarnings) return state;
+    return { ...state, warnings: [...new Set([...this.activeConversionWarnings, ...state.warnings])] };
   }
 
   private setState(state: PreviewItemState): void {
@@ -470,12 +486,20 @@ export class Previewer implements PreviewerInstance {
   private clearSession(): void {
     const unsubscribes = this.activeUnsubscribes;
     const session = this.activeSession;
+    const release = this.activeConversionRelease;
     this.activeUnsubscribes = [];
     this.activeSession = null;
-    for (const unsubscribe of unsubscribes) {
-      unsubscribe();
+    this.activeConversionRelease = undefined;
+    this.activeConversionWarnings = undefined;
+    try {
+      for (const unsubscribe of unsubscribes) unsubscribe();
+    } finally {
+      try {
+        session?.destroy();
+      } finally {
+        release?.();
+      }
     }
-    session?.destroy();
   }
 
   private emit<T extends PreviewEventName>(event: T, payload: PreviewEventMap[T]): void {

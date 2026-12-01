@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { createHorizontalJustificationWorkbook } from '../../../packages/xlsx/test/fixtures/horizontal-justification-workbook.mjs';
+import { createHorizontalJustificationWorkbook, createIndentedWorkbook } from '../../../packages/xlsx/test/fixtures/horizontal-justification-workbook.mjs';
 
 function textEdges(locator: Locator, word: string) {
   return locator.evaluate((element, word) => {
@@ -69,4 +69,44 @@ test('wraps justified text and distributes saved cell alignment through clipped 
   await expect(tail).toHaveText('Omega end');
   await expect(tail).toBeInViewport();
   expect((await textEdges(tail, 'end')).right).toBeLessThan(11);
+});
+
+test('uses Normal font space advances for XLSX indentation and conditional adjustments', async ({ page }) => {
+  await page.setViewportSize({ width: 1330, height: 940 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'indentation.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createIndentedWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (r: number, c: number) => grid.locator(`tr[aria-rowindex="${r + 1}"] td[aria-colindex="${c + 1}"]`);
+  await expect(at(1, 1)).toHaveText('Alpha');
+  const normalSpace = await page.evaluate(() => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.font = '11pt "Courier New", monospace';
+    return context.measureText(' ').width;
+  });
+  const padding = (cell: Locator, side: 'paddingLeft' | 'paddingRight') =>
+    cell.evaluate((element, side) => Number.parseFloat(getComputedStyle(element)[side]), side);
+  expect(await padding(at(1, 1), 'paddingLeft')).toBeCloseTo(8 + normalSpace * 8, 2);
+  expect(await padding(at(1, 2), 'paddingLeft')).toBeCloseTo(8 + normalSpace * 6, 2);
+  expect(await padding(at(1, 4), 'paddingLeft')).toBeCloseTo(8 + normalSpace * 6, 2);
+  expect(await padding(at(1, 3), 'paddingRight')).toBeCloseTo(8 + normalSpace * 5, 2);
+  await expect(at(1, 3).locator('.xlsxv-shrink-text')).toHaveText('Shrink the trailing label');
+
+  const merge = grid.locator('[data-merge-ref="A10"]');
+  const content = merge.locator('.xlsxv-merged-content');
+  await expect(merge).toHaveAttribute('aria-colindex', '2');
+  const initial = await textEdges(content, 'label');
+  const inlinePadding = () => merge.evaluate(cell => Number.parseFloat(cell.style.getPropertyValue('--xlsxv-merge-padding-inline')));
+  expect(await inlinePadding()).toBeCloseTo(16 + normalSpace * 8, 2);
+  await grid.evaluate((root, x) => { root.scrollLeft = x - root.getBoundingClientRect().left - 220; }, initial.x);
+  await expect(merge).not.toHaveAttribute('aria-colindex', '2');
+  expect(await inlinePadding()).toBeCloseTo(16 + normalSpace * 8, 2);
+  expect((await textEdges(content, 'label')).right).toBeCloseTo(initial.right, 1);
+
+  await grid.evaluate(root => { root.scrollLeft = root.scrollWidth; root.scrollTop = root.scrollHeight; });
+  const last = at(1048576, 16384);
+  await expect(last).toHaveText('Far label');
+  await expect(last).toBeInViewport();
+  expect(await padding(last, 'paddingRight')).toBe(8);
 });

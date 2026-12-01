@@ -1,0 +1,152 @@
+{
+  "date": "2026-12-01",
+  "scope": "PDF.js shared image admission history during range-backed PDF viewport navigation.",
+  "platform": "darwin arm64",
+  "browser": "Chromium 159.0.8154.6",
+  "fixture": {
+    "authoringTool": "PyMuPDF 1.28.2",
+    "pages": 513,
+    "pageSizePoints": [
+      600,
+      800
+    ],
+    "sharedImageReferencesPerPage": 64,
+    "uniqueImageReferencesPerPage": 1,
+    "bytes": 5600102,
+    "sha256": "c62145be7a8afe32b35210bd326f9f935cd316f225d4dcfd8cd1fc928df29887"
+  },
+  "method": {
+    "source": "HTTP byte ranges",
+    "runtime": "Same standalone PDF driver in each run with the preceding or updated unminified PDF.js worker.",
+    "samplesPerWorker": 3,
+    "visitedPages": "128 jumps every fourth page, from page 5 through page 513, after opening page 1.",
+    "measurement": "CDP collected worker garbage before recording JavaScript heap size and image reference tracking state.",
+    "pixelChecks": "Every requested page matched one shared image pixel, one page-specific image pixel, and exact selectable text."
+  },
+  "medianFinalWorkerHeapBytes": {
+    "before": 8126900,
+    "after": 7755236
+  },
+  "runs": [
+    {
+      "variant": "before",
+      "run": 0,
+      "initial": {
+        "workerHeapBytes": 4048592,
+        "trackedImages": 66,
+        "cachedImages": 64,
+        "pageSets": 66,
+        "pageIdsInSets": 130,
+        "firstPageIds": 0
+      },
+      "final": {
+        "workerHeapBytes": 8113840,
+        "trackedImages": 449,
+        "cachedImages": 64,
+        "pageSets": 449,
+        "pageIdsInSets": 25025,
+        "firstPageIds": 0
+      }
+    },
+    {
+      "variant": "after",
+      "run": 0,
+      "initial": {
+        "workerHeapBytes": 4237544,
+        "trackedImages": 66,
+        "cachedImages": 64,
+        "pageSets": 0,
+        "pageIdsInSets": 0,
+        "firstPageIds": 2
+      },
+      "final": {
+        "workerHeapBytes": 7763612,
+        "trackedImages": 449,
+        "cachedImages": 64,
+        "pageSets": 0,
+        "pageIdsInSets": 0,
+        "firstPageIds": 385
+      }
+    },
+    {
+      "variant": "after",
+      "run": 1,
+      "initial": {
+        "workerHeapBytes": 4038184,
+        "trackedImages": 66,
+        "cachedImages": 64,
+        "pageSets": 0,
+        "pageIdsInSets": 0,
+        "firstPageIds": 2
+      },
+      "final": {
+        "workerHeapBytes": 7752568,
+        "trackedImages": 449,
+        "cachedImages": 64,
+        "pageSets": 0,
+        "pageIdsInSets": 0,
+        "firstPageIds": 385
+      }
+    },
+    {
+      "variant": "before",
+      "run": 1,
+      "initial": {
+        "workerHeapBytes": 4044036,
+        "trackedImages": 66,
+        "cachedImages": 64,
+        "pageSets": 66,
+        "pageIdsInSets": 130,
+        "firstPageIds": 0
+      },
+      "final": {
+        "workerHeapBytes": 8127772,
+        "trackedImages": 449,
+        "cachedImages": 64,
+        "pageSets": 449,
+        "pageIdsInSets": 25025,
+        "firstPageIds": 0
+      }
+    },
+    {
+      "variant": "before",
+      "run": 2,
+      "initial": {
+        "workerHeapBytes": 4044036,
+        "trackedImages": 66,
+        "cachedImages": 64,
+        "pageSets": 66,
+        "pageIdsInSets": 130,
+        "firstPageIds": 0
+      },
+      "final": {
+        "workerHeapBytes": 8126900,
+        "trackedImages": 449,
+        "cachedImages": 64,
+        "pageSets": 449,
+        "pageIdsInSets": 25025,
+        "firstPageIds": 0
+      }
+    },
+    {
+      "variant": "after",
+      "run": 2,
+      "initial": {
+        "workerHeapBytes": 4036496,
+        "trackedImages": 66,
+        "cachedImages": 64,
+        "pageSets": 0,
+        "pageIdsInSets": 0,
+        "firstPageIds": 2
+      },
+      "final": {
+        "workerHeapBytes": 7755236,
+        "trackedImages": 449,
+        "cachedImages": 64,
+        "pageSets": 0,
+        "pageIdsInSets": 0,
+        "firstPageIds": 385
+      }
+    }
+  ]
+}

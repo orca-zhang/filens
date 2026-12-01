@@ -4,9 +4,25 @@ Office inputs come from the controlled converter fixture generator.
 
 - `agile.docx`, `agile.xlsx`, `agile.pptx`: password ` filens 密码🔐 `,
   including the leading and trailing spaces.
+- `empty-agile.docx` uses an empty Agile password. Regenerate it with `--empty-office-only`.
+- Tests using `.wps`, `.et`, and `.dps` exercise these Office envelopes through the WPS extension routes. WPS-native encryption needs separate source files.
 - `encrypted.pdf`: password `test123`.
 - `permissions-only.pdf` uses AES-128, an empty user password, and owner password `fixture-owner`. Printing is the only granted permission. It embeds a plain PDF as `private-notes.pdf`.
+- `permission-search.pdf` uses the same AES-128 permissions and contains twelve pages of synthetic text for offscreen search tests.
 - `tampered.docx`: same Office password, with one ciphertext byte changed.
+- `damaged-encryption.pdf` has an empty AES-256 owner entry. `unsupported-encryption.pdf` declares an unsupported encryption algorithm.
+- `certificate-handler.pdf` and `drm-handler.pdf` declare `/Adobe.PubSec` and `/EBX_HANDLER`, respectively. These are synthetic handler declarations for rejection tests.
+- `signed.pdf` has a detached CMS signature from a self-signed test certificate. The browser regression checks that its page renders without a password prompt.
+
+Regenerate those five PDFs with `python scripts/generate-password-fixtures.py --pdf-protection-only` and `pypdf[crypto]` installed. The [Office fixture helper](../office-protection.mjs) builds extensible-encryption, truncated-header, malformed Agile XML, truncated or oversized package, and synthetic IRM cases for the browser converter and CLI suites.
+
+After building the converter WASM, run the opt-in large Agile DOCX regression with a generated 32 MiB stored ZIP part:
+
+```sh
+python scripts/generate-password-fixtures.py --large-office-output tmp/large-agile.docx
+FILENS_LARGE_OFFICE_FIXTURE=tmp/large-agile.docx npm exec --workspace @filens/converter-client -- vitest run test/password.spec.ts
+FILENS_LARGE_OFFICE_FIXTURE=tmp/large-agile.docx npm run test:agent:convert
+```
 
 These fixtures contain only synthetic test content. The independent writers
 ensure tests exercise interoperability with actual encrypted bytes.

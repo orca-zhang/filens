@@ -1,7 +1,7 @@
 import { columnIndexToName } from './columns';
 import type { ParsedCell } from './types';
 
-/** Preview value cells derive canonical A1 addresses from their coordinates. */
+/** Preview cells derive canonical A1 addresses from their coordinates. */
 export class WorksheetValueCell implements ParsedCell {
   constructor(readonly row: number, readonly column: number, private stored: string | number) {}
 
@@ -24,4 +24,29 @@ export function createWorksheetCell(ref: string | undefined, row: number, column
   } else cell = { ref: ref ?? columnIndexToName(column) + row, row, column, value };
   if (valueType) cell.valueType = valueType;
   return cell;
+}
+
+export function copyCellText(raw: string, units: number[]): string {
+  // V8 copies slices shorter than 13 code units. Longer captures can keep
+  // the whole worksheet XML block alive through a single cell value.
+  if (raw.length < 13) return raw;
+  let copy = '';
+  for (let start = 0; start < raw.length; start += units.length) {
+    units.length = Math.min(1024, raw.length - start);
+    for (let i = 0; i < units.length; i++) units[i] = raw.charCodeAt(start + i);
+    copy += String.fromCharCode(...units);
+  }
+  return copy;
+}
+
+export function createWorksheetFormulaStore(): (formula: string, column: number) => string {
+  // Repeated formulas often fill a column. Keep one detached string per Excel column.
+  const last: (string | undefined)[] = [];
+  const units: number[] = [];
+  return (formula, column) => {
+    if (column < 1 || column > 16_384) return copyCellText(formula, units);
+    const previous = last[column];
+    if (previous === formula) return previous;
+    return last[column] = copyCellText(formula, units);
+  };
 }

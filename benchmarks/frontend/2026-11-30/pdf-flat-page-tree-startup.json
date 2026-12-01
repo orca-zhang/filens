@@ -1,0 +1,90 @@
+{
+  "date": "2026-11-30",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": "Three alternating fresh Chromium sessions per split build with a dedicated worker and an 800 \u00d7 600 viewport. Count HTTP response body bytes after the first canvas and selectable text, and again after visiting the last page. Includes the first 16 KiB from the cancelled full response. Compare first and last canvas PNG data URL hashes and selectable page text.",
+  "baseline": "Split build with on-demand form annotations, before deferring flat page tree reads.",
+  "fixture": "The same 144-page PyMuPDF forms with flat and grouped page trees used in pdf-form-annotation-ranges.json.",
+  "workerSha256": {
+    "baseline": "38a8705c8522214324705b81573f3972ab42a863227eba428206749043bd8299",
+    "current": "006d4269f7c39659c3550e025308b36466d3ddee57ef42ade0c1883fcf13ec96"
+  },
+  "workloads": {
+    "flat": {
+      "pdfBytes": 1070894,
+      "pdfSha256": "c7ecb360808bdb3cfc94482596c31ee6d3c967d0b27b3a64c7a742f7999ee2c7",
+      "firstCanvasSha256": "f76eb0a7691ba780fa8879ffed6125f694bbd43490fb4d2a7bde1a52a2302173",
+      "lastCanvasSha256": "7abca523fe5f7518dfc9c05f7df6d3bb05368a64fe021407ee6ce314f904d6d2",
+      "responseBodyBytes": {
+        "before": [
+          {
+            "firstPage": 1087278,
+            "throughLastPage": 1087278
+          },
+          {
+            "firstPage": 1087278,
+            "throughLastPage": 1087278
+          },
+          {
+            "firstPage": 1087278,
+            "throughLastPage": 1087278
+          }
+        ],
+        "after": [
+          {
+            "firstPage": 169774,
+            "throughLastPage": 235310
+          },
+          {
+            "firstPage": 169774,
+            "throughLastPage": 235310
+          },
+          {
+            "firstPage": 169774,
+            "throughLastPage": 235310
+          }
+        ]
+      }
+    },
+    "grouped": {
+      "pdfBytes": 1072430,
+      "pdfSha256": "eb25ed335c08177426811af5846b778bd8f69d87c76dbbec7bdfd56e0334c9c3",
+      "firstCanvasSha256": "f76eb0a7691ba780fa8879ffed6125f694bbd43490fb4d2a7bde1a52a2302173",
+      "lastCanvasSha256": "7abca523fe5f7518dfc9c05f7df6d3bb05368a64fe021407ee6ce314f904d6d2",
+      "responseBodyBytes": {
+        "before": [
+          {
+            "firstPage": 302382,
+            "throughLastPage": 302382
+          },
+          {
+            "firstPage": 302382,
+            "throughLastPage": 302382
+          },
+          {
+            "firstPage": 302382,
+            "throughLastPage": 302382
+          }
+        ],
+        "after": [
+          {
+            "firstPage": 302382,
+            "throughLastPage": 302382
+          },
+          {
+            "firstPage": 302382,
+            "throughLastPage": 302382
+          },
+          {
+            "firstPage": 302382,
+            "throughLastPage": 302382
+          }
+        ]
+      }
+    }
+  }
+}

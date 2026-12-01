@@ -53,6 +53,10 @@ export function findLookupIndex(key: Scalar, length: number, visit: VisitLookupK
   return selected;
 }
 
+export function findLegacyLookupIndex(key: Key, length: number, visit: VisitLookupKeys): number | undefined {
+  return findSorted(fold(key), length, visit, -1, true, true, true);
+}
+
 function isKeyType(value: LookupValue, key: Key): value is Key {
   return typeof value === typeof key;
 }
@@ -67,11 +71,12 @@ function findBlank(length: number, visit: VisitLookupKeys, reverse: boolean): nu
 }
 
 function findSorted(key: Key, length: number, visit: VisitLookupKeys, matchMode: number,
-  ascending: boolean, lastExact: boolean): number | undefined {
-  let low = 0, high = length, before: number | undefined, after: number | undefined;
+  ascending: boolean, lastExact: boolean, legacyLookup = false): number | undefined {
+  let low = 0, high = length, before: number | undefined, after: number | undefined, exact: number | undefined;
   const direction = ascending ? 1 : -1;
   while (low < high) {
-    const mid = low + Math.floor((high - low) / 2);
+    // LOOKUP probes the lower midpoint and keeps an exact match if a later key falls out of order.
+    const mid = low + Math.floor((high - low - Number(legacyLookup)) / 2);
     let index: number | undefined, relation = 0;
     // Seek an occupied, comparable key near the midpoint without materializing gaps.
     visit(mid, high - 1, false, (value, position) => {
@@ -83,6 +88,7 @@ function findSorted(key: Key, length: number, visit: VisitLookupKeys, matchMode:
     if (index === undefined) high = mid;
     else if (relation === 0 && !lastExact) return index;
     else if (relation <= 0) {
+      if (legacyLookup && relation === 0) exact = index;
       before = index;
       low = index + 1;
     } else {
@@ -90,5 +96,5 @@ function findSorted(key: Key, length: number, visit: VisitLookupKeys, matchMode:
       high = mid;
     }
   }
-  return matchMode === 0 || matchMode === 2 ? undefined : matchMode === direction ? after : before;
+  return exact ?? (matchMode === 0 || matchMode === 2 ? undefined : matchMode === direction ? after : before);
 }

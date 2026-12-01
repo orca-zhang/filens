@@ -1,0 +1,129 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": "Three alternating fresh Chromium pages per split build and scenario with an 800 × 600 preview. Hold a preceding page dictionary at zero bytes and sample 350 ms after that request appears. Count HTTP response bodies, including the cancelled initial response prefix. Compare the first and destination canvas PNG data URL hashes.",
+  "fixture": {
+    "source": "createPdfNestedLinkRangeFixture in packages/pdf/test/fixtures/range-source.mjs",
+    "pdfBytes": 2521729,
+    "pdfSha256": "c5f2155004363b19a5029801ad4bb00c965a179968bd816fd4c34f82873c70bc",
+    "pages": 36,
+    "destinationPage": 35
+  },
+  "workerSha256": {
+    "fixedBatches": "d2518689ca35c96dc8151eafdb9d1ef021f11e033bac238c006badbf7438354d",
+    "slidingWindow": "728790bd5803c54f038d28e251c46b3211ab53d3a1c22e41ddf6f07216fddb1e"
+  },
+  "canvasDataUrlSha256": {
+    "firstPage": "a132fb50e2d7fa8ba5cccce771d59900b8a1941f80563a2a209b6bdc2ef19ce6",
+    "destinationPage": "b46d9eb7ea2c229cfe8d495545d1acea035e8061bccfbe080c5d45b38d7c1d2f"
+  },
+  "scenarios": {
+    "cancelWithPage4Held": {
+      "method": "Close the bookmark panel before releasing the held range. Resume the source and retry to page 35 via the first-page link.",
+      "results": {
+        "fixedBatches": [
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 572033,
+            "followingBytes": 0,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          },
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 572033,
+            "followingBytes": 0,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          },
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 572033,
+            "followingBytes": 0,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          }
+        ],
+        "slidingWindow": [
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 703105,
+            "followingBytes": 0,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          },
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 703105,
+            "followingBytes": 0,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          },
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 703105,
+            "followingBytes": 0,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          }
+        ]
+      }
+    },
+    "completeWithPage8Delayed": {
+      "method": "Release the held range and let the original bookmark reach page 35. The following range covers the page 13 dictionary.",
+      "results": {
+        "fixedBatches": [
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 572033,
+            "followingBytes": 0,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          },
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 572033,
+            "followingBytes": 0,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          },
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 572033,
+            "followingBytes": 0,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          }
+        ],
+        "slidingWindow": [
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 965249,
+            "followingBytes": 65536,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          },
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 965249,
+            "followingBytes": 65536,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          },
+          {
+            "firstPaintBytes": 113281,
+            "pausedBytes": 965249,
+            "followingBytes": 65536,
+            "laterRanges": 0,
+            "throughDestinationBytes": 2275969
+          }
+        ]
+      }
+    }
+  }
+}

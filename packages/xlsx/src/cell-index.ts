@@ -1,21 +1,21 @@
-import type { ParsedCell, ParsedSheet } from './types';
+import type { ParsedCell, ParsedRow, ParsedSheet } from './types';
 
 /** Locate cells in the worksheet's ordered arrays. Consecutive rows and
  * columns use offsets. Gaps in a cell array use 32-column bitmaps. */
 export class WorksheetCellIndex {
-  private readonly firstRow: number;
-  private readonly rows?: Uint32Array | Float64Array;
+  private readonly firstRow?: number;
+  private readonly rows: readonly ParsedRow[];
   private readonly rowPages?: Uint32Array;
   private readonly pages: Float64Array;
   private readonly masks: Uint32Array;
   private readonly offsets: Uint32Array;
-  private readonly rowCells: readonly (readonly ParsedCell[])[];
   private lastRow = -1;
 
   constructor(sheet: ParsedSheet) {
     const pages: number[] = [];
-    const masks: number[] = [], offsets: number[] = [], rowCells: ParsedCell[][] = [];
-    let firstRow = 0, rows: number[] | undefined, rowPages: number[] | undefined;
+    const masks: number[] = [], offsets: number[] = [];
+    let firstRow: number | undefined, rows: ParsedRow[] | undefined, rowPages: number[] | undefined;
+    let rowCount = 0;
     let input = sheet.rows, previousRow = 0;
     for (const row of input) {
       if (!validCoordinate(row.index) || row.index < previousRow) {
@@ -25,6 +25,7 @@ export class WorksheetCellIndex {
       previousRow = row.index;
     }
     for (let at = 0; at < input.length;) {
+      const start = at;
       const row = input[at++];
       let cells = row.cells;
       if (input[at]?.index === row.index) {
@@ -34,15 +35,16 @@ export class WorksheetCellIndex {
         } while (input[at]?.index === row.index);
       }
       cells = orderedCells(cells);
+      // Reuse the worksheet array unless an empty row or invalid declaration needs normalization.
+      if (!cells.length || cells !== row.cells) rows ??= input.slice(0, start);
       if (!cells.length) continue;
-      const rowCount = rowCells.length;
+      rows?.push(cells === row.cells ? row : { index: row.index, cells });
       if (!rowCount) firstRow = row.index;
-      if (!rows && row.index - firstRow !== rowCount) rows = Array.from({ length: rowCount }, (_, index) => firstRow + index);
-      rows?.push(row.index);
+      if (firstRow !== undefined && row.index - firstRow !== rowCount) firstRow = undefined;
       const consecutive = cells[cells.length - 1].column - cells[0].column === cells.length - 1;
       if (!consecutive) rowPages ??= new Array<number>(rowCount).fill(0);
       rowPages?.push(pages.length);
-      rowCells.push(cells);
+      rowCount++;
       if (consecutive) continue;
       let previousPage = -1;
       for (let i = 0; i < cells.length; i++) {
@@ -57,7 +59,7 @@ export class WorksheetCellIndex {
       }
     }
     this.firstRow = firstRow;
-    if (rows) this.rows = rows[rows.length - 1] <= 0xffffffff ? Uint32Array.from(rows) : Float64Array.from(rows);
+    this.rows = rows ?? input;
     if (rowPages) {
       rowPages.push(pages.length);
       this.rowPages = Uint32Array.from(rowPages);
@@ -65,18 +67,23 @@ export class WorksheetCellIndex {
     this.pages = Float64Array.from(pages);
     this.masks = Uint32Array.from(masks);
     this.offsets = Uint32Array.from(offsets);
-    this.rowCells = rowCells;
   }
 
   get(row: number, column: number): ParsedCell | undefined {
     if (!Number.isSafeInteger(row) || !Number.isSafeInteger(column) || column < 1) return undefined;
-    let at = this.lastRow;
-    if (at < 0 || this.rowNumber(at) !== row) {
-      at = this.findRow(row);
-      if (at === this.rowCells.length || this.rowNumber(at) !== row) return undefined;
-      this.lastRow = at;
+    let at: number;
+    if (this.firstRow !== undefined) {
+      at = row - this.firstRow;
+      if (at < 0 || at >= this.rows.length) return undefined;
+    } else {
+      at = this.lastRow;
+      if (at < 0 || this.rows[at].index !== row) {
+        at = this.findRow(row);
+        if (at === this.rows.length || this.rows[at].index !== row) return undefined;
+        this.lastRow = at;
+      }
     }
-    const cells = this.rowCells[at];
+    const { cells } = this.rows[at];
     const begin = this.rowPages?.[at] ?? 0, end = this.rowPages?.[at + 1] ?? 0;
     if (begin === end) {
       const offset = column - cells[0].column;
@@ -96,8 +103,7 @@ export class WorksheetCellIndex {
     const start = reverse ? endRow - 1 : first;
     const step = reverse ? -1 : 1;
     for (let row = start; row >= first && row < endRow; row += step) {
-      const cells = this.rowCells[row];
-      const index = this.rowNumber(row);
+      const { cells, index } = this.rows[row];
       let begin = 0, end = cells.length;
       // Fully covered rows already form a contiguous span. Only clipped ends
       // need a page search and bitmap rank.
@@ -117,26 +123,27 @@ export class WorksheetCellIndex {
     const endRow = this.findRow(Math.floor(lastRow) + 1, first);
     const start = reverse ? endRow - 1 : first;
     for (let row = start; row >= first && row < endRow; row += reverse ? -1 : 1) {
-      const cells = this.rowCells[row];
+      const { cells, index } = this.rows[row];
       const begin = this.boundary(row, firstColumn, false), end = this.boundary(row, lastColumn, true);
-      const offset = (this.rowNumber(row) - firstRow) * width - firstColumn;
+      const offset = (index - firstRow) * width - firstColumn;
       if (reverse) for (let i = end - 1; i >= begin; i--) yield offset + cells[i].column;
       else for (let i = begin; i < end; i++) yield offset + cells[i].column;
     }
   }
 
-  private rowNumber(at: number): number {
-    return this.rows ? this.rows[at] : this.firstRow + at;
-  }
-
   private findRow(row: number, start = 0): number {
-    const end = this.rowCells.length;
-    return this.rows ? lowerBound(this.rows, row, start, end)
-      : Math.min(end, Math.max(start, Math.ceil(row - this.firstRow) || 0));
+    let end = this.rows.length;
+    if (this.firstRow !== undefined) return Math.min(end, Math.max(start, Math.ceil(row - this.firstRow) || 0));
+    while (start < end) {
+      const middle = start + ((end - start) >>> 1);
+      if (this.rows[middle].index < row) start = middle + 1;
+      else end = middle;
+    }
+    return start;
   }
 
   private boundary(row: number, column: number, inclusive: boolean): number {
-    const cells = this.rowCells[row];
+    const { cells } = this.rows[row];
     const begin = this.rowPages?.[row] ?? 0, end = this.rowPages?.[row + 1] ?? 0;
     if (begin === end) {
       const target = inclusive ? Math.floor(column) + 1 : Math.ceil(column);
@@ -179,7 +186,7 @@ function validCoordinate(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
 
-function lowerBound(keys: Uint32Array | Float64Array, key: number, first: number, last: number): number {
+function lowerBound(keys: Float64Array, key: number, first: number, last: number): number {
   while (first < last) {
     const middle = first + Math.floor((last - first) / 2);
     if (keys[middle] < key) first = middle + 1;

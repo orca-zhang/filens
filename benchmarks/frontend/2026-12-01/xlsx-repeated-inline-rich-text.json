@@ -1,0 +1,199 @@
+{
+  "date": "2026-12-01",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M4 Pro",
+  "method": "Three fresh Node processes per build, alternating build order. Open a file-backed Blob through the XLSX preview driver in jsdom. Load time includes ZIP access, parsing, and initial rendering through load completion. Peak RSS includes process and jsdom startup. Retained heap is above the startup baseline after two forced collections with the preview open. Cell model and initial viewport hashes are taken at load completion. Verify a recalculated whole-column sum and three ordinary formula results after collection.",
+  "workloads": {
+    "dense": {
+      "description": "An openpyxl write-only workbook. Each row has the same three-run inline rich-text label in column B.",
+      "archiveBytes": 4600025,
+      "archiveSha256": "405a95991c8dcb456ab757fed51734ad4e3b9e945def8e0f89bbb98f3845fa75",
+      "rows": 125000,
+      "cells": 1000000,
+      "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+      "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+      "formula": "7812562500",
+      "resolved": [
+        "2",
+        "125000",
+        "250000"
+      ],
+      "medians": {
+        "before": {
+          "loadMs": 4277.78,
+          "peakRssMiB": 636.25,
+          "retainedHeapMiB": 185.82
+        },
+        "after": {
+          "loadMs": 4004.5,
+          "peakRssMiB": 508.8,
+          "retainedHeapMiB": 119.12
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "loadMs": 4277.78,
+            "peakRssMiB": 636.25,
+            "retainedHeapMiB": 185.84
+          },
+          {
+            "loadMs": 4278.85,
+            "peakRssMiB": 638.8,
+            "retainedHeapMiB": 185.82
+          },
+          {
+            "loadMs": 4161.92,
+            "peakRssMiB": 624.75,
+            "retainedHeapMiB": 185.82
+          }
+        ],
+        "after": [
+          {
+            "loadMs": 4051.1,
+            "peakRssMiB": 506.27,
+            "retainedHeapMiB": 119.12
+          },
+          {
+            "loadMs": 4004.5,
+            "peakRssMiB": 508.8,
+            "retainedHeapMiB": 119.24
+          },
+          {
+            "loadMs": 3984.35,
+            "peakRssMiB": 516.86,
+            "retainedHeapMiB": 119.11
+          }
+        ]
+      }
+    },
+    "mixed": {
+      "description": "The same layout. Every 31st row starting at row 1 uses the rich label, and the other labels are plain inline text.",
+      "archiveBytes": 4544574,
+      "archiveSha256": "7f7326a196561070201fdbc1a09c5609f0265a4310c165c7e4be2de15b15eda4",
+      "rows": 125000,
+      "cells": 1000000,
+      "modelHash": "588d26817f8fb65b019a3b6eda4c8ad7bae5893fe78c872fb14e10635d7c68ae",
+      "markupHash": "3d2414cffc449cd93fdb6aaf33dfc535536f8c602318cd8310743dd3d6686768",
+      "formula": "7812562500",
+      "resolved": [
+        "2",
+        "125000",
+        "250000"
+      ],
+      "medians": {
+        "before": {
+          "loadMs": 1652.07,
+          "peakRssMiB": 332.31,
+          "retainedHeapMiB": 120.57
+        },
+        "after": {
+          "loadMs": 1610.69,
+          "peakRssMiB": 330.97,
+          "retainedHeapMiB": 118.44
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "loadMs": 1697.7,
+            "peakRssMiB": 314.09,
+            "retainedHeapMiB": 120.52
+          },
+          {
+            "loadMs": 1652.07,
+            "peakRssMiB": 332.31,
+            "retainedHeapMiB": 120.57
+          },
+          {
+            "loadMs": 1610.78,
+            "peakRssMiB": 333.08,
+            "retainedHeapMiB": 120.58
+          }
+        ],
+        "after": [
+          {
+            "loadMs": 1694.57,
+            "peakRssMiB": 330.05,
+            "retainedHeapMiB": 118.34
+          },
+          {
+            "loadMs": 1610.69,
+            "peakRssMiB": 338.44,
+            "retainedHeapMiB": 118.51
+          },
+          {
+            "loadMs": 1596.12,
+            "peakRssMiB": 330.97,
+            "retainedHeapMiB": 118.44
+          }
+        ]
+      }
+    },
+    "unique": {
+      "description": "The dense workbook with a distinct six-digit identifier added to the styled run on each row.",
+      "archiveBytes": 5042619,
+      "archiveSha256": "0a4b57db12794d3ec25c6b3a7105bcef3ffea6a727e0af18c956611e9a251b37",
+      "rows": 125000,
+      "cells": 1000000,
+      "modelHash": "4978a8db52921add9bb31af37e3c1d90440e716bc6379da7c720789408d7154e",
+      "markupHash": "6622988c14cfe404080ab3755e9d95048333154d9007d8ba2adfd8ecc0296cf2",
+      "formula": "7812562500",
+      "resolved": [
+        "2",
+        "125000",
+        "250000"
+      ],
+      "medians": {
+        "before": {
+          "loadMs": 4193.92,
+          "peakRssMiB": 658.83,
+          "retainedHeapMiB": 188.7
+        },
+        "after": {
+          "loadMs": 4224.99,
+          "peakRssMiB": 651.91,
+          "retainedHeapMiB": 188.69
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "loadMs": 4248.45,
+            "peakRssMiB": 658.83,
+            "retainedHeapMiB": 188.56
+          },
+          {
+            "loadMs": 4155.94,
+            "peakRssMiB": 596.53,
+            "retainedHeapMiB": 188.71
+          },
+          {
+            "loadMs": 4193.92,
+            "peakRssMiB": 663.61,
+            "retainedHeapMiB": 188.7
+          }
+        ],
+        "after": [
+          {
+            "loadMs": 4315.32,
+            "peakRssMiB": 604.31,
+            "retainedHeapMiB": 188.57
+          },
+          {
+            "loadMs": 4224.99,
+            "peakRssMiB": 662.17,
+            "retainedHeapMiB": 188.69
+          },
+          {
+            "loadMs": 4186.58,
+            "peakRssMiB": 651.91,
+            "retainedHeapMiB": 188.81
+          }
+        ]
+      }
+    }
+  }
+}

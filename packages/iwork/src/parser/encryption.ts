@@ -32,8 +32,12 @@ export async function openIworkPackage(source: IworkArchiveSource, { password, s
   await readNestedIndex(zip, signal);
   for (const [name, entry] of zip) {
     if (entry.directory || !(name.endsWith('.iwa') || name.startsWith('Data/') || name === 'Metadata/BuildVersionHistory.plist')) continue;
-    const read = async () => {
-      const raw = await entry.bytes();
+    const read: ZipEntry['bytes'] = async (_password, readSignal = signal) => {
+      signal?.throwIfAborted();
+      readSignal?.throwIfAborted();
+      const raw = await entry.bytes(undefined, readSignal);
+      signal?.throwIfAborted();
+      readSignal?.throwIfAborted();
       const ciphertext = raw.subarray(blockSize, -20);
       if (ciphertext.length < 2 * blockSize || ciphertext.length % blockSize) throw damagedEntry(name);
       // ZIP entries can be views into the package. Copy only if Web Crypto cannot read the backing buffer.
@@ -41,13 +45,28 @@ export async function openIworkPackage(source: IworkArchiveSource, { password, s
         ? new Uint8Array(ciphertext.buffer, ciphertext.byteOffset, ciphertext.byteLength) : ciphertext.slice();
       let decoded: Uint8Array;
       try { decoded = new Uint8Array(await subtle.decrypt({ name: 'AES-CBC', iv: raw.slice(0, blockSize) }, key, input)); }
-      catch { throw damagedEntry(name); }
-      signal?.throwIfAborted();
-      if (decoded.length < blockSize) throw damagedEntry(name);
+      catch {
+        signal?.throwIfAborted();
+        readSignal?.throwIfAborted();
+        throw damagedEntry(name);
+      }
+      try {
+        signal?.throwIfAborted();
+        readSignal?.throwIfAborted();
+        if (decoded.length < blockSize) throw damagedEntry(name);
+      } catch (error) {
+        decoded.fill(0);
+        throw error;
+      }
+      decoded.fill(0, 0, blockSize);
       return decoded.subarray(blockSize);
     };
     // The outer ZIP stream contains ciphertext. Snappy consumes the decrypted bytes.
-    zip.set(name, { ...entry, chunks: undefined, bytes: read, text: async () => new TextDecoder().decode(await read()) });
+    zip.set(name, { ...entry, encrypted: true, chunks: undefined, bytes: read, text: async () => {
+      const bytes = await read();
+      try { return new TextDecoder().decode(bytes); }
+      finally { bytes.fill(0); }
+    } });
   }
   return zip;
 }

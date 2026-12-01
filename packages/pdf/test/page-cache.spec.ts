@@ -38,6 +38,15 @@ describe('recent PDF first-page pixels', () => {
     expect(await pdfContentKey(new Uint8Array([1]))).toBeUndefined();
   });
 
+  it('limits digest input to the raster cache budget', async () => {
+    const bytes = new Uint8Array(16 * 1024 * 1024 + 1);
+    const digest = vi.fn(async () => new ArrayBuffer(32));
+    vi.stubGlobal('crypto', { subtle: { digest } });
+    expect(await pdfContentKey(bytes.subarray(0, -1))).toBe('00'.repeat(32));
+    expect(await pdfContentKey(bytes)).toBeUndefined();
+    expect(digest).toHaveBeenCalledOnce();
+  });
+
   it('separates exact CSS viewports and backing resolutions', () => {
     const target = canvas();
     const key = pdfPageKey('content', { width: 400, height: 600 }, target);

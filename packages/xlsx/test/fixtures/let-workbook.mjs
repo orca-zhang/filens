@@ -4,7 +4,7 @@ const row = (index, ...cells) => `<row r="${index}">${cells.join('')}</row>`;
 const cell = (ref, value) => `<c r="${ref}"><v>${value}</v></c>`;
 const calc = (ref, formula, cached) =>
   `<c r="${ref}"><f>${formula}</f>${cached === undefined ? '' : `<v>${cached}</v>`}</c>`;
-const sheet = (...rows) => `<worksheet><sheetData>${rows.join('')}</sheetData></worksheet>`;
+const sheet = (...rows) => `<worksheet><sheetFormatPr defaultColWidth="21"/><sheetData>${rows.join('')}</sheetData></worksheet>`;
 
 export async function createLetWorkbook() {
   const zip = new JSZip();

@@ -313,6 +313,7 @@ async function buildFixtureEntries() {
   for (const [format, name] of GRAPHICS_FIXTURES) {
     entries.set(`graphics/sample.${format}`, await readFile(path.join(rootDir, 'apps/demo/public/samples/graphics', name)));
   }
+  entries.set('graphics/sample.dgn', await readFile(path.join(rootDir, 'packages/cad/test/fixtures/dgn/smalltest.dgn')));
   for (const fixture of ODF_PACKAGE_FIXTURES) {
     entries.set(fixture.relativePath, buildODFPackageFixture(fixture.mimetype, fixture.content));
   }
@@ -346,6 +347,7 @@ async function buildBatchManifest() {
 }
 
 function fixturePathForSource(sourceFormat) {
+  if (['dgn', 'rvt'].includes(sourceFormat)) return `graphics/sample.${sourceFormat}`;
   if (GRAPHICS_FIXTURES.some(([format]) => format === sourceFormat)) return `graphics/sample.${sourceFormat}`;
   if (['psd', 'psb', 'ai', 'eps', 'ps'].includes(sourceFormat)) return `design/sample.${sourceFormat}`;
   if (['apk', 'ipa', 'ico', 'exe', 'dll', 'mui', 'mun'].includes(sourceFormat)) return `icons/sample.${sourceFormat}`;

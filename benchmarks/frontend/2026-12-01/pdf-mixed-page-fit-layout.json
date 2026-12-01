@@ -1,0 +1,162 @@
+{
+  "date": "2026-12-01",
+  "scope": "PDF page height index rebuild and scroll-anchor queries when fit mode or viewport size changes.",
+  "node": "v20.20.2",
+  "platform": "darwin arm64",
+  "method": {
+    "pairs": 5,
+    "changesPerRun": 200,
+    "zoom": 1.35,
+    "modes": [
+      "contain",
+      "width",
+      "height"
+    ],
+    "viewportPixels": "Width cycles from 460 to 770 in 31-pixel steps. Height cycles from 510 to 878 in 23-pixel steps.",
+    "timedWork": "Rebuild fitted heights, then query a selected page offset, total scroll height, and the page at the offset plus 0.25 CSS pixels.",
+    "checks": "For each change, four sampled offsets agree within 0.000001 CSS pixels and both implementations identify the sampled page from its vertical midpoint."
+  },
+  "scenarios": {
+    "mixed-15000": {
+      "pages": 15000,
+      "knownDimensions": 15000,
+      "differentFromFirst": 10000,
+      "source": "Same fixture and dimensions as pdf-mixed-page-zoom-layout.json. Measurements are applied in reverse page order.",
+      "medianMs": {
+        "before": 219.71066699999983,
+        "after": 148.911208
+      }
+    },
+    "sparse-two-million": {
+      "pages": 2000000,
+      "knownSizeVariations": 64,
+      "source": "Synthetic layout with a known size every 31,300 pages starting at index 100, alternating 600 × 1000 and 800 × 600 points.",
+      "medianMs": {
+        "before": 2.0621249999999236,
+        "after": 2.19925000000012
+      }
+    }
+  },
+  "runs": [
+    {
+      "scenario": "mixed-15000",
+      "name": "before",
+      "pair": 0,
+      "ms": 230.5112079999999
+    },
+    {
+      "scenario": "mixed-15000",
+      "name": "after",
+      "pair": 0,
+      "ms": 171.59412499999985
+    },
+    {
+      "scenario": "mixed-15000",
+      "name": "after",
+      "pair": 1,
+      "ms": 166.93833300000006
+    },
+    {
+      "scenario": "mixed-15000",
+      "name": "before",
+      "pair": 1,
+      "ms": 219.71066699999983
+    },
+    {
+      "scenario": "mixed-15000",
+      "name": "before",
+      "pair": 2,
+      "ms": 216.00808399999983
+    },
+    {
+      "scenario": "mixed-15000",
+      "name": "after",
+      "pair": 2,
+      "ms": 148.90224999999964
+    },
+    {
+      "scenario": "mixed-15000",
+      "name": "after",
+      "pair": 3,
+      "ms": 146.19591599999967
+    },
+    {
+      "scenario": "mixed-15000",
+      "name": "before",
+      "pair": 3,
+      "ms": 220.92962499999976
+    },
+    {
+      "scenario": "mixed-15000",
+      "name": "before",
+      "pair": 4,
+      "ms": 208.134458
+    },
+    {
+      "scenario": "mixed-15000",
+      "name": "after",
+      "pair": 4,
+      "ms": 148.911208
+    },
+    {
+      "scenario": "sparse-two-million",
+      "name": "before",
+      "pair": 0,
+      "ms": 2.0621249999999236
+    },
+    {
+      "scenario": "sparse-two-million",
+      "name": "after",
+      "pair": 0,
+      "ms": 2.3300829999998314
+    },
+    {
+      "scenario": "sparse-two-million",
+      "name": "after",
+      "pair": 1,
+      "ms": 2.19925000000012
+    },
+    {
+      "scenario": "sparse-two-million",
+      "name": "before",
+      "pair": 1,
+      "ms": 1.9954999999999927
+    },
+    {
+      "scenario": "sparse-two-million",
+      "name": "before",
+      "pair": 2,
+      "ms": 2.0399999999999636
+    },
+    {
+      "scenario": "sparse-two-million",
+      "name": "after",
+      "pair": 2,
+      "ms": 2.128834000000097
+    },
+    {
+      "scenario": "sparse-two-million",
+      "name": "after",
+      "pair": 3,
+      "ms": 2.129207999999835
+    },
+    {
+      "scenario": "sparse-two-million",
+      "name": "before",
+      "pair": 3,
+      "ms": 2.2151249999997162
+    },
+    {
+      "scenario": "sparse-two-million",
+      "name": "before",
+      "pair": 4,
+      "ms": 2.321708999999828
+    },
+    {
+      "scenario": "sparse-two-million",
+      "name": "after",
+      "pair": 4,
+      "ms": 2.3265419999997903
+    }
+  ]
+}

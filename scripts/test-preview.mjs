@@ -269,7 +269,7 @@ try {
           await grid.locator('tr[aria-rowindex="100001"] td[aria-colindex="2044"]')
             .getByText('Zero or below 1 234,56', { exact: true }).waitFor();
           await grid.getByText('Epoch 2001/01/01 24:00 0', { exact: true }).waitFor();
-          await grid.getByText('1.00E+01', { exact: true }).waitFor();
+          await grid.getByText('1,00E+01', { exact: true }).waitFor();
           await grid.getByText('1 jour 1 heure', { exact: true }).waitFor();
           const last = grid.locator('tr[aria-rowindex="100001"] td[aria-colindex="2049"]');
           await last.waitFor();
@@ -286,11 +286,14 @@ try {
           assert.equal(await page.locator('.xlsxv-sheet-tab').count(), 3);
         }
         const visual = await checkPptxVisual(page, path.basename(file));
+        const runtimeRequests = requests.filter(url => /\.(js|mjs|wasm)(?:\?|$)/.test(url));
         if (mode === 'all-in-one') {
-          assert.equal(requests.filter(url => /\.(js|mjs|wasm)(?:\?|$)/.test(url)).length, 1, requests.join('\n'));
+          const base = new URL('.', server.url).pathname;
+          const expected = file.endsWith('.jpg') ? ['filens.js', 'media/motion-photo.js'] : ['filens.js'];
+          assert.deepEqual(runtimeRequests.map(url => new URL(url).pathname.slice(base.length)), expected, requests.join('\n'));
         }
         observations.push({ mode, file:path.basename(file), state:state.state, canvases:state.canvases,
-          runtimeRequests:requests.filter(url => /\.(js|mjs|wasm)(?:\?|$)/.test(url)).length, visual });
+          runtimeRequests:runtimeRequests.length, visual });
         if (file.endsWith('.txt')) {
           await page.evaluate(async locales => {
             const { createPreview } = await import(new URL('./filens.js', location.href).href);

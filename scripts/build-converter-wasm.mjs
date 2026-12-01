@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { privateRustBuildEnv } from './agent-release-privacy.mjs';
 import { checkPostscriptSize } from './check-postscript-size.mjs';
+import { buildMotionPhotoWasm } from './build-motion-photo-wasm.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const wasmOpt = path.join(rootDir, 'node_modules', 'binaryen', 'bin', 'wasm-opt');
@@ -31,6 +32,21 @@ const converters = [
     name: 'converter-cad',
     optimization: '-Oz',
     cargoArgs: ['--no-default-features', '--features', 'graphics-preview'],
+    crateDir: path.join(rootDir, 'wasm', 'converter-core-rust'),
+    outputDir: path.join(rootDir, 'wasm', 'converter-core', 'dist')
+  },
+  {
+    name: 'converter-dgn',
+    optimization: '-Oz',
+    cargoArgs: ['--no-default-features', '--features', 'dgn-preview'],
+    crateDir: path.join(rootDir, 'wasm', 'converter-core-rust'),
+    outputDir: path.join(rootDir, 'wasm', 'converter-core', 'dist')
+  },
+  {
+    name: 'converter-revit',
+    optimization: '-Oz',
+    cargoArgs: ['--no-default-features', '--features', 'revit-preview'],
+    rustcArgs: ['-C', 'link-arg=--max-memory=536870912'],
     crateDir: path.join(rootDir, 'wasm', 'converter-core-rust'),
     outputDir: path.join(rootDir, 'wasm', 'converter-core', 'dist')
   },
@@ -75,7 +91,8 @@ for (const converter of converters) {
   await mkdir(converter.outputDir, { recursive: true });
   await run(
     process.platform === 'win32' ? 'cargo.exe' : 'cargo',
-    ['build', '--locked', '--release', '--target', 'wasm32-wasip1', '--bin', converter.name, ...(converter.cargoArgs ?? [])],
+    [converter.rustcArgs ? 'rustc' : 'build', '--locked', '--release', '--target', 'wasm32-wasip1', '--bin',
+      converter.name, ...(converter.cargoArgs ?? []), ...(converter.rustcArgs ? ['--', ...converter.rustcArgs] : [])],
     converter.crateDir
   );
   await run(process.execPath, [
@@ -93,6 +110,7 @@ for (const converter of converters) {
   console.log(`Built Rust production WASM -> ${path.relative(rootDir, outputPath)}`);
   if (converter.name === 'converter-postscript') await checkPostscriptSize();
 }
+await buildMotionPhotoWasm(rootDir, run);
 await copyFile(path.join(rootDir, 'wasm/converter-core/THIRD-PARTY-NOTICES.txt'),
   path.join(rootDir, 'wasm/converter-core/dist/THIRD-PARTY-NOTICES.txt'));
 

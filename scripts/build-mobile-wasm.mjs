@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { privateRustBuildEnv, privacyIssues } from './agent-release-privacy.mjs';
+import { buildMotionPhotoWasm } from './build-motion-photo-wasm.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const target = path.join(root, 'tmp/mobile-wasm-target');
@@ -32,6 +33,7 @@ for (const [crate, binary, destination, features, optimization] of [
   }, null, 2)}\n`);
   console.log(`Built ${path.relative(root, output)}`);
 }
+await buildMotionPhotoWasm(root, (command, args, cwd) => run(command, args, cwd, privateRustBuildEnv(root)));
 
 function run(command, args, cwd, env) {
   return new Promise((resolve, reject) => {

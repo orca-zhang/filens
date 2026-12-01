@@ -1,0 +1,110 @@
+{
+  "date": "2026-12-01",
+  "scope": "PDF page index and scroll-anchor calculations when zoom changes with a fixed viewport and fit mode.",
+  "node": "v20.20.2",
+  "platform": "darwin arm64",
+  "fixture": {
+    "generator": "createPdfFixture(15000, true, 0, undefined, 100, 0)",
+    "pages": 15000,
+    "knownSizes": 15000,
+    "dimensionsReadBy": "PyMuPDF 1.28.2",
+    "pageSizesPoints": [
+      [
+        600,
+        800
+      ],
+      [
+        600,
+        1000
+      ],
+      [
+        800,
+        600
+      ]
+    ],
+    "sha256": "4cd9f834087d39a637b3ce4867c8fe4634bcc3d7ebce87aa021593d234ee348d"
+  },
+  "method": {
+    "pairs": 5,
+    "zoomsPerRun": 200,
+    "viewportPixels": [
+      680,
+      650
+    ],
+    "fit": "contain",
+    "timedWork": "Apply each zoom, then query the selected page offset, total scroll height and page at the corresponding scroll position.",
+    "checks": "At each zoom, the implementations agree within 0.000001 pixels for sampled offsets and select the same page for every sampled scroll position."
+  },
+  "summary": {
+    "before": {
+      "medianMs": 281.2115,
+      "fitEvaluationsPerRun": 2000200
+    },
+    "after": {
+      "medianMs": 0.2276,
+      "fitEvaluationsPerRun": 0
+    }
+  },
+  "runs": [
+    {
+      "pair": 0,
+      "name": "before",
+      "ms": 291.22808299999997,
+      "fitCalls": 2000200
+    },
+    {
+      "pair": 0,
+      "name": "after",
+      "ms": 0.3132910000000493,
+      "fitCalls": 0
+    },
+    {
+      "pair": 1,
+      "name": "after",
+      "ms": 0.22645799999997962,
+      "fitCalls": 0
+    },
+    {
+      "pair": 1,
+      "name": "before",
+      "ms": 312.7187500000001,
+      "fitCalls": 2000200
+    },
+    {
+      "pair": 2,
+      "name": "before",
+      "ms": 281.211458,
+      "fitCalls": 2000200
+    },
+    {
+      "pair": 2,
+      "name": "after",
+      "ms": 0.22762499999998909,
+      "fitCalls": 0
+    },
+    {
+      "pair": 3,
+      "name": "after",
+      "ms": 0.23808299999996052,
+      "fitCalls": 0
+    },
+    {
+      "pair": 3,
+      "name": "before",
+      "ms": 272.413084,
+      "fitCalls": 2000200
+    },
+    {
+      "pair": 4,
+      "name": "before",
+      "ms": 275.5152499999999,
+      "fitCalls": 2000200
+    },
+    {
+      "pair": 4,
+      "name": "after",
+      "ms": 0.22491700000000492,
+      "fitCalls": 0
+    }
+  ]
+}

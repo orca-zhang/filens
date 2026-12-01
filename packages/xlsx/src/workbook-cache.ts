@@ -67,8 +67,17 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
   return clone;
 }
 
-function workbookBytes(workbook: ParsedWorkbook): number {
+function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
   let bytes = 256;
+  // The fixed cost alone can rule out a large workbook before reading cells or styles.
+  for (const sheet of workbook.sheets) {
+    bytes += sheet.rows.length * 80;
+    if (bytes > limit) return bytes;
+    for (const row of sheet.rows) {
+      bytes += row.cells.length * 192;
+      if (bytes > limit) return bytes;
+    }
+  }
   bytes += (workbook.sheets.find(sheet => sheet.numberFormatPalette)?.numberFormatPalette?.length ?? 0) * 24;
   for (const name of workbook.definedNames ?? []) bytes += 160 + (name.name.length + name.formula.length + (name.sheet?.length ?? 0)) * 2;
   const formats = new Set<readonly ParsedCellStyle[]>();
@@ -86,6 +95,7 @@ function workbookBytes(workbook: ParsedWorkbook): number {
       + table.columns.reduce((size, name) => size + 24 + name.length * 2, 0);
     for (const rule of sheet.conditionalRules ?? []) {
       bytes += 160 + (JSON.stringify(rule.condition).length + (rule.activeFormula?.length ?? 0)) * 2;
+      if (bytes > limit) return bytes;
       conditionalRanges.add(rule.ranges);
       if (rule.style) conditionalStyles.add(rule.style);
     }
@@ -94,11 +104,11 @@ function workbookBytes(workbook: ParsedWorkbook): number {
       bytes += sheet.cellStyles.columns.length * 32;
     }
     for (const row of sheet.rows) {
-      bytes += 80;
       for (const cell of row.cells) {
         const refLength = cell instanceof WorksheetValueCell ? 0 : cell.ref.length;
         const valueLength = cell instanceof WorksheetValueCell && cell.numericValue !== undefined ? 0 : cell.value.length;
-        bytes += 192 + (refLength + valueLength + (cell.formula?.length ?? 0)) * 2;
+        bytes += (refLength + valueLength + (cell.formula?.length ?? 0)) * 2;
+        if (bytes > limit) return bytes;
         if (cell.richText) richTexts.add(cell.richText);
       }
     }
@@ -132,6 +142,9 @@ export async function loadPreviewWorkbook(source: PreviewSource, context: Previe
   if (cached) return cached;
   const workbook = await parse(bytes);
   context.signal?.throwIfAborted();
-  previewModelCache.put(key, workbook, { bytes: workbookBytes(workbook), clone: clonePreviewWorkbook });
+  if (key) {
+    const accountedBytes = workbookBytes(workbook, previewModelCache.maxEntryBytes);
+    previewModelCache.put(key, workbook, { bytes: accountedBytes, clone: clonePreviewWorkbook });
+  }
   return workbook;
 }

@@ -18,6 +18,7 @@ export default defineConfig({
         'presentation-support': './src/presentation-support.ts',
         rendering: './src/rendering.ts',
         zip: './src/zip.ts',
+        inference: './src/inference.ts',
         'archive-volumes': './src/archive-volumes.ts'
       },
       formats: ['es'],

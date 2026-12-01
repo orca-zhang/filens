@@ -20,6 +20,8 @@ mod ppm;
 mod icons;
 mod design;
 mod graphics;
+#[cfg(feature = "dgn-preview")]
+mod dgn;
 #[cfg(feature = "format-detection")]
 mod format_detection;
 #[cfg(feature = "postscript")]
@@ -78,7 +80,7 @@ struct Request {
     source: String,
     target: String,
     options: String,
-    password: Zeroizing<String>,
+    password: Option<Zeroizing<String>>,
     result: String,
     options_json: serde_json::Value,
 }
@@ -414,6 +416,11 @@ fn converter_main() {
         return;
     }
     #[cfg(feature = "text-extraction")]
+    if request.operation == "transcript-evidence" && parse_error.is_none() {
+        text::transcript(&request, started);
+        return;
+    }
+    #[cfg(feature = "text-extraction")]
     if request.operation == "extract-batch" && parse_error.is_none() {
         text::extract_batch(&request, started);
         return;
@@ -424,13 +431,15 @@ fn converter_main() {
         return;
     }
     if request.operation == "conversion-capabilities" && parse_error.is_none() {
+        let mut pairs = serde_json::from_str::<Vec<serde_json::Value>>(CONVERSIONS).unwrap();
+        pairs.retain(|pair| pair["previewOnly"] != true);
         let result = ResultContract {
             ok: true,
             backend: "manifest".into(),
             fidelity: FIDELITY.into(),
             content_type: "application/json".into(),
             payload: Some(serde_json::json!({
-                "pairs": serde_json::from_str::<serde_json::Value>(CONVERSIONS).unwrap(),
+                "pairs": pairs,
                 "imagePairs": serde_json::from_str::<serde_json::Value>(include_str!("../../converter-image/manifest/conversions.json")).unwrap()
             })),
             ..Default::default()
@@ -551,6 +560,17 @@ fn converter_main() {
                 OPENXML_WARNING,
                 normalize_package(&request.input, &request.output, &request.target),
             )
+        } else if request.source == "rvt" {
+            ("revit-preview", "", Err(ConvertError {
+                code: "engine_unavailable",
+                message: "Revit preview requires converter-revit.wasm".into(),
+            }))
+        } else if request.source == "dgn" {
+            #[cfg(feature = "dgn-preview")]
+            let conversion = dgn::convert(&request.input, &request.output);
+            #[cfg(not(feature = "dgn-preview"))]
+            let conversion = Err(ConvertError { code: "engine_unavailable", message: "DGN preview requires converter-dgn.wasm".into() });
+            ("dgn-preview", "DGN is rendered as a partial 2D drawing.", conversion)
         } else if graphics::supports(&request.source) {
             (
                 "graphics-preview",
@@ -698,7 +718,7 @@ fn parse_request(request: &mut Request) -> Result<(), String> {
     }
     let required: &[(&String, &str)] = if matches!(request.operation.as_str(), "text-capabilities" | "conversion-capabilities") {
         &[(&request.result, "missing --result")]
-    } else if request.operation == "inspect-file" {
+    } else if matches!(request.operation.as_str(), "inspect-file" | "transcript-evidence") {
         &[(&request.input, "missing --input"), (&request.result, "missing --result")]
     } else if request.operation == "inspect-panorama" {
         &[
@@ -736,7 +756,7 @@ fn parse_request(request: &mut Request) -> Result<(), String> {
                 if let Some(serde_json::Value::String(secret)) =
                     options.as_object_mut().and_then(|map| map.remove("password"))
                 {
-                    request.password = Zeroizing::new(secret);
+                    request.password = Some(Zeroizing::new(secret));
                 }
                 request.options_json = options;
             }
@@ -780,7 +800,7 @@ fn validate_input(request: &Request, input_size: u64) -> Result<(), ConvertError
     if (request.source == "ppm" || design::supports(&request.source)) && input_size > MAX_RAW_BYTES {
         return Err(io_error("PPM input is too large for conversion".into()));
     }
-    if graphics::supports(&request.source) && input_size > MAX_LEGACY_BINARY_BYTES {
+    if (graphics::supports(&request.source) || request.source == "dgn") && input_size > MAX_LEGACY_BINARY_BYTES {
         return Err(parse_error("Graphics input exceeds the 64 MiB limit".into()));
     }
     let pairs: Vec<ConversionPair> =
@@ -841,7 +861,7 @@ fn encrypted_input_failure(request: &Request) -> Option<(&'static str, &'static 
     }) {
         return None;
     }
-    if request.password.trim().is_empty() {
+    if request.password.as_ref().is_none_or(|secret| secret.trim().is_empty()) {
         Some((
             backend,
             "password_required",
@@ -11288,7 +11308,7 @@ fn validate_output(path: &str, target: &str) -> Result<(), ConvertError> {
         let file = File::open(path).map_err(|e| conversion_error(format!("read CAD model: {e}")))?;
         let model: CadModelContract = serde_json::from_reader(std::io::BufReader::new(file))
             .map_err(|e| conversion_error(format!("Invalid CAD model: {e}")))?;
-        if model.schema_version != 1 || model.source.format != "dwg" {
+        if model.schema_version != 1 || !matches!(model.source.format.as_str(), "dwg" | "dgn_v7" | "dgn_v8") {
             return Err(conversion_error("Invalid CAD drawing model".into()));
         }
         return Ok(());
@@ -11526,6 +11546,7 @@ fn content_type(target: &str) -> &'static str {
         "png" => "image/png",
         "dxf" => "image/vnd.dxf",
         "cad-json" => "application/vnd.filens.cad+json",
+        "glb" => "model/gltf-binary",
         "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",

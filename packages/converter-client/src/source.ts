@@ -4,6 +4,10 @@ export function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw abortError();
 }
 
+export function releaseSensitiveBytes(bytes: Uint8Array): () => void {
+  return () => { if (bytes.byteLength) bytes.fill(0); };
+}
+
 function abortError(): Error {
   return Object.assign(new Error('The conversion was aborted.'), { name: 'AbortError' });
 }

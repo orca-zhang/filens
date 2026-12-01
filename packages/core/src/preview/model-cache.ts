@@ -19,6 +19,7 @@ export class PreviewModelCache {
   constructor(private readonly options = { maxBytes: 64 * 1024 * 1024, maxEntries: 4, idleMs: 30_000 }) {}
 
   get size(): number { return this.entries.size; }
+  get maxEntryBytes(): number { return this.options.maxBytes; }
   get accountedBytes(): number { return this.bytes; }
 
   get<T>(key: string | undefined): T | undefined {

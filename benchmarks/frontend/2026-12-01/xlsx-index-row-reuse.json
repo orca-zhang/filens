@@ -1,0 +1,555 @@
+{
+  "date": "2026-12-01",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M4 Pro",
+  "jsdom": "25.0.1",
+  "method": "Four fresh Node processes per build and workbook, alternating build order. Open a file-backed Blob in XlsxPreviewSession with jsdom. Record the first uncached whole-column cross-sheet sum after load. Retained calculation memory is the difference in heapUsed and arrayBuffers after two forced collections at each stage. The sampled peak RSS includes workbook load. Compare all cell data, first viewport HTML and the cross-sheet result.",
+  "builds": {
+    "before": {
+      "index.js": "e3366e8f7e574444801abf06cf5653afb1ab49637049c96f6e3d372e4084b506",
+      "routes.js": "c3d7886fd8e739163ce52666193b1a08734556e905dddd28043ea0df714e0883",
+      "table-CaoevdeN.js": "7961811481e59ffa7953b804c602a525259d94a9ac277c6acce0737aa4774c13",
+      "table.js": "976f754cebeb06d258137977472de2ebb3ffaadd50e28c7433755eb3effcd64b"
+    },
+    "after": {
+      "index.js": "926a296d83b8b5803cf84593cd7b66ed80a0b7448a5837a951be4c16867654b9",
+      "routes.js": "c3d7886fd8e739163ce52666193b1a08734556e905dddd28043ea0df714e0883",
+      "table-BsL4do2i.js": "20c59787424ce735c28fa77227b6f315559df8973d63fbef48d89ba8e3093bcc",
+      "table.js": "fc9e10ddee9ad6b7d86eb0298ab90a1fc37dc734b6df1d595cdf968259b9b213"
+    }
+  },
+  "workloads": {
+    "tall": {
+      "contents": "One million consecutive rows with one numeric value per row.",
+      "archiveBytes": 7537396,
+      "archiveSha256": "cfadd010943283841612e5a8af013709c86b81f62813c6ecc27f40fb0fe0cfd7",
+      "matchingResults": {
+        "rows": 1000000,
+        "cells": 1000000,
+        "modelHash": "b597f4e0329308f2f8fa5cd5c96c309ff9c1f7af6f541f646e78e838e266baed",
+        "markupHash": "f9362ffeab522ee4027f4d27628e0a10a5afb75a063bc0cec0564171edf34ed4",
+        "formula": "500000500000"
+      },
+      "medians": {
+        "before": {
+          "loadMs": 1446.09,
+          "calcMs": 51.27,
+          "calcRetainedMiB": 10.434,
+          "peakCalcRssMiB": 393.05
+        },
+        "after": {
+          "loadMs": 1449.03,
+          "calcMs": 47.61,
+          "calcRetainedMiB": 0.48,
+          "peakCalcRssMiB": 389.86
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "loadMs": 1464.3379579999998,
+            "peakLoadRssKiB": 391376,
+            "heapBytes": 172091032,
+            "calcMs": 51.83804199999986,
+            "peakCalcRssKiB": 391376,
+            "calcHeapBytes": 10941120,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 1446.4945,
+            "peakLoadRssKiB": 407088,
+            "heapBytes": 172085976,
+            "calcMs": 50.312208000000055,
+            "peakCalcRssKiB": 407088,
+            "calcHeapBytes": 10942432,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 1445.686958,
+            "peakLoadRssKiB": 397888,
+            "heapBytes": 172026584,
+            "calcMs": 51.15520900000001,
+            "peakCalcRssKiB": 397888,
+            "calcHeapBytes": 10941120,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 1437.345625,
+            "peakLoadRssKiB": 411728,
+            "heapBytes": 172089296,
+            "calcMs": 51.384665999999925,
+            "peakCalcRssKiB": 411728,
+            "calcHeapBytes": 10941120,
+            "calcBufferBytes": 0
+          }
+        ],
+        "after": [
+          {
+            "loadMs": 1462.42975,
+            "peakLoadRssKiB": 405088,
+            "heapBytes": 172080400,
+            "calcMs": 48.63737500000002,
+            "peakCalcRssKiB": 405088,
+            "calcHeapBytes": 503712,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 1460.759,
+            "peakLoadRssKiB": 393200,
+            "heapBytes": 172085832,
+            "calcMs": 47.254875000000084,
+            "peakCalcRssKiB": 393200,
+            "calcHeapBytes": 503640,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 1418.9967080000001,
+            "peakLoadRssKiB": 409440,
+            "heapBytes": 172085168,
+            "calcMs": 46.83416699999998,
+            "peakCalcRssKiB": 409440,
+            "calcHeapBytes": 503640,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 1437.3018749999999,
+            "peakLoadRssKiB": 393344,
+            "heapBytes": 172019088,
+            "calcMs": 47.97204100000022,
+            "peakCalcRssKiB": 393344,
+            "calcHeapBytes": 503640,
+            "calcBufferBytes": 0
+          }
+        ]
+      }
+    },
+    "wide": {
+      "contents": "16,000 consecutive rows and 96 populated cells per row.",
+      "archiveBytes": 5568598,
+      "archiveSha256": "1503c750645192e28d2dd1d2711d793cde532ada7b722596f094eb09189feb88",
+      "matchingResults": {
+        "rows": 16000,
+        "cells": 1536000,
+        "modelHash": "7f8999589ee4e309fec2d5da73c4f345465e5418b962cd84557785646e7a4621",
+        "markupHash": "80634e6e4cce8934464421e561154cd924ea3003b7723b4442a853021d4f434f",
+        "formula": "128008000"
+      },
+      "medians": {
+        "before": {
+          "loadMs": 2092.11,
+          "calcMs": 11.5,
+          "calcRetainedMiB": 4.176,
+          "peakCalcRssMiB": 368.24
+        },
+        "after": {
+          "loadMs": 2086.53,
+          "calcMs": 11.18,
+          "calcRetainedMiB": 3.999,
+          "peakCalcRssMiB": 367.48
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "loadMs": 2101.1057499999997,
+            "peakLoadRssKiB": 370784,
+            "heapBytes": 127527776,
+            "calcMs": 11.392749999999978,
+            "peakCalcRssKiB": 371168,
+            "calcHeapBytes": 4381200,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 2085.735792,
+            "peakLoadRssKiB": 365920,
+            "heapBytes": 127530392,
+            "calcMs": 11.611915999999837,
+            "peakCalcRssKiB": 366272,
+            "calcHeapBytes": 4378680,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 2098.4907080000003,
+            "peakLoadRssKiB": 382480,
+            "heapBytes": 127540584,
+            "calcMs": 11.673957999999857,
+            "peakCalcRssKiB": 382992,
+            "calcHeapBytes": 4377912,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 2062.177666,
+            "peakLoadRssKiB": 384528,
+            "heapBytes": 127544880,
+            "calcMs": 11.271499999999833,
+            "peakCalcRssKiB": 385120,
+            "calcHeapBytes": 4379432,
+            "calcBufferBytes": 0
+          }
+        ],
+        "after": [
+          {
+            "loadMs": 2083.782959,
+            "peakLoadRssKiB": 372256,
+            "heapBytes": 127529488,
+            "calcMs": 11.28650000000016,
+            "peakCalcRssKiB": 372640,
+            "calcHeapBytes": 4195016,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 2082.142458,
+            "peakLoadRssKiB": 388368,
+            "heapBytes": 127533112,
+            "calcMs": 11.06554099999994,
+            "peakCalcRssKiB": 388656,
+            "calcHeapBytes": 4191512,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 2089.2810839999997,
+            "peakLoadRssKiB": 375728,
+            "heapBytes": 127538088,
+            "calcMs": 11.35004200000003,
+            "peakCalcRssKiB": 376384,
+            "calcHeapBytes": 4196256,
+            "calcBufferBytes": 0
+          },
+          {
+            "loadMs": 2093.9223749999996,
+            "peakLoadRssKiB": 375744,
+            "heapBytes": 127529480,
+            "calcMs": 11.067415999999866,
+            "peakCalcRssKiB": 376224,
+            "calcHeapBytes": 4187632,
+            "calcBufferBytes": 0
+          }
+        ]
+      }
+    },
+    "sparse": {
+      "contents": "125,000 populated rows spread across the Excel row range and four populated cells per row.",
+      "archiveBytes": 2588451,
+      "archiveSha256": "69d09babf50f1822d5131aef0cea221093422727a587629c03ee33917297d5ee",
+      "matchingResults": {
+        "rows": 125000,
+        "cells": 500000,
+        "modelHash": "428624ecdd4f9d599517064204e086a7c0a5de1ee69430e55e2c412c55855a5e",
+        "markupHash": "69d8cfc2af0880e3441e42ccc676c1cb6fecfa5d1d086f719ac570c8f0cece62",
+        "formula": "7812562500"
+      },
+      "medians": {
+        "before": {
+          "loadMs": 1065.74,
+          "calcMs": 29.81,
+          "calcRetainedMiB": 13.902,
+          "peakCalcRssMiB": 347.07
+        },
+        "after": {
+          "loadMs": 1057.51,
+          "calcMs": 27.4,
+          "calcRetainedMiB": 12.111,
+          "peakCalcRssMiB": 348.02
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "loadMs": 1067.5357920000001,
+            "peakLoadRssKiB": 350816,
+            "heapBytes": 77783776,
+            "calcMs": 29.79708299999993,
+            "peakCalcRssKiB": 351984,
+            "calcHeapBytes": 5578096,
+            "calcBufferBytes": 9000004
+          },
+          {
+            "loadMs": 1073.299541,
+            "peakLoadRssKiB": 356752,
+            "heapBytes": 77783728,
+            "calcMs": 29.819791000000123,
+            "peakCalcRssKiB": 357872,
+            "calcHeapBytes": 5576760,
+            "calcBufferBytes": 9000004
+          },
+          {
+            "loadMs": 1063.9409580000001,
+            "peakLoadRssKiB": 351808,
+            "heapBytes": 77718104,
+            "calcMs": 30.098541999999952,
+            "peakCalcRssKiB": 352928,
+            "calcHeapBytes": 5584360,
+            "calcBufferBytes": 9000004
+          },
+          {
+            "loadMs": 1063.4682500000001,
+            "peakLoadRssKiB": 360784,
+            "heapBytes": 77782584,
+            "calcMs": 29.684582999999975,
+            "peakCalcRssKiB": 361872,
+            "calcHeapBytes": 5575008,
+            "calcBufferBytes": 9000004
+          }
+        ],
+        "after": [
+          {
+            "loadMs": 1055.971708,
+            "peakLoadRssKiB": 353040,
+            "heapBytes": 77602424,
+            "calcMs": 27.3704580000001,
+            "peakCalcRssKiB": 354144,
+            "calcHeapBytes": 4198688,
+            "calcBufferBytes": 8500004
+          },
+          {
+            "loadMs": 1063.7387079999999,
+            "peakLoadRssKiB": 360096,
+            "heapBytes": 77784608,
+            "calcMs": 27.495999999999867,
+            "peakCalcRssKiB": 361264,
+            "calcHeapBytes": 4202728,
+            "calcBufferBytes": 8500004
+          },
+          {
+            "loadMs": 1058.569,
+            "peakLoadRssKiB": 357424,
+            "heapBytes": 77780840,
+            "calcMs": 27.419666000000007,
+            "peakCalcRssKiB": 358592,
+            "calcHeapBytes": 4200672,
+            "calcBufferBytes": 8500004
+          },
+          {
+            "loadMs": 1056.456875,
+            "peakLoadRssKiB": 350944,
+            "heapBytes": 77788400,
+            "calcMs": 27.160333000000037,
+            "peakCalcRssKiB": 352176,
+            "calcHeapBytes": 4192408,
+            "calcBufferBytes": 8500004
+          }
+        ]
+      }
+    }
+  },
+  "pointLookups": {
+    "method": "Four fresh Node processes per shape/build. Pseudorandom row order uses a fixed 32-bit seed. Five timed runs of 200,000 point lookups after one untimed pass, with the index already built. Each process checks hit counts. Timings exclude workbook parsing and formula evaluation.",
+    "workloads": {
+      "dense": {
+        "contents": "1,000,000 consecutive rows, 200,000 hits",
+        "medianMs": {
+          "before": 12.49,
+          "after": 13.14
+        },
+        "samplesMs": {
+          "before": [
+            [
+              25.812,
+              14.443,
+              18.787,
+              15.212,
+              13.925
+            ],
+            [
+              22.931,
+              12.362,
+              12.303,
+              12.265,
+              11.925
+            ],
+            [
+              24.393,
+              12.728,
+              12.235,
+              12.26,
+              12.142
+            ],
+            [
+              22.33,
+              12.334,
+              12.623,
+              11.915,
+              11.863
+            ]
+          ],
+          "after": [
+            [
+              24.357,
+              13.544,
+              13.133,
+              13.044,
+              12.709
+            ],
+            [
+              24.018,
+              13.739,
+              13.467,
+              13.129,
+              12.333
+            ],
+            [
+              24.352,
+              13.149,
+              13.02,
+              13.162,
+              13.626
+            ],
+            [
+              23.962,
+              12.847,
+              12.772,
+              12.639,
+              12.586
+            ]
+          ]
+        }
+      },
+      "sparse": {
+        "contents": "125,000 rows with a stride of eight, four cells per row; 25,000 hits and 175,000 misses",
+        "medianMs": {
+          "before": 42.61,
+          "after": 29.93
+        },
+        "samplesMs": {
+          "before": [
+            [
+              50.013,
+              46.277,
+              45.308,
+              47.573,
+              44.854
+            ],
+            [
+              44.574,
+              42.963,
+              44.117,
+              40.478,
+              40.753
+            ],
+            [
+              46.729,
+              42.259,
+              40.357,
+              40.631,
+              40.844
+            ],
+            [
+              47.282,
+              42.124,
+              40.492,
+              40.672,
+              41.397
+            ]
+          ],
+          "after": [
+            [
+              34.472,
+              30.926,
+              32.359,
+              30.702,
+              29.347
+            ],
+            [
+              33.009,
+              29.969,
+              29.44,
+              29.047,
+              28.738
+            ],
+            [
+              33.135,
+              29.425,
+              29.413,
+              28.411,
+              28.889
+            ],
+            [
+              33.684,
+              29.892,
+              29.318,
+              31.337,
+              34.675
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "differentialChecks": {
+    "cases": 750,
+    "checks": 67500
+  },
+  "browserBuilds": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "scenario": "tall-recalculate",
+      "earlyRows": 112970,
+      "ranges": 13
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "scenario": "tall-recalculate",
+      "earlyRows": 112970,
+      "ranges": 13
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "scenario": "tall-recalculate",
+      "earlyRows": 112970,
+      "ranges": 13
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "scenario": "tall-recalculate",
+      "earlyRows": 112970,
+      "ranges": 13
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "scenario": "tall-recalculate",
+      "ranges": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "scenario": "tall-recalculate",
+      "earlyRows": 112970,
+      "ranges": 13
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "scenario": "tall-recalculate",
+      "ranges": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "scenario": "tall-recalculate",
+      "earlyRows": 112970,
+      "ranges": 13
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "scenario": "tall-recalculate",
+      "ranges": 0
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": "Three alternating fresh Chromium pages per split build with an 800 × 600 preview. Sum HTTP response body bytes sent through the first visible canvas and link, then through the linked page canvas and selectable text. Includes the 16 KiB prefix of the cancelled full response. Compare the first and destination canvas PNG data URL hashes.",
+  "baseline": "Split build with endpoint and tail validation for numeric page lookups, before page-reference navigation reused the tail.",
+  "fixture": {
+    "source": "144-page flat PyMuPDF form workload from ../2026-11-30/pdf-flat-page-tree-startup.json, with a first-page link and outline entry to page 143 added using PyMuPDF 1.28.2. Saved with garbage=0.",
+    "pdfBytes": 1071301,
+    "pdfSha256": "6e3e246e0d9bf4d7aecfc6ea7929618eb5812f5183ab367d12e7c4e9b82b5734",
+    "linkFromPage": 1,
+    "destinationPage": 143
+  },
+  "workerSha256": {
+    "baseline": "006d4269f7c39659c3550e025308b36466d3ddee57ef42ade0c1883fcf13ec96",
+    "current": "76e4e6832f8d0ddaa8d661b6d31250a6f842d51631e4855d2f69deade37612ad"
+  },
+  "canvasDataUrlSha256": {
+    "firstPage": "f76eb0a7691ba780fa8879ffed6125f694bbd43490fb4d2a7bde1a52a2302173",
+    "destinationPage": "6b2221eb536a2c5a38383abe71989ff813eaf67d24768dee1789d41fc4fdd5ca"
+  },
+  "responseBodyBytes": {
+    "before": [
+      {
+        "firstPage": 170181,
+        "throughDestination": 1087685
+      },
+      {
+        "firstPage": 170181,
+        "throughDestination": 1087685
+      },
+      {
+        "firstPage": 170181,
+        "throughDestination": 1087685
+      }
+    ],
+    "after": [
+      {
+        "firstPage": 170181,
+        "throughDestination": 235717
+      },
+      {
+        "firstPage": 170181,
+        "throughDestination": 235717
+      },
+      {
+        "firstPage": 170181,
+        "throughDestination": 235717
+      }
+    ]
+  }
+}

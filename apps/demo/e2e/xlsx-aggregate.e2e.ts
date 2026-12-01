@@ -23,7 +23,7 @@ test('evaluates uncached AGGREGATE on a sparse XLSX workbook through the final g
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });
 
-test('recalculates XLSX standard deviation, variance and median across sparse sheets', async ({ page }) => {
+test('recalculates XLSX statistical summaries across sparse sheets and through the last row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./?view=preview&lang=en');
   await page.locator('.wb-upload input[type=file]').setInputFiles({
@@ -41,13 +41,18 @@ test('recalculates XLSX standard deviation, variance and median across sparse sh
   await expect.poll(async () => Number(await cell(2, 2).textContent())).toBeCloseTo(14 / 9, 12);
   await expect(cell(2, 3)).toHaveText('3');
   await expect(cell(2, 5)).toHaveText('997');
+  for (const [index, expected] of ['23.72', '6788.4', '1328.34588334', '1328.09316412', '8'].entries()) {
+    await expect(cell(3, index + 1)).toHaveText(expected);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(cell(1_048_576, 16_382)).toHaveText('88');
+  await expect(cell(1_048_576, 16_383)).toHaveText('176');
   const final = cell(1_048_576, 16_384);
   await expect(final).toHaveText('29.46391572');
   await expect(final).toBeInViewport();
 });
 
-test('recalculates paired statistics and spills a forecast through the last XLSX cell', async ({ page }) => {
+test('recalculates paired statistics and a weighted sum of squares through the last XLSX row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./?view=preview&lang=en');
   await page.locator('.wb-upload input[type=file]').setInputFiles({
@@ -62,7 +67,11 @@ test('recalculates paired statistics and spills a forecast through the last XLSX
   }
   await expect(cell(2, 1)).toHaveText('997');
   await expect(cell(2, 2)).toHaveText('14');
+  for (const [index, expected] of ['-138', '190', '62', '0', '2.04124145'].entries()) {
+    await expect(cell(3, index + 1)).toHaveText(expected);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(cell(1_048_576, 16_381)).toHaveText(String(16_384 * 1_048_576));
   await expect(cell(1_048_576, 16_382)).toHaveText('2');
   await expect(cell(1_048_576, 16_383)).toHaveText('20');
   const final = cell(1_048_576, 16_384);

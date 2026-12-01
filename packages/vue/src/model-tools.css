@@ -90,6 +90,20 @@
 .pptxv-model-muted { margin: 0; color: var(--pptxv-muted); }
 .pptxv-button.pptxv-model-tools-toggle { position: absolute; top: 12px; left: 12px; z-index: 2; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px; background: var(--pptxv-panel); border-color: var(--pptxv-border); color: var(--pptxv-text); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); }
 .pptxv-model-tools-toggle svg { width: 18px; height: 18px; }
+.pptxv-model-warnings {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  z-index: 2;
+  max-width: min(24rem, 65%);
+  padding: 6px 8px;
+  border: 1px solid var(--pptxv-border);
+  border-radius: 8px;
+  background: var(--pptxv-panel);
+  color: var(--pptxv-text);
+  font: 12px/1.45 system-ui, sans-serif;
+}
+.pptxv-model-warnings summary { cursor: pointer; }
+.pptxv-model-warnings ul { margin: 6px 0 0; padding-inline-start: 16px; max-height: 9rem; overflow: auto; }
 .pptxv-layout:has(.pptxv-model-tools) .model3dv-hint {
   max-width: calc(100% - 160px);
   padding: 0;

@@ -109,6 +109,8 @@ function parseDay(text: string, format: LocalDateFormat, date1904: boolean | und
   if (!Number.isInteger(month) || !Number.isInteger(day) || month < 1 || month > 12 || day < 1 || day > 31) return undefined;
   const rawYear = Number(year);
   const fullYear = year === undefined ? currentYear() : year.length <= 2 ? rawYear + (rawYear < 30 ? 2000 : 1900) : rawYear;
+  // Excel's 1900 calendar includes a synthetic leap day.
+  if (!date1904 && fullYear === 1900 && month === 2 && day === 29) return 60;
   const date = new Date(0);
   date.setUTCFullYear(fullYear, month - 1, day);
   if (date.getUTCFullYear() !== fullYear || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return undefined;

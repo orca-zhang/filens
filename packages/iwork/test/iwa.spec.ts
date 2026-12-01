@@ -43,6 +43,25 @@ describe('streamed iWork archive messages', () => {
     }]);
   });
 
+  it.each([false, true])('clears encrypted IWA scratch on return or cancellation (cancel=%s)', async cancel => {
+    const payload = Uint8Array.of(2, 7, 1, 8, 2);
+    const { header, prefix } = archiveParts(payload.length);
+    const framed: Uint8Array = frameIwa([prefix, header.subarray(0, 20), header.subarray(20), payload.subarray(0, 2), payload.subarray(2)]);
+    const file: ZipEntry = { ...entryFrom(undefined), encrypted: true, bytes: async () => framed };
+    const controller = new AbortController();
+    const reason = new Error('File replaced');
+    let exposed: Uint8Array | undefined;
+    const task = readIwaMessages(file, message => {
+      exposed = message.payload;
+      expect([...message.payload]).toEqual([...payload]);
+      if (cancel) controller.abort(reason);
+    }, { signal: controller.signal });
+    if (cancel) await expect(task).rejects.toBe(reason);
+    else await task;
+    expect(exposed?.every(value => value === 0)).toBe(true);
+    expect(framed.every(value => value === 0)).toBe(true);
+  });
+
   const { prefix, header } = archiveParts(5);
   it.each([
     ['Snappy header', Uint8Array.of(0, 2, 0)],

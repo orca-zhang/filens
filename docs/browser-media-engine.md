@@ -191,3 +191,32 @@ Remaining work: broader demux/audio/subtitle support, measured automatic softwar
 retry, wiring adaptive output changes, long-duration/thermal/memory testing, and
 manual Windows acceptance on Ryzen 5 5600G and Intel Arc B580. Local browser
 results cannot replace those hardware tests.
+
+## JPEG Motion Photos
+
+Open a JPEG Motion Photo through the normal image preview. The still renders
+first and keeps the image controls. FiLens loads `media/motion-photo.js` after
+the still is ready. Its WASM core reads Google XMP directory entries or legacy
+MicroVideo offsets and Samsung SEF records with a contiguous MP4. The player
+offers playback and a link to save the original MP4.
+
+For files and range-capable HTTP sources, inspection reads at most the first
+256 KiB, the last 8 KiB, and 64 bytes from the selected record. The full clip is
+read on request. HTTP servers without byte ranges use a 16 MiB fallback source
+limit. Clips are capped at 64 MiB. Playback uses the browser's H.264 or HEVC
+decoder. The MP4 can be saved when a codec is unavailable.
+
+| Original | Embedded video | Exact MP4 length |
+| --- | --- | ---: |
+| Pixel 9 Pro XL Ultra HDR | HEVC | 3,022,367 bytes |
+| Galaxy A34 | H.264 and AAC | 4,299,219 bytes |
+| Galaxy S20 FE | H.264 and AAC | 3,000,815 bytes |
+| Galaxy Tab S9 | HEVC and AAC | 1,386,527 bytes |
+
+The regression checks the original bytes, validates playback or codec fallback,
+and opens an Android Motion Photo directly and from a ZIP in CLI offline HTML.
+Standard JPEG previews remain available when metadata is disabled or damaged.
+Still JPEGs generated during DNG preview skip Motion Photo inspection.
+Run `node scripts/test-motion-photo-preview.mjs cli/target/release/filens` after
+building the WASM, preview distributions and CLI.
+[Browser and WASM regression](../scripts/test-motion-photo-preview.mjs) · [Original sample provenance](../apps/demo/public/samples/SOURCES.md)

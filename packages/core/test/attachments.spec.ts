@@ -6,7 +6,7 @@ import { createPreviewContainerContext, descendPreviewContainer, PREVIEW_CONTAIN
 import { PreviewPasswordError } from '../src/preview/password';
 import { createPreviewer, createDefaultPreviewRoutes, createTextPreviewDriver } from '../src/preview';
 import { createAttachmentPreviewSession } from '../src/preview/attachment-session';
-import type { PreviewDriver, PreviewerInstance, PreviewItemState, PreviewLoadContext } from '../src/preview';
+import type { PreviewAttachmentSource, PreviewDriver, PreviewerInstance, PreviewItemState, PreviewLoadContext } from '../src/preview';
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
@@ -60,6 +60,36 @@ describe('Office embedded payloads', () => {
       .toMatchObject({ name: 'oleObject.xls', extension: 'xls' });
   });
 
+  it('releases a protected OLE wrapper and each attachment result independently', async () => {
+    const data = encode('Protected OLE payload');
+    const wrapper = olePackage('notes.txt', data);
+    const input = await office({ 'oleObject1.bin': wrapper });
+    const [attachment] = await readOfficeAttachments(input, createPreviewContainerContext(), undefined, undefined, true);
+    const raw = await attachment.readRaw!();
+    const bytes = raw.source as Uint8Array;
+    expect([...bytes]).toEqual([...wrapper]);
+    const unpacked = await unwrapOfficeAttachment(bytes, raw.name!, true);
+    expect(bytes.every(byte => byte === 0)).toBe(true);
+    expect(unpacked).toMatchObject({ name: 'notes.txt', sensitive: true });
+    expect(new TextDecoder().decode(unpacked.source as Uint8Array)).toBe('Protected OLE payload');
+    unpacked.releaseSensitiveSource?.();
+    expect((unpacked.source as Uint8Array).every(byte => byte === 0)).toBe(true);
+    const reopened = await attachment.read();
+    expect(new TextDecoder().decode(reopened.source as Uint8Array)).toBe('Protected OLE payload');
+    reopened.releaseSensitiveSource?.();
+  });
+
+  it('leaves borrowed package index entries intact when releasing a protected attachment', async () => {
+    const name = 'word/embeddings/notes.txt';
+    const borrowed = encode('Cached bytes');
+    const index = new Map([[name, { name, directory: false, bytes: async () => borrowed, text: async () => '' }]]);
+    const [attachment] = await readOfficeAttachments(index, createPreviewContainerContext(), undefined, undefined, true);
+    const result = await attachment.readRaw!();
+    result.releaseSensitiveSource!();
+    expect((result.source as Uint8Array).every(byte => byte === 0)).toBe(true);
+    expect(new TextDecoder().decode(borrowed)).toBe('Cached bytes');
+  });
+
   it('rejects a truncated OLE payload and sanitizes embedded filenames', async () => {
     const descriptor = await unwrapOfficeAttachment(olePackage('C:\\temp\\safe.txt', encode('safe')), 'object.bin');
     expect(descriptor.name).toBe('safe.txt');
@@ -93,6 +123,15 @@ describe('nested preview limits and password lifetime', () => {
     await expect(readPreviewContainerEntry(read, 4, nested)).rejects.toThrow('limit');
     expect(read).not.toHaveBeenCalled();
     expect(nested.budget).toBe(context.budget);
+  });
+
+  it('clears owned bytes rejected by the measured limit and rolls back the reservation', async () => {
+    const context = createPreviewContainerContext();
+    const previous = context.budget.expandedBytes = PREVIEW_CONTAINER_LIMITS.maxExpandedBytes - 2;
+    const bytes = encode('payload');
+    await expect(readPreviewContainerEntry(async () => bytes, 1, context, undefined, data => data.fill(0))).rejects.toThrow('limit');
+    expect(bytes.every(byte => byte === 0)).toBe(true);
+    expect(context.budget.expandedBytes).toBe(previous);
   });
 
   it('retries a wrong password without retaining it in preview state and cancels a held callback', async () => {
@@ -180,8 +219,8 @@ describe('document attachment navigation', () => {
 
   it('aborts a held attachment read on return and ignores a late payload', async () => {
     const host = document.createElement('div');
-    let resolve!: (value: { source: Uint8Array; name: string }) => void;
-    const pending = new Promise<{ source: Uint8Array; name: string }>(yes => { resolve = yes; });
+    let resolve!: (value: PreviewAttachmentSource) => void;
+    const pending = new Promise<PreviewAttachmentSource>(yes => { resolve = yes; });
     const read = vi.fn((_signal?: AbortSignal) => pending);
     const factory = vi.fn();
     const parent: PreviewItemState = { family: 'paged', loading: false, error: null, warnings: [], capabilities: {} };
@@ -195,8 +234,12 @@ describe('document attachment navigation', () => {
       await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
       click(host, 'Back to document');
       expect(read.mock.calls[0][0]?.aborted).toBe(true);
-      resolve({ source: encode('Late child'), name: 'held.txt' });
+      const bytes = encode('Late child');
+      const releaseSensitiveSource = vi.fn(() => bytes.fill(0));
+      resolve({ source: bytes, name: 'held.txt', sensitive: true, releaseSensitiveSource });
       await new Promise(yes => setTimeout(yes, 0));
+      expect(releaseSensitiveSource).toHaveBeenCalledOnce();
+      expect(bytes.every(byte => byte === 0)).toBe(true);
       expect(factory).not.toHaveBeenCalled();
       expect(host.querySelector('.filens-attachment-panel')).toBeNull();
       expect(host.textContent).toContain('Retained parent');
@@ -234,23 +277,34 @@ describe('document attachment navigation', () => {
     } finally { session.destroy(); }
   });
 
-  it('collects an anonymous OLE continuation when opening a legacy RAR attachment', async () => {
+  it.each(['return', 'abort'])('collects an anonymous RAR continuation and releases volumes on %s', async action => {
     const host = document.createElement('div');
+    const controller = new AbortController();
     const parent: PreviewItemState = { family: 'paged', loading: false, error: null, warnings: [], capabilities: {} };
     const preview = vi.fn(async (_descriptor: unknown) => {});
-    const child = { preview, destroy: vi.fn(), getState: () => parent, on: () => () => {} } as unknown as PreviewerInstance;
+    const primary = encode('first volume'), companion = encode('second volume');
+    const releasePrimary = vi.fn(() => primary.fill(0)), releaseCompanion = vi.fn(() => companion.fill(0));
+    const child = { preview, destroy: vi.fn(() => {
+      expect(releasePrimary).not.toHaveBeenCalled();
+      expect(releaseCompanion).not.toHaveBeenCalled();
+    }), getState: () => parent, on: () => () => {} } as unknown as PreviewerInstance;
     const session = createAttachmentPreviewSession(host, { previewerFactory: () => child }, 'pdf', () => ({
       load: async () => {}, destroy: vi.fn(), getState: () => parent, on: () => () => {},
       getAttachments: async () => [
-        { id: 'first', name: 'oleObject1.bin', read: async () => ({ name: 'old.rar', source: encode('first volume') }) },
-        { id: 'second', name: 'oleObject2.bin', read: async () => ({ name: 'old.r00', source: encode('second volume') }) }
+        { id: 'first', name: 'oleObject1.bin', read: async () => ({ name: 'old.rar', source: primary, releaseSensitiveSource: releasePrimary }) },
+        { id: 'second', name: 'oleObject2.bin', read: async () => ({ name: 'old.r00', source: companion, releaseSensitiveSource: releaseCompanion }) }
       ]
     }));
     try {
-      await session.load(new Uint8Array(), { descriptor: { source: new Uint8Array() } });
+      await session.load(new Uint8Array(), { descriptor: { source: new Uint8Array() }, signal: controller.signal });
       click(host, 'oleObject1.bin');
       await vi.waitFor(() => expect(preview).toHaveBeenCalledOnce());
-      expect(preview.mock.calls[0][0]).toMatchObject({ name: 'old.rar', archiveVolumes: [{ name: 'old.r00', source: encode('second volume') }] });
+      expect(preview.mock.calls[0][0]).toMatchObject({ name: 'old.rar', sensitive: true, archiveVolumes: [{ name: 'old.r00', source: companion }] });
+      if (action === 'return') click(host, 'Back to document');
+      else controller.abort();
+      expect(child.destroy).toHaveBeenCalledOnce();
+      expect(releasePrimary).toHaveBeenCalledOnce();
+      expect(releaseCompanion).toHaveBeenCalledOnce();
     } finally { session.destroy(); }
   });
 
@@ -259,7 +313,7 @@ describe('document attachment navigation', () => {
     const file = cfb.utils.cfb_new();
     cfb.utils.cfb_add(file, '\u0001Ole10Native', new Uint8Array([255, 255, 255, 255, 2, 0]));
     const bytes = new Uint8Array(cfb.write(file, { type: 'array' }));
-    await previewer.preview(await office({ 'broken.bin': bytes }), { name: 'parent.docx' });
+    await previewer.preview(await office({ 'broken.bin': bytes }), { name: 'parent.docx', sensitive: true });
     const createUrl = vi.fn((_blob: Blob) => 'blob:raw-attachment');
     vi.stubGlobal('URL', class extends URL { static createObjectURL = createUrl; static revokeObjectURL = vi.fn(); });
     let filename = '';
@@ -271,7 +325,13 @@ describe('document attachment navigation', () => {
       click(panel, 'Download attachment');
       await vi.waitFor(() => expect(clicked).toHaveBeenCalledOnce());
       const blob = createUrl.mock.calls[0][0];
-      expect(blob.size).toBe(bytes.length);
+      const saved = new Uint8Array(await new Promise<ArrayBuffer>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as ArrayBuffer);
+        reader.onerror = reject;
+        reader.readAsArrayBuffer(blob);
+      }));
+      expect([...saved]).toEqual([...bytes]);
       expect(filename).toBe('broken.bin');
       expect(previewer.getState().error).toBeNull();
     } finally { clicked.mockRestore(); previewer.destroy(); vi.unstubAllGlobals(); }

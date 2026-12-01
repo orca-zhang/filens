@@ -22,8 +22,20 @@ for (const mode of ['split', 'all-in-one']) {
   const runtime = files.filter(file => /\.(js|mjs|wasm)$/.test(file.file));
   const archiveAssets = runtime.filter(file => file.file === 'archive/7zz.wasm' || /^assets\/archive-worker-[^/]+\.js$/.test(file.file));
   if (archiveAssets.length !== 2) throw new Error('Archive WASM and worker must remain separate runtime assets in every build.');
+  const fabricationAssets = runtime.filter(file => /^assets\/fabrication-worker-[^/]+\.js$/.test(file.file));
+  if (fabricationAssets.length !== 1) throw new Error('The fabrication worker must remain an on-demand asset.');
+  const ifcAssets = runtime.filter(file => file.file === 'ifc/web-ifc.wasm' || /^assets\/ifc-worker-[^/]+\.js$/.test(file.file));
+  if (ifcAssets.length !== 2) throw new Error('The IFC WASM and worker must remain on demand in both builds.');
+  const cadWorker = runtime.filter(file => /^assets\/cad-worker-[^/]+\.js$/.test(file.file));
+  const dgnAssets = runtime.filter(file => file.file === 'cad/converter-dgn.wasm');
+  const revitAssets = runtime.filter(file => file.file === 'cad/converter-revit.wasm');
+  if (cadWorker.length !== 1 || dgnAssets.length !== 1 || revitAssets.length !== 1) {
+    throw new Error('The CAD worker and DGN/Revit WASM must remain on demand in both builds.');
+  }
   const regexAssets = runtime.filter(file => file.file === 'xlsx/pcre2.wasm');
   if (regexAssets.length !== 1) throw new Error('XLSX regex WASM must remain an on-demand asset.');
+  const motionPhoto = runtime.filter(file => file.file === 'media/motion-photo.js');
+  if (motionPhoto.length !== 1) throw new Error('The Motion Photo runtime must remain an on-demand asset.');
   const archiveMagic = (await readFile(path.join(dist, 'archive/7zz.wasm'))).subarray(0, 96).toString('base64');
   for (const file of runtime) {
     const code = /\.js$/.test(file.file) ? await readFile(path.join(dist, file.file), 'utf8') : '';
@@ -35,12 +47,16 @@ for (const mode of ['split', 'all-in-one']) {
       throw new Error(`Archive WASM must never be embedded: ${mode}/${file.file}`);
     }
   }
-  const mainRuntime = runtime.filter(file => !archiveAssets.includes(file) && !regexAssets.includes(file));
+  const mainRuntime = runtime.filter(file => !archiveAssets.includes(file) && !regexAssets.includes(file)
+    && !fabricationAssets.includes(file) && !ifcAssets.includes(file) && !dgnAssets.includes(file)
+    && !revitAssets.includes(file) && !cadWorker.includes(file) && !motionPhoto.includes(file));
   if (mode === 'all-in-one' && (mainRuntime.length !== 1 || mainRuntime[0].file !== 'filens.js')) {
     throw new Error('All-in-one build contains unexpected external runtime files');
   }
   const sum = group => Object.fromEntries(['raw', 'gzip', 'brotli'].map(key => [key, group.reduce((n, f) => n + f[key], 0)]));
-  measurements[mode] = { files, main: sum(mainRuntime), archive: sum(archiveAssets), xlsxRegex: sum(regexAssets), total: sum(runtime) };
+  measurements[mode] = { files, main: sum(mainRuntime), archive: sum(archiveAssets),
+    fabrication: sum(fabricationAssets), ifc: sum(ifcAssets), dgn: sum(dgnAssets), revit: sum(revitAssets),
+    cadWorker: sum(cadWorker), motionPhoto: sum(motionPhoto), xlsxRegex: sum(regexAssets), total: sum(runtime) };
   if (mode === 'all-in-one') {
     const packing = JSON.parse(await readFile(path.join(dist, 'asset-packing.json'), 'utf8'));
     measurements[mode].delivery = { raw: measurements[mode].main.raw,
@@ -81,13 +97,13 @@ if (new URL(location.href).searchParams.has('cli')) {
 await rm(path.join(root, 'dist/preview'), { recursive: true, force: true });
 await mkdir(path.join(root, 'dist/preview'), { recursive: true });
 await cp(path.join(directory, 'dist/split'), path.join(root, 'dist/preview'), { recursive: true });
-// The split tree supplies the archive and XLSX WASM beside the HTML-compatible runtime.
+// The split tree supplies optional WASM engines beside the HTML-compatible runtime.
 await cp(path.join(directory, 'dist/all-in-one/filens.js'), path.join(root, 'dist/preview/filens-all-in-one.js'));
 await cp(path.join(directory, 'dist/all-in-one/asset-packing.json'), path.join(root, 'dist/preview/asset-packing.json'));
 await cp(path.join(directory, 'dist/all-in-one/assets'), path.join(root, 'dist/preview/assets'), { recursive: true });
 await cp(path.join(directory, 'src/public.d.ts'), path.join(directory, 'dist/index.d.ts'));
 await cp(path.join(root, 'LICENSE'), path.join(directory, 'LICENSE'));
-await writeFile(path.join(root, 'docs/preview-build-sizes.json'), `${JSON.stringify({ date: new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai'}).format(new Date()), version, unit:'bytes', scope:'Current source checkout runtime build (can differ from the published archive with the same base version), including Vue, CSS, workers and document/image/truck STEP WASM. The main runtime, archive worker/WASM and XLSX regex WASM are recorded separately and included in the total. Excludes OCCT, HTML, notices, maps and source files. MB = 1000000 bytes. Package version and registry verification are recorded separately.', builds:measurements }, null, 2)}\n`);
+await writeFile(path.join(root, 'docs/preview-build-sizes.json'), `${JSON.stringify({ date: new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai'}).format(new Date()), version, unit:'bytes', scope:'Current source preview runtime build (can differ from the published archive with the same base version), including Vue, CSS, workers and document/image/truck STEP WASM. Archive and IFC worker/WASM, DGN and Revit WASM and their shared CAD worker, fabrication worker, Motion Photo runtime and XLSX regex WASM are recorded separately from the main runtime and included in the total. Excludes OCCT, HTML, notices, maps and source files. MB = 1000000 bytes. Package version and registry verification are recorded separately.', builds:measurements }, null, 2)}\n`);
 
 async function measure(directory, prefix = '') {
   const files = [];

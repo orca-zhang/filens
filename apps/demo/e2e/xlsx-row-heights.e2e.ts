@@ -66,6 +66,43 @@ test('retains fractional row minima and measured wrapping across horizontal scro
   await expect.poll(() => height(2)).toBeLessThan(30);
 });
 
+test('retains measured row heights from offscreen columns after switching sheets', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2024-01-02T12:00:00Z'));
+  await page.setViewportSize({ width: 1040, height: 830 });
+  await page.goto('./?view=preview');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name: 'wrapped-rows.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createRowHeightWorkbook({ fractional: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const row = (index: number) => grid.locator(`tbody tr[aria-rowindex="${index + 1}"]`);
+  const cell = (index: number, column: number) => row(index).locator(`td[aria-colindex="${column + 1}"]`);
+  const height = (index: number) => row(index).evaluate(element => parseFloat(element.style.height));
+  await expect(cell(8, 1)).toContainText('Sixth line');
+  await expect.poll(() => height(8)).toBeGreaterThan(60);
+  const leftHeight = await height(8);
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(cell(8, 16384)).toContainText('Sixth line');
+  await expect.poll(() => height(8)).toBeGreaterThan(leftHeight + 40);
+  await expect.poll(() => height(9)).toBeGreaterThan(60);
+  const rightHeight = await height(8), rightOnlyHeight = await height(9);
+
+  await page.getByRole('button', { name: 'Compact', exact: true }).click();
+  await expect(cell(1, 1)).toHaveText('1');
+  await page.getByRole('button', { name: 'Row heights', exact: true }).click();
+  await expect(cell(8, 1)).toContainText('Sixth line');
+  await expect(cell(9, 16384)).toHaveCount(0);
+  await expect.poll(() => height(8)).toBeCloseTo(rightHeight, 3);
+  await expect.poll(() => height(9)).toBeCloseTo(rightOnlyHeight, 3);
+
+  await page.clock.setFixedTime(new Date('2024-01-01T12:00:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(cell(8, 16384)).toHaveText('short');
+  await expect(cell(9, 16384)).toHaveText('short');
+  await expect.poll(() => height(8)).toBeCloseTo(leftHeight, 3);
+  await expect.poll(() => height(9)).toBeLessThan(30);
+});
+
 test('preserves XLSX row heights, fixed cell clipping and sparse navigation', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

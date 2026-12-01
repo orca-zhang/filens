@@ -3,7 +3,7 @@ import './styles/index.css';
 export { createViewer, init, loadPptx, PptxViewer, renderSlideToElement, type RenderSlideOptions } from '@filens/pptx';
 export { openZipArchive } from './parser/zip';
 export type { ZipEntry, ZipArchiveOptions } from './parser/zip';
-export { attachmentFilename, readOfficeAttachments, unwrapOfficeAttachment } from './parser/attachments';
+export { attachmentFilename, describeAttachmentSource, readOfficeAttachments, unwrapOfficeAttachment } from './parser/attachments';
 export * from './archive-volumes';
 export { MediaRegistry } from './render/media-registry';
 export * from './rendering';

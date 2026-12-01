@@ -1,6 +1,7 @@
 import { packageExternals } from '../../scripts/package-externals';
 import { defineConfig } from 'vitest/config';
 import { packageDeclarations } from '../../scripts/package-declarations';
+import { ifcEngineAssets } from '../../scripts/ifc-engine-assets';
 
 export default defineConfig({
   base: './',
@@ -25,6 +26,7 @@ export default defineConfig({
     globals: true
   },
   plugins: [
+    ifcEngineAssets(),
     packageDeclarations({
       include: ['src/**/*.ts'],
       outDir: 'dist',

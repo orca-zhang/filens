@@ -1,16 +1,20 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync } from 'node:zlib';
-import { buildCodec, validateIndex } from '../sdk/mobile/prepare-runtime.mjs';
+import { buildCodec, restoreRuntimeArchive, runtimeArchiveName, validateIndex } from '../sdk/mobile/prepare-runtime.mjs';
 import { privacyIssues } from './agent-release-privacy.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
-export async function stageRuntimeDecoder(destination) {
+export async function stageRuntimeDecoder(destination, codec) {
+  if (codec === 'paq8l') {
+    await cp(path.join(root, 'sdk/mobile/paq8l'), destination, { recursive: true });
+    return;
+  }
   const upstream = path.join(root, 'sdk/mobile/runtime-codec');
   await cp(upstream, destination, { recursive: true });
   const source = await readFile(path.join(upstream, 'libzpaq.cpp'), 'utf8');
@@ -31,7 +35,9 @@ export async function stageRuntimeDecoder(destination) {
 
 export async function packMobileRuntime(runtime, work) {
   await mkdir(work, { recursive: true });
-  await cp(path.join(root, 'sdk/mobile/runtime-codec'), path.join(work, 'tooling'), { recursive: true });
+  const codec = 'paq8l', encoderLevel = 5, tooling = path.join(work, 'tooling');
+  await stageRuntimeDecoder(tooling, codec);
+  const encoderSha256 = sha(await readFile(path.join(tooling, 'paq8l.cpp')));
   const entries = [], chunks = [];
   let offset = 0, preparedBytes = 0;
   async function visit(prefix = '') {
@@ -50,38 +56,37 @@ export async function packMobileRuntime(runtime, work) {
     }
   }
   await visit();
-  const bytes = Buffer.concat(chunks), index = { format: 'filens-mobile-runtime-1', bytes: bytes.length, sha256: sha(bytes), entries };
+  const bytes = Buffer.concat(chunks), index = {
+    format: 'filens-mobile-runtime-1', codec, encoderLevel, encoderSha256, bytes: bytes.length, sha256: sha(bytes), entries
+  };
   validateIndex(index);
-  const archivePath = path.join(work, 'runtime.zpaq'), indexPath = path.join(work, 'runtime-index.json');
-  const methods = ['56,120,0', '56,120,1'];
+  const archiveFile = runtimeArchiveName(index);
+  const archivePath = path.join(work, archiveFile), indexPath = path.join(work, 'runtime-index.json');
   try {
     const cached = JSON.parse(await readFile(indexPath, 'utf8')), archive = await readFile(archivePath);
-    if (cached.sha256 === index.sha256 && cached.methods?.join() === methods.join() && cached.archiveSha256 === sha(archive)) {
+    const { archiveSha256, ...cachedInput } = cached;
+    if (JSON.stringify(cachedInput) === JSON.stringify(index) && archiveSha256 === sha(archive)) {
       return { archivePath, indexPath, index: cached, archiveBytes: archive.length, preparedBytes };
     }
   } catch { /* No matching distribution cache. */ }
-  await writeFile(path.join(work, 'runtime.bin'), bytes);
-  const binary = await buildCodec(work);
-  let smallest;
-  for (const method of methods) {
-    const file = `runtime-${method.replaceAll(',', '-')}.zpaq`;
-    const result = spawnSync(binary, ['encode', 'runtime.bin', file, String(index.bytes), method], {
-      cwd: work, encoding: 'utf8', timeout: 300000, maxBuffer: 1 << 20
+  const staging = await mkdtemp(path.join(work, '.encode-'));
+  try {
+    console.log('Compressing and verifying the offline SDK runtime...');
+    const input = path.join(staging, 'runtime.bin');
+    await writeFile(input, bytes);
+    const binary = await buildCodec(work, codec);
+    const result = spawnSync(binary, [`-${encoderLevel}`, 'runtime.bin'], {
+      cwd: staging, encoding: 'utf8', timeout: 600000, windowsHide: true, maxBuffer: 1 << 20
     });
     if (result.status !== 0) throw new Error(`SDK distribution compression failed: ${result.error?.message || result.stderr}`);
-    const archive = await readFile(path.join(work, file));
-    if (!smallest || archive.length < smallest.bytes.length) smallest = { bytes: archive, method };
+    const archive = await readFile(path.join(staging, archiveFile));
+    await rm(input);
+    index.archiveSha256 = sha(archive);
+    await restoreRuntimeArchive(work, staging, index, archive);
+    await writeFile(archivePath, archive);
+    await writeFile(indexPath, JSON.stringify(index));
+    return { archivePath, indexPath, index, archiveBytes: archive.length, preparedBytes };
+  } finally {
+    await rm(staging, { recursive: true, force: true });
   }
-  await writeFile(archivePath, smallest.bytes);
-  const check = spawnSync(binary, ['decode', 'runtime.zpaq', 'verified.bin', String(index.bytes)], {
-    cwd: work, encoding: 'utf8', timeout: 180000, maxBuffer: 1 << 20
-  });
-  if (check.status !== 0 || sha(await readFile(path.join(work, 'verified.bin'))) !== index.sha256) {
-    throw new Error(`SDK distribution round trip failed: ${check.error?.message || check.stderr}`);
-  }
-  Object.assign(index, { archiveSha256: sha(smallest.bytes), methods, encoderMethod: smallest.method });
-  await writeFile(indexPath, JSON.stringify(index));
-  await rm(path.join(work, 'runtime.bin'));
-  await rm(path.join(work, 'verified.bin'));
-  return { archivePath, indexPath, index, archiveBytes: smallest.bytes.length, preparedBytes };
 }

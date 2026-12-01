@@ -24,23 +24,28 @@ export interface IwaMessage {
 export const DOCUMENT_IWA_PATH = 'Index/Document.iwa';
 const emptyBytes = new Uint8Array();
 
-/** Consume the ZIP stream and Snappy frames in order. Keep a contiguous copy
- * only for a protobuf field or payload that crosses frame boundaries. */
+/** Consume the ZIP stream and Snappy frames in order. A sensitive payload
+ * is valid only during its visitor call. */
 export async function readIwaMessages(file: ZipEntry,
   visit: (message: IwaMessage) => void,
-  { signal, readPayload = true }: { signal?: AbortSignal; readPayload?: boolean } = {}): Promise<void> {
-  const bytes = new ChunkReader(snappyFrames(file, signal), signal);
+  { signal, readPayload = true, sensitive = Boolean(file.encrypted) }: { signal?: AbortSignal; readPayload?: boolean; sensitive?: boolean } = {}): Promise<void> {
+  const bytes = new ChunkReader(snappyFrames(file, signal, sensitive), signal, sensitive);
   try {
     for (;;) {
       const length = await bytes.readVarUint();
       if (length === undefined) break;
       if (length === 0) { await bytes.drain(); break; }
-      const info = decodeTypedMessage('TSP.ArchiveInfo', await bytes.read(length)) as ArchiveInfo;
+      const metadata = await bytes.read(length);
+      let info: ArchiveInfo;
+      try { info = decodeTypedMessage('TSP.ArchiveInfo', metadata) as ArchiveInfo; }
+      finally { if (sensitive) metadata.fill(0); }
       const archiveId = Number(info.identifier ?? 0), messages = info.messageInfos ?? [];
       for (const [index, message] of messages.entries()) {
         const size = Number(message.length ?? 0);
         if (!readPayload) await bytes.skip(size);
-        visit({ archiveId, index, info: message, payload: readPayload ? await bytes.read(size) : emptyBytes });
+        const payload = readPayload ? await bytes.read(size) : emptyBytes;
+        try { visit({ archiveId, index, info: message, payload }); }
+        finally { if (sensitive) payload.fill(0); }
       }
     }
   } finally { await bytes.close(); }
@@ -49,11 +54,15 @@ export async function readIwaMessages(file: ZipEntry,
 async function* zipChunks(file: ZipEntry, signal?: AbortSignal): AsyncGenerator<Uint8Array> {
   const chunks = file.chunks?.(signal);
   if (chunks) yield* chunks;
-  else yield await file.bytes(undefined, signal);
+  else {
+    const bytes = await file.bytes(undefined, signal);
+    try { yield bytes; }
+    finally { if (file.encrypted) bytes.fill(0); }
+  }
 }
 
-async function* snappyFrames(file: ZipEntry, signal?: AbortSignal): AsyncGenerator<Uint8Array> {
-  const bytes = new ChunkReader(zipChunks(file, signal), signal);
+async function* snappyFrames(file: ZipEntry, signal: AbortSignal | undefined, sensitive: boolean): AsyncGenerator<Uint8Array> {
+  const bytes = new ChunkReader(zipChunks(file, signal), signal, Boolean(file.encrypted));
   try {
     let header = await bytes.read(4, true);
     // Some packages encode edit history in LZFSE. Snapshot records provide the preview.
@@ -62,7 +71,12 @@ async function* snappyFrames(file: ZipEntry, signal?: AbortSignal): AsyncGenerat
     while (header) {
       if (header[0] !== 0) throw new Error(`Unsupported iWork snappy chunk header ${header[0]}.`);
       const length = header[1] | (header[2] << 8) | (header[3] << 16);
-      yield snappyUncompress(await bytes.read(length));
+      const compressed = await bytes.read(length);
+      let frame: Uint8Array;
+      try { frame = snappyUncompress(compressed); }
+      finally { if (file.encrypted) compressed.fill(0); }
+      try { yield frame; }
+      finally { if (sensitive) frame.fill(0); }
       header = await bytes.read(4, true);
     }
   } finally { await bytes.close(); }
@@ -73,7 +87,7 @@ class ChunkReader {
   private bytes: Uint8Array = emptyBytes;
   private offset = 0;
 
-  constructor(chunks: AsyncIterable<Uint8Array>, private readonly signal?: AbortSignal) {
+  constructor(chunks: AsyncIterable<Uint8Array>, private readonly signal?: AbortSignal, private readonly clearChunks = false) {
     this.source = chunks[Symbol.asyncIterator]();
   }
 
@@ -88,22 +102,27 @@ class ChunkReader {
     }
     const first = this.take(size);
     if (first.length === size) return first;
-    const parts = [first];
+    // The source can clear each protected frame as soon as it advances.
+    const parts = [this.clearChunks ? new Uint8Array(first) : first];
     let read = first.length;
-    while (read < size) {
-      if (!await this.advance()) throw unexpectedEnd();
-      const part = this.take(size - read);
-      parts.push(part);
-      read += part.length;
+    try {
+      while (read < size) {
+        if (!await this.advance()) throw unexpectedEnd();
+        const part = this.take(size - read);
+        parts.push(this.clearChunks ? new Uint8Array(part) : part);
+        read += part.length;
+      }
+      // Allocate only after confirming the full length is present.
+      const output = new Uint8Array(size);
+      let offset = 0;
+      for (const part of parts) {
+        output.set(part, offset);
+        offset += part.length;
+      }
+      return output;
+    } finally {
+      if (this.clearChunks) for (const part of parts) part.fill(0);
     }
-    // Allocate only after confirming the full length is present.
-    const output = new Uint8Array(size);
-    let offset = 0;
-    for (const part of parts) {
-      output.set(part, offset);
-      offset += part.length;
-    }
-    return output;
   }
 
   async skip(size: number): Promise<void> {

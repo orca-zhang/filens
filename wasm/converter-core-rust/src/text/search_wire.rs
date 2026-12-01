@@ -10,7 +10,7 @@ pub(super) fn execute(request: &Request, started: Instant) {
             }
             serde_json::from_slice::<Value>(&bytes)
                 .map_err(|e| e.to_string())
-                .and_then(search::evaluate_value)
+                .and_then(|value| search::evaluate_optional_vectors(value, &request.options_json))
         });
     let wire = match result {
         Ok(payload) => ResultContract {

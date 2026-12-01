@@ -15,7 +15,8 @@ export default defineConfig({
   build: {
     cssCodeSplit: false,
     lib: {
-      entry: { index: './src/index.ts', engine: './src/engine.ts', routes: './src/routes.ts', codecs: './src/codec-preview-driver.ts' },
+      entry: { index: './src/index.ts', engine: './src/engine.ts', routes: './src/routes.ts',
+        codecs: './src/codec-preview-driver.ts', transcription: './src/transcription.ts' },
       formats: ['es'],
       fileName: (_format, name) => `${name}.js`
     },

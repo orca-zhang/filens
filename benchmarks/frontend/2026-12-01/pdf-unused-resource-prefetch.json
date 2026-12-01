@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": "Alternate the preceding and current split builds in three fresh browser contexts each at an 800 × 600 preview size. Sum PDF response body bytes, including the initial response prefix. Sample after the first canvas and selectable text are visible, then after a text search paints the last page. Compare canvas PNG data URL hashes.",
+  "fixture": {
+    "source": "createPdfResourcePrefetchFixture in packages/pdf/test/fixtures/range-source.mjs",
+    "pdfBytes": 25298156,
+    "pdfSha256": "7f36ef0ce112cf0d2a05b032530354895595b05d7ee35da0741ab479af4de070",
+    "pages": 2,
+    "unusedPayloadOffset": 12583704,
+    "usedFontOffset": 25166669,
+    "description": "The page resources contain an unused font reference with a wrong generation number and a valid font after an unreferenced 24 MiB stream."
+  },
+  "splitMeasurements": {
+    "previous": {
+      "throughFirstPaintAndTextBytes": [25314540, 25314540, 25314540],
+      "throughSearchAndLastPaintBytes": [25314540, 25314540, 25314540],
+      "unusedPayloadRangeRequests": [1, 1, 1]
+    },
+    "current": {
+      "throughFirstPaintAndTextBytes": [148716, 148716, 148716],
+      "throughSearchAndLastPaintBytes": [148716, 148716, 148716],
+      "unusedPayloadRangeRequests": [0, 0, 0]
+    },
+    "matchingCanvasDataUrlSha256": {
+      "firstPage": "7f7ebfb64db9c267d11f241c8ddabc8947899c0e4df803e7bb4bbb651866460a",
+      "lastPage": "af6debc5f632596ca582e08f934fb7e0e2170cb5eff50376856cacdffe03c7a8"
+    }
+  },
+  "packagedFixture": {
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "httpBuilds": ["split", "all-in-one", "standalone PDF"],
+    "offlineHtmlModes": ["dedicated worker", "main-thread fallback"],
+    "assertions": "Hold any read covering the unused payload marker. Require first-page paint and selectable text, one read covering the valid font, zero reads covering the unused marker and one search hit on the last page. Match first- and last-page RGBA hashes against a control with the font reference repaired at the same zoom in each browser and packaging mode.",
+    "httpBytesThroughSearch": 148716,
+    "offlineBlobSliceBytesThroughSearch": 132332
+  },
+  "referencePdf": {
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "pdfBytes": 22491828,
+    "pdfSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "httpBuilds": ["previous split", "current split", "current all-in-one"],
+    "matchesFirstAndLastRgbaAndText": true,
+    "searchQuery": "thumbnail shared objects section",
+    "searchHits": 4,
+    "httpBytesThroughSearchAndLastPaint": 10580660
+  },
+  "regressions": {
+    "pdfUnitTestsPassed": 111,
+    "pdfBrowserCasesPassed": 291,
+    "packedTransportPassed": true,
+    "allInOneGzipBytes": 3995030,
+    "allInOneBrotliBytes": 3825157,
+    "compressedEntryLimitBytes": 4000000
+  }
+}

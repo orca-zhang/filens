@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
+import { openZipArchive } from '@filens/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook } from '../src/parser';
 import { createSheetTable, SheetRowWindow } from '../src/table';
@@ -8,7 +9,7 @@ import { createShrinkTextWorkbook } from './fixtures/shrink-text-workbook.mjs';
 import { createRotatedJustificationWorkbook, createRotatedWorkbook, createTrailingRotatedOverflowWorkbook } from './fixtures/rotated-workbook.mjs';
 import { createCenterAcrossWorkbook } from './fixtures/center-across-workbook.mjs';
 import { createPathGradientWorkbook } from './fixtures/path-gradient-workbook.mjs';
-import { createHorizontalJustificationWorkbook } from './fixtures/horizontal-justification-workbook.mjs';
+import { createHorizontalJustificationWorkbook, createIndentedWorkbook } from './fixtures/horizontal-justification-workbook.mjs';
 import { createVerticalJustificationWorkbook } from './fixtures/vertical-justification-workbook.mjs';
 import { createReadingOrderWorkbook } from './fixtures/reading-order-workbook.mjs';
 
@@ -28,6 +29,29 @@ describe('XLSX cell appearance', () => {
     expect(sheet.cellStyles?.formats[8001]).toMatchObject({ horizontal: 'right', numberFormat: '0.000', font: { traits: { weight: 700 } } });
     expect(sheet.rows[1].cells[0]).toMatchObject({ ref: 'XFD1048576', styleIndex: 8001 });
     expect(sheet.conditionalRules?.[0].style).toMatchObject({ numberFormat: '0.0', fill: { color: '#C1F1BF' } });
+  });
+  it('decodes stylesheet chunks across split tags and a split UTF-8 font name', async () => {
+    const source = await createLargeStyleWorkbook({ prefixed: true });
+    const zipEntries = await openZipArchive(source);
+    const path = 'xl/styles.xml', entry = zipEntries.get(path)!;
+    const bytes = Buffer.from('<?xml version="1.0"?>' + (await entry.text()).replace('Calibri', '样式字'));
+    const split = bytes.indexOf('样式字') + 1;
+    const groupEnd = bytes.indexOf('</main:cellXfs>') + 7;
+    const declarationEnd = bytes.indexOf('?>') + 1;
+    const whole = vi.fn(async () => { throw new Error('Unexpected whole stylesheet read'); });
+    zipEntries.set(path, { ...entry, size: bytes.length, bytes: whole, async *chunks() {
+      yield bytes.subarray(0, declarationEnd);
+      yield bytes.subarray(declarationEnd, split);
+      for (let start = split; start < groupEnd; start += 64 * 1024) {
+        yield bytes.subarray(start, Math.min(start + 64 * 1024, groupEnd));
+      }
+      for (let start = groupEnd; start < bytes.length; start += 64 * 1024) yield bytes.subarray(start, start + 64 * 1024);
+    } });
+    const actual = await loadXlsxWorkbook(source, { descriptor: { source }, zipEntries });
+    expect(whole).not.toHaveBeenCalled();
+    expect(actual.sheets[0].cellStyles?.formats[8001].font?.fontFamily).toBe('样式字');
+    zipEntries.set(path, { ...entry, size: bytes.length, bytes: async () => bytes, chunks: undefined });
+    expect(actual).toEqual(await loadXlsxWorkbook(source, { descriptor: { source }, zipEntries }));
   });
   it('stops parsing styles when the workbook is cancelled between batches', async () => {
     const source = await createLargeStyleWorkbook(), controller = new AbortController();
@@ -173,6 +197,19 @@ describe('XLSX cell appearance', () => {
     expect(stored.rows[0].cells.map(cell => cell.styleIndex)).toEqual([5, 3]);
   });
 
+  it('combines signed differential indentation with the saved alignment and Normal font units', async () => {
+    const sheet = clonePreviewWorkbook(await loadXlsxWorkbook(await createIndentedWorkbook())).sheets[0];
+    expect(sheet.conditionalRules?.map(rule => rule.style?.relativeIndent)).toEqual([2, -1, 5, -8, -1]);
+    const table = createSheetTable({ ...sheet, columnCount: 40 }, 11);
+    const cells = table.tBodies[0].rows[0].cells;
+    const width = (cell: HTMLTableCellElement, side: 'paddingLeft' | 'paddingRight') => Number.parseFloat(cell.style[side]);
+    expect(width(cells[1], 'paddingLeft')).toBeCloseTo(8 + 8 * (11 / 3));
+    expect(width(cells[2], 'paddingLeft')).toBeCloseTo(8 + 6 * (11 / 3));
+    expect(width(cells[3], 'paddingRight')).toBeCloseTo(8 + 5 * (11 / 3));
+    const merge = table.querySelector<HTMLElement>('[data-merge-ref="A10"]')!;
+    expect(Number.parseFloat(merge.style.getPropertyValue('--xlsxv-merge-padding-inline'))).toBeCloseTo(16 + 8 * (11 / 3));
+  });
+
   it('shares source styles across both parsing paths and retains only stored cells', async () => {
     const workbook = await loadXlsxWorkbook(await createStyledWorkbookFixture());
     expect(await loadXlsxWorkbook(await createStyledWorkbookFixture(true))).toEqual(workbook);
@@ -212,7 +249,7 @@ describe('XLSX cell appearance', () => {
     expect(at(1, 4).style.backgroundImage).toContain('repeating-linear-gradient');
     expect(at(1, 5).style.backgroundImage).toContain('linear-gradient');
     expect(at(2, 1).style.backgroundColor).toBe('rgb(253, 230, 138)');
-    expect(at(2, 1).style.paddingRight).toBe('26px');
+    expect(at(2, 1).style.paddingRight).toBe('19px');
     expect(at(2, 2).style.backgroundColor).toBe('rgb(140, 178, 217)');
     expect(at(2, 3).style.backgroundColor).toBe('rgb(253, 230, 138)');
     const grid = document.body.appendChild(document.createElement('div'));

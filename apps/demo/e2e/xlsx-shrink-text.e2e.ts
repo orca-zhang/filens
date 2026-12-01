@@ -38,7 +38,7 @@ test('shrinks displayed XLSX text within its source cell and merged width', asyn
   const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
   await expectTextToFit(at(1, 1), longLabel);
   await expect(at(1, 1)).toHaveCSS('padding-left', '8px');
-  await expect(at(1, 1)).toHaveCSS('padding-right', '30px');
+  await expect(at(1, 1)).toHaveCSS('padding-right', '19px');
   await expect(at(1, 1).locator('.xlsxv-shrink-text > span')).toHaveCSS('text-decoration-style', 'double');
   await expectTextToFit(at(1, 2), 'USD 12,345.67');
   await expect(at(1, 3)).toHaveText('Fits');

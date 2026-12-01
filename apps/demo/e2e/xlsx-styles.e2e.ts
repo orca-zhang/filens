@@ -1,7 +1,55 @@
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+import JSZip from 'jszip';
 import { createLargeStyleWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
+import { createGeneralAlignmentWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
+
+test('applies XLSX General alignment to typed values and calculated results', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'general-alignment.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createGeneralAlignmentWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const paintedInset = (target: Locator) => target.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const cell = element.closest('td')!.getBoundingClientRect();
+    const text = range.getBoundingClientRect();
+    return { right: cell.right - text.right, bottom: cell.bottom - text.bottom };
+  });
+  for (const rtl of [false, true]) {
+    await page.getByRole('button', { name: rtl ? 'General RTL' : 'General LTR', exact: true }).click();
+    await expect(grid).toHaveCSS('direction', rtl ? 'rtl' : 'ltr');
+    for (const [index, [text, horizontal, vertical]] of [
+      ['123.5', 'right', 'bottom'], ['12.50%', 'right', 'bottom'], ['00123', 'left', 'bottom'],
+      ['TRUE', 'center', 'bottom'], ['#DIV/0!', 'center', 'bottom'], ['2/29/24', 'right', 'bottom'],
+      ['124.5', 'right', 'bottom'], ['12', 'left', 'top'], ['Manual', 'right', 'middle'], ['00123', 'left', 'bottom']
+    ].entries()) {
+      const cell = at(1, index + 1);
+      await expect(cell).toHaveText(text);
+      await expect(cell).toHaveCSS('text-align', horizontal);
+      await expect(cell).toHaveCSS('vertical-align', vertical);
+    }
+    const inset = await paintedInset(at(1, 1).locator('.xlsxv-fixed-clip > div'));
+    expect(inset.right).toBeLessThan(12);
+    expect(inset.bottom).toBeLessThan(10);
+    const merge = grid.locator('[data-merge-ref="B2"]');
+    await expect(merge).toHaveText('123.625');
+    const mergedInset = await paintedInset(merge.locator('.xlsxv-merged-content'));
+    expect(mergedInset.right).toBeLessThan(12);
+    expect(mergedInset.bottom).toBeLessThan(10);
+    await grid.evaluate((element, reverse) => {
+      element.scrollTop = element.scrollHeight;
+      element.scrollLeft = reverse ? -element.scrollWidth : element.scrollWidth;
+    }, rtl);
+    const last = at(1048576, 16384);
+    await expect(last).toHaveText('249');
+    await expect(last).toHaveCSS('text-align', 'right');
+    await expect(last).toBeInViewport();
+  }
+});
 
 test('preserves late XLSX cell styles and differential styles at the final cell', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
@@ -19,6 +67,122 @@ test('preserves late XLSX cell styles and differential styles at the final cell'
   await expect(last).toHaveCSS('font-weight', '700');
   await expect(last).toHaveCSS('background-color', 'rgb(193, 241, 191)');
   await expect(last).toBeInViewport();
+});
+
+test('suppresses gridlines along filled XLSX cell and merge edges', async ({ page }) => {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Fills" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  zip.file('xl/styles.xml', '<styleSheet><fills><fill/><fill><patternFill patternType="solid"><fgColor rgb="FF4F9CD6"/>'
+    + '</patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill></fills>'
+    + '<borders><border/><border><bottom style="medium"><color rgb="FFCF1A1A"/></bottom></border></borders>'
+    + '<cellXfs><xf/><xf fillId="1"/><xf fillId="2"/><xf fillId="1" borderId="1"/><xf borderId="1"/></cellXfs>'
+    + '<dxfs><dxf><fill><patternFill><bgColor rgb="FFFDE68A"/></patternFill></fill></dxf>'
+    + '<dxf><fill><patternFill patternType="none"/></fill></dxf></dxfs></styleSheet>');
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="12" defaultRowHeight="20"/>'
+    + '<sheetData><row r="2"><c r="B2" s="1"/><c r="E2" s="2"/><c r="H2" s="1"/></row>'
+    + '<row r="4"><c r="B4" s="3"/><c r="D4"><v>5</v></c><c r="F4" s="1"><v>1</v></c></row>'
+    + '<row r="6"><c r="I6" s="4"/></row><row r="7"><c r="H7" s="1"/></row>'
+    + '<row r="1048576"><c r="XFD1048576" s="1"><v>7</v></c></row></sheetData>'
+    + '<mergeCells><mergeCell ref="H2:J3"/><mergeCell ref="H5:J6"/></mergeCells>'
+    + '<conditionalFormatting sqref="D4"><cfRule type="expression" priority="1" dxfId="0"><formula>TRUE</formula></cfRule></conditionalFormatting>'
+    + '<conditionalFormatting sqref="F4"><cfRule type="expression" priority="1" dxfId="1"><formula>TRUE</formula></cfRule></conditionalFormatting>'
+    + '</worksheet>');
+  await page.setViewportSize({ width: 1440, height: 770 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'fill-gridlines.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const gray: [number, number, number] = [216, 222, 232];
+  const pixels = async (target: Locator, x: number, y: number, color = gray) => {
+    const box = await target.boundingBox();
+    expect(box).not.toBeNull();
+    return countNearbyPixels(page, box!.x + x * box!.width, box!.y + y * box!.height, color, 4, true);
+  };
+  await expect(cell(2, 2)).toHaveCSS('background-color', 'rgb(79, 156, 214)');
+  expect(await pixels(cell(2, 4), .5, 1)).toBeGreaterThan(5);
+  for (const target of [cell(2, 2), cell(2, 5), cell(4, 4), grid.locator('[data-merge-ref="H2"]')]) {
+    for (const [x, y] of [[0, .25], [1, .25], [.5, 0], [.5, 1]]) {
+      const ref = await target.evaluate(node => [node.parentElement!.getAttribute('aria-rowindex'), node.getAttribute('aria-colindex')]);
+      expect(await pixels(target, x, y), `Gridline at ${ref} near ${x},${y}`).toBe(0);
+    }
+  }
+  expect(await pixels(cell(4, 2), .5, 1, [207, 26, 26])).toBeGreaterThan(5);
+  expect(await pixels(cell(4, 6), .5, 1)).toBeGreaterThan(5);
+  const merge = grid.locator('[data-merge-ref="H5"]');
+  expect(await pixels(merge, 1 / 6, 1)).toBe(0);
+  expect(await pixels(merge, .5, 1, [207, 26, 26])).toBeGreaterThan(5);
+  expect(await pixels(merge, 5 / 6, 1)).toBeGreaterThan(5);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = cell(1048576, 16384);
+  await expect(last).toHaveText('7');
+  await expect(last).toBeInViewport();
+  expect(await pixels(last, .5, 0)).toBe(0);
+  expect(await pixels(last, 0, .5)).toBe(0);
+});
+
+test('honors saved XLSX gridline colors and visibility while retaining authored borders', async ({ page }) => {
+  const zip = await JSZip.loadAsync(await createMergeBorderWorkbook());
+  const workbookPath = 'xl/workbook.xml', relationshipsPath = 'xl/_rels/workbook.xml.rels';
+  const workbook = await zip.file(workbookPath)!.async('string');
+  zip.file(workbookPath, workbook.replace('</sheets>', '<sheet name="Hidden" sheetId="2" r:id="hidden"/>'
+    + '<sheet name="Hidden RTL" sheetId="3" r:id="rtl"/><sheet name="Custom color" sheetId="4" r:id="color"/></sheets>'));
+  const rels = await zip.file(relationshipsPath)!.async('string');
+  zip.file(relationshipsPath, rels.replace('</Relationships>', '<Relationship Id="hidden" Target="worksheets/hidden.xml"/>'
+    + '<Relationship Id="rtl" Target="worksheets/rtl.xml"/>'
+    + '<Relationship Id="color" Target="worksheets/color.xml"/></Relationships>'));
+  const stylesPath = 'xl/styles.xml';
+  const styles = await zip.file(stylesPath)!.async('string');
+  zip.file(stylesPath, styles.replace('</styleSheet>', '<colors><indexedColors><rgbColor rgb="FF000000"/>'
+    + '<rgbColor rgb="FFFFFFFF"/><rgbColor rgb="FFBD73E5"/></indexedColors></colors></styleSheet>'));
+  const path = 'xl/worksheets/sheet.xml';
+  const sheet = (await zip.file(path)!.async('string'))
+    .replace('</row><row r="3">', '</row><row r="2"><c r="J2" s="5"/></row><row r="3">')
+    .replace('<mergeCells>', '<mergeCells><mergeCell ref="I1:K2"/>');
+  zip.file(path, sheet);
+  zip.file('xl/worksheets/hidden.xml', sheet.replace('<worksheet>', '<worksheet><sheetViews><sheetView showGridLines="0"/></sheetViews>'));
+  zip.file('xl/worksheets/rtl.xml', sheet.replace('<worksheet>', '<worksheet><sheetViews>'
+    + '<sheetView showGridLines="false" defaultGridColor="0" colorId="2" rightToLeft="1"><pane xSplit="1" ySplit="1" state="frozen"/>'
+    + '</sheetView></sheetViews>'));
+  zip.file('xl/worksheets/color.xml', sheet.replace('<worksheet>', '<worksheet><sheetViews>'
+    + '<sheetView defaultGridColor="0" colorId="2" rightToLeft="1"/></sheetViews>'));
+  await page.setViewportSize({ width: 1440, height: 770 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'gridlines.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+  const grid = page.locator('.xlsxv-grid');
+  const plain = grid.locator('tr[aria-rowindex="5"] td[aria-colindex="8"]');
+  const merge = grid.locator('[data-merge-ref="I1"]');
+  const gridlinePixels = async (color: [number, number, number] = [216, 222, 232]) => {
+    const box = await plain.boundingBox();
+    return box ? countNearbyPixels(page, box.x + box.width / 2, box.y + box.height - 1, color, 4, true) : 0;
+  };
+  const custom: [number, number, number] = [189, 115, 229];
+  await expect.poll(() => gridlinePixels()).toBeGreaterThan(5);
+  await expect(merge.locator('.xlsxv-merge-border-segment[style*="rgb(216, 222, 232)"]')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Custom color', exact: true }).click();
+  await expect.poll(() => gridlinePixels(custom)).toBeGreaterThan(5);
+  await expect(merge.locator('.xlsxv-merge-border-segment[style*="rgb(189, 115, 229)"]')).toHaveCount(2);
+  await expect(merge.locator('.xlsxv-merge-border-segment[style*="rgb(207, 26, 26)"]')).toBeInViewport();
+  for (const name of ['Hidden', 'Hidden RTL']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(grid.locator('table')).toHaveClass(/xlsxv-no-gridlines/);
+    await expect(plain).toBeInViewport();
+    expect(await gridlinePixels()).toBe(0);
+    expect(await gridlinePixels(custom)).toBe(0);
+    const red = merge.locator('.xlsxv-merge-border-segment[style*="rgb(207, 26, 26)"]');
+    await expect(red).toBeInViewport();
+    await expect(merge.locator('.xlsxv-merge-border-segment[style*="rgb(216, 222, 232)"]')).toHaveCount(0);
+    await expect(grid.locator('[data-merge-ref="E1"]:not([aria-hidden])')).toHaveCSS('border-right-color', 'rgb(129, 57, 187)');
+    const rtl = name.endsWith('RTL');
+    await grid.evaluate((element, rtl) => {
+      element.scrollTop = element.scrollHeight;
+      element.scrollLeft = rtl ? -element.scrollWidth : element.scrollWidth;
+    }, rtl);
+    await expect(grid.locator('[data-merge-ref="XFB1048575"]')).toBeInViewport();
+    expect(await grid.locator('tbody tr[aria-rowindex]').count()).toBeLessThanOrEqual(rtl ? 101 : 100);
+  }
 });
 
 test('paints stored XLSX merge perimeter segments across both virtual axes', async ({ page }) => {

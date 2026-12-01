@@ -1,0 +1,208 @@
+{
+  "date": "2026-12-01",
+  "scope": "PDF.js shared image byte accounting and page-ready latency for one image-dense range-backed PDF.",
+  "platform": "darwin arm64",
+  "browser": "Chromium 159.0.8154.6",
+  "fixture": {
+    "authoringTool": "PyMuPDF 1.28.2",
+    "pages": 9,
+    "pageSizePoints": [
+      600,
+      800
+    ],
+    "mosaicPages": [
+      1,
+      5,
+      9
+    ],
+    "mosaicColumns": 128,
+    "mosaicRows": 64,
+    "imagePixels": [
+      8,
+      8
+    ],
+    "sharedImageReferencesPerMosaic": 8192,
+    "bytes": 1701245,
+    "sha256": "e5f56b840ef4d8909b04e84030dc8ae5a331ba51c371e2ac51e12a99f5d20d13"
+  },
+  "method": {
+    "source": "HTTP byte ranges",
+    "runtime": "The same standalone PDF preview with either unminified worker and identical instrumentation.",
+    "samplesPerWorker": 4,
+    "navigation": "Open page 1, jump to page 5 to admit shared images, then jump to page 9 to reuse them.",
+    "pageReady": "Wall time from goToPage until the requested page canvas and selectable text have finished.",
+    "instrumentation": "Count iterations of the shared image data cache and total entries visited. Sample first and last mosaic tile pixels and exact page text on both requested pages."
+  },
+  "summary": {
+    "before": {
+      "medianFirstSharedPageReadyMs": 558.15,
+      "medianCachedPageReadyMs": 98.2
+    },
+    "after": {
+      "medianFirstSharedPageReadyMs": 457.85,
+      "medianCachedPageReadyMs": 97.25
+    }
+  },
+  "runs": [
+    {
+      "variant": "before",
+      "run": 0,
+      "initial": {
+        "trackedImages": 8192,
+        "cachedImages": 0,
+        "cachedBytes": 0,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "shared": {
+        "trackedImages": 8192,
+        "cachedImages": 8192,
+        "cachedBytes": 2097152,
+        "scans": 16364,
+        "entriesScanned": 67100582
+      },
+      "admitMs": 552.8000001907349,
+      "reuseMs": 98.59999990463257
+    },
+    {
+      "variant": "after",
+      "run": 0,
+      "initial": {
+        "trackedImages": 8192,
+        "cachedImages": 0,
+        "cachedBytes": 0,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "shared": {
+        "trackedImages": 8192,
+        "cachedImages": 8192,
+        "cachedBytes": 2097152,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "admitMs": 460,
+      "reuseMs": 81.7999997138977
+    },
+    {
+      "variant": "after",
+      "run": 1,
+      "initial": {
+        "trackedImages": 8192,
+        "cachedImages": 0,
+        "cachedBytes": 0,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "shared": {
+        "trackedImages": 8192,
+        "cachedImages": 8192,
+        "cachedBytes": 2097152,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "admitMs": 457.2000002861023,
+      "reuseMs": 97
+    },
+    {
+      "variant": "before",
+      "run": 1,
+      "initial": {
+        "trackedImages": 8192,
+        "cachedImages": 0,
+        "cachedBytes": 0,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "shared": {
+        "trackedImages": 8192,
+        "cachedImages": 8192,
+        "cachedBytes": 2097152,
+        "scans": 16364,
+        "entriesScanned": 67100582
+      },
+      "admitMs": 558.1999998092651,
+      "reuseMs": 82
+    },
+    {
+      "variant": "before",
+      "run": 2,
+      "initial": {
+        "trackedImages": 8192,
+        "cachedImages": 0,
+        "cachedBytes": 0,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "shared": {
+        "trackedImages": 8192,
+        "cachedImages": 8192,
+        "cachedBytes": 2097152,
+        "scans": 16364,
+        "entriesScanned": 67100582
+      },
+      "admitMs": 559.5999999046326,
+      "reuseMs": 98.19999980926514
+    },
+    {
+      "variant": "after",
+      "run": 2,
+      "initial": {
+        "trackedImages": 8192,
+        "cachedImages": 0,
+        "cachedBytes": 0,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "shared": {
+        "trackedImages": 8192,
+        "cachedImages": 8192,
+        "cachedBytes": 2097152,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "admitMs": 458.5,
+      "reuseMs": 97.5
+    },
+    {
+      "variant": "after",
+      "run": 3,
+      "initial": {
+        "trackedImages": 8192,
+        "cachedImages": 0,
+        "cachedBytes": 0,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "shared": {
+        "trackedImages": 8192,
+        "cachedImages": 8192,
+        "cachedBytes": 2097152,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "admitMs": 456.7000002861023,
+      "reuseMs": 98.40000009536743
+    },
+    {
+      "variant": "before",
+      "run": 3,
+      "initial": {
+        "trackedImages": 8192,
+        "cachedImages": 0,
+        "cachedBytes": 0,
+        "scans": 0,
+        "entriesScanned": 0
+      },
+      "shared": {
+        "trackedImages": 8192,
+        "cachedImages": 8192,
+        "cachedBytes": 2097152,
+        "scans": 16364,
+        "entriesScanned": 67100582
+      },
+      "admitMs": 558.0999999046326,
+      "reuseMs": 98.2000002861023
+    }
+  ]
+}

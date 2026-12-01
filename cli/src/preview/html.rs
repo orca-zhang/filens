@@ -1,6 +1,7 @@
 //! Embedding only: all document parsing and rendering stays in the frontend.
 use anyhow::{Context, Result, ensure};
 use base64::{engine::general_purpose::STANDARD, write::EncoderWriter};
+use flate2::{Compression, write::GzEncoder};
 use serde_json::json;
 use std::{
     fs::{self, File},
@@ -110,9 +111,38 @@ fn embed(writer: &mut impl Write, input: &Path, runtime: &Path) -> Result<()> {
     writer.write_all(after_source.as_bytes())?;
     let assets = runtime.parent().unwrap();
     embed_archive_engine(writer, assets)?;
+    if let Some(worker) = find_preview_worker(assets, "fabrication-worker-")? {
+        embed_engine_asset(writer, "filens-fabrication-worker", &worker)?;
+    }
+    if let Some(worker) = find_preview_worker(assets, "cad-worker-")? {
+        embed_engine_asset(writer, "filens-cad-worker", &worker)?;
+        for engine in ["dgn", "revit"] {
+            let wasm = assets.join(format!("cad/converter-{engine}.wasm"));
+            if wasm.is_file() {
+                embed_asset(writer, &format!("filens-{engine}-wasm-gzip"), &wasm, true)?;
+            }
+        }
+    } else if let Some(worker) = find_preview_worker(assets, "dgn-worker-")? {
+        let wasm = assets.join("cad/converter-dgn.wasm");
+        if wasm.is_file() {
+            embed_engine_asset(writer, "filens-dgn-worker", &worker)?;
+            embed_asset(writer, "filens-dgn-wasm-gzip", &wasm, true)?;
+        }
+    }
+    let ifc_wasm = assets.join("ifc/web-ifc.wasm");
+    if ifc_wasm.is_file()
+        && let Some(worker) = find_preview_worker(assets, "ifc-worker-")?
+    {
+        embed_asset(writer, "filens-ifc-worker-gzip", &worker, true)?;
+        embed_asset(writer, "filens-ifc-wasm-gzip", &ifc_wasm, true)?;
+    }
     let regex = assets.join("xlsx/pcre2.wasm");
     if regex.is_file() {
         embed_engine_asset(writer, "filens-xlsx-regex", &regex)?;
+    }
+    let motion_photo = assets.join("media/motion-photo.js");
+    if motion_photo.is_file() {
+        embed_engine_asset(writer, "filens-motion-photo", &motion_photo)?;
     }
     writer.write_all(middle.as_bytes())?;
     let code = std::fs::read_to_string(runtime)?;
@@ -130,9 +160,17 @@ fn embed_archive_engine(writer: &mut impl Write, assets: &Path) -> Result<()> {
     if !wasm.is_file() {
         return Ok(());
     }
+    if let Some(worker) = find_preview_worker(assets, "archive-worker-")? {
+        embed_engine_asset(writer, "filens-archive-worker", &worker)?;
+        embed_engine_asset(writer, "filens-archive-wasm", &wasm)?;
+    }
+    Ok(())
+}
+
+fn find_preview_worker(assets: &Path, prefix: &str) -> Result<Option<PathBuf>> {
     let entries = match fs::read_dir(assets.join("assets")) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
     };
     let mut worker = None;
@@ -141,38 +179,38 @@ fn embed_archive_engine(writer: &mut impl Write, assets: &Path) -> Result<()> {
         if path
             .file_name()
             .and_then(|name| name.to_str())
-            .is_some_and(|name| name.starts_with("archive-worker-") && name.ends_with(".js"))
+            .is_some_and(|name| name.starts_with(prefix) && name.ends_with(".js"))
             && path.is_file()
         {
             // A deployment containing multiple builds cannot identify a matching worker.
             if worker.replace(path).is_some() {
-                return Ok(());
+                return Ok(None);
             }
         }
     }
-    let Some(worker) = worker else {
-        return Ok(());
-    };
-    for (id, path) in [
-        ("filens-archive-worker", worker),
-        ("filens-archive-wasm", wasm),
-    ] {
-        embed_engine_asset(writer, id, &path)?;
-    }
-    Ok(())
+    Ok(worker)
 }
 
 fn embed_engine_asset(writer: &mut impl Write, id: &str, path: &Path) -> Result<()> {
+    embed_asset(writer, id, path, false)
+}
+
+fn embed_asset(writer: &mut impl Write, id: &str, path: &Path, compressed: bool) -> Result<()> {
     let mut file = File::open(path)?;
     write!(
         writer,
         "<script id=\"{id}\" type=\"application/octet-stream\">"
     )?;
     let mut encoder = EncoderWriter::new(&mut *writer, &STANDARD);
-    ensure!(
-        std::io::copy(&mut file, &mut encoder)? > 0,
-        "preview engine asset {id} is empty"
-    );
+    let len = if compressed {
+        let mut gzip = GzEncoder::new(&mut encoder, Compression::fast());
+        let len = std::io::copy(&mut file, &mut gzip)?;
+        gzip.finish()?;
+        len
+    } else {
+        std::io::copy(&mut file, &mut encoder)?
+    };
+    ensure!(len > 0, "preview engine asset {id} is empty");
     encoder.finish()?.write_all(b"</script>")?;
     Ok(())
 }

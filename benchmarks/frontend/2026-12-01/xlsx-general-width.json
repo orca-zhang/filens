@@ -1,0 +1,175 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "chromium": "159.0.8154.6",
+    "viewportPx": [
+      1280,
+      720
+    ]
+  },
+  "method": "Load one 2,400-row by 48-column numeric sheet through the all-in-one preview in a fresh headless Chromium context. Cycle through 24 vertical visits at 2,330 px intervals, alternating the horizontal scroll offset between 0 and 850 px. For each visit record the longest animation-frame callback during window replacement. Discard the first four visits. Take three runs per build and default column width in alternating build order.",
+  "baselines": {
+    "baseline": "Previous General display, which keeps its text when the column is too narrow.",
+    "firstImplementation": "Tries numbers in descending precision until one fits.",
+    "current": "Uses measured digit advances to choose the first candidate, then measures actual strings."
+  },
+  "buildSha256": {
+    "baseline": "0aa84118a3bb03028a4e56173c57402ffb5cff580bf248d076caa90e770373bd",
+    "firstImplementation": "fb79654ce96f6ebaa412fcb99617fbab9006eec811e72491becd271e4ab244ce",
+    "current": "f3fedddac2937ed5e91ae49cc63823e766bf83d70f5eca040803d61f35febe78"
+  },
+  "workbooks": {
+    "regular": {
+      "storedRows": 2400,
+      "storedColumns": 48,
+      "defaultColumnWidth": 21,
+      "bytes": 584747,
+      "sha256": "8c57ae83dfc183be6956941600cc9ae500fbf3f0919dca6967e59c69fd53fd49",
+      "medianOfRunMediansMs": {
+        "baseline": 10.7,
+        "firstImplementation": 13,
+        "current": 12.7
+      },
+      "samples": {
+        "baseline": [
+          {
+            "medianMs": 10.8,
+            "p90Ms": 13.2,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2000
+          },
+          {
+            "medianMs": 10.6,
+            "p90Ms": 13,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2000
+          },
+          {
+            "medianMs": 10.7,
+            "p90Ms": 13.3,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2000
+          }
+        ],
+        "firstImplementation": [
+          {
+            "medianMs": 13,
+            "p90Ms": 14.6,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2000
+          },
+          {
+            "medianMs": 13,
+            "p90Ms": 14.3,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2000
+          },
+          {
+            "medianMs": 13.3,
+            "p90Ms": 14.6,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2000
+          }
+        ],
+        "current": [
+          {
+            "medianMs": 12.7,
+            "p90Ms": 13.8,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2000
+          },
+          {
+            "medianMs": 12.8,
+            "p90Ms": 14.3,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2000
+          },
+          {
+            "medianMs": 12.6,
+            "p90Ms": 13.9,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2000
+          }
+        ]
+      }
+    },
+    "narrow": {
+      "storedRows": 2400,
+      "storedColumns": 48,
+      "defaultColumnWidth": 9,
+      "bytes": 1320800,
+      "sha256": "1c535b498f01eea4527cd0d932e27d64216b80b754ce75bab44a10552cb9b3be",
+      "medianOfRunMediansMs": {
+        "baseline": 22.2,
+        "firstImplementation": 89.1,
+        "current": 42.9
+      },
+      "samples": {
+        "baseline": [
+          {
+            "medianMs": 22.1,
+            "p90Ms": 26.7,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2800
+          },
+          {
+            "medianMs": 22.2,
+            "p90Ms": 24.8,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2800
+          },
+          {
+            "medianMs": 22.4,
+            "p90Ms": 24.3,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2800
+          }
+        ],
+        "firstImplementation": [
+          {
+            "medianMs": 89,
+            "p90Ms": 105.6,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2800
+          },
+          {
+            "medianMs": 90.7,
+            "p90Ms": 102.8,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2800
+          },
+          {
+            "medianMs": 89.1,
+            "p90Ms": 106.4,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2800
+          }
+        ],
+        "current": [
+          {
+            "medianMs": 42.9,
+            "p90Ms": 46.6,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2800
+          },
+          {
+            "medianMs": 43.1,
+            "p90Ms": 49.2,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2800
+          },
+          {
+            "medianMs": 42.7,
+            "p90Ms": 50,
+            "windows": 20,
+            "mountedCellsAtLastWindow": 2800
+          }
+        ]
+      }
+    }
+  }
+}

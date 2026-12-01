@@ -39,6 +39,13 @@ test('keeps a workbook inside a decrypted nested ZIP out of the shared model cac
   await page.locator('tr.archivev-row').filter({ hasText: 'ledger.xlsx' }).click();
   await expect(page.locator('.archivev-entry-preview .xlsxv-grid')).toContainText('First 1');
   expect(await cacheSize()).toBe(0);
+  await page.getByRole('button', { name: 'locked.zip', exact: true }).click();
+  await page.locator('tr.archivev-row').filter({ hasText: 'inner.zip' }).click();
+  await expect(field).toBeVisible();
+  await field.fill('outer secret'); await field.press('Enter');
+  await page.locator('tr.archivev-row').filter({ hasText: 'ledger.xlsx' }).click();
+  await expect(page.locator('.archivev-entry-preview .xlsxv-grid')).toContainText('First 1');
+  expect(await cacheSize()).toBe(0);
 
   await upload.setInputFiles({ name: 'ledger.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: workbook });
   await expect(page.locator('.xlsxv-grid')).toContainText('First 1');
@@ -181,6 +188,14 @@ for (const zipCrypto of [true, false]) {
     await expect(field).toHaveValue('');
     await field.fill(password); await field.press('Enter');
     await expect(field).toHaveCount(0);
+    await expect(page.locator('.archivev-entry-preview')).toContainText('Decrypted ZIP preview');
+    await page.getByRole('button', { name: 'Back to archive', exact: true }).click();
+    await page.locator('tr.archivev-row').filter({ hasText: 'secret.txt' }).click();
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue('');
+    await field.fill('wrong'); await field.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('密码不正确');
+    await field.fill(password); await field.press('Enter');
     await expect(page.locator('.archivev-entry-preview')).toContainText('Decrypted ZIP preview');
     expect(errors).toEqual([]);
   });

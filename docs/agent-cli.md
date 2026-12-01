@@ -141,6 +141,34 @@ decoder handle default previews.
 
 Reading and pruning accept one local file or archive-member path per request; `search` accepts a local directory or supported archive. ZIP, TAR and GZIP containers expand recursively up to eight layers, retaining paths such as `outer.zip!/inner.tar.gz!/report.pdf` for subsequent reading, layout and summaries. See [nested archive usage and checks](agent-cli-search-archives.zh-CN.md). Quote paths in natural-language intents, especially paths with spaces. Relative paths resolve from the caller's working directory. Optional commands are `read`, `extract`, `understand`, `layout`, `summarize` / `prune`, `search`, and `capacity` / `capabilities`; optional flags include `--json`, `--format text|json|markdown|html|yaml|xml|csv|tsv`, `--layout`, `--input`, `--max-bytes`, `--timeout`, `--wasm` and `--no-ocr`. Search adds `--query`, `--search-mode bm25|exact|files|glob`, `--max-results`, `--max-files`, `--max-depth`, `--include-hidden` and `--no-cache`; see the [search guide](agent-cli-search.zh-CN.md).
 
+## Search saved media transcripts
+
+The source-tree CLI and its matching text WASM accept the
+`MediaTranscript` JSON produced by the [optional media API](../packages/media/README.md#optional-media-transcription).
+Save the API result with `JSON.stringify(transcript)` and pass that file to
+`filens transcript`.
+
+```sh
+filens transcript meeting.transcript.json
+filens transcript meeting.transcript.json --query 'budget risk'
+filens transcript meeting.transcript.json --query 'BUD2026' --search-mode exact
+printf '%s\n' '{"op":"transcript","input":"meeting.transcript.json","query":"budget risk"}' | filens
+```
+
+JSON is the default. Use `content.layout.blocks` for the full transcript and
+`search.results[].excerpts[].layout.blocks` for query results. Each block
+addresses the original media interval in milliseconds and the UTF-8 byte
+range in the joined transcript text. Cite the media label from `source.path`
+alongside `startMs` and `endMs`. The CLI opens the saved transcript at
+`source.transcriptPath`. Query matching uses utterances. The media label is
+kept for citations.
+
+Exit 3 retains the available text or hits with the transcript's incomplete
+status. Check `content.complete` or `search.complete` before using a zero-hit
+result as evidence. The shared WASM validates up to 8 MiB of JSON and 1 MiB of
+segment text. The command works in the Lite workspace without loading an
+inference runtime. [CLI regression](../scripts/test-agent-transcript.mjs)
+
 ## Browser preview (0.5.0)
 
 `filens preview FILE` defaults to a self-contained offline HTML, embedding the

@@ -36,19 +36,33 @@ export function horizontalOverflowRow(sheet: ParsedSheet, row: HTMLTableRowEleme
   alignedEnd?: (column: number) => number, paneStart = 1, paneEnd = widths.count) {
   const rtl = Boolean(sheet.rightToLeft);
   const start = widths.before(first), end = widths.before(last + 1), sheetEnd = widths.before(widths.count + 1);
+  const { tracks } = widths, hidden = tracks.count < tracks.sourceCount;
 
-  function neighbor(column: number, step: -1 | 1): ParsedCell | undefined {
+  function cellAtOrAfter(key: number): number {
     let low = 0, high = cells.length;
-    const key = column + (step === 1 ? 1 : 0);
     while (low < high) {
       const middle = (low + high) >>> 1;
       if (cells[middle].column < key) low = middle + 1;
       else high = middle;
     }
-    for (let at = low - (step === -1 ? 1 : 0); at >= 0 && at < cells.length; at += step) {
+    return low;
+  }
+
+  function neighbor(column: number, step: -1 | 1): ParsedCell | undefined {
+    const forward = step === 1;
+    let at = forward ? cellAtOrAfter(column + 1) : cellAtOrAfter(column) - 1;
+    while (at >= 0 && at < cells.length) {
       const cell = cells[at];
       if (cell.column < paneStart || cell.column > paneEnd) return;
-      if (cells[at + 1]?.column !== cell.column && widths.tracks.includes(cell.column) && hasSourceValue(cell)) return cell;
+      if (hidden && !tracks.includes(cell.column)) {
+        const ordinal = tracks.before(cell.column);
+        if (!forward && !ordinal) return;
+        const boundary = tracks.source(ordinal + Number(forward));
+        at = forward ? Math.max(at + 1, cellAtOrAfter(boundary)) : Math.min(at - 1, cellAtOrAfter(boundary + 1) - 1);
+        continue;
+      }
+      if (cells[at + 1]?.column !== cell.column && hasSourceValue(cell)) return cell;
+      at += step;
     }
   }
 

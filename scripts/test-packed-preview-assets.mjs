@@ -84,8 +84,9 @@ try {
     assert.throws(() => reader(compressed, ...options)(-1), /Invalid packed/);
     const invalidLayout = layout.map(entry => [...entry]); invalidLayout[0][1]++;
     assert.throws(() => reader(compressed, invalidLayout, group.decoded.bytes, group.decoded.crc32)(0), /Invalid packed/);
+    assert.throws(() => reader(compressed, invalidLayout, group.decoded.bytes + 1, group.decoded.crc32)(0), /Invalid packed/);
   }
   console.log(JSON.stringify({ exactStringsAndWorkers: true, exactWasm: true, syntaxAndSurrogates: true,
     deterministicCache: true, deferredWasm: true, deferredWorkers: true,
-    invalidInputsRejected: report.groups.length * 6, isolatedWasmGroups: true, assets: report.assets.length }));
+    invalidInputsRejected: report.groups.length * 7, isolatedWasmGroups: true, assets: report.assets.length }));
 } finally { await rm(directory, { recursive: true }); }

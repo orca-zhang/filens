@@ -102,7 +102,7 @@ export class IworkPreviewSession implements PreviewSession<IworkPreviewState> {
     await this.viewer.preview(source, {
       signal: context.signal,
       password: context.descriptor.password,
-      cache: !context.descriptor.sensitive
+      sensitive: context.descriptor.sensitive
     });
   }
 

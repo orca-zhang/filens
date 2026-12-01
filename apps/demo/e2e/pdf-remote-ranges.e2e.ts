@@ -3,13 +3,37 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
-import { createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfFileAnnotationFixture, createPdfPageTreeRangeFixture, createPdfSearchRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfDenseAnnotationRangeFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfFormRangeFixture, createPdfPageTreeRangeFixture, createPdfResourcePrefetchFixture, createPdfSearchRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 const bytes = Buffer.from(createPdfFixture(600, false, 0, undefined, 20));
 const canvas = (page: Page, index: number) => page.locator(`canvas.pdfv-page[data-page-index="${index}"][data-rendered="true"]`);
 const scrollToPage = (page: Page, index: number) => page.locator('.pdfv-preview').evaluate((viewport, index) => {
   viewport.scrollTop = viewport.scrollHeight * index / 600;
 }, index);
+
+test('paints and searches a ranged PDF with an unused broken font reference', async ({ page }) => {
+  const { bytes, unusedOffset, fontOffset } = createPdfResourcePrefetchFixture();
+  const server = await servePdfFixture(bytes);
+  server.pauseRanges(unusedOffset);
+  const reads = (offset: number) => server.requests.filter(request => request.partial && request.begin <= offset && offset < request.end);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=zh`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    const first = page.locator('.pdfv-page-slot[data-page-index="0"] .pdfv-text-layer[data-rendered="true"]');
+    await expect(first).toHaveText('Healthy first page');
+    expect(reads(fontOffset)).toHaveLength(1);
+    expect(reads(unusedOffset)).toHaveLength(0);
+    await page.locator('.pdfv-search-controls summary').click();
+    const input = page.getByRole('searchbox', { name: '在文档中查找', exact: true });
+    await input.fill('Healthy last page');
+    await input.press('Enter');
+    await expect(page.locator('.pdfv-search-controls output')).toHaveText('1 / 1');
+    await expect(page.locator('.pdfv-search-match.is-active')).toHaveText('Healthy last page');
+    await expect(canvas(page, 1)).toBeInViewport();
+    expect(reads(unusedOffset)).toHaveLength(0);
+    expect(server.requests.reduce((sum, request) => sum + request.bytesSent, 0)).toBeLessThan(512 * 1024);
+  } finally { await server.close(); }
+});
 
 async function observePageRead(page: Page, action: 'GetPage' | 'GetOperatorList') {
   await page.addInitScript(action => {
@@ -140,6 +164,60 @@ for (const { part, shared } of [
       return Array.from(pixel.data);
     })).toEqual([255, 0, 0, 255]);
     expect(ranges()).toHaveLength(shared ? 1 : 2);
+    await page.evaluate(() => (window as any).annotationPdf.destroy());
+    expect(errors).toEqual([]);
+  } finally { await server.close(); }
+});
+
+for (const part of ['dictionary', 'resources']) test(`bounds concurrent PDF annotation ${part} ranges and retries on return`, async ({ page }) => {
+  const { bytes, offsets } = createPdfDenseAnnotationRangeFixture(part);
+  const server = await servePdfFixture(bytes);
+  server.pauseRanges(offsets);
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  await page.addInitScript(({ url, offsets }) => {
+    const fetch = window.fetch;
+    const probe = { started: 0 };
+    Object.assign(window, { annotationRangeProbe: probe });
+    window.fetch = (input, init) => {
+      if (String(input) === url) {
+        const match = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get('Range') ?? '');
+        if (match && offsets.some(offset => Number(match[1]) <= offset && offset <= Number(match[2]))) probe.started++;
+      }
+      return fetch(input, init);
+    };
+  }, { url: server.url, offsets });
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      Object.assign(window, { annotationPdf: session });
+      await session.load(source, { descriptor: { source, name: 'dense-annotations.pdf' } });
+    }, { moduleUrl, source: server.url });
+    const go = (index: number) => page.evaluate(index => (window as any).annotationPdf.goToPage(index), index);
+    const started = () => page.evaluate(() => (window as any).annotationRangeProbe.started);
+    const ranges = () => server.requests.filter(request => request.partial && offsets.some(offset => request.begin <= offset && offset < request.end));
+    expect(await started()).toBe(0);
+    await go(5);
+    await expect.poll(started).toBeGreaterThanOrEqual(8);
+    await expect.poll(() => ranges()[0]?.bytesSent).toBe(0);
+    await go(10);
+    await expect(canvas(page, 10)).toBeInViewport();
+    await expect.poll(() => ranges().every(request => request.cancelled)).toBe(true);
+    expect(await started()).toBe(8);
+    server.resumeRanges();
+    await go(5);
+    await expect(canvas(page, 5)).toBeInViewport();
+    expect(await canvas(page, 5).evaluate((canvas: HTMLCanvasElement) =>
+      Array.from(canvas.getContext('2d')!.getImageData(canvas.width * .15, canvas.height * .25, 1, 1).data))).toEqual([0, 0, 255, 255]);
+    const labels = await page.evaluate(async () => (await (await (window as any).annotationPdf.document.getPage(6))
+      .getAnnotations({ intent: 'display' })).map((annotation: { contentsObj: { str: string } }) => annotation.contentsObj.str));
+    expect(labels).toEqual(Array.from({ length: 20 }, (_, index) => `Mark ${index}`));
+    expect(ranges().filter(request => request.bytesSent > 0)).toHaveLength(20);
     await page.evaluate(() => (window as any).annotationPdf.destroy());
     expect(errors).toEqual([]);
   } finally { await server.close(); }
@@ -309,6 +387,104 @@ test('reads ranges from the remote PDF, fetches distant pages and cancels when r
   } finally { await server.close(); }
 });
 
+test('opens the ends of a flat PDF page tree while a middle page range remains unread', async ({ page }) => {
+  const { bytes, offset } = createPdfFlatPageRangeFixture();
+  const server = await servePdfFixture(bytes);
+  const held = () => server.requests.filter(r => r.partial && r.begin <= offset && offset < r.end);
+  server.pauseRanges(offset);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    expect(held()).toHaveLength(0);
+    const go = (index: number) => page.locator('.pdfv-preview').evaluate((root, index) => {
+      root.scrollTop = root.scrollHeight * index / 12;
+    }, index);
+    await go(11);
+    await expect(canvas(page, 11)).toBeInViewport();
+    await expect(page.locator('.pdfv-page-slot[data-page-index="11"] .pdfv-text-layer')).toHaveText('Flat page 12');
+    expect(held()).toHaveLength(0);
+
+    await go(5);
+    await expect.poll(() => held()[0]?.bytesSent).toBe(0);
+    await go(0);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await expect.poll(() => held()[0]?.cancelled).toBe(true);
+    server.resumeRanges();
+    await go(5);
+    await expect(canvas(page, 5)).toBeInViewport();
+    await expect(page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-text-layer')).toHaveText('Flat page 6');
+    expect(held()).toHaveLength(2);
+  } finally { await server.close(); }
+});
+
+for (const { label, count, mixed, index } of [
+  { label: 'recovers the actual page count when the flat PDF root overstates it', count: 14, mixed: false, index: 11 },
+  { label: 'uses page order when the PDF root has both nested and empty branches', count: 12, mixed: true, index: 10 }
+]) test(label, async ({ page }) => {
+  const { bytes } = createPdfFlatPageRangeFixture(count, mixed);
+  const server = await servePdfFixture(bytes);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await page.getByRole('button', { name: 'Show toolbar' }).click();
+    await expect(page.getByText('1 / 12', { exact: true })).toBeVisible();
+    await page.locator('.pdfv-preview').evaluate((root, index) => { root.scrollTop = root.scrollHeight * index / 12; }, index);
+    await expect(canvas(page, index)).toBeInViewport();
+    await expect(page.locator(`.pdfv-page-slot[data-page-index="${index}"] .pdfv-text-layer`)).toHaveText(`Flat page ${index + 1}`);
+  } finally { await server.close(); }
+});
+
+test('paints PDF links and local widgets while an unrelated form field is unread', async ({ page }) => {
+  const { bytes, offset } = createPdfFormRangeFixture();
+  const server = await servePdfFixture(bytes);
+  const held = () => server.requests.filter(r => r.partial && r.begin <= offset && offset < r.end);
+  server.pauseRanges(offset);
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      Object.assign(window, { formPdf: session });
+      void session.load(source, { descriptor: { source, name: 'form.pdf' } });
+    }, { moduleUrl, source: server.url });
+    const go = (index: number) => page.evaluate(index => (window as any).formPdf.goToPage(index), index);
+    const fields = (index: number) => page.evaluate(async index => {
+      const pdf = (window as any).formPdf.document;
+      return (await (await pdf.getPage(index)).getAnnotations())
+        .map(({ fieldName, fieldValue }: { fieldName?: string; fieldValue?: string }) => [fieldName, fieldValue]);
+    }, index);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await expect(page.locator('.pdfv-page-links a[href="https://example.com/"]')).toHaveCount(1);
+    await go(1);
+    await expect(canvas(page, 1)).toBeInViewport();
+    expect(await fields(2)).toEqual([['Root field', 'Saved root value'], ['Parent field', 'Inherited child value']]);
+    expect(held()).toHaveLength(0);
+
+    await go(5);
+    await expect.poll(() => held()[0]?.bytesSent).toBe(0);
+    await go(0);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await expect.poll(() => held()[0]?.cancelled).toBe(true);
+
+    // A malformed child without a Parent still uses the original recovery path.
+    await go(8);
+    await expect.poll(() => held()[1]?.bytesSent).toBe(0);
+    server.resumeRanges();
+    await expect(canvas(page, 8)).toBeInViewport();
+    expect(await fields(9)).toEqual([['Orphan parent', 'Recovered orphan value']]);
+    await go(5);
+    await expect(canvas(page, 5)).toBeInViewport();
+    expect(await fields(6)).toEqual([['Distant field', 'Distant value']]);
+    expect(await page.evaluate(async () => Object.keys(await (window as any).formPdf.document.getFieldObjects()).sort()))
+      .toEqual(['Distant field', 'Orphan parent', 'Parent field', 'Root field']);
+    await page.evaluate(() => (window as any).formPdf.destroy());
+  } finally { await server.close(); }
+});
+
 test('defers the PDF attachment index, cancels it on collapse and loads it on retry', async ({ page }) => {
   const { bytes, offset, text } = createPdfAttachmentIndexFixture();
   const includesIndex = ({ begin, end }: { begin: number; end: number }) => begin <= offset && offset < end;
@@ -387,6 +563,37 @@ test('defers an embedded PDF link payload until annotations are requested', asyn
   }
 });
 
+test('keeps colliding PDF attachment keys distinct after a legacy attachment query', async ({ page }) => {
+  const { bytes } = createPdfAttachmentIndexFixture(true, true);
+  const server = await servePdfFixture(bytes);
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    const result = await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.body.appendChild(document.createElement('div'));
+      const session = new PdfPreviewSession(host);
+      try {
+        await session.load(source, { descriptor: { source } });
+        const pdf = (session as any).document;
+        const legacy = await pdf.getAttachments();
+        const limited = await pdf._transport.messageHandler.sendWithPromise('GetAttachments', { filens: 'list', limit: 1 })
+          .then(() => '', (error: Error) => error.message);
+        const entries = await session.getAttachments();
+        const content = await Promise.all(entries.map(async (entry: { name: string; readRaw(): Promise<{ source: Uint8Array }> }) => {
+          const raw = await entry.readRaw();
+          return new TextDecoder().decode(entry.name.endsWith('.pdf') ? raw.source.subarray(0, 5) : raw.source);
+        }));
+        return { legacyKeys: Object.keys(legacy), legacyName: legacy['child-record'].filename,
+          limited, names: entries.map((entry: { name: string }) => entry.name),
+          ids: new Set(entries.map((entry: { id: string }) => entry.id)).size, content };
+      } finally { session.destroy(); }
+    }, { moduleUrl, source: server.url });
+    expect(result).toEqual({ legacyKeys: ['child-record'], legacyName: 'unrelated.txt', limited: 'PDF contains too many attachments.',
+      names: ['child.pdf', 'unrelated.txt'], ids: 2, content: ['%PDF-', 'Other attachment'] });
+  } finally { await server.close(); }
+});
+
 test('returns annotated PDF files to explicit PDF.js annotation queries', async ({ page }) => {
   const { bytes, payloadOffset, payloadSize } = createPdfFileAnnotationFixture();
   const server = await servePdfFixture(bytes);
@@ -403,13 +610,62 @@ test('returns annotated PDF files to explicit PDF.js annotation queries', async 
         await session.load(source, { descriptor: { source } });
         const pdf = (session as any).document;
         const [first] = await (await pdf.getPage(1)).getAnnotations();
-        const files = await pdf.getAnnotationsByType(new Set([17]));
+        const files = await pdf.getAnnotationsByType(new Set([first.annotationType]));
         const file = (entry: { filename: string; content: Uint8Array }) => [entry.filename, entry.content.byteLength];
         return [file(first.file), ...files.map(({ file: attached }: { file: Parameters<typeof file>[0] }) => file(attached))];
       } finally { session.destroy(); }
     }, { moduleUrl, source: server.url });
     expect(result).toEqual(Array.from({ length: 3 }, () => ['annotated-child.pdf', payloadSize]));
     expect(server.requests.some(request => request.partial && request.begin <= payloadOffset && payloadOffset < request.end)).toBe(true);
+  } finally { await server.close(); }
+});
+
+test('opens and reopens large PDF byte inputs without a full-source digest', async ({ page }) => {
+  const { bytes } = createPdfResourcePrefetchFixture(false);
+  const server = await servePdfFixture(bytes, { ranges: false });
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, url }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const buffer = await (await fetch(url)).arrayBuffer();
+      const padded = new Uint8Array(buffer.byteLength + 2);
+      padded[0] = 7;
+      padded[padded.length - 1] = 9;
+      padded.set(new Uint8Array(buffer), 1);
+      let digests = 0;
+      const digest = crypto.subtle.digest.bind(crypto.subtle);
+      crypto.subtle.digest = (algorithm, bytes) => {
+        if (bytes.byteLength === buffer.byteLength) digests++;
+        return digest(algorithm, bytes);
+      };
+      const host = document.createElement('div');
+      host.style.cssText = 'width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host);
+      const open = (kind: string) => {
+        const source = kind === 'view' ? padded.subarray(1, -1) : buffer;
+        return session.load(source, { descriptor: { source, name: 'large-bytes.pdf' } });
+      };
+      Object.assign(window, { largePdfBytes: {
+        session, open, result: () => ({ digests, byteLength: buffer.byteLength,
+          header: [...padded.subarray(0, 5)], tail: padded.at(-1) })
+      } });
+    }, { moduleUrl, url: server.url });
+    for (const kind of ['view', 'buffer']) {
+      await page.evaluate(kind => (window as any).largePdfBytes.open(kind), kind);
+      await expect(page.locator('.pdfv-page-slot[data-page-index="0"] .pdfv-text-layer')).toHaveText('Healthy first page');
+      await page.evaluate(() => (window as any).largePdfBytes.session.goToPage(1));
+      await expect(page.locator('.pdfv-page-slot[data-page-index="1"] .pdfv-text-layer')).toHaveText('Healthy last page');
+      await expect(canvas(page, 1)).toBeVisible();
+    }
+    expect(await page.evaluate(() => (window as any).largePdfBytes.result())).toEqual({
+      digests: 0, byteLength: bytes.length, header: [7, 37, 80, 68, 70], tail: 9
+    });
+    await page.evaluate(() => (window as any).largePdfBytes.session.destroy());
+    expect(errors).toEqual([]);
   } finally { await server.close(); }
 });
 

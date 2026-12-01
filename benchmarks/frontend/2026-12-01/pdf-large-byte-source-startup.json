@@ -1,0 +1,249 @@
+{
+  "date": "2026-12-01",
+  "scope": "First raster readiness after supplying an already loaded 21.45 MiB Uint8Array to the PDF driver.",
+  "browser": "Chromium 159.0.8154.6",
+  "platform": "darwin arm64",
+  "fixture": {
+    "name": "Adobe PDF Reference",
+    "pages": 756,
+    "bytes": 22491828,
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff"
+  },
+  "method": {
+    "pairs": 6,
+    "setup": "Alternate order across six pairs of fresh browser contexts. Load the PDF bytes before starting the clock.",
+    "cold": "Time from session.load with the Uint8Array until it resolves after first raster paint.",
+    "reopen": "Open the same bytes immediately again in the same session while the former raster cache entry is eligible.",
+    "checks": "Compare exact first-page canvas pixel hashes and expected selectable text. Count digest calls for the complete input and verify the caller-owned input remains attached."
+  },
+  "summary": {
+    "before": {
+      "coldMedianReadyMs": 87.2,
+      "reopenMedianReadyMs": 65.2,
+      "wholeSourceDigestCalls": 12
+    },
+    "after": {
+      "coldMedianReadyMs": 71.3,
+      "reopenMedianReadyMs": 64.3,
+      "wholeSourceDigestCalls": 0
+    }
+  },
+  "runs": [
+    {
+      "variant": "before",
+      "run": 0,
+      "times": [
+        {
+          "phase": "cold",
+          "digestStart": 14.599999904632568,
+          "digestEnd": 24.09999990463257,
+          "workerStart": 24.699999809265137,
+          "firstReady": 79.69999980926514
+        },
+        {
+          "phase": "reopen",
+          "digestStart": 2.6999998092651367,
+          "digestEnd": 12.199999809265137,
+          "workerStart": 12.299999713897705,
+          "firstReady": 60
+        }
+      ]
+    },
+    {
+      "variant": "after",
+      "run": 0,
+      "times": [
+        {
+          "phase": "cold",
+          "workerStart": 14.200000286102295,
+          "firstReady": 81.80000019073486
+        },
+        {
+          "phase": "reopen",
+          "workerStart": 2.8000001907348633,
+          "firstReady": 63.80000019073486
+        }
+      ]
+    },
+    {
+      "variant": "after",
+      "run": 1,
+      "times": [
+        {
+          "phase": "cold",
+          "workerStart": 14.600000381469727,
+          "firstReady": 70.2000002861023
+        },
+        {
+          "phase": "reopen",
+          "workerStart": 4.900000095367432,
+          "firstReady": 65.69999980926514
+        }
+      ]
+    },
+    {
+      "variant": "before",
+      "run": 1,
+      "times": [
+        {
+          "phase": "cold",
+          "digestStart": 14.5,
+          "digestEnd": 23.800000190734863,
+          "workerStart": 24.300000190734863,
+          "firstReady": 86.40000009536743
+        },
+        {
+          "phase": "reopen",
+          "digestStart": 2.9000000953674316,
+          "digestEnd": 12,
+          "workerStart": 12.200000286102295,
+          "firstReady": 63.5
+        }
+      ]
+    },
+    {
+      "variant": "before",
+      "run": 2,
+      "times": [
+        {
+          "phase": "cold",
+          "digestStart": 13.200000286102295,
+          "digestEnd": 22.200000286102295,
+          "workerStart": 22.700000286102295,
+          "firstReady": 86.80000019073486
+        },
+        {
+          "phase": "reopen",
+          "digestStart": 5.299999713897705,
+          "digestEnd": 13.900000095367432,
+          "workerStart": 13.900000095367432,
+          "firstReady": 65.90000009536743
+        }
+      ]
+    },
+    {
+      "variant": "after",
+      "run": 2,
+      "times": [
+        {
+          "phase": "cold",
+          "workerStart": 13.199999809265137,
+          "firstReady": 72.09999990463257
+        },
+        {
+          "phase": "reopen",
+          "workerStart": 5.199999809265137,
+          "firstReady": 66.5
+        }
+      ]
+    },
+    {
+      "variant": "after",
+      "run": 3,
+      "times": [
+        {
+          "phase": "cold",
+          "workerStart": 13.900000095367432,
+          "firstReady": 70.80000019073486
+        },
+        {
+          "phase": "reopen",
+          "workerStart": 4.900000095367432,
+          "firstReady": 64.80000019073486
+        }
+      ]
+    },
+    {
+      "variant": "before",
+      "run": 3,
+      "times": [
+        {
+          "phase": "cold",
+          "digestStart": 13.099999904632568,
+          "digestEnd": 22.300000190734863,
+          "workerStart": 22.800000190734863,
+          "firstReady": 88
+        },
+        {
+          "phase": "reopen",
+          "digestStart": 4.5,
+          "digestEnd": 13.699999809265137,
+          "workerStart": 13.799999713897705,
+          "firstReady": 64.5
+        }
+      ]
+    },
+    {
+      "variant": "before",
+      "run": 4,
+      "times": [
+        {
+          "phase": "cold",
+          "digestStart": 13.300000190734863,
+          "digestEnd": 22.5,
+          "workerStart": 22.90000009536743,
+          "firstReady": 87.59999990463257
+        },
+        {
+          "phase": "reopen",
+          "digestStart": 2.4000000953674316,
+          "digestEnd": 12.199999809265137,
+          "workerStart": 12.300000190734863,
+          "firstReady": 66.59999990463257
+        }
+      ]
+    },
+    {
+      "variant": "after",
+      "run": 4,
+      "times": [
+        {
+          "phase": "cold",
+          "workerStart": 13.699999809265137,
+          "firstReady": 65.09999990463257
+        },
+        {
+          "phase": "reopen",
+          "workerStart": 2.5,
+          "firstReady": 49.19999980926514
+        }
+      ]
+    },
+    {
+      "variant": "after",
+      "run": 5,
+      "times": [
+        {
+          "phase": "cold",
+          "workerStart": 13.900000095367432,
+          "firstReady": 71.7000002861023
+        },
+        {
+          "phase": "reopen",
+          "workerStart": 2.700000286102295,
+          "firstReady": 49.40000009536743
+        }
+      ]
+    },
+    {
+      "variant": "before",
+      "run": 5,
+      "times": [
+        {
+          "phase": "cold",
+          "digestStart": 13,
+          "digestEnd": 23,
+          "workerStart": 23.59999990463257,
+          "firstReady": 87.90000009536743
+        },
+        {
+          "phase": "reopen",
+          "digestStart": 2.799999713897705,
+          "digestEnd": 12.299999713897705,
+          "workerStart": 12.299999713897705,
+          "firstReady": 68.19999980926514
+        }
+      ]
+    }
+  ]
+}

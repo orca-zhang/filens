@@ -37,4 +37,4 @@ Archive paths such as `outer.zip!/inner.zip!/report.docx` can be passed directly
 
 - [Reading details](references/reading.md): OCR failures, layout coordinates, exports, excerpt provenance and workspace limits.
 - [Search details](references/search.md): nested archives and uncommon scope limits.
-- [Other operations](references/operations.md): `inspect`, `preview`, duplicates, similar images and conversion. Check supported conversion pairs; never infer conversion support from reading support or overwrite without authorization.
+- [Other operations](references/operations.md): saved transcript evidence, `inspect`, `preview`, duplicates, similar images and conversion. Check supported conversion pairs; never infer conversion support from reading support or overwrite without authorization.

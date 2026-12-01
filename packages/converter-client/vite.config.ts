@@ -8,7 +8,7 @@ export default defineConfig({
   base: './',
   build: {
     lib: {
-      entry: { index: './src/index.ts', 'format-detector-auto': './src/format-detector-auto.ts' },
+      entry: { index: './src/index.ts', 'format-detector-auto': './src/format-detector-auto.ts', search: './src/search.ts' },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`
     },

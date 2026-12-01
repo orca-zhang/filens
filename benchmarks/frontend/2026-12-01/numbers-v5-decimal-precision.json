@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "node": "20.20.2",
+    "browsers": ["Chromium", "Firefox", "WebKit"]
+  },
+  "corpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "method": "Load each public Numbers file with both parser versions and compare displayed strings by sheet, table, row and column. Verify the changed cells against the archived signed coefficient, exponent and number format using exact decimal arithmetic.",
+    "files": 98,
+    "readableWithoutCredentials": 91,
+    "excluded": {
+      "corruptOrMissingArchiveData": 5,
+      "requiresCredentials": 2
+    },
+    "checkedCellStrings": 147218,
+    "changedCellStrings": 12,
+    "changedWorkbook": {
+      "file": "test-custom-formats.numbers",
+      "sha256": "76ab5ef712a5b80c363ce362c7f401290e5733459497ee70c6fc98cff4923b76",
+      "sheet": "Numbers",
+      "table": "Table 1",
+      "range": "B93:B104",
+      "coefficient": "12345678901234512345",
+      "exponent": -5,
+      "fractionDigits": 9,
+      "before": "123,456,789,012,345.120000000",
+      "after": "123,456,789,012,345.123450000"
+    }
+  },
+  "fixture": {
+    "source": "createModernNumbersArchive({ decimalPrecision: true }) in packages/iwork/test/fixtures/numbers-archive.mjs",
+    "rows": 100000,
+    "columns": 2048,
+    "cases": [
+      "Fixed decimals immediately below and at the rounding midpoint",
+      "Negative accounting and positive percent display below the rounding midpoint",
+      "Nondefault percent scaling",
+      "A saved integer above JavaScript's safe-integer range",
+      "Structured custom currency and percent formatting above half-even rounding midpoints",
+      "The final cached currency result rounded across an integer boundary without losing its text style"
+    ]
+  },
+  "verification": {
+    "pythonDecimalChecksPassed": 10,
+    "iworkUnitTestsPassed": 458,
+    "numbersAndIworkRangeBrowserCasesPassed": 129,
+    "packagedBuilds": ["split", "all-in-one", "CLI offline HTML"],
+    "packagedChecksPerBuild": "Synthetic precision fixture and all 12 changed public cells in each browser.",
+    "packedTransportPassed": true,
+    "compressedEntryLimitBytes": 4000000,
+    "allInOneGzipBytes": 3996392,
+    "allInOneBrotliBytes": 3828504
+  }
+}

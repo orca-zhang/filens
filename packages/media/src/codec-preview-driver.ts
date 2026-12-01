@@ -7,6 +7,9 @@ import {
 import type { BrowserMediaOptions } from './engine';
 import { createMediaConverterClient } from '@filens/converter-client';
 
+declare const __FILENS_BROWSER_MEDIA_ENABLED__: boolean;
+const browserMediaEnabled = typeof __FILENS_BROWSER_MEDIA_ENABLED__ === 'undefined' || __FILENS_BROWSER_MEDIA_ENABLED__;
+
 export { HEIF_PREVIEW_ROUTES } from './routes';
 
 export function createCodecPreviewDrivers(converter?: ConverterClient, browserMedia?: boolean | BrowserMediaOptions): PreviewDriver[] {
@@ -55,13 +58,13 @@ class CodecPreviewSession implements PreviewSession {
     const video = context.route?.family === 'video' || context.descriptor.contentType?.startsWith('video/') ||
       ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', 'mpeg', 'mpg', 'ogv', '3gp'].includes(extension);
     const fallback = this.image ? () => { void this.convert(source, loadContext, controller); }
-      : this.browserMedia && video ? () => { void this.recover(source, loadContext, controller); }
+      : browserMediaEnabled && this.browserMedia && video ? () => { void this.recover(source, loadContext, controller); }
       : this.converter && extension === 'mov' ? () => { void this.convert(source, loadContext, controller); } : undefined;
     await this.open(source, loadContext, controller, fallback);
   }
 
   private async recover(source: PreviewSource, context: PreviewLoadContext, controller: AbortController): Promise<void> {
-    if (controller.signal.aborted || this.controller !== controller) return;
+    if (!browserMediaEnabled || controller.signal.aborted || this.controller !== controller) return;
     const previous = { ...this.state } as MediaPreviewState;
     this.releaseChild();
     try {
@@ -79,17 +82,24 @@ class CodecPreviewSession implements PreviewSession {
     this.state = { ...this.state, loading: true, error: null };
     this.emit('loading', this.state);
     this.emit('statechange', this.state);
+    let releaseConversionSource: (() => void) | undefined;
     try {
       if (!this.converter) throw new Error('No optional media converter is configured.');
       const result = await this.converter.convert({ source,
         sourceFormat: context.route?.sourceFormat ?? context.descriptor.extension ?? (this.image ? 'heic' : 'mov'),
         targetFormat: this.image ? 'png' : 'mp4', name: context.descriptor.name }, context);
+      releaseConversionSource = result.releaseSensitiveSource;
       if (controller.signal.aborted || this.controller !== controller) return;
       await this.open(result.source, { ...context,
         descriptor: { ...context.descriptor, source: result.source, extension: result.format, contentType: result.contentType },
         route: { family: this.image ? 'image' : 'video', driverId: this.image ? 'image' : 'media', sourceFormat: result.format, targetFormat: result.format }
       }, controller);
-    } catch (error) { this.fail(error, controller); }
+    } catch (error) {
+      this.fail(error, controller);
+    } finally {
+      // The native media session copies the bytes into its object URL during load.
+      releaseConversionSource?.();
+    }
   }
 
   private async open(source: PreviewSource, context: PreviewLoadContext, controller: AbortController, fallback?: () => void): Promise<void> {

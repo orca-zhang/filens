@@ -399,7 +399,7 @@ export class ImagePreviewSession extends NativePreviewSession<ImagePreviewState>
   private image: HTMLImageElement | null = null;
   private panDrag: { pointerId: number; x: number; y: number } | null = null;
 
-  constructor(host: HTMLElement, options: PreviewOptions = {}) {
+  constructor(host: HTMLElement, private readonly options: PreviewOptions = {}) {
     super(host);
     this.scale = options.initialScale ?? 1;
     this.fitMode = options.fit ?? 'contain';
@@ -452,6 +452,9 @@ export class ImagePreviewSession extends NativePreviewSession<ImagePreviewState>
         this.applyImageStyle();
         this.emit('rendered', this.state);
         this.emit('statechange', this.state);
+        if (!signal.aborted && /^(?:jpg|jpeg)$/.test(context.route?.sourceFormat ?? context.descriptor.extension ?? '')) {
+          void this.options.motionPhoto?.(source, image, signal, this.options.translate).catch(() => {});
+        }
       }, { signal });
       image.addEventListener('error', () => {
         if (signal.aborted) return;

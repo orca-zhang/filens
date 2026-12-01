@@ -13,11 +13,10 @@ import ts from 'typescript';
 import { createPackedAssetReader, createGroupedPackedAssetReader } from '../packages/preview/src/packed-assets.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const decoderFile = path.join(root, 'packages/preview/vendor/lzma/decoder.wasm');
-const decoderSha256 = '2c899b6e3e5dee43d7326348f5a411e2097ef900272132e28ec97df3de91c3f1';
+const decoderDirectory = path.join(root, 'packages/preview/vendor/lzma');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-const encoderProfile = 'lzma-2.3.2-9-pb0-cut384';
-const gzipIterations = 50;
+const encoderProfile = 'lzma-2.3.2-9-pb0-cut768';
+const gzipIterations = 250;
 const require = createRequire(import.meta.url);
 let encoder;
 
@@ -31,7 +30,7 @@ async function loadAssetEncoder() {
   // A deeper match search also reduces the largest embedded WASM group.
   return runInNewContext(source.replace(bits, 'encoder._posStateBits = 0;')
     .replace(mask, 'encoder._posStateMask = 0;')
-    .replace(depth, 'this$static._cutValue = 384 + (matchMaxLen >> 1);'), { setImmediate }, { filename: file });
+    .replace(depth, 'this$static._cutValue = 768 + (matchMaxLen >> 1);'), { setImmediate }, { filename: file });
 }
 
 function crc32(bytes) {
@@ -171,8 +170,12 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
   const { groups, mapping } = await packAssetGroups(assets, cacheDirectory);
   const groupArguments = groups.map(group => [group.compressed.toString('base64'), group.layout, group.size, group.checksum]);
   const compressed = Buffer.concat(groups.map(group => group.compressed));
-  const decoder = await readFile(decoderFile);
-  assert.equal(sha(decoder), decoderSha256, 'Packed preview decoder differs from its pinned ABI.');
+  const [decoder, buildInfo] = await Promise.all([
+    readFile(path.join(decoderDirectory, 'decoder.wasm')),
+    readFile(path.join(decoderDirectory, 'build-info.json'), 'utf8')
+  ]);
+  const decoderSha256 = JSON.parse(buildInfo).decoder.sha256;
+  assert.equal(sha(decoder), decoderSha256, 'Packed preview decoder differs from the pinned build.');
   // Verify the same decoder that browsers run, including every byte of every
   // original worker/string and the uncompressed WASM, before writing output.
   const reader = createGroupedPackedAssetReader(createPackedAssetReader, decoder.toString('base64'), groupArguments, mapping);
@@ -198,7 +201,7 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
   // Keep resolution lazy: ordinary documents also work from blob-based HTML.
   const sidecars = [];
   assert(!code.includes('__filensSidecarUrl'), 'Sidecar URL helper collides with runtime code.');
-  const body = minified.code.replace(/new URL\((['"])(?:\.\/)?(archive\/7zz\.wasm|assets\/archive-worker-[^'"]+\.js|xlsx\/pcre2\.wasm)\1,\s*import\.meta\.url\)\.href/g,
+  const body = minified.code.replace(/new URL\((['"])(?:\.\/)?(archive\/7zz\.wasm|assets\/archive-worker-[^'"]+\.js|xlsx\/pcre2\.wasm|media\/motion-photo\.js)\1,\s*import\.meta\.url\)\.href/g,
     (_match, _quote, file) => {
       const name = `__filensSidecarUrl${sidecars.length}`;
       sidecars.push(`const ${name}=()=>new URL(${JSON.stringify(`./${file}`)},import.meta.url).href;`);

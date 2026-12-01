@@ -33,6 +33,10 @@ export async function createTextFormulaWorkbook(date1904 = false) {
     row(3, formula('A3', '_xlfn.TEXTBEFORE("alpha--beta",{"-","--"},-1)'),
       `<c r="B3"><f t="array" ref="B3:B5">_xlfn.TEXTAFTER(${source}J1:J3,{":",": "},,,,"missing")</f></c>`,
       formula('C3', '_xlfn.TEXTBEFORE("none",":")', ' t="str"', '<v>saved</v>')),
+    row(6, formula('A6', `LOWER(MID(${source}J1,6,30))`), formula('B6', 'REPT("ab",16384)'),
+      formula('C6', 'UPPER("uncached")', ' t="str"', '<v>saved</v>'),
+      formula('D6', 'COUNTIF(XFC6:XFC1048576,"SKU:*")'),
+      `<c r="XFC6"><f t="array" ref="XFC6:XFC1048576">UPPER(REPLACE(${source}J6:J1048576,1,0,"sku: "))</f></c>`),
     row(1048576, formula('XFD1048576', `_xlfn.TEXTJOIN(" | ",TRUE,Tags,TEXT(${source}D1048576,"0.00%"),_xlfn.TEXTBEFORE(${source}J1048576," / "))`))
   ]));
   zip.file('xl/worksheets/inputs.xml', worksheet([
@@ -42,6 +46,34 @@ export async function createTextFormulaWorkbook(date1904 = false) {
       '<c r="E2"><f t="shared" si="0" ref="E2:E3">D2+1</f></c>', cell('J2', 'No separator')),
     row(3, cell('D3', '2', 'n'), '<c r="E3"><f t="shared" si="0"/></c>', cell('J3', '#DIV/0!', 'e')),
     row(1048576, cell('A1048576', 'Far'), formula('D1048576', '1/8'), cell('J1048576', 'Deep / Archive'))
+  ]));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createUnicodeFormulaWorkbook(version, versionNamespace = 'http://schemas.microsoft.com/office/spreadsheetml/2024/workbookCompatibilityVersion') {
+  const zip = new JSZip();
+  const compatibility = version === undefined ? '' : `<extLst><ext uri="{D14903EA-33C4-47F7-8F05-3474C54BE107}">
+    <compat:version xmlns:compat="${versionNamespace}" setVersion="${version}"/></ext></extLst>`;
+  zip.file('xl/workbook.xml', `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+    <sheets><sheet name="Results" sheetId="1" r:id="rId1"/><sheet name="Inputs" sheetId="2" r:id="rId2"/></sheets>
+    ${compatibility}</workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', `<Relationships>
+    <Relationship Id="rId1" Target="worksheets/results.xml"/>
+    <Relationship Id="rId2" Target="worksheets/inputs.xml"/>
+    </Relationships>`);
+  zip.file('xl/worksheets/results.xml', worksheet([
+    row(1, formula('A1', 'LEN(Inputs!A1)'), formula('B1', 'LEFT(Inputs!A2,2)'),
+      formula('C1', 'RIGHT("A😀",2)'), formula('D1', 'MID(Inputs!A2,2,2)'),
+      formula('E1', 'REPLACE(Inputs!A2,2,2,"!")'), formula('F1', 'FIND("B",Inputs!A2,3)'),
+      formula('G1', 'SEARCH("?b",Inputs!A2,2)')),
+    row(2, '<c r="A2"><f t="shared" si="0" ref="A2:A3">LEN(Inputs!A1)</f></c>',
+      '<c r="B2"><f t="array" ref="B2:B3">MID(Inputs!A1:A2,2,2)</f></c>'),
+    row(3, '<c r="A3"><f t="shared" si="0"/></c>'),
+    row(1048576, formula('XFD1048576', 'LEN(Inputs!A1048576)&"|"&MID(Inputs!A1048576,2,2)'))
+  ]));
+  zip.file('xl/worksheets/inputs.xml', worksheet([
+    row(1, cell('A1', '😀☀️')), row(2, cell('A2', 'A😀B')), row(1048576, cell('A1048576', 'A😀B'))
   ]));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

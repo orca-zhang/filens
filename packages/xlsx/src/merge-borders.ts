@@ -8,7 +8,8 @@ interface BorderSegment { start: number; end: number; border: string }
 
 export function paintMergeBorders(cell: HTMLTableCellElement, merge: MergeFragment, index: SheetMerges,
   borders: BorderBox | undefined, differential: BorderBox | undefined, widths: ColumnWidths,
-  rows: VisibleTracks, beforeRow: (row: number) => number, authoredRuns: ParsedSheet['mergeBorderRuns'], rtl: boolean, textRtl: boolean): void {
+  rows: VisibleTracks, beforeRow: (row: number) => number, authoredRuns: ParsedSheet['mergeBorderRuns'], rtl: boolean, textRtl: boolean,
+  gridLineColor: string | undefined): void {
   const { source } = merge, columns = widths.tracks;
   const clippedStart = columns.before(merge.firstColumn) > columns.before(source.firstColumn);
   const clippedEnd = columns.before(merge.lastColumn + 1) < columns.before(source.lastColumn + 1);
@@ -63,19 +64,26 @@ export function paintMergeBorders(cell: HTMLTableCellElement, merge: MergeFragme
       cell.style.setProperty(`border-${side}`, '0px solid transparent');
       hideGridLine(cell, side);
       for (const { start, end, border } of segments) {
-        const stroke = border || (!authored && (side === terminalSide || side === 'bottom') ? '1px solid #d8dee8' : '');
+        const stroke = border || (gridLineColor && !authored && (side === terminalSide || side === 'bottom') ? `1px solid ${gridLineColor}` : '');
         if (!stroke) continue;
-        const segment = cell.ownerDocument.createElement('span');
-        segment.className = 'xlsxv-merge-border-segment';
-        segment.setAttribute('aria-hidden', 'true');
-        segment.style.setProperty(side, '0');
-        segment.style.setProperty(`border-${side}`, stroke);
-        segment.style[horizontal ? (rtl ? 'right' : 'left') : 'top'] = `${start / length * 100}%`;
-        segment.style[horizontal ? 'width' : 'height'] = `${(end - start) / length * 100}%`;
-        cell.append(segment);
+        const segment = appendBorderSegment(cell, side, start / length * 100, (end - start) / length * 100, stroke, rtl);
+        if (!border) segment.dataset.gridline = side;
       }
     }
   }
+}
+
+export function appendBorderSegment(cell: HTMLTableCellElement, side: MergeBorderSide, start: number, length: number, border: string, rtl: boolean): HTMLElement {
+  const segment = cell.ownerDocument.createElement('span');
+  const horizontal = side === 'top' || side === 'bottom';
+  segment.className = 'xlsxv-merge-border-segment';
+  segment.setAttribute('aria-hidden', 'true');
+  segment.style.setProperty(side, '0');
+  segment.style.setProperty(`border-${side}`, border);
+  segment.style[horizontal ? (rtl ? 'right' : 'left') : 'top'] = `${start}%`;
+  segment.style[horizontal ? 'width' : 'height'] = `${length}%`;
+  cell.append(segment);
+  return segment;
 }
 
 function hideGridLine(cell: HTMLTableCellElement, side: MergeBorderSide): void {

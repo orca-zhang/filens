@@ -307,9 +307,9 @@ pub fn parse(o: &mut Options, args: &[String], stdin: impl Read) -> Result<()> {
                 );
                 o.request.query = query.clone();
             }
-        } else if positional.first().is_some_and(|s| s == "inspect") {
-            o.request.operation = "inspect".into();
-            ensure!(positional.len() <= 2, "inspect accepts one local file");
+        } else if positional.first().is_some_and(|s| matches!(s.as_str(), "inspect" | "transcript")) {
+            o.request.operation = positional[0].clone();
+            ensure!(positional.len() <= 2, "{} accepts one local file", o.request.operation);
             if let Some(input) = positional.get(1) {
                 set_input(&mut o.request, input)?;
             }
@@ -518,6 +518,9 @@ fn resolve(r: &mut Request) -> Result<()> {
         !r.full && r.section.is_empty() && r.fields.is_empty() && r.for_operation.is_empty(),
         "full/section/fields/op require capacity"
     );
+    if r.operation == "transcript" {
+        return resolve_transcript(r);
+    }
 
     let search_words = re(
         r"(?i)^\s*(?:please\s+)?(?:search|find)(?-u:\b)|^\s*(?:请|帮我)?\s*(?:搜索|查找|检索)|^\s*在.*(?:搜索|查找|检索)",
@@ -845,6 +848,39 @@ fn resolve_similarity(r: &mut Request) -> Result<()> {
         (1..=256).contains(&r.max_depth.unwrap_or(32)),
         "maxDepth must be between 1 and 256"
     );
+    Ok(())
+}
+
+fn resolve_transcript(r: &mut Request) -> Result<()> {
+    ensure!(
+        !r.input.is_empty() && !r.input.contains("://"),
+        "transcript requires a local JSON file"
+    );
+    if r.format.is_empty() {
+        r.format = "json".into();
+    }
+    r.format = normalize(&r.format);
+    ensure!(FORMATS.contains(&r.format.as_str()), "unsupported output format");
+    ensure!(
+        r.query.is_empty() || (!r.query.trim().is_empty() && r.query.len() <= 4096),
+        "transcript query must contain 1–4096 UTF-8 bytes"
+    );
+    ensure!(
+        r.search_mode.is_empty() || (!r.query.is_empty() && matches!(r.search_mode.as_str(), "bm25" | "exact")),
+        "transcript searchMode requires a query and accepts bm25 or exact"
+    );
+    ensure!(
+        r.summary_chars.is_none() && r.summary_ratio.is_none() && r.max_bytes == 0
+            && r.max_results.is_none() && r.max_files.is_none() && r.max_depth.is_none()
+            && !r.include_hidden && r.cache != Some(true) && r.similarity_mode.is_empty() && r.threshold.is_none()
+            && r.output.is_empty() && r.source_format.is_empty() && r.target_format.is_empty()
+            && r.options.is_null() && !r.force && r.slides.is_empty() && r.pages.is_empty()
+            && r.media.is_none() && r.ocr != "always" && r.ocr_min_confidence.is_none(),
+        "transcript accepts output format and optional query/searchMode, without extraction, conversion or scan options"
+    );
+    if r.search_mode.is_empty() {
+        r.search_mode = "bm25".into();
+    }
     Ok(())
 }
 

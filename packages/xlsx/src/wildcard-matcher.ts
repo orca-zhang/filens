@@ -14,18 +14,21 @@ export function wildcardMatcher(pattern: string, substring = false): (input: str
   };
 }
 
-export function wildcardSearch(pattern: string, input: string): number {
+export function wildcardSearch(pattern: string, input: string, codePoints = false): number {
   if (!/[*?~]/.test(pattern) && /^[\x00-\x7f]*$/.test(pattern) && /^[\x00-\x7f]*$/.test(input)) {
     return input.toLowerCase().indexOf(pattern.toLowerCase());
   }
-  // SEARCH escapes any following code unit and ignores a trailing escape.
-  const tokens = pattern.match(/~[\s\S]|[^~]/g) ?? [];
+  // SEARCH escapes the following character and ignores a trailing escape.
+  const tokens = pattern.match(codePoints ? /~.|[^~]/gsu : /~.|[^~]/gs) ?? [];
   const { initial, accept, advance } = wildcardStates(tokens.reverse(), true, foldSearchUnit);
   if (initial & accept) return 0;
   // Reverse the scan so an accepting state gives the start of a match.
   let active = initial, first = -1;
-  for (let index = input.length - 1; index >= 0; index--) {
-    active = advance(active, foldSearchUnit(input[index]));
+  for (let index = input.length; index > 0;) {
+    const end = index--;
+    if (codePoints && index > 0 && input.codePointAt(index - 1)! > 0xffff) index--;
+    const char = end - index === 1 ? input[index] : input.slice(index, end);
+    active = advance(active, foldSearchUnit(char));
     if (active & accept) first = index;
   }
   return first;
@@ -33,7 +36,8 @@ export function wildcardSearch(pattern: string, input: string): number {
 
 function foldSearchUnit(unit: string): string {
   const upper = unit.toUpperCase();
-  return (upper.length === 1 ? upper : unit).toLowerCase();
+  const width = unit.length === 2 ? 2 : 1;
+  return (upper.length === width ? upper : unit).toLowerCase();
 }
 
 function wildcardStates(tokens: string[], substring: boolean, fold?: (literal: string) => string) {
@@ -45,7 +49,7 @@ function wildcardStates(tokens: string[], substring: boolean, fold?: (literal: s
       stars |= state;
     } else if (token === '?') wildcards |= state;
     else {
-      const unescaped = token.startsWith('~') && token.length === 2 ? token[1] : token;
+      const unescaped = token.startsWith('~') && token.length > 1 ? token.slice(1) : token;
       const literal = fold ? fold(unescaped) : unescaped;
       literals.set(literal, (literals.get(literal) ?? 0n) | state);
     }

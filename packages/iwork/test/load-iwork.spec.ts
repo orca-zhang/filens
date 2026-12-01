@@ -7,6 +7,8 @@ import {
   detectIworkType,
   loadIwork
 } from '../src/index';
+import { blankCellPaint } from '../src/table-paint';
+import { createNumbersTrackHeadersArchive } from './fixtures/numbers-archive.mjs';
 import {
   createPagesAggregateColumnsArchive, createPagesLongBodyArchive, createPagesLongTableArchive, createPagesNumberingArchive,
   createPagesParagraphBreakArchive, createPagesSavedColumnsArchive, pagesAggregateColumnText, pagesEstimatedColumnOverflowText, pagesLongBodyText,
@@ -15,6 +17,35 @@ import {
 import { readFixture, repackageIworkFixture } from './helpers';
 
 describe('iWork parsing', () => {
+  it('applies sparse indexed Numbers headers only to their saved tracks', async () => {
+    const document = await loadIwork(await createNumbersTrackHeadersArchive());
+    if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const table = document.sheets[0].tables[0].item;
+    expect(table.rows).toHaveLength(4096);
+    expect(table.columns).toHaveLength(128);
+    expect(table.rows.slice(0, 7)).toEqual([46, 26, 26, 24, 26, 26, 26]);
+    expect(table.columns.slice(0, 7)).toEqual([124, 96, 96, 79, 96, 96, 96]);
+    expect([table.rows.at(-1), table.columns.at(-1)]).toEqual([51, 144]);
+    expect([table.hiddenRows, table.hiddenColumns]).toEqual([[3], [3]]);
+
+    const style = (row: number, column: number) => {
+      const cell = table.cells.find(cell => cell.row === row && cell.column === column)!;
+      return [cell.fill?.type === 'solid' ? cell.fill.color : undefined, cell.textFrame.paragraphs[0].runs[0].fontSize];
+    };
+    expect(style(0, 0)).toEqual(['#99ccff', 17]);
+    expect(style(0, 1)).toEqual(['#99ccff', 17]);
+    expect(style(0, 2)).toEqual(['#ffe666', 21]);
+    expect(style(1, 0)).toEqual(['#cceecc', 13]);
+    expect(style(1, 1)).toEqual([undefined, undefined]);
+    expect(style(4, 4)).toEqual([undefined, undefined]);
+    expect(Object.keys(table.blankCellStyles!.rows)).toEqual(['0']);
+    expect(Object.keys(table.blankCellStyles!.columns)).toEqual(['0']);
+    expect(blankCellPaint(table.blankCellStyles!, 0, 5).fill).toMatchObject({ color: '#99ccff' });
+    expect(blankCellPaint(table.blankCellStyles!, 5, 0).fill).toMatchObject({ color: '#cceecc' });
+    expect(table.cells.at(-1)).toMatchObject({ row: 4095, column: 127,
+      textFrame: { paragraphs: [{ runs: [{ text: 'Last cell' }] }] } });
+  });
+
   it('resolves the same archive records when ZIP entries are stored in a different order', async () => {
     const bytes = await readFixture('vendor/iwork-converter/testdata/a.numbers');
     const original = await JSZip.loadAsync(bytes);

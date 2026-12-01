@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { useDemoI18n } from './i18n';
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import AppleLivePhotoPreview from './components/AppleLivePhotoPreview.vue';
+import motionPhoto from 'virtual:filens-motion-photo';
 import LandingPage from './components/LandingPage.vue';
 import DocumentWorkbench from './components/DocumentWorkbench.vue';
 import DesignSamplePicker from './components/DesignSamplePicker.vue';
@@ -111,6 +112,8 @@ const brandIconUrl = `${import.meta.env.BASE_URL}brand/filens-icon.svg`;
 const converterCoreWasmUrl = `${import.meta.env.BASE_URL}externals/converter-core.wasm`;
 const converterGraphicsWasmUrl = `${import.meta.env.BASE_URL}externals/converter-raster.wasm`;
 const converterCadWasmUrl = `${import.meta.env.BASE_URL}externals/converter-cad.wasm`;
+const converterDgnWasmUrl = `${import.meta.env.BASE_URL}externals/converter-dgn.wasm`;
+const converterRevitWasmUrl = `${import.meta.env.BASE_URL}externals/converter-revit.wasm`;
 const converterPostscriptWasmUrl = `${import.meta.env.BASE_URL}externals/converter-postscript.wasm`;
 const converterOfficeWasmUrl = `${import.meta.env.BASE_URL}externals/converter-office.wasm`;
 const converterImageWasmUrl = `${import.meta.env.BASE_URL}externals/converter-image.wasm`;
@@ -1605,7 +1608,9 @@ const converterCore = createWasmConverterClient({
   officeWasm: measuredWasm(converterOfficeWasmUrl),
   postscriptWasm: measuredWasm(converterPostscriptWasmUrl),
   graphicsWasm: measuredWasm(converterGraphicsWasmUrl),
-  cadWasm: measuredWasm(converterCadWasmUrl)
+  cadWasm: measuredWasm(converterCadWasmUrl),
+  dgnWasm: measuredWasm(converterDgnWasmUrl),
+  revitWasm: measuredWasm(converterRevitWasmUrl)
 });
 const converter: ConverterClient = {
   async convert(request, context) {
@@ -1637,6 +1642,8 @@ function demoKindForConversionTarget(targetFormat: string): DemoKind {
     case 'dxf':
     case 'cad-json':
       return 'cad';
+    case 'glb':
+      return 'model3d';
     case 'pdf':
       return 'pdf';
     case 'jpg':
@@ -3531,6 +3538,7 @@ const compatibilitySnippet = `<PptxPreview :src="'/samples/sample-deck.pptx'" fi
             :converter="converter"
             :drivers="demoDrivers"
             :panorama-processor="panoramaProcessor"
+            :motion-photo="motionPhoto"
             :font-loading="true"
             :font-resolver="fontResolver"
             :resource-resolver="uploadResourceResolver"

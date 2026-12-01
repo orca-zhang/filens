@@ -17,7 +17,7 @@ import {
 import { loadPreviewWorkbook } from './workbook-cache';
 import { formulaClock, type FormulaClock } from './formula-clock';
 import { workbookFontReferences } from './font-usage';
-import { createSheetTable, ROW_BATCH_SIZE, COLUMN_BATCH_SIZE, SheetRowWindow } from './table';
+import { createSheetTable, ROW_BATCH_SIZE, COLUMN_BATCH_SIZE, SheetRowWindow, type SheetRowMeasurements } from './table';
 export { appendSheetRows, createSheetTable, ROW_BATCH_SIZE } from './table';
 import type { ParsedSheet, ParsedWorkbook } from './types';
 
@@ -48,6 +48,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
   private fontReferences: PreviewFontReference[] = [];
   private allFontReferences: PreviewFontReference[] = [];
   private rowWindow?: SheetRowWindow;
+  private rowMeasurements = new WeakMap<ParsedSheet, SheetRowMeasurements>();
   private readonly bestFitWidths = new Map<string, Map<number, number>>();
   private csvUpdateFrame: number | null = null;
   private pendingCsvSheet?: ParsedSheet;
@@ -164,8 +165,11 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
           name: sheet.name
         }))
       };
-      if (currentIndex < 0 || partialWorkbook?.sheets.length !== workbook.sheets.length) this.render();
-      else if (!csvSheet) this.rowWindow?.refresh('fonts');
+      if (currentIndex < 0 || partialWorkbook?.sheets.length !== workbook.sheets.length) {
+        this.rowMeasurements = new WeakMap();
+        this.bestFitWidths.clear();
+        this.render();
+      } else if (!csvSheet) this.refreshActiveSheet('fonts');
       if (this.state.warnings.length) {
         this.emit('warnings', this.state.warnings);
       }
@@ -384,7 +388,13 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
           this.bestFitWidths.set(key, bestFitWidths);
         }
       }
-      this.rowWindow = new SheetRowWindow(sheet, this.grid, this.grid, { calculationPending: () => this.state.loading, bestFitWidths });
+      let measurements = this.rowMeasurements.get(sheet);
+      if (!measurements && (sheet.rowHeights || sheet.rowHeightSource || sheet.cellStyles?.variableHeight)) {
+        measurements = { heights: new Map() };
+        this.rowMeasurements.set(sheet, measurements);
+      }
+      this.rowWindow = new SheetRowWindow(sheet, this.grid, this.grid,
+        { calculationPending: () => this.state.loading, bestFitWidths, measurements });
       const origin = sheet.frozenPane?.topLeft ?? sheet.topLeft;
       if (position) this.rowWindow.restoreScrollPosition(position);
       else if (origin) this.rowWindow.restoreScrollPosition({ ...origin, rowOffset: 0, columnOffset: 0 });
@@ -393,6 +403,13 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
 
   private refreshActiveSheet(reason: 'fonts' | 'values'): void {
     const sheet = this.workbook?.sheets[this.state.activeSheetIndex];
+    if (reason === 'fonts') {
+      // Final worksheet styles and newly loaded fonts can make earlier measurements too wide.
+      for (const widths of this.bestFitWidths.values()) widths.clear();
+      const activeMeasurements = sheet && this.rowMeasurements.get(sheet);
+      this.rowMeasurements = new WeakMap();
+      if (sheet && activeMeasurements) this.rowMeasurements.set(sheet, activeMeasurements);
+    }
     if (this.rowWindow) this.rowWindow.refresh(reason);
     else if (sheet) {
       const top = this.grid.scrollTop, left = this.grid.scrollLeft;
@@ -432,6 +449,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     this.cancelWorksheetUpdate();
     this.worksheetSourceIndices.length = 0;
     this.bestFitWidths.clear();
+    this.rowMeasurements = new WeakMap();
     this.rowWindow?.destroy();
     this.rowWindow = undefined;
     this.fontReferences = [];

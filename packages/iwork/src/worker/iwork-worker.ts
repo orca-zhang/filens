@@ -6,6 +6,7 @@ import type { IworkTypeHint, PagesLayoutMeasurements, ParsedIworkDocument } from
 import type { NumbersSheetResult, PagesLayoutResult } from './client';
 import { readWorkerFile, type WorkerFileSource } from './file-source';
 import { NumbersPreviewMedia } from './numbers-media';
+import { clearIworkBytes, clearIworkMedia } from '../media-bytes';
 
 interface DocumentRequest {
   kind: 'document';
@@ -14,6 +15,7 @@ interface DocumentRequest {
   hint?: IworkTypeHint;
   sourceName?: string;
   password?: string;
+  sensitive?: boolean;
 }
 
 interface SheetRequest {
@@ -44,6 +46,7 @@ interface ParseResponse {
 }
 
 let context: SemanticBuildContext | null = null;
+let contextSensitive = false;
 let numbersMedia: NumbersPreviewMedia | undefined;
 let sourcePort: MessagePort | undefined;
 
@@ -52,17 +55,29 @@ function closeSourcePort(): void {
   sourcePort = undefined;
 }
 
+function clearDocument(): void {
+  if (contextSensitive) clearIworkMedia(context?.media);
+  context = null;
+  contextSensitive = false;
+  numbersMedia?.close();
+  numbersMedia = undefined;
+  closeSourcePort();
+}
+
 self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
   const request = event.data;
   if (request.kind === 'clear') {
-    context = null;
-    numbersMedia = undefined;
-    closeSourcePort();
+    clearDocument();
     return;
   }
+  let buffered: Uint8Array | undefined;
+  const sensitive = request.kind === 'document' && Boolean(request.sensitive || request.password !== undefined);
   try {
     if (request.kind === 'pages-layout') {
-      if (request.context) context = request.context;
+      if (request.context) {
+        clearDocument();
+        context = request.context;
+      }
       if (context?.archive.type !== 'pages') throw new Error('No Pages document is loaded.');
       const document = buildParsedDocument(context, { pagesLayoutMeasurements: request.measurements });
       if (document.kind !== 'pages') throw new Error('The Pages layout could not be rebuilt.');
@@ -72,8 +87,8 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
     }
     if (request.kind === 'sheet') {
       if (request.context) {
+        clearDocument();
         context = request.context;
-        numbersMedia = undefined;
       }
       if (context?.archive.type !== 'numbers') {
         throw new Error('No Numbers document is loaded.');
@@ -89,25 +104,25 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
       return;
     }
 
-    context = null;
-    numbersMedia = undefined;
-    closeSourcePort();
+    clearDocument();
+    contextSensitive = sensitive;
     const input = request.source;
     let source: IworkArchiveSource;
-    if (input instanceof ArrayBuffer) source = new Uint8Array(input);
+    if (input instanceof ArrayBuffer) source = buffered = new Uint8Array(input);
     else if (typeof input === 'object' && 'port' in input) {
       sourcePort = input.port;
       source = readWorkerFile(input);
     } else source = input;
     const { archive, zip, type } = await indexArchivePackage(source, request.hint, {
       sourceName: request.sourceName,
-      password: request.password
+      password: request.password,
+      sensitive
     });
     const mediaEntries = indexArchiveMedia(zip, archive);
     if (type === 'numbers' && !(source instanceof Uint8Array) && request.password === undefined) {
-      numbersMedia = new NumbersPreviewMedia(mediaEntries);
+      numbersMedia = new NumbersPreviewMedia(mediaEntries, sensitive);
       context = { archive, media: {}, indexedMedia: mediaEntries };
-    } else context = { archive, media: await readArchiveMedia(mediaEntries) };
+    } else context = { archive, media: await readArchiveMedia(mediaEntries, undefined, sensitive) };
     const document = buildParsedDocument(
       context,
       type === 'numbers' ? { numbersSheetIndexes: new Set([0]) } : undefined
@@ -119,13 +134,15 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
     else {
       closeSourcePort();
       self.postMessage({ id: request.id, document } satisfies ParseResponse);
+      if (sensitive) {
+        clearIworkMedia(context.media);
+        context.media = {};
+        // Later sheet builds and Pages reflow only need media metadata.
+        context.indexedMedia = new Map([...mediaEntries].map(([id, { asset }]) => [id, { asset }]));
+      }
     }
   } catch (error) {
-    if (request.kind === 'document') {
-      context = null;
-      numbersMedia = undefined;
-      closeSourcePort();
-    }
+    if (request.kind === 'document') clearDocument();
     const response: ParseResponse = {
       id: request.id,
       error: error instanceof Error ? error.message : String(error),
@@ -136,5 +153,7 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
       } : {})
     };
     self.postMessage(response);
+  } finally {
+    if (sensitive && buffered) clearIworkBytes(buffered);
   }
 });

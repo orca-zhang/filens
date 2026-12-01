@@ -235,6 +235,8 @@ export interface PreviewOptions {
   /** Trusted archive engine assets supplied by the host and resolved on first use. */
   archiveEngine?: () => { workerUrl: string; wasmUrl: string };
   audio?: AudioPreviewOptions;
+  /** Optional player for video embedded in JPEG Motion Photos. */
+  motionPhoto?: (source: PreviewSource, image: HTMLImageElement, signal: AbortSignal, translate?: (message: string) => string) => Promise<void>;
   previewerFactory?: PreviewerFactory;
 }
 
@@ -243,14 +245,19 @@ export interface PreviewContainerContext {
   budget: { expandedBytes: number };
 }
 
+export interface PreviewAttachmentSource extends SourceDescriptor {
+  /** Marks this result sensitive and clears producer-owned bytes. Must be synchronous and idempotent. */
+  releaseSensitiveSource?: () => void;
+}
+
 export interface PreviewAttachment {
   id: string;
   name: string;
   size?: number;
   /** Read only when the user opens or downloads the attachment. */
-  read(signal?: AbortSignal): Promise<SourceDescriptor>;
+  read(signal?: AbortSignal): Promise<PreviewAttachmentSource>;
   /** Original embedded bytes, available even if an OLE wrapper cannot be parsed. */
-  readRaw?(signal?: AbortSignal): Promise<SourceDescriptor>;
+  readRaw?(signal?: AbortSignal): Promise<PreviewAttachmentSource>;
 }
 
 export interface PreviewPasswordRequest {
@@ -685,6 +692,8 @@ export interface ConversionResult {
   contentType?: string;
   warnings?: string[];
   cacheKey?: string;
+  /** Marks the source sensitive. Clear owned bytes synchronously when the consumer is done. The callback must be idempotent. */
+  releaseSensitiveSource?: () => void;
 }
 
 export interface ConverterClient {

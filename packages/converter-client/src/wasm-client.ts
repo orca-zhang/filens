@@ -9,7 +9,7 @@ import type {
 } from '@filens/core';
 import conversionManifest from '../../../wasm/converter-core/manifest/conversions.json';
 import imageConversionManifest from '../../../wasm/converter-image/manifest/conversions.json';
-import { sourceToBytes, retryableLoader, throwIfAborted, waitForConversion } from './source';
+import { sourceToBytes, releaseSensitiveBytes, retryableLoader, throwIfAborted, waitForConversion } from './source';
 
 interface ConversionManifestEntry {
   sourceFormat: string;
@@ -43,6 +43,10 @@ export interface WasmConverterClientOptions {
   graphicsWasm?: WasmModuleSource;
   /** Optional compact DWG reader; takes priority over the combined graphics module. */
   cadWasm?: WasmModuleSource;
+  /** Optional, on-demand DGN V7/V8 reader. */
+  dgnWasm?: WasmModuleSource;
+  /** Optional, on-demand Revit project geometry reader. */
+  revitWasm?: WasmModuleSource;
   fetch?: typeof fetch;
 }
 
@@ -86,6 +90,8 @@ export function createWasmConverterClient(options: WasmConverterClientOptions): 
   const runCad = options.cadWasm
     ? createWasmCoreRunner({ wasm: options.cadWasm, fetch: options.fetch })
     : undefined;
+  const runDgn = createCadRunner(options.dgnWasm, options.fetch);
+  const runRevit = createCadRunner(options.revitWasm, options.fetch);
   const imageModule = options.imageWasm
     ? retryableLoader(() => loadWasmModule(options.imageWasm!, options.fetch))
     : undefined;
@@ -104,34 +110,37 @@ export function createWasmConverterClient(options: WasmConverterClientOptions): 
       const outputPath = `/work/output.${targetFormat}`;
       const optionsPath = '/work/options.json';
       const resultPath = '/work/result.json';
-      const input = await sourceToBytes(request.source, options.fetch, context.signal);
+      let sensitive = Boolean(context.descriptor?.sensitive || request.password !== undefined);
+      const standaloneCad = sourceFormat === 'dgn' || sourceFormat === 'rvt';
+      const input = await sourceToBytes(request.source, options.fetch, context.signal, standaloneCad ? 64 << 20 : Infinity);
       throwIfAborted(context.signal);
       const useImageConverter = Boolean(runImage && imageConversionPairs.has(conversionPair));
-      if (useImageConverter && targetFormat === 'jpg' && previewImage) {
+      if (!sensitive && useImageConverter && targetFormat === 'jpg' && previewImage) {
         const preview = await previewImage(input, context.signal);
         throwIfAborted(context.signal);
         if (preview) return preview;
       }
       const usePostscriptConverter = Boolean(runPostscript && targetFormat === 'pdf' && ['eps', 'ps', 'ai'].includes(sourceFormat));
       const useGraphicsConverter = Boolean(runGraphics && ['dwg', 'tif', 'tiff', 'tga', 'pgm', 'pbm', 'pnm', 'dds', 'hdr', 'dib', 'cur', 'pcx', 'exr', 'jxl', 'qoi', 'ff'].includes(sourceFormat));
-      const runConverter = runCad && sourceFormat === 'dwg' ? runCad : useGraphicsConverter ? runGraphics! : usePostscriptConverter ? runPostscript! : useImageConverter ? runImage! : runCore;
-      const args = [
-        useImageConverter ? 'converter-image' : 'converter-core',
-        '--input', inputPath,
-        '--output', outputPath,
-        '--source', sourceFormat,
-        '--target', targetFormat,
-        '--options', optionsPath,
-        '--result', resultPath
-      ];
-      const invoke = async (runner: typeof runCore, bytes: Uint8Array, password: string | undefined, sensitive: boolean) => {
+      const runConverter = runRevit && sourceFormat === 'rvt' ? runRevit
+        : runDgn && sourceFormat === 'dgn' ? runDgn : runCad && sourceFormat === 'dwg' ? runCad
+        : useGraphicsConverter ? runGraphics! : usePostscriptConverter ? runPostscript! : useImageConverter ? runImage! : runCore;
+      const invoke = async (runner: typeof runCore, bytes: Uint8Array, password: string | undefined, sensitive: boolean, inputFormat = sourceFormat) => {
         const payload = new TextEncoder().encode(JSON.stringify({
-          ...(password ? { password } : {}),
+          ...(password !== undefined ? { password } : {}),
           ...(request.locale ? { locale: request.locale } : {})
         }));
         try {
           return await runner({
-            args,
+            args: [
+              useImageConverter ? 'converter-image' : 'converter-core',
+              '--input', inputPath,
+              '--output', outputPath,
+              '--source', inputFormat,
+              '--target', targetFormat,
+              '--options', optionsPath,
+              '--result', resultPath
+            ],
             files: { [inputPath]: bytes, [optionsPath]: payload },
             readFiles: [resultPath, outputPath],
             signal: context.signal,
@@ -140,12 +149,11 @@ export function createWasmConverterClient(options: WasmConverterClientOptions): 
         } finally { payload.fill(0); }
       };
 
-      let sensitive = Boolean(context.descriptor.sensitive || request.password);
       let output: Uint8Array | undefined;
       try {
         let invocation = await invoke(runConverter, input, request.password, sensitive);
         output = invocation.files[outputPath];
-        let coreResult = parseCoreResult(invocation.files[resultPath]);
+        let coreResult = parseCoreResult(invocation.files[resultPath], sensitive);
         if (!coreResult.ok && coreResult.errorCode === 'engine_unavailable'
           && coreResult.requiredModule === 'office' && runOffice) {
           sensitive = true;
@@ -153,12 +161,14 @@ export function createWasmConverterClient(options: WasmConverterClientOptions): 
           const decrypted = await invoke(runOffice, input, request.password, true);
           const plaintext = decrypted.files[outputPath];
           try {
-            assertSuccessfulInvocation(parseCoreResult(decrypted.files[resultPath]), decrypted.exitCode);
+            const decryptedResult = parseCoreResult(decrypted.files[resultPath], true);
+            assertSuccessfulInvocation(decryptedResult, decrypted.exitCode);
             if (!plaintext) throw new Error('Office decryption did not return a document.');
-            invocation = await invoke(runCore, plaintext, undefined, true);
+            const inputFormat = decryptedResult.sourceFormat === targetFormat ? targetFormat : sourceFormat;
+            invocation = await invoke(runCore, plaintext, undefined, true, inputFormat);
           } finally { plaintext?.fill(0); }
           output = invocation.files[outputPath];
-          coreResult = parseCoreResult(invocation.files[resultPath]);
+          coreResult = parseCoreResult(invocation.files[resultPath], true);
         }
         throwIfAborted(context.signal);
         assertSuccessfulInvocation(coreResult, invocation.exitCode);
@@ -167,7 +177,8 @@ export function createWasmConverterClient(options: WasmConverterClientOptions): 
           source: output,
           format: normalizeFormat(coreResult.targetFormat || targetFormat),
           contentType: coreResult.contentType,
-          warnings: coreResult.warnings
+          warnings: coreResult.warnings,
+          ...(sensitive ? { releaseSensitiveSource: releaseSensitiveBytes(output) } : {})
         } satisfies ConversionResult;
         output = undefined;
         return result;
@@ -175,6 +186,16 @@ export function createWasmConverterClient(options: WasmConverterClientOptions): 
         if (sensitive) output?.fill(0);
       }
     }
+  };
+}
+
+function createCadRunner(source: WasmModuleSource | undefined, fetchImpl: typeof fetch | undefined) {
+  if (!source) return undefined;
+  const loadModule = retryableLoader(() => loadWasmModule(source, fetchImpl));
+  return async (invocation: Parameters<ReturnType<typeof createWasmCoreRunner>>[0]) => {
+    const module = await waitForConversion(loadModule(), invocation.signal);
+    const { runCadWorker } = await waitForConversion(import('./cad-runtime'), invocation.signal);
+    return runCadWorker(module, invocation);
   };
 }
 
@@ -253,13 +274,13 @@ function validateSupportedConversionPair(sourceFormat: string, targetFormat: str
   });
 }
 
-function parseCoreResult(bytes: Uint8Array): WasmCoreResult {
-  const payload = new TextDecoder().decode(bytes);
-  const result = JSON.parse(payload) as WasmCoreResult;
-  return {
-    ...result,
-    warnings: Array.isArray(result.warnings) ? result.warnings.map(String) : []
-  };
+function parseCoreResult(bytes: Uint8Array, sensitive = false): WasmCoreResult {
+  try {
+    const result = JSON.parse(new TextDecoder().decode(bytes)) as WasmCoreResult;
+    return { ...result, warnings: Array.isArray(result.warnings) ? result.warnings.map(String) : [] };
+  } finally {
+    if (sensitive) bytes?.fill(0);
+  }
 }
 
 function normalizeFormat(format: string): string {

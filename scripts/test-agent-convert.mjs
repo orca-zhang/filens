@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { executableName } from './agent-platforms.mjs';
 import { unzipSync, strFromU8 } from 'fflate';
+import { officeProtectionFixtures } from '../packages/converter-client/test/fixtures/office-protection.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const work = await mkdtemp(path.join(os.tmpdir(),'filens-convert-test-'));
@@ -54,6 +55,33 @@ try {
   const decrypted = invoke([],JSON.stringify({...encryptedRequest,options:{password}}));
   assert.ok(strFromU8(unzipSync(await readFile(decrypted.output.path))['word/document.xml']).includes('Fixture DOCX document'));
   assert.ok(!JSON.stringify(decrypted).includes(password), 'conversion output metadata must exclude credentials');
+  const empty = { ...encryptedRequest, input: path.join(path.dirname(encrypted), 'empty-agile.docx'), output: path.join(work, 'empty-unlocked.docx') };
+  assert.equal(invoke([], JSON.stringify(empty), 3).error.code, 'password_required');
+  assert.equal(invoke([], JSON.stringify({ ...empty, options: { password: 'wrong' } }), 3).error.code, 'password_invalid');
+  const emptyUnlocked = invoke([], JSON.stringify({ ...empty, options: { password: '' } }));
+  assert.ok(strFromU8(unzipSync(await readFile(emptyUnlocked.output.path))['word/document.xml']).includes('Fixture DOCX document'));
+  const wps = path.join(work, 'office-envelope.wps');
+  const wpsOutput = path.join(work, 'from-wps.docx');
+  await copyFile(encrypted, wps);
+  const wpsResult = invoke([], JSON.stringify({ ...encryptedRequest, input: wps, output: wpsOutput, options: { password } }));
+  assert.ok(strFromU8(unzipSync(await readFile(wpsResult.output.path))['word/document.xml']).includes('Fixture DOCX document'));
+  if (process.env.FILENS_LARGE_OFFICE_FIXTURE) {
+    const input = path.resolve(root, process.env.FILENS_LARGE_OFFICE_FIXTURE);
+    const output = path.join(work, 'large-unlocked.docx');
+    const large = invoke([], JSON.stringify({ ...encryptedRequest, input, output, options: { password } }));
+    const zip = unzipSync(await readFile(large.output.path));
+    assert.ok(strFromU8(zip['word/document.xml']).includes('Fixture DOCX document'));
+    assert.equal(zip['filens-test-padding.txt'].length, 32 << 20);
+  }
+  for (const { name, bytes, code, message } of officeProtectionFixtures(await readFile(encrypted))) {
+    const input = path.join(work, name);
+    const output = path.join(work, `converted-${name}`);
+    await writeFile(input, bytes);
+    const response = invoke([], JSON.stringify({ ...encryptedRequest, input, output }), code === 'unsupported_format' ? 2 : 3);
+    assert.equal(response.error.code, code);
+    assert.equal(response.error.message, message);
+    await assert.rejects(stat(output), { code: 'ENOENT' });
+  }
   const conflict = invoke(['convert',encrypted,'conflict.docx','--ask-password','--password',password],'',2);
   assert.equal(conflict.error.code,'invalid_request');
   assert.ok(!JSON.stringify(conflict).includes(password));

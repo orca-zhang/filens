@@ -74,6 +74,30 @@ describe('XLSX column dimensions', () => {
     expect(sheetColumnWidths(sheet, document)).toEqual(sheet.columnWidths);
   });
 
+  it.each(['0', 'false', '1', 'true', undefined])('preserves the worksheet gridline setting %s', async flag => {
+    const metadata = `<sheetViews><sheetView${flag === undefined ? '' : ` showGridLines="${flag}"`}/></sheetViews>`;
+    const [fast, general] = await Promise.all([false, true].map(general => workbook(metadata, { general })));
+    expect(fast).toEqual(general);
+    const sheet = clonePreviewWorkbook(fast).sheets[0];
+    const hidden = flag === '0' || flag === 'false';
+    expect(sheet.showGridLines).toBe(hidden ? false : undefined);
+    expect(createSheetTable(sheet).classList.contains('xlsxv-no-gridlines')).toBe(hidden);
+  });
+
+  it.each([
+    [' defaultGridColor="false" colorId="2"', '#FF0000'],
+    [' defaultGridColor="0" colorId="64"', undefined],
+    [' defaultGridColor="true" colorId="2"', undefined],
+    [' colorId="2"', undefined],
+    [' defaultGridColor="0" colorId=""', undefined],
+    [' defaultGridColor="0" colorId="999"', undefined]
+  ])('preserves valid explicit gridline colors (%s)', async (attributes, expected) => {
+    const opened = await workbook(`<sheetViews><sheetView${attributes}/></sheetViews>`);
+    const sheet = clonePreviewWorkbook(opened).sheets[0];
+    expect(sheet.gridLineColor).toBe(expected);
+    expect(createSheetTable(sheet).style.getPropertyValue('--xlsxv-grid-color')).toBe(expected ?? '');
+  });
+
   it('bounds malformed declarations and cell dimensions before allocating source tracks', async () => {
     const invalid = [[0, 2, '12'], [2.5, 4, '12'], [4, 2, '12'], [1, 4294967295, '12'], [1, 2, '-3'], [1, 2, 'NaN'], [1, 2, 'Infinity'], [1, 2, '0'], [1, 2, '1e308']];
     const result = await workbook('<sheetFormatPr baseColWidth="8"/><cols>'

@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "node": "20.20.2",
+    "browsers": ["Chromium", "Firefox", "WebKit"]
+  },
+  "arithmetic": {
+    "method": "Compare the shared formatter against Python Decimal and Fraction using saved coefficients of up to 34 digits. Check fixed and automatic scientific precision, fixed and bounded fraction denominators, and bases 2 through 36 with padding and signed or two’s-complement output.",
+    "randomSeed": 6401,
+    "generatedCasesPerFormat": 1024,
+    "boundedFractionMidpointAndAdjacentCases": 12,
+    "matches": 4108
+  },
+  "publicCorpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "method": "Compare parsed strings by workbook, sheet, table, row and column against the preceding preview, which already retained exact v5 decimals, currencies and percentages.",
+    "readableWithoutCredentials": 91,
+    "cellStringsCompared": 147218,
+    "changedCellStrings": 0,
+    "packagedReference": {
+      "file": "standard-format-stress.numbers",
+      "sha256": "ac0c81fd1d62cd22cae37e1e6df732d7619ff539771bdd4ccd3a003b16478783",
+      "checkedSheets": ["fraction", "base", "scientific", "slider"]
+    }
+  },
+  "serializedFixture": {
+    "source": "createModernNumbersArchive({ decimalPrecision: true }) in packages/iwork/test/fixtures/numbers-archive.mjs",
+    "rows": 100000,
+    "columns": 2048,
+    "comparedCases": [
+      { "format": "scientific carry", "before": "9.99E+00", "after": "1.00E+01" },
+      { "format": "scientific automatic", "before": "1.2345678901234567E+00", "after": "1.23456789012345678901E+00" },
+      { "format": "scientific tiny value", "before": "0E+00", "after": "1E-400" },
+      { "format": "fixed denominator", "before": "-1", "after": "-1 1/4" },
+      { "format": "bounded denominator", "before": "9007199254740994", "after": "9007199254740993 1/8" },
+      { "format": "hexadecimal integer", "before": "20000000000000", "after": "20000000000001" },
+      { "format": "signed hexadecimal rounding", "before": "0000", "after": "-0001" },
+      { "format": "structured custom fraction", "before": "1", "after": "1 1/4" }
+    ],
+    "distantTwosComplement": "5FFFFFFFFFFFFF"
+  },
+  "verification": {
+    "iworkUnitTestsPassed": 458,
+    "numbersAndIworkRangeBrowserCasesPassed": 129,
+    "packagedBuilds": ["split", "all-in-one", "CLI offline HTML"],
+    "packedTransportPassed": true,
+    "compressedEntryLimitBytes": 4000000,
+    "allInOneGzipBytes": 3996691,
+    "allInOneBrotliBytes": 3828980
+  }
+}

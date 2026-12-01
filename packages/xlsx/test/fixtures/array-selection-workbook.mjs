@@ -5,7 +5,7 @@ const value = (address, content, type = 'n') => `<c r="${address}" t="${type}"><
 const formula = (address, expression) => `<c r="${address}"><f>${expression}</f></c>`;
 const spill = (address, ref, expression, cache = '', type = 'n', metadata = 0) =>
   `<c r="${address}" t="${type}"${metadata ? ` cm="${metadata}"` : ''}><f t="array" ref="${ref}">${expression}</f>${cache}</c>`;
-const sheet = (...rows) => `<worksheet><sheetData>${rows.join('')}</sheetData></worksheet>`;
+const sheet = (...rows) => `<worksheet><sheetFormatPr defaultColWidth="21"/><sheetData>${rows.join('')}</sheetData></worksheet>`;
 
 export async function createBroadcastWorkbook() {
   const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
@@ -132,12 +132,19 @@ export async function createMatrixWorkbook() {
   const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
   zip.file('xl/worksheets/ledger.xml', sheet(
     row(1, value('A1', 1), value('B1', 2), value('D1', -3)),
-    row(2, value('A2', 3), value('B2', 4)), row(1048576, value('D1048576', -7))));
+    row(2, value('A2', 3), value('B2', 4)),
+    row(6, value('A6', 0), value('B6', 2)), row(7, value('A7', 4), value('B7', 0)),
+    row(1048576, value('D1048576', -7))));
   zip.file('xl/worksheets/summary.xml', sheet(
     row(1, spill('A1', 'A1:B2', 'MMULT(Ledger!A1:B2,{5,6;7,8})', '', 'n', 2)),
     row(4, spill('A4', 'A4:B5', 'ABS(-_xlfn.ANCHORARRAY(A1))', '', 'n', 2)),
     row(7, formula('A7', 'SUM(MMULT(_xlfn.SEQUENCE(1048576,1,2,0),_xlfn.SEQUENCE(1,16384,-3,0)))')),
-    row(8, formula('A8', 'MMULT(Ledger!A1:B2,Ledger!A4:B5)'))));
+    row(8, formula('A8', 'MMULT(Ledger!A1:B2,Ledger!A4:B5)')),
+    row(10, formula('A10', 'MDETERM(Ledger!A6:B7)'), formula('B10', 'MINVERSE({1,2;2,4})'),
+      formula('C10', 'SUM(_xlfn.ANCHORARRAY(A1032193))')),
+    row(11, spill('A11', 'A11:B12', 'MINVERSE(Ledger!A6:B7)', '', 'n', 2)),
+    row(14, spill('A14', 'A14:B15', '_xlfn.MUNIT(2.9)')),
+    row(1032193, spill('A1032193', 'A1032193:XFD1048576', '_xlfn.MUNIT(16384)', '', 'n', 2))));
   zip.file('xl/worksheets/large.xml', sheet(row(1,
     formula('A1', 'INDEX(B1#,1048576,16383)'),
     spill('B1', 'B1:XFD1048576', 'ABS(MMULT(Ledger!D:D-1,_xlfn.SEQUENCE(1,16383,2,0)))', '', 'n', 2))));
@@ -264,7 +271,7 @@ export async function createArraySpillWorkbook() {
     + '<bk><extLst><ext><xda:dynamicArrayProperties fDynamic="1" fCollapsed="0"/></ext></extLst></bk></futureMetadata>'
     + '<cellMetadata><bk><rc t="2" v="0"/></bk><bk><rc t="1" v="0"/><rc t="2" v="1"/></bk></cellMetadata></metadata>');
   zip.file('xl/styles.xml', '<styleSheet><cellXfs><xf/><xf numFmtId="2"/></cellXfs></styleSheet>');
-  zip.file('xl/worksheets/summary.xml', '<worksheet><cols><col min="2" max="2" style="1"/></cols><sheetData>' + [
+  zip.file('xl/worksheets/summary.xml', '<worksheet><sheetFormatPr defaultColWidth="21"/><cols><col min="2" max="2" style="1"/></cols><sheetData>' + [
     row(1, spill('A1', 'A1:C3', 'LET(data,FILTER(Ledger!A1:C5,Ledger!B1:B5="North"),IF(ISBLANK(data),"-",data))', '', 'n', 2),
       value('B1', 'saved', 'str'), value('C1', 0), formula('D1', 'A2+1'), formula('E1', 'SUM(A1:A3)'),
       formula('F1', 'COUNTIF(B1:B3,"North")'), formula('G1', 'XMATCH("North",B1:B3,0,-1)'),
@@ -281,7 +288,7 @@ export async function createArraySpillWorkbook() {
   ].join('') + '</sheetData><conditionalFormatting sqref="A1:A3"><cfRule type="colorScale" priority="1">'
     + '<colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FF000000"/><color rgb="FFFFFFFF"/></colorScale>'
     + '</cfRule></conditionalFormatting></worksheet>');
-  zip.file('xl/worksheets/large.xml', '<worksheet><sheetFormatPr zeroHeight="1"/><sheetData>' + row(1,
+  zip.file('xl/worksheets/large.xml', '<worksheet><sheetFormatPr defaultColWidth="21" zeroHeight="1"/><sheetData>' + row(1,
     formula('A1', 'SUM(_xlfn.ANCHORARRAY(B1))'), spill('B1', 'B1:XFD1048576', 'FILTER(Ledger!B:XFD,Ledger!D:D>=0)', '', 'n', 2))
     + '</sheetData></worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
@@ -294,7 +301,7 @@ export async function createSequenceWorkbook() {
     row(6, spill('A6', 'A6:C7', '_xlfn.SEQUENCE(2,3,7,-0.5)', '<v>700</v>', 'n', 2),
       formula('D6', 'SUM(A6#)')),
     row(8, spill('A8', 'A8:A11', 'INDEX(A1#,0,3)', '', 'n', 2))));
-  zip.file('xl/worksheets/large.xml', '<worksheet><sheetFormatPr zeroHeight="1"/><sheetData>' + [
+  zip.file('xl/worksheets/large.xml', '<worksheet><sheetFormatPr defaultColWidth="21" zeroHeight="1"/><sheetData>' + [
     row(1, formula('A1', 'INDEX(SpillValues,1048576,16383)'),
       spill('B1', 'B1:XFD1048576', '_xlfn.SEQUENCE(1048576,16383)', '', 'n', 2)),
     row(2, formula('A2', 'SUM(XFC1048576:XFD1048576)')),

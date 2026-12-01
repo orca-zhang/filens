@@ -34,13 +34,14 @@ function expectedFamilyForExt(ext) {
   if (conversionFlowExts.includes(e)) return 'flow';
   if (conversionWorkbookExts.includes(e)) return 'workbook';
   if (conversionImageExts.includes(e)) return 'image';
-  if (['dxf'].includes(e)) return 'cad';
+  if (['dxf', 'dgn'].includes(e)) return 'cad';
   if (['xmind', 'mm', 'opml'].includes(e)) return 'mindmap';
   if (['drawio', 'dio', 'vdx', 'vsdx'].includes(e)) return 'diagram';
   if (['zip'].includes(e)) return 'archive';
   if (['epub', 'cbz'].includes(e)) return 'ebook';
   if (['png'].includes(e)) return 'image';
-  if (['stl', 'obj', 'ply', 'gltf', 'glb', '3mf', 'amf', 'dae', 'fbx', '3ds', 'usdz', 'gcode', 'gco', 'nc', 'wrl', 'vrml', 'pcd', 'xyz', 'vtk', 'vox', 'ldr', 'mpd', 'kmz', 'md2', 'lwo', 'bvh', 'pdb', 'nrrd', 'nhdr'].includes(e)) return 'model3d';
+  if (conversionExtsByTarget.get('glb')?.includes(e)) return 'model3d';
+  if (['ifc', 'stl', 'obj', 'ply', 'gltf', 'glb', '3mf', 'amf', 'dae', 'fbx', '3ds', 'usdz', 'gcode', 'gco', 'nc', 'wrl', 'vrml', 'pcd', 'xyz', 'vtk', 'vox', 'ldr', 'mpd', 'kmz', 'md2', 'lwo', 'bvh', 'pdb', 'nrrd', 'nhdr'].includes(e)) return 'model3d';
   return null;
 }
 

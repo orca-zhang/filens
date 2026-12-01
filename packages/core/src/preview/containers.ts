@@ -17,20 +17,24 @@ export function descendPreviewContainer(context: PreviewContainerContext): Previ
   return { depth: context.depth + 1, budget: context.budget };
 }
 
-export function waitForContainerTask<T>(task: Promise<T>, signal?: AbortSignal): Promise<T> {
+export function waitForContainerTask<T>(task: Promise<T>, signal?: AbortSignal, discard?: (value: T) => void): Promise<T> {
   if (!signal) return task;
   return new Promise<T>((resolve, reject) => {
     const abort = () => { cleanup(); reject(new DOMException('Preview cancelled.', 'AbortError')); };
     const cleanup = () => signal.removeEventListener('abort', abort);
     signal.addEventListener('abort', abort, { once: true });
     if (signal.aborted) abort();
-    void task.then(value => { cleanup(); resolve(value); }, error => { cleanup(); reject(error); });
+    void task.then(value => {
+      cleanup();
+      if (signal.aborted) discard?.(value);
+      else resolve(value);
+    }, error => { cleanup(); reject(error); }).catch(() => {});
   });
 }
 
 export async function readPreviewContainerEntry(
   read: () => Promise<Uint8Array>, size: number | undefined,
-  context: PreviewContainerContext, signal?: AbortSignal
+  context: PreviewContainerContext, signal?: AbortSignal, discard?: (bytes: Uint8Array) => void
 ): Promise<Uint8Array> {
   signal?.throwIfAborted();
   const reserved = size ?? 0;
@@ -41,8 +45,9 @@ export async function readPreviewContainerEntry(
     throw new Error('The total expanded preview size limit has been reached.');
   }
   context.budget.expandedBytes += reserved;
+  let bytes: Uint8Array | undefined;
   try {
-    const bytes = await waitForContainerTask(read(), signal);
+    bytes = await waitForContainerTask(read(), signal, discard);
     signal?.throwIfAborted();
     if (bytes.byteLength > PREVIEW_CONTAINER_LIMITS.maxEntryBytes ||
         context.budget.expandedBytes - reserved + bytes.byteLength > PREVIEW_CONTAINER_LIMITS.maxExpandedBytes) {
@@ -52,18 +57,19 @@ export async function readPreviewContainerEntry(
     return bytes;
   } catch (error) {
     context.budget.expandedBytes -= reserved;
+    if (bytes) discard?.(bytes);
     throw error;
   }
 }
 
 export async function readWithPreviewPassword<T>(
   read: (password?: string) => Promise<T>, options: Pick<PreviewOptions, 'requestPassword'>,
-  name: string, signal?: AbortSignal, initialPassword?: string
+  name: string, signal?: AbortSignal, initialPassword?: string, discard?: (value: T) => void
 ): Promise<T> {
   let password = initialPassword, attempt = 0;
   for (;;) {
     signal?.throwIfAborted();
-    try { return await waitForContainerTask(read(password), signal); }
+    try { return await waitForContainerTask(read(password), signal, discard); }
     catch (error) {
       const reason = previewPasswordErrorCode(error);
       if (!reason || reason === 'password_cancelled' || !options.requestPassword) throw error;

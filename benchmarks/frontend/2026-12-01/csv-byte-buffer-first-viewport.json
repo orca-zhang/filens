@@ -1,0 +1,120 @@
+{
+  "date": "2026-12-01",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M4 Pro",
+  "method": "Run the bundled XLSX preview session with an in-memory Uint8Array and jsdom in five fresh Node processes per version, alternating build order. First viewport is measured at the first state event with a grid table mounted, before browser paint. Complete load is measured at promise settlement. Peak RSS includes the process baseline. ArrayBuffer measurements start after original input allocation and GC. Compare row and column counts and the SHA-256 of grid HTML at the initial scroll position after loading completes.",
+  "input": {
+    "bytes": 26100003,
+    "sha256": "3f64c1144c3ae1257d7afb71c8ea0338d09d43163727a23506f097633be7713f",
+    "rows": 300000,
+    "fieldsPerRow": 5,
+    "description": "UTF-8 BOM, mixed Unicode, multiline quoted fields, escaped quotes and a trailing empty field."
+  },
+  "viewportSha256": "8bb3175114fe1c11fcef9d17dad15b9bae4bdce2d5a3ba275896001b330a08c6",
+  "medians": {
+    "baseline": {
+      "firstViewportMs": 184.34,
+      "recordsAtFirstViewport": 300000,
+      "completeLoadMs": 184.37,
+      "peakRssMiB": 245.25,
+      "arrayBufferBytesAboveBaselineAtFirstViewport": 6001468,
+      "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+    },
+    "batched": {
+      "firstViewportMs": 30.66,
+      "recordsAtFirstViewport": 3013,
+      "completeLoadMs": 224.14,
+      "peakRssMiB": 241.34,
+      "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+      "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+    }
+  },
+  "samples": {
+    "baseline": [
+      {
+        "firstViewportMs": 184.34,
+        "recordsAtFirstViewport": 300000,
+        "completeLoadMs": 184.37,
+        "peakRssMiB": 245.25,
+        "arrayBufferBytesAboveBaselineAtFirstViewport": 6001468,
+        "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+      },
+      {
+        "firstViewportMs": 183.96,
+        "recordsAtFirstViewport": 300000,
+        "completeLoadMs": 183.99,
+        "peakRssMiB": 247.91,
+        "arrayBufferBytesAboveBaselineAtFirstViewport": 6001468,
+        "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+      },
+      {
+        "firstViewportMs": 184.18,
+        "recordsAtFirstViewport": 300000,
+        "completeLoadMs": 184.21,
+        "peakRssMiB": 244.08,
+        "arrayBufferBytesAboveBaselineAtFirstViewport": 6001468,
+        "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+      },
+      {
+        "firstViewportMs": 186.45,
+        "recordsAtFirstViewport": 300000,
+        "completeLoadMs": 186.48,
+        "peakRssMiB": 245.3,
+        "arrayBufferBytesAboveBaselineAtFirstViewport": 6001468,
+        "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+      },
+      {
+        "firstViewportMs": 186.12,
+        "recordsAtFirstViewport": 300000,
+        "completeLoadMs": 186.15,
+        "peakRssMiB": 242.44,
+        "arrayBufferBytesAboveBaselineAtFirstViewport": 6001468,
+        "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+      }
+    ],
+    "batched": [
+      {
+        "firstViewportMs": 30.24,
+        "recordsAtFirstViewport": 3013,
+        "completeLoadMs": 222.19,
+        "peakRssMiB": 233.19,
+        "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+        "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+      },
+      {
+        "firstViewportMs": 29.95,
+        "recordsAtFirstViewport": 3013,
+        "completeLoadMs": 224.57,
+        "peakRssMiB": 243.95,
+        "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+        "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+      },
+      {
+        "firstViewportMs": 30.66,
+        "recordsAtFirstViewport": 3013,
+        "completeLoadMs": 225.1,
+        "peakRssMiB": 241.34,
+        "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+        "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+      },
+      {
+        "firstViewportMs": 30.87,
+        "recordsAtFirstViewport": 3013,
+        "completeLoadMs": 221.32,
+        "peakRssMiB": 234.8,
+        "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+        "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+      },
+      {
+        "firstViewportMs": 30.68,
+        "recordsAtFirstViewport": 3013,
+        "completeLoadMs": 224.14,
+        "peakRssMiB": 243.47,
+        "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+        "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+      }
+    ]
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": "Three fresh Chromium contexts per split build and workload, alternating build order. Use an 800 × 600 range-backed preview. Sum HTTP response body bytes through the first page with selectable text and its visible link, then through the linked page canvas and selectable text. The total includes the 16 KiB prefix of the cancelled full response. Compare the hashes of the canvas PNG data URLs at both stages.",
+  "baseline": "Current workspace split build before single named destination lookups stopped dereferencing unrelated values.",
+  "fixture": "PyMuPDF 1.28.2 generates 24 pages with text and vector fills. A first-page link uses a UTF-16 key targeting page 18. The destination tree includes a UTF-8 key decoding to the same name and a separate destination dictionary with a Note string padded by 512,000 bytes. The control changes only the saved name-tree limits before saving.",
+  "workerSha256": {
+    "baseline": "728790bd5803c54f038d28e251c46b3211ab53d3a1c22e41ddf6f07216fddb1e",
+    "current": "a729cb256db8ee5c0f10c2e34a4ad9b68279d4964c268397cb2cb4108305636e"
+  },
+  "workloads": {
+    "stale": {
+      "bytes": 1165929,
+      "sha256": "3b77bd8bbdb66060204a7515900c289b274e0d492e4090bc3377fef816190fa0",
+      "unrelatedOffset": 459449,
+      "destinationOffset": 843533,
+      "nameTreeLimits": "ASCII-only limits that exclude the UTF-16 key",
+      "canvasDataUrlSha256": {
+        "firstPage": "e95caad5c237ad91e3f6ff2101f7b169cfb4266dfa423933bba29897a461d9ec",
+        "destinationPage": "5cb8350af95efce009eadf5a87fb03787ec224894075864bf0e2f158c1d38618"
+      },
+      "samples": {
+        "baseline": [
+          {
+            "firstPaintBytes": 133737,
+            "throughDestinationBytes": 920169,
+            "unrelatedRequests": 1,
+            "destinationRequests": 1
+          },
+          {
+            "firstPaintBytes": 133737,
+            "throughDestinationBytes": 920169,
+            "unrelatedRequests": 1,
+            "destinationRequests": 1
+          },
+          {
+            "firstPaintBytes": 133737,
+            "throughDestinationBytes": 920169,
+            "unrelatedRequests": 1,
+            "destinationRequests": 1
+          }
+        ],
+        "current": [
+          {
+            "firstPaintBytes": 133737,
+            "throughDestinationBytes": 461417,
+            "unrelatedRequests": 0,
+            "destinationRequests": 1
+          },
+          {
+            "firstPaintBytes": 133737,
+            "throughDestinationBytes": 461417,
+            "unrelatedRequests": 0,
+            "destinationRequests": 1
+          },
+          {
+            "firstPaintBytes": 133737,
+            "throughDestinationBytes": 461417,
+            "unrelatedRequests": 0,
+            "destinationRequests": 1
+          }
+        ]
+      }
+    },
+    "valid": {
+      "bytes": 1165938,
+      "sha256": "30aaa41596898943124499cff56a9d368b5af3c64ceb61a8c0806bc57a382dc1",
+      "unrelatedOffset": 459458,
+      "destinationOffset": 843542,
+      "nameTreeLimits": "Limits covering all stored keys",
+      "canvasDataUrlSha256": {
+        "firstPage": "e95caad5c237ad91e3f6ff2101f7b169cfb4266dfa423933bba29897a461d9ec",
+        "destinationPage": "5cb8350af95efce009eadf5a87fb03787ec224894075864bf0e2f158c1d38618"
+      },
+      "samples": {
+        "baseline": [
+          {
+            "firstPaintBytes": 133746,
+            "throughDestinationBytes": 461426,
+            "unrelatedRequests": 0,
+            "destinationRequests": 1
+          },
+          {
+            "firstPaintBytes": 133746,
+            "throughDestinationBytes": 461426,
+            "unrelatedRequests": 0,
+            "destinationRequests": 1
+          },
+          {
+            "firstPaintBytes": 133746,
+            "throughDestinationBytes": 461426,
+            "unrelatedRequests": 0,
+            "destinationRequests": 1
+          }
+        ],
+        "current": [
+          {
+            "firstPaintBytes": 133746,
+            "throughDestinationBytes": 461426,
+            "unrelatedRequests": 0,
+            "destinationRequests": 1
+          },
+          {
+            "firstPaintBytes": 133746,
+            "throughDestinationBytes": 461426,
+            "unrelatedRequests": 0,
+            "destinationRequests": 1
+          },
+          {
+            "firstPaintBytes": 133746,
+            "throughDestinationBytes": 461426,
+            "unrelatedRequests": 0,
+            "destinationRequests": 1
+          }
+        ]
+      }
+    }
+  }
+}

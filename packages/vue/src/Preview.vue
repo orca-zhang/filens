@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePreviewI18n, type PreviewMessages } from './i18n';
 import {
+  type ArchivePreviewState,
   createPreviewer,
   type CadPreviewState,
   type ConverterClient,
@@ -109,6 +110,7 @@ const props = withDefaults(
     resourceResolver?: PreviewResourceResolver;
     archiveEngine?: PreviewOptions['archiveEngine'];
     audio?: PreviewOptions['audio'];
+    motionPhoto?: PreviewOptions['motionPhoto'];
     panoramaProcessor?: MediaPreviewDriverOptions['panoramaProcessor'];
   }>(),
   {
@@ -216,7 +218,7 @@ function requestDocumentPassword(request: PreviewPasswordRequest): Promise<strin
 }
 
 function submitPassword(): void {
-  if (passwordInput.value.length) settlePassword?.(passwordInput.value);
+  settlePassword?.(passwordInput.value);
 }
 
 function cancelPassword(): void {
@@ -233,7 +235,9 @@ const pagedState = computed(() => (isPaged.value ? (previewState.value as PagedP
 const workbookState = computed(() => (isWorkbook.value ? (previewState.value as WorkbookPreviewState) : null));
 const hasPreviewContent = computed(() => {
   const state = previewState.value;
-  return Boolean(workbookState.value?.sheets.length || ((state.family === 'text' || state.family === 'code') && (state as TextPreviewState).lineCount));
+  return Boolean(workbookState.value?.sheets.length
+    || ((state.family === 'text' || state.family === 'code') && (state as TextPreviewState).lineCount)
+    || (state.family === 'archive' && (state as ArchivePreviewState).entries?.length));
 });
 const ebookState = computed(() => (isEbook.value ? (previewState.value as EbookPreviewState) : null));
 const imageState = computed(() =>
@@ -583,6 +587,7 @@ async function recreatePreviewer(): Promise<void> {
     resourceResolver: childOptions.resourceResolver ?? props.resourceResolver,
     archiveEngine: childOptions.archiveEngine ?? props.archiveEngine,
     audio: childOptions.audio ?? props.audio,
+    motionPhoto: childOptions.motionPhoto ?? props.motionPhoto,
     requestPassword: childOptions.requestPassword ?? props.requestPassword ?? requestDocumentPassword,
     drivers,
     routes,
@@ -1260,6 +1265,7 @@ watch(
     props.resourceResolver,
     props.archiveEngine,
     props.audio,
+    props.motionPhoto,
     props.requestPassword,
     props.panoramaProcessor
   ],
@@ -1311,7 +1317,7 @@ onUnmounted(() => {
         <button v-if="!controlsTarget || canNavigate" type="button" class="pptxv-button" :disabled="!canGoPrev" @click="previousPage">{{ t('Prev') }}</button>
         <button v-if="!controlsTarget || canNavigate" type="button" class="pptxv-button" :disabled="!canGoNext" @click="nextPage">{{ t('Next') }}</button>
         <span v-if="!controlsTarget || canNavigate" class="pptxv-status">{{ positionLabel }}</span>
-        <span class="pptxv-pill" :class="{ 'pptxv-pill--hidden': !warningLabel }">{{ warningLabel || t('Warnings: {count}', { count: 0 }) }}</span>
+        <span class="pptxv-pill" :class="{ 'pptxv-pill--hidden': !warningLabel }" :title="previewState.warnings.join('\n')">{{ warningLabel || t('Warnings: {count}', { count: 0 }) }}</span>
         <details class="pptxv-layer-menu" :class="{ 'pptxv-layer-menu--hidden': !canControlLayers }">
           <summary class="pptxv-button pptxv-layer-summary">{{ t('Layers') }} {{ layerLabel }}</summary>
           <div class="pptxv-layer-popover">
@@ -1611,6 +1617,10 @@ onUnmounted(() => {
       <div class="pptxv-main">
         <div class="pptxv-main-stage">
           <div ref="viewerHost" class="pptxv-main-view" :style="surfaceZoomStyle" />
+          <details v-if="previewState.family === 'model3d' && !isLoading && !errorMessage && warningLabel" class="pptxv-model-warnings">
+            <summary>{{ warningLabel }}</summary>
+            <ul><li v-for="warning in previewState.warnings" :key="warning">{{ warning }}</li></ul>
+          </details>
           <Teleport :to="externalControlsTarget || 'body'" :disabled="!externalControlsTarget">
           <button
             ref="modelToggleRef"
@@ -1639,7 +1649,7 @@ onUnmounted(() => {
               <input :id="passwordId" ref="passwordField" v-model="passwordInput" type="password" autocomplete="off" :aria-invalid="passwordRequest.reason === 'password_invalid'" :aria-describedby="passwordRequest.reason === 'password_invalid' ? passwordId + '-error' : undefined" />
               <div class="pptxv-password-actions">
                 <button type="button" class="pptxv-button" @click="cancelPassword">{{ t('Cancel') }}</button>
-                <button type="submit" class="pptxv-button" :disabled="!passwordInput.length">{{ t('Open document') }}</button>
+                <button type="submit" class="pptxv-button">{{ t('Open document') }}</button>
               </div>
             </form>
           </div>

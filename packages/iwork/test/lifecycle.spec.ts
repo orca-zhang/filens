@@ -78,7 +78,7 @@ describe('iWork parsed model reuse', () => {
     const viewer = createIworkViewer(host());
     try {
       await viewer.preview(zip(), { password: 'test' });
-      expect(mocks.parse).toHaveBeenLastCalledWith(expect.any(Uint8Array), undefined, undefined, 'test');
+      expect(mocks.parse).toHaveBeenLastCalledWith(expect.any(Uint8Array), undefined, undefined, 'test', true);
       await expect(viewer.preview(zip())).rejects.toMatchObject({ code: 'password_required' });
       expect(viewer.getState().document).toBeNull();
       expect(mocks.parse).toHaveBeenCalledTimes(2);
@@ -87,6 +87,48 @@ describe('iWork parsed model reuse', () => {
 });
 
 describe('iWork load ownership', () => {
+  it('releases protected media after viewer teardown without clearing an ordinary model', async () => {
+    const ordinary = pages(), secret = pages();
+    for (const doc of [ordinary, secret]) doc.media.photo = { id: 'photo', path: 'photo.png', contentType: 'image/png', data: new Uint8Array([1, 2, 3]) };
+    mocks.parse.mockResolvedValueOnce(secret).mockResolvedValueOnce(ordinary);
+    const viewer = createIworkViewer(host());
+    await viewer.preview(bytes, { sensitive: true });
+    expect([...secret.media.photo.data]).toEqual([1, 2, 3]);
+    await viewer.preview(bytes);
+    expect([...secret.media.photo.data]).toEqual([0, 0, 0]);
+    viewer.destroy();
+    expect([...ordinary.media.photo.data]).toEqual([1, 2, 3]);
+  });
+
+  it('clears a protected worker result that lands after replacement', async () => {
+    const pending = deferred<ParsedIworkDocument>(), secret = pages('Obsolete');
+    secret.media.photo = { id: 'photo', path: 'photo.png', contentType: 'image/png', data: new Uint8Array([2, 3]) };
+    mocks.parse.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(pages());
+    const viewer = createIworkViewer(host());
+    const old = viewer.preview(bytes, { password: 'test' });
+    await vi.waitFor(() => expect(mocks.parse).toHaveBeenCalledOnce());
+    await viewer.preview(bytes);
+    await old;
+    pending.resolve(secret);
+    await flush();
+    expect([...secret.media.photo.data]).toEqual([0, 0]);
+    viewer.destroy();
+  });
+
+  it('clears late media from a protected Numbers sheet when its viewer closes', async () => {
+    const document = numbers(), pending = deferred<NumbersSheetResult>();
+    const data = new Uint8Array([2, 3]);
+    mocks.parse.mockResolvedValueOnce(document);
+    mocks.parseSheet.mockReturnValueOnce(pending.promise);
+    const viewer = createIworkViewer(host());
+    await viewer.preview(bytes, { sensitive: true });
+    viewer.goToSheet(1);
+    expect(mocks.parseSheet).toHaveBeenCalledOnce();
+    viewer.destroy();
+    pending.resolve({ sheet: document.sheets[1], media: { photo: { id: 'photo', path: 'photo.png', contentType: 'image/png', data } } });
+    await flush();
+    expect([...data]).toEqual([0, 0]);
+  });
   for (const failure of [false, true]) {
     it(`ignores a replaced Blob's late ${failure ? 'failure' : 'success'}`, async () => {
       const pending = deferred<ArrayBuffer>(), blob = { size: 3, arrayBuffer: vi.fn(() => pending.promise) } as unknown as Blob;
@@ -132,7 +174,7 @@ describe('iWork load ownership', () => {
     const viewer = createIworkViewer(host());
     const old = viewer.preview('/old.pages?token=a%2Fb');
     expect(mocks.parse).toHaveBeenCalledWith(new URL('/old.pages?token=a%2Fb', document.baseURI).href,
-      undefined, 'old.pages', undefined);
+      undefined, 'old.pages', undefined, false);
     await viewer.preview(bytes);
     await old;
     expect(fetch).not.toHaveBeenCalled();

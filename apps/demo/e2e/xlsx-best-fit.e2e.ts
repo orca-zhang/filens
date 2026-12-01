@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resolve } from 'node:path';
 import { createBestFitWorkbook, createTabularBestFitWorkbook, tabularDigitFont } from '../../../packages/xlsx/test/fixtures/best-fit-workbook.mjs';
 
 test.use({ timezoneId: 'UTC' });
@@ -72,6 +73,43 @@ test('fits the painted tabular digits in a best-fit XLSX column', async ({ page 
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect(at(350)).toBeInViewport();
   expect((await fits(350)).fits).toBe(true);
+});
+
+test('refits an XLSX column when the source font is narrower than its fallback', async ({ page }) => {
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/xlsx/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes, faceBytes }) => {
+    const { XlsxPreviewSession } = await import(/* @vite-ignore */ moduleUrl) as typeof import('../../../packages/xlsx/src');
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0';
+    document.body.replaceChildren(host);
+    const session = new XlsxPreviewSession(host), source = new Uint8Array(bytes);
+    await session.load(source, { descriptor: { source, extension: 'xlsx' } });
+    Object.assign(window, { loadBestFitFont: async () => {
+      const bytes = Uint8Array.from(atob(faceBytes), character => character.charCodeAt(0));
+      const face = await new FontFace('Best Fit Digits', bytes.buffer).load();
+      document.fonts.add(face);
+      session.refreshFontLayout();
+    } });
+  }, { moduleUrl, bytes: [...await createTabularBestFitWorkbook({ unformatted: true })], faceBytes: tabularDigitFont });
+  const grid = page.locator('.xlsxv-grid');
+  const header = grid.locator('.xlsxv-col-header[aria-colindex="2"]');
+  const last = grid.locator('tr[aria-rowindex="351"] td[aria-colindex="2"]');
+  const width = () => header.evaluate(element => parseFloat(element.style.width));
+  const textWidth = () => last.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().width;
+  });
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(last).toBeInViewport();
+  const fallbackWidth = await width(), fallbackText = await textWidth();
+  await page.evaluate(() => (window as unknown as { loadBestFitFont: () => Promise<void> }).loadBestFitFont());
+  await expect.poll(textWidth).toBeLessThan(fallbackText * .7);
+  await expect.poll(width).toBeLessThan(fallbackWidth * .8);
+  await expect(last).toBeInViewport();
+  expect(await last.textContent()).toBe('1111111111.11');
+  expect(await width() - await textWidth()).toBeGreaterThan(15);
 });
 
 for (const rtl of [false, true]) test(`grows XLSX best-fit numeric columns on demand (RTL=${rtl})`, async ({ page }) => {

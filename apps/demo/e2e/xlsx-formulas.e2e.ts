@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 import { createClockFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/clock-formula-workbook.mjs';
+import { createDatabaseFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/database-formula-workbook.mjs';
 import { createDefinedNameWorkbook } from '../../../packages/xlsx/test/fixtures/defined-name-workbook.mjs';
 import { createDateFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/date-formula-workbook.mjs';
 import { createFinanceFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/finance-formula-workbook.mjs';
@@ -12,9 +13,43 @@ import { createNumericTextWorkbook } from '../../../packages/xlsx/test/fixtures/
 import { createSharedFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/shared-formula-workbook.mjs';
 import { createStructuredReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from '../../../packages/xlsx/test/fixtures/sum-product-workbook.mjs';
-import { createTextFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
+import { createTextFormulaWorkbook, createUnicodeFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
 
 const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+test('recalculates database formulas over sparse records through the last Excel cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 730 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'database.xlsx', mimeType, buffer: Buffer.from(await createDatabaseFormulaWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(at(1, 1)).toHaveText('45');
+  await expect(at(3, 1)).toHaveText('last shipment');
+  await expect(at(3, 6)).toHaveText('included');
+  await expect(at(3, 2)).toHaveText('#NUM!');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = at(1048576, 16384);
+  await expect(last).toHaveText('20');
+  await expect(last).toBeInViewport();
+});
+
+test('honors the saved Excel text compatibility at the end of a sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 730 });
+  await page.goto('./?view=preview&lang=en');
+  const input = page.getByLabel('Import files', { exact: true });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [version, length, search, last] of [[2, '3', '2', '3|😀B'], [1, '4', '3', '4|😀']] as const) {
+    await input.setInputFiles({ name: `unicode-${version}.xlsx`, mimeType, buffer: Buffer.from(await createUnicodeFormulaWorkbook(version)) });
+    await expect(at(1, 1)).toHaveText(length);
+    await expect(at(1, 7)).toHaveText(search);
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    await expect(at(1048576, 16384)).toHaveText(last);
+    await expect(at(1048576, 16384)).toBeInViewport();
+  }
+});
 
 test('recalculates uncached financial formulas through the final Excel row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 730 });
@@ -149,9 +184,14 @@ test('renders formatted labels and sparse joins through the last Excel cell', as
   await expect(at(3, 3)).toHaveText('saved');
   await expect(at(4, 2)).toHaveText('missing');
   await expect(at(5, 2)).toHaveText('#DIV/0!');
+  for (const [column, value] of ['aurora', '#VALUE!', 'saved', '1048571'].entries()) {
+    await expect(at(6, column + 1)).toHaveText(value);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
   const last = at(1048576, 16384);
   await expect(last).toHaveText('North | South | Far | 12.50% | Deep');
+  await expect(at(1048576, 16383)).toHaveText('SKU: DEEP / ARCHIVE');
+  await expect(at(1048576, 16383)).toBeInViewport();
   await expect(last).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });
@@ -342,13 +382,17 @@ test('evaluates uncached lookup formulas across named ranges and the final cell'
   for (const [index, value] of ['Pallet A', '20', '3', 'TRUE', '55', 'Tier B', '#N/A', 'none'].entries()) {
     await expect(at(1, index + 1)).toHaveText(value);
   }
-  for (const [index, value] of ['#DIV/0!', '1048576', 'Tier B', 'Tier C', 'Middle', '777'].entries()) {
+  for (const [index, value] of ['#DIV/0!', '1048576', 'Tier B', 'Tier C', 'Middle', '777', 'Tier B', '200'].entries()) {
     await expect(at(2, index + 1)).toHaveText(value);
   }
   for (const [index, value] of ['TRUE', '=Rates!A1*2', '2', '75', '18', '=Rates!A1*2', '18'].entries()) {
     await expect(at(3, index + 1)).toHaveText(value);
   }
+  for (const [index, value] of ['#N/A', 'Tier B', 'Tier C'].entries()) {
+    await expect(at(4, index + 1)).toHaveText(value);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(at(1048576, 16383)).toHaveText('120.00');
   await expect(at(1048576, 16384)).toHaveText('20.00');
   await expect(at(1048576, 16384)).toHaveCSS('color', 'rgb(0, 102, 68)');
   await expect(at(1048576, 16384)).toHaveCSS('font-weight', '700');
@@ -389,7 +433,20 @@ test('evaluates uncached cross-sheet formulas through Excel’s final cell', asy
   for (const [column, value] of ['5', '3', '5', '10', '4', '-1', '5.605', '3.1416', 'domain'].entries()) {
     await expect(at(5, column + 1)).toHaveText(value);
   }
+  for (const [column, value] of ['120', '15', '90', '720', '#VALUE!', '#VALUE!'].entries()) {
+    await expect(at(6, column + 1)).toHaveText(value);
+  }
+  for (const [column, value] of ['120', '220', '100', '1000', '#NUM!', '0'].entries()) {
+    await expect(at(7, column + 1)).toHaveText(value);
+  }
+  for (const [column, value] of ['12', '12', '96', '#VALUE!', '#N/A'].entries()) {
+    await expect(at(8, column + 1)).toHaveText(value);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(at(1048575, 16382)).toHaveText('42');
+  await expect(at(1048575, 16383)).toHaveText('1260');
+  await expect(at(1048575, 16384)).toHaveText('56');
+  await expect(at(1048576, 16380)).toHaveText('120');
   await expect(at(1048576, 16381)).toHaveText('1099511627776');
   await expect(at(1048576, 16382)).toHaveText('6.5');
   await expect(at(1048576, 16383)).toHaveText('1048577');

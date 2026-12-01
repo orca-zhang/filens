@@ -22,7 +22,10 @@ export function runArchiveWorker(
     const worker = assets ? new Worker(assets.workerUrl) : new ArchiveWorker();
     let settled = false;
     const finish = (result?: SevenZipResult, error?: Error) => {
-      if (settled) return;
+      if (settled) {
+        result?.bytes?.fill(0);
+        return;
+      }
       settled = true;
       clearTimeout(timeout);
       signal?.removeEventListener('abort', abort);
