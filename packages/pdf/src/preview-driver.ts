@@ -56,6 +56,7 @@ interface PdfStreamMessages {
   sendWithStream(action: string, data?: Record<string, unknown>, strategy?: QueuingStrategy, transfers?: Transferable[]): ReadableStream;
 }
 type PdfPageLookup = (pageNumber: number, signal: AbortSignal) => Promise<PDFPageProxy>;
+interface PdfSearchRead { controller: AbortController; independent?: boolean }
 const PDF_CONCURRENT_PAINTS = 2;
 const PDF_SEARCH_CACHE_UNITS = 1152 * 1024;
 const PDF_SEARCH_CACHE_PAGE_UNITS = 32 * 1024;
@@ -143,7 +144,11 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
   private resizeObserver?: ResizeObserver;
   private resizeFrame?: number;
   private removeAbortListener?: () => void;
-  private dimensions = '';
+  private viewportWidth = 0;
+  private viewportHeight = 0;
+  private positionedScrollRatio = 1;
+  private positionedScrollLeft = 0;
+  private positionedScrollWidth = 0;
   private contentKey?: string;
   private sensitive = false;
   private cancelRangeReads = false;
@@ -176,7 +181,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         // Resizing the page track can change the observed scroll viewport.
         this.resizeFrame ??= requestAnimationFrame(() => {
           this.resizeFrame = undefined;
-          if (this.dimensions !== this.rootDimensions()) this.relayout();
+          if (this.viewportWidth !== this.root.clientWidth || this.viewportHeight !== this.root.clientHeight) this.relayout();
         });
       });
       this.resizeObserver.observe(this.root);
@@ -263,9 +268,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.reportSearch();
     if (!current()) return;
     const createMatcher = compilePdfTextMatcher(query);
-    const visibleScanned = new Set<number>(), pending = new Map<number, AbortController>();
+    const visibleScanned = new Set<number>(), pending = new Map<number, PdfSearchRead>();
     controller.signal.addEventListener('abort', () => {
-      for (const request of pending.values()) request.abort();
+      for (const request of pending.values()) request.controller.abort();
     }, { once: true });
     const partialMatches = new Map<number, PdfTextMatch[]>();
     let nextPage = 0, overflowPage = Infinity, lastErrorPage = -1;
@@ -275,7 +280,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       if (nextPage < overflowPage) return;
       // Once a hit is discarded, the rest of that page cannot contribute even if earlier pages are still reading.
       let earlierPending = false;
-      for (const [index, request] of pending) {
+      for (const [index, { controller: request }] of pending) {
         if (index < overflowPage) earlierPending = true;
         else if (!request.signal.aborted) {
           if (index === overflowPage) search.pagesScanned++;
@@ -308,6 +313,12 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       confirmLimit();
       if (complete) progress();
     };
+    const replaceableRead = (index: number) => {
+      const request = pending.get(index);
+      return request?.independent && !request.controller.signal.aborted ? request : undefined;
+    };
+    const canScanVisible = (index: number) => index < overflowPage && !visibleScanned.has(index)
+      && (index >= nextPage || replaceableRead(index));
     const scanVisible = async () => {
       if (!active()) return;
       refresh = true;
@@ -318,7 +329,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
           refresh = false;
           for (const { index, runs, offsets, length } of this.visibleSearchText()) {
             if (!active()) return;
-            if (index < nextPage || index >= overflowPage || visibleScanned.has(index)) continue;
+            if (!canScanVisible(index)) continue;
             const limit = PDF_SEARCH_MATCH_LIMIT - this.searchMatchOffset(index) + 1;
             let found: PdfTextMatch[] | undefined;
             try {
@@ -328,8 +339,14 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
               // The ordered scan can retry an unavailable preview result.
             }
             if (!active()) return;
-            if (!found || index < nextPage || index >= overflowPage || !this.visibleTextPages?.has(index)) continue;
+            if (!found || !canScanVisible(index) || !this.visibleTextPages?.has(index)) continue;
             visibleScanned.add(index);
+            const replaced = replaceableRead(index);
+            if (replaced) {
+              pending.delete(index);
+              partialMatches.delete(index);
+              replaced.controller.abort();
+            }
             publish(index, found);
           }
         }
@@ -348,24 +365,27 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         let found: PdfTextMatch[] = [];
         if (cached !== undefined) found = createMatcher(index, limit)(cached, true);
         else {
-          const request = new AbortController();
+          const request = { controller: new AbortController() }, signal = request.controller.signal;
           pending.set(index, request);
           try {
-            found = await this.readSearchMatches(pdf, createMatcher, index, limit, request.signal, matches => {
+            found = await this.readSearchMatches(pdf, createMatcher, index, limit, request, matches => {
               const reported = partialMatches.get(index)?.length ?? this.pageMatches.get(index)?.length ?? 0;
-              if (!active() || request.signal.aborted || matches.length <= reported) return;
+              if (!active() || signal.aborted || matches.length <= reported) return;
               partialMatches.set(index, matches);
               progress();
             });
           } catch (error) {
-            if (active() && !request.signal.aborted && index > lastErrorPage) {
+            if (active() && !signal.aborted && index > lastErrorPage) {
               lastErrorPage = index;
               search.error = `PDF page ${index + 1}: ${error instanceof Error ? error.message : String(error)}`;
             }
           } finally {
             pending.delete(index);
           }
-          if (request.signal.aborted) return;
+          if (signal.aborted) {
+            if (visibleScanned.delete(index)) continue;
+            return;
+          }
         }
         if (!active()) return;
         const partial = partialMatches.get(index);
@@ -441,8 +461,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     return trimmedPage;
   }
 
-  private async readSearchMatches(pdf: PDFDocumentProxy, createMatcher: ReturnType<typeof compilePdfTextMatcher>, index: number, limit: number, signal: AbortSignal,
+  private async readSearchMatches(pdf: PDFDocumentProxy, createMatcher: ReturnType<typeof compilePdfTextMatcher>, index: number, limit: number, request: PdfSearchRead,
     onMatches: (found: PdfTextMatch[]) => void): Promise<PdfTextMatch[]> {
+    const signal = request.controller.signal;
     const slot = this.pageSlots.get(index);
     if (slot?.textLength === 0) return [];
     const progress = slot?.textProgress, offsets = progress?.offsets ?? slot?.textOffsets;
@@ -454,6 +475,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     }
 
     // A replacement stream replays the same normalized runs, so published offsets survive selection eviction.
+    request.independent = true;
     const matchChunk = createMatcher(index, limit);
     signal.throwIfAborted();
     let stream = !slot?.page ? streamOffscreenPdfText(pdf, this.pdfjs, index) : undefined;
@@ -506,7 +528,15 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
 
   private selectSearchMatch(index: number): void {
     this.state.search!.activeIndex = index;
-    this.goToPage(this.matches[index].pageIndex);
+    const page = this.matches[index].pageIndex;
+    this.outline?.cancelNavigation();
+    this.cancelLinkNavigation();
+    if (page === this.state.pageIndex && this.pageSlots.get(page)?.textLength !== undefined
+      && (!this.virtual || this.visibleTextPages?.has(page))) {
+      // The mounted text layer can reveal the match from the current scroll position.
+      this.bookmarkTarget = undefined;
+      this.pageTargetScrollTop = this.root.scrollTop;
+    } else this.movePage(page);
     for (const slot of this.pageSlots.values()) this.highlightPage(slot);
   }
 
@@ -914,7 +944,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const [x, y] = point;
     this.scrollToTop((layout.offset(slot.index) + y) / this.scrollRatio(), true);
     this.positionPageWindow();
-    this.root.scrollLeft = slot.element.offsetLeft + x;
+    this.scrollToLeft(slot.element.offsetLeft + x);
   }
 
   next(): void { this.goToPage(this.state.pageIndex + 1); }
@@ -946,12 +976,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     }
   }
 
-  private rootDimensions(): string { return `${this.root.clientWidth}:${this.root.clientHeight}`; }
-
   private layoutPages(change?: 'zoom'): void {
     const width = this.root.clientWidth, height = this.root.clientHeight;
-    const dimensions = `${width}:${height}`;
-    if (change !== 'zoom' || this.dimensions !== dimensions) {
+    if (change !== 'zoom' || this.viewportWidth !== width || this.viewportHeight !== height) {
       const { fit } = this.state;
       this.layout?.resize((pageWidth, pageHeight) => {
         const widthScale = width > 0 ? width / pageWidth : 1;
@@ -963,7 +990,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       });
     }
     this.layout?.setZoom(this.state.scale);
-    this.dimensions = dimensions;
+    this.viewportWidth = width;
+    this.viewportHeight = height;
     if (this.virtual) this.positionPageWindow();
     else for (const slot of this.pageSlots.values()) this.sizeSlot(slot);
   }
@@ -1003,6 +1031,12 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.pageTargetScrollTop = keepTarget ? this.root.scrollTop : undefined;
   }
 
+  private scrollToLeft(left: number): void {
+    this.root.scrollLeft = left;
+    this.positionedScrollLeft = this.root.scrollLeft;
+    this.positionedScrollWidth = this.root.scrollWidth;
+  }
+
   private restorePagePosition(index: number, offset: number, atEnd: boolean, keepTarget: boolean): void {
     const layout = this.layout!;
     const stickToEnd = atEnd && (!keepTarget || index === layout.count - 1);
@@ -1018,8 +1052,14 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     if (!layout) return;
     const width = this.root.clientWidth, height = this.root.clientHeight;
     const scrollTop = this.root.scrollTop;
+    // A resize can clamp the native horizontal scroll before the fit is recalculated.
+    if (width === this.viewportWidth) {
+      this.positionedScrollLeft = this.root.scrollLeft;
+      this.positionedScrollWidth = this.root.scrollWidth;
+    }
     // Keep mounted pages at their normal scale when the scroll track is compressed.
-    const origin = scrollTop * (1 - this.scrollRatio(height));
+    this.positionedScrollRatio = this.scrollRatio(height);
+    const origin = scrollTop * (1 - this.positionedScrollRatio);
     let trackWidth = width;
     for (const slot of this.pageSlots.values()) {
       const pageWidth = this.sizeSlot(slot);
@@ -1117,19 +1157,35 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
   }
 
   private relayout(change?: 'zoom'): void {
-    if (!this.layout) return;
-    const index = this.state.pageIndex;
-    const anchor = this.pageSlots.get(index)?.element;
+    const layout = this.layout;
+    if (!layout) return;
     const atEnd = this.virtual && this.atScrollEnd();
     const keepTarget = this.hasPageTarget();
-    const offset = this.virtual ? this.root.scrollTop * this.scrollRatio() - this.layout.offset(index)
+    const top = this.root.scrollTop * this.positionedScrollRatio;
+    const index = this.virtual && !keepTarget ? Math.min(layout.count - 1, layout.firstAfter(top)) : this.state.pageIndex;
+    const anchor = this.pageSlots.get(index)?.element;
+    const offset = this.virtual ? top - layout.offset(index)
       : this.root.scrollTop - (anchor?.offsetTop ?? 0);
+    const width = this.root.clientWidth;
+    const resizing = this.viewportWidth !== width;
+    const rtl = this.virtual && anchor && getComputedStyle(this.root).direction === 'rtl';
+    const leftScrollOrigin = (scrollWidth: number, width: number) => rtl ? Math.max(0, scrollWidth - width) : 0;
+    const nativeLeft = resizing ? this.positionedScrollLeft : this.root.scrollLeft;
+    const scrollWidth = resizing ? this.positionedScrollWidth : this.root.scrollWidth;
+    const previousScale = layout.scaleFor(index);
+    const previousLeft = Math.max(0, (this.viewportWidth - layout.size(index).width * previousScale) / 2);
+    const left = nativeLeft + leftScrollOrigin(scrollWidth, this.viewportWidth) - previousLeft;
     this.renderGeneration++;
     this.renderAgain = true;
     for (const slot of this.pageSlots.values()) this.clearCanvas(slot, true);
     this.layoutPages(change);
     if (this.virtual) {
-      this.restorePagePosition(index, offset, atEnd, keepTarget);
+      const scaleChange = layout.scaleFor(index) / previousScale;
+      // Page content scales while the space between pages stays fixed.
+      this.restorePagePosition(index, offset > 0 ? offset * scaleChange : offset, atEnd, keepTarget);
+      if (anchor && left >= 0) {
+        this.scrollToLeft(anchor.offsetLeft + left * scaleChange - leftScrollOrigin(this.root.scrollWidth, this.root.clientWidth));
+      }
       const bookmark = this.bookmarkTarget;
       if (keepTarget && bookmark?.index === index) {
         bookmark.positioned = false;
@@ -1139,7 +1195,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     } else if (anchor) this.root.scrollTop = anchor.offsetTop + offset;
     for (const slot of this.pageSlots.values()) {
       if (!slot.textElement || !slot.page) continue;
-      const scale = this.layout.scaleFor(slot.index);
+      const scale = layout.scaleFor(slot.index);
       setTextLayerScale(slot.textElement, scale, slot.page.userUnit);
       const pending = slot.textRender;
       if (!pending || !slot.textLayer) continue;

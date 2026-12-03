@@ -209,7 +209,10 @@ describe('large XLSX shared string tables', () => {
   it.each([false, true])('streams an oversized shared string with a split closing tag (prefixed=%s)', async prefixed => {
     const path = 'xl/catalog-strings.xml';
     const zip = await JSZip.loadAsync(await createSharedStringsWorkbook(4));
-    let xml = '<sst><si><t>Before wide</t></si>' + oversizedSharedStringItem().replace('</si>', '</si \t\n>')
+    const wide = oversizedSharedStringItem()
+      .replace('<si>', '<si><r><t xml:space="preserve">Lead </t></r>')
+      .replace('</si>', '<r><t xml:space="preserve"> Tail</t></r><rPh sb="0" eb="1"><t>Ignored phonetics</t></rPh></si \t\n>');
+    let xml = '<sst><si><t>Before wide</t></si>' + wide
       + '<si><t>After wide</t></si><si><t>Final string</t></si></sst>';
     if (prefixed) xml = prefixXmlElements(xml).replaceAll('main:', 'sheet.ml:').replace('xmlns:main=', 'xmlns:sheet.ml=');
     zip.file(path, xml);
@@ -231,22 +234,70 @@ describe('large XLSX shared string tables', () => {
     const read = vi.spyOn(entry, 'bytes'), parse = vi.spyOn(XMLParser.prototype, 'parse');
     const streamed = await loadXlsxWorkbook(source, { descriptor: { source }, zipEntries });
     expect(read).not.toHaveBeenCalled();
-    const wideBatches = parse.mock.calls.flatMap(([xml]) => typeof xml === 'string' && xml.length > 512 * 1024 ? [xml] : []);
-    expect(wideBatches).toHaveLength(1);
-    expect(wideBatches[0]).toContain('Large &amp; 星');
-    expect(wideBatches[0]).not.toMatch(/Before wide|After wide|Final string/);
+    const wideBatches = parse.mock.calls.flatMap(([xml]) =>
+      typeof xml === 'string' && /<(?:sheet\.ml:)?rPr>/.test(xml) && xml.length > 256 * 1024 ? [xml] : []);
+    expect(wideBatches.length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...wideBatches.map(batch => batch.length))).toBeLessThan(512 * 1024 + 1024);
+    expect(wideBatches.join('')).not.toMatch(/Before wide|After wide|Final string/);
     entry.chunks = async function* () { yield raw; };
     expect(await loadXlsxWorkbook(source, { descriptor: { source }, zipEntries })).toEqual(streamed);
+    expect(read).not.toHaveBeenCalled();
+    const published: ParsedSheet[] = [];
+    let checkedPrefix = false;
+    entry.chunks = async function* () {
+      const beforeClose = end + tag.length + 3;
+      for (let offset = 0; offset < beforeClose; offset += 32 * 1024) {
+        yield raw.subarray(offset, Math.min(offset + 32 * 1024, beforeClose));
+      }
+      expect(published.at(-1)?.rows.map(row => row.cells[0].value)).toEqual(['Before wide']);
+      checkedPrefix = true;
+      yield raw.subarray(beforeClose);
+    };
+    await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, {
+      onRows: (sheet, index) => { if (!index) published.push(sheet); }
+    });
+    expect(checkedPrefix).toBe(true);
+    expect(published.at(-1)?.rows[1].cells[0].value).toBe(`Lead ${oversizedSharedStringValue} Tail`);
     expect(read).not.toHaveBeenCalled();
     zip.file(path, xml.replace(/<\/(?:sheet\.ml:)?sst>$/, '<!-- full parser -->$&'));
     const general = await loadXlsxWorkbook(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
     expect(streamed).toEqual(general);
     const [catalog, summary] = streamed.sheets;
-    expect(catalog.rows.map(row => row.cells[0].value)).toEqual(['Before wide', oversizedSharedStringValue, 'After wide', 'Final string']);
-    const [run] = catalog.rows[1].cells[0].richText!.runs;
+    expect(catalog.rows.map(row => row.cells[0].value)).toEqual(['Before wide', `Lead ${oversizedSharedStringValue} Tail`, 'After wide', 'Final string']);
+    const runs = catalog.rows[1].cells[0].richText!.runs;
+    expect(runs.map(run => run.text)).toEqual(['Lead ', oversizedSharedStringValue, ' Tail']);
+    const run = runs[1];
     expect(run.color).toBe('#336699');
     expect(run.font).toBe(streamed.fonts?.find(font => font.fontFamily === 'Courier New'));
     expect(resolveCellValue(summary, summary.rows[0].cells[1])).toBe('12');
+  });
+
+  it.each([false, true])('preserves a single oversized rich run and its trailing item semantics (plain: %s)', async plain => {
+    const path = 'xl/catalog-strings.xml';
+    const zip = await JSZip.loadAsync(await createSharedStringsWorkbook(2));
+    const text = '&#000000000000000000000000097;'.repeat(20_000);
+    const raw = Buffer.from('<sst><si><r><rPr><rFont val="Wide Run Font"/></rPr><t>' + text
+      + '</t></r \n>' + (plain ? '<t>Saved plain value</t>' : '<r><t>Z</t></r>')
+      + '</si><si><t>Last</t></si></sst>');
+    const split = raw.indexOf('</r \n>') + 5;
+    expect(split).toBeGreaterThan(512 * 1024);
+    zip.file(path, raw);
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const zipEntries = await openZipArchive(source), entry = zipEntries.get(path)!;
+    entry.chunks = async function* () {
+      for (let offset = 0; offset < split; offset += 64 * 1024) {
+        yield raw.subarray(offset, Math.min(offset + 64 * 1024, split));
+      }
+      yield raw.subarray(split);
+    };
+    const read = vi.spyOn(entry, 'bytes');
+    const workbook = await loadXlsxWorkbook(source, { descriptor: { source }, zipEntries });
+    const [first, last] = workbook.sheets[0].rows.map(row => row.cells[0]);
+    expect(first.value).toBe(plain ? 'Saved plain value' : 'a'.repeat(20_000) + 'Z');
+    expect(last.value).toBe('Last');
+    expect(read).toHaveBeenCalledTimes(plain ? 1 : 0);
+    if (plain) expect(workbook.fonts).toEqual([]);
+    else expect(first.richText?.runs[0].font).toBe(workbook.fonts?.find(font => font.fontFamily === 'Wide Run Font'));
   });
 
   it.each(['streamed', 'buffered'])('retains shared indices, rich runs, fonts and formula values across %s batches', async mode => {

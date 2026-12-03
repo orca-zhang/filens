@@ -242,6 +242,8 @@ for (const rtl of [false, true]) test(`grows XLSX best-fit numeric columns on de
   await expect(cell(1, 2)).toHaveText('=A1*2');
   expect(await width(1)).toBe(84);
   await page.getByRole('button', { name: 'Best Fit', exact: true }).click();
+  await expect(cell(1048576, 16384)).toBeInViewport();
+  await grid.evaluate(el => { el.scrollTop = el.scrollLeft = 0; });
   await expect(cell(1, 3)).toHaveText('€2.00');
   expect(await width(3)).toBe(grown);
   await picker.setInputFiles({ ...payload, name: 'best-fit-reopened.xlsx' });

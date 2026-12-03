@@ -84,5 +84,5 @@ test('mirrors saved worksheet columns and keeps source geometry through RTL scro
   expect((await box(header.nth(0))).x).toBeLessThan((await box(header.nth(1))).x);
   await page.getByRole('button', { name: 'RTL', exact: true }).click();
   await expect(grid).toHaveCSS('direction', 'rtl');
-  await expect(cell(1, 1)).toBeInViewport();
+  await expect(cell(1048576, 16384)).toBeInViewport();
 });

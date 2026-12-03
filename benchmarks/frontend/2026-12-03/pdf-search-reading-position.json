@@ -1,0 +1,234 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Use the split and all-in-one web builds and CLI-generated offline HTML. Zoom through the toolbar, search for Needle and scroll within page 1 so the next result is already visible. Trace writes to the viewer scrollTop setter while checking both scroll coordinates. Continue to the next result on the same page outside the viewport and then to the result on page 2.",
+  "fixtures": [
+    {
+      "pages": 2,
+      "bytes": 1049,
+      "sha256": "8b4b3b883cdf9b87bbfbf33b3a4ce49a5cf079c057fca3e12366ba487dd69e89"
+    },
+    {
+      "pages": 8000,
+      "bytes": 2234344,
+      "sha256": "798f07ddfcd5b9d223a3203cc73f88ea1d320a5c4bf9996840f6218128cdb37a"
+    }
+  ],
+  "fixtureLayout": "Both PDFs contain four matches on the first page and one on the second. At the tested zoom the 8,000-page PDF reaches the compressed scroll track cap of 8,000,000 CSS pixels.",
+  "baseline": {
+    "browser": "Chromium",
+    "scope": "Direct session regression at scale 2",
+    "scrollTopBeforeNext": 620,
+    "scrollTopAfterNext": 529,
+    "scrollLeftBeforeNext": 120,
+    "scrollLeftAfterNext": 120
+  },
+  "after": {
+    "browserRuns": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "pages": 2,
+        "compressedTrack": false,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "pages": 2,
+        "compressedTrack": false,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "pages": 2,
+        "compressedTrack": false,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "pages": 8000,
+        "compressedTrack": true,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "pages": 8000,
+        "compressedTrack": true,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "pages": 8000,
+        "compressedTrack": true,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "pages": 2,
+        "compressedTrack": false,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "pages": 2,
+        "compressedTrack": false,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "pages": 2,
+        "compressedTrack": false,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "pages": 8000,
+        "compressedTrack": true,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "pages": 8000,
+        "compressedTrack": true,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "pages": 8000,
+        "compressedTrack": true,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "pages": 2,
+        "compressedTrack": false,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "pages": 2,
+        "compressedTrack": false,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "pages": 2,
+        "compressedTrack": false,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "pages": 8000,
+        "compressedTrack": true,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "pages": 8000,
+        "compressedTrack": true,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "pages": 8000,
+        "compressedTrack": true,
+        "visibleMatchScrollWrites": 0,
+        "offscreenMatchScrollWrites": 1,
+        "crossPage": true
+      }
+    ]
+  },
+  "validation": {
+    "pdfUnitTests": 135,
+    "chromiumPdfChecks": 151,
+    "targetedCrossBrowserChecks": 15,
+    "cliOfflineHtmlChecks": 96,
+    "gzipAndBrotliTransportVerified": true
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "gzip": 3999345,
+      "brotli": 3826748
+    },
+    "after": {
+      "gzip": 3999417,
+      "brotli": 3826553
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 583,
+    "limitPerEncoding": 4000000
+  }
+}

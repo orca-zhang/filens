@@ -1,9 +1,11 @@
 import { previewContentKey, previewModelCache, snapshotPreviewBytes, type PreviewFontReference, type PreviewLoadContext, type PreviewSource } from '@filens/core';
 import { readXlsxWorkbook, readCsvWorkbook, type WorksheetProgress } from './parser';
 import { registerWorkbookFormulas, wasCalculatedWithClock } from './cell-value';
-import type { ParsedCell, ParsedCellStyle, ParsedConditionalStyle, ParsedMerge, ParsedRichText, ParsedSheet, ParsedWorkbook } from './types';
+import type { ParsedAutoFilter, ParsedCell, ParsedCellStyle, ParsedConditionalStyle, ParsedMerge, ParsedRichText, ParsedSheet, ParsedWorkbook } from './types';
 import { createWorksheetValueCell, emptyPreviewCells, WorksheetValueCell } from './worksheet-cell';
 import { PackedXlsxRowHeights } from './xlsx-row-heights';
+
+const MAX_WORKBOOK_DIGEST_BYTES = 16 * 1024 * 1024;
 
 // Preserve font aliases within each workbook while isolating mutable preview data.
 export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
@@ -17,7 +19,11 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
   const copyFormats = (source: readonly ParsedCellStyle[]) => {
     let copy = formats.get(source);
     if (!copy) {
-      copy = source.map(({ font, ...style }) => ({ ...structuredClone(style), ...(font ? { font: copyFont(font) } : {}) }));
+      copy = structuredClone(source.map(({ font, ...style }) => style));
+      for (let index = 0; index < copy.length; index++) {
+        const font = source[index].font;
+        if (font) copy[index].font = copyFont(font);
+      }
       formats.set(source, copy);
     }
     return copy;
@@ -41,8 +47,8 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
     if (cell.richText) copy.richText = copyRichText(cell.richText);
     return copy;
   };
-  const conditionalRules = workbook.sheets.some(sheet => sheet.conditionalRules)
-    ? structuredClone(workbook.sheets.map(sheet => sheet.conditionalRules)) : undefined;
+  const worksheetStyles = workbook.sheets.some(sheet => sheet.conditionalRules || sheet.tables)
+    ? structuredClone(workbook.sheets.map(({ conditionalRules, tables }) => ({ conditionalRules, tables }))) : undefined;
   const clone: ParsedWorkbook = {
     warnings: workbook.warnings.slice(),
     ...(workbook.sourceSheetNames ? { sourceSheetNames: workbook.sourceSheetNames.slice() } : {}),
@@ -58,10 +64,11 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
       ...(sheet.sharedFormulas ? { sharedFormulas: structuredClone(sheet.sharedFormulas) } : {}),
       ...(sheet.merges ? { merges: sheet.merges.map(range => ({ ...range })) } : {}),
       ...(sheet.arrayFormulas ? { arrayFormulas: sheet.arrayFormulas.map(range => ({ ...range })) } : {}),
-      ...(sheet.tables ? { tables: structuredClone(sheet.tables) } : {}),
+      ...(worksheetStyles?.[index].tables ? { tables: worksheetStyles[index].tables } : {}),
       ...(sheet.hyperlinks ? { hyperlinks: sheet.hyperlinks.map(link => ({ ...link })) } : {}),
+      ...(sheet.autoFilter ? { autoFilter: structuredClone(sheet.autoFilter) } : {}),
       ...(sheet.autoFilterRows ? { autoFilterRows: { ...sheet.autoFilterRows } } : {}),
-      ...(conditionalRules?.[index] ? { conditionalRules: conditionalRules[index] } : {}),
+      ...(worksheetStyles?.[index].conditionalRules ? { conditionalRules: worksheetStyles[index].conditionalRules } : {}),
       ...(sheet.columnWidthSource ? { columnWidthSource: { ...sheet.columnWidthSource,
         ...(sheet.columnWidthSource.font ? { font: copyFont(sheet.columnWidthSource.font) } : {}) } } : {}),
       ...(sheet.cellStyles ? { cellStyles: { ...sheet.cellStyles, formats: copyFormats(sheet.cellStyles.formats),
@@ -73,6 +80,7 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
 }
 
 const rangeBytes = 70;
+const filterBytes = (filter: ParsedAutoFilter) => rangeBytes + (filter.columns?.size ?? 0) * 40;
 
 function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
   let bytes = 256;
@@ -104,8 +112,15 @@ function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
       bytes += 96 + ((link.href ?? link.location ?? '').length + (link.tooltip?.length ?? 0) + (link.display?.length ?? 0)) * 2;
       if (bytes > limit) return bytes;
     }
-    for (const table of sheet.tables ?? []) bytes += 128 + table.name.length * 2
-      + table.columns.reduce((size, name) => size + 24 + name.length * 2, 0);
+    for (const table of sheet.tables ?? []) {
+      bytes += 128 + table.name.length * 2 + table.columns.reduce((size, name) => size + 24 + name.length * 2, 0);
+      if (table.autoFilter) bytes += filterBytes(table.autoFilter);
+      if (table.style) for (const { appearance } of Object.values(table.style.elements)) {
+        bytes += 64;
+        conditionalStyles.add(appearance);
+      }
+    }
+    if (sheet.autoFilter) bytes += filterBytes(sheet.autoFilter);
     for (const rule of sheet.conditionalRules ?? []) {
       bytes += 160 + (JSON.stringify(rule.condition).length + (rule.activeFormula?.length ?? 0)) * 2;
       if (bytes > limit) return bytes;
@@ -150,7 +165,9 @@ export async function loadPreviewWorkbook(source: PreviewSource, context: Previe
       context.descriptor.sensitive || context.descriptor.password !== undefined) return parse(source);
   const bytes = await snapshotPreviewBytes(source, context.signal);
   if (!bytes) return parse(source);
-  const key = await previewContentKey(bytes, 'xlsx-preview-v20', context.signal);
+  // Web Crypto copies the entire archive before hashing it.
+  const key = bytes.byteLength <= MAX_WORKBOOK_DIGEST_BYTES
+    ? await previewContentKey(bytes, 'xlsx-preview-v20', context.signal) : undefined;
   const cached = previewModelCache.get<ParsedWorkbook>(key);
   if (cached) return cached;
   const workbook = await parse(bytes);

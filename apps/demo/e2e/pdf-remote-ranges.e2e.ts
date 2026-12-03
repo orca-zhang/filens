@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { deflateSync, gzipSync } from 'node:zlib';
 import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
 import { createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfDenseAnnotationRangeFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfFormRangeFixture, createPdfPageTreeRangeFixture, createPdfResourcePrefetchFixture, createPdfSearchGStateRangeFixture, createPdfSearchRangeFixture, createPdfSharedColorSpaceRangeFixture, createPdfSharedFontRangeFixture, createPdfSharedFormRangeFixture, createPdfSharedGStateFontRangeFixture, createPdfSharedImageRangeFixture, createPdfSharedPatternRangeFixture, createPdfSharedShadingRangeFixture, createPdfWideAttachmentIndexFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
@@ -1122,10 +1122,10 @@ test('lists remote PDF attachments and cancels held reads on return and replacem
   } finally { await server.close(); }
 });
 
-test('retries a large PDF attachment after a partially received range is cancelled or too short', async ({ page }) => {
+for (const compressed of [false, true]) test(`retries a large PDF attachment after a partially received range is cancelled or too short (FlateDecode=${compressed})`, async ({ page }) => {
   const payloadSize = 20 * 1024 * 1024, prefix = 256 * 1024;
-  const { bytes, payloadOffset } = createPdfAttachmentRangeFixture(false, true, payloadSize);
-  const expected = createHash('sha256').update(bytes.subarray(payloadOffset - payloadSize / 2, payloadOffset + payloadSize / 2)).digest('hex');
+  const { bytes, payloadOffset, payload } = createPdfAttachmentRangeFixture(false, true, payloadSize, compressed);
+  const expected = createHash('sha256').update(payload ?? bytes.subarray(payloadOffset - payloadSize / 2, payloadOffset + payloadSize / 2)).digest('hex');
   const containsPayload = ({ begin, end }: { begin: number; end: number }) => begin <= payloadOffset && payloadOffset < end;
   let injectShortBody = false;
   const server = await servePdfFixture(bytes, { rangeResponse: ({ begin, end }) => injectShortBody && containsPayload({ begin, end })
@@ -1175,13 +1175,19 @@ test('retries a large PDF attachment after a partially received range is cancell
     expect(await page.evaluate(() => (window as any).attachmentRead.start())).toEqual({ size: payloadSize, sha256: expected });
     expect(requests()).toHaveLength(3);
     expect(new Set(requests().map(({ begin, end }) => `${begin}-${end}`)).size).toBe(1);
-    expect(requests()[0].end - requests()[0].begin).toBeGreaterThan(18 * 1024 * 1024);
+    expect(requests()[0].end - requests()[0].begin).toBeGreaterThan((compressed ? 3 : 18) * 1024 * 1024);
     await expect(canvas(page, 0)).toBeInViewport();
   } finally { await server.close(); }
 });
 
-for (const compressed of [true, false]) test(`bounds PDF attachment bytes and resolves embedded links (FlateDecode=${compressed})`, async ({ page }) => {
-  const fixture = createPdfAttachmentRangeFixture(true, compressed);
+for (const encoding of ['FlateDecode', 'FlateDecode with a broken checksum', 'stored']) test(`bounds PDF attachment bytes and resolves embedded links (${encoding})`, async ({ page }) => {
+  const fixture = createPdfAttachmentRangeFixture(true, encoding !== 'stored');
+  if (encoding === 'FlateDecode with a broken checksum') {
+    const encoded = deflateSync(fixture.text);
+    const offset = fixture.bytes.indexOf(encoded);
+    expect(offset).toBeGreaterThanOrEqual(0);
+    fixture.bytes[offset + encoded.length - 1] ^= 1;
+  }
   const server = await servePdfFixture(fixture.bytes);
   try {
     await page.goto('./');

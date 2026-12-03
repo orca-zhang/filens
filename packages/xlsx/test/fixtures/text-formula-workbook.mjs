@@ -50,6 +50,28 @@ export async function createTextFormulaWorkbook(date1904 = false) {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createUrlFormulaWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Results" sheetId="1" r:id="r1"/>'
+    + '<sheet name="Inputs" sheetId="2" r:id="r2"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="r1" Target="worksheets/results.xml"/>'
+    + '<Relationship Id="r2" Target="worksheets/inputs.xml"/></Relationships>');
+  zip.file('xl/worksheets/results.xml', worksheet([
+    row(1, '<c r="A1"><f t="shared" si="0" ref="A1:A2">_xlfn.ENCODEURL(Inputs!A1)</f></c>',
+      '<c r="B1"><f t="array" ref="B1:B3">_xlfn.ENCODEURL(Inputs!A1:A3)</f></c>',
+      formula('C1', '_xlfn.ENCODEURL("http://contoso.sharepoint.com/Finance/Profit and Loss Statement.xlsx")'),
+      formula('D1', '_xlfn.ENCODEURL("Ignore this formula")', ' t="str"', '<v>Saved%20result</v>')),
+    row(2, '<c r="A2"><f t="shared" si="0"/></c>'),
+    row(1048576, formula('XFC1048576', 'INDEX(_xlfn.ENCODEURL(Inputs!A:A),1048576)'),
+      formula('XFD1048576', 'HYPERLINK("https://example.invalid/?q="&_xlfn.ENCODEURL(Inputs!A1048576),"Open encoded link")'))
+  ]));
+  zip.file('xl/worksheets/inputs.xml', worksheet([
+    row(1, cell('A1', 'North & café')), row(2, cell('A2', '東京/😀')), row(3, cell('A3', '#N/A', 'e')),
+    row(1048576, cell('A1048576', 'A+B #1'))
+  ]));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createUnicodeFormulaWorkbook(version, versionNamespace = 'http://schemas.microsoft.com/office/spreadsheetml/2024/workbookCompatibilityVersion') {
   const zip = new JSZip();
   const compatibility = version === undefined ? '' : `<extLst><ext uri="{D14903EA-33C4-47F7-8F05-3474C54BE107}">

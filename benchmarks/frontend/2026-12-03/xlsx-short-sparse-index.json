@@ -1,0 +1,347 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "writer": "XlsxWriter 3.2.9"
+  },
+  "method": "Run five paired fresh Node processes per fixture, alternating build order within each pair. Load the same workbook through the XLSX package reader before timing any calculation. Measure each formula in order. The first sum builds the shared worksheet index, the second clips the indexed range on both column boundaries, and the third reads two individual cells. Additional ArrayBuffer bytes are the change in process.memoryUsage().arrayBuffers after explicit garbage collection from the loaded workbook baseline. The memory measure covers retained buffers at those stages.",
+  "sparse": {
+    "sourceSha256": "5e36146407236c75348bc74050b328b51093c63e12b6c2cb6ca9092288f3f4d1",
+    "sourceBytes": 4830762,
+    "populatedRows": 200001,
+    "populatedCells": 800004,
+    "dataColumns": [
+      "A",
+      "AH",
+      "BX",
+      "XFD"
+    ],
+    "formulas": [
+      "SUM(Records!A1:XFD1048576)",
+      "SUM(Records!AG1:BX1048576)",
+      "Records!XFD1048576+Records!XFD200000"
+    ],
+    "formulaResults": [
+      100005742880,
+      20001148576,
+      3745728
+    ],
+    "before": {
+      "medianFormulaMs": [
+        60.791,
+        36.971,
+        0.238
+      ],
+      "formulaSamplesMs": [
+        [
+          59.296,
+          36.971,
+          0.23
+        ],
+        [
+          61.2,
+          36.621,
+          0.24
+        ],
+        [
+          60.791,
+          37.276,
+          0.238
+        ],
+        [
+          61.05,
+          37.549,
+          0.237
+        ],
+        [
+          59.002,
+          36.836,
+          0.259
+        ]
+      ],
+      "additionalArrayBufferBytesAfterFirstSum": [
+        13600072,
+        13600072,
+        13600072,
+        13600072,
+        13600072
+      ],
+      "additionalArrayBufferBytesAfterAllFormulas": [
+        13600072,
+        13600072,
+        13600072,
+        13600072,
+        13600072
+      ]
+    },
+    "after": {
+      "medianFormulaMs": [
+        45.18,
+        23.837,
+        0.241
+      ],
+      "formulaSamplesMs": [
+        [
+          44.917,
+          23.837,
+          0.265
+        ],
+        [
+          45.18,
+          24.387,
+          0.241
+        ],
+        [
+          44.642,
+          23.459,
+          0.264
+        ],
+        [
+          45.672,
+          23.361,
+          0.237
+        ],
+        [
+          45.203,
+          24.1,
+          0.234
+        ]
+      ],
+      "additionalArrayBufferBytesAfterFirstSum": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "additionalArrayBufferBytesAfterAllFormulas": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "denseControl": {
+    "sourceSha256": "b712eba5e1b6481de17039994d9fc2c6c47b7cd5794000c691898d071691de2b",
+    "sourceBytes": 2277331,
+    "populatedRows": 100001,
+    "populatedCells": 400004,
+    "dataColumns": [
+      "A",
+      "B",
+      "C",
+      "D"
+    ],
+    "formulas": [
+      "SUM(Records!A1:D1048576)",
+      "SUM(Records!B1:C1048576)",
+      "Records!D1048576+Records!D100000"
+    ],
+    "formulaResults": [
+      25005492880,
+      5001098576,
+      3445728
+    ],
+    "before": {
+      "medianFormulaMs": [
+        25.267,
+        12.361,
+        0.225
+      ],
+      "formulaSamplesMs": [
+        [
+          25.267,
+          12.258,
+          0.264
+        ],
+        [
+          25.234,
+          12.361,
+          0.207
+        ],
+        [
+          25.793,
+          12.152,
+          0.225
+        ],
+        [
+          25.42,
+          12.605,
+          0.199
+        ],
+        [
+          25.071,
+          12.434,
+          0.229
+        ]
+      ],
+      "additionalArrayBufferBytesAfterFirstSum": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "additionalArrayBufferBytesAfterAllFormulas": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "medianFormulaMs": [
+        25.231,
+        12.349,
+        0.235
+      ],
+      "formulaSamplesMs": [
+        [
+          25.471,
+          12.333,
+          0.229
+        ],
+        [
+          25.129,
+          12.451,
+          0.241
+        ],
+        [
+          25.838,
+          12.685,
+          0.241
+        ],
+        [
+          25.213,
+          12.322,
+          0.223
+        ],
+        [
+          25.231,
+          12.349,
+          0.235
+        ]
+      ],
+      "additionalArrayBufferBytesAfterFirstSum": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "additionalArrayBufferBytesAfterAllFormulas": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "browserValidation": {
+    "fixture": "Same sparse values and formulas with wider columns for exact display at A3 and XFD1048576.",
+    "sha256": "25b91ecfecee1daad25f4d600c2ad38aa2f2015176c936f7468d07825d777087",
+    "bytes": 4829159,
+    "exactPointFormula": 3745728,
+    "finalCell": 3145728,
+    "finalCellTopRankFill": "#BFDBFE",
+    "runs": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      }
+    ],
+    "workspaceUnitTests": 3463,
+    "chromiumWorkbookChecks": 278,
+    "targetedBrowserRegressions": 12,
+    "cliOfflineHtmlChecks": 96
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "raw": 7624205,
+      "gzip": 3999302,
+      "brotli": 3826173
+    },
+    "after": {
+      "raw": 7624319,
+      "gzip": 3999129,
+      "brotli": 3826233
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 871,
+    "limitPerEncoding": 4000000
+  }
+}

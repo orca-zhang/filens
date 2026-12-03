@@ -23,7 +23,8 @@ test('previews multiline CSV and loads its final empty quoted row', async ({ pag
 
 test('previews a large UTF-16BE CSV through its final multiline record', async ({ page }) => {
   const note = '中文😀, say "hello"\r\nnext line';
-  const csv = '\uFEFF编号,说明\r\n' + '1,ordinary record\r\n'.repeat(12_000)
+  const csv = '\uFEFF编号,说明\r\n' + '1,ordinary record\r\n'.repeat(4094)
+    + '短记录\r\n下一块,second field\r\n' + '1,ordinary record\r\n'.repeat(7904)
     + '尾行,"' + note.replace(/"/g, '""') + '"';
   const buffer = Buffer.from(csv, 'utf16le').swap16();
   await page.goto('./?view=preview');
@@ -33,6 +34,15 @@ test('previews a large UTF-16BE CSV through its final multiline record', async (
   const grid = page.locator('.xlsxv-grid');
   await expect(grid.getByRole('cell', { name: '编号', exact: true })).toBeInViewport();
   await expect(grid.getByRole('cell', { name: '说明', exact: true })).toBeInViewport();
+  await expect(grid.locator('table')).toHaveAttribute('aria-rowcount', '12003');
+  await grid.evaluate(element => {
+    const firstRow = element.querySelector('tbody tr[aria-rowindex="2"]')!;
+    element.scrollTop = firstRow.getBoundingClientRect().height * 4093;
+  });
+  const short = grid.locator('tr[aria-rowindex="4097"]');
+  await expect(short).toBeInViewport();
+  await expect(short.locator('td')).toHaveText(['短记录', '']);
+  await expect(grid.locator('tr[aria-rowindex="4098"] td')).toHaveText(['下一块', 'second field']);
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
   const last = grid.locator('tr[aria-rowindex="12003"]');
   await expect(last).toBeInViewport();

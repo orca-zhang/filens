@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySelectionWorkbook, createArraySpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
-  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createLambdaWorkbook, createMakeArrayWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createRegexWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
+  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createLambdaWorkbook, createMakeArrayWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createRegexLookupWorkbook, createRegexWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
   createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from '../../../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
 
 test('loads the XLSX regex engine on demand and formats the final spill cell', async ({ page }) => {
@@ -30,6 +30,41 @@ test('loads the XLSX regex engine on demand and formats the final spill cell', a
   await expect(final).toHaveText('ID');
   await expect(final).toHaveCSS('background-color', 'rgb(220, 252, 231)');
   expect(engineRequests).toHaveLength(1);
+});
+
+test('loads PCRE2 only for regex lookup and searches sparse whole columns', async ({ page }) => {
+  const engineRequests: string[] = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/pcre2.wasm')) engineRequests.push(request.url());
+  });
+  await page.goto('./?view=preview&lang=en');
+  const input = page.locator('.wb-upload input[type=file]');
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await input.setInputFiles({
+    name: 'xmatch.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createXmatchWorkbook())
+  });
+  await expect(cell(7, 1)).toBeVisible();
+  expect(engineRequests).toHaveLength(0);
+
+  await input.setInputFiles({
+    name: 'regex-lookup.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createRegexLookupWorkbook())
+  });
+  await expect(cell(1, 1)).toHaveText('400');
+  await expect(cell(1, 2)).toHaveText('1048576');
+  await expect(cell(1, 3)).toHaveText('1');
+  await expect(cell(2, 1)).toHaveText('7');
+  await expect(cell(2, 2)).toHaveText('North');
+  await expect(cell(3, 1)).toHaveText('missing');
+  expect(engineRequests).toHaveLength(1);
+
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill', exact: true }).click();
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toHaveText('South');
+  await expect(final).toHaveCSS('background-color', 'rgb(220, 252, 231)');
 });
 
 test('calculates XLSX MAKEARRAY coordinates on demand through the final cell', async ({ page }) => {

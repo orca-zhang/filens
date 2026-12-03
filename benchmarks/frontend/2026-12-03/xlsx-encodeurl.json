@@ -1,0 +1,130 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "python": "3.12.8",
+    "xlsxWriter": "3.2.9"
+  },
+  "sources": {
+    "excelExample": "https://support.microsoft.com/en-us/office/encodeurl-function-07c7fb90-7c60-4bff-8687-fac50fe33d0e",
+    "reservedCharacters": "https://exceljet.net/functions/encodeurl-function"
+  },
+  "fixture": {
+    "bytes": 1474,
+    "sha256": "eeadd251e1258428a41a2f9337ba7fe5dce183946b4c808a2d6ac345a5d704cc",
+    "source": "packages/xlsx/test/fixtures/text-formula-workbook.mjs",
+    "description": "Two worksheets with Microsoft’s URL example, an explicit cached value, a shared formula, a declared array with a typed error, an INDEX over a full cross-sheet column and a dependent HYPERLINK at XFD1048576."
+  },
+  "independentReference": {
+    "codePoints": 1112033,
+    "results": 1086,
+    "bytes": 5251472,
+    "sha256": "5eb498f37028d6375c5f46f65411ef54cb6fbe038681d4297876e0860aaf449e",
+    "method": "Generate a workbook using XlsxWriter. Split the Unicode scalar values permitted by XML 1.0 into batches of up to 1,024. Store the source text and the output from Python urllib.parse.quote with safe set to the empty string. Evaluate each corresponding uncached ENCODEURL formula through the built XLSX package and compare its text and value type."
+  },
+  "browserChecks": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "sharedAndArrayFormulas": true,
+      "microsoftExample": true,
+      "savedResult": true,
+      "finalCellHyperlink": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "sharedAndArrayFormulas": true,
+      "microsoftExample": true,
+      "savedResult": true,
+      "finalCellHyperlink": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "sharedAndArrayFormulas": true,
+      "microsoftExample": true,
+      "savedResult": true,
+      "finalCellHyperlink": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "sharedAndArrayFormulas": true,
+      "microsoftExample": true,
+      "savedResult": true,
+      "finalCellHyperlink": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "sharedAndArrayFormulas": true,
+      "microsoftExample": true,
+      "savedResult": true,
+      "finalCellHyperlink": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "sharedAndArrayFormulas": true,
+      "microsoftExample": true,
+      "savedResult": true,
+      "finalCellHyperlink": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "sharedAndArrayFormulas": true,
+      "microsoftExample": true,
+      "savedResult": true,
+      "finalCellHyperlink": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "sharedAndArrayFormulas": true,
+      "microsoftExample": true,
+      "savedResult": true,
+      "finalCellHyperlink": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "sharedAndArrayFormulas": true,
+      "microsoftExample": true,
+      "savedResult": true,
+      "finalCellHyperlink": true
+    }
+  ],
+  "validation": {
+    "xlsxUnitTests": 3481,
+    "chromiumFormulaAndLinkChecks": 27,
+    "targetedDemoBrowserChecks": 3,
+    "cliOfflineHtmlChecks": 96,
+    "gzipAndBrotliTransportVerified": true
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "gzip": 3999719,
+      "brotli": 3826784
+    },
+    "after": {
+      "gzip": 3999812,
+      "brotli": 3826192
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 188,
+    "limitPerEncoding": 4000000
+  }
+}

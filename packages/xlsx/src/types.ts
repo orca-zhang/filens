@@ -1,5 +1,6 @@
 import type { BorderBox, FillStyle, LineStyle, PreviewFontReference } from '@filens/core';
 import type { ConditionalIconSetName } from './conditional-icons';
+import type { TableStyle } from './table-styles';
 
 export interface ParsedWorkbook {
   sheets: ParsedSheet[];
@@ -65,8 +66,9 @@ export interface ParsedSheet {
   sharedFormulas?: Readonly<Record<number, ParsedSharedFormula>>;
   /** Result bounds declared by worksheet array formulas. */
   arrayFormulas?: readonly ParsedArrayFormula[];
-  /** Excel table definitions used by structured references. */
+  /** Excel table definitions used by structured references and grid styling. */
   tables?: readonly ParsedTableRange[];
+  autoFilter?: ParsedAutoFilter;
   autoFilterRows?: ParsedTrackRange;
   hyperlinks?: readonly ParsedWorksheetHyperlink[];
   conditionalRules?: readonly ParsedConditionalRule[];
@@ -87,7 +89,14 @@ export interface ParsedTableRange extends ParsedMerge {
   headerRows: number;
   totalRows: number;
   columns: readonly string[];
+  autoFilter?: ParsedAutoFilter;
   autoFilterRows?: ParsedTrackRange;
+  style?: TableStyle;
+}
+
+export interface ParsedAutoFilter extends ParsedMerge {
+  /** Absolute column numbers with a saved filter or an explicitly hidden indicator. */
+  columns?: ReadonlyMap<number, 'active' | 'hidden'>;
 }
 
 export interface ParsedRowHeight {
@@ -196,6 +205,7 @@ export interface ParsedConditionalStyle extends Pick<ParsedCellStyle, 'color' | 
   italic?: boolean;
   /** Signed adjustment in Normal-font spaces. */
   relativeIndent?: number;
+  innerBorders?: { horizontal?: LineStyle; vertical?: LineStyle };
 }
 
 export interface ParsedRow {

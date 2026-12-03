@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS 26.6.2 arm64",
+  "workbooks": [
+    {
+      "url": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/Other/Tables/TableStyle-input.xlsx",
+      "sha256": "1c699b7f935851e148e608ef7cf1585a849d8f77634b4c803765285fec84ef1b",
+      "authoringApplication": "Microsoft Excel 16.0300",
+      "ranges": ["A3:C7", "E3:G7", "I3:K7"],
+      "checkedFills": 45,
+      "checkedItalicCell": "I4"
+    },
+    {
+      "url": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/TryToLoad/TableWithCustomTheme.xlsx",
+      "sha256": "7f045bb413eda03ca9a119aa82d4e4247b180699bff93ba627f15fe0bfcf41a6",
+      "authoringApplication": "Microsoft Excel 15.0300",
+      "checkedFillRanges": ["A1:E1", "A3:E3"],
+      "checkedFills": 10,
+      "checkedNumberFormats": { "D2:D4": ["1919/01/21", "1907/03/04", "1921/12/15"], "E2:E4": ["$2,000", "$40,000", "$10,000"] }
+    }
+  ],
+  "method": "Derive CSS color expectations from saved differential formats, theme colors and tints, and ISO 29500 table style application order. Check the displayed dates and currency amounts against the stored serials and format codes.",
+  "browserChecks": {
+    "engines": ["Chromium", "Firefox", "WebKit"],
+    "referenceWorkbookModes": ["split", "all-in-one"],
+    "sparseFixtureModes": ["split", "all-in-one", "CLI offline HTML"],
+    "sparseFixture": {
+      "source": "packages/xlsx/test/fixtures/styled-table-workbook.mjs",
+      "tableRange": "XFA2:XFD1048576",
+      "target": "XFD1048576",
+      "value": "",
+      "fill": "#8AC1CC",
+      "bottomBorder": "#B91C1C",
+      "offlineNetworkRequests": 0
+    }
+  },
+  "allInOneDeliveryBytes": { "gzip": 3995671, "brotli": 3823284, "limit": 4000000 }
+}

@@ -130,6 +130,7 @@ function embeddedAssets() {
       const notices = ['LICENSE', 'packages/step/vendor/THIRD-PARTY-NOTICES.txt', 'packages/archive/THIRD-PARTY-NOTICES.txt',
         'packages/cad/vendor/gerber-to-svg/THIRD-PARTY-NOTICES.txt',
         'packages/pptx/vendor/libeot/NOTICE.txt', 'packages/xlsx/vendor/pcre2/NOTICE.txt', 'packages/xlsx/vendor/pcre2/LICENCE.md',
+        'packages/xlsx/vendor/poi/NOTICE.txt',
         'packages/core/vendor/metafile/NOTICE.txt',
         'wasm/converter-core/THIRD-PARTY-NOTICES.txt',
         'wasm/converter-image/THIRD-PARTY-NOTICES.txt', 'packages/media/src/engine-snapshot/MP4Box-LICENSE.txt',
@@ -241,7 +242,8 @@ export default defineConfig({
     ...(single || mobile ? [packedLocaleDictionaries()] : []),
     ...(single ? [deferredPreviewWorkers(), packedPreviewAssets()] : [])],
   resolve: { alias, preserveSymlinks: true },
-  define: { 'process.env.NODE_ENV': '"production"', __FILENS_IFC_ENABLED__: JSON.stringify(!mobile),
+  // The standalone mount and bundled components use Vue's Composition API.
+  define: { 'process.env.NODE_ENV': '"production"', __VUE_OPTIONS_API__: 'false', __FILENS_IFC_ENABLED__: JSON.stringify(!mobile),
     __FILENS_CAD_ENGINES_ENABLED__: JSON.stringify(!mobile), __FILENS_BROWSER_MEDIA_ENABLED__: JSON.stringify(!mobile) },
   build: {
     outDir: `dist/${mobile ? 'mobile' : single ? 'all-in-one' : 'split'}`,

@@ -1,0 +1,196 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "pages": 18,
+    "bytes": 6033,
+    "sha256": "6e20f2db382be1a167b3c199390fa4bcf98f84207882ef9b16292b59df4919ce",
+    "matchPages": [
+      1,
+      4,
+      7,
+      12
+    ]
+  },
+  "baseline": "The Chromium source regression opens both independent search streams with no text delivered. Page 4 finishes its selectable text after navigation, and the search highlight stays absent while the separate stream is held.",
+  "method": "Hold delivery of worker text for page 4 after its first search chunk, and hold all search text for page 7. Let the selection layer use the worker normally. Visit both pages and verify that the search cancels each held stream. Confirm that the background scan reaches page 12 while page 7 is still held, that the search finishes with four results, and that Next visits them in document order.",
+  "browserRuns": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "partialMatchesBeforeHandoff": 1,
+      "totalMatches": 4,
+      "laterPageScanned": true,
+      "settled": true,
+      "heldPages": [
+        4,
+        7
+      ],
+      "cancelledPages": [
+        4,
+        7
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "partialMatchesBeforeHandoff": 1,
+      "totalMatches": 4,
+      "laterPageScanned": true,
+      "settled": true,
+      "heldPages": [
+        4,
+        7
+      ],
+      "cancelledPages": [
+        4,
+        7
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "partialMatchesBeforeHandoff": 1,
+      "totalMatches": 4,
+      "laterPageScanned": true,
+      "settled": true,
+      "heldPages": [
+        4,
+        7
+      ],
+      "cancelledPages": [
+        4,
+        7
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "partialMatchesBeforeHandoff": 1,
+      "totalMatches": 4,
+      "laterPageScanned": true,
+      "settled": true,
+      "heldPages": [
+        4,
+        7
+      ],
+      "cancelledPages": [
+        4,
+        7
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "partialMatchesBeforeHandoff": 1,
+      "totalMatches": 4,
+      "laterPageScanned": true,
+      "settled": true,
+      "heldPages": [
+        4,
+        7
+      ],
+      "cancelledPages": [
+        4,
+        7
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "partialMatchesBeforeHandoff": 1,
+      "totalMatches": 4,
+      "laterPageScanned": true,
+      "settled": true,
+      "heldPages": [
+        4,
+        7
+      ],
+      "cancelledPages": [
+        4,
+        7
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "partialMatchesBeforeHandoff": 1,
+      "totalMatches": 4,
+      "laterPageScanned": true,
+      "settled": true,
+      "heldPages": [
+        4,
+        7
+      ],
+      "cancelledPages": [
+        4,
+        7
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "partialMatchesBeforeHandoff": 1,
+      "totalMatches": 4,
+      "laterPageScanned": true,
+      "settled": true,
+      "heldPages": [
+        4,
+        7
+      ],
+      "cancelledPages": [
+        4,
+        7
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "partialMatchesBeforeHandoff": 1,
+      "totalMatches": 4,
+      "laterPageScanned": true,
+      "settled": true,
+      "heldPages": [
+        4,
+        7
+      ],
+      "cancelledPages": [
+        4,
+        7
+      ]
+    }
+  ],
+  "validation": {
+    "pdfUnitTests": 135,
+    "chromiumPdfChecks": 152,
+    "targetedCrossBrowserChecks": 15,
+    "cliOfflineHtmlChecks": 96,
+    "gzipAndBrotliTransportVerified": true
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "gzip": 3999417,
+      "brotli": 3826553
+    },
+    "after": {
+      "gzip": 3999702,
+      "brotli": 3826841
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 298,
+    "limitPerEncoding": 4000000
+  }
+}

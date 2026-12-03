@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { FormulaReader } from '../src/formula-reader';
-import { prepareFormulaRegex, runFormulaRegex } from '../src/formula-regex';
+import { FormulaReader, formulaMayUseRegex } from '../src/formula-reader';
+import { prepareFormulaRegex, runFormulaRegex, withFormulaRegexMatcher } from '../src/formula-regex';
 
 beforeAll(async () => {
   const bytes = await readFile(new URL('../vendor/pcre2/pcre2.wasm', import.meta.url));
@@ -42,5 +42,54 @@ describe('XLSX PCRE2 formulas', () => {
   it('stops when PCRE2 reaches the work limit and can execute the next formula', () => {
     expect(() => runFormulaRegex('REGEXTEST', 'a'.repeat(4000) + '!', '(*NO_START_OPT)^(a+)+$', false, 0)).toThrow('#VALUE!');
     expect(read('REGEXTEST("after", "^after$")')).toBe(true);
+  });
+
+  it.each([
+    ['_xlfn.XMATCH("^ab",{"AB12";"ab30";"ab20"},3)', 2],
+    ['XMATCH("(?i)^ab",{"AB12";"ax30";"ab20"},3,-1)', 3],
+    ['XMATCH(56,{"id20";"id56"},3)', 2],
+    ['XMATCH("^56$",{123;56},3)', 2],
+    [String.raw`XLOOKUP("\bMaple\b",{"Mapleton";"North Maple"},{10;20},1/0,3)`, 20],
+    ['TEXTJOIN("|",FALSE,XLOOKUP("a$",{"ab","ba"},{1,2;3,4},,3))', '2|4'],
+    ['TEXTJOIN("|",FALSE,XLOOKUP({"^H","^A","^Z"},{"Hat";"Apple"},{8;5},"none",3))', '8|5|none'],
+    ['INDEX(XMATCH({"^z","^a"},{"alpha";"beta"},3),1,2)', 1],
+    ['XLOOKUP("^a$",{"A"},{1},"missing",3)', 'missing'],
+    ['XLOOKUP("^$",{"x";#N/A;""},{1;2;3},,3)', 3],
+    ['LET(mode,3,XMATCH("^b",{"ab";"ba"},mode))', 2]
+  ])('uses regex match mode in %s', (formula, expected) => {
+    expect(read(formula)).toBe(expected);
+  });
+
+  it.each([
+    ['XMATCH("^a$",{"A"},3)', '#N/A'],
+    ['XLOOKUP("(",{"a"},{1},"missing",3)', '#VALUE!'],
+    ['XMATCH("a",{"a"},3,2)', '#VALUE!'],
+    ['XLOOKUP("a",{"a"},{1},,3,-2)', '#VALUE!']
+  ])('reports lookup errors in %s', (formula, error) => {
+    expect(() => read(formula)).toThrow(error);
+  });
+
+  it('shares a bounded regex budget across candidates, including nested regex reads', () => {
+    expect(() => withFormulaRegexMatcher('(*NO_START_OPT)^(a+)+$', matches => {
+      for (let index = 0; index < 200; index++) {
+        expect(read('REGEXTEST("candidate","^c")')).toBe(true);
+        expect(matches('aaaaaaaaaa!')).toBe(false);
+      }
+    })).toThrow('#VALUE!');
+    expect(read('XMATCH("^b",{"a";"b"},3)')).toBe(2);
+  });
+
+  it.each([
+    ['_xlfn.XMATCH("a,{b}",{"a,b";"b"},3)', true],
+    ['XLOOKUP("a",Table1[[#Data],[A]],Table1[B],,"3")', true],
+    ['LET(mode,3,XMATCH("a",A:A,mode))', true],
+    ['XMATCH("a",A:A,+3,-1)', true],
+    ['XMATCH("a",A:A,,3)', false],
+    ['XMATCH("a",A:A,-1)', false],
+    ['XLOOKUP("a",A:A,B:B,"3",2)', false],
+    ['XLOOKUP("a",A:A,B:B,XMATCH("b",C:C,3))', true],
+    ['"XMATCH(a,b,3)"', false]
+  ])('detects on-demand engine use in %s', (formula, expected) => {
+    expect(formulaMayUseRegex(formula)).toBe(expected);
   });
 });

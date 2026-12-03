@@ -119,7 +119,7 @@ describe('workbook preview reuse', () => {
     const { sheets: [workbook] } = await parser.loadCsvWorkbook(bytes, format);
     expect(preview).toMatchObject({ rowCount: 4, columnCount: 3, rows: [] });
     const data = csvPreviewData.get(preview)!;
-    expect(data.rowOffsets).toEqual([0, 3, 4, 7, 8]);
+    expect([0, 1, 2, 3, 4].map(row => data.rowOffset(row))).toEqual([0, 3, 4, 7, 8]);
     expect(Array.from({ length: 8 }, (_, index) => data.valueAt(index)))
       .toEqual(['甲\r\n乙', 'say "hi"', '', '', '', '', '7', 'last']);
     expect(csvPreviewData.has(workbook)).toBe(false);
@@ -197,17 +197,37 @@ describe('workbook preview reuse', () => {
     fields[4095] = '';
     fields[4096] = ' 甲😀 ';
     const wideField = '甲\r\n😀'.repeat(60_000);
-    const tail = ['', wideField, '"last"', ''];
+    const tail = ['', 'x'.repeat(0xffff), 'y'.repeat(0x10000), wideField, '"last"', ''];
     data.appendRow(fields);
     expect(data.valueAt(4095)).toBe('');
     expect(data.valueAt(4096)).toBe(' 甲😀 ');
     data.appendRow(tail);
-    expect(data.rowOffsets).toEqual([0, fields.length, fields.length + tail.length]);
+    expect([0, 1, 2].map(row => data.rowOffset(row))).toEqual([0, fields.length, fields.length + tail.length]);
     const expected = fields.concat(tail);
     const read = () => expected.map((_, index) => data.valueAt(index));
     expect(read()).toEqual(expected);
     data.finishBlock();
     expect(read()).toEqual(expected);
+  });
+
+  it('keeps CSV row offsets across fixed-width blocks and late ragged records', () => {
+    const data = new CsvPreviewData();
+    const lastRow = 8193;
+    let end = 0;
+    for (let row = 1; row <= lastRow; row++) {
+      const record = row === 4096 ? ['short'] : row === lastRow ? ['wide', 'tail', ''] : [String(row), ''];
+      data.appendRow(record);
+      expect(data.rowOffset(row - 1)).toBe(end);
+      end += record.length;
+      expect(data.rowOffset(row)).toBe(end);
+    }
+    expect([4094, 4095, 4096, 4097, 8192, lastRow].map(row => data.rowOffset(row)))
+      .toEqual([8188, 8190, 8191, 8193, 16_383, 16_386]);
+    expect(data.valueAt(data.rowOffset(4095))).toBe('short');
+    expect(data.valueAt(data.rowOffset(4096))).toBe('4097');
+    expect(data.valueAt(data.rowOffset(8192))).toBe('wide');
+    data.finishBlock();
+    expect(data.valueAt(data.rowOffset(lastRow) - 1)).toBe('');
   });
 
   it('preserves cell addresses, merge anchors and cross-sheet formulas in compact XLSX previews and cache copies', async () => {
@@ -371,6 +391,23 @@ describe('workbook preview reuse', () => {
     expect(workbook.sheets[1].rows[0].cells[0].value).toBe('Second 1');
     expect(readWhole).not.toHaveBeenCalled();
     expect(slice.mock.results.reduce((sum, result) => sum + result.value.size, 0)).toBeLessThan(bytes.length / 8);
+    expect(previewModelCache.size).toBe(0);
+  });
+
+  it.each(['view', 'buffer'])('skips hashing a large XLSX %s while preserving its snapshot', async kind => {
+    const zip = await JSZip.loadAsync(await createWorkbookFixture());
+    zip.file('xl/media/unused.bin', new Uint8Array(16 * 1024 * 1024), { compression: 'STORE' });
+    const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const backing = new Uint8Array(bytes.length + (kind === 'view' ? 8 : 0));
+    const view = kind === 'view' ? backing.subarray(4, -4) : backing;
+    view.set(bytes);
+    const digest = vi.spyOn(webcrypto.subtle, 'digest');
+    const read = loadPreviewWorkbook(kind === 'view' ? view : backing.buffer, context());
+    view.fill(0);
+    const { sheets } = await read;
+    expect(sheets[0].rows[0].cells[0].value).toBe('First 1');
+    expect(sheets[1].rows.at(-1)?.cells[0].value).toBe('Second 240');
+    expect(digest.mock.calls.length).toBe(0);
     expect(previewModelCache.size).toBe(0);
   });
 });

@@ -15,7 +15,9 @@ import { createPdfFixture } from '../packages/pdf/test/fixtures/document.mjs';
 import { createWorksheetBatchWorkbook } from '../packages/xlsx/test/fixtures/worksheet-batches.mjs';
 import { createRepeatedConditionalWorkbook } from '../packages/xlsx/test/fixtures/repeated-conditional-workbook.mjs';
 import { createSharedStringsWorkbook, sharedStringsLastValue } from '../packages/xlsx/test/fixtures/shared-strings.mjs';
-import { createRegexWorkbook } from '../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
+import { createRegexLookupWorkbook, createRegexWorkbook } from '../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
+import { createFilterHeaderWorkbook, createPresetTableWorkbook, createStyledTableWorkbook } from '../packages/xlsx/test/fixtures/styled-table-workbook.mjs';
+import { createFrozenPanesWorkbook } from '../packages/xlsx/test/fixtures/frozen-panes-workbook.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const binary = process.env.FILENS_AGENT_BINARY || path.join(root, 'dist/filens');
@@ -164,6 +166,21 @@ try {
   const regexData = regexHtml.split('<script id="filens-xlsx-regex" type="application/octet-stream">')[1]?.split('</script>')[0];
   assert.ok(regexData, 'Missing embedded XLSX regex engine');
   assert.deepEqual(Buffer.from(regexData, 'base64'), await readFile(path.join(runtimeDir, 'xlsx/pcre2.wasm')));
+  const regexLookupSource = path.join(work, 'regex-lookup.xlsx');
+  await writeFile(regexLookupSource, await createRegexLookupWorkbook());
+  const regexLookupWorkbook = generate(regexLookupSource);
+  const styledTableSource = path.join(work, 'styled-tables.xlsx');
+  await writeFile(styledTableSource, await createStyledTableWorkbook());
+  const styledTableWorkbook = generate(styledTableSource);
+  const presetTableSource = path.join(work, 'preset-tables.xlsx');
+  await writeFile(presetTableSource, await createPresetTableWorkbook());
+  const presetTableWorkbook = generate(presetTableSource);
+  const filterHeaderSource = path.join(work, 'filter-headers.xlsx');
+  await writeFile(filterHeaderSource, await createFilterHeaderWorkbook({ large: true }));
+  const filterHeaderWorkbook = generate(filterHeaderSource);
+  const worksheetPositionsSource = path.join(work, 'worksheet-positions.xlsx');
+  await writeFile(worksheetPositionsSource, await createFrozenPanesWorkbook());
+  const worksheetPositionsWorkbook = generate(worksheetPositionsSource);
   for (const document of [largePdf, largeWorkbook]) {
     assert.match(await readFile(document.path, 'utf8'), /<script type="application\/octet-stream" class="filens-source-chunk">/);
   }
@@ -198,10 +215,12 @@ try {
   const nestedSource = path.join(work, 'nested-encrypted.zip');
   await writeFile(nestedSource, zipSync(Object.fromEntries(volumes.map(name => [name, engine.FS.readFile(`/${name}`)]))));
   const nestedArchive = generate(nestedSource);
-  const documents = [saved, largePdf, largeWorkbook, conditionalWorkbook, sharedStringsWorkbook, regexWorkbook, largeNumbers, protectedNumbers,
+  const documents = [saved, largePdf, largeWorkbook, conditionalWorkbook, sharedStringsWorkbook, regexWorkbook, regexLookupWorkbook,
+    styledTableWorkbook, presetTableWorkbook, filterHeaderWorkbook, worksheetPositionsWorkbook, largeNumbers, protectedNumbers,
     ...fixtures.map(file => generate(path.join(root, file))), rar, nestedArchive, missingEngine];
   // Artifacts remain usable after the source file disappears.
-  await Promise.all([source, ...largeSources, sharedStringsSource, regexSource, numbersSource, protectedSource, nestedSource].map(file => rm(file)));
+  await Promise.all([source, ...largeSources, sharedStringsSource, regexSource, regexLookupSource, styledTableSource,
+    presetTableSource, filterHeaderSource, worksheetPositionsSource, numbersSource, protectedSource, nestedSource].map(file => rm(file)));
 
   for (const browserName of browsers) {
     const browserType = { chromium, firefox, webkit }[browserName];
@@ -377,6 +396,19 @@ try {
             assert.deepEqual(network, []);
             assert.deepEqual(errors, []);
           }
+          if (document === worksheetPositionsWorkbook) {
+            const grid = page.locator('.xlsxv-grid');
+            const tab = name => page.locator('.xlsxv-sheet-tabs').getByRole('button', { name, exact: true });
+            const final = grid.getByText('Final cell', { exact: true });
+            await grid.evaluate(el => { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; });
+            await expect(final).toBeInViewport();
+            await tab('RTL').click();
+            await expect(grid.getByText('Saved origin', { exact: true })).toBeInViewport();
+            await tab('LTR').click();
+            await expect(final).toBeInViewport();
+            assert.deepEqual(network, []);
+            assert.deepEqual(errors, []);
+          }
           if (document === conditionalWorkbook) {
             const grid = page.locator('.xlsxv-grid');
             await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
@@ -400,19 +432,53 @@ try {
             assert.deepEqual(network, []);
             assert.deepEqual(errors, []);
           }
-          if (document === regexWorkbook) {
+          if (document === regexWorkbook || document === regexLookupWorkbook) {
             const grid = page.locator('.xlsxv-grid');
             const cell = (row, column) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
-            await expect(cell(1, 1)).toHaveText('TRUE');
-            await expect(cell(1, 2)).toHaveText('a1 b! c3');
-            await expect(cell(2, 1)).toHaveText('17');
-            await expect(cell(2, 2)).toHaveText('42');
+            const lookup = document === regexLookupWorkbook;
+            await expect(cell(1, 1)).toHaveText(lookup ? '400' : 'TRUE');
+            await expect(cell(1, 2)).toHaveText(lookup ? '1048576' : 'a1 b! c3');
+            await expect(cell(2, 1)).toHaveText(lookup ? '7' : '17');
+            await expect(cell(2, 2)).toHaveText(lookup ? 'North' : '42');
             await page.getByRole('button', { name: 'Large Spill', exact: true }).click();
             await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
             const final = cell(1_048_576, 16_384);
-            await expect(final).toHaveText('ID');
+            await expect(final).toHaveText(lookup ? 'South' : 'ID');
             await expect(final).toHaveCSS('background-color', 'rgb(220, 252, 231)');
             assert.equal(await page.locator('#filens-xlsx-regex').count(), 0);
+            assert.deepEqual(network, []);
+            assert.deepEqual(errors, []);
+          }
+          if (document === styledTableWorkbook || document === presetTableWorkbook) {
+            const grid = page.locator('.xlsxv-grid');
+            const cell = (row, column) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+            const preset = document === presetTableWorkbook;
+            await expect(cell(2, 2)).toHaveCSS('background-color', preset ? 'rgb(36, 104, 172)' : 'rgb(24, 67, 174)');
+            await expect(cell(3, 4)).toHaveText('local 12');
+            await expect(cell(4, 4)).toHaveCSS('background-color', 'rgb(232, 245, 233)');
+            await expect(cell(8, 3)).toHaveText(preset ? '7' : '7.0');
+            await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+            const final = cell(1_048_576, 16_384);
+            await expect(final).toBeEmpty();
+            await expect(final).toHaveCSS('background-color', preset ? 'rgb(184, 247, 255)' : 'rgb(138, 193, 204)');
+            if (preset) {
+              await expect(final).toHaveCSS('border-top-style', 'double');
+              await expect(final).toHaveCSS('border-top-color', 'rgb(21, 34, 56)');
+            } else await expect(final).toHaveCSS('border-bottom-color', 'rgb(185, 28, 28)');
+            assert.deepEqual(network, []);
+            assert.deepEqual(errors, []);
+          }
+          if (document === filterHeaderWorkbook) {
+            const grid = page.locator('.xlsxv-grid');
+            const header = grid.locator('tr[aria-rowindex="3"]');
+            await expect(header.locator('td[aria-colindex="3"]').getByRole('img', { name: 'Filter applied' })).toBeVisible();
+            await expect(header.locator('td[aria-colindex="5"] .xlsxv-filter-indicator')).toHaveCount(0);
+            await expect(grid.locator('tr[aria-rowindex="9"] td[aria-colindex="4"]')).toHaveText('7.0');
+            await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+            await expect(header.locator('td[aria-colindex="16385"]').getByRole('img', { name: 'Filter applied' })).toBeInViewport();
+            await page.getByRole('button', { name: 'Filters RTL', exact: true }).click();
+            await expect(grid.getByRole('img', { name: 'Filter applied' })).toHaveCSS('left', '2px');
+            await expect(grid.locator('tr[aria-rowindex="3"] td[aria-colindex="8"]')).toHaveText('6');
             assert.deepEqual(network, []);
             assert.deepEqual(errors, []);
           }
@@ -513,7 +579,7 @@ try {
   await writeFile(path.resolve(root, reportPath), JSON.stringify({
     observedAt: new Date().toISOString(), platform: `${process.platform}-${process.arch}`,
     scope: 'Real embedded HTML opened via file:// after CLI exit. Chromium/Firefox use offline mode; WebKit uses blocked HTTP(S) routes because its automation offline switch also blocks local files. Readiness is checked; no pixel-fidelity claim or OS default-browser-launch validation.',
-    checks: ['Default HTML mode starts no local HTTP server', 'Source removed before preview', 'Chunked PDF and XLSX reach the final page and formula, including the Firefox fallback without native Base64 decoding', 'An XLSX shared string table renders plain and rich text and recalculates its cross-sheet formula', 'PDF.js opens documents in an offline module worker and terminates workers from rejected password attempts', 'PDF uses its main-thread fallback when direct worker creation is blocked', 'Unicode/URL-delimiter paths and HTML-sensitive names', 'No overwrite of existing files', 'GitHub link', 'Embedded licenses', 'Wrong and correct Office and Numbers passwords', 'Visible errors for missing WASM/Worker support', 'Online CSP blocks outbound fetch before routing', 'Keynote, Pages and Numbers run offline in the tested WebKit browser', 'Numbers reads source ranges and defers offscreen sheet media', 'Embedded archive assets match the build and stay idle for plain text and ordinary ZIP listing', 'Offline RAR entry passwords and nested multipart 7z header passwords support retry', 'WebKit loads embedded WASM by URL when module cloning fails', 'An incomplete engine pair preserves the localhost compatibility fallback'],
+    checks: ['Default HTML mode starts no local HTTP server', 'Source removed before preview', 'Chunked PDF and XLSX reach the final page and formula, including the Firefox fallback without native Base64 decoding', 'An XLSX shared string table renders plain and rich text and recalculates its cross-sheet formula', 'Returning to a frozen XLSX worksheet restores its reading position at the final cell', 'PDF.js opens documents in an offline module worker and terminates workers from rejected password attempts', 'PDF uses its main-thread fallback when direct worker creation is blocked', 'Unicode/URL-delimiter paths and HTML-sensitive names', 'No overwrite of existing files', 'GitHub link', 'Embedded licenses', 'Wrong and correct Office and Numbers passwords', 'Visible errors for missing WASM/Worker support', 'Online CSP blocks outbound fetch before routing', 'Keynote, Pages and Numbers run offline in the tested WebKit browser', 'Numbers reads source ranges and defers offscreen sheet media', 'Embedded archive assets match the build and stay idle for plain text and ordinary ZIP listing', 'Offline RAR entry passwords and nested multipart 7z header passwords support retry', 'WebKit loads embedded WASM by URL when module cloning fails', 'An incomplete engine pair preserves the localhost compatibility fallback'],
     observations
   }, null, 2) + '\n');
   console.log(`${observations.length} HTML preview checks passed; saved ${reportPath}`);

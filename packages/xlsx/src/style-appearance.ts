@@ -173,6 +173,8 @@ export function readDifferentialStyle(entry: unknown, color: ReturnType<typeof c
   const fill = readFill(read(entry, ['fill']), color, true, read);
   const border = read(entry, ['border']);
   const diagonal = readDiagonal(border, color, true, read);
+  const horizontal = readBorderLine(read(border, ['horizontal']), color, true, read);
+  const vertical = readBorderLine(read(border, ['vertical']), color, true, read);
   const number = read(entry, ['numFmt']);
   const id = Number(readPath(number, ['numFmtId']));
   const code = readNumberFormatCode(number);
@@ -185,6 +187,7 @@ export function readDifferentialStyle(entry: unknown, color: ReturnType<typeof c
     ...(appearance.strike !== undefined ? { strike: appearance.strike } : {}),
     ...(appearance.color ? { color: appearance.color } : {}),
     ...(fill ? { fill } : {}), ...readBorders(border, color, true, read), ...(diagonal ? { diagonal } : {}),
+    ...(horizontal || vertical ? { innerBorders: { horizontal, vertical } } : {}),
     ...(relativeIndent >= -0x80000000 && relativeIndent <= 0x7fffffff ? { relativeIndent } : {}),
     ...(numberFormat !== undefined ? { numberFormat } : {})
   };

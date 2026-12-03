@@ -1,5 +1,5 @@
 import { openZipArchive } from '@filens/core';
-import { XMLParser } from 'fast-xml-parser';
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook, readXlsxWorkbook } from '../src/parser';
@@ -31,12 +31,17 @@ describe('merged workbook cells', () => {
   it.each([[false, 0], [true, 0], [false, 1], [true, 1], [false, 9_000], [true, 9_000]] as const)(
     'parses large merge batches before the last chunk (prefixed: %s, filter entries: %s)', async (prefixed, filterEntries) => {
     const beforeMerges = filterEntries > 0;
-    const bytes = await createMergeBatchWorkbook(24_000, { prefixed, beforeMerges, filterEntries });
+    const dateFilters = prefixed && filterEntries > 1;
+    const bytes = await createMergeBatchWorkbook(24_000, { prefixed, beforeMerges, filterEntries, dateFilters });
     const full = await loadXlsxWorkbook(bytes);
     const entries = await openZipArchive(bytes), entry = entries.get('xl/worksheets/s1.xml')!;
     const xml = await entry.bytes();
     const read = vi.spyOn(entry, 'bytes');
     const parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const validate = vi.spyOn(XMLValidator, 'validate');
+    const filterRecord = dateFilters ? '<main:dateGroupItem ' : 'Customer group ';
+    const filterValidations = () => validate.mock.calls.flatMap(([source]) =>
+      typeof source === 'string' && source.includes(filterRecord) ? [source] : []);
     const raw = Buffer.from(xml.buffer, xml.byteOffset, xml.byteLength);
     const mergeStart = raw.indexOf(prefixed ? '<main:mergeCells ' : '<mergeCells ');
     if (filterEntries > 1) expect(mergeStart).toBeGreaterThan(512 * 1024);
@@ -50,6 +55,7 @@ describe('merged workbook cells', () => {
         for (let offset = split; offset < head; offset += 32_768) yield xml.subarray(offset, Math.min(offset + 32_768, head));
       } else yield xml.subarray(0, head);
       expect(parse.mock.calls.some(([source]) => typeof source === 'string' && source.includes('B&#49;:C2'))).toBe(true);
+      if (filterEntries > 1) expect(filterValidations().length).toBeGreaterThan(0);
       yield xml.subarray(head);
     };
     const partial: number[] = [];
@@ -62,6 +68,13 @@ describe('merged workbook cells', () => {
     expect(sheet.merges).toEqual(full.sheets[0].merges);
     expect(sheet.autoFilterRows).toEqual(beforeMerges ? { first: 2, last: 3 } : undefined);
     expect(sheet.autoFilterRows).toEqual(full.sheets[0].autoFilterRows);
+    expect(sheet.autoFilter).toEqual(full.sheets[0].autoFilter);
+    if (beforeMerges) expect(sheet.autoFilter?.columns).toEqual(new Map([[2, 'active']]));
+    if (filterEntries > 1) {
+      expect(parse.mock.calls.some(([source]) => typeof source === 'string' && source.includes(filterRecord))).toBe(false);
+      expect(Math.max(...filterValidations().map(source => source.length))).toBeLessThanOrEqual(512 * 1024 + 32);
+      if (dateFilters) expect(parse.mock.calls.some(([source]) => typeof source === 'string' && source.includes('other:filterSettings'))).toBe(true);
+    }
     expect(sheet.merges).toHaveLength(24_002);
     expect(preview.warnings).toEqual(['Ignored 1 invalid merged range(s) in sheet Merge batches.']);
     expect(preview.warnings).toEqual(full.warnings);

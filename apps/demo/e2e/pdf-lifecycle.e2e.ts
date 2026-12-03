@@ -235,6 +235,88 @@ test('preserves PDF navigation after many mixed page heights are measured', asyn
   } finally { await server.close(); }
 });
 
+for (const dir of ['ltr', 'rtl']) test(`keeps the reading position inside a distant mixed-size PDF page (${dir})`, async ({ page }) => {
+  const count = 15_000, index = 13_000;
+  const server = await servePdfFixture(createPdfFixture(count, true, 0, undefined, 100, 0));
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source, index, dir }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.id = 'pdf-reading-position';
+      host.dir = dir;
+      host.style.cssText = 'width:520px;height:400px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      await session.load(source, { descriptor: { source, name: 'mixed-pages.pdf' } });
+      Object.assign(window, { positionPdf: session });
+      session.goToPage(index);
+    }, { moduleUrl, source: server.url, index, dir });
+    const root = page.locator('.pdfv-preview');
+    const slot = root.locator(`[data-page-index="${index}"].pdfv-page-slot`);
+    const canvas = slot.locator('canvas[data-rendered="true"]');
+    await expect(canvas).toBeInViewport();
+    await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText(`Document page ${index + 1}`);
+    expect(await root.evaluate(element => element.scrollHeight)).toBe(8_000_000);
+    await root.evaluate((element, dir) => {
+      element.scrollTop += 135;
+      element.scrollLeft = 120 - (dir === 'rtl' ? element.scrollWidth - element.clientWidth : 0);
+    }, dir);
+    const position = () => slot.evaluate(element => {
+      const root = element.closest('.pdfv-preview')!;
+      const viewport = root.getBoundingClientRect();
+      const { left, top, width } = element.getBoundingClientRect();
+      return { x: (viewport.left + root.clientLeft - left) * 800 / width, y: (viewport.top - top) * 800 / width, width };
+    });
+    await expect.poll(async () => (await position()).y).toBeGreaterThan(170);
+    const before = await position();
+    expect(before.x).toBeCloseTo(120, 0);
+    expect(before.y).toBeLessThan(240);
+    let previous = before;
+    const samePosition = async () => {
+      await expect(canvas).toBeInViewport();
+      // Native scroll positions can round to whole pixels on the compressed track.
+      await expect.poll(async () => {
+        const current = await position();
+        return Math.max(Math.abs(current.x - before.x), Math.abs(current.y - previous.y));
+      }).toBeLessThan(4);
+      previous = await position();
+      expect(Math.abs(previous.y - before.y)).toBeLessThan(8);
+    };
+    await page.evaluate(() => (window as any).positionPdf.setScale(1.5));
+    await expect.poll(async () => (await position()).width).toBe(1200);
+    await samePosition();
+    await page.evaluate(() => (window as any).positionPdf.fit('width'));
+    await expect.poll(async () => (await position()).width).toBeLessThan(800);
+    await samePosition();
+    await page.locator('#pdf-reading-position').evaluate(host => {
+      host.style.width = '430px';
+      host.style.height = '680px';
+    });
+    await expect.poll(async () => (await position()).width).toBeLessThan(650);
+    await samePosition();
+    const activePage = () => page.evaluate(() => (window as any).positionPdf.getState().pageIndex);
+    await expect.poll(activePage).toBe(index + 1);
+    await page.evaluate(() => (window as any).positionPdf.setScale(1.3));
+    await expect.poll(async () => (await position()).width).toBeLessThan(570);
+    await samePosition();
+    await page.locator('#pdf-reading-position').evaluate(host => { host.style.width = '740px'; });
+    await expect.poll(async () => (await position()).width).toBeGreaterThan(940);
+    await samePosition();
+    await root.evaluate((element, dir) => {
+      element.scrollLeft = dir === 'rtl' ? element.clientWidth - element.scrollWidth : 0;
+    }, dir);
+    await expect.poll(async () => Math.abs((await position()).x)).toBeLessThan(1);
+    await page.evaluate(() => (window as any).positionPdf.setScale(1.5));
+    await expect.poll(async () => (await position()).width).toBeGreaterThan(1080);
+    await expect.poll(async () => Math.abs((await position()).x)).toBeLessThan(1);
+    await page.evaluate(index => (window as any).positionPdf.goToPage(index), count - 1);
+    await expect(root.locator(`.pdfv-page-slot[data-page-index="${count - 1}"] .pdfv-text-layer[data-rendered="true"]`))
+      .toHaveText(`Document page ${count}`);
+  } finally { await server.close(); }
+});
+
 test('discards late PDF images from a released page proxy when that page is revisited', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

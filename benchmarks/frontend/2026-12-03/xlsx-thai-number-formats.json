@@ -1,0 +1,276 @@
+{
+  "date": "2026-12-03",
+  "writer": "XlsxWriter 3.2.9",
+  "platform": "macOS 26.6.2 arm64",
+  "references": {
+    "builtInCodes": "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.numberingformat",
+    "thaiLocale": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/i18npool/source/localedata/data/th_TH.xml",
+    "thaiImport": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/source/filter/oox/numberformatsbuffer.cxx"
+  },
+  "method": "Build one workbook per date epoch using the 19 IDs from the Open XML Thai table. Compute expected values from Gregorian Python dates, the 543-year Buddhist offset, the Thai digits and LibreOffice’s February abbreviation. Remove caches from TEXT and arithmetic formulas. Verify numeric and differential displays, including XFD1048576, from the installed preview assets. Compare the previous formatter using the original style IDs and raw serials. Number-format tests check the exact fraction spacing before visual normalization.",
+  "workbooks": {
+    "thai-formats-1900": {
+      "sha256": "f75083f0e7eb22403e892a9056738ddf9c26fc1e28252419f5ddbaa8c4ebf952",
+      "date1904": false,
+      "rows": [
+        {
+          "address": "B2",
+          "numFmtId": 59,
+          "text": "๑๒๓๔"
+        },
+        {
+          "address": "B3",
+          "numFmtId": 60,
+          "text": "๑๒๓๔.๕๐"
+        },
+        {
+          "address": "B4",
+          "numFmtId": 61,
+          "text": "๑,๒๓๔"
+        },
+        {
+          "address": "B5",
+          "numFmtId": 62,
+          "text": "๑,๒๓๔,๕๖๗.๕๐"
+        },
+        {
+          "address": "B6",
+          "numFmtId": 67,
+          "text": "๑๓%"
+        },
+        {
+          "address": "B7",
+          "numFmtId": 68,
+          "text": "๑๒.๕๐%"
+        },
+        {
+          "address": "B8",
+          "numFmtId": 69,
+          "text": "๑๒ ๓/๘"
+        },
+        {
+          "address": "B9",
+          "numFmtId": 70,
+          "text": "๑๒  ๓/๘"
+        },
+        {
+          "address": "B10",
+          "numFmtId": 71,
+          "text": "29/2/2567"
+        },
+        {
+          "address": "B11",
+          "numFmtId": 72,
+          "text": "29-ก.พ.-67"
+        },
+        {
+          "address": "B12",
+          "numFmtId": 73,
+          "text": "29-ก.พ."
+        },
+        {
+          "address": "B13",
+          "numFmtId": 74,
+          "text": "ก.พ.-67"
+        },
+        {
+          "address": "B14",
+          "numFmtId": 75,
+          "text": "14:30"
+        },
+        {
+          "address": "B15",
+          "numFmtId": 76,
+          "text": "14:30:45"
+        },
+        {
+          "address": "B16",
+          "numFmtId": 77,
+          "text": "29/2/2567 14:30"
+        },
+        {
+          "address": "B17",
+          "numFmtId": 78,
+          "text": "30:45"
+        },
+        {
+          "address": "B18",
+          "numFmtId": 79,
+          "text": "38:30:45"
+        },
+        {
+          "address": "B19",
+          "numFmtId": 80,
+          "text": "30:45.0"
+        },
+        {
+          "address": "B20",
+          "numFmtId": 81,
+          "text": "29/2/67"
+        }
+      ],
+      "explicit": {
+        "D2": "(๑๒.๕๐) R2",
+        "D3": "๒๙/๒/๒๕๖๗ ๑๔:๓๐:๔๕",
+        "D4": "29/2/2024",
+        "D5": "2024",
+        "D6": "๑๒๓.๔",
+        "XFD1048576": "๒๙/๒/๒๕๖๗ ๑๔:๓๐:๔๕"
+      },
+      "cachedFormulasRemoved": [
+        "D3",
+        "D4",
+        "D5",
+        "XFD1048576"
+      ]
+    },
+    "thai-formats-1904": {
+      "sha256": "6ce59693b0513b3b6320dfb41d57ed1d4ba088d32b94abd53ab2310966f92092",
+      "date1904": true,
+      "rows": [
+        {
+          "address": "B2",
+          "numFmtId": 59,
+          "text": "๑๒๓๔"
+        },
+        {
+          "address": "B3",
+          "numFmtId": 60,
+          "text": "๑๒๓๔.๕๐"
+        },
+        {
+          "address": "B4",
+          "numFmtId": 61,
+          "text": "๑,๒๓๔"
+        },
+        {
+          "address": "B5",
+          "numFmtId": 62,
+          "text": "๑,๒๓๔,๕๖๗.๕๐"
+        },
+        {
+          "address": "B6",
+          "numFmtId": 67,
+          "text": "๑๓%"
+        },
+        {
+          "address": "B7",
+          "numFmtId": 68,
+          "text": "๑๒.๕๐%"
+        },
+        {
+          "address": "B8",
+          "numFmtId": 69,
+          "text": "๑๒ ๓/๘"
+        },
+        {
+          "address": "B9",
+          "numFmtId": 70,
+          "text": "๑๒  ๓/๘"
+        },
+        {
+          "address": "B10",
+          "numFmtId": 71,
+          "text": "29/2/2567"
+        },
+        {
+          "address": "B11",
+          "numFmtId": 72,
+          "text": "29-ก.พ.-67"
+        },
+        {
+          "address": "B12",
+          "numFmtId": 73,
+          "text": "29-ก.พ."
+        },
+        {
+          "address": "B13",
+          "numFmtId": 74,
+          "text": "ก.พ.-67"
+        },
+        {
+          "address": "B14",
+          "numFmtId": 75,
+          "text": "14:30"
+        },
+        {
+          "address": "B15",
+          "numFmtId": 76,
+          "text": "14:30:45"
+        },
+        {
+          "address": "B16",
+          "numFmtId": 77,
+          "text": "29/2/2567 14:30"
+        },
+        {
+          "address": "B17",
+          "numFmtId": 78,
+          "text": "30:45"
+        },
+        {
+          "address": "B18",
+          "numFmtId": 79,
+          "text": "38:30:45"
+        },
+        {
+          "address": "B19",
+          "numFmtId": 80,
+          "text": "30:45.0"
+        },
+        {
+          "address": "B20",
+          "numFmtId": 81,
+          "text": "29/2/67"
+        }
+      ],
+      "explicit": {
+        "D2": "(๑๒.๕๐) R2",
+        "D3": "๒๙/๒/๒๕๖๗ ๑๔:๓๐:๔๕",
+        "D4": "29/2/2024",
+        "D5": "2024",
+        "D6": "๑๒๓.๔",
+        "XFD1048576": "๒๙/๒/๒๕๖๗ ๑๔:๓๐:๔๕"
+      },
+      "cachedFormulasRemoved": [
+        "D3",
+        "D4",
+        "D5",
+        "XFD1048576"
+      ]
+    }
+  },
+  "formatterComparison": {
+    "matches": {
+      "thai-formats-1900": {
+        "beforeMatches": [],
+        "currentMatches": 19
+      },
+      "thai-formats-1904": {
+        "beforeMatches": [],
+        "currentMatches": 19
+      }
+    },
+    "unchangedNonThaiCases": 300
+  },
+  "checks": {
+    "engines": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "builds": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "locale": "th-TH",
+    "cellsCheckedPerBrowserAndBuild": 50,
+    "englishBrowser": "Explicit Thai masks also match in the 1904 fixture under en-US. Built-in 62 retains the generic grouped number in that locale."
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3999727,
+    "brotli": 3826641,
+    "limit": 4000000
+  }
+}

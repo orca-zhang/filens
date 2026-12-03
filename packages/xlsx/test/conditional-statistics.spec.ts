@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { WorksheetCellIndex } from '../src/cell-index';
-import { displaySpillCell } from '../src/cell-value';
+import { displaySpillCell, forEachWorksheetRangeValue } from '../src/cell-value';
 import { conditionalFormattingWindow } from '../src/conditional-formatting';
 import { createRangeValueReader } from '../src/conditional-range-values';
 import { selectNumericRanks } from '../src/formula-array';
@@ -8,6 +8,7 @@ import { withFormulaTime } from '../src/formula-clock';
 import { loadXlsxWorkbook } from '../src/parser';
 import type { ParsedCondition, ParsedSheet } from '../src/types';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
+import { WorksheetValueCell } from '../src/worksheet-cell';
 import { createConditionalStatisticsWorkbook, createDeviationCutoffWorkbook, createOverlappingConditionalStatisticsWorkbook,
   createSpillConditionalStatisticsWorkbook, createWeightedDeviationCutoffWorkbook } from './fixtures/conditional-statistics-workbook.mjs';
 
@@ -224,6 +225,25 @@ describe('XLSX range statistics', () => {
       ];
       expect([...createRangeValueReader(sheet, rules[0].ranges, fixed)!()!.ranks.values()]).toEqual([20, 10]);
     } finally { index.mockRestore(); }
+  });
+
+  it('reads typed spill values without creating preview cells for the statistics scan', () => {
+    const sheet: ParsedSheet = { id: 'spill', name: 'Spill', rowCount: 8, columnCount: 1,
+      arrayFormulas: [{ firstRow: 1, lastRow: 8, firstColumn: 1, lastColumn: 1 }],
+      rows: [
+        { index: 1, cells: [{ ref: 'A1', row: 1, column: 1, value: '1', formula: '{1;"3";TRUE;#N/A;8;9;7;2}' }] },
+        { index: 7, cells: [{ ref: 'A7', row: 7, column: 1, value: '-4' }] },
+        { index: 8, cells: [{ ref: 'A8', row: 8, column: 1, value: '', missingValue: true }] }
+      ] };
+    const write = vi.spyOn(WorksheetValueCell.prototype, 'value', 'set');
+    try {
+      const found: unknown[] = [];
+      expect(forEachWorksheetRangeValue(sheet, sheet.arrayFormulas![0], (value, weight) => found.push([value, weight]))).toBe(true);
+      expect(found).toEqual([[1, 1], ['3', 1], [true, 1], [8, 1], [9, 1], [-4, 1], [2, 1]]);
+      expect(write.mock.calls).toHaveLength(0);
+      expect(displaySpillCell(sheet, 4, 1)).toMatchObject({ ref: 'A4', value: '#N/A', valueType: 'error' });
+      expect(displaySpillCell(sheet, 6, 1)?.value).toBe('9');
+    } finally { write.mockRestore(); }
   });
 
   it('refreshes a repeated date value when its spill anchor has a saved cache', () => {

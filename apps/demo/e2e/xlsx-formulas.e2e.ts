@@ -14,7 +14,7 @@ import { createSharedFormulaWorkbook } from '../../../packages/xlsx/test/fixture
 import { createSheetInfoWorkbook } from '../../../packages/xlsx/test/fixtures/sheet-info-workbook.mjs';
 import { createStructuredReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from '../../../packages/xlsx/test/fixtures/sum-product-workbook.mjs';
-import { createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
+import { createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
 
 const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -96,6 +96,25 @@ test('recalculates legacy character codes in Mac and Windows workbooks', async (
     await expect(at(1048576, 16384)).toHaveText(next);
     await expect(at(1048576, 16384)).toBeInViewport();
   }
+});
+
+test('recalculates ENCODEURL and a dependent hyperlink through the last Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'encoded-links.xlsx', mimeType, buffer: Buffer.from(await createUrlFormulaWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  await expect(at(1, 1)).toHaveText('North%20%26%20caf%C3%A9');
+  await expect(at(2, 1)).toHaveText('%E6%9D%B1%E4%BA%AC%2F%F0%9F%98%80');
+  await expect(at(2, 2)).toHaveText('%E6%9D%B1%E4%BA%AC%2F%F0%9F%98%80');
+  await expect(at(3, 2)).toHaveText('#N/A');
+  await expect(at(1, 4)).toHaveText('Saved%20result');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16383)).toHaveText('A%2BB%20%231');
+  const link = at(1048576, 16384).getByRole('link', { name: 'Open encoded link' });
+  await expect(link).toHaveAttribute('href', 'https://example.invalid/?q=A%2BB%20%231');
+  await expect(link).toBeInViewport();
 });
 
 test('recalculates ASC, DBCS and JIS through the last Excel cell', async ({ page }) => {
@@ -663,7 +682,8 @@ test('evaluates uncached cross-sheet formulas through Excel’s final cell', asy
   await expect(at(1, 2)).toHaveText('=Summary!A2');
   expect(await grid.evaluate(grid => [grid.scrollTop, grid.scrollLeft])).toEqual([0, 0]);
   await page.getByRole('button', { name: 'Summary', exact: true }).click();
-  await expect(at(1, 4)).toHaveText('total: 15');
+  await expect(at(1048576, 16384)).toBeInViewport();
+  await expect(at(1048576, 16384)).toHaveText('225.25');
   expect(errors).toEqual([]);
 });
 
@@ -709,8 +729,8 @@ test('calculates shared formula followers in both axes while preserving cached v
   await page.getByRole('button', { name: 'Rates 2026', exact: true }).click();
   await expect(at(2, 3)).toHaveText('14');
   await page.getByRole('button', { name: 'Summary', exact: true }).click();
-  await expect(at(4, 4)).toHaveText('75');
-  expect(await grid.evaluate(grid => [grid.scrollTop, grid.scrollLeft])).toEqual([0, 0]);
+  await expect(at(1048576, 16384)).toBeInViewport();
+  await expect(at(1048576, 16384)).toHaveText('12.00');
   expect(errors).toEqual([]);
 });
 

@@ -9,6 +9,7 @@ interface RegexEngine {
   malloc(bytes: number): number;
   free(pointer: number): void;
   reset_budget(): number;
+  swap_budget(remaining: number): number;
   compile_pattern(pointer: number, length: number, ignoreCase: number): number;
   create_match(code: number): number;
   run_match(code: number, match: number, input: number, length: number, advance: number): number;
@@ -56,17 +57,8 @@ async function loadEngine(): Promise<RegexEngine> {
 
 export function runFormulaRegex(operation: RegexFunction, input: string, pattern: string, insensitive: boolean,
   mode: number, replacement = ''): boolean | string | string[] {
-  const runtime = engine;
-  if (!runtime) throw new FormulaCalculationLimit('XLSX regex engine unavailable.');
-  if (Math.max(input.length, pattern.length, replacement.length) > maxText) throw new FormulaError('#VALUE!');
-  const allocations: [number, number][] = [];
-  let code = 0, match = 0;
-  try {
-    const expression = put(pattern);
-    code = runtime.compile_pattern(expression, pattern.length, Number(insensitive));
-    if (!code) throw new FormulaError('#VALUE!');
-    match = runtime.create_match(code);
-    if (!match || !runtime.reset_budget()) throw new FormulaError('#VALUE!');
+  if (Math.max(input.length, replacement.length) > maxText) throw new FormulaError('#VALUE!');
+  return withPattern(pattern, insensitive, (runtime, code, match, allocate, put) => {
     const subject = put(input);
     const find = (advance: boolean) => {
       const count = runtime.run_match(code, match, subject, input.length, Number(advance));
@@ -121,6 +113,46 @@ export function runFormulaRegex(operation: RegexFunction, input: string, pattern
       return result;
     }
     return input;
+  });
+}
+
+export function withFormulaRegexMatcher<T>(pattern: string, read: (matches: (input: string) => boolean) => T): T {
+  return withPattern(pattern, false, (runtime, code, match, allocate, put) => {
+    let capacity = 0, subject = 0, remaining = runtime.swap_budget(0);
+    return read(input => {
+      if (input.length > maxText) throw new FormulaError('#VALUE!');
+      if (input.length >= capacity) {
+        capacity = Math.min(maxText + 1, Math.max(input.length + 1, capacity * 2));
+        subject = allocate(capacity);
+      }
+      put(input, subject);
+      // Reading lookup cells can run other regex formulas. Keep this scan's budget across those evaluations.
+      const previous = runtime.swap_budget(remaining);
+      try {
+        const count = runtime.run_match(code, match, subject, input.length, 0);
+        if (count < -1) throw new FormulaError('#VALUE!');
+        return count >= 0;
+      } finally {
+        remaining = runtime.swap_budget(previous);
+      }
+    });
+  });
+}
+
+function withPattern<T>(pattern: string, insensitive: boolean, read: (runtime: RegexEngine, code: number, match: number,
+  allocate: (length: number) => number, put: (value: string, pointer?: number) => number) => T): T {
+  const runtime = engine;
+  if (!runtime) throw new FormulaCalculationLimit('XLSX regex engine unavailable.');
+  if (pattern.length > maxText) throw new FormulaError('#VALUE!');
+  const allocations: [number, number][] = [];
+  let code = 0, match = 0;
+  try {
+    const expression = put(pattern);
+    code = runtime.compile_pattern(expression, pattern.length, Number(insensitive));
+    if (!code) throw new FormulaError('#VALUE!');
+    match = runtime.create_match(code);
+    if (!match || !runtime.reset_budget()) throw new FormulaError('#VALUE!');
+    return read(runtime, code, match, allocate, put);
   } finally {
     if (match) runtime.pcre2_match_data_free_16(match);
     if (code) runtime.pcre2_code_free_16(code);
@@ -137,8 +169,7 @@ export function runFormulaRegex(operation: RegexFunction, input: string, pattern
     return pointer;
   }
 
-  function put(value: string): number {
-    const pointer = allocate(value.length + 1);
+  function put(value: string, pointer = allocate(value.length + 1)): number {
     const units = new Uint16Array(runtime!.memory.buffer, pointer, value.length);
     // Preserve UTF-16 offsets while replacing invalid surrogate code units before PCRE2's unchecked match.
     for (let index = 0; index < value.length; index++) {

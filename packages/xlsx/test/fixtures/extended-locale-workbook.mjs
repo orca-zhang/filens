@@ -146,3 +146,31 @@ export async function createEastAsianCalendarWorkbook(date1904 = false) {
     </conditionalFormatting></worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createThaiFormatWorkbook(date1904 = false) {
+  const zip = new JSZip();
+  const date = 'tว/ด/ปปปป ช:นน:ทท';
+  zip.file('xl/workbook.xml', `<workbook><workbookPr date1904="${Number(date1904)}"/>
+    <sheets><sheet name="Formats" sheetId="1" r:id="sheet"/></sheets></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  zip.file('xl/styles.xml', `<styleSheet xmlns:fmt="http://schemas.microsoft.com/office/spreadsheetml/2015/02/main">
+    <numFmts><numFmt numFmtId="164" formatCode="0.00" fmt:formatCode16="t0.00 &quot;R2&quot;"/>
+      <numFmt numFmtId="165" formatCode="[$-th-TH,01]ว/ด/ปปปป"/><numFmt numFmtId="166" formatCode="tGeneral"/></numFmts>
+    <cellXfs><xf numFmtId="0"/><xf numFmtId="62"/><xf numFmtId="71"/><xf numFmtId="79"/>
+      <xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="166"/></cellXfs>
+    <dxfs><dxf><numFmt numFmtId="167" formatCode="0" fmt:formatCode16="[Blue]${date}"/>
+      <fill><patternFill patternType="solid"><bgColor rgb="FFDCFCE7"/></patternFill></fill></dxf></dxfs>
+    </styleSheet>`);
+  zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetFormatPr defaultColWidth="28"/><sheetData>
+    <row r="1"><c r="A1" s="1"><v>1234567.5</v></c><c r="B1" s="4"><v>123.5</v></c>
+      <c r="C1"><f>TEXT(A1,"t#,##0.00")</f></c></row>
+    <row r="2"><c r="A2" s="2"><f>DATE(2024,2,29)+TIME(14,30,45)</f></c>
+      <c r="B2" s="5"><f>A2</f></c><c r="C2"><f>TEXT(A2,"${date}")</f></c></row>
+    <row r="3"><c r="A3" s="3"><f>1+TIME(14,30,45)</f></c>
+      <c r="B3" s="6"><v>123.4</v></c><c r="C3"><f>YEAR(A2)</f></c></row>
+    <row r="1048576"><c r="XFD1048576"><f>A2</f></c></row>
+    </sheetData><conditionalFormatting sqref="XFD1048576">
+      <cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="0"><formula>0</formula></cfRule>
+    </conditionalFormatting></worksheet>`);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

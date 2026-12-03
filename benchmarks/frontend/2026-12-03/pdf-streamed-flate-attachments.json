@@ -1,0 +1,133 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS 26.6.2 arm64",
+  "cpu": "Apple M4 Pro",
+  "chromium": "159.0.8154.6",
+  "method": "Alternate the worker builds across five paired fresh Chromium processes. Use a Blob-backed PDF in the standalone driver and prevent worker construction to exercise PDF.js on the main thread. Warm the compressed byte ranges with one attachment read, reset the preview budget, time the following read, and record the longest interval observed on a 5 ms timer. Check the decoded contents and exact returned buffer size and repeat with 5 MiB available. Instrument the largest PDF.js Flate buffer and the native decoder output separately.",
+  "measurementFixture": {
+    "pdfBytes": 4213143,
+    "pdfSha256": "b840a0f44e6c7ed55561a739a627a5c5413c5e65ec76aa3f2eaedfeffae8ba97",
+    "compressedAttachmentBytes": 4211992,
+    "decodedAttachmentBytes": 20971520,
+    "decodedAttachmentSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+  },
+  "result": {
+    "before": {
+      "median": {
+        "readMs": 28.1,
+        "maxTimerGapMs": 29.3
+      },
+      "samples": [
+        {
+          "readMs": 27.2,
+          "maxTimerGapMs": 28.5
+        },
+        {
+          "readMs": 27.4,
+          "maxTimerGapMs": 28.6
+        },
+        {
+          "readMs": 28.1,
+          "maxTimerGapMs": 29.3
+        },
+        {
+          "readMs": 28.2,
+          "maxTimerGapMs": 29.5
+        },
+        {
+          "readMs": 28.3,
+          "maxTimerGapMs": 29.5
+        }
+      ],
+      "successful": {
+        "fallback": 0,
+        "nativeOutput": 0,
+        "maxNativeChunk": 0,
+        "maxFallbackBuffer": 33554432
+      },
+      "atFiveMiBLimit": {
+        "fallback": 0,
+        "nativeOutput": 0,
+        "maxNativeChunk": 0,
+        "maxFallbackBuffer": 16777216
+      }
+    },
+    "after": {
+      "median": {
+        "readMs": 6.6,
+        "maxTimerGapMs": 7.9
+      },
+      "samples": [
+        {
+          "readMs": 6.5,
+          "maxTimerGapMs": 7.7
+        },
+        {
+          "readMs": 6.5,
+          "maxTimerGapMs": 7.7
+        },
+        {
+          "readMs": 6.7,
+          "maxTimerGapMs": 8
+        },
+        {
+          "readMs": 6.6,
+          "maxTimerGapMs": 7.9
+        },
+        {
+          "readMs": 6.7,
+          "maxTimerGapMs": 8
+        }
+      ],
+      "successful": {
+        "fallback": 0,
+        "nativeOutput": 20971520,
+        "maxNativeChunk": 65536,
+        "maxFallbackBuffer": 0
+      },
+      "atFiveMiBLimit": {
+        "fallback": 0,
+        "nativeOutput": 5307134,
+        "maxNativeChunk": 65536,
+        "maxFallbackBuffer": 0
+      }
+    }
+  },
+  "abortDuringDecode": {
+    "aborted": "AbortError",
+    "beforeRetry": {
+      "nativeOutput": 16377,
+      "maxNativeChunk": 16377,
+      "fallback": 0
+    },
+    "uncharged": 0,
+    "payloadHash": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+  },
+  "authoredFixture": {
+    "payloadOffset": 2110542,
+    "storedBytes": 4212864,
+    "pdfBytes": 4217752,
+    "pdfSha256": "4ef6d94f2b786319143a5047362aea000f8ab34e9f8a11ee773662d2f7868ee7",
+    "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953",
+    "writer": "1.28.2"
+  },
+  "browserChecks": {
+    "engines": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "modes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML with a worker",
+      "CLI offline HTML on the main thread"
+    ],
+    "checks": "Cancel a held range, retry and save matching bytes twice from the synthetic and PyMuPDF files. HTTP tests also verify shortened responses and compatibility with a wrong zlib checksum. The Adobe reference reaches page 756 and finds four known matches in both web builds."
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3998978,
+    "brotli": 3825943,
+    "limit": 4000000
+  }
+}

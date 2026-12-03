@@ -146,7 +146,16 @@ function newCalculation(sheet: ParsedSheet, active?: Calculation['active']): Cal
 export function displaySpillCell(sheet: ParsedSheet, row: number, column: number, cell?: ParsedCell): ParsedCell | undefined {
   if (!sheet.arrayFormulas?.length || hasSourceValue(cell)) return cell;
   const spill = spillAt(sheet, row, column);
-  return spill ? projectedCell(sheet, row, column, cell, newCalculation(sheet), spill, true) : cell;
+  if (!spill) return cell;
+  const value = previewSpillValue(sheet, spill, row, column, newCalculation(sheet), true);
+  if (value === undefined || (value === null && !cell)) return cell;
+  const output: ParsedCell = cell ? { ...cell, ref: cell.ref } : new WorksheetValueCell(row, column, '');
+  if (value instanceof FormulaError) {
+    output.value = value.message;
+    output.valueType = 'error';
+  } else writeValue(output, value);
+  delete output.missingValue;
+  return output;
 }
 
 export function forEachWorksheetRangeValue(sheet: ParsedSheet, range: ParsedMerge, visit: (value: Scalar, weight: number) => void): boolean {
@@ -154,8 +163,9 @@ export function forEachWorksheetRangeValue(sheet: ParsedSheet, range: ParsedMerg
   const gaps = sheet.arrayFormulas?.length ? new Map<SpillRange, number>() : undefined;
   try {
     visitRangeCells(sheet, range, calculation, (cell, row, column, spill) => {
-      const resolved = spill ? projectedCell(sheet, row, column, cell, calculation, spill) : cell;
-      const value = resolved && resolvedCellScalar(sheet, resolved);
+      const projected = spill && previewSpillValue(sheet, spill, row, column, calculation);
+      if (projected instanceof FormulaError) return;
+      const value = projected === undefined && cell ? resolvedCellScalar(sheet, cell) : projected;
       if (value != null) visit(value, 1);
     }, false, formulaIndex(sheet), gaps);
     if (gaps) for (const [spill, weight] of gaps) {
@@ -562,7 +572,7 @@ function readSpillDefault(sheet: ParsedSheet, spill: SpillRange, calculation: Ca
   return withSpill(sheet, spill, calculation, ({ array }) => array && !array.dense ? readSpillValue(array, undefined, forDisplay) : null);
 }
 
-function writeValue(cell: ParsedCell, value: Scalar, trackGeneral = true): void {
+function writeValue(cell: ParsedCell, value: Scalar): void {
   if (typeof value === 'boolean') {
     cell.valueType = 'boolean';
     cell.value = value ? 'TRUE' : 'FALSE';
@@ -573,27 +583,17 @@ function writeValue(cell: ParsedCell, value: Scalar, trackGeneral = true): void 
     delete cell.valueType;
     cell.value = value === null ? '' : String(value);
     // Keep the arithmetic value and apply precision only when rendering General text.
-    if (trackGeneral && cell.value.length > 15) (cell as CalculatedCell)[calculatedNumber] = cell.value;
+    if (cell.value.length > 15) (cell as CalculatedCell)[calculatedNumber] = cell.value;
   }
 }
 
-function projectedCell(sheet: ParsedSheet, row: number, column: number, cell: ParsedCell | undefined,
-  calculation: Calculation, spill: SpillRange, forDisplay = false): ParsedCell | undefined {
-  let value: Scalar | FormulaError | undefined;
+function previewSpillValue(sheet: ParsedSheet, spill: SpillRange, row: number, column: number,
+  calculation: Calculation, forDisplay = false): Scalar | FormulaError | undefined {
   try {
-    value = readSpill(sheet, spill, row, column, calculation, forDisplay);
+    return readSpill(sheet, spill, row, column, calculation, forDisplay);
   } catch (error) {
-    if (!(error instanceof FormulaError)) return cell;
-    value = error;
+    if (error instanceof FormulaError) return error;
   }
-  if (value === undefined || (value === null && !cell)) return cell;
-  const output: ParsedCell = cell ? { ...cell, ref: cell.ref } : new WorksheetValueCell(row, column, '');
-  if (value instanceof FormulaError) {
-    output.value = value.message;
-    output.valueType = 'error';
-  } else writeValue(output, value, forDisplay);
-  delete output.missingValue;
-  return output;
 }
 
 function spillsInRange(sheet: ParsedSheet, range: ParsedMerge, index: WorksheetCellIndex): SpillRange[] {

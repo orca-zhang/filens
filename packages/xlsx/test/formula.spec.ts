@@ -12,7 +12,7 @@ import { createDatabaseFormulaWorkbook } from './fixtures/database-formula-workb
 import { createFinanceFormulaWorkbook } from './fixtures/finance-formula-workbook.mjs';
 import { createLookupFormulaWorkbook } from './fixtures/lookup-formula-workbook.mjs';
 import { createDateFormulaWorkbook } from './fixtures/date-formula-workbook.mjs';
-import { createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
+import { createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
 import { createStructuredReferenceWorkbook } from './fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from './fixtures/sum-product-workbook.mjs';
 import { createAggregateWorkbook, createModeWorkbook, createPercentileWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from './fixtures/aggregate-workbook.mjs';
@@ -68,6 +68,55 @@ describe('quotients and power series', () => {
     } finally {
       pointReads.mockRestore();
     }
+  });
+});
+
+describe('URL encoding formulas', () => {
+  it.each([
+    ['ENCODEURL("AZaz09-._~")', 'AZaz09-._~', 'text'],
+    ['ENCODEURL("!#$%&\'()*+,/:;=?@[]")', '%21%23%24%25%26%27%28%29%2A%2B%2C%2F%3A%3B%3D%3F%40%5B%5D', 'text'],
+    ['_xlfn.ENCODEURL("😀 中文 café")', '%F0%9F%98%80%20%E4%B8%AD%E6%96%87%20caf%C3%A9', 'text'],
+    ['ENCODEURL("sheet%20name")', 'sheet%2520name', 'text'],
+    ['ENCODEURL(D1)', '', 'text'],
+    ['ENCODEURL(TRUE)', 'TRUE', 'text'],
+    ['ENCODEURL(10)', '10', 'text'],
+    ['ENCODEURL()', '#VALUE!', 'error'],
+    ['ENCODEURL("text",2)', '#VALUE!', 'error'],
+    ['ENCODEURL(NA())', '#N/A', 'error'],
+    ['ENCODEURL("\ud800")', '#VALUE!', 'error'],
+    ['LEN(ENCODEURL(REPT("!",10922)&"x"))', '32767', undefined],
+    ['ENCODEURL(REPT("!",10923))', '#VALUE!', 'error']
+  ] as const)('recalculates %s with a typed result', (formula, expected, type) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
+  });
+
+  it('rejects oversized source text before invoking the URL encoder', () => {
+    const { model, result } = sheet(['あ'.repeat(32768)], 'ENCODEURL(A1)');
+    model.rows[0].cells[0].valueType = 'text';
+    const encode = vi.spyOn(globalThis, 'encodeURIComponent');
+    try {
+      expect(resolveCellValue(model, result)).toBe('#VALUE!');
+      expect(encode.mock.calls).toHaveLength(0);
+    } finally { encode.mockRestore(); }
+  });
+
+  it('recalculates shared and declared array formulas through the last Excel row', async () => {
+    const { sheets: [model] } = await loadXlsxWorkbook(await createUrlFormulaWorkbook());
+    const [first, second, last] = model.rows;
+    expect(first.cells.map(cell => resolveCellValue(model, cell))).toEqual([
+      'North%20%26%20caf%C3%A9', 'North%20%26%20caf%C3%A9',
+      'http%3A%2F%2Fcontoso.sharepoint.com%2FFinance%2FProfit%20and%20Loss%20Statement.xlsx', 'Saved%20result'
+    ]);
+    expect(resolveCellValue(model, second.cells[0])).toBe('%E6%9D%B1%E4%BA%AC%2F%F0%9F%98%80');
+    expect(displaySpillCell(model, 2, 2)?.value).toBe('%E6%9D%B1%E4%BA%AC%2F%F0%9F%98%80');
+    expect(displaySpillCell(model, 3, 2)).toMatchObject({ value: '#N/A', valueType: 'error' });
+    const pointReads = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    try {
+      expect(last.cells.map(cell => resolveCellValue(model, cell))).toEqual(['A%2BB%20%231', 'Open encoded link']);
+      expect(pointReads.mock.calls.length).toBeLessThan(100);
+    } finally { pointReads.mockRestore(); }
   });
 });
 

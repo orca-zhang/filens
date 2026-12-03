@@ -2,11 +2,42 @@ import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createAccountingWorkbook } from '../../../packages/xlsx/test/fixtures/accounting-workbook.mjs';
 import { createDbNumberWorkbook } from '../../../packages/xlsx/test/fixtures/db-number-workbook.mjs';
-import { createEastAsianCalendarWorkbook, createExtendedLocaleWorkbook, createUmmAlQuraWorkbook } from '../../../packages/xlsx/test/fixtures/extended-locale-workbook.mjs';
+import { createEastAsianCalendarWorkbook, createExtendedLocaleWorkbook, createThaiFormatWorkbook, createUmmAlQuraWorkbook } from '../../../packages/xlsx/test/fixtures/extended-locale-workbook.mjs';
 import { createLocalizedTextWorkbook } from '../../../packages/xlsx/test/fixtures/localized-text-workbook.mjs';
 import { createDecimalAndClockFormatWorkbook, createFormattedWidthWorkbook, createFormulaGeneralWorkbook, createGeneralWidthWorkbook, createLargeGeneralWorkbook, createLastDayWorkbook, createNegativeTimeWorkbook, createNumberConditionsWorkbook, createNumberFormatWorkbook, createNumberSectionLiteralWorkbook, createTaggedGeneralWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { createRegionalNumberWorkbook } from '../../../packages/xlsx/test/fixtures/regional-number-workbook.mjs';
 import { createSystemDateFormatWorkbook } from '../../../packages/xlsx/test/fixtures/system-date-format-workbook.mjs';
+
+for (const locale of ['th-TH', 'en-US']) test.describe(`Thai XLSX masks in ${locale}`, () => {
+  test.use({ locale, viewport: { width: 1280, height: 720 } });
+  test('renders Thai built-ins, explicit masks and conditional formatting', async ({ page }) => {
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'thai-formats.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(await createThaiFormatWorkbook(locale === 'en-US')) });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, column: number) =>
+      grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    const thai = '๑,๒๓๔,๕๖๗.๕๐', date = '๒๙/๒/๒๕๖๗ ๑๔:๓๐:๔๕';
+    await expect(at(1, 1)).toHaveText(locale === 'th-TH' ? thai : '1,234,567.50');
+    await expect(at(1, 2)).toHaveText('๑๒๓.๕๐ R2');
+    await expect(at(1, 3)).toHaveText(thai);
+    if (locale === 'th-TH') {
+      await expect(at(2, 1)).toHaveText('29/2/2567');
+      await expect(at(3, 1)).toHaveText('38:30:45');
+    }
+    await expect(at(2, 2)).toHaveText('29/2/2024');
+    await expect(at(2, 3)).toHaveText(date);
+    await expect(at(3, 2)).toHaveText('๑๒๓.๔');
+    await expect(at(3, 3)).toHaveText('2024');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    const last = at(1_048_576, 16_384);
+    await expect(last).toBeInViewport();
+    await expect(last).toHaveText(date);
+    await expect(last).toHaveCSS('color', 'rgb(0, 0, 255)');
+    await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  });
+});
 
 for (const date1904 of [false, true]) {
   test(`shows the last day of 9999 in the ${date1904 ? 1904 : 1900} date system`, async ({ page }) => {

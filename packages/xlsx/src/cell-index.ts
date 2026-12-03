@@ -1,7 +1,9 @@
 import type { ParsedCell, ParsedRow, ParsedSheet } from './types';
 
-/** Locate cells in the worksheet's ordered arrays. Consecutive rows and
- * columns use offsets. Gaps in a cell array use 32-column bitmaps. */
+const BLOCK_ROWS = 256;
+
+/** Locate cells in the worksheet's ordered arrays. Consecutive rows and columns
+ * use offsets. Short sparse rows are searched directly, and larger sparse rows use bitmaps. */
 export class WorksheetCellIndex {
   private readonly firstRow?: number;
   private readonly rows: readonly ParsedRow[];
@@ -9,9 +11,12 @@ export class WorksheetCellIndex {
   private readonly pages: Float64Array;
   private readonly masks: Uint32Array;
   private readonly offsets: Uint32Array;
+  private readonly columnCount: number;
+  private blockColumns?: Float64Array;
   private lastRow = -1;
 
   constructor(sheet: ParsedSheet) {
+    this.columnCount = sheet.columnCount;
     const pages: number[] = [];
     const masks: number[] = [], offsets: number[] = [];
     let firstRow: number | undefined, rows: ParsedRow[] | undefined, rowPages: number[] | undefined;
@@ -41,11 +46,11 @@ export class WorksheetCellIndex {
       rows?.push(cells === row.cells ? row : { index: row.index, cells });
       if (!rowCount) firstRow = row.index;
       if (firstRow !== undefined && row.index - firstRow !== rowCount) firstRow = undefined;
-      const consecutive = cells[cells.length - 1].column - cells[0].column === cells.length - 1;
-      if (!consecutive) rowPages ??= new Array<number>(rowCount).fill(0);
+      const needsBitmap = cells.length > 4 && cells[cells.length - 1].column - cells[0].column !== cells.length - 1;
+      if (needsBitmap) rowPages ??= new Array<number>(rowCount).fill(0);
       rowPages?.push(pages.length);
       rowCount++;
-      if (consecutive) continue;
+      if (!needsBitmap) continue;
       let previousPage = -1;
       for (let i = 0; i < cells.length; i++) {
         const column = cells[i].column - 1, page = Math.floor(column / 32);
@@ -86,8 +91,12 @@ export class WorksheetCellIndex {
     const { cells } = this.rows[at];
     const begin = this.rowPages?.[at] ?? 0, end = this.rowPages?.[at + 1] ?? 0;
     if (begin === end) {
-      const offset = column - cells[0].column;
-      return offset >= 0 && offset < cells.length ? cells[offset] : undefined;
+      // Gaps can only move the match before its offset in a consecutive row.
+      for (let offset = Math.min(cells.length - 1, column - cells[0].column); offset >= 0; offset--) {
+        const cell = cells[offset];
+        if (cell.column <= column) return cell.column === column ? cell : undefined;
+      }
+      return undefined;
     }
     const key = Math.floor((column - 1) / 32);
     const page = lowerBound(this.pages, key, begin, end);
@@ -98,36 +107,64 @@ export class WorksheetCellIndex {
 
   forEachInRange(firstRow: number, lastRow: number, firstColumn: number, lastColumn: number,
     visit: (cell: ParsedCell, row: number, column: number) => unknown, reverse = false): void {
-    const first = this.findRow(firstRow);
-    const endRow = this.findRow(Math.floor(lastRow) + 1, first);
-    const start = reverse ? endRow - 1 : first;
     const step = reverse ? -1 : 1;
-    for (let row = start; row >= first && row < endRow; row += step) {
-      const { cells, index } = this.rows[row];
-      let begin = 0, end = cells.length;
-      // Fully covered rows already form a contiguous span. Only clipped ends
-      // need a page search and bitmap rank.
-      if (cells[0].column < firstColumn) begin = this.boundary(row, firstColumn, false);
-      if (cells[end - 1].column > lastColumn) end = this.boundary(row, lastColumn, true);
-      if (reverse) {
-        for (let i = end - 1; i >= begin; i--) if (visit(cells[i], index, cells[i].column) === false) return;
-      } else {
-        for (let i = begin; i < end; i++) if (visit(cells[i], index, cells[i].column) === false) return;
+    for (const [first, stop] of this.rowSpans(firstRow, lastRow, firstColumn, lastColumn, reverse)) {
+      const start = reverse ? stop - 1 : first;
+      for (let row = start; row >= first && row < stop; row += step) {
+        const { cells, index } = this.rows[row];
+        // Only clipped ends need a search within the row.
+        const begin = cells[0].column < firstColumn ? this.boundary(row, firstColumn, false) : 0;
+        const end = cells[cells.length - 1].column > lastColumn ? this.boundary(row, lastColumn, true) : cells.length;
+        if (reverse) {
+          for (let i = end - 1; i >= begin; i--) if (visit(cells[i], index, cells[i].column) === false) return;
+        } else {
+          for (let i = begin; i < end; i++) if (visit(cells[i], index, cells[i].column) === false) return;
+        }
       }
     }
   }
 
   *occupiedPositions(firstRow: number, lastRow: number, firstColumn: number, lastColumn: number, reverse = false): Iterable<number> {
     const width = lastColumn - firstColumn + 1;
+    const step = reverse ? -1 : 1;
+    for (const [first, stop] of this.rowSpans(firstRow, lastRow, firstColumn, lastColumn, reverse)) {
+      const start = reverse ? stop - 1 : first;
+      for (let row = start; row >= first && row < stop; row += step) {
+        const { cells, index } = this.rows[row];
+        const begin = this.boundary(row, firstColumn, false), end = this.boundary(row, lastColumn, true);
+        const offset = (index - firstRow) * width - firstColumn;
+        if (reverse) for (let i = end - 1; i >= begin; i--) yield offset + cells[i].column;
+        else for (let i = begin; i < end; i++) yield offset + cells[i].column;
+      }
+    }
+  }
+
+  private *rowSpans(firstRow: number, lastRow: number, firstColumn: number, lastColumn: number,
+    reverse: boolean): Iterable<[number, number]> {
     const first = this.findRow(firstRow);
-    const endRow = this.findRow(Math.floor(lastRow) + 1, first);
-    const start = reverse ? endRow - 1 : first;
-    for (let row = start; row >= first && row < endRow; row += reverse ? -1 : 1) {
-      const { cells, index } = this.rows[row];
-      const begin = this.boundary(row, firstColumn, false), end = this.boundary(row, lastColumn, true);
-      const offset = (index - firstRow) * width - firstColumn;
-      if (reverse) for (let i = end - 1; i >= begin; i--) yield offset + cells[i].column;
-      else for (let i = begin; i < end; i++) yield offset + cells[i].column;
+    const end = this.findRow(Math.floor(lastRow) + 1, first);
+    if (end - first <= BLOCK_ROWS || (firstColumn <= 1 && lastColumn >= this.columnCount)) {
+      yield [first, end];
+      return;
+    }
+    const bounds = this.blockColumns ??= new Float64Array(Math.ceil(this.rows.length / BLOCK_ROWS) * 2);
+    const firstBlock = Math.floor(first / BLOCK_ROWS), lastBlock = Math.floor((end - 1) / BLOCK_ROWS);
+    const step = reverse ? -1 : 1;
+    for (let block = reverse ? lastBlock : firstBlock; block >= firstBlock && block <= lastBlock; block += step) {
+      const start = block * BLOCK_ROWS, stop = start + BLOCK_ROWS;
+      const offset = 2 * block;
+      if (!bounds[offset]) {
+        let min = Infinity, max = 0;
+        const limit = Math.min(stop, this.rows.length);
+        for (let row = start; row < limit; row++) {
+          const { cells } = this.rows[row];
+          min = Math.min(min, cells[0].column);
+          max = Math.max(max, cells[cells.length - 1].column);
+        }
+        bounds[offset] = min;
+        bounds[offset + 1] = max;
+      }
+      if (firstColumn <= bounds[offset + 1] && lastColumn >= bounds[offset]) yield [Math.max(first, start), Math.min(end, stop)];
     }
   }
 
@@ -147,7 +184,9 @@ export class WorksheetCellIndex {
     const begin = this.rowPages?.[row] ?? 0, end = this.rowPages?.[row + 1] ?? 0;
     if (begin === end) {
       const target = inclusive ? Math.floor(column) + 1 : Math.ceil(column);
-      return Math.max(0, Math.min(cells.length, target - cells[0].column) || 0);
+      let offset = Math.max(0, Math.min(cells.length, target - cells[0].column) || 0);
+      while (offset > 0 && cells[offset - 1].column >= target) offset--;
+      return offset;
     }
     const key = Math.floor((column - 1) / 32);
     const page = lowerBound(this.pages, key, begin, end);

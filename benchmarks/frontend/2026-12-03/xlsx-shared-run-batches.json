@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS 26.6.2 arm64",
+  "cpu": "Apple M4 Pro",
+  "node": "20.20.2",
+  "fixture": {
+    "writer": "XlsxWriter 3.2.9",
+    "bytes": 36473,
+    "sha256": "c70ef436e18d96f5d4f0532d894ee053d25d39bec9c947042a1892056c5ab202",
+    "sharedStringXmlBytes": 7848280,
+    "oversizedItems": 3,
+    "runsPerOversizedItem": 24000,
+    "contents": "Rich!XFD2, XFD501 and XFD1501 use alternating one-character Courier New and Georgia runs. Cover!A2 saves LEN(Rich!XFD2) as 24000. Rich!XFD1048576 contains a final label."
+  },
+  "method": "Five paired fresh Node processes, alternating build order. Call loadXlsxWorkbook with the same streamed ZIP entries from a local Blob. The public workbook-read interval starts after opening the ZIP directory and ends before equality checks and forced formula recalculation. Sample peak process RSS immediately after the read and sample the retained V8 heap delta after two explicit collections. Record the largest parser input containing rich shared-string runs. Both builds use one shared-string stream with zero full entry reads.",
+  "modelSha256": "1ebfbb3449cbefea1f6ea7fc4fe25b6ad27e8ff308a5ae27f1eaaf4b3abb4edd",
+  "results": {
+    "before": {
+      "maximumRichXmlChars": 2592020,
+      "peakRssKiB": [
+        275936,
+        281712,
+        273008,
+        273408,
+        279936
+      ],
+      "medianPeakRssMiB": 269.469,
+      "retainedHeapDeltaBytes": [
+        13120896,
+        13124320,
+        13125776,
+        13125832,
+        12955240
+      ],
+      "medianRetainedHeapDeltaMiB": 12.516,
+      "completeWorkbookReadMs": [
+        787.395,
+        776.281,
+        791.688,
+        786.932,
+        796.538
+      ],
+      "medianCompleteWorkbookReadMs": 787.395
+    },
+    "after": {
+      "maximumRichXmlChars": 524400,
+      "peakRssKiB": [
+        207728,
+        205008,
+        207728,
+        209152,
+        207664
+      ],
+      "medianPeakRssMiB": 202.859,
+      "retainedHeapDeltaBytes": [
+        13247000,
+        13240600,
+        13241136,
+        13243208,
+        13242528
+      ],
+      "medianRetainedHeapDeltaMiB": 12.629,
+      "completeWorkbookReadMs": [
+        802.387,
+        805.215,
+        806.69,
+        811.002,
+        806.29
+      ],
+      "medianCompleteWorkbookReadMs": 806.29
+    }
+  },
+  "verification": {
+    "xlsxUnitChecks": 3428,
+    "browserRegressions": 291,
+    "independentBrowserChecks": [
+      {
+        "browser": "chromium",
+        "mode": "driver",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "chromium",
+        "mode": "all-in-one",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "firefox",
+        "mode": "driver",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "firefox",
+        "mode": "all-in-one",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "webkit",
+        "mode": "driver",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "webkit",
+        "mode": "all-in-one",
+        "verified": "24,000 rich runs and XFD1048576"
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline",
+        "verified": "24,000 rich runs and XFD1048576"
+      }
+    ],
+    "allInOneDeliveryBytes": {
+      "gzip": 3993432,
+      "brotli": 3821411,
+      "limit": 4000000
+    }
+  }
+}

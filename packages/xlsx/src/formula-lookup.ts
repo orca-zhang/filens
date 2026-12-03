@@ -1,4 +1,5 @@
 import type { FormulaError, Scalar } from './formula-reader';
+import { withFormulaRegexMatcher } from './formula-regex';
 import { wildcardMatcher } from './wildcard-matcher';
 
 type Key = Exclude<Scalar, null>;
@@ -33,6 +34,19 @@ export function indexExactLookup(length: number, visit: VisitLookupKeys, reverse
 export function findLookupIndex(key: Scalar, length: number, visit: VisitLookupKeys,
   matchMode: number, searchMode: number, lastExact = false): number | undefined {
   if (key === null) return findBlank(length, visit, searchMode === -1);
+  if (matchMode === 3) {
+    return withFormulaRegexMatcher(typeof key === 'boolean' ? (key ? 'TRUE' : 'FALSE') : String(key), matches => {
+      let selected: number | undefined;
+      visit(0, length - 1, searchMode === -1, (value, index) => {
+        if (typeof value === 'object') return;
+        const input = typeof value === 'boolean' ? (value ? 'TRUE' : 'FALSE') : String(value);
+        if (!matches(input)) return;
+        selected = index;
+        return false;
+      });
+      return selected;
+    });
+  }
   const needle = fold(key);
   const pattern = matchMode === 2 && typeof needle === 'string' ? wildcardMatcher(needle) : undefined;
   if (!pattern && Math.abs(searchMode) === 2) return findSorted(needle, length, visit, matchMode, searchMode === 2, lastExact);

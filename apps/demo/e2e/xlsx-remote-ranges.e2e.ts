@@ -595,7 +595,7 @@ for (const beforeMerges of [false, true]) for (const replace of [false, true]) t
   ? `cancels a pending XLSX merge range on replacement (filter metadata: ${beforeMerges})`
   : `applies large trailing XLSX merge metadata after the final HTTP range (filter metadata: ${beforeMerges})`, async ({ page }) => {
   const bytes = Buffer.from(await createMergeBatchWorkbook(75_000, { stored: true, prefixed: true, beforeMerges,
-    filterEntries: beforeMerges ? 9_000 : 1 }));
+    filterEntries: beforeMerges ? 16_000 : 1, filterColumn: 0 }));
   const server = await serveZipFixture(bytes, 'xlsx');
   const { start, size } = streamedWorksheetPayload(bytes, 's1');
   const final = start + Math.floor((size - 1) / entryRangeSize) * entryRangeSize;
@@ -634,6 +634,11 @@ for (const beforeMerges of [false, true]) for (const replace of [false, true]) t
     const blocks = Array.from({ length: Math.ceil(size / entryRangeSize) }, (_, index) => start + index * entryRangeSize);
     expect(ranges().map(range => range.begin)).toEqual(blocks);
     expect(ranges().reduce((total, range) => total + range.sent, 0)).toBe(size);
+    if (beforeMerges) {
+      await grid.evaluate(element => { element.scrollTop = 0; element.scrollLeft = 0; });
+      const header = grid.locator('tr[aria-rowindex="2"]');
+      await expect(header.locator('td[aria-colindex="2"]').getByRole('img', { name: 'Filter applied' })).toBeVisible();
+    }
   } finally { await server.close(); }
 });
 
@@ -754,11 +759,12 @@ for (const switchTab of [false, true]) test(`loads the saved XLSX tab before ear
     await expect(status).toHaveText('Preview ready');
     await expect(tabs).toHaveText(['First', 'Second', 'Third']);
     await expect(switchTab ? first : second).toHaveClass(/is-active/);
-    if (switchTab) await expect(formulaResult(page)).toHaveText('28');
-    else {
-      await expect(grid.getByText('Second 100', { exact: true })).toBeInViewport();
-      expect(await grid.evaluate(element => element.scrollTop)).toBe(readingTop);
+    if (switchTab) {
+      await expect(formulaResult(page)).toHaveText('28');
+      await second.click();
     }
+    await expect(grid.getByText('Second 100', { exact: true })).toBeInViewport();
+    expect(await grid.evaluate(element => element.scrollTop)).toBe(readingTop);
   } finally { await server.close(); }
 });
 
@@ -840,7 +846,7 @@ for (const prefixedStrings of [false, true]) test(`shows ready rows while a loca
   await expect(grid.getByText(deferredSharedString, { exact: true })).toBeInViewport();
 });
 
-test('opens a partially read later worksheet while its final bounded Blob slice is pending', async ({ page }) => {
+for (const switchAway of [false, true]) test(`opens a partially read later worksheet while its final Blob slice is pending (switch away=${switchAway})`, async ({ page }) => {
   const bytes = await createRangeWorkbookFixture({ streamed: true });
   const { start, size } = streamedWorksheetPayload(bytes);
   await pauseLocalZipSlice(page, bytes, start, size, start + 2 * entryRangeSize);
@@ -850,17 +856,27 @@ test('opens a partially read later worksheet while its final bounded Blob slice 
   await expect(formulaResult(page)).toHaveText('…');
   await expect(page.locator('.wb-status')).toHaveText('Opening file…');
   const selection = page.locator('.xlsxv-sheet-tabs');
+  const first = selection.getByRole('button', { name: 'First', exact: true });
   const second = selection.getByRole('button', { name: 'Second', exact: true });
   await second.click();
   const grid = page.locator('.xlsxv-grid');
   await expect(grid.getByText(secondWorksheetMarker, { exact: true })).toBeInViewport();
   await expect.poll(async () => Number(await grid.locator('table').getAttribute('aria-rowcount'))).toBeGreaterThan(1800);
   await expect(page.locator('.wb-status')).toHaveText('Opening file…');
+  const reading = grid.getByText('Second 54', { exact: true });
+  if (switchAway) {
+    await grid.evaluate(el => { el.scrollTop = 1300; });
+    await expect(reading).toBeInViewport();
+    await first.click();
+  }
   await page.evaluate(() => (window as Window & { resumeZipRead: () => void }).resumeZipRead());
   await expect(page.locator('.wb-status')).toHaveText('Preview ready');
-  await expect(second).toHaveClass(/is-active/);
-  await expect(grid.getByText(secondWorksheetMarker, { exact: true })).toBeInViewport();
-  await selection.getByRole('button', { name: 'First', exact: true }).click();
+  await expect(switchAway ? first : second).toHaveClass(/is-active/);
+  if (switchAway) {
+    await second.click();
+    await expect(reading).toBeInViewport();
+  } else await expect(grid.getByText(secondWorksheetMarker, { exact: true })).toBeInViewport();
+  await first.click();
   await expect(formulaResult(page)).toHaveText('28');
   const ranges = await page.evaluate(() => (window as Window & { zipSourceRanges: [number, number][] }).zipSourceRanges);
   expect(ranges).toEqual([

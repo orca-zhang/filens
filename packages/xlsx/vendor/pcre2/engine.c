@@ -26,6 +26,12 @@ int reset_budget(void) {
   return 1;
 }
 
+uint32_t swap_budget(uint32_t remaining) {
+  uint32_t previous = fuel;
+  fuel = remaining;
+  return previous;
+}
+
 pcre2_code *compile_pattern(const PCRE2_UCHAR *pattern, uint32_t length, uint32_t ignore_case) {
   int error;
   PCRE2_SIZE offset, size;

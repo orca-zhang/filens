@@ -23,11 +23,23 @@ const decimalFormatters = new Map<string, Intl.NumberFormat>();
 const MAX_CACHED_NUMBER_FORMATS = 64;
 const regionalMasks = new Map<string, { code: string; sections: string[][]; numeric: boolean[] }>();
 const normalizedTextMasks = new Map<string, string>();
+const thaiMasks = new Map<string, string>();
 let lastNumberLocale: string | undefined;
 let lastSeparators: { decimal: string; group: string } | undefined;
 const systemDateTimeDirective = /\[\$-(?:0*f[84]00|x-sys(?:date|time))\]/i;
 const systemDateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
 const formatTokens = /"[^"]*"|[\\_*][\s\S]|\[[^\]]*\]|general|am\/pm|b[12]|[Ee][+-]|m+|d+|[\s\S]/giu;
+const thaiFormatTokens = new RegExp(`ว+|ด+|ป+|ช+|น+|ท+|${formatTokens.source}`, 'giu');
+const thaiFields: Readonly<Partial<Record<string, readonly [string, number]>>> = {
+  ว: ['d', 4], ด: ['m', 5], ป: ['y', 4], ช: ['h', 2], น: ['m', 2], ท: ['s', 2]
+};
+const thaiNumeral = 0x0d;
+// The th-TH table in ISO/IEC 29500-1 §18.8.30.
+const thaiBuiltins: Readonly<Partial<Record<number, string>>> = {
+  59: 't0', 60: 't0.00', 61: 't#,##0', 62: 't#,##0.00', 67: 't0%', 68: 't0.00%', 69: 't# ?/?', 70: 't# ??/??',
+  71: 'ว/ด/ปปปป', 72: 'ว-ดดด-ปป', 73: 'ว-ดดด', 74: 'ดดด-ปป', 75: 'ช:นน', 76: 'ช:นน:ทท',
+  77: 'ว/ด/ปปปป ช:นน', 78: 'นน:ทท', 79: '[ช]:นน:ทท', 80: 'นน:ทท.0', 81: 'd/m/bb'
+};
 const dbDateTokens = new RegExp(String.raw`\[ss?\]\.0{1,3}(?!0)|\.0{1,3}(?!0)|y+|h+|s+|g+|e+|上午/下午|a/p|${formatTokens.source}`, 'giu');
 const localCurrency = /r\$|zł|kč|ft|kr\.?|₺/.source;
 const textCurrency = new RegExp(`^(?:${localCurrency})$`, 'i');
@@ -132,6 +144,7 @@ const convertedDateLocales: Record<ConvertedDateCalendar, string> = {
 export function generalNumberDigits(code?: string | number): string | undefined {
   if (code === undefined || code === 0) return '';
   if (typeof code !== 'string' || code.length > 255) return;
+  if (/^[tT]/.test(code) && code.toLowerCase() === 'tgeneral') return decimalNumerals.get(thaiNumeral);
   const match = /^(\[\$-[^\]]+\])?general(\[\$-[^\]]+\])?$/i.exec(code);
   if (!match) return;
   const [, before, after] = match;
@@ -431,7 +444,9 @@ export function formatWorkbookValue(value: string | number, code: string | numbe
     if (textLocale && profile && code && typeof code === 'string') {
       code = normalizeTextFormat(code, textLocale, profile, separators);
     }
-    const saved = typeof code === 'number' ? SSF.get_table()[code] ?? accountingFormats[code - 41] ?? code : code;
+    const thai = typeof code === 'number' && /^th(?:-|$)/i.test(globalThis.navigator?.language ?? '') ? thaiBuiltins[code] : undefined;
+    const resolved = typeof code === 'number' ? thai ?? SSF.get_table()[code] ?? accountingFormats[code - 41] ?? code : code;
+    const saved = typeof resolved === 'string' ? normalizeThaiFormat(resolved) : resolved;
     const mask = typeof saved === 'string' && sectionLiteral.test(saved) && !sectionLiteralMarkers.test(saved)
       && !(typeof value === 'string' && sectionLiteralMarkers.test(value)) ? protectSectionLiterals(saved) : saved;
     const conditionalMask = typeof mask === 'string' && typeof value === 'number' && /\[[<>=]/.test(mask)
@@ -900,6 +915,46 @@ function numberFormatLocale(directive: string): LocaleFormat | undefined {
   const locale = named?.[1] ?? numberFormatLocales[legacy & 0xffff]
     ?? (calendar === 3 ? 'ja-JP' : calendar === 4 ? 'zh-TW' : calendar === 5 ? 'ko-KR' : calendar === 7 ? 'th-TH' : undefined);
   return { locale, calendar, numeral, gannen: /^ja(?:-|$).*?-x-gannen(?:-|$)/i.test(locale ?? '') };
+}
+
+function normalizeThaiFormat(code: string): string {
+  if (!/[วดปชนท]|(?:^|[;\]])t/i.test(code)) return code;
+  const cached = thaiMasks.get(code);
+  if (cached !== undefined) return cached;
+
+  const normalized = formatSections(code, thaiFormatTokens).map(tokens => {
+    let localDate = false, localYear = false;
+    const fields = tokens.map(token => {
+      const elapsed = token.startsWith('[') && token.endsWith(']');
+      const text = elapsed ? token.slice(1, -1) : token;
+      const field = thaiFields[text[0]], length = text.length;
+      if (!field || text !== text[0].repeat(length) || length > field[1]
+        || (elapsed && !'ชนท'.includes(text[0]))) return token;
+      localDate = true;
+      localYear ||= field[0] === 'y';
+      const translated = field[0].repeat(length);
+      return elapsed ? `[${translated}]` : translated;
+    });
+    const first = fields.findIndex(token => !token.startsWith('[$') && !extendedFormatCondition.test(token)
+      && formatColor.exec(token)?.[0] !== token);
+    const native = /^t$/i.test(fields[first] ?? '') && (fields.some(token => decimalSlot(token) || /^general$/i.test(token))
+      || isDateMask(fields.slice(first + 1)));
+    if (!native && !localDate) return tokens.join('');
+    const tagIndex = fields.findIndex(token => numberFormatLocale(token));
+    const tag = fields[tagIndex], setting = tag ? numberFormatLocale(tag) : undefined;
+    const calendar = setting?.calendar || (localYear ? 7 : 0);
+    const numeral = setting?.numeral || (native ? thaiNumeral : 0);
+    const extensions = (numeral << 8 | calendar).toString(16);
+    const prefix = tag?.match(/^\[\$[^-\]]*/)?.[0] ?? '[$';
+    const directive = `${prefix}-${setting?.locale ?? 'th-TH'},${extensions}]`;
+    if (tagIndex >= 0) fields[tagIndex] = directive;
+    if (native) fields.splice(first, 1);
+    if (tagIndex < 0) fields.unshift(directive);
+    return fields.join('');
+  }).join(';');
+  if (thaiMasks.size >= MAX_CACHED_NUMBER_FORMATS) thaiMasks.delete(thaiMasks.keys().next().value!);
+  thaiMasks.set(code, normalized);
+  return normalized;
 }
 
 function activeLocale(code: string, value: string | number): (LocaleFormat & { date: boolean }) | undefined {

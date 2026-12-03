@@ -3,7 +3,58 @@ import { expect, test, type Locator } from '@playwright/test';
 import JSZip from 'jszip';
 import { createLargeStyleWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
 import { createGeneralAlignmentWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
+import { createPresetTableWorkbook, createStyledTableWorkbook } from '../../../packages/xlsx/test/fixtures/styled-table-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
+
+test('renders built-in XLSX table presets with the saved theme', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'preset-tables.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createPresetTableWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(2, 3)).toHaveCSS('background-color', 'rgb(36, 104, 172)');
+  await expect(cell(2, 3)).toHaveCSS('color', 'rgb(248, 252, 255)');
+  await expect(cell(3, 3)).toHaveCSS('background-color', 'rgb(205, 225, 245)');
+  await expect(cell(3, 4)).toHaveText('local 12');
+  await expect(cell(3, 4)).toHaveCSS('background-color', 'rgb(185, 160, 221)');
+  await expect(cell(4, 4)).toHaveCSS('background-color', 'rgb(232, 245, 233)');
+  await expect(cell(8, 3)).toHaveCSS('border-top-style', 'double');
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(cell(2, 16_384)).toHaveCSS('background-color', 'rgb(195, 99, 36)');
+  await expect(cell(3, 16_381)).toHaveCSS('background-color', 'rgb(112, 239, 255)');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toBeEmpty();
+  await expect(final).toHaveCSS('background-color', 'rgb(184, 247, 255)');
+  await expect(final).toHaveCSS('border-top-color', 'rgb(21, 34, 56)');
+  await expect(final).toHaveCSS('border-top-style', 'double');
+  await expect(final).toBeInViewport();
+});
+
+test('preserves XLSX custom table styles through the final worksheet cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'styled-tables.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createStyledTableWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(2, 2)).toHaveCSS('background-color', 'rgb(24, 67, 174)');
+  await expect(cell(2, 2)).toHaveCSS('font-weight', '700');
+  await expect(cell(3, 3)).toHaveText('7.0');
+  await expect(cell(3, 4)).toHaveText('local 12');
+  await expect(cell(3, 4)).toHaveCSS('background-color', 'rgb(185, 160, 221)');
+  await expect(cell(4, 4)).toHaveCSS('background-color', 'rgb(232, 245, 233)');
+  await expect(cell(6, 3)).toHaveCSS('background-color', 'rgb(255, 242, 204)');
+  await expect(cell(8, 3)).toHaveText('7.0');
+
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(cell(3, 16_384)).toHaveCSS('background-color', 'rgb(208, 213, 219)');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toBeEmpty();
+  await expect(final).toHaveCSS('background-color', 'rgb(138, 193, 204)');
+  await expect(final).toHaveCSS('border-bottom-color', 'rgb(185, 28, 28)');
+  await expect(final).toBeInViewport();
+});
 
 test('applies XLSX General alignment to typed values and calculated results', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });

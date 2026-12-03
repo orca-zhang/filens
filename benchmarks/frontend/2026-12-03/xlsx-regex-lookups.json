@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-03",
+  "method": "Remove saved lookup results, including shared-formula follower values and array spill follower values. Repeat with spill follower cells removed. Compare each recalculated value and type with the original workbook.",
+  "workbooks": [
+    {
+      "url": "https://exceljet.net/formulas/xlookup-with-regex-match/workbooks/xlookup_with_regex_match.xlsx",
+      "sha256": "293ec406d3c0f4845e9b2af56b9d6c5345f34ee35114c78f98b44e7e187d7e1b",
+      "checked": 14,
+      "matched": 14,
+      "examples": ["numeric pattern", "wildcard controls"]
+    },
+    {
+      "url": "https://cdn.ablebits.com/excel-tutorials-examples/excel-xlookup-regex-match.xlsx",
+      "sha256": "57fdefee35bc3b6730fa61a341fc0cbaad2c358effd3396edcf37698c1d69583",
+      "checked": 43,
+      "matched": 43,
+      "examples": ["XLOOKUP", "XMATCH", "shared formulas", "two-column spills", "word boundaries", "inline case flag", "fallback values"]
+    }
+  ],
+  "browserChecks": {
+    "engines": ["Chromium", "Firefox", "WebKit"],
+    "hostedModes": ["split", "all-in-one"],
+    "matchedDisplayResultsPerHostedRun": 57,
+    "edgeFixture": {
+      "source": "packages/xlsx/test/fixtures/array-selection-workbook.mjs",
+      "target": "XFD1048576",
+      "value": "South",
+      "conditionalFill": "#DCFCE7",
+      "ordinaryWorkbookWasmRequests": 0,
+      "regexWorkbookWasmRequests": 1,
+      "offlineHtmlNetworkRequests": 0
+    }
+  },
+  "allInOneDeliveryBytes": { "gzip": 3994210, "brotli": 3821858, "limit": 4000000 }
+}

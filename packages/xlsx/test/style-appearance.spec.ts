@@ -1,7 +1,7 @@
-import { XMLParser } from 'fast-xml-parser';
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { openZipArchive } from '@filens/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadXlsxWorkbook } from '../src/parser';
+import { loadXlsxWorkbook, readXlsxWorkbook, resolveCellValue } from '../src/parser';
 import { createSheetTable, SheetRowWindow } from '../src/table';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { createDiagonalBorderWorkbook, createLargeStyleWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture } from './fixtures/styled-workbook.mjs';
@@ -12,11 +12,118 @@ import { createPathGradientWorkbook } from './fixtures/path-gradient-workbook.mj
 import { createHorizontalJustificationWorkbook, createIndentedWorkbook } from './fixtures/horizontal-justification-workbook.mjs';
 import { createVerticalJustificationWorkbook } from './fixtures/vertical-justification-workbook.mjs';
 import { createReadingOrderWorkbook } from './fixtures/reading-order-workbook.mjs';
+import { createFilterHeaderWorkbook, createPresetTableWorkbook, createStyledTableWorkbook } from './fixtures/styled-table-workbook.mjs';
+import { colorReader } from '../src/style-appearance';
+import { readTableStyle, readTableStyles } from '../src/table-styles';
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 describe('XLSX cell appearance', () => {
+  it.each([false, true])('releases table filter values during preview reading (prefixed=%s)', async prefixedTable => {
+    const source = await createFilterHeaderWorkbook({ large: true, prefixedTable });
+    const expected = await loadXlsxWorkbook(source);
+    const zipEntries = await openZipArchive(source);
+    const entry = zipEntries.get('xl/tables/small.xml')!;
+    const bytes = await entry.bytes(), read = vi.spyOn(entry, 'bytes'), parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const validate = vi.spyOn(XMLValidator, 'validate');
+    const marker = 'Saved report code';
+    const inTable = (xml: string) => /<(?:main:)?table[\s>]/.test(xml);
+    const batches = () => validate.mock.calls.flatMap(([xml]) =>
+      typeof xml === 'string' && xml.includes(marker) && xml.startsWith(prefixedTable ? '<main:filters>' : '<filters>') ? [xml] : []);
+    entry.chunks = async function* () {
+      // Divide the root opening and the filter list across ZIP blocks.
+      yield bytes.subarray(0, 25);
+      for (let offset = 25; offset < bytes.length; offset += 32_768) {
+        if (offset > 560_000) expect(batches().length).toBeGreaterThan(0);
+        yield bytes.subarray(offset, offset + 32_768);
+      }
+    };
+    const actual = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, {});
+    expect(read).not.toHaveBeenCalled();
+    expect(batches().length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...batches().map(xml => xml.length))).toBeLessThanOrEqual(512 * 1024 + 32);
+    expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && inTable(xml) && xml.includes(marker))).toBe(false);
+    const [sheet] = clonePreviewWorkbook(actual).sheets;
+    expect(sheet.tables).toEqual(expected.sheets[0].tables);
+    expect(actual.warnings).toEqual(expected.warnings);
+    expect(sheet.tables?.[0].autoFilter?.columns).toEqual(new Map([[2, 'active'], [4, 'hidden'], [5, 'hidden']]));
+    expect(sheet.tables?.[0].style?.elements.headerRow?.appearance.fill).toEqual({ type: 'solid', color: '#203060' });
+    const subtotal = sheet.rows.find(row => row.index === 8)!.cells.find(cell => cell.column === 3)!;
+    expect(resolveCellValue(sheet, subtotal)).toBe('7');
+  });
+
+  it('retains worksheet and table filter headers in cached workbooks', async () => {
+    const workbook = await loadXlsxWorkbook(await createFilterHeaderWorkbook());
+    const [tables, rtl] = clonePreviewWorkbook(workbook).sheets;
+    expect(tables.tables?.[0].autoFilter?.columns).toEqual(new Map([[2, 'active'], [4, 'hidden'], [5, 'hidden']]));
+    expect(tables.tables?.[1].autoFilter?.columns).toEqual(new Map([[16_384, 'active']]));
+    expect(rtl.autoFilter?.columns).toEqual(new Map([[2, 'active'], [4, 'hidden'], [5, 'hidden']]));
+    expect(rtl.autoFilterRows).toEqual({ first: 2, last: 8 });
+    expect(rtl.hiddenRows).toEqual([{ first: 3, last: 3 }]);
+    expect(rtl.autoFilter?.columns).not.toBe(workbook.sheets[1].autoFilter?.columns);
+    const table = createSheetTable(rtl, 4);
+    const cell = (row: number, column: number) => table.querySelector<HTMLTableCellElement>(
+      `tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`)!;
+    expect(cell(1, 2).querySelector('[role=img]')?.getAttribute('aria-label')).toBe('Filter applied');
+    expect(cell(1, 2).style.paddingLeft).toBe('24px');
+    expect(cell(1, 3).querySelector('[role=img]')?.getAttribute('aria-label')).toBe('Filter available');
+    expect(cell(1, 6).querySelector('[role=img]')?.getAttribute('aria-label')).toBe('Filter available');
+    expect(cell(1, 4).querySelector('[role=img]')).toBeNull();
+    expect(cell(1, 5).querySelector('[role=img]')).toBeNull();
+    expect(cell(2, 7).textContent).toBe('6');
+  });
+
+  it('resolves built-in table styles using the workbook color scheme', async () => {
+    const [sheet] = (await loadXlsxWorkbook(await createPresetTableWorkbook())).sheets;
+    const [medium, dark] = sheet.tables!;
+    expect(medium.style?.elements.headerRow?.appearance).toMatchObject({
+      bold: true, color: '#F8FCFF', fill: { type: 'solid', color: '#2468AC' }
+    });
+    expect(medium.style?.elements.firstRowStripe?.appearance.fill).toEqual({ type: 'solid', color: '#CDE1F5' });
+    expect(dark.style?.elements.headerRow?.appearance.fill).toEqual({ type: 'solid', color: '#C36324' });
+    expect(dark.style?.elements.wholeTable?.appearance.fill).toEqual({ type: 'solid', color: '#B8F7FF' });
+    expect(dark.style?.elements.totalRow?.appearance.borders?.top).toMatchObject({ compound: 'double', color: '#152238' });
+  });
+
+  it('keeps a cleared table appearance and resolves unknown names through the workbook default', () => {
+    const color = colorReader([], undefined);
+    const lookup = readTableStyles({ tableStyles: { defaultTableStyle: 'TableStyleLight10' } }, [], color);
+    expect(readTableStyle({ showRowStripes: '1' }, lookup)).toBeUndefined();
+    expect(readTableStyle({ name: '', showRowStripes: '1' }, lookup)).toBeUndefined();
+    const fallback = readTableStyle({ name: 'MissingStyle', showRowStripes: '1' }, lookup);
+    const explicit = readTableStyle({ name: 'tablestylelight10', showRowStripes: '1' }, lookup);
+    expect(fallback).toEqual(explicit);
+    expect(fallback?.elements.headerRow?.appearance.fill).toEqual({ type: 'solid', color: '#C0504D' });
+    expect(fallback?.rowStripes).toBe(true);
+  });
+
+  it('applies workbook table styles before direct and conditional formatting', async () => {
+    const workbook = await loadXlsxWorkbook(await createStyledTableWorkbook());
+    const [sheet] = clonePreviewWorkbook(workbook).sheets;
+    expect(sheet).toMatchObject({ rowCount: 1_048_576, columnCount: 16_384 });
+    expect(sheet.rows.length).toBeLessThanOrEqual(6);
+    expect(sheet.tables?.map(table => table.name)).toEqual(['Ledger', 'LargeLedger']);
+    const table = createSheetTable({ ...sheet, columnCount: 5 }, 8);
+    const cell = (row: number, column: number) => table.querySelector<HTMLTableCellElement>(
+      `tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`)!;
+    expect(cell(2, 2).style.backgroundColor).toBe('rgb(24, 67, 174)');
+    expect(cell(2, 2).style.fontWeight).toBe('700');
+    expect(cell(2, 5).style.backgroundColor).toBe('rgb(243, 162, 67)');
+    expect(cell(3, 2).style.backgroundColor).toBe('rgb(205, 245, 219)');
+    expect(cell(3, 2).style.borderLeftColor).toBe('rgb(185, 28, 28)');
+    expect(cell(3, 3).style.borderLeftColor).toBe('rgb(21, 101, 130)');
+    expect(cell(3, 3).textContent).toBe('7.0');
+    expect(cell(3, 4).style.backgroundColor).toBe('rgb(185, 160, 221)');
+    expect(cell(3, 4).textContent).toBe('local 12');
+    expect(cell(4, 4).style.backgroundColor).toBe('rgb(232, 245, 233)');
+    expect(cell(4, 3).style.backgroundColor).toBe('rgb(220, 235, 255)');
+    expect(cell(6, 3).style.backgroundColor).toBe('rgb(255, 242, 204)');
+    expect(cell(6, 4).style.backgroundColor).toBe('rgb(255, 242, 204)');
+    expect(cell(6, 4).textContent).toBe('4.50');
+    expect(cell(8, 3).textContent).toBe('7.0');
+    expect(cell(8, 5).style.backgroundColor).toBe('rgb(138, 193, 204)');
+  });
   it.each([false, true])('keeps cell and differential style indices across batches (prefixed: %s)', async prefixed => {
     const parse = vi.spyOn(XMLParser.prototype, 'parse');
     const actual = await loadXlsxWorkbook(await createLargeStyleWorkbook({ prefixed }));

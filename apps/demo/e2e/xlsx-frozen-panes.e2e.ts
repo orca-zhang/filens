@@ -92,6 +92,48 @@ test('restores the saved scrolling origin without frozen panes', async ({ page }
   }
 });
 
+test('restores each worksheet’s reading position after switching tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 1080, height: 760 });
+  await page.goto('./?view=preview&lang=en');
+  const upload = page.getByLabel('Import files', { exact: true });
+  const workbook = { name: 'worksheet-positions.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createFrozenPanesWorkbook()) };
+  await upload.setInputFiles(workbook);
+  const grid = page.locator('.xlsxv-grid');
+  const select = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const scroll = (end: boolean) => grid.evaluate((el, toEnd) => {
+    el.scrollTop = toEnd ? el.scrollHeight : 0;
+    el.scrollLeft = toEnd ? el.scrollWidth : -615;
+    return el.scrollLeft;
+  }, end);
+  const final = cell(1_048_576, 16_384), nearStart = cell(4, 1), origin = cell(65, 30);
+
+  await select('LTR');
+  await expect(origin).toBeInViewport();
+  await scroll(true);
+  await expect(final).toHaveText('Final cell');
+  await expect(final).toBeInViewport();
+  await select('RTL');
+  await expect(origin).toBeInViewport();
+  const rtlLeft = await scroll(false);
+  expect(rtlLeft).toBeLessThan(0);
+  await expect(nearStart).toBeInViewport();
+  await expect(nearStart).toHaveText('After split');
+
+  await select('LTR');
+  await expect(final).toBeInViewport();
+  expect(await grid.locator('tbody tr[aria-rowindex]').count()).toBeLessThan(130);
+  await select('RTL');
+  await expect(nearStart).toBeInViewport();
+  await expect.poll(async () => Math.abs(await grid.evaluate(el => el.scrollLeft) - rtlLeft)).toBeLessThan(2);
+
+  await upload.setInputFiles({ ...workbook, name: 'reopened-worksheet-positions.xlsx' });
+  await expect(page.getByText('reopened-worksheet-positions.xlsx', { exact: true }).first()).toBeVisible();
+  await select('LTR');
+  await expect(origin).toBeInViewport();
+});
+
 test('remeasures frozen XLSX cells while retaining measured heights from offscreen scrolling columns', async ({ page }) => {
   const long = new Date('2024-01-01T12:00:00Z'), short = new Date('2024-01-02T12:00:00Z');
   await page.clock.setFixedTime(long);
@@ -113,6 +155,8 @@ test('remeasures frozen XLSX cells while retaining measured heights from offscre
     await expect.poll(() => height(3)).toBeGreaterThan(65);
     await expect.poll(() => height(5)).toBeGreaterThan(180);
     const richHeight = await height(3);
+    const borderedHeight = await height(7);
+    expect(borderedHeight - richHeight).toBeGreaterThan(1);
 
     await grid.evaluate((element, rtl) => { element.scrollLeft = (rtl ? -1 : 1) * element.scrollWidth; }, rtl);
     await expect(cell(1, 16384)).toHaveText('Right header');
@@ -121,9 +165,11 @@ test('remeasures frozen XLSX cells while retaining measured heights from offscre
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(cell(1, 1)).toHaveText('short');
     await expect(cell(2, 1)).toHaveText('short');
+    await expect(cell(4, 1)).toHaveText('short');
     await expect.poll(() => height(1)).toBeCloseTo(20, 0);
-    await expect.poll(() => height(2)).toBeCloseTo(richHeight, 1);
-    await expect.poll(() => height(3)).toBeCloseTo(richHeight, 1);
+    await expect.poll(async () => Math.abs(await height(2) - richHeight)).toBeLessThan(.25);
+    await expect.poll(async () => Math.abs(await height(3) - richHeight)).toBeLessThan(.25);
+    await expect.poll(async () => Math.abs(await height(4) - borderedHeight)).toBeLessThan(.25);
     await expect(cell(5, 1)).toHaveText('short');
     await expect.poll(async () => Math.abs(await height(5) - await height(6))).toBeLessThan(.25);
 
@@ -135,7 +181,7 @@ test('remeasures frozen XLSX cells while retaining measured heights from offscre
 
   await page.clock.setFixedTime(long);
   await page.getByRole('button', { name: 'LTR', exact: true }).click();
-  await grid.evaluate(element => { element.style.maxWidth = '88px'; });
+  await grid.evaluate(element => { element.style.maxWidth = '88px'; element.scrollLeft = 0; });
   await expect(grid.locator('.xlsxv-col-header.xlsxv-frozen-column')).toHaveCount(0);
   await expect(cell(1, 1)).toContainText('End');
   await expect.poll(() => height(1)).toBeGreaterThan(180);

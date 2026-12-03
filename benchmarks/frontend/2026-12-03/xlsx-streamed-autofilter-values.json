@@ -1,0 +1,165 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "writer": "XlsxWriter 3.2.9",
+  "method": "Five paired fresh Node processes per fixture, alternating the order of implementations. Read the same ZIP bytes and compare parsed workbook state, including Map entries. Remove D2’s SUBTOTAL cache. Sample process peak RSS and the longest observed event-loop delay during parsing with a 5 ms sampling resolution.",
+  "fixtures": {
+    "many-values": {
+      "sha256": "e20854532c49b292b77942996f983107c69c443fde2dddc24050189425d28c3c",
+      "archiveBytes": 298816,
+      "worksheetXmlBytes": 10193871,
+      "filterRange": "A1:C1048575",
+      "selectedValuesByColumn": [
+        90001,
+        14001
+      ],
+      "parsedModelSha256": "63c20bc693acdaec1457bcfc6f5e10574230b732ae5140b7321912bfe41404e0",
+      "before": {
+        "median": {
+          "parseMs": 313.44,
+          "peakRssKiB": 185648,
+          "maxEventLoopDelayMs": 246.15,
+          "parserMaxChars": 9257212,
+          "validatorMaxChars": 0,
+          "earlyBatches": 0,
+          "allBatches": 0
+        },
+        "firstValidation": null,
+        "parseMs": [
+          313.444,
+          310.698,
+          319.626,
+          303.282,
+          314.029
+        ],
+        "peakRssKiB": [
+          185648,
+          157216,
+          161056,
+          186064,
+          185936
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 165.92,
+          "peakRssKiB": 144032,
+          "maxEventLoopDelayMs": 31.65,
+          "parserMaxChars": 0,
+          "validatorMaxChars": 524229,
+          "earlyBatches": 18,
+          "allBatches": 19
+        },
+        "firstValidation": {
+          "emitted": 604028,
+          "ended": false
+        },
+        "parseMs": [
+          176.083,
+          162.459,
+          161.882,
+          167.25,
+          165.924
+        ],
+        "peakRssKiB": [
+          144128,
+          144032,
+          145760,
+          143280,
+          143888
+        ]
+      }
+    },
+    "small-control": {
+      "sha256": "6afbf7657f867a94f34e3c9685874dbeba06cbf8f8a8c55f3caa0e30fcdd4710",
+      "archiveBytes": 6020,
+      "worksheetXmlBytes": 4027,
+      "filterRange": "A1:C1048575",
+      "selectedValuesByColumn": [
+        16,
+        8
+      ],
+      "parsedModelSha256": "63c20bc693acdaec1457bcfc6f5e10574230b732ae5140b7321912bfe41404e0",
+      "before": {
+        "median": {
+          "parseMs": 9.07,
+          "peakRssKiB": 68592,
+          "maxEventLoopDelayMs": 10.4,
+          "parserMaxChars": 3829,
+          "validatorMaxChars": 0,
+          "earlyBatches": 0,
+          "allBatches": 0
+        },
+        "firstValidation": null,
+        "parseMs": [
+          9.361,
+          9.54,
+          8.842,
+          8.862,
+          9.068
+        ],
+        "peakRssKiB": [
+          68592,
+          69408,
+          68544,
+          69776,
+          68544
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 8.39,
+          "peakRssKiB": 68960,
+          "maxEventLoopDelayMs": 9.83,
+          "parserMaxChars": 3829,
+          "validatorMaxChars": 0,
+          "earlyBatches": 0,
+          "allBatches": 0
+        },
+        "firstValidation": null,
+        "parseMs": [
+          8.265,
+          9.136,
+          8.463,
+          8.282,
+          8.392
+        ],
+        "peakRssKiB": [
+          69456,
+          68624,
+          68576,
+          69456,
+          68960
+        ]
+      }
+    }
+  },
+  "browserChecks": {
+    "engines": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "modes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "uncachedSubtotal": {
+      "cell": "D2",
+      "value": "20"
+    },
+    "lastCell": {
+      "address": "XFD1048576",
+      "value": "47",
+      "fill": "#D9EAD3"
+    },
+    "rangeRegression": "A separate prefixed worksheet with 16,000 filter records and 75,000 merges keeps its early rows while the final HTTP range waits. Range completion restores the saved filter indicator and merged tail. Replacement cancels the held request."
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3998404,
+    "brotli": 3822489,
+    "limit": 4000000
+  }
+}

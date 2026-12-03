@@ -352,11 +352,21 @@ export function createPdfSharedGStateFontRangeFixture(nested = false) {
   return { bytes, offset: bytes.indexOf(marker), unusedOffset: bytes.indexOf(unusedMarker), label: 'Galactic Ω' };
 }
 
-export function createPdfAttachmentRangeFixture(linkToAttachment = false, compressed = true, largeSize = 4 * 1024 * 1024) {
+export function createPdfAttachmentRangeFixture(linkToAttachment = false, compressed = true, largeSize = 4 * 1024 * 1024, compressLarge = false) {
   const text = 'Small attachment decoded from the PDF.';
   const marker = 'final payload belongs to the large attachment';
   const large = Buffer.alloc(largeSize, 0x61);
+  if (compressLarge) {
+    let state = 1;
+    for (let index = 0; index < large.length / 5; index++) {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      large[index] = state & 255;
+    }
+  }
   large.write(marker, large.length / 2);
+  const stored = compressLarge ? deflateSync(large) : large;
   const stream = (dict, bytes) => Buffer.concat([Buffer.from(`<< ${dict} /Length ${bytes.length} >>\nstream\n`),
     bytes, Buffer.from('\nendstream')]);
   const action = linkToAttachment ? '/S /GoToE /T << /R /C /N (notes.txt) >> /D [0 /Fit]'
@@ -370,7 +380,7 @@ export function createPdfAttachmentRangeFixture(linkToAttachment = false, compre
     '<< /Type /Filespec /F (large.bin) /EF << /F 8 0 R >> >>',
     stream(compressed ? '/Type /EmbeddedFile /Filter /FlateDecode' : '/Type /EmbeddedFile',
       compressed ? deflateSync(text) : Buffer.from(text)),
-    stream('/Type /EmbeddedFile', large),
+    stream(compressLarge ? '/Type /EmbeddedFile /Filter /FlateDecode' : '/Type /EmbeddedFile', stored),
     `<< /Type /Annot /Subtype /Link /Rect [30 30 100 60] /A << ${action} >> >>`
   ];
   const chunks = [Buffer.from('%PDF-1.7\n')], offsets = [];
@@ -385,7 +395,9 @@ export function createPdfAttachmentRangeFixture(linkToAttachment = false, compre
     + offsets.map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')
     + `trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`));
   const bytes = Buffer.concat(chunks);
-  return { bytes, text, payloadOffset: bytes.indexOf(marker) };
+  const storedOffset = compressLarge ? bytes.indexOf(stored, offsets[7]) : -1;
+  return { bytes, text, payloadOffset: compressLarge ? storedOffset + Math.floor(stored.length / 2) : bytes.indexOf(marker),
+    ...(compressLarge ? { payload: large, storedOffset, storedLength: stored.length } : {}) };
 }
 
 export function createPdfAttachmentIndexFixture(linkToAttachment = false, embeddedPdf = false, fallback) {

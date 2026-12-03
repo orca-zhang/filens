@@ -42,6 +42,49 @@ for (const rotation of [0, 90]) test(`searches all PDF pages at rotation ${rotat
   expect(errors).toEqual([]);
 });
 
+test('keeps the reading position when the next PDF match is already visible', async ({ page }) => {
+  const bytes = createPdfFixture(2, false, 0, (index: number) => (index ? [725] : [720, 435, 400, 80])
+    .map(y => `BT /F1 18 Tf 180 ${y} Td (Needle) Tj ET\n`).join(''), 0, 0);
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes }) => {
+    const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0;width:800px;height:520px';
+    document.body.replaceChildren(host);
+    const session = new PdfPreviewSession(host, { fit: 'none', initialScale: 2 });
+    Object.assign(window, { pdfSearch: session });
+    const source = new Uint8Array(bytes);
+    await session.load(source, { descriptor: { source, name: 'reading-position.pdf' } });
+    await session.find('needle');
+  }, { moduleUrl, bytes: [...bytes] });
+  const preview = page.locator('.pdfv-preview');
+  const slot = (index: number) => preview.locator(`.pdfv-page-slot[data-page-index="${index}"]`);
+  const matches = slot(0).locator('mark.pdfv-search-match');
+  await expect(matches).toHaveCount(4);
+  const move = (backward = false) => page.evaluate(backward => (window as any).pdfSearch.findNext(backward), backward);
+  await move();
+  await expect(matches.nth(1)).toHaveClass(/is-active/);
+  const position = await preview.evaluate(element => {
+    element.scrollTop = 620;
+    element.scrollLeft = 120;
+    return [element.scrollTop, element.scrollLeft];
+  });
+  await expect(matches.nth(2)).toBeInViewport({ ratio: 1 });
+  await move();
+  await expect(matches.nth(2)).toHaveClass(/is-active/);
+  expect(await preview.evaluate(element => [element.scrollTop, element.scrollLeft])).toEqual(position);
+
+  await move();
+  await expect(matches.nth(3)).toHaveClass(/is-active/);
+  await expect(matches.nth(3)).toBeInViewport({ ratio: 1 });
+  await move();
+  await expect(slot(1).locator('mark.is-active')).toBeInViewport({ ratio: 1 });
+  await move(true);
+  await expect(matches.nth(3)).toHaveClass(/is-active/);
+  await expect(matches.nth(3)).toBeInViewport({ ratio: 1 });
+});
+
 test('highlights a phrase across actual PDF font-size runs and line breaks', async ({ page }) => {
   const source = createPdfFixture(1, false, 0, (_index: number, height: number) =>
     `1 1 1 rg BT /F1 24 Tf 40 ${height - 60} Td (Hello ) Tj /F1 18 Tf (world) Tj 0 -30 Td (search) Tj ET\n`);
@@ -733,6 +776,68 @@ test('finds untouched offscreen PDF pages while an earlier range remains paused'
     await page.evaluate(() => (window as any).pdfSearch.destroy());
     expect(errors).toEqual([]);
   } finally { await server.close(); }
+});
+
+test('reuses newly visible PDF text and releases superseded offscreen search reads', async ({ page }) => {
+  const pages = 18, heldPages = [3, 6], later = 11;
+  const bytes = createPdfFixture(pages, false, 0, (index: number) => {
+    const text = [0, ...heldPages, later].includes(index) ? `Needle on page ${index + 1}` : `Document page ${index + 1}`;
+    return `BT /F1 24 Tf 40 740 Td (${text}) Tj ET\n`;
+  }, 0, 0);
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes, heldPages }) => {
+    const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;width:800px;height:600px';
+    document.body.replaceChildren(host);
+    const session = new PdfPreviewSession(host, { fit: 'none' });
+    const source = new Uint8Array(bytes);
+    await session.load(source, { descriptor: { source, name: 'search-handoff.pdf' } });
+    const state = { session, streams: new Map<number, ReadableStream>(), cancelled: [] as number[], settled: false };
+    Object.assign(window, { searchHandoff: state });
+    const messages = (session as any).document._transport.messageHandler, send = messages.sendWithStream.bind(messages);
+    messages.sendWithStream = (action: string, data: { pageIndex: number; filensSearch?: boolean }, ...rest: unknown[]) => {
+      const stream = send(action, data, ...rest) as ReadableStream;
+      if (action !== 'GetTextContent' || !data.filensSearch || !heldPages.includes(data.pageIndex)) return stream;
+      const reader = stream.getReader();
+      const held = new ReadableStream({
+        cancel(reason) {
+          state.cancelled.push(data.pageIndex);
+          void reader.cancel(reason).catch(() => {});
+          reader.releaseLock();
+          return new Promise<void>(() => {});
+        }
+      });
+      state.streams.set(data.pageIndex, held);
+      return held;
+    };
+    void session.find('needle').then(() => { state.settled = true; });
+  }, { moduleUrl, bytes: [...bytes], heldPages });
+  const status = () => page.evaluate(() => (window as any).searchHandoff.session.getState().search);
+  const cancelled = () => page.evaluate(() => (window as any).searchHandoff.cancelled);
+  const slot = (index: number) => page.locator(`.pdfv-page-slot[data-page-index="${index}"]`);
+  await expect.poll(() => page.evaluate(() => (window as any).searchHandoff.streams.size)).toBe(2);
+  await expect.poll(status).toMatchObject({ total: 1, searching: true });
+
+  await page.evaluate(index => (window as any).searchHandoff.session.goToPage(index), heldPages[0]);
+  await expect(slot(heldPages[0]).locator('.pdfv-text-layer[data-rendered="true"]')).toContainText('Needle');
+  await expect(slot(heldPages[0]).locator('mark.pdfv-search-match')).toHaveText('Needle');
+  await expect.poll(cancelled).toEqual([heldPages[0]]);
+  await expect.poll(status).toMatchObject({ total: 3, pagesScanned: pages - 1, searching: true });
+
+  await page.evaluate(index => (window as any).searchHandoff.session.goToPage(index), heldPages[1]);
+  await expect(slot(heldPages[1]).locator('mark.pdfv-search-match')).toHaveText('Needle');
+  await expect.poll(cancelled).toEqual(heldPages);
+  await expect.poll(status).toMatchObject({ total: 4, pagesScanned: pages, searching: false });
+  expect(await page.evaluate(() => {
+    const { settled, streams } = (window as any).searchHandoff;
+    return settled && [...streams.values()].every(stream => !stream.locked);
+  })).toBe(true);
+  for (const index of [...heldPages, later]) {
+    await page.evaluate(() => (window as any).searchHandoff.session.findNext());
+    await expect(slot(index).locator('mark.is-active')).toHaveText('Needle');
+  }
 });
 
 test('releases the cutoff PDF range while an earlier search page is still reading', async ({ page }) => {

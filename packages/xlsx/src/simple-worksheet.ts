@@ -63,7 +63,7 @@ export function readSimpleWorksheet(xml: string, options: SimpleWorksheetOptions
 
 export function readSimpleRows(data: string, { id, name, sharedStrings, styles, columnStyle, forPreview, storeFormula, storeInlineText,
   rowHeightRecords }: SimpleWorksheetOptions,
-  previousRow = 0, batch?: WorksheetBatchState): ParsedSheet | undefined {
+  previousRow = 0, batch?: WorksheetBatchState, continuation?: { column: number }): ParsedSheet | undefined {
   if (!batch && /<(?:f|is)\b/.test(data)) return undefined;
   const formulaEntries = batch?.formulaEntries;
   const rows: ParsedRow[] = [];
@@ -91,7 +91,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
     const rowStyle = rowAttrs.customFormat === '1' || rowAttrs.customFormat === 'true' ? rowAttrs.s : undefined;
     const rowStyleIndex = rowStyle === undefined ? undefined : Number(rowStyle);
     const content = row[2] ?? '';
-    let cellOffset = 0, cellCount = 0, column = 0;
+    let cellOffset = 0, cellCount = 0, column = continuation?.column ?? 0;
     while (cellOffset < content.length) {
       cellPattern.lastIndex = cellOffset;
       const cell = cellPattern.exec(content);
@@ -175,6 +175,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
     rows.push({ index, cells: forPreview && !cellCount ? emptyPreviewCells : cells.slice(0, cellCount),
       ...(styles?.length && rowStyleIndex !== undefined ? { styleIndex: rowStyleIndex } : {}) });
     maxRow = Math.max(maxRow, index);
+    if (continuation) continuation.column = column;
   }
   return { id, name, rows, columnCount: maxColumn, rowCount: maxRow,
     ...(hiddenRows.length ? { hiddenRows } : {}), ...(heights.size ? { rowHeightSource: { rows: heights } } : {}) };

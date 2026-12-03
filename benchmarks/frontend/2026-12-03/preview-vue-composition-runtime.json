@@ -1,0 +1,161 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    }
+  },
+  "method": "Compare production builds with the default Vue feature flags, with Options API disabled, and with Options API disabled plus the Motion Photo translations. Compare the split Vue chunk and delivery encodings of the packed all-in-one runtime.",
+  "deliveryLimitEachEncodingBytes": 4000000,
+  "before": {
+    "splitVueChunkBytes": {
+      "raw": 72738,
+      "gzip": 28488,
+      "brotli": 25819
+    },
+    "allInOne": {
+      "raw": {
+        "bytes": 7627389,
+        "sha256": "f9ba4fbe9364518610f95dfb6b90e5a04a38b7ee35252161aa5975618093a5cc"
+      },
+      "gzip": {
+        "bytes": 3999727,
+        "sha256": "fbdc6f8931d3666b5d662907534f7b72015240b80e06ace771f109f3f802673e",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3826641,
+        "sha256": "eb982b7ec9f20e91c6e6e498bc81bf36cd4411f48390f4a3f15575233ca01f42",
+        "encoder": "Brotli quality 11"
+      },
+      "gzipHeadroomBytes": 273
+    },
+    "packedAssets": {
+      "assets": 162,
+      "groups": 9,
+      "decoded": {
+        "bytes": 11585122,
+        "sha256": "fd83d1e2839d5f59be1c02b2954e84e7dc6fbb14d692a42bc27fad07e50e973b",
+        "crc32": 2000637516
+      }
+    }
+  },
+  "compositionApiBuild": {
+    "splitVueChunkBytes": {
+      "raw": 67796,
+      "gzip": 26640,
+      "brotli": 24179
+    },
+    "allInOne": {
+      "raw": {
+        "bytes": 7622356,
+        "sha256": "8e4d34f0d5ba9511471f272b629b40a618d1720b2331b1b47160897a406c5c99"
+      },
+      "gzip": {
+        "bytes": 3997929,
+        "sha256": "6ec940b3230a32f15bbc0d061568dacf6ab65d7a7fc0bcda947224dd52523820",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3825044,
+        "sha256": "69d22f38c350d8e44931dc6b578535c96356f74342e177a5522d9778ec726163",
+        "encoder": "Brotli quality 11"
+      },
+      "gzipHeadroomBytes": 2071
+    },
+    "packedAssets": {
+      "assets": 162,
+      "groups": 9,
+      "decoded": {
+        "bytes": 11585122,
+        "sha256": "fd83d1e2839d5f59be1c02b2954e84e7dc6fbb14d692a42bc27fad07e50e973b",
+        "crc32": 2000637516
+      }
+    }
+  },
+  "withMotionPhotoTranslations": {
+    "splitVueChunkBytes": {
+      "raw": 67796,
+      "gzip": 26640,
+      "brotli": 24179
+    },
+    "allInOne": {
+      "raw": {
+        "bytes": 7623888,
+        "sha256": "b0984a831ac503f1b7b5aba374dc0a4bb258dba46d252b1b4337ada33841c07f"
+      },
+      "gzip": {
+        "bytes": 3999121,
+        "sha256": "0e83948e37171d1e7de034685e40a3b6e4b64fe9cc9633bf91a0246e338e251b",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3826109,
+        "sha256": "53e28b3558fecbaf64c4d13c1eb6c95cb81f75d745a810dbedf22a0d16f2c538",
+        "encoder": "Brotli quality 11"
+      },
+      "gzipHeadroomBytes": 879
+    },
+    "packedAssets": {
+      "assets": 162,
+      "groups": 9,
+      "decoded": {
+        "bytes": 11590197,
+        "sha256": "62c471e1c4e163e8e5992852f948cbe745a58c6b58da028cfb77d68876e54981",
+        "crc32": 3003228450
+      }
+    }
+  },
+  "validation": {
+    "compositionApiBuildIdenticalPackedAssets": 162,
+    "finalBuildIdenticalPackedAssets": 137,
+    "finalBuildChangedLocaleAssets": 25,
+    "finalBuildDecodedAssetsVerified": true,
+    "packedAssetRegressionPassed": true,
+    "finalBuildExactTransportRoundTrips": [
+      "gzip",
+      "br"
+    ],
+    "vueTests": 71,
+    "motionPhoto": {
+      "dictionariesWithAllSixMessages": 28,
+      "addedTranslations": 150,
+      "browsers": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ],
+      "webChecks": "Six browser and build combinations cover the original Pixel and Samsung clip bytes, cancellation and the French controls after a live locale switch.",
+      "offlineChecks": "Three browsers verify direct and ZIP-contained CLI offline playback and clip export."
+    },
+    "cliOfflineHtml": {
+      "checks": 93,
+      "offlineChecksByBrowser": {
+        "chromium": 31,
+        "firefox": 31,
+        "webkit": 31
+      }
+    },
+    "cliServedPreview": {
+      "browser": "159.0.8154.6",
+      "previewChecks": 90,
+      "locales": 28,
+      "scope": "split, all-in-one: switch all 28 toolbar languages without reloading the source, then verify an instance message override."
+    },
+    "mobile": {
+      "runtimeTests": 3,
+      "bridgeAndRuntimeChecks": 40,
+      "browsers": [
+        "chromium",
+        "webkit"
+      ],
+      "physicalDevicesTested": false
+    }
+  }
+}

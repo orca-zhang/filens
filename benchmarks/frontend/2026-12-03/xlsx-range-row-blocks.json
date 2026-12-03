@@ -1,0 +1,262 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "writer": "XlsxWriter 3.2.9"
+  },
+  "method": "Run five paired fresh Node processes per workbook, alternating the order of the two builds. Load the XLSX through the package reader before timing. Time the first formula, then time the remaining formulas with the same worksheet index. Parsed workbook loading and explicit garbage collection are outside the timed regions. Report the change in retained ArrayBuffer bytes from the loaded workbook baseline after explicit garbage collection. The clustered fixture omits the generated empty text caches on its dynamic formulas.",
+  "clustered": {
+    "sourceSha256": "b5e4705ed1bd28fce6ced9f8bc926a6a07e63ac7786b680bcfb935581c4ad5c9",
+    "sourceBytes": 4907654,
+    "populatedRows": 200076,
+    "formulaCount": 68,
+    "resultDigest": "c2210f52f9f0552b62a7215d76d4fa4aefff83a011ae07e20d38a913484ee1d4",
+    "layout": "200,000 rows populate columns A through D. The last 76 worksheet rows populate XFC and XFD.",
+    "coldFormula": "SUM(Data!XFD:XFD)",
+    "warmFormulas": "67 formulas combining COUNT, XLOOKUP, XMATCH and SUM with a TOCOL array.",
+    "before": {
+      "coldFormulaMedianMs": 23.397,
+      "warmBatchMedianMs": 197.182,
+      "coldFormulaSamplesMs": [
+        23.562,
+        23.303,
+        22.994,
+        23.397,
+        24.463
+      ],
+      "warmBatchSamplesMs": [
+        198.775,
+        195.519,
+        196.485,
+        197.987,
+        197.182
+      ],
+      "retainedBufferBytesAfterCold": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "retainedBufferBytesAfterWarm": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "coldFormulaMedianMs": 22.979,
+      "warmBatchMedianMs": 6.48,
+      "coldFormulaSamplesMs": [
+        22.434,
+        23.423,
+        22.979,
+        23.728,
+        22.897
+      ],
+      "warmBatchSamplesMs": [
+        6.495,
+        6.482,
+        6.48,
+        6.456,
+        6.436
+      ],
+      "retainedBufferBytesAfterCold": [
+        12512,
+        12512,
+        12512,
+        12512,
+        12512
+      ],
+      "retainedBufferBytesAfterWarm": [
+        12512,
+        12512,
+        12512,
+        12512,
+        12512
+      ]
+    }
+  },
+  "denseControl": {
+    "sourceSha256": "b712eba5e1b6481de17039994d9fc2c6c47b7cd5794000c691898d071691de2b",
+    "sourceBytes": 2277331,
+    "populatedRows": 100001,
+    "formulaCount": 3,
+    "resultDigest": "877e7b15bc107956eee1d77d6ea2ff4c60412af5af55a99f7fafe82331d03895",
+    "layout": "The first 100,000 rows and row 1,048,576 all populate columns A through D.",
+    "coldFormula": "SUM(Records!A1:D1048576)",
+    "warmFormulas": "One clipped SUM over columns B through C followed by a formula that reads two individual cells.",
+    "before": {
+      "coldFormulaMedianMs": 25.21,
+      "warmBatchMedianMs": 12.77,
+      "coldFormulaSamplesMs": [
+        25.291,
+        24.993,
+        25.042,
+        25.21,
+        25.255
+      ],
+      "warmBatchSamplesMs": [
+        13.628,
+        12.77,
+        12.749,
+        12.66,
+        12.779
+      ],
+      "retainedBufferBytesAfterCold": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "retainedBufferBytesAfterWarm": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "coldFormulaMedianMs": 26.062,
+      "warmBatchMedianMs": 15.091,
+      "coldFormulaSamplesMs": [
+        26.062,
+        26.214,
+        25.855,
+        25.775,
+        26.358
+      ],
+      "warmBatchSamplesMs": [
+        15.199,
+        14.739,
+        15.143,
+        14.78,
+        15.091
+      ],
+      "retainedBufferBytesAfterCold": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "retainedBufferBytesAfterWarm": [
+        6256,
+        6256,
+        6256,
+        6256,
+        6256
+      ]
+    }
+  },
+  "validation": {
+    "browserRuns": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "summary": true,
+        "lastCell": true,
+        "topRankFill": true
+      }
+    ],
+    "browserSummaryCells": {
+      "A1": 29260,
+      "A2": 760,
+      "A3": 1048501,
+      "A4": 29260
+    },
+    "browserFinalCell": 760,
+    "browserFinalCellTopRankFill": "#BFDBFE",
+    "workspaceUnitTests": 3464,
+    "chromiumWorkbookChecks": 278,
+    "targetedCrossBrowserChecks": 18,
+    "cliOfflineHtmlChecks": 96,
+    "gzipAndBrotliTransportVerified": true
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "raw": 7624319,
+      "gzip": 3999129,
+      "brotli": 3826233
+    },
+    "after": {
+      "raw": 7624977,
+      "gzip": 3999345,
+      "brotli": 3826748
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 655,
+    "limitPerEncoding": 4000000
+  }
+}

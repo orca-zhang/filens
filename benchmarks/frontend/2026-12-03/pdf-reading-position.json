@@ -1,0 +1,510 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS 26.6.2 arm64",
+  "cpu": "Apple M4 Pro",
+  "node": "20.20.2",
+  "pdfjs": "5.4.624",
+  "fixture": {
+    "writer": "PyMuPDF 1.28.2",
+    "bytes": 8161315,
+    "sha256": "253eee909672524e8f0b7f04e263fcb864f72edf9dc4c071b13b76d491668bb5",
+    "pageCount": 15000,
+    "pageSizesPoints": [
+      [
+        600,
+        800
+      ],
+      [
+        800,
+        600
+      ],
+      [
+        600,
+        1000
+      ]
+    ],
+    "checkedPage": 13001,
+    "finalPage": 15000,
+    "compressedScrollTrackCssPixels": 8000000
+  },
+  "method": "Open page 13001 through a saved bookmark. Fit to width at 140% zoom and scroll to an interior point. Increase zoom to 160%, then fit to height and shrink the viewport. Fit to width again and widen the viewport past the old raster width. At each step, measure the top-left visible point in PDF page coordinates. The initial viewport is 520 × 480 CSS pixels. It shrinks to 430 × 430, then widens to 790 × 430. The baseline is the previous split build and repeats the first zoom step. HTTP cases use byte ranges. The offline copy blocks HTTP requests.",
+  "driftInPdfPoints": {
+    "beforeZoomLargestAxisRange": [
+      23.626,
+      26.03
+    ],
+    "afterZoomLargestAxisMax": 3.434,
+    "afterZoomFitAndNarrowingLargestAxisMax": 4.842,
+    "wideningLargestAxisMax": 1.492
+  },
+  "results": [
+    {
+      "browser": "chromium",
+      "mode": "baseline",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 200.54945054945054,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 91.34615384615384,
+        "y": 176.92307692307693,
+        "width": 832
+      }
+    },
+    {
+      "browser": "chromium",
+      "mode": "driver",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 201.0989010989011,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 104.8076923076923,
+        "y": 201.92307692307693,
+        "width": 832
+      },
+      "fitted": {
+        "x": 104.6875,
+        "y": 202.34375,
+        "width": 1024
+      },
+      "resized": {
+        "x": 104.65175697082219,
+        "y": 203.19882811834643,
+        "width": 917.328125
+      },
+      "beforeWidening": {
+        "x": 104.65116279069767,
+        "y": 204.06976744186048,
+        "width": 688
+      },
+      "widened": {
+        "x": 104.43037974683544,
+        "y": 204.43037974683546,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 200.54945054945054,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 104.8076923076923,
+        "y": 200.96153846153845,
+        "width": 832
+      },
+      "fitted": {
+        "x": 104.6875,
+        "y": 201.171875,
+        "width": 1024
+      },
+      "resized": {
+        "x": 104.65175697082219,
+        "y": 201.89068115621114,
+        "width": 917.328125
+      },
+      "beforeWidening": {
+        "x": 104.65116279069767,
+        "y": 202.90697674418604,
+        "width": 688
+      },
+      "widened": {
+        "x": 104.43037974683544,
+        "y": 204.1139240506329,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "chromium",
+      "mode": "all-in-one",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 200.54945054945054,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 104.8076923076923,
+        "y": 200.96153846153845,
+        "width": 832
+      },
+      "fitted": {
+        "x": 104.6875,
+        "y": 201.171875,
+        "width": 1024
+      },
+      "resized": {
+        "x": 104.65175697082219,
+        "y": 201.89068115621114,
+        "width": 917.328125
+      },
+      "beforeWidening": {
+        "x": 104.65116279069767,
+        "y": 202.90697674418604,
+        "width": 688
+      },
+      "widened": {
+        "x": 104.43037974683544,
+        "y": 204.1139240506329,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "chromium",
+      "mode": "offline",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 200.54945054945054,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 104.8076923076923,
+        "y": 200.96153846153845,
+        "width": 832
+      },
+      "fitted": {
+        "x": 104.6875,
+        "y": 201.171875,
+        "width": 1024
+      },
+      "resized": {
+        "x": 104.65175697082219,
+        "y": 201.89068115621114,
+        "width": 917.328125
+      },
+      "beforeWidening": {
+        "x": 104.65116279069767,
+        "y": 202.90697674418604,
+        "width": 688
+      },
+      "widened": {
+        "x": 104.43037974683544,
+        "y": 204.1139240506329,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "firefox",
+      "mode": "baseline",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 199.26739367809924,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 91.34615384615384,
+        "y": 174.87179682804987,
+        "width": 832
+      }
+    },
+    {
+      "browser": "firefox",
+      "mode": "driver",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 199.26739367809924,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 104.39102466289813,
+        "y": 198.97435995248648,
+        "width": 832
+      },
+      "fitted": {
+        "x": 104.38802242279053,
+        "y": 198.74999523162842,
+        "width": 1024
+      },
+      "resized": {
+        "x": 104.38953453750464,
+        "y": 199.53489080772601,
+        "width": 917.3333129882812
+      },
+      "beforeWidening": {
+        "x": 104.37984022983285,
+        "y": 198.4496183173601,
+        "width": 688
+      },
+      "widened": {
+        "x": 104.3776403499555,
+        "y": 198.4810165212124,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 199.26739367809924,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 104.39102466289813,
+        "y": 198.97435995248648,
+        "width": 832
+      },
+      "fitted": {
+        "x": 104.38802242279053,
+        "y": 198.74999523162842,
+        "width": 1024
+      },
+      "resized": {
+        "x": 104.38953453750464,
+        "y": 199.53489080772601,
+        "width": 917.3333129882812
+      },
+      "beforeWidening": {
+        "x": 104.37984022983285,
+        "y": 198.4496183173601,
+        "width": 688
+      },
+      "widened": {
+        "x": 104.3776403499555,
+        "y": 199.15612136261373,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "firefox",
+      "mode": "all-in-one",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 199.26739367809924,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 104.39102466289813,
+        "y": 198.97435995248648,
+        "width": 832
+      },
+      "fitted": {
+        "x": 104.38802242279053,
+        "y": 198.74999523162842,
+        "width": 1024
+      },
+      "resized": {
+        "x": 104.38953453750464,
+        "y": 199.53489080772601,
+        "width": 917.3333129882812
+      },
+      "beforeWidening": {
+        "x": 104.37984022983285,
+        "y": 198.4496183173601,
+        "width": 688
+      },
+      "widened": {
+        "x": 104.3776403499555,
+        "y": 199.15612136261373,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "firefox",
+      "mode": "offline",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 199.26739367809924,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 104.39102466289813,
+        "y": 200,
+        "width": 832
+      },
+      "fitted": {
+        "x": 104.38802242279053,
+        "y": 200,
+        "width": 1024
+      },
+      "resized": {
+        "x": 104.38953453750464,
+        "y": 200.46512249935776,
+        "width": 917.3333129882812
+      },
+      "beforeWidening": {
+        "x": 104.37984022983285,
+        "y": 199.6899272120276,
+        "width": 688
+      },
+      "widened": {
+        "x": 104.3776403499555,
+        "y": 201.18143588681764,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "webkit",
+      "mode": "baseline",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 196.7032967032967,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 91.34615384615384,
+        "y": 170.67307692307693,
+        "width": 832
+      }
+    },
+    {
+      "browser": "webkit",
+      "mode": "driver",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 197.25274725274724,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 103.84615384615384,
+        "y": 195.67307692307693,
+        "width": 832
+      },
+      "fitted": {
+        "x": 103.125,
+        "y": 195.703125,
+        "width": 1024
+      },
+      "resized": {
+        "x": 102.90756102130848,
+        "y": 195.34994634553476,
+        "width": 917.328125
+      },
+      "beforeWidening": {
+        "x": 102.32558139534883,
+        "y": 193.6046511627907,
+        "width": 688
+      },
+      "widened": {
+        "x": 101.89873417721519,
+        "y": 192.40506329113924,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 196.7032967032967,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 103.84615384615384,
+        "y": 195.19230769230768,
+        "width": 832
+      },
+      "fitted": {
+        "x": 103.125,
+        "y": 194.53125,
+        "width": 1024
+      },
+      "resized": {
+        "x": 102.90756102130848,
+        "y": 194.04179938339948,
+        "width": 917.328125
+      },
+      "beforeWidening": {
+        "x": 102.32558139534883,
+        "y": 193.02325581395348,
+        "width": 688
+      },
+      "widened": {
+        "x": 101.89873417721519,
+        "y": 192.08860759493672,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "webkit",
+      "mode": "all-in-one",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 196.7032967032967,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 103.84615384615384,
+        "y": 195.19230769230768,
+        "width": 832
+      },
+      "fitted": {
+        "x": 103.125,
+        "y": 194.53125,
+        "width": 1024
+      },
+      "resized": {
+        "x": 102.90756102130848,
+        "y": 194.04179938339948,
+        "width": 917.328125
+      },
+      "beforeWidening": {
+        "x": 102.32558139534883,
+        "y": 193.02325581395348,
+        "width": 688
+      },
+      "widened": {
+        "x": 101.89873417721519,
+        "y": 192.08860759493672,
+        "width": 1264
+      }
+    },
+    {
+      "browser": "webkit",
+      "mode": "offline",
+      "before": {
+        "x": 104.3956043956044,
+        "y": 196.7032967032967,
+        "width": 728
+      },
+      "zoomed": {
+        "x": 102.88461538461539,
+        "y": 193.26923076923077,
+        "width": 832
+      },
+      "fitted": {
+        "x": 102.34375,
+        "y": 192.1875,
+        "width": 1024
+      },
+      "resized": {
+        "x": 102.03546304655164,
+        "y": 191.86155444650734,
+        "width": 917.328125
+      },
+      "beforeWidening": {
+        "x": 101.16279069767442,
+        "y": 190.69767441860466,
+        "width": 688
+      },
+      "widened": {
+        "x": 100.63291139240506,
+        "y": 190.18987341772151,
+        "width": 1264
+      }
+    }
+  ],
+  "verification": {
+    "pdfUnitChecks": 135,
+    "browserRegressions": 444,
+    "independentPackagedChecks": 12,
+    "publicOfflineChecks": {
+      "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+      "bytes": 22491828,
+      "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+      "pages": 756,
+      "checks": 6,
+      "coverage": "The first and final page have selectable text, and the final page remains visible after resizing. Check each browser with the dedicated worker and the forced main-thread fallback."
+    },
+    "allInOneDeliveryBytes": {
+      "gzip": 3992652,
+      "brotli": 3821012,
+      "limit": 4000000
+    }
+  }
+}

@@ -1732,35 +1732,36 @@ function patchAttachments(source: string): string {
     const spec = await this.readFilensLinkSpec(link);
     return spec ? this.pdfManager.ensure(spec, "serializable") : undefined;
   }
-  readFilensAttachment(id, limit, spec) {
+  async readFilensAttachment(id, limit, spec, signal) {
     if (!Number.isSafeInteger(limit) || limit < 0) throw new Error("Invalid PDF attachment size limit.");
-    if (!spec) return this.attachmentSpecs?.get(id)?.readContent(limit) ?? null;
+    if (!spec) return await this.attachmentSpecs?.get(id)?.readContent(limit, signal) ?? null;
     const filename = stripPath(spec.filename) || "unnamed";
-    const bytes = spec.readContent(limit);
+    const bytes = await spec.readContent(limit, signal);
     return bytes ? { bytes, filename } : null;
   }`);
   source = replace(source, '  get content() {\n    if (!this.#contentAvailable)', `  get content() {
     return this.readContent();
   }
-  readContent(limit) {
+  readContent(limit, signal) {
     if (!this.#contentAvailable)`);
   source = replace(source, '    if (ef instanceof BaseStream) {\n      return ef.getBytes();\n    }', `    if (ef instanceof BaseStream) {
-      const tooLarge = () => new Error("Attachment exceeds the expanded preview size limit.");
       if (limit === undefined || ef instanceof Stream) {
-        if (limit !== undefined && ef.length > limit) throw tooLarge();
+        if (limit !== undefined && ef.length > limit) throw filensAttachmentSizeError();
         return ef instanceof ChunkedStream ? ef.getByteRange(ef.pos, ef.end, true) : ef.getBytes().slice();
       }
+      if (ef instanceof FlateStream) return readFilensFlateAttachment(ef, limit, signal);
       let size = 0;
       for (;;) {
         const length = Math.min(65536, limit - size + 1);
         const bytes = ef.getBytes(length);
         size += bytes.byteLength;
-        if (size > limit) throw tooLarge();
+        if (size > limit) throw filensAttachmentSizeError();
         if (bytes.byteLength < length) break;
       }
       ef.reset();
       return size ? ef.getBytes(size).slice() : new Uint8Array(0);
     }`);
+  source = patchFlateAttachments(source);
   // Page paint and link geometry need no attachment bytes. Explicit annotation requests still resolve the GoToE target.
   // Resolve file specifications after the legacy outline walk completes.
   source = replace(source, 'docAttachments: this.attachments', 'outlineAttachments: true');
@@ -1888,7 +1889,7 @@ function patchAttachments(source: string): string {
           for (;;) {
             signal?.throwIfAborted();
             try {
-              return catalog.readFilensAttachment(data.id, data.limit, spec);
+              return await catalog.readFilensAttachment(data.id, data.limit, spec, signal);
             } catch (error) {
               if (!(error instanceof MissingDataException) || !manager || manager.aborted) throw error;
               await manager.requestRange(error.begin, error.end, signal, data.cancelRanges);
@@ -1899,14 +1900,83 @@ function patchAttachments(source: string): string {
         void read().then(result => {
           if (result) {
             const bytes = result.bytes ?? result;
-            if (controller.signal.aborted) {
+            if (controller.signal.aborted || sink.isCancelled || terminated) {
               bytes.fill(0);
               return;
             }
             sink.enqueue(result, 0, [bytes.buffer]);
           }
           sink.close();
-        }, error => sink.error(error));
+        }, error => {
+          if (!sink.isCancelled && !terminated) sink.error(error);
+        });
         return;
       }`);
+}
+
+function patchFlateAttachments(source: string): string {
+  source = replace(source, '  ensureBuffer(requested) {\n    const buffer = this.buffer;', `  ensureBuffer(requested) {
+    if (requested > this.filensAttachmentLimit) throw filensAttachmentSizeError();
+    const buffer = this.buffer;`);
+  source = replace(source, '    const buffer2 = new Uint8Array(size);\n    buffer2.set(buffer);',
+    '    const buffer2 = new Uint8Array(Math.min(size, this.filensAttachmentLimit ?? size));\n    buffer2.set(buffer);');
+  return replace(source, 'class FileSpec {', `function filensAttachmentSizeError() {
+  return new Error("Attachment exceeds the expanded preview size limit.");
+}
+async function readFilensFlateAttachment(decoder, limit, signal) {
+  signal?.throwIfAborted();
+  const input = decoder.stream;
+  if (input instanceof Stream && typeof DecompressionStream === "function") {
+    let position = input.start;
+    const reader = new ReadableStream({
+      pull(controller) {
+        if (position === input.end) { controller.close(); return; }
+        const end = Math.min(position + 16384, input.end);
+        controller.enqueue(input.getByteRange(position, end));
+        position = end;
+      }
+    }).pipeThrough(new DecompressionStream("deflate"), { signal }).getReader();
+    const chunks = [];
+    let length = 0, complete = false, lastYield = performance.now();
+    try {
+      for (;;) {
+        let next;
+        try { next = await reader.read(); }
+        catch (error) {
+          signal?.throwIfAborted();
+          if (error instanceof MissingDataException) throw error;
+          // PDF.js can recover some streams that fail the native zlib checks.
+          break;
+        }
+        signal?.throwIfAborted();
+        if (next.done) { complete = true; break; }
+        length += next.value.length;
+        if (length > limit) throw filensAttachmentSizeError();
+        chunks.push(next.value);
+        if (performance.now() - lastYield >= 16) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          lastYield = performance.now();
+        }
+      }
+    } finally {
+      if (!complete) await reader.cancel().catch(() => {});
+      reader.releaseLock();
+    }
+    if (complete) {
+      const first = chunks[0];
+      if (chunks.length === 1 && first.buffer.byteLength === length) return first;
+      const bytes = new Uint8Array(length);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+      }
+      return bytes;
+    }
+  }
+  decoder.filensAttachmentLimit = limit;
+  try { return decoder.getBytes().slice(); }
+  finally { delete decoder.filensAttachmentLimit; }
+}
+class FileSpec {`);
 }

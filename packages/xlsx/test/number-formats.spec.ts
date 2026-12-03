@@ -15,6 +15,37 @@ const select = (table: HTMLElement, row: number, column: number) =>
 const formatCellValue = (...args: Parameters<typeof format>) => format(...args).text;
 
 describe('XLSX number formats', () => {
+  it('uses the Thai locale table for built-in number and date formats', () => {
+    const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('th-TH');
+    const date = String(45351 + 52245 / 86400);
+    const formats: [number, string, string][] = [
+      [59, '1234', '๑๒๓๔'], [60, '1234.5', '๑๒๓๔.๕๐'], [61, '1234', '๑,๒๓๔'], [62, '1234.5', '๑,๒๓๔.๕๐'],
+      [67, '0.125', '๑๓%'], [68, '0.125', '๑๒.๕๐%'], [69, '12.375', '๑๒ ๓/๘'], [70, '12.375', '๑๒  ๓/๘ '],
+      [71, date, '29/2/2567'], [72, date, '29-ก.พ.-67'], [73, date, '29-ก.พ.'], [74, date, 'ก.พ.-67'],
+      [75, date, '14:30'], [76, date, '14:30:45'], [77, date, '29/2/2567 14:30'],
+      [78, date, '30:45'], [79, String(1 + 52245 / 86400), '38:30:45'], [80, date, '30:45.0'], [81, date, '29/2/67'],
+    ];
+    for (const [code, raw, expected] of formats) expect(formatCellValue(raw, undefined, code), `built-in ${code}`).toBe(expected);
+    language.mockReturnValue('en-US');
+    expect(formatCellValue('1234.5', undefined, 62)).toBe('1,234.50');
+  });
+
+  it.each([false, true])('formats explicit Thai masks in a non-Thai viewer (1904: %s)', date1904 => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+    const date = (date1904 ? 43889 : 45351) + 52245 / 86400;
+    expect(formatCellValue('1234567.5', undefined, '[$฿-41E]t#,##0.00')).toBe('฿๑,๒๓๔,๕๖๗.๕๐');
+    expect(format('-12.5', undefined, '0.00;[Red]t(0.00) "R2"')).toEqual({ text: '(๑๒.๕๐) R2', color: '#FF0000' });
+    expect(formatCellValue('123.4', undefined, 'tGeneral')).toBe('๑๒๓.๔');
+    expect(formatCellValue('42', undefined, '0" ว ด ป t2024"')).toBe('42 ว ด ป t2024');
+    expect(formatCellValue('raw', 'text', 't0;0;0;"R2 "@')).toBe('R2 raw');
+    expect(formatFormulaText(date, 'tว/ด/ปปปป ช:นน:ทท', date1904)).toBe('๒๙/๒/๒๕๖๗ ๑๔:๓๐:๔๕');
+    expect(formatFormulaText(date, '[$-th-TH,01]ว/ด/ปปปป', date1904)).toBe('29/2/2024');
+    expect(formatFormulaText(date, 'yyyy" / "bbbb', date1904)).toBe('2024 / 2567');
+    expect(formatFormulaText(date, '[$-th-TH,0707]tdd/mm/yyyy', date1904)).toBe('૨૯/૦૨/૨૫૬૭');
+    expect(formatFormulaText(1.5, 't[ช]:นน:ทท', date1904)).toBe('๓๖:๐๐:๐๐');
+    expect(formatFormulaText(-0.5, 'tช:นน', date1904)).toBe(date1904 ? '-๑๒:๐๐' : undefined);
+  });
+
   it.each([false, true])('formats the full last day of 9999 (1904: %s)', date1904 => {
     const day = date1904 ? 2957003 : 2958465;
     const serial = day + 86399.125 / 86400;

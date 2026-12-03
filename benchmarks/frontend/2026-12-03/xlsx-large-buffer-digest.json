@@ -1,0 +1,251 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "chromium": "159.0.8154.6",
+    "xlsxWriter": "3.2.9"
+  },
+  "method": "Seven paired Chromium runs with the split production build, alternating order and opening a fresh browser context per sample. Open the smaller control first to load the worksheet driver and verify that its digest still runs. Fetch the large input before starting the timer, pass a nonzero-offset Uint8Array to createPreview, and measure when its first worksheet rows mount and when onRendered fires. Count bytes passed to Web Crypto for the large source. Compare initial viewport text, the final row and the uncached cross-sheet sum.",
+  "fixtures": {
+    "large": {
+      "bytes": 20278148,
+      "sha256": "7a36984a2df9aa86c419e2cf546d5213b77155cf392830a7d24b88ec36bbae2f",
+      "rowsOnDataSheet": 400001,
+      "cells": 1600005,
+      "columnsOnDataSheet": 4,
+      "description": "XlsxWriter constant-memory workbook with four numeric columns, fixed-seed pseudorandom integers, first and last row labels, and a summary formula over the final row.",
+      "randomSeed": 20261203,
+      "firstViewportSha256": "8c97355d833a1906c91cc3958d02b6f53a52c761e69e03ddcb21a8a019da0bb0",
+      "crossSheetSum": 1368
+    },
+    "small": {
+      "bytes": 31128,
+      "sha256": "bb08e981eab887906830d05eba58daf23b48639547cfa57456fdaad540c5eab2",
+      "rowsOnDataSheet": 501,
+      "cells": 2005
+    }
+  },
+  "maximumArchiveDigestBytes": 16777216,
+  "before": {
+    "median": {
+      "digestBytes": 20278148,
+      "digestMs": 7.6,
+      "firstGridMs": 42.7,
+      "readyMs": 2233
+    },
+    "samples": [
+      {
+        "pass": 0,
+        "digestBytes": 20278148,
+        "digestMs": 7.6,
+        "firstGridMs": 42.2,
+        "readyMs": 2223.6
+      },
+      {
+        "pass": 1,
+        "digestBytes": 20278148,
+        "digestMs": 7.7,
+        "firstGridMs": 42.8,
+        "readyMs": 2251.9
+      },
+      {
+        "pass": 2,
+        "digestBytes": 20278148,
+        "digestMs": 7.7,
+        "firstGridMs": 42.7,
+        "readyMs": 2257.8
+      },
+      {
+        "pass": 3,
+        "digestBytes": 20278148,
+        "digestMs": 7.5,
+        "firstGridMs": 42.2,
+        "readyMs": 2233
+      },
+      {
+        "pass": 4,
+        "digestBytes": 20278148,
+        "digestMs": 7.6,
+        "firstGridMs": 42.4,
+        "readyMs": 2219.2
+      },
+      {
+        "pass": 5,
+        "digestBytes": 20278148,
+        "digestMs": 7.6,
+        "firstGridMs": 43.1,
+        "readyMs": 2248.6
+      },
+      {
+        "pass": 6,
+        "digestBytes": 20278148,
+        "digestMs": 7.7,
+        "firstGridMs": 42.8,
+        "readyMs": 2228.2
+      }
+    ]
+  },
+  "after": {
+    "median": {
+      "digestBytes": 0,
+      "digestMs": 0,
+      "firstGridMs": 35,
+      "readyMs": 2236.5
+    },
+    "samples": [
+      {
+        "pass": 0,
+        "digestBytes": 0,
+        "digestMs": 0,
+        "firstGridMs": 35.5,
+        "readyMs": 2248.1
+      },
+      {
+        "pass": 1,
+        "digestBytes": 0,
+        "digestMs": 0,
+        "firstGridMs": 35.2,
+        "readyMs": 2250.9
+      },
+      {
+        "pass": 2,
+        "digestBytes": 0,
+        "digestMs": 0,
+        "firstGridMs": 34.5,
+        "readyMs": 2234
+      },
+      {
+        "pass": 3,
+        "digestBytes": 0,
+        "digestMs": 0,
+        "firstGridMs": 34.9,
+        "readyMs": 2211.8
+      },
+      {
+        "pass": 4,
+        "digestBytes": 0,
+        "digestMs": 0,
+        "firstGridMs": 35,
+        "readyMs": 2266
+      },
+      {
+        "pass": 5,
+        "digestBytes": 0,
+        "digestMs": 0,
+        "firstGridMs": 35.1,
+        "readyMs": 2230.9
+      },
+      {
+        "pass": 6,
+        "digestBytes": 0,
+        "digestMs": 0,
+        "firstGridMs": 34.7,
+        "readyMs": 2236.5
+      }
+    ]
+  },
+  "browserChecks": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "input": "view",
+      "firstAndLastRows": true,
+      "crossSheetFormula": 1368,
+      "mountedRows": 100
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "input": "buffer",
+      "firstAndLastRows": true,
+      "crossSheetFormula": 1368,
+      "mountedRows": 100
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "input": "File",
+      "firstAndLastRows": true,
+      "crossSheetFormula": 1368,
+      "mountedRows": 100
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "input": "view",
+      "firstAndLastRows": true,
+      "crossSheetFormula": 1368,
+      "mountedRows": 100
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "input": "buffer",
+      "firstAndLastRows": true,
+      "crossSheetFormula": 1368,
+      "mountedRows": 100
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "input": "File",
+      "firstAndLastRows": true,
+      "crossSheetFormula": 1368,
+      "mountedRows": 100
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "input": "view",
+      "firstAndLastRows": true,
+      "crossSheetFormula": 1368,
+      "mountedRows": 100
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "input": "buffer",
+      "firstAndLastRows": true,
+      "crossSheetFormula": 1368,
+      "mountedRows": 100
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "input": "File",
+      "firstAndLastRows": true,
+      "crossSheetFormula": 1368,
+      "mountedRows": 100
+    }
+  ],
+  "validation": {
+    "xlsxUnitTests": 3466,
+    "chromiumWorkbookLifecycleAndRangeChecks": 85,
+    "cliOfflineHtmlChecks": 96,
+    "gzipAndBrotliTransportVerified": true
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "gzip": 3999702,
+      "brotli": 3826841
+    },
+    "after": {
+      "gzip": 3999719,
+      "brotli": 3826784
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 281,
+    "limitPerEncoding": 4000000
+  }
+}

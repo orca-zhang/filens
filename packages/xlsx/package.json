@@ -37,7 +37,8 @@
     "dist",
     "!dist/**/*.map",
     "vendor/pcre2/LICENCE.md",
-    "vendor/pcre2/NOTICE.txt"
+    "vendor/pcre2/NOTICE.txt",
+    "vendor/poi/NOTICE.txt"
   ],
   "scripts": {
     "build": "vite build && node ../../scripts/rename-css.mjs ./dist style.css index.css",

@@ -198,7 +198,7 @@ test('preserves column, row and explicit cell fonts while scrolling styled numer
   expect(errors).toEqual([]);
 });
 
-test('keeps workbook values/formulas in bounded row windows and resets scrolling on sheet changes', async ({ page }) => {
+test('keeps bounded workbook windows and restores scroll on previous sheet navigation', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('./');
@@ -226,7 +226,9 @@ test('keeps workbook values/formulas in bounded row windows and resets scrolling
   expect(await grid.evaluate(grid => grid.scrollTop)).toBe(0);
   await page.evaluate(() => (window as any).workbookLifecycle.session.prev());
   await expect(rows).toHaveCount(100);
-  expect(await rows.first().locator('td').allTextContents()).toEqual(['First 1', '7', '21']);
+  await expect(rows.last().locator('th')).toHaveText('240');
+  await expect(rows.last()).toBeInViewport();
+  expect(await rows.last().locator('td').allTextContents()).toEqual(['First 240', '1680', '']);
   await page.evaluate(() => (window as any).workbookLifecycle.session.destroy());
   await expect(page.locator('#workbook-lifecycle-test')).toBeEmpty();
   expect(errors).toEqual([]);

@@ -90,6 +90,8 @@ test('retains measured row heights from offscreen columns after switching sheets
   await page.getByRole('button', { name: 'Compact', exact: true }).click();
   await expect(cell(1, 1)).toHaveText('1');
   await page.getByRole('button', { name: 'Row heights', exact: true }).click();
+  await expect(cell(8, 16384)).toBeInViewport();
+  await grid.evaluate(element => { element.scrollLeft = 0; });
   await expect(cell(8, 1)).toContainText('Sixth line');
   await expect(cell(9, 16384)).toHaveCount(0);
   await expect.poll(() => height(8)).toBeCloseTo(rightHeight, 3);

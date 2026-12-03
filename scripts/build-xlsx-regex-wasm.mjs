@@ -28,7 +28,7 @@ try {
     '-DPCRE2_BUILD_PCRE2_16=ON', '-DPCRE2_SUPPORT_UNICODE=ON', '-DPCRE2_SUPPORT_JIT=OFF',
     '-DPCRE2_PARENS_NEST_LIMIT=128'], { stdio: 'inherit' });
   execFileSync('cmake', ['--build', build, '--parallel'], { stdio: 'inherit' });
-  const exports = ['malloc', 'free', 'reset_budget', 'compile_pattern', 'create_match', 'run_match', 'substitute_text',
+  const exports = ['malloc', 'free', 'reset_budget', 'swap_budget', 'compile_pattern', 'create_match', 'run_match', 'substitute_text',
     ...['get_ovector_pointer', 'get_ovector_count', 'match_data_free', 'code_free'].map(name => `pcre2_${name}_16`)];
   const output = path.join(work, 'pcre2.wasm');
   execFileSync(clang, ['-mexec-model=reactor', '-Oz', '-flto', '-DPCRE2_CODE_UNIT_WIDTH=16', `-I${build}/interface`,

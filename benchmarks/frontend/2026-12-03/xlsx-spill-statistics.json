@@ -1,0 +1,471 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "xlsxWriter": "3.2.9"
+  },
+  "method": "Read each XlsxWriter workbook through the XLSX preview parser in seven paired fresh Node processes per build and alternate order. After parsing and garbage collection, time the first conditional-range statistics scan. Collect the process RSS high-water mark immediately before and after that scan. Count generated cell writes in separate instrumented runs using the preview cell value setter.",
+  "thresholds": {
+    "min": -125000,
+    "percentile50": -0.5,
+    "max": 124999,
+    "topTen": 124990
+  },
+  "workloads": {
+    "spill": {
+      "rows": 250000,
+      "bytes": 5742,
+      "sha256": "0309cef3560ae5151a983bf79bf98e8e2a8b6ae0e62b9042cc2e033ba7871591",
+      "source": "XlsxWriter constant-memory workbook with a dynamic SEQUENCE(250000,1,-125000,1), a saved anchor value and generated followers.",
+      "before": {
+        "median": {
+          "firstStatisticsMs": 90.496,
+          "peakRssBeforeMiB": 70.609,
+          "peakRssAfterMiB": 102.531,
+          "increaseInPeakRssMiB": 31.813
+        },
+        "generatedValueWrites": 249999,
+        "samples": [
+          {
+            "pass": 0,
+            "firstStatisticsMs": 89.972,
+            "peakRssBeforeMiB": 70.969,
+            "peakRssAfterMiB": 102.766,
+            "increaseInPeakRssMiB": 31.797
+          },
+          {
+            "pass": 1,
+            "firstStatisticsMs": 90.77,
+            "peakRssBeforeMiB": 70.125,
+            "peakRssAfterMiB": 102.156,
+            "increaseInPeakRssMiB": 32.031
+          },
+          {
+            "pass": 2,
+            "firstStatisticsMs": 91.396,
+            "peakRssBeforeMiB": 70.406,
+            "peakRssAfterMiB": 102.172,
+            "increaseInPeakRssMiB": 31.766
+          },
+          {
+            "pass": 3,
+            "firstStatisticsMs": 90.148,
+            "peakRssBeforeMiB": 70.313,
+            "peakRssAfterMiB": 101.703,
+            "increaseInPeakRssMiB": 31.391
+          },
+          {
+            "pass": 4,
+            "firstStatisticsMs": 91.051,
+            "peakRssBeforeMiB": 70.813,
+            "peakRssAfterMiB": 102.625,
+            "increaseInPeakRssMiB": 31.813
+          },
+          {
+            "pass": 5,
+            "firstStatisticsMs": 89.929,
+            "peakRssBeforeMiB": 70.734,
+            "peakRssAfterMiB": 102.641,
+            "increaseInPeakRssMiB": 31.906
+          },
+          {
+            "pass": 6,
+            "firstStatisticsMs": 90.496,
+            "peakRssBeforeMiB": 70.609,
+            "peakRssAfterMiB": 102.531,
+            "increaseInPeakRssMiB": 31.922
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "firstStatisticsMs": 60.699,
+          "peakRssBeforeMiB": 70.516,
+          "peakRssAfterMiB": 75.016,
+          "increaseInPeakRssMiB": 4.25
+        },
+        "generatedValueWrites": 0,
+        "samples": [
+          {
+            "pass": 0,
+            "firstStatisticsMs": 60.699,
+            "peakRssBeforeMiB": 71,
+            "peakRssAfterMiB": 75.078,
+            "increaseInPeakRssMiB": 4.078
+          },
+          {
+            "pass": 1,
+            "firstStatisticsMs": 62.048,
+            "peakRssBeforeMiB": 70.188,
+            "peakRssAfterMiB": 74.391,
+            "increaseInPeakRssMiB": 4.203
+          },
+          {
+            "pass": 2,
+            "firstStatisticsMs": 60.52,
+            "peakRssBeforeMiB": 70.922,
+            "peakRssAfterMiB": 75.172,
+            "increaseInPeakRssMiB": 4.25
+          },
+          {
+            "pass": 3,
+            "firstStatisticsMs": 60.359,
+            "peakRssBeforeMiB": 70.141,
+            "peakRssAfterMiB": 74.344,
+            "increaseInPeakRssMiB": 4.203
+          },
+          {
+            "pass": 4,
+            "firstStatisticsMs": 60.23,
+            "peakRssBeforeMiB": 71.672,
+            "peakRssAfterMiB": 83.016,
+            "increaseInPeakRssMiB": 11.344
+          },
+          {
+            "pass": 5,
+            "firstStatisticsMs": 60.79,
+            "peakRssBeforeMiB": 70.516,
+            "peakRssAfterMiB": 74.766,
+            "increaseInPeakRssMiB": 4.25
+          },
+          {
+            "pass": 6,
+            "firstStatisticsMs": 61.241,
+            "peakRssBeforeMiB": 70.281,
+            "peakRssAfterMiB": 75.016,
+            "increaseInPeakRssMiB": 4.734
+          }
+        ]
+      }
+    },
+    "stored": {
+      "rows": 250000,
+      "bytes": 1895183,
+      "sha256": "f23d77bfd2203b8210186f9cafc343c18f93b39b3a670af5142b8b48c54dd0b6",
+      "source": "XlsxWriter constant-memory workbook storing the same 250,000 values as ordinary numeric cells.",
+      "before": {
+        "median": {
+          "firstStatisticsMs": 33.41,
+          "peakRssBeforeMiB": 174.266,
+          "peakRssAfterMiB": 174.266,
+          "increaseInPeakRssMiB": 0
+        },
+        "generatedValueWrites": 0,
+        "samples": [
+          {
+            "pass": 0,
+            "firstStatisticsMs": 33.619,
+            "peakRssBeforeMiB": 165.422,
+            "peakRssAfterMiB": 165.422,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 1,
+            "firstStatisticsMs": 33.007,
+            "peakRssBeforeMiB": 165.734,
+            "peakRssAfterMiB": 165.734,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 2,
+            "firstStatisticsMs": 33.493,
+            "peakRssBeforeMiB": 174.969,
+            "peakRssAfterMiB": 174.969,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 3,
+            "firstStatisticsMs": 33.368,
+            "peakRssBeforeMiB": 175.859,
+            "peakRssAfterMiB": 175.859,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 4,
+            "firstStatisticsMs": 33.41,
+            "peakRssBeforeMiB": 174.531,
+            "peakRssAfterMiB": 174.531,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 5,
+            "firstStatisticsMs": 33.003,
+            "peakRssBeforeMiB": 165.516,
+            "peakRssAfterMiB": 165.516,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 6,
+            "firstStatisticsMs": 34.183,
+            "peakRssBeforeMiB": 174.266,
+            "peakRssAfterMiB": 174.266,
+            "increaseInPeakRssMiB": 0
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "firstStatisticsMs": 33.58,
+          "peakRssBeforeMiB": 171.813,
+          "peakRssAfterMiB": 171.813,
+          "increaseInPeakRssMiB": 0
+        },
+        "generatedValueWrites": 0,
+        "samples": [
+          {
+            "pass": 0,
+            "firstStatisticsMs": 33.942,
+            "peakRssBeforeMiB": 175.984,
+            "peakRssAfterMiB": 175.984,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 1,
+            "firstStatisticsMs": 33.629,
+            "peakRssBeforeMiB": 166.859,
+            "peakRssAfterMiB": 166.859,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 2,
+            "firstStatisticsMs": 33.401,
+            "peakRssBeforeMiB": 175.719,
+            "peakRssAfterMiB": 175.719,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 3,
+            "firstStatisticsMs": 33.58,
+            "peakRssBeforeMiB": 168.297,
+            "peakRssAfterMiB": 168.297,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 4,
+            "firstStatisticsMs": 33.271,
+            "peakRssBeforeMiB": 171.813,
+            "peakRssAfterMiB": 171.813,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 5,
+            "firstStatisticsMs": 33.525,
+            "peakRssBeforeMiB": 176.813,
+            "peakRssAfterMiB": 176.813,
+            "increaseInPeakRssMiB": 0
+          },
+          {
+            "pass": 6,
+            "firstStatisticsMs": 34.899,
+            "peakRssBeforeMiB": 167.703,
+            "peakRssAfterMiB": 167.703,
+            "increaseInPeakRssMiB": 0
+          }
+        ]
+      }
+    }
+  },
+  "browserChecks": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "workload": "spill",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "workload": "stored",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "workload": "spill",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "workload": "stored",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "workload": "spill",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "workload": "stored",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "workload": "spill",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "workload": "stored",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "workload": "spill",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "workload": "stored",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "workload": "spill",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "workload": "stored",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "workload": "spill",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "workload": "stored",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "workload": "spill",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "workload": "stored",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "workload": "spill",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "workload": "stored",
+      "firstMiddleLastColors": true,
+      "lastRowRank": true,
+      "finalValueReference": true,
+      "mountedRows": 100
+    }
+  ],
+  "validation": {
+    "xlsxUnitTests": 3482,
+    "chromiumConditionalAndArrayChecks": 50,
+    "cliOfflineHtmlChecks": 96,
+    "gzipAndBrotliTransportVerified": true
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "gzip": 3999812,
+      "brotli": 3826192
+    },
+    "after": {
+      "gzip": 3999834,
+      "brotli": 3826239
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 166,
+    "limitPerEncoding": 4000000
+  }
+}

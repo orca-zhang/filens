@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS 26.6.2 arm64",
+  "presetReference": {
+    "url": "https://github.com/apache/poi/blob/2915fbea02307270f9137d678ffaa79343f97f18/poi-ooxml/src/main/resources/org/apache/poi/xssf/usermodel/presetTableStyles.xml",
+    "sha256": "ec2dc984eb7649227d3f05317b39e65acd9d417b4a1ea1c217c5ffe77f76b992",
+    "method": "Read each source region with its original differential format and a distinct color for every theme slot. Compare the resulting formats and sizes with the compact runtime preset data.",
+    "presets": { "Light": 21, "Medium": 28, "Dark": 11 },
+    "regionsCompared": 434,
+    "mismatches": 0
+  },
+  "workbooks": [
+    {
+      "url": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/Examples/Tables/InsertingTables.xlsx",
+      "sha256": "a134c05e8cf90edbd498bc24d0e2acc57503f9084a3779fa878d4f70819be23c",
+      "presets": ["TableStyleMedium2"],
+      "checks": "Five tables with accent-colored bold headers, tinted first data bands and outer borders."
+    },
+    {
+      "url": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/Examples/Tables/UsingTables.xlsx",
+      "sha256": "adcf40d7ea5b7fafd4917855805883c2a32d8db1636be074582b5cf21ea51574",
+      "presets": ["TableStyleMedium2", "TableStyleLight10", "TableStyleLight12"],
+      "checks": "Theme fills, striped borders, totals with double borders, currency formatting and an uncached subtotal."
+    }
+  ],
+  "browserChecks": {
+    "engines": ["Chromium", "Firefox", "WebKit"],
+    "referenceWorkbookModes": ["split", "all-in-one"],
+    "sparseFixtureModes": ["split", "all-in-one", "CLI offline HTML"],
+    "sparseFixture": {
+      "source": "packages/xlsx/test/fixtures/styled-table-workbook.mjs",
+      "tables": ["TableStyleMedium2", "TableStyleDark11"],
+      "edgeCell": "XFD1048576",
+      "edgeValue": "",
+      "edgeFill": "#B8F7FF",
+      "edgeTopBorder": { "color": "#152238", "style": "double" },
+      "offlineNetworkRequests": 0
+    }
+  },
+  "allInOneDeliveryBytes": { "gzip": 3997174, "brotli": 3824583, "limit": 4000000 }
+}

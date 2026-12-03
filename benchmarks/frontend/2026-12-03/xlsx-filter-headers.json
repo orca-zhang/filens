@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS 26.6.2 arm64",
+  "method": "Derive the expected indicators from worksheet and table AutoFilter ranges, column criteria and visibility flags. Compare the rendered headers and hidden rows with the workbook XML.",
+  "workbooks": [
+    {
+      "url": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/Examples/AutoFilter/RegularAutoFilter.xlsx",
+      "sha256": "964f7fed55eda680c26da831c6b4bbb7f08ea74012e5efc853ba50cb6498e8c5",
+      "checkedSheets": 5,
+      "checkedIndicators": 8,
+      "checkedHiddenRows": 14
+    },
+    {
+      "url": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/Examples/AutoFilter/TopBottomAutoFilter.xlsx",
+      "sha256": "459d388247bbae8e2f63b9d825b7be05b6dbaa73f14e6d710d6465b6adc2b54c",
+      "checkedSheets": 2,
+      "checkedIndicators": 4,
+      "checkedHiddenRows": 6
+    },
+    {
+      "url": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/TryToLoad/SingleRowAutoFilter.xlsx",
+      "sha256": "c9e02afecdeaf9246fbc0c5642b4e3f1c7e14acb8e90bc84b679a5ffd7ba5261",
+      "checkedSheets": 1,
+      "checkedIndicators": 2,
+      "checkedHiddenRows": 0
+    }
+  ],
+  "browserChecks": {
+    "engines": ["Chromium", "Firefox", "WebKit"],
+    "referenceWorkbookModes": ["split", "all-in-one"],
+    "frozenFixtureModes": ["split", "all-in-one", "CLI offline HTML"],
+    "frozenFixture": {
+      "source": "packages/xlsx/test/fixtures/styled-table-workbook.mjs",
+      "leftIndicator": "B2",
+      "rightIndicator": "XFD2",
+      "scrollTarget": "XFD1048576",
+      "filterAwareSubtotal": 6,
+      "narrowColumnCheck": { "mode": "split", "declaredWidthInCharacters": 2, "renderedColumnAndCellWidthsPx": 16, "indicatorWidthPx": 9 },
+      "offlineNetworkRequests": 0
+    }
+  },
+  "allInOneDeliveryBytes": { "gzip": 3998164, "brotli": 3822183, "limit": 4000000 }
+}

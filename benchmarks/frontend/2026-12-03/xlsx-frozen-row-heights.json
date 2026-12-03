@@ -1,0 +1,441 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "chromium": "159.0.8154.6"
+  },
+  "reference": {
+    "bytes": 6650,
+    "sha256": "c9d6388a938d6aa6d8ccde09eb7d68f2a8d5045ee3f8d3635f8c056eb90ea2d9",
+    "writer": "XlsxWriter 3.2.9",
+    "scenario": "Two sheets with row 1 and column A frozen, one per worksheet direction. Remove caches for A1, A2 and A5. Visit the left and right ends with the clock on January 1, then advance it to January 2 at the right end.",
+    "measuredRows": [
+      1,
+      2,
+      3,
+      5
+    ],
+    "results": [
+      {
+        "browser": "chromium",
+        "mode": "before",
+        "direction": "LTR",
+        "original": [
+          221.172,
+          221.172,
+          103.156,
+          227.172
+        ],
+        "recalculated": [
+          221.172,
+          221.172,
+          103.156,
+          227.172
+        ]
+      },
+      {
+        "browser": "chromium",
+        "mode": "before",
+        "direction": "RTL",
+        "original": [
+          221.172,
+          221.172,
+          103.156,
+          227.172
+        ],
+        "recalculated": [
+          221.172,
+          221.172,
+          103.156,
+          227.172
+        ]
+      },
+      {
+        "browser": "firefox",
+        "mode": "before",
+        "direction": "LTR",
+        "original": [
+          221.267,
+          221.267,
+          103.2,
+          227.267
+        ],
+        "recalculated": [
+          221.267,
+          221.267,
+          103.2,
+          227.267
+        ]
+      },
+      {
+        "browser": "firefox",
+        "mode": "before",
+        "direction": "RTL",
+        "original": [
+          221.267,
+          221.267,
+          103.2,
+          227.267
+        ],
+        "recalculated": [
+          221.267,
+          221.267,
+          103.2,
+          227.267
+        ]
+      },
+      {
+        "browser": "webkit",
+        "mode": "before",
+        "direction": "LTR",
+        "original": [
+          220.96875,
+          220.96875,
+          103.0625,
+          226.96875
+        ],
+        "recalculated": [
+          220.96875,
+          220.96875,
+          103.0625,
+          226.96875
+        ]
+      },
+      {
+        "browser": "webkit",
+        "mode": "before",
+        "direction": "RTL",
+        "original": [
+          220.96875,
+          220.96875,
+          103.0625,
+          226.96875
+        ],
+        "recalculated": [
+          220.96875,
+          220.96875,
+          103.0625,
+          226.96875
+        ]
+      },
+      {
+        "browser": "chromium",
+        "mode": "after split",
+        "direction": "LTR",
+        "original": [
+          221.172,
+          221.172,
+          103.156,
+          227.172
+        ],
+        "recalculated": [
+          20,
+          103.156,
+          103.156,
+          24.8594
+        ]
+      },
+      {
+        "browser": "chromium",
+        "mode": "after split",
+        "direction": "RTL",
+        "original": [
+          221.172,
+          221.172,
+          103.156,
+          227.172
+        ],
+        "recalculated": [
+          20,
+          103.156,
+          103.156,
+          24.8594
+        ]
+      },
+      {
+        "browser": "firefox",
+        "mode": "after split",
+        "direction": "LTR",
+        "original": [
+          221.267,
+          221.267,
+          103.2,
+          227.267
+        ],
+        "recalculated": [
+          20,
+          103.2,
+          103.2,
+          24.8667
+        ]
+      },
+      {
+        "browser": "firefox",
+        "mode": "after split",
+        "direction": "RTL",
+        "original": [
+          221.267,
+          221.267,
+          103.2,
+          227.267
+        ],
+        "recalculated": [
+          20,
+          103.2,
+          103.2,
+          24.8667
+        ]
+      },
+      {
+        "browser": "webkit",
+        "mode": "after split",
+        "direction": "LTR",
+        "original": [
+          220.96875,
+          220.96875,
+          103.0625,
+          226.96875
+        ],
+        "recalculated": [
+          20,
+          103.0625,
+          103.0625,
+          24.84375
+        ]
+      },
+      {
+        "browser": "webkit",
+        "mode": "after split",
+        "direction": "RTL",
+        "original": [
+          220.96875,
+          220.96875,
+          103.0625,
+          226.96875
+        ],
+        "recalculated": [
+          20,
+          103.0625,
+          103.0625,
+          24.84375
+        ]
+      }
+    ]
+  },
+  "workload": {
+    "bytes": 196880,
+    "sha256": "7dadd27fec02ede9e147dccb1799465cc73fb5d09cdbaae7039de4abe4aa8076",
+    "writer": "XlsxWriter 3.2.9",
+    "rows": 400,
+    "columns": 150,
+    "frozenRows": 1,
+    "frozenColumns": 1,
+    "values": "Frozen cells have six lines. Every fourth scrolling column has two lines, and other scrolling columns have one line.",
+    "rowsMounted": 101,
+    "destinations": [
+      24,
+      55,
+      86,
+      116,
+      140,
+      107,
+      74,
+      42,
+      2
+    ]
+  },
+  "method": "Five paired Chromium runs in split builds, alternating order in fresh browser contexts. After both renders stabilize, collect browser LayoutCount, LayoutDuration and ScriptDuration across the nine horizontal jumps with two animation frames of settling after each. Loading and time outside the scrolling interval are excluded. Row 2 has the same 103.156 CSS pixel height after every jump in both builds.",
+  "before": {
+    "layoutCount": [
+      36,
+      36,
+      36,
+      36,
+      36
+    ],
+    "layoutMs": [
+      88.522,
+      82.806,
+      84.719,
+      88.908,
+      81.935
+    ],
+    "medianLayoutMs": 84.719,
+    "scriptMs": [
+      81.187,
+      79.179,
+      78.155,
+      81.486,
+      79.674
+    ],
+    "medianScriptMs": 79.674
+  },
+  "after": {
+    "layoutCount": [
+      45,
+      45,
+      45,
+      45,
+      45
+    ],
+    "layoutMs": [
+      133.307,
+      135.902,
+      139.403,
+      135.715,
+      128.918
+    ],
+    "medianLayoutMs": 135.715,
+    "scriptMs": [
+      89.704,
+      89.293,
+      91.618,
+      90.258,
+      87.08
+    ],
+    "medianScriptMs": 89.704
+  },
+  "verification": {
+    "xlsxUnitChecks": 3423,
+    "iWorkUnitChecks": 477,
+    "browserRegressions": 225,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "previewBuilds": [
+      "standalone XLSX driver",
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "referenceChecks": 36,
+    "coverage": "Both worksheet directions preserve the rich-text height and reach XFD1048576. A separate viewport resize check in each browser and build restores a previously scrolled frozen column."
+  },
+  "layoutReuse": {
+    "comparison": "The baseline includes the frozen row-height correctness fix and the responsive cache filter. Both cases use the same five-pair alternating Chromium protocol and nine destinations described above.",
+    "ordinaryWrappedCells": {
+      "nativeProbe": {
+        "layoutCount": [
+          45,
+          45,
+          45,
+          45,
+          45
+        ],
+        "layoutMs": [
+          113.965,
+          121.019,
+          116.029,
+          113.616,
+          113.696
+        ],
+        "medianLayoutMs": 113.965,
+        "scriptMs": [
+          85.087,
+          90.481,
+          82.155,
+          81.866,
+          78.934
+        ],
+        "medianScriptMs": 82.155
+      },
+      "scopedProbe": {
+        "layoutCount": [
+          36,
+          36,
+          36,
+          36,
+          36
+        ],
+        "layoutMs": [
+          72.619,
+          73.58,
+          75.933,
+          73.849,
+          73.336
+        ],
+        "medianLayoutMs": 73.58,
+        "scriptMs": [
+          100.135,
+          98.876,
+          97.743,
+          101.865,
+          101.006
+        ],
+        "medianScriptMs": 100.135
+      }
+    },
+    "withOneBorderedRow": {
+      "bytes": 196928,
+      "sha256": "4df64f9bb39596c4adb3c6bd9fa71a9b498eafc35dc95b2192f9fb317fdad6c2",
+      "change": "Same 60,000-cell workload. The scrolling cells of row 7 use thick top and bottom borders.",
+      "nativeProbe": {
+        "layoutCount": [
+          45,
+          45,
+          45,
+          45,
+          45
+        ],
+        "layoutMs": [
+          115.294,
+          115.437,
+          115.528,
+          114.665,
+          116.771
+        ],
+        "medianLayoutMs": 115.437,
+        "scriptMs": [
+          90.752,
+          79.604,
+          79.507,
+          79.69,
+          80.083
+        ],
+        "medianScriptMs": 79.69
+      },
+      "scopedProbe": {
+        "layoutCount": [
+          45,
+          45,
+          45,
+          45,
+          45
+        ],
+        "layoutMs": [
+          79.893,
+          81.619,
+          77.992,
+          78.411,
+          77.766
+        ],
+        "medianLayoutMs": 78.411,
+        "scriptMs": [
+          98.285,
+          101.134,
+          101.39,
+          98.781,
+          96.818
+        ],
+        "medianScriptMs": 98.781
+      }
+    },
+    "allInOneDeliveryBytes": {
+      "gzip": 3992400,
+      "brotli": 3820623,
+      "limit": 4000000
+    },
+    "verification": {
+      "xlsxUnitChecks": 3423,
+      "iWorkUnitChecks": 477,
+      "browserRegressions": 225,
+      "independentReferenceChecks": 36,
+      "coverage": "Chromium, Firefox and WebKit check pinned formulas, offscreen rich text, authored borders, clipped merges, responsive pinning and XFD1048576. The independent workbook runs through the standalone driver, split and all-in-one previews, and CLI offline HTML."
+    }
+  }
+}

@@ -201,6 +201,14 @@ try {
           if (photo.remote && !photo.noRanges) assert(clipRequested(), 'Clip must use its exact HTTP byte range');
         }
         assert.equal(assetRequests.length, count + 1);
+        await open(page, sample);
+        await page.evaluate(() => window.preview.update({ locale: 'fr_FR' }));
+        const localizedPlay = page.getByRole('button', { name: 'Lire la photo animée' });
+        await localizedPlay.click();
+        await page.getByRole('link', { name: 'Télécharger la vidéo' }).waitFor();
+        await page.getByLabel('Vidéo de la photo animée').waitFor({ state: 'attached' });
+        await page.getByRole('button', { name: 'Revenir à la photo' }).click();
+        await localizedPlay.waitFor();
         for (const name of [stillName, 'disabled.jpg', 'damaged.jpg']) {
           const before = requests.length;
           await open(page, { name, remote: true });
@@ -223,7 +231,7 @@ try {
           await Promise.race([canceled, failed]);
           assert.equal(await page.locator('video').count(), 0);
         } finally { clearTimeout(timeout); held = undefined; }
-        console.log(`${browserName} ${mode}: original Pixel/Samsung clip bytes, still fallback and cancellation verified (${outcomes.join(', ')})`);
+        console.log(`${browserName} ${mode}: original clip bytes, localized controls, still fallback and cancellation verified (${outcomes.join(', ')})`);
       }
       await page.context().setOffline(true);
       await page.goto(offline);

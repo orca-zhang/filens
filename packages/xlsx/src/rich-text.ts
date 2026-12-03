@@ -11,9 +11,15 @@ export function readTextValue(node: unknown): string {
 
 interface RichTextReader {
   (item: unknown): string | ParsedRichText;
+  appendRuns(item: unknown, runs: ParsedRichTextRun[]): boolean;
   checkpoint(): () => void;
   fork(runs?: ParsedRichTextRun[]): RichTextReader;
   commit(runs: ParsedRichTextRun[]): void;
+}
+
+export function finishRichTextRuns(runs: ParsedRichTextRun[], styled: boolean): string | ParsedRichText {
+  const value = runs.map(run => run.text).join('');
+  return styled ? { value, runs } : value;
 }
 
 export function createRichTextReader(theme: unknown, color: ReturnType<typeof colorReader>, fonts: PreviewFontReference[],
@@ -26,15 +32,16 @@ export function createRichTextReader(theme: unknown, color: ReturnType<typeof co
     fonts.push(font);
     return font;
   }
-  const read = (item: unknown): string | ParsedRichText => {
-    const text = readPath(item, ['t']);
-    if (text != null) return decodeSpreadsheetText(readTextValue(text));
+  function appendRuns(item: unknown, runs: ParsedRichTextRun[]): boolean {
     let styled = false;
-    const runs = toArray(readPath(item, ['r'])).flatMap((run): ParsedRichTextRun[] => {
+    for (const run of toArray(readPath(item, ['r']))) {
       const text = decodeSpreadsheetText(readTextValue(readPath(run, ['t'])));
-      if (!text) return [];
+      if (!text) continue;
       const properties = readPath(run, ['rPr']);
-      if (!properties) return [{ text }];
+      if (!properties) {
+        runs.push({ text });
+        continue;
+      }
       let font: PreviewFontReference | undefined = readFontReference(properties, theme, true);
       if (font.fontFamily) font = intern(font);
       else if (!font.fontStyle && font.traits?.weight === undefined) font = undefined;
@@ -45,11 +52,17 @@ export function createRichTextReader(theme: unknown, color: ReturnType<typeof co
       styled ||= Boolean(font || appearance.fontSize || appearance.color || appearance.underline || appearance.strike !== undefined || verticalAlign);
       const styledRun = { text, font, ...appearance, verticalAlign };
       if (font?.fontFamily) stagedRuns?.push(styledRun);
-      return [styledRun];
-    });
-    const value = runs.map(run => run.text).join('');
-    return styled ? { value, runs } : value;
+      runs.push(styledRun);
+    }
+    return styled;
+  }
+  const read = (item: unknown): string | ParsedRichText => {
+    const text = readPath(item, ['t']);
+    if (text != null) return decodeSpreadsheetText(readTextValue(text));
+    const runs: ParsedRichTextRun[] = [];
+    return finishRichTextRuns(runs, appendRuns(item, runs));
   };
+  read.appendRuns = appendRuns;
   read.checkpoint = () => {
     const before = fonts.length;
     return () => {

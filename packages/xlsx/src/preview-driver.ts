@@ -52,6 +52,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
   private fontReferences: PreviewFontReference[] = [];
   private allFontReferences: PreviewFontReference[] = [];
   private rowWindow?: SheetRowWindow;
+  private sheetPositions = new WeakMap<ParsedSheet, ReturnType<SheetRowWindow['scrollPosition']>>();
   private rowMeasurements = new WeakMap<ParsedSheet, SheetRowMeasurements>();
   private readonly bestFitWidths = new Map<string, Map<number, number>>();
   private numberWidths?: ReturnType<typeof createNumberWidthMeasurer>;
@@ -63,7 +64,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
   private clock?: FormulaClock;
   private midnightTimer?: ReturnType<typeof setTimeout>;
 
-  constructor(private readonly host: HTMLElement, options: PreviewOptions = {}) {
+  constructor(private readonly host: HTMLElement, private readonly options: PreviewOptions = {}) {
     this.root = document.createElement('div');
     this.root.className = 'xlsxv-preview';
     this.tabs = document.createElement('div');
@@ -269,6 +270,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     if (nextIndex === this.state.activeSheetIndex) {
       return;
     }
+    if (this.rowWindow) this.sheetPositions.set(this.workbook.sheets[this.state.activeSheetIndex], this.rowWindow.scrollPosition());
     this.tabs.children[this.state.activeSheetIndex]?.classList.remove('is-active');
     this.state.activeSheetIndex = nextIndex;
     this.tabs.children[nextIndex]?.classList.add('is-active');
@@ -276,7 +278,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
       this.clock.time = Date.now();
       this.scheduleMidnight();
     }
-    this.renderActiveSheet();
+    this.renderActiveSheet(this.sheetPositions.get(this.workbook.sheets[nextIndex]));
     this.revealActiveTab();
     this.emit('statechange', this.state);
   }
@@ -395,7 +397,9 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
   }
 
   private replaceWorksheet(workbook: ParsedWorkbook, index: number, sheet: ParsedSheet): void {
+    const position = this.sheetPositions.get(workbook.sheets[index]);
     workbook.sheets[index] = sheet;
+    if (position) this.sheetPositions.set(sheet, position);
     if (index !== this.state.activeSheetIndex) return;
     this.renderActiveSheet(this.rowWindow?.scrollPosition());
   }
@@ -462,7 +466,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
       }
       if (sheet.columnWidthSource) this.numberWidths ??= createNumberWidthMeasurer(this.grid.ownerDocument);
       this.rowWindow = new SheetRowWindow(sheet, this.grid, this.grid,
-        { calculationPending: () => this.state.loading, bestFitWidths, measurements, numberWidths: this.numberWidths });
+        { calculationPending: () => this.state.loading, bestFitWidths, measurements, numberWidths: this.numberWidths, translate: this.options.translate });
       const origin = sheet.frozenPane?.topLeft ?? sheet.topLeft;
       if (position) this.rowWindow.restoreScrollPosition(position);
       else if (origin) this.rowWindow.restoreScrollPosition({ ...origin, rowOffset: 0, columnOffset: 0 });
@@ -516,6 +520,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     this.worksheetSourceIndices.length = 0;
     this.bestFitWidths.clear();
     this.numberWidths = undefined;
+    this.sheetPositions = new WeakMap();
     this.rowMeasurements = new WeakMap();
     this.rowWindow?.destroy();
     this.rowWindow = undefined;

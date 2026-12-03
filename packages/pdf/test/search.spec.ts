@@ -375,7 +375,7 @@ describe('PDF full-document search', () => {
     const { session, pages } = await open(['Other text', 'Needle and needle Needle']);
     const held = heldText({ str: 'Needle and needle ' });
     try {
-      pages[1].streamTextContent.mockReturnValueOnce(held.stream);
+      pages[1].streamTextContent.mockReturnValueOnce(held.stream).mockReturnValueOnce(heldText().stream);
       const search = session.find('needle');
       await vi.waitFor(() => expect(session.getState().search).toMatchObject({ total: 2, pagesScanned: 1, searching: true }));
       session.findNext();
@@ -390,7 +390,7 @@ describe('PDF full-document search', () => {
     const { session, pages } = await open(['Other text', 'Needle']);
     const held = heldText({ str: 'Needle' });
     try {
-      pages[1].streamTextContent.mockReturnValueOnce(held.stream);
+      pages[1].streamTextContent.mockReturnValueOnce(held.stream).mockReturnValueOnce(heldText().stream);
       const search = session.find('needle');
       await vi.waitFor(() => expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 1, searching: true }));
       held.fail(new Error('Missing tail'));
@@ -406,7 +406,7 @@ describe('PDF full-document search', () => {
     const earlier = heldText(), later = heldText({ str: 'x x' });
     try {
       pages[1].streamTextContent.mockReturnValueOnce(earlier.stream);
-      pages[2].streamTextContent.mockReturnValueOnce(later.stream);
+      pages[2].streamTextContent.mockReturnValueOnce(later.stream).mockReturnValueOnce(heldText().stream);
       const search = session.find('x');
       await vi.waitFor(() => expect(session.getState().search).toMatchObject({ total: 2, pagesScanned: 1, searching: true }));
       session.findNext(true);
@@ -425,7 +425,7 @@ describe('PDF full-document search', () => {
     const earlier = heldText(), cutoff = heldText({ str: 'x '.repeat(4_500) });
     try {
       pages[1].streamTextContent.mockReturnValueOnce(earlier.stream);
-      pages[2].streamTextContent.mockReturnValueOnce(cutoff.stream);
+      pages[2].streamTextContent.mockReturnValueOnce(cutoff.stream).mockReturnValueOnce(heldText().stream);
       const search = session.find('x');
       await vi.waitFor(() => expect(session.getState().search).toMatchObject({ total: 4_500, searching: true }));
       session.findNext(true);

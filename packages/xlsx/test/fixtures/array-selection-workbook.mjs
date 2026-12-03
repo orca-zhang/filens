@@ -667,6 +667,24 @@ export async function createRegexWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createRegexLookupWorkbook() {
+  const zip = await JSZip.loadAsync(await createGroupByWorkbook());
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, formula('A1', '_xlfn.XLOOKUP("(?i)^id[0-9]+$",Ledger!A:A,Ledger!B:B,,3,-1)'),
+      formula('B1', '_xlfn.LET(mode,3,_xlfn.XMATCH("(?i)^id[0-9]+$",Ledger!A:A,mode,-1))'),
+      formula('C1', '_xlfn.XMATCH("(?i)^id[0-9]+$",Ledger!A:A,3)')),
+    row(2, spill('A2', 'A2:B2', '_xlfn.XLOOKUP("^ID01$",Ledger!A:A,Ledger!B:C,,3)', '', 'n', 2)),
+    row(3, formula('A3', '_xlfn.XLOOKUP("absent",Ledger!A:A,Ledger!B:B,"missing",3)'))));
+  zip.file('xl/worksheets/ledger.xml', sheet(
+    row(1, value('A1', 'ID01', 'str'), value('B1', 7), value('C1', 'North', 'str')),
+    row(1048576, value('A1048576', 'id123', 'str'), value('B1048576', 400), value('C1048576', 'South', 'str'))));
+  zip.file('xl/worksheets/large.xml', sheet(row(1048576,
+    formula('XFD1048576', '_xlfn.XLOOKUP("^id123$",Ledger!A:A,Ledger!C:C,,3,-1)')))
+    .replace('</worksheet>', '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" dxfId="0" priority="1">'
+      + '<formula>_xlfn.XMATCH("^South$",XFD1048576,3)=1</formula></cfRule></conditionalFormatting></worksheet>'));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createMakeArrayWorkbook() {
   const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
   const workbook = await zip.file('xl/workbook.xml').async('string');

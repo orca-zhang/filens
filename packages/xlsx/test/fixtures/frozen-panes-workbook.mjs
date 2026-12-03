@@ -34,10 +34,12 @@ export async function createFrozenPanesWorkbook({ frozen = true } = {}) {
 export async function createFrozenRowHeightWorkbook() {
   const zip = await JSZip.loadAsync(await createFrozenPanesWorkbook());
   zip.file('xl/styles.xml', '<styleSheet><fonts><font><sz val="11"/></font></fonts>'
-    + '<cellXfs><xf fontId="0"/><xf fontId="0"><alignment wrapText="1"/></xf></cellXfs></styleSheet>');
+    + '<borders><border/><border><top style="thick"/><bottom style="thick"/></border></borders>'
+    + '<cellXfs><xf fontId="0"/><xf fontId="0"><alignment wrapText="1"/></xf>'
+    + '<xf fontId="0" borderId="1" applyBorder="1"><alignment wrapText="1"/></xf></cellXfs></styleSheet>');
   const text = (ref, content) => `<c r="${ref}" s="1" t="inlineStr"><is><t xml:space="preserve">${content}</t></is></c>`;
   const tall = ref => `<c r="${ref}" s="1"><f>IF(DAY(TODAY())=1,REPT("Frozen line"&amp;CHAR(10),12)&amp;"End","short")</f></c>`;
-  const rich = ref => `<c r="${ref}" s="1" t="inlineStr"><is><r><rPr><b/></rPr><t>Rich heading</t></r>`
+  const rich = (ref, style = 1) => `<c r="${ref}" s="${style}" t="inlineStr"><is><r><rPr><b/></rPr><t>Rich heading</t></r>`
     + '<r><t xml:space="preserve">&#10;Second line&#10;Third line&#10;Fourth line&#10;Fifth line&#10;Sixth line</t></r></is></c>';
   for (const rtl of [false, true]) {
     zip.file(`xl/worksheets/s${rtl ? 2 : 1}.xml`, `<worksheet><sheetViews><sheetView rightToLeft="${Number(rtl)}">`
@@ -46,8 +48,10 @@ export async function createFrozenRowHeightWorkbook() {
       + `<row r="1">${tall('A1')}${text('B1', 'Left header')}${text('XFD1', 'Right header')}</row>`
       + `<row r="2">${tall('A2')}${rich('B2')}${text('XFD2', 'Right label')}</row>`
       + `<row r="3">${text('A3', 'Short')}${rich('B3')}${text('XFD3', 'Control')}</row>`
+      + `<row r="4">${tall('A4')}${rich('B4', 2)}</row>`
       + `<row r="5">${tall('A5')}</row>`
       + `<row r="6">${text('A6', 'short')}</row>`
+      + `<row r="7">${text('A7', 'Short')}${rich('B7', 2)}</row>`
       + `<row r="1048576">${text('A1048576', 'Final side')}${text('XFD1048576', 'Final cell')}</row>`
       + '</sheetData><mergeCells><mergeCell ref="A5:D5"/><mergeCell ref="A6:D6"/></mergeCells></worksheet>');
   }

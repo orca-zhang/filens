@@ -1,0 +1,173 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "writer": "XlsxWriter 3.2.9",
+  "method": "Five paired fresh Node processes per fixture, alternating the implementation order. Inject the selected values into xl/tables/table1.xml in an XlsxWriter workbook and remove the cached values for D2 and XFD1048576. Compare serialized workbook models including Map entries. Record process peak RSS and the longest observed parsing event-loop delay with a 5 ms sampling resolution.",
+  "fixtures": {
+    "many-values": {
+      "sha256": "8ae93068f693b46fd430face02f0a8f4b3d05a6486acec3d30e1a41ffd5d175a",
+      "archiveBytes": 299883,
+      "tableXmlBytes": 10816684,
+      "tableRange": "A1:C4",
+      "selectedValuesByColumn": [
+        90001,
+        14001
+      ],
+      "parsedModelSha256": "638cb4d454efac9df4ac3e22471770d57d6006373f402f79e117c77a6623caa4",
+      "before": {
+        "median": {
+          "parseMs": 276.18,
+          "peakRssKiB": 177744,
+          "maxEventLoopDelayMs": 251.53,
+          "parserMaxChars": 9880684,
+          "validatorMaxChars": 0,
+          "earlyBatches": 0,
+          "allBatches": 0,
+          "byteReads": 1
+        },
+        "firstValidation": null,
+        "parseMs": [
+          278.998,
+          277.228,
+          275.625,
+          274.655,
+          276.182
+        ],
+        "peakRssKiB": [
+          177744,
+          178960,
+          177184,
+          178032,
+          177168
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 178.48,
+          "peakRssKiB": 144528,
+          "maxEventLoopDelayMs": 30.41,
+          "parserMaxChars": 0,
+          "validatorMaxChars": 524249,
+          "earlyBatches": 19,
+          "allBatches": 20,
+          "byteReads": 0
+        },
+        "firstValidation": {
+          "emitted": 587814,
+          "ended": false
+        },
+        "parseMs": [
+          180.684,
+          179.036,
+          176.213,
+          178.478,
+          172.046
+        ],
+        "peakRssKiB": [
+          144528,
+          143264,
+          131968,
+          146624,
+          144928
+        ]
+      }
+    },
+    "small-control": {
+      "sha256": "7b2e702109353071b9013344a893d6ed02091221b10687bd8f42b96a31cd4724",
+      "archiveBytes": 6613,
+      "tableXmlBytes": 2972,
+      "tableRange": "A1:C4",
+      "selectedValuesByColumn": [
+        16,
+        8
+      ],
+      "parsedModelSha256": "638cb4d454efac9df4ac3e22471770d57d6006373f402f79e117c77a6623caa4",
+      "before": {
+        "median": {
+          "parseMs": 10.58,
+          "peakRssKiB": 69728,
+          "maxEventLoopDelayMs": 12.48,
+          "parserMaxChars": 2774,
+          "validatorMaxChars": 0,
+          "earlyBatches": 0,
+          "allBatches": 0,
+          "byteReads": 1
+        },
+        "firstValidation": null,
+        "parseMs": [
+          10.279,
+          10.811,
+          11.24,
+          9.961,
+          10.581
+        ],
+        "peakRssKiB": [
+          68960,
+          68736,
+          70288,
+          69728,
+          71248
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 10.5,
+          "peakRssKiB": 70528,
+          "maxEventLoopDelayMs": 16.81,
+          "parserMaxChars": 2774,
+          "validatorMaxChars": 0,
+          "earlyBatches": 0,
+          "allBatches": 0,
+          "byteReads": 1
+        },
+        "firstValidation": null,
+        "parseMs": [
+          10.368,
+          10.5,
+          10.656,
+          10.675,
+          10.251
+        ],
+        "peakRssKiB": [
+          70528,
+          69264,
+          70624,
+          68800,
+          70752
+        ]
+      }
+    }
+  },
+  "parserChecks": "Standard and Strict-prefixed table parts validate complete records before the stream ends and preserve the same table metadata as the buffered reader. A prolog comment retains the original XML, a malformed table tail yields the existing warning, and aborting closes the stream without a second read.",
+  "browserChecks": {
+    "engines": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "modes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "tableStyle": "TableStyleMedium2 header fill #4F81BD",
+    "savedFilter": "Active A1 indicator, hidden B1 indicator, available C1 indicator, and hidden row 3",
+    "uncachedSubtotal": {
+      "cell": "D2",
+      "formula": "=SUBTOTAL(9,Sales[Amount])",
+      "value": "20"
+    },
+    "lastCell": {
+      "address": "XFD1048576",
+      "formula": "=SUM(Sales[Amount])",
+      "value": "520",
+      "fill": "#D9EAD3"
+    }
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3998763,
+    "brotli": 3822826,
+    "limit": 4000000
+  }
+}

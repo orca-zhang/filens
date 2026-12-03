@@ -61,6 +61,39 @@ describe('worksheet cell index', () => {
     expect([...index.occupiedPositions(1, 6, 32, 96)]).toEqual([32, 196, 328]);
   });
 
+  it('skips row blocks outside the queried columns in both traversal orders', () => {
+    const firstRow = 483, lastRow = 2101;
+    const farColumn = 2 ** 32 + 32;
+    const firstMatch = cell(farColumn, 'First'), lastMatch = cell(farColumn, 'Last');
+    const checked = new Set<number>();
+    const rows = Array.from({ length: 1280 }, (_, index) => {
+      const cells = [cell(1), index === 250 ? firstMatch : index === 780 ? lastMatch : cell(2)];
+      return { index: index * 2 + 1, get cells() { checked.add(index); return cells; } };
+    });
+    const model = { ...sheet(rows), columnCount: farColumn };
+    const index = new WorksheetCellIndex(model);
+    checked.clear();
+    expect([...index.occupiedPositions(1611, 2199, farColumn, farColumn)]).toEqual([]);
+    expect(checked.size).toBeLessThanOrEqual(512);
+    checked.clear();
+    index.forEachInRange(firstRow, lastRow, farColumn, farColumn, match => { expect(match).toBe(firstMatch); return false; });
+    expect(checked.size).toBeLessThanOrEqual(256);
+    const positions = [501 - firstRow, 1561 - firstRow];
+    expect([...index.occupiedPositions(firstRow, lastRow, farColumn, farColumn)]).toEqual(positions);
+    checked.clear();
+    expect([...index.occupiedPositions(firstRow, lastRow, farColumn, farColumn, true)]).toEqual(positions.slice().reverse());
+    expect(checked.size).toBeLessThan(300);
+    checked.clear();
+    const found: ParsedCell[] = [];
+    index.forEachInRange(firstRow, lastRow, farColumn, farColumn, cell => found.push(cell));
+    expect(found).toEqual([firstMatch, lastMatch]);
+    expect(checked.size).toBeLessThan(300);
+    found.length = 0;
+    index.forEachInRange(firstRow, lastRow, farColumn, farColumn, cell => { found.push(cell); return false; }, true);
+    expect(found).toEqual([lastMatch]);
+    expect([...index.occupiedPositions(513, 1559, farColumn, farColumn)]).toEqual([]);
+  });
+
   it.each([false, true])('clips consecutive columns beside sparse cells and row offsets (gap: %s)', gap => {
     const before = Array.from({ length: 40 }, (_, index) => cell(30 + index));
     const middle = [cell(2), cell(32), cell(65)];
@@ -96,11 +129,11 @@ describe('worksheet cell index', () => {
   it('keeps bitmap offsets before and after empty and duplicate rows in ordered input', () => {
     const first = cell(65), replacement = cell(33, 'replacement'), last = cell(97);
     const input = sheet([
-      { index: 1, cells: [cell(2), first] },
+      { index: 1, cells: [cell(2), cell(3), cell(4), cell(5), first] },
       { index: 2, cells: [] },
       { index: 3, cells: [cell(1), cell(33, 'original')] },
       { index: 3, cells: [replacement] },
-      { index: 6, cells: [cell(32), last] }
+      { index: 6, cells: [cell(1), cell(2), cell(3), cell(32), last] }
     ]);
     const snapshot = JSON.stringify(input), index = new WorksheetCellIndex(input);
     expect(index.get(1, 65)).toBe(first);

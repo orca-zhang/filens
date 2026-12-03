@@ -24,7 +24,7 @@ import { groupFormulaRows } from './formula-groupby';
 import type { GroupAggregate } from './formula-grouping';
 import { pivotFormulaRows } from './formula-pivotby';
 import { regressionArray } from './formula-regression';
-import { runFormulaRegex, type RegexFunction } from './formula-regex';
+import { regexFormula, runFormulaRegex, type RegexFunction } from './formula-regex';
 import { convertJapaneseTextWidth } from './formula-text-width';
 import { formatFormulaBaht, formatFormulaFixed, formatFormulaGeneral, formatFormulaText } from './number-formats';
 import { createFormulaTranslator } from './shared-formulas';
@@ -572,6 +572,20 @@ export class FormulaReader {
       });
     }
     if (name === 'SUBSTITUTE') return this.substitute();
+    if (name === 'ENCODEURL') {
+      const args = this.arguments();
+      if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+      return this.scalarFunctionArguments(args, read => {
+        const input = text(read(0));
+        checkTextLength(input.length);
+        let encoded: string;
+        try {
+          encoded = encodeURIComponent(input).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+        } catch { throw new FormulaError('#VALUE!'); }
+        checkTextLength(encoded.length);
+        return encoded;
+      });
+    }
     if (name === 'NOT') {
       const args = this.arguments();
       if (args.length !== 1 || args[0][0] === args[0][1]) throw new Error('Invalid NOT arguments.');
@@ -3952,7 +3966,7 @@ export class FormulaReader {
     const mode = (index: number, fallback: number) => args[index] && args[index][0] !== args[index][1]
       ? this.argument(args[index], () => number(this.expression())) : fallback;
     const match = mode(2, 0), search = mode(3, 1);
-    if (![0, -1, 1, 2].includes(match) || ![1, -1, 2, -2].includes(search)) throw new FormulaError('#VALUE!');
+    validateLookupModes(match, search);
     const multiple = isArray(values) && values.rows * values.columns > 1;
     const find = this.lookupVector(keys, columns === 1, Math.max(rows, columns), match, search, multiple);
     const read = (key: Scalar) => {
@@ -3975,7 +3989,7 @@ export class FormulaReader {
     const horizontal = keyShape.rows === 1 && returnShape.columns === keyShape.columns;
     if (!vertical && !horizontal) throw new FormulaError('#VALUE!');
     const matchMode = present(4) ? number(value(4)) : 0, searchMode = present(5) ? number(value(5)) : 1;
-    if (![0, -1, 1, 2].includes(matchMode) || ![1, -1, 2, -2].includes(searchMode)) throw new FormulaError('#VALUE!');
+    validateLookupModes(matchMode, searchMode);
     const returnAt = (match: number) => this.lookupSlice(returns,
       vertical ? match + 1 : Number(returnShape.rows === 1),
       vertical ? Number(returnShape.columns === 1) : match + 1);
@@ -4968,6 +4982,11 @@ function lookupShape(source: LookupArea): Pick<FormulaArray, 'rows' | 'columns'>
   };
 }
 
+function validateLookupModes(match: number, search: number): void {
+  if (![0, -1, 1, 2, 3].includes(match) || ![1, -1, 2, -2].includes(search)
+    || (match === 3 && Math.abs(search) === 2)) throw new FormulaError('#VALUE!');
+}
+
 function arrayLookupKeys(array: FormulaArray): VisitLookupKeys {
   const read = (position?: number) => captureError(() => array.read(position));
   let gap: RangeValue | undefined;
@@ -5891,4 +5910,45 @@ export function containsNestedAggregate(formula: string, includeAggregate: boole
   } catch {
     return false;
   }
+}
+
+export function formulaMayUseRegex(formula: string): boolean {
+  if (regexFormula.test(formula)) return true;
+  if (!/\b(?:XMATCH|XLOOKUP)\s*\(/i.test(formula)) return false;
+  try {
+    const tokens = tokenizeFormula(formula);
+    return tokens.some((token, index) => {
+      if (tokens[index + 1] !== '(') return false;
+      const name = token.replace(savedFunctionPrefix, '').toUpperCase();
+      if (name !== 'XMATCH' && name !== 'XLOOKUP') return false;
+      let argument = 0, start = index + 2, depth = 0;
+      const modeIndex = name === 'XMATCH' ? 2 : 4;
+      for (let at = start; at < tokens.length; at++) {
+        const part = tokens[at];
+        if (!depth && (part === ',' || part === ')')) {
+          if (argument === modeIndex) return canUseRegexMode(tokens.slice(start, at));
+          if (part === ')') break;
+          argument++;
+          start = at + 1;
+        } else if (part === '(' || part === '{') depth++;
+        else if (part === ')' || part === '}') depth--;
+      }
+      return false;
+    });
+  } catch {
+    return false;
+  }
+}
+
+function canUseRegexMode(tokens: string[]): boolean {
+  if (!tokens.length) return false;
+  const [first, second] = tokens;
+  if (tokens.length === 2 && (first === '+' || first === '-') && numberToken.test(second)) {
+    return Number(first + second) === 3;
+  }
+  if (tokens.length === 1) {
+    if (numberToken.test(first)) return Number(first) === 3;
+    if (first.startsWith('"')) return Number(first.slice(1, -1)) === 3;
+  }
+  return true;
 }

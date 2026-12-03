@@ -1,0 +1,256 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS 26.6.2 arm64",
+  "cpu": "Apple M4 Pro",
+  "node": "20.20.2",
+  "dom": "jsdom",
+  "method": "Open each file-backed Blob through the bundled preview driver in five paired fresh Node processes, alternating implementation order. First viewport is the first mounted table before browser paint. Retained heap and ArrayBuffer deltas are above the post-input baseline after GC with the preview open. Peak RSS covers startup through load completion. Compare the HTML at six viewports after capturing memory, and hash all parsed records as newline-delimited JSON arrays against Python csv.reader.",
+  "fixtures": {
+    "telemetry": {
+      "bytes": 39455887,
+      "sourceSha256": "7f657fa28a8e9751cb30c2769f3e7cb5f5b371789c473195d9674713e2a18353",
+      "records": 800002,
+      "fields": 12800032,
+      "fieldsSha256": "6427b36b28cef676fe121cc8fd2672c119828d76a9599784417587edba7cbab7",
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b",
+      "recordsAtFirstViewport": 5544,
+      "description": "16 fields per record, mostly short decimal text, with empty fields and a quoted Unicode multiline field in the last record.",
+      "before": {
+        "median": {
+          "firstViewportMs": 54.288,
+          "loadMs": 897.853,
+          "peakRssMiB": 241.609,
+          "retainedHeapMiB": 43.047,
+          "retainedArrayBufferMiB": 49.096,
+          "retainedMiB": 92.144
+        },
+        "samples": [
+          {
+            "firstViewportMs": 53.147,
+            "loadMs": 897.853,
+            "peakRssMiB": 240.188,
+            "retainedHeapMiB": 43.048,
+            "retainedArrayBufferMiB": 49.096,
+            "retainedMiB": 92.144
+          },
+          {
+            "firstViewportMs": 54.347,
+            "loadMs": 915.934,
+            "peakRssMiB": 242.156,
+            "retainedHeapMiB": 43.047,
+            "retainedArrayBufferMiB": 49.096,
+            "retainedMiB": 92.144
+          },
+          {
+            "firstViewportMs": 54.288,
+            "loadMs": 892.007,
+            "peakRssMiB": 241.609,
+            "retainedHeapMiB": 43.06,
+            "retainedArrayBufferMiB": 49.096,
+            "retainedMiB": 92.156
+          },
+          {
+            "firstViewportMs": 53.547,
+            "loadMs": 890.191,
+            "peakRssMiB": 241.703,
+            "retainedHeapMiB": 43.04,
+            "retainedArrayBufferMiB": 49.096,
+            "retainedMiB": 92.136
+          },
+          {
+            "firstViewportMs": 54.732,
+            "loadMs": 933.553,
+            "peakRssMiB": 235.781,
+            "retainedHeapMiB": 43.034,
+            "retainedArrayBufferMiB": 49.096,
+            "retainedMiB": 92.13
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "firstViewportMs": 57.03,
+          "loadMs": 892.35,
+          "peakRssMiB": 200.047,
+          "retainedHeapMiB": 36.201,
+          "retainedArrayBufferMiB": 24.676,
+          "retainedMiB": 60.877
+        },
+        "samples": [
+          {
+            "firstViewportMs": 56.711,
+            "loadMs": 894.716,
+            "peakRssMiB": 200.156,
+            "retainedHeapMiB": 36.141,
+            "retainedArrayBufferMiB": 24.676,
+            "retainedMiB": 60.817
+          },
+          {
+            "firstViewportMs": 56.486,
+            "loadMs": 891.965,
+            "peakRssMiB": 197.828,
+            "retainedHeapMiB": 36.169,
+            "retainedArrayBufferMiB": 24.676,
+            "retainedMiB": 60.845
+          },
+          {
+            "firstViewportMs": 57.03,
+            "loadMs": 892.35,
+            "peakRssMiB": 200.047,
+            "retainedHeapMiB": 36.219,
+            "retainedArrayBufferMiB": 24.676,
+            "retainedMiB": 60.896
+          },
+          {
+            "firstViewportMs": 57.075,
+            "loadMs": 953.546,
+            "peakRssMiB": 199.172,
+            "retainedHeapMiB": 36.201,
+            "retainedArrayBufferMiB": 24.676,
+            "retainedMiB": 60.878
+          },
+          {
+            "firstViewportMs": 57.539,
+            "loadMs": 890.524,
+            "peakRssMiB": 200.656,
+            "retainedHeapMiB": 36.201,
+            "retainedArrayBufferMiB": 24.676,
+            "retainedMiB": 60.877
+          }
+        ]
+      }
+    },
+    "ragged": {
+      "bytes": 1013008,
+      "sourceSha256": "0f54bc98af3b005b816bf366904ac47a8c99cd90491383f47670d0dd3d097bdf",
+      "records": 32770,
+      "fields": 294924,
+      "fieldsSha256": "d287c685247c4c3ec15ad0c9bf1d5aaeb8dcdee142407deeccf7d11f25c0f6e0",
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50",
+      "recordsAtFirstViewport": 9358,
+      "description": "Two to sixteen fields per record with Unicode and quoted multiline values at the 4096-record boundary. The last record includes one field exceeding 70,000 UTF-16 code units.",
+      "before": {
+        "median": {
+          "firstViewportMs": 52.092,
+          "loadMs": 72.559,
+          "peakRssMiB": 127.531,
+          "retainedHeapMiB": 11.396,
+          "retainedArrayBufferMiB": 1.557,
+          "retainedMiB": 12.954
+        },
+        "samples": [
+          {
+            "firstViewportMs": 52.092,
+            "loadMs": 72.559,
+            "peakRssMiB": 127.859,
+            "retainedHeapMiB": 11.205,
+            "retainedArrayBufferMiB": 1.557,
+            "retainedMiB": 12.762
+          },
+          {
+            "firstViewportMs": 53.038,
+            "loadMs": 72.793,
+            "peakRssMiB": 127.531,
+            "retainedHeapMiB": 11.396,
+            "retainedArrayBufferMiB": 1.557,
+            "retainedMiB": 12.954
+          },
+          {
+            "firstViewportMs": 51.739,
+            "loadMs": 71.873,
+            "peakRssMiB": 127.391,
+            "retainedHeapMiB": 11.43,
+            "retainedArrayBufferMiB": 1.557,
+            "retainedMiB": 12.987
+          },
+          {
+            "firstViewportMs": 52.606,
+            "loadMs": 72.612,
+            "peakRssMiB": 128.844,
+            "retainedHeapMiB": 11.477,
+            "retainedArrayBufferMiB": 1.557,
+            "retainedMiB": 13.034
+          },
+          {
+            "firstViewportMs": 51.978,
+            "loadMs": 71.837,
+            "peakRssMiB": 126.766,
+            "retainedHeapMiB": 11.266,
+            "retainedArrayBufferMiB": 1.557,
+            "retainedMiB": 12.823
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "firstViewportMs": 53.727,
+          "loadMs": 71.893,
+          "peakRssMiB": 128.375,
+          "retainedHeapMiB": 11.141,
+          "retainedArrayBufferMiB": 0.995,
+          "retainedMiB": 12.135
+        },
+        "samples": [
+          {
+            "firstViewportMs": 53.55,
+            "loadMs": 72.043,
+            "peakRssMiB": 128.266,
+            "retainedHeapMiB": 11.141,
+            "retainedArrayBufferMiB": 0.995,
+            "retainedMiB": 12.135
+          },
+          {
+            "firstViewportMs": 53.727,
+            "loadMs": 72.023,
+            "peakRssMiB": 127.828,
+            "retainedHeapMiB": 11.142,
+            "retainedArrayBufferMiB": 0.995,
+            "retainedMiB": 12.137
+          },
+          {
+            "firstViewportMs": 53.878,
+            "loadMs": 71.881,
+            "peakRssMiB": 128.922,
+            "retainedHeapMiB": 11.133,
+            "retainedArrayBufferMiB": 0.995,
+            "retainedMiB": 12.128
+          },
+          {
+            "firstViewportMs": 53.985,
+            "loadMs": 71.893,
+            "peakRssMiB": 128.703,
+            "retainedHeapMiB": 11.142,
+            "retainedArrayBufferMiB": 0.995,
+            "retainedMiB": 12.136
+          },
+          {
+            "firstViewportMs": 53.643,
+            "loadMs": 71.493,
+            "peakRssMiB": 128.375,
+            "retainedHeapMiB": 11.136,
+            "retainedArrayBufferMiB": 0.995,
+            "retainedMiB": 12.131
+          }
+        ]
+      }
+    }
+  },
+  "browserChecks": {
+    "engines": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "modes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "checks": "Both fixtures retain the header, cross a row-block boundary and reach the final multiline field with 100 data rows mounted. The ragged fixture shows fields in the correct columns on both sides of the boundary and retains the oversized final field. The UTF-16BE demo regression and existing HTTP, Blob, byte buffer and data URL lifecycle checks also pass."
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3998712,
+    "brotli": 3822930,
+    "limit": 4000000
+  }
+}
