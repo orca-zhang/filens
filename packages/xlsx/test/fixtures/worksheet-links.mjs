@@ -8,6 +8,15 @@ export async function createWorksheetLinksWorkbook(formulas = false) {
   zip.file('xl/workbook.xml', `<workbook xmlns="${main}" xmlns:r="${office}"><sheets>
     <sheet name="Summary" sheetId="1" r:id="s1"/><sheet name="O'Brien" sheetId="2" r:id="s2"/>
     </sheets><definedNames><definedName name="Destination">'O''Brien'!$XFD$1048576</definedName>
+    ${formulas ? `<definedName name="Window">OFFSET('O''Brien'!$XFC$1048575,Summary!$B$16,1)</definedName>
+    <definedName name="Window" localSheetId="0">INDEX($C$2:$C$4,$B$16+1)</definedName>
+    <definedName name="Window" localSheetId="1">INDIRECT("$XFC$1048576")</definedName>
+    <definedName name="WindowAlias">[0]!Window</definedName>
+    <definedName name="RemoteAlias">'O''Brien'!Window</definedName>
+    <definedName name="RelativeJump">!B$3</definedName>
+    <definedName name="ScalarDestination">"D5"</definedName>
+    <definedName name="UnionDestination">($A$1,$B$2)</definedName>
+    <definedName name="CircularDestination">CircularDestination</definedName>` : ''}
     </definedNames></workbook>`);
   zip.file('xl/_rels/workbook.xml.rels', `<Relationships xmlns="${packageNamespace}">
     <Relationship Id="s1" Type="${office}/worksheet" Target="worksheets/sheet1.xml"/>
@@ -25,7 +34,11 @@ export async function createWorksheetLinksWorkbook(formulas = false) {
     <row r="12"><c r="A12"><f>HYPERLINK("#"&amp;CELL("address",INDEX(B2:B3,2)),"Indexed jump")</f></c></row>
     <row r="13"><c r="A13"><f>HYPERLINK("https://example.invalid/",1/0)</f></c></row>
     <row r="14"><c r="A14"><f>MID(HYPERLINK("https://example.invalid/","Extract label"),1,7)</f></c></row>
-    <row r="15"><c r="A15"><f>HYPERLINK(NA(),"broken")</f></c></row>` : '';
+    <row r="15"><c r="A15"><f>HYPERLINK(NA(),"broken")</f></c></row>
+    <row r="16"><c r="A16"><f>HYPERLINK("#Window","Local dynamic window")</f></c><c r="B16"><v>1</v></c></row>
+    <row r="17"><c r="A17" t="str"><v>Saved dynamic window</v></c></row>
+    <row r="18"><c r="A18"><f>HYPERLINK("#RemoteAlias","Remote scoped window")</f></c></row>
+    <row r="19"><c r="D19"><f>HYPERLINK("#RelativeJump","Relative named destination")</f></c></row>` : '';
   zip.file('xl/worksheets/sheet1.xml', `<worksheet xmlns="${main}" xmlns:rel="${office}" xmlns:r="urn:foreign">
     <cols><col min="1" max="2" width="25" customWidth="1"/></cols>
     <sheetData><row r="1"><c r="A1" t="str"><v>Existing label</v></c></row>
@@ -41,6 +54,7 @@ export async function createWorksheetLinksWorkbook(formulas = false) {
       <hyperlink ref="A4" r:id="web"/>
       <hyperlink ref="A5" location="'O''Brien'!$XFD$1048576"/>
       <hyperlink ref="A6" location="$B$3"/>
+      ${formulas ? '<hyperlink ref="A17" location="WindowAlias"/>' : ''}
     </hyperlinks></worksheet>`);
   zip.file('xl/worksheets/_rels/sheet1.xml.rels', `<p:Relationships xmlns:p="${packageNamespace}">
     <p:Relationship Id="web" Type="${office}/hyperlink" Target="https://example.invalid/search?q=one&amp;b=two" TargetMode="External"/>

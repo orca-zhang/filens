@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getDocument, PagesMapper, type TextLayer } from 'pdfjs-dist';
 import { PdfPreviewSession } from '../src';
-import { PDF_SEARCH_MATCH_LIMIT, compilePdfTextMatcher, highlightPdfText, matchPdfTextRuns, readPdfText, type PdfTextProgress } from '../src/search';
+import { PDF_SEARCH_MATCH_LIMIT, compilePdfTextMatcher, highlightPdfRanges, highlightPdfText, matchPdfTextRuns, readPdfText, type PdfTextProgress } from '../src/search';
 
 const selectionLimit = vi.hoisted(() => ({ runs: Infinity }));
 
@@ -46,6 +46,7 @@ function heldText(...prefix: TextRun[]) {
     cancel
   }, { highWaterMark: 0 });
   return { stream, cancel,
+    push(...items: TextRun[]) { pending.enqueue({ items }); },
     finish(...items: TextRun[]) { pending.enqueue({ items }); pending.close(); },
     fail(error: Error) { pending.error(error); }
   };
@@ -133,6 +134,54 @@ describe('PDF full-document search', () => {
     expect(marks()).toHaveLength(0);
     expect(textDivs[3].firstChild).toBe(untouched);
     expect(textDivs.map(div => div.textContent)).toEqual(strings);
+  });
+
+  it('appends streamed hits without replacing earlier marks, including in the same text run', () => {
+    const strings = ['Target', ' phrase. Target phrase again', ' Target phrase'];
+    const textDivs = strings.map(text => document.body.appendChild(document.createElement('span')));
+    textDivs.forEach((div, index) => { div.textContent = strings[index]; });
+    const layer = { textDivs, textContentItemsStr: strings } as TextLayer;
+    const offsets = [0, strings[0].length, strings[0].length + strings[1].length];
+    const matches = findPdfText(strings.join(''), 'Target phrase', 0, 10);
+    highlightPdfText(layer, offsets, matches.slice(0, 1), matches[0]);
+    const existing = [...document.querySelectorAll('mark')];
+
+    const tail = textDivs[1].lastChild!;
+    const selection = document.getSelection()!;
+    selection.setBaseAndExtent(tail, 15, tail, 2);
+    const text = selection.toString();
+    expect(highlightPdfText(layer, offsets, matches, matches[2])?.textContent).toBe('Target phrase');
+    expect(textDivs[0].querySelector('mark')).toBe(existing[0]);
+    expect(textDivs[1].querySelector('mark')).toBe(existing[1]);
+    expect(existing.every(mark => !mark.classList.contains('is-active'))).toBe(true);
+    expect(selection.toString()).toBe(text);
+    expect(selection.anchorNode === selection.getRangeAt(0).endContainer).toBe(true);
+    expect(textDivs.map(div => div.textContent)).toEqual(strings);
+    highlightPdfText(layer, offsets, []);
+    expect(selection.toString()).toBe(text);
+    expect(document.querySelectorAll('mark')).toHaveLength(0);
+    expect(highlightPdfText(layer, offsets, matches.slice(0, 1), matches[2])).toBeUndefined();
+    expect(highlightPdfText(layer, offsets, matches, matches[2])?.classList.contains('is-active')).toBe(true);
+  });
+
+  it('activates a selected CSS highlight when its text arrives in a later chunk', () => {
+    const highlights = new Map<string, Set<StaticRange>>();
+    vi.stubGlobal('CSS', { highlights });
+    vi.stubGlobal('Highlight', Set);
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Chrome/159');
+    try {
+      const prefix = 'x '.repeat(512), strings = [prefix, 'x'];
+      const textDivs = strings.map(text => { const span = document.createElement('span'); span.textContent = text; return span; });
+      const layer = { textDivs, textContentItemsStr: strings } as TextLayer;
+      const matches = findPdfText(prefix + 'x', 'x', 0, 1_000), target = matches.at(-1);
+      const offsets = [0, prefix.length];
+      expect(highlightPdfRanges(layer, offsets, matches.slice(0, -1), target)?.range).toBeUndefined();
+      expect(highlights.get('filens-pdf-search-active')?.size).toBe(0);
+      const range = highlightPdfRanges(layer, offsets, matches, target)?.range;
+      expect(range?.startContainer).toBe(textDivs[1].firstChild);
+      expect(range?.toString()).toBe('x');
+      expect(highlights.get('filens-pdf-search-active')?.size).toBe(1);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('finds unrendered pages, counts all results, wraps navigation and copies state safely', async () => {
@@ -371,6 +420,29 @@ describe('PDF full-document search', () => {
     } finally { session.destroy(); }
   });
 
+  it('releases the cutoff page when earlier results prove its unread tail cannot contribute', async () => {
+    const { session, pages } = await open(['', 'Earlier page', 'Cutoff page', 'Beyond cutoff']);
+    const earlier = heldText(), cutoff = heldText({ str: 'x '.repeat(4_500) });
+    try {
+      pages[1].streamTextContent.mockReturnValueOnce(earlier.stream);
+      pages[2].streamTextContent.mockReturnValueOnce(cutoff.stream);
+      const search = session.find('x');
+      await vi.waitFor(() => expect(session.getState().search).toMatchObject({ total: 4_500, searching: true }));
+      session.findNext(true);
+      earlier.push({ str: 'x '.repeat(6_501) });
+      await vi.waitFor(() => expect(cutoff.cancel).toHaveBeenCalledOnce());
+      expect(cutoff.stream.locked).toBe(false);
+      expect(earlier.stream.locked).toBe(true);
+      expect(earlier.cancel).not.toHaveBeenCalled();
+      expect(pages[3].streamTextContent).not.toHaveBeenCalled();
+      expect(session.getState().search).toMatchObject({ total: PDF_SEARCH_MATCH_LIMIT, searching: true, pagesScanned: 2, truncated: true });
+      earlier.finish({ str: 'x' });
+      await search;
+      expect(session.getState().search).toMatchObject({ total: PDF_SEARCH_MATCH_LIMIT, searching: false, pagesScanned: 3, truncated: true });
+      expect(session.getState().search?.error).toBeUndefined();
+    } finally { session.destroy(); }
+  });
+
   it.each([[false, false], [true, false], [false, true], [false, null]] as const)(
     'reuses offscreen text only when the PDF is known to be ordinary (sensitive=%s, encrypted=%s)', async (sensitive, encrypted) => {
     const { session, pages, getPage, pdf } = await open(['Opening page', [[{ str: 'Prefix', hasEOL: true }], [{ str: '世界 😀' }]]],
@@ -578,6 +650,52 @@ describe('PDF full-document search', () => {
     expect(second(' extra [😀]', true)).toEqual([
       { pageIndex: 8, start: 0, end: 4 }, { pageIndex: 8, start: 11, end: 15 }
     ]);
+  });
+
+  it('matches long literal phrases across chunks, with overlapping prefixes and Unicode case folding', () => {
+    const padding = 16_384;
+    const phrase = 'a'.repeat(padding) + '[Kſςᾀﬅ𐐀]';
+    const source = 'A'.repeat(padding * 2) + '[ksΣᾈﬆ𐐨]';
+    const createMatcher = compilePdfTextMatcher(phrase);
+    const find = createMatcher(7, 2), other = createMatcher(9, 1);
+    for (let start = 0; start < source.length; start += 31) {
+      find(source.slice(start, start + 31));
+      other(source.slice(start, start + 31).replace('Σ', 'İ'));
+    }
+    expect(other('', true)).toEqual([]);
+    expect(find('', true)).toEqual([{ pageIndex: 7, start: padding, end: source.length }]);
+    expect(find(source)).toEqual([{ pageIndex: 7, start: padding, end: source.length },
+      { pageIndex: 7, start: source.length + padding, end: source.length * 2 }]);
+  });
+
+  it('does not match overlapping long phrases or lone surrogates inside a pair', () => {
+    const prefix = 'x'.repeat(4_096);
+    const repeated = compilePdfTextMatcher(prefix)(0, 10);
+    expect(repeated(prefix.repeat(2) + 'x', true)).toEqual([
+      { pageIndex: 0, start: 0, end: 4096 }, { pageIndex: 0, start: 4096, end: 8192 }
+    ]);
+    const lone = compilePdfTextMatcher(prefix + '\uD83D')(0, 10);
+    expect(lone(prefix + '\uD83D')).toEqual([]);
+    expect(lone('\uDE00' + prefix + '\uD83D')).toEqual([]);
+    expect(lone('', true)).toEqual([{ pageIndex: 0, start: 4098, end: 8195 }]);
+  });
+
+  it('publishes a long hit while an earlier page is blocked and cancels on a short replacement query', async () => {
+    const prefix = 'Long literal [text]. '.repeat(1_024), suffix = 'final text limit';
+    const { session, pages } = await open(['Opening page', 'Earlier unavailable page',
+      [[{ str: prefix.slice(0, 8_192) }], [{ str: prefix.slice(8_192) }, { str: suffix }]]]);
+    const held = heldText({ str: prefix });
+    pages[1].streamTextContent.mockReturnValueOnce(held.stream);
+    try {
+      const long = session.find((prefix + suffix).toUpperCase());
+      await vi.waitFor(() => expect(session.getState().search).toMatchObject({ total: 1, searching: true, activeIndex: 0 }));
+      expect(session.getState().pageIndex).toBe(2);
+      expect(held.stream.locked).toBe(true);
+      await session.find(suffix);
+      await long;
+      expect(held.cancel).toHaveBeenCalledOnce();
+      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 3, query: suffix, searching: false });
+    } finally { session.destroy(); }
   });
 
   it('reports partial page failures separately from preview errors and keeps other results', async () => {

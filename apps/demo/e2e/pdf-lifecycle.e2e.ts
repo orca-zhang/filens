@@ -605,6 +605,51 @@ test('paints other visible PDF pages while one visible page waits for bytes', as
   } finally { await server.close(); }
 });
 
+test('keeps a visible PDF paint while the selected page waits for bytes', async ({ page }) => {
+  const padding = `% ${'x'.repeat(8192)}\n`.repeat(12);
+  const bytes = Buffer.from(createPdfFixture(8, false, 0, (index: number) =>
+    `${padding}% Page ${index + 1} midpoint\n${padding}BT /F1 24 Tf 40 740 Td (Page ${index + 1}) Tj ET\n`, 4, 0));
+  const targetOffset = bytes.indexOf('% Page 2 midpoint'), neighborOffset = bytes.indexOf('% Page 3 midpoint');
+  const server = await servePdfFixture(bytes);
+  server.pauseRanges([targetOffset, neighborOffset]);
+  const ranges = (offset: number) => server.requests.filter(record => record.partial && record.begin <= offset && offset < record.end);
+  const root = page.locator('.pdfv-preview');
+  const canvas = (index: number) => root.locator(`canvas[data-page-index="${index}"]`);
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none', initialScale: .1 });
+      Object.assign(window, { priorityPdf: session });
+      await session.load(source, { descriptor: { source, name: 'held-visible-pages.pdf' } });
+    }, { moduleUrl, source: server.url });
+    await expect.poll(() => [ranges(targetOffset)[0]?.bytesSent, ranges(neighborOffset)[0]?.bytesSent]).toEqual([0, 0]);
+    const neighbor = await canvas(2).elementHandle();
+    await page.evaluate(async () => {
+      (window as any).priorityPdf.goToPage(1);
+      const root = document.querySelector('.pdfv-preview')!;
+      for (let i = 0; i < 2; i++) {
+        root.dispatchEvent(new Event('scroll'));
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+    });
+    await expect(canvas(1)).toBeInViewport();
+    await expect(canvas(2)).toBeInViewport();
+    expect(await neighbor!.evaluate(node => node.isConnected)).toBe(true);
+    server.resumeRanges(neighborOffset);
+    await expect(canvas(2)).toHaveAttribute('data-rendered', 'true');
+    expect(await neighbor!.evaluate(node => node.dataset.rendered)).toBe('true');
+    expect(ranges(neighborOffset)).toHaveLength(1);
+    expect(ranges(targetOffset)).toMatchObject([{ bytesSent: 0, cancelled: false }]);
+    await page.evaluate(() => (window as any).priorityPdf.destroy());
+    await expect.poll(() => ranges(targetOffset)[0]?.cancelled).toBe(true);
+  } finally { await server.close(); }
+});
+
 test('keeps neighboring pages rendering when a PDF range fails and retries the failed page', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

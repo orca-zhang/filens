@@ -28,7 +28,7 @@ export async function createConditionalVisualWorkbook(forceGeneral = false) {
   const extensions = '<extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}" xmlns:v="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main">'
     + `<v:conditionalFormattings><v:conditionalFormatting xmlns:m="http://schemas.microsoft.com/office/excel/2006/main"><v:cfRule type="dataBar" id="${linkId.toLowerCase()}">`
     + '<v:dataBar minLength="0" maxLength="100" border="1" gradient="0" negativeBarBorderColorSameAsPositive="0">'
-    + '<v:cfvo type="autoMin"/><v:cfvo type="autoMax"/><v:borderColor theme="4"/>' + color('AA1122', 'v:negativeFillColor')
+    + '<v:cfvo type="autoMin"/><v:cfvo type="autoMax"/><v:borderColor theme="4" rgb="FFFFFFFF"/>' + color('AA1122', 'v:negativeFillColor')
     + color('660011', 'v:negativeBorderColor') + color('334455', 'v:axisColor') + '</v:dataBar></v:cfRule><m:sqref>C1:C5</m:sqref></v:conditionalFormatting>'
     + `<v:conditionalFormatting xmlns:m="http://schemas.microsoft.com/office/excel/2006/main"><v:cfRule type="dataBar" id="${linkId}" priority="4">`
     + '<v:dataBar minLength="0" maxLength="100" axisPosition="middle" direction="rightToLeft" negativeBarColorSameAsPositive="1">'
@@ -53,7 +53,7 @@ export async function createConditionalVisualWorkbook(forceGeneral = false) {
     scale('A1:A8 A2 A1048576', 1, [cfvo('min'), cfvo('percentile', 50), cfvo('max')], [color('000000'), color('FF0000'), color('FFFFFF')]),
     bar('B1:B4 XFD1048576', 2, ' minLength="20" maxLength="80" showValue="0"', bounds, '0066CC'),
     bar('C1:C5', 3, '', bounds, '008866', linkedBar(linkId)),
-    scale('E1:E3', 5, [cfvo('num', 0), cfvo('formula', 'Upper')], [color('000000'), '<color theme="4"/>']),
+    scale('E1:E3', 5, [cfvo('num', 0), cfvo('formula', 'Upper')], [color('000000'), '<color theme="4" rgb="FFFF0000"/>']),
     scale('F1:F4', 6, [cfvo('percent', 25), cfvo('percent', 75)], [color('000000'), color('FFFFFF')]),
     scale('G1', 7, [cfvo('min'), cfvo('max')], [color('000000'), color('FFFFFF')]),
     bar('H500 XFC1048576', 8, '', [cfvo('num', 1), cfvo('num', 10)], '22AA66', linkedBar(mergeLinkId)),
@@ -62,5 +62,33 @@ export async function createConditionalVisualWorkbook(forceGeneral = false) {
   zip.file('xl/worksheets/s2.xml', sheet([row(1, n('A1', 4)), row(2, n('A2', 20))],
     scale('A1:A1048576', 1, bounds, [color('112233'), color('ABCDEF')]), forceGeneral));
   zip.file('xl/worksheets/s3.xml', sheet([row(1, n('A1', 95), n('B1', 10))], ''));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createFormulaThresholdWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Thresholds" r:id="s1"/><sheet name="Input" r:id="s2"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/>'
+    + '<Relationship Id="s2" Target="worksheets/s2.xml"/></Relationships>');
+  const x14 = (type, formula, attrs = '') => `<x14:cfvo type="${type}"${attrs}><xm:f>${formula}</xm:f></x14:cfvo>`;
+  const extension = (ref, type, priority, body) => `<x14:conditionalFormatting><x14:cfRule type="${type}" priority="${priority}">`
+    + body + `</x14:cfRule><xm:sqref>${ref}</xm:sqref></x14:conditionalFormatting>`;
+  const dataBar = (lower, upper) => '<x14:dataBar axisPosition="none" minLength="0" maxLength="100" gradient="0">'
+    + lower + upper + color('0066CC', 'x14:fillColor') + '</x14:dataBar>';
+  zip.file('xl/worksheets/s1.xml', sheet([
+    row(1, n('A1', 5), n('B1', 0), n('C1', 0), n('D1', 0), n('E1', 0), n('F1', 0)),
+    row(2, n('A2', 25), n('B2', 5), n('C2', 20), n('D2', 50), n('E2', 50), n('F2', 50)),
+    row(3, n('B3', 10), n('C3', 40), n('D3', 100), n('E3', 100), n('F3', 100)),
+    row(4, n('C4', 55)), row(1048576, n('XFD1048576', 100))
+  ], scale('B1:B3', 1, [cfvo('num', 0), cfvo('num', '$A$1'), cfvo('num', 'Input!$A$1')], [color('000000'), color('FF0000'), color('FFFFFF')])
+    + scale('F1:F3', 2, [cfvo('percent', '$A$2'), cfvo('percent', '$A$2*3')], [color('000000'), color('FFFFFF')])
+    + '<extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"'
+    + ' xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:conditionalFormattings>'
+    + extension('C1:C4 XFD1048576', 'iconSet', 3, '<x14:iconSet iconSet="3Arrows">' + x14('percentile', 0)
+      + x14('percentile', '$A$2', ' gte="0"') + x14('percentile', 'Input!$A$2') + '</x14:iconSet>')
+    + extension('D1:D3', 'dataBar', 4, dataBar(x14('percent', '$A$2'), x14('num', 'Input!$A$2')))
+    + extension('E1:E3', 'dataBar', 5, dataBar(x14('percent', '$A$2+100'), x14('num', 'Input!$A$2')))
+    + '</x14:conditionalFormattings></ext></extLst>'));
+  zip.file('xl/worksheets/s2.xml', sheet([row(1, n('A1', 10)), row(2, n('A2', 75))], ''));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

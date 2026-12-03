@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "writer": "XlsxWriter 3.2.9",
+    "bytes": 13021,
+    "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+    "cells": 8,
+    "areas": 1604,
+    "baseAreas": [
+      "A1:J1048576",
+      "L1:N1048576",
+      "K3",
+      "XFD1048576"
+    ],
+    "innerAreas": "For i from 0 through 1599, cycle through column pairs A:I, B:J, L:M and M:N. Use first row i + 2 and last row 5000 - i.",
+    "values": {
+      "A1": 10,
+      "B1": 40,
+      "K1": 1000,
+      "L1": -10,
+      "J2": 20,
+      "K3": 30,
+      "L3": 20,
+      "XFD1048576": 50
+    },
+    "rules": "Top three with a red fill and duplicate values with italic text. Both rules use the same sqref."
+  },
+  "method": "Seven pairs of fresh Node processes alternate before and after order. The bundles differ only in the rectangle sweep in conditional-range-values.ts. After parsing and garbage collection, the timer spans reader construction and the initial statistics calculation. A second calculation in each process records calls and items passed to Array.sort.",
+  "before": {
+    "ms": [
+      121.733,
+      119.425,
+      117.017,
+      116.392,
+      118.685,
+      117.446,
+      120.094
+    ],
+    "medianMs": 118.685,
+    "sortCalls": 3203,
+    "sortInputItems": 2569614
+  },
+  "after": {
+    "ms": [
+      4.789,
+      4.961,
+      4.956,
+      4.945,
+      4.967,
+      5.023,
+      4.844
+    ],
+    "medianMs": 4.956,
+    "sortCalls": 2,
+    "sortInputItems": 3218
+  },
+  "reference": {
+    "min": -10,
+    "max": 50,
+    "topThreeCutoff": 30,
+    "duplicates": [
+      "J2",
+      "L3"
+    ],
+    "outsideRule": "K1",
+    "randomizedLayouts": 1024,
+    "checks": "Results match the previous implementation, and an independent per-coordinate union verifies min, max, rank and frequency."
+  },
+  "verification": {
+    "xlsxUnitChecks": 3419,
+    "browserRegressions": 42,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "deliveries": [
+      "standalone XLSX driver",
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "workbookDeliveryChecks": 12,
+    "packedTransportRegressionPassed": true
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "gzipBytes": 3991874,
+    "brotliBytes": 3820012
+  }
+}

@@ -1,4 +1,5 @@
 import { parseSheetRange } from './columns';
+import { resolveDefinedNameCell } from './cell-value';
 import { RowRangeIndex } from './row-range-index';
 import type { ParsedMerge, ParsedWorkbook, ParsedWorksheetHyperlink, WorksheetHyperlink } from './types';
 import { decodePlainXmlText, readPath, toArray } from './xml-values';
@@ -117,20 +118,17 @@ function readLocation(location: string) {
   return qualified ? { sheet: qualified[1]?.replace(/''/g, "'") ?? qualified[2], ref: qualified[3] } : { ref: value };
 }
 
-export function worksheetLinkDestination(workbook: ParsedWorkbook, current: number, location: string) {
+export function worksheetLinkDestination(workbook: ParsedWorkbook, current: number, location: string,
+  position = { row: 1, column: 1 }) {
   const findSheet = (name: string) => workbook.sheets.findIndex(sheet => sheet.name.toUpperCase() === name.toUpperCase());
   const target = readLocation(location);
-  let index = target.sheet === undefined ? current : findSheet(target.sheet);
-  if (index < 0) return;
-  let range = parseSheetRange(target.ref);
-  if (!range) {
-    const name = target.ref.toUpperCase(), sheet = workbook.sheets[index].name.toUpperCase();
-    const local = workbook.definedNames?.find(entry => entry.name.toUpperCase() === name && entry.sheet?.toUpperCase() === sheet);
-    const definition = local ?? workbook.definedNames?.find(entry => entry.name.toUpperCase() === name && !entry.sheet);
-    if (!definition) return;
-    const reference = readLocation(definition.formula);
-    if (reference.sheet !== undefined) index = findSheet(reference.sheet);
-    range = parseSheetRange(reference.ref);
-  }
-  if (range && index >= 0) return { index, row: range.firstRow, column: range.firstColumn };
+  const index = target.sheet === undefined ? current : findSheet(target.sheet);
+  const scope = workbook.sheets[index], caller = workbook.sheets[current];
+  if (!scope || !caller) return;
+  const range = parseSheetRange(target.ref);
+  if (range) return { index, row: range.firstRow, column: range.firstColumn };
+  const destination = resolveDefinedNameCell(scope, target.ref, caller, position);
+  if (!destination) return;
+  const destinationIndex = workbook.sheets.indexOf(destination.sheet);
+  if (destinationIndex >= 0) return { index: destinationIndex, row: destination.row, column: destination.column };
 }

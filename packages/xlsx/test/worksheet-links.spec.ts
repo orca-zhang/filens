@@ -51,3 +51,22 @@ it('recalculates typed labels and resolves formula links with or without saved r
     }
   }
 });
+
+it('follows single-range names with worksheet scope, relative coordinates and dynamic formulas', async () => {
+  const workbook = await readXlsxWorkbook(await createWorksheetLinksWorkbook(true));
+  for (const model of [workbook, clonePreviewWorkbook(workbook)]) {
+    const destination = (name: string) => worksheetLinkDestination(model, 0, name, { row: 19, column: 4 });
+    expect(destination('wINDOw')).toEqual({ index: 0, row: 3, column: 3 });
+    expect(destination('WindowAlias')).toEqual({ index: 1, row: 1048576, column: 16384 });
+    expect(destination("'O''Brien'!Window")).toEqual({ index: 1, row: 1048576, column: 16383 });
+    expect(destination('RemoteAlias')).toEqual({ index: 1, row: 1048576, column: 16383 });
+    expect(destination('RelativeJump')).toEqual({ index: 0, row: 3, column: 5 });
+    for (const name of ['ScalarDestination', 'UnionDestination', 'CircularDestination', 'Missing', 'OFFSET($A$1,1,0)']) {
+      expect(destination(name)).toBeUndefined();
+    }
+    const offset = model.sheets[0].rows.find(row => row.index === 16)!.cells[1];
+    offset.value = '0';
+    expect(destination('Window')).toEqual({ index: 0, row: 2, column: 3 });
+    expect(destination('WindowAlias')).toEqual({ index: 1, row: 1048575, column: 16384 });
+  }
+});

@@ -131,7 +131,7 @@ export type ConditionalComparison = '=' | '<>' | '<' | '<=' | '>' | '>=' | 'betw
 export type ConditionalThreshold =
   | { type: 'min' | 'max' | 'autoMin' | 'autoMax' }
   | { type: 'num' | 'percent' | 'percentile'; value: number }
-  | { type: 'formula'; formula: string };
+  | { type: 'formula' | 'percent' | 'percentile'; formula: string };
 
 export type ParsedConditionalVisual =
   | { type: 'colorScale'; thresholds: readonly ConditionalThreshold[]; colors: readonly string[] }

@@ -683,15 +683,17 @@ describe('PDF preview driver', () => {
     } finally { finishLookup(page); finishDraw(); session.destroy(); }
   });
 
-  it('counts a visible detail paint against the two-paint limit', async () => {
+  it('preempts one visible detail paint for a selected page when both paint slots are full', async () => {
     mockLayout();
     let finishLookup!: (value: unknown) => void, finishDetail!: () => void;
     const lookup = new Promise(resolve => { finishLookup = resolve; });
     const detail = new Promise<void>(resolve => { finishDetail = resolve; });
-    const getViewport = ({ scale }: { scale: number }) => ({ width: 12000 * scale, height: 180 * scale, scale });
+    const getViewport = ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 180 * scale, scale });
+    const wideViewport = ({ scale }: { scale: number }) => ({ width: 12000 * scale, height: 180 * scale, scale });
     const page = { getViewport, render };
-    const startDetail = vi.fn(() => ({ promise: detail, cancel: finishDetail }));
-    const first = { getViewport, render: ({ canvas }: { canvas: HTMLCanvasElement }) =>
+    const cancelDetail = vi.fn(finishDetail);
+    const startDetail = vi.fn(() => ({ promise: detail, cancel: cancelDetail }));
+    const first = { getViewport: wideViewport, render: ({ canvas }: { canvas: HTMLCanvasElement }) =>
       canvas.classList.contains('pdfv-page-detail') ? startDetail() : render() };
     const getPage = vi.fn((number: number) => number === 2 ? lookup : Promise.resolve(number === 1 ? first : page));
     vi.mocked(getDocument).mockReturnValueOnce({ promise: Promise.resolve({ numPages: 3, destroy, getPage }), destroy } as never);
@@ -702,8 +704,13 @@ describe('PDF preview driver', () => {
       await session.load(source, { descriptor: { source } });
       await vi.waitFor(() => expect(startDetail).toHaveBeenCalledOnce());
       expect(getPage.mock.calls.map(([number]) => number)).toEqual([1, 2]);
-      finishDetail();
+      // All three pages fit. Clamp the mock viewport's scroll position as a browser would.
+      Object.defineProperty(host.querySelector('.pdfv-preview')!, 'scrollTop', { get: () => 0, set() {} });
+      session.goToPage?.(2);
       await vi.waitFor(() => expect(host.querySelector('canvas[data-page-index="2"][data-rendered="true"]')).not.toBeNull());
+      expect(cancelDetail).toHaveBeenCalledOnce();
+      expect(getPage.mock.calls.map(([number]) => number)).toEqual([1, 2, 3]);
+      expect(host.querySelector('canvas[data-page-index="0"][data-rendered="true"]')).not.toBeNull();
       expect(host.querySelector('canvas[data-page-index="1"]')).toBeNull();
     } finally { finishLookup(page); finishDetail(); session.destroy(); }
   });

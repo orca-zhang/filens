@@ -8,8 +8,8 @@ import { withFormulaTime } from '../src/formula-clock';
 import { loadXlsxWorkbook } from '../src/parser';
 import type { ParsedCondition, ParsedSheet } from '../src/types';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
-import { createConditionalStatisticsWorkbook, createDeviationCutoffWorkbook, createSpillConditionalStatisticsWorkbook,
-  createWeightedDeviationCutoffWorkbook } from './fixtures/conditional-statistics-workbook.mjs';
+import { createConditionalStatisticsWorkbook, createDeviationCutoffWorkbook, createOverlappingConditionalStatisticsWorkbook,
+  createSpillConditionalStatisticsWorkbook, createWeightedDeviationCutoffWorkbook } from './fixtures/conditional-statistics-workbook.mjs';
 
 function formatsIn(sheet: ParsedSheet) {
   const format = conditionalFormattingWindow(sheet, 1, 15, 1, 9)!;
@@ -31,6 +31,25 @@ describe('XLSX range statistics', () => {
     for (const row of [1, 2, 3, 4, 6]) expect(format(row, 2)).toBeUndefined();
     expect(format(5, 2)).toEqual({ fill: { type: 'solid', color: '#FFCDD2' } });
     expect(format(1, 9)).toBeUndefined();
+  });
+
+  it('does not repeatedly sort the active areas of a heavily overlapping conditional range', async () => {
+    const { sheets: [sheet], warnings } = await loadXlsxWorkbook(await createOverlappingConditionalStatisticsWorkbook(512));
+    expect(warnings).toEqual([]);
+    const rules = sheet.conditionalRules!;
+    const ranges = rules[0].ranges;
+    const read = createRangeValueReader(sheet, ranges, rules.map(rule => rule.condition))!;
+    const sort = vi.spyOn(Array.prototype, 'sort');
+    try {
+      const stats = read()!;
+      expect([stats.min, stats.max, ...stats.ranks.values()]).toEqual([-10, 50, 30]);
+      for (const [row, column] of [[2, 10], [3, 12]]) {
+        expect(stats.frequency(sheet.rows.find(entry => entry.index === row)!.cells.find(cell => cell.column === column)!)).toBe(2);
+      }
+      expect(stats.frequency(sheet.rows[0].cells[1])).toBe(1);
+      const sorted = sort.mock.contexts.reduce((size, entries) => size + entries.length, 0);
+      expect(sorted).toBeLessThan(4 * ranges.length);
+    } finally { sort.mockRestore(); }
   });
 
   it('keeps small fixed ranks without sorting the worksheet values', () => {

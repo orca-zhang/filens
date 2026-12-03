@@ -211,6 +211,29 @@ describe('XLSX number formats', () => {
       .toEqual({ text: '(1\u00a0234,56)', color: '#FF0000' });
   });
 
+  it.each([false, true])('recalculates Greek clock and date masks (1904: %s)', date1904 => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('el-GR');
+    const serial = (date1904 ? 43889 : 45351) + (13 * 3600 + 29 * 60 + 15) / 86400;
+    expect(formatFormulaText(serial, 'ΗΗΗΗ, ηη/μμ/εεεε ΩΩ:ΛΛ:ΔΔ', date1904)).toBe('Πέμπτη, 29/02/2024 13:29:15');
+    expect(formatFormulaText(serial, 'ω:λλ πμ/μμ', date1904)).toBe('1:29 ΜΜ');
+    expect(formatFormulaText(3.5 / 24, 'Ω:ΛΛ Π/Μ', date1904)).toBe('3:30 Π');
+    expect(formatFormulaText(1.5, '[ΩΩ]:ΛΛ:ΔΔ,00', date1904)).toBe('36:00:00,00');
+    expect(formatFormulaText(serial, '[$-409]ΗΗΗΗ Ω:ΛΛ ΠΜ/ΜΜ', date1904)).toBe('Thursday 1:29 PM');
+    expect(formatFormulaText(serial, '"ΗΗΗΗ ΠΜ/ΜΜ" ΗΗ/ΜΜ/ΕΕ', date1904)).toBe('ΗΗΗΗ ΠΜ/ΜΜ 29/02/24');
+    expect(formatFormulaText(1234.567, '#.##0,00 €', date1904)).toBe('1.234,57 €');
+    expect(formatFormulaText(1.5, 'ΓΕΝΙΚΆ', date1904)).toBe('1,5');
+  });
+
+  it.each(['nb-NO', 'no-NO'])('recalculates Norwegian clock and date masks in %s', locale => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale);
+    expect(formatFormulaText(45351.5, 'DDDD, DD/MM/ÅÅÅÅ TT:MM')).toBe('torsdag, 29/02/2024 12:00');
+    expect(formatFormulaText(43889, 'dd/mm/åå', true)).toBe('29/02/24');
+    expect(formatFormulaText(1.5, '[TT]:MM:SS')).toBe('36:00:00');
+    expect(formatFormulaText(45351, '[$-409]DDDD DD/MM/ÅÅ')).toBe('Thursday 29/02/24');
+    expect(formatFormulaText(1234.567, '# ##0,00 kr')).toBe('1\u00a0234,57 kr');
+    expect(formatFormulaText(1.5, 'Generelt')).toBe('1,5');
+  });
+
   it.each([
     ['10', '[DBNum1][$-411]General', '十'],
     ['10', '[DBNum1][$-411]0', '一〇'],

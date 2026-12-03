@@ -75,6 +75,17 @@ export function createDensePdfSearchFixture() {
   }, 0, 0);
 }
 
+export function createLongPdfSearchFixture() {
+  const lines = Array.from({ length: 384 }, (_, line) =>
+    `Entry [${line + 1}] copies a long paragraph with literal brackets and punctuation for the search check.`);
+  const pages = 18;
+  const bytes = createPdfFixture(pages, false, 0, (index, height) => {
+    if (index !== pages - 1) return `BT /F1 12 Tf 40 ${height - 50} Td (Unrelated page ${index + 1}) Tj ET\n`;
+    return lines.map((line, index) => `BT /F1 7 Tf 40 ${height - 55 - index % 40 * 15} Td (${line}) Tj ET\n`).join('');
+  });
+  return { bytes, pages, lines, phrase: lines.join(' ') };
+}
+
 export function createPdfImagePageFixture(imagePages = [4]) {
   const image = 'FF0000'.repeat(4) + '>';
   const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '',

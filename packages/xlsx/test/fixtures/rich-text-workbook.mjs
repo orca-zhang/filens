@@ -15,7 +15,7 @@ export async function createRichTextWorkbook() {
     + '<colors><indexedColors><rgbColor rgb="FF008844"/></indexedColors></colors></styleSheet>');
   zip.file('xl/strings.xml', '<sst><si><r><t xml:space="preserve">  Before </t></r>'
     + '<r><rPr><rFont val="Saved Face"/><scheme val="minor"/><sz val="30"/><b val="false"/><i val="0"/>'
-    + '<u val="none"/><strike val="0"/><color theme="4" tint="-0.5"/></rPr><t>&lt;b&gt;中文&lt;/b&gt;</t></r>'
+    + '<u val="none"/><strike val="0"/><color theme="4" rgb="FFFFFFFF" tint="-0.5"/></rPr><t>&lt;b&gt;中文&lt;/b&gt;</t></r>'
     + '<r><rPr><u val="double"/><vertAlign val="superscript"/><sz val="9"/></rPr><t>²</t></r>'
     + '<rPh sb="0" eb="2"><t>phonetic</t></rPh></si>'
     + '<si><r><t>Unformatted </t></r><r><t>text</t></r></si></sst>');

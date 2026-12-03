@@ -54,15 +54,23 @@ function resolveThreshold(sheet: ParsedSheet, threshold: ConditionalThreshold, a
   }
   const values = readRange();
   if (!values) return undefined;
-  const { min, max, percentiles } = values;
+  const { min, max } = values;
   if (min > max) return undefined;
   switch (threshold.type) {
     case 'min': return min;
     case 'max': return max;
     case 'autoMin': return Math.min(0, min);
     case 'autoMax': return Math.max(0, max);
-    case 'percent': return interpolate(min, max, threshold.value / 100);
-    case 'percentile': return percentiles.get(threshold.value);
+    case 'percent': {
+      const parameter = 'value' in threshold ? threshold.value : evaluateWorksheetFormula(sheet, threshold.formula,
+        { row: anchor.firstRow, column: anchor.firstColumn });
+      return typeof parameter === 'number' && parameter >= 0 && parameter <= 100
+        ? interpolate(min, max, parameter / 100) : undefined;
+    }
+    case 'percentile': {
+      const parameter = 'value' in threshold ? threshold.value : values.percentileParameters?.get(threshold.formula);
+      return parameter === undefined ? undefined : values.percentiles.get(parameter);
+    }
   }
 }
 

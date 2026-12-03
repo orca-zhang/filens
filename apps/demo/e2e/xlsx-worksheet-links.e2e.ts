@@ -64,3 +64,25 @@ test('keeps cached and recalculated HYPERLINK labels clickable', async ({ page }
   await link('Back to formula').press('Enter');
   await expect(grid.locator('tr[aria-rowindex="9"] td[aria-colindex="2"]')).toBeFocused();
 });
+
+test('follows dynamic and relative defined names from XLSX links', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'formula-links.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createWorksheetLinksWorkbook(true))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await grid.getByRole('link', { name: 'Local dynamic window' }).press('Enter');
+  await expect(cell(3, 3)).toBeFocused();
+  await grid.getByRole('link', { name: 'Relative named destination' }).press('Enter');
+  await expect(cell(3, 5)).toBeFocused();
+  await grid.getByRole('link', { name: 'Saved dynamic window' }).click();
+  await expect(cell(1048576, 16384)).toBeFocused();
+  await expect(cell(1048576, 16384)).toBeInViewport();
+  await grid.getByRole('link', { name: 'Back to formula' }).press('Enter');
+  await grid.getByRole('link', { name: 'Remote scoped window' }).press('Enter');
+  await expect(cell(1048576, 16383)).toBeFocused();
+  await expect(cell(1048576, 16383)).toBeInViewport();
+});

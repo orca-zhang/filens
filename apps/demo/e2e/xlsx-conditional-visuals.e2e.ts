@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createConditionalExtensionWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-extension-workbook.mjs';
-import { createConditionalVisualWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-visual-workbook.mjs';
+import { createConditionalVisualWorkbook, createFormulaThresholdWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-visual-workbook.mjs';
 
 test('renders standalone Office 2010 rules with inline styles through the final Excel cell', async ({ page }) => {
   await page.setViewportSize({ width: 1150, height: 730 });
@@ -101,4 +101,23 @@ test('renders XLSX scales and signed data bars across sparse windows', async ({ 
   await expect(at(1, 1)).toHaveCSS('background-color', 'rgb(17, 34, 51)');
   await expect(at(2, 1)).toHaveCSS('background-color', 'rgb(171, 205, 239)');
   expect(errors).toEqual([]);
+});
+
+test('renders formula-valued conditional thresholds in XLSX previews', async ({ page }) => {
+  await page.goto('./?view=preview');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name: 'formula-thresholds.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createFormulaThresholdWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  await expect(at(2, 2)).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+  await expect(at(2, 6)).toHaveCSS('background-color', 'rgb(128, 128, 128)');
+  await expect(at(2, 3).getByRole('img')).toHaveAccessibleName('Down arrow');
+  await expect(at(3, 3).getByRole('img')).toHaveAccessibleName('Right arrow');
+  await expect(at(4, 3).getByRole('img')).toHaveAccessibleName('Up arrow');
+  expect(await at(2, 4).locator('.xlsxv-data-bar-fill').evaluate(fill => fill.style.width)).toBe('50%');
+  await expect(at(2, 5).locator('.xlsxv-data-bar-fill')).toHaveCount(0);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = at(1048576, 16384);
+  await expect(last).toBeInViewport();
+  await expect(last.getByRole('img')).toHaveAccessibleName('Up arrow');
 });

@@ -81,6 +81,7 @@ interface RowHeightMeasurement {
 
 const columnStyles = new WeakMap<ParsedSheet, (column: number) => number>();
 const scrollHeightLimits = new WeakMap<Document, number>();
+const frozenHeightCell = 'td:is(.xlsxv-frozen-column, .xlsxv-frozen-height-source)';
 
 function scrollHeightLimit(document: Document): number {
   const known = scrollHeightLimits.get(document);
@@ -689,6 +690,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
       if (across && td.hasChildNodes()) {
         td.style.verticalAlign = vertical!;
         const host = outside ? beforeSpacer! : td;
+        if (across.anchor.column < paneStart) host.classList.add('xlsxv-frozen-height-source');
         const { clip, content, left: clipLeft } = paintAlignedRange(td, host, across, widths, leftSource, rightSource,
           fixed, Boolean(rowHeightSource), rtl, paneStart);
         if (spacing) {
@@ -705,6 +707,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
       if (outside) continue;
       if (merge) {
         td.classList.add('xlsxv-merged-cell');
+        if (merge.source.firstColumn < paneStart) td.classList.add('xlsxv-frozen-height-source');
         const top = rowTracks.before(merge.firstRow), bottom = rowTracks.before(merge.lastRow + 1);
         const sourceTop = rowTracks.before(merge.source.firstRow), sourceBottom = rowTracks.before(merge.source.lastRow + 1);
         if (pane && ((rowIndex >= pane.rowEnd && sourceTop < rowTracks.before(pane.rowEnd))
@@ -911,9 +914,6 @@ export class SheetRowWindow {
 
   refresh(reason: 'fonts' | 'values' = 'fonts'): void {
     if (this.destroyed) return;
-    const remeasure = this.sheet.columnWidthSource && reason === 'fonts' && this.measurements.width !== undefined
-      && this.sheet.cellStyles?.formats.some(style => style.wrap || style.textRotation);
-    const position = remeasure ? this.scrollPosition() : undefined;
     if (reason === 'fonts') this.numberWidths?.reset();
     if (reason === 'fonts' && this.sheet.columnWidthSource) {
       const left = this.columnOffset + this.widths.before(this.frozenColumnEnd);
@@ -928,15 +928,8 @@ export class SheetRowWindow {
         this.wide || this.frozenColumnEnd > 1 ? { first: this.columnFirst, last: this.columnLast } : undefined, this.frozenColumnEnd));
       this.columnOffset = this.widths.before(column) + fraction * this.widths.width(column) - this.widths.before(this.firstScrollingColumn());
     }
-    if (remeasure) this.measurements.width = -1;
     this.first = 0;
     this.update();
-    if (position && position.rowOffset > 0) {
-      const current = this.scrollPosition();
-      if (current.row !== position.row || Math.abs(current.rowOffset - position.rowOffset) >= 1) {
-        this.restoreScrollPosition({ ...current, row: position.row, rowOffset: position.rowOffset });
-      }
-    }
   }
 
   /** Refresh the dimensions of a CSV after the parser appends to its existing rows. */
@@ -1058,34 +1051,54 @@ export class SheetRowWindow {
       }
     }
     let changed = false;
+    const split = xlsx && this.wide && this.frozenColumnEnd > 1
+      ? [] as { row: HTMLTableRowElement; index: number; height: number }[] : undefined;
+    const readHeight = (row: HTMLTableRowElement) => {
+      if (!xlsxLayout) return row.getBoundingClientRect().height;
+      // The used height retains subpixels without depending on the row's distant Y coordinate.
+      const pixels = row.offsetHeight;
+      return pixels && (parseFloat(view?.getComputedStyle(row).height ?? '') || pixels);
+    };
+    const save = (row: HTMLTableRowElement, index: number, natural: number, scrolling = natural) => {
+      const minimum = heights.minimum(index);
+      const height = xlsx && this.wide ? this.mergeRowHeightMeasurements(row, index, natural, scrolling, minimum) : natural;
+      if (!heights.set(index, height)) return;
+      const updated = heights.height(index);
+      if (xlsx && updated === minimum) this.measurements.heights.delete(index);
+      else this.measurements.heights.set(index, updated);
+      changed = true;
+    };
     for (const row of rows) {
       const index = Number(row.getAttribute('aria-rowindex')) - 1;
       if (fixedRowHeight(this.sheet.rowHeightSource, index)) continue;
-      // The used height retains subpixels without depending on the row's distant Y coordinate.
-      let height: number;
-      if (xlsxLayout) {
-        height = row.offsetHeight;
-        if (height && view) height = Number.parseFloat(view.getComputedStyle(row).height) || height;
-      } else height = row.getBoundingClientRect().height;
+      const height = readHeight(row);
       if (height <= 0 || (xlsx && !measureNatural && height <= heights.height(index))) continue;
-      const minimum = heights.minimum(index);
-      if (xlsx && this.wide) height = this.mergeRowHeightMeasurements(row, index, height, minimum);
-      if (heights.set(index, height)) {
-        const updated = heights.height(index);
-        if (xlsx && updated === minimum) this.measurements.heights.delete(index);
-        else this.measurements.heights.set(index, updated);
-        changed = true;
-      }
+      if (split && height - heights.minimum(index) >= .25 && row.querySelector(`:scope > ${frozenHeightCell}`)) {
+        split.push({ row, index, height });
+      } else save(row, index, height);
+    }
+    if (split?.length) {
+      // Frozen cells always reflow in the live row. Cache only the scrolling cells' independent height.
+      this.table.classList.add('xlsxv-measure-scrolling-rows');
+      try {
+        if (!measureNatural) for (const { row, index } of split) {
+          const natural = this.naturalRowHeights.get(row);
+          if (natural === undefined) continue;
+          reset.push([row, index]);
+          row.style.height = natural;
+        }
+        for (const { row, index, height } of split) save(row, index, height, Math.min(height, readHeight(row)));
+      } finally { this.table.classList.remove('xlsxv-measure-scrolling-rows'); }
     }
     for (const [row, index] of reset) row.style.height = `${heights.height(index)}px`;
     return changed;
   }
 
-  private mergeRowHeightMeasurements(row: HTMLTableRowElement, index: number, height: number, minimum: number): number {
+  private mergeRowHeightMeasurements(row: HTMLTableRowElement, index: number, height: number, scrollingHeight: number, minimum: number): number {
     const { columnFirst, columnLast } = this;
     const ranges = this.measurements.columnRanges;
     const previous = ranges?.get(index);
-    const grows = height - minimum >= .25;
+    const grows = scrollingHeight - minimum >= .25;
     if (!previous && !grows) return height;
     const measurements = (previous ?? [])
       .filter(entry => entry.first < columnFirst || entry.last > columnLast);
@@ -1093,6 +1106,7 @@ export class SheetRowWindow {
       let first = columnLast, last = columnFirst;
       for (const cell of row.cells) {
         if (cell.tagName !== 'TD' || (!cell.hasChildNodes() && !cell.style.borderTop && !cell.style.borderBottom)) continue;
+        if (cell.matches(frozenHeightCell)) continue;
         if (cell.classList.contains('xlsxv-column-spacer') && !cell.hasChildNodes()) continue;
         const col = Number(cell.getAttribute('aria-colindex')) - 1;
         if (col < columnFirst || cell.rowSpan > 1 || cell.colSpan > 1) {
@@ -1102,7 +1116,7 @@ export class SheetRowWindow {
         first = Math.min(first, col);
         last = Math.max(last, col);
       }
-      measurements.push({ first: first <= last ? first : columnFirst, last: first <= last ? last : columnLast, height });
+      measurements.push({ first: first <= last ? first : columnFirst, last: first <= last ? last : columnLast, height: scrollingHeight });
     }
     if (measurements.length) (this.measurements.columnRanges ??= new Map()).set(index, measurements);
     else ranges?.delete(index);
@@ -1198,22 +1212,21 @@ export class SheetRowWindow {
       const y = Math.max(0, rowTop), oldTotal = this.heights.before(end);
       const anchor = y >= oldTotal ? end : this.heights.at(y), oldOffset = this.heights.before(anchor);
       let changed = false;
-      // Column spacers can change collapsed borders without changing cell layout.
-      const width = columnWidths ? this.widths.before(Math.max(1, sourceColumnCount) + 1)
-        : this.table.querySelector('.xlsxv-col-header')?.getBoundingClientRect().width ?? 0;
-      const widthChanged = width > 0 && this.measurements.width !== undefined && Math.abs(width - this.measurements.width) > .5;
-      if (widthChanged && (!this.sheet.columnWidthSource || this.sheet.cellStyles?.formats.some(style => style.wrap || style.textRotation))) {
-        this.measurements.heights.clear();
-        this.measurements.columnRanges?.clear();
-        this.heights = new RowHeights(rowTracks.sourceCount, this.sheet.rowHeights, undefined, rowTracks, this.sheet.rowHeightSource);
-        for (const row of this.table.querySelectorAll<HTMLTableRowElement>('tbody tr[aria-rowindex]')) {
-          row.style.height = `${this.heights.height(Number(row.getAttribute('aria-rowindex')) - 1)}px`;
+      if (!this.sheet.columnWidthSource) {
+        const width = columnWidths ? this.widths.before(Math.max(1, sourceColumnCount) + 1)
+          : this.table.querySelector('.xlsxv-col-header')?.getBoundingClientRect().width ?? 0;
+        if (width > 0 && this.measurements.width !== undefined && Math.abs(width - this.measurements.width) > .5) {
+          this.measurements.heights.clear();
+          this.heights = new RowHeights(rowTracks.sourceCount, this.sheet.rowHeights, undefined, rowTracks, this.sheet.rowHeightSource);
+          for (const row of this.table.querySelectorAll<HTMLTableRowElement>('tbody tr[aria-rowindex]')) {
+            row.style.height = `${this.heights.height(Number(row.getAttribute('aria-rowindex')) - 1)}px`;
+          }
+          changed = true;
         }
-        changed = true;
+        if (width > 0) this.measurements.width = width;
       }
-      if (width > 0) this.measurements.width = width;
-      // After a font refresh, the old rows still carry their previous font styles.
-      if (!changed || !this.sheet.columnWidthSource) changed = this.measureRows() || changed;
+      // After a refresh, measure the rebuilt XLSX rows with their new fonts and widths.
+      if (!this.sheet.columnWidthSource || this.first > 0) changed = this.measureRows() || changed;
       if (changed) {
         const within = y - oldOffset;
         const delta = this.heights.before(anchor) - oldOffset
@@ -1339,8 +1352,6 @@ export class SheetRowWindow {
         this.overflowWidths = undefined;
         this.columnFirst = this.columnLast = 0;
         sizeTable(this.table, this.sheet, this.widths, this.wide);
-        // Best-fit only widens columns. Keep offscreen height estimates until their rows can be remeasured.
-        if (xlsxHeights && columnWidths) this.measurements.width = this.widths.before(Math.max(1, sourceColumnCount) + 1);
         left = Math.max(0, atRight ? 48 + this.widths.before(this.widths.count + 1) - this.grid.clientWidth
           : this.widths.before(column) + inset - this.widths.before(this.firstScrollingColumn()));
         restoreLeft = true;

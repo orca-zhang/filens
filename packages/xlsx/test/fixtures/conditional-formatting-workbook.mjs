@@ -29,7 +29,7 @@ export async function createConditionalFormattingWorkbook(forceGeneral = false, 
     + '<cellXfs><xf fontId="0"/><xf fontId="0" numFmtId="4"/><xf fontId="1" fillId="1" borderId="1" numFmtId="10"/></cellXfs><dxfs>'
     + `<dxf><font><color rgb="FF9C0006"/></font>${bg('FFCDD2')}</dxf>`
     + `<dxf><font><i/></font>${bg('DCFCE7')}<border><bottom style="thick"><color indexed="10"/></bottom></border><numFmt numFmtId="164" formatCode="0.00"/></dxf>`
-    + '<dxf><font><b/><color theme="4"/></font></dxf>'
+    + '<dxf><font><b/><color theme="4" rgb="FF000000"/></font></dxf>'
     + `<dxf>${bg('F1F5F9')}</dxf><dxf>${bg('FED7AA')}</dxf><dxf>${bg('FDE68A')}</dxf>`
     + '<dxf><font><i val="0"/><b val="false"/><u val="none"/><strike val="0"/></font><fill><patternFill patternType="none"/></fill><numFmt numFmtId="0"/></dxf>'
     + '</dxfs></styleSheet>');

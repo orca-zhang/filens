@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { createFrozenPanesWorkbook } from '../../../packages/xlsx/test/fixtures/frozen-panes-workbook.mjs';
+import { createFrozenPanesWorkbook, createFrozenRowHeightWorkbook } from '../../../packages/xlsx/test/fixtures/frozen-panes-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
+
+test.use({ timezoneId: 'UTC' });
 
 test('pins saved XLSX rows and columns with bounded windows in LTR and RTL sheets', async ({ page }) => {
   await page.setViewportSize({ width: 1080, height: 760 });
@@ -88,4 +90,62 @@ test('restores the saved scrolling origin without frozen panes', async ({ page }
     await expect(grid.locator('.xlsxv-frozen-rows, .xlsxv-frozen-column')).toHaveCount(0);
     expect(await grid.locator('tbody tr[aria-rowindex]').count()).toBeLessThan(130);
   }
+});
+
+test('remeasures frozen XLSX cells while retaining measured heights from offscreen scrolling columns', async ({ page }) => {
+  const long = new Date('2024-01-01T12:00:00Z'), short = new Date('2024-01-02T12:00:00Z');
+  await page.clock.setFixedTime(long);
+  await page.setViewportSize({ width: 1080, height: 920 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'frozen-row-heights.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createFrozenRowHeightWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const row = (index: number) => grid.locator(`tr[aria-rowindex="${index + 1}"]`);
+  const cell = (r: number, c: number) => row(r).locator(`td[aria-colindex="${c + 1}"]`);
+  const height = (index: number) => row(index).evaluate(element => parseFloat(element.style.height));
+  for (const rtl of [false, true]) {
+    await page.clock.setFixedTime(long);
+    await page.getByRole('button', { name: rtl ? 'RTL' : 'LTR', exact: true }).click();
+    await expect(cell(1, 1)).toContainText('End');
+    await expect(cell(3, 2)).toContainText('Sixth line');
+    await expect.poll(() => height(1)).toBeGreaterThan(180);
+    await expect.poll(() => height(2)).toBeGreaterThan(180);
+    await expect.poll(() => height(3)).toBeGreaterThan(65);
+    await expect.poll(() => height(5)).toBeGreaterThan(180);
+    const richHeight = await height(3);
+
+    await grid.evaluate((element, rtl) => { element.scrollLeft = (rtl ? -1 : 1) * element.scrollWidth; }, rtl);
+    await expect(cell(1, 16384)).toHaveText('Right header');
+    await expect(cell(2, 2)).toHaveCount(0);
+    await page.clock.setFixedTime(short);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(cell(1, 1)).toHaveText('short');
+    await expect(cell(2, 1)).toHaveText('short');
+    await expect.poll(() => height(1)).toBeCloseTo(20, 0);
+    await expect.poll(() => height(2)).toBeCloseTo(richHeight, 1);
+    await expect.poll(() => height(3)).toBeCloseTo(richHeight, 1);
+    await expect(cell(5, 1)).toHaveText('short');
+    await expect.poll(async () => Math.abs(await height(5) - await height(6))).toBeLessThan(.25);
+
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+    await expect(cell(1048576, 16384)).toHaveText('Final cell');
+    await expect(cell(1048576, 16384)).toBeInViewport();
+    await expect(cell(1, 1)).toBeInViewport();
+  }
+
+  await page.clock.setFixedTime(long);
+  await page.getByRole('button', { name: 'LTR', exact: true }).click();
+  await grid.evaluate(element => { element.style.maxWidth = '88px'; });
+  await expect(grid.locator('.xlsxv-col-header.xlsxv-frozen-column')).toHaveCount(0);
+  await expect(cell(1, 1)).toContainText('End');
+  await expect.poll(() => height(1)).toBeGreaterThan(180);
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1, 16384)).toHaveText('Right header');
+  await expect(cell(1, 1)).toHaveCount(0);
+  await grid.evaluate(element => { element.style.maxWidth = ''; });
+  await expect(cell(1, 1)).toHaveClass(/xlsxv-frozen-column/);
+  await page.clock.setFixedTime(short);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(cell(1, 1)).toHaveText('short');
+  await expect.poll(() => height(1)).toBeCloseTo(20, 0);
 });

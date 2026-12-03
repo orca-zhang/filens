@@ -7,7 +7,7 @@ import { loadXlsxWorkbook } from '../src/parser';
 import type { ParsedSheet } from '../src/types';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { createConditionalExtensionWorkbook } from './fixtures/conditional-extension-workbook.mjs';
-import { createConditionalVisualWorkbook } from './fixtures/conditional-visual-workbook.mjs';
+import { createConditionalVisualWorkbook, createFormulaThresholdWorkbook } from './fixtures/conditional-visual-workbook.mjs';
 
 const cellAt = (sheet: ParsedSheet, row: number, column: number) =>
   sheet.rows.find(entry => entry.index === row)?.cells.find(cell => cell.column === column);
@@ -146,6 +146,23 @@ describe('conditional visual rules', () => {
     expect(view(1, 4, cellAt(sheet, 1, 4))?.dataBar?.width).toBe(25);
     expect(view(2, 5, cellAt(sheet, 2, 5))?.fill?.color).toBe('#004433');
     expect(view(500, 8, cellAt(sheet, 500, 8))?.dataBar?.width).toBe(80);
+  });
+
+  it.each([false, true])('calculates numeric, percentage and percentile thresholds from formulas (streamed: %s)', async streamed => {
+    const source = await createFormulaThresholdWorkbook();
+    const entries = new Map(await openZipArchive(source));
+    const entry = entries.get('xl/worksheets/s1.xml')!;
+    if (!streamed) entries.set(entry.name, { ...entry, chunks: undefined });
+    const { sheets: [sheet], warnings } = await loadXlsxWorkbook(source, { descriptor: { source }, zipEntries: entries });
+    expect(warnings).toEqual([]);
+    const view = conditionalFormattingWindow(sheet, 1, 4, 1, 6)!;
+    const at = (row: number, column: number) => view(row, column, cellAt(sheet, row, column));
+    expect([1, 2, 3].map(row => at(row, 2)?.fill?.color)).toEqual(['#000000', '#FF0000', '#FFFFFF']);
+    expect(at(2, 6)?.fill?.color).toBe('#808080');
+    expect([1, 2, 3, 4].map(row => at(row, 3)?.iconSet?.icon?.index)).toEqual([0, 0, 1, 2]);
+    expect(at(1_048_576, 16_384)?.iconSet?.icon?.index).toBe(2);
+    expect([1, 2, 3].map(row => at(row, 4)?.dataBar?.width)).toEqual([0, 50, 100]);
+    expect(at(2, 5)).toBeUndefined();
   });
 
   it('shares percentile scans per range, preserves fast-path metadata and isolates cached sessions', async () => {

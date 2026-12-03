@@ -102,6 +102,18 @@ export function evaluateWorksheetFormula(sheet: ParsedSheet, formula: string, po
   }
 }
 
+export function resolveDefinedNameCell(sheet: ParsedSheet, name: string, caller: ParsedSheet, position: CellPosition) {
+  try {
+    const calculation = newCalculation(sheet);
+    const value = readDefinedName(sheet, name, undefined, () => calculation, caller, position);
+    if (!value || typeof value !== 'object' || !('areas' in value) || value.threeDimensional || value.areas.length !== 1) return;
+    const area = value.areas[0];
+    return { sheet: referenceSheet(sheet, area.sheet), row: area.firstRow, column: area.firstColumn };
+  } catch {
+    return undefined;
+  }
+}
+
 export function resolveFormulaLinkTarget(sheet: ParsedSheet, cell: ParsedCell): string | undefined {
   if (cell.valueType === 'error') return;
   const definition = cell.formula ?? (cell.sharedFormulaId === undefined ? undefined : sheet.sharedFormulas?.[cell.sharedFormulaId]?.formula);

@@ -282,12 +282,23 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
   }
 
   private followWorksheetLink = (event: MouseEvent): void => {
-    const location = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-xlsx-location]')?.dataset.xlsxLocation;
-    if (!location) return;
+    const anchor = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-xlsx-location]');
+    const location = anchor?.dataset.xlsxLocation;
+    if (!anchor || !location) return;
     event.preventDefault();
     const workbook = this.workbook;
     if (!workbook || this.state.loading) return;
-    const destination = worksheetLinkDestination(workbook, this.state.activeSheetIndex, location);
+    const current = this.state.activeSheetIndex;
+    const sourceCell = anchor.closest('td');
+    const sourceRow = sourceCell?.parentElement;
+    if (!sourceCell || !sourceRow) return;
+    const source = { row: Number(sourceRow.getAttribute('aria-rowindex')) - 1,
+      column: Number(sourceCell.getAttribute('aria-colindex')) - 1 };
+    sheetMerges(workbook.sheets[current])?.forEachAtRow(source.row, [source.column, source.column], merge => {
+      source.row = merge.firstRow;
+      source.column = merge.firstColumn;
+    });
+    const destination = worksheetLinkDestination(workbook, current, location, source);
     if (!destination) return;
     const { index } = destination;
     let { row, column } = destination;
@@ -463,9 +474,6 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     if (reason === 'fonts') {
       // Final worksheet styles and newly loaded fonts can make earlier measurements too wide.
       for (const widths of this.bestFitWidths.values()) widths.clear();
-      const activeMeasurements = sheet && this.rowMeasurements.get(sheet);
-      this.rowMeasurements = new WeakMap();
-      if (sheet && activeMeasurements) this.rowMeasurements.set(sheet, activeMeasurements);
     }
     if (this.rowWindow) this.rowWindow.refresh(reason);
     else if (sheet) {

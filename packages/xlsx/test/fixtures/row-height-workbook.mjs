@@ -47,3 +47,16 @@ export async function createRowHeightWorkbook({ forceGeneral = false, formula = 
     + '<cfvo type="min"/><cfvo type="max"/><color rgb="FF4472C4"/></dataBar></cfRule></conditionalFormatting></worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createFontRefreshRowHeightWorkbook() {
+  const zip = await JSZip.loadAsync(await createRowHeightWorkbook());
+  zip.file('xl/styles.xml', '<styleSheet><fonts><font><name val="Arial"/><sz val="11"/></font></fonts>'
+    + '<cellXfs><xf fontId="0"/><xf fontId="0" applyAlignment="1"><alignment wrapText="1"/></xf></cellXfs></styleSheet>');
+  const rich = ref => `<c r="${ref}" s="1" t="inlineStr"><is><r><rPr><b/></rPr><t>Wrapped heading</t></r>`
+    + '<r><t xml:space="preserve">&#10;Longer lines of text in the original worksheet need enough room to wrap and keep all text visible.</t></r></is></c>';
+  zip.file('xl/worksheets/s1.xml', '<worksheet><sheetFormatPr defaultRowHeight="15" defaultColWidth="12"/><sheetData>'
+    + `<row r="2">${rich('A2')}</row><row r="3">${rich('XFD3')}</row>`
+    + `<row r="4" ht="30" customHeight="1">${rich('XFD4')}</row>`
+    + '<row r="1048576"><c r="XFD1048576"><f>2+3</f></c></row></sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

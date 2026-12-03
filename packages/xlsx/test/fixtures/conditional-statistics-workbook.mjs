@@ -85,6 +85,22 @@ export async function createSpillConditionalStatisticsWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createOverlappingConditionalStatisticsWorkbook(count = 1600) {
+  const zip = await JSZip.loadAsync(await createConditionalStatisticsWorkbook());
+  const ranges = ['A1:J1048576', 'L1:N1048576', 'K3', 'XFD1048576'];
+  for (let i = 0; i < count; i++) {
+    const [first, last] = [['A', 'I'], ['B', 'J'], ['L', 'M'], ['M', 'N']][i % 4];
+    ranges.push(`${first}${i + 2}:${last}${5000 - i}`);
+  }
+  const formats = area(ranges.join(' '), rule('top10', 1, 0, 'rank="3"'),
+    rule('duplicateValues', 2, 1));
+  zip.file('xl/worksheets/s1.xml', '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+    + row(1, value('A1', 10), value('B1', 40), value('K1', 1000), value('L1', -10))
+    + row(2, value('J2', 20)) + row(3, value('K3', 30), value('L3', 20))
+    + row(1048576, formula('XFD1048576', 'Input!A1+30')) + '</sheetData>' + formats + '</worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createDeviationCutoffWorkbook({ volatileCutoff = false } = {}) {
   const zip = await JSZip.loadAsync(await createConditionalStatisticsWorkbook());
   const boundary = [0, -2, 1, 0, 0, 1];

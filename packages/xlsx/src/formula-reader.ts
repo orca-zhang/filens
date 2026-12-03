@@ -268,6 +268,8 @@ export class FormulaReader {
   readDefinition(): FormulaOperand {
     this.arrayContext = true;
     const operand = this.readOperand();
+    if (this.origin && isReference(operand) && (operand.areas.some(area => area.sheet === undefined)
+      || (operand.implicitCell && operand.implicitCell.sheet === undefined))) return this.bindReferenceSheet(operand);
     return isArray(operand) && operand.rows === 1 && operand.columns === 1 ? operand.read(0) : operand;
   }
 
@@ -900,12 +902,12 @@ export class FormulaReader {
       if (span[0] === span[1]) return omittedLambdaArgument;
       const operand = captureError(() => this.arrayOperand(span));
       if (operand instanceof FormulaError) return operand;
-      return isReference(operand) ? this.bindLambdaReference(operand) : operand;
+      return isReference(operand) ? this.bindReferenceSheet(operand) : operand;
     });
     return lambda.invoke(operands);
   }
 
-  private bindLambdaReference(operand: ReferenceValue): ReferenceValue {
+  private bindReferenceSheet(operand: ReferenceValue): ReferenceValue {
     if (!this.resolveSheetName) return operand;
     const sheet = this.resolveSheetName(undefined);
     const bind = (area: Reference) => area.sheet === undefined ? { ...area, sheet } : area;
@@ -940,7 +942,7 @@ export class FormulaReader {
         }
         if (!callback || position === undefined) return null;
         const area = reference?.areas[0];
-        const group = area ? this.bindLambdaReference({ ...reference, isRange: true, areas: [{ ...area,
+        const group = area ? this.bindReferenceSheet({ ...reference, isRange: true, areas: [{ ...area,
           firstRow: area.firstRow + row, lastRow: area.firstRow + row + groupRows - 1,
           firstColumn: area.firstColumn + column, lastColumn: area.firstColumn + column + groupColumns - 1 }] })
           : sliceArray(array, row, column, groupRows, groupColumns);
@@ -964,7 +966,7 @@ export class FormulaReader {
       if (input instanceof FormulaError) return { array: asArray(input) };
       if (!isReference(input)) return { array: asArray(isArray(input) ? input : scalar(input)) };
       if (input.areas.length !== 1 || input.threeDimensional) throw new FormulaError('#VALUE!');
-      const reference = this.bindLambdaReference(input);
+      const reference = this.bindReferenceSheet(input);
       return { array: this.arrayReference(reference), reference };
     });
     const rows = Math.min(...inputs.map(({ array }) => array.rows));
@@ -1031,7 +1033,7 @@ export class FormulaReader {
     const callback = shorthand ? undefined : this.arrayOperand(fn);
     if (!shorthand && (!isLambda(callback) || callback.parameterCount !== 2)) throw new FormulaError('#VALUE!');
     const input = captureError(() => this.arrayOperand(source));
-    const reference = !(input instanceof FormulaError) && isReference(input) ? this.bindLambdaReference(input) : undefined;
+    const reference = !(input instanceof FormulaError) && isReference(input) ? this.bindReferenceSheet(input) : undefined;
     if (reference?.threeDimensional) throw new FormulaError('#VALUE!');
     const array = input instanceof FormulaError ? asArray(input)
       : isReference(input) ? this.arrayReference(input) : asArray(isArray(input) ? input : scalar(input));

@@ -27,9 +27,11 @@ export function colorReader(custom: readonly (string | undefined)[], theme: unkn
     return rgb(readLocalPath(value, ['srgbClr', 'val']) ?? readLocalPath(value, ['sysClr', 'lastClr'])) ?? '#' + fallbackTheme[i];
   });
   return (node: unknown): string | undefined => {
-    const themeIndex = Number(readPath(node, ['theme']));
+    const theme = readPath(node, ['theme']);
+    const themeColor = typeof theme === 'string' && /^[+-]?\d+$/.test(theme.trim()) ? themed[Number(theme)] : undefined;
     const index = Number(readPath(node, ['indexed']));
-    const color = rgb(readPath(node, ['rgb'])) ?? themed[themeIndex] ?? indexedColor(index, custom)
+    // Excel uses the theme slot when the same color also contains an RGB fallback.
+    const color = themeColor ?? rgb(readPath(node, ['rgb'])) ?? indexedColor(index, custom)
       ?? (isTrue(readPath(node, ['auto'])) ? '#000000' : undefined);
     const tint = Number(readPath(node, ['tint']));
     if (!color || !Number.isFinite(tint) || !tint) return color;

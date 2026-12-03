@@ -652,6 +652,35 @@ export function createPdfSearchRangeFixture(heldResource = false) {
   return { bytes, offset: bytes.indexOf(marker), match: 'Document page 6' };
 }
 
+export function createPdfSearchCutoffRangeFixture() {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const stream = body => `<< /Length ${body.length} >>\nstream\n${body}endstream`;
+  const markers = ['Earlier search body font', 'Earlier search tail font', 'Cutoff search tail font'];
+  const padding = `% ${'p'.repeat(8192)}\n`.repeat(56);
+  const fonts = markers.map(marker => {
+    const font = objects.length + 1;
+    objects.push(`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode ${font + 1} 0 R >>`);
+    objects.push(stream(`${padding}% ${marker}\n${padding}begincmap\n/CMapName /Identity def\n/CMapType 2 def\n`
+      + '1 begincodespacerange\n<00> <ff>\nendcodespacerange\n1 beginbfrange\n<20> <7e> <0020>\nendbfrange\nendcmap\n'));
+    return font;
+  });
+  const line = (text, font = 'F1', index = 0) => `BT /${font} 8 Tf 40 ${720 - index % 38 * 17} Td (${text}) Tj ET\n`;
+  const hits = (rows, count, font = 'F1') => Array.from({ length: rows }, (_, i) => line('x '.repeat(count), font, i)).join('');
+  const pages = 13, cutoffPage = 12, kids = [];
+  for (let page = 1; page <= pages; page++) {
+    const id = objects.length + 1;
+    kids.push(`${id} 0 R`);
+    const resources = page === 2 ? `/Body ${fonts[0]} 0 R /Tail ${fonts[1]} 0 R` : page === cutoffPage ? `/Tail ${fonts[2]} 0 R` : '';
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 3 0 R ${resources} >> >> /Contents ${id + 1} 0 R >>`);
+    const content = page === 2 ? hits(130, 1) + hits(230, 30, 'Body') + line('Earlier page ending', 'Tail')
+      : page === cutoffPage ? hits(195, 30) + line('Tail remains searchable', 'Tail') : line(`Document page ${page}`);
+    objects.push(stream(content));
+  }
+  objects[1] = `<< /Type /Pages /Count ${pages} /Kids [${kids.join(' ')}] >>`;
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, cutoffPage, offsets: markers.map(marker => bytes.indexOf(marker)) };
+}
+
 export function createPdfPageTreeRangeFixture(indirectBox = false) {
   const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
   const groups = Array.from({ length: 4 }, () => ({ ref: objects.push(''), kids: [] }));
@@ -952,10 +981,14 @@ export async function servePdfFixture(bytes, { ranges = true, rangeResponse } = 
         if (record.begin <= offset && offset < record.end) response.destroy();
       }
     },
-    resumeRanges() {
-      pause = undefined;
-      for (const { send } of pending.values()) send();
-      pending.clear();
+    resumeRanges(offset) {
+      if (offset === undefined) pause = undefined;
+      else if (Array.isArray(pause)) pause = pause.filter(value => value !== offset);
+      for (const [response, { send, record }] of pending) {
+        if (offset !== undefined && (record.begin > offset || offset >= record.end)) continue;
+        pending.delete(response);
+        send();
+      }
     },
     close: () => new Promise(resolve => {
       server.close(resolve);

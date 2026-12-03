@@ -9,6 +9,7 @@ type ReadColor = ReturnType<typeof colorReader>;
 const isFalse = (value: unknown) => value === '0' || value === 'false';
 const isTrue = (value: unknown) => value === '1' || value === 'true';
 const office2010Icons = new Set(['3Stars', '3Triangles', '5Boxes']);
+const numericThreshold = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
 function readThreshold(node: unknown, extension = false): ConditionalThreshold | undefined {
   const type = readPath(node, ['type']);
@@ -22,8 +23,11 @@ function readThreshold(node: unknown, extension = false): ConditionalThreshold |
     case 'min': case 'max': return { type };
     case 'num': case 'percent': case 'percentile': {
       if (useDefault) return { type, value: 0 };
-      if (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) return undefined;
-      const number = Number(value);
+      const parameter = typeof value === 'string' ? value.trim() : '';
+      if (!parameter || parameter.length > MAX_FORMULA_LENGTH) return undefined;
+      // Excel also saves cell references and expressions as numeric CFVO parameters.
+      if (!numericThreshold.test(parameter)) return { type: type === 'num' ? 'formula' : type, formula: parameter };
+      const number = Number(parameter);
       return Number.isFinite(number) && (type === 'num' || number >= 0 && number <= 100) ? { type, value: number } : undefined;
     }
     case 'formula': {

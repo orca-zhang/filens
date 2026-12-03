@@ -12,7 +12,7 @@ const generalScientificThreshold = 1e11;
 const generalScientificPlaces = 5;
 const localeDirective = /^\[\$[^\]]*?-([0-9a-f]{3,8})\]$/i;
 const namedLocaleDirective = /^\[\$[^\]]*?-([a-z]{2,3}(?:-[a-z0-9]{1,8})*)(?:,([0-9a-f]{1,4}))?\]$/i;
-const dateName = /^(?:m{3,5}|d{3,4}|am\/pm)$/i;
+const dateName = /^(?:m{3,5}|d{3,4}|am\/pm|a\/p)$/i;
 const monthName = /^m{3,5}$/i;
 const clockField = /^(?:h{1,2}|s{1,2}|\[(?:h{1,2}|s{1,2})\](?:\.0{1,3})?)$/i;
 const dateField = /^(?:y{1,4}|[mdhs]{1,2}|\[[hms]{1,2}\](?:\.0{1,3})?|\.0{1,3})$/i;
@@ -31,7 +31,7 @@ const formatTokens = /"[^"]*"|[\\_*][\s\S]|\[[^\]]*\]|general|am\/pm|b[12]|[Ee][
 const dbDateTokens = new RegExp(String.raw`\[ss?\]\.0{1,3}(?!0)|\.0{1,3}(?!0)|y+|h+|s+|g+|e+|上午/下午|a/p|${formatTokens.source}`, 'giu');
 const localCurrency = /r\$|zł|kč|ft|kr\.?|₺/.source;
 const textCurrency = new RegExp(`^(?:${localCurrency})$`, 'i');
-const textFormatTokens = new RegExp(String.raw`standaard|standard|allmänt|general(?:e)?|geral|общий|obecný|ogólne|yleinen|általános|genel|${localCurrency}|am/pm|fm/em|de\./du\.|a/p|t+|j+|a+|g+|u+|å+|r+|p+|k+|v+|n+|é+|ó+|h+|s+|д+|г+|ч+|м+|с+|${formatTokens.source}`, 'giu');
+const textFormatTokens = new RegExp(String.raw`standaard|standard|allmänt|generelt|general(?:e)?|geral|γενικά|общий|obecný|ogólne|yleinen|általános|genel|${localCurrency}|am/pm|fm/em|de\./du\.|πμ/μμ|π/μ|a/p|t+|j+|a+|g+|u+|å+|r+|p+|k+|v+|n+|é+|ó+|h+|s+|д+|г+|ч+|м+|с+|η+|μ+|ε+|ω+|λ+|δ+|${formatTokens.source}`, 'giu');
 const scientificFormat = /[Ee][+-][#0?]/;
 const exponentMarker = /^[Ee][+-]$/;
 const spacedPercent = /[ \u00a0\u202f]%/;
@@ -53,9 +53,11 @@ interface TextFormatLocale {
   month?: string;
   clock?: Partial<Record<string, 'h' | 'm' | 's'>>;
   dayPeriod?: string;
+  shortDayPeriod?: string;
   colors?: string[];
   spaceScale?: boolean;
 }
+const norwegianTextFormat: TextFormatLocale = { day: 'd', year: 'å', clock: { t: 'h' }, general: 'generelt' };
 const textFormatLocales = new Map<string, TextFormatLocale>([
   ['de', { day: 't', year: 'j', general: 'standard', colors: ['schwarz', 'weiß', 'rot', 'grün', 'blau', 'gelb', 'magenta', 'cyan'] }],
   ['fr', { day: 'j', year: 'a', general: 'standard', colors: ['noir', 'blanc', 'rouge', 'vert', 'bleu', 'jaune', 'magenta', 'cyan'] }],
@@ -64,6 +66,9 @@ const textFormatLocales = new Map<string, TextFormatLocale>([
   ['pt', { day: 'd', year: 'a', general: 'geral', colors: ['preto', 'branco', 'vermelho', 'verde', 'azul', 'amarelo', 'magenta', 'ciano'] }],
   ['nl', { day: 'd', year: 'j', clock: { u: 'h' }, general: 'standaard' }],
   ['sv', { day: 'd', year: 'å', clock: { t: 'h' }, dayPeriod: 'fm/em', general: 'allmänt' }],
+  ['nb', norwegianTextFormat], ['no', norwegianTextFormat],
+  ['el', { day: 'η', month: 'μ', year: 'ε', clock: { ω: 'h', λ: 'm', δ: 's' },
+    dayPeriod: 'πμ/μμ', shortDayPeriod: 'π/μ', general: 'γενικά' }],
   ['cs', { day: 'd', year: 'r', general: 'obecný' }],
   ['da', { day: 'd', year: 'å', clock: { t: 'h' }, general: 'standard' }],
   ['fi', { day: 'p', month: 'k', year: 'v', clock: { t: 'h' }, general: 'yleinen' }],
@@ -282,6 +287,7 @@ function normalizeTextFormat(code: string, locale: string, profile: TextFormatLo
         }
       }
       if (lower === profile.dayPeriod) return 'AM/PM';
+      if (lower === profile.shortDayPeriod) return 'A/P';
       if (profile.colors && token[0] === '[' && token.endsWith(']')) {
         const color = namedColors[profile.colors.indexOf(lower.slice(1, -1))];
         if (color) return `[${color}]`;
@@ -1046,9 +1052,14 @@ function localizedEraField(token: string, date: SSF.SSF$Date, calendar: 'japanes
 function localizedDateName(locale: string, token: string, date: SSF.SSF$Date, fallback: string,
   calendarTimestamp?: number, calendar: ConvertedDateCalendar | 'gregory' = 'gregory'): string {
   if (calendarTimestamp === undefined && /^\d+$/.test(fallback)) return fallback;
-  const part = token === 'am/pm' ? 'dayPeriod' : token[0] === 'm' ? 'month' : 'weekday';
+  const part = token === 'am/pm' || token === 'a/p' ? 'dayPeriod' : token[0] === 'm' ? 'month' : 'weekday';
   if (part === 'dayPeriod') {
     const language = locale.split('-')[0].toLowerCase();
+    if (language === 'el') {
+      const initial = fallback.startsWith('P') ? 'Μ' : 'Π';
+      return token === 'a/p' ? initial : initial + 'Μ';
+    }
+    if (token === 'a/p') return fallback;
     if (language === 'nl') return fallback;
     if (language === 'sv') return fallback === 'PM' ? 'EM' : 'FM';
   }

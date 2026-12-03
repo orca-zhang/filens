@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createDensePdfSearchFixture, createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
-import { createPdfSearchGStateRangeFixture, createPdfSearchImageRangeFixture, createPdfSearchRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createDensePdfSearchFixture, createLongPdfSearchFixture, createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
+import { createPdfSearchCutoffRangeFixture, createPdfSearchGStateRangeFixture, createPdfSearchImageRangeFixture, createPdfSearchRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
 for (const rotation of [0, 90]) test(`searches all PDF pages at rotation ${rotation} and preserves highlights through zoom`, async ({ page }) => {
@@ -57,6 +57,30 @@ test('highlights a phrase across actual PDF font-size runs and line breaks', asy
   await input.fill('world search'); await input.press('Enter');
   await expect(page.locator('.pdfv-search-controls output')).toHaveText('1 / 1');
   await expect.poll(async () => (await page.locator('.pdfv-search-match.is-active').allTextContents()).join('').replace(/\s/g, '')).toBe('worldsearch');
+});
+
+test('finds a long pasted PDF passage across worker chunks and replaces the query', async ({ page }) => {
+  const { bytes, pages, lines, phrase } = createLongPdfSearchFixture();
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('./?view=preview&lang=zh_CN');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name: 'long-search.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
+  await expect(page.locator('.pdfv-text-layer[data-rendered="true"]').first()).toBeVisible();
+  await page.locator('.pdfv-search-controls summary').click();
+  const input = page.getByRole('searchbox', { name: '在文档中查找', exact: true });
+  await input.fill(phrase.toUpperCase());
+  await input.press('Enter');
+  const output = page.locator('.pdfv-search-controls output');
+  await expect(output).toHaveText('1 / 1');
+  await expect(output).toHaveAttribute('aria-busy', 'false');
+  const active = page.locator(`.pdfv-page-slot[data-page-index="${pages - 1}"] mark.is-active`);
+  await expect(active).toHaveText(lines);
+  await input.fill(`entry [${lines.length}]`);
+  await input.press('Enter');
+  await expect(active).toHaveText(`Entry [${lines.length}]`);
+  await input.press('Escape');
+  await expect(active).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test('keeps PDF text and mark nodes when stepping through a dense page', async ({ page }) => {
@@ -230,16 +254,19 @@ for (const browserDefault of [true, false]) test(`keeps dense PDF search usable 
   expect(errors).toEqual([]);
 });
 
-for (const zoom of [false, true]) test(zoom
-  ? 'preserves streamed PDF text and its reader through zoom and search before the page is complete'
-  : 'renders PDF text chunks before the page is complete and cancels them when leaving it', async ({ page }) => {
+for (const mode of ['leave', 'zoom', 'dense'] as const) test({
+  leave: 'renders PDF text chunks before the page is complete and cancels them when leaving it',
+  zoom: 'preserves streamed PDF text and its reader through zoom and search before the page is complete',
+  dense: 'keeps existing PDF highlights when a dense stream delivers more hits'
+}[mode], async ({ page, browserName }) => {
+  const zoom = mode === 'zoom', dense = mode === 'dense';
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const index = 5, pageCount = 18;
   const bytes = createPdfFixture(pageCount, false, zoom ? 90 : 0, (pageIndex: number, height: number) => {
     if (pageIndex !== index) return `BT /F1 18 Tf 40 ${height - 50} Td (Unrelated page) Tj ET\n`;
     return Array.from({ length: 240 }, (_, line) => {
-      const label = line === 0 ? 'First streamed line' : line === 239 ? 'Last streamed line' : `Content line ${line}`;
+      const label = dense ? 'X '.repeat(40) : line === 0 ? 'First streamed line' : line === 239 ? 'Last streamed line' : `Content line ${line}`;
       return `BT /F1 14 Tf 40 ${height - 50 - line % 20 * 22} Td (${label}) Tj ET\n`;
     }).join('');
   }, 0, 60, zoom ? 2 : 1);
@@ -297,6 +324,42 @@ for (const zoom of [false, true]) test(zoom
   const slot = page.locator(`.pdfv-page-slot[data-page-index="${index}"]`);
   const text = slot.locator('.pdfv-text-layer');
   await expect.poll(() => page.evaluate(() => (window as any).selection.waiting)).toBe(true);
+  if (dense) {
+    const native = browserName === 'chromium';
+    const status = () => page.evaluate(() => (window as any).pdfSearch.getState().search);
+    await page.evaluate(() => { void (window as any).pdfSearch.find('x'); });
+    await expect.poll(async () => (await status()).total).toBeGreaterThan(512);
+    expect(await status()).toMatchObject({ activeIndex: 0, searching: true });
+    await expect(text).not.toHaveAttribute('data-rendered', 'true');
+    await text.evaluate((element, native) => {
+      const first = element.querySelector('span')!;
+      const node = native ? first.firstChild! : first.querySelector('mark')!.firstChild!;
+      const selection = window.getSelection()!;
+      selection.setBaseAndExtent(node, 1, node, 0);
+      const active = CSS.highlights?.get('filens-pdf-search-active');
+      Object.assign(window, {
+        firstSearchHighlight: native ? active?.values().next().value : first.querySelector('mark'),
+        initialSearchHighlights: native ? [...CSS.highlights.get('filens-pdf-search-match')!, ...active!]
+          : [...element.querySelectorAll('mark')]
+      });
+    }, native);
+    await page.evaluate(() => (window as any).selection.resume());
+    await expect.poll(status).toMatchObject({ total: 9600, activeIndex: 0, searching: false });
+    await expect(text).toHaveAttribute('data-rendered', 'true');
+    expect(await text.evaluate((element, native) => {
+      const selected = CSS.highlights?.get('filens-pdf-search-active');
+      const active = native ? selected?.values().next().value : element.querySelector('mark.is-active');
+      const all = new Set<AbstractRange | Element>(native ? [...CSS.highlights.get('filens-pdf-search-match')!, ...selected!]
+        : [...element.querySelectorAll('mark')]);
+      return { reused: active === (window as any).firstSearchHighlight, selected: window.getSelection()?.toString(),
+        count: all.size, replaced: (window as any).initialSearchHighlights.filter((mark: AbstractRange | Element) => !all.has(mark)).length };
+    }, native)).toEqual({ reused: true, selected: 'X', count: 9600, replaced: 0 });
+    await page.evaluate(() => (window as any).pdfSearch.find(''));
+    await expect(text.locator('mark')).toHaveCount(0);
+    expect(await page.evaluate(() => CSS.highlights?.get('filens-pdf-search-match')?.size ?? 0)).toBe(0);
+    expect(errors).toEqual([]);
+    return;
+  }
   await expect(text).toContainText('First streamed line');
   await expect(text).not.toContainText('Last streamed line');
   await expect(text).not.toHaveAttribute('data-rendered', 'true');
@@ -340,6 +403,7 @@ for (const zoom of [false, true]) test(zoom
     await expect.poll(searching).toMatchObject({ total: 1, activeIndex: 0, searching: true, pagesScanned: pageCount - 1 });
     const active = slot.locator('.pdfv-search-match.is-active');
     await expect(active).toHaveText('streamed line');
+    const originalHighlight = (await active.elementHandle())!;
     await expect(text).not.toHaveAttribute('data-rendered', 'true');
     expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('First streamed line');
     expect(await page.evaluate(() => (window as any).selection.opens)).toBe(1);
@@ -347,6 +411,7 @@ for (const zoom of [false, true]) test(zoom
     await expect(text).toHaveAttribute('data-rendered', 'true');
     await expect.poll(searching).toMatchObject({ total: 2, activeIndex: 0, searching: false });
     expect(await active.evaluate(element => element.parentElement?.textContent)).toBe('First streamed line');
+    expect(await active.evaluate((element, originalHighlight) => element === originalHighlight, originalHighlight)).toBe(true);
     await page.evaluate(() => (window as any).pdfSearch.findNext());
     expect(await active.evaluate(element => element.parentElement?.textContent)).toBe('Last streamed line');
     expect(await first.evaluate((el, original) => el === original, original)).toBe(true);
@@ -668,6 +733,49 @@ test('finds untouched offscreen PDF pages while an earlier range remains paused'
     await page.evaluate(() => (window as any).pdfSearch.destroy());
     expect(errors).toEqual([]);
   } finally { await server.close(); }
+});
+
+test('releases the cutoff PDF range while an earlier search page is still reading', async ({ page }) => {
+  const { bytes, cutoffPage, offsets: [earlierBody, earlierTail, cutoffTail] } = createPdfSearchCutoffRangeFixture();
+  const server = await servePdfFixture(bytes);
+  server.pauseRanges([earlierBody, earlierTail, cutoffTail]);
+  const reads = (offset: number) => server.requests.filter(request => request.partial && request.begin <= offset && offset < request.end);
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      Object.assign(window, { pdfSearch: session });
+      await session.load(source, { descriptor: { source, name: 'cutoff.pdf' } });
+      void session.find('x');
+    }, { moduleUrl, source: server.url });
+    const state = () => page.evaluate(() => (window as any).pdfSearch.getState().search);
+    await expect.poll(() => reads(cutoffTail)[0]?.bytesSent).toBe(0);
+    await expect.poll(async () => (await state()).total).toBeGreaterThan(4_000);
+    expect(await state()).toMatchObject({ searching: true, truncated: false });
+    expect(reads(earlierBody)[0]).toMatchObject({ bytesSent: 0, cancelled: false });
+    server.resumeRanges(earlierBody);
+    await expect.poll(() => reads(cutoffTail)[0]?.cancelled).toBe(true);
+    await expect.poll(() => reads(earlierTail)[0]?.bytesSent).toBe(0);
+    expect(reads(earlierTail)[0].cancelled).toBe(false);
+    expect(await state()).toMatchObject({ total: 10_000, searching: true, truncated: true });
+
+    server.resumeRanges(earlierTail);
+    await expect.poll(state).toMatchObject({ total: 10_000, searching: false, truncated: true, pagesScanned: cutoffPage });
+    expect((await state()).error).toBeUndefined();
+    expect(reads(cutoffTail)[0].bytesSent).toBe(0);
+    server.resumeRanges();
+    await page.evaluate(() => (window as any).pdfSearch.find('Tail remains searchable'));
+    await expect(page.locator(`.pdfv-page-slot[data-page-index="${cutoffPage - 1}"] mark.is-active`)).toHaveText('Tail remains searchable');
+    expect(reads(cutoffTail).some(read => read.bytesSent > 0)).toBe(true);
+  } finally {
+    await page.evaluate(() => (window as any).pdfSearch?.destroy()).catch(() => {});
+    await server.close();
+  }
 });
 
 test('exposes localized find controls with keyboard navigation, clearing and source cleanup', async ({ page }) => {

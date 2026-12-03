@@ -29,7 +29,10 @@ function isHighSurrogate(code: number): boolean {
 type PdfTextMatcher = (chunk: string, final?: boolean) => PdfTextMatch[];
 
 export function compilePdfTextMatcher(query: string) {
-  const pattern = query.trim() ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu') : undefined;
+  const hasText = Boolean(query.trim());
+  // Some engines cannot execute a case-insensitive literal of several thousand characters.
+  if (hasText && query.length > 2_048) return compileLongPdfTextMatcher(query);
+  const pattern = hasText ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu') : undefined;
   return (pageIndex: number, limit: number): PdfTextMatcher => {
     const matches: PdfTextMatch[] = [];
     if (!pattern || limit <= 0) return () => matches;
@@ -51,6 +54,64 @@ export function compilePdfTextMatcher(query: string) {
       if (cut > matchedEnd && isHighSurrogate(text.charCodeAt(cut - 1)) && next >= 0xdc00 && next <= 0xdfff) cut--;
       tail = text.slice(cut);
       offset += cut;
+      return matches;
+    };
+  };
+}
+
+function foldAscii(code: number): number {
+  return code >= 65 && code <= 90 ? code + 32 : code;
+}
+
+function compileLongPdfTextMatcher(query: string): (pageIndex: number, limit: number) => PdfTextMatcher {
+  const needle = new Uint32Array(query.length);
+  let size = 0;
+  for (const character of query) needle[size++] = foldAscii(character.codePointAt(0)!);
+  const singleCharacters = new Map<number, RegExp>();
+  const equal = (expected: number, actual: number): boolean => {
+    if (expected === actual) return true;
+    if (expected < 128 && actual < 128) return false;
+    // Single-character regexes use the same Unicode case equivalence as the short-query matcher.
+    let pattern = singleCharacters.get(expected);
+    if (!pattern) {
+      if (singleCharacters.size === 256) singleCharacters.clear();
+      pattern = new RegExp('\\u{' + expected.toString(16) + '}', 'iu');
+      singleCharacters.set(expected, pattern);
+    }
+    return pattern.test(String.fromCodePoint(actual));
+  };
+
+  // Follow the longest matching prefix on a mismatch without rescanning earlier text.
+  const prefixLengths = new Uint32Array(size);
+  const advance = (length: number, code: number): number => {
+    while (!equal(needle[length], code)) {
+      if (!length) return 0;
+      length = prefixLengths[length - 1];
+    }
+    return length + 1;
+  };
+  for (let i = 1; i < size; i++) prefixLengths[i] = advance(prefixLengths[i - 1], needle[i]);
+
+  return (pageIndex, limit) => {
+    const matches: PdfTextMatch[] = [];
+    let length = 0, offset = 0, trailing = '';
+    return (chunk, final = false) => {
+      if (matches.length >= limit) return matches;
+      const text = trailing + chunk;
+      let end = text.length;
+      if (!final && isHighSurrogate(text.charCodeAt(end - 1))) end--;
+      for (let i = 0; i < end;) {
+        const code = text.codePointAt(i)!;
+        i += code > 0xffff ? 2 : 1;
+        length = advance(length, foldAscii(code));
+        if (length !== size) continue;
+        // Unicode simple case pairs have the same UTF-16 width.
+        matches.push({ pageIndex, start: offset + i - query.length, end: offset + i });
+        if (matches.length === limit) return matches;
+        length = 0;
+      }
+      trailing = text.slice(end);
+      offset += end;
       return matches;
     };
   };
@@ -106,6 +167,23 @@ interface LayerHighlights {
 }
 
 const layerHighlights = new WeakMap<TextLayer, LayerHighlights>();
+
+function appendedMatchesStart(previous: readonly PdfTextMatch[] | undefined, matches: readonly PdfTextMatch[]): number {
+  return previous && previous.length < matches.length && previous.every((match, index) => match === matches[index])
+    ? previous.length : 0;
+}
+
+function activateTextMatch(state: LayerHighlights, active?: PdfTextMatch): HTMLElement | undefined {
+  const marks = active && state.marks.get(active);
+  // The selected match can be beyond the text runs that have been mounted so far.
+  if (!marks) active = undefined;
+  if (state.active !== active) {
+    for (const mark of state.active ? state.marks.get(state.active) ?? [] : []) mark.classList.remove('is-active');
+    for (const mark of marks ?? []) mark.classList.add('is-active');
+    state.active = active;
+  }
+  return marks?.[0];
+}
 
 function firstMatchRun(runs: readonly string[], offsets: readonly number[], length: number, start: number, first: number): number {
   let last = length;
@@ -168,30 +246,25 @@ function saveRunSelection(textDivs: readonly HTMLElement[], before: ReadonlySet<
 export function highlightPdfText(layer: TextLayer, offsets: readonly number[], matches: readonly PdfTextMatch[],
   active?: PdfTextMatch): HTMLElement | undefined {
   const previous = layerHighlights.get(layer);
-  if (previous?.matches === matches) {
-    const activeMarks = active && previous.marks.get(active);
-    if (previous.active !== active) {
-      const oldMarks = previous.active && previous.marks.get(previous.active);
-      for (const mark of oldMarks ?? []) mark.classList.remove('is-active');
-      for (const mark of activeMarks ?? []) mark.classList.add('is-active');
-      previous.active = active;
-    }
-    return activeMarks?.[0];
-  }
+  if (previous?.matches === matches) return activateTextMatch(previous, active);
   if (!matches.length && !previous) return;
 
+  const appended = appendedMatchesStart(previous?.matches, matches);
+  const retained = appended ? previous : undefined;
   const { textDivs, textContentItemsStr: runs } = layer;
   const markedRuns = new Set<number>();
   let first = 0;
-  for (const match of matches) {
+  for (let hit = appended; hit < matches.length; hit++) {
+    const match = matches[hit];
     // Match order and run offsets are monotonic, including empty text runs.
     first = firstMatchRun(runs, offsets, textDivs.length, match.start, first);
     for (let i = first; i < textDivs.length && offsets[i] < match.end; i++) {
       if (runs[i].length) markedRuns.add(i);
     }
   }
-  const restoreSelection = saveRunSelection(textDivs, previous?.markedRuns, markedRuns);
-  for (const index of previous?.markedRuns ?? []) {
+  const replacedRuns = retained ? undefined : previous?.markedRuns;
+  const restoreSelection = saveRunSelection(textDivs, replacedRuns, markedRuns);
+  for (const index of replacedRuns ?? []) {
     if (!markedRuns.has(index)) textDivs[index].textContent = runs[index];
   }
   if (!matches.length) {
@@ -200,14 +273,16 @@ export function highlightPdfText(layer: TextLayer, offsets: readonly number[], m
     return;
   }
 
-  const marks = new Map<PdfTextMatch, HTMLElement[]>();
-  let next = 0;
+  const marks = retained?.marks ?? new Map<PdfTextMatch, HTMLElement[]>();
+  let next = appended;
   for (const index of markedRuns) {
     const div = textDivs[index], text = runs[index], document = div.ownerDocument;
     const start = offsets[index], end = start + text.length;
     while (next < matches.length && matches[next].end <= start) next++;
     const markup = document.createDocumentFragment();
-    let cursor = 0;
+    // New hits can share the last previously marked run, after its final mark.
+    const tail = retained?.markedRuns.has(index) ? div.lastChild as Text : undefined;
+    let cursor = tail ? text.length - tail.length : 0;
     for (let hit = next; hit < matches.length && matches[hit].start < end; hit++) {
       const match = matches[hit];
       const from = Math.max(0, match.start - start), to = Math.min(text.length, match.end - start);
@@ -215,7 +290,6 @@ export function highlightPdfText(layer: TextLayer, offsets: readonly number[], m
       markup.append(document.createTextNode(text.slice(cursor, from)));
       const mark = document.createElement('mark');
       mark.className = 'pdfv-search-match';
-      mark.classList.toggle('is-active', match === active);
       mark.textContent = text.slice(from, to);
       markup.append(mark);
       const pieces = marks.get(match);
@@ -224,11 +298,15 @@ export function highlightPdfText(layer: TextLayer, offsets: readonly number[], m
       cursor = to;
     }
     markup.append(document.createTextNode(text.slice(cursor)));
-    div.replaceChildren(markup);
+    if (tail) tail.replaceWith(markup);
+    else div.replaceChildren(markup);
+    retained?.markedRuns.add(index);
   }
   restoreSelection?.();
-  layerHighlights.set(layer, { matches, markedRuns, marks, active });
-  return active ? marks.get(active)?.[0] : undefined;
+  const state = retained ?? { matches, markedRuns, marks };
+  state.matches = matches;
+  if (!retained) layerHighlights.set(layer, state);
+  return activateTextMatch(state, active);
 }
 
 const matchHighlightName = 'filens-pdf-search-match';
@@ -271,19 +349,26 @@ export function highlightPdfRanges(layer: TextLayer, offsets: readonly number[],
   active?: PdfTextMatch): PdfRangeHighlights | undefined {
   let state = rangeHighlights.get(layer);
   if (state?.matches !== matches) {
-    releasePdfTextHighlights(layer);
-    if (matches.length < denseHighlightCount) return;
     const { textDivs, textContentItemsStr: runs } = layer;
-    const view = textDivs[0]?.ownerDocument.defaultView, registry = view?.CSS?.highlights;
-    if (!registry || typeof view.Highlight !== 'function' || typeof view.StaticRange !== 'function') return;
-    // Dense custom highlights take longer to register in Firefox and to paint in WebKit.
-    if (!/\b(?:Headless)?Chrom(?:e|ium)\//.test(view.navigator.userAgent)) return;
-    highlightPdfText(layer, offsets, []);
-    const normal = registry.get(matchHighlightName) ?? new view.Highlight();
-    const selected = registry.get(activeHighlightName) ?? new view.Highlight();
-    const pieces = new Map<PdfTextMatch, StaticRange[]>();
-    let first = 0, rangeCount = 0;
-    for (const match of matches) {
+    const appended = appendedMatchesStart(state?.matches, matches);
+    const view = textDivs[0]?.ownerDocument.defaultView;
+    if (!view) return;
+    if (!state || !appended) {
+      releasePdfTextHighlights(layer);
+      if (matches.length < denseHighlightCount) return;
+      const registry = view.CSS?.highlights;
+      if (!registry || typeof view.Highlight !== 'function' || typeof view.StaticRange !== 'function') return;
+      // Dense custom highlights take longer to register in Firefox and to paint in WebKit.
+      if (!/\b(?:Headless)?Chrom(?:e|ium)\//.test(view.navigator.userAgent)) return;
+      highlightPdfText(layer, offsets, []);
+      const normal = registry.get(matchHighlightName) ?? new view.Highlight();
+      const selected = registry.get(activeHighlightName) ?? new view.Highlight();
+      state = { matches, pieces: new Map(), rangeCount: 0, registry, normal, selected };
+    }
+    const { registry, normal, selected, pieces } = state;
+    let first = 0;
+    for (let hit = appended; hit < matches.length; hit++) {
+      const match = matches[hit];
       first = firstMatchRun(runs, offsets, textDivs.length, match.start, first);
       for (let i = first; i < textDivs.length && offsets[i] < match.end; i++) {
         const node = textDivs[i].firstChild;
@@ -296,21 +381,22 @@ export function highlightPdfRanges(layer: TextLayer, offsets: readonly number[],
         if (existing) existing.push(range);
         else pieces.set(match, [range]);
         normal.add(range);
-        rangeCount++;
+        state.rangeCount++;
       }
     }
-    if (!rangeCount) return;
+    if (!state.rangeCount) return;
     if (!registry.has(matchHighlightName)) registry.set(matchHighlightName, normal);
     if (!registry.has(activeHighlightName)) registry.set(activeHighlightName, selected);
-    state = { matches, pieces, rangeCount, registry, normal, selected };
-    rangeHighlights.set(layer, state);
+    state.matches = matches;
+    if (!appended) rangeHighlights.set(layer, state);
   }
+  const current = active && state.pieces.get(active);
+  if (!current) active = undefined;
   if (state.active === active) return state;
   for (const range of state.active ? state.pieces.get(state.active) ?? [] : []) {
     state.selected.delete(range);
     state.normal.add(range);
   }
-  const current = active && state.pieces.get(active);
   for (const range of current || []) {
     state.normal.delete(range);
     state.selected.add(range);

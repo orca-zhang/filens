@@ -263,18 +263,26 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.reportSearch();
     if (!current()) return;
     const createMatcher = compilePdfTextMatcher(query);
-    const visibleScanned = new Set<number>(), pending = new Set<number>();
+    const visibleScanned = new Set<number>(), pending = new Map<number, AbortController>();
+    controller.signal.addEventListener('abort', () => {
+      for (const request of pending.values()) request.abort();
+    }, { once: true });
     const partialMatches = new Map<number, PdfTextMatch[]>();
     let nextPage = 0, overflowPage = Infinity, lastErrorPage = -1;
     let scanningVisible = false, refresh = false;
     const active = () => current() && !controller.signal.aborted;
     const confirmLimit = () => {
-      // The first discarded hit defines the cutoff only once every earlier page is accounted for.
       if (nextPage < overflowPage) return;
-      for (const index of pending) if (index < overflowPage) return;
-      // A prefix at the cutoff accounts for the page even when its remaining text is still pending.
-      if (pending.has(overflowPage)) search.pagesScanned++;
-      controller.abort();
+      // Once a hit is discarded, the rest of that page cannot contribute even if earlier pages are still reading.
+      let earlierPending = false;
+      for (const [index, request] of pending) {
+        if (index < overflowPage) earlierPending = true;
+        else if (!request.signal.aborted) {
+          if (index === overflowPage) search.pagesScanned++;
+          request.abort();
+        }
+      }
+      if (!earlierPending) controller.abort();
     };
     const progress = () => {
       this.searchFrame ??= requestAnimationFrame(() => {
@@ -335,23 +343,29 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       while (active() && nextPage < pdf.numPages && nextPage < overflowPage) {
         const index = nextPage++;
         if (visibleScanned.delete(index)) continue;
-        pending.add(index);
+        const limit = PDF_SEARCH_MATCH_LIMIT - this.searchMatchOffset(index) + 1;
+        const cached = this.searchPageText.get(index);
         let found: PdfTextMatch[] = [];
-        try {
-          const limit = PDF_SEARCH_MATCH_LIMIT - this.searchMatchOffset(index) + 1;
-          found = await this.readSearchMatches(pdf, createMatcher, index, limit, controller.signal, matches => {
-            const reported = partialMatches.get(index)?.length ?? this.pageMatches.get(index)?.length ?? 0;
-            if (!active() || matches.length <= reported) return;
-            partialMatches.set(index, matches);
-            progress();
-          });
-        } catch (error) {
-          if (active() && index > lastErrorPage) {
-            lastErrorPage = index;
-            search.error = `PDF page ${index + 1}: ${error instanceof Error ? error.message : String(error)}`;
+        if (cached !== undefined) found = createMatcher(index, limit)(cached, true);
+        else {
+          const request = new AbortController();
+          pending.set(index, request);
+          try {
+            found = await this.readSearchMatches(pdf, createMatcher, index, limit, request.signal, matches => {
+              const reported = partialMatches.get(index)?.length ?? this.pageMatches.get(index)?.length ?? 0;
+              if (!active() || request.signal.aborted || matches.length <= reported) return;
+              partialMatches.set(index, matches);
+              progress();
+            });
+          } catch (error) {
+            if (active() && !request.signal.aborted && index > lastErrorPage) {
+              lastErrorPage = index;
+              search.error = `PDF page ${index + 1}: ${error instanceof Error ? error.message : String(error)}`;
+            }
+          } finally {
+            pending.delete(index);
           }
-        } finally {
-          pending.delete(index);
+          if (request.signal.aborted) return;
         }
         if (!active()) return;
         const partial = partialMatches.get(index);
@@ -429,8 +443,6 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
 
   private async readSearchMatches(pdf: PDFDocumentProxy, createMatcher: ReturnType<typeof compilePdfTextMatcher>, index: number, limit: number, signal: AbortSignal,
     onMatches: (found: PdfTextMatch[]) => void): Promise<PdfTextMatch[]> {
-    const cached = this.searchPageText.get(index);
-    if (cached !== undefined) return createMatcher(index, limit)(cached, true);
     const slot = this.pageSlots.get(index);
     if (slot?.textLength === 0) return [];
     const progress = slot?.textProgress, offsets = progress?.offsets ?? slot?.textOffsets;
@@ -1206,10 +1218,18 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       const target = this.state.pageIndex;
       const prioritizeTarget = this.hasPageTarget() && visible.has(target) && needsPaint(target);
       if (prioritizeTarget || [...visible].some(needsPaint)) {
+        const active: PageSlot[] = [];
         for (const slot of this.pageSlots.values()) {
-          const lowerPriority = prioritizeTarget ? slot.index !== target : !visible.has(slot.index);
-          if (lowerPriority && slot.detail?.task) this.clearDetail(slot);
-          else if (lowerPriority && (slot.request || slot.task)) this.clearCanvas(slot, true);
+          if (!slot.detail?.task && !slot.request && !slot.task) continue;
+          if (visible.has(slot.index)) active.push(slot);
+          else if (slot.detail?.task) this.clearDetail(slot);
+          else this.clearCanvas(slot, true);
+        }
+        const capacity = this.refreshPaintWindow ? PDF_CONCURRENT_PAINTS : 1;
+        if (prioritizeTarget && active.length >= capacity && !active.some(slot => slot.index === target)) {
+          const displaced = active.find(slot => slot.detail?.task) ?? active[active.length - 1];
+          if (displaced.detail?.task) this.clearDetail(displaced);
+          else this.clearCanvas(displaced, true);
         }
       }
       this.refreshPaintWindow?.(needed);

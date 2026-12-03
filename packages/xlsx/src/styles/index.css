@@ -647,6 +647,15 @@
 }
 
 .xlsxv-frozen-column.xlsxv-cell { background-color: #fff; }
+.xlsxv-measure-scrolling-rows td:is(.xlsxv-frozen-column, .xlsxv-frozen-height-source) {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  padding-block: 0 !important;
+  border-block-width: 0 !important;
+}
+.xlsxv-measure-scrolling-rows td:is(.xlsxv-frozen-column, .xlsxv-frozen-height-source) > * {
+  position: absolute !important;
+}
 .xlsxv-frozen-column.xlsxv-overflow-host,
 .xlsxv-frozen-column.xlsxv-col-header { z-index: 3; }
 

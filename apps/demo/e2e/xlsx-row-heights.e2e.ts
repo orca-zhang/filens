@@ -1,5 +1,6 @@
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createRowHeightWorkbook } from '../../../packages/xlsx/test/fixtures/row-height-workbook.mjs';
+import { createFontRefreshRowHeightWorkbook, createRowHeightWorkbook } from '../../../packages/xlsx/test/fixtures/row-height-workbook.mjs';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -101,6 +102,62 @@ test('retains measured row heights from offscreen columns after switching sheets
   await expect(cell(9, 16384)).toHaveText('short');
   await expect.poll(() => height(8)).toBeCloseTo(leftHeight, 3);
   await expect.poll(() => height(9)).toBeLessThan(30);
+});
+
+test('retains offscreen wrapped row heights through XLSX font refresh', async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 830 });
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/xlsx/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes }) => {
+    const metrics = { digitWidth: 7 };
+    const measureText = CanvasRenderingContext2D.prototype.measureText;
+    CanvasRenderingContext2D.prototype.measureText = function (text: string) {
+      return /^\d$/.test(text) && this.font.includes('Arial')
+        ? { width: metrics.digitWidth } as TextMetrics : measureText.call(this, text);
+    };
+    const { createXlsxPreviewDriver } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0';
+    document.body.replaceChildren(host);
+    const session = createXlsxPreviewDriver().createSession(host), source = new Uint8Array(bytes);
+    await session.load(source, { descriptor: { source, extension: 'xlsx', name: 'font-refresh.xlsx' } });
+    Object.assign(window, { refreshRowFont: (digitWidth: number) => {
+      metrics.digitWidth = digitWidth;
+      session.refreshFonts({ references: [...session.getFontReferences()], loaded: [], warnings: [], relayout: true });
+    } });
+  }, { moduleUrl, bytes: [...await createFontRefreshRowHeightWorkbook()] });
+  const grid = page.locator('.xlsxv-grid');
+  const row = (index: number) => grid.locator(`tbody tr[aria-rowindex="${index + 1}"]`);
+  const cell = (index: number, column: number) => row(index).locator(`td[aria-colindex="${column + 1}"]`);
+  const height = (index: number) => row(index).evaluate(element => parseFloat(element.style.height));
+  const refresh = (width: number) => page.evaluate(width => (window as any).refreshRowFont(width), width);
+  await expect(cell(2, 1)).toContainText('keep all text visible');
+  await expect.poll(() => height(2)).toBeGreaterThan(100);
+  const leftHeight = await height(2);
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(cell(3, 16384)).toContainText('keep all text visible');
+  await expect.poll(() => height(3)).toBeGreaterThan(100);
+  const rightHeight = await height(3);
+  await refresh(14);
+  await expect.poll(() => height(2)).toBeCloseTo(leftHeight, 2);
+  await expect.poll(() => height(3)).toBeLessThan(rightHeight - 35);
+  await expect.poll(() => height(4)).toBeCloseTo(40, 0);
+  const widerRight = await height(3);
+  await grid.evaluate(element => { element.scrollLeft = 0; });
+  await expect(cell(2, 1)).toContainText('Wrapped heading');
+  await expect.poll(() => height(2)).toBeLessThan(leftHeight - 35);
+  await expect.poll(() => height(3)).toBeCloseTo(widerRight, 2);
+
+  await page.getByRole('button', { name: 'Compact', exact: true }).click();
+  await refresh(7);
+  await page.getByRole('button', { name: 'Row heights', exact: true }).click();
+  await expect.poll(() => height(2)).toBeCloseTo(leftHeight, 2);
+  await expect.poll(() => height(3)).toBeCloseTo(widerRight, 2);
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect.poll(() => height(3)).toBeCloseTo(rightHeight, 2);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(cell(1048576, 16384)).toHaveText('5');
+  await expect(cell(1048576, 16384)).toBeInViewport();
 });
 
 test('preserves XLSX row heights, fixed cell clipping and sparse navigation', async ({ page }) => {
