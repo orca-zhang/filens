@@ -79,7 +79,7 @@ describe('PptxViewer', () => {
     container.remove();
   });
 
-  it('repaints a located comment when the slide remounts for new fonts', async () => {
+  it('repaints a located comment and keeps slide focus when fonts change', async () => {
     const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
     const container = document.body.appendChild(document.createElement('div'));
     const viewer = new PptxViewer(container, { fit: 'none' });
@@ -96,9 +96,15 @@ describe('PptxViewer', () => {
       const highlight = () => container.querySelector('.pptxv-comment-highlight[data-kind="point"]');
       const before = highlight();
       expect(before).not.toBeNull();
+      const stage = before!.closest<HTMLElement>('.pptxv-slide-stage')!;
+      stage.tabIndex = -1;
+      stage.focus();
+      expect(document.activeElement).toBe(stage);
       viewer.refreshFonts();
       expect(before?.isConnected).toBe(false);
       expect(highlight()?.isConnected).toBe(true);
+      expect(highlight()?.closest('.pptxv-slide-stage')).toBe(stage);
+      expect(document.activeElement).toBe(stage);
       expect(locate.getAttribute('aria-pressed')).toBe('true');
       await viewer.preview(base);
       expect(highlight()).toBeNull();

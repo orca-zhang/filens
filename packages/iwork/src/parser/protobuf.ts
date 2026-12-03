@@ -1,17 +1,14 @@
-// Schemas are generated as JSON; the .proto text parser is unnecessary at runtime.
-import protobuf from 'protobufjs/light.js';
-import type { Reader, Root, Type } from 'protobufjs/light.js';
-import descriptorJson from '../generated/iwork-proto';
+import protobuf from 'protobufjs/minimal.js';
+import type { Reader } from 'protobufjs/minimal.js';
+import { messageIndexes, messageLayouts } from '../generated/iwork-proto';
 import { commonTypeMap, keynoteTypeMap, numbersTypeMap, pagesTypeMap } from '../generated/type-maps';
 import type { IworkType } from '../types';
 
 type TypeMap = Record<string, string>;
 
-const { Reader: ProtobufReader, Root: ProtobufRoot, Type: ProtobufType } = protobuf;
-// Worker-based viewers do not need the main-thread parser. Delaying schema
-// initialization lets application bundlers remove that unused exported API.
-let root: Root | undefined;
-const typeCache = new Map<string, Type>();
+const { Reader: ProtobufReader } = protobuf;
+const uuidIndex = messageIndexes['TSP.UUID'];
+const pagesDocumentIndex = messageIndexes['TP.DocumentArchive'];
 const typeMaps: Record<IworkType, TypeMap> = {
   key: {
     ...commonTypeMap,
@@ -27,125 +24,77 @@ const typeMaps: Record<IworkType, TypeMap> = {
   }
 };
 
-export function getArchiveInfoType(): Type {
-  return lookupType('TSP.ArchiveInfo');
-}
-
 export function getTypeName(type: IworkType, typeId: number): string | null {
   return typeMaps[type][String(typeId)] ?? null;
 }
 
-export function decodeTypedMessage(typeName: string, payload: Uint8Array): unknown {
-  const messageType = lookupType(typeName);
-  try {
-    return decodeMessage(messageType, ProtobufReader.create(payload), payload.length);
-  } catch (error) {
-    // Some older schemas misidentify newer style payloads. Retain the
-    // existing decoder's permissive interpretation for those records.
-    if (!(error instanceof LegacyLayoutError)) throw error;
-    return normalizeDecodedValue(messageType.decode(payload));
-  }
-}
-
-class LegacyLayoutError extends Error {}
-
-interface MessageLayout {
-  fields: Record<number, FieldLayout>;
-  repeated: string[];
-  required: string[];
-  fallback: boolean;
-}
-
-interface FieldLayout {
-  name: string;
-  scalar?: ScalarType;
-  message?: Type;
-  repeated: boolean;
-  uuidPart?: boolean;
+export function decodeTypedMessage(typeName: string, payload: Uint8Array, reuseBytes = false): unknown {
+  const index = messageIndexes[typeName];
+  if (typeof index !== 'number') throw new Error(`no such type: ${typeName}`);
+  return decodeMessage(index, ProtobufReader.create(payload), payload.length, reuseBytes, 0);
 }
 
 type ScalarType = 'double' | 'float' | 'int32' | 'uint32' | 'sint32' | 'fixed32' | 'sfixed32'
   | 'int64' | 'uint64' | 'sint64' | 'fixed64' | 'sfixed64' | 'bool' | 'string' | 'bytes';
-const layouts = new WeakMap<Type, MessageLayout>();
+export type IworkMessageLayout = readonly [
+  fields: Readonly<Record<number, readonly [name: string, type: ScalarType | number, repeated?: true]>>,
+  repeated: readonly string[],
+  required: readonly string[]
+];
 
-// Hundreds of iWork types occur only once in a document. A schema-directed
-// reader avoids generating/compiling a decoder, encoder and converter for
-// each type, and produces normalized objects without a second deep copy.
-function messageLayout(type: Type): MessageLayout {
-  const cached = layouts.get(type);
-  if (cached) return cached;
-  const layout: MessageLayout = {
-    fields: {}, repeated: [], required: [],
-    fallback: Boolean((type as Type & { group?: boolean }).group)
-  };
-  const uuidPart = type.fullName === '.TSP.UUID';
-  for (const field of type.fieldsArray) {
-    field.resolve();
-    layout.fallback ||= field.map;
-    if (field.repeated) layout.repeated.push(field.name);
-    if (field.required) layout.required.push(field.name);
-    const message = field.resolvedType instanceof ProtobufType ? field.resolvedType : undefined;
-    layout.fields[field.id] = {
-      name: field.name, repeated: field.repeated, message, uuidPart,
-      scalar: message ? undefined : field.resolvedType ? 'int32' : field.type as ScalarType
-    };
-  }
-  layouts.set(type, layout);
-  return layout;
-}
-
-function decodeMessage(type: Type, reader: Reader, end: number, depth = 0): Record<string, unknown> {
+function decodeMessage(index: number, reader: Reader, end: number, reuseBytes: boolean, depth: number): Record<string, unknown> {
   if (depth > ProtobufReader.recursionLimit) throw new Error('maximum nesting depth exceeded');
-  const layout = messageLayout(type);
-  // Preserve protobufjs handling for map/group schemas, which ordinary iWork
-  // archive records do not use.
-  if (layout.fallback) return normalizeDecodedValue(type.decode(reader, end - reader.pos)) as Record<string, unknown>;
+  const [fields, repeated, required] = messageLayouts[index];
+  const uuid = index === uuidIndex;
   const result: Record<string, unknown> = {};
-  for (const name of layout.repeated) result[name] = [];
+  for (const name of repeated) result[name] = [];
   while (reader.pos < end) {
     const tag = reader.uint32();
-    const field = layout.fields[tag >>> 3];
+    const field = fields[tag >>> 3];
     if (!field) { reader.skipType(tag & 7); continue; }
     // Pages 5.5.3 writes field 45 as a varint, before its use as equationEnvironment.
-    if (tag === (45 << 3) && type.fullName === '.TP.DocumentArchive') {
+    if (tag === (45 << 3) && index === pagesDocumentIndex) {
       reader.skipType(0);
       continue;
     }
-    if (field.repeated) {
-      const values = result[field.name] as unknown[];
-      if ((tag & 7) === 2 && field.scalar && field.scalar !== 'string' && field.scalar !== 'bytes') {
+    const [name, type, list] = field;
+    if (list) {
+      const values = result[name] as unknown[];
+      if ((tag & 7) === 2 && typeof type === 'string' && type !== 'string' && type !== 'bytes') {
         const length = reader.uint32(), packedEnd = reader.pos + length;
         if (packedEnd > end) throw new RangeError('Truncated packed iWork field.');
-        while (reader.pos < packedEnd) values.push(readScalar(reader, field.scalar));
+        while (reader.pos < packedEnd) values.push(readScalar(reader, type));
         if (reader.pos !== packedEnd) throw new RangeError('Invalid packed iWork field.');
       } else {
-        values.push(readFieldValue(reader, field, depth));
+        values.push(readFieldValue(reader, type, uuid, reuseBytes, depth));
       }
     } else {
-      result[field.name] = readFieldValue(reader, field, depth);
+      result[name] = readFieldValue(reader, type, uuid, reuseBytes, depth);
     }
   }
-  if (reader.pos !== end) throw new LegacyLayoutError('Legacy iWork message layout: ' + type.fullName);
-  for (const name of layout.required) {
+  // protobufjs permits a short final 64-bit varint at the root. Length-delimited
+  // messages must end exactly at their declared boundary.
+  if (depth > 0 && reader.pos !== end) throw new RangeError('index out of range');
+  for (const name of required) {
     if (!Object.prototype.hasOwnProperty.call(result, name)) throw new Error('missing required ' + name);
   }
   return result;
 }
 
-function readFieldValue(reader: Reader, field: FieldLayout, depth: number): unknown {
-  if (!field.message) return readScalar(reader, field.scalar!, field.uuidPart);
+function readFieldValue(reader: Reader, type: ScalarType | number, uuid: boolean, reuseBytes: boolean, depth: number): unknown {
+  if (typeof type === 'string') return readScalar(reader, type, uuid, reuseBytes);
   const length = reader.uint32(), end = reader.pos + length;
   if (end > reader.len) throw new RangeError('Truncated iWork message.');
-  return decodeMessage(field.message, reader, end, depth + 1);
+  return decodeMessage(type, reader, end, reuseBytes, depth + 1);
 }
 
-function readScalar(reader: Reader, type: ScalarType, uuidPart = false): unknown {
+function readScalar(reader: Reader, type: ScalarType, uuidPart = false, reuseBytes = false): unknown {
   if (type === 'uint64' || type === 'int64' || type === 'sint64') {
     const value = readSmallVarint(reader);
     if (value !== undefined) return type === 'sint64' ? (value >>> 1) ^ -(value & 1) : value;
   }
   const value = reader[type]();
-  if (type === 'bytes') return new Uint8Array(value as Uint8Array);
+  if (type === 'bytes') return reuseBytes ? value : new Uint8Array(value as Uint8Array);
   if (!isLongLike(value)) return value;
   const number = value.toNumber();
   return uuidPart && !Number.isSafeInteger(number) ? value.toString() : number;
@@ -170,52 +119,6 @@ function readSmallVarint(reader: Reader): number | undefined {
   value |= (byte & 127) << 21;
   if (byte < 128) { reader.pos = start + 4; return value; }
   return undefined;
-}
-
-function lookupType(typeName: string): Type {
-  const cached = typeCache.get(typeName);
-  if (cached) {
-    return cached;
-  }
-
-  root ??= ProtobufRoot.fromJSON(descriptorJson);
-  const resolved = root.lookupType(typeName);
-  typeCache.set(typeName, resolved);
-  return resolved;
-}
-
-function normalizeDecodedValue(value: unknown): unknown {
-  if (value == null) {
-    return value;
-  }
-
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return value;
-  }
-
-  if (value instanceof Uint8Array) {
-    return new Uint8Array(value);
-  }
-
-  if (Array.isArray(value)) {
-    return value.map((entry) => normalizeDecodedValue(entry));
-  }
-
-  if (isLongLike(value)) {
-    return value.toNumber();
-  }
-
-  if (typeof value === 'object') {
-    const normalized: Record<string, unknown> = {};
-    const uuid = (value as { $type?: Type }).$type?.fullName === '.TSP.UUID';
-    for (const [key, entry] of Object.entries(value)) {
-      normalized[key] = uuid && isLongLike(entry) && !Number.isSafeInteger(entry.toNumber())
-        ? entry.toString() : normalizeDecodedValue(entry);
-    }
-    return normalized;
-  }
-
-  return value;
 }
 
 function isLongLike(value: unknown): value is { toNumber(): number } {

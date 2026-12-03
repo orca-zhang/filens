@@ -1,0 +1,230 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "webkit": "27.2",
+      "firefox": "159.0"
+    }
+  },
+  "method": "Matched production builds from identical pre-packing JavaScript. Compared application JavaScript, decoder and decoded resource manifests. The build reads back every asset through the browser decoder. Cold packing times cover one run per encoder with an empty cache, including checksum and cache writing. Each gzip timing is one worker run against the same new runtime.",
+  "input": {
+    "sourceSha256": "d7c73e61e77a46d9ecd04820891105b885c96ae6e77f4362a8e85b75c49add4e",
+    "applicationJavaScriptSha256": "33d34f8f137acf6c8cdddd3fc8b21730c543011c5968087588e99b09293aefb7",
+    "decoderSha256": "9b390f779bd6b15e0520ddcadb2bdadfaf8aa2a3b5f5d9f87de964e04c4a2076",
+    "assetCount": 162,
+    "groupCount": 9,
+    "decodedAssets": {
+      "bytes": 11691018,
+      "sha256": "95ebfcb6a2532df25b0fa20c267140d677638c8e70daf6747fcbc84d95b03572",
+      "crc32": 671781715
+    }
+  },
+  "before": {
+    "assetEncoder": "lzma-2.3.2-9-pb0-cut768",
+    "rawJavaScriptBytes": 7595521,
+    "rawJavaScriptSha256": "97fbc81c00a15ad5397806156266aa37fdd18de47b78036276dcfb1af0f047af",
+    "packedAssetBytes": 2951286,
+    "coldAssetPacking": {
+      "wallMs": 83270,
+      "cpuMs": 83504
+    },
+    "gzip": {
+      "bytes": 3999919,
+      "sha256": "8c2bef9b13475187f2437c0811f43cd7b453eebce3312c58d964b35c4e0f3431",
+      "encoder": "Zopfli 180 asset and 50 runtime iterations, joined DEFLATE blocks"
+    },
+    "gzipHeadroomBytes": 81,
+    "brotli": {
+      "bytes": 3829642,
+      "sha256": "0298f6b170d4d92eeb057cc76272bd2d129071ee7f40168b0913069679a956e2",
+      "encoder": "Brotli quality 11"
+    }
+  },
+  "after": {
+    "assetEncoder": "7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128",
+    "rawJavaScriptBytes": 7591289,
+    "rawJavaScriptSha256": "d66eb586fe7b93ff88f92962f7302f86ad15b5ffa21ac03e10e6ca0a136c225d",
+    "packedAssetBytes": 2948116,
+    "coldAssetPacking": {
+      "wallMs": 2730,
+      "cpuMs": 2812
+    },
+    "gzip": {
+      "bytes": 3996962,
+      "sha256": "39e2c812c663e61f4eebfc20ba21baea53931a8c02afb9f3312c069053a3eb9a",
+      "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+    },
+    "gzipHeadroomBytes": 3038,
+    "brotli": {
+      "bytes": 3826501,
+      "sha256": "e3c29a447a01f03cc7e26d9746d51543de49263f32854889b8549b9d465f0e73",
+      "encoder": "Brotli quality 11"
+    }
+  },
+  "groups": [
+    {
+      "assets": 1,
+      "decodedBytes": 5542476,
+      "decodedSha256": "b76a20506873f8d78cbccb76db082f5455023b649c32ae864adc7f6952752a9c",
+      "beforePackedBytes": 1439777,
+      "afterPackedBytes": 1438007
+    },
+    {
+      "assets": 1,
+      "decodedBytes": 1492779,
+      "decodedSha256": "e0c8f9e33ec1308aa65d67783b2d38878720935c1fe0caa9a994e37d0d73d3b7",
+      "beforePackedBytes": 353236,
+      "afterPackedBytes": 352608
+    },
+    {
+      "assets": 1,
+      "decodedBytes": 1233606,
+      "decodedSha256": "dffc5b7026d5bda58e2495d2281b25acc9e0e4e9461ae078de7d45773d7f4aaa",
+      "beforePackedBytes": 286472,
+      "afterPackedBytes": 286283
+    },
+    {
+      "assets": 1,
+      "decodedBytes": 947729,
+      "decodedSha256": "a7fe6e147b30423e500220f2fbd69d6686983e1c1faa0048bdbf9cc978d08dbc",
+      "beforePackedBytes": 252549,
+      "afterPackedBytes": 252364
+    },
+    {
+      "assets": 1,
+      "decodedBytes": 1045401,
+      "decodedSha256": "824d4a11d5e39426a13d282034cf625ae8eb8da160c38cad60463ea895712f96",
+      "beforePackedBytes": 239995,
+      "afterPackedBytes": 239693
+    },
+    {
+      "assets": 1,
+      "decodedBytes": 625025,
+      "decodedSha256": "68ea27bc7c433e67bf8ad13fc9b3a8db55ccfe796b6345a417d5ccc078e083d1",
+      "beforePackedBytes": 143752,
+      "afterPackedBytes": 143697
+    },
+    {
+      "assets": 1,
+      "decodedBytes": 278249,
+      "decodedSha256": "a157c20a5740e678364d84703f50ea4463f5e97f98c10e04a880f064cde9578b",
+      "beforePackedBytes": 116651,
+      "afterPackedBytes": 116651
+    },
+    {
+      "assets": 154,
+      "decodedBytes": 417851,
+      "decodedSha256": "6287474e7c46806fc77c6f56f387c048a1cf5ecced57cbbf2caa5d8d3eaff9d1",
+      "beforePackedBytes": 88126,
+      "afterPackedBytes": 88120
+    },
+    {
+      "assets": 1,
+      "decodedBytes": 107902,
+      "decodedSha256": "66a237250654ddd8826c14c125531572c348a1de95b77f20a58411f656aa13d0",
+      "beforePackedBytes": 30728,
+      "afterPackedBytes": 30693
+    }
+  ],
+  "assetPackingSavingsBytes": 3170,
+  "gzipSavingsBytes": 2957,
+  "brotliSavingsBytes": 3141,
+  "deliveryLimitEachEncodingBytes": 4000000,
+  "gzipEncoderTrial": {
+    "runtimeIterations": 50,
+    "byAssetIterations": {
+      "50": {
+        "bytes": 3996962,
+        "sha256": "39e2c812c663e61f4eebfc20ba21baea53931a8c02afb9f3312c069053a3eb9a",
+        "cpuMs": 30217.772,
+        "wallMs": 30364.202999999998
+      },
+      "180": {
+        "bytes": 3996627,
+        "sha256": "638b43fbd015b4b051c3bcd6fbda24c6c13125a0da170caf743bf4ed65988d61",
+        "cpuMs": 50041.739,
+        "wallMs": 50337.359291999994
+      }
+    }
+  },
+  "validation": {
+    "exactAssetsAndDecodedTransport": true,
+    "deferredWasmAndWorkers": true,
+    "applicationJavaScriptUnchanged": true,
+    "httpTextPreview": [
+      {
+        "encoding": "gzip",
+        "browsers": [
+          "chromium",
+          "webkit",
+          "firefox"
+        ],
+        "decodedBytes": 7591289,
+        "decodedSha256": "d66eb586fe7b93ff88f92962f7302f86ad15b5ffa21ac03e10e6ca0a136c225d"
+      },
+      {
+        "encoding": "br",
+        "browsers": [
+          "chromium",
+          "webkit",
+          "firefox"
+        ],
+        "decodedBytes": 7591289,
+        "decodedSha256": "d66eb586fe7b93ff88f92962f7302f86ad15b5ffa21ac03e10e6ca0a136c225d"
+      }
+    ],
+    "packedTransport": {
+      "browser": "chromium",
+      "encodings": [
+        "gzip",
+        "br"
+      ],
+      "offlineFileHtml": true,
+      "formats": [
+        "text",
+        "step",
+        "atlas.pdf",
+        "legacy.doc",
+        "sample.pages",
+        "sample.numbers",
+        "weekend.key",
+        "color.heic",
+        "grid-alpha.heic",
+        "camera.dng",
+        "atlas-again.pdf"
+      ],
+      "encryptedZipWithoutNativeDecompression": true
+    },
+    "adobePdf": {
+      "pages": 756,
+      "checks": 15,
+      "webChecks": "First and last page raster comparison, search, and scroll. The offline HTML test checks navigation and search with the worker and main-thread fallback."
+    },
+    "xlsx": {
+      "checks": 12,
+      "files": [
+        "Cache-cleared public Excel workbook",
+        "Cross-sheet formula workbook"
+      ],
+      "lastVerifiedCell": "XFD1048576"
+    },
+    "cliOfflineHtml": {
+      "checks": 81,
+      "browserVersions": {
+        "chromium": "159.0.8154.6",
+        "webkit": "27.2",
+        "firefox": "159.0"
+      },
+      "checksByBrowser": {
+        "chromium": 27,
+        "webkit": 27,
+        "firefox": 27
+      }
+    }
+  }
+}

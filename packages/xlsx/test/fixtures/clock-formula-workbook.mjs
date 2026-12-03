@@ -32,7 +32,8 @@ export async function createClockFormulaWorkbook(date1904 = false, { clockOffscr
   zip.file('xl/worksheets/clock.xml', '<worksheet><sheetData><row r="1"><c r="A1"><f>TODAY()</f></c>'
     + '<c r="B1"><f>NOW()</f></c></row></sheetData></worksheet>');
   if (clockOffscreen) {
-    zip.file('xl/worksheets/calendar.xml', '<worksheet><sheetData><row r="1"><c r="A1" t="str"><v>Static</v></c></row>'
+    zip.file('xl/worksheets/calendar.xml', '<worksheet><cols><col min="16384" max="16384" width="16"/></cols><sheetData>'
+      + '<row r="1"><c r="A1" t="str"><v>Static</v></c></row>'
       + '<row r="1048576"><c r="XFD1048576" s="1"><f>\'Clock Source\'!A1</f></c></row></sheetData></worksheet>');
   }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });

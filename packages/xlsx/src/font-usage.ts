@@ -1,6 +1,6 @@
 import { classifyPreviewFont, type PreviewFontReference } from '@filens/core';
 import { roundedGeneralValue } from './cell-value';
-import { formatCellValue, formatGeneralNumber, isGeneralNumberFormat } from './number-formats';
+import { formatCellValue, formatGeneralNumber, generalNumberDigits } from './number-formats';
 import { RowRangeIndex } from './row-range-index';
 import { resolveSharedFormula } from './shared-formulas';
 import type { ParsedRichText, ParsedRichTextRun, ParsedWorkbook } from './types';
@@ -16,7 +16,8 @@ interface FontSample {
 
 export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples: boolean) {
   const fonts = workbook.fonts ?? [];
-  const used = new Set<PreviewFontReference>();
+  if (!fonts.length) return { all: [], loading: [] };
+  const unused = new Set(fonts);
   const byFont = new Map<PreviewFontReference, FontSample>();
   const byFace = new Map<string, FontSample>();
   const varyingFamilies = new Set<string>();
@@ -29,23 +30,25 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
       byFont.set(font, sample);
     }
   }
+  let pendingSamples = byFace.size;
+  const invalidate = (sample?: FontSample) => {
+    if (!sample?.complete) return;
+    sample.complete = false;
+    pendingSamples--;
+  };
 
   // Repeated shared strings and numeric values need only one copy in a sample.
   const append = (font: PreviewFontReference | undefined, value: string) => {
     const sample = font && byFont.get(font);
     if (!sample?.complete || !value || sample.strings.has(value)) return;
     if (sample.text.length + value.length > SAMPLE_LIMIT) {
-      sample.complete = false;
+      invalidate(sample);
       sample.text = '';
       sample.strings.clear();
       return;
     }
     sample.strings.add(value);
     sample.text += value;
-  };
-  const invalidate = (font?: PreviewFontReference) => {
-    const sample = font && byFont.get(font);
-    if (sample) sample.complete = false;
   };
   const vary = (font?: PreviewFontReference) => {
     if (font?.fontFamily) varyingFamilies.add(font.fontFamily.toLowerCase());
@@ -63,21 +66,22 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
 
   const richTexts = new Map<ParsedRichText, boolean>();
   const generalGlyphs = byFont.size ? formatGeneralNumber('0.123456789', undefined) + 'E+-#' : '';
-  for (const sheet of workbook.sheets) {
+  sheets: for (const sheet of workbook.sheets) {
     const widthFont = sheet.columnWidthSource?.font;
-    if (widthFont) { used.add(widthFont); append(widthFont, '0123456789'); }
+    if (widthFont) { unused.delete(widthFont); append(widthFont, '0123456789'); }
     const formats = sheet.cellStyles?.formats;
     const addStyleFont = (index: number) => {
       const font = formats?.[index]?.font;
-      if (font) used.add(font);
+      if (font) unused.delete(font);
     };
     addStyleFont(0);
     for (const range of sheet.cellStyles?.columns ?? []) {
       if (range.firstColumn <= sheet.columnCount && range.lastColumn >= 1) addStyleFont(range.styleIndex);
     }
+    if (!unused.size && !pendingSamples) break;
     // A conditional rule can recalculate or change with the date. Index only the
     // ranges that can alter the displayed text or the font weight/style.
-    const ranges = byFont.size ? (sheet.conditionalRules ?? []).flatMap(({ style, ranges }) => {
+    const ranges = pendingSamples ? (sheet.conditionalRules ?? []).flatMap(({ style, ranges }) => {
       const varyingFace = style?.bold !== undefined || style?.italic !== undefined;
       return varyingFace || style?.numberFormat !== undefined ? ranges.map(range => ({ ...range, varyingFace })) : [];
     }) : [];
@@ -85,20 +89,22 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
     const richFormatParts = new Map<string | number | undefined, string[]>();
     for (const row of sheet.rows) {
       if (row.styleIndex !== undefined) addStyleFont(row.styleIndex);
+      if (!unused.size && !pendingSamples) break sheets;
       let rowRanges: typeof ranges | undefined;
       for (const cell of row.cells) {
         const cellStyle = formats?.[cell.styleIndex ?? 0];
         const font = cell.font ?? cellStyle?.font;
-        if (font) used.add(font);
+        if (font) unused.delete(font);
         const rich = cell.richText;
         if (rich && !richTexts.has(rich)) {
           let hasSample = false;
           for (const run of rich.runs) if (run.font?.fontFamily) {
-            used.add(run.font);
+            unused.delete(run.font);
             hasSample ||= byFont.has(run.font);
           }
           richTexts.set(rich, hasSample);
         }
+        if (!pendingSamples) continue;
         const sample = font && byFont.get(font);
         const richSample = rich && richTexts.get(rich);
         if (!sample?.complete && !richSample && !(conditional && sample)) continue;
@@ -120,8 +126,8 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
         }
         if (!sample?.complete && !richSample) continue;
         if (!formula && (cell.needsCalculation || varyingFormat)) {
-          invalidate(font);
-          for (const run of rich?.runs ?? []) invalidate(run.font);
+          invalidate(sample);
+          for (const run of rich?.runs ?? []) invalidate(run.font && byFont.get(run.font));
           continue;
         }
         if (formula) {
@@ -140,7 +146,10 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
           if (parts.length > 1) for (const run of rich.runs) addRun(run, font);
         } else if (cell.value) {
           const display = roundedGeneralValue(cell, cell.value, numberFormat) ?? cell.value;
-          if (sheet.columnWidthSource && !cell.valueType && isGeneralNumberFormat(numberFormat)) append(font, generalGlyphs);
+          if (sheet.columnWidthSource && !cell.valueType) {
+            const digits = generalNumberDigits(numberFormat);
+            if (digits !== undefined) append(font, generalGlyphs + digits);
+          }
           append(font, numberFormat === undefined ? formatGeneralNumber(display, cell.valueType)
             : formattedFontSample(display, cell.valueType, numberFormat, sheet.date1904, sheet.numberFormatPalette));
         }
@@ -152,7 +161,7 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
     return sample?.complete && sample.text && !varyingFamilies.has(font.fontFamily!.toLowerCase())
       ? { ...font, text: sample.text, textComplete: true } : { ...font };
   });
-  return { all, loading: all.filter((_, index) => used.has(fonts[index])) };
+  return { all, loading: all.filter((_, index) => !unused.has(fonts[index])) };
 }
 function formattedFontSample(...args: Parameters<typeof formatCellValue>): string {
   const { text, spacing } = formatCellValue(...args);

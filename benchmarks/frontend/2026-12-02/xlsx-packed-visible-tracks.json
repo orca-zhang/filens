@@ -1,0 +1,394 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "dom": "jsdom"
+  },
+  "method": "Five paired fresh Node processes per workbook with alternating implementation order. The same shared XLSX parser prepares the worksheet before the measurement. Index construction, mounting the first grid and two viewport jumps are timed individually. Retained memory is the sum of V8 heap and ArrayBuffer storage above the post-parse baseline after garbage collection. Peak process RSS includes the parser and Node startup. Lookup time covers 250,000 source-to-visible and visible-to-source round trips after the rendered grid is measured. The sparse control is below the retained-memory resolution for the index.",
+  "entrySha256": {
+    "before": "a08e5c7b5c3b0a01ddec0b7a3aa74285f5dcfc96633f716f2ab36bc31fc19817",
+    "after": "e7ef80cabe21a781b450fb3342e715356a815deef8f7047ee9189ed5fa8ed915"
+  },
+  "workloads": {
+    "alternating": {
+      "source": "XlsxWriter worksheet with 524,287 individual even-numbered rows hidden. The final two rows are visible.",
+      "sourceSha256": "b9cd79f1231b6cb2315f072d66fb19d38fbde7c3109306b07c8efed06766eba1",
+      "archiveBytes": 1345599,
+      "hiddenRanges": 524287,
+      "sourceCount": 1048576,
+      "visibleCount": 524289,
+      "firstViewport": "479a16e030aa1e8631b3261bb5d58678ded340f58f46d21a1b2bb5f247517a6d",
+      "finalViewport": "0f16755464b1c85b7d00a06183deace96fdb3cbe7d16e6ff6f7f8ae8eab7c72e",
+      "lookupDigest": 196607867829,
+      "before": {
+        "median": {
+          "indexMs": 28.971459000000095,
+          "mountMs": 128.401167,
+          "visitMs": 124.88808299999994,
+          "lookupMs": 215.86799999999994,
+          "retainedIndexBytes": 34088888,
+          "retainedIndexHeap": 34088888,
+          "retainedIndexBuffers": 0,
+          "retainedGridBytes": 86324160,
+          "retainedGridHeap": 86193080,
+          "retainedGridBuffers": 131080,
+          "peakProcessKiB": 306416
+        },
+        "samples": [
+          {
+            "indexMs": 32.10529199999996,
+            "mountMs": 128.401167,
+            "visitMs": 124.88808299999994,
+            "lookupMs": 212.72479199999987,
+            "retainedIndexBytes": 34267912,
+            "retainedIndexHeap": 34267912,
+            "retainedIndexBuffers": 0,
+            "retainedGridBytes": 86388024,
+            "retainedGridHeap": 86256944,
+            "retainedGridBuffers": 131080,
+            "peakProcessKiB": 306416
+          },
+          {
+            "indexMs": 28.374417000000108,
+            "mountMs": 125.27087500000005,
+            "visitMs": 123.89537499999994,
+            "lookupMs": 224.7238329999999,
+            "retainedIndexBytes": 34008704,
+            "retainedIndexHeap": 34008704,
+            "retainedIndexBuffers": 0,
+            "retainedGridBytes": 86324160,
+            "retainedGridHeap": 86193080,
+            "retainedGridBuffers": 131080,
+            "peakProcessKiB": 302832
+          },
+          {
+            "indexMs": 27.870709000000033,
+            "mountMs": 127.59720800000002,
+            "visitMs": 126.14370800000006,
+            "lookupMs": 217.49874999999997,
+            "retainedIndexBytes": 34195088,
+            "retainedIndexHeap": 34195088,
+            "retainedIndexBuffers": 0,
+            "retainedGridBytes": 86379744,
+            "retainedGridHeap": 86248664,
+            "retainedGridBuffers": 131080,
+            "peakProcessKiB": 306240
+          },
+          {
+            "indexMs": 33.21104200000002,
+            "mountMs": 130.06274999999994,
+            "visitMs": 121.81312500000001,
+            "lookupMs": 211.89545799999996,
+            "retainedIndexBytes": 34088888,
+            "retainedIndexHeap": 34088888,
+            "retainedIndexBuffers": 0,
+            "retainedGridBytes": 86299928,
+            "retainedGridHeap": 86168848,
+            "retainedGridBuffers": 131080,
+            "peakProcessKiB": 315392
+          },
+          {
+            "indexMs": 28.971459000000095,
+            "mountMs": 129.31791599999997,
+            "visitMs": 125.060291,
+            "lookupMs": 215.86799999999994,
+            "retainedIndexBytes": 34057536,
+            "retainedIndexHeap": 34057536,
+            "retainedIndexBuffers": 0,
+            "retainedGridBytes": 86233216,
+            "retainedGridHeap": 86102136,
+            "retainedGridBuffers": 131080,
+            "peakProcessKiB": 307376
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "indexMs": 11.90091700000005,
+          "mountMs": 125.28541599999994,
+          "visitMs": 122.97108300000002,
+          "lookupMs": 92.43237499999998,
+          "retainedIndexBytes": 6292944,
+          "retainedIndexHeap": 1488,
+          "retainedIndexBuffers": 6291456,
+          "retainedGridBytes": 58614600,
+          "retainedGridHeap": 52192064,
+          "retainedGridBuffers": 6422536,
+          "peakProcessKiB": 277248
+        },
+        "samples": [
+          {
+            "indexMs": 12.428499999999985,
+            "mountMs": 129.1111669999999,
+            "visitMs": 122.97108300000002,
+            "lookupMs": 92.705334,
+            "retainedIndexBytes": 6298048,
+            "retainedIndexHeap": 6592,
+            "retainedIndexBuffers": 6291456,
+            "retainedGridBytes": 58680088,
+            "retainedGridHeap": 52257552,
+            "retainedGridBuffers": 6422536,
+            "peakProcessKiB": 277248
+          },
+          {
+            "indexMs": 11.90091700000005,
+            "mountMs": 127.54599999999994,
+            "visitMs": 123.48629199999993,
+            "lookupMs": 92.43237499999998,
+            "retainedIndexBytes": 6497360,
+            "retainedIndexHeap": 205904,
+            "retainedIndexBuffers": 6291456,
+            "retainedGridBytes": 58614600,
+            "retainedGridHeap": 52192064,
+            "retainedGridBuffers": 6422536,
+            "peakProcessKiB": 266704
+          },
+          {
+            "indexMs": 12.511000000000081,
+            "mountMs": 125.28541599999994,
+            "visitMs": 124.977125,
+            "lookupMs": 93.65529100000003,
+            "retainedIndexBytes": 6292944,
+            "retainedIndexHeap": 1488,
+            "retainedIndexBuffers": 6291456,
+            "retainedGridBytes": 58657808,
+            "retainedGridHeap": 52235272,
+            "retainedGridBuffers": 6422536,
+            "peakProcessKiB": 278256
+          },
+          {
+            "indexMs": 11.784416999999962,
+            "mountMs": 125.14162499999998,
+            "visitMs": 121.78345900000011,
+            "lookupMs": 92.0145,
+            "retainedIndexBytes": 6231848,
+            "retainedIndexHeap": -59608,
+            "retainedIndexBuffers": 6291456,
+            "retainedGridBytes": 58581096,
+            "retainedGridHeap": 52158560,
+            "retainedGridBuffers": 6422536,
+            "peakProcessKiB": 267904
+          },
+          {
+            "indexMs": 11.42512499999998,
+            "mountMs": 125.09537499999999,
+            "visitMs": 122.428583,
+            "lookupMs": 92.14766700000007,
+            "retainedIndexBytes": 6181760,
+            "retainedIndexHeap": -109696,
+            "retainedIndexBuffers": 6291456,
+            "retainedGridBytes": 58555632,
+            "retainedGridHeap": 52133096,
+            "retainedGridBuffers": 6422536,
+            "peakProcessKiB": 277632
+          }
+        ]
+      }
+    },
+    "sparse": {
+      "source": "The same cells, formulas and merge with just three individual rows hidden.",
+      "sourceSha256": "2cc64947345878841e9a8b84357f63fc053258eb0646a4a75a2edc4d538beb2d",
+      "archiveBytes": 5524,
+      "hiddenRanges": 3,
+      "sourceCount": 1048576,
+      "visibleCount": 1048573,
+      "firstViewport": "4381b4152ddbeefbc1dc3f299d7ffa48b165eba4f5492c788118169f1e5bac29",
+      "finalViewport": "02a4b8b317afa153bc0493fad792fe5fa9045e35463052313434caa7bfc001df",
+      "lookupDigest": 262145029326,
+      "before": {
+        "median": {
+          "indexMs": 0.11008300000000304,
+          "mountMs": 107.29545900000002,
+          "visitMs": 120.588209,
+          "lookupMs": 18.850791999999956,
+          "retainedIndexBytes": 2328,
+          "retainedIndexHeap": 2328,
+          "retainedIndexBuffers": 0,
+          "retainedGridBytes": 52344616,
+          "retainedGridHeap": 52213536,
+          "retainedGridBuffers": 131080,
+          "peakProcessKiB": 169760
+        },
+        "samples": [
+          {
+            "indexMs": 0.11558300000001509,
+            "mountMs": 108.49629200000001,
+            "visitMs": 120.19804099999999,
+            "lookupMs": 18.75916600000005,
+            "retainedIndexBytes": 3144,
+            "retainedIndexHeap": 3144,
+            "retainedIndexBuffers": 0,
+            "retainedGridBytes": 52344616,
+            "retainedGridHeap": 52213536,
+            "retainedGridBuffers": 131080,
+            "peakProcessKiB": 171456
+          },
+          {
+            "indexMs": 0.09549999999998704,
+            "mountMs": 107.64795900000001,
+            "visitMs": 123.90641599999998,
+            "lookupMs": 18.905833999999913,
+            "retainedIndexBytes": 2328,
+            "retainedIndexHeap": 2328,
+            "retainedIndexBuffers": 0,
+            "retainedGridBytes": 52350400,
+            "retainedGridHeap": 52219320,
+            "retainedGridBuffers": 131080,
+            "peakProcessKiB": 168864
+          },
+          {
+            "indexMs": 0.1150000000000091,
+            "mountMs": 104.79504099999997,
+            "visitMs": 122.56970799999999,
+            "lookupMs": 18.973375000000033,
+            "retainedIndexBytes": 2280,
+            "retainedIndexHeap": 2280,
+            "retainedIndexBuffers": 0,
+            "retainedGridBytes": 52341032,
+            "retainedGridHeap": 52209952,
+            "retainedGridBuffers": 131080,
+            "peakProcessKiB": 169760
+          },
+          {
+            "indexMs": 0.11008300000000304,
+            "mountMs": 106.27941600000003,
+            "visitMs": 119.879208,
+            "lookupMs": 18.498084000000063,
+            "retainedIndexBytes": -82248,
+            "retainedIndexHeap": -82248,
+            "retainedIndexBuffers": 0,
+            "retainedGridBytes": 52260912,
+            "retainedGridHeap": 52129832,
+            "retainedGridBuffers": 131080,
+            "peakProcessKiB": 169024
+          },
+          {
+            "indexMs": 0.10975000000001955,
+            "mountMs": 107.29545900000002,
+            "visitMs": 120.588209,
+            "lookupMs": 18.850791999999956,
+            "retainedIndexBytes": 2992,
+            "retainedIndexHeap": 2992,
+            "retainedIndexBuffers": 0,
+            "retainedGridBytes": 52360272,
+            "retainedGridHeap": 52229192,
+            "retainedGridBuffers": 131080,
+            "peakProcessKiB": 170192
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "indexMs": 0.11862500000000864,
+          "mountMs": 107.35774999999998,
+          "visitMs": 122.86066699999998,
+          "lookupMs": 12.418416999999977,
+          "retainedIndexBytes": 2208,
+          "retainedIndexHeap": 2160,
+          "retainedIndexBuffers": 48,
+          "retainedGridBytes": 52347256,
+          "retainedGridHeap": 52216128,
+          "retainedGridBuffers": 131128,
+          "peakProcessKiB": 169088
+        },
+        "samples": [
+          {
+            "indexMs": 0.1164579999999944,
+            "mountMs": 104.27987499999998,
+            "visitMs": 120.73199999999997,
+            "lookupMs": 12.562667000000033,
+            "retainedIndexBytes": -118224,
+            "retainedIndexHeap": -118272,
+            "retainedIndexBuffers": 48,
+            "retainedGridBytes": 52227768,
+            "retainedGridHeap": 52096640,
+            "retainedGridBuffers": 131128,
+            "peakProcessKiB": 168784
+          },
+          {
+            "indexMs": 0.11862500000000864,
+            "mountMs": 107.74375000000003,
+            "visitMs": 123.86333300000001,
+            "lookupMs": 12.234125000000063,
+            "retainedIndexBytes": 2208,
+            "retainedIndexHeap": 2160,
+            "retainedIndexBuffers": 48,
+            "retainedGridBytes": 52352000,
+            "retainedGridHeap": 52220872,
+            "retainedGridBuffers": 131128,
+            "peakProcessKiB": 169088
+          },
+          {
+            "indexMs": 0.11883299999999508,
+            "mountMs": 107.321708,
+            "visitMs": 122.86066699999998,
+            "lookupMs": 12.394999999999982,
+            "retainedIndexBytes": 3160,
+            "retainedIndexHeap": 3112,
+            "retainedIndexBuffers": 48,
+            "retainedGridBytes": 52348112,
+            "retainedGridHeap": 52216984,
+            "retainedGridBuffers": 131128,
+            "peakProcessKiB": 169424
+          },
+          {
+            "indexMs": 0.1345839999999896,
+            "mountMs": 107.35774999999998,
+            "visitMs": 122.57233300000001,
+            "lookupMs": 12.418416999999977,
+            "retainedIndexBytes": 3104,
+            "retainedIndexHeap": 3056,
+            "retainedIndexBuffers": 48,
+            "retainedGridBytes": 52347256,
+            "retainedGridHeap": 52216128,
+            "retainedGridBuffers": 131128,
+            "peakProcessKiB": 168560
+          },
+          {
+            "indexMs": 0.11066700000000651,
+            "mountMs": 107.40625,
+            "visitMs": 124.03808400000003,
+            "lookupMs": 12.63370800000007,
+            "retainedIndexBytes": -36456,
+            "retainedIndexHeap": -36504,
+            "retainedIndexBuffers": 48,
+            "retainedGridBytes": 52307528,
+            "retainedGridHeap": 52176400,
+            "retainedGridBuffers": 131128,
+            "peakProcessKiB": 170208
+          }
+        ]
+      }
+    }
+  },
+  "browserChecks": {
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "alternatingWorkbookBuilds": [
+      "Standalone XLSX driver",
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "checks": [
+      "adjacent visible rows across a hidden row",
+      "text from a hidden merge anchor",
+      "SUM and SUBTOTAL values",
+      "navigation to XFD1048576 and back",
+      "bounded row window"
+    ],
+    "sharedNumbersGrid": "Static and virtual hidden tracks, wide navigation, row heights and merged cells in the workbench.",
+    "allInOneTransportBytes": {
+      "gzip": 3999609,
+      "brotli": 3828527,
+      "limit": 4000000
+    }
+  },
+  "scope": "Visible row and column lookup storage. The workbook rows and hidden intervals recorded by the parser stay in the worksheet model."
+}

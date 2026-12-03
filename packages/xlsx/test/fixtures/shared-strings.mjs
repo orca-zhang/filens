@@ -14,12 +14,12 @@ export function oversizedSharedStringItem() {
 
 export async function createDeferredSharedStringsWorkbook({
   malformedTail = false, inlineFirst = false, plainInline = false, oversized = false, multipleBatches = false,
-  tailDependency = true, prefixed = false, prefixedStrings = false, layoutAndFormulas = false, summaryFirst = false
+  tailDependency = true, prefixed = false, prefixedStrings = false, layoutAndFormulas = false, summaryFirst = false, paddingCount = 12_000
 } = {}) {
   const zip = await JSZip.loadAsync(await createSharedStringsWorkbook(2));
-  const padding = Array.from({ length: 12_000 }, (_, index) =>
+  const padding = Array.from({ length: paddingCount }, (_, index) =>
     oversized && index === 0 ? oversizedSharedStringItem()
-      : multipleBatches && index === 11_999 ? '<si><r><rPr><rFont val="Cambria"/></rPr><t>Late rich text</t></r></si>'
+      : multipleBatches && index === paddingCount - 1 ? '<si><r><rPr><rFont val="Cambria"/></rPr><t>Late rich text</t></r></si>'
         : `<si><t>Catalog item ${index}: ${'A saved observation from the northern sky. '.repeat(5)}</t></si>`).join('');
   const strings = '<sst><si><t>First &amp; &#20013;</t></si>'
     + '<si><r><rPr><rFont val="Courier New"/><b/><color rgb="FF336699"/></rPr><t>Shared rich text</t></r></si>'
@@ -33,7 +33,7 @@ export async function createDeferredSharedStringsWorkbook({
     + '<c r="C5" t="inlineStr"><is><r><rPr><rFont val="Cambria"/></rPr><t>Inline Cambria</t></r></is></c>'
     + paddingCells(5) + '</row>' : '';
   const tailRow = multipleBatches ? 6 : 4;
-  const tailIndex = tailDependency ? 12002 : 0;
+  const tailIndex = tailDependency ? paddingCount + 2 : 0;
   const inline = plainInline ? '<t>Inline plain text</t>' : '<r><rPr><rFont val="Georgia"/></rPr><t>Inline rich text</t></r>';
   let worksheet = '<worksheet><sheetFormatPr defaultColWidth="24"/><sheetData>'
     + `<row r="1">${first}<c r="B1"><f>1+2</f><v>17</v></c><c r="C1"><f>LEN(A${tailRow})</f></c></row>`
@@ -63,8 +63,8 @@ export async function createDeferredSharedStringsWorkbook({
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export async function createUnusedSharedStringsWorkbook() {
-  const zip = await JSZip.loadAsync(await createDeferredSharedStringsWorkbook({ summaryFirst: true }));
+export async function createUnusedSharedStringsWorkbook(paddingCount = 12_000) {
+  const zip = await JSZip.loadAsync(await createDeferredSharedStringsWorkbook({ summaryFirst: true, paddingCount }));
   const stringsPath = 'xl/catalog-strings.xml';
   const strings = await zip.file(stringsPath).async('string');
   zip.file(stringsPath, strings.replace('</sst>', '<si><r><rPr><rFont val="Georgia"/></rPr><t>Unused font</t></r></si></sst>'),

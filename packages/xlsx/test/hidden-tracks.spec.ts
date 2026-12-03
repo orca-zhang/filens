@@ -18,6 +18,22 @@ describe('hidden workbook tracks', () => {
     expect([...tracks.visibleRanges(4, 5)]).toEqual([]);
   });
 
+  it('retains full-width source coordinates and visible counts beyond 32 bits', () => {
+    const boundary = 2 ** 32;
+    const tracks = new VisibleTracks(boundary + 10, [
+      { first: boundary - 2, last: boundary + 2 }, { first: -5, last: 2 },
+      { first: boundary + 9, last: boundary + 15 }, { first: NaN, last: 4 },
+    ]);
+    expect(tracks.count).toBe(boundary + 1);
+    expect(tracks.before(boundary + 3)).toBe(boundary - 5);
+    expect(tracks.source(boundary - 4)).toBe(boundary + 3);
+    expect(tracks.source(tracks.count)).toBe(boundary + 8);
+    expect(tracks.source(tracks.count + 1)).toBe(boundary + 11);
+    expect([...tracks.visibleRanges(boundary - 4, boundary + 4)]).toEqual([
+      { first: boundary - 4, last: boundary - 3 }, { first: boundary + 3, last: boundary + 4 },
+    ]);
+  });
+
   it('preserves hidden metadata on both XML paths and isolates cache copies', async () => {
     const [fast, general] = await Promise.all([false, true].map(async forceGeneral =>
       loadXlsxWorkbook(await createHiddenTracksWorkbook({ formulas: false, forceGeneral }))));

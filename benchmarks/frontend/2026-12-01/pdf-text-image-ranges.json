@@ -1,0 +1,169 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": "Alternate split builds for three fresh Chromium pages per build on each fixture. Count PDF HTTP response body bytes including the initial response prefix. Measure cumulative transfer through first paint and text, a complete text search for an absent phrase, then a search that paints page 12. Compare first and last canvas PNG data URL hashes at the same viewport and fit.",
+  "fixtures": [
+    {
+      "file": "nested-photo.pdf",
+      "pdfBytes": 19178616,
+      "pdfSha256": "097b6f1e3636577544a1ff5515d742d1a5cc80701d6f52c1d26e96a5a7e4be2b",
+      "pages": 12,
+      "imageOffset": 9437602,
+      "description": "An outer Form uses a padded ASCIIHex image and an inner Form with searchable text. Both resource catalogs are indirect.",
+      "previousSplit": {
+        "throughFirstPaintBytes": [
+          124024,
+          124024,
+          124024
+        ],
+        "throughAbsentTextSearchBytes": [
+          19195000,
+          19195000,
+          19195000
+        ],
+        "imageMidpointRequestsThroughAbsentSearch": [
+          1,
+          1,
+          1
+        ],
+        "throughSearchAndLastPaintBytes": [
+          19195000,
+          19195000,
+          19195000
+        ]
+      },
+      "currentSplit": {
+        "throughFirstPaintBytes": [
+          124024,
+          124024,
+          124024
+        ],
+        "throughAbsentTextSearchBytes": [
+          386168,
+          386168,
+          386168
+        ],
+        "imageMidpointRequestsThroughAbsentSearch": [
+          0,
+          0,
+          0
+        ],
+        "throughSearchAndLastPaintBytes": [
+          19195000,
+          19195000,
+          19195000
+        ]
+      },
+      "matchingCanvasDataUrlSha256": {
+        "firstPage": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+        "lastPage": "26fb648e0533df136f7d861d68610b490831eb0e568b09cf6c234b8928ba5de1"
+      }
+    },
+    {
+      "file": "pymupdf-nested-photo.pdf",
+      "pdfBytes": 19334249,
+      "pdfSha256": "f7323716127ce4f40a4ff8320110321451bce8b5df1d4e8cc3e0457a7e70e90b",
+      "pages": 12,
+      "imageOffset": 9664128,
+      "description": "PyMuPDF 1.28.2 uses show_pdf_page to place a child page containing 2800 × 2300 RGB pixels and separate text onto page 12.",
+      "previousSplit": {
+        "throughFirstPaintBytes": [
+          83049,
+          83049,
+          83049
+        ],
+        "throughAbsentTextSearchBytes": [
+          19350633,
+          19350633,
+          19350633
+        ],
+        "imageMidpointRequestsThroughAbsentSearch": [
+          1,
+          1,
+          1
+        ],
+        "throughSearchAndLastPaintBytes": [
+          19350633,
+          19350633,
+          19350633
+        ]
+      },
+      "currentSplit": {
+        "throughFirstPaintBytes": [
+          83049,
+          83049,
+          83049
+        ],
+        "throughAbsentTextSearchBytes": [
+          148585,
+          148585,
+          148585
+        ],
+        "imageMidpointRequestsThroughAbsentSearch": [
+          0,
+          0,
+          0
+        ],
+        "throughSearchAndLastPaintBytes": [
+          19350633,
+          19350633,
+          19350633
+        ]
+      },
+      "matchingCanvasDataUrlSha256": {
+        "firstPage": "6e11f8c949553020829a14e9b2360aed83c756a45247c448a216fefb94142786",
+        "lastPage": "f6199991d6bb570e59a9abc67ecf5790574c62c76561f85f2134933ab7c74259"
+      }
+    }
+  ],
+  "packagedFixture": {
+    "cases": 30,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "httpBuilds": [
+      "split",
+      "all-in-one",
+      "standalone PDF"
+    ],
+    "offlineHtmlModes": [
+      "dedicated worker",
+      "main-thread fallback"
+    ],
+    "assertions": "Finish all 12 pages of a missing-phrase search while the image range or Blob slice is held. Require a nested text hit before resuming image reads. HTTP rendering matches the previous split build on both fixtures. Offline HTML cancels the held image read when the last page leaves the window and paints it after returning."
+  },
+  "referencePdf": {
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "pdfBytes": 22491828,
+    "pdfSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "httpBuilds": [
+      "previous split",
+      "current split",
+      "current all-in-one"
+    ],
+    "matchesFirstAndLastRgbaAndText": true,
+    "checkedSearchHits": 4,
+    "httpBytesThroughSearchAndLastPaint": 10580660
+  },
+  "regressions": {
+    "pdfUnitTestsPassed": 122,
+    "pdfBrowserCasesPassed": 339,
+    "packedTransportPassed": true,
+    "allInOneGzipBytes": 3998584,
+    "allInOneBrotliBytes": 3830391,
+    "compressedEntryLimitBytes": 4000000
+  }
+}

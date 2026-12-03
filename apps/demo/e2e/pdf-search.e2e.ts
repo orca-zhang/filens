@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createDensePdfSearchFixture, createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
-import { createPdfSearchRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfSearchGStateRangeFixture, createPdfSearchImageRangeFixture, createPdfSearchRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
 for (const rotation of [0, 90]) test(`searches all PDF pages at rotation ${rotation} and preserves highlights through zoom`, async ({ page }) => {
@@ -422,9 +422,103 @@ for (const resource of [false, true]) test(`cancels the PDF search ${resource ? 
   } finally { await server.close(); }
 });
 
-test('scans and reuses offscreen PDF text without opening page proxies for search', async ({ page }) => {
-  const pages = 600;
-  const server = await servePdfFixture(Buffer.from(createPdfFixture(pages, false, 0, undefined, 20, 20)));
+test('searches nested PDF forms without reading image pixels until the page paints', async ({ page }) => {
+  const { bytes, formOffset, imageOffset, label } = createPdfSearchImageRangeFixture();
+  const server = await servePdfFixture(bytes);
+  server.pauseRanges([formOffset, imageOffset]);
+  const reads = (offset: number) => server.requests.filter(request => request.partial && request.begin <= offset && offset < request.end);
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, url }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div'); host.style.cssText = 'position:fixed;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      Object.assign(window, { pdfSearch: session });
+      await session.load(url, { descriptor: { source: url, name: 'search-image.pdf' } });
+      void session.find('Missing phrase');
+    }, { moduleUrl, url: server.url });
+    await expect.poll(() => reads(formOffset)[0]?.bytesSent).toBe(0);
+    expect(reads(imageOffset)).toHaveLength(0);
+    await page.evaluate(() => (window as any).pdfSearch.find(''));
+    await expect.poll(() => reads(formOffset)[0]?.cancelled).toBe(true);
+    await page.evaluate(() => { void (window as any).pdfSearch.find('Missing phrase'); });
+    await expect.poll(() => reads(formOffset).length).toBe(2);
+    server.disconnectRange(formOffset);
+    const state = () => page.evaluate(() => (window as any).pdfSearch.getState().search);
+    await expect.poll(state).toMatchObject({ searching: false, error: expect.stringContaining('PDF page 12:') });
+    server.resumeRanges();
+    server.pauseRanges(imageOffset);
+    await page.evaluate(() => (window as any).pdfSearch.find('Missing phrase'));
+    expect(await state()).toMatchObject({ pagesScanned: 12, searching: false, total: 0 });
+    expect((await state()).error).toBeUndefined();
+    expect(reads(imageOffset)).toHaveLength(0);
+    await page.evaluate(query => (window as any).pdfSearch.find(query), label);
+    expect(await state()).toMatchObject({ pagesScanned: 12, total: 1, searching: false });
+    await expect.poll(() => reads(imageOffset)[0]?.bytesSent).toBe(0);
+    server.resumeRanges();
+    const last = page.locator('canvas.pdfv-page[data-page-index="11"][data-rendered="true"]');
+    await expect(last).toBeInViewport();
+    await expect(page.locator('.pdfv-search-match.is-active')).toHaveText(label);
+    const rgb = await last.evaluate((canvas: HTMLCanvasElement) =>
+      Array.from(canvas.getContext('2d')!.getImageData(canvas.width * .24, canvas.height * .5, 1, 1).data));
+    expect(rgb).toEqual([255, 0, 0, 255]);
+  } finally { await server.close(); }
+});
+
+test('searches PDF graphics-state fonts and defers the soft mask until painting', async ({ page }) => {
+  const { bytes, stateOffset, maskOffset, label } = createPdfSearchGStateRangeFixture();
+  const server = await servePdfFixture(bytes);
+  server.pauseRanges([stateOffset, maskOffset]);
+  const reads = (offset: number) => server.requests.filter(request => request.partial && request.begin <= offset && offset < request.end);
+  const state = () => page.evaluate(() => (window as any).pdfSearch.getState().search);
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, url }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div'); host.style.cssText = 'position:fixed;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      Object.assign(window, { pdfSearch: session });
+      await session.load(url, { descriptor: { source: url, name: 'search-soft-mask.pdf' } });
+      void session.find('Missing phrase');
+    }, { moduleUrl, url: server.url });
+    await expect.poll(() => reads(stateOffset)[0]?.bytesSent).toBe(0);
+    await page.evaluate(() => (window as any).pdfSearch.find(''));
+    await expect.poll(() => reads(stateOffset)[0]?.cancelled).toBe(true);
+    await page.evaluate(() => { void (window as any).pdfSearch.find('Missing phrase'); });
+    await expect.poll(() => reads(stateOffset).length).toBe(2);
+    server.disconnectRange(stateOffset);
+    await expect.poll(state).toMatchObject({ searching: false, error: expect.stringContaining('PDF page 12:') });
+    server.resumeRanges();
+    server.pauseRanges(maskOffset);
+    await page.evaluate(() => { void (window as any).pdfSearch.find('Missing phrase'); });
+    await expect.poll(state).toMatchObject({ pagesScanned: 12, searching: false, total: 0 });
+    expect((await state()).error).toBeUndefined();
+    expect(reads(maskOffset)).toHaveLength(0);
+    await page.evaluate(label => (window as any).pdfSearch.find(label), label);
+    expect(await state()).toMatchObject({ pagesScanned: 12, searching: false, total: 1 });
+    await expect.poll(() => reads(maskOffset)[0]?.bytesSent).toBe(0);
+    server.resumeRanges();
+    const last = page.locator('canvas.pdfv-page[data-page-index="11"][data-rendered="true"]');
+    await expect(last).toBeInViewport();
+    await expect(page.locator('.pdfv-search-match.is-active')).toHaveText(label);
+    const { inside: [red, green, blue, alpha], outside } = await last.evaluate((canvas: HTMLCanvasElement) => {
+      const context = canvas.getContext('2d')!;
+      const pixel = (x: number) => Array.from(context.getImageData(canvas.width * x, canvas.height * .5, 1, 1).data);
+      return { inside: pixel(.24), outside: pixel(.9) };
+    });
+    expect(outside).toEqual([255, 255, 255, 255]);
+    expect([red, alpha]).toEqual([255, 255]);
+    expect(Math.abs(green - 127)).toBeLessThanOrEqual(1);
+    expect(blue).toBe(green);
+  } finally { await server.close(); }
+});
+
+for (const pages of [600, 4352]) test(`repeats offscreen PDF searches without opening page proxies (${pages} pages)`, async ({ page }) => {
+  const server = await servePdfFixture(Buffer.from(createPdfFixture(pages, false, 0, undefined, 20, pages === 600 ? 20 : 0)));
   await page.addInitScript(() => {
     const pageReads: number[] = [], pageLookups: number[] = [], post = Worker.prototype.postMessage;
     Object.assign(window, { pageReads, pageLookups });
@@ -450,19 +544,19 @@ test('scans and reuses offscreen PDF text without opening page proxies for searc
       const { pdfSearch, pageReads, pageLookups } = window as any;
       pageReads.length = pageLookups.length = 0;
       await pdfSearch.find('first missing term');
-      const first = [...pageReads], lookups = [...pageLookups];
+      const first = [...pageReads];
       pageReads.length = 0;
       await pdfSearch.find('second missing term');
-      return { first, lookups, second: pageReads.length, search: pdfSearch.getState().search };
+      return { first, lookups: [...pageLookups], second: [...pageReads], search: pdfSearch.getState().search };
     });
     expect(result.first).toContain(pages - 1);
     expect(result.first.length).toBeGreaterThanOrEqual(pages - 2);
     expect(result.lookups.every((index: number) => index < 2)).toBe(true);
-    expect(result.second).toBe(0);
+    expect(result.second).toHaveLength(0);
     expect(result.search).toMatchObject({ total: 0, pagesScanned: pages, searching: false });
     expect(server.requests.some(request => request.partial)).toBe(true);
-    await page.evaluate(() => (window as any).pdfSearch.find('page 600'));
-    await expect(page.locator('.pdfv-page-slot[data-page-index="599"] mark.is-active')).toHaveText('page 600');
+    await page.evaluate(query => (window as any).pdfSearch.find(query), `page ${pages}`);
+    await expect(page.locator(`.pdfv-page-slot[data-page-index="${pages - 1}"] mark.is-active`)).toHaveText(`page ${pages}`);
     await page.evaluate(() => (window as any).pdfSearch.destroy());
   } finally { await server.close(); }
 });

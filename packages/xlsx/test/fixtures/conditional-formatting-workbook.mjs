@@ -9,6 +9,7 @@ const area = (sqref, ...rules) => `<conditionalFormatting sqref="${sqref}">${rul
 const row = (index, ...cells) => `<row r="${index}">${cells.join('')}</row>`;
 const n = (ref, value, style = 0) => `<c r="${ref}"${style ? ` s="${style}"` : ''}><v>${value}</v></c>`;
 const t = (ref, value) => `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
+const e = (ref, value) => `<c r="${ref}" t="e"><v>${value}</v></c>`;
 const f = (ref, formula, style = 0, type = '') => `<c r="${ref}"${style ? ` s="${style}"` : ''}${type}>`
   + `<f>${escapeXml(formula)}</f></c>`;
 const worksheet = (rows, metadata = '', general = false) => `<worksheet><sheetFormatPr defaultColWidth="13"/><sheetData>${general ? '<!-- general -->' : ''}`
@@ -34,13 +35,16 @@ export async function createConditionalFormattingWorkbook(forceGeneral = false, 
     + '</dxfs></styleSheet>');
   zip.file('xl/worksheets/s1.xml', worksheet([
     row(1, n('A1', 12, 2), n('B1', 3), t('C1', 'prefix ERR code? suffix'), n('E1', 2),
-      '<c r="F1" t="inlineStr"><is><r><rPr><i/><color rgb="FFFF0000"/></rPr><t>Rich sample</t></r></is></c>', n('XFD1', 10)),
-    row(2, n('A2', -5), n('B2', 3), t('C2', 'err code.'), t('D2', '   '), f('E2', 'UNSUPPORTED()')),
-    row(3, n('A3', 7), n('B3', 3), t('C3', 'prefix:value!'), f('D3', '""', 0, ' t="str"'), '<c r="E3" t="e"><v>#N/A</v></c>'),
-    row(4, t('A4', '12'), t('C4', 'other')),
+      '<c r="F1" t="inlineStr"><is><r><rPr><i/><color rgb="FFFF0000"/></rPr><t>Rich sample</t></r></is></c>',
+      e('G1', '#N/A'), f('K1', 'NA()'), n('XFD1', 10)),
+    row(2, n('A2', -5), n('B2', 3), t('C2', 'err code.'), t('D2', '   '), f('E2', 'UNSUPPORTED()'), t('G2', '   '), t('K2', 'plain')),
+    row(3, n('A3', 7), n('B3', 3), t('C3', 'prefix:value!'), f('D3', '""', 0, ' t="str"'), e('E3', '#N/A'),
+      t('G3', 'plain'), t('K3', 'prefix "ABC" suffix')),
+    row(4, t('A4', '12'), t('C4', 'other'), f('G4', '""', 0, ' t="str"')),
     row(5, n('A5', 4, 2)),
     row(500, n('A500', 12)),
-    row(1048576, n('A1048576', 25), f('XFD1048576', 'Input!A1+2', 1))
+    row(1048575, e('XFA1048575', '#VALUE!')),
+    row(1048576, n('A1048576', 25), t('XFA1048576', '"ABC"'), f('XFD1048576', 'Input!A1+2', 1))
   ], '<mergeCells><mergeCell ref="A500:BL1600"/></mergeCells>' + [
     area('A1:A5 XFD1048576', compare('between', 4, 1, [15, 5])),
     area('A1:A5 XFD1048576', compare('greaterThanOrEqual', 3, 0, [10])),
@@ -58,7 +62,10 @@ export async function createConditionalFormattingWorkbook(forceGeneral = false, 
     area('B3', rule('futureRule', 16)), area('B3', compare('equal', 17, 999, [3])), area('XFE1', compare('equal', 18, 0, [1])),
     area('H1:H4 XFB1:XFB1048576', rule('expression', 20, 1, ['MOD(ROW(),2)=0'])),
     area('I1:I4 XFC1:XFC1048576', rule('expression', 21, 5, ['ISODD(ROW())'])),
-    area('J1:J4 XFD1048575:XFD1048576', rule('expression', 22, 1, ['AND(ISEVEN(ROW()),MOD(J1,2)=0)']))
+    area('J1:J4 XFD1048575:XFD1048576', rule('expression', 22, 1, ['AND(ISEVEN(ROW()),MOD(J1,2)=0)'])),
+    area('G1:G4 XFA1048575:XFA1048576', rule('notContainsBlanks', 23, 5, ['LEN(TRIM(G1))>0'], ' stopIfTrue="1"')),
+    area('K1:K4 XFA1048575:XFA1048576', rule('notContainsText', 24, 4, ['ISERROR(SEARCH("""ABC""",K1))'], ' text="&quot;ABC&quot;"')),
+    area('K1:K4', rule('containsText', 25, 3, ['NOT(ISERROR(SEARCH("""ABC""",K1)))']))
   ].join('')));
   zip.file('xl/worksheets/s2.xml', worksheet([row(1, n('A1', 5)), row(2, n('A2', 1))],
     area('A1:A1048576', compare('greaterThan', 1, 0, [3]))

@@ -19,6 +19,8 @@ const zip64RecordLength = 56;
 const maxUint32 = 0xffffffff;
 export const ZIP_TAIL_LENGTH = 22 + 65_535 + zip64LocatorLength;
 const defaultEntryLimit = 128 * 1024 * 1024;
+const smallEntrySize = 4 * 1024;
+const localReadWindow = 64 * 1024;
 type ReadRange = (offset: number, length: number, signal?: AbortSignal) => Promise<Uint8Array>;
 type ReadEntryRange = (offset: number, length: number) => Uint8Array | Promise<Uint8Array>;
 type OpenEntry = (signal?: AbortSignal) => ReadEntryRange | Promise<ReadEntryRange>;
@@ -81,7 +83,7 @@ function indexZip(bytes: Uint8Array, options: ZipArchiveOptions): Map<string, Zi
 }
 
 /** Index a single-volume ZIP using only its tail and central directory. */
-export async function openRangedZipArchive(length: number, read: ReadRange, options: ZipArchiveOptions):
+export async function openRangedZipArchive(length: number, read: ReadRange, options: ZipArchiveOptions, local = false):
   Promise<Map<string, ZipEntry> | undefined> {
   const tailStart = Math.max(0, length - ZIP_TAIL_LENGTH);
   const tail = await read(tailStart, length - tailStart, options.signal);
@@ -98,15 +100,41 @@ export async function openRangedZipArchive(length: number, read: ReadRange, opti
     : location;
   if (!directory || directory.size > defaultEntryLimit) return undefined;
   const central = await readBytes(directory.start, directory.size, options.signal);
-  return indexDirectory(central, directory.count, options, (offset, size) => {
+  // Dense local packages amortize Blob reads across adjacent small entries.
+  const readSmall = local && !options.sensitive && directory.count >= 128
+    ? bufferedZipReads(readBytes, directory.start) : undefined;
+  return indexDirectory(central, directory.count, options, (offset, size, originalSize) => {
     if (offset > directory.start - 30 - size) return undefined;
+    const readEntry = readSmall && size <= smallEntrySize && originalSize <= smallEntrySize ? readSmall : readBytes;
     return async signal => {
-      const header = await readBytes(offset, 30, signal);
+      const header = await readEntry(offset, 30, signal);
       const start = entryDataStart(new DataView(header.buffer, header.byteOffset, header.byteLength), 0, offset, size, directory.start);
       if (start === undefined) throw new Error('Invalid ZIP local file header.');
-      return (relative, length) => readBytes(start + relative, length, signal);
+      return (relative, length) => readEntry(start + relative, length, signal);
     };
   });
+}
+
+function bufferedZipReads(read: ReadRange, end: number): ReadRange {
+  let start = 0, window: Uint8Array | undefined;
+  return async (offset, size, signal) => {
+    signal?.throwIfAborted();
+    if (!size) return new Uint8Array();
+    if (!window || offset < start || offset + size > start + window.length) {
+      const length = Math.min(localReadWindow, end - offset);
+      try {
+        const bytes = await read(offset, length, signal);
+        if (bytes.length !== length) return read(offset, size, signal);
+        window = bytes;
+        start = offset;
+      } catch {
+        signal?.throwIfAborted();
+        return read(offset, size, signal);
+      }
+    }
+    // Entry consumers can modify their byte arrays.
+    return new Uint8Array(window.subarray(offset - start, offset - start + size));
+  };
 }
 
 function findDirectory(tail: Uint8Array, length: number): ZipDirectory | Zip64Locator | undefined {
@@ -194,7 +222,7 @@ function entryDataStart(view: DataView, header: number, offset: number, size: nu
 }
 
 function indexDirectory(bytes: Uint8Array, count: number, options: ZipArchiveOptions,
-  compressedEntry: (offset: number, size: number) => OpenEntry | undefined,
+  compressedEntry: (offset: number, size: number, originalSize: number) => OpenEntry | undefined,
   cache?: { remaining: number }): Map<string, ZipEntry> | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const maxEntryBytes = options.maxEntryBytes ?? defaultEntryLimit;
@@ -250,7 +278,7 @@ function indexDirectory(bytes: Uint8Array, count: number, options: ZipArchiveOpt
     }
     const directory = decodedName.endsWith('/') || Boolean(view.getUint32(offset + 38, true) & 0x10);
     if (directory && !name.endsWith('/')) name += '/';
-    const openEntry = compressedEntry(localOffset, compressedSize);
+    const openEntry = compressedEntry(localOffset, compressedSize, originalSize);
     if (!openEntry) return undefined;
     const date = view.getUint16(offset + 14, true);
     const time = view.getUint16(offset + 12, true);

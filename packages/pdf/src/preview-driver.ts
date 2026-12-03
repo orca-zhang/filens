@@ -27,7 +27,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask
 import { pdfContentKey, pdfPageCache, pdfPageKey } from './page-cache';
 import { PDF_PAGE_GAP, PDF_SCROLL_HEIGHT, PdfPageLayout } from './page-layout';
 import { budgetPdfRasters, PDF_DETAIL_RASTER_PIXELS, PDF_MAX_RASTER_PIXELS, sizePdfRaster, sizeVirtualPdfRaster } from './page-raster';
-import { PDF_SEARCH_MATCH_LIMIT, createPdfTextMatcher, highlightPdfRanges, highlightPdfText, indexPdfText, matchPdfTextRuns, releasePdfTextHighlights,
+import { PDF_SEARCH_MATCH_LIMIT, compilePdfTextMatcher, highlightPdfRanges, highlightPdfText, matchPdfTextRuns, readPdfText, releasePdfTextHighlights,
   type PdfTextMatch, type PdfTextProgress } from './search';
 import { createPdfBlobRange, PDF_RANGE_CHUNK_BYTES } from './blob-range';
 import { createLocalPdfWorker, type LocalPdfWorker } from './local-worker';
@@ -57,9 +57,10 @@ interface PdfStreamMessages {
 }
 type PdfPageLookup = (pageNumber: number, signal: AbortSignal) => Promise<PDFPageProxy>;
 const PDF_CONCURRENT_PAINTS = 2;
-const PDF_SEARCH_CACHE_UNITS = 1024 * 1024;
+const PDF_SEARCH_CACHE_UNITS = 1152 * 1024;
 const PDF_SEARCH_CACHE_PAGE_UNITS = 32 * 1024;
-const PDF_SEARCH_CACHE_PAGES = 4096;
+// Count an estimated 64 bytes per entry, including empty pages, in UTF-16 units.
+const PDF_SEARCH_CACHE_PAGE_OVERHEAD = 32;
 
 interface PdfRendererFont {
   name?: string;
@@ -261,6 +262,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     search.searching = true;
     this.reportSearch();
     if (!current()) return;
+    const createMatcher = compilePdfTextMatcher(query);
     const visibleScanned = new Set<number>(), pending = new Set<number>();
     const partialMatches = new Map<number, PdfTextMatch[]>();
     let nextPage = 0, overflowPage = Infinity, lastErrorPage = -1;
@@ -313,7 +315,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
             let found: PdfTextMatch[] | undefined;
             try {
               found = await matchPdfTextRuns(runs, offsets, length,
-                createPdfTextMatcher(query, index, limit), limit, controller.signal);
+                createMatcher(index, limit), limit, controller.signal);
             } catch {
               // The ordered scan can retry an unavailable preview result.
             }
@@ -337,7 +339,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         let found: PdfTextMatch[] = [];
         try {
           const limit = PDF_SEARCH_MATCH_LIMIT - this.searchMatchOffset(index) + 1;
-          found = await this.readSearchMatches(pdf, query, index, limit, controller.signal, matches => {
+          found = await this.readSearchMatches(pdf, createMatcher, index, limit, controller.signal, matches => {
             const reported = partialMatches.get(index)?.length ?? this.pageMatches.get(index)?.length ?? 0;
             if (!active() || matches.length <= reported) return;
             partialMatches.set(index, matches);
@@ -425,22 +427,22 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     return trimmedPage;
   }
 
-  private async readSearchMatches(pdf: PDFDocumentProxy, query: string, index: number, limit: number, signal: AbortSignal,
+  private async readSearchMatches(pdf: PDFDocumentProxy, createMatcher: ReturnType<typeof compilePdfTextMatcher>, index: number, limit: number, signal: AbortSignal,
     onMatches: (found: PdfTextMatch[]) => void): Promise<PdfTextMatch[]> {
     const cached = this.searchPageText.get(index);
-    if (cached !== undefined) return createPdfTextMatcher(query, index, limit)(cached, true);
+    if (cached !== undefined) return createMatcher(index, limit)(cached, true);
     const slot = this.pageSlots.get(index);
     if (slot?.textLength === 0) return [];
     const progress = slot?.textProgress, offsets = progress?.offsets ?? slot?.textOffsets;
     const length = progress?.length ?? slot?.textLength;
     if (length !== undefined && slot?.textLayer && offsets) {
       const found = await matchPdfTextRuns(slot.textLayer.textContentItemsStr, offsets, length,
-        createPdfTextMatcher(query, index, limit), limit, signal, progress, onMatches);
+        createMatcher(index, limit), limit, signal, progress, onMatches);
       if (found) return found;
     }
 
     // A replacement stream replays the same normalized runs, so published offsets survive selection eviction.
-    const matchChunk = createPdfTextMatcher(query, index, limit);
+    const matchChunk = createMatcher(index, limit);
     signal.throwIfAborted();
     let stream = !slot?.page ? streamOffscreenPdfText(pdf, this.pdfjs, index) : undefined;
     if (!stream) {
@@ -452,22 +454,22 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const reader = stream.getReader();
     const cancel = () => { void reader.cancel(new AbortException('PDF search cancelled.')).catch(() => {}); };
     signal.addEventListener('abort', cancel, { once: true });
-    const capacity = !this.searchTextCacheAllowed || this.searchPageText.size >= PDF_SEARCH_CACHE_PAGES ? 0
-      : Math.min(PDF_SEARCH_CACHE_PAGE_UNITS, PDF_SEARCH_CACHE_UNITS - this.searchTextUnits);
-    let completeText = capacity ? '' : undefined;
+    const capacity = Math.min(PDF_SEARCH_CACHE_PAGE_UNITS,
+      PDF_SEARCH_CACHE_UNITS - this.searchTextUnits - PDF_SEARCH_CACHE_PAGE_OVERHEAD);
+    let completeText = this.searchTextCacheAllowed && capacity >= 0 ? '' : undefined;
     try {
       for (;;) {
         const { value, done } = await reader.read();
         signal.throwIfAborted();
         if (done) {
-          if (completeText !== undefined && this.searchPageText.size < PDF_SEARCH_CACHE_PAGES
-            && this.searchTextUnits + completeText.length <= PDF_SEARCH_CACHE_UNITS) {
+          if (completeText !== undefined
+            && this.searchTextUnits + completeText.length + PDF_SEARCH_CACHE_PAGE_OVERHEAD <= PDF_SEARCH_CACHE_UNITS) {
             this.searchPageText.set(index, completeText);
-            this.searchTextUnits += completeText.length;
+            this.searchTextUnits += completeText.length + PDF_SEARCH_CACHE_PAGE_OVERHEAD;
           }
           return matchChunk('', true);
         }
-        const { text } = indexPdfText(value.items);
+        const text = readPdfText(value.items);
         if (completeText !== undefined) completeText = completeText.length + text.length <= capacity ? completeText + text : undefined;
         const matches = matchChunk(text);
         if (matches.length === limit) {
@@ -1582,11 +1584,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
             return;
           }
           Object.assign(styles, value.styles);
-          if (!progress.state) {
-            const chunk = indexPdfText(value.items);
-            for (const start of chunk.offsets) offsets.push(progress.length + start);
-            progress.length += chunk.text.length;
-          }
+          if (!progress.state) readPdfText(value.items, progress);
           controller.enqueue(value);
         } catch (error) {
           if (cancelled) return;
@@ -1821,13 +1819,13 @@ function bindPdfPageRangeCancellation(messages: PdfStreamMessages): void {
 }
 
 function bindPdfPageLookup(pdf: PDFDocumentProxy, pdfjs: PdfDisplay): PdfPageLookup | undefined {
-  const messages = pdf._transport?.messageHandler as (PdfStreamMessages & {
+  const transport = pdf._transport as (typeof pdf._transport & { hasFilensPage?(pageNumber: number, pageIndex: number): boolean }) | undefined;
+  const messages = transport?.messageHandler as (PdfStreamMessages & {
     sendWithPromise(action: string, data?: Record<string, unknown>, transfers?: Transferable[]): Promise<unknown>;
   }) | undefined;
   const mapper = pdfPagesMapper(pdf, pdfjs);
   if (!messages?.sendWithPromise || !mapper) return;
   const send = messages.sendWithPromise.bind(messages);
-  const ready = new Set<number>();
   let metadata: { index: number; value: unknown } | undefined;
   // Feed completed metadata to PDF.js's own proxy factory and cache in the same call stack.
   messages.sendWithPromise = (action, data, transfers) => action === 'GetPage' && metadata && data?.pageIndex === metadata.index
@@ -1835,7 +1833,7 @@ function bindPdfPageLookup(pdf: PDFDocumentProxy, pdfjs: PdfDisplay): PdfPageLoo
   return async (pageNumber, signal) => {
     signal.throwIfAborted();
     const index = mapper.getPageId(pageNumber) - 1;
-    if (pageNumber === 1 || ready.has(index)) return pdf.getPage(pageNumber);
+    if (transport?.hasFilensPage?.(pageNumber, index)) return pdf.getPage(pageNumber);
     const reader = messages.sendWithStream('GetPage', { pageIndex: index }).getReader();
     const abort = () => { void reader.cancel(new pdfjs.AbortException('PDF page lookup cancelled.')).catch(() => {}); };
     signal.addEventListener('abort', abort, { once: true });
@@ -1851,9 +1849,7 @@ function bindPdfPageLookup(pdf: PDFDocumentProxy, pdfjs: PdfDisplay): PdfPageLoo
       signal.removeEventListener('abort', abort);
       reader.releaseLock();
     }
-    const result = await page;
-    ready.add(index);
-    return result;
+    return page;
   };
 }
 

@@ -1,0 +1,566 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Four paired fresh Node processes per workbook, alternating implementation order. Input bytes and ZIP indexing are prepared before timing. The streamed preview parser is measured without mounting the grid. Peak RSS includes the Node baseline and archive bytes. Event-loop delay is sampled every 5 ms and reported as the median of the per-run maxima. The XML parser spy counts characters submitted for tree construction in calls containing a dataValidation or sparkline record. That count excludes the independent XML validator. The preview model is hashed after timing.",
+  "entrySha256": {
+    "before": "7ca53fe3b2fbb7fb2233e555cae301c76f8ecb0df29e6968690bf96c4d6edd4f",
+    "after": "7aee9aba0722d5edcca189823b57e8578621cb7caa29dc08477e4ec139725062"
+  },
+  "workloads": {
+    "writer-large-sparklines": {
+      "file": "writer-large-sparklines.xlsx",
+      "fileBytes": 722225,
+      "sourceSha256": "09f30b6dde482eea405f41a8edb14ef2e4532119368ca4bd1824071003876130",
+      "sparklineRecords": 20000,
+      "source": "XlsxWriter workbook with the sparkline extension moved before conditional formatting and expanded to 20,000 records.",
+      "worksheetXmlBytes": 20857202,
+      "model": {
+        "rows": 18002,
+        "rules": 18001,
+        "warnings": [],
+        "digest": "c9ec01b32e3f21ab9afaeef16926a0153b377cf95eaf2e752702f2c05a3c3a79"
+      },
+      "before": {
+        "median": {
+          "parseMs": 1263.0358335,
+          "peakRssKiB": 257736.0,
+          "maxEventLoopDelayMs": 235.995135,
+          "unusedTreeInputChars": 2048317.0
+        },
+        "samples": [
+          {
+            "parseMs": 1288.142667,
+            "peakRssKiB": 257456,
+            "maxEventLoopDelayMs": 238.157823,
+            "unusedTreeInputChars": 2048317,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 525.787834
+            }
+          },
+          {
+            "parseMs": 1252.732375,
+            "peakRssKiB": 255760,
+            "maxEventLoopDelayMs": 230.162431,
+            "unusedTreeInputChars": 2048317,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 507.372917
+            }
+          },
+          {
+            "parseMs": 1273.3392920000001,
+            "peakRssKiB": 258016,
+            "maxEventLoopDelayMs": 244.973567,
+            "unusedTreeInputChars": 2048317,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 511.398958
+            }
+          },
+          {
+            "parseMs": 1236.4795829999998,
+            "peakRssKiB": 261056,
+            "maxEventLoopDelayMs": 233.832447,
+            "unusedTreeInputChars": 2048317,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 508.14133300000003
+            }
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 1194.3287289999998,
+          "peakRssKiB": 242112.0,
+          "maxEventLoopDelayMs": 169.34502300000003,
+          "unusedTreeInputChars": 0.0
+        },
+        "samples": [
+          {
+            "parseMs": 1199.900291,
+            "peakRssKiB": 241808,
+            "maxEventLoopDelayMs": 165.806079,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 516.376291
+            }
+          },
+          {
+            "parseMs": 1188.757167,
+            "peakRssKiB": 242416,
+            "maxEventLoopDelayMs": 175.243263,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 515.449917
+            }
+          },
+          {
+            "parseMs": 1217.882208,
+            "peakRssKiB": 236320,
+            "maxEventLoopDelayMs": 172.883967,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 528.874708
+            }
+          },
+          {
+            "parseMs": 1187.171083,
+            "peakRssKiB": 260448,
+            "maxEventLoopDelayMs": 165.150719,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 511.117792
+            }
+          }
+        ]
+      }
+    },
+    "large-x14-validations": {
+      "file": "large-x14-validations.xlsx",
+      "fileBytes": 132775,
+      "sourceSha256": "1b2eaf35d15391b8801c767cf385e27f868e821c4e612e5ce30c25a42ca3e45b",
+      "x14DataValidations": 20000,
+      "source": "Sparse linked-data-bar fixture with an Office 2010 data validation extension before the conditional rules.",
+      "worksheetXmlBytes": 5584794,
+      "model": {
+        "rows": 4,
+        "rules": 12,
+        "warnings": [
+          "Ignored 1 invalid conditional formatting rules in sheet Repeated Rules.",
+          "Skipped 1 unsupported conditional formatting rules in sheet Repeated Rules."
+        ],
+        "digest": "61c406d6154a8dded9a0c2cb031b2f35d0c1cfa14adc90958b6f4989bca4774d"
+      },
+      "before": {
+        "median": {
+          "parseMs": 504.755854,
+          "peakRssKiB": 167784.0,
+          "maxEventLoopDelayMs": 186.122239,
+          "unusedTreeInputChars": 2689564.0
+        },
+        "samples": [
+          {
+            "parseMs": 497.83224999999993,
+            "peakRssKiB": 168224,
+            "maxEventLoopDelayMs": 183.500799,
+            "unusedTreeInputChars": 2689564,
+            "firstBatch": {
+              "worksheetBytesEmitted": 4264624,
+              "worksheetEnded": false,
+              "msFromStart": 152.66745799999998
+            }
+          },
+          {
+            "parseMs": 505.520458,
+            "peakRssKiB": 167072,
+            "maxEventLoopDelayMs": 186.515455,
+            "unusedTreeInputChars": 2689564,
+            "firstBatch": {
+              "worksheetBytesEmitted": 4264624,
+              "worksheetEnded": false,
+              "msFromStart": 155.47245800000002
+            }
+          },
+          {
+            "parseMs": 503.99125000000004,
+            "peakRssKiB": 167344,
+            "maxEventLoopDelayMs": 185.729023,
+            "unusedTreeInputChars": 2689564,
+            "firstBatch": {
+              "worksheetBytesEmitted": 4264624,
+              "worksheetEnded": false,
+              "msFromStart": 153.585291
+            }
+          },
+          {
+            "parseMs": 506.17216700000006,
+            "peakRssKiB": 172224,
+            "maxEventLoopDelayMs": 190.447615,
+            "unusedTreeInputChars": 2689564,
+            "firstBatch": {
+              "worksheetBytesEmitted": 4264624,
+              "worksheetEnded": false,
+              "msFromStart": 150.615917
+            }
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 382.2738965,
+          "peakRssKiB": 149400.0,
+          "maxEventLoopDelayMs": 85.78662299999999,
+          "unusedTreeInputChars": 0.0
+        },
+        "samples": [
+          {
+            "parseMs": 395.812,
+            "peakRssKiB": 151328,
+            "maxEventLoopDelayMs": 85.983231,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 4264624,
+              "worksheetEnded": false,
+              "msFromStart": 154.910709
+            }
+          },
+          {
+            "parseMs": 377.701709,
+            "peakRssKiB": 160496,
+            "maxEventLoopDelayMs": 86.310911,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 4264624,
+              "worksheetEnded": false,
+              "msFromStart": 156.70333399999998
+            }
+          },
+          {
+            "parseMs": 382.66083399999997,
+            "peakRssKiB": 146048,
+            "maxEventLoopDelayMs": 85.590015,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 4264624,
+              "worksheetEnded": false,
+              "msFromStart": 154.59725000000003
+            }
+          },
+          {
+            "parseMs": 381.88695900000005,
+            "peakRssKiB": 147472,
+            "maxEventLoopDelayMs": 82.313215,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 4264624,
+              "worksheetEnded": false,
+              "msFromStart": 148.84612500000003
+            }
+          }
+        ]
+      }
+    },
+    "writer-small-sparklines": {
+      "file": "writer-small-sparklines.xlsx",
+      "fileBytes": 554873,
+      "sourceSha256": "7e7b62710f58104fa97d1a38c7f83dde69e31f87fa25b05e294778bcb2876645",
+      "sparklineRecords": 1,
+      "source": "Matching XlsxWriter workbook with one sparkline.",
+      "worksheetXmlBytes": 18810511,
+      "model": {
+        "rows": 18002,
+        "rules": 18001,
+        "warnings": [],
+        "digest": "c9ec01b32e3f21ab9afaeef16926a0153b377cf95eaf2e752702f2c05a3c3a79"
+      },
+      "before": {
+        "median": {
+          "parseMs": 1136.277396,
+          "peakRssKiB": 222792.0,
+          "maxEventLoopDelayMs": 130.711551,
+          "unusedTreeInputChars": 1626.0
+        },
+        "samples": [
+          {
+            "parseMs": 1136.865,
+            "peakRssKiB": 222288,
+            "maxEventLoopDelayMs": 132.710399,
+            "unusedTreeInputChars": 1626,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 500.91637499999996
+            }
+          },
+          {
+            "parseMs": 1129.869834,
+            "peakRssKiB": 224880,
+            "maxEventLoopDelayMs": 130.678783,
+            "unusedTreeInputChars": 1626,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 493.92599999999993
+            }
+          },
+          {
+            "parseMs": 1156.5045,
+            "peakRssKiB": 220320,
+            "maxEventLoopDelayMs": 130.744319,
+            "unusedTreeInputChars": 1626,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 508.513959
+            }
+          },
+          {
+            "parseMs": 1135.6897920000001,
+            "peakRssKiB": 223296,
+            "maxEventLoopDelayMs": 128.778239,
+            "unusedTreeInputChars": 1626,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 498.150708
+            }
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 1168.9022704999998,
+          "peakRssKiB": 218912.0,
+          "maxEventLoopDelayMs": 134.15219100000002,
+          "unusedTreeInputChars": 1626.0
+        },
+        "samples": [
+          {
+            "parseMs": 1165.9936249999998,
+            "peakRssKiB": 219520,
+            "maxEventLoopDelayMs": 131.334143,
+            "unusedTreeInputChars": 1626,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 503.16045900000006
+            }
+          },
+          {
+            "parseMs": 1147.769125,
+            "peakRssKiB": 218304,
+            "maxEventLoopDelayMs": 129.695743,
+            "unusedTreeInputChars": 1626,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 502.43658300000004
+            }
+          },
+          {
+            "parseMs": 1171.810916,
+            "peakRssKiB": 220464,
+            "maxEventLoopDelayMs": 136.970239,
+            "unusedTreeInputChars": 1626,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 512.625541
+            }
+          },
+          {
+            "parseMs": 1187.1162920000002,
+            "peakRssKiB": 213760,
+            "maxEventLoopDelayMs": 140.640255,
+            "unusedTreeInputChars": 1626,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 522.261708
+            }
+          }
+        ]
+      }
+    },
+    "sheet-level-validations": {
+      "file": "sheet-level-validations.xlsx",
+      "fileBytes": 470312,
+      "sourceSha256": "35fc90e609eebd808f33cb30910b15feb8085a4469fd55e26a70216660d834b8",
+      "sheetLevelDataValidations": 20000,
+      "source": "XlsxWriter sheet-level validation workbook used to verify the existing omission after consolidating the scanner.",
+      "worksheetXmlBytes": 23238676,
+      "model": {
+        "rows": 18001,
+        "rules": 18001,
+        "warnings": [],
+        "digest": "7b58dd25771258ba423f74a3a2df9bcd64ed803b6c20d8a8ce9c2037b140c352"
+      },
+      "before": {
+        "median": {
+          "parseMs": 1215.6082295,
+          "peakRssKiB": 243800.0,
+          "maxEventLoopDelayMs": 207.159295,
+          "unusedTreeInputChars": 0.0
+        },
+        "samples": [
+          {
+            "parseMs": 1220.6545,
+            "peakRssKiB": 240240,
+            "maxEventLoopDelayMs": 208.011263,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 504.71395799999993
+            }
+          },
+          {
+            "parseMs": 1206.738542,
+            "peakRssKiB": 243168,
+            "maxEventLoopDelayMs": 206.307327,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 513.3629169999999
+            }
+          },
+          {
+            "parseMs": 1210.561959,
+            "peakRssKiB": 244800,
+            "maxEventLoopDelayMs": 205.783039,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 504.66991700000005
+            }
+          },
+          {
+            "parseMs": 1230.3515,
+            "peakRssKiB": 244432,
+            "maxEventLoopDelayMs": 209.584127,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 513.341125
+            }
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 1237.5809585,
+          "peakRssKiB": 244696.0,
+          "maxEventLoopDelayMs": 216.072191,
+          "unusedTreeInputChars": 0.0
+        },
+        "samples": [
+          {
+            "parseMs": 1251.823542,
+            "peakRssKiB": 245376,
+            "maxEventLoopDelayMs": 220.463103,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 524.199584
+            }
+          },
+          {
+            "parseMs": 1230.766375,
+            "peakRssKiB": 244112,
+            "maxEventLoopDelayMs": 212.598783,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 510.98524999999995
+            }
+          },
+          {
+            "parseMs": 1244.395542,
+            "peakRssKiB": 243008,
+            "maxEventLoopDelayMs": 217.186303,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 509.131459
+            }
+          },
+          {
+            "parseMs": 1226.896542,
+            "peakRssKiB": 245280,
+            "maxEventLoopDelayMs": 214.958079,
+            "unusedTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 509.27216699999997
+            }
+          }
+        ]
+      }
+    }
+  },
+  "browserVerification": {
+    "workbookChecks": "All four workbooks display their first saved value and the linked green data bar at XFD1048576 with the saved decimal format.",
+    "httpChecks": "Resume verifies the reading position, final cell style and one pass through the worksheet blocks. Replacement cancels a held block in the prefixed workbook.",
+    "rangeRegressions": 21,
+    "cases": [
+      "Chromium/split/writer-large-sparklines: passed",
+      "Chromium/split/writer-small-sparklines: passed",
+      "Chromium/split/sheet-level-validations: passed",
+      "Chromium/split/large-x14-validations: passed",
+      "Chromium/all-in-one/writer-large-sparklines: passed",
+      "Chromium/all-in-one/writer-small-sparklines: passed",
+      "Chromium/all-in-one/sheet-level-validations: passed",
+      "Chromium/all-in-one/large-x14-validations: passed",
+      "Chromium/offline/writer-large-sparklines: passed",
+      "Chromium/offline/writer-small-sparklines: passed",
+      "Chromium/offline/sheet-level-validations: passed",
+      "Chromium/offline/large-x14-validations: passed",
+      "Chromium/split/http resume: passed",
+      "Chromium/split/http cancel: passed",
+      "Chromium/all-in-one/http resume: passed",
+      "Chromium/all-in-one/http cancel: passed",
+      "Firefox/split/writer-large-sparklines: passed",
+      "Firefox/split/writer-small-sparklines: passed",
+      "Firefox/split/sheet-level-validations: passed",
+      "Firefox/split/large-x14-validations: passed",
+      "Firefox/all-in-one/writer-large-sparklines: passed",
+      "Firefox/all-in-one/writer-small-sparklines: passed",
+      "Firefox/all-in-one/sheet-level-validations: passed",
+      "Firefox/all-in-one/large-x14-validations: passed",
+      "Firefox/offline/writer-large-sparklines: passed",
+      "Firefox/offline/writer-small-sparklines: passed",
+      "Firefox/offline/sheet-level-validations: passed",
+      "Firefox/offline/large-x14-validations: passed",
+      "Firefox/split/http resume: passed",
+      "Firefox/split/http cancel: passed",
+      "Firefox/all-in-one/http resume: passed",
+      "Firefox/all-in-one/http cancel: passed",
+      "WebKit/split/writer-large-sparklines: passed",
+      "WebKit/split/writer-small-sparklines: passed",
+      "WebKit/split/sheet-level-validations: passed",
+      "WebKit/split/large-x14-validations: passed",
+      "WebKit/all-in-one/writer-large-sparklines: passed",
+      "WebKit/all-in-one/writer-small-sparklines: passed",
+      "WebKit/all-in-one/sheet-level-validations: passed",
+      "WebKit/all-in-one/large-x14-validations: passed",
+      "WebKit/offline/writer-large-sparklines: passed",
+      "WebKit/offline/writer-small-sparklines: passed",
+      "WebKit/offline/sheet-level-validations: passed",
+      "WebKit/offline/large-x14-validations: passed",
+      "WebKit/split/http resume: passed",
+      "WebKit/split/http cancel: passed",
+      "WebKit/all-in-one/http resume: passed",
+      "WebKit/all-in-one/http cancel: passed"
+    ]
+  },
+  "allInOneGzip": {
+    "bytes": 3997984,
+    "limit": 4000000
+  }
+}

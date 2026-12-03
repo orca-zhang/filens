@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-02",
+  "environment": {"platform": "macOS 26.6.2", "architecture": "arm64", "cpu": "Apple M4 Pro", "chromium": "159.0.8154.6"},
+  "fixture": {
+    "generator": "createPdfAttachmentRangeFixture(false, true, 20 * 1024 * 1024)",
+    "documentBytes": 20972652,
+    "documentSha256": "7fac0eea8d3832f4620b1da81540fd3efb80059f990ed0621d80b075f6c24d3c",
+    "attachmentBytes": 20971520,
+    "attachmentSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47"
+  },
+  "method": "Five paired fresh Chromium processes per transport, alternating worker order. The standalone driver is identical and the instrumented workers differ only in the range-storage change. Open the PDF and list attachments before enabling counters. Record transferred fragments, bytes copied into worker range storage and elapsed application time for the attachment read. The staging timer excludes time awaiting the range reader. Check the attachment and an explicit subsequent full-document read against the fixture hashes. Cumulative copied bytes do not measure retained or peak memory.",
+  "blob": {
+    "receivedBytesPerRun": 20905984,
+    "before": {"copiedBytes": [20905984, 20905984, 20905984, 20905984, 20905984], "medianCopiedBytes": 20905984, "fragments": [20, 20, 20, 20, 20], "stagingMs": [1.8, 2, 1.9, 1.9, 1.5], "medianStagingMs": 1.9, "attachmentMs": [16.9, 16.6, 19.3, 16.9, 17.3], "medianAttachmentMs": 16.9},
+    "after": {"copiedBytes": [0, 0, 0, 0, 0], "medianCopiedBytes": 0, "fragments": [20, 20, 20, 20, 20], "stagingMs": [0.1, 0, 0.1, 0, 0.1], "medianStagingMs": 0.1, "attachmentMs": [15.1, 14.1, 15, 14.7, 16.6], "medianAttachmentMs": 15}
+  },
+  "http": {
+    "receivedBytesPerRun": 20905984,
+    "before": {"copiedBytes": [20905984, 20905984, 20905984, 20905984, 20905984], "medianCopiedBytes": 20905984, "fragments": [17, 15, 16, 14, 14], "stagingMs": [2.4, 2.4, 2.4, 2.1, 1.8], "medianStagingMs": 2.4, "attachmentMs": [12, 12.2, 12, 12.1, 11.1], "medianAttachmentMs": 12},
+    "after": {"copiedBytes": [14614528, 4194304, 2097152, 4194304, 2097152], "medianCopiedBytes": 4194304, "fragments": [21, 20, 21, 19, 19], "stagingMs": [1.8, 0.6, 0.6, 0.4, 0.4], "medianStagingMs": 0.6, "attachmentMs": [10.9, 10.2, 10.3, 8.9, 10], "medianAttachmentMs": 10.2}
+  },
+  "verification": {
+    "pdfUnitTestsPassed": 126,
+    "localRangePlaywrightTestsPassed": 33,
+    "remoteRangePlaywrightTestsPassed": 48,
+    "packagedChecksPassed": 24,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "deliveryModes": ["split", "all-in-one", "CLI offline HTML with a dedicated worker", "CLI offline HTML with the main-thread worker fallback"],
+    "checked": "Cancel a pending 20 MiB attachment slice, return to the rendered PDF and retry with identical downloaded bytes. The 756-page Adobe PDF reference reaches its last page with selectable text and returns all four checked search hits.",
+    "referenceSource": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "referenceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "packedTransportRegressionPassed": true
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "before": {"gzipBytes": 3999788, "brotliBytes": 3829531},
+    "after": {"gzipBytes": 3999871, "brotliBytes": 3829483}
+  }
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ColumnWidths } from '../src/column-widths';
+import { VisibleTracks } from '../src/visible-tracks';
 
 describe('source column widths', () => {
   it('uses source boundaries, with defaults for missing and invalid widths', () => {
@@ -28,5 +29,32 @@ describe('source column widths', () => {
     expect(widths.before(16_385)).toBe(16_384 * 96);
     expect(widths.at(96 * 8192)).toBe(8193);
     expect(widths.at(Infinity)).toBe(16_384);
+  });
+
+  it('widens visible columns across prefix blocks without rereading source widths', () => {
+    const count = 16_384;
+    const source = Array.from({ length: count }, (_, index) => 24 + index % 3);
+    const tracks = new VisibleTracks(count, [{ first: 2, last: 3 }, { first: 8191, last: 8200 }]);
+    const minimums = new Map([[1, 48], [129, 144]]);
+    let reads = 0;
+    const widths = new ColumnWidths(count, new Proxy(source, { get: (target, key) => {
+      reads++;
+      return Reflect.get(target, key);
+    } }), tracks, minimums);
+    reads = 0;
+    for (const [column, width] of [[2, 1000], [4096, 128], [130, 80], [131, 96], [count, 80], [130, 150], [1, 3]]) {
+      widths.widen(column, width);
+      if (width > (minimums.get(column) ?? 0)) minimums.set(column, width);
+    }
+    const rebuilt = new ColumnWidths(count, source, tracks, minimums);
+    expect(widths.width(2)).toBe(0);
+    for (let ordinal = 1; ordinal <= tracks.count; ordinal++) {
+      const column = tracks.source(ordinal), start = rebuilt.before(column);
+      expect(widths.before(column)).toBe(start);
+      expect(widths.width(column)).toBe(rebuilt.width(column));
+      expect(widths.at(start)).toBe(column);
+    }
+    expect(widths.before(count + 1)).toBe(rebuilt.before(count + 1));
+    expect(reads).toBe(0);
   });
 });

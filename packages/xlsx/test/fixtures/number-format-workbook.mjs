@@ -45,7 +45,7 @@ export async function createNumberFormatWorkbook({
     + '<c r="G2" s="5" t="str"><f>IF(A1,"","unused")</f><v/></c>'
     + '<c r="H2" s="1"><f>2+3</f><v/></c>' : '';
   zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="21"/>'
-    + '<cols><col min="16" max="16" style="2" width="21"/></cols><sheetData>'
+    + '<cols><col min="10" max="10" width="30"/><col min="16" max="16" style="2" width="21"/></cols><sheetData>'
     + (general ? '<!-- force the general worksheet parser -->' : '')
     + '<row r="1">' + first + '</row>'
     + '<row r="2" s="9" customFormat="1"><c r="A2"><v>0.35</v></c>' + second
@@ -129,6 +129,40 @@ export async function createNumberConditionsWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createNegativeTimeWorkbook(date1904 = false) {
+  const zip = await JSZip.loadAsync(await createNumberFormatWorkbook({ date1904 }));
+  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="h:mm;0.00"/></numFmts>'
+    + '<cellXfs><xf numFmtId="0"/><xf numFmtId="20"/><xf numFmtId="46"/><xf numFmtId="164"/></cellXfs>'
+    + '<dxfs><dxf><numFmt numFmtId="20" formatCode="h:mm"/>'
+    + '<fill><patternFill><bgColor rgb="FFDCFCE7"/></patternFill></fill></dxf></dxfs></styleSheet>');
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="16"/><sheetData>'
+    + '<row r="1"><c r="A1" s="1"><f>TIME(9,0,0)-TIME(11,0,0)</f></c>'
+    + '<c r="B1"><f>TEXT(A1,"h:mm")</f></c><c r="C1"><f>ROUND(A1*24,0)</f></c>'
+    + '<c r="D1" s="2"><v>-1.5</v></c><c r="E1" s="3"><f>A1</f></c></row>'
+    + '<row r="1048576"><c r="XFD1048576"><f>A1</f></c></row></sheetData>'
+    + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
+    + '<formula>XFD1048576&lt;0</formula></cfRule></conditionalFormatting></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createLastDayWorkbook(date1904 = false) {
+  const zip = await JSZip.loadAsync(await createNumberFormatWorkbook({ date1904 }));
+  const day = date1904 ? 2957003 : 2958465;
+  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy-mm-dd hh:mm:ss.000"/></numFmts>'
+    + '<cellXfs><xf numFmtId="0"/><xf numFmtId="22"/><xf numFmtId="164"/></cellXfs>'
+    + `<dxfs><dxf><numFmt numFmtId="165" formatCode="[&gt;=${day}.99]yyyy-mm-dd hh:mm:ss;0.00"/>`
+    + '<fill><patternFill><bgColor rgb="FFDCFCE7"/></patternFill></dxf></dxfs></styleSheet>');
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="34"/><sheetData>'
+    + '<row r="1"><c r="A1" s="1"><f>DATE(9999,12,31)+TIME(23,59,59)</f></c>'
+    + '<c r="B1"><f>ROUND((A1-INT(A1))*86400,0)</f></c>'
+    + '<c r="C1" s="2" t="d"><v>9999-12-31T23:59:59.999</v></c></row>'
+    + '<row r="1048576"><c r="XFC1048576"><f>TEXT(A1,"[$-fr-FR]dddd d mmmm yyyy")</f></c>'
+    + '<c r="XFD1048576"><f>A1</f></c></row></sheetData>'
+    + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
+    + `<formula>A1&gt;${day}</formula></cfRule></conditionalFormatting></worksheet>`);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createFormulaGeneralWorkbook({ far = true } = {}) {
   const zip = await JSZip.loadAsync(await createNumberFormatWorkbook());
   const conditionalCell = far ? 'XFD1048576' : 'F5';
@@ -163,6 +197,80 @@ export async function createGeneralWidthWorkbook() {
     + '<row r="1048576"><c r="XFD1048576" s="2"><f>-E1</f></c></row></sheetData>'
     + '<mergeCells><mergeCell ref="A3:C3"/></mergeCells>'
     + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createLargeGeneralWorkbook() {
+  const zip = await JSZip.loadAsync(await createFormulaGeneralWorkbook({ far: false }));
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="25"/>'
+    + '<cols><col min="8" max="8" width="10"/><col min="9" max="9" width="4"/>'
+    + '<col min="10" max="10" width="2" bestFit="1"/></cols><sheetData>'
+    + '<row r="1"><c r="A1"><v>99999999999</v></c><c r="B1" s="1"><v>100000000000</v></c>'
+    + '<c r="C1"><v>-123456789012</v></c><c r="D1"><f>NA()</f><v>123456789012</v></c>'
+    + '<c r="E1" s="2"><v>123456789012.5</v></c><c r="F1" t="inlineStr"><is><t>123456789012</t></is></c>'
+    + '<c r="G1"><f>D1-C1</f></c><c r="H1"><v>123456789012</v></c><c r="I1"><v>123456789012</v></c>'
+    + '<c r="J1"><v>100000000001</v></c></row>'
+    + '<row r="2"><c r="A2"><f>G1=246913578024</f></c><c r="B2"><f>J1-B1</f></c>'
+    + '<c r="C2"><f>C1</f></c></row><row r="3"><c r="A3"><v>999999999999</v></c></row>'
+    + '<row r="1048576"><c r="XFD1048576" s="2"><f>C1</f></c></row></sheetData>'
+    + '<mergeCells><mergeCell ref="A3:B3"/></mergeCells>'
+    + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createTaggedGeneralWorkbook() {
+  const zip = await JSZip.loadAsync(await createFormulaGeneralWorkbook({ far: false }));
+  zip.file('xl/styles.xml', '<styleSheet xmlns:x16r2="http://schemas.microsoft.com/office/spreadsheetml/2015/02/main">'
+    + '<numFmts><numFmt numFmtId="164" formatCode="[$-409]General"/>'
+    + '<numFmt numFmtId="165" formatCode="0.00" x16r2:formatCode16="[$-ar-SA,0200]General"/>'
+    + '<numFmt numFmtId="166" formatCode="[$-02000401]General"/>'
+    + '<numFmt numFmtId="167" formatCode="[$€-407]0.00"/></numFmts>'
+    + '<cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="166"/><xf numFmtId="167"/></cellXfs>'
+    + '<dxfs><dxf><numFmt numFmtId="168" formatCode="0.00" x16r2:formatCode16="General[$-ar-SA,0200]"/>'
+    + '<fill><patternFill><bgColor rgb="FFDCFCE7"/></patternFill></dxf></dxfs></styleSheet>');
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="20"/>'
+    + '<cols><col min="1" max="3" width="8"/><col min="4" max="5" width="2" bestFit="1"/>'
+    + '<col min="16384" max="16384" width="10"/></cols><sheetData>'
+    + '<row r="1"><c r="A1"><v>12.3456789</v></c><c r="B1" s="1"><v>12.3456789</v></c>'
+    + '<c r="C1" s="2"><v>12.3456789</v></c><c r="D1" s="1"><v>123456789012</v></c>'
+    + '<c r="E1" s="3"><v>100000000001</v></c><c r="F1" s="4"><v>123.45</v></c>'
+    + '<c r="G1"><f>E1-100000000000</f></c></row>'
+    + '<row r="2"><c r="C2" s="2"><v>123456789012</v></c><c r="G2" s="1" t="inlineStr"><is><t>123456789012</t></is></c>'
+    + '<c r="H2" s="1"><f>0.1+0.2</f></c></row>'
+    + '<row r="3"><c r="A3" s="1"><v>12.3456789</v></c></row>'
+    + '<row r="1048576"><c r="XFD1048576"><f>-123456789012</f></c></row></sheetData>'
+    + '<mergeCells><mergeCell ref="A3:C3"/></mergeCells>'
+    + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createFormattedWidthWorkbook() {
+  const zip = await JSZip.loadAsync(await createNumberFormatWorkbook());
+  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>'
+    + '<numFmt numFmtId="165" formatCode="$#,##0.00"/><numFmt numFmtId="166" formatCode="_W_W_W_W0"/>'
+    + '<numFmt numFmtId="167" formatCode="0*."/></numFmts>'
+    + '<fills><fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/></patternFill></fill></fills>'
+    + '<cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="166"/><xf numFmtId="167"/>'
+    + '<xf numFmtId="164"><alignment shrinkToFit="1"/></xf></cellXfs>'
+    + '<dxfs><dxf><numFmt numFmtId="165" formatCode="$#,##0.00"/>'
+    + '<fill><patternFill patternType="solid"><bgColor rgb="FFDCFCE7"/></patternFill></fill></dxf></dxfs></styleSheet>');
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="18"/>'
+    + '<cols><col min="1" max="3" width="6"/><col min="6" max="6" width="7" bestFit="1"/>'
+    + '<col min="7" max="9" width="8"/><col min="16384" max="16384" width="6"/></cols><sheetData>'
+    + '<row r="1"><c r="A1" s="1"><v>45351</v></c><c r="B1" s="2"><f>123456/100</f></c>'
+    + '<c r="C1" s="1" t="str"><v>2024-02-29</v></c><c r="D1" s="1" t="d"><v>2024-02-29</v></c>'
+    + '<c r="E1"><f>B1=1234.56</f></c><c r="F1" s="1"><v>45351</v></c>'
+    + '<c r="G1" s="3"><v>1</v></c><c r="H1" s="4"><v>1</v></c><c r="I1" s="5"><v>45351</v></c></row>'
+    + '<row r="2"><c r="A2" s="1" t="d"><v>2024-02-29</v></c><c r="B2" s="1"><v>45351</v></c>'
+    + '<c r="E2"><f>TEXT(A1,"yyyy-mm-dd")</f></c></row>'
+    + '<row r="3"><c r="A3" s="1"><v>45351</v></c></row>'
+    + '<row r="1048575"><c r="A1048575" s="1"><v>45351</v></c></row>'
+    + '<row r="1048576"><c r="XFC1048576" s="2"><f>B1</f></c><c r="XFD1048576"><f>A1+B1</f></c></row></sheetData>'
+    + '<mergeCells><mergeCell ref="B2:D2"/><mergeCell ref="A3:A4"/><mergeCell ref="A1048575:XFD1048575"/></mergeCells>'
+    + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" dxfId="0" priority="1">'
     + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

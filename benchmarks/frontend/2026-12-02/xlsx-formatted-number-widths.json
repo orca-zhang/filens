@@ -1,0 +1,221 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": "Two XlsxWriter 3.2.9 workbooks with 480,000 cells each. Both contain the same dates, currency, percentages and decimal masks with a reserved glyph. They use nominal column widths of 23 and 9 characters, respectively.",
+  "method": "For each workbook, five paired runs use fresh Chromium contexts and alternate the all-in-one build order. The scroll callback runs through 24 windows, with four warmup windows excluded. Each timed window mounts 100 rows of 8 cells. The reported metric is the median of the five within-run medians of animation frame callback time. This measures synchronous update work, including layout forced by the callback, and excludes archive parsing, painting and compositing. Both builds then navigate to row 60,000.",
+  "browser": "159.0.8154.6",
+  "rows": 60000,
+  "columns": 8,
+  "viewport": [
+    1280,
+    720
+  ],
+  "workbooks": {
+    "wide": {
+      "fileBytes": 2679695,
+      "sourceSha256": "b7560407281ff85a00184ebc5b84f68aa0881fc78d0f02a4047b50e63a6a9697",
+      "before": {
+        "medianMs": 9.900000095367432,
+        "samples": [
+          {
+            "medianMs": 9.900000095367432,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 9.900000095367432,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 10,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 10,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 9.799999713897705,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          }
+        ]
+      },
+      "after": {
+        "medianMs": 12.800000190734863,
+        "samples": [
+          {
+            "medianMs": 12.800000190734863,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12.400000095367432,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 13.300000190734863,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12.900000095367432,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12.400000095367432,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          }
+        ]
+      }
+    },
+    "narrow": {
+      "fileBytes": 2679694,
+      "sourceSha256": "fa9b036942ca174a2b6ee7fc2c6768631b737d4641da61ec84f6eec6159087ed",
+      "before": {
+        "medianMs": 11.700000286102295,
+        "samples": [
+          {
+            "medianMs": 11.700000286102295,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 11.899999618530273,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 11.5,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12.400000095367432,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 11.5,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          }
+        ]
+      },
+      "after": {
+        "medianMs": 18.09999990463257,
+        "samples": [
+          {
+            "medianMs": 18.09999990463257,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 18.200000286102295,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 17.90000009536743,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 18.299999713897705,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 18,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          }
+        ]
+      }
+    }
+  },
+  "verification": {
+    "formattedWidthFixture": {
+      "bytes": 1730,
+      "sha256": "675929b1f5c2d582c0f3d618826d00da94080f77269c903490fe2b387aead45c"
+    },
+    "xlsxUnits": 2957,
+    "xlsxUnitsAfterFixtureUpdates": 217,
+    "xlsxBrowserSweep": {
+      "cases": 639,
+      "initialPasses": 629,
+      "retested": 18,
+      "retestPasses": 18,
+      "fixtureChanges": "The first two browsers used older widths in four formatting and clock fixtures. After widening only the cells under those format tests, all ten failed cases passed on rerun. The new narrow-column fixture asserts the intentional fills."
+    },
+    "packages": [
+      "chromium/split: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "chromium/all-in-one: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "chromium/offline: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "firefox/split: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "firefox/all-in-one: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "firefox/offline: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "webkit/split: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "webkit/all-in-one: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "webkit/offline: narrow dates and numbers, merged cells, best-fit, and conditional styling passed"
+    ],
+    "allInOneDelivery": {
+      "beforeGzipBytes": 3998926,
+      "beforeBrotliBytes": 3828534,
+      "gzipBytes": 3999340,
+      "brotliBytes": 3828539,
+      "limitBytes": 4000000
+    }
+  }
+}

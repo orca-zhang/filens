@@ -18,7 +18,9 @@ export async function createDbNumberWorkbook() {
     + '<dxfs><dxf><numFmt numFmtId="168" formatCode="[Blue][DBNum1][$-411]General"/></dxf>'
     + '<dxf><numFmt numFmtId="173" formatCode="[Blue][DBNum1][$-804]yyyy年m月d日"/></dxf></dxfs></styleSheet>');
   const cell = (ref, style, content) => `<c r="${ref}" s="${style}">${content}</c>`;
-  zip.file('xl/worksheets/s1.xml', '<worksheet><sheetFormatPr defaultColWidth="18"/><sheetData><row r="1">'
+  zip.file('xl/worksheets/s1.xml', '<worksheet><sheetFormatPr defaultColWidth="18"/>'
+    + '<cols><col min="1" max="1" width="28"/><col min="3" max="3" width="28"/>'
+    + '<col min="16383" max="16383" width="28"/></cols><sheetData><row r="1">'
     + cell('A1', 1, '<v>120</v>') + cell('B1', 2, '<v>120</v>') + cell('C1', 0, '<f>A1+B1</f>')
     + cell('D1', 0, '<f>TEXT(C1,"[DBNum1][$-411]General")</f>') + cell('E1', 3, '<v>12.3</v>')
     + cell('F1', 0, '<v>101</v>') + '<c r="G1" s="1" t="inlineStr"><is><t>120</t></is></c>'

@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "writer": "XlsxWriter 3.2.9, constant-memory mode",
+    "bytes": 9594620,
+    "sha256": "f142e0a2e2d9bf332007adcdf6ecfefcef3ebc53899b11d092479668351c4210",
+    "numericResults": 1000001,
+    "values": "A1 is 1000000001 and A2 is -1000000001. Zero-based rows 2 through 999999 in column A contain (row * 196613) % 999983 - 499991. XFD1048576 is an uncached =A1+100.",
+    "rules": "One rule group over A1:A1000000 XFD1048576 contains fixed top and bottom counts of 10 and a black-to-white scale with 10th and 90th percentile thresholds."
+  },
+  "method": "Five fresh Node process pairs per workload, alternating prior and current range readers. After parsing and explicit GC, time the first range statistics read. The timed stage excludes source I/O, ZIP and XML parsing, and rendering. Instrumentation records Float64Array allocations and input bytes processed by native sort. Fixed-rank control evaluates only the first two rules from the same file.",
+  "reference": {
+    "method": "Generate and sort the values independently in Python.",
+    "top10Cutoff": 499984,
+    "bottom10Cutoff": -499983,
+    "percentile10": -399992,
+    "percentile90": 399996,
+    "min": -1000000001,
+    "max": 1000000101
+  },
+  "mixedRanksAndPercentiles": {
+    "before": {
+      "ms": [
+        157.063,
+        157.797,
+        158.244,
+        157.293,
+        158.749
+      ],
+      "medianMs": 157.797,
+      "allocatedBytes": 16775168,
+      "largestAllocationBytes": 8388608,
+      "sortedBytes": 8000008
+    },
+    "after": {
+      "ms": [
+        108.408,
+        107.676,
+        106.96,
+        107.568,
+        108.233
+      ],
+      "medianMs": 107.676,
+      "allocatedBytes": 16775168,
+      "largestAllocationBytes": 8388608,
+      "sortedBytes": 888
+    }
+  },
+  "fixedRanks": {
+    "before": {
+      "ms": [
+        57.481,
+        57.03,
+        59.06,
+        58.455,
+        57.336
+      ],
+      "medianMs": 57.481,
+      "allocatedBytes": 160,
+      "largestAllocationBytes": 80,
+      "sortedBytes": 0
+    },
+    "after": {
+      "ms": [
+        58.127,
+        57.76,
+        57.548,
+        57.275,
+        57.766
+      ],
+      "medianMs": 57.76,
+      "allocatedBytes": 160,
+      "largestAllocationBytes": 80,
+      "sortedBytes": 0
+    }
+  },
+  "weightedRankVerification": {
+    "datasets": 600,
+    "checks": 29991,
+    "seed": 92375,
+    "method": "Compare with an explicitly expanded and fully sorted multiset, including tied values, signed zeros, permuted order and requests that exceed the partitioning limit."
+  },
+  "verification": {
+    "unitTestsPassed": 3184,
+    "playwrightTestsPassed": 195,
+    "workbookDeliveryChecksPassed": 21,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "localModes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "httpModes": [
+      "split",
+      "all-in-one"
+    ],
+    "checked": "A3 renders gray rgb(93, 93, 93). A1 and A2 retain their higher-priority rank fills and number formats. XFD1048576 shows 1000000101.0 and its top-rank fill. HTTP preview shows saved rows during a held worksheet range, transfers it once on resume and cancels it on replacement.",
+    "packedTransport": [
+      "gzip",
+      "br"
+    ]
+  },
+  "delivery": {
+    "limitBytesPerEncoding": 4000000,
+    "matchingAssets": 162,
+    "before": {
+      "gzipBytes": 3993714,
+      "brotliBytes": 3824277
+    },
+    "after": {
+      "gzipBytes": 3994206,
+      "brotliBytes": 3824340
+    }
+  }
+}

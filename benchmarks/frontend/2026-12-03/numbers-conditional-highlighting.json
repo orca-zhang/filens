@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-03",
+  "publicCorpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "workbooksCompared": 91,
+    "unopenedCorpusFiles": 7,
+    "storedCellsCompared": 147218,
+    "workbooksWithRestoredHighlights": 7,
+    "cellsWithRestoredHighlights": 2094,
+    "cellsWithFillChanges": 1121,
+    "method": "Compare the same workbooks before and after applying the saved rule. Assert equal workbook and table geometry, cell positions, borders, merge metadata, cell text, rich-run boundaries and non-highlight text properties."
+  },
+  "referenceWorkbooks": {
+    "test-new-formulas.numbers": {
+      "sha256": "c81f8b9f797b830c43a5e595c71f6d23748c9b942321867cac66e628bfa505a6",
+      "cells": "Tests!D2:D20",
+      "fill": "#ffc7ce",
+      "textColor": "#9c0006",
+      "thumbnailFillSamplesRgb": [[255, 199, 208], [255, 200, 206], [255, 199, 206]]
+    },
+    "issue-96.numbers": {
+      "sha256": "5ea8b0048cb7c3f76514c3d4f346cc9b9f2cfcb8af89f8c4ef4f376b0d65180e",
+      "cells": "DATA!B3 and DATA!C2:C12",
+      "greenThumbnailRgb": [196, 252, 210],
+      "peachThumbnailRgb": [255, 220, 214],
+      "appliedGreenRuleIndex": 1
+    },
+    "issue-131.numbers": {
+      "sha256": "2c61db5427901274137d42ce4be807d6d891493e5a0164f613a84212e7a72c5e",
+      "cell": "Summary!B10",
+      "textColor": "#ff0000",
+      "savedThumbnailText": "-£302.70",
+      "previewTextDuringHighlightingCheck": "£-302.70",
+      "currentCurrencySignEvidence": "numbers-currency-signs.json"
+    }
+  },
+  "generatedFixture": {
+    "source": "packages/iwork/test/fixtures/numbers-archive.mjs",
+    "checks": "Matched and unmatched v5 cells, two rich runs, a stored blank, an out-of-range rule, and a v4 cell at DX4096 using a segmented list and pre-pivot rule.",
+    "rows": 4096,
+    "columns": 128
+  },
+  "verification": {
+    "iworkUnitTestsPassed": 463,
+    "numbersAndIworkRangeBrowserTestsPassed": 87,
+    "packagedWorkbookChecksPassed": 36,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": { "gzip": 3998943, "brotli": 3828479, "limitPerEncoding": 4000000 }
+}

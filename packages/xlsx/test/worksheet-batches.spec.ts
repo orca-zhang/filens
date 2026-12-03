@@ -6,13 +6,26 @@ import * as formulaRegex from '../src/formula-regex';
 import { displaySpillCell } from '../src/cell-value';
 import { loadXlsxWorkbook, readXlsxWorkbook, resolveCellValue } from '../src/parser';
 import { createImplicitCoordinateWorkbook, createWorksheetBatchWorkbook, prefixXmlElements } from './fixtures/worksheet-batches.mjs';
-import { createColumnStyledWorkbookFixture } from './fixtures/workbook.mjs';
+import { createColumnStyledWorkbookFixture, createManySheetWorkbook } from './fixtures/workbook.mjs';
 
 const chunkStart = '<worksheet><sheetData>';
 const inlineBatchStart = '<inlineCells>';
 afterEach(() => vi.restoreAllMocks());
 
 describe('large worksheet XML parsing', () => {
+  it('opens the saved tab first while keeping workbook order and first relationship targets', async () => {
+    const source = await createManySheetWorkbook(12, { irregularRelationships: true });
+    const published: number[] = [];
+    const workbook = await readXlsxWorkbook(source, undefined, {
+      onSheet: (_, sourceIndex) => published.push(sourceIndex)
+    });
+    expect(published).toEqual([11, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(workbook.sheets.map(sheet => sheet.id)).toEqual(['1', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']);
+    expect(workbook.activeSheetIndex).toBe(10);
+    expect(workbook.sheets[10].rows[0].cells[0].value).toBe('12');
+    expect(workbook.warnings).toContain('Missing relationship for sheet Sheet 2.');
+  });
+
   it.each([
     { large: false }, { large: true }, { large: true, mixed: true }, { large: true, prefixed: true }
   ])('infers XLSX row and cell positions in source order (%o)', async settings => {
@@ -260,17 +273,50 @@ describe('large worksheet XML parsing', () => {
     expect(resolveCellValue(sheet, sheet.rows.at(-1)!.cells.at(-1)!)).toBe('6430');
   });
 
-  it('reuses identical inline rich text within preview row batches and keeps distinct styling', async () => {
+  it.each([false, true])('reuses repeated plain inline text across preview batches (general: %s)', async general => {
+    const zip = await JSZip.loadAsync(await createWorksheetBatchWorkbook(2));
+    const label = '  Southern & 中 order / branch  ';
+    const escaped = label.replace('&', '&amp;');
+    const rows = Array.from({ length: 7000 }, (_, i) => `<row r="${i + 1}"><c t="inlineStr">`
+      + `<is><t xml:space="preserve">${i === 3500 ? 'short' : escaped}</t></is></c></row>`).join('');
+    zip.file('xl/worksheets/rows.xml', `<worksheet><sheetData>${general ? '<!-- general parser -->' : ''}${rows}</sheetData></worksheet>`);
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const copy = vi.spyOn(String, 'fromCharCode');
+    const onRows = vi.fn();
+    const { sheets: [sheet] } = await readXlsxWorkbook(source, { descriptor: { source } }, { onRows });
+    const copies = copy.mock.calls.filter(units => units.length === label.length && units[0] === label.charCodeAt(0));
+    copy.mockRestore();
+    expect(copies).toHaveLength(2);
+    if (!general) expect(onRows.mock.calls[0][0].rowCount).toBeLessThan(7000);
+    const cells = sheet.rows.map(row => row.cells[0]);
+    expect(cells[0]).not.toBe(cells.at(-1));
+    expect(cells[0]).toMatchObject({ ref: 'A1', value: label, valueType: 'text' });
+    expect(cells[3500]).toMatchObject({ ref: 'A3501', value: 'short' });
+    expect(cells.at(-1)).toMatchObject({ ref: 'A7000', value: label });
+    cells[0].value = 'changed';
+    expect(cells.at(-1)?.value).toBe(label);
+  });
+
+  it.each([false, true])('parses identical inline rich text once per preview batch (prefixed: %s)', async prefixed => {
     const zip = await JSZip.loadAsync(await createWorksheetBatchWorkbook(2));
     const rows = Array.from({ length: 4000 }, (_, index) => {
       const color = index === 2 ? '008844' : '336699';
       return `<row r="${index + 1}"><c t="inlineStr"><is><r><t>Order </t></r>`
         + `<r><rPr><rFont val="Courier New"/><color rgb="FF${color}"/></rPr><t>中文 &amp; paid</t></r></is></c></row>`;
     });
-    zip.file('xl/worksheets/rows.xml', '<worksheet><sheetData>' + rows.join('') + '</sheetData></worksheet>');
+    const xml = '<worksheet><sheetData>' + rows.join('') + '</sheetData></worksheet>';
+    zip.file('xl/worksheets/rows.xml', prefixed ? prefixXmlElements(xml, 'http://purl.oclc.org/ooxml/spreadsheetml/main') : xml);
     const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     const context = { descriptor: { source } };
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
     const preview = await readXlsxWorkbook(source, context, { onRows: vi.fn() });
+    const batches = parse.mock.calls.filter(([input]) => typeof input === 'string' && input.startsWith(inlineBatchStart));
+    expect(batches.length).toBeGreaterThan(1);
+    for (const [index, [input, validate]] of batches.entries()) {
+      expect(String(input).match(/<is>/g)).toHaveLength(index === 0 ? 2 : 1);
+      expect(validate).toBe(true);
+    }
+    parse.mockRestore();
     const workbook = await loadXlsxWorkbook(source, context);
     const previewRows = preview.sheets[0].rows, publicRows = workbook.sheets[0].rows;
     const [first, repeat, other] = previewRows.slice(0, 3).map(row => row.cells[0]);

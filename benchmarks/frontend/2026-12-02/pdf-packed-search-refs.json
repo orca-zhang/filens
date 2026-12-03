@@ -1,0 +1,324 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "chromium": "159.0.8154.6"
+  },
+  "method": "Four paired fresh Chromium runs per standalone PDF worker on the same HTTP-range fixture. Search twice for distinct absent phrases, count worker requests, and measure the worker after forced garbage collection. Combined memory is CDP usedSize plus backingStorageSize, including the source and parsing state. The subsequent search for the final page verifies navigation and is outside the timing.",
+  "workerSha256": {
+    "before": "fef0df85dd03ed9db22c1432c1da1590694e3b61d03215123fef98c79ddf9937",
+    "after": "d053579611a385007195f7d02565aac2d9733d34757b8dad84dbea5d566e381e"
+  },
+  "workload": {
+    "pageCount": 15000,
+    "sourceBytes": 5200004,
+    "sourceSha256": "15e4c69ca6871689e111ebea48a105ea6baf3491751a46148f35edbb7f0e7b66",
+    "before": {
+      "median": {
+        "initial": {
+          "heap": 4771638.0,
+          "backingStorage": 6246644.0,
+          "combined": 11018282.0
+        },
+        "afterFirst": {
+          "heap": 18493166.0,
+          "backingStorage": 6246649.0,
+          "combined": 24739815.0
+        },
+        "afterRepeat": {
+          "heap": 18510756.0,
+          "backingStorage": 6246649.0,
+          "combined": 24757405.0
+        },
+        "first": {
+          "ms": 1146.7000000476837,
+          "geometry": 0.0,
+          "text": 14999.0
+        },
+        "repeat": {
+          "ms": 383.5,
+          "geometry": 0.0,
+          "text": 10903.0
+        }
+      },
+      "samples": [
+        {
+          "initial": {
+            "heap": 4770468,
+            "backingStorage": 6246644,
+            "combined": 11017112
+          },
+          "afterFirst": {
+            "heap": 18494016,
+            "backingStorage": 6246649,
+            "combined": 24740665
+          },
+          "afterRepeat": {
+            "heap": 18511312,
+            "backingStorage": 6246649,
+            "combined": 24757961
+          },
+          "first": {
+            "ms": 1149.7000002861023,
+            "geometry": 0,
+            "text": 14999
+          },
+          "repeat": {
+            "ms": 379.80000019073486,
+            "geometry": 0,
+            "text": 10903
+          }
+        },
+        {
+          "initial": {
+            "heap": 4770748,
+            "backingStorage": 6246644,
+            "combined": 11017392
+          },
+          "afterFirst": {
+            "heap": 18490968,
+            "backingStorage": 6246649,
+            "combined": 24737617
+          },
+          "afterRepeat": {
+            "heap": 18508060,
+            "backingStorage": 6246649,
+            "combined": 24754709
+          },
+          "first": {
+            "ms": 1133.6999998092651,
+            "geometry": 0,
+            "text": 14999
+          },
+          "repeat": {
+            "ms": 391.2000002861023,
+            "geometry": 0,
+            "text": 10903
+          }
+        },
+        {
+          "initial": {
+            "heap": 4772528,
+            "backingStorage": 6246644,
+            "combined": 11019172
+          },
+          "afterFirst": {
+            "heap": 18492904,
+            "backingStorage": 6246649,
+            "combined": 24739553
+          },
+          "afterRepeat": {
+            "heap": 18510200,
+            "backingStorage": 6246649,
+            "combined": 24756849
+          },
+          "first": {
+            "ms": 1144.9000000953674,
+            "geometry": 0,
+            "text": 14999
+          },
+          "repeat": {
+            "ms": 387.19999980926514,
+            "geometry": 0,
+            "text": 10903
+          }
+        },
+        {
+          "initial": {
+            "heap": 4838640,
+            "backingStorage": 6246644,
+            "combined": 11085284
+          },
+          "afterFirst": {
+            "heap": 18493428,
+            "backingStorage": 6246649,
+            "combined": 24740077
+          },
+          "afterRepeat": {
+            "heap": 18511564,
+            "backingStorage": 6246649,
+            "combined": 24758213
+          },
+          "first": {
+            "ms": 1148.5,
+            "geometry": 0,
+            "text": 14999
+          },
+          "repeat": {
+            "ms": 377.90000009536743,
+            "geometry": 0,
+            "text": 10903
+          }
+        }
+      ]
+    },
+    "after": {
+      "median": {
+        "initial": {
+          "heap": 4773912.0,
+          "backingStorage": 6247483.0,
+          "combined": 11021395.0
+        },
+        "afterFirst": {
+          "heap": 18286776.0,
+          "backingStorage": 6368320.0,
+          "combined": 24655096.0
+        },
+        "afterRepeat": {
+          "heap": 18304542.0,
+          "backingStorage": 6368320.0,
+          "combined": 24672862.0
+        },
+        "first": {
+          "ms": 1142.1500000953674,
+          "geometry": 0.0,
+          "text": 14999.0
+        },
+        "repeat": {
+          "ms": 388.09999990463257,
+          "geometry": 0.0,
+          "text": 10903.0
+        }
+      },
+      "samples": [
+        {
+          "initial": {
+            "heap": 4773860,
+            "backingStorage": 6247483,
+            "combined": 11021343
+          },
+          "afterFirst": {
+            "heap": 18287508,
+            "backingStorage": 6368320,
+            "combined": 24655828
+          },
+          "afterRepeat": {
+            "heap": 18305540,
+            "backingStorage": 6368320,
+            "combined": 24673860
+          },
+          "first": {
+            "ms": 1141.5999999046326,
+            "geometry": 0,
+            "text": 14999
+          },
+          "repeat": {
+            "ms": 396,
+            "geometry": 0,
+            "text": 10903
+          }
+        },
+        {
+          "initial": {
+            "heap": 4810012,
+            "backingStorage": 6247483,
+            "combined": 11057495
+          },
+          "afterFirst": {
+            "heap": 18287128,
+            "backingStorage": 6368320,
+            "combined": 24655448
+          },
+          "afterRepeat": {
+            "heap": 18306736,
+            "backingStorage": 6368320,
+            "combined": 24675056
+          },
+          "first": {
+            "ms": 1141.0999999046326,
+            "geometry": 0,
+            "text": 14999
+          },
+          "repeat": {
+            "ms": 385.69999980926514,
+            "geometry": 0,
+            "text": 10903
+          }
+        },
+        {
+          "initial": {
+            "heap": 4773852,
+            "backingStorage": 6247483,
+            "combined": 11021335
+          },
+          "afterFirst": {
+            "heap": 18284780,
+            "backingStorage": 6368320,
+            "combined": 24653100
+          },
+          "afterRepeat": {
+            "heap": 18302488,
+            "backingStorage": 6368320,
+            "combined": 24670808
+          },
+          "first": {
+            "ms": 1146.1999998092651,
+            "geometry": 0,
+            "text": 14999
+          },
+          "repeat": {
+            "ms": 390.5,
+            "geometry": 0,
+            "text": 10903
+          }
+        },
+        {
+          "initial": {
+            "heap": 4773964,
+            "backingStorage": 6247483,
+            "combined": 11021447
+          },
+          "afterFirst": {
+            "heap": 18286424,
+            "backingStorage": 6368320,
+            "combined": 24654744
+          },
+          "afterRepeat": {
+            "heap": 18303544,
+            "backingStorage": 6368320,
+            "combined": 24671864
+          },
+          "first": {
+            "ms": 1142.7000002861023,
+            "geometry": 0,
+            "text": 14999
+          },
+          "repeat": {
+            "ms": 384.5,
+            "geometry": 0,
+            "text": 10903
+          }
+        }
+      ]
+    }
+  },
+  "browserChecks": {
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "pages": 4352,
+    "fixtureSha256": "67231b02cb5fc28e171a76fb481d2a6b9373b704f7550556f17b435273941776",
+    "checks": [
+      "repeat search beyond the 4,096-page text cache",
+      "final-page text and highlight"
+    ],
+    "builds": [
+      "standalone PDF driver",
+      "split",
+      "all-in-one",
+      "CLI offline HTML",
+      "CLI offline HTML main-thread fallback"
+    ],
+    "allInOneTransportBytes": {
+      "gzip": 3999454,
+      "brotli": 3829184,
+      "limit": 4000000
+    }
+  },
+  "scope": "The worker retains references by page index. The reference index allocates numeric arrays only for populated groups. Worker memory figures include JavaScript heap and backing storage but exclude the main thread and canvases."
+}

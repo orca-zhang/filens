@@ -1,0 +1,303 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "dom": "jsdom"
+  },
+  "method": "Five fresh Node processes per version, alternating build order. Load the Numbers workbook with the shared parser before timing. Return the same parsed model from a stub worker and time from that reply to preview completion. Retained heap is the post-mount heap after GC above the parsed-model baseline. It includes the mounted DOM. Compare grid HTML at the initial scroll position.",
+  "fixture": {
+    "source": "createWideSparseNumbersArchive",
+    "bytes": 24645,
+    "sha256": "e3473f61354b85c6b0ac7d7cbb8a84d4303902b143c5b3003b537d78df48112a",
+    "rows": 160000,
+    "columns": 32,
+    "storedCells": 240000,
+    "description": "Alternating modern and legacy tile rows. The last column holds a value in every row."
+  },
+  "viewportSha256": "505e5744d73c8dd70a5327acee553a134480874373fd057dd840c3f3d56d5c8d",
+  "measurements": {
+    "before": {
+      "median": {
+        "mountMs": 272.44,
+        "retainedHeapBytes": 97973960
+      },
+      "samples": [
+        {
+          "mountMs": 269.22,
+          "retainedHeapBytes": 97845664
+        },
+        {
+          "mountMs": 279.47,
+          "retainedHeapBytes": 97907296
+        },
+        {
+          "mountMs": 279.28,
+          "retainedHeapBytes": 97973960
+        },
+        {
+          "mountMs": 265.37,
+          "retainedHeapBytes": 98206856
+        },
+        {
+          "mountMs": 272.44,
+          "retainedHeapBytes": 98089656
+        }
+      ]
+    },
+    "after": {
+      "median": {
+        "mountMs": 189.86,
+        "retainedHeapBytes": 77930552
+      },
+      "samples": [
+        {
+          "mountMs": 192.35,
+          "retainedHeapBytes": 77930552
+        },
+        {
+          "mountMs": 187,
+          "retainedHeapBytes": 77716648
+        },
+        {
+          "mountMs": 189.86,
+          "retainedHeapBytes": 77935440
+        },
+        {
+          "mountMs": 207.33,
+          "retainedHeapBytes": 77943464
+        },
+        {
+          "mountMs": 186.26,
+          "retainedHeapBytes": 77703208
+        }
+      ]
+    }
+  },
+  "references": [
+    {
+      "workbook": "test-styles.numbers",
+      "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-styles.numbers",
+      "sha256": "6734e8dd15b77da82d8732d43d5fb2ef7552620dbe0a54758013389011949213"
+    },
+    {
+      "workbook": "issue-18.numbers",
+      "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/issue-18.numbers",
+      "sha256": "5a7b75d94fb6783385ec046adc3e6b172d1adaafd826897a8bf9ce56628974fd"
+    }
+  ],
+  "regressions": {
+    "iworkUnitTestsPassed": 462,
+    "numbersAndIworkBrowserCasesPassed": 147
+  },
+  "splitChromium": {
+    "browser": "Chromium 159.0.8154.6",
+    "method": "Five pairs of fresh contexts in alternating order, opening the serialized fixture via the split build file picker. Measure page JS heap after GC before selecting the file and again after rendering and two animation frames. Includes page-side parsing results, grid models, and JS DOM wrappers. Worker heap is outside this measurement.",
+    "previous": {
+      "medianPageJsHeapBytesAboveBaseline": 257686064,
+      "samples": [
+        257685968,
+        257686072,
+        257686064,
+        257686008,
+        257686080
+      ]
+    },
+    "current": {
+      "medianPageJsHeapBytesAboveBaseline": 245556556,
+      "samples": [
+        245556536,
+        245556556,
+        245556568,
+        245556508,
+        245557080
+      ]
+    }
+  },
+  "packaged": {
+    "assertions": "For the synthetic workbook, compare the first cell and modern and legacy cells through row 160,000. Mount 100 rows and verify the final cell is in the viewport. For the public workbooks, compare the checked cell text and geometry, authored border colors and widths, and legacy B3:D3 merge. Each browser compares with its preceding split build.",
+    "matches": [
+      {
+        "engine": "chromium",
+        "mode": "split",
+        "sample": "tall",
+        "match": "ebeeb49406887ffec983f5e70dad6f22d47bf8269168fc7422809aefc69d59e6"
+      },
+      {
+        "engine": "chromium",
+        "mode": "all-in-one",
+        "sample": "tall",
+        "match": "ebeeb49406887ffec983f5e70dad6f22d47bf8269168fc7422809aefc69d59e6"
+      },
+      {
+        "engine": "chromium",
+        "mode": "offline",
+        "sample": "tall",
+        "match": "ebeeb49406887ffec983f5e70dad6f22d47bf8269168fc7422809aefc69d59e6"
+      },
+      {
+        "engine": "chromium",
+        "mode": "split",
+        "sample": "test-styles",
+        "match": "e3a91b6a310135c06ba0896dbf25c965806dc105a37d4d4bb279bde05abce8e0"
+      },
+      {
+        "engine": "chromium",
+        "mode": "all-in-one",
+        "sample": "test-styles",
+        "match": "e3a91b6a310135c06ba0896dbf25c965806dc105a37d4d4bb279bde05abce8e0"
+      },
+      {
+        "engine": "chromium",
+        "mode": "offline",
+        "sample": "test-styles",
+        "match": "e3a91b6a310135c06ba0896dbf25c965806dc105a37d4d4bb279bde05abce8e0"
+      },
+      {
+        "engine": "chromium",
+        "mode": "split",
+        "sample": "issue-18",
+        "match": "49c188d8fe41c2bfeee3f172268c0ff299c28e3ca3ac193921f7395671b64f4c"
+      },
+      {
+        "engine": "chromium",
+        "mode": "all-in-one",
+        "sample": "issue-18",
+        "match": "49c188d8fe41c2bfeee3f172268c0ff299c28e3ca3ac193921f7395671b64f4c"
+      },
+      {
+        "engine": "chromium",
+        "mode": "offline",
+        "sample": "issue-18",
+        "match": "49c188d8fe41c2bfeee3f172268c0ff299c28e3ca3ac193921f7395671b64f4c"
+      },
+      {
+        "engine": "firefox",
+        "mode": "split",
+        "sample": "tall",
+        "match": "ebeeb49406887ffec983f5e70dad6f22d47bf8269168fc7422809aefc69d59e6"
+      },
+      {
+        "engine": "firefox",
+        "mode": "all-in-one",
+        "sample": "tall",
+        "match": "ebeeb49406887ffec983f5e70dad6f22d47bf8269168fc7422809aefc69d59e6"
+      },
+      {
+        "engine": "firefox",
+        "mode": "offline",
+        "sample": "tall",
+        "match": "ebeeb49406887ffec983f5e70dad6f22d47bf8269168fc7422809aefc69d59e6"
+      },
+      {
+        "engine": "firefox",
+        "mode": "split",
+        "sample": "test-styles",
+        "match": "f670eece66d3d8fa842e9571a9cba46b697b3bb16af5a19722aba410c9ed6a2c"
+      },
+      {
+        "engine": "firefox",
+        "mode": "all-in-one",
+        "sample": "test-styles",
+        "match": "f670eece66d3d8fa842e9571a9cba46b697b3bb16af5a19722aba410c9ed6a2c"
+      },
+      {
+        "engine": "firefox",
+        "mode": "offline",
+        "sample": "test-styles",
+        "match": "f670eece66d3d8fa842e9571a9cba46b697b3bb16af5a19722aba410c9ed6a2c"
+      },
+      {
+        "engine": "firefox",
+        "mode": "split",
+        "sample": "issue-18",
+        "match": "49c188d8fe41c2bfeee3f172268c0ff299c28e3ca3ac193921f7395671b64f4c"
+      },
+      {
+        "engine": "firefox",
+        "mode": "all-in-one",
+        "sample": "issue-18",
+        "match": "49c188d8fe41c2bfeee3f172268c0ff299c28e3ca3ac193921f7395671b64f4c"
+      },
+      {
+        "engine": "firefox",
+        "mode": "offline",
+        "sample": "issue-18",
+        "match": "49c188d8fe41c2bfeee3f172268c0ff299c28e3ca3ac193921f7395671b64f4c"
+      },
+      {
+        "engine": "webkit",
+        "mode": "split",
+        "sample": "tall",
+        "match": "ebeeb49406887ffec983f5e70dad6f22d47bf8269168fc7422809aefc69d59e6"
+      },
+      {
+        "engine": "webkit",
+        "mode": "all-in-one",
+        "sample": "tall",
+        "match": "ebeeb49406887ffec983f5e70dad6f22d47bf8269168fc7422809aefc69d59e6"
+      },
+      {
+        "engine": "webkit",
+        "mode": "offline",
+        "sample": "tall",
+        "match": "ebeeb49406887ffec983f5e70dad6f22d47bf8269168fc7422809aefc69d59e6"
+      },
+      {
+        "engine": "webkit",
+        "mode": "split",
+        "sample": "test-styles",
+        "match": "6a44698e7d1feb6f251a90d6d8672339c3216a5649b3d4dba5ff904d1cdf4d3c"
+      },
+      {
+        "engine": "webkit",
+        "mode": "all-in-one",
+        "sample": "test-styles",
+        "match": "6a44698e7d1feb6f251a90d6d8672339c3216a5649b3d4dba5ff904d1cdf4d3c"
+      },
+      {
+        "engine": "webkit",
+        "mode": "offline",
+        "sample": "test-styles",
+        "match": "6a44698e7d1feb6f251a90d6d8672339c3216a5649b3d4dba5ff904d1cdf4d3c"
+      },
+      {
+        "engine": "webkit",
+        "mode": "split",
+        "sample": "issue-18",
+        "match": "49c188d8fe41c2bfeee3f172268c0ff299c28e3ca3ac193921f7395671b64f4c"
+      },
+      {
+        "engine": "webkit",
+        "mode": "all-in-one",
+        "sample": "issue-18",
+        "match": "49c188d8fe41c2bfeee3f172268c0ff299c28e3ca3ac193921f7395671b64f4c"
+      },
+      {
+        "engine": "webkit",
+        "mode": "offline",
+        "sample": "issue-18",
+        "match": "49c188d8fe41c2bfeee3f172268c0ff299c28e3ca3ac193921f7395671b64f4c"
+      }
+    ],
+    "additionalPdfAttachmentChecks": 12,
+    "additionalCsvChecks": 15
+  },
+  "allInOneTransport": {
+    "unpackedSourceSha256": "7ef52d0c768a4007d02c8924cc5029deb1f6e6ced2f6983fb3b78283a1caa71e",
+    "assetCount": 162,
+    "groupCount": 9,
+    "exactAssets": true,
+    "previousMinifierGzipBytes": {
+      "zopfli50": 4000084,
+      "zopfli100": 4000055
+    },
+    "currentMinifier": "Terser with inline=1 and sequences=false",
+    "gzipBytes": 3999209,
+    "brotliBytes": 3831092,
+    "byteLimitPerEncoding": 4000000,
+    "exactEncodingRoundTrips": true
+  }
+}

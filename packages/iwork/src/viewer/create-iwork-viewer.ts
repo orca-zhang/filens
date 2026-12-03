@@ -27,6 +27,11 @@ import { createCanvasElement, createMediaRegistry, documentCanvases, fitSavedPag
 type EventHandler<T extends IworkViewerEventName> = (payload: IworkViewerEventMap[T]) => void;
 
 export function createIworkViewer(container: HTMLElement, options: IworkViewerOptions = {}): IworkViewerInstance {
+  return createIworkPreviewViewer(container, options);
+}
+
+export function createIworkPreviewViewer(container: HTMLElement, options: IworkViewerOptions,
+  omitUncachedNumbersArchive = false): IworkViewerInstance {
   const listeners = new Map<IworkViewerEventName, Set<(payload: unknown) => void>>();
   let worker: IworkWorkerClient | null = null;
   let workerHasDocument = false;
@@ -221,7 +226,7 @@ export function createIworkViewer(container: HTMLElement, options: IworkViewerOp
       const previous = refreshedTables?.[index];
       const section = document.createElement('section');
       section.className = 'iworkv-numbers-table';
-      if (renderBlankCell) section.classList.add('iworkv-numbers-source-borders');
+      if (item.blankCellStyles) section.classList.add('iworkv-numbers-source-borders');
       section.style.containIntrinsicBlockSize = `auto ${previous?.height || (Math.min(rows.count, ROW_BATCH_SIZE) + 1) * 26}px`;
       if (previous?.width) section.style.containIntrinsicInlineSize = `auto ${previous.width}px`;
       if ((activeSheet?.tables.length ?? 0) > 1) {
@@ -627,7 +632,8 @@ export function createIworkViewer(container: HTMLElement, options: IworkViewerOp
         : undefined;
       let document = previewModelCache.get<ParsedIworkDocument>(key);
       if (!document) {
-        document = await waitForLoad(getWorker().parse(input, options.type, sourceName, previewOptions.password, sensitive),
+        document = await waitForLoad(getWorker().parse(input, options.type, sourceName, previewOptions.password, sensitive,
+          omitUncachedNumbersArchive && !key),
           controller.signal, discardDocument);
         if (controller.signal.aborted) {
           discardDocument?.(document);
@@ -818,20 +824,69 @@ function waitForLoad<T>(task: Promise<T>, signal: AbortSignal, discard?: (value:
   });
 }
 
+class NumbersGridCell implements ParsedCell {
+  constructor(readonly source: IworkTableCell) {}
+
+  get row(): number { return this.source.row + 1; }
+  get column(): number { return this.source.column + 1; }
+  get ref(): string { return `${this.row}:${this.column}`; }
+
+  get value(): string {
+    const { paragraphs } = this.source.textFrame;
+    const runs = paragraphs[0]?.runs;
+    if (paragraphs.length === 1 && runs?.length === 1) return runs[0].text;
+    return paragraphs.map(paragraph => paragraph.runs.map(run => run.text).join('')).join('\n');
+  }
+}
+
 function numbersTableToSheet(table: IworkTable['item'], index: number, registry: MediaRegistry | null):
   { sheet: ParsedSheet; renderCell: SheetCellRenderer; renderBlankCell?: SheetBlankCellRenderer } {
-  const { blankCellStyles, strokeEdges } = table;
-  const renderBlankCell: SheetBlankCellRenderer | undefined = blankCellStyles ? (element, row, column) => {
-    const paint = blankCellPaint(blankCellStyles, row - 1, column - 1);
-    const authored = strokeEdges && cellStrokeBorders(strokeEdges, row - 1, column - 1);
+  const { blankCellStyles, strokeEdges, categoryGutter, pivotSource } = table;
+  const columnOffset = categoryGutter ? 1 : 0;
+  const sourceRows = pivotSource?.rows ?? table.categorySourceRows;
+  const sourceRow = (row: number) => sourceRows?.[row - 1] ?? row - 1;
+  const sourceColumn = (column: number) => pivotSource?.columns[column - 1] ?? column - 1 - columnOffset;
+  const categoryHeadings = categoryGutter && new Map<number, IworkTableCell>();
+  const hiddenCategoryColumns = categoryGutter && new Set(table.hiddenColumns);
+  let headingWidth = 0, lastCategoryColumn = 0;
+  if (hiddenCategoryColumns) {
+    table.columns.forEach((width, column) => {
+      if (hiddenCategoryColumns.has(column)) return;
+      headingWidth += width;
+      lastCategoryColumn = column + 1;
+    });
+  }
+  const renderBlankCell: SheetBlankCellRenderer | undefined = blankCellStyles || categoryGutter ? (element, row, column) => {
+    const heading = categoryHeadings?.get(row);
+    if (heading) {
+      const { fill, borders, categoryEndBorder } = heading;
+      const interior = borders?.right;
+      applyTableCellPaint(element, { fill, borders: { top: borders?.top, bottom: borders?.bottom,
+        left: interior, right: column === lastCategoryColumn ? categoryEndBorder : interior } }, registry ?? undefined);
+      return;
+    }
+    const original = sourceRow(row);
+    if (original < 0 && !pivotSource) return;
+    const originalColumn = sourceColumn(column);
+    if (categoryGutter && originalColumn < 0) {
+      const paint = blankCellStyles && blankCellPaint(blankCellStyles, original, 0);
+      const fill = original < categoryGutter.headerRows ? paint?.fill : categoryGutter.fill;
+      applyTableCellPaint(element, { ...paint, fill }, registry ?? undefined);
+      return;
+    }
+    if (!blankCellStyles || (originalColumn < 0 && !pivotSource)) return;
+    const paint = pivotSource ? blankCellPaint(blankCellStyles, row - 1, column - 1)
+      : blankCellPaint(blankCellStyles, original, originalColumn);
+    const authored = strokeEdges && original >= 0 && originalColumn >= 0 ? cellStrokeBorders(strokeEdges, original, originalColumn) : undefined;
     if (authored) paint.borders = { ...paint.borders, ...authored };
     if (paint.fill.type === 'picture' && !element.classList.contains('xlsxv-frozen-column')) element.style.position = 'relative';
     if (paint.fill.pictureFit) element.classList.add('iworkv-picture-fill');
     applyTableCellPaint(element, paint, registry ?? undefined);
   } : undefined;
-  const sources = new WeakMap<ParsedCell, IworkTableCell>();
   const merges: NonNullable<ParsedSheet['merges']> = [];
-  const rows = new Map<number, ParsedSheet['rows'][number]>();
+  const rows: ParsedSheet['rows'] = [];
+  let row: ParsedSheet['rows'][number] | undefined;
+  let unordered: Map<number, ParsedSheet['rows'][number]> | undefined;
   const hiddenRanges = (indexes?: readonly number[]) => {
     if (!indexes?.length) return undefined;
     const ranges: { first: number; last: number }[] = [];
@@ -843,24 +898,26 @@ function numbersTableToSheet(table: IworkTable['item'], index: number, registry:
       continue;
     }
     const rowIndex = cell.row + 1;
-    const row = rows.get(rowIndex) ?? { index: rowIndex, cells: [] };
-    const entry: ParsedCell = {
-      ref: `${rowIndex}:${cell.column + 1}`,
-      row: rowIndex,
-      column: cell.column + 1,
-      value: cell.textFrame.paragraphs
-        .map((paragraph) => paragraph.runs.map((run) => run.text).join(''))
-        .join('\n')
-    };
-    row.cells.push(entry); sources.set(entry, cell);
-    rows.set(rowIndex, row);
+    if (cell.categoryExpanded !== undefined) categoryHeadings?.set(rowIndex, cell);
+    if (row?.index !== rowIndex) {
+      // Parsed tiles are ordered. A caller can also edit the displayed document before refreshing it.
+      if (!unordered && row && !(rowIndex > row.index)) unordered = new Map(rows.map(item => [item.index, item]));
+      row = unordered?.get(rowIndex);
+      if (!row) {
+        row = { index: rowIndex, cells: [] };
+        rows.push(row);
+        unordered?.set(rowIndex, row);
+      }
+    }
+    row.cells.push(new NumbersGridCell(cell));
     if (cell.rowSpan > 1 || cell.colSpan > 1) merges.push({ firstRow: rowIndex, lastRow: cell.row + cell.rowSpan,
       firstColumn: cell.column + 1, lastColumn: cell.column + cell.colSpan });
   }
+  if (unordered) rows.sort((left, right) => left.index - right.index);
   return { sheet: {
     id: table.id,
     name: `Table ${index + 1}`,
-    rows: [...rows.values()].sort((left, right) => left.index - right.index),
+    rows,
     columnCount: Math.max(table.columns.length, 1),
     rowCount: Math.max(table.rows.length, 1),
     hiddenRows: hiddenRanges(table.hiddenRows),
@@ -870,13 +927,17 @@ function numbersTableToSheet(table: IworkTable['item'], index: number, registry:
     columnWidths: table.columns,
     merges,
     mergeBorderRuns: strokeEdges && ((range, side, first, last) => {
+      const original = sourceRow(range.firstRow);
+      const column = sourceColumn(range.firstColumn);
+      if (original < 0 || column < 0) return [];
       if (side === 'top' || side === 'bottom') return visibleStrokeRuns(strokeEdges.horizontal,
-        side === 'top' ? range.firstRow - 1 : range.lastRow, first, last);
-      return visibleStrokeRuns(strokeEdges.vertical, side === 'left' ? range.firstColumn - 1 : range.lastColumn, first, last);
+        side === 'top' ? original : sourceRow(range.lastRow) + 1, first, last, range.firstColumn - 1 - column);
+      const boundary = side === 'left' ? column : sourceColumn(range.lastColumn) + 1;
+      return visibleStrokeRuns(strokeEdges.vertical, boundary, first, last, range.firstRow - 1 - original);
     })
   }, renderBlankCell, renderCell: (element, cell) => {
-    const source = sources.get(cell);
-    if (!source || !registry) return;
+    if (!(cell instanceof NumbersGridCell) || !registry) return;
+    const { source } = cell;
     element.replaceChildren(); element.classList.add('iworkv-rich-cell'); element.style.padding = '0';
     element.style.setProperty('--xlsxv-merge-padding-left', '0px');
     element.style.setProperty('--xlsxv-merge-padding-inline', '0px');
@@ -903,6 +964,19 @@ function numbersTableToSheet(table: IworkTable['item'], index: number, registry:
         paragraphs: paragraphs.map(paragraph => paragraph.runs.some(run => run.fontSize != null) ? paragraph
           : { ...paragraph, runs: paragraph.runs.map(run => ({ ...run, fontSize: 12 })) }) }
     }, registry);
+    if (source.categoryExpanded !== undefined && text.firstElementChild) {
+      if (categoryGutter) {
+        element.classList.add('iworkv-category-heading');
+        text.style.width = 'max-content';
+        text.style.maxWidth = `${headingWidth}px`;
+      }
+      const marker = document.createElement('span');
+      marker.className = 'iworkv-category-marker';
+      marker.classList.toggle('is-collapsed', !source.categoryExpanded);
+      marker.setAttribute('aria-hidden', 'true');
+      text.firstElementChild.prepend(marker);
+      element.setAttribute('aria-description', source.categoryExpanded ? 'Expanded category' : 'Collapsed category');
+    }
     if (frame.errorFormula) {
       element.title = frame.errorFormula;
       element.setAttribute('aria-description', frame.errorFormula);

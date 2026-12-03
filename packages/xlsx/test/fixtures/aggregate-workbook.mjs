@@ -29,6 +29,25 @@ export async function createAggregateWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createPowerSeriesWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', `<workbook><sheets><sheet name="Summary" sheetId="1" r:id="s1"/>
+    <sheet name="Data" sheetId="2" r:id="s2"/></sheets><definedNames>
+    <definedName name="Coefficients">Data!$B$1:$B$3</definedName></definedNames></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', `<Relationships><Relationship Id="s1" Target="worksheets/summary.xml"/>
+    <Relationship Id="s2" Target="worksheets/data.xml"/></Relationships>`);
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, formula('A1', 'ROUND(SERIESSUM(PI()/4,0,2,{1;-0.5;0.0416666666666667;-0.00138888888888889}),6)'),
+      formula('B1', 'QUOTIENT(5,0)'), formula('C1', 'QUOTIENT(5,0)', 997)),
+    row(2, '<c r="A2"><f t="shared" si="0" ref="A2:A3">QUOTIENT(Data!A2,2)</f></c>'),
+    row(3, '<c r="A3"><f t="shared" si="0"/></c>'),
+    row(1048576, '<c r="XFA1048576"><f t="array" ref="XFA1048576:XFC1048576">SERIESSUM({1,2,3},0,1,Coefficients)</f></c>',
+      formula('XFD1048576', 'SERIESSUM(-1,0,1,Data!C:XFD)'))));
+  zip.file('xl/worksheets/data.xml', sheet(row(1, cell('B1', 1), cell('C1', 4)),
+    row(2, cell('A2', -5)), row(3, cell('A3', 9), cell('B3', 3)), row(1048576, cell('XFD1048576', 7))));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createStatisticalFormulaWorkbook() {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', `<workbook><sheets><sheet name="Summary" sheetId="1" r:id="s1"/>
@@ -96,6 +115,29 @@ export async function createFrequencyWorkbook() {
     row(5, cell('A5', 1, 'b')),
     row(6, cell('B6', 1)),
     row(1048576, cell('A1048576', 9))));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createModeWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', `<workbook><sheets><sheet name="Summary" sheetId="1" r:id="s1"/>
+    <sheet name="Data" sheetId="2" r:id="s2"/></sheets><definedNames>
+    <definedName name="Readings">Data!$A:$A</definedName></definedNames></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', `<Relationships><Relationship Id="s1" Target="worksheets/summary.xml"/>
+    <Relationship Id="s2" Target="worksheets/data.xml"/></Relationships>`);
+  const wholeSheetModes = '_xlfn.MODE.MULT(IF(ISNUMBER(Data!A:XFD),6,2),IF(ISNUMBER(Data!A:XFD),6,4))';
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, formula('A1', 'MODE(Readings)'), formula('B1', '_xlfn.MODE.SNGL(Readings)'),
+      '<c r="C1"><f t="array" ref="C1:C3">_xlfn.MODE.MULT(Readings)</f></c>',
+      formula('D1', 'SUM(C1:C2)'), formula('E1', 'MODE(Missing!A1)', 997)),
+    row(2, formula('A2', 'MODE(Data!A:A,Data!B1048576)'), formula('B2', 'MODE(IF(ISNUMBER(Data!A:XFD),6,2))')),
+    row(3, formula('A3', 'TEXTJOIN("|",FALSE,_xlfn.MODE.MULT(Data!D1:F3))')),
+    row(1048575, `<c r="XFD1048575"><f t="array" ref="XFD1048575:XFD1048576">${wholeSheetModes}</f></c>`),
+    row(1048576, formula('XFC1048576', 'SUM(XFD1048575:XFD1048576)'))));
+  zip.file('xl/worksheets/data.xml', sheet(row(1, cell('A1', 9), cell('E1', 5)),
+    row(2, cell('A2', 3), cell('D2', 8), cell('E2', 5)), row(3, cell('A3', 3), cell('D3', 8)),
+    row(4, cell('A4', '3', 'str')), row(5, cell('A5', 1, 'b')),
+    row(1048576, cell('A1048576', 9), cell('B1048576', '#REF!', 'e'))));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

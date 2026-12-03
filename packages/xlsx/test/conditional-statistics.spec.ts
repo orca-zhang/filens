@@ -3,9 +3,10 @@ import { WorksheetCellIndex } from '../src/cell-index';
 import { displaySpillCell } from '../src/cell-value';
 import { conditionalFormattingWindow } from '../src/conditional-formatting';
 import { createRangeValueReader } from '../src/conditional-range-values';
+import { selectNumericRanks } from '../src/formula-array';
 import { withFormulaTime } from '../src/formula-clock';
 import { loadXlsxWorkbook } from '../src/parser';
-import type { ParsedSheet } from '../src/types';
+import type { ParsedCondition, ParsedSheet } from '../src/types';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { createConditionalStatisticsWorkbook, createDeviationCutoffWorkbook, createSpillConditionalStatisticsWorkbook,
   createWeightedDeviationCutoffWorkbook } from './fixtures/conditional-statistics-workbook.mjs';
@@ -30,6 +31,56 @@ describe('XLSX range statistics', () => {
     for (const row of [1, 2, 3, 4, 6]) expect(format(row, 2)).toBeUndefined();
     expect(format(5, 2)).toEqual({ fill: { type: 'solid', color: '#FFCDD2' } });
     expect(format(1, 9)).toBeUndefined();
+  });
+
+  it('keeps small fixed ranks without sorting the worksheet values', () => {
+    const values = Array.from({ length: 10_000 }, (_, index) => (index * 7919 % 1009 - 504) / 4);
+    const rows = values.map((value, index) => ({ index: index + 1,
+      cells: [{ ref: `A${index + 1}`, row: index + 1, column: 1, value: String(value) }] }));
+    const sheet: ParsedSheet = { id: 'ranks', name: 'Ranks', rowCount: values.length, columnCount: 1, rows };
+    const ranges = [{ firstRow: 1, lastRow: values.length, firstColumn: 1, lastColumn: 1 }];
+    const rules: ParsedCondition[] = [
+      { type: 'top10', rank: 16, bottom: false, percent: false },
+      { type: 'top10', rank: 13, bottom: true, percent: false }
+    ];
+    const expected = [...values].sort((a, b) => a - b);
+    const sort = vi.spyOn(Float64Array.prototype, 'sort');
+    try {
+      expect([...createRangeValueReader(sheet, ranges, rules)!()!.ranks.values()]).toEqual([expected.at(-16), expected[12]]);
+      expect(sort).not.toHaveBeenCalled();
+      expect([...createRangeValueReader(sheet, ranges, [...rules, { type: 'top10', rank: 1, bottom: true, percent: true }])!()!.ranks.values()])
+        .toEqual([expected.at(-16), expected[12], expected[99]]);
+      expect(sort.mock.contexts.reduce((size, array) => size + (array as Float64Array).length, 0)).toBeLessThan(values.length / 10);
+    } finally { sort.mockRestore(); }
+  });
+
+  it.each(['ordered', 'reversed', 'shuffled', 'mostly equal'] as const)('selects mixed ranks and weighted percentiles with a %s sample', order => {
+    const values = Array.from({ length: 4096 }, (_, index) => (index * 1193 % 487 - 243) / 4);
+    if (order === 'ordered') values.sort((a, b) => a - b);
+    if (order === 'reversed') values.sort((a, b) => b - a);
+    if (order === 'mostly equal') values.fill(0, 0, 3000);
+    const repeats = new Map([[-101, 29], [-4, 912], [0, 685], [52, 150], [83, 303]]);
+    const sorted = Float64Array.from(values.concat([...repeats].flatMap(([value, weight]) => Array(weight).fill(value)))).sort();
+    const requested = [sorted.length - 1, 0, 27, 28, 29, 700, 1301, 1301, 2684, 3759, 6150];
+    const result = selectNumericRanks(Float64Array.from(values), repeats, requested);
+    expect(requested.map(rank => result.get(rank))).toEqual(requested.map(rank => sorted[rank]));
+  });
+
+  it('preserves the sorted order of signed zeros when weighted values share their rank', () => {
+    const values = Float64Array.from({ length: 120 }, (_, index) => index % 3 ? -0 : 0);
+    const result = selectNumericRanks(values, new Map([[0, 10]]), [0, 9, 10, 89, 90, 129]);
+    expect([0, 9, 10, 89, 90, 129].map(rank => result.get(rank))).toEqual([0, 0, -0, -0, 0, 0]);
+  });
+
+  it('sorts once when there are many distinct thresholds', () => {
+    const values = Float64Array.from({ length: 1024 }, (_, index) => (index * 197) % 1024);
+    const positions = Array.from({ length: 100 }, (_, index) => index * 10);
+    const sort = vi.spyOn(Float64Array.prototype, 'sort');
+    try {
+      const result = selectNumericRanks(values, new Map(), positions);
+      expect(positions.map(rank => result.get(rank))).toEqual(positions);
+      expect(sort).toHaveBeenCalledOnce();
+    } finally { sort.mockRestore(); }
   });
 
   it('uses population deviations and preserves inclusive comparisons and numeric precision', async () => {
@@ -148,6 +199,11 @@ describe('XLSX range statistics', () => {
       expect(stats!.frequency(sheet.rows[1].cells[0])).toBe(1);
       expect(stats!.frequency(sheet.rows[1].cells[1])).toBe(1);
       expect(stats!.frequency(sheet.rows[3].cells[0])).toBe(0);
+      const fixed: ParsedCondition[] = [
+        { type: 'top10', rank: 10, bottom: false, percent: false },
+        { type: 'top10', rank: 10, bottom: true, percent: false }
+      ];
+      expect([...createRangeValueReader(sheet, rules[0].ranges, fixed)!()!.ranks.values()]).toEqual([20, 10]);
     } finally { index.mockRestore(); }
   });
 

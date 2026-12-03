@@ -1,0 +1,379 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Four paired fresh Node processes per workbook with alternating implementation order. Timing covers streamed workbook model parsing after input and ZIP index preparation. Peak process RSS includes Node and archive bytes. Event-loop delay is sampled every 5 ms. The XML validator spy records when calls containing a sparkline record or an Office 2010 validation record in the control first occur, how many precede ZIP stream completion, and the largest input. The preview model is hashed after timing.",
+  "entrySha256": {
+    "before": "44442405f148877de03df0225b828621942fe0e2ea1cdb58c37b0fc2c626b682",
+    "after": "9745ce30566e22ccfbca7f9a84b170a6b02f579a0e61dc8521fec85579234881"
+  },
+  "workloads": {
+    "writer-leading": {
+      "source": "The XlsxWriter-based writer-large-sparklines fixture from xlsx-extension-metadata.json. Its 20,000-record sparkline extension precedes 18,001 linked conditional data bars.",
+      "sparklineRecords": 20000,
+      "fileBytes": 722225,
+      "sourceSha256": "09f30b6dde482eea405f41a8edb14ef2e4532119368ca4bd1824071003876130",
+      "worksheetXmlBytes": 20857202,
+      "model": {
+        "rows": 18002,
+        "rules": 18001,
+        "warnings": [],
+        "digest": "c9ec01b32e3f21ab9afaeef16926a0153b377cf95eaf2e752702f2c05a3c3a79"
+      },
+      "before": {
+        "median": {
+          "parseMs": 1194.540875,
+          "peakRssKiB": 235720.0,
+          "maxEventLoopDelayMs": 166.26483100000002,
+          "earlyValidations": 0.0,
+          "validationMaxChars": 2048317.0
+        },
+        "firstValidation": {
+          "worksheetBytesEmitted": 20857202,
+          "ended": true
+        },
+        "firstExtensionRule": {
+          "worksheetBytesEmitted": 11482973,
+          "ended": false
+        },
+        "samples": [
+          {
+            "parseMs": 1208.976125,
+            "peakRssKiB": 234064,
+            "maxEventLoopDelayMs": 176.553983,
+            "earlyValidations": 0,
+            "validationMaxChars": 2048317
+          },
+          {
+            "parseMs": 1191.0557079999999,
+            "peakRssKiB": 236096,
+            "maxEventLoopDelayMs": 163.971071,
+            "earlyValidations": 0,
+            "validationMaxChars": 2048317
+          },
+          {
+            "parseMs": 1176.1231249999998,
+            "peakRssKiB": 235344,
+            "maxEventLoopDelayMs": 165.543935,
+            "earlyValidations": 0,
+            "validationMaxChars": 2048317
+          },
+          {
+            "parseMs": 1198.026042,
+            "peakRssKiB": 236960,
+            "maxEventLoopDelayMs": 166.985727,
+            "earlyValidations": 0,
+            "validationMaxChars": 2048317
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 1164.870042,
+          "peakRssKiB": 224008.0,
+          "maxEventLoopDelayMs": 129.007615,
+          "earlyValidations": 4.0,
+          "validationMaxChars": 524306.0
+        },
+        "firstValidation": {
+          "worksheetBytesEmitted": 9388178,
+          "ended": false
+        },
+        "firstExtensionRule": {
+          "worksheetBytesEmitted": 11482973,
+          "ended": false
+        },
+        "samples": [
+          {
+            "parseMs": 1161.537709,
+            "peakRssKiB": 223680,
+            "maxEventLoopDelayMs": 130.613247,
+            "earlyValidations": 4,
+            "validationMaxChars": 524306
+          },
+          {
+            "parseMs": 1164.7779170000001,
+            "peakRssKiB": 224336,
+            "maxEventLoopDelayMs": 135.266303,
+            "earlyValidations": 4,
+            "validationMaxChars": 524306
+          },
+          {
+            "parseMs": 1181.758125,
+            "peakRssKiB": 226736,
+            "maxEventLoopDelayMs": 127.401983,
+            "earlyValidations": 4,
+            "validationMaxChars": 524306
+          },
+          {
+            "parseMs": 1164.9621670000001,
+            "peakRssKiB": 220224,
+            "maxEventLoopDelayMs": 127.139839,
+            "earlyValidations": 4,
+            "validationMaxChars": 524306
+          }
+        ]
+      }
+    },
+    "writer-trailing": {
+      "source": "The same worksheet with its sparkline extension moved after conditional formatting and expanded to two groups of 100,000 unique locations using the XlsxWriter markup.",
+      "sparklineRecords": 200000,
+      "fileBytes": 2208887,
+      "sourceSha256": "7d27cb8aaa0ac9a3e6e09f4bf033d35342be301faf0f5b90bff36e619371360c",
+      "worksheetXmlBytes": 39544482,
+      "model": {
+        "rows": 18002,
+        "rules": 18001,
+        "warnings": [],
+        "digest": "c9ec01b32e3f21ab9afaeef16926a0153b377cf95eaf2e752702f2c05a3c3a79"
+      },
+      "before": {
+        "median": {
+          "parseMs": 1504.853125,
+          "peakRssKiB": 294200.0,
+          "maxEventLoopDelayMs": 386.400255,
+          "earlyValidations": 0.0,
+          "validationMaxChars": 20735597.0
+        },
+        "firstValidation": {
+          "worksheetBytesEmitted": 39544482,
+          "ended": true
+        },
+        "firstExtensionRule": {
+          "worksheetBytesEmitted": 9411260,
+          "ended": false
+        },
+        "samples": [
+          {
+            "parseMs": 1500.060875,
+            "peakRssKiB": 294320,
+            "maxEventLoopDelayMs": 383.778815,
+            "earlyValidations": 0,
+            "validationMaxChars": 20735597
+          },
+          {
+            "parseMs": 1493.121458,
+            "peakRssKiB": 296080,
+            "maxEventLoopDelayMs": 387.710975,
+            "earlyValidations": 0,
+            "validationMaxChars": 20735597
+          },
+          {
+            "parseMs": 1510.123166,
+            "peakRssKiB": 294080,
+            "maxEventLoopDelayMs": 393.215999,
+            "earlyValidations": 0,
+            "validationMaxChars": 20735597
+          },
+          {
+            "parseMs": 1509.645375,
+            "peakRssKiB": 288416,
+            "maxEventLoopDelayMs": 385.089535,
+            "earlyValidations": 0,
+            "validationMaxChars": 20735597
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 1455.476396,
+          "peakRssKiB": 264456.0,
+          "maxEventLoopDelayMs": 124.354559,
+          "earlyValidations": 39.0,
+          "validationMaxChars": 524306.0
+        },
+        "firstValidation": {
+          "worksheetBytesEmitted": 19373034,
+          "ended": false
+        },
+        "firstExtensionRule": {
+          "worksheetBytesEmitted": 9411260,
+          "ended": false
+        },
+        "samples": [
+          {
+            "parseMs": 1462.506666,
+            "peakRssKiB": 259264,
+            "maxEventLoopDelayMs": 125.566975,
+            "earlyValidations": 39,
+            "validationMaxChars": 524306
+          },
+          {
+            "parseMs": 1453.438625,
+            "peakRssKiB": 269488,
+            "maxEventLoopDelayMs": 113.377279,
+            "earlyValidations": 39,
+            "validationMaxChars": 524306
+          },
+          {
+            "parseMs": 1450.9428750000002,
+            "peakRssKiB": 263792,
+            "maxEventLoopDelayMs": 123.142143,
+            "earlyValidations": 39,
+            "validationMaxChars": 524306
+          },
+          {
+            "parseMs": 1457.514167,
+            "peakRssKiB": 265120,
+            "maxEventLoopDelayMs": 140.115967,
+            "earlyValidations": 39,
+            "validationMaxChars": 524306
+          }
+        ]
+      }
+    },
+    "x14-control": {
+      "source": "The x14-trailing-messages fixture with 30,000 Office 2010 data validations from xlsx-streamed-office-2010-validations.json.",
+      "sparklineRecords": 0,
+      "fileBytes": 301807,
+      "sourceSha256": "fad6c2016f7587660440fbdc0490b5b016bfe5f2d437e1e0fcc00db0bf66c50e",
+      "worksheetXmlBytes": 24563829,
+      "model": {
+        "rows": 4,
+        "rules": 12,
+        "warnings": [
+          "Ignored 1 invalid conditional formatting rules in sheet Repeated Rules.",
+          "Skipped 1 unsupported conditional formatting rules in sheet Repeated Rules."
+        ],
+        "digest": "61c406d6154a8dded9a0c2cb031b2f35d0c1cfa14adc90958b6f4989bca4774d"
+      },
+      "before": {
+        "median": {
+          "parseMs": 633.5562709999999,
+          "peakRssKiB": 162304.0,
+          "maxEventLoopDelayMs": 86.900735,
+          "earlyValidations": 41.0,
+          "validationMaxChars": 524218.0
+        },
+        "firstValidation": {
+          "worksheetBytesEmitted": 3469483,
+          "ended": false
+        },
+        "firstExtensionRule": {
+          "worksheetBytesEmitted": 1626817,
+          "ended": false
+        },
+        "samples": [
+          {
+            "parseMs": 633.8623339999999,
+            "peakRssKiB": 159936,
+            "maxEventLoopDelayMs": 87.293951,
+            "earlyValidations": 41,
+            "validationMaxChars": 524218
+          },
+          {
+            "parseMs": 644.265958,
+            "peakRssKiB": 175408,
+            "maxEventLoopDelayMs": 86.507519,
+            "earlyValidations": 41,
+            "validationMaxChars": 524218
+          },
+          {
+            "parseMs": 633.250208,
+            "peakRssKiB": 162336,
+            "maxEventLoopDelayMs": 87.293951,
+            "earlyValidations": 41,
+            "validationMaxChars": 524218
+          },
+          {
+            "parseMs": 612.301375,
+            "peakRssKiB": 162272,
+            "maxEventLoopDelayMs": 85.852159,
+            "earlyValidations": 41,
+            "validationMaxChars": 524218
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 625.5293125000001,
+          "peakRssKiB": 161392.0,
+          "maxEventLoopDelayMs": 83.525631,
+          "earlyValidations": 41.0,
+          "validationMaxChars": 524218.0
+        },
+        "firstValidation": {
+          "worksheetBytesEmitted": 3469483,
+          "ended": false
+        },
+        "firstExtensionRule": {
+          "worksheetBytesEmitted": 1626817,
+          "ended": false
+        },
+        "samples": [
+          {
+            "parseMs": 630.9104159999999,
+            "peakRssKiB": 161664,
+            "maxEventLoopDelayMs": 81.002495,
+            "earlyValidations": 41,
+            "validationMaxChars": 524218
+          },
+          {
+            "parseMs": 617.3441250000001,
+            "peakRssKiB": 159584,
+            "maxEventLoopDelayMs": 85.262335,
+            "earlyValidations": 41,
+            "validationMaxChars": 524218
+          },
+          {
+            "parseMs": 634.160625,
+            "peakRssKiB": 164208,
+            "maxEventLoopDelayMs": 85.524479,
+            "earlyValidations": 41,
+            "validationMaxChars": 524218
+          },
+          {
+            "parseMs": 620.1482090000001,
+            "peakRssKiB": 161120,
+            "maxEventLoopDelayMs": 81.788927,
+            "earlyValidations": 41,
+            "validationMaxChars": 524218
+          }
+        ]
+      }
+    }
+  },
+  "browserChecks": {
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "localBuilds": [
+      "Standalone XLSX driver",
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "heldHttpRange": {
+      "builds": [
+        "Standalone XLSX driver",
+        "split",
+        "all-in-one"
+      ],
+      "fixtureSha256": "5223956ddb192f910a2cf457309ea39ee405e4fc791fe57fbb852b6511b526a9",
+      "worksheetBytes": 39544482,
+      "heldWorksheetOffset": 19922944,
+      "checks": [
+        "saved A1 and B1 values",
+        "provisional and final XFD1048576",
+        "saved number format and linked data bar after loading",
+        "one worksheet entry transfer"
+      ],
+      "cancellationOnReplacementBuilds": [
+        "split",
+        "all-in-one"
+      ]
+    },
+    "allInOneTransportBytes": {
+      "gzip": 3999300,
+      "brotli": 3828192,
+      "limit": 4000000
+    }
+  },
+  "scope": "Eligible sparkline record lists before or after the conditional-formatting extension. Group framing, enclosing extension tags and unsupported records retain the original worksheet scope for validation. The cell and conditional rule model stays in memory."
+}

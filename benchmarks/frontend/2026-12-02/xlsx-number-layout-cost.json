@@ -1,0 +1,487 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "baseline": "The preceding all-in-one build, with width-dependent number signs already implemented.",
+  "method": "Five paired fresh Chromium contexts per workbook alternate the build order. Each trial navigates to the last row after data finishes loading, returns to the first row, and scrolls through 24 windows of 800 mounted cells. The reported time is the median of the within-trial median animation frame callback durations, discarding the first four window updates. It covers synchronous window updates and excludes parsing and asynchronous paint. The separate instrumented pair counts calls across all 24 windows.",
+  "browser": "159.0.8154.6",
+  "rows": 60000,
+  "columns": 8,
+  "viewport": [
+    1280,
+    720
+  ],
+  "workbooks": {
+    "wide": {
+      "fileBytes": 2679695,
+      "sourceSha256": "b7560407281ff85a00184ebc5b84f68aa0881fc78d0f02a4047b50e63a6a9697",
+      "before": {
+        "medianMs": 12.5,
+        "samples": [
+          {
+            "medianMs": 12.699999809265137,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12.5,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12.300000190734863,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12.5,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12.599999904632568,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          }
+        ]
+      },
+      "after": {
+        "medianMs": 12.199999809265137,
+        "samples": [
+          {
+            "medianMs": 12.400000095367432,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12.300000190734863,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 11.900000095367432,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12.199999809265137,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 12,
+            "valuesSha256": "a7e3530cebcae3433db6d55314a0c8b4eb196a6e705286e41b4be47ab2264f77",
+            "hashCells": 0,
+            "mounted": 800,
+            "measuredWindows": 20
+          }
+        ]
+      }
+    },
+    "narrow": {
+      "fileBytes": 2679694,
+      "sourceSha256": "fa9b036942ca174a2b6ee7fc2c6768631b737d4641da61ec84f6eec6159087ed",
+      "before": {
+        "medianMs": 18.199999809265137,
+        "samples": [
+          {
+            "medianMs": 18.09999990463257,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 18,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 18.200000286102295,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 18.199999809265137,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 18.40000009536743,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          }
+        ]
+      },
+      "after": {
+        "medianMs": 16.5,
+        "samples": [
+          {
+            "medianMs": 16.5,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 16.200000286102295,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 16.59999990463257,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 16.799999713897705,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          },
+          {
+            "medianMs": 16.5,
+            "valuesSha256": "472191b29e3b0b84c882fb2d3225794633976a25e7af601e4c833ed48331f2b2",
+            "hashCells": 14948,
+            "mounted": 800,
+            "measuredWindows": 20
+          }
+        ]
+      }
+    }
+  },
+  "instrumentation": {
+    "narrow": {
+      "before": {
+        "font": {
+          "calls": 9648,
+          "time": 2.6000022888183594
+        },
+        "measureText": {
+          "calls": 12024,
+          "time": 13.999999046325684
+        },
+        "toDataURL": {
+          "calls": 24,
+          "time": 1.8000001907348633
+        },
+        "setProperty": {
+          "calls": 53244,
+          "time": 30.10000228881836
+        }
+      },
+      "after": {
+        "font": {
+          "calls": 72,
+          "time": 0.09999990463256836
+        },
+        "measureText": {
+          "calls": 12024,
+          "time": 16.300004959106445
+        },
+        "toDataURL": {
+          "calls": 24,
+          "time": 1.5
+        },
+        "setProperty": {
+          "calls": 72,
+          "time": 0
+        }
+      }
+    },
+    "wide": {
+      "before": {
+        "font": {
+          "calls": 14400,
+          "time": 6.200000762939453
+        },
+        "measureText": {
+          "calls": 16800,
+          "time": 19.00000238418579
+        }
+      },
+      "after": {
+        "font": {
+          "calls": 48,
+          "time": 0.19999980926513672
+        },
+        "measureText": {
+          "calls": 12024,
+          "time": 17.599994659423828
+        }
+      }
+    }
+  },
+  "verification": {
+    "source": {
+      "accounting": {
+        "bytes": 2052,
+        "sha256": "f15265795b73f1c9743389417d3eb710937a6e5437c8caf39b329ab3fee4c68d"
+      },
+      "conditions": {
+        "bytes": 1642,
+        "sha256": "c0dea15348ab8e9acee78fec0d092f71be655234cf5d1e484a6f05a91b45edbe"
+      },
+      "formatted-width": {
+        "bytes": 1730,
+        "sha256": "675929b1f5c2d582c0f3d618826d00da94080f77269c903490fe2b387aead45c"
+      },
+      "negative-time": {
+        "bytes": 1479,
+        "sha256": "e9250e72cccc624ce58788557c5f14d54313c16a24fcba072a12287a7421087e"
+      }
+    },
+    "visuals": {
+      "note": "Initial and final grid screenshots match byte for byte within each browser, along with the clipped accounting merge. The markup comparison ignores only Firefox-private deBG metadata on embedded Canvas PNGs. PNG image data and glyph dimensions match.",
+      "browsers": {
+        "chromium": {
+          "formatted-width": {
+            "first": {
+              "html": "d4efc83a0c796934ded64cfa7315ed638a845617a9bf7fe46e2aa6e55f47a197",
+              "png": "514eb7d40269d202c08d556c170fa05319c93c5436ef0c626f669a7e1f27785f",
+              "fills": 6,
+              "pads": 0
+            },
+            "last": {
+              "html": "281a66b44c2b4d9cc2491cadcdae906e2841300e12654b62e06964a115ce0d30",
+              "png": "a9e2fb38dddf0881e750a3a4089947615ce2e6b6c42b25ab4010d4b8090d2e47",
+              "fills": 1,
+              "pads": 0
+            }
+          },
+          "accounting": {
+            "first": {
+              "html": "d22403cecd5f27e07742acdc345206e13c32f303ab64e8e7e24edf6dae899238",
+              "png": "576ba79a1aab4dc0f24e3ec94e832aa760c5fa1649eda157922702773e793e70",
+              "fills": 8,
+              "pads": 44
+            },
+            "clipped": {
+              "html": "c68967e93cff1fbd628a2c7076606d92ea05655f742faebdc964604b4850906f",
+              "png": "994ff61ebfa10719e32661823d8ef966c2bc81a18c59cd0b15ca937aef447865",
+              "fills": 1,
+              "pads": 6
+            },
+            "last": {
+              "html": "cd0b65c3aeded01294c0dcf2d25774320ff3158c4cee8e3bfb01703a8796ccbf",
+              "png": "059be5f94df9fcc6890c8487cdbfd4206e738b65c2176595ba6632f8acabf0af",
+              "fills": 1,
+              "pads": 5
+            }
+          },
+          "conditions": {
+            "first": {
+              "html": "c5bec1a2179ce7fca142ba85cc7e9fa87d57d88578bee180b52965ccc13f4dd3",
+              "png": "8a41a348cff577252dd8ebfad4d9bb50fae5fea83efa0a059d80f2977e710078",
+              "fills": 2,
+              "pads": 0
+            },
+            "last": {
+              "html": "93a48fba70d91e078f2a7228deef5b332383b4f37b012e8a26df682ea32f3949",
+              "png": "7ad90881b4db42cb127aad4e8a9d94ae5f6b4729d370545f2604ed50f856cb53",
+              "fills": 1,
+              "pads": 0
+            }
+          },
+          "negative-time": {
+            "first": {
+              "html": "6b162c5b197044ee9f95c96390c3ea3c76b0528433c9b4868b84b37f39f7a8d8",
+              "png": "a335a0ea3556717f670ab28a418ac2cffe3c44d04fb05096e69f6df7957fb16d",
+              "fills": 2,
+              "pads": 0
+            },
+            "last": {
+              "html": "f9da9c9409dc90b79f021e3c9801f054e0685ebb9b869ef7e126ff57af0d379c",
+              "png": "7ad90881b4db42cb127aad4e8a9d94ae5f6b4729d370545f2604ed50f856cb53",
+              "fills": 1,
+              "pads": 0
+            }
+          }
+        },
+        "firefox": {
+          "formatted-width": {
+            "first": {
+              "html": "aa5660226b46b65e71aef37fce6f5ad3ff96fa4d9fd2290375c9991024e6501a",
+              "png": "e242e96ab34bdfa8fb29aa783db9f3463e092bfa389f94bbb1829628a10a5382",
+              "fills": 6,
+              "pads": 0
+            },
+            "last": {
+              "html": "05c627377bc52305ddb57559c1e78890ba0d5dd65340779d0b4732f270220271",
+              "png": "fc93dc9a1af9e4ef6c694e562987d2ecd09e7de5c674fa5976ccc781c63eaa8a",
+              "fills": 1,
+              "pads": 0
+            }
+          },
+          "accounting": {
+            "first": {
+              "html": "714378bdbd309af9e53ec1803bd62337c62889f835aea5ee2511eddf3c33ef4e",
+              "png": "e2152d19c59b7f3bce7df4fd58965c3b2791bd35b0d0f82b174a0234b4948732",
+              "fills": 8,
+              "pads": 44
+            },
+            "clipped": {
+              "html": "de535a559e793fcd48acce7c6640a5b77e3ea08471486b2637f699f7173d17f6",
+              "png": "4aebb55377308d28fa866b7a21a2291a2b15283824d7b6fffe0f41e58d90d219",
+              "fills": 1,
+              "pads": 6
+            },
+            "last": {
+              "html": "80939f99d21945803077ad55f5d9647ae2b8df9b4dfc307fcf079fd5574e51c7",
+              "png": "4d1c5e716c74f8c6ce5575bbafd78bc9c636aac8a060758836187ac8f63aae70",
+              "fills": 1,
+              "pads": 5
+            }
+          },
+          "conditions": {
+            "first": {
+              "html": "2f19ececce709840b1eb155c413b5814ab37196f719e8437d45576f91220b902",
+              "png": "9eef7ba91e2f2c3d966b23d3361e30d8e73c8b5a4fd72447c5826b28fa911b14",
+              "fills": 2,
+              "pads": 0
+            },
+            "last": {
+              "html": "17defd259ef99a16f942571dca99031b466706d412d21acce3bb813ceb478513",
+              "png": "1758a972179bc02a97af1403e9bd594d47b9a61ad9119f86d7678ce3b1a4e840",
+              "fills": 1,
+              "pads": 0
+            }
+          },
+          "negative-time": {
+            "first": {
+              "html": "176c786935993844be4f7955c790685fd25511cf36015df04809f3137d6e54f3",
+              "png": "0dc5fdd49cc6b76d539a030a43b8dbdd70248d6995438b6dae3ac851b2a6fb68",
+              "fills": 2,
+              "pads": 0
+            },
+            "last": {
+              "html": "ddd8e24c2d4c0c139400e289951392f27b65345121fd25200088e4aa34d980df",
+              "png": "1758a972179bc02a97af1403e9bd594d47b9a61ad9119f86d7678ce3b1a4e840",
+              "fills": 1,
+              "pads": 0
+            }
+          }
+        },
+        "webkit": {
+          "formatted-width": {
+            "first": {
+              "html": "3cc51d4986ff33a5e677e48a06c6399174bd082ba1013e043ceae3463920942b",
+              "png": "669c221c88a1914239000a4ba58a2df67ee9eec002164847b358da79995a3b45",
+              "fills": 6,
+              "pads": 0
+            },
+            "last": {
+              "html": "02b93d40a21f2c4b9fec309209c5dfe47197e0f60b2058842c3174d27fc1c4f9",
+              "png": "7dda0fd8c0abe7079b086183799a1735524760eb8a76ebeda04e6f5895c3f67e",
+              "fills": 1,
+              "pads": 0
+            }
+          },
+          "accounting": {
+            "first": {
+              "html": "ca5b74f077d8413584ec47afed28611b3b2222db08752abf15002b9ff173a70e",
+              "png": "364ddc858be325b378e6edc59122925d8b1786c855bc012887077913fb866f3c",
+              "fills": 8,
+              "pads": 44
+            },
+            "clipped": {
+              "html": "c2d41634da14d1863e0eeedd824c69363efb23566b93979557d084fda5856b97",
+              "png": "b254ba8ddff90301175d225eaf52ba8aef36976fb39c66e130d19e6f03be2327",
+              "fills": 1,
+              "pads": 6
+            },
+            "last": {
+              "html": "cd9f765f6b57d3036774a5d72d53b9b149caca53add0feaf59ec616e19009dc8",
+              "png": "d3b225cb452caa9895a6dba234b342eda0fc3f7b83f4396d0ff1e5bc4bf62fd8",
+              "fills": 1,
+              "pads": 5
+            }
+          },
+          "conditions": {
+            "first": {
+              "html": "a1f7da16e52b22b76706ffb262b9652f5213e78ef9da013898028c90d1f98ecc",
+              "png": "d4528b4d1961d9b39d1a2b1e2d4f95f737274d9e996e8c174b68ebae6b23ea38",
+              "fills": 2,
+              "pads": 0
+            },
+            "last": {
+              "html": "b085b2e884a13b2e2bd5e5a83bea673d029dd37ef61022008ff5546a0055bd8e",
+              "png": "c73c3f6fb9120059ce73400acd75bb73d2ade8849c0606d6b55d51dae1300d22",
+              "fills": 1,
+              "pads": 0
+            }
+          },
+          "negative-time": {
+            "first": {
+              "html": "027a4a361190756eac0851c72ec632c36b06b07bf13bc429577606c38517eaf6",
+              "png": "536ecc5f87d9d34c5bbed0d5ddc2323bfcf4a8c947ddd2ea5e3339d30e14e8f2",
+              "fills": 2,
+              "pads": 0
+            },
+            "last": {
+              "html": "787b0d013605fbce6fc2755c6189e5055dbe9e3161071de42d94585113ee270f",
+              "png": "c73c3f6fb9120059ce73400acd75bb73d2ade8849c0606d6b55d51dae1300d22",
+              "fills": 1,
+              "pads": 0
+            }
+          }
+        }
+      }
+    },
+    "xlsxUnits": 2957,
+    "targetedBrowserCases": 123,
+    "packaged": [
+      "chromium/split: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "chromium/all-in-one: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "chromium/offline: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "firefox/split: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "firefox/all-in-one: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "firefox/offline: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "webkit/split: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "webkit/all-in-one: narrow dates and numbers, merged cells, best-fit, and conditional styling passed",
+      "webkit/offline: narrow dates and numbers, merged cells, best-fit, and conditional styling passed"
+    ],
+    "allInOneDelivery": {
+      "gzipBytesBefore": 3999340,
+      "gzipBytesAfter": 3999279,
+      "brotliBytesBefore": 3828539,
+      "brotliBytesAfter": 3828786,
+      "limitBytes": 4000000
+    }
+  }
+}

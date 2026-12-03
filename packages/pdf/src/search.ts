@@ -4,44 +4,55 @@ import type { TextLayer } from 'pdfjs-dist';
 export const PDF_SEARCH_MATCH_LIMIT = 10_000;
 export interface PdfTextMatch { pageIndex: number; start: number; end: number; }
 
-/** Offsets follow PDF.js textDivs, including empty text items and excluding marked-content records. */
-export function indexPdfText(items: readonly ({ str?: string; hasEOL?: boolean } | { type: string })[]) {
-  let text = '';
-  const offsets: number[] = [];
+type PdfTextItems = readonly ({ str?: string; hasEOL?: boolean } | { type: string })[];
+
+/** Read search text or append offsets for the textDivs, including empty text items. */
+export function readPdfText(items: PdfTextItems): string;
+export function readPdfText(items: PdfTextItems, progress: PdfTextProgress): void;
+export function readPdfText(items: PdfTextItems, progress?: PdfTextProgress): string | void {
+  let text = '', length = progress?.length ?? 0;
   for (const item of items) {
     if (!('str' in item) || typeof item.str !== 'string') continue;
-    offsets.push(text.length);
-    text += item.str + (item.hasEOL ? ' ' : '');
+    if (progress) {
+      progress.offsets.push(length);
+      length += item.str.length + (item.hasEOL ? 1 : 0);
+    } else text += item.str + (item.hasEOL ? ' ' : '');
   }
-  return { text, offsets };
+  if (progress) progress.length = length;
+  else return text;
 }
 
 function isHighSurrogate(code: number): boolean {
   return code >= 0xd800 && code <= 0xdbff;
 }
 
-export function createPdfTextMatcher(query: string, pageIndex: number, limit: number) {
-  const matches: PdfTextMatch[] = [];
-  if (!query.trim() || limit <= 0) return () => matches;
-  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
-  let tail = '', offset = 0;
-  return (chunk: string, final = false) => {
-    const text = tail + chunk;
-    // A trailing high surrogate may pair with the first code unit of the next chunk.
-    const searchable = !final && isHighSurrogate(text.charCodeAt(text.length - 1)) ? text.slice(0, -1) : text;
-    pattern.lastIndex = 0;
-    let match: RegExpExecArray | null, matchedEnd = 0;
-    while (matches.length < limit && (match = pattern.exec(searchable))) {
-      matchedEnd = pattern.lastIndex;
-      matches.push({ pageIndex, start: offset + match.index, end: offset + matchedEnd });
-    }
-    // Only a possible unfinished match can start in the retained tail.
-    let cut = Math.max(matchedEnd, searchable.length - query.length + 1);
-    const next = text.charCodeAt(cut);
-    if (cut > matchedEnd && isHighSurrogate(text.charCodeAt(cut - 1)) && next >= 0xdc00 && next <= 0xdfff) cut--;
-    tail = text.slice(cut);
-    offset += cut;
-    return matches;
+type PdfTextMatcher = (chunk: string, final?: boolean) => PdfTextMatch[];
+
+export function compilePdfTextMatcher(query: string) {
+  const pattern = query.trim() ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu') : undefined;
+  return (pageIndex: number, limit: number): PdfTextMatcher => {
+    const matches: PdfTextMatch[] = [];
+    if (!pattern || limit <= 0) return () => matches;
+    let tail = '', offset = 0;
+    return (chunk, final = false) => {
+      const text = tail + chunk;
+      // A trailing high surrogate may pair with the first code unit of the next chunk.
+      const searchable = !final && isHighSurrogate(text.charCodeAt(text.length - 1)) ? text.slice(0, -1) : text;
+      // Page readers can interleave between chunks. Each pass uses the pattern synchronously.
+      pattern.lastIndex = 0;
+      let match: RegExpExecArray | null, matchedEnd = 0;
+      while (matches.length < limit && (match = pattern.exec(searchable))) {
+        matchedEnd = pattern.lastIndex;
+        matches.push({ pageIndex, start: offset + match.index, end: offset + matchedEnd });
+      }
+      // Only a possible unfinished match can start in the retained tail.
+      let cut = Math.max(matchedEnd, searchable.length - query.length + 1);
+      const next = text.charCodeAt(cut);
+      if (cut > matchedEnd && isHighSurrogate(text.charCodeAt(cut - 1)) && next >= 0xdc00 && next <= 0xdfff) cut--;
+      tail = text.slice(cut);
+      offset += cut;
+      return matches;
+    };
   };
 }
 
@@ -54,13 +65,13 @@ export interface PdfTextProgress {
 
 /** Consume rendered runs as they arrive without keeping a second copy of the page. */
 export async function matchPdfTextRuns(runs: readonly string[], offsets: readonly number[], length: number,
-  matchChunk: ReturnType<typeof createPdfTextMatcher>, limit: number, signal: AbortSignal,
+  matchChunk: PdfTextMatcher, limit: number, signal: AbortSignal,
   progress?: PdfTextProgress, onMatches?: (found: PdfTextMatch[]) => void): Promise<PdfTextMatch[] | undefined> {
   let i = 0, chunk = '', deadline = performance.now() + 16;
   while (progress?.state !== 'unavailable') {
     for (; i < runs.length; i++) {
       const run = runs[i], end = offsets[i + 1] ?? progress?.length ?? length;
-      // A one-code-unit gap is the same line separator used by indexPdfText.
+      // A one-code-unit gap is the same line separator used by readPdfText.
       chunk += run + (end - offsets[i] > run.length ? ' ' : '');
       if (chunk.length < 8192 && (i + 1) % 512 !== 0) continue;
       const found = matchChunk(chunk);

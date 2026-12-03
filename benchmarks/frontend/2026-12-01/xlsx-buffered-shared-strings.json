@@ -1,0 +1,118 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "node": "20.20.2"
+  },
+  "fixture": {
+    "source": "createUnusedSharedStringsWorkbook(800) in packages/xlsx/test/fixtures/shared-strings.mjs",
+    "archiveSha256": "b4e12ef488c9e1ef33b1b0a40936039aa035048f47847752ee37b516cd2fc58c",
+    "archiveBytes": 332013,
+    "sharedStringTableBytes": 199340,
+    "sheets": 2
+  },
+  "method": "Open the same XLSX as an HTTP range source in both web builds and as a local file in CLI offline HTML. Count ZIP response bytes and identify reads intersecting the table payload. Check the saved active tab, styled inline text, cross-sheet formula values and the final cell.",
+  "browsers": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "previousSplit": {
+        "tableRequests": 1,
+        "tableBytesRead": 199340,
+        "zipBytesRead": 265737
+      },
+      "current": {
+        "split": {
+          "tableRequests": 0,
+          "tableBytesRead": 0,
+          "zipBytesRead": 66367
+        },
+        "all-in-one": {
+          "tableRequests": 0,
+          "tableBytesRead": 0,
+          "zipBytesRead": 66367
+        },
+        "offline": {
+          "tableRequests": 0,
+          "tableBytesRead": 0,
+          "sourceSlices": 10
+        }
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "previousSplit": {
+        "tableRequests": 1,
+        "tableBytesRead": 199340,
+        "zipBytesRead": 265737
+      },
+      "current": {
+        "split": {
+          "tableRequests": 0,
+          "tableBytesRead": 0,
+          "zipBytesRead": 66367
+        },
+        "all-in-one": {
+          "tableRequests": 0,
+          "tableBytesRead": 0,
+          "zipBytesRead": 66367
+        },
+        "offline": {
+          "tableRequests": 0,
+          "tableBytesRead": 0,
+          "sourceSlices": 10
+        }
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "previousSplit": {
+        "tableRequests": 1,
+        "tableBytesRead": 199340,
+        "zipBytesRead": 265737
+      },
+      "current": {
+        "split": {
+          "tableRequests": 0,
+          "tableBytesRead": 0,
+          "zipBytesRead": 66367
+        },
+        "all-in-one": {
+          "tableRequests": 0,
+          "tableBytesRead": 0,
+          "zipBytesRead": 66367
+        },
+        "offline": {
+          "tableRequests": 0,
+          "tableBytesRead": 0,
+          "sourceSlices": 10
+        }
+      }
+    }
+  ],
+  "comparison": {
+    "method": "Compare serialized preview models including row-height maps across the shipped samples and public Excel and LibreOffice workbooks.",
+    "workbooks": 17,
+    "sheets": 120,
+    "storedCells": 55897,
+    "modelsMatch": true
+  },
+  "checks": {
+    "unitTestsPassed": 2794,
+    "browserRegressionsPassed": 300,
+    "packagedFixtureCasesPassed": 9,
+    "bufferedTableBrowserRegressionsIncluded": [
+      "HTTP ranges",
+      "local File slices",
+      "saved sheet while the later table is held",
+      "replacement cancels the held request"
+    ],
+    "packedTransportPassed": true,
+    "allInOneGzipBytes": 3998736,
+    "allInOneBrotliBytes": 3830471,
+    "compressedEntryLimitBytes": 4000000
+  }
+}

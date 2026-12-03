@@ -50,7 +50,8 @@ export class IworkWorkerClient {
     return this.worker;
   }
 
-  parse(source: IworkPackageSource, hint?: IworkTypeHint, sourceName?: string, password?: string, sensitive = false): Promise<ParsedIworkDocument> {
+  parse(source: IworkPackageSource, hint?: IworkTypeHint, sourceName?: string, password?: string, sensitive = false,
+    omitNumbersArchive = false): Promise<ParsedIworkDocument> {
     if (this.pending.size) this.cancel();
     this.releaseFileSource();
     const id = ++this.requestId;
@@ -81,6 +82,7 @@ export class IworkWorkerClient {
           hint,
           sourceName,
           password,
+          ...(omitNumbersArchive ? { omitNumbersArchive: true } : {}),
           ...(sensitive ? { sensitive: true } : {})
         },
         fileSource ? [fileSource.source.port] : payload instanceof ArrayBuffer ? [payload] : []

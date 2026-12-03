@@ -18,7 +18,7 @@ export interface DataBarAppearance {
   showValue: boolean;
 }
 
-export function compileVisualRule(sheet: ParsedSheet, condition: ParsedConditionalVisual, anchor: ParsedMerge,
+export function compileVisualRule(sheet: ParsedSheet, condition: ParsedConditionalVisual, anchor: Pick<ParsedMerge, 'firstRow' | 'firstColumn'>,
   readRange: () => ConditionalRangeValues | undefined): (row: number, column: number, cell?: ParsedCell) => ConditionalAppearance | false {
   const colors = condition.type === 'colorScale' ? condition.colors.map(readChannels) : undefined;
   const readStops = memoizeWithFormulaTime(sheet, () => {
@@ -45,7 +45,7 @@ export function compileVisualRule(sheet: ParsedSheet, condition: ParsedCondition
   };
 }
 
-function resolveThreshold(sheet: ParsedSheet, threshold: ConditionalThreshold, anchor: ParsedMerge,
+function resolveThreshold(sheet: ParsedSheet, threshold: ConditionalThreshold, anchor: Pick<ParsedMerge, 'firstRow' | 'firstColumn'>,
   readRange: () => ConditionalRangeValues | undefined): number | undefined {
   if (threshold.type === 'num') return threshold.value;
   if (threshold.type === 'formula') {

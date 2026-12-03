@@ -18,6 +18,9 @@ use zeroize::{Zeroize, Zeroizing};
 
 type JsonFn = unsafe extern "C" fn(*const u8, usize, *mut u8, usize) -> usize;
 
+// Two threads can corrupt NCNN recognition on some x64 hosts.
+const OCR_THREADS: u8 = if cfg!(target_arch = "x86_64") { 1 } else { 2 };
+
 struct Native {
     _companion: Library,
     _library: Library,
@@ -104,7 +107,7 @@ impl Native {
         };
         let loaded = call(
             load,
-            json!({"handle_id":handle,"model_class":"ocr","bundle_id":"rapidocr-ncnn","bundle_path":models,"backend_candidates":["cpu"],"allow_cpu_fallback":true,"thread_limit":2}),
+            json!({"handle_id":handle,"model_class":"ocr","bundle_id":"rapidocr-ncnn","bundle_path":models,"backend_candidates":["cpu"],"allow_cpu_fallback":true,"thread_limit":OCR_THREADS}),
         )?;
         ensure!(
             loaded["backend_effective"] == "cpu" && loaded["ocr_detection_outcome"] == true,
@@ -125,7 +128,7 @@ impl Native {
         let response = call(
             self.infer,
             json!({
-                "handle_id":self.handle,"model_class":"ocr","bundle_id":"rapidocr-ncnn","task":"ocr","thread_limit":2,"deadline_unix_milli":deadline,
+                "handle_id":self.handle,"model_class":"ocr","bundle_id":"rapidocr-ncnn","task":"ocr","thread_limit":OCR_THREADS,"deadline_unix_milli":deadline,
                 "input":{"image_base64":base64::engine::general_purpose::STANDARD.encode(image),"params":{"padding":50,"max_side_len":max_side_len,"box_score_thresh":0.3,"box_thresh":0.3,"unclip_ratio":1.6,"run_det":true,"run_cls":true,"run_rec":true,"do_angle":true,"most_angle":false}}
             }),
         )?;
@@ -176,7 +179,7 @@ pub fn worker() -> Result<()> {
             let mut image = Zeroizing::new(vec![0; size as usize]);
             input.read_exact(&mut image)?;
             let mut response =
-                json!({"provider":"rapidocr-ncnn","openmpThreads":2,"maxSideLen":960});
+                json!({"provider":"rapidocr-ncnn","openmpThreads":OCR_THREADS,"maxSideLen":960});
             if request["operation"] != "health" {
                 let result = native.recognize(&request, &image)?;
                 for (key, value) in result.as_object().unwrap() {
@@ -248,10 +251,11 @@ impl Provider {
         ensure!(image.len() <= 256 << 20, "OCR image exceeds 256 MiB");
         request["byteLength"] = json!(image.len());
         if self.worker.is_none() {
+            let thread_limit = OCR_THREADS.to_string();
             let mut child = Command::new(std::env::current_exe()?)
                 .arg("--ocr-worker")
-                .env("OMP_NUM_THREADS", "2")
-                .env("OMP_THREAD_LIMIT", "2")
+                .env("OMP_NUM_THREADS", &thread_limit)
+                .env("OMP_THREAD_LIMIT", &thread_limit)
                 .env("GOMAXPROCS", "2")
                 .env("FILENS_OCR_LIBRARY", &self.library)
                 .env("FILENS_OCR_MODEL_DIR", &self.models)
@@ -311,12 +315,12 @@ impl Provider {
         self.worker = None;
     }
     pub fn capacity(&mut self) -> Value {
-        let mut result = json!({"provider":"rapidocr-ncnn","enabled":self.enabled,"available":false,"openmpThreads":2,"maxSideLen":960,"padding":50,"orientation":true});
+        let mut result = json!({"provider":"rapidocr-ncnn","enabled":self.enabled,"available":false,"openmpThreads":OCR_THREADS,"maxSideLen":960,"padding":50,"orientation":true});
         if self.enabled {
             match self.call(json!({"operation":"health"}), &[]) {
                 Ok(v)
                     if v["provider"] == "rapidocr-ncnn"
-                        && v["openmpThreads"] == 2
+                        && v["openmpThreads"] == OCR_THREADS
                         && v["maxSideLen"] == 960 =>
                 {
                     result["available"] = json!(true)

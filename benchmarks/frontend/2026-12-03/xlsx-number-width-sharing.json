@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS arm64",
+  "fixture": {
+    "generator": "XlsxWriter",
+    "sha256": "fcd8afcc550bd6fea2a3dabce759db1c09ec732e52def6af8cc169f200282785",
+    "columns": 32,
+    "rows": 12000,
+    "sourceCells": 384000
+  },
+  "method": "Use the same generated XLSX, stylesheet and parser in five paired Chromium runs, alternating the old and new source drivers. Each run opens a local File in a fresh page with a 1200 by 760 viewport. Count Canvas measurements of formatted amounts through the load promise, then through the jump to AF12000. Compare displayed text, fitted widths and mounted row counts.",
+  "browser": "159.0.8154.6",
+  "geometry": {
+    "first": [
+      "12,345,678,032.25",
+      140
+    ],
+    "final": [
+      "12,346,061,999.25",
+      140
+    ],
+    "mountedRows": 100
+  },
+  "samples": {
+    "baseline": [
+      {
+        "loadMs": 874.7000002861023,
+        "throughReady": 59992,
+        "throughLast": 63992,
+        "scrollMs": 69.30000019073486
+      },
+      {
+        "loadMs": 879.1999998092651,
+        "throughReady": 59992,
+        "throughLast": 63992,
+        "scrollMs": 70.90000009536743
+      },
+      {
+        "loadMs": 896.3000001907349,
+        "throughReady": 59992,
+        "throughLast": 63992,
+        "scrollMs": 73.10000038146973
+      },
+      {
+        "loadMs": 914.8000001907349,
+        "throughReady": 59992,
+        "throughLast": 63992,
+        "scrollMs": 48.5
+      },
+      {
+        "loadMs": 931.9000000953674,
+        "throughReady": 59992,
+        "throughLast": 63992,
+        "scrollMs": 75.7000002861023
+      }
+    ],
+    "current": [
+      {
+        "loadMs": 780.0999999046326,
+        "throughReady": 6336,
+        "throughLast": 8336,
+        "scrollMs": 70.7999997138977
+      },
+      {
+        "loadMs": 786.8999996185303,
+        "throughReady": 6336,
+        "throughLast": 8336,
+        "scrollMs": 68.80000019073486
+      },
+      {
+        "loadMs": 803.8000001907349,
+        "throughReady": 6336,
+        "throughLast": 8336,
+        "scrollMs": 69.09999990463257
+      },
+      {
+        "loadMs": 829.2999997138977,
+        "throughReady": 6336,
+        "throughLast": 8336,
+        "scrollMs": 71.30000019073486
+      },
+      {
+        "loadMs": 820.7000002861023,
+        "throughReady": 6336,
+        "throughLast": 8336,
+        "scrollMs": 77.5
+      }
+    ]
+  },
+  "medians": {
+    "baseline": {
+      "loadMs": 896.3000001907349,
+      "throughReady": 59992,
+      "throughLast": 63992,
+      "scrollMs": 70.90000009536743
+    },
+    "current": {
+      "loadMs": 803.8000001907349,
+      "throughReady": 6336,
+      "throughLast": 8336,
+      "scrollMs": 70.7999997138977
+    }
+  },
+  "cache": {
+    "maximumTextEntries": 4096,
+    "scope": "One open workbook across provisional sheet snapshots, final rendering and scroll windows.",
+    "reset": "Font refresh clears formatted widths and tabular-digit adjustments. Replacing or closing the workbook releases the cache."
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3985993,
+    "brotli": 3815538,
+    "limitPerEncoding": 4000000
+  },
+  "verification": {
+    "xlsxUnitTestsPassed": 3376,
+    "bestFitBrowserTestsPassed": 18,
+    "chromiumAndFirefoxNumericAndRangeTestsPassed": 234,
+    "webkitNumericAndRangeTestsPassed": 116,
+    "standaloneWorkbookChecksPassed": 3,
+    "packagedWorkbookChecksPassed": 9,
+    "xlsxSourceTypeCheckPassed": true,
+    "packedAssetsAndTransportPassed": true,
+    "webkitRunNote": "One trailing merge range case lost its final-row scroll position in the first complete WebKit run. The subsequent many-worksheet build passed the full WebKit suite and six further repetitions of that case."
+  }
+}

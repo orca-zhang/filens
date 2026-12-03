@@ -197,7 +197,7 @@ describe('iWork viewer', () => {
     const url = 'https://example.com/files/Quarterly%20Report.pages?download=1';
     await viewer.preview(url);
 
-    expect(parseMock).toHaveBeenCalledWith(url, undefined, 'Quarterly Report.pages', undefined, false);
+    expect(parseMock).toHaveBeenCalledWith(url, undefined, 'Quarterly Report.pages', undefined, false, false);
     expect(viewer.getState().fit).toBe('width');
     viewer.destroy();
   });
@@ -365,13 +365,14 @@ describe('iWork viewer', () => {
       transform: { x: 0, y: 0, width: 50, height: 50, rotation: 0, flipH: false, flipV: false },
       fill: { type: 'solid', color: '#ff0000' }
     });
+    const offscreenText = vi.fn(() => 'Last');
     parseMock.mockResolvedValue({
       kind: 'numbers', archive: { records: {} }, media: {}, warnings: [],
       sheets: [{ id: 'one', name: 'One', index: 0, canvas, tables: [{ id: 'table', item: {
         id: 'table', columns: [100], rows: Array.from({ length: 200 }, () => 26),
-        cells: [0, 199].map(row => ({
+        cells: [199, 0].map(row => ({
           row, column: 0, fill: { type: 'none' },
-          textFrame: { paragraphs: [{ runs: [{ text: row === 0 ? 'First' : 'Last' }] }] }
+          textFrame: { paragraphs: [{ runs: [{ get text() { return row === 0 ? 'First' : offscreenText(); } }] }] }
         }))
       } }] }]
     });
@@ -381,10 +382,13 @@ describe('iWork viewer', () => {
     const table = container.querySelector<HTMLTableElement>('.xlsxv-table')!;
     const grid = container.querySelector<HTMLElement>('.xlsxv-grid')!;
     expect(table.querySelectorAll('tbody tr[aria-rowindex]')).toHaveLength(100);
+    expect(table.querySelector('tr[aria-rowindex="2"]')?.textContent).toContain('First');
+    expect(offscreenText).not.toHaveBeenCalled();
     Object.defineProperties(grid, { scrollHeight: { value: 6000 }, clientHeight: { value: 800 } });
     grid.scrollTop = 5200;
     grid.dispatchEvent(new Event('scroll'));
     await vi.waitFor(() => expect(table.querySelector('tr[aria-rowindex="201"]')?.textContent).toContain('Last'));
+    expect(offscreenText).toHaveBeenCalled();
     const resized = () => notifyResize([], {} as ResizeObserver);
     resized();
     width = 432;

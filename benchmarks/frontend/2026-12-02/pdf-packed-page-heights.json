@@ -1,0 +1,430 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Seven paired fresh Node processes per workload. Each process warms the layout, constructs 24 mixed or 100 sparse layouts and divides measured build time and retained V8 heap plus ArrayBuffers by the number of copies. The retained-memory baseline is taken after fixture parsing and before constructing the layouts. Each process then times 200 fit rebuilds with anchor checks and 50,000 position lookups on one layout. Peak process RSS includes all copies and Node startup.",
+  "entrySha256": {
+    "before": "a0645c18bcc1f8121948870e70745683103de1465ed0be74ff98ec1ba226d7f4",
+    "after": "209a1aaa68732ea5eb4afcad706181ac99ceaa295160cabe84adbb74c40821d2"
+  },
+  "workloads": {
+    "mixed": {
+      "source": "The page geometry from the 15,000-page mixed-size PDF used by pdf-mixed-page-zoom-layout.json. Two of every three pages differ from the first page.",
+      "count": 15000,
+      "knownSizes": 10000,
+      "copies": 24,
+      "geometrySha256": "b884d6bff227d04a3ae55c33180cf51bd90d3e25436a91a994ba75f110c0b9a3",
+      "lookupChecksum": 374981036,
+      "before": {
+        "median": {
+          "measureMs": 25.11851041666667,
+          "resizeMs": 185.13762499999996,
+          "lookupMs": 30.107124999999996,
+          "layoutBytes": 1677455.6666666667,
+          "heapBytes": 1677455.6666666667,
+          "arrayBufferBytes": 0,
+          "sparseNodes": 9998,
+          "denseBytes": 0,
+          "peakProcessKiB": 212176
+        },
+        "samples": [
+          {
+            "measureMs": 25.380852416666666,
+            "resizeMs": 184.580292,
+            "lookupMs": 30.62824999999998,
+            "layoutBytes": 1677495,
+            "heapBytes": 1677495,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 9998,
+            "denseBytes": 0,
+            "peakProcessKiB": 212176
+          },
+          {
+            "measureMs": 25.028281249999996,
+            "resizeMs": 185.13762499999996,
+            "lookupMs": 29.767291,
+            "layoutBytes": 1677448.3333333333,
+            "heapBytes": 1677448.3333333333,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 9998,
+            "denseBytes": 0,
+            "peakProcessKiB": 191216
+          },
+          {
+            "measureMs": 24.909458333333333,
+            "resizeMs": 185.29120899999998,
+            "lookupMs": 29.478459000000043,
+            "layoutBytes": 1677455.6666666667,
+            "heapBytes": 1677455.6666666667,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 9998,
+            "denseBytes": 0,
+            "peakProcessKiB": 204512
+          },
+          {
+            "measureMs": 25.23684895833333,
+            "resizeMs": 186.19975,
+            "lookupMs": 30.783999999999992,
+            "layoutBytes": 1683763.3333333333,
+            "heapBytes": 1683763.3333333333,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 9998,
+            "denseBytes": 0,
+            "peakProcessKiB": 229440
+          },
+          {
+            "measureMs": 25.11851041666667,
+            "resizeMs": 183.640083,
+            "lookupMs": 30.001915999999937,
+            "layoutBytes": 1677495,
+            "heapBytes": 1677495,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 9998,
+            "denseBytes": 0,
+            "peakProcessKiB": 230144
+          },
+          {
+            "measureMs": 25.069472208333334,
+            "resizeMs": 179.60641699999996,
+            "lookupMs": 30.107124999999996,
+            "layoutBytes": 1672570,
+            "heapBytes": 1672570,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 9998,
+            "denseBytes": 0,
+            "peakProcessKiB": 230304
+          },
+          {
+            "measureMs": 25.281467000000003,
+            "resizeMs": 185.405625,
+            "lookupMs": 30.304875000000038,
+            "layoutBytes": 1677442,
+            "heapBytes": 1677442,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 9998,
+            "denseBytes": 0,
+            "peakProcessKiB": 209648
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "measureMs": 5.295979166666667,
+          "resizeMs": 82.41708299999999,
+          "lookupMs": 14.689000000000021,
+          "layoutBytes": 878180.3333333334,
+          "heapBytes": 758172.3333333334,
+          "arrayBufferBytes": 120008,
+          "sparseNodes": 0,
+          "denseBytes": 120008,
+          "peakProcessKiB": 147568
+        },
+        "samples": [
+          {
+            "measureMs": 5.330236125,
+            "resizeMs": 92.19020799999998,
+            "lookupMs": 15.83175,
+            "layoutBytes": 880565,
+            "heapBytes": 760557,
+            "arrayBufferBytes": 120008,
+            "sparseNodes": 0,
+            "denseBytes": 120008,
+            "peakProcessKiB": 147728
+          },
+          {
+            "measureMs": 5.197055541666667,
+            "resizeMs": 81.60329200000001,
+            "lookupMs": 14.683707999999967,
+            "layoutBytes": 876735,
+            "heapBytes": 756727,
+            "arrayBufferBytes": 120008,
+            "sparseNodes": 0,
+            "denseBytes": 120008,
+            "peakProcessKiB": 147376
+          },
+          {
+            "measureMs": 5.279210083333333,
+            "resizeMs": 82.3825,
+            "lookupMs": 14.910167000000001,
+            "layoutBytes": 880612,
+            "heapBytes": 760604,
+            "arrayBufferBytes": 120008,
+            "sparseNodes": 0,
+            "denseBytes": 120008,
+            "peakProcessKiB": 147568
+          },
+          {
+            "measureMs": 5.295979166666667,
+            "resizeMs": 85.433625,
+            "lookupMs": 14.588833000000022,
+            "layoutBytes": 878180.3333333334,
+            "heapBytes": 758172.3333333334,
+            "arrayBufferBytes": 120008,
+            "sparseNodes": 0,
+            "denseBytes": 120008,
+            "peakProcessKiB": 148992
+          },
+          {
+            "measureMs": 5.342284708333334,
+            "resizeMs": 82.41708299999999,
+            "lookupMs": 14.689000000000021,
+            "layoutBytes": 880829.3333333334,
+            "heapBytes": 760821.3333333334,
+            "arrayBufferBytes": 120008,
+            "sparseNodes": 0,
+            "denseBytes": 120008,
+            "peakProcessKiB": 147648
+          },
+          {
+            "measureMs": 5.196609375,
+            "resizeMs": 81.46312499999999,
+            "lookupMs": 14.61904100000001,
+            "layoutBytes": 872691.3333333334,
+            "heapBytes": 752683.3333333334,
+            "arrayBufferBytes": 120008,
+            "sparseNodes": 0,
+            "denseBytes": 120008,
+            "peakProcessKiB": 147056
+          },
+          {
+            "measureMs": 5.355453125,
+            "resizeMs": 83.56508300000002,
+            "lookupMs": 15.189917000000008,
+            "layoutBytes": 872263,
+            "heapBytes": 752255,
+            "arrayBufferBytes": 120008,
+            "sparseNodes": 0,
+            "denseBytes": 120008,
+            "peakProcessKiB": 147376
+          }
+        ]
+      }
+    },
+    "sparse": {
+      "source": "A two-million-page layout control with 64 measured size differences spread over the page count.",
+      "count": 2000000,
+      "knownSizes": 64,
+      "copies": 100,
+      "geometrySha256": "1b2138a2993719f93838f8d7f55b4e28a656d91df21d139d99db41bae0f66322",
+      "lookupChecksum": 49898537783,
+      "before": {
+        "median": {
+          "measureMs": 0.043285829999999983,
+          "resizeMs": 5.184874999999998,
+          "lookupMs": 40.516084,
+          "layoutBytes": 34136.96,
+          "heapBytes": 34136.96,
+          "arrayBufferBytes": 0,
+          "sparseNodes": 577,
+          "denseBytes": 0,
+          "peakProcessKiB": 69936
+        },
+        "samples": [
+          {
+            "measureMs": 0.041846660000000035,
+            "resizeMs": 5.265750000000004,
+            "lookupMs": 40.940541,
+            "layoutBytes": 34136.96,
+            "heapBytes": 34136.96,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 70000
+          },
+          {
+            "measureMs": 0.045127499999999966,
+            "resizeMs": 5.192625,
+            "lookupMs": 40.114791000000004,
+            "layoutBytes": 34136.96,
+            "heapBytes": 34136.96,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 70000
+          },
+          {
+            "measureMs": 0.04078875,
+            "resizeMs": 5.548915999999998,
+            "lookupMs": 41.205959,
+            "layoutBytes": 34138.08,
+            "heapBytes": 34138.08,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 69936
+          },
+          {
+            "measureMs": 0.04335332999999999,
+            "resizeMs": 5.1747919999999965,
+            "lookupMs": 40.60875,
+            "layoutBytes": 32615.6,
+            "heapBytes": 32615.6,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 69792
+          },
+          {
+            "measureMs": 0.043285829999999983,
+            "resizeMs": 4.963749999999997,
+            "lookupMs": 40.516084,
+            "layoutBytes": 32616.72,
+            "heapBytes": 32616.72,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 69632
+          },
+          {
+            "measureMs": 0.04017499999999998,
+            "resizeMs": 5.1175,
+            "lookupMs": 40.37725,
+            "layoutBytes": 34138.08,
+            "heapBytes": 34138.08,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 69840
+          },
+          {
+            "measureMs": 0.04438708999999999,
+            "resizeMs": 5.184874999999998,
+            "lookupMs": 40.019833,
+            "layoutBytes": 32623.68,
+            "heapBytes": 32623.68,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 69984
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "measureMs": 0.047422499999999985,
+          "resizeMs": 5.385165999999998,
+          "lookupMs": 40.899125,
+          "layoutBytes": 34086.64,
+          "heapBytes": 34086.64,
+          "arrayBufferBytes": 0,
+          "sparseNodes": 577,
+          "denseBytes": 0,
+          "peakProcessKiB": 71264
+        },
+        "samples": [
+          {
+            "measureMs": 0.04503333000000001,
+            "resizeMs": 5.1952910000000045,
+            "lookupMs": 39.671707999999995,
+            "layoutBytes": 33903.28,
+            "heapBytes": 33903.28,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 71168
+          },
+          {
+            "measureMs": 0.04927874999999997,
+            "resizeMs": 5.492958000000002,
+            "lookupMs": 41.837208000000004,
+            "layoutBytes": 35288.56,
+            "heapBytes": 35288.56,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 71472
+          },
+          {
+            "measureMs": 0.047082080000000026,
+            "resizeMs": 5.661832999999994,
+            "lookupMs": 40.997667,
+            "layoutBytes": 34301.76,
+            "heapBytes": 34301.76,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 71296
+          },
+          {
+            "measureMs": 0.04869291999999998,
+            "resizeMs": 5.297542,
+            "lookupMs": 40.899125,
+            "layoutBytes": 34646,
+            "heapBytes": 34646,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 71408
+          },
+          {
+            "measureMs": 0.047422499999999985,
+            "resizeMs": 5.385165999999998,
+            "lookupMs": 40.245042,
+            "layoutBytes": 32595.84,
+            "heapBytes": 32595.84,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 70992
+          },
+          {
+            "measureMs": 0.048184590000000006,
+            "resizeMs": 5.170541,
+            "lookupMs": 40.004625000000004,
+            "layoutBytes": 34086.64,
+            "heapBytes": 34086.64,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 71168
+          },
+          {
+            "measureMs": 0.04645291000000004,
+            "resizeMs": 5.7713329999999985,
+            "lookupMs": 41.06166700000001,
+            "layoutBytes": 33048.8,
+            "heapBytes": 33048.8,
+            "arrayBufferBytes": 0,
+            "sparseNodes": 577,
+            "denseBytes": 0,
+            "peakProcessKiB": 71264
+          }
+        ]
+      }
+    }
+  },
+  "browserChecks": {
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "builds": [
+      "Standalone PDF driver",
+      "split",
+      "all-in-one",
+      "CLI offline HTML",
+      "CLI offline HTML main-thread fallback"
+    ],
+    "fixture": {
+      "pages": 97,
+      "sha256": "4ac70b1437f0981ac7e1d60d984bf4f4801272e674a24b80a309a364076dc734"
+    },
+    "checks": [
+      "walk all mixed-size pages with selectable text",
+      "return to measured landscape page 95",
+      "switch fit mode and narrow the viewport while retaining page 95",
+      "reach final page 97"
+    ],
+    "allInOneTransportBytes": {
+      "gzip": 3999095,
+      "brotli": 3828653,
+      "limit": 4000000
+    }
+  },
+  "scope": "Main-thread PDF page layout index. Page geometry is learned from real page rendering in browser checks. The Node timings and retained-memory figures exclude PDF parsing, transport and raster allocations."
+}

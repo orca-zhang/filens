@@ -655,6 +655,7 @@ test('renders remote bullets, shape text, and table styles on key slides', async
   await goToSlide(page, 8);
   await expect(status).toContainText('9 / 13');
   const slide9 = page.locator('.pptxv-slide-shell[data-slide-index="8"]');
+  await expect.poll(() => slide9.locator('radialGradient').count()).toBeGreaterThanOrEqual(4);
   const slide9Gradients = await slide9.locator('.pptxv-slide-stage').evaluate((element) =>
     Array.from(element.querySelectorAll('radialGradient, linearGradient')).map((node) => ({
       tag: node.tagName,
@@ -663,7 +664,6 @@ test('renders remote bullets, shape text, and table styles on key slides', async
     }))
   );
 
-  expect(slide9Gradients.filter((gradient) => gradient.tag === 'radialGradient').length).toBeGreaterThanOrEqual(4);
   expect(slide9Gradients.some((gradient) => gradient.tag === 'linearGradient')).toBe(true);
   expect(slide9Gradients.some((gradient) => gradient.cx === '0%' && gradient.cy === '0%')).toBe(true);
   expect(slide9Gradients.some((gradient) => gradient.cx === '100%' && gradient.cy === '0%')).toBe(true);
@@ -849,6 +849,7 @@ test('renders remote bullets, shape text, and table styles on key slides', async
 
     const videoRect = video.getBoundingClientRect();
     const audioRect = audio.getBoundingClientRect();
+    const audioHostRect = audioHost.getBoundingClientRect();
 
     return {
       videoControls: video.controls,
@@ -866,9 +867,8 @@ test('renders remote bullets, shape text, and table styles on key slides', async
       audioSrc: audio.getAttribute('src') ?? audio.currentSrc,
       audioStyle: audio.getAttribute('style') ?? '',
       audioWidth: audioRect.width,
-      audioHeight: audioRect.height,
-      audioLeft: audioRect.left,
-      audioHostLeft: audioHost.getBoundingClientRect().left,
+      audioCenterOffset: audioRect.left + audioRect.width / 2 - audioHostRect.left,
+      audioTopOffset: audioRect.top - audioHostRect.top,
       audioPosterExists: Boolean(audioHost.querySelector('img'))
     };
   });
@@ -904,9 +904,8 @@ test('renders remote bullets, shape text, and table styles on key slides', async
   expect(slide12MediaSummary?.audioStyle ?? '').toContain('transform: translate(-50%)');
   expect(slide12MediaSummary?.audioWidth ?? 0).toBeGreaterThan(200);
   expect(slide12MediaSummary?.audioWidth ?? 0).toBeLessThan(340);
-  expect(slide12MediaSummary?.audioHeight ?? 0).toBeGreaterThan(35);
-  expect((slide12MediaSummary?.audioHostLeft ?? 0) - (slide12MediaSummary?.audioLeft ?? 0)).toBeGreaterThan(80);
-  expect((slide12MediaSummary?.audioHostLeft ?? 0) - (slide12MediaSummary?.audioLeft ?? 0)).toBeLessThan(170);
+  expect(slide12MediaSummary?.audioCenterOffset).toBeCloseTo(0, 1);
+  expect(slide12MediaSummary?.audioTopOffset).toBeCloseTo(0, 1);
   expect(slide12MediaSummary?.audioPosterExists).toBe(false);
 
   await goToSlide(page, 12);
@@ -919,6 +918,7 @@ test('renders remote bullets, shape text, and table styles on key slides', async
   await expect(headerCell).toBeVisible();
   await expect(headerCell.locator('.pptxv-run').first()).toHaveText(/\S+/);
   await expect(headerCell).toHaveCSS('background-color', 'rgb(112, 173, 71)');
+  await expect(headerCell).toHaveCSS('border-bottom-width', '4px');
   await expect(headerCell.locator('.pptxv-run').first()).toHaveCSS('color', 'rgb(255, 255, 255)');
   await expect(headerCell.locator('.pptxv-run').first()).toHaveCSS('font-size', '24px');
   const bodyNameCell = page
@@ -926,7 +926,7 @@ test('renders remote bullets, shape text, and table styles on key slides', async
     .nth(1)
     .locator('td')
     .nth(1);
-  await expect(bodyNameCell).toHaveCSS('background-color', 'rgb(197, 224, 180)');
+  await expect(bodyNameCell).toHaveCSS('background-color', 'rgb(213, 227, 207)');
   await expect(bodyNameCell).toHaveCSS('vertical-align', 'middle');
   await expect(bodyNameCell.locator('.pptxv-run').first()).toHaveCSS('font-size', '24px');
   await expect(bodyNameCell.locator('.pptxv-text-frame').first()).toHaveCSS('justify-content', 'center');
@@ -935,7 +935,7 @@ test('renders remote bullets, shape text, and table styles on key slides', async
     .nth(2)
     .locator('td')
     .nth(2);
-  await expect(paleBodyCell).toHaveCSS('background-color', 'rgb(226, 240, 217)');
+  await expect(paleBodyCell).toHaveCSS('background-color', 'rgb(235, 241, 233)');
   const mergedNoteCell = page
     .locator('.pptxv-slide-shell[data-slide-index="12"] .pptxv-table tbody tr')
     .nth(1)
@@ -947,6 +947,8 @@ test('renders remote bullets, shape text, and table styles on key slides', async
   await expect(mergedNoteCell.locator('.pptxv-run').first()).toHaveCSS('font-weight', '700');
   await expect(mergedNoteCell.locator('.pptxv-run').first()).toHaveCSS('font-size', '24px');
   await expect(mergedNoteCell.locator('.pptxv-text-frame').first()).toHaveCSS('justify-content', 'center');
+  const footerRow = page.locator('.pptxv-slide-shell[data-slide-index="12"] .pptxv-table tbody tr').last();
+  await expect(footerRow.locator('td').first()).toHaveCSS('border-top-width', '4px');
 });
 
 test('renders remote 3d preset shapes with reference-like svg primitives on slide 3', async ({ page }) => {

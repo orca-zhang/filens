@@ -1,0 +1,121 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "20.20.2"
+  },
+  "method": "Alternate the preceding and current standalone iWork builds in three fresh Node processes per build and hint. Start after GC with a file-backed Blob. Record maxRSS after loadIwork and a second GC, before hashing the result. Count Uint8Array.set bytes written to arrays the size of the unsupported record.",
+  "fixture": {
+    "fixtureBytes": 7898398,
+    "unknownRecordBytes": 167772160,
+    "sha256": "2dae3d21caa76021740dd85f9dfa2fa28b8ad4279d8c5d4f7d81b3eb492ac8ba",
+    "description": "Add one unsupported type 65535 record ahead of the existing Document.iwa records in createModernNumbersArchive(). Its payload spans 2560 Snappy frames of 65536 repeated ASCII A bytes. The ZIP stores the Snappy-framed entry without additional compression.",
+    "modelAndArchiveSha256": "4bc1e275b1b5f987eda9cccd5c6ee1da74efa88db6db1b84ed8fc25cf17d54db"
+  },
+  "measurements": {
+    "auto": {
+      "previous": {
+        "copiedBytes": 167772160,
+        "peakRssKiB": [
+          433904,
+          436656,
+          437296
+        ],
+        "medianPeakRssKiB": 436656,
+        "loadMs": [
+          287.383,
+          284.394,
+          278.117
+        ],
+        "medianLoadMs": 284.394
+      },
+      "current": {
+        "copiedBytes": 0,
+        "peakRssKiB": [
+          135360,
+          136064,
+          136880
+        ],
+        "medianPeakRssKiB": 136064,
+        "loadMs": [
+          267.441,
+          266.262,
+          264.367
+        ],
+        "medianLoadMs": 266.262
+      }
+    },
+    "numbers": {
+      "previous": {
+        "copiedBytes": 167772160,
+        "peakRssKiB": [
+          435872,
+          438720,
+          432176
+        ],
+        "medianPeakRssKiB": 435872,
+        "loadMs": [
+          296.667,
+          288.21,
+          284.143
+        ],
+        "medianLoadMs": 288.21
+      },
+      "current": {
+        "copiedBytes": 0,
+        "peakRssKiB": [
+          135440,
+          137824,
+          137008
+        ],
+        "medianPeakRssKiB": 137008,
+        "loadMs": [
+          262.921,
+          266.736,
+          265.612
+        ],
+        "medianLoadMs": 265.612
+      }
+    }
+  },
+  "realSamples": {
+    "repository": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "repositoryWorkbooks": 98,
+    "filensSamples": [
+      "a.numbers",
+      "a.pages",
+      "filens-weekend.key"
+    ],
+    "identicalParsedModels": 94,
+    "identicalRejections": 7,
+    "archiveRecordsChecked": 71097
+  },
+  "packagedFixture": {
+    "cases": 15,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "builds": [
+      "split",
+      "all-in-one"
+    ],
+    "webSources": [
+      "HTTP ranges",
+      "local File"
+    ],
+    "cliOfflineHtml": true,
+    "checks": "Verify ordinary and styled text and the saved currency cell at row 100000, column 2048. HTTP and local file previews report the unsupported record warning."
+  },
+  "regressions": {
+    "iworkUnitTestsPassed": 461,
+    "browserCasesPassed": 294,
+    "packedTransportPassed": true,
+    "allInOneGzipBytes": 3998534,
+    "allInOneBrotliBytes": 3830055,
+    "compressedEntryLimitBytes": 4000000
+  }
+}

@@ -1,0 +1,384 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": "Three paired Chromium runs with fresh contexts at source scale in an 800 × 600 preview. Count HTTP response bytes through the first canvas and text, a full search for a missing phrase, and the final drawing after navigating to a search hit. Totals include the initial response prefix. The image counters count range requests covering each image midpoint.",
+  "fixture": {
+    "source": "createPdfSharedImageRangeFixture()",
+    "bytes": 4066856,
+    "sha256": "e6755bf82d5e283b3ff10f83fcbce9f1d2c774d6c08bbcf248fa98bbe24f3ee4",
+    "pages": 12,
+    "laterImageMidpoint": 1573250,
+    "unusedImageMidpoint": 3539482,
+    "description": "The inherited page resources declare two RGB Image XObjects. Only the final page uses the 3 MiB image. The second image is unused."
+  },
+  "split": {
+    "previous": {
+      "startupBytes": [
+        4017704,
+        4017704,
+        4017704
+      ],
+      "startupImageReads": [
+        1,
+        1,
+        1
+      ],
+      "searchBytes": [
+        4017704,
+        4017704,
+        4017704
+      ],
+      "searchImageReads": [
+        1,
+        1,
+        1
+      ],
+      "lastPaintBytes": [
+        4017704,
+        4017704,
+        4017704
+      ],
+      "unusedReads": [
+        1,
+        1,
+        1
+      ]
+    },
+    "current": {
+      "startupBytes": [
+        216616,
+        216616,
+        216616
+      ],
+      "startupImageReads": [
+        0,
+        0,
+        0
+      ],
+      "searchBytes": [
+        216616,
+        216616,
+        216616
+      ],
+      "searchImageReads": [
+        0,
+        0,
+        0
+      ],
+      "lastPaintBytes": [
+        3296808,
+        3296808,
+        3296808
+      ],
+      "unusedReads": [
+        0,
+        0,
+        0
+      ]
+    },
+    "firstCanvasDataUrlSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+    "lastCanvasDataUrlSha256": "4a5031e14954445205a1d6e3c1ffcb3b3f599a8fb2941cd91d6c447538b663bb",
+    "imagePixel": [
+      120,
+      35,
+      20,
+      255
+    ]
+  },
+  "packaged": {
+    "checks": "Compare first and final canvas hashes with the previous split build. Cancel a held HTTP range on navigation, retry after a simulated disconnection and verify the second image midpoint remains unread. In offline HTML, cancel a held Blob slice, revisit the final page and check its image pixels with each worker mode.",
+    "results": [
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "unusedReads": 0,
+        "startupBytes": 216616,
+        "startupImageReads": 0,
+        "searchBytes": 216616,
+        "searchImageReads": 0,
+        "lastPaintBytes": 3296808,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ],
+        "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+        "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+      },
+      {
+        "browser": "chromium",
+        "mode": "all-in-one",
+        "unusedReads": 0,
+        "startupBytes": 216616,
+        "startupImageReads": 0,
+        "searchBytes": 216616,
+        "searchImageReads": 0,
+        "lastPaintBytes": 3296808,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ],
+        "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+        "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+      },
+      {
+        "browser": "chromium",
+        "mode": "driver",
+        "unusedReads": 0,
+        "startupBytes": 216616,
+        "startupImageReads": 0,
+        "searchBytes": 216616,
+        "searchImageReads": 0,
+        "lastPaintBytes": 3296808,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ],
+        "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+        "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline-worker",
+        "imageReads": 2,
+        "totalSlices": 9,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ]
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline-fallback",
+        "imageReads": 2,
+        "totalSlices": 9,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ]
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "unusedReads": 0,
+        "startupBytes": 216616,
+        "startupImageReads": 0,
+        "searchBytes": 216616,
+        "searchImageReads": 0,
+        "lastPaintBytes": 3296808,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ],
+        "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+        "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+      },
+      {
+        "browser": "firefox",
+        "mode": "all-in-one",
+        "unusedReads": 0,
+        "startupBytes": 216616,
+        "startupImageReads": 0,
+        "searchBytes": 216616,
+        "searchImageReads": 0,
+        "lastPaintBytes": 3296808,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ],
+        "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+        "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+      },
+      {
+        "browser": "firefox",
+        "mode": "driver",
+        "unusedReads": 0,
+        "startupBytes": 216616,
+        "startupImageReads": 0,
+        "searchBytes": 216616,
+        "searchImageReads": 0,
+        "lastPaintBytes": 3296808,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ],
+        "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+        "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline-worker",
+        "imageReads": 2,
+        "totalSlices": 9,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ]
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline-fallback",
+        "imageReads": 2,
+        "totalSlices": 9,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ]
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "unusedReads": 0,
+        "startupBytes": 216616,
+        "startupImageReads": 0,
+        "searchBytes": 216616,
+        "searchImageReads": 0,
+        "lastPaintBytes": 3296808,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ],
+        "firstCanvasSha256": "500x700:ad4bf7ee856002293d4c31dacdce8246a129c37dc7178777c09439ebcf1d691c",
+        "lastCanvasSha256": "500x700:a6b724072b4de0d67f8df8b6977eeebc8a032ad8b0f98c58efa076a3f7ec5c36"
+      },
+      {
+        "browser": "webkit",
+        "mode": "all-in-one",
+        "unusedReads": 0,
+        "startupBytes": 216616,
+        "startupImageReads": 0,
+        "searchBytes": 216616,
+        "searchImageReads": 0,
+        "lastPaintBytes": 3296808,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ],
+        "firstCanvasSha256": "500x700:ad4bf7ee856002293d4c31dacdce8246a129c37dc7178777c09439ebcf1d691c",
+        "lastCanvasSha256": "500x700:a6b724072b4de0d67f8df8b6977eeebc8a032ad8b0f98c58efa076a3f7ec5c36"
+      },
+      {
+        "browser": "webkit",
+        "mode": "driver",
+        "unusedReads": 0,
+        "startupBytes": 216616,
+        "startupImageReads": 0,
+        "searchBytes": 216616,
+        "searchImageReads": 0,
+        "lastPaintBytes": 3296808,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ],
+        "firstCanvasSha256": "500x700:ad4bf7ee856002293d4c31dacdce8246a129c37dc7178777c09439ebcf1d691c",
+        "lastCanvasSha256": "500x700:a6b724072b4de0d67f8df8b6977eeebc8a032ad8b0f98c58efa076a3f7ec5c36"
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline-worker",
+        "imageReads": 2,
+        "totalSlices": 9,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ]
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline-fallback",
+        "imageReads": 2,
+        "totalSlices": 9,
+        "imagePixel": [
+          120,
+          35,
+          20,
+          255
+        ]
+      }
+    ]
+  },
+  "reference": {
+    "source": "Adobe PDF 32000-1:2008",
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "bytes": 22491828,
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "firstAndLastCanvasAndTextMatch": true,
+    "verifiedBrowsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "modes": [
+      "previous split",
+      "split",
+      "all-in-one"
+    ],
+    "searchHits": 4,
+    "rangeBytesThroughSearchAndLastPage": 10580660
+  },
+  "release": {
+    "gzipBytesBeforeOmittingZipWriterCodec": 4000144,
+    "gzipBytes": 3994053,
+    "brotliBytes": 3824161,
+    "limitPerEncoding": 4000000,
+    "gzipHeadroomBytes": 5947,
+    "packedTransportPassed": true,
+    "encryptedZipWithJsInflate": {
+      "checks": 18,
+      "formats": [
+        "DEFLATE AES",
+        "DEFLATE ZipCrypto"
+      ],
+      "browsers": [
+        "Chromium",
+        "Firefox",
+        "WebKit"
+      ],
+      "modes": [
+        "split",
+        "all-in-one",
+        "CLI offline HTML"
+      ],
+      "wrongPasswordRejectedAndRetryPassed": true
+    }
+  },
+  "regressions": {
+    "pdfUnitTestsPassed": 122,
+    "zipUnitTestsPassed": 20,
+    "pdfBrowserCasesPassed": 357,
+    "firefoxCasesPassedOnIsolatedRetry": 2
+  }
+}

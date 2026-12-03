@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "cacheClearedSha256": "4eec55ad4bd47e7e2cac5ccfe576f364faad7b2297be649eeaf4b8d28fe6215e",
+    "method": "Removed saved results and error types from the four regression functions and their declared array followers. Compare calculated values and Excel data types. The baseline repeats the same test without dispatching the four functions.",
+    "results": 166,
+    "beforeMatches": 0,
+    "afterMatches": 166,
+    "exactMatches": 82,
+    "typedErrors": 78,
+    "maximumRelativeNumericDifference": 1.9468667365919665e-15,
+    "byFunction": {
+      "GROWTH": {
+        "results": 51,
+        "passed": 51
+      },
+      "LINEST": {
+        "results": 32,
+        "passed": 32
+      },
+      "LOGEST": {
+        "results": 32,
+        "passed": 32
+      },
+      "TREND": {
+        "results": 51,
+        "passed": 51
+      }
+    }
+  },
+  "numerical": {
+    "reference": "Mpmath QR least squares and inverse cross-products at 95 decimal digits, with both source orientations and intercept modes. A fixed seed of 821 generates 240 datasets with one to eight predictors and moderate predictor scales from 1e-15 to 1e15. Compare coefficients, standard errors, fit statistics and the first three predictions, as well as typed #N/A positions.",
+    "cases": 240,
+    "count": 7320,
+    "errorCount": 2580,
+    "maximumRelativeError": 2.7740074332162206e-13
+  },
+  "validation": {
+    "xlsxUnit": 3178,
+    "formulaBrowserE2e": 57,
+    "referenceAndCrossSheetDelivery": [
+      "chromium/split",
+      "firefox/split",
+      "webkit/split",
+      "chromium/all-in-one",
+      "chromium/offline",
+      "firefox/all-in-one",
+      "firefox/offline",
+      "webkit/all-in-one",
+      "webkit/offline"
+    ],
+    "crossSheetForecast": {
+      "cell": "XEK1048576",
+      "value": 12
+    },
+    "browser": "159.0.8154.6",
+    "transportEncodings": [
+      "gzip",
+      "br"
+    ],
+    "previousGzipBytes": 3992431,
+    "gzipBytes": 3993714,
+    "brotliBytes": 3824277,
+    "limitBytesPerEncoding": 4000000,
+    "gzipHeadroomBytes": 6286
+  }
+}

@@ -128,7 +128,7 @@ describe('workbook preview reuse', () => {
     expect(previewModelCache.size).toBe(0);
   });
 
-  it.each(['view', 'buffer', 'data URL'])('publishes large CSV %s records in batches without losing split fields', async kind => {
+  it.each(['view', 'buffer', 'base64 data URL', 'percent-encoded data URL'])('publishes large CSV %s records in batches without losing split fields', async kind => {
     const chunkUnits = 256 * 1024 / 2;
     const prefix = '\uFEFFFirst,complete\r\nSplit,"';
     const start = 'x'.repeat(chunkUnits - prefix.length - 1) + '😀\r\n';
@@ -138,7 +138,8 @@ describe('workbook preview reuse', () => {
     bytes.set(encoded, 1);
     const view = bytes.subarray(1, -1);
     const source = kind === 'view' ? view : kind === 'buffer' ? view.slice().buffer
-      : `data:text/csv;base64,${encoded.toString('base64')}`;
+      : kind === 'base64 data URL' ? `data:text/csv;base64,${encoded.toString('base64')}`
+      : `data:text/csv,${Array.from(encoded, byte => '%' + byte.toString(16).padStart(2, '0')).join('')}`;
     const format = context('csv');
     const rowCounts: number[] = [];
     const task = loadPreviewWorkbook(source, format, {
@@ -153,6 +154,18 @@ describe('workbook preview reuse', () => {
     expect(preview.rowCount).toBe(3);
     expect(fields.map((_, index) => data.valueAt(index))).toEqual(fields);
     expect(workbook.rows.flatMap(row => row.cells.map(cell => cell.value))).toEqual(fields);
+  });
+
+  it('cancels CSV base64 decoding after publishing complete records from the first block', async () => {
+    const source = `data:text/csv;base64,${Buffer.from('Record,value\r\n'.repeat(60_000)).toString('base64')}`;
+    const controller = new AbortController();
+    const decode = vi.spyOn(globalThis, 'atob');
+    const csvRows = vi.fn(() => controller.abort());
+    const result = loadPreviewWorkbook(source, { ...context('csv'), signal: controller.signal }, { csvRows, worksheet: vi.fn() });
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' });
+    expect(csvRows).toHaveBeenCalledOnce();
+    expect(decode).toHaveBeenCalledOnce();
+    expect(decode.mock.calls[0][0].length).toBeLessThan(source.length / 2);
   });
 
   it('cancels a byte buffer CSV preview after its first batch', async () => {
@@ -270,6 +283,83 @@ describe('workbook preview reuse', () => {
     preview.sheets[0].rows[0].cells[0].value = '0005';
     expect(readCellScalar(preview.sheets[0], preview.sheets[0].rows[0].cells[0])).toBe(5);
     expect(cached.sheets[0].rows[0].cells[0].value).toBe('0');
+  });
+
+  it('keeps styled numeric cells compact through both worksheet readers and cache copies', async () => {
+    const zip = await JSZip.loadAsync(await createWorkbookFixture());
+    zip.file('xl/styles.xml', '<styleSheet><fonts><font><name val="Arial"/></font><font><name val="Courier New"/></font></fonts>'
+      + '<cellXfs><xf fontId="0"/><xf fontId="1" numFmtId="2"/><xf fontId="0" numFmtId="1"/></cellXfs></styleSheet>');
+    const xml = '<worksheet><cols><col min="1" max="1" style="2"/></cols><sheetData>'
+      + '<row r="1" s="1" customFormat="1"><c r="A1"><v>5</v></c><c r="B1" s="2"><v>6</v></c><c r="C1" s="0"><v>7</v></c></row>'
+      + '<row r="2"><c r="A2"><v>8</v></c><c r="B2" s="1"><v>10</v></c><c r="c2" s="2"><v>9</v></c></row>'
+      + '</sheetData></worksheet>';
+    zip.file('xl/worksheets/sheet1.xml', xml);
+    zip.file('xl/worksheets/sheet2.xml', xml.replace('<sheetData>', '<sheetData><!-- general reader -->').replace('<v>10</v>', '<f>A1*2</f>'));
+    const source = await zip.generateAsync({ type: 'uint8array' });
+    const publicWorkbook = await parser.loadXlsxWorkbook(source, context());
+    const parse = vi.spyOn(parser, 'readXlsxWorkbook');
+    const first = await loadPreviewWorkbook(source, context());
+    const cached = await loadPreviewWorkbook(source, context());
+    expect(parse).toHaveBeenCalledOnce();
+
+    for (const [index, sheet] of cached.sheets.entries()) {
+      const cells = sheet.rows.flatMap(row => row.cells);
+      const original = first.sheets[index].rows[0].cells[0];
+      const styled = Object.getPrototypeOf(cells[0]);
+      expect(styled).not.toBe(WorksheetValueCell.prototype);
+      expect(Object.getPrototypeOf(original)).toBe(styled);
+      expect(Object.getPrototypeOf(cells[3])).toBe(styled);
+      expect(Object.getPrototypeOf(cells[2])).toBe(WorksheetValueCell.prototype);
+      expect(cells[5].ref).toBe('c2');
+      expect(cells.map(cell => cell.styleIndex)).toEqual([1, 2, undefined, 2, 1, 2]);
+      expect(createSheetTable(sheet, 2).outerHTML).toBe(createSheetTable(publicWorkbook.sheets[index], 2).outerHTML);
+      expect(parser.resolveCellValue(sheet, cells[4])).toBe('10');
+      original.styleIndex = 2;
+      expect(cells[0].styleIndex).toBe(1);
+    }
+  });
+
+  it.each([false, true])('preserves compact formula cells and recalculation on cache hits (general XML: %s)', async general => {
+    const zip = await JSZip.loadAsync(await createColumnStyledWorkbookFixture(1, 4, { columnStyles: false }));
+    zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetData>' + (general ? '<!-- general XML parser -->' : '')
+      + '<row r="1"><c r="A1" s="1"><f>2+3</f><v>9</v></c>'
+      + '<c r="B1" s="1" t="str"><f>"new"</f><v>saved</v></c>'
+      + '<c r="C1" s="1"><f t="shared" si="0" ref="C1:C3">A1+1</f></c>'
+      + '<c r="D1" t="str"><f>4+5</f></c><c r="e1"><f>7</f><v>7</v></c></row>'
+      + '<row r="2"><c r="A2" s="1"><v>4</v></c><c r="C2" s="1"><f t="shared" si="000"> </f><v>8</v></c>'
+      + '<c r="D2" s="1" t="b"><f t="shared" si="4294967296"/></c></row>'
+      + '<row r="3"><c r="A3"><v>6</v></c><c r="C3" s="1" t="str"><f t="shared" si="0"/></c>'
+      + '<c r="D3" t="e"><f t="shared" si="0"/></c></row></sheetData></worksheet>');
+    const bytes = await zip.generateAsync({ type: 'uint8array' });
+    const parse = vi.spyOn(parser, 'readXlsxWorkbook');
+    const first = await loadPreviewWorkbook(bytes, context());
+    const [sheet] = first.sheets;
+    sheet.rows[2].cells[0].value = '12';
+    expect(parser.resolveCellValue(sheet, sheet.rows[2].cells[1])).toBe('13');
+
+    const cached = await loadPreviewWorkbook(bytes, context());
+    expect(parse).toHaveBeenCalledOnce();
+    expect(cached.warnings).toEqual(['Ignored 2 invalid shared formula entries in sheet Column styles.']);
+    const [copy] = cached.sheets;
+    const [[ordinary, text, master, typed, lowercase], [styled, savedFollower, invalid], [, follower, outside]] = copy.rows.map(row => row.cells);
+    expect(ordinary).toMatchObject({ formula: '2+3', needsCalculation: false, styleIndex: 1 });
+    expect(text).toMatchObject({ formula: '"new"', valueType: 'text', needsCalculation: false, styleIndex: 1 });
+    expect(savedFollower).toMatchObject({ sharedFormulaId: 0, needsCalculation: false, styleIndex: 1 });
+    expect(savedFollower).not.toHaveProperty('formula');
+    expect({ ...follower }).toMatchObject({ sharedFormulaId: 0, needsCalculation: true, valueType: 'text', styleIndex: 1 });
+    for (const cell of [ordinary, text, master, typed, savedFollower, follower]) expect(cell).toBeInstanceOf(WorksheetValueCell);
+    expect(Object.getPrototypeOf(ordinary)).not.toBe(Object.getPrototypeOf(styled));
+    expect(Object.getPrototypeOf(savedFollower)).toBe(Object.getPrototypeOf(sheet.rows[1].cells[1]));
+    expect(lowercase).toMatchObject({ ref: 'e1', formula: '7', value: '7' });
+    for (const cell of [invalid, outside]) {
+      expect(cell).toMatchObject({ value: '', missingValue: true });
+      for (const key of ['sharedFormulaId', 'needsCalculation', 'valueType']) expect(cell).not.toHaveProperty(key);
+    }
+    expect([ordinary, text, master, typed, savedFollower, follower].map(cell => parser.resolveCellValue(copy, cell)))
+      .toEqual(['9', 'saved', '10', '9', '8', '7']);
+    expect(follower).not.toHaveProperty('valueType');
+    expect(typed).not.toHaveProperty('valueType');
+    expect(follower.needsCalculation).toBe(false);
   });
 
   it('parses a large local XLSX directly from slices without hashing its archive', async () => {

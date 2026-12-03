@@ -1,0 +1,1163 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Three paired Chromium runs per fixture with fresh pages and HTTP servers. Totals count response body bytes through the first paint and selectable text, then a complete no-match search and the last paint. Form metadata counts record requests covering the midpoint of the outer XMP stream and nested PieceInfo private stream. The paired control uses the same drawing programs without these entries. In the packaged checks both metadata ranges are held while navigating, cancelling a form read and retrying after a failed read. Offline checks hold and cancel a Form XObject slice and count slices covering the metadata midpoints.",
+  "fixture": {
+    "label": "Shared nested form on last page",
+    "outerOffset": 697885,
+    "innerOffset": 2093132,
+    "unusedOffsets": [
+      3488370,
+      4883501
+    ],
+    "metadataOffsets": [
+      6761105,
+      8334068
+    ],
+    "archiveBytes": 8992543,
+    "sha256": "052ba6fdf13bc3c65f98a8b16d4cf8f323ead9a8638280fe6e334c014a99d373",
+    "pages": 12,
+    "samplePosition": [
+      0.24,
+      0.5
+    ],
+    "metadataKeys": [
+      "Outer /Metadata",
+      "Inner /PieceInfo /FiLens /Private"
+    ],
+    "independentMuPdfRasterRgb": [
+      203,
+      0,
+      0
+    ],
+    "muPdfVersion": "1.28.2"
+  },
+  "control": {
+    "archiveBytes": 5715297,
+    "sha256": "616faabc5a3b95c8840fa2987252cd1d266c20edd8d323f0c2c86917e3f040ec",
+    "pages": 12
+  },
+  "workerSha256": {
+    "before": "724ee08718bde9896cb360c37f459808d3eec81f8de583b2ee527b08bdd6edbb",
+    "after": "fef0df85dd03ed9db22c1432c1da1590694e3b61d03215123fef98c79ddf9937"
+  },
+  "measurements": [
+    {
+      "file": "shared-form-metadata.pdf",
+      "sample": 0,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 8992543,
+      "startupBytes": 3569439,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        1,
+        1
+      ],
+      "searchBytes": 6190879,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        1,
+        1
+      ],
+      "lastPaintBytes": 6190879,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "sample": 0,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "sample": 1,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 8992543,
+      "startupBytes": 3569439,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        1,
+        1
+      ],
+      "searchBytes": 6190879,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        1,
+        1
+      ],
+      "lastPaintBytes": 6190879,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "sample": 1,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "sample": 2,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 8992543,
+      "startupBytes": 3569439,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        1,
+        1
+      ],
+      "searchBytes": 6190879,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        1,
+        1
+      ],
+      "lastPaintBytes": 6190879,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "sample": 2,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-forms-control.pdf",
+      "sample": 0,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 5715297,
+      "startupBytes": 357729,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [],
+      "searchBytes": 2979169,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [],
+      "lastPaintBytes": 2979169,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-forms-control.pdf",
+      "sample": 0,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 5715297,
+      "startupBytes": 357729,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [],
+      "searchBytes": 2979169,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [],
+      "lastPaintBytes": 2979169,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-forms-control.pdf",
+      "sample": 1,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 5715297,
+      "startupBytes": 357729,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [],
+      "searchBytes": 2979169,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [],
+      "lastPaintBytes": 2979169,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-forms-control.pdf",
+      "sample": 1,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 5715297,
+      "startupBytes": 357729,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [],
+      "searchBytes": 2979169,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [],
+      "lastPaintBytes": 2979169,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-forms-control.pdf",
+      "sample": 2,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 5715297,
+      "startupBytes": 357729,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [],
+      "searchBytes": 2979169,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [],
+      "lastPaintBytes": 2979169,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    },
+    {
+      "file": "shared-forms-control.pdf",
+      "sample": 2,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 5715297,
+      "startupBytes": 357729,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [],
+      "searchBytes": 2979169,
+      "searchReads": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [],
+      "lastPaintBytes": 2979169,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "462ae67e4a51ccef6bea45d70de29088a97d6e63ea54998f7aa44766be2999e2"
+    }
+  ],
+  "packaged": [
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "chromium",
+      "mode": "split",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:74cd6226524936047604c91a40e8eab82159646230820bb556f4411f88365b8c"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "chromium",
+      "mode": "all-in-one",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:74cd6226524936047604c91a40e8eab82159646230820bb556f4411f88365b8c"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "chromium",
+      "mode": "driver",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:74cd6226524936047604c91a40e8eab82159646230820bb556f4411f88365b8c"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "chromium",
+      "mode": "offline-worker",
+      "outerReads": 2,
+      "totalSlices": 11,
+      "metadataSlices": [
+        0,
+        0
+      ],
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ]
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "chromium",
+      "mode": "offline-fallback",
+      "outerReads": 2,
+      "totalSlices": 11,
+      "metadataSlices": [
+        0,
+        0
+      ],
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ]
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "firefox",
+      "mode": "split",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:74cd6226524936047604c91a40e8eab82159646230820bb556f4411f88365b8c"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "firefox",
+      "mode": "all-in-one",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:74cd6226524936047604c91a40e8eab82159646230820bb556f4411f88365b8c"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "firefox",
+      "mode": "driver",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:74cd6226524936047604c91a40e8eab82159646230820bb556f4411f88365b8c"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "firefox",
+      "mode": "offline-worker",
+      "outerReads": 2,
+      "totalSlices": 11,
+      "metadataSlices": [
+        0,
+        0
+      ],
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ]
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "firefox",
+      "mode": "offline-fallback",
+      "outerReads": 2,
+      "totalSlices": 11,
+      "metadataSlices": [
+        0,
+        0
+      ],
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ]
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "webkit",
+      "mode": "split",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "500x700:ad4bf7ee856002293d4c31dacdce8246a129c37dc7178777c09439ebcf1d691c",
+      "lastCanvasSha256": "500x700:2cb6c3b1443a111dd1160b6133c50157a5b7ecb5e4219c609256df4fcd36e654"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "webkit",
+      "mode": "all-in-one",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "500x700:ad4bf7ee856002293d4c31dacdce8246a129c37dc7178777c09439ebcf1d691c",
+      "lastCanvasSha256": "500x700:2cb6c3b1443a111dd1160b6133c50157a5b7ecb5e4219c609256df4fcd36e654"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "webkit",
+      "mode": "driver",
+      "bytes": 8992543,
+      "startupBytes": 358175,
+      "startupReads": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "metadataStartupReads": [
+        0,
+        0
+      ],
+      "searchBytes": 2979615,
+      "searchReads": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "metadataFinalReads": [
+        0,
+        0
+      ],
+      "lastPaintBytes": 2979615,
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ],
+      "firstCanvasSha256": "500x700:ad4bf7ee856002293d4c31dacdce8246a129c37dc7178777c09439ebcf1d691c",
+      "lastCanvasSha256": "500x700:2cb6c3b1443a111dd1160b6133c50157a5b7ecb5e4219c609256df4fcd36e654"
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "webkit",
+      "mode": "offline-worker",
+      "outerReads": 2,
+      "totalSlices": 11,
+      "metadataSlices": [
+        0,
+        0
+      ],
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ]
+    },
+    {
+      "file": "shared-form-metadata.pdf",
+      "browser": "webkit",
+      "mode": "offline-fallback",
+      "outerReads": 2,
+      "totalSlices": 11,
+      "metadataSlices": [
+        0,
+        0
+      ],
+      "pixel": [
+        204,
+        0,
+        0,
+        255
+      ]
+    }
+  ],
+  "references": [
+    {
+      "source": "IRS Publication 17",
+      "pageCount": 142,
+      "fileBytes": 3088632,
+      "sourceSha256": "2d2381d62c7c77ed4b64b83ac23c28ed85b7c8304eb580c09bd9fd660be0840b",
+      "url": "https://www.irs.gov/pub/irs-pdf/p17.pdf",
+      "comparisons": [
+        {
+          "browser": "chromium",
+          "samplesMatchingBothBuilds": [
+            {
+              "page": 1,
+              "canvas": "612x792:6c9b3a03196560d146f83b47373454224f4d33d5b74b310035e50791dc7227e7",
+              "text": "1f1412752c7a1072850bb423606a05f9905614fe7ebd5005981313fcd014a11c"
+            },
+            {
+              "page": 7,
+              "canvas": "612x792:7690826bec855feac73b311764e056caebdcc8af25539c72c78d72c994e2c599",
+              "text": "953595560699a07043f9ec8b4d385f0b2d9dbe90aa3beeb42042b9ce7a0fea6b"
+            },
+            {
+              "page": 61,
+              "canvas": "612x792:09dce045b39d20c945c90786d6cbe3a790cf8ef20f41c912c6a0933287f2f2c8",
+              "text": "515771903b81396ecfca7c97babfaadc1e6e6e5821d6b525458b381508354f55"
+            },
+            {
+              "page": 142,
+              "canvas": "612x792:67db10254f39c6785fcf51d9543a5978735d483cb859eca57696e0f8e3ca703f",
+              "text": "340e1d05c29a872fe54e984a23102d656798af415768b9ed89d44208d7c85d7d"
+            }
+          ],
+          "receivedBytes": {
+            "baseline": 680184,
+            "split": 680184,
+            "all-in-one": 680184
+          }
+        },
+        {
+          "browser": "firefox",
+          "samplesMatchingBothBuilds": [
+            {
+              "page": 1,
+              "canvas": "612x792:9ac4c4543b51f1fc44a9ebd37adae61fbc2f1c171a5dbbde9284588816a692f3",
+              "text": "1f1412752c7a1072850bb423606a05f9905614fe7ebd5005981313fcd014a11c"
+            },
+            {
+              "page": 7,
+              "canvas": "612x792:4e7c96fc18a3507a6e9e87125490625f89292578cf69f22a33f730dffa48424a",
+              "text": "953595560699a07043f9ec8b4d385f0b2d9dbe90aa3beeb42042b9ce7a0fea6b"
+            },
+            {
+              "page": 61,
+              "canvas": "612x792:00b87d943a855999841239d338198dceccc142a36eeec579c6d41acd159900c9",
+              "text": "515771903b81396ecfca7c97babfaadc1e6e6e5821d6b525458b381508354f55"
+            },
+            {
+              "page": 142,
+              "canvas": "612x792:fed8b5cc21ace58024dc8bda52db9041575a028316df1b2c3c477756fd4c89fb",
+              "text": "340e1d05c29a872fe54e984a23102d656798af415768b9ed89d44208d7c85d7d"
+            }
+          ],
+          "receivedBytes": {
+            "baseline": 680184,
+            "split": 680184,
+            "all-in-one": 680184
+          }
+        },
+        {
+          "browser": "webkit",
+          "samplesMatchingBothBuilds": [
+            {
+              "page": 1,
+              "canvas": "612x792:7a8fbb93d98a0d0f894dced355fd64c73d8acc17b04d869335ed82a64eb13f11",
+              "text": "1f1412752c7a1072850bb423606a05f9905614fe7ebd5005981313fcd014a11c"
+            },
+            {
+              "page": 7,
+              "canvas": "612x792:77a6788bbf07072447d8183152630bcf69b445caff5b4b3f92689c22448ec970",
+              "text": "953595560699a07043f9ec8b4d385f0b2d9dbe90aa3beeb42042b9ce7a0fea6b"
+            },
+            {
+              "page": 61,
+              "canvas": "612x792:e53687f3becc97208e34baa19825074238b812f9c7ec8f561bac3f1429979526",
+              "text": "515771903b81396ecfca7c97babfaadc1e6e6e5821d6b525458b381508354f55"
+            },
+            {
+              "page": 142,
+              "canvas": "612x792:6e6babc6712025768405c4367aac30814354ba180a7848a6a0bbd55138cb9adf",
+              "text": "340e1d05c29a872fe54e984a23102d656798af415768b9ed89d44208d7c85d7d"
+            }
+          ],
+          "receivedBytes": {
+            "baseline": 680184,
+            "split": 680184,
+            "all-in-one": 680184
+          }
+        }
+      ]
+    },
+    {
+      "source": "ECMA-376 Part 1",
+      "pageCount": 5039,
+      "fileBytes": 35304993,
+      "sourceSha256": "7cccfd0ad0e2ef89316acece15e44a8a088d0603ce4bba4e7b0361b50d13a37d",
+      "url": "https://ecma-international.org/wp-content/uploads/ECMA-376-1_5th_edition_december_2016.zip",
+      "comparisons": [
+        {
+          "browser": "chromium",
+          "samplesMatchingBothBuilds": [
+            {
+              "page": 1,
+              "canvas": "612x792:5b333f9bc7a3d42100b5c47bc15b9ae218534f23d9635c4cec7a19b1a989a823",
+              "text": "258188b69897427d1c9b000ae10cb78d4c3c7c937c3f37088d221fef001e9338"
+            },
+            {
+              "page": 2712,
+              "canvas": "612x792:924a97f5f59bda4bf77c9015b0b6eeb86d396732eea8d211a198cda5f1884e4a",
+              "text": "6c80fe87c9a19c2abe8b931c997dcd4fe8a413937315b7d35177b1c2567217f0"
+            },
+            {
+              "page": 2864,
+              "canvas": "612x792:2b441f12c8103772fe0c2d8d41fc365c1ce3e7f731104aa42b6e8b49a9f1669a",
+              "text": "c1e5dd55ae107b58195901b1c1282c69519430a4902b3e16bc9ed9d563269ca7"
+            },
+            {
+              "page": 2880,
+              "canvas": "612x792:d5a980736317d7c8b0122bd8f01529a000e209c17d08933f78c407525ccf9d3b",
+              "text": "e9f5eee057cc54e862aa25c29184757b9b76b6ee97fdfbcdaa320ed8d9b70650"
+            },
+            {
+              "page": 2890,
+              "canvas": "612x792:5cf21f8646c3886e009c9489663f0f668ee2aad513243da2b581af2645ab912e",
+              "text": "b0be71365924a231b893f22022720d57204d4eac798e230b153fc4c6bee59e80"
+            },
+            {
+              "page": 2892,
+              "canvas": "612x792:54a9b2952bc265bcd55407abc5d541d5a38a212e3cfcb49d68b26d6c847050ea",
+              "text": "5b3451a7ae191c0afcc15dd1a35d5c1670eef44d3511e4548e56a4c96b5c4a01"
+            },
+            {
+              "page": 5039,
+              "canvas": "612x792:14b56ec0f8b68bdd1b5cc74e59d5e713fdd203a229e03f1c97a6806b7a7688cf",
+              "text": "f5fe36fd2900d94267bf0141d01a8cb7f7b020517348f1a6cb4ad08d20c58bda"
+            }
+          ],
+          "receivedBytes": {
+            "baseline": 3143201,
+            "split": 3143201,
+            "all-in-one": 3143201
+          }
+        },
+        {
+          "browser": "firefox",
+          "samplesMatchingBothBuilds": [
+            {
+              "page": 1,
+              "canvas": "612x792:5b333f9bc7a3d42100b5c47bc15b9ae218534f23d9635c4cec7a19b1a989a823",
+              "text": "258188b69897427d1c9b000ae10cb78d4c3c7c937c3f37088d221fef001e9338"
+            },
+            {
+              "page": 2712,
+              "canvas": "612x792:7c1579120c738a053be5f441edc7043f0a60721cdb816777f56d396b02381738",
+              "text": "6c80fe87c9a19c2abe8b931c997dcd4fe8a413937315b7d35177b1c2567217f0"
+            },
+            {
+              "page": 2864,
+              "canvas": "612x792:ec9126e649651dad8e63914c8d5a5044b44d3e7b52ea60e1c8c8c5ef6ce089e4",
+              "text": "c1e5dd55ae107b58195901b1c1282c69519430a4902b3e16bc9ed9d563269ca7"
+            },
+            {
+              "page": 2880,
+              "canvas": "612x792:35c9f6b13fb0cd23fb5aaf8581ea6b7440754bb67e64e0cf540d0b2429af78de",
+              "text": "e9f5eee057cc54e862aa25c29184757b9b76b6ee97fdfbcdaa320ed8d9b70650"
+            },
+            {
+              "page": 2890,
+              "canvas": "612x792:b280e40ba98c726be8a3c4c6cb3afe6f5aa8871ca81cbb50bbae99ed16367993",
+              "text": "b0be71365924a231b893f22022720d57204d4eac798e230b153fc4c6bee59e80"
+            },
+            {
+              "page": 2892,
+              "canvas": "612x792:76ed26d0367276ae4351a3d78b0c575602d4583e9c48a2c4b3c3fd7b4bf1db39",
+              "text": "5b3451a7ae191c0afcc15dd1a35d5c1670eef44d3511e4548e56a4c96b5c4a01"
+            },
+            {
+              "page": 5039,
+              "canvas": "612x792:14b56ec0f8b68bdd1b5cc74e59d5e713fdd203a229e03f1c97a6806b7a7688cf",
+              "text": "f5fe36fd2900d94267bf0141d01a8cb7f7b020517348f1a6cb4ad08d20c58bda"
+            }
+          ],
+          "receivedBytes": {
+            "baseline": 3143201,
+            "split": 3143201,
+            "all-in-one": 3143201
+          }
+        },
+        {
+          "browser": "webkit",
+          "samplesMatchingBothBuilds": [
+            {
+              "page": 1,
+              "canvas": "612x792:d8f2bec30f88dc9ef3324bd1ca14734b12d4122c082730cfe725d26b50de476d",
+              "text": "258188b69897427d1c9b000ae10cb78d4c3c7c937c3f37088d221fef001e9338"
+            },
+            {
+              "page": 2712,
+              "canvas": "612x792:81479a2109a88f7833c86de692adc9ea0be80b1941354ae2537ffd7095302941",
+              "text": "6c80fe87c9a19c2abe8b931c997dcd4fe8a413937315b7d35177b1c2567217f0"
+            },
+            {
+              "page": 2864,
+              "canvas": "612x792:9ae89122c166eec094b8cf9924a620e4a3486265a347bb33416cf6092a5768b0",
+              "text": "c1e5dd55ae107b58195901b1c1282c69519430a4902b3e16bc9ed9d563269ca7"
+            },
+            {
+              "page": 2880,
+              "canvas": "612x792:d4b4b3a06573f55ae94b931a9e8e93bc6dc1cb1c058da3d240016ebe3565a4bd",
+              "text": "e9f5eee057cc54e862aa25c29184757b9b76b6ee97fdfbcdaa320ed8d9b70650"
+            },
+            {
+              "page": 2890,
+              "canvas": "612x792:6b70fdc21a9b8b78a41c3f04a9f542bf728d865dd592305782525fcb6846956f",
+              "text": "b0be71365924a231b893f22022720d57204d4eac798e230b153fc4c6bee59e80"
+            },
+            {
+              "page": 2892,
+              "canvas": "612x792:86af7ef8e997df0cc731a695c38a9f595e0e6ac1671d24d8d69886cdb3074466",
+              "text": "5b3451a7ae191c0afcc15dd1a35d5c1670eef44d3511e4548e56a4c96b5c4a01"
+            },
+            {
+              "page": 5039,
+              "canvas": "612x792:60166810a5e36695165b8f61525ae3766a7c59f1e8db42c53b89442c1f6a9065",
+              "text": "f5fe36fd2900d94267bf0141d01a8cb7f7b020517348f1a6cb4ad08d20c58bda"
+            }
+          ],
+          "receivedBytes": {
+            "baseline": 3143201,
+            "split": 3143201,
+            "all-in-one": 3143201
+          }
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "pdfUnitCases": 122,
+    "focusedBrowserCases": 24,
+    "demoBrowserCases": 264,
+    "allInOneDelivery": {
+      "gzipBytes": 3997926,
+      "brotliBytes": 3826837,
+      "limitBytes": 4000000
+    }
+  }
+}

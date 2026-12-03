@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "source": {
+    "fixture": "createRotatedGeneralWorkbook",
+    "cells": [
+      "A1",
+      "A5"
+    ],
+    "input": "12.3456789",
+    "textRotation": 90,
+    "fixedHeightsPoints": [
+      36,
+      54.375
+    ],
+    "xlsxWriter": {
+      "version": "3.2.9",
+      "sha256": "ba0c241af2617227fce3bf3880070735ef7e1ae683188e41fae28d0c064d3c3d"
+    }
+  },
+  "method": "Fresh contexts open the same fixture with the previous and updated split builds. The browser measures transformed text height and the available height inside the fixed clip in CSS pixels. A5 checks a case where the border affects whether the full text fits.",
+  "measurements": [
+    {
+      "browser": "chromium",
+      "mode": "baseline",
+      "row": 1,
+      "text": "12.3456789",
+      "textHeight": 68.109375,
+      "availableHeight": 43
+    },
+    {
+      "browser": "chromium",
+      "mode": "baseline",
+      "row": 5,
+      "text": "12.3456789",
+      "textHeight": 68.109375,
+      "availableHeight": 67.5
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "row": 1,
+      "text": "12.346",
+      "textHeight": 38.734375,
+      "availableHeight": 43
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "row": 5,
+      "text": "12.345679",
+      "textHeight": 60.515625,
+      "availableHeight": 67.5
+    },
+    {
+      "browser": "firefox",
+      "mode": "baseline",
+      "row": 1,
+      "text": "12.3456789",
+      "textHeight": 68.08332824707031,
+      "availableHeight": 43
+    },
+    {
+      "browser": "firefox",
+      "mode": "baseline",
+      "row": 5,
+      "text": "12.3456789",
+      "textHeight": 68.08332824707031,
+      "availableHeight": 67.5
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "row": 1,
+      "text": "12.346",
+      "textHeight": 38.71665954589844,
+      "availableHeight": 43
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "row": 5,
+      "text": "12.345679",
+      "textHeight": 60.48333740234375,
+      "availableHeight": 67.5
+    },
+    {
+      "browser": "webkit",
+      "mode": "baseline",
+      "row": 1,
+      "text": "12.3456789",
+      "textHeight": 68.109375,
+      "availableHeight": 43
+    },
+    {
+      "browser": "webkit",
+      "mode": "baseline",
+      "row": 5,
+      "text": "12.3456789",
+      "textHeight": 68.109375,
+      "availableHeight": 67.5
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "row": 1,
+      "text": "12.346",
+      "textHeight": 38.734375,
+      "availableHeight": 43
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "row": 5,
+      "text": "12.345679",
+      "textHeight": 60.515625,
+      "availableHeight": 67.5
+    }
+  ],
+  "modelComparison": {
+    "cases": 51840,
+    "method": "Rotate the four corners of a line box and binary search the longest line that stays within the source bounds. Exercise each nonzero integer angle from -90 to 90 across six widths, five fixed heights and the automatic cap, four font sizes and both line heights."
+  },
+  "verification": {
+    "unitCases": 3026,
+    "demoBrowserCases": 156,
+    "packagedBuildsPerBrowser": [
+      "driver",
+      "split",
+      "all-in-one",
+      "offline"
+    ],
+    "allInOneDelivery": {
+      "gzipBytes": 3998422,
+      "brotliBytes": 3827600,
+      "limitBytes": 4000000
+    }
+  }
+}

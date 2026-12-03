@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createAggregateWorkbook, createFrequencyWorkbook, createLinearRegressionWorkbook, createPercentileWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/aggregate-workbook.mjs';
+import { createAggregateWorkbook, createFrequencyWorkbook, createLinearRegressionWorkbook, createModeWorkbook, createPercentileWorkbook, createPowerSeriesWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/aggregate-workbook.mjs';
 
 test('evaluates uncached AGGREGATE on a sparse XLSX workbook through the final grid cell', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -21,6 +21,29 @@ test('evaluates uncached AGGREGATE on a sparse XLSX workbook through the final g
   await expect(final).toHaveText('20');
   await expect(final).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('recalculates shared quotients and sparse power series through the final XLSX cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'power-series.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createPowerSeriesWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) =>
+    grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(1, 1)).toHaveText('0.707103');
+  await expect(cell(1, 2)).toHaveText('#DIV/0!');
+  await expect(cell(1, 3)).toHaveText('997');
+  await expect(cell(2, 1)).toHaveText('-2');
+  await expect(cell(3, 1)).toHaveText('4');
+  await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  for (const [index, value] of ['4', '13', '28', '-3'].entries()) {
+    await expect(cell(1_048_576, 16_381 + index)).toHaveText(value);
+  }
+  await expect(cell(1_048_576, 16_384)).toBeInViewport();
 });
 
 test('recalculates XLSX statistical summaries across sparse sheets and through the last row', async ({ page }) => {
@@ -138,6 +161,31 @@ test('recalculates XLSX histograms and reads the overflow bin at the final grid 
   await expect(cell(1_048_575, 16_384)).toHaveText('0');
   const final = cell(1_048_576, 16_384);
   await expect(final).toHaveText('1');
+  await expect(final).toBeInViewport();
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('calculates tied XLSX modes over entire sheets and displays the final spill cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'modes.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createModeWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) =>
+    grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [column, expected] of ['9', '9', '9', '12', '997'].entries()) await expect(at(1, column + 1)).toHaveText(expected);
+  await expect(at(2, 1)).toHaveText('#REF!');
+  await expect(at(2, 2)).toHaveText('2');
+  await expect(at(2, 3)).toHaveText('3');
+  await expect(at(3, 1)).toHaveText('8|5');
+  await expect(at(3, 3)).toHaveText('#N/A');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1_048_575, 16_384)).toHaveText('2');
+  await expect(at(1_048_576, 16_383)).toHaveText('6');
+  const final = at(1_048_576, 16_384);
+  await expect(final).toHaveText('4');
   await expect(final).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });

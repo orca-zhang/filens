@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-03",
+  "publicCorpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "extraWorkbook": "https://github.com/masaccio/numbers-parser/issues/98",
+    "readableWorkbooks": 92,
+    "unopenedWorkbooks": 7,
+    "otherTablesWithEqualModels": 201,
+    "pivotTables": 3,
+    "pivotCellsWithEqualTextAndCoordinates": 76,
+    "restoredCachedCellsRetained": 23,
+    "aggregateHeaderSpansAdded": 2,
+    "pivotGrandTotalCellFillsChanged": 22
+  },
+  "referenceWorkbooks": {
+    "test-pivot.numbers": {
+      "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-pivot.numbers",
+      "Sales": { "aggregateHeader": "B2:E2", "grandTotal": "263,900", "comparedWithSourceThumbnail": true },
+      "New Sales": { "aggregateHeader": "B2:E2", "grandTotal": "350,400" },
+      "blankHeaderGrandTotalColor": "#bec0bf",
+      "bodyGrandTotalColumnColor": "#dcdcdc",
+      "grandTotalRowColor": "#ffffff"
+    },
+    "issue-73.numbers": {
+      "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/issue-73.numbers",
+      "baseGridBodyTotal": { "coordinate": "B2", "text": "3", "color": "#dcdcdc", "weight": 700, "alignment": "right" },
+      "grandTotalRowColor": "#ffffff",
+      "comparedWithSourceThumbnail": true
+    }
+  },
+  "serializedFixture": {
+    "source": "packages/iwork/test/fixtures/numbers-archive.mjs",
+    "checks": "A saved pivot owner declares one column grouping level and one column-oriented aggregate. The preview projects a reordered aggregate anchor to a two-column span, inherits the header fill on an unstored blank and applies distinct total-row and total-column fills. An explicit cell fill keeps priority."
+  },
+  "verification": {
+    "iworkSourceTypeCheckPassed": true,
+    "iworkUnitTestsPassed": 475,
+    "numbersAndIworkRangeBrowserTestsPassed": 102,
+    "packagedWorkbookChecksPassed": 45,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3984227,
+    "brotli": 3813675,
+    "limitPerEncoding": 4000000
+  }
+}

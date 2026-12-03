@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": "Alternate the preceding and current split builds in three fresh browser contexts per build using an 800 × 600 preview. Sum PDF response body bytes, including the initial response prefix. Sample after first-page canvas and text, then after the matching last page paints. Compare canvas PNG data URL hashes.",
+  "fixture": {
+    "source": "createPdfSharedFontRangeFixture in packages/pdf/test/fixtures/range-source.mjs",
+    "pdfBytes": 18135367,
+    "pdfSha256": "854bd13eac536d899f705cd7e78e830aa1bdc803888a17089b78699f6461f900",
+    "pages": 12,
+    "fontPayloadOffset": 9000466,
+    "description": "An inherited indirect font dictionary lists two fonts. Only page 12 uses the second font and its padded ToUnicode stream."
+  },
+  "splitMeasurements": {
+    "previous": {
+      "throughFirstPaintAndTextBytes": [18086215, 18086215, 18086215],
+      "throughSearchAndLastPaintBytes": [18086215, 18086215, 18086215],
+      "fontPayloadRequestsThroughFirstPaintAndText": [1, 1, 1]
+    },
+    "current": {
+      "throughFirstPaintAndTextBytes": [129351, 129351, 129351],
+      "throughSearchAndLastPaintBytes": [18086215, 18086215, 18086215],
+      "fontPayloadRequestsThroughFirstPaintAndText": [0, 0, 0]
+    },
+    "matchingCanvasDataUrlSha256": {
+      "firstPage": "cab9bd3f3d22fedcd9a5a4741f841b6f1726ff43162454759becc9c7e486942c",
+      "lastPage": "dd0e2f1d630e15cdaedf09056f547208e70b320f94779346634bcd24b6ead82c"
+    }
+  },
+  "packagedFixture": {
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "httpBuilds": ["split", "all-in-one", "standalone PDF"],
+    "offlineHtmlModes": ["dedicated worker", "main-thread fallback"],
+    "assertions": "Hold a range or Blob slice containing the font payload. Verify first-page paint and selectable text before requesting that payload. Clear the search while the read is held and require cancellation. Fail the following page read, use the page's retry button, and confirm that the last page displays the Unicode text and active search highlight. The HTTP builds also match the previous split build's first- and last-page RGBA hashes per browser."
+  },
+  "referencePdf": {
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "pdfBytes": 22491828,
+    "pdfSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "httpBuilds": ["previous split", "current split", "current all-in-one"],
+    "matchesFirstAndLastRgbaAndText": true,
+    "searchQuery": "thumbnail shared objects section",
+    "searchHits": 4,
+    "httpBytesThroughSearchAndLastPaint": 10580660
+  },
+  "regressions": {
+    "pdfUnitTestsPassed": 122,
+    "pdfBrowserCasesPassed": 336,
+    "packedTransportPassed": true,
+    "allInOneGzipBytes": 3998288,
+    "allInOneBrotliBytes": 3829879,
+    "compressedEntryLimitBytes": 4000000
+  }
+}

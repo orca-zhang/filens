@@ -1,0 +1,123 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "chromium": "159.0.8154.6"
+  },
+  "fixture": {
+    "source": "createPdfSearchGStateRangeFixture() in packages/pdf/test/fixtures/range-source.mjs",
+    "bytes": 4746665,
+    "sha256": "3d736d3d40a31970fea5920210eeb545fa769a56ef5e315aad45a5e105ad8cf6",
+    "pages": 12,
+    "softMaskMidpoint": 2240399,
+    "graphicsStateOffset": 4611672,
+    "description": "The last page selects a graphics state referencing a mapped font and a 4.48 MB luminosity soft mask."
+  },
+  "method": "Alternate split builds in three fresh Chromium contexts per build with HTTP range loading. Count cumulative PDF response bytes through first paint and selectable text, complete search for an absent phrase, and navigation to the last-page search hit. Compare canvas data URL hashes at the same fit and dimensions.",
+  "previousSplit": {
+    "firstPaintBytes": [
+      109993,
+      109993,
+      109993
+    ],
+    "absentSearchBytes": [
+      4631977,
+      4631977,
+      4631977
+    ],
+    "softMaskMidpointRequestsThroughAbsentSearch": [
+      1,
+      1,
+      1
+    ],
+    "throughSearchAndLastPaintBytes": [
+      4631977,
+      4631977,
+      4631977
+    ]
+  },
+  "currentSplit": {
+    "firstPaintBytes": [
+      109993,
+      109993,
+      109993
+    ],
+    "absentSearchBytes": [
+      175529,
+      175529,
+      175529
+    ],
+    "softMaskMidpointRequestsThroughAbsentSearch": [
+      0,
+      0,
+      0
+    ],
+    "throughSearchAndLastPaintBytes": [
+      4631977,
+      4631977,
+      4631977
+    ]
+  },
+  "matchingCanvasDataUrlSha256": {
+    "firstPage": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+    "lastPage": "eb5fab97434c27b5a7849eb51cc08a0a6153a03ac1f7bb9c3ad0bcbdc01df6e4"
+  },
+  "packaged": {
+    "cases": 15,
+    "browsers": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "httpRangeBuilds": [
+      "split",
+      "all-in-one",
+      "standalone PDF"
+    ],
+    "offlineCliHtml": [
+      "dedicated worker",
+      "main-thread fallback"
+    ],
+    "matchingFirstAndLastPixelsByBrowser": true,
+    "maskedPixelRgba": {
+      "chromium": [
+        255,
+        127,
+        127,
+        255
+      ],
+      "firefox": [
+        255,
+        127,
+        127,
+        255
+      ],
+      "webkit": [
+        255,
+        0,
+        0,
+        255
+      ]
+    },
+    "offlineDisplacedMaskReadCancelledAndRetried": true
+  },
+  "adobeReference": {
+    "source": "Adobe PDF 32000-1:2008",
+    "fileBytes": 22491828,
+    "sourceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "searchHits": 4,
+    "browserAndBuildCases": 9,
+    "matchingFirstAndLastPixelsAndTextByBrowser": true
+  },
+  "checks": {
+    "pdfUnitTestsPassed": 122,
+    "pdfBrowserRegressionsPassed": 342,
+    "packedTransportPassed": true,
+    "allInOneGzipBytes": 3998726,
+    "allInOneBrotliBytes": 3830802,
+    "compressedEntryLimitBytes": 4000000
+  }
+}

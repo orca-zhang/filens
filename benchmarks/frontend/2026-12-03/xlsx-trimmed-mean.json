@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-03",
+  "referenceWorkbook": {
+    "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "sheet": "STATISTICAL",
+    "row": 115,
+    "locale": "en-GB",
+    "method": "Compare value and type after clearing cached values and error types for ordinary, shared and declared array formulas.",
+    "checked": 32,
+    "exact": 32,
+    "typedErrors": 23
+  },
+  "independentChecks": {
+    "cases": 2401,
+    "method": "Python rational arithmetic on 2,400 seeded signed and tied samples at decimal scales from 1e-300 to 1e300, plus the Microsoft example. Compare the actual formula evaluator with the exact rational result rounded to binary64.",
+    "maximumRelativeErrorForNonzeroMeans": 8.233350512255433e-15,
+    "maximumAbsoluteErrorDividedByLargestRetainedMagnitude": 1.7119377283442098e-16,
+    "microsoftExample": "https://support.microsoft.com/en-us/excel/functions/trimmean-function"
+  },
+  "weightedGrid": {
+    "size": 17179869184,
+    "storedCells": 3,
+    "actual": 5.000000000523869,
+    "expected": 5.000000000523869,
+    "method": "Add five to the complete source grid containing three stored values, then trim one value at both ends. Compare with 5 + 9/(size-2). The result consumes the common values from gaps by weight."
+  },
+  "worksheetFixture": {
+    "source": "packages/xlsx/test/fixtures/formula-workbook.mjs",
+    "crossSheetOperand": "'Data''s 2026'!E:E",
+    "lastStoredOperand": "E1048576",
+    "resultCell": "XFC1048574",
+    "expected": "126"
+  },
+  "browserChecks": {
+    "verifiedCombinations": [
+      "chromium/driver",
+      "firefox/driver",
+      "webkit/driver",
+      "chromium/split",
+      "firefox/split",
+      "webkit/split",
+      "chromium/all-in-one",
+      "chromium/offline",
+      "firefox/all-in-one",
+      "firefox/offline",
+      "webkit/all-in-one",
+      "webkit/offline"
+    ],
+    "method": "Open the cache-cleared workbook and the sparse cross-sheet fixture. Check numeric displays, shared formulas and per-element array errors, then scroll to the final rows and columns to verify XFC1048574."
+  }
+}

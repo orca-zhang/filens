@@ -23,6 +23,335 @@ export function createPdfResourcePrefetchFixture(broken = true) {
   return { bytes, unusedOffset: bytes.indexOf(marker), fontOffset: bytes.indexOf('9 0 obj\n') };
 }
 
+export function createPdfSearchImageRangeFixture() {
+  const stream = (body, entries = '') => `<< ${entries} /Length ${body.length} >>\nstream\n${body}\nendstream`;
+  const pixels = 'FF0000'.repeat(4), margin = ' '.repeat(9 * 1024 * 1024);
+  const image = stream(margin + pixels + margin + '>',
+    '/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /ASCIIHexDecode');
+  const label = 'Nested form text', formMarker = 'form content midpoint', padding = '% Form padding\n'.repeat(10_000);
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    image,
+    stream('q 180 0 0 180 60 250 cm /Photo Do Q /Inner Do',
+      '/Type /XObject /Subtype /Form /BBox [0 0 500 700] /Resources 7 0 R'),
+    stream(`${padding}% ${formMarker}\n${padding}BT /F1 24 Tf 40 570 Td (${label}) Tj ET`,
+      '/Type /XObject /Subtype /Form /BBox [0 0 500 700]'),
+    '<< /Font << /F1 3 0 R >> /XObject 8 0 R >>',
+    '<< /Photo 4 0 R /Inner 6 0 R >>'
+  ];
+  const kids = [];
+  for (let index = 1; index <= 12; index++) {
+    const id = objects.length + 1;
+    kids.push(`${id} 0 R`);
+    const xobjects = index === 12 ? '/XObject << /Outer 5 0 R >>' : '';
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 700] /Resources << /Font << /F1 3 0 R >> ${xobjects} >> /Contents ${id + 1} 0 R >>`,
+      stream(index === 12 ? '/Outer Do' : `BT /F1 24 Tf 40 570 Td (Page ${index}) Tj ET`));
+  }
+  objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] >>`;
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, imageOffset: bytes.indexOf(pixels), formOffset: bytes.indexOf(formMarker), label };
+}
+
+export function createPdfSharedImageRangeFixture(annotations = false) {
+  const stream = (body, entries = '') => `<< ${entries} /Length ${body.length} >>\nstream\n${body}\nendstream`;
+  const image = (width, height, rgb) => stream(String.fromCharCode(...rgb).repeat(width * height),
+    `/Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8`);
+  const label = 'Shared image on last page';
+  const photo = image(1024, 1024, [120, 35, 20]);
+  const unused = image(512, 512, [20, 35, 120]);
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    photo, unused,
+    '<< /Photo 4 0 R /Unused 5 0 R >>',
+    stream(' '.repeat(128 * 1024))
+  ];
+  const annotationIds = annotations ? [false, true].map(last => {
+    const id = objects.length + 1;
+    objects.push(`<< /Type /Annot /Subtype /Square /Rect [60 250 240 430] /F 4 /AP << /N ${id + 1} 0 R >> >>`,
+      stream(last ? '180 0 0 180 0 0 cm /Photo Do' : '0 1 0 rg 0 0 180 180 re f',
+        '/Type /XObject /Subtype /Form /BBox [0 0 180 180] /Resources << /XObject 6 0 R >>'));
+    return id;
+  }) : [];
+  const kids = [];
+  for (let page = 1; page <= 12; page++) {
+    const id = objects.length + 1;
+    const last = page === 12;
+    kids.push(`${id} 0 R`);
+    const annotation = annotations && (page === 1 || last) ? ` /Annots [${annotationIds[Number(last)]} 0 R]` : '';
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 700] /Contents ${id + 1} 0 R${annotation} >>`,
+      stream((last && !annotations ? 'q 180 0 0 180 60 250 cm /Photo Do Q\n' : '')
+        + `BT /F1 24 Tf 40 570 Td (${last ? label : `Page ${page}`}) Tj ET`));
+  }
+  objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] /Resources << /Font << /F1 3 0 R >>${annotations ? '' : ' /XObject 6 0 R'} >> >>`;
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, label, imageOffset: bytes.indexOf('4 0 obj\n') + (photo.length >> 1),
+    unusedOffset: bytes.indexOf('5 0 obj\n') + (unused.length >> 1) };
+}
+
+export function createPdfSharedFormRangeFixture(withMetadata = false) {
+  const stream = (body, entries = '') => `<< ${entries} /Length ${body.length} >>\nstream\n${body}\nendstream`;
+  const paddedForm = (body, entries = '') => stream('% Form drawing program padding\n'.repeat(45_000) + body,
+    `/Type /XObject /Subtype /Form /BBox [0 0 500 700] ${entries}`);
+  const label = 'Shared nested form on last page';
+  const outer = paddedForm('/Inner Do', '/Resources 8 0 R' + (withMetadata ? ' /Metadata 14 0 R' : ''));
+  const inner = paddedForm('q /Multiply gs 1 0 0 rg 60 250 180 180 re f Q\n'
+    + `BT /F1 24 Tf 40 570 Td (${label}) Tj ET`, '/Resources 10 0 R'
+    + (withMetadata ? ' /LastModified (D:20261202000000Z) /PieceInfo << /FiLens << /LastModified (D:20261202000000Z) /Private 15 0 R >> >>' : ''));
+  const unused = paddedForm('0 0 1 rg 0 0 500 700 re f');
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    outer, inner, unused, unused,
+    '<< /XObject 9 0 R >>', '<< /Inner 5 0 R /Unused 6 0 R >>',
+    '<< /Font << /F1 3 0 R >> /ExtGState << /Multiply 11 0 R >> >>', '<< /Type /ExtGState /BM /Multiply >>',
+    '<< /Outer 4 0 R /Unused 7 0 R >>', stream(' '.repeat(128 * 1024))
+  ];
+  if (withMetadata) {
+    objects.push(
+      stream('<x:xmpmeta xmlns:x="adobe:ns:meta/"><!--' + 'x'.repeat(2 * 1024 * 1024) + '--></x:xmpmeta>',
+        '/Type /Metadata /Subtype /XML'),
+      stream('x'.repeat(1024 * 1024)),
+      stream(' '.repeat(128 * 1024))
+    );
+  }
+  const kids = [];
+  for (let page = 1; page <= 12; page++) {
+    const id = objects.length + 1, last = page === 12;
+    kids.push(`${id} 0 R`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 700] /Contents ${id + 1} 0 R >>`,
+      stream(last ? '0.8 g 0 0 500 700 re f /Outer Do' : `BT /F1 24 Tf 40 570 Td (Page ${page}) Tj ET`));
+  }
+  objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}]`
+    + ' /Resources << /Font << /F1 3 0 R >> /XObject 12 0 R >> >>';
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  const midpoint = (ref, body) => bytes.indexOf(`${ref} 0 obj\n`) + (body.length >> 1);
+  return { bytes, label, outerOffset: midpoint(4, outer), innerOffset: midpoint(5, inner),
+    unusedOffsets: [midpoint(6, unused), midpoint(7, unused)],
+    metadataOffsets: withMetadata ? [midpoint(14, objects[13]), midpoint(15, objects[14])] : [] };
+}
+
+export function createPdfSharedShadingRangeFixture() {
+  const stream = (body, entries = '') => `<< ${entries} /Length ${body.length} >>\nstream\n${body}\nendstream`;
+  const count = 262_144;
+  const samples = (first, last) => stream(first.repeat(count / 2) + last.repeat(count / 2) + '>',
+    `/FunctionType 0 /Domain [0 1] /Range [0 1 0 1 0 1] /Size [${count}] /BitsPerSample 8 /Filter /ASCIIHexDecode`);
+  const shading = id => `<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [60 250 240 250] /Function ${id} 0 R /Extend [true true] >>`;
+  const chosen = samples('FF0000', '0000FF'), unused = samples('00FF00', 'FFFFFF');
+  const label = 'Shared shading on last page';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    chosen, unused, shading(4), shading(5), '<< /Gradient 6 0 R /Unused 7 0 R >>',
+    stream('q 60 250 180 180 re W n /Gradient sh Q', '/Type /XObject /Subtype /Form /BBox [0 0 500 700] /Resources 10 0 R'),
+    '<< /Shading 8 0 R >>', stream(' '.repeat(128 * 1024))
+  ];
+  const kids = [];
+  for (let page = 1; page <= 12; page++) {
+    const id = objects.length + 1, last = page === 12;
+    kids.push(`${id} 0 R`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 700] /Contents ${id + 1} 0 R >>`,
+      stream((last ? '/Mark Do q 60 450 180 50 re W n /Gradient sh Q\n' : '')
+        + `BT /F1 24 Tf 40 570 Td (${last ? label : `Page ${page}`}) Tj ET`));
+  }
+  objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}]`
+    + ' /Resources << /Font << /F1 3 0 R >> /XObject << /Mark 9 0 R >> /Shading 8 0 R >> >>';
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, label, shadingOffset: bytes.indexOf('4 0 obj\n') + (chosen.length >> 1),
+    unusedOffset: bytes.indexOf('5 0 obj\n') + (unused.length >> 1) };
+}
+
+export function createPdfSharedPatternRangeFixture() {
+  const stream = (body, entries = '') => `<< ${entries} /Length ${body.length} >>\nstream\n${body}\nendstream`;
+  const count = 262_144;
+  const samples = (first, last) => stream(first.repeat(count / 2) + last.repeat(count / 2) + '>',
+    `/FunctionType 0 /Domain [0 1] /Range [0 1 0 1 0 1] /Size [${count}] /BitsPerSample 8 /Filter /ASCIIHexDecode`);
+  const shading = id => `<< /Type /Pattern /PatternType 2 /Shading << /ShadingType 2 /ColorSpace /DeviceRGB`
+    + ` /Coords [60 250 240 250] /Function ${id} 0 R /Extend [true true] >> >>`;
+  const chosen = samples('FF0000', '0000FF'), unused = samples('00FF00', 'FFFFFF');
+  const tiling = stream('% Tiling program padding\n'.repeat(60_000) + '0 1 0 rg 0 0 10 10 re f',
+    '/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /Resources << >>');
+  const label = 'Shared patterns on last page';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    chosen, shading(4), tiling, unused, shading(7), '<< /Gradient 5 0 R /Tile 6 0 R /Unused 8 0 R >>',
+    stream('q /Pattern cs /Gradient scn 60 250 180 180 re f Q', '/Type /XObject /Subtype /Form /BBox [0 0 500 700] /Resources 11 0 R'),
+    '<< /Pattern 9 0 R >>', stream(' '.repeat(128 * 1024))
+  ];
+  const kids = [];
+  for (let page = 1; page <= 12; page++) {
+    const id = objects.length + 1, last = page === 12;
+    kids.push(`${id} 0 R`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 700] /Contents ${id + 1} 0 R >>`,
+      stream((last ? '/Mark Do q /Pattern CS /Tile SCN 28 w 60 480 m 240 480 l S Q\n'
+        + 'q /Pattern cs /Tile scn 60 175 180 50 re f Q\n' : '')
+        + `BT /F1 24 Tf 40 570 Td (${last ? label : `Page ${page}`}) Tj ET`));
+  }
+  objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}]`
+    + ' /Resources << /Font << /F1 3 0 R >> /XObject << /Mark 10 0 R >> /Pattern 9 0 R >> >>';
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, label, shadingOffset: bytes.indexOf('4 0 obj\n') + (chosen.length >> 1),
+    tilingOffset: bytes.indexOf('6 0 obj\n') + (tiling.length >> 1), unusedOffset: bytes.indexOf('7 0 obj\n') + (unused.length >> 1) };
+}
+
+export function createPdfSearchGStateRangeFixture(shared = false) {
+  const stream = (body, entries = '') => `<< ${entries} /Length ${body.length} >>\nstream\n${body}\nendstream`;
+  const maskMarker = 'soft mask midpoint', stateMarker = 'used text graphics state';
+  const padding = '% Soft mask content padding\n'.repeat(80_000);
+  const label = 'Masked Ω';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    stream(`${padding}% ${maskMarker}\n${padding}0.5 g 0 0 500 700 re f`,
+      '/Type /XObject /Subtype /Form /BBox [0 0 500 700] /Group << /S /Transparency /CS /DeviceGray >>'),
+    stream(' '.repeat(128 * 1024)),
+    `<< /Type /ExtGState /Font [7 0 R 24] /SMask << /S /Luminosity /G 4 0 R >>${shared ? ' /BM 11 0 R' : ''} >> % ${stateMarker}`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 8 0 R >>',
+    stream('begincmap\n/CMapName /GraphicsState def\n/CMapType 2 def\n'
+      + '1 begincodespacerange\n<00> <ff>\nendcodespacerange\n2 beginbfrange\n<20> <50> <0020>\n<52> <7e> <0052>\nendbfrange\n'
+      + '1 beginbfchar\n<51> <03a9>\nendbfchar\nendcmap'),
+    stream(' '.repeat(128 * 1024)),
+    '<< /Masked 6 0 R >>', ...(shared ? ['/Multiply'] : [])
+  ];
+  const kids = [];
+  for (let index = 1; index <= 12; index++) {
+    const id = objects.length + 1;
+    const state = shared || index === 12 ? '/ExtGState 10 0 R' : '';
+    kids.push(`${id} 0 R`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 700] /Resources << /Font << /F1 3 0 R >> ${state} >> /Contents ${id + 1} 0 R >>`,
+      stream(index === 12 ? (shared ? '0.8 g 0 0 500 700 re f\n' : '')
+        + 'q /Masked gs 1 0 0 rg 60 250 180 180 re f Q\nBT /Masked gs 40 570 Td (Masked Q) Tj ET'
+        : `BT /F1 24 Tf 40 570 Td (Page ${index}) Tj ET`));
+  }
+  objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] >>`;
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, maskOffset: bytes.indexOf(maskMarker), stateOffset: bytes.indexOf(stateMarker), label };
+}
+
+/** @param {'direct' | 'indirect'} [formFonts] */
+export function createPdfSharedFontRangeFixture(formFonts) {
+  const marker = 'later font CMap payload';
+  const padding = '% Source font mapping padding\n'.repeat(300_000);
+  const mapping = 'begincmap\n/CMapName /Later def\n/CMapType 2 def\n'
+    + '1 begincodespacerange\n<00> <ff>\nendcodespacerange\n2 beginbfrange\n<20> <50> <0020>\n<52> <7e> <0052>\nendbfrange\n'
+    + '1 beginbfchar\n<51> <03a9>\nendbfchar\nendcmap\n';
+  const cmap = `${padding}% ${marker}\n${padding}${mapping}`;
+  const stream = (body, entries = '') => `<< ${entries && entries + ' '}/Length ${body.length} >>\nstream\n${body}\nendstream`;
+  const font = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '',
+    '<< /First 4 0 R /Later 5 0 R >>',
+    font + ' >>', font + ' /ToUnicode 6 0 R >>', stream(cmap), stream('z'.repeat(128 * 1024))
+  ];
+  const paint = index => '0.12 0.24 0.6 rg 0 0 500 700 re f\n1 1 1 rg BT /'
+    + (index === 12 ? 'Later 24 Tf 40 570 Td (Galactic Q)' : `First 24 Tf 40 570 Td (Initial font page ${index})`) + ' Tj ET';
+  const unusedMarker = 'unused nested form font CMap payload';
+  if (formFonts) {
+    const form = '/Type /XObject /Subtype /Form /BBox [0 0 500 700]';
+    const fonts = '<< /First 4 0 R /Later 5 0 R /Unused 11 0 R >>';
+    objects.push(
+      stream('/Inner Do', `${form} /Resources << /XObject << /Inner 9 0 R >> >>`),
+      stream(paint(12), `${form} /Resources 10 0 R`),
+      `<< /Font ${formFonts === 'indirect' ? '12 0 R' : fonts} >>`,
+      font + ' /ToUnicode 13 0 R >>',
+      fonts,
+      stream(`% ${'padding '.repeat(16384)}\n% ${unusedMarker}\n${mapping}`),
+      stream(' '.repeat(128 * 1024))
+    );
+  }
+  const kids = [];
+  for (let index = 1; index <= 12; index++) {
+    const id = objects.length + 1;
+    kids.push(`${id} 0 R`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 700] /Contents ${id + 1} 0 R >>`,
+      stream(formFonts && index === 12 ? '/Outer Do' : paint(index)));
+  }
+  objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] /Resources << /Font 3 0 R`
+    + (formFonts ? ' /XObject << /Outer 8 0 R >>' : '') + ' >> >>';
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, offset: bytes.indexOf(marker), unusedOffset: bytes.indexOf(unusedMarker) };
+}
+
+export function createPdfSharedColorSpaceRangeFixture(use = 'path') {
+  const stream = (body, entries = '') => '<< ' + entries + ' /Length ' + body.length + ' >>\nstream\n' + body + '\nendstream';
+  const count = 260_000;
+  const tint = rgb => stream(rgb.repeat(count) + '>', '/FunctionType 0 /Domain [0 1] /Range [0 1 0 1 0 1]'
+    + ' /Size [' + count + '] /BitsPerSample 8 /Filter /ASCIIHexDecode');
+  const label = 'Named color on last page';
+  const alias = use.endsWith('-alias');
+  const image = (width, height) => 'q 180 0 0 180 60 250 cm BI /W ' + width + ' /H ' + height
+    + ' /BPC 8 /CS /Ink /F /AHx ID ' + '80'.repeat(width * height) + '> EI Q';
+  const drawing = {
+    path: 'q /Ink CS .5 SC 12 w 60 460 m 240 460 l S /Ink cs .5 sc 60 250 180 180 re f Q',
+    shading: '/Ramp sh',
+    pattern: 'q /Pattern cs /RampPattern scn 60 250 180 180 re f Q',
+    inline: image(2, 2),
+    'large-inline': image(120, 100)
+  }[use.replace(/-alias$/, '')];
+  const nested = use !== 'path';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    alias ? '<< /Ink /Selected /Selected 5 0 R /Unused 6 0 R >>' : '<< /Ink 5 0 R /Unused 6 0 R >>',
+    '[/Separation /Selected /DeviceRGB 7 0 R]', '[/Separation /Unused /DeviceRGB 8 0 R]',
+    tint('FF0000'), tint('0000FF'),
+    '<< /ShadingType 2 /ColorSpace ' + (alias ? '/Ink' : '5 0 R') + ' /BBox [60 250 240 430] /Coords [60 250 240 250] /Extend [true true]'
+      + ' /Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >> >>',
+    '<< /Type /Pattern /PatternType 2 /Shading 9 0 R >>',
+    stream(drawing, '/Type /XObject /Subtype /Form /BBox [0 0 500 700] /Resources 12 0 R'),
+    '<< /ColorSpace 4 0 R /Shading << /Ramp 9 0 R >> /Pattern << /RampPattern 10 0 R >> >>',
+    stream(' '.repeat(128 * 1024))
+  ];
+  const kids = [];
+  for (let page = 1; page <= 12; page++) {
+    const id = objects.length + 1;
+    kids.push(id + ' 0 R');
+    const text = 'BT /F1 24 Tf 40 570 Td (' + (page === 12 ? label : 'Color resource page ' + page) + ') Tj ET';
+    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 700] /Contents ' + (id + 1) + ' 0 R >>',
+      stream(page === 12 ? text + '\n' + (nested ? '/Drawing Do' : drawing) : text));
+  }
+  const colors = nested ? '/XObject << /Drawing 11 0 R >>' : '/ColorSpace 4 0 R';
+  objects[1] = '<< /Type /Pages /Count 12 /Kids [' + kids.join(' ') + '] /Resources << /Font << /F1 3 0 R >> ' + colors + ' >> >>';
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, offset: bytes.indexOf('\n7 0 obj\n') + count * 3, unusedOffset: bytes.indexOf('\n8 0 obj\n') + count * 3, label };
+}
+
+export function createPdfSharedGStateFontRangeFixture(nested = false) {
+  const stream = (body, entries = '') => '<< ' + entries + ' /Length ' + body.length + ' >>\nstream\n' + body + '\nendstream';
+  const font = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica';
+  const padding = '% Source font mapping padding\n'.repeat(65_000);
+  const marker = 'selected graphics-state CMap payload', unusedMarker = 'unused graphics-state CMap payload';
+  const cmap = padding + '% ' + marker + '\n' + padding + 'begincmap\n/CMapName /Later def\n/CMapType 2 def\n'
+    + '1 begincodespacerange\n<00> <ff>\nendcodespacerange\n2 beginbfrange\n<20> <50> <0020>\n<52> <7e> <0052>\nendbfrange\n'
+    + '1 beginbfchar\n<51> <03a9>\nendbfchar\nendcmap';
+  const drawing = 'q /Later gs 1 0 0 rg 60 250 180 180 re f Q\nBT /Later gs 40 570 Td (Galactic Q) Tj ET';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '', font + ' >>',
+    '<< /Later 5 0 R /Unused 6 0 R >>',
+    '<< /Type /ExtGState /Font 7 0 R /BM 8 0 R /ca .5 >>',
+    '<< /Type /ExtGState /Font [10 0 R 24] >>',
+    '[9 0 R 24]', '/Multiply',
+    font + ' /ToUnicode 11 0 R >>', font + ' /ToUnicode 12 0 R >>',
+    stream(cmap), stream(cmap.replace(marker, unusedMarker)),
+    stream(drawing, '/Type /XObject /Subtype /Form /BBox [0 0 500 700] /Resources 14 0 R'),
+    '<< /ExtGState 4 0 R >>'
+  ];
+  const kids = [];
+  for (let page = 1; page <= 12; page++) {
+    const id = objects.length + 1;
+    kids.push(id + ' 0 R');
+    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 700] /Contents ' + (id + 1) + ' 0 R >>',
+      stream(page === 12 ? '0.8 g 0 0 500 700 re f\n' + (nested ? '/Drawing Do' : drawing)
+        : 'BT /F1 24 Tf 40 570 Td (Graphics state page ' + page + ') Tj ET'));
+  }
+  const resources = nested ? '/XObject << /Drawing 13 0 R >>' : '/ExtGState 4 0 R';
+  objects[1] = '<< /Type /Pages /Count 12 /Kids [' + kids.join(' ') + ']'
+    + ' /Resources << /Font << /F1 3 0 R >> ' + resources + ' >> >>';
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, offset: bytes.indexOf(marker), unusedOffset: bytes.indexOf(unusedMarker), label: 'Galactic Ω' };
+}
+
 export function createPdfAttachmentRangeFixture(linkToAttachment = false, compressed = true, largeSize = 4 * 1024 * 1024) {
   const text = 'Small attachment decoded from the PDF.';
   const marker = 'final payload belongs to the large attachment';
@@ -107,6 +436,31 @@ export function createPdfAttachmentIndexFixture(linkToAttachment = false, embedd
   ]));
   return { bytes, text, offset: bytes.indexOf(marker), targetOffset: bytes.indexOf(embedded),
     branchOffset: bytes.indexOf(branchMarker) };
+}
+
+export function createPdfWideAttachmentIndexFixture() {
+  const count = 12, text = 'Payload for the last listed attachment.';
+  const stream = value => `<< /Length ${value.length} >>\nstream\n${value}\nendstream`;
+  const padding = stream('x'.repeat(128 * 1024));
+  const branchId = index => 8 + 2 * index;
+  const specId = index => branchId(count + index);
+  const payloadId = specId(count);
+  const names = Array.from({ length: count }, (_, index) => `notes-${String(index).padStart(2, '0')}.txt`);
+  const body = 'BT /F1 24 Tf 40 380 Td (Wide attachment index) Tj ET';
+  const bytes = Buffer.from(encodePdfObjects([
+    '<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles 6 0 R >> >>',
+    '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 500] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>',
+    stream(body),
+    `<< /Kids [${names.map((_, index) => `${branchId(index)} 0 R`).join(' ')}] >>`, padding,
+    ...names.flatMap((name, index) => [`<< /Limits [(${name}) (${name})] /Names [(${name}) ${specId(index)} 0 R] >>`, padding]),
+    ...names.flatMap(name => [`<< /Type /Filespec /F (${name}) /EF << /F ${payloadId} 0 R >> >>`, padding]),
+    stream(text), padding
+  ]));
+  return { bytes, names, text, payloadOffset: bytes.indexOf(text),
+    branchOffsets: names.map(name => bytes.indexOf(`/Limits [(${name})`)),
+    specOffsets: names.map(name => bytes.indexOf(`/F (${name})`)) };
 }
 
 export function createPdfFileAnnotationFixture() {

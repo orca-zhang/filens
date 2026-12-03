@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-03",
+  "publicCorpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "extraWorkbook": "https://github.com/masaccio/numbers-parser/issues/98",
+    "readableWorkbooks": 92,
+    "unopenedWorkbooks": 7,
+    "otherTablesWithEqualModels": 201,
+    "pivotTables": 3,
+    "baseCellsWithEqualValuesAndStyles": 53,
+    "restoredCachedCells": 23,
+    "method": "Check saved row and column UUID maps and the tile records in both stores. Compare original pivot body cells in storage coordinates. Compare displayed matrices against the source thumbnails and saved totals."
+  },
+  "referenceWorkbooks": {
+    "test-pivot.numbers": {
+      "sha256": "28fb08ce183af4a04abe04a4b00300b3eb7dc38b7c17202a01bd3bdb85bd32c2",
+      "Sales": {
+        "bodyRowOrder": ["APAC", "EMEA", "NA"],
+        "rowTotals": ["84,800", "83,700", "95,400"],
+        "columnTotals": ["48,500", "70,700", "81,300", "63,400"],
+        "grandTotal": "263,900",
+        "restoredCells": 10,
+        "sourceThumbnailChecked": true
+      },
+      "New Sales": {
+        "bodyRowOrder": ["APAC", "EMEA", "NA", "SA"],
+        "rowTotals": ["84,800", "83,700", "95,400", "86,500"],
+        "columnTotals": ["78,200", "87,900", "92,700", "91,600"],
+        "grandTotal": "350,400",
+        "restoredCells": 11
+      }
+    },
+    "issue-73.numbers": {
+      "sha256": "1044167d8497736e9a297c75225839b2c367ae22e10630db19477bed308248c8",
+      "table": "Table 1 Pivot",
+      "grandTotal": "3",
+      "restoredCells": 2,
+      "sourceThumbnailChecked": true
+    }
+  },
+  "serializedFixtures": {
+    "source": "packages/iwork/test/fixtures/numbers-archive.mjs",
+    "checks": "A row and a column each change display position. The summary store uses its own string IDs and holds a deliberately different grand total (-999.25). The preview resolves saved track sizes and can preserve an omitted filtered row and a hidden total column. Duplicate view UUIDs keep the base grid readable."
+  },
+  "verification": {
+    "iworkUnitTestsPassed": 474,
+    "numbersAndIworkRangeBrowserTestsPassed": 99,
+    "packagedWorkbookChecksPassed": 36,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": { "gzip": 3983603, "brotli": 3813169, "limitPerEncoding": 4000000 }
+}

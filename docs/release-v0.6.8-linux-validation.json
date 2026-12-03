@@ -105,5 +105,77 @@
         "textContains": "FILENS"
       }
     }
-  ]
+  ],
+  "followUp": {
+    "date": "2026-12-03",
+    "method": "Re-run the same four published archives and Debian 12 guest kernels with QEMU 11.1.2, two guest CPUs, networking disabled and no Node.js or Python in the guest. Verify the archive hashes before extraction.",
+    "offlineHtml": {
+      "result": "Full uses its bundled preview runtime. Lite uses the Full runtime via --assets. All four bundles produced byte-identical HTML per source, and the embedded document bytes matched the input.",
+      "pdf": {
+        "input": "apps/demo/public/samples/filens-cosmic-atlas.pdf",
+        "bytes": 8726871,
+        "sha256": "366c53040f10ef8045cc2227212b61df9997d46ee0bd44a881fb62cd3340d6cb"
+      },
+      "xlsx": {
+        "input": "apps/demo/public/samples/filens-observatory.xlsx",
+        "bytes": 7816119,
+        "sha256": "a220d17430cb2e4767a414e5a3cd1c0e36e94ffbbc5133bbe584c4d5220436b6"
+      },
+      "browserCheck": "Chromium, Firefox and WebKit on macOS arm64 opened the HTML exports offline. Each rendered PDF pages 1 and 2 and displayed values from the workbook's Night log sheet without requesting HTTP resources."
+    },
+    "ocrReference": {
+      "image": "converter/rapidocr/testdata/scan-transparent.png",
+      "imageSha256": "215e1ec6ded5747149a6909575874d66494e549a333a9d16b2867608fcceb88c",
+      "pdf": "converter/rapidocr/testdata/scan.pdf",
+      "pdfSha256": "18da362e0f3c6dab0a5d574c171e83405920822e9f03e6474a1ef17c063091d7",
+      "linux-arm64": {
+        "imageText": "Invoice ID FILENS2026\nTotal 12345.67",
+        "pdfText": "Invoice ID FILENS2026\nTotal 12345.67\nSecond page BRIGHT2027\nLocal OCR test",
+        "pdfLayoutPages": 2
+      },
+      "linux-x64": {
+        "cpuModel": "QEMU TCG max",
+        "imageText": "Invic ID FILN2026\nTotal 12345.6",
+        "pdfText": "Inice ID FILE2026\nTtl 12345.6\ncnd pg BRIHT2027\nLcal OCR test",
+        "pdfLayoutPages": 2,
+        "cpuRetests": [
+          { "cpuModel": "qemu64", "imageExact": false, "pdfExact": false },
+          { "cpuModel": "max,-avx,-avx2,-fma,-f16c,-avx512f", "imageExact": false, "pdfExact": false }
+        ]
+      },
+      "result": "Both Full binaries exited successfully. Only the arm64 guest preserved the expected text on both fixtures in this run. Both Lite binaries returned ocr_failed with exit 3 on the image.",
+      "x64ThreadComparison": {
+        "method": "Invoke the published Linux x64 NCNN JSON runtime with the same white-composited PNG pixels at 960 and 1600 detector limits. Each thread count runs twice at each limit in the same QEMU TCG guest.",
+        "oneThreadExact": 4,
+        "twoThreadsExact": 0,
+        "totalPerThreadCount": 4,
+        "candidateCli": "The source-built CLI and its matching text WASM use the published x64 OCR libraries and models. The CLI reports one thread in both capacity fields, matches the full reference text on the PNG and the PDF, and returns two PDF layout pages."
+      }
+    },
+    "ubuntuSourceCI": {
+      "run": "https://github.com/orca-zhang/filens/actions/runs/47047523728",
+      "commit": "7172136b30e8a2db53c7de5e0a0c153a92e8707b",
+      "runners": ["ubuntu-24.04", "ubuntu-24.04-arm"],
+      "result": "Both Ubuntu jobs built and ran the CLI and passed 66 Rust unit tests, eight CLI groups including exact OCR markers from the same PNG and two-page PDF, and 19 bundle and request checks. Both jobs then stopped on a conversion-capability assertion that expected the preview-only Revit pair, before npm install verification. The jobs built from source. The guest tests used the published archives.",
+      "rerun": {
+        "run": "https://github.com/orca-zhang/filens/actions/runs/47050072954",
+        "commit": "1b93aabedf89331fb7bd721051f151dbfa533364",
+        "result": "Ubuntu 24.04 x64 and arm64 pass the complete CLI and layout suites, including 40 conversion checks and exact OCR markers. Both jobs install Full and Lite npm tarballs offline, execute the native binary and install Lite's optional OCR component. All eight downloaded tarballs match the checksums in their per-platform manifests."
+      }
+    },
+    "glibc217": {
+      "runtime": "CentOS glibc-2.17-317.el7 RPM libraries and dynamic loader in the same Debian 12 kernel guests. Networking disabled.",
+      "linux-x64": {
+        "runtimeSource": "https://vault.centos.org/7.9.2009/os/x86_64/Packages/glibc-2.17-317.el7.x86_64.rpm",
+        "runtimeSha256": "49eb081de1ddd13f5440abdbb3b42cdd01d11b74d624793ae1b80a1cf432551b",
+        "fullImageText": "Invic ID FILN2026\nTotl 12345.6"
+      },
+      "linux-arm64": {
+        "runtimeSource": "https://vault.centos.org/altarch/7.9.2009/os/aarch64/Packages/glibc-2.17-317.el7.aarch64.rpm",
+        "runtimeSha256": "ca1976545bcd4a6c099f1b3e2505469083b6bb4901d2517275a8da4138c0b21a",
+        "fullImageText": "Invoice ID FILENS2026\nTotal 12345.67"
+      },
+      "result": "All four bundles reported their profile, extracted COSMIC CLIFFS from the PDF and exported XLSX HTML matching the glibc 2.36 SHA-256. Both Full builds loaded OCR and returned text. The x64 emulated text remained inaccurate."
+    }
+  }
 }

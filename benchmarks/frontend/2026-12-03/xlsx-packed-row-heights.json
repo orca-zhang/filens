@@ -1,0 +1,246 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "jsdom": "25.0.1",
+    "xlsxwriter": "3.2.9"
+  },
+  "method": "Five paired fresh Node processes per workload, alternating build order. Load the XlsxWriter source from a file-backed Blob with XlsxPreviewSession. Compare retained V8 heap and backing buffers above the pre-load baseline after two forced collections. Peak RSS includes startup. Check all height records in source order, initial markup and an uncached cross-sheet formula after collecting memory measurements.",
+  "driverEntrySha256": {
+    "before": "935aedda7ef3b30a0100112d6b8b4a356e344ff42e7f3e8b5a65a796c84396a9",
+    "after": "377b5654b8fdcaa58d6d5af70be152f47ecbee2c32ee9230bc02d0d552acd85e"
+  },
+  "workloads": {
+    "repeated": {
+      "description": "1,048,576 source rows, with rows 1 through 524,288 alternating fixed heights of 12 and 36 points. Row 5 is hidden. Cells A1, A5, A8192 and XFD1048576 store 11, 23, 28 and 71. Summary A1 adds A5 to the final cell.",
+      "sourceSha256": "0141515d3a313889b239ccb958a36fcb18f93322d88a9d4164167c3a041846d3",
+      "sourceBytes": 1344174,
+      "heightRecords": 524288,
+      "packedStorageBytesEstimate": 524416,
+      "parity": {
+        "metadataHash": "06e8eb4497ba322cea1968c1609c9b2ec0ce9e3a2d65a93db96efd0a909c3ba9",
+        "initialMarkupHash": "4f32c67cbb0ac3538c8f19c344a7a9a36e9f8979c5d67e529858aeec69717b18",
+        "summaryResult": "94"
+      },
+      "results": {
+        "before": {
+          "median": {
+            "retainedBytes": 68186208,
+            "heap": 51213864,
+            "buffers": 16972344,
+            "peakRssKiB": 384064,
+            "loadMs": 968.687
+          },
+          "samples": {
+            "retainedBytes": [
+              68185632,
+              68186208,
+              68051464,
+              68378304,
+              68250200
+            ],
+            "heap": [
+              51213288,
+              51213864,
+              51079120,
+              51405960,
+              51277856
+            ],
+            "buffers": [
+              16972344,
+              16972344,
+              16972344,
+              16972344,
+              16972344
+            ],
+            "peakRssKiB": [
+              383872,
+              384064,
+              369232,
+              386032,
+              384160
+            ],
+            "loadMs": [
+              968.687,
+              999.488,
+              1215.716,
+              967.513,
+              956.509
+            ]
+          }
+        },
+        "after": {
+          "median": {
+            "retainedBytes": 54090216,
+            "heap": 36593584,
+            "buffers": 17496632,
+            "peakRssKiB": 272768,
+            "loadMs": 850.979
+          },
+          "samples": {
+            "retainedBytes": [
+              54076456,
+              54099864,
+              54067992,
+              54149824,
+              54090216
+            ],
+            "heap": [
+              36579824,
+              36603232,
+              36571360,
+              36653192,
+              36593584
+            ],
+            "buffers": [
+              17496632,
+              17496632,
+              17496632,
+              17496632,
+              17496632
+            ],
+            "peakRssKiB": [
+              266592,
+              272768,
+              266208,
+              276640,
+              273792
+            ],
+            "loadMs": [
+              842.656,
+              839.253,
+              903.507,
+              934.685,
+              850.979
+            ]
+          }
+        }
+      }
+    },
+    "sparse": {
+      "description": "The same million-row extent and populated cells, with heights declared only on rows 1 and 2.",
+      "sourceSha256": "080c1ef4c51e9b46ebda5c568233ab7dca1a2373e59939487ed961ff0e020d6f",
+      "sourceBytes": 5552,
+      "heightRecords": 2,
+      "packedStorageBytesEstimate": null,
+      "parity": {
+        "metadataHash": "4806750c528bf21b0cd6694fa46503f967eb2ab3be012984e8286ddc0fb0f949",
+        "initialMarkupHash": "23eb9cb66545941e4a529097b7a4b42dd268db64acd73efed777f82abfba64b7",
+        "summaryResult": "94"
+      },
+      "results": {
+        "before": {
+          "median": {
+            "retainedBytes": 35816592,
+            "heap": 35621480,
+            "buffers": 195112,
+            "peakRssKiB": 153792,
+            "loadMs": 180.391
+          },
+          "samples": {
+            "retainedBytes": [
+              35748288,
+              35816592,
+              35833192,
+              35650512,
+              35855448
+            ],
+            "heap": [
+              35553176,
+              35621480,
+              35638080,
+              35455400,
+              35660336
+            ],
+            "buffers": [
+              195112,
+              195112,
+              195112,
+              195112,
+              195112
+            ],
+            "peakRssKiB": [
+              153472,
+              154720,
+              153792,
+              154192,
+              153168
+            ],
+            "loadMs": [
+              182.621,
+              181.162,
+              179.826,
+              180.391,
+              180.306
+            ]
+          }
+        },
+        "after": {
+          "median": {
+            "retainedBytes": 35685128,
+            "heap": 35490016,
+            "buffers": 195112,
+            "peakRssKiB": 154800,
+            "loadMs": 181.853
+          },
+          "samples": {
+            "retainedBytes": [
+              35685128,
+              35768064,
+              35647904,
+              35605424,
+              35869272
+            ],
+            "heap": [
+              35490016,
+              35572952,
+              35452792,
+              35410312,
+              35674160
+            ],
+            "buffers": [
+              195112,
+              195112,
+              195112,
+              195112,
+              195112
+            ],
+            "peakRssKiB": [
+              155744,
+              160128,
+              154800,
+              154240,
+              153552
+            ],
+            "loadMs": [
+              181.853,
+              181.879,
+              180.809,
+              178.626,
+              182.86
+            ]
+          }
+        }
+      }
+    }
+  },
+  "browserChecks": {
+    "verified": [
+      "chromium/split",
+      "firefox/split",
+      "webkit/split",
+      "chromium/all-in-one",
+      "firefox/all-in-one",
+      "webkit/all-in-one",
+      "chromium/offline",
+      "firefox/offline",
+      "webkit/offline"
+    ],
+    "method": "Use the full 524,288-height workbook in both web builds and CLI offline HTML. Check the first two row heights, hidden row 5, final cell and default height, cross-sheet formula and sheet switching. Open the offline artifact from disk with HTTP(S) blocked.",
+    "progressiveRemoteRegressionsPassed": 9,
+    "progressiveRemoteSpec": "apps/demo/e2e/xlsx-remote-ranges.e2e.ts"
+  }
+}

@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { loadIwork } from '../src/parser/load-iwork';
+import { indexArchivePackage } from '../src/parser/archive';
+import { buildNumbersSheetAt } from '../src/parser/semantic';
 import { createNumbersCustomFormatReader } from '../src/parser/custom-formats';
+import { createDecimalFormatter } from '../src/parser/decimal-format';
 import { buildTableItem } from '../src/parser/table';
 import { blankCellPaint } from '../src/table-paint';
 import { cellStrokeBorders } from '../src/table-strokes';
@@ -60,6 +63,36 @@ describe('Numbers merge parsing memory', () => {
     ]);
     expect(read(table.cells.at(-1)!)).toEqual([511, 2047, 'Legacy edge']);
     expect(document.warnings).toEqual([]);
+  });
+
+  it('shares private wide-tile bytes and keeps public and sensitive row buffers independent', async () => {
+    const bytes = await createWideSparseNumbersArchive({ rowCount: 258, frozenHeaders: true, overview: true });
+    const [shared, standard, sensitive] = await Promise.all([
+      indexArchivePackage(bytes, 'auto', { reuseNumbersTileBytes: true }),
+      indexArchivePackage(bytes, 'numbers'),
+      indexArchivePackage(bytes, 'auto', { reuseNumbersTileBytes: true, sensitive: true })
+    ]);
+    const offsets = ({ archive }: typeof shared, tileId: string) => {
+      const tile = archive.records[tileId].value as {
+        rowInfos: [{ cellOffsets: Uint8Array }, { cellOffsetsPreBnc: Uint8Array }]
+      };
+      return [tile.rowInfos[0].cellOffsets, tile.rowInfos[1].cellOffsetsPreBnc];
+    };
+    const [modern, legacy] = offsets(shared, '6');
+    expect(modern.buffer).toBe(legacy.buffer);
+    expect(modern.byteOffset).not.toBe(legacy.byteOffset);
+    expect(offsets(standard, '6')).toEqual([modern, legacy]);
+    expect(offsets(sensitive, '6')).toEqual([modern, legacy]);
+    for (const file of [standard, sensitive]) {
+      const [first, second] = offsets(file, '6');
+      expect(first.buffer).not.toBe(second.buffer);
+    }
+    // The final two-row tile occupies only part of a frame.
+    const [smallModern, smallLegacy] = offsets(shared, '7');
+    expect(smallModern.buffer).not.toBe(smallLegacy.buffer);
+    const sheet = ({ archive }: typeof shared) => buildNumbersSheetAt({ archive, media: {} }, 1);
+    expect(sheet(shared)).toEqual(sheet(standard));
+    expect(sheet(shared)).toEqual(sheet(sensitive));
   });
 
   it('returns the complete media catalog and every sheet through the public reader', async () => {
@@ -185,6 +218,46 @@ describe('Numbers merge parsing memory', () => {
       const cell = cells.find(cell => cell.row === row && cell.column === column);
       expect(cell?.textFrame.paragraphs[0].runs.map(run => run.text)).toEqual(runs);
     }
+  });
+
+  it('preserves saved and locale-derived signs in unit patterns', () => {
+    const pounds = { formatType: 257, currencyCode: 'GBP', decimalPlaces: 2 };
+    const francs = { ...pounds, currencyCode: 'CHF' };
+    const percent = { formatType: 258, decimalPlaces: 2 };
+    const savedPounds = createDecimalFormatter({ locale: 'en_GB', symbols: { currencyPattern: '¤#,##0.00' } });
+    expect(savedPounds(-302.7, pounds, '-30270e-2')?.text).toBe('-£302.70');
+    expect(savedPounds(42.5, { ...pounds, usesPlusSign: true })?.text).toBe('+£42.50');
+    expect(savedPounds(-0.004, pounds, '-4e-3')?.text).toBe('£0.00');
+    expect(savedPounds(-42.5, { ...pounds, negativeStyle: 1 })).toMatchObject({ text: '£42.50', red: true });
+    expect(savedPounds(-42.5, { ...pounds, useAccountingStyle: true })?.accounting).toEqual(['£ ', '(42.50)']);
+    const savedFrancs = createDecimalFormatter({ locale: 'en_GB', symbols: { currencyPattern: '¤\u00a0#,##0.00;¤-#,##0.00' } });
+    expect(savedFrancs(-302.7, francs)?.text).toBe('CHF-302.70');
+    expect(createDecimalFormatter({ locale: 'de_CH' })(-302.7, francs)?.text).toBe('CHF-302.70');
+    expect(createDecimalFormatter({ locale: 'en_GB' })(-302.7, pounds)?.text).toBe('-£302.70');
+    const savedHebrew = createDecimalFormatter({ locale: 'he_IL', symbols: {
+      currencyPattern: '\u200f#,##0.00\u00a0\u200f¤;\u200f-#,##0.00\u00a0\u200f¤', minusSign: '\u200e-'
+    } });
+    expect(savedHebrew(-302.7, { ...pounds, currencyCode: 'ILS' })?.text).toBe('\u200f\u200e-302.70\u00a0\u200f₪');
+    const savedPercent = createDecimalFormatter({ locale: 'en_GB', symbols: {
+      percentPattern: '#,##0%;#,##0%-', minusSign: '−'
+    } });
+    expect(savedPercent(-0.125, percent)?.text).toBe('12.50%−');
+  });
+
+  it('resolves Numbers automatic alignment by saved result type without changing the shared style', async () => {
+    const document = await loadIwork(await createModernNumbersArchive({ automaticAlignment: true }));
+    if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const { cells } = document.sheets[0].tables[0].item;
+    const paragraph = (row: number, column: number) => cells.find(
+      cell => cell.row === row && cell.column === column)?.textFrame.paragraphs[0];
+    for (const [row, column] of [[0, 1], [0, 2], [0, 5], [1, 6], [4, 4], [99_999, 2047]]) {
+      expect(paragraph(row, column)?.align).toBe('right');
+    }
+    expect(paragraph(0, 0)?.align).toBe('center');
+    expect(paragraph(0, 3)?.align).toBe('left');
+    expect(paragraph(0, 9)).toMatchObject({ align: 'left', runs: [{ text: '123' }] });
+    expect(paragraph(99_998, 3)).toMatchObject({ align: 'left', runs: [{ text: '  Draft  ' }] });
+    expect(paragraph(5, 4)?.align).toBe('center');
   });
 
   it.each([

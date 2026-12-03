@@ -33,14 +33,14 @@
 	"12030": "TN.DocumentArchive",
 	"3061": "TST.TableModelArchive",
 	"6030": "TST.TableModelArchive",
-	"6267": "TST.TableModelArchive",
+	"6267": "TST.ColumnRowUIDMapArchive",
 	"6305": "TST.StrokeSidecarArchive",
 	"6306": "TST.StrokeLayerArchive",
-	"6316": "TST.TableModelArchive",
-	"6317": "TST.TableStyleArchive",
-	"6318": "TST.TableModelArchive",
+	"6316": "TST.SummaryModelArchive",
+	"6318": "TST.CategoryOrderArchive",
 	"6366": "TST.TableModelArchive",
-	"6372": "TST.TableStyleArchive",
-	"6373": "TST.TableStyleArchive",
-	"6383": "TST.TableStyleArchive"
+	"6370": "TST.PivotOwnerArchive",
+	"6372": "TST.CategoryOwnerRefArchive",
+	"6373": "TST.GroupByArchive",
+	"6383": "TST.GroupByArchive.GroupNodeArchive"
 }

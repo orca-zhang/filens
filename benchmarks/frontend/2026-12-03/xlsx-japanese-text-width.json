@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-03",
+  "excelWorkbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "cacheClearedSha256": "ea3530b113eeb42371fba5b66b507939353fe39331ad3638c6b682a0b297af95",
+    "coverage": "Remove cached result values and relevant type attributes for ASC formulas, including shared followers and the declared array range on the TEXT sheet.",
+    "scalarAndSharedMatches": 15,
+    "arrayMatches": 17,
+    "errorsMatched": 15,
+    "exactMatches": 32
+  },
+  "compatibility": {
+    "sources": [
+      {
+        "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/functions/text/fods/asc.fods",
+        "sha256": "63d5ee3dde32f4c3fbf4974bc638e3559c48857bc843f9e66a7fc65ce89cc6b7",
+        "expectedResultCases": 79
+      },
+      {
+        "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/functions/text/fods/jis.fods",
+        "sha256": "ff4e4183ec5ee3ed6a18401e744d2d31d558a3538d96e5e6fd38052715035549",
+        "expectedResultCases": 38
+      }
+    ],
+    "method": "Compare formula results with the expected-text column in the reference worksheets. Check the two conversion directions against the Japanese width maps on every UTF-16 code unit and check combinations of kana and the six input voiced and semivoiced mark forms.",
+    "widthTable": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/i18nutil/source/utility/widthfolding_data.h",
+    "widthTableSha256": "910ddeb67615d113e462cfc651e764334a1f7d62ecdaad583d89a79f96cec3ca",
+    "singleCodeUnitChecks": 131072,
+    "voicedAndSemivoicedPairChecks": 1530
+  },
+  "deliveryVerification": {
+    "xlsxUnitTestsPassed": 3392,
+    "demoFormulaBrowserTestsPassed": 69,
+    "packagedChecksPassed": 12,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "deliveryModes": [
+      "standalone XLSX driver",
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "generatedWorkbookFixture": "packages/xlsx/test/fixtures/text-formula-workbook.mjs",
+    "finalCells": {
+      "XFC1048576": "商品A99､ｶﾞﾗｽ",
+      "XFD1048576": "商品Ａ９９、ガラス"
+    },
+    "packedTransportRegressionPassed": true
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "before": {
+      "gzipBytes": 3986517,
+      "brotliBytes": 3815524
+    },
+    "after": {
+      "gzipBytes": 3987041,
+      "brotliBytes": 3816008
+    }
+  }
+}

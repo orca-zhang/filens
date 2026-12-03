@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { Enum, Root, Type, Reader, Writer, type ReflectionObject } from 'protobufjs';
+import { Enum, Root, Type, Reader, Writer } from 'protobufjs';
 import { uncompress } from 'snappyjs';
-import descriptor from '../src/generated/iwork-proto';
+import { messageIndexes, messageLayouts } from '../src/generated/iwork-proto';
 import fullDescriptor from '../src/generated/iwork-proto.json';
 import { commonTypeMap, keynoteTypeMap, numbersTypeMap, pagesTypeMap } from '../src/generated/type-maps';
 import { decodeTypedMessage, getTypeName } from '../src/parser/protobuf';
@@ -33,35 +33,39 @@ function preserveUuidParts(decoded: unknown, normalized: unknown): void {
 }
 
 describe('schema-directed iWork protobuf decoding', () => {
-  it('keeps every registered message, dependency and extension from the full descriptor', () => {
-    const preview = Root.fromJSON(descriptor);
+  it('keeps every registered field layout and nested message from the full descriptor', () => {
     const checked = new Set<string>();
-    function compare(original: ReflectionObject) {
+    function compare(original: Type) {
       if (checked.has(original.fullName)) return;
       checked.add(original.fullName);
-      const projected = preview.lookup(original.fullName);
-      expect(projected?.fullName).toBe(original.fullName);
-      if (original instanceof Enum) {
-        expect(projected?.toJSON()).toEqual(original.toJSON());
-      } else if (original instanceof Type) {
-        const fieldMetadata = (type: Type) => type.fieldsArray.map(field => {
-          field.resolve();
-          return [field.name, field.toJSON(), field.required, field.repeated, field.resolvedType?.fullName, field.declaringField?.fullName];
-        });
-        expect(projected instanceof Type).toBe(true);
-        expect(fieldMetadata(projected as Type)).toEqual(fieldMetadata(original));
-        for (const field of original.fieldsArray) if (field.resolvedType) compare(field.resolvedType);
+      const index = messageIndexes[original.fullName.slice(1)];
+      expect(index, original.fullName).toBeDefined();
+      const [fields, repeated, required] = messageLayouts[index!];
+      expect(Object.keys(fields)).toHaveLength(original.fieldsArray.length);
+      expect(repeated).toEqual(original.fieldsArray.filter(field => field.repeated).map(field => field.name));
+      expect(required).toEqual(original.fieldsArray.filter(field => field.required).map(field => field.name));
+      for (const field of original.fieldsArray) {
+        const { resolvedType } = field.resolve();
+        const [name, type, list] = fields[field.id];
+        expect(name).toBe(field.name);
+        expect(Boolean(list)).toBe(field.repeated);
+        if (resolvedType instanceof Type) {
+          compare(resolvedType);
+          expect(type).toBe(messageIndexes[resolvedType.fullName.slice(1)]);
+        } else {
+          expect(type).toBe(resolvedType instanceof Enum ? 'int32' : field.type);
+        }
       }
     }
     compare(reference.lookupType('TSP.ArchiveInfo'));
     for (const mapping of [commonTypeMap, keynoteTypeMap, numbersTypeMap, pagesTypeMap]) {
       for (const name of Object.values(mapping)) {
         const original = reference.lookup(name);
-        if (original) compare(original);
-        else expect(preview.lookup(name)).toBeNull();
+        if (original instanceof Type) compare(original);
+        else expect(messageIndexes[name]).toBeUndefined();
       }
     }
-    expect(checked.size).toBeGreaterThan(600);
+    expect(checked.size).toBe(messageLayouts.length);
   });
 
   it('matches protobufjs across complete Numbers, Pages and Keynote archives', async () => {
@@ -166,5 +170,7 @@ describe('schema-directed iWork protobuf decoding', () => {
   it('rejects missing required fields and truncated nested messages', () => {
     expect(() => decodeTypedMessage('TSP.MessageInfo', new Uint8Array())).toThrow('required');
     expect(() => decodeTypedMessage('TSP.ArchiveInfo', new Uint8Array([18, 50, 8, 1]))).toThrow();
+    const overrun = Writer.create().uint32((45 << 3) | 2).bytes(Uint8Array.of(8, 128)).finish();
+    expect(() => decodeTypedMessage('TP.DocumentArchive', overrun)).toThrow('index out of range');
   });
 });

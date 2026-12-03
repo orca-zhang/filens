@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "source": {
+    "fixture": "createTaggedGeneralWorkbook",
+    "input": "12.3456789",
+    "columnWidth": 8,
+    "viewerLocale": "de-DE",
+    "masks": {
+      "reference": "General",
+      "lcid": "[$-409]General",
+      "numeral": "[$-ar-SA,0200]General"
+    },
+    "xlsxWriter": {
+      "version": "3.2.9",
+      "sha256": "a6bb0be53f614ebecfee29986864fb5dd0c1b30ca6105f42c390e9974db17045"
+    }
+  },
+  "method": "Fresh browser contexts open the same fixture through the preceding and updated packaged split builds. Text is recorded in A1:C1 after readiness. Browser regressions also measure text bounds, best-fit columns, a horizontal merge, and a differential format at XFD1048576.",
+  "measurements": [
+    {
+      "browser": "chromium",
+      "mode": "baseline",
+      "reference": "12,346",
+      "lcid": "#",
+      "numeral": "#"
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "reference": "12,346",
+      "lcid": "12,346",
+      "numeral": "١٢,٣٤٥٧"
+    },
+    {
+      "browser": "firefox",
+      "mode": "baseline",
+      "reference": "12,346",
+      "lcid": "#",
+      "numeral": "#"
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "reference": "12,346",
+      "lcid": "12,346",
+      "numeral": "١٢,٣٤٦"
+    },
+    {
+      "browser": "webkit",
+      "mode": "baseline",
+      "reference": "12,346",
+      "lcid": "#",
+      "numeral": "#"
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "reference": "12,346",
+      "lcid": "12,346",
+      "numeral": "١٢,٣٤٥٧"
+    }
+  ],
+  "modelComparison": {
+    "source": "330 numeric strings, four viewer locales, seventeen explicit decimal numbering systems plus the default and three tag spellings. Baseline plain General text and widths are mapped to the selected digits with Intl.NumberFormat. The width probe uses one unit per glyph at widths 4, 7, and 11.",
+    "displaysMatched": 71280,
+    "widthsMatched": 213840,
+    "specialMaskAndTextFormulaComparisons": 29040
+  },
+  "verification": {
+    "unitCases": 3026,
+    "demoBrowserCases": 363,
+    "packagedBuildsPerBrowser": [
+      "driver",
+      "split",
+      "all-in-one",
+      "offline"
+    ],
+    "allInOneDelivery": {
+      "gzipBytes": 3998223,
+      "brotliBytes": 3827389,
+      "limitBytes": 4000000
+    }
+  }
+}

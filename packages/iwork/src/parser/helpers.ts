@@ -233,7 +233,7 @@ export function resolveMergedStyle(archive: IworkArchiveIndex, refOrId: unknown,
   return merged;
 }
 
-function resolveNumbersInheritedFont(properties: AnyObject | undefined, authored: AnyObject | undefined): AnyObject | undefined {
+export function resolveNumbersInheritedFont(properties: AnyObject | undefined, authored: AnyObject | undefined): AnyObject | undefined {
   const disableBold = readField(authored, ['bold']) === false;
   const disableItalic = readField(authored, ['italic']) === false;
   if ((!disableBold && !disableItalic) || readField(authored, ['fontName', 'font_name']) !== undefined) return properties;
@@ -1141,6 +1141,7 @@ export function buildTextFrameFromStorage(
     );
     const listIndent = bullet ? resolveParagraphListIndent(archive, listStyleRef, normalizedLevel, defaultFontSize) : undefined;
     const marginLeft = resolveParagraphIndentValue(readField<number>(paraProps, ['leftIndent', 'left_indent']), listIndent?.marginLeft);
+    const marginRight = readField<number>(paraProps, ['rightIndent', 'right_indent']);
     const indent = resolveParagraphIndentValue(readField<number>(paraProps, ['firstLineIndent', 'first_line_indent']), listIndent?.indent);
     const explicitSpaceAfter = Number(readField<number>(paraProps, ['spaceAfter', 'space_after']) ?? 0);
 
@@ -1149,6 +1150,7 @@ export function buildTextFrameFromStorage(
       level: normalizedLevel,
       bullet,
       marginLeft,
+      ...(typeof marginRight === 'number' && Number.isFinite(marginRight) && marginRight > 0 ? { marginRight } : {}),
       indent,
       spaceBefore: Number(readField<number>(paraProps, ['spaceBefore', 'space_before']) ?? 0),
       spaceAfter: bullet && explicitSpaceAfter <= 0 ? 6 : explicitSpaceAfter,

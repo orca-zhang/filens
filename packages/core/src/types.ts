@@ -220,6 +220,7 @@ export interface TextParagraph {
   };
   bulletDisabled?: boolean;
   marginLeft?: number;
+  marginRight?: number;
   indent?: number;
   spaceBefore?: number;
   spaceAfter?: number;
@@ -458,6 +459,8 @@ export interface TableItem extends BaseSlideItem {
   kind: 'table';
   columns: number[];
   rows: number[];
+  /** Lay out the source columns from right to left. */
+  rightToLeft?: true;
   /** Use the stored row heights as minimums and size each row to its content. */
   autoFitRows?: true;
   hiddenColumns?: number[];

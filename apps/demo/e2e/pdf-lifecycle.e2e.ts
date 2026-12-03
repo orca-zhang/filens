@@ -131,6 +131,110 @@ test('releases offscreen PDF page proxies and reuses their geometry on return', 
   } finally { await server.close(); }
 });
 
+test('bounds offscreen PDF proxy metadata and reloads an evicted page on navigation', async ({ page }) => {
+  const server = await servePdfFixture(createPdfFixture(401, true, 0, undefined, 16, 1));
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      await session.load(source, { descriptor: { source, name: 'page-cache.pdf' } });
+      Object.assign(window, { boundedPdf: { session, pdf: (session as any).document } });
+    }, { moduleUrl, source: server.url });
+    const slot = (index: number) => page.locator(`.pdfv-page-slot[data-page-index="${index}"]`);
+    const visit = async (index: number) => {
+      await page.evaluate(index => (window as any).boundedPdf.session.goToPage(index), index);
+      await expect(slot(index).locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText(`Document page ${index + 1}`);
+    };
+    await visit(19);
+    const width = await slot(19).locator('canvas[data-rendered="true"]').evaluate(canvas => (canvas as HTMLCanvasElement).width);
+    await page.evaluate(async () => {
+      const state = (window as any).boundedPdf;
+      state.oldRef = (await state.pdf.getPage(20)).ref;
+    });
+    await visit(400);
+    await expect(slot(19)).toHaveCount(0);
+    expect(await page.evaluate(async () => {
+      const { pdf, oldRef } = (window as any).boundedPdf;
+      let recentRef;
+      for (let number = 41; number <= 340; number++) {
+        const proxy = await pdf.getPage(number);
+        recentRef = proxy.ref;
+        pdf._transport.releasePage(proxy);
+      }
+      return [pdf.cachedPageNumber(oldRef), pdf.cachedPageNumber(recentRef), await pdf.getPageIndex(oldRef)];
+    })).toEqual([null, 340, 19]);
+    await page.evaluate(() => {
+      const state = (window as any).boundedPdf;
+      state.requests = [];
+      const messages = state.pdf._transport.messageHandler;
+      const send = messages.sendWithStream.bind(messages);
+      messages.sendWithStream = (action: string, data: { pageIndex?: number }, ...args: unknown[]) => {
+        if (action === 'GetPage') state.requests.push(data.pageIndex);
+        return send(action, data, ...args);
+      };
+    });
+    await visit(339);
+    await visit(19);
+    expect(await slot(19).locator('canvas[data-rendered="true"]').evaluate(canvas => (canvas as HTMLCanvasElement).width)).toBe(width);
+    expect(await page.evaluate(async () => {
+      const { session, requests } = (window as any).boundedPdf;
+      await session.destroy();
+      return requests.filter((index: number) => index === 19 || index === 339);
+    })).toEqual([19]);
+  } finally { await server.close(); }
+});
+
+test('preserves PDF navigation after many mixed page heights are measured', async ({ page }) => {
+  test.setTimeout(60_000);
+  const server = await servePdfFixture(createPdfFixture(97, true, 0, undefined, 12));
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.id = 'dense-pdf';
+      host.style.cssText = 'width:720px;height:580px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      await session.load(source, { descriptor: { source, name: 'mixed-pages.pdf' } });
+      Object.assign(window, { densePdf: session });
+    }, { moduleUrl, source: server.url });
+    const slot = (index: number) => page.locator(`.pdfv-page-slot[data-page-index="${index}"]`);
+    const canvas = (index: number) => slot(index).locator('canvas[data-rendered="true"]');
+    const visit = async (index: number) => {
+      await page.evaluate(index => (window as any).densePdf.goToPage(index), index);
+      await expect(canvas(index)).toBeInViewport();
+    };
+    for (let index = 1; index < 97; index++) {
+      if (index % 3) await visit(index);
+    }
+    expect(await page.evaluate(() => {
+      const layout = (window as any).densePdf.layout;
+      return [layout.sizes.length, layout.denseDeltas?.length];
+    })).toEqual([194, 98]);
+    await visit(79);
+    await page.evaluate(() => {
+      (window as any).densePdf.fit('width');
+      document.getElementById('dense-pdf')!.style.width = '460px';
+    });
+    await expect.poll(() => page.locator('.pdfv-preview').evaluate(root => {
+      const rendered = root.querySelector('.pdfv-page-slot[data-page-index="79"] canvas[data-rendered="true"]');
+      return rendered ? Math.abs(rendered.getBoundingClientRect().width - root.clientWidth) : Infinity;
+    })).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => (window as any).densePdf.getState().pageIndex)).toBe(79);
+    await visit(15);
+    await visit(96);
+    await expect(slot(96).locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Document page 97');
+    await page.evaluate(() => (window as any).densePdf.destroy());
+  } finally { await server.close(); }
+});
+
 test('discards late PDF images from a released page proxy when that page is revisited', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

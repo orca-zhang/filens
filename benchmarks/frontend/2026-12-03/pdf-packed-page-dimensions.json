@@ -1,0 +1,261 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Seven paired fresh Node processes per workload, alternating build order. Retained bytes are the change in V8 heap plus ArrayBuffers after two collections, divided by the number of live layouts. The baseline already packs fitted height deltas. Build time is measured per layout. Resize time covers 200 rebuilds, zoom changes and anchor queries on one layout. Lookup time covers 50,000 page-position queries. Initial construction visits geometry in reverse page order.",
+  "fixture": {
+    "source": "packages/pdf/test/fixtures/document.mjs",
+    "call": "createPdfFixture(15000, true, 0, undefined, 64, 0)",
+    "geometry": "Read MediaBox width and height directly from the generated page dictionaries. The sparse workload takes 48 nondefault sizes from the same fixture.",
+    "sha256": "e883ddc8255e5abaaed4fa86f4265f426eddc7e243e55dce3bf008e43fdb16fe"
+  },
+  "benchmarkEntrySha256": {
+    "before": "209a1aaa68732ea5eb4afcad706181ac99ceaa295160cabe84adbb74c40821d2",
+    "after": "36cdd5cf30f3e3b2842037ecf44486fabfd6800f0f3361b2fc7e90b89362cf9f"
+  },
+  "workloads": {
+    "mixed": {
+      "pageCount": 15000,
+      "measuredDifferences": 10000,
+      "copiesPerProcess": 24,
+      "checksums": {
+        "offsetChecksum": 150042391497,
+        "estimateChecksum": 19736761,
+        "lookupChecksum": 375055000
+      },
+      "before": {
+        "median": {
+          "retainedBytes": 978135,
+          "arrayBufferBytes": 120008,
+          "sizeStorageBytes": 0,
+          "sparseSizes": 10000,
+          "buildMs": 5.047,
+          "resizeMs": 63.572,
+          "lookupMs": 22.289
+        },
+        "samples": {
+          "retainedBytes": [
+            975420,
+            978135,
+            979442.333,
+            979420,
+            975744.333,
+            974447,
+            979422.333
+          ],
+          "buildMs": [
+            5.047,
+            5.12,
+            5.097,
+            4.988,
+            5.017,
+            5.294,
+            5.031
+          ],
+          "resizeMs": [
+            63.572,
+            64.056,
+            63.581,
+            62.753,
+            62.743,
+            63.6,
+            62.008
+          ],
+          "lookupMs": [
+            22.499,
+            22.289,
+            21.761,
+            22.087,
+            22.637,
+            21.134,
+            22.466
+          ]
+        }
+      },
+      "after": {
+        "median": {
+          "retainedBytes": 358512.333,
+          "arrayBufferBytes": 360008,
+          "sizeStorageBytes": 240000,
+          "sparseSizes": 0,
+          "buildMs": 5.062,
+          "resizeMs": 38.162,
+          "lookupMs": 21.336
+        },
+        "samples": {
+          "retainedBytes": [
+            360740.667,
+            358512.333,
+            360513,
+            357394,
+            354971.333,
+            358322.333,
+            360754.667
+          ],
+          "buildMs": [
+            5.132,
+            5.062,
+            5.09,
+            5.044,
+            5.06,
+            5.058,
+            5.46
+          ],
+          "resizeMs": [
+            38.162,
+            38.988,
+            38.166,
+            37.801,
+            38.482,
+            37.387,
+            37.996
+          ],
+          "lookupMs": [
+            21.587,
+            21.519,
+            21.445,
+            20.979,
+            21.212,
+            21.273,
+            21.336
+          ]
+        }
+      }
+    },
+    "sparse": {
+      "pageCount": 2000000,
+      "measuredDifferences": 48,
+      "copiesPerProcess": 100,
+      "checksums": {
+        "offsetChecksum": 14080548387676,
+        "estimateChecksum": 20254175,
+        "lookupChecksum": 49972275000
+      },
+      "before": {
+        "median": {
+          "retainedBytes": 20793.28,
+          "arrayBufferBytes": 0,
+          "sizeStorageBytes": 0,
+          "sparseSizes": 48,
+          "buildMs": 0.022,
+          "resizeMs": 3.645,
+          "lookupMs": 58.736
+        },
+        "samples": {
+          "retainedBytes": [
+            22074,
+            20293.2,
+            20779.28,
+            20594.56,
+            21536.64,
+            22441.52,
+            20793.28
+          ],
+          "buildMs": [
+            0.022,
+            0.023,
+            0.023,
+            0.024,
+            0.022,
+            0.022,
+            0.022
+          ],
+          "resizeMs": [
+            3.777,
+            3.686,
+            3.398,
+            3.645,
+            3.442,
+            3.446,
+            3.865
+          ],
+          "lookupMs": [
+            58.196,
+            57.689,
+            58.469,
+            58.757,
+            58.952,
+            58.991,
+            58.736
+          ]
+        }
+      },
+      "after": {
+        "median": {
+          "retainedBytes": 20415.04,
+          "arrayBufferBytes": 0,
+          "sizeStorageBytes": 0,
+          "sparseSizes": 48,
+          "buildMs": 0.026,
+          "resizeMs": 3.937,
+          "lookupMs": 59.618
+        },
+        "samples": {
+          "retainedBytes": [
+            20415.04,
+            21540.48,
+            20293.92,
+            22634.48,
+            20372.16,
+            20267.04,
+            20901.52
+          ],
+          "buildMs": [
+            0.025,
+            0.026,
+            0.026,
+            0.025,
+            0.026,
+            0.026,
+            0.026
+          ],
+          "resizeMs": [
+            3.992,
+            3.937,
+            3.894,
+            4.646,
+            3.918,
+            3.89,
+            4.013
+          ],
+          "lookupMs": [
+            59.229,
+            59.388,
+            72.689,
+            60.1,
+            59.405,
+            59.618,
+            60.406
+          ]
+        }
+      }
+    }
+  },
+  "numericChecks": "Compare every measured width and height and its exact end boundary, as well as checksums of fitted heights, anchor offsets and page lookups. Checksums matched in both workloads.",
+  "verification": {
+    "unitTests": 127,
+    "browserRegressions": { "lifecycle": 69, "search": 51 },
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "releasePaths": ["split", "all-in-one", "CLI offline HTML"],
+    "releaseChecks": 18,
+    "documents": [
+      {
+        "pages": 97,
+        "source": "createPdfFixture(97, true, 0, undefined, 12)",
+        "sha256": "4ac70b1437f0981ac7e1d60d984bf4f4801272e674a24b80a309a364076dc734",
+        "checks": "Visit every page to populate the layout, check selectable text for the differing sizes, fit to width, resize the viewport and return to the first and last pages."
+      },
+      {
+        "pages": 756,
+        "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+        "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+        "checks": "Render the first page, navigate to the last page and return to the first page with selectable text."
+      }
+    ],
+    "offlineMethod": "Open the CLI-generated file after the CLI exits, with HTTP and HTTPS requests blocked."
+  }
+}

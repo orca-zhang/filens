@@ -75,6 +75,52 @@ test('fits the painted tabular digits in a best-fit XLSX column', async ({ page 
   expect((await fits(350)).fits).toBe(true);
 });
 
+test('reuses formatted widths while scrolling and remeasures fixed columns after font loading', async ({ page }) => {
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/xlsx/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes, faceBytes }) => {
+    const { XlsxPreviewSession } = await import(/* @vite-ignore */ moduleUrl) as typeof import('../../../packages/xlsx/src');
+    const originalMeasure = CanvasRenderingContext2D.prototype.measureText;
+    let measurements = 0;
+    CanvasRenderingContext2D.prototype.measureText = function(text) {
+      if (text === '1111111111.11') measurements++;
+      return originalMeasure.call(this, text);
+    };
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0';
+    document.body.replaceChildren(host);
+    const session = new XlsxPreviewSession(host), source = new Uint8Array(bytes);
+    await session.load(source, { descriptor: { source, extension: 'xlsx' } });
+    Object.assign(window, {
+      formattedWidthMeasurements: () => measurements,
+      loadTabularFont: async () => {
+        const bytes = Uint8Array.from(atob(faceBytes), character => character.charCodeAt(0));
+        const face = await new FontFace('Best Fit Digits', bytes.buffer).load();
+        document.fonts.add(face);
+        session.refreshFontLayout();
+      }
+    });
+  }, { moduleUrl, bytes: [...await createTabularBestFitWorkbook({ manual: true })], faceBytes: tabularDigitFont });
+  const grid = page.locator('.xlsxv-grid');
+  const first = grid.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]');
+  const last = grid.locator('tr[aria-rowindex="351"] td[aria-colindex="2"]');
+  const header = grid.locator('.xlsxv-col-header[aria-colindex="2"]');
+  const width = () => header.evaluate(element => element.style.width);
+  const measurements = () => page.evaluate(() => (window as unknown as { formattedWidthMeasurements: () => number }).formattedWidthMeasurements());
+  await expect(first).toHaveText('1111111111.11');
+  const initial = await measurements(), fixedWidth = await width();
+  expect(initial).toBeGreaterThan(0);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(last).toHaveText('1111111111.11');
+  await expect(last).toBeInViewport();
+  expect(await measurements()).toBe(initial);
+  await page.evaluate(() => (window as unknown as { loadTabularFont: () => Promise<void> }).loadTabularFont());
+  await expect(last).toHaveText(/^#+$/);
+  expect(await measurements()).toBeGreaterThan(initial);
+  expect(await width()).toBe(fixedWidth);
+  await expect(last).toBeInViewport();
+});
+
 test('refits an XLSX column when the source font is narrower than its fallback', async ({ page }) => {
   await page.goto('./');
   const moduleUrl = new URL(`@fs${resolve('packages/xlsx/src/index.ts')}`, page.url()).href;

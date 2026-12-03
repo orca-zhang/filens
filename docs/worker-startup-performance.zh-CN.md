@@ -36,7 +36,7 @@ PDF 的模块导入也更快，但首次打开后的阶段由 55.9 ms 增至 78.
 
 资源测试覆盖分组延迟还原、重复访问缓存、Base64 兼容路径、精确字符串与 WASM 字节，以及每组截断、错误布局和 CRC 损坏拒绝。内联 Worker 测试覆盖无 Blob、Blob Worker 构造失败、data URL 回退、命名选项及正常/错误路径的 URL 清理。PDF 生命周期测试 21 项通过，覆盖普通字符串 URL 和延迟 URL。
 
-当前 iWork 的 protobuf 回退本来就需要动态函数；修改前构建在禁止 JavaScript `unsafe-eval` 的 CSP 下同样失败，Worker 内容哈希没有改变。iWork 对照及在线验证单独使用允许该行为的脚本策略；其他格式保留禁止 JavaScript eval 的验证。此限制没有在本轮修改。
+这次基准中的两份构建都在 iWork protobuf 回退中使用动态函数，因此 iWork 对照采用允许 JavaScript `unsafe-eval` 的脚本策略。2026-12-03 的构建改用预生成字段布局，已在禁止 JavaScript 动态求值的 CSP 下验证 iWork 预览。[路线图](roadmap.md#h1-runtime-cost-and-release-validation)
 
 完整构建验证使用实际 gzip、Brotli HTTP 响应和独立 `file:` HTML 断网加载，覆盖文本、PDF、旧版 DOC、STEP、Pages、Numbers、Keynote、HEIF、DNG，并重复打开 PDF。STEP 验证 12 个三角形；离线 HTML 使用 Blob 模块，无 HTTP(S) 请求。
 

@@ -1,0 +1,402 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "dom": "jsdom"
+  },
+  "method": "Five paired fresh Node processes per scenario open the same XlsxWriter source, alternating build order. The grid uses a fixed jsdom viewport. The first tab evaluates an uncached cross-sheet sum over 125,000 stored data rows, then the benchmark opens the data tab and navigates to the final Excel cell. The retained heap and ArrayBuffer delta is measured against the pre-preview value after two explicit garbage collections. The model check covers every stored data coordinate, value, style index and formula. The markup hashes cover the summary, the initial data window and the final cell.",
+  "warmup": {
+    "sourceSha256": "5d8877a3ac9d0c637dc1bb63caeda8d70da7a9843e49625b55d9648c9f471766",
+    "bytes": 5578,
+    "cells": 80
+  },
+  "workloads": {
+    "styled-cold": {
+      "file": "styled.xlsx",
+      "entry": "New preview process",
+      "fileBytes": 4188935,
+      "sourceSha256": "03e720d0562a49d0d356c79cd71806f7214215f081c27f354a6431ed52bb3032",
+      "model": {
+        "cells": 1000001,
+        "styled": 987502,
+        "sha256": "00a707c5e0e3818cf9000898e5d77dafaab5fb219ffb7abf1ba43f87cdc1b228"
+      },
+      "viewportMarkupSha256": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+      "before": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 123212488,
+          "openMs": 955.0618330000001,
+          "peakRss": 306315264
+        },
+        "samples": [
+          {
+            "openMs": 959.6371670000001,
+            "heap": 123010552,
+            "buffers": 195112,
+            "peakRss": 304332800,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "sha256": "00a707c5e0e3818cf9000898e5d77dafaab5fb219ffb7abf1ba43f87cdc1b228"
+            }
+          },
+          {
+            "openMs": 948.244792,
+            "heap": 123013704,
+            "buffers": 195112,
+            "peakRss": 304250880,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 973.760958,
+            "heap": 123017376,
+            "buffers": 195112,
+            "peakRss": 309051392,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 939.154,
+            "heap": 123024552,
+            "buffers": 195112,
+            "peakRss": 311951360,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 955.0618330000001,
+            "heap": 123022720,
+            "buffers": 195112,
+            "peakRss": 306315264,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 115327664,
+          "openMs": 955.1567500000001,
+          "peakRss": 302317568
+        },
+        "samples": [
+          {
+            "openMs": 945.228083,
+            "heap": 115142200,
+            "buffers": 195112,
+            "peakRss": 297713664,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "sha256": "00a707c5e0e3818cf9000898e5d77dafaab5fb219ffb7abf1ba43f87cdc1b228"
+            }
+          },
+          {
+            "openMs": 955.1567500000001,
+            "heap": 115132552,
+            "buffers": 195112,
+            "peakRss": 301662208,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 942.658,
+            "heap": 115130056,
+            "buffers": 195112,
+            "peakRss": 302317568,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 957.2479169999999,
+            "heap": 115128104,
+            "buffers": 195112,
+            "peakRss": 313851904,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 955.6352499999999,
+            "heap": 115139984,
+            "buffers": 195112,
+            "peakRss": 318865408,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          }
+        ]
+      }
+    },
+    "styled-after-plain": {
+      "file": "styled.xlsx",
+      "entry": "After opening and closing a separate 80-cell unformatted workbook",
+      "fileBytes": 4188935,
+      "sourceSha256": "03e720d0562a49d0d356c79cd71806f7214215f081c27f354a6431ed52bb3032",
+      "model": {
+        "cells": 1000001,
+        "styled": 987502,
+        "sha256": "00a707c5e0e3818cf9000898e5d77dafaab5fb219ffb7abf1ba43f87cdc1b228"
+      },
+      "viewportMarkupSha256": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+      "before": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 142894624,
+          "openMs": 959.547084,
+          "peakRss": 332185600
+        },
+        "samples": [
+          {
+            "openMs": 960.314875,
+            "heap": 142763544,
+            "buffers": 131080,
+            "peakRss": 331300864,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "sha256": "00a707c5e0e3818cf9000898e5d77dafaab5fb219ffb7abf1ba43f87cdc1b228"
+            }
+          },
+          {
+            "openMs": 939.6420840000001,
+            "heap": 142763376,
+            "buffers": 131080,
+            "peakRss": 328794112,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 953.2715000000001,
+            "heap": 142758992,
+            "buffers": 131080,
+            "peakRss": 337117184,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 962.3910410000001,
+            "heap": 142772848,
+            "buffers": 131080,
+            "peakRss": 332185600,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 959.547084,
+            "heap": 142765040,
+            "buffers": 131080,
+            "peakRss": 336789504,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 111292200,
+          "openMs": 935.192083,
+          "peakRss": 288604160
+        },
+        "samples": [
+          {
+            "openMs": 930.115334,
+            "heap": 111189208,
+            "buffers": 131080,
+            "peakRss": 288604160,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "sha256": "00a707c5e0e3818cf9000898e5d77dafaab5fb219ffb7abf1ba43f87cdc1b228"
+            }
+          },
+          {
+            "openMs": 962.367667,
+            "heap": 111154120,
+            "buffers": 131080,
+            "peakRss": 292651008,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 927.500292,
+            "heap": 111160296,
+            "buffers": 131080,
+            "peakRss": 288178176,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 953.4674580000001,
+            "heap": 111172392,
+            "buffers": 131080,
+            "peakRss": 291602432,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 935.192083,
+            "heap": 111161120,
+            "buffers": 131080,
+            "peakRss": 288440320,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          }
+        ]
+      }
+    },
+    "plain-control": {
+      "file": "plain.xlsx",
+      "entry": "New preview process",
+      "fileBytes": 3974524,
+      "sourceSha256": "05f80409b0dd84bc331cd596bdaf0a0d409ef4927faf596cb04bc781148a446f",
+      "model": {
+        "cells": 1000001,
+        "styled": 0,
+        "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+      },
+      "viewportMarkupSha256": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+      "before": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 122546248,
+          "openMs": 855.9623330000001,
+          "peakRss": 299941888
+        },
+        "samples": [
+          {
+            "openMs": 862.71725,
+            "heap": 122337280,
+            "buffers": 195112,
+            "peakRss": 303824896,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          },
+          {
+            "openMs": 862.978208,
+            "heap": 122351136,
+            "buffers": 195112,
+            "peakRss": 299466752,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 849.782792,
+            "heap": 122346976,
+            "buffers": 195112,
+            "peakRss": 299941888,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 855.9623330000001,
+            "heap": 122355264,
+            "buffers": 195112,
+            "peakRss": 298287104,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 854.0853750000001,
+            "heap": 122351944,
+            "buffers": 195112,
+            "peakRss": 303693824,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507"
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 122556816,
+          "openMs": 856.507125,
+          "peakRss": 302333952
+        },
+        "samples": [
+          {
+            "openMs": 860.1080000000001,
+            "heap": 122353072,
+            "buffers": 195112,
+            "peakRss": 306757632,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          },
+          {
+            "openMs": 849.3002909999999,
+            "heap": 122329648,
+            "buffers": 195112,
+            "peakRss": 300548096,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 856.507125,
+            "heap": 122364016,
+            "buffers": 195112,
+            "peakRss": 301809664,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 853.3788750000001,
+            "heap": 122361704,
+            "buffers": 195112,
+            "peakRss": 302333952,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 876.0378330000001,
+            "heap": 122367376,
+            "buffers": 195112,
+            "peakRss": 311738368,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507"
+          }
+        ]
+      }
+    }
+  },
+  "browsers": [
+    "chromium/split: both workbooks, cross-sheet formula, styles and final cell passed",
+    "chromium/all-in-one: both workbooks, cross-sheet formula, styles and final cell passed",
+    "chromium/offline: both workbooks, cross-sheet formula, styles and final cell passed",
+    "firefox/split: both workbooks, cross-sheet formula, styles and final cell passed",
+    "firefox/all-in-one: both workbooks, cross-sheet formula, styles and final cell passed",
+    "firefox/offline: both workbooks, cross-sheet formula, styles and final cell passed",
+    "webkit/split: both workbooks, cross-sheet formula, styles and final cell passed",
+    "webkit/all-in-one: both workbooks, cross-sheet formula, styles and final cell passed",
+    "webkit/offline: both workbooks, cross-sheet formula, styles and final cell passed"
+  ],
+  "verification": {
+    "xlsxUnitCases": 2955,
+    "demoBrowserCases": 426,
+    "passedInInitialBrowserRun": 424,
+    "targetedBrowserRepeatCases": 6,
+    "screenshotControl": "Both builds produced identical grid HTML and computed gridline styles. Chromium intermittently sampled a differently colored edge during the demo entrance animation in both builds. The gridline screenshot test uses reduced motion.",
+    "screenshotGridSha256": "11873f66bcb2858cfb693b630a7eae2611f552f9348e10bc9752afa7eb7a0179",
+    "allInOneDelivery": {
+      "gzipBytes": 3998702,
+      "brotliBytes": 3828275,
+      "limitBytes": 4000000
+    }
+  }
+}

@@ -95,7 +95,7 @@ export async function createLargeMergedNumbersArchive({ rowCount = 100_000, colu
   return createIworkArchive(records);
 }
 
-export async function createWideSparseNumbersArchive({ rowCount = 4096, columnCount = 2048, frozenHeaders = false } = {}) {
+export async function createWideSparseNumbersArchive({ rowCount = 4096, columnCount = 2048, frozenHeaders = false, overview = false } = {}) {
   const ref = identifier => ({ identifier });
   const v5 = key => {
     const bytes = Buffer.alloc(16);
@@ -114,8 +114,9 @@ export async function createWideSparseNumbersArchive({ rowCount = 4096, columnCo
   legacyOffsets.writeUInt16LE(0, (columnCount - 1) * 2);
   const modern = Buffer.concat([v5(1), v5(2)]);
   const tiles = Array.from({ length: Math.ceil(rowCount / 256) }, (_, index) => ({ tileid: index, tile: ref(6 + index) }));
+  const sheetIds = overview ? [tiles.length + 6, 2] : [2];
   return createIworkArchive([
-    [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2)] }, [2]],
+    [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: sheetIds.map(ref) }, sheetIds],
     [2, 2, 'TN.SheetArchive', { name: 'Wide sparse rows', drawableInfos: [ref(3)] }, [3]],
     [3, 6000, 'TST.TableInfoArchive', { super: { geometry: { position: { x: 0, y: 0 }, size: { width: 800, height: 600 } } }, tableModel: ref(4) }, [4]],
     [4, 6001, 'TST.TableModelArchive', { numberOfRows: rowCount, numberOfColumns: columnCount, numberOfHeaderRows: 1,
@@ -132,14 +133,21 @@ export async function createWideSparseNumbersArchive({ rowCount = 4096, columnCo
         : { tileRowIndex, cellCount: 1, cellOffsetsPreBnc: legacyOffsets, cellStorageBufferPreBnc: legacy });
       return [tile.identifier, 6002, 'TST.Tile', { maxRow: numrows - 1, maxColumn: columnCount - 1,
         numCells: numrows + Math.ceil(numrows / 2), numrows, rowInfos }, []];
-    })
+    }),
+    ...(overview ? [
+      [sheetIds[0], 2, 'TN.SheetArchive', { name: 'Overview', drawableInfos: [ref(sheetIds[0] + 1)] }, [sheetIds[0] + 1]],
+      [sheetIds[0] + 1, 6000, 'TST.TableInfoArchive', { super: { geometry: { size: { width: 400, height: 90 } } },
+        tableModel: ref(sheetIds[0] + 2) }, [sheetIds[0] + 2]],
+      [sheetIds[0] + 2, 6001, 'TST.TableModelArchive', { tableName: 'Overview table', numberOfRows: 2, numberOfColumns: 3,
+        defaultRowHeight: 26, defaultColumnWidth: 96, baseDataStore: {} }, []]
+    ] : [])
   ]);
 }
 
-export async function createNumbersTrackHeadersArchive() {
+export async function createNumbersTrackHeadersArchive({ rightIndent = false } = {}) {
   const ref = identifier => ({ identifier });
   const rowCount = 4096, columnCount = 128;
-  const text = ['Row wins', 'Row only', 'Cell wins', 'Column only', 'Default', 'After hidden', 'Last cell'];
+  const text = [rightIndent ? 'ABCD EFGH' : 'Row wins', 'Row only', 'Cell wins', 'Column only', 'Default', 'After hidden', 'Last cell'];
   const tileRow = (tileRowIndex, cells) => {
     const cellOffsets = Buffer.alloc(columnCount * 2, 255);
     let offset = 0;
@@ -167,7 +175,9 @@ export async function createNumbersTrackHeadersArchive() {
   const fill = (id, r, g, b) => [id, 6004, 'TST.CellStyleArchive', { super: {}, cellProperties: {
     cellFill: { color: { model: 1, r: r / 255, g: g / 255, b: b / 255, a: 1 } }
   } }, []];
-  const font = (id, fontSize) => [id, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { fontSize } }, []];
+  const font = (id, fontSize, indent = 0, alignment = 0) => [id, 2022, 'TSWP.ParagraphStyleArchive', { super: {},
+    charProperties: { fontSize, ...(rightIndent && id === 12 ? { fontName: 'Courier' } : {}) },
+    ...(rightIndent ? { paraProperties: { rightIndent: indent, alignment } } : {}) }, []];
   return createIworkArchive([
     [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2)] }, [2]],
     [2, 2, 'TN.SheetArchive', { name: 'Indexed tracks', drawableInfos: [ref(3)] }, [3]],
@@ -178,7 +188,7 @@ export async function createNumbersTrackHeadersArchive() {
         tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(5) }, { tileid: 15, tile: ref(6) }] }, stringTable: ref(9), styleTable: ref(10) } },
       [5, 6, 7, 8, 9, 10]],
     tile(5, 5, 6, [tileRow(0, [[0, 1], [1, 2], [2, 3, true]]), tileRow(1, [[0, 4], [1, 5]]), tileRow(4, [[4, 6]])]),
-    tile(6, 256, 1, [tileRow(255, [[columnCount - 1, 7]])]),
+    tile(6, 256, 1, [tileRow(255, [[columnCount - 1, 7, rightIndent]])]),
     [7, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 1,
       headers: [track(0, 46, 3, 0, 11, 12), track(3, 24, 3, 1), track(rowCount - 1, 51, 1, 0)] }, [11, 12]],
     [8, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 1,
@@ -187,7 +197,231 @@ export async function createNumbersTrackHeadersArchive() {
       entries: text.map((string, index) => ({ key: index + 1, refcount: 1, string })) }, []],
     [10, 6005, 'TST.TableDataList', { listType: 3, nextListID: 3,
       entries: [15, 16].map((id, index) => ({ key: index + 1, refcount: 1, reference: ref(id) })) }, [15, 16]],
-    fill(11, 153, 204, 255), font(12, 17), fill(13, 204, 238, 204), font(14, 13), fill(15, 255, 230, 102), font(16, 21)
+    fill(11, 153, 204, 255), font(12, 17, 44), fill(13, 204, 238, 204), font(14, 13), fill(15, 255, 230, 102), font(16, 21, 24, 1)
+  ]);
+}
+
+export async function createNumbersCategoriesArchive({ enabled = true, collapse, columnCount = 3 } = {}) {
+  const ref = identifier => ({ identifier });
+  const uid = lower => ({ lower, upper: 1 });
+  const color = (r, g, b) => ({ model: 1, r: r / 255, g: g / 255, b: b / 255, a: 1 });
+  const row = (tileRowIndex, key) => {
+    const cellStorageBuffer = Buffer.alloc(16);
+    cellStorageBuffer[0] = 5;
+    cellStorageBuffer[1] = 3;
+    cellStorageBuffer.writeUInt32LE(8, 8);
+    cellStorageBuffer.writeUInt32LE(key, 12);
+    const cellOffsets = Buffer.alloc(columnCount * 2, 255);
+    cellOffsets.writeUInt16LE(0);
+    return { tileRowIndex, cellCount: 1, storageVersion: 5, cellStorageBuffer,
+      cellOffsets, cellOffsetsPreBnc: Buffer.alloc(0), cellStorageBufferPreBnc: Buffer.alloc(0) };
+  };
+  const columnUidForIndex = Array.from({ length: columnCount + 1 }, (_, column) => column);
+  const view = rowUidForIndex => ({ sortedRowUids: [10, 11, 12, 13, 14, 20, 21, 22].map(uid), rowUidForIndex,
+    sortedColumnUids: columnUidForIndex.map(column => uid(50 + column)), columnUidForIndex });
+  const state = (id, collapsedGroups) => ({ hiddenStatesUid: uid(id),
+    rowHiddenStateExtent: { hiddenStateExtentUid: uid(id), rowOrColumnDirection: 1, collapsedGroupUids: collapsedGroups.map(uid) },
+    columnHiddenStateExtent: { hiddenStateExtentUid: uid(id + 10), rowOrColumnDirection: 0 } });
+  const heights = collapse === 'clipped' ? [26, 35, 37, 31, 34] : [26, 35, 42, 36, 29, 37, 31, 34];
+  return createIworkArchive([
+    [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2)] }, [2]],
+    [2, 2, 'TN.SheetArchive', { name: 'Saved categories', drawableInfos: [ref(3)] }, [3]],
+    [3, 6000, 'TST.TableInfoArchive', { super: { geometry: { size: { width: 400, height: 250 } } }, tableModel: ref(4),
+      groupByUuid: uid(30), hiddenStatesUuid: uid(41), viewColumnRowUids: ref(9), categoryOrder: ref(10), summaryModel: ref(19),
+      layoutEngine: { widthHeightCache: { rowsFittingEntries: heights.map(fittingSize => ({ fittingSize })) } } }, [4, 9, 10, 19]],
+    [4, 6001, 'TST.TableModelArchive', { numberOfRows: 5, numberOfColumns: columnCount, defaultRowHeight: 26, defaultColumnWidth: 96,
+      numberOfHeaderRows: 1, numberOfFooterRows: 1,
+      hiddenStatesOwner: { ownerUid: uid(40), hiddenStates: [state(40, [22]), state(41, collapse === 'trailing' ? [22] : collapse ? [20] : [])] },
+      categoryOwner: ref(7), categoryLevel_1Style: ref(14), categoryLevel_2Style: ref(14), headerColumnStyle: ref(21),
+      tableStyle: ref(22), strokeSidecar: ref(15),
+      baseDataStore: { tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(5) }] }, stringTable: ref(6),
+        rowHeaders: { bucketHashFunction: 0, buckets: [ref(13)] }, mergeRegionMap: ref(17) } }, [5, 6, 7, 13, 14, 15, 17, 21, 22]],
+    [5, 6002, 'TST.Tile', { maxRow: 4, maxColumn: columnCount - 1, numrows: 5, numCells: 5,
+      rowInfos: [1, 2, 3, 4, 5].map((key, index) => row(index, key)) }, []],
+    [6, 6005, 'TST.TableDataList', { listType: 1, nextListID: 6, entries: ['Name', 'Last in view', 'First in view', 'Hidden in view', 'Footer']
+      .map((string, index) => ({ key: index + 1, refcount: 1, string })) }, []],
+    [7, 6372, 'TST.CategoryOwnerRefArchive', { groupBy: [ref(8)] }, [8]],
+    [8, 6373, 'TST.GroupByArchive', { groupByUid: uid(30), isEnabled: enabled, rowUidLookup: { uuids: [10, 11, 12, 13, 14].map(uid) },
+      groupNodeRoot: { groupUid: uid(30), child: [
+        { groupUid: uid(20), childRef: [ref(12)], groupCellValue: { cellValueType: 2, booleanValue: { value: false } } },
+        { groupUid: uid(22), groupCellValue: { cellValueType: 5, stringValue: { value: 'Other' } } }
+      ] } }, [12]],
+    [9, 6267, 'TST.ColumnRowUIDMapArchive', view(collapse === 'clipped' ? [0, 5, 7, 1, 4] : [0, 5, 6, 2, 3, 7, 1, 4]), []],
+    [10, 6318, 'TST.CategoryOrderArchive', { tableInfo: ref(3), uidMap: ref(11) }, [3, 11]],
+    [11, 6267, 'TST.ColumnRowUIDMapArchive', view([0, 7, 1, 5, 6, 3, 2, 4]), []],
+    [12, 6383, 'TST.GroupByArchive.GroupNodeArchive', { groupUid: uid(21),
+      groupCellValue: { cellValueType: 5, stringValue: { value: 'Fruit' } } }, []],
+    [13, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 0, headers: [
+      { index: 2, size: 28, numberOfCells: 1, hidingState: 0, cellStyle: ref(18) },
+      { index: 3, size: 26, numberOfCells: 1, hidingState: 1 }] }, [18]],
+    ...[[14, color(210, 210, 210)], [18, color(153, 204, 255)], [21, color(220, 220, 220)]].map(([id, fill]) =>
+      [id, 6004, 'TST.CellStyleArchive', { super: {}, cellProperties: { cellFill: { color: fill } } }, []]),
+    [15, 6305, 'TST.StrokeSidecarArchive', { rowCount: 5, columnCount, leftColumnStrokeLayers: [ref(16)],
+      topRowStrokeLayers: [ref(20)] }, [16, 20]],
+    [16, 6306, 'TST.StrokeLayerArchive', { rowColumnIndex: 0, strokeRuns: [
+      { origin: 2, length: 1, order: 1, stroke: { color: color(85, 34, 153), width: 3 } }] }, []],
+    [17, 6107, 'TST.MergeRegionMapArchive', { cellRange: [{ origin: { packedData: 2 },
+      size: { packedData: 0, numRows: 1, numColumns: 2 } }] }, []],
+    [19, 6316, 'TST.SummaryModelArchive', { tableInfo: ref(3), categoryColumnWidth: 44 }, [3]],
+    [20, 6306, 'TST.StrokeLayerArchive', { rowColumnIndex: 2, strokeRuns: [
+      { origin: 0, length: 1, order: 1, stroke: { color: color(0, 85, 80), width: 3 } },
+      { origin: 1, length: 1, order: 2, stroke: { color: color(136, 85, 68), width: 3 } }
+    ] }, []],
+    [22, 6003, 'TST.TableStyleArchive', { tableProperties: {
+      tableBodyVerticalBorderStroke: { color: color(170, 136, 51), width: 1 },
+      categoryLevel1TopStroke: { color: color(51, 34, 102), width: 2 },
+      categoryLevel1BottomStroke: { color: color(34, 68, 102), width: 1 },
+      categoryLevel1InteriorStroke: { color: color(136, 153, 170), width: 1 },
+      categoryLevel2TopStroke: { color: color(0, 102, 68), width: 3 }
+    } }, []]
+  ]);
+}
+
+export async function createNumbersConditionalHighlightArchive() {
+  const ref = identifier => ({ identifier });
+  const color = (r, g, b) => ({ model: 1, r: r / 255, g: g / 255, b: b / 255, a: 1 });
+  const rowCount = 4096, columnCount = 128;
+  const modern = [
+    [3, 0x1e8, [1, 1, 2, 1, 0]],
+    [3, 0x1e8, [1, 1, 2, 1, 15]],
+    [9, 0x1f0, [1, 1, 2, 1, 1]],
+    [0, 0x1a0, [1, 1, 1]],
+    [3, 0x1e8, [1, 1, 2, 1, 3]]
+  ];
+  const offsets = Buffer.alloc(modern.length * 2);
+  let offset = 0;
+  const records = modern.map(([type, flags, keys], column) => {
+    const bytes = Buffer.alloc(12 + keys.length * 4);
+    bytes[0] = 5;
+    bytes[1] = type;
+    bytes.writeUInt32LE(flags, 8);
+    keys.forEach((key, index) => bytes.writeUInt32LE(key, 12 + index * 4));
+    offsets.writeUInt16LE(offset / 4, column * 2);
+    offset += bytes.length;
+    return bytes;
+  });
+  const legacy = Buffer.alloc(32), legacyOffsets = Buffer.alloc(columnCount * 2, 255);
+  legacy[0] = 4;
+  legacy[1] = 3;
+  legacy.writeUInt16LE(0xc83, 4);
+  [1, 2, 2, 0, 2].forEach((key, index) => legacy.writeUInt32LE(key, 12 + index * 4));
+  legacyOffsets.writeUInt16LE(0, (columnCount - 1) * 2);
+  const style = (cell, text) => ({ cellStyle: ref(cell), textStyle: ref(text) });
+  const entry = (key, id) => ({ key, refcount: 1, reference: ref(id) });
+  const predicate = { formula: {}, predicateType: 6, qualifier1: 0, qualifier2: 0, paramIndex0: 0, paramIndex1: 1, paramIndex2: -1 };
+  const first = { tileRowIndex: 0, cellCount: modern.length, hasWideOffsets: true, storageVersion: 5,
+    cellOffsets: offsets, cellStorageBuffer: Buffer.concat(records), cellOffsetsPreBnc: Buffer.alloc(0), cellStorageBufferPreBnc: Buffer.alloc(0) };
+  const last = { tileRowIndex: 255, cellCount: 1, cellOffsetsPreBnc: legacyOffsets, cellStorageBufferPreBnc: legacy };
+  return createIworkArchive([
+    [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2)] }, [2]],
+    [2, 2, 'TN.SheetArchive', { name: 'Saved highlighting', drawableInfos: [ref(3)] }, [3]],
+    [3, 6000, 'TST.TableInfoArchive', { super: { geometry: { size: { width: 800, height: 600 } } }, tableModel: ref(4) }, [4]],
+    [4, 6001, 'TST.TableModelArchive', { numberOfRows: rowCount, numberOfColumns: columnCount, defaultRowHeight: 34, defaultColumnWidth: 160,
+      baseDataStore: { tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(5) }, { tileid: 15, tile: ref(6) }] },
+        stringTable: ref(7), styleTable: ref(8), conditionalstyletable: ref(9), richTextTable: ref(18) } }, [5, 6, 7, 8, 9, 18]],
+    [5, 6002, 'TST.Tile', { maxRow: 0, maxColumn: 4, numrows: 1, numCells: modern.length, rowInfos: [first] }, []],
+    [6, 6002, 'TST.Tile', { maxRow: 255, maxColumn: columnCount - 1, numrows: 256, numCells: 1, rowInfos: [last] }, []],
+    [7, 6005, 'TST.TableDataList', { listType: 1, nextListID: 3,
+      entries: ['Same text', 'Legacy at the end'].map((string, index) => ({ key: index + 1, refcount: 1, string })) }, []],
+    [8, 6005, 'TST.TableDataList', { listType: 4, nextListID: 3, entries: [entry(1, 13), entry(2, 14)] }, [13, 14]],
+    [9, 6005, 'TST.TableDataList', { listType: 9, nextListID: 3, entries: [entry(1, 11)], segments: [ref(10)] }, [10, 11]],
+    [10, 6005, 'TST.TableDataList', { listType: 9, nextListID: 3, entries: [entry(2, 12)] }, [12]],
+    [11, 6010, 'TST.ConditionalStyleSetArchive', { ruleCount: 2, rules: { rule: [style(0, 15), style(16, 17)] } }, [15, 16, 17]],
+    [12, 6010, 'TST.ConditionalStyleSetArchive', { ruleCount: 1, rulesPrepivot: [{ predicate, ...style(16, 17) }] }, [16, 17]],
+    [13, 6004, 'TST.CellStyleArchive', { super: {}, cellProperties: { cellFill: { color: color(204, 221, 255) },
+      bottomStroke: { color: color(32, 64, 80), width: 1 } } }, []],
+    [14, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { fontSize: 17, fontColor: color(32, 64, 80) } }, []],
+    [15, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { bold: true } }, []],
+    [16, 6004, 'TST.CellStyleArchive', { super: {}, cellProperties: { cellFill: { color: color(255, 199, 206) } } }, []],
+    [17, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { fontColor: color(255, 255, 255),
+      tsdFill: { color: color(156, 0, 6) } } }, []],
+    [18, 6005, 'TST.TableDataList', { listType: 8, nextListID: 2, entries: [{ key: 1, refcount: 1, richTextPayload: ref(19) }] }, [19]],
+    [19, 6218, 'TST.RichTextPayloadArchive', { storage: ref(20), cellid: { packedData: 2 << 16 } }, [20]],
+    [20, 2001, 'TSWP.StorageArchive', { kind: 5, text: ['Rich text'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: ref(21) }, { characterIndex: 4 }] } }, [21]],
+    [21, 2021, 'TSWP.CharacterStyleArchive', { super: {}, charProperties: { italic: true } }, []]
+  ]);
+}
+
+export async function createNumbersPivotArchive({
+  invalidView = false, hideTotalColumn = false, omitFilteredRow = false, aggregateHeader = false
+} = {}) {
+  const ref = identifier => ({ identifier });
+  const uid = lower => ({ lower, upper: lower === 1 ? 0 : 1 });
+  const map = (rows, columns, rowUidForIndex, columnUidForIndex) => ({
+    sortedRowUids: rows.map(uid), sortedColumnUids: columns.map(uid), rowUidForIndex, columnUidForIndex
+  });
+  const row = (tileRowIndex, values) => {
+    const offsets = Buffer.alloc(values.length * 2, 255);
+    const records = [];
+    let offset = 0;
+    for (const [column, value] of values.entries()) {
+      if (value == null) continue;
+      const styled = aggregateHeader && value === 10;
+      const record = Buffer.alloc(typeof value === 'string' ? 16 : styled ? 32 : 28);
+      record[0] = 5;
+      if (typeof value === 'string') {
+        record[1] = 3;
+        record.writeUInt32LE(8, 8);
+        record.writeUInt32LE(Number(value), 12);
+      } else {
+        record[1] = 2;
+        record.writeUInt32LE(styled ? 0x21 : 1, 8);
+        record.writeBigUInt64LE(BigInt(Math.round(Math.abs(value) * 100)), 12);
+        const sign = value < 0 ? 1n << 63n : 0n;
+        record.writeBigUInt64LE(sign | (6174n << 49n), 20);
+        if (styled) record.writeUInt32LE(1, 28);
+      }
+      offsets.writeUInt16LE(offset, column * 2);
+      records.push(record);
+      offset += record.length;
+    }
+    return { tileRowIndex, cellCount: records.length, cellOffsets: offsets, cellStorageBuffer: Buffer.concat(records),
+      cellOffsetsPreBnc: Buffer.alloc(0), cellStorageBufferPreBnc: Buffer.alloc(0) };
+  };
+  const tile = (id, values) => [id, 6002, 'TST.Tile', { maxRow: values.length - 1, maxColumn: values.length - 1,
+    numrows: values.length, numCells: values.flat().filter(value => value != null).length, rowInfos: values.map((cells, rowIndex) => row(rowIndex, cells)) }, []];
+  const strings = (id, values) => [id, 6005, 'TST.TableDataList', { listType: 1, nextListID: values.length + 1,
+    entries: values.map((string, index) => ({ key: index + 1, refcount: 1, string })) }, []];
+  const totalRow = aggregateHeader ? 1 : 13, totalColumn = aggregateHeader ? 1 : 23;
+  const fullRows = [10, 11, 12, totalRow], fullColumns = [20, 21, 22, totalColumn];
+  const store = (tile, table) => ({ tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(tile) }] }, stringTable: ref(table) });
+  const style = (id, r, g, b) => [id, 6004, 'TST.CellStyleArchive', { super: {},
+    cellProperties: { cellFill: { color: { model: 1, r: r / 255, g: g / 255, b: b / 255, a: 1 } } } }, []];
+  return createIworkArchive([
+    [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2)] }, [2]],
+    [2, 2, 'TN.SheetArchive', { name: 'Saved pivot', drawableInfos: [ref(3)] }, [3]],
+    [3, 6000, 'TST.TableInfoArchive', { super: { geometry: { size: { width: 400, height: 140 } } }, tableModel: ref(4),
+      summaryModel: ref(5), viewColumnRowUids: ref(7), isAPivotTable: true, hiddenStatesUuid: uid(30) }, [4, 5, 7]],
+    [4, 6001, 'TST.TableModelArchive', { tableName: 'Pivot cache', numberOfRows: 3, numberOfColumns: 3, defaultRowHeight: 24,
+      defaultColumnWidth: 80, numberOfHeaderRows: aggregateHeader ? 2 : 1, numberOfHeaderColumns: 1, baseColumnRowUids: ref(6),
+      ...(aggregateHeader ? { headerRowStyle: ref(16), headerColumnStyle: ref(17), footerRowStyle: ref(18), pivotOwner: ref(15) } : {}),
+      baseDataStore: { ...store(9, 11), ...(aggregateHeader ? { styleTable: ref(20) } : {}) },
+      hiddenStatesOwner: { ownerUid: uid(30), hiddenStates: [{ hiddenStatesUid: uid(30),
+        rowHiddenStateExtent: { hiddenStateExtentUid: uid(31), rowOrColumnDirection: 1,
+          baseHiddenStates: omitFilteredRow ? [{ rowOrColumnUid: uid(11), filtered: true }] : [] },
+        columnHiddenStateExtent: { hiddenStateExtentUid: uid(32), rowOrColumnDirection: 0,
+          summaryHiddenStates: hideTotalColumn ? [{ rowOrColumnUid: uid(totalColumn), userHidden: true }] : [] }
+      }] } }, [6, 9, 11, ...(aggregateHeader ? [15, 16, 17, 18, 20] : [])]],
+    [5, 6316, 'TST.SummaryModelArchive', { tableInfo: ref(3), columnRowUids: ref(8), dataStore: { ...store(10, 12),
+      rowHeaders: { bucketHashFunction: 1, buckets: [ref(13)] }, columnHeaders: ref(14) } }, [3, 8, 10, 12, 13, 14]],
+    [6, 6267, 'TST.ColumnRowUIDMapArchive', map(fullRows.slice(0, 3), fullColumns.slice(0, 3), [0, 1, 2], [0, 1, 2]), []],
+    [7, 6267, 'TST.ColumnRowUIDMapArchive', map(fullRows, fullColumns,
+      invalidView ? [0, 2, 2, 3] : omitFilteredRow ? [0, 2, 3] : [0, 2, 1, 3], [0, 2, 1, 3]), []],
+    [8, 6267, 'TST.ColumnRowUIDMapArchive', map(fullRows, fullColumns, [0, 1, 2, 3], [0, 1, 2, 3]), []],
+    tile(9, [['1', '2', '3'], ['4', 10, 20], aggregateHeader ? ['1', null, '5'] : ['5', 30, 40]]),
+    tile(10, [[null, null, null, '1'], [null, null, null, 30],
+      aggregateHeader ? [null, null, null, null] : [null, 777, null, 70], ['1', 100, 200, -999.25]]),
+    strings(11, ['Region', 'Q1', 'Q2', 'North', aggregateHeader ? 'Revenue (Sum)' : 'South']), strings(12, ['Grand Total']),
+    [13, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 1, headers: [{ index: 3, size: 37, numberOfCells: 4, hidingState: 0 }] }, []],
+    [14, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 1, headers: [{ index: 3, size: 121, numberOfCells: 4, hidingState: 0 }] }, []],
+    ...(aggregateHeader ? [
+      [15, 6370, 'TST.PivotOwnerArchive', { flatteningDimension: 1,
+        groupingColumnsForColumns: { groupColumn: [{ columnUid: uid(42), groupingType: 0 }] },
+        aggregateColumns: { aggregates: [{ columnUid: uid(43), level: 0, aggType: 2 }] } }, []],
+      style(16, 190, 192, 191), style(17, 220, 220, 220), style(18, 245, 245, 245), style(19, 255, 204, 102),
+      [20, 6005, 'TST.TableDataList', { listType: 3, nextListID: 2, entries: [{ key: 1, refcount: 1, reference: ref(19) }] }, [19]]
+    ] : [])
   ]);
 }
 
@@ -204,7 +438,9 @@ export const numbersPersian = { locale: 'fa_IR', formattingSymbols: {
   numberingSystem: 'arabext', decimalSeparator: '٫', exponentialSymbol: '×۱۰^', minusSign: '\u200e−', plusSign: '\u200e+'
 } };
 
-export async function createModernNumbersArchive({ locale, formattingSymbols, decimalPrecision = false } = {}) {
+export async function createModernNumbersArchive({
+  locale, formattingSymbols, decimalPrecision = false, signedCurrency = false, automaticAlignment = false
+} = {}) {
   const ref = identifier => ({ identifier });
   const rowCount = 100_000, columnCount = 2048;
   const key = value => {
@@ -249,7 +485,7 @@ export async function createModernNumbersArchive({ locale, formattingSymbols, de
   });
   const dateSeconds = (Date.UTC(1999, 11, 31, 23, 59, 59) - Date.UTC(2001, 0, 1)) / 1000;
   const first = [
-    cell(2, 0x3061, decimal(-125n, -3), key(1), key(1), key(1), key(1)),
+    cell(2, 0x3061, decimal(-125n, -3), key(1), key(automaticAlignment ? 2 : 1), key(1), key(1)),
     cell(5, 0xb004, float(dateSeconds), key(3), key(1), key(2)),
     cell(7, 0x11002, float(129_600), key(4), key(3)),
     cell(6, 0x41002, float(1), key(6), key(4)),
@@ -259,6 +495,7 @@ export async function createModernNumbersArchive({ locale, formattingSymbols, de
     cell(2, 1, key(42)), // Short decimal, followed by a separate cell.
     cell(2, 1, decimal(1n, -10))
   ];
+  if (automaticAlignment) first.push(cell(3, 8, key(3)));
   const last = cell(10, 0x5001, decimal(4250n, -2), key(2), key(5));
   const duration = (seconds, format) => cell(7, 0x11002, float(seconds), key(4), key(format));
   const checkbox = checked => cell(6, 0x40002, float(Number(checked)), key(35));
@@ -308,7 +545,7 @@ export async function createModernNumbersArchive({ locale, formattingSymbols, de
     bytes[1] = type;
     bytes.writeUInt16LE(type === 5 ? 0xce : 0xae, 4); // Cell style, paragraph style, format, formula and a stored value.
     bytes.writeUInt32LE(1, 12);
-    bytes.writeUInt32LE(2, 16);
+    bytes.writeUInt32LE(automaticAlignment ? 0 : 2, 16);
     bytes.writeUInt32LE(format, 20);
     bytes.writeDoubleLE(value, 28);
     bytes.writeUInt32LE(format, 36);
@@ -344,7 +581,8 @@ export async function createModernNumbersArchive({ locale, formattingSymbols, de
   lastRow[columnCount - 4] = currency(-123456n, -2, 23);
   lastRow[columnCount - 3] = number(9999n, -3, 12);
   lastRow[columnCount - 2] = duration(90_000, 8);
-  lastRow[columnCount - 1] = cell(10, 0x5041, decimal(4250n, -2), key(2), key(2), key(5));
+  lastRow[columnCount - 1] = cell(10, 0x5041, decimal(signedCurrency ? -4250n : 4250n, -2),
+    key(automaticAlignment ? 0 : 2), key(2), key(5));
   if (decimalPrecision) {
     lastRow[columnCount - 2] = number(-9007199254740993n, 0, 15);
     lastRow[columnCount - 1] = cell(10, 0x5041, decimal(9007199254740993995n, -3), key(2), key(2), key(5));
@@ -409,7 +647,7 @@ export async function createModernNumbersArchive({ locale, formattingSymbols, de
     [2, 2, 'TN.SheetArchive', { name: 'Modern values', drawableInfos: [ref(3)] }, [3]],
     [3, 6000, 'TST.TableInfoArchive', { super: { geometry: { position: { x: 0, y: 0 }, size: { width: 800, height: 600 } } }, tableModel: ref(4) }, [4]],
     [4, 6001, 'TST.TableModelArchive', { tableName: 'Wide records', numberOfRows: rowCount, numberOfColumns: columnCount,
-      numberOfHeaderRows: 1, headerRowTextStyle: ref(17),
+      numberOfHeaderRows: 1, headerRowTextStyle: ref(17), ...(automaticAlignment ? { bodyTextStyle: ref(17) } : {}),
       defaultRowHeight: 26, defaultColumnWidth: 152, baseDataStore: {
         tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(5) }, { tileid: Math.floor((rowCount - 1) / 256), tile: ref(6) }] },
         stringTable: ref(7), formatTable: ref(8), styleTable: ref(9), formatTablePreBnc: ref(11), richTextTable: ref(13),
@@ -417,8 +655,9 @@ export async function createModernNumbersArchive({ locale, formattingSymbols, de
       } }, [5, 6, 7, 8, 9, 11, 13, 17, 19, 22]],
     [5, 6002, 'TST.Tile', tile(row(0, first), durationRow, numberRow, decimalRow, dateRow, customRow, controlRow, ...precisionRow), []],
     [6, 6002, 'TST.Tile', tile(popupRow, row(rowCount - 1, lastRow)), []],
-    [7, 6005, 'TST.TableDataList', { listType: 1, nextListID: 3, entries: [
-      { key: 1, refcount: 1, string: 'Modern text' }, { key: 2, refcount: 1, string: 'A&B' }
+    [7, 6005, 'TST.TableDataList', { listType: 1, nextListID: 4, entries: [
+      { key: 1, refcount: 1, string: 'Modern text' }, { key: 2, refcount: 1, string: 'A&B' },
+      { key: 3, refcount: 1, string: '123' }
     ] }, []],
     [8, 6005, 'TST.TableDataList', { listType: 2, nextListID: formats.length + 1,
       entries: formats.map((format, index) => ({ key: index + 1, refcount: 1, format })) }, []],
@@ -447,7 +686,8 @@ export async function createModernNumbersArchive({ locale, formattingSymbols, de
     [15, 2001, 'TSWP.StorageArchive', { kind: 5, text: ['Styled text'],
       tableCharStyle: { entries: [{ characterIndex: 0, object: ref(16) }, { characterIndex: 6 }] } }, [16]],
     [16, 2021, 'TSWP.CharacterStyleArchive', { super: {}, charProperties: { bold: true } }, []],
-    [17, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { bold: true, fontName: 'HelveticaNeue-Bold', fontSize: 16 } }, []],
+    [17, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { bold: true, fontName: 'HelveticaNeue-Bold', fontSize: 16 },
+      ...(automaticAlignment ? { paraProperties: { alignment: 4 } } : {}) }, []],
     [18, 2022, 'TSWP.ParagraphStyleArchive', { super: { parent: ref(17) }, paraProperties: { alignment: 2 },
       charProperties: { bold: false, italic: true, fontColor: { model: 1, r: .8, g: 0, b: .4, a: 1 } } }, [17]],
     [19, 6005, 'TST.TableDataList', { listType: 7, nextListID: 10, entries: [

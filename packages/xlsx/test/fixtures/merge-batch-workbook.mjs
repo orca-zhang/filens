@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { createRegionalNumberWorkbook } from './regional-number-workbook.mjs';
 import { prefixXmlElements } from './worksheet-batches.mjs';
 
-export async function createMergeBatchWorkbook(count = 20_000, { stored = false, prefixed = false, beforeMerges = false } = {}) {
+export async function createMergeBatchWorkbook(count = 20_000, { stored = false, prefixed = false, beforeMerges = false, filterEntries = 1 } = {}) {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Merge batches" sheetId="1" r:id="s1"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
@@ -12,7 +12,10 @@ export async function createMergeBatchWorkbook(count = 20_000, { stored = false,
     + '<sheetData><row r="1"><c r="B1"><v>4</v></c></row>'
     + '<row r="1048575"><c r="XFC1048575"><f>B1*2</f><v>8</v></c></row></sheetData>'
     + (beforeMerges ? '<sheetProtection sheet="1"/><autoFilter ref="A1:C3"><filterColumn colId="1">'
-      + '<filters><filter val="A &amp; B &gt; C"/></filters></filterColumn></autoFilter>'
+      + '<filters><filter val="A &amp; B &gt; C"/>'
+      + Array.from({ length: filterEntries - 1 }, (_, index) =>
+        `<filter val="Customer group ${index + 1} &amp; selected for the current worksheet report"/>`).join('')
+      + '</filters></filterColumn></autoFilter>'
       + '<sortState ref="A2:C3"><sortCondition ref="B2:B3"/></sortState>' : '')
     + `<mergeCells count="${count + 4}"><mergeCell ref="B&#49;:C2"/>${merges.join('')}`
     + '<mergeCell ref="XFE1:XFF2"/><other:mergeCell ref="A2:A3"/>'

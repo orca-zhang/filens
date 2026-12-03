@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "writer": "XlsxWriter 3.2.9, constant-memory mode",
+    "bytes": 9594536,
+    "sha256": "a8d20ccfffcfbe4a65253d670360907fac65ea7d1346eb6d74bb058a213f7f5d",
+    "numericResults": 1000001,
+    "values": "A1 is 1000000001 and A2 is -1000000001. Zero-based rows 2 through 999999 in column A contain (row * 196613) % 999983 - 499991. XFD1048576 contains =A1+100 without a cached result.",
+    "rules": "Top 10 and bottom 10 with different fills and a 0.0 number format, both covering A1:A1000000 XFD1048576. The mixed workload adds 10th and 90th percentile thresholds to the same range reader."
+  },
+  "method": "Five pairs per workload in fresh Node processes, alternating before and after order. The bundles differ only in conditional-range-values.ts. Parsing finishes and explicit garbage collection runs before timing the first statistics read. The timing excludes ZIP and XML parsing, construction of the reader, and grid rendering. A Float64Array hook records total numeric buffer allocation, the largest allocation and the amount sorted. These counters measure the range reader, not whole-preview memory.",
+  "reference": {
+    "method": "Sort the independently generated fixture values in Python and read the inclusive percentile positions.",
+    "top10Cutoff": 499984,
+    "bottom10Cutoff": -499983,
+    "percentile10": -399992,
+    "percentile90": 399996,
+    "min": -1000000001,
+    "max": 1000000101
+  },
+  "fixedRanks": {
+    "before": {
+      "ms": [154.664, 154.596, 154.298, 154.783, 155.124],
+      "medianMs": 154.664,
+      "allocatedBytes": 16775168,
+      "largestAllocationBytes": 8388608,
+      "sortedBytes": 8000008
+    },
+    "after": {
+      "ms": [56.376, 56.441, 56.951, 56.732, 57.223],
+      "medianMs": 56.732,
+      "allocatedBytes": 160,
+      "largestAllocationBytes": 80,
+      "sortedBytes": 0
+    }
+  },
+  "fixedRanksWithPercentiles": {
+    "before": {
+      "ms": [155.534, 158.915, 156.894, 161.176, 156.710],
+      "medianMs": 156.894,
+      "allocatedBytes": 16775168,
+      "largestAllocationBytes": 8388608,
+      "sortedBytes": 8000008
+    },
+    "after": {
+      "ms": [157.726, 163.588, 157.828, 156.185, 167.952],
+      "medianMs": 157.828,
+      "allocatedBytes": 16775168,
+      "largestAllocationBytes": 8388608,
+      "sortedBytes": 8000008
+    }
+  },
+  "verification": {
+    "matchedReferenceInEveryRun": true,
+    "xlsxUnitTestsPassed": 3037,
+    "playwrightTestsPassed": 213,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "workbookDeliveryChecksPassed": 27,
+    "local": ["standalone XLSX driver", "split", "all-in-one", "CLI offline HTML with network blocked"],
+    "httpResume": ["standalone XLSX driver", "split", "all-in-one"],
+    "httpReplacement": ["split", "all-in-one"],
+    "checked": "A1 and A2 appear before the second worksheet block transfers and receive their conditional fills upon completion. The last Excel cell displays 1000000101.0 with the top-rank fill. Resuming transfers the worksheet once. Replacing the preview aborts the held request and clears the old grid."
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "before": {"gzipBytes": 3999454, "brotliBytes": 3829184},
+    "after": {"gzipBytes": 3999641, "brotliBytes": 3828643},
+    "packedTransportRegressionPassed": true
+  }
+}

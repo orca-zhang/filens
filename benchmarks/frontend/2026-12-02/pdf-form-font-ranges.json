@@ -1,0 +1,366 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "description": "A 12-page PDF whose inherited XObject dictionary exposes a nested Form. Page 12 selects a font in that Form with a large ToUnicode CMap. The inner Form also declares a second font whose CMap is unused.",
+    "bytes": 18398502,
+    "sha256": "4dad089ad5053865f5f06a742548535f81ba963715d0e01a249a39b0a454f9cb"
+  },
+  "method": "Three paired fresh Chromium pages per split build, alternating order. Serve the same PDF with HTTP range support, count PDF response bytes through the first painted canvas and selectable text, then count through a complete search and the last painted canvas. Compare first and last canvas hashes before and after.",
+  "measurements": [
+    {
+      "sample": 0,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 18398502,
+      "startupBytes": 18283814,
+      "searchBytes": 18283814,
+      "firstPayloadReads": 1,
+      "unusedReads": 1,
+      "payloadReads": 1,
+      "firstCanvasSha256": "cab9bd3f3d22fedcd9a5a4741f841b6f1726ff43162454759becc9c7e486942c",
+      "lastCanvasSha256": "dd0e2f1d630e15cdaedf09056f547208e70b320f94779346634bcd24b6ead82c"
+    },
+    {
+      "sample": 0,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 18398502,
+      "startupBytes": 195878,
+      "searchBytes": 18152742,
+      "firstPayloadReads": 0,
+      "unusedReads": 0,
+      "payloadReads": 1,
+      "firstCanvasSha256": "cab9bd3f3d22fedcd9a5a4741f841b6f1726ff43162454759becc9c7e486942c",
+      "lastCanvasSha256": "dd0e2f1d630e15cdaedf09056f547208e70b320f94779346634bcd24b6ead82c"
+    },
+    {
+      "sample": 1,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 18398502,
+      "startupBytes": 195878,
+      "searchBytes": 18152742,
+      "firstPayloadReads": 0,
+      "unusedReads": 0,
+      "payloadReads": 1,
+      "firstCanvasSha256": "cab9bd3f3d22fedcd9a5a4741f841b6f1726ff43162454759becc9c7e486942c",
+      "lastCanvasSha256": "dd0e2f1d630e15cdaedf09056f547208e70b320f94779346634bcd24b6ead82c"
+    },
+    {
+      "sample": 1,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 18398502,
+      "startupBytes": 18283814,
+      "searchBytes": 18283814,
+      "firstPayloadReads": 1,
+      "unusedReads": 1,
+      "payloadReads": 1,
+      "firstCanvasSha256": "cab9bd3f3d22fedcd9a5a4741f841b6f1726ff43162454759becc9c7e486942c",
+      "lastCanvasSha256": "dd0e2f1d630e15cdaedf09056f547208e70b320f94779346634bcd24b6ead82c"
+    },
+    {
+      "sample": 2,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 18398502,
+      "startupBytes": 18283814,
+      "searchBytes": 18283814,
+      "firstPayloadReads": 1,
+      "unusedReads": 1,
+      "payloadReads": 1,
+      "firstCanvasSha256": "cab9bd3f3d22fedcd9a5a4741f841b6f1726ff43162454759becc9c7e486942c",
+      "lastCanvasSha256": "dd0e2f1d630e15cdaedf09056f547208e70b320f94779346634bcd24b6ead82c"
+    },
+    {
+      "sample": 2,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 18398502,
+      "startupBytes": 195878,
+      "searchBytes": 18152742,
+      "firstPayloadReads": 0,
+      "unusedReads": 0,
+      "payloadReads": 1,
+      "firstCanvasSha256": "cab9bd3f3d22fedcd9a5a4741f841b6f1726ff43162454759becc9c7e486942c",
+      "lastCanvasSha256": "dd0e2f1d630e15cdaedf09056f547208e70b320f94779346634bcd24b6ead82c"
+    }
+  ],
+  "verification": {
+    "pdfUnitTests": 122,
+    "rangeAndSearchBrowserRegressions": 273,
+    "packagedScenarios": "The split, all-in-one and standalone PDF builds cancel a held search font transfer and retry a failed page font transfer. CLI offline HTML repeats those checks with a held and a failed Blob slice. In each browser the two offline worker paths produce identical raster hashes.",
+    "browserChecks": [
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "bytes": 18398502,
+        "startupBytes": 195878,
+        "searchBytes": 18152742,
+        "firstPayloadReads": 0,
+        "unusedReads": 0,
+        "payloadReads": 3,
+        "firstCanvasSha256": "500x700:5c4bb77bcd3686d067c02e2f82cca55c0da3a61ab4ee1a914fe41b8a8b13f0f2",
+        "lastCanvasSha256": "500x700:7fd6ad3cfd006c0a4c9243328b051f783c133cb82f9b38f57c31f86e5c33d921"
+      },
+      {
+        "browser": "chromium",
+        "mode": "all-in-one",
+        "bytes": 18398502,
+        "startupBytes": 195878,
+        "searchBytes": 18152742,
+        "firstPayloadReads": 0,
+        "unusedReads": 0,
+        "payloadReads": 3,
+        "firstCanvasSha256": "500x700:5c4bb77bcd3686d067c02e2f82cca55c0da3a61ab4ee1a914fe41b8a8b13f0f2",
+        "lastCanvasSha256": "500x700:7fd6ad3cfd006c0a4c9243328b051f783c133cb82f9b38f57c31f86e5c33d921"
+      },
+      {
+        "browser": "chromium",
+        "mode": "driver",
+        "bytes": 18398502,
+        "startupBytes": 195878,
+        "searchBytes": 18152742,
+        "firstPayloadReads": 0,
+        "unusedReads": 0,
+        "payloadReads": 3,
+        "firstCanvasSha256": "500x700:5c4bb77bcd3686d067c02e2f82cca55c0da3a61ab4ee1a914fe41b8a8b13f0f2",
+        "lastCanvasSha256": "500x700:7fd6ad3cfd006c0a4c9243328b051f783c133cb82f9b38f57c31f86e5c33d921"
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline-worker",
+        "firstCanvasSha256": "357x499:dadd3cf0e7aa738849acd6ae267fea28c5c6fbee7e9ad063943eb6c11e0459bc",
+        "lastCanvasSha256": "357x499:7b488523ddfb35e88f7921990f9157844bb60c2463dfa877ceab1078c918e4d4",
+        "totalSlices": 40
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline-fallback",
+        "firstCanvasSha256": "357x499:dadd3cf0e7aa738849acd6ae267fea28c5c6fbee7e9ad063943eb6c11e0459bc",
+        "lastCanvasSha256": "357x499:7b488523ddfb35e88f7921990f9157844bb60c2463dfa877ceab1078c918e4d4",
+        "totalSlices": 40
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "bytes": 18398502,
+        "startupBytes": 195878,
+        "searchBytes": 18152742,
+        "firstPayloadReads": 0,
+        "unusedReads": 0,
+        "payloadReads": 3,
+        "firstCanvasSha256": "500x700:5c4bb77bcd3686d067c02e2f82cca55c0da3a61ab4ee1a914fe41b8a8b13f0f2",
+        "lastCanvasSha256": "500x700:7fd6ad3cfd006c0a4c9243328b051f783c133cb82f9b38f57c31f86e5c33d921"
+      },
+      {
+        "browser": "firefox",
+        "mode": "all-in-one",
+        "bytes": 18398502,
+        "startupBytes": 195878,
+        "searchBytes": 18152742,
+        "firstPayloadReads": 0,
+        "unusedReads": 0,
+        "payloadReads": 3,
+        "firstCanvasSha256": "500x700:5c4bb77bcd3686d067c02e2f82cca55c0da3a61ab4ee1a914fe41b8a8b13f0f2",
+        "lastCanvasSha256": "500x700:7fd6ad3cfd006c0a4c9243328b051f783c133cb82f9b38f57c31f86e5c33d921"
+      },
+      {
+        "browser": "firefox",
+        "mode": "driver",
+        "bytes": 18398502,
+        "startupBytes": 195878,
+        "searchBytes": 18152742,
+        "firstPayloadReads": 0,
+        "unusedReads": 0,
+        "payloadReads": 3,
+        "firstCanvasSha256": "500x700:5c4bb77bcd3686d067c02e2f82cca55c0da3a61ab4ee1a914fe41b8a8b13f0f2",
+        "lastCanvasSha256": "500x700:7fd6ad3cfd006c0a4c9243328b051f783c133cb82f9b38f57c31f86e5c33d921"
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline-worker",
+        "firstCanvasSha256": "357x499:e88308d25109b1ad6a6760931678b57efabf8a683957f6f15019bdccd2de7e2d",
+        "lastCanvasSha256": "357x499:7b488523ddfb35e88f7921990f9157844bb60c2463dfa877ceab1078c918e4d4",
+        "totalSlices": 40
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline-fallback",
+        "firstCanvasSha256": "357x499:e88308d25109b1ad6a6760931678b57efabf8a683957f6f15019bdccd2de7e2d",
+        "lastCanvasSha256": "357x499:7b488523ddfb35e88f7921990f9157844bb60c2463dfa877ceab1078c918e4d4",
+        "totalSlices": 40
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "bytes": 18398502,
+        "startupBytes": 195878,
+        "searchBytes": 18152742,
+        "firstPayloadReads": 0,
+        "unusedReads": 0,
+        "payloadReads": 3,
+        "firstCanvasSha256": "500x700:fc8d72d4e89855497cbdddad956d425b65991baf17a1cdec2a2565392da2fe38",
+        "lastCanvasSha256": "500x700:1e1996976e2370c0a9a54e22f59e17cb7482ba979428a6f788a09a9002aa7758"
+      },
+      {
+        "browser": "webkit",
+        "mode": "all-in-one",
+        "bytes": 18398502,
+        "startupBytes": 195878,
+        "searchBytes": 18152742,
+        "firstPayloadReads": 0,
+        "unusedReads": 0,
+        "payloadReads": 3,
+        "firstCanvasSha256": "500x700:fc8d72d4e89855497cbdddad956d425b65991baf17a1cdec2a2565392da2fe38",
+        "lastCanvasSha256": "500x700:1e1996976e2370c0a9a54e22f59e17cb7482ba979428a6f788a09a9002aa7758"
+      },
+      {
+        "browser": "webkit",
+        "mode": "driver",
+        "bytes": 18398502,
+        "startupBytes": 195878,
+        "searchBytes": 18152742,
+        "firstPayloadReads": 0,
+        "unusedReads": 0,
+        "payloadReads": 3,
+        "firstCanvasSha256": "500x700:fc8d72d4e89855497cbdddad956d425b65991baf17a1cdec2a2565392da2fe38",
+        "lastCanvasSha256": "500x700:1e1996976e2370c0a9a54e22f59e17cb7482ba979428a6f788a09a9002aa7758"
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline-worker",
+        "firstCanvasSha256": "357x499:e1d8c19558ba788e4367e1e9c92b336ef4289c998e51f4b909bb46d3cc896c8f",
+        "lastCanvasSha256": "357x499:03adf70aa41e5ffb4f99bda8ef91537c635deb9e45695e378c1c3b9c86efb203",
+        "totalSlices": 40
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline-fallback",
+        "firstCanvasSha256": "357x499:e1d8c19558ba788e4367e1e9c92b336ef4289c998e51f4b909bb46d3cc896c8f",
+        "lastCanvasSha256": "357x499:03adf70aa41e5ffb4f99bda8ef91537c635deb9e45695e378c1c3b9c86efb203",
+        "totalSlices": 40
+      }
+    ],
+    "adobeReference": {
+      "source": "Adobe PDF 32000-1:2008",
+      "fileBytes": 22491828,
+      "sourceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+      "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+      "pages": 756,
+      "checks": [
+        {
+          "browser": "chromium",
+          "mode": "baseline",
+          "startupBytes": 2847412,
+          "rangeBytes": 10580660,
+          "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+          "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+          "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+          "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+          "searchHits": 4
+        },
+        {
+          "browser": "chromium",
+          "mode": "split",
+          "startupBytes": 2847412,
+          "rangeBytes": 10580660,
+          "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+          "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+          "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+          "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+          "searchHits": 4
+        },
+        {
+          "browser": "chromium",
+          "mode": "all-in-one",
+          "startupBytes": 2847412,
+          "rangeBytes": 10580660,
+          "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+          "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+          "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+          "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+          "searchHits": 4
+        },
+        {
+          "browser": "firefox",
+          "mode": "baseline",
+          "startupBytes": 2847412,
+          "rangeBytes": 10580660,
+          "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+          "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+          "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+          "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+          "searchHits": 4
+        },
+        {
+          "browser": "firefox",
+          "mode": "split",
+          "startupBytes": 2847412,
+          "rangeBytes": 10580660,
+          "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+          "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+          "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+          "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+          "searchHits": 4
+        },
+        {
+          "browser": "firefox",
+          "mode": "all-in-one",
+          "startupBytes": 2847412,
+          "rangeBytes": 10580660,
+          "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+          "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+          "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+          "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+          "searchHits": 4
+        },
+        {
+          "browser": "webkit",
+          "mode": "baseline",
+          "startupBytes": 2847412,
+          "rangeBytes": 10580660,
+          "first": "595x842:2341f2f5de4d6048b75003d2a7610b1188f06476ff6c11aab3466d8429602ac7",
+          "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+          "last": "595x842:557775ff00c2b9ef44234ae9359456036ee483219b0c9a158db670a9bafcf81c",
+          "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+          "searchHits": 4
+        },
+        {
+          "browser": "webkit",
+          "mode": "split",
+          "startupBytes": 2847412,
+          "rangeBytes": 10580660,
+          "first": "595x842:2341f2f5de4d6048b75003d2a7610b1188f06476ff6c11aab3466d8429602ac7",
+          "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+          "last": "595x842:557775ff00c2b9ef44234ae9359456036ee483219b0c9a158db670a9bafcf81c",
+          "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+          "searchHits": 4
+        },
+        {
+          "browser": "webkit",
+          "mode": "all-in-one",
+          "startupBytes": 2847412,
+          "rangeBytes": 10580660,
+          "first": "595x842:2341f2f5de4d6048b75003d2a7610b1188f06476ff6c11aab3466d8429602ac7",
+          "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+          "last": "595x842:557775ff00c2b9ef44234ae9359456036ee483219b0c9a158db670a9bafcf81c",
+          "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+          "searchHits": 4
+        }
+      ]
+    },
+    "allInOne": {
+      "gzipBytes": 3997309,
+      "brotliBytes": 3827093,
+      "gzipHeadroomBytes": 2691,
+      "matchingPackedAssets": 161
+    }
+  }
+}

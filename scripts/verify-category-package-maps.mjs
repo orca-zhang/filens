@@ -110,7 +110,7 @@ for (const name of names) {
 }
 const server = await createServer({ configFile: false, root: process.cwd(), logLevel: 'error',
   cacheDir: path.join(work, 'vite-cache'), optimizeDeps: { noDiscovery: true,
-    include: ['fflate', 'utif', 'pdfjs-dist', 'protobufjs/light.js', 'snappyjs', 'cfb', 'dxf-parser', 'three', 'vue', 'docx-preview', 'fast-xml-parser', 'jszip'] },
+    include: ['fflate', 'utif', 'pdfjs-dist', 'protobufjs/light.js', 'protobufjs/minimal.js', 'snappyjs', 'cfb', 'dxf-parser', 'three', 'vue', 'docx-preview', 'fast-xml-parser', 'jszip', 'ssf'] },
   server: { host: '127.0.0.1', port: 0 } });
 await server.listen();
 const browser = await chromium.launch();

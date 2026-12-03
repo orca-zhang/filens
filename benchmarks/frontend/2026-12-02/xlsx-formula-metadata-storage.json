@@ -1,0 +1,699 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "dom": "jsdom 25.0.1"
+  },
+  "fixture": "125,000 rows by eight columns plus the final styled cell at XFD1048576, derived from the XlsxWriter styled-cell fixture. The ordinary and shared variants replace values in columns B through H with formulas, keep cached results except at B125000, and add its reference to the Summary sheet. Column H uses text caches. The shared variant declares seven column-local groups. The styled values control retains the original data layout.",
+  "method": "Five paired fresh Node processes per scenario alternate driver order. The fixed jsdom viewport opens Summary, evaluates its cross-sheet sum and last-row dependency, switches to Data and navigates to the final cell. Retained memory is the heap and ArrayBuffer delta from before opening, after two explicit garbage collections at each measurement. Peak RSS includes process startup and the warmup when used. Each pair verifies the markup hashes. The first run per build also hashes all data cell coordinates, values, types, styles, formula strings, shared IDs, recalculation flags and shared declarations after measuring memory.",
+  "warmup": {
+    "sourceSha256": "5d8877a3ac9d0c637dc1bb63caeda8d70da7a9843e49625b55d9648c9f471766",
+    "bytes": 5578,
+    "cells": 80
+  },
+  "checkedResults": {
+    "summarySum": "623777507",
+    "uncachedLastRow": "5001",
+    "textFormula": "Status",
+    "finalStyledCell": "7.00"
+  },
+  "workloads": {
+    "ordinary-cold": {
+      "file": "ordinary.xlsx",
+      "fileBytes": 6362615,
+      "sourceSha256": "dbfbc42ecc438120020774f2bc31335fe9d2910f58f735703dbe8edf62f9cc7d",
+      "warmup": false,
+      "model": {
+        "cells": 1000001,
+        "styled": 987502,
+        "expressions": 875001,
+        "followers": 0,
+        "typed": 125000,
+        "sha256": "35a35c28806ce972f8dd15b136657fb85f9b6442260e08bf5a81ade26b23181d"
+      },
+      "viewportMarkupSha256": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+      "before": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 164082496,
+          "openMs": 1237.9883340000001,
+          "peakRss": 390250496
+        },
+        "samples": [
+          {
+            "openMs": 1247.90175,
+            "heap": 163788520,
+            "buffers": 195112,
+            "peakRss": 392396800,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "expressions": 875001,
+              "followers": 0,
+              "typed": 125000,
+              "sha256": "35a35c28806ce972f8dd15b136657fb85f9b6442260e08bf5a81ade26b23181d"
+            }
+          },
+          {
+            "openMs": 1212.1719170000001,
+            "heap": 163891664,
+            "buffers": 195112,
+            "peakRss": 362708992,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1237.9883340000001,
+            "heap": 163884640,
+            "buffers": 195112,
+            "peakRss": 371605504,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1247.343375,
+            "heap": 163892256,
+            "buffers": 195112,
+            "peakRss": 390627328,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1208.8567500000001,
+            "heap": 163887384,
+            "buffers": 195112,
+            "peakRss": 390250496,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 158082136,
+          "openMs": 1245.7780830000002,
+          "peakRss": 375422976
+        },
+        "samples": [
+          {
+            "openMs": 1240.863167,
+            "heap": 157887024,
+            "buffers": 195112,
+            "peakRss": 375422976,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "expressions": 875001,
+              "followers": 0,
+              "typed": 125000,
+              "sha256": "35a35c28806ce972f8dd15b136657fb85f9b6442260e08bf5a81ade26b23181d"
+            }
+          },
+          {
+            "openMs": 1261.382125,
+            "heap": 157887440,
+            "buffers": 195112,
+            "peakRss": 369737728,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1245.7780830000002,
+            "heap": 157873256,
+            "buffers": 195112,
+            "peakRss": 373293056,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1245.1360419999999,
+            "heap": 157885992,
+            "buffers": 195112,
+            "peakRss": 382976000,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1266.626958,
+            "heap": 157893432,
+            "buffers": 195112,
+            "peakRss": 381091840,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          }
+        ]
+      }
+    },
+    "shared-cold": {
+      "file": "shared.xlsx",
+      "fileBytes": 6052546,
+      "sourceSha256": "bca819a3bc1d764b41680a9db9aa349c337795e5f1dab8d3adaeb3cbd41ede8a",
+      "warmup": false,
+      "model": {
+        "cells": 1000001,
+        "styled": 987502,
+        "expressions": 8,
+        "followers": 874993,
+        "typed": 125000,
+        "sha256": "384a3eabc2e3921d672d09e6444367e3ce85e84c93feea42c319ab5eb97d7d07"
+      },
+      "viewportMarkupSha256": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+      "before": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 142805000,
+          "openMs": 1472.494375,
+          "peakRss": 384892928
+        },
+        "samples": [
+          {
+            "openMs": 1458.118708,
+            "heap": 142608096,
+            "buffers": 195112,
+            "peakRss": 385400832,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "expressions": 8,
+              "followers": 874993,
+              "typed": 125000,
+              "sha256": "384a3eabc2e3921d672d09e6444367e3ce85e84c93feea42c319ab5eb97d7d07"
+            }
+          },
+          {
+            "openMs": 1511.406041,
+            "heap": 142610016,
+            "buffers": 195112,
+            "peakRss": 384892928,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1472.494375,
+            "heap": 142613632,
+            "buffers": 195112,
+            "peakRss": 376864768,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1468.540041,
+            "heap": 142604064,
+            "buffers": 195112,
+            "peakRss": 375455744,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1502.133416,
+            "heap": 142609888,
+            "buffers": 195112,
+            "peakRss": 387891200,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 136802864,
+          "openMs": 1474.702917,
+          "peakRss": 374964224
+        },
+        "samples": [
+          {
+            "openMs": 1485.655083,
+            "heap": 136609504,
+            "buffers": 195112,
+            "peakRss": 374816768,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "expressions": 8,
+              "followers": 874993,
+              "typed": 125000,
+              "sha256": "384a3eabc2e3921d672d09e6444367e3ce85e84c93feea42c319ab5eb97d7d07"
+            }
+          },
+          {
+            "openMs": 1475.5126249999998,
+            "heap": 136603200,
+            "buffers": 195112,
+            "peakRss": 359956480,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1437.298583,
+            "heap": 136607656,
+            "buffers": 195112,
+            "peakRss": 374964224,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1474.702917,
+            "heap": 136611760,
+            "buffers": 195112,
+            "peakRss": 375554048,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1448.315,
+            "heap": 136607752,
+            "buffers": 195112,
+            "peakRss": 379633664,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          }
+        ]
+      }
+    },
+    "ordinary-after-plain": {
+      "file": "ordinary.xlsx",
+      "fileBytes": 6362615,
+      "sourceSha256": "dbfbc42ecc438120020774f2bc31335fe9d2910f58f735703dbe8edf62f9cc7d",
+      "warmup": true,
+      "model": {
+        "cells": 1000001,
+        "styled": 987502,
+        "expressions": 875001,
+        "followers": 0,
+        "typed": 125000,
+        "sha256": "35a35c28806ce972f8dd15b136657fb85f9b6442260e08bf5a81ade26b23181d"
+      },
+      "viewportMarkupSha256": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+      "before": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 160535624,
+          "openMs": 1225.622834,
+          "peakRss": 381648896
+        },
+        "samples": [
+          {
+            "openMs": 1210.9888339999998,
+            "heap": 160393384,
+            "buffers": 131080,
+            "peakRss": 384974848,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "expressions": 875001,
+              "followers": 0,
+              "typed": 125000,
+              "sha256": "35a35c28806ce972f8dd15b136657fb85f9b6442260e08bf5a81ade26b23181d"
+            }
+          },
+          {
+            "openMs": 1228.490542,
+            "heap": 160415328,
+            "buffers": 131080,
+            "peakRss": 380207104,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1223.626083,
+            "heap": 160404544,
+            "buffers": 131080,
+            "peakRss": 381648896,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1225.622834,
+            "heap": 160401928,
+            "buffers": 131080,
+            "peakRss": 382435328,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1226.4,
+            "heap": 160454688,
+            "buffers": 131080,
+            "peakRss": 371261440,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 154291816,
+          "openMs": 1229.524125,
+          "peakRss": 359628800
+        },
+        "samples": [
+          {
+            "openMs": 1243.387666,
+            "heap": 154168920,
+            "buffers": 131080,
+            "peakRss": 373243904,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "expressions": 875001,
+              "followers": 0,
+              "typed": 125000,
+              "sha256": "35a35c28806ce972f8dd15b136657fb85f9b6442260e08bf5a81ade26b23181d"
+            }
+          },
+          {
+            "openMs": 1209.554709,
+            "heap": 154161048,
+            "buffers": 131080,
+            "peakRss": 357646336,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1226.711,
+            "heap": 154160736,
+            "buffers": 131080,
+            "peakRss": 361693184,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1245.053542,
+            "heap": 154142688,
+            "buffers": 131080,
+            "peakRss": 359628800,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1229.524125,
+            "heap": 154156336,
+            "buffers": 131080,
+            "peakRss": 357531648,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          }
+        ]
+      }
+    },
+    "shared-after-plain": {
+      "file": "shared.xlsx",
+      "fileBytes": 6052546,
+      "sourceSha256": "bca819a3bc1d764b41680a9db9aa349c337795e5f1dab8d3adaeb3cbd41ede8a",
+      "warmup": true,
+      "model": {
+        "cells": 1000001,
+        "styled": 987502,
+        "expressions": 8,
+        "followers": 874993,
+        "typed": 125000,
+        "sha256": "384a3eabc2e3921d672d09e6444367e3ce85e84c93feea42c319ab5eb97d7d07"
+      },
+      "viewportMarkupSha256": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+      "before": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 139225480,
+          "openMs": 1451.2998750000002,
+          "peakRss": 426590208
+        },
+        "samples": [
+          {
+            "openMs": 1436.133542,
+            "heap": 139113160,
+            "buffers": 131080,
+            "peakRss": 425246720,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "expressions": 8,
+              "followers": 874993,
+              "typed": 125000,
+              "sha256": "384a3eabc2e3921d672d09e6444367e3ce85e84c93feea42c319ab5eb97d7d07"
+            }
+          },
+          {
+            "openMs": 1436.889875,
+            "heap": 139240800,
+            "buffers": 131080,
+            "peakRss": 426590208,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1451.2998750000002,
+            "heap": 139094400,
+            "buffers": 131080,
+            "peakRss": 429408256,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1472.6432909999999,
+            "heap": 139080128,
+            "buffers": 131080,
+            "peakRss": 421216256,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1454.259167,
+            "heap": 139074352,
+            "buffers": 131080,
+            "peakRss": 427261952,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 132922856,
+          "openMs": 1440.950875,
+          "peakRss": 413712384
+        },
+        "samples": [
+          {
+            "openMs": 1448.6865,
+            "heap": 132795224,
+            "buffers": 131080,
+            "peakRss": 422363136,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "expressions": 8,
+              "followers": 874993,
+              "typed": 125000,
+              "sha256": "384a3eabc2e3921d672d09e6444367e3ce85e84c93feea42c319ab5eb97d7d07"
+            }
+          },
+          {
+            "openMs": 1440.950875,
+            "heap": 132791776,
+            "buffers": 131080,
+            "peakRss": 413122560,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1433.942833,
+            "heap": 132787328,
+            "buffers": 131080,
+            "peakRss": 413712384,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1421.381791,
+            "heap": 132783632,
+            "buffers": 131080,
+            "peakRss": 411156480,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 1443.279417,
+            "heap": 132822344,
+            "buffers": 131080,
+            "peakRss": 416858112,
+            "markup": "7da6c68f84a168f802b0914f8613e647d5738a8add36394d17595a5666d27c02",
+            "expected": "623777507"
+          }
+        ]
+      }
+    },
+    "values-control": {
+      "file": "values.xlsx",
+      "fileBytes": 4188935,
+      "sourceSha256": "03e720d0562a49d0d356c79cd71806f7214215f081c27f354a6431ed52bb3032",
+      "warmup": false,
+      "model": {
+        "cells": 1000001,
+        "styled": 987502,
+        "expressions": 1,
+        "followers": 0,
+        "typed": 0,
+        "sha256": "79709394f3813de990d190bf3cf23a31ac1ab0d3f9560428314f4cccd27a5672"
+      },
+      "viewportMarkupSha256": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+      "before": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 115332984,
+          "openMs": 961.037416,
+          "peakRss": 300417024
+        },
+        "samples": [
+          {
+            "openMs": 958.5932499999999,
+            "heap": 115137872,
+            "buffers": 195112,
+            "peakRss": 301006848,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "expressions": 1,
+              "followers": 0,
+              "typed": 0,
+              "sha256": "79709394f3813de990d190bf3cf23a31ac1ab0d3f9560428314f4cccd27a5672"
+            }
+          },
+          {
+            "openMs": 964.601834,
+            "heap": 115127568,
+            "buffers": 195112,
+            "peakRss": 300417024,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 961.037416,
+            "heap": 115134368,
+            "buffers": 195112,
+            "peakRss": 300269568,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 944.3190000000001,
+            "heap": 115148512,
+            "buffers": 195112,
+            "peakRss": 300367872,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 961.292459,
+            "heap": 115146088,
+            "buffers": 195112,
+            "peakRss": 305709056,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "retainedHeapAndArrayBufferBytes": 115228416,
+          "openMs": 952.487917,
+          "peakRss": 299581440
+        },
+        "samples": [
+          {
+            "openMs": 952.487917,
+            "heap": 115033304,
+            "buffers": 195112,
+            "peakRss": 298500096,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 987502,
+              "expressions": 1,
+              "followers": 0,
+              "typed": 0,
+              "sha256": "79709394f3813de990d190bf3cf23a31ac1ab0d3f9560428314f4cccd27a5672"
+            }
+          },
+          {
+            "openMs": 947.9682500000001,
+            "heap": 115034904,
+            "buffers": 195112,
+            "peakRss": 297254912,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 965.872667,
+            "heap": 115032456,
+            "buffers": 195112,
+            "peakRss": 304971776,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 959.1637920000001,
+            "heap": 115029488,
+            "buffers": 195112,
+            "peakRss": 299581440,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          },
+          {
+            "openMs": 942.483042,
+            "heap": 115035344,
+            "buffers": 195112,
+            "peakRss": 301187072,
+            "markup": "2f8c84da6e018dd200eb8f404228c4684603e1bf5553c46de535dcf371bc9afd",
+            "expected": "623777507"
+          }
+        ]
+      }
+    }
+  },
+  "browsers": [
+    "chromium/split: ordinary and shared formulas, caches, cross-sheet recalculation, styles and final cell passed",
+    "firefox/split: ordinary and shared formulas, caches, cross-sheet recalculation, styles and final cell passed",
+    "webkit/split: ordinary and shared formulas, caches, cross-sheet recalculation, styles and final cell passed",
+    "chromium/all-in-one: ordinary and shared formulas, caches, cross-sheet recalculation, styles and final cell passed",
+    "chromium/offline: ordinary and shared formulas, caches, cross-sheet recalculation, styles and final cell passed",
+    "firefox/all-in-one: ordinary and shared formulas, caches, cross-sheet recalculation, styles and final cell passed",
+    "firefox/offline: ordinary and shared formulas, caches, cross-sheet recalculation, styles and final cell passed",
+    "webkit/all-in-one: ordinary and shared formulas, caches, cross-sheet recalculation, styles and final cell passed",
+    "webkit/offline: ordinary and shared formulas, caches, cross-sheet recalculation, styles and final cell passed"
+  ],
+  "verification": {
+    "xlsxUnitCases": 2957,
+    "targetedBrowserCases": 21,
+    "publicReaderMatches": [
+      "createSharedFormulaWorkbook matched",
+      "createClockFormulaWorkbook matched",
+      "createFormulaWorkbook matched",
+      "createScalarFormulaRulesWorkbook matched",
+      "createArraySpillWorkbook matched",
+      "createFormulaDisplayWorkbook matched",
+      "createColumnStyledWorkbookFixture matched"
+    ],
+    "allInOneDelivery": {
+      "gzipBytes": 3998926,
+      "brotliBytes": 3828534,
+      "limitBytes": 4000000
+    }
+  }
+}

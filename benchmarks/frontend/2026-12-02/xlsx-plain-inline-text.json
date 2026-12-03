@@ -1,0 +1,384 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "dom": "jsdom",
+    "workbookWriter": "openpyxl 3.1.5"
+  },
+  "method": "Five paired fresh Node processes per workbook, alternating build order. The preview opens a local Blob, visits the final stored data row and switches to the summary tab. Peak process RSS includes the process baseline and is sampled before hashing. Retained memory is heap plus ArrayBuffers above the startup baseline after two explicit collections while the preview still owns the workbook. Load time includes rendering and ZIP/XML parsing. Model hashes cover all data cells; markup hashes cover the first and final data windows and the summary.",
+  "worksheet": {
+    "rows": 125000,
+    "columns": 8,
+    "cells": 1000000,
+    "inlineTextCells": 750000,
+    "summary": "7812562500"
+  },
+  "entrySha256": {
+    "before": "1127cc9bb53a949f2c865c05375b9d438444767abf774eb8a3772eb22c8c5ec5",
+    "after": "833e8ed792069c5023555aeee94f8a8f47e000122b57e1e99eecc0cee8990da4"
+  },
+  "workloads": {
+    "repeated": {
+      "source": "repeated.xlsx",
+      "bytes": 4104785,
+      "sha256": "dcfd203b42f9a8e7c52bb9187627a6a55cda037a1e2c15a98b8bdc17982d710c",
+      "labels": "Each text column cycles four labels in blocks of 250 rows.",
+      "modelSha256": "57716cb1c58837624a00a518107e73f645a3769e0dee2f4a53a0442420087f34",
+      "markupSha256": "35df686c0193ea832851f5926bd7e8d5975b5bb8a16394e12ce0711e14c3c16d",
+      "before": {
+        "median": {
+          "loadMs": 1958.0220000000002,
+          "firstGridMs": 104.70500000000001,
+          "peakRss": 429195264,
+          "retainedBytes": 163848152
+        },
+        "samples": [
+          {
+            "loadMs": 1947.2534170000001,
+            "firstGridMs": 105.7935,
+            "peakRss": 419446784,
+            "retainedBytes": 163874680
+          },
+          {
+            "loadMs": 1992.5736250000002,
+            "firstGridMs": 104.70500000000001,
+            "peakRss": 429195264,
+            "retainedBytes": 163793016
+          },
+          {
+            "loadMs": 1993.8807499999998,
+            "firstGridMs": 104.5985,
+            "peakRss": 412925952,
+            "retainedBytes": 163705736
+          },
+          {
+            "loadMs": 1956.8202500000002,
+            "firstGridMs": 105.51537499999998,
+            "peakRss": 431865856,
+            "retainedBytes": 163848152
+          },
+          {
+            "loadMs": 1958.0220000000002,
+            "firstGridMs": 103.182208,
+            "peakRss": 444645376,
+            "retainedBytes": 163877416
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "loadMs": 1857.995167,
+          "firstGridMs": 102.57279199999999,
+          "peakRss": 382107648,
+          "retainedBytes": 104066760
+        },
+        "samples": [
+          {
+            "loadMs": 1880.303958,
+            "firstGridMs": 102.57279199999999,
+            "peakRss": 382107648,
+            "retainedBytes": 104138696
+          },
+          {
+            "loadMs": 1844.2656670000001,
+            "firstGridMs": 101.895542,
+            "peakRss": 364265472,
+            "retainedBytes": 104066760
+          },
+          {
+            "loadMs": 1875.0110840000002,
+            "firstGridMs": 107.95316700000001,
+            "peakRss": 367099904,
+            "retainedBytes": 104124272
+          },
+          {
+            "loadMs": 1857.3146250000002,
+            "firstGridMs": 101.66399999999999,
+            "peakRss": 383303680,
+            "retainedBytes": 103977368
+          },
+          {
+            "loadMs": 1857.995167,
+            "firstGridMs": 103.27650000000003,
+            "peakRss": 387088384,
+            "retainedBytes": 104035120
+          }
+        ]
+      }
+    },
+    "unique": {
+      "source": "unique.xlsx",
+      "bytes": 6113086,
+      "sha256": "b3749b159fb62ac3ad130ba6e1728e2bd60c08463285161f2965a5f0d3d2bfd7",
+      "labels": "Each text column includes the row index in every label.",
+      "modelSha256": "8c2422bbcab3609aaf4aaaf73d5400ebca77cb600d8c63a5c17006ae3efa7ec3",
+      "markupSha256": "b68776ea4c75e419cf504f7f81a286613e1aceaf63311437ae37f9945a9d80cc",
+      "before": {
+        "median": {
+          "loadMs": 1951.9526250000001,
+          "firstGridMs": 104.78574999999998,
+          "peakRss": 453656576,
+          "retainedBytes": 169896032
+        },
+        "samples": [
+          {
+            "loadMs": 1951.9526250000001,
+            "firstGridMs": 102.96737500000003,
+            "peakRss": 453656576,
+            "retainedBytes": 169877784
+          },
+          {
+            "loadMs": 1951.785583,
+            "firstGridMs": 105.387125,
+            "peakRss": 465469440,
+            "retainedBytes": 169762496
+          },
+          {
+            "loadMs": 1920.6541670000001,
+            "firstGridMs": 104.01024999999998,
+            "peakRss": 454033408,
+            "retainedBytes": 169896032
+          },
+          {
+            "loadMs": 1963.2551669999998,
+            "firstGridMs": 105.195875,
+            "peakRss": 439730176,
+            "retainedBytes": 169897496
+          },
+          {
+            "loadMs": 1989.639417,
+            "firstGridMs": 104.78574999999998,
+            "peakRss": 446791680,
+            "retainedBytes": 169899760
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "loadMs": 1957.814625,
+          "firstGridMs": 103.36416700000001,
+          "peakRss": 451723264,
+          "retainedBytes": 169874120
+        },
+        "samples": [
+          {
+            "loadMs": 1972.495667,
+            "firstGridMs": 101.20124999999999,
+            "peakRss": 451723264,
+            "retainedBytes": 169911800
+          },
+          {
+            "loadMs": 1928.807458,
+            "firstGridMs": 105.199375,
+            "peakRss": 461389824,
+            "retainedBytes": 169874120
+          },
+          {
+            "loadMs": 1960.710917,
+            "firstGridMs": 102.629167,
+            "peakRss": 453066752,
+            "retainedBytes": 169836272
+          },
+          {
+            "loadMs": 1947.378708,
+            "firstGridMs": 106.84954099999999,
+            "peakRss": 443072512,
+            "retainedBytes": 169909240
+          },
+          {
+            "loadMs": 1957.814625,
+            "firstGridMs": 103.36416700000001,
+            "peakRss": 440287232,
+            "retainedBytes": 169808440
+          }
+        ]
+      }
+    }
+  },
+  "browserVerification": {
+    "method": "Both workbooks use the measured data sheets and a wider summary column to check the exact sum. HTTP previews hold the second worksheet block until the first rows appear. Offline HTML opens with network disabled or intercepted.",
+    "checks": [
+      "first and final inline labels",
+      "uncached last-row value 250000",
+      "cross-sheet sum 7812562500",
+      "cancellation on replacement with the second block held"
+    ],
+    "cases": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "scenario": "repeated",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "scenario": "unique",
+        "earlyRows": 19538,
+        "ranges": 11
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "scenario": "repeated",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "scenario": "unique",
+        "earlyRows": 19538,
+        "ranges": 11
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "scenario": "repeated",
+        "ranges": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "scenario": "unique",
+        "ranges": 0
+      },
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "all-in-one",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "scenario": "repeated",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "scenario": "unique",
+        "earlyRows": 19538,
+        "ranges": 11
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "scenario": "repeated",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "scenario": "unique",
+        "earlyRows": 19538,
+        "ranges": 11
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "scenario": "repeated",
+        "ranges": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "scenario": "unique",
+        "ranges": 0
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "all-in-one",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "scenario": "repeated",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "scenario": "unique",
+        "earlyRows": 19538,
+        "ranges": 11
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "scenario": "repeated",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "scenario": "unique",
+        "earlyRows": 19538,
+        "ranges": 11
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "scenario": "repeated",
+        "ranges": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "scenario": "unique",
+        "ranges": 0
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "all-in-one",
+        "cancelledHeldTextRange": true
+      }
+    ]
+  },
+  "allInOneGzip": {
+    "bytes": 3997654,
+    "limit": 4000000
+  }
+}

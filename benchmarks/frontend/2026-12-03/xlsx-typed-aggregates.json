@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-03",
+  "referenceWorkbook": {
+    "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "locale": "en-GB",
+    "rows": { "LOGICAL": [27], "STATISTICAL": [5, 63, 67] },
+    "method": "Clear cached values and Boolean or error types for target formula cells, shared followers, and declared array followers. Keep cached dependencies. Compare types and numeric values within 1e-12 relative tolerance.",
+    "checked": 125,
+    "matchedBefore": 0,
+    "matchedAfter": 125,
+    "typedErrors": 69,
+    "byFunction": { "AVERAGEA": 32, "MAXA": 32, "MINA": 32, "XOR": 29 }
+  },
+  "independentChecks": {
+    "cases": 3584,
+    "seed": 60231,
+    "method": "Compare 1,024 weighted samples each with a Python rational mean and direct minimum and maximum. Samples contain two to eight groups with weights from 1 to 1,048,576 and magnitudes scaled from 1e-300 to 1e308. Another 512 cases compare weighted XOR with integer parity.",
+    "maximumMeanErrorDividedByInputScale": 2.220446049250313e-16
+  },
+  "worksheetFixture": {
+    "source": "packages/xlsx/test/fixtures/formula-workbook.mjs",
+    "crossSheetResults": { "XEZ1048574": "4", "XFA1048574": "TRUE" },
+    "weightedGridPositions": 17179869184,
+    "weightedGridMean": 1e300,
+    "weightedGridParity": false
+  },
+  "browserChecks": {
+    "engines": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["standalone driver", "split", "all-in-one", "CLI offline HTML"],
+    "method": "Verify the cache-cleared reference sheets and a generated workbook with shared and declared array formulas, logical results and errors, including whole-column references at XEZ1048574 and XFA1048574."
+  }
+}

@@ -292,12 +292,14 @@ for (const sizeMiB of [4, 20]) {
     await expect.poll(async () => (await held())[0]?.aborted).toBe(true);
     await expect(canvas(page, 0)).toBeVisible();
     await page.evaluate(() => { (window as Window & { pdfReadProbe: ReadProbe }).pdfReadProbe.pauseAt = -1; });
-    const [attachment] = await Promise.all([page.waitForEvent('download'),
-      page.locator('.filens-attachments li').filter({ hasText: 'large.bin' }).getByRole('button', { name: 'Download attachment' }).click()]);
-    const downloaded = await readFile((await attachment.path())!);
+    const download = page.locator('.filens-attachments li').filter({ hasText: 'large.bin' })
+      .getByRole('button', { name: 'Download attachment' });
     const payloadStart = payloadOffset - payloadBytes / 2;
-    expect(downloaded.length).toBe(payloadBytes);
-    expect(downloaded.equals(bytes.subarray(payloadStart, payloadStart + payloadBytes))).toBe(true);
+    const payload = bytes.subarray(payloadStart, payloadStart + payloadBytes);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const [attachment] = await Promise.all([page.waitForEvent('download'), download.click()]);
+      expect((await readFile((await attachment.path())!)).equals(payload)).toBe(true);
+    }
     const result = await probe();
     expect(result.whole).toBe(0);
     expect(result.reads.every(read => read.end - read.begin <= maxSliceBytes)).toBe(true);

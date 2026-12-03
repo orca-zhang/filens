@@ -417,7 +417,7 @@ describe('Numbers repeated cell styles', () => {
     expect(second.padding!.left).toBe(4);
   });
 
-  it.each([false, true])('retains sparse cell positions with an explicit row tree: %j', (withRowTree) => {
+  it.each([false, true])('retains sparse rows and merge anchors with an explicit row tree: %j', (withRowTree) => {
     const archive = createNumbersArchive();
     const record = (id: number, typeName: string, value: unknown) => {
       archive.records[String(id)] = { id, archiveId: id, messageIndex: 0, typeId: 1, typeName, value, objectReferences: [], dataReferences: [] };
@@ -426,17 +426,24 @@ describe('Numbers repeated cell styles', () => {
       numberOfRows: 7, numberOfColumns: 3, defaultRowHeight: 22, defaultColumnWidth: 72,
       baseDataStore: { tiles: { tiles: [{ tileid: 1, tile: { identifier: 3 } }, { tileid: 0, tile: { identifier: 2 } }] },
         ...(withRowTree ? { rowTileTree: { nodes: [{ key: 5, value: 0 }, { key: 0, value: 1 }] } } : {}),
-        stringTable: { identifier: 4 } }
+        stringTable: { identifier: 4 }, mergeRegionMap: { identifier: 5 } }
     });
     const row = (index: number, key: number) => ({ tileRowIndex: index, cellCount: 1,
       cellOffsets: createCellOffsets([65535, 65535, 0]), cellStorageBuffer: createTextCellBuffer(key) });
-    record(2, 'TST.Tile', { numrows: 3, rowInfos: [row(0, 1), row(2, 2)] });
+    const firstTile = withRowTree ? [row(2, 2), row(2, 3), row(0, 1)] : [row(0, 1), row(2, 2), row(2, 3)];
+    record(2, 'TST.Tile', { rowInfos: firstTile });
     record(3, 'TST.Tile', { numrows: 2, rowInfos: [row(1, 3)] });
     record(4, 'TST.TableDataList', { entries: ['First', 'Third', 'Fifth'].map((string, i) => ({ key: i + 1, string })) });
+    record(5, 'TST.MergeRegionMapArchive', { cellRange: [
+      { origin: { expandedCoord: { row: 1, column: 1 } }, size: { numRows: 2, numColumns: 2 } },
+      { origin: { expandedCoord: { row: 6, column: 0 } }, size: { numRows: 1, numColumns: 2 } }
+    ] });
     const table = buildTableItem(archive, { tableModel: { identifier: 1 } },
       { x: 0, y: 0, width: 216, height: 110, rotation: 0, flipH: false, flipV: false }, 0)!;
-    expect(table.cells.map(c => [c.row, c.column, c.textFrame.paragraphs[0].runs[0].text])).toEqual([
-      [0, 2, 'First'], [2, 2, 'Third'], [withRowTree ? 6 : 4, 2, 'Fifth']
+    const cells = table.cells.map(cell => [cell.row, cell.column, cell.textFrame.paragraphs[0].runs[0].text, cell.isMergedContinuation]);
+    expect(cells).toEqual([
+      [0, 2, 'First', false], [1, 1, '', false], [2, 2, 'Third', true], [2, 2, 'Fifth', true],
+      ...(withRowTree ? [[6, 0, '', false], [6, 2, 'Fifth', false]] : [[4, 2, 'Fifth', false], [6, 0, '', false]])
     ]);
   });
 

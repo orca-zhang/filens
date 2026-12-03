@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync, zipSync } from 'fflate';
 import { serveZipFixture } from './zip-range-fixture';
+import { buildCommentSourcesFixture } from '../../../packages/pptx/test/fixtures/slide-comments';
 
 const pptxType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const note = 'PPTX attachment opened on demand';
@@ -24,8 +25,11 @@ async function rangedDeck(): Promise<Buffer> {
   }, { level: 0 }));
 }
 
-async function rangedMediaDeck({ transition = false, shared = false, imageBytes = 0, outgoingBytes = 0 } = {}): Promise<Buffer> {
-  const entries = unzipSync(await readFile('apps/demo/public/samples/sample-deck.pptx'));
+async function rangedMediaDeck(
+  { transition = false, shared = false, imageBytes = 0, outgoingBytes = 0 } = {},
+  base?: Uint8Array
+): Promise<Buffer> {
+  const entries = unzipSync(base ?? await readFile('apps/demo/public/samples/sample-deck.pptx'));
   const decoder = new TextDecoder(), encoder = new TextEncoder();
   const second = decoder.decode(entries['ppt/slides/slide2.xml']);
   const picture = second.match(/<p:pic>[\s\S]+?<\/p:pic>/)![0]
@@ -183,6 +187,49 @@ test('keeps one pending PPTX image read shared by the outgoing and incoming slid
     await expect.poll(() => shell(3).locator('img.pptxv-image').evaluateAll(items => items.map(item => (item as HTMLImageElement).naturalWidth > 0)))
       .toEqual([true, true]);
     expect(reads(sharedImage)).toHaveLength(1);
+  } finally { await server.close(); }
+});
+
+test('keeps cross-slide comment navigation and focus while target media is pending', async ({ page }) => {
+  const base = await readFile('apps/demo/public/samples/sample-deck.pptx');
+  const comments = await buildCommentSourcesFixture(base, 'multiple', 259);
+  const bytes = await rangedMediaDeck({}, comments);
+  const server = await serveZipFixture(bytes, 'pptx');
+  const offset = localOffset(bytes, 'ppt/media/last-image.png');
+  const reads = () => server.requests.filter(request => request.begin === offset);
+  server.pause(offset);
+  try {
+    await page.setViewportSize({ width: 1160, height: 680 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(firstSlide(page)).toBeVisible();
+    await navigate(page, 'ArrowRight');
+    const panel = page.locator('.pptxv-slide-comments');
+    await expect(panel).toBeVisible();
+    await panel.locator('summary').press('Enter');
+    const locate = panel.locator('.pptxv-comment').filter({ hasText: 'Several drawings' })
+      .getByRole('button', { name: 'Locate on slide (3)', exact: true });
+    await expect(locate).toBeVisible();
+    expect(reads()).toHaveLength(0);
+    await locate.press('Enter');
+    await expect.poll(() => reads()[0]?.sent).toBe(0);
+
+    const stage = page.locator('.pptxv-slide-shell[data-slide-index="3"] .pptxv-slide-stage');
+    await page.clock.runFor(200);
+    await expect(stage).toBeFocused();
+    await expect(stage).toBeInViewport({ ratio: 0.5 });
+    await expect(stage).toHaveAttribute('aria-busy', 'true');
+    const pendingStage = await stage.elementHandle();
+    expect(reads().map(({ sent, cancelled }) => [sent, cancelled])).toEqual([[0, false]]);
+
+    server.resume(offset);
+    await expect(stage.locator('.pptxv-comment-highlight')).toHaveAttribute('data-kind', 'shape');
+    await expect.poll(() => stage.locator('img.pptxv-image').evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(stage).toBeFocused();
+    expect(await stage.evaluate((element, pending) => element === pending, pendingStage)).toBe(true);
+    expect(reads()).toHaveLength(1);
   } finally { await server.close(); }
 });
 

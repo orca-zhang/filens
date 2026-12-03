@@ -2,7 +2,8 @@ import { previewContentKey, previewModelCache, snapshotPreviewBytes, type Previe
 import { readXlsxWorkbook, readCsvWorkbook, type WorksheetProgress } from './parser';
 import { registerWorkbookFormulas, wasCalculatedWithClock } from './cell-value';
 import type { ParsedCell, ParsedCellStyle, ParsedConditionalStyle, ParsedMerge, ParsedRichText, ParsedSheet, ParsedWorkbook } from './types';
-import { WorksheetValueCell } from './worksheet-cell';
+import { createWorksheetValueCell, emptyPreviewCells, WorksheetValueCell } from './worksheet-cell';
+import { PackedXlsxRowHeights } from './xlsx-row-heights';
 
 // Preserve font aliases within each workbook while isolating mutable preview data.
 export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
@@ -32,7 +33,8 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
   };
   const copyCell = (cell: ParsedCell): ParsedCell => {
     const copy: ParsedCell = cell instanceof WorksheetValueCell
-      ? Object.assign(new WorksheetValueCell(cell.row, cell.column, cell.numericValue ?? cell.value), cell)
+      ? Object.assign(createWorksheetValueCell(cell.row, cell.column, cell.numericValue ?? cell.value, cell.styleIndex,
+        cell.valueType, cell.formula ?? cell.sharedFormulaId, cell.needsCalculation), cell)
       : { ...cell };
     if (wasCalculatedWithClock(cell)) copy.needsCalculation = true;
     if (cell.font) copy.font = copyFont(cell.font);
@@ -43,6 +45,7 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
     ? structuredClone(workbook.sheets.map(sheet => sheet.conditionalRules)) : undefined;
   const clone: ParsedWorkbook = {
     warnings: workbook.warnings.slice(),
+    ...(workbook.sourceSheetNames ? { sourceSheetNames: workbook.sourceSheetNames.slice() } : {}),
     ...(workbook.activeSheetIndex !== undefined ? { activeSheetIndex: workbook.activeSheetIndex } : {}),
     ...(workbook.definedNames ? { definedNames: workbook.definedNames.map(name => ({ ...name })) } : {}),
     ...(workbook.fonts ? { fonts: workbook.fonts.map(copyFont) } : {}),
@@ -50,18 +53,20 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
       ...(sheet.topLeft ? { topLeft: { ...sheet.topLeft } } : {}),
       ...(sheet.hiddenRows ? { hiddenRows: sheet.hiddenRows.map(range => ({ ...range })) } : {}),
       ...(sheet.hiddenColumns ? { hiddenColumns: sheet.hiddenColumns.map(range => ({ ...range })) } : {}),
-      ...(sheet.rowHeightSource ? { rowHeightSource: structuredClone(sheet.rowHeightSource) } : {}),
+      ...(sheet.rowHeightSource ? { rowHeightSource: sheet.rowHeightSource.rows instanceof PackedXlsxRowHeights
+        ? { ...sheet.rowHeightSource, rows: sheet.rowHeightSource.rows.clone() } : structuredClone(sheet.rowHeightSource) } : {}),
       ...(sheet.sharedFormulas ? { sharedFormulas: structuredClone(sheet.sharedFormulas) } : {}),
       ...(sheet.merges ? { merges: sheet.merges.map(range => ({ ...range })) } : {}),
       ...(sheet.arrayFormulas ? { arrayFormulas: sheet.arrayFormulas.map(range => ({ ...range })) } : {}),
       ...(sheet.tables ? { tables: structuredClone(sheet.tables) } : {}),
+      ...(sheet.hyperlinks ? { hyperlinks: sheet.hyperlinks.map(link => ({ ...link })) } : {}),
       ...(sheet.autoFilterRows ? { autoFilterRows: { ...sheet.autoFilterRows } } : {}),
       ...(conditionalRules?.[index] ? { conditionalRules: conditionalRules[index] } : {}),
       ...(sheet.columnWidthSource ? { columnWidthSource: { ...sheet.columnWidthSource,
         ...(sheet.columnWidthSource.font ? { font: copyFont(sheet.columnWidthSource.font) } : {}) } } : {}),
       ...(sheet.cellStyles ? { cellStyles: { ...sheet.cellStyles, formats: copyFormats(sheet.cellStyles.formats),
         columns: sheet.cellStyles.columns.map(range => ({ ...range })) } } : {}),
-      rows: sheet.rows.map(row => ({ ...row, cells: row.cells.map(copyCell) })) }))
+      rows: sheet.rows.map(row => ({ ...row, cells: row.cells === emptyPreviewCells ? emptyPreviewCells : row.cells.map(copyCell) })) }))
   };
   registerWorkbookFormulas(clone);
   return clone;
@@ -91,9 +96,14 @@ function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
     bytes += 256 + sheet.name.length * 2;
     bytes += (sheet.columnWidths?.length ?? 0) * 8 + (sheet.columnWidthSource?.ranges.length ?? 0) * 32;
     bytes += ((sheet.hiddenRows?.length ?? 0) + (sheet.hiddenColumns?.length ?? 0)) * 48;
-    if (sheet.rowHeightSource) bytes += 80 + sheet.rowHeightSource.rows.size * 64;
+    const heights = sheet.rowHeightSource?.rows;
+    if (heights) bytes += 80 + (heights instanceof PackedXlsxRowHeights ? heights.byteLength : heights.size * 64);
     if (sheet.sharedFormulas) for (const group of Object.values(sheet.sharedFormulas)) bytes += 96 + group.formula.length * 2;
     bytes += (sheet.arrayFormulas?.length ?? 0) * 64;
+    for (const link of sheet.hyperlinks ?? []) {
+      bytes += 96 + ((link.href ?? link.location ?? '').length + (link.tooltip?.length ?? 0) + (link.display?.length ?? 0)) * 2;
+      if (bytes > limit) return bytes;
+    }
     for (const table of sheet.tables ?? []) bytes += 128 + table.name.length * 2
       + table.columns.reduce((size, name) => size + 24 + name.length * 2, 0);
     for (const rule of sheet.conditionalRules ?? []) {

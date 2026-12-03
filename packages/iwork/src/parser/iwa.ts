@@ -25,10 +25,11 @@ export const DOCUMENT_IWA_PATH = 'Index/Document.iwa';
 const emptyBytes = new Uint8Array();
 
 /** Consume the ZIP stream and Snappy frames in order. A sensitive payload
- * is valid only during its visitor call. */
+ * is valid only during its visitor call. Skipped payloads have empty views. */
 export async function readIwaMessages(file: ZipEntry,
   visit: (message: IwaMessage) => void,
-  { signal, readPayload = true, sensitive = Boolean(file.encrypted) }: { signal?: AbortSignal; readPayload?: boolean; sensitive?: boolean } = {}): Promise<void> {
+  { signal, readPayload = true, sensitive = Boolean(file.encrypted) }:
+    { signal?: AbortSignal; readPayload?: boolean | ((typeId: number) => boolean); sensitive?: boolean } = {}): Promise<void> {
   const bytes = new ChunkReader(snappyFrames(file, signal, sensitive), signal, sensitive);
   try {
     for (;;) {
@@ -42,8 +43,9 @@ export async function readIwaMessages(file: ZipEntry,
       const archiveId = Number(info.identifier ?? 0), messages = info.messageInfos ?? [];
       for (const [index, message] of messages.entries()) {
         const size = Number(message.length ?? 0);
-        if (!readPayload) await bytes.skip(size);
-        const payload = readPayload ? await bytes.read(size) : emptyBytes;
+        const keep = typeof readPayload === 'function' ? readPayload(message.type ?? 0) : readPayload;
+        if (!keep) await bytes.skip(size);
+        const payload = keep ? await bytes.read(size) : emptyBytes;
         try { visit({ archiveId, index, info: message, payload }); }
         finally { if (sensitive) payload.fill(0); }
       }

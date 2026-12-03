@@ -1,0 +1,196 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS arm64",
+  "geometry": {
+    "node": "v20.20.2",
+    "sourceColumns": 16384,
+    "visibleColumns": 16192,
+    "windows": 256,
+    "updatedColumnsPerWindow": 4,
+    "lookupsPerWindow": 120,
+    "method": "Run nine paired replays. Each growth step changes four visible columns to 150 plus their source coordinate modulo 37. Each window then checks offsets, widths and pixel-to-column conversion 120 times. Start with 256 consecutive 64-column source width ranges and 64 three-column hidden runs. The lookup-only replay keeps the source widths and averages 12 repetitions per sample.",
+    "growAndLookup": {
+      "baseline": [
+        85.75358399999999,
+        82.76362499999999,
+        84.58275000000003,
+        99.73141600000002,
+        86.69849999999997,
+        100.04637500000001,
+        87.03891699999997,
+        85.87362499999995,
+        87.02241600000002
+      ],
+      "current": [
+        4.609290999999985,
+        4.5011670000000095,
+        4.548333000000014,
+        4.6143749999999955,
+        4.259374999999977,
+        4.632665999999972,
+        4.795166999999992,
+        4.487500000000068,
+        4.822833999999943
+      ],
+      "baselineMedianMs": 86.69849999999997,
+      "currentMedianMs": 4.609290999999985,
+      "expected": {
+        "sum": 18461817018,
+        "fullWidth": 1230178
+      }
+    },
+    "lookupOnly": {
+      "baseline": [
+        2.2566631666666788,
+        2.2800139166666704,
+        2.2963298333333264,
+        2.245097250000015,
+        2.286350749999997,
+        2.26469099999999,
+        2.346757000000006,
+        2.3337049166666666,
+        2.251309000000011
+      ],
+      "current": [
+        2.475541666666667,
+        2.41310066666667,
+        2.4840833333333308,
+        2.3763055833333433,
+        2.578857583333331,
+        2.503177083333336,
+        2.768208333333348,
+        2.5969027500000075,
+        2.44768750000001
+      ],
+      "baselineMedianMs": 2.2800139166666704,
+      "currentMedianMs": 2.4840833333333308,
+      "expected": {
+        "sum": 16900021464,
+        "fullWidth": 1129023
+      }
+    }
+  },
+  "browser": {
+    "chromiumVersion": "159.0.8154.6",
+    "viewportCssPixels": [
+      1200,
+      760
+    ],
+    "sourceColumns": 16384,
+    "sourceRows": 1048576,
+    "populatedCells": 129,
+    "hiddenColumnRange": [
+      200,
+      205
+    ],
+    "method": "Load a generated XLSX with Arial 11 pt Normal style, saved 6-character columns marked best-fit and four formatted amounts every 512 columns on the first row. Use the same parsed workbook in both grid implementations. Navigate to the start of each group and then to XFD1048576. Compare display text, fitted width and the leading column at every stop. Count Canvas measurements of the Normal font digits. Five paired runs time grid mount and all navigation operations.",
+    "exactNavigationStops": 33,
+    "endpoints": {
+      "first": {
+        "row": 1,
+        "column": 1,
+        "width": 132,
+        "leadingColumn": 1,
+        "text": "9,876,543,210.00"
+      },
+      "last": {
+        "row": 1048576,
+        "column": 16384,
+        "width": 132,
+        "leadingColumn": 16362,
+        "text": "1,234,567,890.12"
+      }
+    },
+    "measurements": {
+      "baseline": [
+        {
+          "elapsed": 643,
+          "normalDigitCalls": 350
+        },
+        {
+          "elapsed": 651,
+          "normalDigitCalls": 350
+        },
+        {
+          "elapsed": 649.5,
+          "normalDigitCalls": 350
+        },
+        {
+          "elapsed": 678.9000000953674,
+          "normalDigitCalls": 350
+        },
+        {
+          "elapsed": 660.5999999046326,
+          "normalDigitCalls": 350
+        }
+      ],
+      "current": [
+        {
+          "elapsed": 637.6999998092651,
+          "normalDigitCalls": 20
+        },
+        {
+          "elapsed": 645.1000003814697,
+          "normalDigitCalls": 20
+        },
+        {
+          "elapsed": 660.5999999046326,
+          "normalDigitCalls": 20
+        },
+        {
+          "elapsed": 640.2000002861023,
+          "normalDigitCalls": 20
+        },
+        {
+          "elapsed": 648.9000000953674,
+          "normalDigitCalls": 20
+        }
+      ]
+    },
+    "medianMs": {
+      "baseline": 651,
+      "current": 645.1000003814697
+    },
+    "sourceNormalDigitMeasurements": {
+      "baseline": 350,
+      "current": 20
+    }
+  },
+  "denseWorkbook": {
+    "generator": "XlsxWriter",
+    "sha256": "fcd8afcc550bd6fea2a3dabce759db1c09ec732e52def6af8cc169f200282785",
+    "rows": 12000,
+    "columns": 32,
+    "sourceCells": 384000,
+    "method": "Compare the first and last sampled amounts, widths and leading columns in the same parsed sheet grid before and after the change. In each delivery mode also open the XLSX, verify the initial amount fits, then jump to the end and assert the final amount is visible.",
+    "pairedChromiumRuns": 3,
+    "directGridAmountMeasurements": { "baseline": 14196, "current": 14196 },
+    "deliveredAmountMeasurements": { "throughReady": 59992, "throughLastCell": 63992 },
+    "mountedRowsAtLastCell": 100,
+    "deliveryChecksPassed": 12
+  },
+  "verification": {
+    "xlsxSourceTypeCheckPassed": true,
+    "xlsxUnitTestsPassed": 3376,
+    "xlsxBrowserTestsPassed": 366,
+    "numbersGridBrowserTestsPassed": 18,
+    "standaloneDriverWorkbookChecksPassed": 6,
+    "previewWorkbookChecksPassed": 18,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "previewModes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3985797,
+    "brotli": 3815050,
+    "limitPerEncoding": 4000000
+  }
+}

@@ -1,0 +1,414 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "generator": "createStackedGeneralWorkbook",
+    "cell": "A1",
+    "input": "12.3456789",
+    "textRotation": 255,
+    "fixedHeightPoints": 68,
+    "xlsxWriter": {
+      "version": "3.2.9",
+      "sha256": "b729fe1b72c1eef5576d7a517b8037d08f1fe0726d45aa967f450a72e3cdb017"
+    }
+  },
+  "method": "Fresh contexts open the fixture in the previous and updated split builds. A1 uses upright stacked text. The browser measures text height and available height inside the fixed clip in CSS pixels.",
+  "measurements": [
+    {
+      "browser": "chromium",
+      "mode": "baseline",
+      "row": 1,
+      "text": "12.3456789",
+      "textHeight": 150,
+      "availableHeight": 85.65625
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "row": 1,
+      "text": "12.35",
+      "textHeight": 75,
+      "availableHeight": 85.65625
+    },
+    {
+      "browser": "firefox",
+      "mode": "baseline",
+      "row": 1,
+      "text": "12.3456789",
+      "textHeight": 140,
+      "availableHeight": 85.66667175292969
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "row": 1,
+      "text": "12.346",
+      "textHeight": 84,
+      "availableHeight": 85.66667175292969
+    },
+    {
+      "browser": "webkit",
+      "mode": "baseline",
+      "row": 1,
+      "text": "12.3456789",
+      "textHeight": 140.625,
+      "availableHeight": 85.65625
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "row": 1,
+      "text": "12.346",
+      "textHeight": 84.28125,
+      "availableHeight": 85.65625
+    }
+  ],
+  "verticalMetricsReference": {
+    "method": "A font built with unequal vertical advances supplies the glyphs in four fixed-height rows. A separate browser probe shapes complete strings from the untouched value down through successively rounded candidates.",
+    "fontSha256": "fe02dbf15c1a0e8f1b003732cea50a53c4d731e7216eac80278004b14bd5a039",
+    "workbookSha256": "221323cd40811e4d5496c49526483c75beb76f590bcde9c9d35505d2feb992ad",
+    "comparisons": [
+      {
+        "browser": "chromium",
+        "rows": [
+          {
+            "row": 1,
+            "font": "\"Stacked Metrics\", Arial, \"Liberation Sans\", Arimo, \"Helvetica Neue\", \"Noto Sans\", sans-serif",
+            "expected": "12.35",
+            "height": 61.65625,
+            "actual": "12.35",
+            "textHeight": 55.8125,
+            "advances": [
+              21.609375,
+              8.40625,
+              20.40625,
+              12,
+              14.40625,
+              9,
+              13.203125,
+              16.8125,
+              17.40625,
+              18,
+              6
+            ]
+          },
+          {
+            "row": 2,
+            "font": "\"Stacked Metrics\", Arial, \"Liberation Sans\", Arimo, \"Helvetica Neue\", \"Noto Sans\", sans-serif",
+            "expected": "12.346",
+            "height": 85.65625,
+            "actual": "12.346",
+            "textHeight": 74.40625,
+            "advances": [
+              21.609375,
+              8.40625,
+              20.40625,
+              12,
+              14.40625,
+              9,
+              13.203125,
+              16.8125,
+              17.40625,
+              18,
+              6
+            ]
+          },
+          {
+            "row": 3,
+            "font": "\"Stacked Metrics\", Arial, \"Liberation Sans\", Arimo, \"Helvetica Neue\", \"Noto Sans\", sans-serif",
+            "expected": "12.3457",
+            "height": 94.328125,
+            "actual": "12.3457",
+            "textHeight": 87,
+            "advances": [
+              21.609375,
+              8.40625,
+              20.40625,
+              12,
+              14.40625,
+              9,
+              13.203125,
+              16.8125,
+              17.40625,
+              18,
+              6
+            ]
+          },
+          {
+            "row": 4,
+            "font": "\"Stacked Metrics\", Arial, \"Liberation Sans\", Arimo, \"Helvetica Neue\", \"Noto Sans\", sans-serif",
+            "expected": "12.34568",
+            "height": 104.328125,
+            "actual": "12.34568",
+            "textHeight": 100.8125,
+            "advances": [
+              21.609375,
+              8.40625,
+              20.40625,
+              12,
+              14.40625,
+              9,
+              13.203125,
+              16.8125,
+              17.40625,
+              18,
+              6
+            ]
+          }
+        ]
+      },
+      {
+        "browser": "firefox",
+        "rows": [
+          {
+            "row": 1,
+            "font": "Stacked Metrics, Arial, Liberation Sans, Arimo, Helvetica Neue, Noto Sans, sans-serif",
+            "expected": "12.35",
+            "height": 61.66667175292969,
+            "actual": "12.35",
+            "textHeight": 55,
+            "advances": [
+              22,
+              8,
+              20,
+              12,
+              14,
+              9,
+              13,
+              17,
+              17,
+              18,
+              6
+            ]
+          },
+          {
+            "row": 2,
+            "font": "Stacked Metrics, Arial, Liberation Sans, Arimo, Helvetica Neue, Noto Sans, sans-serif",
+            "expected": "12.346",
+            "height": 85.66665649414062,
+            "actual": "12.346",
+            "textHeight": 73,
+            "advances": [
+              22,
+              8,
+              20,
+              12,
+              14,
+              9,
+              13,
+              17,
+              17,
+              18,
+              6
+            ]
+          },
+          {
+            "row": 3,
+            "font": "Stacked Metrics, Arial, Liberation Sans, Arimo, Helvetica Neue, Noto Sans, sans-serif",
+            "expected": "12.3457",
+            "height": 94.33334350585938,
+            "actual": "12.3457",
+            "textHeight": 86,
+            "advances": [
+              22,
+              8,
+              20,
+              12,
+              14,
+              9,
+              13,
+              17,
+              17,
+              18,
+              6
+            ]
+          },
+          {
+            "row": 4,
+            "font": "Stacked Metrics, Arial, Liberation Sans, Arimo, Helvetica Neue, Noto Sans, sans-serif",
+            "expected": "12.34568",
+            "height": 104.33332824707031,
+            "actual": "12.34568",
+            "textHeight": 99,
+            "advances": [
+              22,
+              8,
+              20,
+              12,
+              14,
+              9,
+              13,
+              17,
+              17,
+              18,
+              6
+            ]
+          }
+        ]
+      },
+      {
+        "browser": "webkit",
+        "rows": [
+          {
+            "row": 1,
+            "font": "Stacked Metrics, Arial, Liberation Sans, Arimo, Helvetica Neue, Noto Sans, sans-serif",
+            "expected": "12.35",
+            "height": 61.65625,
+            "actual": "12.35",
+            "textHeight": 55.8125,
+            "advances": [
+              21.609375,
+              8.40625,
+              20.40625,
+              12,
+              14.40625,
+              9,
+              13.203125,
+              16.8125,
+              17.40625,
+              18,
+              6
+            ]
+          },
+          {
+            "row": 2,
+            "font": "Stacked Metrics, Arial, Liberation Sans, Arimo, Helvetica Neue, Noto Sans, sans-serif",
+            "expected": "12.346",
+            "height": 85.65625,
+            "actual": "12.346",
+            "textHeight": 74.40625,
+            "advances": [
+              21.609375,
+              8.40625,
+              20.40625,
+              12,
+              14.40625,
+              9,
+              13.203125,
+              16.8125,
+              17.40625,
+              18,
+              6
+            ]
+          },
+          {
+            "row": 3,
+            "font": "Stacked Metrics, Arial, Liberation Sans, Arimo, Helvetica Neue, Noto Sans, sans-serif",
+            "expected": "12.3457",
+            "height": 94.328125,
+            "actual": "12.3457",
+            "textHeight": 87,
+            "advances": [
+              21.609375,
+              8.40625,
+              20.40625,
+              12,
+              14.40625,
+              9,
+              13.203125,
+              16.8125,
+              17.40625,
+              18,
+              6
+            ]
+          },
+          {
+            "row": 4,
+            "font": "Stacked Metrics, Arial, Liberation Sans, Arimo, Helvetica Neue, Noto Sans, sans-serif",
+            "expected": "12.34568",
+            "height": 104.328125,
+            "actual": "12.34568",
+            "textHeight": 100.8125,
+            "advances": [
+              21.609375,
+              8.40625,
+              20.40625,
+              12,
+              14.40625,
+              9,
+              13.203125,
+              16.8125,
+              17.40625,
+              18,
+              6
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "largeWorkbook": {
+    "method": "Count individual glyph measurements and cell measurements inside the layout probe while opening the workbook and scrolling to its last occupied row and column. The 120,000 cells use one font. No timing comparison is made.",
+    "sha256": "8a6b6923a4d54e0b1917017c76d132a24bad2dc198fb72b06a4b4312cf58e0c2",
+    "browser": "159.0.8154.6",
+    "rows": 3000,
+    "columns": 40,
+    "runs": [
+      {
+        "samples": 15,
+        "fitted": 2000,
+        "originals": 2000
+      },
+      {
+        "samples": 15,
+        "fitted": 2000,
+        "originals": 2000
+      },
+      {
+        "samples": 15,
+        "fitted": 2000,
+        "originals": 2000
+      },
+      {
+        "samples": 15,
+        "fitted": 2000,
+        "originals": 2000
+      },
+      {
+        "samples": 15,
+        "fitted": 2000,
+        "originals": 2000
+      },
+      {
+        "samples": 15,
+        "fitted": 2000,
+        "originals": 2000
+      },
+      {
+        "samples": 15,
+        "fitted": 2000,
+        "originals": 2000
+      },
+      {
+        "samples": 15,
+        "fitted": 2000,
+        "originals": 2000
+      }
+    ]
+  },
+  "verification": {
+    "unitCases": 3026,
+    "demoBrowserCases": 159,
+    "customRenderHooksChecked": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "packagedBuildsPerBrowser": [
+      "driver",
+      "split",
+      "all-in-one",
+      "offline"
+    ],
+    "allInOneDelivery": {
+      "gzipBytes": 3998872,
+      "brotliBytes": 3828161,
+      "limitBytes": 4000000
+    }
+  }
+}

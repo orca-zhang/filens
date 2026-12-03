@@ -31,14 +31,16 @@ export async function createConditionalExtensionWorkbook({ streamed = false, pre
     group('F1:F3', rule('top10', 5, dxf(fill('CCDDFF')), ' rank="1"'),
       rule('aboveAverage', 6, dxf('<s:font><s:b/></s:font>'))),
     group('G1', rule('colorScale', 7, scale, ' activePresent="1"')),
-    group('G1', rule('cellIs', 8, formula('0'), ' operator="between"')),
+    group('G1', rule('cellIs', 8, formula('0'), ' operator="between"'),
+      rule('expression', 22, formula('TRUE') + formula('1')),
+      rule('containsText', 23, formula('TRUE') + formula('1') + formula('2'))),
     group('G2', rule('futureType', 10, '')),
-    group('XFC1048576 H1:H3', rule('containsText', 11, formula('ISNUMBER(SEARCH("a~?*",H1))') + dxf(fill('CCFFEE')),
-      ' text="a~?*"')),
-    group('H1:H3', rule('notContainsText', 12, formula('ISERROR(SEARCH("a~?*",H1))') + dxf(fill('FFEECC')),
-      ' text="a~?*"')),
-    group('I1:I3', rule('beginsWith', 13, formula('LEFT(I1,LEN("SKU"))="SKU"') + dxf('<s:font><s:b/></s:font>'), ' text="SKU"'),
-      rule('endsWith', 14, formula('RIGHT(I1,LEN("end"))="end"') + dxf(fill('DDCCFF')), ' text="end"')),
+    group('XFC1048576 H1:H3', rule('containsText', 11, formula('NOT(ISERROR(SEARCH(Settings!$A$2,H1)))')
+      + formula('Settings!$A$2') + dxf(fill('CCFFEE')))),
+    group('H1:H3', rule('notContainsText', 12, formula('ISERROR(SEARCH(Settings!$A$2,H1))')
+      + formula('Settings!$A$2') + dxf(fill('FFEECC')))),
+    group('I1:I3', rule('beginsWith', 13, formula('LEFT(I1,LEN("SKU"))="SKU"') + formula('"SKU"') + dxf('<s:font><s:b/></s:font>')),
+      rule('endsWith', 14, formula('RIGHT(I1,LEN("end"))="end"') + formula('"end"') + dxf(fill('DDCCFF')))),
     group('J1:J3', rule('containsErrors', 15, formula('ISERROR(J1)') + dxf(fill('FFCCCC'))),
       rule('notContainsErrors', 16, formula('NOT(ISERROR(J1))') + dxf(fill('CCFFCC')))),
     group('XFB1048576 J1:J3', rule('expression', 17, formula('_xlfn.ISFORMULA(J1)') + dxf('<s:font><s:b/></s:font>'))),
@@ -69,6 +71,6 @@ export async function createConditionalExtensionWorkbook({ streamed = false, pre
     + `<extLst><ext uri="{78C0D931-6437-407D-A8EE-F0AAD7539E65}"><e:conditionalFormattings>${extensions}`
     + '</e:conditionalFormattings></ext></extLst></worksheet>';
   zip.file('xl/worksheets/s1.xml', prefixed ? prefixXmlElements(worksheet) : worksheet);
-  zip.file('xl/worksheets/s2.xml', `<worksheet><sheetData>${row(1, number('A1', 40))}</sheetData></worksheet>`);
+  zip.file('xl/worksheets/s2.xml', `<worksheet><sheetData>${row(1, number('A1', 40))}${row(2, text('A2', 'a~?*'))}</sheetData></worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

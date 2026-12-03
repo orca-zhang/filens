@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { createWebFontPacks, splitPreviewFontFamilies } from '@filens/core';
 import { createXlsxPreviewDriver, loadXlsxWorkbook } from '../src';
 import { workbookFontReferences } from '../src/font-usage';
+import type { ParsedWorkbook } from '../src/types';
 import { createFontSubsetWorkbook } from './fixtures/font-subset-workbook';
 
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
@@ -21,6 +22,38 @@ async function workbook(sheet: string, theme?: string, bold = '') {
 }
 
 describe('XLSX font styles', () => {
+  it.each([false, true])('stops after finding the last declared font without a glyph sample (sampling: %s)', async collectSamples => {
+    const source = await workbook('<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c>' +
+      '<c r="B1" s="1"><v>2</v></c></row><row r="2" s="2" customFormat="1"><c r="A2" t="inlineStr"><is>' +
+      '<r><rPr><rFont val="Inline Face"/></rPr><t>styled</t></r></is></c></row><row r="3"><c r="A3"><v>3</v></c></row></sheetData></worksheet>');
+    const model = await loadXlsxWorkbook(source);
+    const last = model.sheets[0].rows[2], cells = last.cells;
+    const readCells = vi.fn(() => cells);
+    Object.defineProperty(last, 'cells', { get: readCells });
+    const result = workbookFontReferences(model, collectSamples);
+    expect(result.loading.map(font => font.fontFamily)).toEqual(['Book Face', 'Code Face', 'Art Face', 'Inline Face']);
+    expect(readCells).not.toHaveBeenCalled();
+
+    model.fonts!.push({ fontFamily: 'Unused Face' });
+    expect(workbookFontReferences(model, collectSamples)).toEqual({ all: [...result.all, { fontFamily: 'Unused Face' }], loading: result.loading });
+    expect(readCells).toHaveBeenCalledOnce();
+  });
+
+  it('stops after the last glyph sample shared by font aliases exceeds its limit', () => {
+    const font = { fontFamily: 'Noto Sans JP' }, alias = { ...font };
+    const readCells = vi.fn(() => []);
+    const model: ParsedWorkbook = { fonts: [font, alias], warnings: [], sheets: [{
+      id: '1', name: 'Fonts', rowCount: 3, columnCount: 1,
+      rows: [
+        { index: 1, cells: [{ ref: 'A1', row: 1, column: 1, font, value: '日本語', valueType: 'text' }] },
+        { index: 2, cells: [{ ref: 'A2', row: 2, column: 1, font: alias, value: '日'.repeat(4097), valueType: 'text' }] },
+        { index: 3, get cells() { return readCells(); } }
+      ]
+    }] };
+    expect(workbookFontReferences(model, true)).toEqual({ all: [font, alias], loading: [font, alias] });
+    expect(readCells).not.toHaveBeenCalled();
+  });
+
   it('collects displayed glyphs across sheets without evaluating uncached formulas or expanding repeated strings', async () => {
     const source = await createFontSubsetWorkbook(1600);
     const workbook = await loadXlsxWorkbook(source);

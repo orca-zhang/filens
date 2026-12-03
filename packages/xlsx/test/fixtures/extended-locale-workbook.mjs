@@ -116,3 +116,33 @@ export async function createUmmAlQuraWorkbook(date1904 = false) {
     </conditionalFormatting></worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createEastAsianCalendarWorkbook(date1904 = false) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', `<workbook><workbookPr date1904="${Number(date1904)}"/>
+    <sheets><sheet name="Calendar" sheetId="1" r:id="sheet"/></sheets></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  zip.file('xl/styles.xml', `<styleSheet xmlns:fmt="http://schemas.microsoft.com/office/spreadsheetml/2015/02/main">
+    <numFmts>
+      <numFmt numFmtId="164" formatCode="[$-30411]dd-mm-yyyy"/>
+      <numFmt numFmtId="165" formatCode="yyyy-mm-dd" fmt:formatCode16="[$-zh-CN,0F]yyyy mmmm dd hh:mm:ss"/>
+    </numFmts>
+    <cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs>
+    <dxfs><dxf><numFmt numFmtId="166" formatCode="0"
+      fmt:formatCode16="[Blue][$-zh-CN,0211]yyyy-mm-dd hh:mm:ss"/></dxf></dxfs>
+    </styleSheet>`);
+  zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetFormatPr defaultColWidth="32"/><sheetData>
+    <row r="1">
+      <c r="A1" s="1"><f>DATE(2016,8,31)</f></c>
+      <c r="B1" s="2" t="d"><v>2023-03-22T14:30:45Z</v></c>
+      <c r="C1"><f>TEXT(A1,"[$-110401]dd-mm-yyyy")</f></c>
+      <c r="D1"><f>DATE(2024,2,10)+TIME(14,30,45)</f></c>
+      <c r="E1"><f>ROUND((D1-DATE(2024,2,10))*86400,0)</f></c>
+    </row>
+    <row r="2"><c r="A2"><f>TEXT(DATE(2019,5,1),"[$-ja-JP-x-gannen,03]yyyy-mm-dd")</f></c></row>
+    <row r="1048576"><c r="XFD1048576"><f>D1</f></c></row>
+    </sheetData><conditionalFormatting sqref="D1 XFD1048576">
+      <cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="0"><formula>0</formula></cfRule>
+    </conditionalFormatting></worksheet>`);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

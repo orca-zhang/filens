@@ -1,0 +1,421 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "jsdom": "25.0.1"
+  },
+  "method": "Five fresh Node processes per build and workbook in alternating order. Load each XlsxWriter workbook from a file-backed Blob in XlsxPreviewSession. Measure elapsed time to the completed preview. Peak RSS is the process high-water mark through that point. Retained bytes are heapUsed and arrayBuffers above the pre-load baseline, with two forced collections before each snapshot. Compare selected workbook metadata, row heights, cell data and initial viewport HTML. The numeric control also recalculates the saved cross-sheet sum.",
+  "builds": {
+    "beforeIndexSha256": "9edb94f2ba2655bc51fe257db3fab3e806f9e18fae2705519ea4e31606148e93",
+    "afterIndexSha256": "c900f5a15ac6638074092742951c5b5a6056eaef870ce5b6b80c5efe630f4177"
+  },
+  "workloads": {
+    "repeated": {
+      "description": "300,001 authored rows in a 1,048,576-row sheet. Most overrides alternate between 12 and 36 points. Three authored rows are hidden. The second row wraps, the saved origin is A199996, and the final cell is XFD1048576.",
+      "bytes": 771783,
+      "sha256": "54fb1a6fa3334fb6c5e69bbef570c8a1db5a4733d905a75ee291cc771a639913",
+      "parity": {
+        "rows": 300001,
+        "cells": 7,
+        "heightRecords": 300000,
+        "modelHash": "19f154c2fab244aacf856df1e35c03686ad0af56a2e30c657757c5c5bf2e4927",
+        "markupHash": "c5122fea2141ca87ad2c22ff52e81a49ac421e57980fb27d9ace34b0696cda70"
+      },
+      "medians": {
+        "before": {
+          "loadMs": 871.786042,
+          "peakRssKiB": 369840,
+          "retainedBytes": 107808384,
+          "heap": 90836096,
+          "buffers": 16972288
+        },
+        "after": {
+          "loadMs": 857.564667,
+          "peakRssKiB": 334944,
+          "retainedBytes": 86163456,
+          "heap": 69191168,
+          "buffers": 16972288
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "loadMs": 871.786042,
+            "peakRssKiB": 368944,
+            "retainedBytes": 107828512,
+            "heap": 90856224,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 873.5862079999999,
+            "peakRssKiB": 373056,
+            "retainedBytes": 107691464,
+            "heap": 90719176,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 874.594625,
+            "peakRssKiB": 368992,
+            "retainedBytes": 107808384,
+            "heap": 90836096,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 869.2576670000001,
+            "peakRssKiB": 369840,
+            "retainedBytes": 107829816,
+            "heap": 90857528,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 864.7890839999999,
+            "peakRssKiB": 371088,
+            "retainedBytes": 107725184,
+            "heap": 90752896,
+            "buffers": 16972288
+          }
+        ],
+        "after": [
+          {
+            "loadMs": 857.564667,
+            "peakRssKiB": 334944,
+            "retainedBytes": 86163456,
+            "heap": 69191168,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 866.677125,
+            "peakRssKiB": 345792,
+            "retainedBytes": 86224184,
+            "heap": 69251896,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 861.6563749999999,
+            "peakRssKiB": 333552,
+            "retainedBytes": 86158936,
+            "heap": 69186648,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 846.8037919999999,
+            "peakRssKiB": 340384,
+            "retainedBytes": 86158352,
+            "heap": 69186064,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 842.3708749999998,
+            "peakRssKiB": 332928,
+            "retainedBytes": 86232424,
+            "heap": 69260136,
+            "buffers": 16972288
+          }
+        ]
+      }
+    },
+    "distinct": {
+      "description": "Same workbook shape, with almost all source heights different. The generated points are 1.5 + zero-based row index / 1000, except the unchanged special rows.",
+      "bytes": 1492112,
+      "sha256": "044f5eb9322b5ce58b2f504c556c27e298c1665617809f02902ae4986ced6bbd",
+      "parity": {
+        "rows": 300001,
+        "cells": 7,
+        "heightRecords": 299999,
+        "modelHash": "e80c8d572180b1ce2a49676496866976cff180053c4ce2cdd455cce9fe895c91",
+        "markupHash": "8326443a05f4fe175a558fa44946c8af17aa97eeb00db827c26880ea99802aac"
+      },
+      "medians": {
+        "before": {
+          "loadMs": 921.5699999999999,
+          "peakRssKiB": 402384,
+          "retainedBytes": 112717784,
+          "heap": 95745496,
+          "buffers": 16972288
+        },
+        "after": {
+          "loadMs": 927.669834,
+          "peakRssKiB": 372576,
+          "retainedBytes": 103120768,
+          "heap": 86148480,
+          "buffers": 16972288
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "loadMs": 923.7582920000001,
+            "peakRssKiB": 416304,
+            "retainedBytes": 112720272,
+            "heap": 95747984,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 947.0908749999999,
+            "peakRssKiB": 392832,
+            "retainedBytes": 112671912,
+            "heap": 95699624,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 917.6484169999999,
+            "peakRssKiB": 405008,
+            "retainedBytes": 112717784,
+            "heap": 95745496,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 899.2545,
+            "peakRssKiB": 399600,
+            "retainedBytes": 112672104,
+            "heap": 95699816,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 921.5699999999999,
+            "peakRssKiB": 402384,
+            "retainedBytes": 112719792,
+            "heap": 95747504,
+            "buffers": 16972288
+          }
+        ],
+        "after": [
+          {
+            "loadMs": 932.5789580000001,
+            "peakRssKiB": 366656,
+            "retainedBytes": 103124000,
+            "heap": 86151712,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 913.65625,
+            "peakRssKiB": 372576,
+            "retainedBytes": 103120768,
+            "heap": 86148480,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 911.6606670000001,
+            "peakRssKiB": 385696,
+            "retainedBytes": 103072848,
+            "heap": 86100560,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 927.669834,
+            "peakRssKiB": 369664,
+            "retainedBytes": 103039672,
+            "heap": 86067384,
+            "buffers": 16972288
+          },
+          {
+            "loadMs": 931.7133329999999,
+            "peakRssKiB": 373280,
+            "retainedBytes": 103126552,
+            "heap": 86154264,
+            "buffers": 16972288
+          }
+        ]
+      }
+    },
+    "numeric": {
+      "description": "250,000 rows of four numeric cells without per-row heights, plus one cross-sheet sum on the summary sheet.",
+      "bytes": 4772521,
+      "sha256": "01cf9796e3a843d5fe417f5b63c02abf5ddd0835e1356d634b42ffaba64aeadc",
+      "parity": {
+        "rows": 250000,
+        "cells": 1000001,
+        "heightRecords": 0,
+        "modelHash": "fa599ea681ee9cae88376457fd54f884b95e38d334319ebbe3a71dcf298d8743",
+        "markupHash": "28175c603cda96ae78ef4b6f9e6081a4f7eff49d645c8f7d1e0a76f4245219f9"
+      },
+      "medians": {
+        "before": {
+          "loadMs": 1286.2199580000001,
+          "peakRssKiB": 337840,
+          "retainedBytes": 110346432,
+          "heap": 110282400,
+          "buffers": 64032
+        },
+        "after": {
+          "loadMs": 1288.804917,
+          "peakRssKiB": 341744,
+          "retainedBytes": 110244640,
+          "heap": 110180608,
+          "buffers": 64032
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "loadMs": 1286.2199580000001,
+            "peakRssKiB": 331232,
+            "retainedBytes": 110340464,
+            "heap": 110276432,
+            "buffers": 64032
+          },
+          {
+            "loadMs": 1282.385959,
+            "peakRssKiB": 342160,
+            "retainedBytes": 110346432,
+            "heap": 110282400,
+            "buffers": 64032
+          },
+          {
+            "loadMs": 1282.7379170000002,
+            "peakRssKiB": 330576,
+            "retainedBytes": 110347896,
+            "heap": 110283864,
+            "buffers": 64032
+          },
+          {
+            "loadMs": 1328.756583,
+            "peakRssKiB": 341408,
+            "retainedBytes": 110340608,
+            "heap": 110276576,
+            "buffers": 64032
+          },
+          {
+            "loadMs": 1296.5073750000001,
+            "peakRssKiB": 337840,
+            "retainedBytes": 110434096,
+            "heap": 110370064,
+            "buffers": 64032
+          }
+        ],
+        "after": [
+          {
+            "loadMs": 1288.804917,
+            "peakRssKiB": 341744,
+            "retainedBytes": 110228712,
+            "heap": 110164680,
+            "buffers": 64032
+          },
+          {
+            "loadMs": 1272.4225,
+            "peakRssKiB": 333520,
+            "retainedBytes": 110277752,
+            "heap": 110213720,
+            "buffers": 64032
+          },
+          {
+            "loadMs": 1311.4812909999998,
+            "peakRssKiB": 345680,
+            "retainedBytes": 110244640,
+            "heap": 110180608,
+            "buffers": 64032
+          },
+          {
+            "loadMs": 1281.6125,
+            "peakRssKiB": 338576,
+            "retainedBytes": 110249096,
+            "heap": 110185064,
+            "buffers": 64032
+          },
+          {
+            "loadMs": 1458.9835839999998,
+            "peakRssKiB": 351984,
+            "retainedBytes": 110229528,
+            "heap": 110165496,
+            "buffers": 64032
+          }
+        ]
+      }
+    }
+  },
+  "verification": {
+    "xlsxUnitCases": 2887,
+    "demoBrowserCases": 252,
+    "browserResults": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "automatic": 104.156,
+        "lastHeight": 44,
+        "hiddenBefore": 199999,
+        "hiddenAfter": 200003
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "automatic": 104.156,
+        "lastHeight": 44,
+        "hiddenBefore": 199999,
+        "hiddenAfter": 200003
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "automatic": 104.156,
+        "lastHeight": 44,
+        "hiddenBefore": 199999,
+        "hiddenAfter": 200003
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "automatic": 104.2,
+        "lastHeight": 44,
+        "hiddenBefore": 199999,
+        "hiddenAfter": 200003
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "automatic": 104.2,
+        "lastHeight": 44,
+        "hiddenBefore": 199999,
+        "hiddenAfter": 200003
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "automatic": 104.2,
+        "lastHeight": 44,
+        "hiddenBefore": 199999,
+        "hiddenAfter": 200003
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "automatic": 104.0625,
+        "lastHeight": 44,
+        "hiddenBefore": 199999,
+        "hiddenAfter": 200003
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "automatic": 104.0625,
+        "lastHeight": 44,
+        "hiddenBefore": 199999,
+        "hiddenAfter": 200003
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "automatic": 104.0625,
+        "lastHeight": 44,
+        "hiddenBefore": 199999,
+        "hiddenAfter": 200003
+      }
+    ],
+    "allInOneDelivery": {
+      "gzipBytes": 3995691,
+      "brotliBytes": 3825111,
+      "limitBytes": 4000000
+    }
+  }
+}

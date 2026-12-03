@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "fixture": {
+    "source": "createWideSparseNumbersArchive({ rowCount: 24576, columnCount: 2048, overview: true }) in packages/iwork/test/fixtures/numbers-archive.mjs",
+    "archiveBytes": 202334,
+    "archiveSha256": "88ab5bfdb85a0b9eb800e9b3e2e7c864db1c5d1d21d5f056ee83b83d5bb7301f",
+    "sheets": 2,
+    "rowsInSecondSheet": 24576,
+    "columnsInSecondSheet": 2048,
+    "storedCellsInSecondSheet": 36864,
+    "tileRecordsInSecondSheet": 96
+  },
+  "method": "Open the HTTP range source in an 1100 × 720 browser viewport. Alternate split builds with a fresh Chromium context for each of three samples per build. Time from createPreview to the first onRendered callback, including archive loading and first-sheet render. Count records and unique row-offset backing buffers in the initial worker message. Verify the first sheet and both the modern and legacy cells at the bottom-right of the second sheet without extra HTTP reads.",
+  "previousSplit": {
+    "archiveRecordsSentToMainThread": 104,
+    "decodedTileRecordsSentToMainThread": 96,
+    "rowOffsetBufferBytesSentToMainThread": 100663296,
+    "firstRenderMs": [423.6, 366.5, 347.7],
+    "medianFirstRenderMs": 366.5,
+    "httpBytesThroughSecondSheet": [267809, 267809, 267809]
+  },
+  "currentSplit": {
+    "archiveRecordsSentToMainThread": 0,
+    "decodedTileRecordsSentToMainThread": 0,
+    "rowOffsetBufferBytesSentToMainThread": 0,
+    "firstRenderMs": [216.9, 218, 207.8],
+    "medianFirstRenderMs": 216.9,
+    "httpBytesThroughSecondSheet": [267809, 267809, 267809]
+  },
+  "packagedFixture": {
+    "cases": 15,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "webBuilds": ["split", "all-in-one"],
+    "webSources": ["HTTP range", "local File"],
+    "offlineCliHtml": true,
+    "firstAndLastSheetChecksPassed": true
+  },
+  "regressions": {
+    "iworkUnitTestsPassed": 458,
+    "browserCasesPassedOnFirstRun": 292,
+    "browserTimeoutsPassedOnSerialRetry": 2,
+    "iworkRangeCasesPassedAfterFixtureUpdate": 42,
+    "packedTransportPassed": true,
+    "allInOneGzipBytes": 3998412,
+    "allInOneBrotliBytes": 3830547,
+    "compressedEntryLimitBytes": 4000000
+  }
+}

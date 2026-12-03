@@ -68,12 +68,84 @@ export async function createUnicodeFormulaWorkbook(version, versionNamespace = '
       formula('E1', 'REPLACE(Inputs!A2,2,2,"!")'), formula('F1', 'FIND("B",Inputs!A2,3)'),
       formula('G1', 'SEARCH("?b",Inputs!A2,2)')),
     row(2, '<c r="A2"><f t="shared" si="0" ref="A2:A3">LEN(Inputs!A1)</f></c>',
-      '<c r="B2"><f t="array" ref="B2:B3">MID(Inputs!A1:A2,2,2)</f></c>'),
+      '<c r="B2"><f t="array" ref="B2:B3">MID(Inputs!A1:A2,2,2)</f></c>',
+      '<c r="C2"><f t="array" ref="C2:C3">_xlfn.UNICHAR(Inputs!B1:B2)</f></c>'),
     row(3, '<c r="A3"><f t="shared" si="0"/></c>'),
     row(1048576, formula('XFD1048576', 'LEN(Inputs!A1048576)&"|"&MID(Inputs!A1048576,2,2)'))
   ]));
   zip.file('xl/worksheets/inputs.xml', worksheet([
-    row(1, cell('A1', '😀☀️')), row(2, cell('A2', 'A😀B')), row(1048576, cell('A1048576', 'A😀B'))
+    row(1, cell('A1', '😀☀️'), cell('B1', 8364, 'n')), row(2, cell('A2', 'A😀B'), cell('B2', 128512, 'n')),
+    row(1048576, formula('A1048576', '"A"&_xlfn.UNICHAR(B2)&"B"'))
+  ]));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createLegacyCharacterWorkbook(application) {
+  const zip = new JSZip();
+  if (application) zip.file('docProps/app.xml', `<p:Properties xmlns:p="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">
+    <p:Application>${escapeXml(application)}</p:Application></p:Properties>`);
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Results" sheetId="1" r:id="r1"/>'
+    + '<sheet name="Inputs" sheetId="2" r:id="r2"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="r1" Target="worksheets/results.xml"/>'
+    + '<Relationship Id="r2" Target="worksheets/inputs.xml"/></Relationships>');
+  zip.file('xl/worksheets/results.xml', worksheet([
+    row(1, formula('A1', 'CHAR(128)'), formula('B1', 'CODE("€")'), formula('C1', 'CODE(CHAR(157))')),
+    row(2, '<c r="A2"><f t="shared" si="0" ref="A2:A3">CHAR(Inputs!A1)</f></c>',
+      '<c r="B2"><f t="array" ref="B2:D2">CHAR({128,130,0})</f></c>'),
+    row(3, '<c r="A3"><f t="shared" si="0"/></c>',
+      '<c r="B3"><f t="array" ref="B3:D3">CODE({"€","Z",#N/A})</f></c>'),
+    row(1048576, formula('XFC1048576', 'INDEX(CODE(CHAR(Inputs!A:A+128)),1048576)'),
+      formula('XFD1048576', 'CHAR(Inputs!A1048576+128)'))
+  ]));
+  zip.file('xl/worksheets/inputs.xml', worksheet([
+    row(1, cell('A1', 130, 'n')),
+    row(2, cell('A2', 128, 'n')),
+    row(1048576, cell('A1048576', 2, 'n'))
+  ]));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createNumberToTextWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Results" sheetId="1" r:id="r1"/>'
+    + '<sheet name="Inputs" sheetId="2" r:id="r2"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="r1" Target="worksheets/results.xml"/>'
+    + '<Relationship Id="r2" Target="worksheets/inputs.xml"/></Relationships>');
+  zip.file('xl/worksheets/results.xml', worksheet([
+    row(1, formula('A1', 'FIXED(1234.567,-1)'), formula('B1', 'BAHTTEXT(21000001)'),
+      formula('C1', 'FIXED(1,128)'), '<c r="D1"><f t="shared" si="0" ref="D1:D2">FIXED(Inputs!A1,2,TRUE)</f></c>'),
+    row(2, '<c r="D2"><f t="shared" si="0"/></c>'),
+    row(3, '<c r="A3"><f t="array" ref="A3:A5">FIXED(Inputs!A1:A3,2)</f></c>',
+      '<c r="B3"><f t="array" ref="B3:B5">BAHTTEXT(Inputs!A1:A3)</f></c>'),
+    row(1048576, formula('XFC1048576', 'INDEX(FIXED(Inputs!A:A,2,TRUE),1048576)'),
+      formula('XFD1048576', 'BAHTTEXT(Inputs!A1048576)'))
+  ]));
+  zip.file('xl/worksheets/inputs.xml', worksheet([
+    row(1, cell('A1', '1234.567', 'n')), row(2, cell('A2', '0.25', 'n')), row(3, cell('A3', '#N/A', 'e')),
+    row(1048576, cell('A1048576', '1.0049999999999999', 'n'))
+  ]));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createTextWidthWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Results" sheetId="1" r:id="r1"/>'
+    + '<sheet name="Inputs" sheetId="2" r:id="r2"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="r1" Target="worksheets/results.xml"/>'
+    + '<Relationship Id="r2" Target="worksheets/inputs.xml"/></Relationships>');
+  zip.file('xl/worksheets/results.xml', worksheet([
+    row(1, '<c r="A1"><f t="shared" si="0" ref="A1:A2">ASC(Inputs!A1)</f></c>',
+      formula('B1', 'DBCS("A1 ｶﾞｯﾂﾎﾟｰｽﾞ")'), formula('C1', 'JIS("ｳﾞ")'),
+      formula('D1', 'ASC("Ａ")', ' t="str"', '<v>Saved Ａ</v>')),
+    row(2, '<c r="A2"><f t="shared" si="0"/></c>',
+      '<c r="B2"><f t="array" ref="B2:D2">DBCS({"ｶﾞ","ﾊﾟ",#N/A})</f></c>'),
+    row(1048576, formula('XFC1048576', 'INDEX(ASC(Inputs!A:A),1048576)'),
+      formula('XFD1048576', 'DBCS(ASC(Inputs!A1048576))'))
+  ]));
+  zip.file('xl/worksheets/inputs.xml', worksheet([
+    row(1, cell('A1', 'ＡＢＣ３ ガッツポーズ')),
+    row(2, cell('A2', '―「ガ」。')),
+    row(1048576, cell('A1048576', '商品Ａ９９、ガラス'))
   ]));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

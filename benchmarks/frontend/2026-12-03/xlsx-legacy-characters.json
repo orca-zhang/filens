@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-03",
+  "referenceWorkbook": {
+    "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "application": "Microsoft Macintosh Excel",
+    "sheets": ["CORE", "TEXT"],
+    "method": "Clear cached values and cached result types from CHAR and CODE formulas and their shared and declared array followers. Preserve cached dependencies and compare exact values and types.",
+    "checked": 580,
+    "matchedBefore": 147,
+    "matchedAfter": 580,
+    "typedErrors": 40,
+    "byFormula": {
+      "CHAR scalar": 270,
+      "CHAR array": 17,
+      "CODE scalar": 276,
+      "CODE array": 17
+    }
+  },
+  "independentChecks": {
+    "cases": 1020,
+    "method": "Compare CHAR and CODE for bytes 1 through 255 against Python mac_roman and cp1252. Preserve the Unicode control characters for the five undefined cp1252 byte positions."
+  },
+  "syntheticFixtures": {
+    "source": "packages/xlsx/test/fixtures/text-formula-workbook.mjs",
+    "macRoman": { "XFC1048576": 130, "XFD1048576": "Ç" },
+    "windows1252": { "XFC1048576": 130, "XFD1048576": "‚" }
+  },
+  "browserChecks": {
+    "engines": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["standalone driver", "split", "all-in-one", "CLI offline HTML"],
+    "method": "Verify visible results in the cache-cleared Mac workbook and both synthetic fixtures, including declared array errors and the cross-sheet formulas in the final row and column."
+  },
+  "allInOneDeliveryBytes": { "gzip": 3998497, "brotli": 3827739, "limitPerEncoding": 4000000 }
+}

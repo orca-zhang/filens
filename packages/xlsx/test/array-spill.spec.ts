@@ -74,6 +74,8 @@ describe('declared worksheet array formulas', () => {
     ['GROUPBY({"x";"y";"x"},{12;4;8},VSTACK(SUM,COUNT),0,0)', 4, 3,
       ['x', 'SUM', 20, 'x', 'COUNT', 2, 'y', 'SUM', 4, 'y', 'COUNT', 1]],
     ['GROUPBY({1;2},{3;9},LAMBDA(group,all,SUM(group)/SUM(all)),2,0)', 3, 2, ['Row Field 1', 'Value 1', 1, 0.25, 2, 0.75]],
+    ['GROUPBY({1;2},{3;9},LAMBDA(group,all,PERCENTOF(group,all)),0,0)', 2, 2, [1, 0.25, 2, 0.75]],
+    ['GROUPBY({1;2},{3;#N/A},PERCENTOF,0,0)', 2, 2, [1, '#NUM!', 2, '#NUM!']],
     ['GROUPBY(SEQUENCE(1048576,1,7,0),SEQUENCE(1048576,1,2,0),COUNT,0,0)', 1, 2, [7, 1_048_576]],
     ['PIVOTBY({"North";"South";"South"},{"Red";"Blue";"Red"},{5;3;12},SUM,0)', 4, 4,
       ['', 'Blue', 'Red', 'Total', 'North', '', 5, 5, 'South', 3, 12, 15, 'Total', 3, 17, 20]],

@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-02",
+  "environment": {"platform": "macOS 26.6.2", "architecture": "arm64", "cpu": "Apple M4 Pro", "chromium": "159.0.8154.6"},
+  "fixture": {
+    "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "bytes": 22491828,
+    "pages": 756
+  },
+  "method": "Five paired runs in fresh Chromium processes with alternating build order. Serve the same Adobe PDF over HTTP ranges in the standalone driver. Wait for the first selection layer and search for a missing phrase through all pages. Count offsets and text constructed by the two chunk-processing call sites. Time the entire instrumented search, including range and worker work. Use a second query to verify exact match offsets and scroll to the last selectable page.",
+  "before": {
+    "searchMs": [1109.1, 1092.2, 1074.3, 1254.8, 1172.1],
+    "medianSearchMs": 1109.1,
+    "searchChunks": 11845,
+    "searchTextCodeUnits": 2012658,
+    "discardedSearchOffsets": 173038,
+    "visibleChunks": 1,
+    "discardedVisibleOffsets": 22,
+    "discardedJoinedVisibleTextCodeUnits": 162
+  },
+  "after": {
+    "searchMs": [1066.8, 1076.8, 1266.6, 1378.6, 1097.7],
+    "medianSearchMs": 1097.7,
+    "searchChunks": 11845,
+    "searchTextCodeUnits": 2012658,
+    "discardedSearchOffsets": 0,
+    "visibleChunks": 1,
+    "discardedVisibleOffsets": 0,
+    "discardedJoinedVisibleTextCodeUnits": 0
+  },
+  "matchingOffsets": {
+    "query": "thumbnail shared objects section",
+    "coordinates": "Zero-based PDF page index and UTF-16 half-open offsets.",
+    "results": [
+      {"pageIndex": 692, "start": 354, "end": 386},
+      {"pageIndex": 698, "start": 2613, "end": 2645},
+      {"pageIndex": 699, "start": 1441, "end": 1473},
+      {"pageIndex": 699, "start": 1545, "end": 1577}
+    ]
+  },
+  "verification": {
+    "pdfUnitTestsPassed": 126,
+    "searchAndTextPlaywrightTestsPassed": 72,
+    "packagedChecksPassed": 15,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "deliveryModes": ["standalone driver", "split", "all-in-one", "CLI offline HTML worker", "CLI offline HTML fallback"],
+    "packagedFixture": {"generator": "createPdfFixture(4352, false, 0, undefined, 20, 0)", "bytes": 1491684, "sha256": "67231b02cb5fc28e171a76fb481d2a6b9373b704f7550556f17b435273941776"},
+    "checked": "Repeat a full search and select the final-page match. The standalone driver and web builds read the PDF over HTTP ranges. CLI offline HTML exercises both worker modes with network requests blocked.",
+    "packedTransportRegressionPassed": true
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "before": {"gzipBytes": 3999871, "brotliBytes": 3829483},
+    "after": {"gzipBytes": 3999868, "brotliBytes": 3829367}
+  }
+}

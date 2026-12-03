@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-03",
+  "locale": "en-GB",
+  "referenceComparison": {
+    "method": "Clear saved values and error types on the selected ordinary formulas, shared formulas and legacy array result cells. Compare the recalculated values and types with the original workbook.",
+    "relativeTolerance": 1e-12,
+    "maximumRelativeNumericDifference": 1.2918958832001838e-15,
+    "checked": 119,
+    "exact": 117,
+    "typedErrors": 71,
+    "workbooks": [
+      {
+        "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+        "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+        "results": {
+          "ENGINEERING!R20:AW20": { "formula": "DELTA", "checked": 32 },
+          "ENGINEERING!R25:AW25": { "formula": "GESTEP", "checked": 32 },
+          "MATH & TRIG!R46:AF46": { "formula": "MULTINOMIAL", "checked": 15 },
+          "MATH & TRIG!I50": { "formula": "MULTINOMIAL", "checked": 1 },
+          "MATH & TRIG!R49:AF49": { "formula": "PERCENTOF", "checked": 15 },
+          "MATH & TRIG!AH49:AW49": { "formula": "PERCENTOF", "checked": 16 }
+        }
+      },
+      {
+        "url": "https://exceljet.net/functions/percentof-function/workbooks/exceljet_percentof_function.xlsx",
+        "sha256": "78176524377d24ead39b875796e3461e3b78bda0a78edc1afb814b7d47830a6c",
+        "results": {
+          "Sheet1!E5:E12": { "formula": "PERCENTOF", "checked": 8 }
+        }
+      }
+    ]
+  },
+  "typeConversionComparison": {
+    "workbook": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "checked": 62,
+    "exact": 62,
+    "typedErrors": 17,
+    "results": {
+      "INFORMATION!R19:AW19": { "formula": "N", "checked": 32 },
+      "TEXT!T42:AW42": { "formula": "T", "checked": 30 }
+    }
+  },
+  "browserChecks": {
+    "source": "packages/xlsx/test/fixtures/formula-workbook.mjs",
+    "browsers": ["chromium", "firefox", "webkit"],
+    "builds": ["demo", "split", "all-in-one", "CLI offline HTML"],
+    "method": "Verify uncached numeric, text and error outputs in rows 46 and 47, including repeated N and T results in legacy arrays. Scroll to XFB1048574 and verify the whole-column PERCENTOF result of 0.5. The offline HTML is opened from disk with HTTP(S) blocked."
+  }
+}

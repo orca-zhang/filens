@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-03",
+  "publicCorpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "extraWorkbook": "https://github.com/masaccio/numbers-parser/issues/98",
+    "readableWorkbooks": 92,
+    "unopenedWorkbooks": 7,
+    "otherTablesWithEqualModels": 192,
+    "categoryTables": 12,
+    "groupHeadingsWithSameTextAndCoordinates": 211,
+    "categoryBaseCellsWithEqualModels": 1367,
+    "method": "Compare the parsed table and cell models with the preceding preview. Inspect the Numbers-authored thumbnails and inherited category-level strokes for column separators and group edges. Check the rendered label, the independently painted cells and computed colors in each browser."
+  },
+  "referenceWorkbooks": {
+    "test-categories.numbers": {
+      "groupHeading": "Transport",
+      "gutterWidthPoints": 50,
+      "topStroke": { "color": "#000000", "widthPoints": 2 },
+      "interiorStroke": { "color": "#000000", "widthPoints": 0.35 },
+      "labelExtendsAcrossGutter": true
+    },
+    "check-docs-examples.numbers": { "groupHeadings": ["Fruit", "Transport"], "gutterWidthPoints": 50 },
+    "issue-98.numbers": {
+      "groupHeading": "Food",
+      "gutterWidthPoints": 50,
+      "topStroke": { "color": "#89847f", "widthPoints": 2 },
+      "interiorStroke": { "color": "#929292", "widthPoints": 0.5 },
+      "outerRightStroke": { "color": "#929292", "widthPoints": 0.5 }
+    }
+  },
+  "serializedFixtures": {
+    "source": "packages/iwork/test/fixtures/numbers-archive.mjs",
+    "wideDataColumns": 2048,
+    "checks": "Nested levels retain distinct top strokes. Empty cells in a group row inherit its fill and borders, and the last data column retains the exterior stroke after horizontal scrolling. The label occupies one stored cell and can extend past the gutter."
+  },
+  "verification": {
+    "iworkSourceTypeCheckPassed": true,
+    "iworkUnitTestsPassed": 475,
+    "numbersAndIworkRangeBrowserTestsPassed": 105,
+    "packagedWorkbookChecksPassed": 63,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3984669,
+    "brotli": 3814430,
+    "limitPerEncoding": 4000000
+  }
+}

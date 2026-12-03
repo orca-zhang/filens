@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,25 +31,34 @@ try {
     const loaded = await loadConfigFromFile({ command: 'build', mode: 'production' }, configFile);
     const compression = loaded.config.plugins.find(plugin => plugin.name === 'filens-shared-compression');
     assert(compression);
-    let hasPakoDeflate = false, hasZipWriter = false, hasCfbWriter = false;
+    let hasPakoDeflate = false, hasPakoInflate = false, hasZipWriter = false, hasCfbWriter = false;
+    let hasCfbZipReader = false, hasCfbMimeReader = false;
     await build({ configFile: false, logLevel: 'silent', plugins: [compression, {
       name: 'inspect-compression', generateBundle(_options, bundle) {
         const modules = [...this.getModuleIds()];
         hasPakoDeflate = modules.some(id => /\/pako\/lib\/(?:zlib\/)?deflate\.js/.test(id));
+        hasPakoInflate = modules.some(id => /\/pako\/lib\/(?:zlib\/)?inflate\.js/.test(id));
         hasZipWriter = modules.some(id => id.includes('/jszip/lib/generate/'));
         hasCfbWriter = Object.values(bundle).some(item => item.type === 'chunk' && /\b_deflateRaw\s*:/.test(item.code));
+        hasCfbZipReader = Object.values(bundle).some(item => item.type === 'chunk' && item.code.includes('Unsupported ZIP Compression method'));
+        hasCfbMimeReader = Object.values(bundle).some(item => item.type === 'chunk' && item.code.includes('Unsupported MAD header'));
       }
     }], define: { 'process.env.NODE_ENV': '"production"' }, build: {
       outDir: path.join(directory, name), lib: { entry: path.resolve('scripts/shared-compression-test-entry.mjs'), formats: ['es'], fileName: () => 'index.js' }
     } });
     assert.equal(hasPakoDeflate, name === 'baseline');
+    assert.equal(hasPakoInflate, name !== 'read-only');
     assert.equal(hasZipWriter, name !== 'read-only');
     assert.equal(hasCfbWriter, name !== 'read-only');
+    assert.equal(hasCfbZipReader, name !== 'read-only');
+    assert.equal(hasCfbMimeReader, name !== 'read-only');
     const file = path.join(directory, name, 'index.js');
-    result.bindings[name] = { sha256: hash(await readFile(file)), hasPakoDeflate, hasZipWriter, hasCfbWriter };
+    result.bindings[name] = { sha256: hash(await readFile(file)), hasPakoDeflate, hasPakoInflate, hasZipWriter, hasCfbWriter,
+      hasCfbZipReader, hasCfbMimeReader };
     engines[name] = await import(pathToFileURL(file).href);
   }
   const { JSZip, openUnencryptedZipArchive } = engines.current;
+  const readOnly = engines['read-only'];
   const bytes = Uint8Array.from({ length: 1024 * 1024 + 73 }, (_, index) => (index * 37 + (index >>> 9)) % 256);
   const binary = String.fromCharCode(...Array.from({ length: 256 }, (_, index) => index)).repeat(257);
   const inputs = { '中文/notes.txt': 'Shared 中文 & 🙂\n'.repeat(3000), 'binary.bin': bytes.subarray(3, bytes.length - 7),
@@ -103,6 +112,13 @@ try {
   delete engines['read-only'];
   result.checks.push('read-only compatibility ZIP extraction with trailing archive data');
   result.checks.push('read-only OLE package extraction and native workbook detection');
+  const multiChunk = randomBytes(256 * 1024 + 73);
+  const largeZip = await new OriginalJSZip().file('multi-chunk.bin', multiChunk)
+    .generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+  assert(largeZip.length >= multiChunk.length);
+  const largeArchive = await readOnly.JSZip.loadAsync(largeZip, { checkCRC32: true });
+  assert.deepEqual(await largeArchive.file('multi-chunk.bin').async('uint8array'), new Uint8Array(multiChunk));
+  result.checks.push('read-only DEFLATE streams across multiple input and output buffers');
   const chunks = [], stream = fill(new JSZip()).generateInternalStream({ type: 'uint8array', compression: 'DEFLATE', streamFiles: true });
   await new Promise((resolve, reject) => {
     stream.on('data', (chunk, metadata) => {
@@ -118,11 +134,37 @@ try {
   const bad = await new OriginalJSZip().file('bad.bin', bytes).generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   const view = new DataView(bad.buffer, bad.byteOffset, bad.byteLength);
   const start = 30 + view.getUint16(26, true) + view.getUint16(28, true);
+  const truncated = bad.slice();
+  const truncatedView = new DataView(truncated.buffer);
+  const centralDirectory = view.getUint32(bad.length - 6, true);
+  const truncatedSize = view.getUint32(18, true) - 1;
+  truncatedView.setUint32(18, truncatedSize, true);
+  truncatedView.setUint32(centralDirectory + 20, truncatedSize, true);
+  const readOnlyTruncated = await readOnly.JSZip.loadAsync(truncated);
+  await assert.rejects(readOnlyTruncated.file('bad.bin').async('uint8array'), /Truncated DEFLATE data/);
+  await assert.rejects(readOnly.JSZip.loadAsync(truncated, { checkCRC32: true }), /Truncated DEFLATE data/);
+  result.checks.push('truncated raw DEFLATE rejects entry reads and CRC validation');
+
   bad[start] = 7; // Reserved DEFLATE block type.
   const corrupt = await JSZip.loadAsync(bad);
   await assert.rejects(corrupt.file('bad.bin').async('uint8array'));
   await assert.rejects(JSZip.loadAsync(bad, { checkCRC32: true }));
+  const readOnlyCorrupt = await readOnly.JSZip.loadAsync(bad);
+  await assert.rejects(readOnlyCorrupt.file('bad.bin').async('uint8array'));
+  await assert.rejects(readOnly.JSZip.loadAsync(bad, { checkCRC32: true }));
   result.checks.push('malformed DEFLATE rejects entry reads and CRC validation');
+
+  const deflate64 = await readFile('apps/demo/public/samples/archives/color-study-deflate64.zipx');
+  const readDeflate64 = async ({ ZipReader, Uint8ArrayReader, Uint8ArrayWriter }) => {
+    const reader = new ZipReader(new Uint8ArrayReader(deflate64), { useWebWorkers: false, useCompressionStream: false });
+    try {
+      const entry = (await reader.getEntries()).find(entry => entry.filename === 'page-2.jpeg');
+      assert.equal(entry.compressionMethod, 9);
+      return await entry.getData(new Uint8ArrayWriter(), { checkSignature: true });
+    } finally { await reader.close(); }
+  };
+  assert.deepEqual(await readDeflate64(readOnly), await readDeflate64(engines.current));
+  result.checks.push('ZIP.js Deflate64 preserves the checksum and extracted bytes');
 
   const width = 512, height = 512;
   const rgba = Uint8Array.from({ length: width * height * 4 }, (_, index) => index % 4 === 3 ? 255 : (index * 37 + (index >>> 9)) % 256);
@@ -130,20 +172,25 @@ try {
     const payload = compress(rgba), prefix = new Uint8Array(OriginalUTIF.encodeImage(rgba, width, height, { t259: [8], t279: [payload.length] })).subarray(0, 1000);
     const output = new Uint8Array(prefix.length + payload.length); output.set(prefix); output.set(payload, prefix.length); return output;
   };
-  const tiffs = { zlib: makeTiff(deflateSync), gzip: makeTiff(gzipSync), uncompressed: new Uint8Array(OriginalUTIF.encodeImage(rgba, width, height)) };
+  const compressors = { zlib: deflateSync, gzip: gzipSync };
+  const tiffs = { zlib: makeTiff(compressors.zlib), gzip: makeTiff(compressors.gzip),
+    uncompressed: new Uint8Array(OriginalUTIF.encodeImage(rgba, width, height)) };
   const decode = (engine, source) => {
     const pages = engine.UTIF.decode(source.buffer); engine.UTIF.decodeImage(source.buffer, pages[0], pages); return engine.UTIF.toRGBA8(pages[0]);
   };
   for (const [name, source] of Object.entries(tiffs)) {
     assert.deepEqual(decode(engines.current, source), rgba);
+    assert.deepEqual(decode(readOnly, source), rgba);
     assert.deepEqual(decode({ UTIF: OriginalUTIF }, source), rgba);
     result.checks.push(`TIFF complete pixels (${name})`);
   }
   for (const name of ['zlib', 'gzip']) {
     const corrupt = tiffs[name].slice(); corrupt[corrupt.length - (name === 'zlib' ? 1 : 8)] ^= 1;
     assert.throws(() => decode(engines.current, corrupt));
+    assert.throws(() => decode(readOnly, corrupt));
     assert.throws(() => decode({ UTIF: OriginalUTIF }, corrupt));
-    result.checks.push(`TIFF rejects corrupt ${name} checksums`);
+    assert.throws(() => decode(readOnly, makeTiff(data => compressors[name](data).subarray(0, -1))), /Truncated DEFLATE data/);
+    result.checks.push(`TIFF rejects corrupt ${name} checksums and truncated streams`);
   }
 
   if (process.argv.includes('--bench')) {

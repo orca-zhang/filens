@@ -1,0 +1,129 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "cacheClearedSha256": "30f10d955e1803ec8fa0131c1f4250227059dc42d8831802c7fdcce1d9a851af",
+    "method": "Removed cached values and cached error types only from target results. Recalculated ordinary formulas, translated shared formulas and every checked legacy array output, including the 6-row by 16-column t test outputs.",
+    "results": 512,
+    "beforeMatches": 0,
+    "afterMatches": 512,
+    "exactMatches": 245,
+    "typedErrors": 213,
+    "maximumRelativeNumericDifference": 1.2483186410148732e-14
+  },
+  "numerical": {
+    "reference": "mpmath at 85 decimal digits. Independent sample moments, pooled and Welch standard errors, and high-precision incomplete gamma and beta tails.",
+    "checks": 2877,
+    "groups": {
+      "CHISQ.TEST chi-square tail": {
+        "count": 294,
+        "errors": 0,
+        "subnormals": 1,
+        "maxRelativeError": 2.0493206901538677e-13,
+        "failures": []
+      },
+      "F.TEST two tails": {
+        "count": 369,
+        "errors": 3,
+        "subnormals": 1,
+        "maxRelativeError": 2.397920683905022e-13,
+        "failures": []
+      },
+      "T.TEST 1 sample type": {
+        "count": 738,
+        "errors": 658,
+        "subnormals": 0,
+        "maxRelativeError": 4.121707168078955e-15,
+        "failures": []
+      },
+      "T.TEST 2 sample type": {
+        "count": 738,
+        "errors": 2,
+        "subnormals": 0,
+        "maxRelativeError": 2.022942575566382e-14,
+        "failures": []
+      },
+      "T.TEST 3 sample type": {
+        "count": 738,
+        "errors": 2,
+        "subnormals": 2,
+        "maxRelativeError": 2.067414212501838e-14,
+        "failures": []
+      }
+    }
+  },
+  "spreadsheetRegressions": {
+    "repeatedConstantArrayPositions": 17179869184,
+    "declaredLegacyRange": "B31:D32",
+    "finalRowWelchTest": {
+      "address": "XEM1048576",
+      "expected": "0.880223"
+    },
+    "finalGridPosition": "XFD1048576"
+  },
+  "validation": {
+    "xlsxUnit": 3133,
+    "formulaBrowserE2e": 57,
+    "arrayBrowserE2e": 105,
+    "referenceAndCrossSheetDelivery": [
+      "chromium/driver",
+      "chromium/split",
+      "firefox/driver",
+      "firefox/split",
+      "webkit/driver",
+      "webkit/split",
+      "chromium/all-in-one",
+      "chromium/offline",
+      "firefox/all-in-one",
+      "firefox/offline",
+      "webkit/all-in-one",
+      "webkit/offline"
+    ],
+    "transport": {
+      "exact": true,
+      "encodings": [
+        "gzip",
+        "br"
+      ],
+      "browsers": [
+        "chromium"
+      ]
+    },
+    "exactPackedAssets": true
+  },
+  "production": {
+    "before": {
+      "gzip": {
+        "bytes": 3997510,
+        "sha256": "c95bef016eb544d907fb48cb3ef0e92f1ed8b19bbab047b0bb44c098eeed8891",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3826987,
+        "sha256": "5b5fa38e766956031660c0cee933a7bddadbfcfbc91b689e046db7730cce97d4",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "after": {
+      "gzip": {
+        "bytes": 3998531,
+        "sha256": "7f1e2ddf5d1774d46fce02da8ba2cef28728af871b6ce43a89a49e81d195ef15",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3827607,
+        "sha256": "48bcd78ca5bb298fbc4f5bfc6d7312044a5222b9a09acfa9663b0432c5cbed99",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "gzipHeadroomBytes": 1469
+  }
+}

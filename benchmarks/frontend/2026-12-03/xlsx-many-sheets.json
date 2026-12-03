@@ -1,0 +1,126 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS arm64",
+  "workbook": {
+    "generator": "XlsxWriter",
+    "sha256": "39c18480b16137ae39f170b2895be514f7bb6d788bb7a429a9bfe69a0541a8e1",
+    "sheets": 4096,
+    "valueAtA1": "One-based sheet position",
+    "savedActiveSheet": "Sheet 4096",
+    "byteLength": 1853849
+  },
+  "method": "Five paired Chromium runs used the same XlsxWriter file, alternating source drivers. Parser runs read all tab IDs and cells, and validate the saved active index. A separate preview mount switches to eight sheets, validates active labels and cell A1, and forces a final layout. A MutationObserver counts inserted and removed tab buttons.",
+  "chromiumVersion": "159.0.8154.6",
+  "parserMs": {
+    "baseline": [
+      176.19999980926514,
+      168.60000038146973,
+      175.59999990463257,
+      168.2000002861023,
+      174.19999980926514
+    ],
+    "current": [
+      132.69999980926514,
+      125.19999980926514,
+      152.10000038146973,
+      124.10000038146973,
+      129.90000009536743
+    ]
+  },
+  "parserMedianMs": {
+    "baseline": 174.19999980926514,
+    "current": 129.90000009536743
+  },
+  "navigationZeroBasedIndices": [
+    0,
+    2048,
+    4095,
+    1023,
+    3000,
+    110,
+    4094,
+    4095
+  ],
+  "navigationSamples": {
+    "baseline": [
+      {
+        "switchMs": 418,
+        "added": 32768,
+        "removed": 32768
+      },
+      {
+        "switchMs": 358.80000019073486,
+        "added": 32768,
+        "removed": 32768
+      },
+      {
+        "switchMs": 455.59999990463257,
+        "added": 32768,
+        "removed": 32768
+      },
+      {
+        "switchMs": 373.2999997138977,
+        "added": 32768,
+        "removed": 32768
+      },
+      {
+        "switchMs": 431.90000009536743,
+        "added": 32768,
+        "removed": 32768
+      }
+    ],
+    "current": [
+      {
+        "switchMs": 2,
+        "added": 0,
+        "removed": 0
+      },
+      {
+        "switchMs": 1.8000001907348633,
+        "added": 0,
+        "removed": 0
+      },
+      {
+        "switchMs": 1.799999713897705,
+        "added": 0,
+        "removed": 0
+      },
+      {
+        "switchMs": 1.700000286102295,
+        "added": 0,
+        "removed": 0
+      },
+      {
+        "switchMs": 1.6999998092651367,
+        "added": 0,
+        "removed": 0
+      }
+    ]
+  },
+  "navigationMedianMs": {
+    "baseline": 418,
+    "current": 1.799999713897705
+  },
+  "verification": {
+    "xlsxSourceTypeCheckPassed": true,
+    "xlsxUnitTestsPassed": 3377,
+    "chromiumRegressionTestsPassed": 118,
+    "firefoxRegressionTestsPassed": 118,
+    "webkitRegressionTestsPassed": 118,
+    "standaloneWorkbookChecksPassed": 3,
+    "packagedWorkbookChecksPassed": 9,
+    "previewModes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "packedAssetsAndTransportPassed": true,
+    "webkitOfflineReadyMs": 20644,
+    "webkitOfflineNote": "The 4,096-sheet local HTML load was still publishing tabs when the original 20 s assertion elapsed. The isolated repeat used a 60 s wait and verified tab visibility, selection and keyboard focus after readiness."
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3986153,
+    "brotli": 3815514,
+    "limitPerEncoding": 4000000
+  }
+}

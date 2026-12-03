@@ -41,6 +41,8 @@ export interface TableGridRegions {
   headerRowCount: number;
   headerColumnCount: number;
   footerRowCount: number;
+  grandTotalRow?: number;
+  grandTotalColumn?: number;
 }
 
 export type TableRegion = 'body' | 'headerRow' | 'headerColumn' | 'footerRow';
@@ -65,17 +67,18 @@ const emptyCellPaint: SourceCellPaint = {
   strokes: { top: undefined, right: undefined, bottom: undefined, left: undefined }
 };
 
-export function tableRegion(row: number, column: number, { rowCount, headerRowCount, headerColumnCount, footerRowCount }: TableGridRegions): TableRegion {
+export function tableRegion(row: number, column: number, regions: TableGridRegions): TableRegion {
+  const { rowCount, headerRowCount, headerColumnCount, footerRowCount, grandTotalRow, grandTotalColumn } = regions;
   if (row < headerRowCount) return 'headerRow';
-  if (footerRowCount > 0 && row >= rowCount - footerRowCount) return 'footerRow';
-  return column < headerColumnCount ? 'headerColumn' : 'body';
+  if (row === grandTotalRow || (footerRowCount > 0 && row >= rowCount - footerRowCount)) return 'footerRow';
+  return column < headerColumnCount || column === grandTotalColumn ? 'headerColumn' : 'body';
 }
 
 export function blankCellPaint(styles: NumbersBlankCellStyles, row: number, column: number): Pick<TableCell, 'fill' | 'borders'> {
   const { rows, columns, defaults, gridPaint, regions } = styles;
   const source = rows[row] ?? columns[column] ?? defaults[tableRegion(row, column, regions)] ?? emptyCellPaint;
   return {
-    fill: resolveTableCellFill(source.fill, gridPaint, row, regions.headerRowCount, regions.footerRowCount, regions.rowCount),
+    fill: resolveTableCellFill(source.fill, gridPaint, row, regions.headerRowCount, regions.footerRowCount, regions.rowCount, regions.grandTotalRow),
     borders: resolveCellBorders(source, gridPaint, row, column, regions)
   };
 }
@@ -277,7 +280,8 @@ export function resolveTableCellFill(
   row: number,
   headerRowCount: number,
   footerRowCount: number,
-  rowCount: number
+  rowCount: number,
+  grandTotalRow?: number
 ): TableCell['fill'] {
   if (localFill.type !== 'none') {
     return localFill;
@@ -288,7 +292,7 @@ export function resolveTableCellFill(
   }
 
   const isHeader = row < headerRowCount;
-  const isFooter = footerRowCount > 0 && row >= rowCount - footerRowCount;
+  const isFooter = row === grandTotalRow || (footerRowCount > 0 && row >= rowCount - footerRowCount);
   if (isHeader || isFooter) {
     return localFill;
   }

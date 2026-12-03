@@ -187,7 +187,11 @@ export async function buildCommentLocationsFixture(base: Uint8Array): Promise<Ui
   return zip.generateAsync({ type: 'uint8array' });
 }
 
-export async function buildCommentSourcesFixture(base: Uint8Array, mode: 'single' | 'multiple' = 'single'): Promise<Uint8Array> {
+export async function buildCommentSourcesFixture(
+  base: Uint8Array,
+  mode: 'single' | 'multiple' = 'single',
+  crossSlideId = 258
+): Promise<Uint8Array> {
   const zip = await JSZip.loadAsync(await buildCommentLocationsFixture(base));
   const part = (name: string) => zip.file(name)!.async('text');
   const master = 'ppt/slideMasters/slideMaster';
@@ -230,7 +234,7 @@ export async function buildCommentSourcesFixture(base: Uint8Array, mode: 'single
   const slide2 = slideMk(257);
   const comments = mode === 'multiple' ? [
     ['Several drawings', drawing(slide2, '<ac:spMk id="999" />') + drawing(slide2, groupMk)
-      + drawing(masterMk, groupMk) + drawing(slideMk(258), '<ac:spMk id="2"/>')],
+      + drawing(masterMk, groupMk) + drawing(slideMk(crossSlideId), '<ac:spMk id="2"/>')],
     ['Several text ranges', textRange(slide2, 0, 6) + textRange(masterMk + layoutMk, 11, 7) + textRange(slide2, 11, 7)]
   ] : [
     ['Master review group', drawing(masterMk, groupMk)],

@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-03",
+  "publicCorpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "workbooksCompared": 91,
+    "unopenedCorpusFiles": 7,
+    "unchangedTables": 191,
+    "unchangedTableCells": 145991,
+    "categoryTables": 11,
+    "categoryTableCellsWithPreservedValuesAndStyles": 1227,
+    "groupHeadings": 202,
+    "firstColumnLabelsAndValuesMatched": 518,
+    "referenceMethod": "Read each table's saved view and group nodes with numbers-parser. Format archived date labels with macOS Foundation in the workbook's en_GB locale. Compare every first-column heading and body value in view order. Map data cells back to their original rows for the baseline model comparison."
+  },
+  "referenceWorkbooks": {
+    "test-categories.numbers": {
+      "sha256": "368b2349e1734c684ee055674ce3c4ba34d52e7471d9398753aca2ce5c8a865b",
+      "categoryTables": 10,
+      "firstColumnLabelsAndValuesMatched": 510,
+      "examples": {
+        "Categories": ["Description", "Transport", "Airplane", "Bicycle", "Bus", "Car"],
+        "Nested Categories": ["Description", "FALSE", "Transport", "Airplane"],
+        "Number Categories": ["Description", "5", "Airplane", "Bus"],
+        "Date Categories": ["Description", "Fruit", "2010", "Banana"],
+        "Date Year-Quarter": ["Description", "2010-Q1", "Rabbit"]
+      }
+    },
+    "check-docs-examples.numbers": {
+      "sha256": "e967752ea9a81250cb11a08e33402ccad6cb942705a02611752eee19fa8a2272",
+      "categoryTables": 1,
+      "firstColumnLabelsAndValuesMatched": 8,
+      "examples": {
+        "Categories": ["Description", "Fruit", "Apple", "Banana", "Transport", "Airplane", "Bus", "Helicopter"]
+      }
+    }
+  },
+  "generatedFixture": {
+    "source": "packages/iwork/test/fixtures/numbers-archive.mjs",
+    "checks": "Saved view order takes precedence over category order. A nested referenced node, fitted row heights, a hidden row, inherited blank-cell fill and a horizontal merge border retain their source data and placement. Disabled categories use the base grid."
+  },
+  "verification": {
+    "iworkUnitTestsPassed": 467,
+    "numbersAndIworkRangeBrowserTestsPassedSerially": 93,
+    "packagedWorkbookChecksPassed": 27,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": { "gzip": 3999975, "brotli": 3829672, "limitPerEncoding": 4000000 }
+}

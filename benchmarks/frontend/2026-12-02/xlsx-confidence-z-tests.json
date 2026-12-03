@@ -1,0 +1,122 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "cacheClearedSha256": "7f4963eb1d543e34d194c780474e5c14de63e27d661cc45484d03738d2eb9c1c",
+    "method": "Removed cached values and cached error types only from target results. Recalculated ordinary formulas, translated shared formulas and every checked legacy array output.",
+    "results": 160,
+    "beforeMatches": 0,
+    "afterMatches": 160,
+    "exactMatches": 120,
+    "typedErrors": 116,
+    "maximumRelativeNumericDifference": 3.5725129628754394e-15
+  },
+  "numerical": {
+    "reference": "mpmath at 90 decimal digits. Confidence margin from the normal tail or a Student t quantile obtained independently by incomplete beta bisection. Z probabilities from the mean, standard deviation and normal upper tail.",
+    "checks": 3840,
+    "minimumAlpha": 1e-305,
+    "groups": {
+      "CONFIDENCE.NORM normal interval": {
+        "count": 693,
+        "errors": 32,
+        "subnormals": 89,
+        "maxRelativeError": 1.0411525417605994e-15,
+        "failures": []
+      },
+      "CONFIDENCE.T t interval": {
+        "count": 616,
+        "errors": 40,
+        "subnormals": 60,
+        "maxRelativeError": 2.5504809506700403e-13,
+        "failures": []
+      },
+      "Z.TEST sample deviation": {
+        "count": 844,
+        "errors": 0,
+        "subnormals": 0,
+        "maxRelativeError": 3.0783874522940017e-13,
+        "failures": []
+      },
+      "Z.TEST known deviation": {
+        "count": 1687,
+        "errors": 0,
+        "subnormals": 1,
+        "maxRelativeError": 2.97395837942854e-13,
+        "failures": []
+      }
+    }
+  },
+  "sparseRegressions": {
+    "formulaArrayPositions": 17179869184,
+    "sampleScansForThreeArrayOutputs": 1,
+    "finalRowTest": {
+      "address": "XEN1048576",
+      "expected": "0.23975"
+    },
+    "finalGridPosition": "XFD1048576"
+  },
+  "validation": {
+    "xlsxUnit": 3107,
+    "browserE2e": 57,
+    "referenceAndCrossSheetDelivery": [
+      "chromium/driver",
+      "chromium/split",
+      "firefox/driver",
+      "firefox/split",
+      "webkit/driver",
+      "webkit/split",
+      "chromium/all-in-one",
+      "chromium/offline",
+      "firefox/all-in-one",
+      "firefox/offline",
+      "webkit/all-in-one",
+      "webkit/offline"
+    ],
+    "transport": {
+      "exact": true,
+      "encodings": [
+        "gzip",
+        "br"
+      ],
+      "browsers": [
+        "chromium"
+      ]
+    },
+    "exactPackedAssets": true
+  },
+  "production": {
+    "before": {
+      "gzip": {
+        "bytes": 3996962,
+        "sha256": "39e2c812c663e61f4eebfc20ba21baea53931a8c02afb9f3312c069053a3eb9a",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3826501,
+        "sha256": "e3c29a447a01f03cc7e26d9746d51543de49263f32854889b8549b9d465f0e73",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "after": {
+      "gzip": {
+        "bytes": 3997510,
+        "sha256": "c95bef016eb544d907fb48cb3ef0e92f1ed8b19bbab047b0bb44c098eeed8891",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3826987,
+        "sha256": "5b5fa38e766956031660c0cee933a7bddadbfcfbc91b689e046db7730cce97d4",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "gzipHeadroomBytes": 2490
+  }
+}

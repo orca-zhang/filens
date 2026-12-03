@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-02",
+  "environment": {"platform": "macOS 26.6.2", "architecture": "arm64", "cpu": "Apple M4 Pro", "node": "v20.20.2"},
+  "fixture": "A 1,000,001-row XlsxWriter 3.2.9 workbook containing numeric values, top and bottom rank rules with an alternate number format, and an uncached formula at XFD1048576. The variants edit only the font declarations and, where specified, remove the conditional formatting group.",
+  "method": "Five pairs per workbook in fresh Node processes, alternating before and after order. Both bundles use the same sources except for font-usage.ts. Time only workbookFontReferences after parsing and explicit garbage collection. Count row array reads in a separate instrumented process. Font inventory and loading references match byte for byte in every pair.",
+  "workloads": {
+    "latin": {
+      "source": "Original Calibri workbook with optional glyph sampling disabled.",
+      "fileBytes": 9594536,
+      "sourceSha256": "a8d20ccfffcfbe4a65253d670360907fac65ea7d1346eb6d74bb058a213f7f5d",
+      "fontReferencesSha256": "0bffd64478ac6f035b8aab5344c2b56871cd9595e16df6220c0e10b8d6b24d64",
+      "before": {"ms": [22.817, 22.943, 22.144, 23.470, 22.833], "medianMs": 22.833, "rowArrayReads": 1000001},
+      "after": {"ms": [0.266, 0.257, 0.261, 0.285, 0.292], "medianMs": 0.266, "rowArrayReads": 0}
+    },
+    "japanese": {
+      "source": "Noto Sans JP replaces the default font and glyph sampling is enabled. The first row can receive a conditional number format, so the font uses its full face.",
+      "fileBytes": 9594530,
+      "sourceSha256": "33bd653f3b247c30f4df04ed0a58eff43040bf0c03130fc0d86e4de61e6f4c3a",
+      "fontReferencesSha256": "29ad59ce5e52b8b74dcb8a9b838dae4c207759e3310c25030c8825213a4f8bd8",
+      "before": {"ms": [75.424, 97.980, 80.433, 78.420, 80.717], "medianMs": 80.433, "rowArrayReads": 1000001},
+      "after": {"ms": [1.762, 1.844, 1.777, 1.900, 1.842], "medianMs": 1.842, "rowArrayReads": 2}
+    },
+    "japaneseSampleLimit": {
+      "source": "Noto Sans JP with glyph sampling enabled and the conditional rules removed. Unique displayed values exhaust the existing 4,096-code-unit sample limit.",
+      "fileBytes": 9594406,
+      "sourceSha256": "bec62eb3ef6c6f956c51c6f0abb730cc160ba4ee122ce8f8d93f2c238ff5866e",
+      "fontReferencesSha256": "29ad59ce5e52b8b74dcb8a9b838dae4c207759e3310c25030c8825213a4f8bd8",
+      "before": {"ms": [27.037, 27.068, 26.975, 27.397, 27.305], "medianMs": 27.068, "rowArrayReads": 1000001},
+      "after": {"ms": [2.208, 2.282, 2.551, 2.273, 2.229], "medianMs": 2.273, "rowArrayReads": 649}
+    },
+    "unused": {
+      "source": "Original Calibri workbook plus an unreferenced font declaration. Optional glyph sampling is disabled and the scan checks all rows for use of that font.",
+      "fileBytes": 9594550,
+      "sourceSha256": "6900ec6ae0d0a01547746460ff5f12b46464f27a91ccc58fd404658778d76cf5",
+      "fontReferencesSha256": "dc5eea0b0d5d4c39e6714272ac0fde86eee0b370c994c51a28d6e83cd2aa5550",
+      "before": {"ms": [24.064, 23.489, 23.300, 26.321, 29.729], "medianMs": 24.064, "rowArrayReads": 1000001},
+      "after": {"ms": [22.613, 22.091, 28.032, 25.681, 24.858], "medianMs": 24.858, "rowArrayReads": 1000001}
+    }
+  },
+  "verification": {
+    "xlsxUnitTestsPassed": 3062,
+    "fontAndRichTextPlaywrightTestsPassed": 15,
+    "workbookDeliveryChecksPassed": 54,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "deliveryModes": ["standalone XLSX driver", "split", "all-in-one", "CLI offline HTML"],
+    "checked": "Open the Calibri and Noto Sans JP workbooks locally and display the first cells, conditional fills and calculated value at XFD1048576. The browser host enables glyph sampling for the Japanese file. Held HTTP blocks show early rows, then resume with one worksheet transfer or cancel when the preview is replaced. The driver reports that the Japanese face needs full coverage."
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "before": {"gzipBytes": 3999724, "brotliBytes": 3829545},
+    "after": {"gzipBytes": 3999788, "brotliBytes": 3829531},
+    "packedTransportRegressionPassed": true
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-02",
+  "platform": "darwin-arm64",
+  "node": "v20.20.2",
+  "cfbVersion": "1.2.2",
+  "method": "Compare production all-in-one builds with identical application inputs and converter binaries. The candidate drops CFB's ZIP and MHTML dispatch branches after confirming the Office attachment reader only passes buffers with the compound-file signature.",
+  "limitBytesPerEncoding": 4000000,
+  "gzipIterations": 50,
+  "brotliQuality": 11,
+  "builds": {
+    "before": {
+      "moduleSha256": "fdd699f407bd341af3bbd12683c87aef814075cdd3b7e33a4f0833fae5cc1d8d",
+      "rawBytes": 7592429,
+      "gzipBytes": 3999861,
+      "brotliBytes": 3829237,
+      "gzipHeadroomBytes": 139
+    },
+    "compoundOnly": {
+      "moduleSha256": "5c1cce1611a4ea67dd47d9abe51ff7e035c6af58094bc8bba9570ec4fb21e3e0",
+      "rawBytes": 7583362,
+      "gzipBytes": 3996446,
+      "brotliBytes": 3825934,
+      "gzipHeadroomBytes": 3554
+    }
+  },
+  "verification": {
+    "matchingStaticAssets": 162,
+    "matchingAssetGroups": 9,
+    "matchingOtherDistributionFiles": 13,
+    "exactTransportRoundTrips": ["gzip", "brotli"],
+    "allInOneRealPreviewChecks": 45,
+    "browsers": { "Chromium": "159.0.8154.6", "Firefox": "159.0", "WebKit": "27.2" },
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "ole": "Each browser and mode opened a DOCX attachment containing an Ole10Native XLSX, an OLE Package text payload and a native XLS workbook, and returned to the parent document.",
+    "zip": "Each browser and mode opened an XLSX with trailing ZIP data, switched sheets, checked formula results and reached the final row. The shared compression regression verifies that archives with trailing data exercise the compatibility loader.",
+    "pdf": "The 756-page Adobe PDF Reference opens by HTTP range and matches the baseline first and last page rasters in both web builds. Search and concurrent previews pass in both builds and in CLI offline HTML with worker and main-thread PDF rendering."
+  }
+}

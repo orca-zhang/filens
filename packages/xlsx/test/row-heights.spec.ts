@@ -1,9 +1,12 @@
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { RowHeights } from '../src/row-heights';
-import { loadXlsxWorkbook } from '../src/parser';
+import { loadXlsxWorkbook, readXlsxWorkbook } from '../src/parser';
 import { createSheetTable } from '../src/table';
-import { sheetTracks } from '../src/visible-tracks';
+import type { ParsedSheet } from '../src/types';
+import { sheetTracks, VisibleTracks } from '../src/visible-tracks';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
+import { packRowHeights, PackedXlsxRowHeights } from '../src/xlsx-row-heights';
 import { createRowHeightWorkbook } from './fixtures/row-height-workbook.mjs';
 
 describe('variable row heights', () => {
@@ -43,6 +46,44 @@ describe('variable row heights', () => {
     expect(heights.before(count + 1)).toBe(26 * count + 44);
   });
 
+  it('preserves source coordinates and measurement rules in a dense XLSX height index', () => {
+    const count = 256;
+    const tracks = new VisibleTracks(count, [{ first: 1, last: 1 }, { first: 4, last: 6 }, { first: 256, last: 256 }]);
+    const rows = new Map(Array.from({ length: 100 }, (_, i) => [i + 2, { height: 12.5, fixed: i === 0 }]));
+    const heights = new RowHeights(count, undefined, new Map([[2, 80], [3, 30], [5, 60], [7, 12.625], [102, 26.25]]),
+      tracks, { height: 26, rows });
+    expect([1, 2, 3, 5, 7, 102, 256].map(row => heights.height(row))).toEqual([0, 12.5, 30, 0, 12.5, 26.25, 0]);
+    expect([2, 3, 4, 7, 8, 102, 257].map(row => heights.before(row))).toEqual([0, 12.5, 42.5, 42.5, 55, 1230, 5234.25]);
+    expect([0, 12.375, 12.5, 42.375, 42.5, 1229.875, 1230, 5234.25].map(pixel => heights.at(pixel)))
+      .toEqual([2, 2, 3, 3, 7, 101, 102, 255]);
+    expect(heights.set(2, 40)).toBe(false);
+    expect(heights.set(5, 40)).toBe(false);
+    expect(heights.set(7, 20)).toBe(true);
+    expect(heights.before(8)).toBe(62.5);
+    expect(heights.at(62.5)).toBe(8);
+    expect(heights.set(3, 10)).toBe(true);
+    expect(heights.before(7)).toBe(25);
+    expect(heights.at(25)).toBe(7);
+  });
+
+  it('packs height records across bounded gaps and preserves iteration order', () => {
+    const record = Object.freeze({ height: 16, fixed: true });
+    const rows = new Map(Array.from({ length: 4096 }, (_, index) => [2 + 2 * index, record]));
+    const packed = packRowHeights(rows)!;
+    expect(packed.get(2)).toBe(record);
+    expect(packed.has(3)).toBe(false);
+    expect(packed.get(8192)).toBe(record);
+    expect([...packed]).toEqual([...rows]);
+    expect(packed.byteLength).toBeLessThan(2 * rows.size + 64);
+
+    rows.set(1048576, record);
+    expect(packRowHeights(rows)).toBeUndefined();
+    rows.delete(1048576);
+    rows.delete(2);
+    rows.set(2, record);
+    expect(packRowHeights(rows)).toBeUndefined();
+  });
+
   it('retains the same sparse height data in both XML readers and independent cached models', async () => {
     const [fast, general] = await Promise.all([false, true].map(async forceGeneral =>
       loadXlsxWorkbook(await createRowHeightWorkbook({ forceGeneral }))));
@@ -56,6 +97,98 @@ describe('variable row heights', () => {
     const cached = clonePreviewWorkbook(fast).sheets[0].rowHeightSource!;
     expect(cached).toEqual(source);
     expect(cached.rows.get(2)).not.toBe(source.rows.get(2));
+  });
+
+  it.each([false, true])('shares repeated preview row metadata across batches (general: %s)', async general => {
+    const zip = await JSZip.loadAsync(await createRowHeightWorkbook());
+    const emptyRows = Array.from({ length: 16_000 }, (_, index) => `<row r="${index + 9}" ht="12" customHeight="1"/>`).join('');
+    zip.file('xl/worksheets/s1.xml', '<worksheet><sheetFormatPr defaultRowHeight="15" zeroHeight="1"/><sheetData>'
+      + (general ? '<!-- general parser -->' : '')
+      + '<row r="1" ht="12" customHeight="true"/><row r="2" ht="12" customHeight="0"/>'
+      + '<row r="3" customHeight="1"/><row r="4" customHeight="true"/>'
+      + '<row r="5" ht="0" customHeight="1"/><row r="7" customFormat="1" s="1"/>' + emptyRows
+      + '<row r="1048576"><c r="XFD1048576"><v>71</v></c></row></sheetData></worksheet>');
+    const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const snapshots: ParsedSheet[] = [];
+    const preview = await readXlsxWorkbook(bytes, undefined, { onRows: sheet => snapshots.push(sheet) });
+    const sheet = preview.sheets[0], heights = sheet.rowHeightSource!.rows;
+    expect(heights).toBeInstanceOf(PackedXlsxRowHeights);
+    expect(sheet.rows[0].cells).toBe(sheet.rows.at(-2)!.cells);
+    expect(Object.isFrozen(sheet.rows[0].cells)).toBe(true);
+    expect(sheet.rows.find(row => row.index === 7)).toMatchObject({ styleIndex: 1, cells: [] });
+    expect(heights.get(1)).toBe(heights.get(16008));
+    expect(heights.get(1)).toEqual({ height: 16, fixed: true });
+    expect(Object.isFrozen(heights.get(1))).toBe(true);
+    expect(heights.get(2)).toEqual({ height: 16, fixed: false });
+    expect(heights.get(3)).toBe(heights.get(4));
+    expect(heights.get(3)).toEqual({ height: undefined, fixed: true });
+    expect(heights.has(5)).toBe(false);
+    expect(sheet.hiddenRows).toEqual(expect.arrayContaining([{ first: 5, last: 5 }, { first: 6, last: 6 }, { first: 8, last: 8 }]));
+    expect(sheet.rows.at(-1)?.cells[0]).toMatchObject({ ref: 'XFD1048576', value: '71' });
+    if (!general) {
+      const first = snapshots[0];
+      expect(first.rows.length).toBeLessThan(sheet.rows.length);
+      expect(first.rowHeightSource!.rows.get(1)).toBe(heights.get(1));
+    }
+    for (const snapshot of snapshots) {
+      const partial = snapshot.rowHeightSource!.rows;
+      if (partial.size >= 4096) expect(partial).toBeInstanceOf(PackedXlsxRowHeights);
+      if (!partial.has(16008)) expect(partial.size).toBeLessThan(heights.size);
+    }
+    const cached = clonePreviewWorkbook(preview).sheets[0];
+    expect(cached.rows[0].cells).toBe(sheet.rows[0].cells);
+    expect(cached.rowHeightSource!.rows.get(1)).not.toBe(heights.get(1));
+    expect(cached.rowHeightSource!.rows.get(1)).toBe(cached.rowHeightSource!.rows.get(16008));
+    const publicSheet = (await loadXlsxWorkbook(bytes)).sheets[0];
+    expect(publicSheet.rowHeightSource!.rows).toBeInstanceOf(Map);
+    expect([...publicSheet.rowHeightSource!.rows]).toEqual([...heights]);
+    expect(publicSheet.rowHeightSource!.height).toBe(sheet.rowHeightSource!.height);
+    expect(publicSheet.rows[0].cells).not.toBe(publicSheet.rows[1].cells);
+    expect(publicSheet.rowHeightSource!.rows.get(1)).not.toBe(publicSheet.rowHeightSource!.rows.get(16008));
+  });
+
+  it.each([
+    [false, false], [false, true], [true, false], [true, true]
+  ])('stores empty row layout separately (streamed: %s, namespaced: %s)', async (streamed, namespaced) => {
+    const zip = await JSZip.loadAsync(await createRowHeightWorkbook());
+    const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    const root = namespaced ? `<worksheet xmlns="${ns}" xmlns:x="${ns}">` : '<worksheet>';
+    const rowTag = namespaced ? 'x:row' : 'row';
+    const count = streamed ? 24_000 : 1, next = count + 5;
+    const rows = [
+      `<${rowTag}><c><v>11</v></c></${rowTag}>`,
+      `<${rowTag} ht="25" customHeight="1"/>`,
+      `<${rowTag} hidden="1"/>`,
+      `<${rowTag} customFormat="1" s="1"/>`,
+      `<${rowTag} ht="12" customHeight="1"/>`.repeat(count),
+      `<${rowTag}><c><v>37</v></c></${rowTag}>`,
+      `<${rowTag} r="1048576"/>`
+    ];
+    zip.file('xl/worksheets/s1.xml', root + '<sheetFormatPr defaultRowHeight="15"/><sheetData>'
+      + rows.join('') + '</sheetData></worksheet>');
+    const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const snapshots: ParsedSheet[] = [];
+    const preview = await readXlsxWorkbook(bytes, undefined, { onRows: sheet => snapshots.push(sheet) });
+    const sheet = preview.sheets[0];
+    expect(sheet.rows.map(row => row.index)).toEqual([1, 4, next]);
+    expect(sheet.rows[1]).toMatchObject({ styleIndex: 1, cells: [] });
+    expect(sheet.rows.at(-1)?.cells[0]).toMatchObject({ ref: 'A' + next, value: '37' });
+    expect(sheet.rowCount).toBe(1048576);
+    expect(sheet.hiddenRows).toEqual([{ first: 3, last: 3 }]);
+    expect(sheet.rowHeightSource!.rows.get(2)).toEqual({ height: 100 / 3, fixed: true });
+    expect(sheet.rowHeightSource!.rows.get(next - 1)).toEqual({ height: 16, fixed: true });
+    if (streamed) {
+      expect(snapshots.length).toBeGreaterThan(0);
+      expect(snapshots[0].rows.map(row => row.index)).toEqual([1, 4]);
+      expect(snapshots[0].rowCount).toBeGreaterThan(snapshots[0].rows.length);
+      expect(snapshots[0].rowHeightSource!.rows.has(next - 1)).toBe(false);
+    }
+    const copy = clonePreviewWorkbook(preview).sheets[0];
+    expect(copy.rows.map(row => row.index)).toEqual([1, 4, next]);
+    expect(copy.rowHeightSource!.rows).toEqual(sheet.rowHeightSource!.rows);
+    const original = (await loadXlsxWorkbook(bytes)).sheets[0];
+    expect(original.rows).toHaveLength(count + 6);
+    expect(original.rows.at(-1)).toEqual({ index: 1048576, cells: [] });
   });
 
   it('indexes a million rows with source lengths, skips hidden rows and measures only automatic rows', async () => {

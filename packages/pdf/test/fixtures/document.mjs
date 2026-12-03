@@ -44,6 +44,28 @@ export function encodePdfObjects(objects, version = '1.7') {
   return new TextEncoder().encode(text);
 }
 
+export function createPdfSoftMaskFixture(rotation = 0) {
+  const stream = (body, entries = '') => `<< ${entries} /Length ${body.length} >>\nstream\n${body}\nendstream`;
+  const group = (bbox, body, space = 'DeviceGray') => stream(body,
+    `/Type /XObject /Subtype /Form /BBox [${bbox}] /Group << /S /Transparency /I true /CS /${space} >> /Resources << /ExtGState << /Quarter << /ca 0.25 >> >> >>`);
+  const invert = '/TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>';
+  return encodePdfObjects([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Rotate ${rotation} /Resources << /ExtGState 5 0 R >> /Contents 4 0 R >>`,
+    stream('1 0 0 rg\nq /Lum gs 30 430 250 330 re f Q\nq /MappedAlpha gs 315 430 250 330 re f Q\n'
+      + 'q /Backdrop gs 20 40 270 330 re f Q\nq /Alpha gs 315 40 250 330 re f Q'),
+    '<< /Lum << /SMask << /S /Luminosity /G 6 0 R >> >>'
+      + ` /MappedAlpha << /SMask << /S /Alpha /G 7 0 R ${invert} >> >>`
+      + ` /Backdrop << /SMask << /S /Luminosity /G 8 0 R /BC [0.25] ${invert} >> >>`
+      + ' /Alpha << /SMask << /S /Alpha /G 9 0 R >> >> >>',
+    group('30 430 280 760', '0.5 g 30 430 125 330 re f\n0 1 0 rg 155 430 125 330 re f', 'DeviceRGB'),
+    group('315 430 565 760', '/Quarter gs 0 g 315 430 250 330 re f'),
+    group('30 40 280 370', '0 g 30 40 125 330 re f'),
+    group('315 40 565 370', '/Quarter gs 0 g 315 40 250 330 re f')
+  ]);
+}
+
 export function createDensePdfSearchFixture() {
   return createPdfFixture(12, false, 0, (index, height) => {
     if (index) return `1 1 1 rg BT /F1 12 Tf 40 ${height - 50} Td (Unrelated page ${index + 1}) Tj ET\n`;

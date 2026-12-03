@@ -1,0 +1,422 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "chromium": "159.0.8154.6"
+  },
+  "fixture": {
+    "source": "createPdfSharedImageRangeFixture(true)",
+    "pages": 12,
+    "bytes": 4067438,
+    "description": "The first page draws a vector annotation with a shared Image XObject dictionary. The last page uses one image from the same dictionary. The unused image stays unreferenced by drawing operators."
+  },
+  "method": "Three paired Chromium runs with fresh browser pages and range servers, alternating order. Compare the prior and current split builds with the same file. Count HTTP response body bytes after first paint and its text layer, after a complete absent-phrase search, and after navigating to the final image annotation. Auxiliary checks hold, cancel and disconnect the selected image transfer, then retry and compare the two page rasters.",
+  "scope": "The byte totals include the initial HTTP range-support probe. Aligned byte ranges can include bytes near object headers. The fixture measures drawing a saved annotation appearance.",
+  "median": {
+    "baseline": {
+      "startupBytes": 4018286,
+      "searchBytes": 4018286,
+      "lastPaintBytes": 4018286,
+      "startupImageReads": 1,
+      "unusedReads": 1
+    },
+    "split": {
+      "startupBytes": 217198,
+      "searchBytes": 217198,
+      "lastPaintBytes": 3297390,
+      "startupImageReads": 0,
+      "unusedReads": 0
+    }
+  },
+  "runs": [
+    {
+      "file": "annotation-images.pdf",
+      "sample": 0,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 4067438,
+      "unusedReads": 1,
+      "startupBytes": 4018286,
+      "startupImageReads": 1,
+      "searchBytes": 4018286,
+      "searchImageReads": 1,
+      "lastPaintBytes": 4018286,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "8b2ac4b3bc985a835d59641c417d257eb408d5efb879534c0f03b450dc1908ad",
+      "lastCanvasSha256": "4a5031e14954445205a1d6e3c1ffcb3b3f599a8fb2941cd91d6c447538b663bb"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "sample": 0,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "8b2ac4b3bc985a835d59641c417d257eb408d5efb879534c0f03b450dc1908ad",
+      "lastCanvasSha256": "4a5031e14954445205a1d6e3c1ffcb3b3f599a8fb2941cd91d6c447538b663bb"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "sample": 1,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "8b2ac4b3bc985a835d59641c417d257eb408d5efb879534c0f03b450dc1908ad",
+      "lastCanvasSha256": "4a5031e14954445205a1d6e3c1ffcb3b3f599a8fb2941cd91d6c447538b663bb"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "sample": 1,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 4067438,
+      "unusedReads": 1,
+      "startupBytes": 4018286,
+      "startupImageReads": 1,
+      "searchBytes": 4018286,
+      "searchImageReads": 1,
+      "lastPaintBytes": 4018286,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "8b2ac4b3bc985a835d59641c417d257eb408d5efb879534c0f03b450dc1908ad",
+      "lastCanvasSha256": "4a5031e14954445205a1d6e3c1ffcb3b3f599a8fb2941cd91d6c447538b663bb"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "sample": 2,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 4067438,
+      "unusedReads": 1,
+      "startupBytes": 4018286,
+      "startupImageReads": 1,
+      "searchBytes": 4018286,
+      "searchImageReads": 1,
+      "lastPaintBytes": 4018286,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "8b2ac4b3bc985a835d59641c417d257eb408d5efb879534c0f03b450dc1908ad",
+      "lastCanvasSha256": "4a5031e14954445205a1d6e3c1ffcb3b3f599a8fb2941cd91d6c447538b663bb"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "sample": 2,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "8b2ac4b3bc985a835d59641c417d257eb408d5efb879534c0f03b450dc1908ad",
+      "lastCanvasSha256": "4a5031e14954445205a1d6e3c1ffcb3b3f599a8fb2941cd91d6c447538b663bb"
+    }
+  ],
+  "browserChecks": [
+    {
+      "file": "annotation-images.pdf",
+      "browser": "chromium",
+      "mode": "split",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "500x700:253d1209efd5fe82bc8f135e14a455cec60d33a784fedeb9c52b3bd47fd9d5f8",
+      "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "chromium",
+      "mode": "driver",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "500x700:253d1209efd5fe82bc8f135e14a455cec60d33a784fedeb9c52b3bd47fd9d5f8",
+      "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "firefox",
+      "mode": "split",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "500x700:253d1209efd5fe82bc8f135e14a455cec60d33a784fedeb9c52b3bd47fd9d5f8",
+      "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "firefox",
+      "mode": "driver",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "500x700:253d1209efd5fe82bc8f135e14a455cec60d33a784fedeb9c52b3bd47fd9d5f8",
+      "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "webkit",
+      "mode": "split",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "500x700:eaa07a8fcf5a0f72980967e96d20291d10702d5c81062410934fc2aaecc97044",
+      "lastCanvasSha256": "500x700:a6b724072b4de0d67f8df8b6977eeebc8a032ad8b0f98c58efa076a3f7ec5c36"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "webkit",
+      "mode": "driver",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "500x700:eaa07a8fcf5a0f72980967e96d20291d10702d5c81062410934fc2aaecc97044",
+      "lastCanvasSha256": "500x700:a6b724072b4de0d67f8df8b6977eeebc8a032ad8b0f98c58efa076a3f7ec5c36"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "chromium",
+      "mode": "all-in-one",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "500x700:253d1209efd5fe82bc8f135e14a455cec60d33a784fedeb9c52b3bd47fd9d5f8",
+      "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "chromium",
+      "mode": "offline-worker",
+      "imageReads": 2,
+      "totalSlices": 9,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ]
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "chromium",
+      "mode": "offline-fallback",
+      "imageReads": 2,
+      "totalSlices": 9,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ]
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "firefox",
+      "mode": "all-in-one",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "500x700:253d1209efd5fe82bc8f135e14a455cec60d33a784fedeb9c52b3bd47fd9d5f8",
+      "lastCanvasSha256": "500x700:bc2aa434b862a7934c529aefa64dcfd187ad7474b131f998ad9fc9541d0bde01"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "firefox",
+      "mode": "offline-worker",
+      "imageReads": 2,
+      "totalSlices": 9,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ]
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "firefox",
+      "mode": "offline-fallback",
+      "imageReads": 2,
+      "totalSlices": 9,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ]
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "webkit",
+      "mode": "all-in-one",
+      "bytes": 4067438,
+      "unusedReads": 0,
+      "startupBytes": 217198,
+      "startupImageReads": 0,
+      "searchBytes": 217198,
+      "searchImageReads": 0,
+      "lastPaintBytes": 3297390,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ],
+      "firstCanvasSha256": "500x700:eaa07a8fcf5a0f72980967e96d20291d10702d5c81062410934fc2aaecc97044",
+      "lastCanvasSha256": "500x700:a6b724072b4de0d67f8df8b6977eeebc8a032ad8b0f98c58efa076a3f7ec5c36"
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "webkit",
+      "mode": "offline-worker",
+      "imageReads": 2,
+      "totalSlices": 9,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ]
+    },
+    {
+      "file": "annotation-images.pdf",
+      "browser": "webkit",
+      "mode": "offline-fallback",
+      "imageReads": 2,
+      "totalSlices": 9,
+      "imagePixel": [
+        120,
+        35,
+        20,
+        255
+      ]
+    }
+  ]
+}

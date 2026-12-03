@@ -1,0 +1,318 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "node": "v20.20.2",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro"
+  },
+  "method": "Open the same file-backed XLSX Blob through the standalone preview in jsdom. Four fresh processes per build with alternating order for each workload. Time to first grid ends when a cell is mounted. Complete load includes ZIP access, parsing and grid updates. The inline XML timer includes validation and parsing. Peak RSS includes process and jsdom startup. Retained V8 heap is above startup after two forced collections with the preview open.",
+  "workloads": {
+    "dense": {
+      "description": "The same three-run inline rich label in every row.",
+      "archiveBytes": 4600025,
+      "archiveSha256": "405a95991c8dcb456ab757fed51734ad4e3b9e945def8e0f89bbb98f3845fa75",
+      "rows": 125000,
+      "cells": 1000000,
+      "modelSha256": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+      "firstViewportSha256": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+      "recalculatedSum": "7812562500",
+      "before": {
+        "inlineXmlBatches": 140,
+        "inlineXmlItems": 125000,
+        "inlineXmlCharacters": 26253780,
+        "medians": {
+          "firstGridMs": 140.84,
+          "loadMs": 4280.82,
+          "inlineXmlParseMs": 2205.28,
+          "peakRssMiB": 543.12,
+          "retainedHeapMiB": 122.62
+        },
+        "samples": [
+          {
+            "firstGridMs": 142.69,
+            "loadMs": 4304.79,
+            "inlineXmlParseMs": 2218.24,
+            "peakRssMiB": 542.63,
+            "retainedHeapMiB": 122.63
+          },
+          {
+            "firstGridMs": 139.61,
+            "loadMs": 4290.75,
+            "inlineXmlParseMs": 2215.53,
+            "peakRssMiB": 543.61,
+            "retainedHeapMiB": 122.61
+          },
+          {
+            "firstGridMs": 138.25,
+            "loadMs": 4270.88,
+            "inlineXmlParseMs": 2195.02,
+            "peakRssMiB": 541.47,
+            "retainedHeapMiB": 122.63
+          },
+          {
+            "firstGridMs": 142.07,
+            "loadMs": 4262.19,
+            "inlineXmlParseMs": 2175.54,
+            "peakRssMiB": 554.39,
+            "retainedHeapMiB": 122.61
+          }
+        ]
+      },
+      "after": {
+        "inlineXmlBatches": 140,
+        "inlineXmlItems": 140,
+        "inlineXmlCharacters": 33180,
+        "medians": {
+          "firstGridMs": 106.99,
+          "loadMs": 1923.98,
+          "inlineXmlParseMs": 20.42,
+          "peakRssMiB": 374.79,
+          "retainedHeapMiB": 122.52
+        },
+        "samples": [
+          {
+            "firstGridMs": 107.12,
+            "loadMs": 1907.83,
+            "inlineXmlParseMs": 20.6,
+            "peakRssMiB": 374.45,
+            "retainedHeapMiB": 122.48
+          },
+          {
+            "firstGridMs": 107.32,
+            "loadMs": 1947.06,
+            "inlineXmlParseMs": 20.27,
+            "peakRssMiB": 375.83,
+            "retainedHeapMiB": 122.56
+          },
+          {
+            "firstGridMs": 106.04,
+            "loadMs": 1940.12,
+            "inlineXmlParseMs": 20.56,
+            "peakRssMiB": 372.77,
+            "retainedHeapMiB": 122.59
+          },
+          {
+            "firstGridMs": 106.85,
+            "loadMs": 1876.75,
+            "inlineXmlParseMs": 20.21,
+            "peakRssMiB": 375.14,
+            "retainedHeapMiB": 122.43
+          }
+        ]
+      }
+    },
+    "mixed": {
+      "description": "The repeated three-run rich label in every 31st row and plain inline text elsewhere.",
+      "archiveBytes": 4544574,
+      "archiveSha256": "7f7326a196561070201fdbc1a09c5609f0265a4310c165c7e4be2de15b15eda4",
+      "rows": 125000,
+      "cells": 1000000,
+      "modelSha256": "588d26817f8fb65b019a3b6eda4c8ad7bae5893fe78c872fb14e10635d7c68ae",
+      "firstViewportSha256": "3d2414cffc449cd93fdb6aaf33dfc535536f8c602318cd8310743dd3d6686768",
+      "recalculatedSum": "7812562500",
+      "before": {
+        "inlineXmlBatches": 102,
+        "inlineXmlItems": 4033,
+        "inlineXmlCharacters": 849684,
+        "medians": {
+          "firstGridMs": 104.32,
+          "loadMs": 1765.87,
+          "inlineXmlParseMs": 117.67,
+          "peakRssMiB": 351.5,
+          "retainedHeapMiB": 120.6
+        },
+        "samples": [
+          {
+            "firstGridMs": 103.25,
+            "loadMs": 1755.87,
+            "inlineXmlParseMs": 118.06,
+            "peakRssMiB": 350.97,
+            "retainedHeapMiB": 120.58
+          },
+          {
+            "firstGridMs": 105.37,
+            "loadMs": 1775.87,
+            "inlineXmlParseMs": 122.14,
+            "peakRssMiB": 348.09,
+            "retainedHeapMiB": 120.61
+          },
+          {
+            "firstGridMs": 103.26,
+            "loadMs": 1752.35,
+            "inlineXmlParseMs": 117.28,
+            "peakRssMiB": 352.02,
+            "retainedHeapMiB": 120.59
+          },
+          {
+            "firstGridMs": 107.22,
+            "loadMs": 1820.32,
+            "inlineXmlParseMs": 112.59,
+            "peakRssMiB": 397,
+            "retainedHeapMiB": 120.64
+          }
+        ]
+      },
+      "after": {
+        "inlineXmlBatches": 102,
+        "inlineXmlItems": 102,
+        "inlineXmlCharacters": 24174,
+        "medians": {
+          "firstGridMs": 103.4,
+          "loadMs": 1641.72,
+          "inlineXmlParseMs": 15.43,
+          "peakRssMiB": 377.92,
+          "retainedHeapMiB": 120.41
+        },
+        "samples": [
+          {
+            "firstGridMs": 103.59,
+            "loadMs": 1624.21,
+            "inlineXmlParseMs": 15.46,
+            "peakRssMiB": 382.03,
+            "retainedHeapMiB": 120.45
+          },
+          {
+            "firstGridMs": 103.77,
+            "loadMs": 1653.49,
+            "inlineXmlParseMs": 16.42,
+            "peakRssMiB": 377.42,
+            "retainedHeapMiB": 120.36
+          },
+          {
+            "firstGridMs": 100.91,
+            "loadMs": 1651.25,
+            "inlineXmlParseMs": 15.39,
+            "peakRssMiB": 378.41,
+            "retainedHeapMiB": 120.51
+          },
+          {
+            "firstGridMs": 103.2,
+            "loadMs": 1632.18,
+            "inlineXmlParseMs": 14.84,
+            "peakRssMiB": 371.47,
+            "retainedHeapMiB": 120.36
+          }
+        ]
+      }
+    },
+    "unique": {
+      "description": "A distinct three-run rich label in every row.",
+      "archiveBytes": 5042619,
+      "archiveSha256": "0a4b57db12794d3ec25c6b3a7105bcef3ffea6a727e0af18c956611e9a251b37",
+      "rows": 125000,
+      "cells": 1000000,
+      "modelSha256": "4978a8db52921add9bb31af37e3c1d90440e716bc6379da7c720789408d7154e",
+      "firstViewportSha256": "6622988c14cfe404080ab3755e9d95048333154d9007d8ba2adfd8ecc0296cf2",
+      "recalculatedSum": "7812562500",
+      "before": {
+        "inlineXmlBatches": 141,
+        "inlineXmlItems": 125000,
+        "inlineXmlCharacters": 27003807,
+        "medians": {
+          "firstGridMs": 145.41,
+          "loadMs": 4520.22,
+          "inlineXmlParseMs": 2239,
+          "peakRssMiB": 639.67,
+          "retainedHeapMiB": 192.3
+        },
+        "samples": [
+          {
+            "firstGridMs": 142.92,
+            "loadMs": 4549.53,
+            "inlineXmlParseMs": 2239.75,
+            "peakRssMiB": 648.42,
+            "retainedHeapMiB": 192.28
+          },
+          {
+            "firstGridMs": 146.52,
+            "loadMs": 4524.25,
+            "inlineXmlParseMs": 2247.25,
+            "peakRssMiB": 637.41,
+            "retainedHeapMiB": 192.32
+          },
+          {
+            "firstGridMs": 144.29,
+            "loadMs": 4505.62,
+            "inlineXmlParseMs": 2223.44,
+            "peakRssMiB": 641.92,
+            "retainedHeapMiB": 192.27
+          },
+          {
+            "firstGridMs": 147.59,
+            "loadMs": 4516.19,
+            "inlineXmlParseMs": 2238.25,
+            "peakRssMiB": 637.28,
+            "retainedHeapMiB": 192.31
+          }
+        ]
+      },
+      "after": {
+        "inlineXmlBatches": 141,
+        "inlineXmlItems": 125000,
+        "inlineXmlCharacters": 27003807,
+        "medians": {
+          "firstGridMs": 144.53,
+          "loadMs": 4540.96,
+          "inlineXmlParseMs": 2250.51,
+          "peakRssMiB": 640.89,
+          "retainedHeapMiB": 192.28
+        },
+        "samples": [
+          {
+            "firstGridMs": 145.12,
+            "loadMs": 4555.52,
+            "inlineXmlParseMs": 2253.58,
+            "peakRssMiB": 648.45,
+            "retainedHeapMiB": 192.28
+          },
+          {
+            "firstGridMs": 143.94,
+            "loadMs": 4556.38,
+            "inlineXmlParseMs": 2273.71,
+            "peakRssMiB": 586.72,
+            "retainedHeapMiB": 192.3
+          },
+          {
+            "firstGridMs": 143.31,
+            "loadMs": 4486,
+            "inlineXmlParseMs": 2233.31,
+            "peakRssMiB": 638.39,
+            "retainedHeapMiB": 192.28
+          },
+          {
+            "firstGridMs": 145.81,
+            "loadMs": 4526.39,
+            "inlineXmlParseMs": 2247.44,
+            "peakRssMiB": 643.39,
+            "retainedHeapMiB": 192.28
+          }
+        ]
+      }
+    }
+  },
+  "verification": {
+    "matchingPublicReaderWorkbooks": 36,
+    "matchingPublicReaderCells": 206374,
+    "passingXlsxUnitTests": 3012,
+    "passingRangeBrowserRegressions": 9,
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "deliveryModes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "successfulPreviewCases": 18,
+    "cancelledRangeCases": 6,
+    "matchingPackedAssets": 162,
+    "allInOne": {
+      "gzipBytes": 3997138,
+      "brotliBytes": 3826741,
+      "gzipHeadroomBytes": 2862
+    }
+  }
+}

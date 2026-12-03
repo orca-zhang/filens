@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { runInNewContext } from 'node:vm';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { gunzipSync, gzipSync, brotliCompressSync } from 'node:zlib';
@@ -15,22 +13,31 @@ import { createPackedAssetReader, createGroupedPackedAssetReader } from '../pack
 const root = fileURLToPath(new URL('../', import.meta.url));
 const decoderDirectory = path.join(root, 'packages/preview/vendor/lzma');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-const encoderProfile = 'lzma-2.3.2-9-pb0-cut768';
+const encoderProfile = '7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128';
 const gzipIterations = 50;
-const require = createRequire(import.meta.url);
-let encoder;
+const gzipAssetIterations = 50;
+const dictionary = 8 * 1024 * 1024;
 
-async function loadAssetEncoder() {
-  const file = require.resolve('lzma/src/lzma_worker.js');
-  const source = await readFile(file, 'utf8');
-  const bits = 'encoder._posStateBits = 2;', mask = 'encoder._posStateMask = 3;';
-  const depth = 'this$static._cutValue = 16 + (matchMaxLen >> 1);';
-  assert(source.includes(bits) && source.includes(mask) && source.includes(depth), 'Pinned LZMA encoder preset changed.');
-  // These unaligned asset streams compress better with a single position context.
-  // A deeper match search also reduces the largest embedded WASM group.
-  return runInNewContext(source.replace(bits, 'encoder._posStateBits = 0;')
-    .replace(mask, 'encoder._posStateMask = 0;')
-    .replace(depth, 'this$static._cutValue = 768 + (matchMaxLen >> 1);'), { setImmediate }, { filename: file });
+function encodeAssetGroup(encoder, input) {
+  const { FS } = encoder;
+  FS.writeFile('/asset', input);
+  try {
+    assert.equal(encoder.callMain(['a', '/asset.7z', '/asset', '-t7z', '-mhc=off', '-mmt=off', '-bd', '-bso0',
+      `-m0=LZMA:a=1:mf=bt4:d=${dictionary}b:lc=3:lp=0:pb=0:fb=128:mc=128`]), 0, 'Asset encoding failed.');
+    const archive = Buffer.from(FS.readFile('/asset.7z'));
+    // One file and a plain next header leave a single LZMA stream at byte 32.
+    assert.equal(archive.subarray(0, 6).toString('hex'), '377abcaf271c');
+    const end = 32 + Number(archive.readBigUInt64LE(12));
+    assert(end > 32 && end < archive.length && archive[end] === 1, 'Unexpected 7-Zip asset stream.');
+    const header = Buffer.alloc(13);
+    header[0] = 3; // lc=3, lp=0, pb=0
+    header.writeUInt32LE(dictionary, 1);
+    header.writeBigUInt64LE(BigInt(input.length), 5);
+    return Buffer.concat([header, archive.subarray(32, end)]);
+  } finally {
+    FS.unlink('/asset');
+    if (FS.analyzePath('/asset.7z').exists) FS.unlink('/asset.7z');
+  }
 }
 
 function crc32(bytes) {
@@ -47,6 +54,7 @@ function crc32(bytes) {
 
 export async function packAssetGroups(assets, cacheDirectory = path.join(root, 'node_modules/.cache/filens-assets')) {
   const groups = [], mapping = [], indices = new Map(assets.map((asset, index) => [asset, index]));
+  let encoder;
   // Large resources and each WASM file get independent dictionaries so using
   // one worker or engine does not restore code for unrelated formats.
   const large = asset => asset.kind !== 2 && asset.bytes.length >= 100_000;
@@ -59,17 +67,21 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
     try { compressed = await readFile(cache); }
     catch (error) {
       if (error.code !== 'ENOENT') throw error;
-      const lzma = await (encoder ??= loadAssetEncoder());
-      compressed = await new Promise((resolve, reject) => lzma.compress(input, 9,
-        (result, failure) => failure ? reject(failure) : resolve(Buffer.from(result))));
+      if (!encoder) {
+        const { default: createEncoder } = await import('7z-wasm');
+        encoder = await createEncoder({ print: () => {} });
+      }
+      compressed = encodeAssetGroup(encoder, input);
       await mkdir(cacheDirectory, { recursive: true });
       await writeFile(cache, compressed);
     }
     const assetIndices = members.map(asset => indices.get(asset));
-    assetIndices.forEach((index, local) => { mapping[index] = [groups.length, local]; });
     groups.push({ compressed, layout: members.map(asset => [asset.kind, asset.bytes.length]),
       size: input.length, checksum, sha256: key, assets: assetIndices });
   }
+  // Larger encoded groups first improve the gzip size of the combined runtime.
+  groups.sort((left, right) => right.compressed.length - left.compressed.length);
+  groups.forEach((group, index) => group.assets.forEach((asset, local) => { mapping[asset] = [index, local]; }));
   return { groups, mapping };
 }
 
@@ -189,8 +201,9 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
       } else assert.equal(result, asset.original);
     }
   } finally { for (const url of urls) URL.revokeObjectURL(url); }
+  // Simple inlining and separate statements compress better in the delivered bundle.
   const minified = await minify(stripped, {
-    ecma: 2020, module: true, compress: { passes: 3 }, mangle: true,
+    ecma: 2020, module: true, compress: { passes: 3, inline: 1, sequences: false }, mangle: true,
     format: { comments: /@license|@preserve|^!/ }
   });
   const bootstrap = await transform(`const ${helper}=(${createGroupedPackedAssetReader.toString()})(${createPackedAssetReader.toString()},${JSON.stringify(decoder.toString('base64'))},${JSON.stringify(groupArguments)},${JSON.stringify(mapping)});`, {
@@ -207,9 +220,11 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
       sidecars.push(`const ${name}=()=>new URL(${JSON.stringify(`./${file}`)},import.meta.url).href;`);
       return `${name}()`;
     });
-  const packed = sidecars.join('') + bootstrap.code + body;
+  const prefix = sidecars.join('') + bootstrap.code;
+  const packed = prefix + body;
   return {
     code: packed,
+    bootstrapBytes: Buffer.byteLength(prefix),
     report: {
       format: 'lzma-alone-static-asset-groups-v2', encoder: encoderProfile, sourceSha256: sha(code), outputSha256: sha(packed),
       decoder: { bytes: decoder.length, sha256: decoderSha256 },
@@ -247,7 +262,8 @@ export function packedPreviewAssets() {
         });
         worker.once('error', reject);
         worker.once('exit', code => { if (!settled) reject(new Error(`Preview gzip worker exited with ${code}.`)); });
-        worker.postMessage({ bytes, iterations: gzipIterations });
+        worker.postMessage({ bytes, bootstrapBytes: packed.bootstrapBytes, iterations: gzipIterations,
+          assetIterations: gzipAssetIterations, checksum: crc32(bytes) });
       });
       const brotli = brotliCompressSync(bytes);
       // These exact deployable bytes, rather than an estimated zlib size, are
@@ -256,7 +272,8 @@ export function packedPreviewAssets() {
       assert(brotli.length <= 4_000_000, `Merged preview Brotli ${brotli.length} exceeds 4 MB.`);
       assert.deepEqual(gunzipSync(gzip), bytes);
       packed.report.delivery = {
-        gzip: { bytes: gzip.length, sha256: sha(gzip), encoder: `Zopfli ${gzipIterations} iterations, unrestricted block splitting` },
+        gzip: { bytes: gzip.length, sha256: sha(gzip),
+          encoder: `Zopfli ${gzipAssetIterations} asset and ${gzipIterations} runtime iterations, joined DEFLATE blocks` },
         brotli: { bytes: brotli.length, sha256: sha(brotli), encoder: 'Brotli quality 11' },
         limit: 4_000_000
       };

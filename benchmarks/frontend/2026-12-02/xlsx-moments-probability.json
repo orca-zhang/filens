@@ -1,0 +1,142 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "cacheClearedSha256": "e2ffcf5ab7085992396eb7503c97a4c83e9efee2c738f9e3d5832ffb0fbfde08",
+    "method": "Removed saved values and error types only from target results. Recalculated ordinary formulas, shared formulas and declared array results. Near-zero skewness uses an absolute comparison at 1e-14 to account for rounding in the saved results. Other numeric cells use relative tolerance 1e-12.",
+    "results": 192,
+    "beforeMatches": 0,
+    "afterMatches": 192,
+    "exactMatches": 117,
+    "typedErrors": 90,
+    "maximumRelativeNumericDifference": 6.127083885043648e-16,
+    "maximumNearZeroSkewnessDifference": 1.2258712563569436e-15
+  },
+  "numerical": {
+    "reference": "mpmath at 95 decimal digits. Standardized central moments, the inverse hyperbolic tangent and hyperbolic tangent, and direct sums of matching probability weights.",
+    "checks": 1305,
+    "groups": {
+      "FISHERINV inverse": {
+        "count": 172,
+        "errors": 0,
+        "subnormals": 8,
+        "maxRelativeError": 1.3552527201243896e-16,
+        "maxNearZeroDifference": 0,
+        "failures": []
+      },
+      "FISHER transform": {
+        "count": 274,
+        "errors": 8,
+        "subnormals": 8,
+        "maxRelativeError": 1.6543612251060553e-16,
+        "maxNearZeroDifference": 0,
+        "failures": []
+      },
+      "KURT excess kurtosis": {
+        "count": 240,
+        "errors": 37,
+        "subnormals": 0,
+        "maxRelativeError": 3.5011421534170615e-14,
+        "maxNearZeroDifference": 0,
+        "failures": []
+      },
+      "SKEW sample skew": {
+        "count": 240,
+        "errors": 22,
+        "subnormals": 0,
+        "maxRelativeError": 1.8393336338959246e-13,
+        "maxNearZeroDifference": 5.440092820663267e-16,
+        "failures": []
+      },
+      "SKEW.P population skew": {
+        "count": 240,
+        "errors": 22,
+        "subnormals": 0,
+        "maxRelativeError": 1.9104254054936297e-13,
+        "maxNearZeroDifference": 3.3306690738754696e-16,
+        "failures": []
+      },
+      "PROB weighted bounds": {
+        "count": 139,
+        "errors": 4,
+        "subnormals": 4,
+        "maxRelativeError": 2.2120715221249079e-16,
+        "maxNearZeroDifference": 0,
+        "failures": []
+      }
+    }
+  },
+  "spreadsheetRegressions": {
+    "repeatedConstantArrayPositions": 17179869184,
+    "finalRowWholeColumnProb": {
+      "address": "XEL1048576",
+      "expected": "0.5",
+      "indexedReadsLessThan": 30
+    },
+    "finalGridPosition": "XFD1048576"
+  },
+  "validation": {
+    "xlsxUnit": 3162,
+    "formulaBrowserE2e": 57,
+    "referenceAndCrossSheetDelivery": [
+      "chromium/driver",
+      "chromium/split",
+      "firefox/driver",
+      "firefox/split",
+      "webkit/driver",
+      "webkit/split",
+      "chromium/all-in-one",
+      "chromium/offline",
+      "firefox/all-in-one",
+      "firefox/offline",
+      "webkit/all-in-one",
+      "webkit/offline"
+    ],
+    "transport": {
+      "exact": true,
+      "encodings": [
+        "gzip",
+        "br"
+      ],
+      "browsers": [
+        "chromium"
+      ]
+    },
+    "exactPackedAssets": true
+  },
+  "production": {
+    "before": {
+      "gzip": {
+        "bytes": 3998531,
+        "sha256": "7f1e2ddf5d1774d46fce02da8ba2cef28728af871b6ce43a89a49e81d195ef15",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3827607,
+        "sha256": "48bcd78ca5bb298fbc4f5bfc6d7312044a5222b9a09acfa9663b0432c5cbed99",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "after": {
+      "gzip": {
+        "bytes": 3999096,
+        "sha256": "5850532bf4ba7f8eab2f53909964caaef3a54cf2826790c10d0073c977e53a2d",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3828087,
+        "sha256": "23f2d68af8a511c2b76aaba8ac6345805e8e1c60fb1a5bd1afb77b11af94b571",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "gzipHeadroomBytes": 904
+  }
+}

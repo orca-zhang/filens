@@ -3,7 +3,7 @@ import type { ZipEntry } from '@filens/core/zip';
 import JSZip from 'jszip';
 import { Root, Writer } from 'protobufjs';
 import { describe, expect, it, vi } from 'vitest';
-import descriptor from '../src/generated/iwork-proto';
+import descriptor from '../src/generated/iwork-proto.json';
 import { loadIwork } from '../src';
 import { readIwaMessages, type IwaMessage } from '../src/parser/iwa';
 import { createModernNumbersArchive, frameIwa } from './fixtures/numbers-archive.mjs';
@@ -75,6 +75,14 @@ describe('streamed iWork archive messages', () => {
     expect(visit).not.toHaveBeenCalled();
   });
 
+  it('checks the declared length even when the payload is skipped', async () => {
+    const bytes = frameIwa([prefix, header, Uint8Array.of(1, 2)]);
+    const visit = vi.fn();
+    await expect(readIwaMessages(entryFrom(async function* () { yield bytes; }), visit, { readPayload: () => false }))
+      .rejects.toThrow('Unexpected end');
+    expect(visit).not.toHaveBeenCalled();
+  });
+
   it('closes the source without reading another chunk on cancellation', async () => {
     const controller = new AbortController(), closed = vi.fn(), extraRead = vi.fn();
     const first = frameIwa([prefix, header, new Uint8Array(5)]);
@@ -111,5 +119,39 @@ describe('streamed iWork archive messages', () => {
     const detected = await loadIwork(bytes), explicit = await loadIwork(bytes, { hint: 'numbers' });
     expect(detected.archive.records['15'].value).toMatchObject({ text: ['Styled text'] });
     expect(detected.archive).toEqual(explicit.archive);
+  });
+
+  it.each(['auto', 'numbers'] as const)('streams past unsupported payloads while indexing with the %s hint', async hint => {
+    const zip = await JSZip.loadAsync(await createModernNumbersArchive());
+    const path = 'Index/Document.iwa';
+    const document = await zip.file(path)!.async('uint8array');
+    const payloadLength = 192 * 1024 + 27;
+    const header = archiveInfo.encode({ identifier: 899, messageInfos: [
+      { type: 65535, length: payloadLength, objectReferences: [900], dataReferences: [81] }
+    ] }).finish();
+    const frame = new Uint8Array(64 * 1024);
+    const unknown = frameIwa([Writer.create().uint32(header.length).finish(), header, frame, frame, frame, new Uint8Array(27)]);
+    // Auto detection visits the document stream once. The same rule applies to other paths.
+    zip.file(hint === 'auto' ? path : 'Index/Additional.iwa', hint === 'auto' ? Buffer.concat([unknown, document]) : unknown);
+    const bytes = await zip.generateAsync({ type: 'uint8array' });
+    let copyBytes = 0;
+    const set = Uint8Array.prototype.set;
+    const probe = vi.spyOn(Uint8Array.prototype, 'set').mockImplementation(function (this: Uint8Array, source, offset) {
+      if (this.length === payloadLength) copyBytes += source.length;
+      set.call(this, source, offset);
+    });
+    try {
+      const opened = await loadIwork(bytes, { hint });
+      expect(opened.kind).toBe('numbers');
+      expect(opened.archive.records['899']).toMatchObject({
+        typeName: 'unknown:65535', value: null, objectReferences: [900], dataReferences: [81]
+      });
+      expect(opened.archive.references.incoming['900']).toEqual([899]);
+      expect(opened.warnings).toEqual(expect.arrayContaining([expect.stringContaining('Unsupported iWork record type 65535')]));
+      expect(opened.archive.records['15'].value).toMatchObject({ text: ['Styled text'] });
+      expect(copyBytes).toBe(0);
+    } finally {
+      probe.mockRestore();
+    }
   });
 });

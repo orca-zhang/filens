@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { applyLumMod, applyLumOff, applyShade, applyTint } from '../src/utils/colors';
+import { applyLinearTint, applyLumMod, applyLumOff, applyShade, applyTint } from '../src/utils/colors';
 
 describe('colors', () => {
   it('applies tint by lifting HSL luminance toward white', () => {
     expect(applyTint('#000000', 0.5)).toBe('#808080');
+  });
+
+  it('matches the DrawingML tint on a PowerPoint table band', () => {
+    expect(applyLinearTint('#333399', 0.2)).toBe('#E8E8EF');
+    expect(applyLinearTint('#333399', 0)).toBe('#FFFFFF');
+    expect(applyLinearTint('#333399', 1)).toBe('#333399');
   });
 
   it('applies shade in linear RGB so theme-derived line colors stay close to PowerPoint', () => {

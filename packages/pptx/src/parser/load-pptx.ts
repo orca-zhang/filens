@@ -46,7 +46,7 @@ import type {
   UnsupportedItem
 } from '@filens/core/presentation-support';
 import {
-  angleToDegrees, applyLumMod, applyLumOff, applyShade, applyTint, asArray, clamp, createMetafileDecoder, deepClone,
+  angleToDegrees, applyLinearTint, applyLumMod, applyLumOff, applyShade, asArray, clamp, createMetafileDecoder, deepClone,
   emuToPx, resolvePartPath, resolveThemeColor, throwIfAborted, toNumber, waitForContainerTask, type LoadSourceOptions
 } from '@filens/core/presentation-support';
 import { parseXmlFile, parseXmlFileOrdered, parseXmlFileViews, type OrderedXmlNode, type XmlNode } from './xml';
@@ -145,6 +145,7 @@ interface ParseCaches {
   themes: Map<string, Promise<ThemeBundle>>;
   notesBodies: Map<string, Promise<ReadonlySet<string>>>;
   readComments: ReturnType<typeof createSlideCommentReader>;
+  tableStylesPath?: string;
   tableStyles?: Promise<TableStyleRegistry>;
   media: Record<string, MediaAsset>;
   metafileDecoder?: ReturnType<typeof createMetafileDecoder>;
@@ -152,7 +153,6 @@ interface ParseCaches {
 }
 
 interface TableStyleRegistry {
-  defaultStyleId?: string;
   styles: Record<string, TableStyleDefinition>;
 }
 
@@ -164,7 +164,6 @@ interface TextStyleRegistry {
 }
 
 interface TableStyleDefinition {
-  styleId: string;
   wholeTbl?: XmlRecord;
   band1H?: XmlRecord;
   band2H?: XmlRecord;
@@ -182,17 +181,14 @@ interface TableStyleDefinition {
 
 interface ResolvedTableStylePart {
   fill?: FillStyle;
-  borders?: TableStyleBorderBox;
+  borders?: BorderBox;
   textStyle?: {
     run?: TextRunStyle;
     paragraphAlign?: TextParagraph['align'];
   };
 }
 
-interface TableStyleBorderBox extends BorderBox {
-  insideH?: LineStyle;
-  insideV?: LineStyle;
-}
+type TableCellEdges = Record<keyof BorderBox, boolean>;
 
 type TextRunStyle = Omit<Partial<TextRun>, 'text' | 'href' | 'slideIndex' | 'navigationAction'>;
 
@@ -269,6 +265,7 @@ const REL_TYPES = {
   slideLayout: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout',
   notesSlide: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide',
   notesMaster: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster',
+  tableStyles: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles',
   theme: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme',
   image: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
   video: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/video',
@@ -374,6 +371,7 @@ export async function readPptxPresentation(source: PptxSource, options: Presenta
     themes: new Map(),
     notesBodies: new Map(),
     readComments: createSlideCommentReader(zip, Object.values(presentationRels).filter(isLocalRelationship), options.signal),
+    tableStylesPath: findLocalRelationship(presentationRels, 'tableStyles')?.target,
     media: {}
   };
   const presentationNode = presentationXml['p:presentation'] as XmlRecord;
@@ -583,7 +581,7 @@ async function parseTableStyles(zip: PptxArchive, caches: ParseCaches): Promise<
   }
 
   const promise = (async () => {
-    const xml = await parseXmlFile(zip, 'ppt/tableStyles.xml');
+    const xml = await parseXmlFile(zip, caches.tableStylesPath ?? 'ppt/tableStyles.xml');
     const root = xml?.['a:tblStyleLst'] as XmlRecord | undefined;
     if (!root) {
       return {
@@ -598,28 +596,10 @@ async function parseTableStyles(zip: PptxArchive, caches: ParseCaches): Promise<
         continue;
       }
 
-      styles[styleId] = {
-        styleId,
-        wholeTbl: asXmlRecordNode(styleNode['a:wholeTbl']),
-        band1H: asXmlRecordNode(styleNode['a:band1H']),
-        band2H: asXmlRecordNode(styleNode['a:band2H']),
-        band1V: asXmlRecordNode(styleNode['a:band1V']),
-        band2V: asXmlRecordNode(styleNode['a:band2V']),
-        firstRow: asXmlRecordNode(styleNode['a:firstRow']),
-        lastRow: asXmlRecordNode(styleNode['a:lastRow']),
-        firstCol: asXmlRecordNode(styleNode['a:firstCol']),
-        lastCol: asXmlRecordNode(styleNode['a:lastCol']),
-        nwCell: asXmlRecordNode(styleNode['a:nwCell']),
-        neCell: asXmlRecordNode(styleNode['a:neCell']),
-        swCell: asXmlRecordNode(styleNode['a:swCell']),
-        seCell: asXmlRecordNode(styleNode['a:seCell'])
-      };
+      styles[styleId.toUpperCase()] = readTableStyleDefinition(styleNode);
     }
 
-    return {
-      defaultStyleId: typeof root.def === 'string' ? String(root.def) : undefined,
-      styles
-    };
+    return { styles };
   })();
 
   caches.tableStyles = promise;
@@ -1053,7 +1033,10 @@ async function parseSlide(
   };
 }
 
-function notesRelationship(relationships: Record<string, RelationshipEntry>, part: 'notesSlide' | 'notesMaster') {
+function findLocalRelationship(
+  relationships: Record<string, RelationshipEntry>,
+  part: 'notesSlide' | 'notesMaster' | 'tableStyles'
+) {
   return Object.values(relationships).find(entry =>
     (entry.type === REL_TYPES[part] || entry.type === `http://purl.oclc.org/ooxml/officeDocument/relationships/${part}`)
     && isLocalRelationship(entry)
@@ -1080,7 +1063,7 @@ function notesPlaceholder(shape: OrderedXmlNode): XmlRecord | undefined {
 
 async function notesMasterBodies(zip: PptxArchive, notesPath: string, caches: ParseCaches): Promise<ReadonlySet<string>> {
   const relationships = await parseRelationships(zip, toRelationshipPath(notesPath));
-  const master = notesRelationship(relationships, 'notesMaster');
+  const master = findLocalRelationship(relationships, 'notesMaster');
   if (!master) return new Set();
   let cached = caches.notesBodies.get(master.target);
   if (!cached) {
@@ -1101,7 +1084,7 @@ async function readSpeakerNotes(
   zip: PptxArchive, relationships: Record<string, RelationshipEntry>, caches: ParseCaches,
   warnings: string[], slidePath: string, signal?: AbortSignal
 ): Promise<string | undefined> {
-  const relationship = notesRelationship(relationships, 'notesSlide');
+  const relationship = findLocalRelationship(relationships, 'notesSlide');
   if (!relationship) return undefined;
   try {
     const xml = await parseXmlFileOrdered(zip, relationship.target);
@@ -2872,6 +2855,7 @@ function resolveChartLegendPosition(node: XmlRecord | undefined): ChartItem['leg
 function parseTableDraft(node: XmlRecord, context: ParseContext): SlideItemDraft {
   const tableNode = node['a:graphic']?.['a:graphicData']?.['a:tbl'] as XmlRecord;
   const tableProps = asXmlRecordNode(tableNode?.['a:tblPr']);
+  const rightToLeft = tableProps?.rtl === 'on' || toBooleanFlag(tableProps?.rtl);
   const transformInfo = parseTransform(node['p:xfrm'], context.group);
   const hyperlink = parseHyperlink(node['p:nvGraphicFramePr']?.['p:cNvPr']?.['a:hlinkClick'] as XmlRecord | undefined, context);
   const columns = asArray(tableNode['a:tblGrid']?.['a:gridCol']).map((column) => emuToPx(toNumber(column.w, 0)));
@@ -2887,17 +2871,23 @@ function parseTableDraft(node: XmlRecord, context: ParseContext): SlideItemDraft
       const rowSpan = Math.max(1, toNumber(cellNode.rowSpan ?? cellProps?.rowSpan, 1));
       const colSpan = Math.max(1, toNumber(cellNode.gridSpan ?? cellProps?.gridSpan, 1));
       const isMergedContinuation =
-        cellNode.hMerge === '1' || cellNode.vMerge === '1' || cellProps?.hMerge === '1' || cellProps?.vMerge === '1';
+        toBooleanFlag(cellNode.hMerge ?? cellProps?.hMerge) || toBooleanFlag(cellNode.vMerge ?? cellProps?.vMerge);
+      const firstColumn = columnIndex === 0;
+      const lastColumn = columnIndex + colSpan >= columns.length;
+      const edges = {
+        top: rowIndex === 0,
+        right: rightToLeft ? firstColumn : lastColumn,
+        bottom: rowIndex + rowSpan >= rowNodes.length,
+        left: rightToLeft ? lastColumn : firstColumn
+      };
       const cellTextLanguage = inferTextBodyLanguage(cellNode['a:txBody'] as XmlRecord | undefined);
       const stylePart = resolveTableCellStyle(
         tableStyle,
         tableProps,
         rowIndex,
         columnIndex,
-        rowSpan,
-        colSpan,
-        rowNodes.length,
-        columns.length,
+        edges,
+        lastColumn,
         context,
         cellTextLanguage
       );
@@ -2935,10 +2925,7 @@ function parseTableDraft(node: XmlRecord, context: ParseContext): SlideItemDraft
         colSpan,
         isMergedContinuation,
         fill: localFillInfo.hasFill ? localFillInfo.fill : stylePart.fill ?? { type: 'none' },
-        borders: mergeTableBorders(
-          materializeTableBorders(stylePart.borders, rowIndex, columnIndex, rowNodes.length, columns.length),
-          localBorders
-        ),
+        borders: mergeTableBorders(stylePart.borders, localBorders),
         textFrame
       });
       // OOXML tables keep one <a:tc> node per grid slot, even when the leading
@@ -2959,6 +2946,7 @@ function parseTableDraft(node: XmlRecord, context: ParseContext): SlideItemDraft
     ...hyperlink,
     columns,
     rows,
+    ...(rightToLeft ? { rightToLeft: true } : {}),
     cells
   };
 
@@ -3646,11 +3634,8 @@ function parseColorValue(
   if (modifierNode?.['a:lumOff']?.val) {
     color = applyLumOff(color, toNumber(modifierNode['a:lumOff'].val, 0) / 100000);
   }
-  if (modifierNode?.['a:tint']?.val) {
-    const ooxmlTint = clamp(toNumber(modifierNode['a:tint'].val, 0) / 100000, 0, 1);
-    // OOXML tint values retain part of the original color, while applyTint expects
-    // the distance to move toward white.
-    color = applyTint(color, 1 - ooxmlTint);
+  if (modifierNode?.['a:tint']?.val != null) {
+    color = applyLinearTint(color, toNumber(modifierNode['a:tint'].val, 100000) / 100000);
   }
 
   return {
@@ -5119,23 +5104,201 @@ function resolveTableStyleDefinition(
   tableProps: XmlRecord | undefined,
   registry: TableStyleRegistry
 ): TableStyleDefinition | undefined {
-  const styleId =
-    (typeof tableProps?.['a:tableStyleId'] === 'string' ? String(tableProps['a:tableStyleId']) : undefined) ??
-    registry.defaultStyleId;
+  const inlineStyle = asXmlRecordNode(tableProps?.['a:tableStyle']);
+  if (inlineStyle) return readTableStyleDefinition(inlineStyle);
 
-  return styleId ? registry.styles[styleId] : undefined;
+  const reference = tableProps?.['a:tableStyleId'];
+  const styleId = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
+  // PowerPoint's Clear Table removes the reference. The list's def is for new tables.
+  return styleId ? registry.styles[styleId] ?? readBuiltInTableStyle(styleId) : plainTableStyle(true);
 }
+
+function readTableStyleDefinition(node: XmlRecord): TableStyleDefinition {
+  return {
+    wholeTbl: asXmlRecordNode(node['a:wholeTbl']),
+    band1H: asXmlRecordNode(node['a:band1H']),
+    band2H: asXmlRecordNode(node['a:band2H']),
+    band1V: asXmlRecordNode(node['a:band1V']),
+    band2V: asXmlRecordNode(node['a:band2V']),
+    firstRow: asXmlRecordNode(node['a:firstRow']),
+    lastRow: asXmlRecordNode(node['a:lastRow']),
+    firstCol: asXmlRecordNode(node['a:firstCol']),
+    lastCol: asXmlRecordNode(node['a:lastCol']),
+    nwCell: asXmlRecordNode(node['a:nwCell']),
+    neCell: asXmlRecordNode(node['a:neCell']),
+    swCell: asXmlRecordNode(node['a:swCell']),
+    seCell: asXmlRecordNode(node['a:seCell'])
+  };
+}
+
+// Index zero is the neutral style, followed by theme accents 1 through 6.
+const MEDIUM_STYLE_1_IDS = [
+  '{793D81CF-94F2-401A-BA57-92F5A7B2D0C5}',
+  '{B301B821-A1FF-4177-AEE7-76D212191A09}',
+  '{9DCAF9ED-07DC-4A11-8D7F-57B35C25682E}',
+  '{1FECB4D8-DB02-4DC6-A0A2-4F2EBAE1DC90}',
+  '{1E171933-4619-4E11-9A3F-F7608DF75F80}',
+  '{FABFCF23-3B69-468F-B69F-88F6DE6A72F2}',
+  '{10A1B5D5-9B99-4C35-A422-299274C87663}'
+];
+
+const MEDIUM_STYLE_2_IDS = [
+  '{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}',
+  '{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}',
+  '{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}',
+  '{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}',
+  '{00A15C55-8517-42AA-B614-E9B94910E393}',
+  '{7DF18680-E054-41AD-8BC1-D1AEF772440D}',
+  '{93296810-A885-4BE3-A3E7-6D5BEEA58F35}'
+];
+
+const LIGHT_STYLE_1_IDS = [
+  '{9D7B26C5-4107-4FEC-AEDC-1716B250A1EF}',
+  '{3B4B98B0-60AC-42C2-AFA5-B58CD77FA1E5}',
+  '{0E3FDE45-AF77-4B5C-9715-49D594BDF05E}',
+  '{C083E6E3-FA7D-4D7B-A595-EF9225AFEA82}',
+  '{D27102A9-8310-4765-A935-A1911B00CA55}',
+  '{5FD0F851-EC5A-4D38-B0AD-8093EC10F338}',
+  '{68D230F3-CF80-4859-8CE7-A43EE81993B5}'
+];
+
+const LIGHT_STYLE_2_ACCENTS = [
+  '{69012ECD-51FC-41F1-AA8D-1B2483CD663E}',
+  '{72833802-FEF1-4C79-8D5D-14CF1EAF98D9}',
+  '{F2DE63D5-997A-4646-A377-4702673A728D}',
+  '{17292A2E-F333-43FB-9621-5CBBE7FDCDCB}',
+  '{5A111915-BE36-4E01-A7E5-04B1672EAD32}',
+  '{912C8C85-51F0-491E-9774-3900AFEF0FD7}'
+];
+
+function readBuiltInTableStyle(id: string): TableStyleDefinition | undefined {
+  if (id === '{5940675A-B579-460E-94D1-54222C63F5DA}') return plainTableStyle(true);
+  if (id === '{2D5ABB26-0587-4C30-8999-92F81FD0307C}') return plainTableStyle(false);
+  const light1Index = LIGHT_STYLE_1_IDS.indexOf(id);
+  if (light1Index >= 0) return lightTableStyle1(light1Index ? `accent${light1Index}` : 'tx1');
+  const light2Index = LIGHT_STYLE_2_ACCENTS.indexOf(id);
+  if (light2Index >= 0) return lightTableStyle2(`accent${light2Index + 1}`);
+  const medium1Index = MEDIUM_STYLE_1_IDS.indexOf(id);
+  if (medium1Index >= 0) return mediumTableStyle(medium1Index, 1);
+  const accentIndex = MEDIUM_STYLE_2_IDS.indexOf(id);
+  if (accentIndex < 0) return undefined;
+  return mediumTableStyle(accentIndex, 2);
+}
+
+function plainTableStyle(grid: boolean): TableStyleDefinition {
+  const color = { 'a:schemeClr': { val: 'tx1' } };
+  const line = { w: 12700, cmpd: 'sng', 'a:solidFill': color };
+  return { wholeTbl: {
+    'a:tcTxStyle': { 'a:fontRef': { idx: 'minor' }, ...color },
+    'a:tcStyle': grid ? { 'a:tcBdr': {
+      'a:left': line, 'a:right': line, 'a:top': line, 'a:bottom': line,
+      'a:insideH': line, 'a:insideV': line
+    } } : undefined
+  } };
+}
+
+function mediumTableStyle(accentIndex: number, variant: 1 | 2): TableStyleDefinition {
+  const accent = accentIndex ? `accent${accentIndex}` : 'dk1';
+  const solid = (val: string, tint?: number) => ({
+    'a:solidFill': { 'a:schemeClr': { val, 'a:tint': tint == null ? undefined : { val: tint } } }
+  });
+  const fill = (tint?: number) => ({ 'a:fill': solid(accent, tint) });
+  const border = { w: 12700, cmpd: 'sng', ...solid(variant === 1 ? accent : 'lt1') };
+  const wholeBorders = {
+    'a:left': border, 'a:right': border, 'a:top': border, 'a:bottom': border,
+    'a:insideH': border
+  };
+  const baseText = { 'a:fontRef': { idx: 'minor' }, 'a:schemeClr': { val: 'dk1' } };
+  const accentText = { ...baseText, b: 'on', 'a:schemeClr': { val: 'lt1' } };
+  if (variant === 1) {
+    const unbanded = { 'a:fill': solid('lt1') };
+    const band = { 'a:tcStyle': fill(20000) };
+    return {
+      wholeTbl: { 'a:tcStyle': { ...unbanded, 'a:tcBdr': wholeBorders }, 'a:tcTxStyle': baseText },
+      band1H: band,
+      band1V: band,
+      firstRow: { 'a:tcStyle': fill(), 'a:tcTxStyle': accentText },
+      lastRow: { 'a:tcStyle': { ...unbanded, 'a:tcBdr': { 'a:top': border } }, 'a:tcTxStyle': { b: 'on' } }
+    };
+  }
+  const separator = { ...border, w: 38100 };
+  const band = { 'a:tcStyle': fill(40000) };
+  const column = { 'a:tcStyle': fill(), 'a:tcTxStyle': accentText };
+  return {
+    wholeTbl: { 'a:tcStyle': { ...fill(20000), 'a:tcBdr': { ...wholeBorders, 'a:insideV': border } }, 'a:tcTxStyle': baseText },
+    band1H: band,
+    band1V: band,
+    firstCol: column,
+    lastCol: column,
+    firstRow: { 'a:tcStyle': { ...fill(), 'a:tcBdr': { 'a:bottom': separator } }, 'a:tcTxStyle': accentText },
+    lastRow: { 'a:tcStyle': { ...fill(), 'a:tcBdr': { 'a:top': separator } }, 'a:tcTxStyle': accentText }
+  };
+}
+
+function lightTableStyle1(accent: string): TableStyleDefinition {
+  const border = { w: 12700, cmpd: 'sng', 'a:solidFill': { 'a:schemeClr': { val: accent } } };
+  const noFill = { 'a:fill': { 'a:noFill': {} } };
+  const bold = { 'a:tcTxStyle': { b: 'on' } };
+  const band = { 'a:tcStyle': { 'a:fill': {
+    'a:solidFill': { 'a:schemeClr': { val: accent, 'a:alpha': { val: 20000 } } }
+  } } };
+  return {
+    wholeTbl: {
+      'a:tcTxStyle': { 'a:fontRef': { idx: 'minor' }, 'a:schemeClr': { val: 'tx1' } },
+      'a:tcStyle': { ...noFill, 'a:tcBdr': { 'a:top': border, 'a:bottom': border } }
+    },
+    band1H: band,
+    band1V: band,
+    firstCol: bold,
+    lastCol: bold,
+    firstRow: { ...bold, 'a:tcStyle': { ...noFill, 'a:tcBdr': { 'a:bottom': border } } },
+    lastRow: { ...bold, 'a:tcStyle': { ...noFill, 'a:tcBdr': { 'a:top': border } } }
+  };
+}
+
+function lightTableStyle2(accent: string): TableStyleDefinition {
+  const color = { 'a:schemeClr': { val: accent } };
+  const lineRef = { 'a:lnRef': { idx: 1, ...color } };
+  const noLine = { 'a:ln': { 'a:noFill': {} } };
+  const horizontal = { 'a:top': lineRef, 'a:bottom': lineRef };
+  const vertical = { 'a:left': lineRef, 'a:right': lineRef };
+  const columnBand = { 'a:tcStyle': { 'a:tcBdr': vertical } };
+  const bold = { 'a:tcTxStyle': { b: 'on' } };
+  const fontRef = { 'a:fontRef': { idx: 'minor' } };
+  return {
+    wholeTbl: {
+      'a:tcTxStyle': { ...fontRef, 'a:schemeClr': { val: 'tx1' } },
+      'a:tcStyle': {
+        'a:fill': { 'a:noFill': {} },
+        'a:tcBdr': { ...horizontal, ...vertical, 'a:insideH': noLine, 'a:insideV': noLine }
+      }
+    },
+    band1H: { 'a:tcStyle': { 'a:tcBdr': horizontal } },
+    band1V: columnBand,
+    band2V: columnBand,
+    firstCol: bold,
+    lastCol: bold,
+    firstRow: {
+      'a:tcTxStyle': { ...fontRef, b: 'on', 'a:schemeClr': { val: 'bg1' } },
+      'a:tcStyle': { 'a:fillRef': { idx: 1, ...color } }
+    },
+    lastRow: {
+      ...bold,
+      'a:tcStyle': { 'a:tcBdr': { 'a:top': { 'a:ln': { w: 50800, cmpd: 'dbl', 'a:solidFill': color } } } }
+    }
+  };
+}
+
+type TableStyleContext = Pick<ParseContext, 'theme' | 'colorMap' | 'themeFormatScheme'>;
 
 function resolveTableCellStyle(
   style: TableStyleDefinition | undefined,
   tableProps: XmlRecord | undefined,
   rowIndex: number,
   columnIndex: number,
-  rowSpan: number,
-  colSpan: number,
-  rowCount: number,
-  columnCount: number,
-  context: Pick<ParseContext, 'theme' | 'colorMap'>,
+  edges: TableCellEdges,
+  lastColumn: boolean,
+  context: TableStyleContext,
   language?: string
 ): ResolvedTableStylePart {
   if (!style) {
@@ -5148,70 +5311,65 @@ function resolveTableCellStyle(
   const lastCol = toBooleanFlag(tableProps?.lastCol);
   const bandRow = toBooleanFlag(tableProps?.bandRow);
   const bandCol = toBooleanFlag(tableProps?.bandCol);
-  const rowEnd = Math.min(rowCount - 1, rowIndex + Math.max(rowSpan, 1) - 1);
-  const columnEnd = Math.min(columnCount - 1, columnIndex + Math.max(colSpan, 1) - 1);
+  let resolved = resolveTableStylePart(style.wholeTbl, context, edges, language, true);
+  const apply = (part: XmlRecord | undefined) => {
+    if (part) {
+      resolved = mergeResolvedTableStyleParts(resolved, resolveTableStylePart(part, context, edges, language));
+    }
+  };
 
-  let resolved = resolveTableStylePart(style.wholeTbl, context, language);
-
-  if (bandRow && rowCount > 0) {
+  if (bandRow) {
     const bandIndex = Math.max(0, rowIndex - (firstRow && rowIndex > 0 ? 1 : 0));
-    resolved = mergeResolvedTableStyleParts(
-      resolved,
-      resolveTableStylePart(bandIndex % 2 === 0 ? style.band1H : style.band2H, context, language)
-    );
+    apply(bandIndex % 2 === 0 ? style.band1H : style.band2H);
   }
 
-  if (bandCol && columnCount > 0) {
+  if (bandCol) {
     const bandIndex = Math.max(0, columnIndex - (firstCol && columnIndex > 0 ? 1 : 0));
-    resolved = mergeResolvedTableStyleParts(
-      resolved,
-      resolveTableStylePart(bandIndex % 2 === 0 ? style.band1V : style.band2V, context, language)
-    );
+    apply(bandIndex % 2 === 0 ? style.band1V : style.band2V);
   }
 
-  if (firstRow && rowIndex === 0) {
-    resolved = mergeResolvedTableStyleParts(resolved, resolveTableStylePart(style.firstRow, context, language));
-  }
-  if (lastRow && rowEnd === rowCount - 1) {
-    resolved = mergeResolvedTableStyleParts(resolved, resolveTableStylePart(style.lastRow, context, language));
-  }
-  if (firstCol && columnIndex === 0) {
-    resolved = mergeResolvedTableStyleParts(resolved, resolveTableStylePart(style.firstCol, context, language));
-  }
-  if (lastCol && columnEnd === columnCount - 1) {
-    resolved = mergeResolvedTableStyleParts(resolved, resolveTableStylePart(style.lastCol, context, language));
-  }
+  const inFirstRow = firstRow && edges.top;
+  const inLastRow = lastRow && edges.bottom;
+  const inFirstCol = firstCol && columnIndex === 0;
+  const inLastCol = lastCol && lastColumn;
+  if (inFirstRow) apply(style.firstRow);
+  if (inLastRow) apply(style.lastRow);
+  if (inFirstCol) apply(style.firstCol);
+  if (inLastCol) apply(style.lastCol);
 
-  if (rowIndex === 0 && columnIndex === 0) {
-    resolved = mergeResolvedTableStyleParts(resolved, resolveTableStylePart(style.nwCell, context, language));
-  }
-  if (rowIndex === 0 && columnEnd === columnCount - 1) {
-    resolved = mergeResolvedTableStyleParts(resolved, resolveTableStylePart(style.neCell, context, language));
-  }
-  if (rowEnd === rowCount - 1 && columnIndex === 0) {
-    resolved = mergeResolvedTableStyleParts(resolved, resolveTableStylePart(style.swCell, context, language));
-  }
-  if (rowEnd === rowCount - 1 && columnEnd === columnCount - 1) {
-    resolved = mergeResolvedTableStyleParts(resolved, resolveTableStylePart(style.seCell, context, language));
-  }
+  if (inFirstRow && inFirstCol) apply(style.nwCell);
+  if (inFirstRow && inLastCol) apply(style.neCell);
+  if (inLastRow && inFirstCol) apply(style.swCell);
+  if (inLastRow && inLastCol) apply(style.seCell);
 
   return resolved;
 }
 
 function resolveTableStylePart(
   node: XmlRecord | undefined,
-  context: Pick<ParseContext, 'theme' | 'colorMap'>,
-  language?: string
+  context: TableStyleContext,
+  edges: TableCellEdges,
+  language?: string,
+  wholeTable = false
 ): ResolvedTableStylePart {
   if (!node) {
     return {};
   }
 
-  const fillInfo = parseFillInfo(node['a:tcStyle']?.['a:fill'] as XmlRecord | undefined, context.theme, context.colorMap);
+  const { theme, colorMap, themeFormatScheme } = context;
+  const style = asXmlRecordNode(node['a:tcStyle']);
+  const fillInfo = parseFillInfo(style?.['a:fill'], theme, colorMap);
+  const fillRef = asXmlRecordNode(style?.['a:fillRef']);
+  let fill: FillStyle | undefined = fillInfo.hasFill ? fillInfo.fill : undefined;
+  if (!fill && fillRef) {
+    const index = toNumber(fillRef.idx, 0);
+    fill = index === 0 || index === 1000 ? { type: 'none' }
+      : resolveFillReference(fillRef, theme, colorMap, themeFormatScheme)?.fill;
+  }
   return {
-    fill: fillInfo.hasFill ? fillInfo.fill : undefined,
-    borders: parseTableStyleBorders(node['a:tcStyle']?.['a:tcBdr'] as XmlRecord | undefined, context.theme, context.colorMap),
-    textStyle: parseTableTextStyle(node['a:tcTxStyle'] as XmlRecord | undefined, context.theme, context.colorMap, language)
+    fill,
+    borders: parseTableStyleBorders(style?.['a:tcBdr'], context, edges, wholeTable),
+    textStyle: parseTableTextStyle(node['a:tcTxStyle'] as XmlRecord | undefined, theme, colorMap, language)
   };
 }
 
@@ -5221,7 +5379,7 @@ function mergeResolvedTableStyleParts(
 ): ResolvedTableStylePart {
   return {
     fill: current.fill ?? base.fill,
-    borders: mergeTableStyleBorderBoxes(base.borders, current.borders),
+    borders: mergeTableBorders(base.borders, current.borders),
     textStyle: current.textStyle
       ? {
           run: current.textStyle.run ? mergeRunStyles(base.textStyle?.run ?? {}, current.textStyle.run) : base.textStyle?.run,
@@ -5282,20 +5440,28 @@ function parseTableTextStyle(
 
 function parseTableStyleBorders(
   node: XmlRecord | undefined,
-  theme: ThemeModel,
-  clrMap: Record<string, string>
-): TableStyleBorderBox | undefined {
+  context: TableStyleContext,
+  edges: TableCellEdges,
+  wholeTable: boolean
+): BorderBox | undefined {
   if (!node) {
     return undefined;
   }
 
-  const borders: TableStyleBorderBox = {
-    top: parseTableStyleBorderLine(node['a:top'] as XmlRecord | undefined, theme, clrMap),
-    right: parseTableStyleBorderLine(node['a:right'] as XmlRecord | undefined, theme, clrMap),
-    bottom: parseTableStyleBorderLine(node['a:bottom'] as XmlRecord | undefined, theme, clrMap),
-    left: parseTableStyleBorderLine(node['a:left'] as XmlRecord | undefined, theme, clrMap),
-    insideH: parseTableStyleBorderLine(node['a:insideH'] as XmlRecord | undefined, theme, clrMap),
-    insideV: parseTableStyleBorderLine(node['a:insideV'] as XmlRecord | undefined, theme, clrMap)
+  const line = (side: string) => parseTableStyleBorderLine(node[`a:${side}`], context);
+  const insideH = line('insideH');
+  const insideV = line('insideV');
+  // Whole-table sides describe the perimeter. Conditional styles can override
+  // an interior edge, such as the separator below the first row.
+  const side = (edge: keyof BorderBox, inside: LineStyle | undefined) => {
+    const explicit = !wholeTable || edges[edge] ? line(edge) : undefined;
+    return explicit ?? (edges[edge] ? undefined : inside);
+  };
+  const borders: BorderBox = {
+    top: side('top', insideH),
+    right: side('right', insideV),
+    bottom: side('bottom', insideH),
+    left: side('left', insideV)
   };
 
   return Object.values(borders).some(Boolean) ? borders : undefined;
@@ -5303,52 +5469,14 @@ function parseTableStyleBorders(
 
 function parseTableStyleBorderLine(
   node: XmlRecord | undefined,
-  theme: ThemeModel,
-  clrMap: Record<string, string>
+  { theme, colorMap, themeFormatScheme }: TableStyleContext
 ): LineStyle | undefined {
-  return parseTableBorderLine(asXmlRecordNode(node?.['a:ln']) ?? node, theme, clrMap);
-}
-
-function mergeTableStyleBorderBoxes(
-  base: TableStyleBorderBox | undefined,
-  current: TableStyleBorderBox | undefined
-): TableStyleBorderBox | undefined {
-  if (!base) {
-    return current;
-  }
-  if (!current) {
-    return base;
-  }
-
-  return {
-    top: current.top ?? base.top,
-    right: current.right ?? base.right,
-    bottom: current.bottom ?? base.bottom,
-    left: current.left ?? base.left,
-    insideH: current.insideH ?? base.insideH,
-    insideV: current.insideV ?? base.insideV
-  };
-}
-
-function materializeTableBorders(
-  borders: TableStyleBorderBox | undefined,
-  rowIndex: number,
-  columnIndex: number,
-  rowCount: number,
-  columnCount: number
-): TableCell['borders'] | undefined {
-  if (!borders) {
-    return undefined;
-  }
-
-  const resolved: TableCell['borders'] = {
-    top: rowIndex === 0 ? (borders.top ?? borders.insideH) : (borders.insideH ?? borders.top),
-    right: columnIndex === columnCount - 1 ? (borders.right ?? borders.insideV) : (borders.insideV ?? borders.right),
-    bottom: rowIndex === rowCount - 1 ? (borders.bottom ?? borders.insideH) : (borders.insideH ?? borders.bottom),
-    left: columnIndex === 0 ? (borders.left ?? borders.insideV) : (borders.insideV ?? borders.left)
-  };
-
-  return Object.values(resolved).some(Boolean) ? resolved : undefined;
+  const line = asXmlRecordNode(node?.['a:ln']);
+  if (line) return parseTableBorderLine(line, theme, colorMap);
+  const ref = asXmlRecordNode(node?.['a:lnRef']);
+  if (!ref) return parseTableBorderLine(node, theme, colorMap);
+  if (toNumber(ref.idx, 0) === 0) return { width: 0, color: 'transparent' };
+  return resolveStyleLine(node, theme, colorMap, themeFormatScheme)?.line ?? { width: 0, color: 'transparent' };
 }
 
 function mergeTableBorders(
@@ -5466,6 +5594,8 @@ function parseTableBorderLine(
 
   const lineInfo = parseLineInfo(node, theme, clrMap);
   if (lineInfo.line) {
+    // PowerPoint paints colored table lines at 1 pt when it omits the width.
+    if (node.w == null && lineInfo.line.color) lineInfo.line.width = emuToPx(12700);
     return lineInfo.line;
   }
 

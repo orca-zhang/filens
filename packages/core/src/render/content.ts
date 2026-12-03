@@ -240,6 +240,9 @@ export function renderTextFrame(frame: TextFrame, fallbackColor: string, options
     if (paragraph.marginLeft != null) {
       paragraphElement.style.paddingLeft = `${resolveParagraphPaddingLeft(paragraph, collapseBulletIndent)}px`;
     }
+    if (paragraph.marginRight != null) {
+      paragraphElement.style.paddingRight = `${Math.max(paragraph.marginRight, 0)}px`;
+    }
     if (paragraph.indent != null) {
       paragraphElement.style.textIndent = `${useBulletHangingOffset ? 0 : resolveParagraphTextIndent(paragraph, collapseBulletIndent)}px`;
     }
@@ -381,7 +384,7 @@ function estimateTextFrameMetrics(frame: TextFrame): { width: number; height: nu
 
   for (const paragraph of frame.paragraphs) {
     const defaultFontSize = resolveParagraphTypography(paragraph).fontSize;
-    let paragraphWidth = resolveParagraphFirstLineStart(paragraph);
+    let paragraphWidth = resolveParagraphFirstLineStart(paragraph) + Math.max(paragraph.marginRight ?? 0, 0);
     if (paragraph.bullet) {
       paragraphWidth += resolveBulletAdvance(resolveBulletLabel(paragraph, []), paragraph, defaultFontSize);
     }
@@ -418,6 +421,7 @@ function applyAutofitScaleToTextFrameElement(element: HTMLElement, scale: number
     scalePxStyle(paragraph.style, 'marginTop', scale);
     scalePxStyle(paragraph.style, 'marginBottom', scale);
     scalePxStyle(paragraph.style, 'paddingLeft', scale);
+    scalePxStyle(paragraph.style, 'paddingRight', scale);
     scalePxStyle(paragraph.style, 'textIndent', scale);
     scaleLineHeightStyle(paragraph.style, scale);
   }

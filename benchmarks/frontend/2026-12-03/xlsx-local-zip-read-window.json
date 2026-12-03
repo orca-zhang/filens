@@ -1,0 +1,143 @@
+{
+  "date": "2026-12-03",
+  "platform": "macOS arm64",
+  "workbook": {
+    "generator": "XlsxWriter",
+    "sha256": "39c18480b16137ae39f170b2895be514f7bb6d788bb7a429a9bfe69a0541a8e1",
+    "byteLength": 1853849,
+    "sheetCount": 4096,
+    "savedActiveSheet": "Sheet 4096"
+  },
+  "method": "Three paired fresh browser contexts per engine opened CLI file URLs from the same workbook, alternating build order. Instrument only Blob slices from the embedded workbook, timed relative to navigation. Count requested bytes cumulatively, including overlapping reads. spanMs sums time awaiting slice promises. Assert final tab visibility and the saved and first worksheet values after each load.",
+  "timingScope": "Build and regression jobs ran on the same host during the comparison. Timings describe this workload and environment.",
+  "browserMedians": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "before": {
+        "reads": 8205,
+        "bytes": 1796562,
+        "headerReads": 4101,
+        "largest": 298405,
+        "spanMs": 1094.5,
+        "firstSheetMs": 295.19999980926514,
+        "readyMs": 1934.1999998092651
+      },
+      "after": {
+        "reads": 36,
+        "bytes": 1996760,
+        "headerReads": 4,
+        "largest": 298405,
+        "spanMs": 110.70000123977661,
+        "firstSheetMs": 289.19999980926514,
+        "readyMs": 794.5999999046326
+      },
+      "readySamplesMs": {
+        "before": [
+          1934.1999998092651,
+          1932.6999998092651,
+          1991.6000003814697
+        ],
+        "after": [
+          794.5999999046326,
+          798.7999997138977,
+          789
+        ]
+      }
+    },
+    "firefox": {
+      "version": "159.0",
+      "before": {
+        "reads": 8205,
+        "bytes": 1796562,
+        "headerReads": 4101,
+        "largest": 298405,
+        "spanMs": 2502,
+        "firstSheetMs": 469,
+        "readyMs": 4480
+      },
+      "after": {
+        "reads": 36,
+        "bytes": 1996760,
+        "headerReads": 4,
+        "largest": 298405,
+        "spanMs": 82,
+        "firstSheetMs": 506,
+        "readyMs": 1868
+      },
+      "readySamplesMs": {
+        "before": [
+          4480,
+          4988,
+          4199
+        ],
+        "after": [
+          1820,
+          2494,
+          1868
+        ]
+      }
+    },
+    "webkit": {
+      "version": "27.2",
+      "before": {
+        "reads": 8205,
+        "bytes": 1796562,
+        "headerReads": 4101,
+        "largest": 298405,
+        "spanMs": 18503,
+        "firstSheetMs": 399,
+        "readyMs": 25590
+      },
+      "after": {
+        "reads": 36,
+        "bytes": 1996760,
+        "headerReads": 4,
+        "largest": 298405,
+        "spanMs": 249,
+        "firstSheetMs": 373,
+        "readyMs": 1620
+      },
+      "readySamplesMs": {
+        "before": [
+          29372,
+          25590,
+          22056
+        ],
+        "after": [
+          1643,
+          1620,
+          1526
+        ]
+      }
+    }
+  },
+  "readWindow": {
+    "minimumArchiveEntries": 128,
+    "maximumSmallEntryBytes": 4096,
+    "maximumRetainedWindowBytes": 65536,
+    "scope": "Local Blob reads for unprotected ZIPs. Reads can include adjacent ZIP data, while decompression stays on demand. The direct range is retried if the wider read fails."
+  },
+  "verification": {
+    "sourceTypeCheckPassed": true,
+    "coreUnitTestsPassed": 386,
+    "xlsxUnitTestsPassed": 3377,
+    "xlsxRangeBrowserTestsPassed": 186,
+    "otherZipBrowserTestsPassed": 140,
+    "otherZipBrowserTestsFailed": 1,
+    "otherZipBrowserNote": "The existing WebKit PPTX comment navigation case can lose focus after the pending media resumes. The same focus failure occurs with the previous ZIP reader and preview host in two of eight baseline replays.",
+    "standaloneWorkbookChecksPassed": 3,
+    "packagedWorkbookChecksPassed": 9,
+    "previewModes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "packedAssetsAndTransportPassed": true,
+    "benchmarkRuntimeMatchesFinalBuild": true
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3986482,
+    "brotli": 3815511,
+    "limitPerEncoding": 4000000
+  }
+}

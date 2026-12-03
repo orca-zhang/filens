@@ -1,0 +1,172 @@
+{
+  "date": "2026-12-02",
+  "sourceWorkbook": {
+    "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "locale": "en-GB",
+    "method": "Clear value caches and saved error types for both hypergeometric function names, including shared and declared array followers. Compare recalculated values and types to the saved cells.",
+    "sheets": {
+      "COMPATIBILITY": {
+        "row": 20,
+        "matched": 32
+      },
+      "STATISTICAL": {
+        "row": 54,
+        "matched": 32
+      }
+    },
+    "matched": 64,
+    "exactText": 54,
+    "typedErrors": 40,
+    "maximumRelativeNumericError": 2.8125649957170627e-15
+  },
+  "independentChecks": {
+    "pythonLibraries": {
+      "scipy": "1.18.1",
+      "mpmath": "1.3.0"
+    },
+    "cases": 6372,
+    "method": "Compare exhaustive small populations with exact integer combinations and rational sums. Compare larger masses and selected sums with 90-digit mpmath calculations, moderate cumulative probabilities with SciPy, and symmetric central probabilities with the symmetry identity. Relative errors omit subnormals, which are checked in absolute units.",
+    "largestPopulationForPointProbability": 9007199254740991,
+    "largestPopulationForTestedCumulativeProbability": 10000000000,
+    "probabilityTolerances": {
+      "scipyRelative": 2e-09,
+      "otherRelative": 2e-11,
+      "minimumAbsolute": 4e-323
+    },
+    "statistics": {
+      "exact mass": {
+        "count": 2090,
+        "maxRelativeError": 4.533410683886056e-15,
+        "maxAbsoluteError": 2.4424906541753444e-15,
+        "maxSteps": 0,
+        "failed": 0,
+        "worst": {
+          "args": [
+            2,
+            4,
+            4,
+            8
+          ],
+          "probability": 0.5142857142857119,
+          "expected": 0.5142857142857142
+        }
+      },
+      "exact CDF": {
+        "count": 2090,
+        "maxRelativeError": 4.107825191113079e-15,
+        "maxAbsoluteError": 2.0539125955565396e-15,
+        "maxSteps": 1,
+        "failed": 0,
+        "worst": {
+          "args": [
+            1,
+            3,
+            3,
+            6
+          ],
+          "probability": 0.49999999999999795,
+          "expected": 0.5
+        }
+      },
+      "mpmath mass": {
+        "count": 1126,
+        "maxRelativeError": 1.6291985294601016e-12,
+        "maxAbsoluteError": 1.887379141862766e-15,
+        "maxSteps": 0,
+        "failed": 0,
+        "worst": {
+          "args": [
+            988,
+            20000,
+            20000,
+            1000000
+          ],
+          "probability": 4.886952083648798e-143,
+          "expected": 4.88695208365676e-143
+        }
+      },
+      "scipy CDF": {
+        "count": 974,
+        "maxRelativeError": 2.2827901498645258e-10,
+        "maxAbsoluteError": 8.061207257270553e-11,
+        "maxSteps": 2053,
+        "failed": 0,
+        "worst": {
+          "args": [
+            0,
+            500000,
+            400,
+            1000000
+          ],
+          "probability": 3.5754539007629763e-121,
+          "expected": 3.5754539015791774e-121
+        }
+      },
+      "mpmath CDF": {
+        "count": 89,
+        "maxRelativeError": 7.16575810293254e-13,
+        "maxAbsoluteError": 3.552713678800501e-15,
+        "maxSteps": 19891,
+        "failed": 0,
+        "worst": {
+          "args": [
+            460541,
+            3333333,
+            1428571,
+            10000000
+          ],
+          "probability": 6.115682630665307e-199,
+          "expected": 6.115682630660925e-199
+        }
+      },
+      "symmetry CDF": {
+        "count": 3,
+        "maxRelativeError": 6.8832729115323006e-15,
+        "maxAbsoluteError": 3.4416913763379853e-15,
+        "maxSteps": 205281,
+        "failed": 0,
+        "worst": {
+          "args": [
+            2500000000,
+            5000000000,
+            5000000000,
+            10000000000
+          ],
+          "probability": 0.500007978845604,
+          "expected": 0.5000079788456074
+        }
+      }
+    }
+  },
+  "cumulativeLimit": "Terms share the formula engine accumulation budget. If the tail cannot be summed within it, preview preserves the source formula.",
+  "crossSheetFixture": {
+    "source": "packages/xlsx/test/fixtures/formula-workbook.mjs",
+    "cells": {
+      "A42": "0.363261",
+      "A43": "0.381424",
+      "B42": "#NUM!",
+      "C42": "0.465428",
+      "D42": "1",
+      "XFD1048574": "0.962074"
+    },
+    "crossSheetOperand": "'Data''s 2026'!A1048576"
+  },
+  "browserChecks": {
+    "verifiedCombinations": [
+      "chromium/driver",
+      "firefox/driver",
+      "webkit/driver",
+      "chromium/split",
+      "firefox/split",
+      "webkit/split",
+      "chromium/all-in-one",
+      "chromium/offline",
+      "firefox/all-in-one",
+      "firefox/offline",
+      "webkit/all-in-one",
+      "webkit/offline"
+    ],
+    "method": "Open the cache-cleared Excel worksheet samples and evaluate the shared, declared array and cross-sheet formulas in the sparse fixture. The cross-sheet result is on XFD1048574 and references A1048576."
+  }
+}

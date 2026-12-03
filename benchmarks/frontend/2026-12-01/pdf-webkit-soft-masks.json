@@ -1,0 +1,131 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "browsers": [
+      "Chromium 159",
+      "Firefox 159",
+      "WebKit 27.2"
+    ],
+    "deviceScaleFactor": 2
+  },
+  "fixtures": {
+    "source": "createPdfSoftMaskFixture(rotation) in packages/pdf/test/fixtures/document.mjs",
+    "pageSizePoints": [
+      600,
+      800
+    ],
+    "files": [
+      {
+        "rotation": 0,
+        "sha256": "4b840746b5041ee1c3bd7e0ca92f202c7c2d14e2e46884ac2517143337594967"
+      },
+      {
+        "rotation": 90,
+        "sha256": "611835e008214ef08136d97e091ce1b9945c2dd08dac76d902e9b4e2bb891ba3"
+      }
+    ],
+    "caseOrder": [
+      "gray luminosity upper",
+      "gray luminosity lower",
+      "green luminosity",
+      "inverted alpha",
+      "luminosity with backdrop in painted region",
+      "luminosity with backdrop in transparent region",
+      "luminosity at paint extending beyond group bounds",
+      "unmapped alpha",
+      "white outside paint"
+    ]
+  },
+  "verification": {
+    "method": "Sample identical PDF coordinates before and after in the browsers. For direct PDF preview builds at 2× display density, record each Canvas 2D pixel read before the test samples the completed canvas.",
+    "configurations": [
+      "split",
+      "all-in-one",
+      "standalone PDF",
+      "offline dedicated worker",
+      "offline main-thread fallback"
+    ],
+    "currentBuildCases": 30,
+    "baselineCases": 6,
+    "previousWebKitGreen": [
+      0,
+      0,
+      0,
+      191,
+      0,
+      0,
+      0,
+      191,
+      255
+    ],
+    "currentWebKitGreen": [
+      127,
+      127,
+      105,
+      64,
+      0,
+      64,
+      64,
+      191,
+      255
+    ],
+    "poppler26_04Green": [
+      127,
+      127,
+      105,
+      64,
+      0,
+      64,
+      191,
+      191,
+      255
+    ],
+    "note": "Poppler differs on the sample outside the group bounds. The WebKit fallback there matches Chromium and Firefox. Chromium and Firefox use native filters and require no software mask reads.",
+    "largestSoftwareMaskReadPixels": 65500,
+    "configuredMaxSoftwareMaskReadPixels": 65536
+  },
+  "rangedSearchFixture": {
+    "sha256": "3d736d3d40a31970fea5920210eeb545fa769a56ef5e315aad45a5e105ad8cf6",
+    "fileBytes": 4746665,
+    "cases": 15,
+    "previousWebKitRgba": [
+      255,
+      0,
+      0,
+      255
+    ],
+    "currentWebKitRgba": [
+      255,
+      127,
+      127,
+      255
+    ],
+    "popplerRgb": [
+      255,
+      127,
+      127
+    ],
+    "completeAbsentSearchBytes": 175529,
+    "maskMidpointRequestsDuringAbsentSearch": 0,
+    "displacedOfflineMaskReadsCancelledAndRetried": true
+  },
+  "adobeReference": {
+    "source": "Adobe PDF 32000-1:2008",
+    "fileBytes": 22491828,
+    "sourceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "browserAndBuildComparisons": 9,
+    "matchingFirstAndLastPixelsAndTextByBrowser": true,
+    "matchingSearchHits": 4
+  },
+  "build": {
+    "unitTestsPassed": 122,
+    "browserRegressionsPassed": 348,
+    "packedTransportPassed": true,
+    "allInOneGzipBytes": 3999017,
+    "allInOneBrotliBytes": 3831193,
+    "compressedEntryLimitBytes": 4000000
+  }
+}

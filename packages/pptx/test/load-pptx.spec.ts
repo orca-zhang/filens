@@ -5,13 +5,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadPptx, readPptxPresentation } from '../src/parser/load-pptx';
 import { renderSlideToElement } from '../src/render/dom';
 import { resolveCommentLocation } from '../src/render/comment-location';
-import { applyShade, applyTint } from '../../core/src/utils/colors';
+import { applyLinearTint, applyShade } from '../../core/src/utils/colors';
 import { fixtureExists, readFixture } from '../../core/test/helpers';
 import { buildAreaChartFixture, buildAreaCombinationFixture, buildBubbleChartFixture, buildCachedChartFixture, buildChartAnimationDataFixture,
   buildChartAxisTitleFixture, buildChartFontFixture, buildCombinedChartFixture, buildDateChartFixture, buildLogScatterFixture,
   buildManualChartTitleFixture, buildMixedChartLabelFixture, buildScatterChartFixture, buildSecondaryDateChartFixture, buildStackedLineChartFixture,
   buildVerticalChartTitleFixture } from './fixtures/cached-charts';
 import { buildCustomGeometryCommandOrderFixture, buildCustomGeometryTextRectangleFixture, buildGuidedCustomPathFixture } from './fixtures/custom-geometry';
+import { buildDirectionalTableFixture } from './fixtures/directional-table';
+import { lightTableStyleDefinition, rewriteTableStyle } from './fixtures/table-styles';
 import { buildSpeakerNotesFixture, firstSpeakerNotes, secondSpeakerNotes } from './fixtures/speaker-notes';
 import { buildCommentLocationsFixture, buildCommentReviewFixture, buildCommentSourcesFixture, buildSlideCommentsFixture, legacyComment, modernComment, modernReplyId, modernRootId } from './fixtures/slide-comments';
 import { buildSlideTransitionsFixture } from './fixtures/slide-transitions';
@@ -21,7 +23,6 @@ import { buildOleObjectsFixture, embeddedObjectName, embeddedObjectPart } from '
 const BULLET = '\u2022';
 const SOFT_HYPHEN = '\u00AD';
 const NO_BREAK_HYPHEN = '\u2011';
-const ooxmlTint = (value: number) => 1 - value;
 
 describe('loadPptx', () => {
   it('resolves OLE fallbacks at the authored graphic frame without opening embedded files', async () => {
@@ -2011,7 +2012,7 @@ describe('loadPptx', () => {
       });
       expect(starBadge.line?.color).toBe('#2F6BFF');
       expect(starBadge.fill.type).toBe('solid');
-      expect(starBadge.fill.color).toBe(applyTint('#2F6BFF', ooxmlTint(0.35)));
+      expect(starBadge.fill.color).toBe(applyLinearTint('#2F6BFF', 0.35));
     }
 
     if (octagonChip && octagonChip.kind === 'shape') {
@@ -2025,7 +2026,7 @@ describe('loadPptx', () => {
       });
       expect(octagonChip.line?.color).toBe('#25A7C5');
       expect(octagonChip.fill.type).toBe('solid');
-      expect(octagonChip.fill.color).toBe(applyTint('#25A7C5', ooxmlTint(0.4)));
+      expect(octagonChip.fill.color).toBe(applyLinearTint('#25A7C5', 0.4));
     }
 
     if (signalTriangle && signalTriangle.kind === 'shape') {
@@ -2039,7 +2040,7 @@ describe('loadPptx', () => {
       });
       expect(signalTriangle.line?.color).toBe('#FFB020');
       expect(signalTriangle.fill.type).toBe('solid');
-      expect(signalTriangle.fill.color).toBe(applyTint('#FFB020', ooxmlTint(0.42)));
+      expect(signalTriangle.fill.color).toBe(applyLinearTint('#FFB020', 0.42));
     }
 
     if (planPentagon && planPentagon.kind === 'shape') {
@@ -2051,7 +2052,7 @@ describe('loadPptx', () => {
       });
       expect(planPentagon.line?.color).toBe('#8A63D2');
       expect(planPentagon.fill.type).toBe('solid');
-      expect(planPentagon.fill.color).toBe(applyTint('#8A63D2', ooxmlTint(0.38)));
+      expect(planPentagon.fill.color).toBe(applyLinearTint('#8A63D2', 0.38));
     }
 
     if (decisionDiamond && decisionDiamond.kind === 'shape') {
@@ -2063,21 +2064,21 @@ describe('loadPptx', () => {
       });
       expect(decisionDiamond.line?.color).toBe('#FF7A59');
       expect(decisionDiamond.fill.type).toBe('solid');
-      expect(decisionDiamond.fill.color).toBe(applyTint('#FF7A59', ooxmlTint(0.36)));
+      expect(decisionDiamond.fill.color).toBe(applyLinearTint('#FF7A59', 0.36));
     }
 
     if (plaqueBanner && plaqueBanner.kind === 'shape') {
       expect(plaqueBanner.shapeType).toBe('plaque');
       expect(plaqueBanner.line?.color).toBe('#FF7A59');
       expect(plaqueBanner.fill.type).toBe('solid');
-      expect(plaqueBanner.fill.color).toBe(applyTint('#FF7A59', ooxmlTint(0.42)));
+      expect(plaqueBanner.fill.color).toBe(applyLinearTint('#FF7A59', 0.42));
     }
 
     if (canPillar && canPillar.kind === 'shape') {
       expect(canPillar.shapeType).toBe('can');
       expect(canPillar.line?.color).toBe('#2ABF88');
       expect(canPillar.fill.type).toBe('solid');
-      expect(canPillar.fill.color).toBe(applyTint('#2ABF88', ooxmlTint(0.46)));
+      expect(canPillar.fill.color).toBe(applyLinearTint('#2ABF88', 0.46));
     }
 
     if (frameFocus && frameFocus.kind === 'shape') {
@@ -2091,7 +2092,7 @@ describe('loadPptx', () => {
       });
       expect(frameFocus.line?.color).toBe('#FFB020');
       expect(frameFocus.fill.type).toBe('solid');
-      expect(frameFocus.fill.color).toBe(applyTint('#FFB020', ooxmlTint(0.36)));
+      expect(frameFocus.fill.color).toBe(applyLinearTint('#FFB020', 0.36));
     }
 
     if (pieSlice && pieSlice.kind === 'shape') {
@@ -2106,7 +2107,7 @@ describe('loadPptx', () => {
       });
       expect(pieSlice.line?.color).toBe('#2F6BFF');
       expect(pieSlice.fill.type).toBe('solid');
-      expect(pieSlice.fill.color).toBe(applyTint('#2F6BFF', ooxmlTint(0.32)));
+      expect(pieSlice.fill.color).toBe(applyLinearTint('#2F6BFF', 0.32));
     }
 
     if (chordSlice && chordSlice.kind === 'shape') {
@@ -2121,7 +2122,7 @@ describe('loadPptx', () => {
       });
       expect(chordSlice.line?.color).toBe('#FF7A59');
       expect(chordSlice.fill.type).toBe('solid');
-      expect(chordSlice.fill.color).toBe(applyTint('#FF7A59', ooxmlTint(0.28)));
+      expect(chordSlice.fill.color).toBe(applyLinearTint('#FF7A59', 0.28));
     }
 
     if (donutRing && donutRing.kind === 'shape') {
@@ -2135,7 +2136,7 @@ describe('loadPptx', () => {
       });
       expect(donutRing.line?.color).toBe('#8A63D2');
       expect(donutRing.fill.type).toBe('solid');
-      expect(donutRing.fill.color).toBe(applyTint('#8A63D2', ooxmlTint(0.3)));
+      expect(donutRing.fill.color).toBe(applyLinearTint('#8A63D2', 0.3));
     }
 
     if (arcSweep && arcSweep.kind === 'shape') {
@@ -2170,7 +2171,7 @@ describe('loadPptx', () => {
       });
       expect(circularLoop.line?.color).toBe('#2ABF88');
       expect(circularLoop.fill.type).toBe('solid');
-      expect(circularLoop.fill.color).toBe(applyTint('#2ABF88', ooxmlTint(0.26)));
+      expect(circularLoop.fill.color).toBe(applyLinearTint('#2ABF88', 0.26));
     }
 
     if (curvedForwardArrow && curvedForwardArrow.kind === 'shape') {
@@ -2186,7 +2187,7 @@ describe('loadPptx', () => {
       });
       expect(curvedForwardArrow.line?.color).toBe('#FFB020');
       expect(curvedForwardArrow.fill.type).toBe('solid');
-      expect(curvedForwardArrow.fill.color).toBe(applyTint('#FFB020', ooxmlTint(0.33)));
+      expect(curvedForwardArrow.fill.color).toBe(applyLinearTint('#FFB020', 0.33));
     }
 
     if (smileyMarker && smileyMarker.kind === 'shape') {
@@ -2200,7 +2201,7 @@ describe('loadPptx', () => {
       });
       expect(smileyMarker.line?.color).toBe('#122033');
       expect(smileyMarker.fill.type).toBe('solid');
-      expect(smileyMarker.fill.color).toBe(applyTint('#FFB020', ooxmlTint(0.45)));
+      expect(smileyMarker.fill.color).toBe(applyLinearTint('#FFB020', 0.45));
     }
 
     if (bevelPanel && bevelPanel.kind === 'shape') {
@@ -2214,7 +2215,7 @@ describe('loadPptx', () => {
       });
       expect(bevelPanel.line?.color).toBe('#8A63D2');
       expect(bevelPanel.fill.type).toBe('solid');
-      expect(bevelPanel.fill.color).toBe(applyTint('#8A63D2', ooxmlTint(0.45)));
+      expect(bevelPanel.fill.color).toBe(applyLinearTint('#8A63D2', 0.45));
     }
 
     if (chevronTag && chevronTag.kind === 'shape') {
@@ -2228,7 +2229,7 @@ describe('loadPptx', () => {
       });
       expect(chevronTag.line?.color).toBe('#25A7C5');
       expect(chevronTag.fill.type).toBe('solid');
-      expect(chevronTag.fill.color).toBe(applyTint('#25A7C5', ooxmlTint(0.3)));
+      expect(chevronTag.fill.color).toBe(applyLinearTint('#25A7C5', 0.3));
     }
 
     if (skewPanel && skewPanel.kind === 'shape') {
@@ -2242,7 +2243,7 @@ describe('loadPptx', () => {
       });
       expect(skewPanel.line?.color).toBe('#2ABF88');
       expect(skewPanel.fill.type).toBe('solid');
-      expect(skewPanel.fill.color).toBe(applyTint('#2ABF88', ooxmlTint(0.34)));
+      expect(skewPanel.fill.color).toBe(applyLinearTint('#2ABF88', 0.34));
     }
 
     if (processTrapezoid && processTrapezoid.kind === 'shape') {
@@ -2256,7 +2257,7 @@ describe('loadPptx', () => {
       });
       expect(processTrapezoid.line?.color).toBe('#FF7A59');
       expect(processTrapezoid.fill.type).toBe('solid');
-      expect(processTrapezoid.fill.color).toBe(applyTint('#FF7A59', ooxmlTint(0.28)));
+      expect(processTrapezoid.fill.color).toBe(applyLinearTint('#FF7A59', 0.28));
     }
 
     if (hexNode && hexNode.kind === 'shape') {
@@ -2270,7 +2271,7 @@ describe('loadPptx', () => {
       });
       expect(hexNode.line?.color).toBe('#2F6BFF');
       expect(hexNode.fill.type).toBe('solid');
-      expect(hexNode.fill.color).toBe(applyTint('#2F6BFF', ooxmlTint(0.36)));
+      expect(hexNode.fill.color).toBe(applyLinearTint('#2F6BFF', 0.36));
     }
 
     if (themeStylePanel && themeStylePanel.kind === 'shape') {
@@ -2289,7 +2290,7 @@ describe('loadPptx', () => {
         expect(themeStylePanel.fill.stops).toEqual([
           {
             position: 0,
-            color: applyTint('#2ABF88', ooxmlTint(0.65)),
+            color: applyLinearTint('#2ABF88', 0.65),
             alpha: undefined
           },
           {
@@ -2575,8 +2576,8 @@ describe('loadPptx', () => {
       const paleBodyCell = table.cells.find((cell) => cell.row === 2 && cell.column === 2);
 
       expect(headerCell?.fill.color).toBe('#70AD47');
-      expect(bandedBodyCell?.fill.color).toBe('#C5E0B4');
-      expect(paleBodyCell?.fill.color).toBe('#E2F0D9');
+      expect(bandedBodyCell?.fill.color).toBe('#D5E3CF');
+      expect(paleBodyCell?.fill.color).toBe('#EBF1E9');
     }
   });
 
@@ -2706,6 +2707,194 @@ describe('loadPptx', () => {
       expect(overrideCell?.textFrame.paragraphs[0]?.runs[0]?.italic).toBe(true);
       expect(overrideCell?.textFrame.paragraphs[0]?.runs[0]?.color).toBe('#C2410C');
     }
+  });
+
+  it.each([
+    [0, '{793D81CF-94F2-401A-BA57-92F5A7B2D0C5}', '#E7E7E7'],
+    [1, '{B301B821-A1FF-4177-AEE7-76D212191A09}', '#E9EDF4'],
+    [2, '{9DCAF9ED-07DC-4A11-8D7F-57B35C25682E}', '#F4E9E9'],
+    [3, '{1FECB4D8-DB02-4DC6-A0A2-4F2EBAE1DC90}', '#EFF3EA'],
+    [4, '{1E171933-4619-4E11-9A3F-F7608DF75F80}', '#EDEAF0'],
+    [5, '{FABFCF23-3B69-468F-B69F-88F6DE6A72F2}', '#E9F1F5'],
+    [6, '{10A1B5D5-9B99-4C35-A422-299274C87663}', '#FDEFE9']
+  ] as const)('resolves Medium Style 1 with theme accent index %i', async (accent, styleId, bandColor) => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await rewriteTableStyle(base, 'id', { styleId }));
+    const table = model.slides[0].items.find(item => item.kind === 'table')!;
+    const color = model.theme.colors[accent ? `accent${accent}` : 'dk1'];
+
+    expect(table.cells[0]).toMatchObject({ fill: { color }, borders: { bottom: { color } } });
+    expect(table.cells[0].borders?.bottom?.width).toBeCloseTo(4 / 3);
+    expect(table.cells[0].borders?.right).toBeUndefined();
+    expect(table.cells[0].textFrame.paragraphs[0].runs[0]).toMatchObject({ bold: true, color: '#FFFFFF' });
+    expect(table.cells[2]).toMatchObject({ fill: { color: bandColor }, borders: { bottom: { color } } });
+  });
+
+  it.each([
+    [1, '{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}'],
+    [2, '{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}'],
+    [3, '{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}'],
+    [4, '{00A15C55-8517-42AA-B614-E9B94910E393}'],
+    [5, '{7DF18680-E054-41AD-8BC1-D1AEF772440D}'],
+    [6, '{93296810-A885-4BE3-A3E7-6D5BEEA58F35}']
+  ] as const)('resolves Medium Style 2, Accent %i without a saved definition', async (accent, styleId) => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const embedded = await loadPptx(await rewriteTableStyle(base, 'embedded', { accent, styleId }));
+    const referenced = await loadPptx(await rewriteTableStyle(base, 'id', { styleId }));
+    const expected = embedded.slides[0].items.find(item => item.kind === 'table')!;
+    const actual = referenced.slides[0].items.find(item => item.kind === 'table')!;
+
+    expect(actual.cells).toEqual(expected.cells);
+    expect(actual.cells[0]).toMatchObject({ fill: { color: referenced.theme.colors[`accent${accent}`] },
+      borders: { bottom: { color: '#FFFFFF', width: 4 } } });
+    expect(actual.cells[2].borders?.bottom?.width).toBeCloseTo(4 / 3);
+    expect(actual.cells[0].textFrame.paragraphs[0].runs[0]).toMatchObject({ bold: true, color: '#FFFFFF' });
+  });
+
+  it('resolves neutral Medium Style 2 without a saved definition', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await rewriteTableStyle(base, 'id', { styleId: '{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}' }));
+    const table = model.slides[0].items.find(item => item.kind === 'table')!;
+    expect(table.cells[0]).toMatchObject({ fill: { color: '#000000' }, borders: { bottom: { width: 4, color: '#FFFFFF' } } });
+    expect(table.cells[2].fill.color).toBe('#CBCBCB');
+  });
+
+  it('matches the Office-saved accent style with both band directions, merged cells and local overrides', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/vue-office-test.pptx');
+    const embedded = await loadPptx(base);
+    const referenced = await loadPptx(await rewriteTableStyle(base, 'id', { slide: 13 }));
+    const expected = embedded.slides[12].items.find(item => item.kind === 'table')!;
+    const actual = referenced.slides[12].items.find(item => item.kind === 'table')!;
+    expect(actual.cells).toEqual(expected.cells);
+    const lastRow = actual.cells.find(cell => cell.row === actual.rows.length - 1 && cell.column === 2);
+    expect(lastRow?.borders?.top?.width).toBe(4);
+  });
+
+  it.each([
+    [1, '{69012ECD-51FC-41F1-AA8D-1B2483CD663E}'],
+    [2, '{72833802-FEF1-4C79-8D5D-14CF1EAF98D9}'],
+    [3, '{F2DE63D5-997A-4646-A377-4702673A728D}'],
+    [4, '{17292A2E-F333-43FB-9621-5CBBE7FDCDCB}'],
+    [5, '{5A111915-BE36-4E01-A7E5-04B1672EAD32}'],
+    [6, '{912C8C85-51F0-491E-9774-3900AFEF0FD7}']
+  ] as const)('resolves Light Style 2, Accent %i through the theme style matrix', async (accent, styleId) => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const embedded = await loadPptx(await rewriteTableStyle(base, 'embedded', { accent, styleId, definition: lightTableStyleDefinition() }));
+    const referenced = await loadPptx(await rewriteTableStyle(base, 'id', { styleId }));
+    const expected = embedded.slides[0].items.find(item => item.kind === 'table')!;
+    const actual = referenced.slides[0].items.find(item => item.kind === 'table')!;
+
+    expect(actual.cells).toEqual(expected.cells);
+    expect(actual.cells[0]).toMatchObject({ fill: { type: 'solid', color: referenced.theme.colors[`accent${accent}`] },
+      borders: { top: { width: 1, compound: 'single' }, right: { width: 0, color: 'transparent' } } });
+    expect(actual.cells[0].textFrame.paragraphs[0].runs[0]).toMatchObject({ bold: true, color: '#FFFFFF' });
+    expect(actual.cells[2]).toMatchObject({ fill: { type: 'none' }, borders: { bottom: { width: 1 } } });
+  });
+
+  it.each([
+    [0, '{9D7B26C5-4107-4FEC-AEDC-1716B250A1EF}'],
+    [1, '{3B4B98B0-60AC-42C2-AFA5-B58CD77FA1E5}'],
+    [2, '{0E3FDE45-AF77-4B5C-9715-49D594BDF05E}'],
+    [3, '{C083E6E3-FA7D-4D7B-A595-EF9225AFEA82}'],
+    [4, '{D27102A9-8310-4765-A935-A1911B00CA55}'],
+    [5, '{5FD0F851-EC5A-4D38-B0AD-8093EC10F338}'],
+    [6, '{68D230F3-CF80-4859-8CE7-A43EE81993B5}']
+  ] as const)('resolves Light Style 1 with theme accent index %i', async (accent, styleId) => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await rewriteTableStyle(base, 'id', { styleId }));
+    const table = model.slides[0].items.find(item => item.kind === 'table')!;
+    const color = model.theme.colors[accent ? `accent${accent}` : 'dk1'];
+
+    expect(table.cells[0]).toMatchObject({ fill: { type: 'none' }, borders: { top: { color }, bottom: { color } } });
+    expect(table.cells[0].borders?.top?.width).toBeCloseTo(4 / 3);
+    expect(table.cells[0].borders?.right).toBeUndefined();
+    expect(table.cells[0].textFrame.paragraphs[0].runs[0]).toMatchObject({ bold: true, color: '#000000' });
+    expect(table.cells[2]).toMatchObject({ fill: { type: 'solid', color, alpha: 0.2 }, borders: { bottom: { color } } });
+  });
+
+  it.each([
+    ['clear', undefined, true],
+    ['id', '{5940675A-B579-460E-94D1-54222C63F5DA}', true],
+    ['id', '{2D5ABB26-0587-4C30-8999-92F81FD0307C}', false]
+  ] as const)('keeps the plain fill and requested grid from %s %s', async (storage, styleId, grid) => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await rewriteTableStyle(base, storage, { styleId }));
+    const table = model.slides[0].items.find(item => item.kind === 'table')!;
+
+    for (const cell of table.cells) {
+      expect(cell.fill.type).toBe('none');
+      if (!grid) {
+        expect(cell.borders).toBeUndefined();
+        continue;
+      }
+      expect(Object.keys(cell.borders!)).toHaveLength(4);
+      for (const border of Object.values(cell.borders!)) {
+        expect(border?.color).toBe('#000000');
+        expect(border?.width).toBeCloseTo(4 / 3);
+      }
+    }
+  });
+
+  it('uses the PowerPoint width for a colored table border with no saved width', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const zip = await JSZip.loadAsync(await rewriteTableStyle(base, 'clear'));
+    const path = 'ppt/slides/slide1.xml';
+    const slide = await zip.file(path)!.async('text');
+    zip.file(path, slide.replace('<a:tcPr/>', `<a:tcPr>
+      <a:lnR><a:noFill/></a:lnR>
+      <a:lnT><a:solidFill><a:srgbClr val="BFDBFE"/></a:solidFill></a:lnT>
+      <a:lnB w="0"><a:solidFill><a:srgbClr val="BFDBFE"/></a:solidFill></a:lnB>
+    </a:tcPr>`));
+    const model = await loadPptx(await zip.generateAsync({ type: 'uint8array' }));
+    const table = model.slides[0].items.find(item => item.kind === 'table')!;
+    const borders = table.cells[0].borders!;
+    expect(borders.top?.color).toBe('#BFDBFE');
+    expect(borders.top?.width).toBeCloseTo(4 / 3);
+    expect(borders.right).toMatchObject({ color: 'transparent', width: 0 });
+    expect(borders.bottom?.width).toBe(0);
+  });
+
+  it.each([
+    ['inline', '#FF0088'],
+    ['related', '#FF0088']
+  ] as const)('resolves the table style from %s storage', async (storage, accent) => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const presentation = await loadPptx(await rewriteTableStyle(base, storage));
+    const table = presentation.slides[0].items.find(item => item.kind === 'table')!;
+    expect(table.cells[0]).toMatchObject({ fill: { color: accent }, borders: { bottom: { width: 4 } } });
+  });
+
+  it.each(['1', 'true', 'on'])('lays out the source columns right to left for rtl="%s"', async (rtl) => {
+    const base = await readFixture('fixtures-table-style-text.pptx');
+    const model = await loadPptx(await buildDirectionalTableFixture(base, rtl));
+    const table = model.slides[0].items.find(item => item.kind === 'table')!;
+    const cell = (row: number, column: number) => table.cells.find(entry => entry.row === row && entry.column === column)!;
+
+    expect(table.rightToLeft).toBe(true);
+    expect(table.columns).toEqual([100, 160, 236, 320]);
+    expect(cell(0, 0)).toMatchObject({ fill: { color: '#FECACA' },
+      borders: { right: { color: '#BE123C' }, left: { color: '#CBD5E1' } } });
+    expect(cell(0, 3)).toMatchObject({ fill: { color: '#FED7AA' },
+      borders: { right: { color: '#CBD5E1' }, left: { color: '#172554' } } });
+    expect(cell(1, 1).fill.color).toBe('#DCFCE7');
+    expect(cell(1, 2).fill.color).toBe('#DBEAFE');
+    expect(cell(1, 0)).toMatchObject({ rowSpan: 2, fill: { color: '#CFFAFE' },
+      borders: { right: { color: '#7C2D12' }, bottom: { color: '#365314' } } });
+    expect(cell(2, 2)).toMatchObject({ colSpan: 2, fill: { color: '#FCE7F3' },
+      borders: { left: { color: '#172554' }, right: { color: '#CBD5E1' } } });
+    expect(cell(2, 0).isMergedContinuation).toBe(true);
+    expect(cell(2, 3).isMergedContinuation).toBe(true);
+  });
+
+  it.each([undefined, '0', 'false'])('keeps the default table order for rtl=%s and honors disabled row styles', async (rtl) => {
+    const base = await readFixture('fixtures-table-style-text.pptx');
+    const model = await loadPptx(await buildDirectionalTableFixture(base, rtl, false));
+    const table = model.slides[0].items.find(item => item.kind === 'table')!;
+    expect(table.rightToLeft).toBeUndefined();
+    expect(table.cells[0]).toMatchObject({ fill: { color: '#DECFFF' }, borders: { left: { color: '#172554' } } });
+    expect(table.cells[3].fill.color).toBe('#FFF0C2');
+    expect(table.cells[10]).toMatchObject({ colSpan: 2, fill: { color: '#FFF0C2' },
+      borders: { right: { color: '#7C2D12' }, left: { color: '#CBD5E1' } } });
   });
 
   it.skipIf(!fixtureExists('../../tmp/zhangwei-promo.pptx'))('drops inherited generic placeholder prompt text from zhangwei promotion deck while keeping authored slide content', async () => {

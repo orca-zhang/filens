@@ -1,46 +1,55 @@
 import type { ParsedSheet, ParsedTrackRange } from './types';
 
-type VisibleBlock = ParsedTrackRange & { prior: number; through: number };
-
 /** Translate between source coordinates and visible ordinals without expanding hidden intervals. */
 export class VisibleTracks {
   readonly count: number;
-  private readonly blocks?: VisibleBlock[];
+  private readonly blocks?: Uint32Array | Float64Array;
 
   constructor(readonly sourceCount: number, hidden?: readonly ParsedTrackRange[]) {
     this.count = sourceCount;
     if (!hidden?.length) return;
-    const intervals = hidden.filter(({ first, last }) => Number.isSafeInteger(first) && Number.isSafeInteger(last)
-      && first <= last && last >= 1 && first <= sourceCount).sort((a, b) => a.first - b.first);
+    const valid = ({ first, last }: ParsedTrackRange) => Number.isSafeInteger(first) && Number.isSafeInteger(last)
+      && first <= last && last >= 1 && first <= sourceCount;
+    let previous = -Infinity, ordered = true;
+    for (const interval of hidden) {
+      if (!interval || interval.first < previous || !valid(interval)) { ordered = false; break; }
+      previous = interval.first;
+    }
+    const intervals = ordered ? hidden : hidden.filter(valid).sort((a, b) => a.first - b.first);
     if (!intervals.length) return;
-    let first = 1, prior = 0;
-    const blocks: VisibleBlock[] = [];
+    let first = 1, through = 0, end = 0;
+    // Each visible block stores its bounds and cumulative visible count.
+    const Storage = (sourceCount >>> 0) === sourceCount ? Uint32Array : Float64Array;
+    const blocks = new Storage(3 * (intervals.length + 1));
     const add = (last: number) => {
       if (first > last) return;
-      const through = prior + last - first + 1;
-      blocks.push({ first, last, prior, through });
-      prior = through;
+      through += last - first + 1;
+      blocks[end++] = first;
+      blocks[end++] = last;
+      blocks[end++] = through;
     };
     for (const interval of intervals) {
       add(interval.first - 1);
       first = Math.max(first, interval.last + 1);
     }
     add(sourceCount);
-    this.count = prior;
-    this.blocks = blocks;
+    this.count = through;
+    this.blocks = end * 2 < blocks.length ? blocks.slice(0, end) : blocks.subarray(0, end);
   }
 
   before(source: number): number {
-    if (!this.blocks) return Math.min(this.count, Math.max(0, source - 1));
-    const block = this.blocks[firstAtLeast(this.blocks, source, 'last')];
-    return block ? block.prior + Math.max(0, source - block.first) : this.count;
+    const { blocks } = this;
+    if (!blocks) return Math.min(this.count, Math.max(0, source - 1));
+    const offset = firstAtLeast(blocks, source, 1);
+    return offset < blocks.length ? (offset ? blocks[offset - 1] : 0) + Math.max(0, source - blocks[offset]) : this.count;
   }
 
   source(ordinal: number): number {
     if (ordinal > this.count) return this.sourceCount + 1;
-    if (!this.blocks) return ordinal;
-    const block = this.blocks[firstAtLeast(this.blocks, ordinal, 'through')];
-    return block ? block.first + ordinal - block.prior - 1 : this.sourceCount + 1;
+    const { blocks } = this;
+    if (!blocks) return ordinal;
+    const offset = firstAtLeast(blocks, ordinal, 2);
+    return offset < blocks.length ? blocks[offset] + ordinal - (offset ? blocks[offset - 1] : 0) - 1 : this.sourceCount + 1;
   }
 
   includes(source: number): boolean {
@@ -53,21 +62,20 @@ export class VisibleTracks {
     if (first > last) return;
     const blocks = this.blocks;
     if (!blocks) { yield { first, last }; return; }
-    for (let index = firstAtLeast(blocks, first, 'last'); index < blocks.length && blocks[index].first <= last; index++) {
-      const block = blocks[index];
-      yield { first: Math.max(first, block.first), last: Math.min(last, block.last) };
+    for (let offset = firstAtLeast(blocks, first, 1); offset < blocks.length && blocks[offset] <= last; offset += 3) {
+      yield { first: Math.max(first, blocks[offset]), last: Math.min(last, blocks[offset + 1]) };
     }
   }
 }
 
-function firstAtLeast(blocks: readonly VisibleBlock[], value: number, key: 'last' | 'through'): number {
-  let low = 0, high = blocks.length;
+function firstAtLeast(blocks: Uint32Array | Float64Array, value: number, field: 1 | 2): number {
+  let low = 0, high = blocks.length / 3;
   while (low < high) {
     const middle = (low + high) >>> 1;
-    if (blocks[middle][key] < value) low = middle + 1;
+    if (blocks[middle * 3 + field] < value) low = middle + 1;
     else high = middle;
   }
-  return low;
+  return low * 3;
 }
 
 const tracks = new WeakMap<ParsedSheet, { rows: VisibleTracks; columns: VisibleTracks }>();

@@ -1,0 +1,121 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "20.20.2"
+  },
+  "fixture": {
+    "source": "createWideSparseNumbersArchive({ rowCount: 24576, columnCount: 2048, overview: true }) in packages/iwork/test/fixtures/numbers-archive.mjs",
+    "archiveBytes": 202334,
+    "archiveSha256": "88ab5bfdb85a0b9eb800e9b3e2e7c864db1c5d1d21d5f056ee83b83d5bb7301f",
+    "sheets": 2,
+    "rowsInSecondSheet": 24576,
+    "columnsInSecondSheet": 2048,
+    "cellsInSecondSheet": 36864,
+    "tilesInSecondSheet": 96,
+    "rowOffsetBytes": 100663296,
+    "rowFieldBytes": 101302272,
+    "secondSheetModelSha256": "721dbf04c1b08731383df6289ed3382d0266b389ffa4347d1c0748c4bb446bf6"
+  },
+  "method": "Bundle the archive indexer and Numbers sheet builder with esbuild. Alternate five fresh Node processes per build, opt into the private preview path, and build the first and second sheets in order. Read process peak RSS before inspecting buffers and hashing the second sheet. Shared views retain the dedicated tile payload, including protobuf metadata.",
+  "before": {
+    "indexAndFirstSheetMs": [
+      143.216,
+      137.709,
+      137.717,
+      138.609,
+      139.009
+    ],
+    "medianIndexAndFirstSheetMs": 138.609,
+    "secondSheetMs": [
+      161.085,
+      145.841,
+      144.794,
+      136.619,
+      147.169
+    ],
+    "medianSecondSheetMs": 145.841,
+    "peakRssKiB": [
+      387488,
+      376112,
+      383840,
+      381360,
+      380736
+    ],
+    "medianPeakRssMiB": 372.422,
+    "nonemptyRowOffsetBufferCount": 24576,
+    "nonemptyRowFieldBufferCount": 49152,
+    "uniqueRowFieldBackingBytes": 101302272
+  },
+  "after": {
+    "indexAndFirstSheetMs": [
+      137.55,
+      145.127,
+      137.75,
+      135.12,
+      140.777
+    ],
+    "medianIndexAndFirstSheetMs": 137.75,
+    "secondSheetMs": [
+      121.209,
+      125.332,
+      123.592,
+      123.048,
+      122.784
+    ],
+    "medianSecondSheetMs": 123.048,
+    "peakRssKiB": [
+      275744,
+      266640,
+      268928,
+      274368,
+      278528
+    ],
+    "medianPeakRssMiB": 267.938,
+    "nonemptyRowOffsetBufferCount": 96,
+    "nonemptyRowFieldBufferCount": 96,
+    "uniqueRowFieldBackingBytes": 101708928
+  },
+  "realWorkbooks": {
+    "sources": [
+      "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+      "apps/demo/public/samples/a.numbers"
+    ],
+    "readableWithoutCredentials": 92,
+    "rejectedWithIdenticalErrors": 7,
+    "matchingSheetModels": 164,
+    "matchingTileValues": 718,
+    "tilesWithSharedRowBytes": 33
+  },
+  "packagedFixture": {
+    "cases": 15,
+    "browsers": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "webBuilds": [
+      "split",
+      "all-in-one"
+    ],
+    "webSources": [
+      "HTTP range",
+      "local File"
+    ],
+    "offlineCliHtml": true,
+    "additionalSourceReadsWhenSwitchingSheets": 0,
+    "firstAndLastSheetChecksPassed": true
+  },
+  "regressions": {
+    "iworkUnitTestsPassed": 462,
+    "browserCasesPassedOnFirstRun": 292,
+    "browserCasesPassedOnRetry": 2,
+    "serialWebKitRepetitionsPassed": 4,
+    "packedTransportPassed": true,
+    "allInOneGzipBytes": 3998660,
+    "allInOneBrotliBytes": 3830429,
+    "compressedEntryLimitBytes": 4000000
+  }
+}

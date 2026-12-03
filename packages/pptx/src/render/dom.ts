@@ -717,6 +717,7 @@ function renderTableItem(item: Extract<SlideItem, { kind: 'table' }>, registry: 
   applyItemShadowStyles(element, item.shadow);
   const table = document.createElement('table');
   table.className = 'pptxv-table';
+  if (item.rightToLeft) table.dir = 'rtl';
   if (item.autoFitRows) {
     element.style.height = 'auto';
     table.style.height = 'auto';
@@ -747,6 +748,8 @@ function renderTableItem(item: Extract<SlideItem, { kind: 'table' }>, registry: 
   table.appendChild(colgroup);
 
   const body = document.createElement('tbody');
+  // DrawingML table direction controls grid order independently of paragraph direction.
+  if (item.rightToLeft) body.dir = 'ltr';
   for (let rowIndex = 0; rowIndex < item.rows.length; rowIndex += 1) {
     const row = document.createElement('tr');
     if (hiddenRows.has(rowIndex)) {

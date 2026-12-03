@@ -2,14 +2,14 @@ import JSZip from 'jszip';
 
 const escapeXml = value => value.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-export async function createFormulaWorkbook() {
+export async function createFormulaWorkbook({ regression = false } = {}) {
   const zip = new JSZip();
   const names = ['Summary', 'Input', "Data's 2026"];
   zip.file('xl/workbook.xml', '<workbook><sheets>' + names.map((name, i) =>
     '<sheet name="' + name + '" sheetId="' + (i + 1) + '" r:id="r' + (i + 1) + '"/>').join('') + '</sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + names.map((_, i) =>
     '<Relationship Id="r' + (i + 1) + '" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '</Relationships>');
-  zip.file('xl/styles.xml', '<styleSheet><cellXfs><xf numFmtId="0"/><xf numFmtId="4"/></cellXfs></styleSheet>');
+  zip.file('xl/styles.xml', '<styleSheet><cellXfs><xf numFmtId="0"/><xf numFmtId="4"/><xf numFmtId="1"/></cellXfs></styleSheet>');
   const formula = (ref, text, attrs = '', cached = '') =>
     '<c r="' + ref + '"' + attrs + '><f>' + escapeXml(text) + '</f>' + cached + '</c>';
   const row = (index, cells) => '<row r="' + index + '">' + cells.join('') + '</row>';
@@ -87,17 +87,153 @@ export async function createFormulaWorkbook() {
       formula('G12', 'IMDIV("5+12j","3+4i")')
     ]),
     row(13, [formula('A13', 'COMPLEX(3,2,"j")'), '<c r="C13"><f t="shared" si="1"/></c>']),
+    row(14, [
+      '<c r="A14"><f t="array" ref="A14:E14">ROMAN(499,{0,1,2,3,4})</f></c>',
+      formula('F14', '_xlfn.ARABIC(" -IL ")'), formula('G14', '_xlfn.ARABIC("invalid")')
+    ]),
+    row(15, [
+      '<c r="A15"><f t="shared" ref="A15:A16" si="2">CONVERT(Input!A1,"kibyte","bit")</f></c>',
+      '<c r="B15"><f t="array" ref="B15:C15">CONVERT(Input!A1:A2,"cm","m")</f></c>',
+      formula('D15', 'CONVERT(68,"F","C")')
+    ]),
+    row(16, ['<c r="A16"><f t="shared" si="2"/></c>']),
+    row(17, [
+      '<c r="A17"><f t="shared" ref="A17:A18" si="3">ROUND(NORMSDIST(Input!A1/10-1),6)</f></c>',
+      '<c r="B17"><f t="array" ref="B17:D17">ROUND(_xlfn.NORM.S.DIST({0,1,2},TRUE),6)</f></c>',
+      formula('E17', 'ROUND(ERF(-0.5,0.5),6)')
+    ]),
+    row(18, ['<c r="A18"><f t="shared" si="3"/></c>']),
+    row(19, [
+      '<c r="A19"><f t="shared" ref="A19:A20" si="4">_xlfn.GAMMA(3+LEN(Input!A1))</f></c>',
+      '<c r="B19"><f t="array" ref="B19:D19">ROUND(_xlfn.CHISQ.DIST({-1,2,4},2,TRUE),6)</f></c>'
+    ]),
+    row(20, ['<c r="A20"><f t="shared" si="4"/></c>']),
+    row(21, [
+      '<c r="A21"><f t="shared" ref="A21:A22" si="5">_xlfn.BINOM.DIST(LEN(Input!A1),2,0.5,TRUE)</f></c>',
+      '<c r="B21"><f t="array" ref="B21:D21">ROUND(_xlfn.POISSON.DIST({-1,2,5},5,TRUE),6)</f></c>',
+      formula('E21', '_xlfn.NEGBINOM.DIST(10,5,0.25,TRUE)', ' s="1"')
+    ]),
+    row(22, ['<c r="A22"><f t="shared" si="5"/></c>']),
+    row(23, [
+      `<c r="A23"><f t="shared" ref="A23:A24" si="6">ROUND(_xlfn.T.DIST((${data}A1-4)/5,1,TRUE),6)</f></c>`,
+      '<c r="B23"><f t="array" ref="B23:D23">ROUND(_xlfn.F.DIST({-1,0,1},2,2,TRUE),6)</f></c>'
+    ]),
+    row(24, ['<c r="A24"><f t="shared" si="6"/></c>']),
+    row(25, [
+      `<c r="A25"><f t="shared" ref="A25:A26" si="7">ROUND(BETADIST(${data}A1+1,2,2,0,20),6)</f></c>`,
+      '<c r="B25"><f t="array" ref="B25:D25">ROUND(_xlfn.BETA.INV({0,0.25,0.5},1,1,0,4),6)</f></c>'
+    ]),
+    row(26, ['<c r="A26"><f t="shared" si="7"/></c>']),
+    row(27, [
+      `<c r="A27"><f t="shared" ref="A27:A28" si="8">ROUND(EXPONDIST(${data}A1,0.25,TRUE),6)</f></c>`,
+      '<c r="B27"><f t="array" ref="B27:D27">ROUND(_xlfn.WEIBULL.DIST({-1,0,2},2,2,TRUE),6)</f></c>',
+      formula('E27', 'WEIBULL(0,1,2,FALSE)')
+    ]),
+    row(28, ['<c r="A28"><f t="shared" si="8"/></c>']),
+    row(29, [
+      `<c r="A29"><f t="shared" ref="A29:A30" si="9">ROUND(ZTEST(${data}$A:$A,${data}A1,3),6)</f></c>`,
+      '<c r="B29"><f t="array" ref="B29:D29">ROUND(_xlfn.CONFIDENCE.T({0,0.05,0.5},2,5),6)</f></c>',
+      `<c r="E29"><f t="array" ref="E29:G29">ROUND(_xlfn.Z.TEST(${data}A:A,{6,7.5,9},3),6)</f></c>`
+    ]),
+    row(30, ['<c r="A30"><f t="shared" si="9"/></c>']),
+    row(31, [
+      formula('A31', 'ROUND(CHITEST({8,12},{10,10}),6)'),
+      '<c r="B31"><f t="array" ref="B31:D32">ROUND(_xlfn.T.TEST({1,2,4},{0,1,2},{1;2},{1;3}),6)</f></c>',
+      formula('E31', `ROUND(FTEST(${data}E:E,{1,2,3}),6)`)
+    ]),
+    row(33, [
+      `<c r="A33"><f t="shared" ref="A33:A34" si="10">ROUND(FISHER(${data}$E5/100),6)</f></c>`,
+      '<c r="B33"><f t="array" ref="B33:D33">PROB({1,2,3},{0.1,0.2,0.7},{1,2,3})</f></c>',
+      formula('E33', `ROUND(SKEW(${data}E:E),6)`),
+      formula('F33', `ROUND(_xlfn.SKEW.P(${data}E:E),6)`),
+      formula('G33', 'ROUND(KURT({1,2,3,8}),6)')
+    ]),
+    row(34, ['<c r="A34"><f t="shared" si="10"/></c>']),
+    ...(regression ? [
+      row(35, [
+        '<c r="A35"><f t="array" ref="A35:C39">ROUND(LINEST({3;5;8;11;14},{0,0;1,1;2,0;3,2;4,1},TRUE,TRUE),6)</f></c>',
+        '<c r="E35"><f t="array" ref="E35:F35">ROUND(GROWTH({2,4,8},,{4,5}),6)</f></c>',
+        '<c r="G35"><f t="array" ref="G35:H35">ROUND(LOGEST({3,6,12},,FALSE),6)</f></c>'
+      ]),
+      row(40, ['<c r="A40"><f t="shared" ref="A40:A41" si="11">ROUND(TREND({2;4;6},,ROW(A1)),6)</f></c>']),
+      row(41, ['<c r="A41"><f t="shared" si="11"/></c>'])
+    ] : []),
+    row(42, [
+      '<c r="A42"><f t="shared" ref="A42:A43" si="12">ROUND(HYPGEOMDIST(ROW(A1),4,8,20),6)</f></c>',
+      '<c r="B42"><f t="array" ref="B42:D42">ROUND(_xlfn.HYPGEOM.DIST({-1,1,6},4,8,20,TRUE),6)</f></c>'
+    ]),
+    row(43, ['<c r="A43"><f t="shared" si="12"/></c>']),
+    row(44, [
+      '<c r="A44"><f t="shared" ref="A44:A45" si="13">TRIMMEAN({0;4;4;7;100},(ROW(A1)-1)*0.4)</f></c>',
+      '<c r="B44"><f t="array" ref="B44:E44">TRIMMEAN({0;4;4;7;100},{0,0.4,0.8,1})</f></c>'
+    ]),
+    row(45, ['<c r="A45"><f t="shared" si="13"/></c>']),
+    row(46, [
+      `<c r="A46"><f t="shared" ref="A46:A47" si="14">DELTA(ROW(A1),${data}$A$1048576-5)</f></c>`,
+      formula('B46', `GESTEP(${data}A1048576,"6")`),
+      formula('C46', 'MULTINOMIAL({2;3;4})'),
+      '<c r="D46"><f t="array" ref="D46:E46">_xlfn.PERCENTOF({7,3},20)</f></c>',
+      formula('F46', '_xlfn.PERCENTOF(NA(),20)')
+    ]),
+    row(47, [
+      '<c r="A47"><f t="shared" si="14"/></c>',
+      '<c r="B47"><f t="array" ref="B47:D47">N({TRUE,4,#REF!})</f></c>',
+      formula('E47', 'N(#REF!)'),
+      formula('F47', 'T(4)'),
+      '<c r="G47"><f t="array" ref="G47:H47">T({"042",#DIV/0!})</f></c>',
+      formula('I47', 'T(#DIV/0!)')
+    ]),
+    row(48, [
+      formula('A48', `AVERAGEA(${data}A1:A3,2)`),
+      formula('B48', 'MAXA({-9;"3";FALSE})'),
+      formula('C48', `MINA(${data}A1:A3)`),
+      '<c r="D48"><f t="shared" ref="D48:D49" si="15">_xlfn.XOR(ROW(A1)&gt;1,TRUE)</f></c>',
+      '<c r="E48"><f t="array" ref="E48:F48">_xlfn.XOR({TRUE;FALSE;2},TRUE)</f></c>',
+      formula('G48', '_xlfn.XOR(TRUE,"0",#REF!)'),
+      formula('H48', `AVERAGEA(${data}F:F)`)
+    ]),
+    row(49, ['<c r="D49"><f t="shared" si="15"/></c>']),
+    row(50, [
+      `<c r="A50"><f t="shared" ref="A50:A51" si="16">_xlfn.VALUETOTEXT(${data}G$5,ROW(A1)-1)</f></c>`,
+      '<c r="B50"><f t="array" ref="B50:D50">_xlfn.ARRAYTOTEXT({1.9,2;TRUE,#N/A},{0,1,2})</f></c>',
+      '<c r="E50"><f t="array" ref="E50:F50">_xlfn.VALUETOTEXT({#REF!,"a""b"},1)</f></c>',
+      formula('G50', `_xlfn.ARRAYTOTEXT(${data}A:A)`)
+    ]),
+    row(51, ['<c r="A51"><f t="shared" si="16"/></c>']),
+    row(1048573, [
+      formula('XFA1048573', `_xlfn.ARRAYTOTEXT(${data}A1048574:A1048576,1)`),
+      formula('XFB1048573', `_xlfn.VALUETOTEXT(${data}G1048576,1)`)
+    ]),
+    row(1048574, [
+      formula('XEZ1048574', `AVERAGEA(${data}A:A)`),
+      formula('XFA1048574', `_xlfn.XOR(${data}E:E-126)`),
+      formula('XFB1048574', `_xlfn.PERCENTOF(${data}E1048576,${data}E:E)`),
+      formula('XFC1048574', `TRIMMEAN(${data}E:E,0.8)`),
+      formula('XFD1048574', `ROUND(_xlfn.HYPGEOM.DIST(4,${data}A1048576,9,20,TRUE),6)`)
+    ]),
     row(1048575, [
+      formula('XEZ1048575', '_xlfn.ARABIC(XFA1048575)'), formula('XFA1048575', `ROMAN(${data}A1048576+993,FALSE)`),
       formula('XFB1048575', 'GCD(' + data + 'E:E)'), formula('XFC1048575', 'LCM(' + data + 'E:E)'),
       formula('XFD1048575', '_xlfn.COMBINA(' + data + 'A1048576,3)')
     ]),
     row(1048576, [
+      ...(regression ? [formula('XEK1048576', `ROUND(TREND({2;4;6},,${data}A1048576),6)`)] : []),
+      formula('XEL1048576', `PROB(${data}E:E,${data}E:E/420,${data}E1048576)`),
+      formula('XEM1048576', `ROUND(_xlfn.T.TEST(${data}A:A,{3,6,12},2,3),6)`),
+      formula('XEN1048576', `ROUND(_xlfn.Z.TEST(${data}A:A,${data}A1048576,3),6)`),
+      formula('XEO1048576', `ROUND(_xlfn.EXPON.DIST(${data}A1048576,0.25,TRUE),6)`),
+      formula('XEP1048576', `ROUND(_xlfn.BETA.INV(0.75,1,1,0,${data}A1048576),6)`),
+      formula('XEQ1048576', `ROUND(TINV(0.5,1)+_xlfn.F.INV(1/(1+${data}A1048576),2,2),6)`),
+      formula('XER1048576', `_xlfn.BINOM.INV(${data}A1048576,0.5,0.75)`),
+      formula('XES1048576', `ROUND(_xlfn.CHISQ.INV.RT(EXP(-${data}A1048576),2),6)`),
+      formula('XET1048576', `INDEX(_xlfn.NORM.S.DIST(_xlfn.SEQUENCE(1048576,16384,0,0),${data}A1048576>0),1048576,16384)`),
+      formula('XEU1048576', `CONVERT(${data}A1048576,"dm^3","l")`),
       formula('XEV1048576', `IMSUM(${data}G:G,"3j")`),
-      formula('XEW1048576', `_xlfn.BITLSHIFT(INDEX(${data}A:A,1048576),45)`),
+      formula('XEW1048576', `_xlfn.BITLSHIFT(INDEX(${data}A:A,1048576),45)`, ' s="2"'),
       formula('XEX1048576', `DEC2HEX(-${data}A1048576)`),
       formula('XEY1048576', `ROUND(DEGREES(ATAN2(-${data}A1048576,${data}A1048576)),8)`),
       formula('XEZ1048576', 'PERMUT(' + data + 'A1048576,3)'),
-      formula('XFA1048576', 'INDEX(POWER(SEQUENCE(1048576),2),1048576)'),
+      formula('XFA1048576', 'INDEX(POWER(SEQUENCE(1048576),2),1048576)', ' s="2"'),
       formula('XFB1048576', `MROUND(${data}A1048576+0.25,0.5)`),
       formula('XFC1048576', 'INDEX(ODD(SEQUENCE(1048576)),1048576)'),
       formula('XFD1048576', 'SUM(' + data + 'A:A)*B1+_xlfn.CEILING.PRECISE(0.21,0.25)', ' s="1"')

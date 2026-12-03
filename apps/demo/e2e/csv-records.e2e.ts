@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resolve } from 'node:path';
 
 test('previews multiline CSV and loads its final empty quoted row', async ({ page }) => {
   const errors: string[] = [];
@@ -37,4 +38,39 @@ test('previews a large UTF-16BE CSV through its final multiline record', async (
   await expect(last).toBeInViewport();
   expect(await last.locator('td').allTextContents()).toEqual(['尾行', note]);
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('replaces a CSV data URL after the first rendered records', async ({ page }) => {
+  const count = 36_000;
+  const contents = Buffer.from('Original,departure\r\n'.repeat(count)).toString('base64');
+  await page.goto('./?view=preview');
+  const moduleUrl = new URL(`@fs${resolve('packages/xlsx/src/index.ts')}`, page.url()).href;
+  const { decoded, earlyRows, value } = await page.evaluate(async ({ moduleUrl, contents }) => {
+    const { XlsxPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.body.appendChild(document.createElement('div'));
+    host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+    const session = new XlsxPreviewSession(host);
+    const source = 'data:text/csv;base64,' + contents;
+    const current = 'data:text/csv,Current%2C42';
+    const original = window.atob;
+    const decoded: number[] = [];
+    window.atob = value => { decoded.push(value.length); return original(value); };
+    try {
+      const loading = session.load(source, { descriptor: { source, name: 'original.csv', extension: 'csv' } });
+      await new Promise(requestAnimationFrame);
+      const earlyRows = Number(host.querySelector('table')?.getAttribute('aria-rowcount')) - 1;
+      await session.load(current, { descriptor: { source: current, name: 'replacement.csv', extension: 'csv' } });
+      await loading;
+      return { decoded, earlyRows, value: Array.from(host.querySelectorAll('tbody td'), cell => cell.textContent) };
+    } finally {
+      window.atob = original;
+      session.destroy();
+      host.remove();
+    }
+  }, { moduleUrl, contents });
+  expect(earlyRows).toBeGreaterThan(0);
+  expect(earlyRows).toBeLessThan(count);
+  expect(decoded).toHaveLength(1);
+  expect(decoded[0]).toBeLessThan(contents.length / 2);
+  expect(value).toEqual(['Current', '42']);
 });

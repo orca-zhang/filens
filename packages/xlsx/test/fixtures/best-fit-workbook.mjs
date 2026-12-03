@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 // The proportional "1" advances by 210 units. OpenType tnum replaces it with an 800-unit digit.
 export const tabularDigitFont = 'd09GRgABAAAAAAMwAAsAAAAAA9AAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAABHU1VCAAAC+AAAADgAAABEuQHB/E9TLzIAAAF4AAAALgAAAGBFAEOhY21hcAAAAcAAAAA8AAAASAB4AMJnbHlmAAACDAAAAEkAAAB8jI2CImhlYWQAAAEIAAAANgAAADYwlxWkaGhlYQAAAUAAAAAdAAAAJAZCAndobXR4AAABqAAAABYAAAAWB+kAZGxvY2EAAAH8AAAADgAAAA4AbwBWbWF4cAAAAWAAAAAYAAAAIAAIAAZuYW1lAAACWAAAAH4AAADPgUL43HBvc3QAAALYAAAAIAAAADbP+Tb2AAEAAAABAAAnSp3GXw889QADA+gAAAAA5zBpDgAAAADnMGkOABkAAAMHAqgAAAADAAIAAAAAAAB4nGNgZGBgVvhvASIZJBkkmdkZgCIogBUAMVIBwQAAAHicY2BkYGBgY2BhANEMDEwMaAAAAX4AD3icY2BmvMw4gYGVgYWBMGBE5tgDAZBSYDBkVvhvwcDArMBwAk29AgMjAOfiBSYAAAH0ABkA+gAAAPAAGQDSABkDIAAZABkAAHicY2BgYGJgYGAGYhEgyQimWRhMgDQHEILkFBj0GAz//4eyDP7////w/xUgD6SWAaiWgYGVgRkA5RQJNQAAAA0ADQAYACQAMQA+AAB4nGNgZJBkYGC8zbSCgZmBwVhRUFGS8dA/OyCXASzDcJ1hGljG2FRZct++aVDRnVD1xoLKkgsWwFUzsyOZw/TurxBeGQAtUBWuAAAAeJxVir0KwjAURk9aibjUSUfJbOlLlFJwceji3CGEQCeTvr83P6B+w73nnvsBmieKFMU5z5SGo1yFNReutKjDScyNvnJDx6Oy5s5rtCGa2UczeedjWKzbt/WdrMjihioZsQQihhmf9yTbZQ4s8nXsbKx8u6X52xv+mx+55yKEAAB4nGNgYsAP2ICYmUGQQYSRiUGYPT8vVa8kMQkADycC9XicY2BkYGDgYpBj0GFgdHHzCWHgYGABijD8/88AkmEsySvNBYoxQHhAOQjNAcRsQAyCzADsdQV2';
 
-export async function createTabularBestFitWorkbook({ unformatted = false } = {}) {
+export async function createTabularBestFitWorkbook({ unformatted = false, manual = false } = {}) {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Numeric Width" sheetId="1" r:id="s1"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
@@ -14,7 +14,8 @@ export async function createTabularBestFitWorkbook({ unformatted = false } = {})
     const row = index + 1;
     return `<row r="${row}"><c r="A${row}" s="1"><v>1111111111.11</v></c></row>`;
   });
-  zip.file('xl/worksheets/s1.xml', '<worksheet><cols><col min="1" max="1" width="6" bestFit="1" customWidth="1"/></cols>'
+  const width = manual ? 'width="20"' : 'width="6" bestFit="1"';
+  zip.file('xl/worksheets/s1.xml', `<worksheet><cols><col min="1" max="1" ${width} customWidth="1"/></cols>`
     + '<sheetData>' + rows.join('') + '</sheetData></worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
@@ -26,10 +27,11 @@ export async function createBestFitWorkbook(rtl = false, { delayedGrowth = false
     `<sheet name="${name}" sheetId="${index + 1}" r:id="s${index + 1}"/>`).join('') + '</sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + names.map((_, index) =>
     `<Relationship Id="s${index + 1}" Target="worksheets/s${index + 1}.xml"/>`).join('') + '</Relationships>');
-  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="&quot;€&quot;#,##0.00_)"/></numFmts>'
+  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="&quot;€&quot;#,##0.00_)"/>'
+    + '<numFmt numFmtId="165" formatCode="0.0"/></numFmts>'
     + '<fonts><font><sz val="11"/></font></fonts><cellXfs><xf fontId="0"/><xf fontId="0" numFmtId="164" applyNumberFormat="1"/>'
     + '<xf fontId="0" applyAlignment="1"><alignment shrinkToFit="1"/></xf>'
-    + '<xf fontId="0" applyAlignment="1"><alignment wrapText="1"/></xf></cellXfs></styleSheet>');
+    + '<xf fontId="0" applyAlignment="1"><alignment wrapText="1"/></xf><xf fontId="0" numFmtId="165"/></cellXfs></styleSheet>');
 
   const column = (from, bestFit = true) =>
     `<col min="${from}" max="${from}" width="6" customWidth="1"${bestFit ? ' bestFit="true"' : ''}/>`;
@@ -47,7 +49,7 @@ export async function createBestFitWorkbook(rtl = false, { delayedGrowth = false
     + number('E1', 123456789, 2)
     + '</row><row r="2"><c r="C2" s="3" t="inlineStr"><is><t>Columns grow and wrapped text uses the new width.</t></is></c>'
     + number('G2', long) + number('I2', long) + '</row>'
-    + '<row r="1048576">' + number('W1048576', long) + number('XFD1048576', long, 0)
+    + '<row r="1048576">' + number('W1048576', long) + number('XFD1048576', long, 4)
     + '</row></sheetData><mergeCells><mergeCell ref="G2:H2"/></mergeCells>'
     + '<conditionalFormatting sqref="I2"><cfRule type="dataBar" priority="1"><dataBar showValue="0">'
     + '<cfvo type="min"/><cfvo type="max"/><color rgb="FF4472C4"/></dataBar></cfRule></conditionalFormatting></worksheet>');

@@ -364,7 +364,7 @@ export class Previewer implements PreviewerInstance {
       const source = descriptor.source;
       // Encrypted OOXML uses a compound-file envelope. Keep it on the shared converter path.
       const packageSource = (typeof source === 'string' || source instanceof Blob)
-        ? await openZipSource(source, { signal }, compoundFileSignature[0])
+        ? await openZipSource(source, { signal, sensitive: descriptor.sensitive || descriptor.password !== undefined }, compoundFileSignature[0])
         : await loadSourceBytes(source, { signal });
       if (token !== this.requestToken) return null;
       if (packageSource instanceof Map) zipEntries = packageSource;

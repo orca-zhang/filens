@@ -101,6 +101,28 @@
   white-space: normal;
 }
 
+.xlsxv-cell.iworkv-category-heading {
+  overflow: visible;
+}
+
+.iworkv-category-heading > .pptxv-text-frame {
+  position: relative;
+  z-index: 1;
+}
+
+.iworkv-category-marker {
+  display: inline-block;
+  border: 0.28em solid transparent;
+  border-bottom: 0;
+  border-top-color: currentColor;
+  margin-inline-end: 0.35em;
+  vertical-align: middle;
+}
+
+.iworkv-category-marker.is-collapsed {
+  transform: rotate(-90deg);
+}
+
 .iworkv-rich-cell > .pptxv-text-frame,
 .iworkv-rich-cell .xlsxv-merged-content > .pptxv-text-frame {
   height: auto;

@@ -225,7 +225,7 @@ test('wraps vectors and expands sparse XLSX arrays through the final Excel cell'
   await expect(cell(6, 2)).toHaveText('#N/A');
   await expect(cell(10, 3)).toHaveText('FALSE');
   await expect(cell(12, 1)).toHaveText('50');
-  await expect(cell(12, 2)).toHaveText(String((1_048_576 * 16_384 - 4) * 9 + 14));
+  await expect(cell(12, 2)).toHaveText('1.54619E+11');
   await expect(cell(13, 2)).toHaveText('36');
 
   for (const [sheet, value] of [['Large Spill', '7'], ['Expand Spill', '9']]) {
@@ -284,7 +284,7 @@ test('expands mismatched XLSX arrays and reads a sparse result through the final
   await expect(cell(1, 1)).toHaveText('1080');
   await expect(cell(2, 1)).toHaveText('1064');
   await expect(cell(3, 1)).toHaveText('1080');
-  await expect(cell(4, 1)).toHaveText(String(7 * 1_048_576 * 16_384));
+  await expect(cell(4, 1)).toHaveText('1.20259E+11');
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   await expect(cell(1048576, 16383)).toHaveText('16');
   await expect(cell(1048576, 16384)).toHaveText('1064');
@@ -436,7 +436,7 @@ test('recalculates XLSX matrices and renders sparse arrays through the final Exc
     await expect(cell(row + 1, 1)).toHaveText('43');
     await expect(cell(row + 1, 2)).toHaveText('50');
   }
-  await expect(cell(7, 1)).toHaveText(String(-6 * 1_048_576 * 16_384));
+  await expect(cell(7, 1)).toHaveText('-1.03079E+11');
   await expect(cell(8, 1)).toHaveText('#VALUE!');
   for (const [row, values] of [[10, ['-8', '#NUM!', '16384']], [11, ['0', '0.25']],
     [12, ['0.5', '0']], [14, ['1', '0']], [15, ['0', '1']]] as const) {

@@ -1,0 +1,270 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "dom": "jsdom"
+  },
+  "method": "Five fresh Node processes per combination with alternating build order. Load a bundled preview session from a data URL string. Load the source into memory and run GC before timing. The first viewport is the first mounted grid reported by the session, before browser paint. Complete load is promise settlement. Peak RSS includes the process and original input. ArrayBuffer deltas are measured above the post-input baseline.",
+  "input": {
+    "csvBytes": 26100003,
+    "csvSha256": "3f64c1144c3ae1257d7afb71c8ea0338d09d43163727a23506f097633be7713f",
+    "records": 300000,
+    "fieldsPerRecord": 5,
+    "description": "UTF-8 BOM, mixed Unicode, multiline quoted fields, escaped quotes and a trailing empty field."
+  },
+  "viewportSha256": "8bb3175114fe1c11fcef9d17dad15b9bae4bdce2d5a3ba275896001b330a08c6",
+  "csvFieldComparison": {
+    "rows": 300000,
+    "cells": 1500000,
+    "sha256": "8132b260d23c367c524ceb4b08c84fef479670b780f1c3d002a5a4da257bd8e7",
+    "independentReader": "Python csv.reader",
+    "matchingBoundaryCases": 96
+  },
+  "measurements": {
+    "base64": {
+      "dataUrlChars": 34800025,
+      "dataUrlSha256": "5c8e5d881763489053b2282e44139bd20eff3d458dfe8f83066e468719b869cb",
+      "previous": {
+        "medians": {
+          "firstViewportMs": 1068.81,
+          "recordsAtFirstViewport": 3013,
+          "completeLoadMs": 1252.01,
+          "peakRssMiB": 891.38,
+          "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+          "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+        },
+        "samples": [
+          {
+            "firstViewportMs": 1028.47,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 1218.92,
+            "peakRssMiB": 876.05,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 1213.51,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 1402.22,
+            "peakRssMiB": 891.38,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 1184.49,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 1387.28,
+            "peakRssMiB": 890.77,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 1068.81,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 1252.01,
+            "peakRssMiB": 893.75,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 1008.42,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 1185.89,
+            "peakRssMiB": 893.95,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 26149167,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          }
+        ]
+      },
+      "current": {
+        "medians": {
+          "firstViewportMs": 33.04,
+          "recordsAtFirstViewport": 3013,
+          "completeLoadMs": 314.94,
+          "peakRssMiB": 326.81,
+          "arrayBufferBytesAboveBaselineAtFirstViewport": 311307,
+          "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+        },
+        "samples": [
+          {
+            "firstViewportMs": 33.22,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 314.94,
+            "peakRssMiB": 331.05,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 311307,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 36.64,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 321.38,
+            "peakRssMiB": 329.58,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 311307,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 33.04,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 328.68,
+            "peakRssMiB": 324.45,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 311307,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 32.67,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 297.18,
+            "peakRssMiB": 326.81,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 311307,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 30.51,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 277.44,
+            "peakRssMiB": 324.53,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 311307,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          }
+        ]
+      }
+    },
+    "percent": {
+      "dataUrlChars": 38100023,
+      "dataUrlSha256": "369b591e5ce3e78b30efa3381924f84c03c8c53607c1a76d5c5cd80901486466",
+      "previous": {
+        "medians": {
+          "firstViewportMs": 288.43,
+          "recordsAtFirstViewport": 3013,
+          "completeLoadMs": 480.34,
+          "peakRssMiB": 331.53,
+          "arrayBufferBytesAboveBaselineAtFirstViewport": 38149173,
+          "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+        },
+        "samples": [
+          {
+            "firstViewportMs": 288.43,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 480.34,
+            "peakRssMiB": 327.16,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 38149173,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 295.61,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 483.97,
+            "peakRssMiB": 333,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 38149173,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 294.07,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 482.96,
+            "peakRssMiB": 333.97,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 38149173,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 273.37,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 449.23,
+            "peakRssMiB": 327.33,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 38149173,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 275.97,
+            "recordsAtFirstViewport": 3013,
+            "completeLoadMs": 451.93,
+            "peakRssMiB": 331.53,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 38149173,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          }
+        ]
+      },
+      "current": {
+        "medians": {
+          "firstViewportMs": 31.5,
+          "recordsAtFirstViewport": 2064,
+          "completeLoadMs": 489.88,
+          "peakRssMiB": 335.03,
+          "arrayBufferBytesAboveBaselineAtFirstViewport": 294920,
+          "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+        },
+        "samples": [
+          {
+            "firstViewportMs": 33.74,
+            "recordsAtFirstViewport": 2064,
+            "completeLoadMs": 524.24,
+            "peakRssMiB": 339.84,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 294920,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 32.94,
+            "recordsAtFirstViewport": 2064,
+            "completeLoadMs": 492.17,
+            "peakRssMiB": 335.84,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 294920,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 31.5,
+            "recordsAtFirstViewport": 2064,
+            "completeLoadMs": 489.88,
+            "peakRssMiB": 333.53,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 294920,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 29.81,
+            "recordsAtFirstViewport": 2064,
+            "completeLoadMs": 450.44,
+            "peakRssMiB": 335.03,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 294920,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          },
+          {
+            "firstViewportMs": 29.41,
+            "recordsAtFirstViewport": 2064,
+            "completeLoadMs": 454.62,
+            "peakRssMiB": 334.14,
+            "arrayBufferBytesAboveBaselineAtFirstViewport": 294920,
+            "retainedArrayBufferBytesAboveBaselineAfterGc": 6001468
+          }
+        ]
+      }
+    }
+  },
+  "packagedFixture": {
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "dataUrlBuilds": [
+      "split",
+      "all-in-one"
+    ],
+    "encodings": [
+      "base64",
+      "percent"
+    ],
+    "offlineHtmlInput": "Embedded File",
+    "assertions": "Both URL encodings show complete records before EOF, retain the scroll position and stop on replacement. Both web builds and CLI offline HTML reach the final multiline row of the 120,002-record UTF-16BE fixture."
+  },
+  "regressions": {
+    "xlsxUnitTestsPassed": 2821,
+    "packagedTransportPassed": true,
+    "allInOneGzipBytes": 3999802,
+    "allInOneBrotliBytes": 3831648,
+    "compressedEntryLimitBytes": 4000000,
+    "xlsxAndCsvBrowserCasesPassed": 645,
+    "additionalCsvLifecycleCasesPassed": 30
+  }
+}

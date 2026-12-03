@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-03",
+  "excelWorkbook": {
+    "url": "https://bugs.documentfoundation.org/attachment.cgi?id=127253",
+    "sha256": "6f58723c9ce388e723d627da30bfd2ccbf8d10562d6666ec0e31374be08170b6",
+    "sheet": "Calendars",
+    "locale": "fr-FR",
+    "method": "Clear the saved results of the selected shared TEXT formulas in column C. Compare recalculated values and text types with the original caches and the matching fixed Excel displays in column E.",
+    "beforeExact": 0,
+    "afterExact": 12,
+    "japanese": {
+      "cells": ["C4", "C16", "C32", "C160"],
+      "expected": "31-08-28"
+    },
+    "chineseLunar": {
+      "cells": ["C10", "C12", "C22", "C24", "C44", "C46", "C172", "C174"],
+      "expected": "29-07-2016"
+    }
+  },
+  "lunarTables": {
+    "source": "Hong Kong Observatory Gregorian-Lunar Calendar Conversion Tables",
+    "sources": [
+      {
+        "url": "https://www.hko.gov.hk/en/gts/time/calendar/text/files/T2022e.txt",
+        "sha256": "34c1edcf7ce3b20e3963f38379cfd77cce8bcf4dbede9bb9b18412e375bc555f"
+      },
+      {
+        "url": "https://www.hko.gov.hk/en/gts/time/calendar/text/files/T2023e.txt",
+        "sha256": "f3bbdef5c9b0c0158ca8328004e347da714494572effc23fea97af48052402e5"
+      },
+      {
+        "url": "https://www.hko.gov.hk/en/gts/time/calendar/text/files/T2024e.txt",
+        "sha256": "81f8fba2c809d5dcea5c63699e843b82e29318553cb5de7bbf053aa66d068fdc"
+      }
+    ],
+    "method": "Read the month boundaries and day numbers from the independent tables, using late 2022 to initialize January 2023. Write each Gregorian date as a serial in XlsxWriter workbooks with the 1900 and 1904 date systems. Recalculate four TEXT formulas per date using legacy and named locale tags for calendar codes 0F and 11.",
+    "dateCount": 731,
+    "dateRange": ["2023-01-01", "2024-12-31"],
+    "checked": 5848,
+    "exact": 5848
+  },
+  "tests": {
+    "xlsxUnitTests": 3305,
+    "numberFormatBrowserRegressions": 153,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "releaseModes": ["split", "all-in-one", "CLI offline HTML"],
+    "releaseChecks": 27,
+    "releaseMethod": "In each browser and release mode, check six cache-cleared results in the public workbook and open the reconstructed workbooks in both date epochs. Verify numeric and named dates, leap-month text, a Japanese first-year marker, the original serial in arithmetic and a differential format at XFD1048576. Open the offline HTML from disk with HTTP(S) blocked."
+  }
+}

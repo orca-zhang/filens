@@ -20,7 +20,7 @@ import {
   type TableItem,
   type WorkbookPreviewState
 } from '@filens/core';
-import { createIworkViewer } from './viewer/create-iwork-viewer';
+import { createIworkPreviewViewer } from './viewer/create-iwork-viewer';
 import type { IworkType, IworkViewerInstance, IworkViewerState } from './types';
 
 type IworkPreviewState = PagedPreviewState | WorkbookPreviewState;
@@ -50,13 +50,13 @@ export class IworkPreviewSession implements PreviewSession<IworkPreviewState> {
   private readonly fontLoading: ReturnType<typeof bindPreviewFontLoading>;
 
   constructor(private readonly host: HTMLElement, options: PreviewOptions = {}) {
-    this.viewer = createIworkViewer(host, {
+    this.viewer = createIworkPreviewViewer(host, {
       fit: normalizeFitMode(options.fit),
       initialScale: options.initialScale,
       minScale: options.minScale,
       maxScale: options.maxScale,
       virtual: options.virtual
-    });
+    }, true);
     this.lastState = toIworkPreviewState(this.viewer.getState());
     this.unsubscribes = [
       this.viewer.on('loadingchange', (state) => {

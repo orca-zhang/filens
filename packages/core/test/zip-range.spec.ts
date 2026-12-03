@@ -202,4 +202,37 @@ describe('ranged ZIP source', () => {
     expect(full).not.toHaveBeenCalled();
     expect(slice.mock.calls.reduce((sum, [start = 0, end = 0]) => sum + end - start, 0)).toBeLessThan(blob.size / 8);
   });
+
+  it.each(['local', 'sensitive', 'retry'] as const)('reads adjacent small ZIP parts with %s options', async mode => {
+    const zip = new JSZip();
+    for (let i = 0; i < 160; i++) zip.file(`part-${i}.txt`, `Part ${i}`.padEnd(512, '.'));
+    zip.file('unused.bin', new Uint8Array(1024 * 1024));
+    const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
+    const blob = new NodeBlob([bytes as Uint8Array<ArrayBuffer>]) as unknown as Blob;
+    const full = vi.spyOn(blob, 'arrayBuffer'), nativeSlice = blob.slice.bind(blob);
+    const slice = vi.spyOn(blob, 'slice').mockImplementation((start = 0, end = 0, type) => {
+      const part = nativeSlice(start, end, type);
+      if (mode === 'retry' && end - start === 64 * 1024) {
+        vi.spyOn(part, 'arrayBuffer').mockRejectedValueOnce(new Error('Wide slice unavailable.'));
+      }
+      return part;
+    });
+    const archive = await openZipArchive(blob, { sensitive: mode === 'sensitive' });
+    slice.mockClear();
+    const first = await archive.get('part-0.txt')!.bytes();
+    first.fill(0);
+    await expect(archive.get('part-0.txt')!.text()).resolves.toBe('Part 0'.padEnd(512, '.'));
+    await expect(archive.get('part-1.txt')!.text()).resolves.toBe('Part 1'.padEnd(512, '.'));
+    const sizes = slice.mock.calls.map(([start = 0, end = 0]) => end - start);
+    const exact = [30, 512, 30, 512, 30, 512];
+    if (mode === 'local') expect(sizes).toEqual([64 * 1024]);
+    if (mode === 'sensitive') expect(sizes).toEqual(exact);
+    if (mode === 'retry') expect(sizes).toEqual(exact.flatMap(size => [64 * 1024, size]));
+    slice.mockClear();
+    const large = archive.get('unused.bin')!.chunks!()![Symbol.asyncIterator]();
+    expect((await large.next()).value?.byteLength).toBe(1024 * 1024);
+    await large.return?.();
+    expect(slice.mock.calls.map(([start = 0, end = 0]) => end - start)).toEqual([30, 1024 * 1024]);
+    expect(full).not.toHaveBeenCalled();
+  });
 });

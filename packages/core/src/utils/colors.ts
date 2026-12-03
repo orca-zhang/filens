@@ -31,6 +31,11 @@ export function applyShade(hex: string, amount: number): string {
   return mapLinearRgb(hex, (channel) => channel * modifier);
 }
 
+export function applyLinearTint(hex: string, proportion: number): string {
+  const tint = clampUnit(proportion);
+  return mapLinearRgb(hex, (channel) => 1 - (1 - channel) * tint);
+}
+
 export function applyLumMod(hex: string, amount: number): string {
   return mapHsl(hex, ({ h, s, l }) => ({
     h,

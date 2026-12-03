@@ -1,7 +1,8 @@
 import { hasSourceValue } from './cell-value';
 import type { ColumnWidths } from './column-widths';
+import { sheetMerges } from './merged-cells';
 import { RowRangeIndex } from './row-range-index';
-import type { ParsedCell, ParsedCellStyle, ParsedMerge, ParsedSheet } from './types';
+import type { ParsedArrayFormula, ParsedCell, ParsedCellStyle, ParsedMerge, ParsedSheet } from './types';
 
 export interface TextOverflow {
   paint(value: HTMLSpanElement, width: number, height: number, vertical: string, padding: number, fixed: boolean): boolean;
@@ -17,17 +18,21 @@ export function canOverflowText(style?: ParsedCellStyle): boolean {
     && !style?.centerAcross && !style?.fillAlignment && style?.horizontal !== 'justify' && style?.horizontal !== 'distributed';
 }
 
-const indexes = new WeakMap<ParsedSheet, RowRangeIndex<ParsedMerge>>();
+const arrayBarriers = new WeakMap<ParsedSheet, RowRangeIndex<ParsedArrayFormula>>();
 
 export function horizontalBarriers(sheet: ParsedSheet, rowIndex: number, columns: readonly [number, number]): ParsedMerge[] {
   const ranges: ParsedMerge[] = [];
   if (!sheet.merges?.length && !sheet.arrayFormulas?.length) return ranges;
-  let index = indexes.get(sheet);
-  if (!index) {
-    index = new RowRangeIndex([...(sheet.merges ?? []), ...(sheet.arrayFormulas ?? [])]);
-    indexes.set(sheet, index);
+  const collect = (range: ParsedMerge) => { ranges.push(range); };
+  sheetMerges(sheet)?.forEachAtRow(rowIndex, columns, collect);
+  if (sheet.arrayFormulas?.length) {
+    let index = arrayBarriers.get(sheet);
+    if (!index) {
+      index = new RowRangeIndex([...sheet.arrayFormulas]);
+      arrayBarriers.set(sheet, index);
+    }
+    index.forEach(rowIndex, rowIndex, collect, columns);
   }
-  index.forEach(rowIndex, rowIndex, range => ranges.push(range), columns);
   return ranges;
 }
 

@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-03",
+  "publicCorpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "extraWorkbook": "https://github.com/masaccio/numbers-parser/issues/98",
+    "readableWorkbooks": 92,
+    "unopenedWorkbooks": 7,
+    "categoryTables": 12,
+    "gutterWidthPoints": 50,
+    "groupHeadingsWithPreservedLabels": 211,
+    "dataCellsWithPreservedValuesAndStyles": 1367,
+    "otherTablesWithEqualModels": 192,
+    "modelComparison": "Normalize the synthetic gutter offset and category marker metadata before comparing table models with the preceding build. Every active category sample was saved expanded and has empty category summary cells."
+  },
+  "referenceWorkbooks": {
+    "test-categories.numbers": {
+      "sha256": "368b2349e1734c684ee055674ce3c4ba34d52e7471d9398753aca2ce5c8a865b",
+      "categoryTables": 10,
+      "thumbnailCheck": "The saved image shows the leading gutter, nested disclosure markers and a body gutter sampled at RGB 220,220,220."
+    },
+    "check-docs-examples.numbers": {
+      "sha256": "e967752ea9a81250cb11a08e33402ccad6cb942705a02611752eee19fa8a2272",
+      "categoryTables": 1
+    },
+    "issue-98.numbers": {
+      "sha256": "45f8299cfadfa0789b1fe18a1a033e970a9b577e16ff6e4217125137bafc2905",
+      "categoryTables": 1,
+      "source": "https://github.com/user-attachments/files/20499525/test.numbers.zip",
+      "checkedContent": ["Food", "Dinner Out", "50.75 RON"],
+      "thumbnailDifference": "The preview uses the archived header-column fill (#f5f5f5) for the body gutter. The interior of the gutter in the source thumbnail is white."
+    }
+  },
+  "serializedRegressions": {
+    "fixture": "packages/iwork/test/fixtures/numbers-archive.mjs",
+    "checks": "Use the active hidden-state UUID, hide a nested heading and all of its data rows, retain the following sibling group and footer, and keep saved visible order when a collapsed view omits those descendants. The expanded fixture also checks a 44-point gutter, its own fill, fitted heights, blank-cell paint and shifted top and left strokes on a horizontal merge."
+  },
+  "verification": {
+    "iworkUnitTestsPassed": 470,
+    "numbersAndIworkRangeBrowserTestsPassed": 96,
+    "packagedWorkbookChecksPassed": 54,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": { "gzip": 3982275, "brotli": 3811993, "limitPerEncoding": 4000000 }
+}

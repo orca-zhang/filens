@@ -35,6 +35,7 @@ export interface LoadArchivePackageOptions {
   password?: string;
   signal?: AbortSignal;
   sensitive?: boolean;
+  reuseNumbersTileBytes?: boolean;
 }
 
 export async function loadArchivePackage(
@@ -103,7 +104,10 @@ async function decodeArchiveZip(
     if (typeName) {
       const decode = () => {
         try {
-          return decodeTypedMessage(typeName, payload);
+          // A dedicated backing buffer lets the row views retain only the tile payload.
+          const reuseBytes = options.reuseNumbersTileBytes && !options.sensitive && type === 'numbers'
+            && typeName === 'TST.Tile' && payload.byteLength === payload.buffer.byteLength;
+          return decodeTypedMessage(typeName, payload, reuseBytes);
         } catch (error) {
           warnings.push(
             `Failed to decode iWork record ${archiveId} as ${typeName}: ${error instanceof Error ? error.message : String(error)}`
@@ -132,7 +136,9 @@ async function decodeArchiveZip(
       continue;
     }
     const file = zip.get(entryName);
-    if (file) await readIwaMessages(file, visit, { signal: options.signal, sensitive: options.sensitive });
+    if (file) await readIwaMessages(file, visit, {
+      signal: options.signal, sensitive: options.sensitive, readPayload: typeId => Boolean(getTypeName(type, typeId))
+    });
   }
 
   const references = buildReferenceMaps(records);

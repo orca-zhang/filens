@@ -7,6 +7,11 @@ import { readNumberText } from './local-number-text';
 import { internalReturn, modifiedReturn, netPresentValue, type CashFlow } from './formula-cash-flow';
 import { complexPair, complexPower, complexProductPower, complexUnary, complexUnaryNames, formatComplex, mergeComplexUnits,
   multiplyComplex, parseComplex, type ComplexNumber } from './formula-complex';
+import { convertUnit } from './formula-convert';
+import { betaDistribution, betaQuantile, fDistribution, fQuantile, fTestProbability, studentDistribution, studentQuantile, studentTail } from './formula-beta';
+import { binomialDistribution, binomialInverse, binomialRange, hypergeometricDistribution, negativeBinomialDistribution } from './formula-discrete';
+import { gamma, gammaDistribution, gammaQuantile, logGamma } from './formula-gamma';
+import { erf, erfDifference, erfc, normalCdf, normalDensity, normalQuantile } from './formula-normal';
 import { datedDepreciationValue, depreciationArguments, depreciationValue } from './formula-depreciation';
 import { accruedCouponValue, annuityNames, annuityValue, bondNames, bondValue, compoundRateArguments, compoundRateValue, couponNames, couponValue,
   discountSecurityNames, discountSecurityValue, dollarQuoteValue, maturitySecurityNames, maturitySecurityValue,
@@ -18,8 +23,10 @@ import { captureError, chooseArray, chooseValueArray, eliminateMatrix, expandFor
 import { groupFormulaRows } from './formula-groupby';
 import type { GroupAggregate } from './formula-grouping';
 import { pivotFormulaRows } from './formula-pivotby';
+import { regressionArray } from './formula-regression';
 import { runFormulaRegex, type RegexFunction } from './formula-regex';
-import { formatFormulaText } from './number-formats';
+import { convertJapaneseTextWidth } from './formula-text-width';
+import { formatFormulaBaht, formatFormulaFixed, formatFormulaGeneral, formatFormulaText } from './number-formats';
 import { createFormulaTranslator } from './shared-formulas';
 import { structuredBracketEnd, tableReference, type TableReferenceSource } from './structured-references';
 import { wildcardMatcher, wildcardSearch } from './wildcard-matcher';
@@ -44,6 +51,7 @@ const referenceFunctionName = /^(?:_xlfn\.(?:_xlws\.)?)?(OFFSET|INDIRECT|INDEX|X
 const trimOperators = new Map([['.:', 1], [':.', 2], ['.:.', 3]]);
 const trimReferences = new Map([['_TRO_LEADING', 1], ['_TRO_TRAILING', 2], ['_TRO_ALL', 3]]);
 const statisticalAggregateModes = new Map([
+  ['AVERAGEA', 1], ['MAXA', 4], ['MINA', 5],
   ['STDEV', 7], ['STDEV.S', 7], ['STDEVA', 7], ['STDEVP', 8], ['STDEV.P', 8], ['STDEVPA', 8],
   ['VAR', 10], ['VAR.S', 10], ['VARA', 10], ['VARP', 11], ['VAR.P', 11], ['VARPA', 11], ['MEDIAN', 12]
 ]);
@@ -53,6 +61,14 @@ const orderStatisticModes = new Map([
 ]);
 const rankNames = new Set(['RANK', 'RANK.EQ', 'RANK.AVG']);
 const percentRankNames = new Set(['PERCENTRANK', 'PERCENTRANK.INC', 'PERCENTRANK.EXC']);
+const normalDistributionNames = new Set(['NORM.DIST', 'NORM.S.DIST', 'NORM.INV', 'NORM.S.INV', 'NORMDIST', 'NORMSDIST', 'NORMINV',
+  'NORMSINV', 'LOGNORM.DIST', 'LOGNORM.INV', 'LOGNORMDIST', 'LOGINV', 'PHI', 'GAUSS', 'STANDARDIZE']);
+const gammaDistributionNames = new Set(['GAMMA.DIST', 'GAMMADIST', 'GAMMA.INV', 'GAMMAINV', 'CHISQ.DIST', 'CHISQ.DIST.RT',
+  'CHISQ.INV', 'CHISQ.INV.RT', 'CHIDIST', 'CHIINV']);
+const studentDistributionNames = new Set(['T.DIST', 'T.DIST.RT', 'T.DIST.2T', 'T.INV', 'T.INV.2T', 'TDIST', 'TINV']);
+const fDistributionNames = new Set(['F.DIST', 'F.DIST.RT', 'F.INV', 'F.INV.RT', 'FDIST', 'FINV']);
+const discreteDistributionNames = new Set(['POISSON', 'POISSON.DIST', 'BINOMDIST', 'BINOM.DIST', 'BINOM.DIST.RANGE', 'BINOM.INV', 'CRITBINOM',
+  'NEGBINOMDIST', 'NEGBINOM.DIST']);
 const pairedStatisticNames = new Set(['CORREL', 'PEARSON', 'RSQ', 'COVAR', 'COVARIANCE.P', 'COVARIANCE.S',
   'SLOPE', 'INTERCEPT', 'FORECAST', 'FORECAST.LINEAR', 'STEYX']);
 const pairedSquareTerms = new Map<string, (x: number, y: number) => number>([
@@ -60,9 +76,9 @@ const pairedSquareTerms = new Map<string, (x: number, y: number) => number>([
   ['SUMX2PY2', (x, y) => x * x + y * y],
   ['SUMXMY2', (x, y) => (x - y) ** 2]
 ]);
-const aggregateNames = new Set(['SUM', 'SUMSQ', 'PRODUCT', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA', 'AND', 'OR', 'CONCAT',
+const aggregateNames = new Set(['SUM', 'SUMSQ', 'PRODUCT', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA', 'AND', 'OR', 'XOR', 'CONCAT',
   ...statisticalAggregateModes.keys()]);
-const scalarNames = new Set(['TRUE', 'FALSE', 'NA', 'CONCATENATE', 'CHAR']);
+const scalarNames = new Set(['TRUE', 'FALSE', 'NA', 'CONCATENATE']);
 const multipleRoundingNames = new Set(['CEILING', 'FLOOR', 'CEILING.MATH', 'FLOOR.MATH', 'CEILING.PRECISE', 'FLOOR.PRECISE', 'ISO.CEILING', 'MROUND']);
 const unaryMathFunctions = new Map<string, (value: number) => number>([
   ['EXP', Math.exp], ['LN', Math.log], ['LOG10', Math.log10], ['SIGN', Math.sign],
@@ -82,7 +98,8 @@ const bitOperationNames = new Set(['BITAND', 'BITOR', 'BITXOR', 'BITLSHIFT', 'BI
 const bitValueLimit = 2 ** 48;
 const typeCheckNames = new Set(['ISBLANK', 'ISERR', 'ISERROR', 'ISLOGICAL', 'ISNA', 'ISNONTEXT', 'ISNUMBER', 'ISTEXT', 'ERROR.TYPE']);
 const textPositionNames = new Set(['FIND', 'SEARCH', 'LEFT', 'RIGHT']);
-const textEditArgumentCounts = new Map([['LOWER', 1], ['UPPER', 1], ['REPT', 2], ['MID', 3], ['REPLACE', 4]]);
+const textEditArgumentCounts = new Map([['LOWER', 1], ['UPPER', 1], ['ASC', 1], ['DBCS', 1], ['JIS', 1],
+  ['REPT', 2], ['MID', 3], ['REPLACE', 4]]);
 const surrogatePair = /[\ud800-\udbff][\udc00-\udfff]/;
 const dateArgumentCounts = new Map([
   ['DATE', 3], ['TIME', 3], ['YEAR', 1], ['MONTH', 1], ['DAY', 1], ['HOUR', 1], ['MINUTE', 1], ['SECOND', 1],
@@ -96,8 +113,9 @@ const databaseSummaryModes = new Map([
 ]);
 const lookupNames = new Set(['MATCH', 'XMATCH', 'VLOOKUP', 'HLOOKUP', 'LOOKUP']);
 const omittedLambdaArgument = new FormulaError('#VALUE!');
-// Excel's Windows ANSI codes differ from Unicode only in this range.
+// Windows-1252 maps these bytes outside the corresponding Unicode positions.
 const windows1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ';
+let macRoman: string | undefined;
 type Argument = [start: number, end: number];
 type VisitNumericPairs = (visit: (left: number, right: number, weight: number) => void) => void;
 type StatisticalInput = ReferenceValue | FormulaArray | number;
@@ -162,6 +180,7 @@ function isReference(value: FormulaOperand): value is ReferenceValue {
 export { FormulaError };
 
 type RangeValue = Scalar | FormulaError;
+class UnresolvedFormulaName extends Error {}
 interface SortKey { array: FormulaArray; order: 1 | -1 }
 interface AggregateRangeFilter {
   skipHidden: boolean;
@@ -201,7 +220,9 @@ export class FormulaReader {
     private readonly visitDisplayedRangeValues?: (range: Reference, visit: (value: RangeValue, weight: number) => void) => void,
     private readonly reuseRankSample?: (range: Reference, build: () => RankSample) => RankSample,
     private readonly uncachedErrorCell = false, private readonly textCodePoints = false,
-    private readonly evaluateDatabaseCriterion?: EvaluateDatabaseCriterion) {
+    private readonly evaluateDatabaseCriterion?: EvaluateDatabaseCriterion,
+    private readonly macRomanText = false, private readonly sheetCount = 1,
+    private readonly sheetNumber: (name?: string) => number | undefined = name => name === undefined ? 1 : undefined) {
     this.tokens = typeof formula === 'string' ? tokenizeFormula(formula) : formula;
     this.end = this.tokens.length;
   }
@@ -212,6 +233,21 @@ export class FormulaReader {
       throw new Error('Unsupported formula.');
     }
     return value;
+  }
+
+  readHyperlinkTarget(): string | undefined {
+    let parentheses = 0;
+    while (this.peek() === '(') {
+      this.take();
+      parentheses++;
+      if (parentheses > MAX_NESTING) return;
+    }
+    if (this.take().replace(savedFunctionPrefix, '').toUpperCase() !== 'HYPERLINK') return;
+    this.expect('(');
+    const args = this.hyperlinkArguments();
+    while (parentheses--) this.expect(')');
+    if (this.index !== this.end) return;
+    return this.argument(args[0], () => this.hyperlinkText(scalar(this.expression())));
   }
 
   readResult(array: boolean | 'legacy' = false): Scalar | FormulaArray {
@@ -435,8 +471,13 @@ export class FormulaReader {
     if (name === 'MAKEARRAY') return this.makeArray();
     if (name === 'SCAN' || name === 'REDUCE') return this.accumulate(name === 'SCAN');
     if (name === 'AVEDEV' || name === 'DEVSQ') return this.deviation(name === 'AVEDEV');
+    if (name === 'TRIMMEAN') return this.trimmedMean();
+    if (name === 'KURT' || name === 'SKEW' || name === 'SKEW.P') return this.shapeStatistic(name);
     if (name === 'GEOMEAN' || name === 'HARMEAN') return this.positiveMean(name === 'GEOMEAN');
     if (name === 'GCD' || name === 'LCM') return this.commonInteger(name === 'LCM');
+    if (name === 'MULTINOMIAL') return this.multinomial();
+    if (name === 'DELTA' || name === 'GESTEP') return this.numericTest(name === 'GESTEP');
+    if (name === 'PERCENTOF') return this.percentOf();
     if (aggregateNames.has(name)) return this.aggregate(name);
     if (name === 'COUNTBLANK') return this.countBlank();
     if (name === 'COUNTIF') return this.countIf();
@@ -445,9 +486,11 @@ export class FormulaReader {
     if (databaseMode !== undefined) return this.databaseSummary(databaseMode);
     const orderStatistic = orderStatisticModes.get(name);
     if (orderStatistic !== undefined) return this.orderStatistic(orderStatistic);
+    if (name === 'MODE' || name === 'MODE.SNGL' || name === 'MODE.MULT') return this.mode(name === 'MODE.MULT');
     const percentRank = percentRankNames.has(name);
     if (percentRank || rankNames.has(name)) return this.rankOfValue(name, percentRank);
     if (pairedStatisticNames.has(name)) return this.pairedStatistic(name);
+    if (name === 'LINEST' || name === 'LOGEST' || name === 'TREND' || name === 'GROWTH') return this.regression(name);
     const squareTerm = pairedSquareTerms.get(name);
     if (squareTerm) return this.pairedSquares(squareTerm);
     if (annuityNames.has(name)) return this.annuity(name);
@@ -470,17 +513,43 @@ export class FormulaReader {
     if (name === 'IFERROR' || name === 'IFNA') return this.conditional(name);
     if (typeCheckNames.has(name)) return this.typeCheck(name);
     if (name === 'ISREF' || name === 'AREAS' || name === 'TYPE') return this.referenceInfo(name);
+    if (name === 'SHEET' || name === 'SHEETS') return this.sheetInfo(name === 'SHEETS');
+    if (name === 'CELL') return this.cellAddress();
+    if (name === 'HYPERLINK') return this.hyperlink();
+    if (name === 'N' || name === 'T') {
+      const args = this.arguments();
+      if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+      const convert = (value: Scalar) => {
+        if (typeof value === 'number') finiteMath(value);
+        if (name === 'T') return typeof value === 'string' ? value : '';
+        return typeof value === 'number' || typeof value === 'boolean' ? Number(value) : 0;
+      };
+      if (this.legacyArrayContext) {
+        // Excel repeats the converted first value across a legacy array result.
+        const value = this.arrayArgument(args[0]);
+        return convert(isArray(value) ? value.read(0) : value);
+      }
+      return this.scalarFunctionArguments(args, read => convert(read(0)));
+    }
     if (textPositionNames.has(name)) return this.textPosition(name);
     const textEditArgs = textEditArgumentCounts.get(name);
     if (textEditArgs) return this.editText(name, textEditArgs);
     if (name === 'TEXTBEFORE' || name === 'TEXTAFTER') return this.textAroundDelimiter(name === 'TEXTAFTER');
     if (name === 'TEXTSPLIT') return this.textSplit();
     if (name === 'REGEXTEST' || name === 'REGEXEXTRACT' || name === 'REGEXREPLACE') return this.regex(name);
-    if (name === 'LEN' || name === 'UNICODE') {
+    if (name === 'CHAR' || name === 'CODE') return this.characterCode(name === 'CHAR');
+    if (name === 'LEN' || name === 'UNICODE' || name === 'UNICHAR') {
       const args = this.arguments();
       if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
       return this.liftScalar(args, read => {
-        const value = text(read(0));
+        const input = read(0);
+        if (name === 'UNICHAR') {
+          const code = Math.trunc(number(input));
+          if (!(code >= 1 && code <= 0x10FFFF)) throw new FormulaError('#VALUE!');
+          if (code >= 0xD800 && code <= 0xDFFF) throw new FormulaError('#N/A');
+          return String.fromCodePoint(code);
+        }
+        const value = text(input);
         if (name === 'LEN') return this.textCodePoints && surrogatePair.test(value) ? codePointCount(value) : value.length;
         const code = value.codePointAt(0);
         if (code === undefined || (code >= 0xD800 && code <= 0xDFFF)) throw new FormulaError('#VALUE!');
@@ -570,7 +639,51 @@ export class FormulaReader {
       });
     }
     if (name === 'COMBIN' || name === 'COMBINA' || name === 'PERMUT' || name === 'PERMUTATIONA') return this.arrangementCount(name);
+    if (name === 'ROMAN' || name === 'ARABIC') {
+      const args = this.arguments(), roman = name === 'ROMAN';
+      if (args.length > (roman ? 2 : 1) || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+      return this.liftScalar(args, read => {
+        const value = read(0);
+        if (!roman) return readRoman(text(value));
+        const form = args.length === 2 ? read(1) : null;
+        return writeRoman(Math.floor(number(value)), typeof form === 'boolean' ? form ? 0 : 4 : Math.floor(number(form)));
+      });
+    }
     if (name === 'BASE' || name === 'DECIMAL') return this.radixConversion(name === 'BASE');
+    if (normalDistributionNames.has(name)) return this.normalDistribution(name);
+    if (gammaDistributionNames.has(name)) return this.gammaDistribution(name);
+    if (studentDistributionNames.has(name)) return this.studentDistribution(name);
+    if (name === 'CONFIDENCE' || name === 'CONFIDENCE.NORM' || name === 'CONFIDENCE.T') return this.confidence(name === 'CONFIDENCE.T');
+    if (name === 'Z.TEST' || name === 'ZTEST') return this.zTest();
+    if (name === 'CHISQ.TEST' || name === 'CHITEST') return this.chiSquareTest();
+    if (name === 'F.TEST' || name === 'FTEST') return this.fTest();
+    if (name === 'T.TEST' || name === 'TTEST') return this.tTest();
+    if (name === 'FISHER' || name === 'FISHERINV') return this.fisher(name === 'FISHERINV');
+    if (name === 'PROB') return this.probability();
+    if (fDistributionNames.has(name)) return this.fDistribution(name);
+    if (/^BETA\.?(?:DIST|INV)$/.test(name)) return this.betaDistribution(name);
+    if (/^(?:EXPON\.?DIST|WEIBULL(?:\.DIST)?)$/.test(name)) return this.exponentialOrWeibull(name[0] === 'W');
+    if (name === 'HYPGEOM.DIST' || name === 'HYPGEOMDIST') return this.hypergeometric(name === 'HYPGEOM.DIST');
+    if (discreteDistributionNames.has(name)) return this.discreteDistribution(name);
+    if (name === 'GAMMA' || name === 'GAMMALN' || name === 'GAMMALN.PRECISE') {
+      const args = this.arguments(), logarithm = name !== 'GAMMA';
+      if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+      return this.liftScalar(args, read => {
+        const value = finiteMath(this.arithmeticNumber(read(0)));
+        if (value <= 0 && (logarithm || Number.isInteger(value))) throw new FormulaError('#NUM!');
+        return finiteMath(logarithm ? logGamma(value) : gamma(value));
+      });
+    }
+    if (name === 'ERF' || name === 'ERF.PRECISE' || name === 'ERFC' || name === 'ERFC.PRECISE') return this.errorFunction(name);
+    if (name === 'CONVERT') {
+      const args = this.arguments();
+      if (args.length !== 3 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+      return this.scalarFunctionArguments(args, read => {
+        const value = read(0);
+        if (typeof value === 'boolean') throw new FormulaError('#VALUE!');
+        return finiteMath(convertUnit(number(value), text(read(1)), text(read(2))));
+      }, true);
+    }
     const bases = legacyRadixName.exec(name);
     if (bases && bases[1] !== bases[2]) {
       return this.legacyRadixConversion(legacyRadix[bases[1] as keyof typeof legacyRadix], legacyRadix[bases[2] as keyof typeof legacyRadix]);
@@ -581,6 +694,16 @@ export class FormulaReader {
       return this.complexMath(name);
     }
     if (name === 'LOG' || name === 'POWER') return this.logOrPower(name === 'LOG');
+    if (name === 'SERIESSUM') return this.seriesSum();
+    if (name === 'QUOTIENT') {
+      const args = this.arguments();
+      if (args.length !== 2 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+      return this.liftScalar(args, read => {
+        const dividend = finiteMath(number(read(0))), divisor = finiteMath(number(read(1)));
+        if (!divisor) throw new FormulaError('#DIV/0!');
+        return Math.trunc(excelTruncationInput(finiteMath(dividend / divisor))) || 0;
+      });
+    }
     if (name === 'MOD' || name === 'ISEVEN' || name === 'ISODD') {
       const args = this.arguments();
       if (args.length !== (name === 'MOD' ? 2 : 1) || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
@@ -608,6 +731,8 @@ export class FormulaReader {
     }
     if (name === 'NUMBERVALUE' || name === 'VALUE') return this.textNumber(name === 'NUMBERVALUE');
     if (name === 'TEXT') return this.formatText();
+    if (name === 'FIXED' || name === 'BAHTTEXT') return this.numberToText(name === 'BAHTTEXT');
+    if (name === 'VALUETOTEXT' || name === 'ARRAYTOTEXT') return this.convertToText(name === 'ARRAYTOTEXT');
     if (lookupNames.has(name)) return this.lookup(name);
     if (name === 'TEXTJOIN') return this.textJoin();
     if (name === 'FORMULATEXT') return this.formulaText();
@@ -685,11 +810,6 @@ export class FormulaReader {
     }
     this.expect(')');
     switch (name) {
-      case 'CHAR': if (args.length === 1) {
-        const code = Math.trunc(number(args[0]));
-        if (code < 1 || code > 255 || !Number.isFinite(code)) throw new FormulaError('#VALUE!');
-        return windows1252[code - 128] ?? String.fromCharCode(code);
-      } break;
       case 'TRUE': case 'FALSE': if (!args.length) return name === 'TRUE'; break;
       case 'NA': if (!args.length) throw new FormulaError('#N/A'); break;
       case 'CONCATENATE': {
@@ -1096,6 +1216,28 @@ export class FormulaReader {
       const value = this.argument(span, () => this.expression());
       if (isArray(value) && value.rows * value.columns > 1) throw new FormulaError('#VALUE!');
       return scalar(value);
+    });
+  }
+
+  private characterCode(decode: boolean): Value {
+    const args = this.arguments();
+    if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    const characters = this.macRomanText
+      ? macRoman ??= new TextDecoder('macintosh').decode(Uint8Array.from({ length: 128 }, (_, index) => index + 128))
+      : windows1252;
+    return this.scalarFunctionArguments(args, read => {
+      const value = read(0);
+      if (decode) {
+        const code = Math.trunc(number(value));
+        if (!(code >= 1 && code <= 255)) throw new FormulaError('#VALUE!');
+        return characters[code - 128] ?? String.fromCharCode(code);
+      }
+      const input = formulaValueText(value, false);
+      if (!input.length) throw new FormulaError('#VALUE!');
+      const code = input.charCodeAt(0);
+      if (code < 128 || (!this.macRomanText && code >= 160 && code <= 255)) return code;
+      const index = characters.indexOf(input[0]);
+      return index < 0 ? 63 : index + 128;
     });
   }
 
@@ -1827,6 +1969,45 @@ export class FormulaReader {
     });
   }
 
+  private numberToText(baht: boolean): Value {
+    const args = this.arguments();
+    if (args.length > (baht ? 1 : 3) || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    const numeric = (value: Scalar) => finiteMath(typeof value === 'string'
+      ? readNumberText(value, false) ?? this.arithmeticNumber(value) : Number(value));
+    const [start, end] = args[1] ?? [];
+    return this.liftScalar(args, read => {
+      const value = numeric(read(0));
+      if (baht) return formatFormulaBaht(value);
+      const places = start === end ? 2 : Math.trunc(excelTruncationInput(numeric(read(1))));
+      if (places > 127) throw new FormulaError('#VALUE!');
+      return formatFormulaFixed(value, places, args.length < 3 || !logical(read(2)));
+    });
+  }
+
+  private convertToText(wholeArray: boolean): Value {
+    const args = this.arguments();
+    if (args.length > 2 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    if (!wholeArray) return this.liftScalar(args, read => {
+      const strict = strictTextFormat(args.length === 2 ? read(1) : null);
+      const converted = formulaValueText(captureError(() => read(0)), strict);
+      checkTextLength(converted.length);
+      return converted;
+    });
+
+    const source = asArray(captureError(() => this.arrayArgument(args[0])));
+    const results = new Map<boolean, string | FormulaError>();
+    const serialize = (strict: boolean) => {
+      let result = results.get(strict);
+      if (result === undefined) {
+        result = captureError(() => formulaArrayText(source, strict));
+        results.set(strict, result);
+      }
+      if (result instanceof FormulaError) throw result;
+      return result;
+    };
+    return args.length === 1 ? serialize(false) : this.liftScalar([args[1]], read => serialize(strictTextFormat(read(0))));
+  }
+
   private groupBy(pivot: boolean): FormulaArray {
     const args = this.arguments();
     const metricIndex = pivot ? 3 : 2;
@@ -1894,29 +2075,19 @@ export class FormulaReader {
       aggregateValues(name, add => visitFormulaArray(array, (value, weight) => add(value, true, weight)));
     if (builtIn && aggregateNames.has(label)) return { label, run: group => aggregate(label, group) };
     if (builtIn && label === 'PERCENTOF') {
-      const totals = new WeakMap<FormulaArray, number>();
+      const totals = new WeakMap<FormulaArray, number | FormulaError>();
+      const sumArray = (source: FormulaArray) => percentSum(add => visitFormulaArray(source, (value, weight) => add(value, true, weight)));
       return { label, run: (group, total) => {
         let sum = totals.get(total);
         if (sum === undefined) {
-          sum = number(aggregate('SUM', total));
+          sum = captureError(() => sumArray(total));
           totals.set(total, sum);
         }
-        if (!sum) throw new FormulaError('#DIV/0!');
-        return number(aggregate('SUM', group)) / sum;
+        if (sum instanceof FormulaError) throw sum;
+        return percentRatio(sumArray(group), sum);
       } };
     }
-    if (builtIn && label === 'ARRAYTOTEXT') return { label, run: group => {
-      const parts: string[] = [];
-      let length = 0;
-      visitFormulaArray(group, (value, weight) => {
-        if (value instanceof FormulaError) throw value;
-        const piece = text(value);
-        length += (piece.length + 2) * weight;
-        checkTextLength(length - 2);
-        parts.push(piece + (', ' + piece).repeat(weight - 1));
-      });
-      return parts.join(', ');
-    } };
+    if (builtIn && label === 'ARRAYTOTEXT') return { label, run: group => formulaArrayText(group, false) };
     const fn = this.arrayOperand(span);
     if (!isLambda(fn) || (fn.parameterCount !== 1 && fn.parameterCount !== 2)) throw new FormulaError('#VALUE!');
     return { label: token || 'Lambda', run: (group, total) => {
@@ -1985,6 +2156,34 @@ export class FormulaReader {
     return typeof operand === 'boolean' ? 4 : 1;
   }
 
+  private sheetInfo(count: boolean): number {
+    const args = this.arguments();
+    if (args.length !== 1) throw new FormulaError('#VALUE!');
+    const span = args[0];
+    const ordinal = (name?: string) => {
+      const number = this.sheetNumber(name);
+      if (number === undefined) throw new FormulaError('#REF!');
+      return number;
+    };
+    if (span[0] === span[1]) return count ? this.sheetCount : ordinal();
+    let operand: FormulaOperand;
+    try { operand = this.arrayOperand(span); }
+    catch (error) {
+      if (error instanceof UnresolvedFormulaName) throw new FormulaError('#NAME?');
+      throw error;
+    }
+    if (!isReference(operand)) {
+      if (count) throw new FormulaError('#REF!');
+      const number = typeof operand === 'string' ? this.sheetNumber(operand) : undefined;
+      if (number === undefined) throw new FormulaError('#N/A');
+      return number;
+    }
+    const [first] = operand.areas;
+    if (!count) return ordinal(first.sheet);
+    if (operand.threeDimensional) return ordinal(operand.areas.at(-1)!.sheet) - ordinal(first.sheet) + 1;
+    return new Set(operand.areas.map(area => ordinal(area.sheet))).size;
+  }
+
   private typeCheck(name: string): boolean | number | FormulaArray {
     const args = this.arguments();
     if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
@@ -2037,6 +2236,40 @@ export class FormulaReader {
     return nearest ? this.liftAnalysisToolPak(args, evaluate) : this.liftScalar(args, evaluate);
   }
 
+  private seriesSum(): Value {
+    const args = this.arguments();
+    if (args.length !== 4 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+    const coefficients = asArray(this.arrayArgument(args[3]));
+    const length = coefficients.rows * coefficients.columns;
+    return this.liftScalar(args.slice(0, 3), read => {
+      const x = finiteMath(number(read(0))), start = finiteMath(number(read(1))), step = finiteMath(number(read(2)));
+      if (x < 0 && (!Number.isInteger(start) || (length > 1 && !Number.isInteger(step)))) throw new FormulaError('#NUM!');
+      if (x === 0) {
+        const end = start + step * (length - 1);
+        if (Math.min(start, end) < 0) throw new FormulaError('#DIV/0!');
+        if (start === 0 || end === 0) throw new FormulaError('#NUM!');
+      }
+      const sum = compensatedSum();
+      const ratioLog = x === 0 ? 0 : Math.log(Math.abs(x)) * step;
+      const alternating = x < 0 && Math.abs(step % 2) === 1;
+      let position = 0;
+      visitFormulaArray(coefficients, (value, count) => {
+        const first = position;
+        position += count;
+        if (value instanceof FormulaError) throw value;
+        if (value === null || value === 0) return;
+        if (typeof value !== 'number') throw new FormulaError('#VALUE!');
+        if (x === 0) return;
+        // Repeated coefficients share one geometric sum, in descending order of magnitude.
+        const anchor = ratioLog > 0 ? position - 1 : first;
+        const power = excelPower(x, start + step * anchor);
+        const weight = seriesWeight(Math.abs(ratioLog), count, alternating);
+        sum.add(finiteMath(value * power * weight));
+      });
+      return finiteMath(sum.value);
+    });
+  }
+
   private unaryMath(calculate: (value: number) => number, toolPak: boolean): Value {
     const args = this.arguments();
     if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
@@ -2046,6 +2279,382 @@ export class FormulaReader {
       return finiteMath(calculate(finiteMath(number(value))));
     };
     return toolPak ? this.liftAnalysisToolPak(args, evaluate) : this.liftScalar(args, evaluate);
+  }
+
+  private normalDistribution(name: string): Value {
+    const args = this.arguments();
+    const standard = name === 'PHI' || name === 'GAUSS' || name.startsWith('NORM.S.') || name.startsWith('NORMS');
+    const inverse = name.endsWith('INV'), logNormal = name.startsWith('LOG');
+    const hasCumulative = name.endsWith('.DIST') || name === 'NORMDIST';
+    const parameterCount = standard ? 1 : 3;
+    if (args.length !== parameterCount + Number(hasCumulative) || (args.length === 1 && args[0][0] === args[0][1])) {
+      throw new FormulaError('#VALUE!');
+    }
+    return this.liftScalar(args, read => {
+      const x = finiteMath(this.arithmeticNumber(read(0)));
+      const mean = standard ? 0 : finiteMath(this.arithmeticNumber(read(1)));
+      const deviation = standard ? 1 : finiteMath(this.arithmeticNumber(read(2)));
+      const cumulative = hasCumulative ? logical(read(parameterCount)) : name !== 'PHI';
+      if (!(deviation > 0)) throw new FormulaError('#NUM!');
+      if (inverse) {
+        if (!(x > 0 && x < 1)) throw new FormulaError('#NUM!');
+        const value = mean + deviation * normalQuantile(x);
+        return finiteMath(logNormal ? Math.exp(value) : value);
+      }
+      if (logNormal && !(x > 0)) throw new FormulaError('#NUM!');
+      const value = logNormal ? Math.log(x) : x;
+      const difference = value - mean;
+      const z = Number.isFinite(difference) ? difference / deviation : value / deviation - mean / deviation;
+      if (name === 'STANDARDIZE') return finiteMath(z);
+      if (name === 'GAUSS') return erf(z * Math.SQRT1_2) / 2;
+      return cumulative ? normalCdf(z) : finiteMath(normalDensity(z, deviation, logNormal ? value : 0));
+    });
+  }
+
+  private errorFunction(name: string): Value {
+    const args = this.arguments();
+    if (args.length > (name === 'ERF' ? 2 : 1) || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    return this.scalarFunctionArguments(args, read => {
+      const lower = read(0), upper = args.length === 2 ? read(1) : null;
+      if (typeof lower === 'boolean' || typeof upper === 'boolean') throw new FormulaError('#VALUE!');
+      const value = finiteMath(number(lower));
+      if (name.startsWith('ERFC')) return erfc(value);
+      return args.length === 2 ? erfDifference(value, finiteMath(number(upper))) : erf(value);
+    }, true);
+  }
+
+  private gammaDistribution(name: string): Value {
+    const args = this.arguments(), chiSquare = name.startsWith('CHI'), inverse = name.includes('INV');
+    const upper = name.endsWith('.RT') || name === 'CHIDIST' || name === 'CHIINV';
+    const hasCumulative = !inverse && !upper, parameterCount = chiSquare ? 2 : 3;
+    if (args.length !== parameterCount + Number(hasCumulative)) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const value = finiteMath(this.arithmeticNumber(read(0)));
+      const parameter = finiteMath(this.arithmeticNumber(read(1)));
+      const degrees = chiSquare ? Math.trunc(excelTruncationInput(parameter)) : 0;
+      const shape = chiSquare ? degrees / 2 : parameter;
+      const scale = chiSquare ? 2 : finiteMath(this.arithmeticNumber(read(2)));
+      const cumulative = hasCumulative ? logical(read(parameterCount)) : true;
+      if (shape <= 0 || scale <= 0 || degrees > 1e10 || value < 0) throw new FormulaError('#NUM!');
+      if (inverse) {
+        if (upper ? value <= 0 || value > 1 : value >= 1) throw new FormulaError('#NUM!');
+        return finiteMath(gammaQuantile(value, shape, scale, upper));
+      }
+      if (!cumulative && value === 0 && shape < 1) throw new FormulaError('#DIV/0!');
+      return finiteMath(gammaDistribution(value, shape, scale, cumulative, upper));
+    });
+  }
+
+  private betaDistribution(name: string): Value {
+    const args = this.arguments(), inverse = name.endsWith('INV'), flag = name === 'BETA.DIST';
+    const bounds = flag ? 4 : 3, upperArg = args[bounds + 1];
+    if (args.length < bounds || args.length > bounds + 2) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const numeric = (index: number) => finiteMath(this.arithmeticNumber(read(index)));
+      const value = numeric(0), a = numeric(1), b = numeric(2), cumulative = !flag || logical(read(3));
+      const lower = args[bounds] ? numeric(bounds) : 0;
+      const upper = upperArg && upperArg[0] !== upperArg[1] ? numeric(bounds + 1) : 1;
+      if (a <= 0 || b <= 0 || lower >= upper) throw new FormulaError('#NUM!');
+      if (inverse) {
+        if (value <= 0 || value >= 1) throw new FormulaError('#NUM!');
+        return finiteMath(betaQuantile(value, a, b, lower, upper));
+      }
+      if (value < lower || value > upper) throw new FormulaError('#NUM!');
+      if (!cumulative && (value === lower && a < 1 || value === upper && b < 1)) throw new FormulaError('#DIV/0!');
+      return finiteMath(betaDistribution(value, a, b, lower, upper, cumulative));
+    });
+  }
+
+  private exponentialOrWeibull(weibull: boolean): Value {
+    const args = this.arguments(), flag = weibull ? 3 : 2;
+    if (args.length !== flag + 1) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const numeric = (index: number) => finiteMath(this.arithmeticNumber(read(index)));
+      const value = numeric(0), shape = numeric(1), scale = weibull ? numeric(2) : 1;
+      const cumulative = logical(read(flag));
+      if (value < 0 || shape <= 0 || scale <= 0) throw new FormulaError('#NUM!');
+      if (!weibull) {
+        const power = value * shape;
+        if (cumulative) return -Math.expm1(-power);
+        // A large rate can keep the density representable after the exponential underflows.
+        return power < 700 ? shape * Math.exp(-power) : Math.exp(Math.log(shape) - power);
+      }
+      if (!value) {
+        if (cumulative || shape > 1) return 0;
+        if (shape < 1) throw new FormulaError('#DIV/0!');
+        return finiteMath(1 / scale);
+      }
+      const ratio = value / scale;
+      // Subtract first close to the scale to preserve differences magnified by the shape.
+      const logRatio = ratio >= 0.5 && ratio <= 2 ? Math.log1p((value - scale) / scale)
+        : ratio >= 2 ** -1022 && Number.isFinite(ratio) ? Math.log(ratio) : Math.log(value) - Math.log(scale);
+      const exponent = shape * logRatio, power = Math.exp(exponent);
+      if (cumulative) return -Math.expm1(-power);
+      return power === Infinity ? 0 : finiteMath(Math.exp(Math.log(shape) - Math.log(value) + exponent - power));
+    });
+  }
+
+  private confidence(student: boolean): Value {
+    const args = this.arguments();
+    if (args.length !== 3) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const alpha = finiteMath(this.arithmeticNumber(read(0)));
+      const deviation = finiteMath(this.arithmeticNumber(read(1)));
+      const size = Math.trunc(excelTruncationInput(finiteMath(this.arithmeticNumber(read(2)))));
+      if (!(alpha > 0 && alpha < 1) || deviation <= 0 || size < 1) throw new FormulaError('#NUM!');
+      if (student && size === 1) throw new FormulaError('#DIV/0!');
+      const critical = student ? studentQuantile(alpha, size - 1, true) : -normalQuantile(alpha / 2);
+      return finiteMath((critical / Math.sqrt(size)) * deviation);
+    });
+  }
+
+  private fisher(inverse: boolean): Value {
+    const args = this.arguments();
+    if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const value = finiteMath(this.arithmeticNumber(read(0)));
+      return finiteMath(inverse ? Math.tanh(value) : Math.atanh(value));
+    });
+  }
+
+  private probability(): Value {
+    const args = this.arguments();
+    if (args.length < 3 || args.length > 4 || args.slice(0, 3).some(([start, end]) => start === end)) {
+      throw new FormulaError('#VALUE!');
+    }
+    const [values, probabilities, lower, upper] = args;
+    const hasUpper = upper && upper[0] !== upper[1];
+    let visit: VisitNumericPairs | undefined;
+    return this.liftScalar(hasUpper ? [lower, upper] : [lower], read => {
+      const minimum = finiteMath(this.arithmeticNumber(read(0)));
+      const maximum = hasUpper ? finiteMath(this.arithmeticNumber(read(1))) : minimum;
+      visit ??= this.pairedSamples(values, probabilities, true);
+      const total = compensatedSum(), selected = compensatedSum();
+      let count = 0, invalid = false;
+      visit((value, weight, repeats) => {
+        invalid ||= weight <= 0 || weight > 1;
+        count += repeats;
+        const mass = weight * repeats;
+        total.add(mass);
+        if (value >= minimum && value <= maximum) selected.add(mass);
+      });
+      if (!count) throw new FormulaError('#N/A');
+      if (invalid || Math.abs(total.value - 1) > 8 * Number.EPSILON) throw new FormulaError('#NUM!');
+      return Math.min(1, selected.value);
+    });
+  }
+
+  private zTest(): Value {
+    const [sample, ...parameters] = this.arguments();
+    if (!parameters.length || parameters.length > 2 || sample[0] === sample[1]) throw new FormulaError('#VALUE!');
+    const sigma = parameters[1], supplied = sigma && sigma[0] !== sigma[1];
+    let samples: ReturnType<typeof numericSummary> | FormulaError | undefined;
+    return this.liftScalar(parameters, read => {
+      const target = finiteMath(this.arithmeticNumber(read(0)));
+      const deviation = supplied ? finiteMath(this.arithmeticNumber(read(1))) : undefined;
+      if (deviation !== undefined && deviation <= 0) throw new FormulaError('#NUM!');
+      samples ??= captureError(() => this.numericSampleSummary(sample));
+      if (samples instanceof FormulaError) throw samples;
+      return normalCdf(samples.zTestScore(target, deviation));
+    });
+  }
+
+  private numericSampleSummary(span: Argument, deferNullError?: (error: FormulaError) => void): ReturnType<typeof numericSummary> {
+    const stats = numericSummary(7);
+    const source = this.arrayOperand(span);
+    if (isReference(source) || isArray(source) || typeof source === 'number') {
+      this.visitStatisticalInput(source, stats.add, deferNullError);
+    }
+    return stats;
+  }
+
+  private chiSquareTest(): number {
+    const args = this.arguments();
+    if (args.length !== 2 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+    const actual = asArray(this.arrayArgument(args[0])), expected = asArray(this.arrayArgument(args[1]));
+    const { rows, columns } = actual;
+    const degrees = rows === 1 || columns === 1 ? rows * columns - 1 : (rows - 1) * (columns - 1);
+    const visit = this.pairedArraySamples(actual, expected, { firstArgumentErrors: true, deferNull: true });
+    if (!degrees) throw new FormulaError('#N/A');
+    let statistic = 0, count = 0, zero = false;
+    visit((observed, predicted, weight) => {
+      if (!predicted) { zero = true; return; }
+      const difference = observed - predicted;
+      statistic += difference * (difference / predicted) * weight;
+      count += weight;
+    });
+    if (zero || !count) throw new FormulaError('#DIV/0!');
+    if (!(statistic >= 0)) throw new FormulaError('#NUM!');
+    return gammaDistribution(statistic, degrees / 2, 2, true, true);
+  }
+
+  private independentTestSamples(first: Argument, second: Argument) {
+    let nullError: FormulaError | undefined;
+    const defer = (error: FormulaError) => { nullError ??= error; };
+    const left = this.numericSampleSummary(first, defer), right = this.numericSampleSummary(second, defer);
+    if (nullError) throw nullError;
+    if (left.count < 2 || right.count < 2) throw new FormulaError('#DIV/0!');
+    return [left.sampleMoments(), right.sampleMoments()] as const;
+  }
+
+  private fTest(): number {
+    const args = this.arguments();
+    if (args.length !== 2 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+    const [left, right] = this.independentTestSamples(args[0], args[1]);
+    if (!left.variance || !right.variance) throw new FormulaError('#DIV/0!');
+    const logRatio = 2 * Math.LN2 * (Math.log2(left.scale) - Math.log2(right.scale))
+      + Math.log(left.variance) - Math.log(right.variance);
+    return fTestProbability(logRatio, left.degrees, right.degrees);
+  }
+
+  private pairedTStatistic(first: Argument, second: Argument): readonly [number, number] {
+    const left = asArray(this.arrayArgument(first)), right = asArray(this.arrayArgument(second));
+    const visit = this.pairedArraySamples(left, right, { deferNull: true });
+    let stats = numericSummary(7), overflow = false;
+    visit((x, y, weight) => {
+      const difference = x - y;
+      if (Number.isFinite(difference)) stats.add(difference, weight);
+      else overflow = true;
+    });
+    if (overflow) {
+      stats = numericSummary(7);
+      visit((x, y, weight) => stats.add(x / 2 - y / 2, weight));
+    }
+    const { degrees, variance, center, mean } = stats.sampleMoments();
+    if (degrees < 1 || !variance) throw new FormulaError('#DIV/0!');
+    return [Math.abs(center + mean) / Math.sqrt(variance) * Math.sqrt(stats.count), degrees];
+  }
+
+  private tTest(): Value {
+    const args = this.arguments();
+    if (args.length !== 4 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+    const [first, second, tails, type] = args;
+    let paired: ReturnType<FormulaReader['pairedTStatistic']> | FormulaError | undefined;
+    let independent: ReturnType<FormulaReader['independentTestSamples']> | FormulaError | undefined;
+    return this.liftScalar([tails, type], read => {
+      const sides = Math.trunc(number(read(0))), method = Math.trunc(number(read(1)));
+      if ((sides !== 1 && sides !== 2) || !(method >= 1 && method <= 3)) throw new FormulaError('#NUM!');
+      const tail = sides === 1 ? 'right' : 'two';
+      if (method === 1) {
+        paired ??= captureError(() => this.pairedTStatistic(first, second));
+        if (paired instanceof FormulaError) throw paired;
+        return studentDistribution(paired[0], paired[1], tail);
+      }
+      independent ??= captureError(() => this.independentTestSamples(first, second));
+      if (independent instanceof FormulaError) throw independent;
+      const [left, right] = independent, unit = Math.max(left.scale, right.scale);
+      if (!left.variance && !right.variance) throw new FormulaError('#DIV/0!');
+      const a = left.scale / unit, b = right.scale / unit;
+      const origin = left.center * left.scale - right.center * right.scale;
+      const delta = (Number.isFinite(origin) ? origin / unit : left.center * a - right.center * b) + left.mean * a - right.mean * b;
+      const errorUnit = Math.max(left.variance ? left.scale : 0, right.variance ? right.scale : 0);
+      const dev1 = left.variance ? Math.sqrt(left.variance) * (left.scale / errorUnit) : 0;
+      const dev2 = right.variance ? Math.sqrt(right.variance) * (right.scale / errorUnit) : 0;
+      const n1 = left.degrees + 1, n2 = right.degrees + 1;
+      let degrees = left.degrees + right.degrees, error: number;
+      if (method === 2) {
+        error = Math.hypot(dev1 * Math.sqrt(left.degrees / degrees), dev2 * Math.sqrt(right.degrees / degrees))
+          * Math.sqrt(1 / n1 + 1 / n2);
+      } else {
+        const error1 = dev1 / Math.sqrt(n1), error2 = dev2 / Math.sqrt(n2);
+        error = Math.hypot(error1, error2);
+        degrees = 1 / ((error1 / error) ** 4 / left.degrees + (error2 / error) ** 4 / right.degrees);
+      }
+      const statistic = Math.abs(delta) / error * (unit / errorUnit);
+      if (Number.isFinite(statistic)) return studentDistribution(statistic, degrees, tail);
+      const logStatistic = Math.log(Math.abs(delta)) - Math.log(error) + Math.LN2 * (Math.log2(unit) - Math.log2(errorUnit));
+      return studentTail(logStatistic, degrees) / (sides === 1 ? 2 : 1);
+    });
+  }
+
+  private studentDistribution(name: string): Value {
+    const args = this.arguments(), distribution = name === 'T.DIST', legacy = name === 'TDIST';
+    const inverse = name.includes('INV'), two = name.endsWith('.2T') || name === 'TINV';
+    if (args.length !== (distribution || legacy ? 3 : 2)) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const value = finiteMath(this.arithmeticNumber(read(0)));
+      const degrees = Math.trunc(excelTruncationInput(finiteMath(this.arithmeticNumber(read(1)))));
+      const cumulative = distribution && logical(read(2));
+      const tails = legacy ? Math.trunc(excelTruncationInput(finiteMath(this.arithmeticNumber(read(2))))) : two ? 2 : 1;
+      if (distribution && !cumulative && degrees === 0) throw new FormulaError('#DIV/0!');
+      if (degrees < 1 || (legacy && tails !== 1 && tails !== 2)) throw new FormulaError('#NUM!');
+      if (inverse) {
+        if (value <= 0 || (two ? value > 1 : value >= 1)) throw new FormulaError('#NUM!');
+        return finiteMath(studentQuantile(value, degrees, two));
+      }
+      if ((two || legacy) && value < 0) throw new FormulaError('#NUM!');
+      return studentDistribution(value, degrees, distribution ? cumulative ? 'left' : 'density' : tails === 2 ? 'two' : 'right');
+    });
+  }
+
+  private fDistribution(name: string): Value {
+    const args = this.arguments(), distribution = name === 'F.DIST';
+    const inverse = name.includes('INV'), upper = name.endsWith('.RT') || !name.startsWith('F.');
+    if (args.length !== (distribution ? 4 : 3)) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const value = finiteMath(this.arithmeticNumber(read(0)));
+      const numerator = Math.trunc(excelTruncationInput(finiteMath(this.arithmeticNumber(read(1)))));
+      const denominator = Math.trunc(excelTruncationInput(finiteMath(this.arithmeticNumber(read(2)))));
+      const cumulative = !distribution || logical(read(3));
+      if (numerator < 1 || denominator < 1 || numerator >= 1e10 || denominator >= 1e10 || value < 0) throw new FormulaError('#NUM!');
+      if (inverse) {
+        if (upper ? value <= 0 || value > 1 : value >= 1) throw new FormulaError('#NUM!');
+        return finiteMath(fQuantile(value, numerator, denominator, upper));
+      }
+      if (!cumulative && value === 0 && numerator === 1) throw new FormulaError('#DIV/0!');
+      return finiteMath(fDistribution(value, numerator, denominator, cumulative, upper));
+    });
+  }
+
+  private discreteDistribution(name: string): Value {
+    const args = this.arguments();
+    const poisson = name.startsWith('POISSON'), negative = name.startsWith('NEG');
+    const inverse = name === 'BINOM.INV' || name === 'CRITBINOM', range = name === 'BINOM.DIST.RANGE';
+    const hasCumulative = !inverse && !range && name !== 'NEGBINOMDIST';
+    const arity = poisson || !hasCumulative ? 3 : 4;
+    if (args.length !== arity && !(range && args.length === 4)) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const numeric = (index: number) => finiteMath(this.arithmeticNumber(read(index)));
+      const count = (index: number) => Math.trunc(excelTruncationInput(numeric(index)));
+      const first = count(0), second = poisson || range || inverse ? numeric(1) : count(1);
+      const probability = poisson || range || inverse ? second : numeric(2);
+      const cumulative = hasCumulative && logical(read(poisson ? 2 : 3));
+      const criterion = inverse ? numeric(2) : 0;
+      const start = range ? count(2) : 0, end = range && args.length === 4 ? count(3) : start;
+      if (first < 0 || second < 0 || (!poisson && probability > 1)) throw new FormulaError('#NUM!');
+      if (poisson) return gammaDistribution(second, first + 1, 1, cumulative, true);
+      if (probability < 0 || !Number.isSafeInteger(first)) throw new FormulaError('#NUM!');
+      if (negative || inverse) {
+        if (!(probability > 0 && probability < 1)) throw new FormulaError('#NUM!');
+        if (inverse) {
+          if (!(criterion > 0 && criterion < 1)) throw new FormulaError('#NUM!');
+          return binomialInverse(first, probability, criterion);
+        }
+        if (second < 1 || !Number.isSafeInteger(second)) throw new FormulaError('#NUM!');
+        return finiteMath(negativeBinomialDistribution(first, second, probability, cumulative));
+      }
+      if (range) {
+        if (start < 0 || end < start || end > first) throw new FormulaError('#NUM!');
+        return binomialRange(start, end, first, probability);
+      }
+      if (first > second || !Number.isSafeInteger(second)) throw new FormulaError('#NUM!');
+      return finiteMath(binomialDistribution(first, second, probability, cumulative));
+    });
+  }
+
+  private hypergeometric(modern: boolean): Value {
+    const args = this.arguments();
+    if (args.length !== (modern ? 5 : 4)) throw new FormulaError('#VALUE!');
+    return this.liftScalar(args, read => {
+      const count = (index: number) => Math.trunc(excelTruncationInput(finiteMath(this.arithmeticNumber(read(index)))));
+      const k = count(0), draws = count(1), successes = count(2), population = count(3);
+      const cumulative = modern && logical(read(4));
+      if (![k, draws, successes, population].every(value => Number.isSafeInteger(value) && value >= 0) ||
+          draws > population || successes > population) throw new FormulaError('#NUM!');
+      const result = hypergeometricDistribution(k, draws, successes, population, cumulative, this.remainingAccumulation);
+      this.remainingAccumulation -= result.steps;
+      return result.probability;
+    });
   }
 
   private radixConversion(encode: boolean): Value {
@@ -2185,8 +2794,22 @@ export class FormulaReader {
       if (!count) return repeated && !population ? 0 : 1;
       const chosen = BigInt(count);
       const other = BigInt(population) - (repeated ? 1n : chosen);
-      return binomialCoefficient(chosen, other);
+      return Number(binomialCoefficient(chosen, other));
     });
+  }
+
+  private numericTest(atLeast: boolean): Value {
+    const args = this.arguments();
+    if (!args.length || args.length > 2 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    return this.scalarFunctionArguments(args, read => {
+      const numeric = (index: number) => {
+        const value = read(index);
+        if (typeof value === 'boolean') throw new FormulaError('#VALUE!');
+        return finiteMath(this.arithmeticNumber(value));
+      };
+      const left = numeric(0), right = args.length === 2 ? numeric(1) : 0;
+      return Number(atLeast ? left >= right : left === right);
+    }, true);
   }
 
   private logOrPower(log: boolean): Value {
@@ -2236,7 +2859,10 @@ export class FormulaReader {
     const evaluate = (read: (index: number) => Scalar) => {
       const input = text(read(0));
       if (required === 1) {
-        const result = name === 'LOWER' ? input.toLowerCase() : input.toUpperCase();
+        let result: string;
+        if (name === 'LOWER') result = input.toLowerCase();
+        else if (name === 'UPPER') result = input.toUpperCase();
+        else result = convertJapaneseTextWidth(input, name !== 'ASC');
         checkTextLength(result.length);
         return result;
       }
@@ -2439,6 +3065,39 @@ export class FormulaReader {
     return sum;
   }
 
+  private cellAddress(): string {
+    const args = this.arguments();
+    if (args.length > 2 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    const information = this.argument(args[0], () => text(scalar(this.expression())));
+    if (information.toLowerCase() !== 'address') throw new Error('Unsupported CELL information type.');
+    if (!args[1] || args[1][0] === args[1][1]) throw new Error('CELL address requires an explicit reference in preview.');
+    const { firstRow, firstColumn, sheet } = this.argument(args[1], () => this.referenceRange(true));
+    const address = '$' + columnIndexToName(firstColumn) + '$' + firstRow;
+    if (!sheet || (this.resolveSheetName && this.resolveSheetName(sheet) === this.resolveSheetName(undefined))) return address;
+    return qualifyFormulaAddress(sheet, address);
+  }
+
+  private hyperlinkArguments(): Argument[] {
+    const args = this.arguments();
+    if (args.length > 2 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    return args;
+  }
+
+  private hyperlinkText(value: Scalar): string {
+    const target = text(value);
+    checkTextLength(target.length);
+    return target;
+  }
+
+  private hyperlink(): Value {
+    const args = this.hyperlinkArguments();
+    const hasLabel = args[1] && args[1][0] !== args[1][1];
+    return this.scalarFunctionArguments(args, read => {
+      const target = this.hyperlinkText(read(0));
+      return hasLabel ? read(1) ?? 0 : target;
+    });
+  }
+
   private address(): Value {
     const args = this.arguments();
     const present = (index: number) => args[index] && args[index][0] !== args[index][1];
@@ -2454,7 +3113,7 @@ export class FormulaReader {
       const address = a1 ? (columnFixed ? '$' : '') + columnIndexToName(column) + (rowFixed ? '$' : '') + row
         : 'R' + (rowFixed ? row : '[' + row + ']') + 'C' + (columnFixed ? column : '[' + column + ']');
       const sheet = present(4) ? text(read(4)) : '';
-      const result = sheet ? (formulaName.test(sheet) ? sheet : "'" + sheet.replace(/'/g, "''") + "'") + '!' + address : address;
+      const result = sheet ? qualifyFormulaAddress(sheet, address) : address;
       checkTextLength(result.length);
       return result;
     };
@@ -2605,6 +3264,70 @@ export class FormulaReader {
     return this.liftScalar([args[1]], read => stats.result(number(read(0))));
   }
 
+  private trimmedMean(): Value {
+    const args = this.arguments();
+    if (args.length !== 2 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    const input = asArray(this.arrayArgument(args[0]));
+    const stats = numericSummary(12);
+    visitFormulaArray(input, stats.add);
+    const means = new Map<number, number>();
+    return this.liftScalar([args[1]], read => {
+      const value = read(0);
+      const fraction = (typeof value === 'string' ? readNumberText(value, false) : undefined) ?? this.arithmeticNumber(value);
+      if (!(fraction >= 0 && fraction < 1)) throw new FormulaError('#NUM!');
+      if (!stats.count) throw new FormulaError('#DIV/0!');
+      const trim = Math.min(Math.floor(excelTruncationInput(fraction * stats.count / 2)), Math.floor((stats.count - 1) / 2));
+      let result = means.get(trim);
+      if (result === undefined) {
+        result = stats.trimmedMean(trim);
+        means.set(trim, result);
+      }
+      return result;
+    });
+  }
+
+  private mode(multiple: boolean): number | FormulaArray {
+    const args = this.arguments();
+    if (!args.length || args.length > 255 || args.some(([first, last]) => first === last)) throw new FormulaError('#VALUE!');
+    const counts = new Map<number, number>();
+    let maximum = 0;
+    const add = (value: RangeValue, weight: number) => {
+      if (value instanceof FormulaError) throw value;
+      if (typeof value !== 'number') return;
+      finiteMath(value);
+      const count = (counts.get(value) ?? 0) + weight;
+      counts.set(value, count);
+      maximum = Math.max(maximum, count);
+    };
+    const visitArray = (input: FormulaArray) =>
+      visitFormulaArray(input.rows > 1 && input.columns > 1 ? transposeArray(input, false) : input, add);
+    for (const span of args) {
+      const input = this.arrayOperand(span);
+      if (isReference(input)) {
+        for (const area of input.areas) {
+          const array = area.firstRow !== area.lastRow && area.firstColumn !== area.lastColumn && this.arrayFromRange?.(area);
+          if (array) visitArray(array);
+          else this.visitReferenceValues(area, add);
+        }
+      } else if (isArray(input)) visitArray(input);
+      else if (input !== null && input !== '') {
+        const value = typeof input === 'string' ? readNumberText(input, false) ?? this.arithmeticNumber(input) : number(input);
+        add(value, 1);
+      }
+    }
+    if (maximum < 2) throw new FormulaError('#N/A');
+
+    // Ties follow the order in which the values first appeared.
+    const modes: number[] = [];
+    for (const [value, count] of counts) {
+      if (count !== maximum) continue;
+      if (!multiple) return value;
+      modes.push(value);
+      if (modes.length > MAX_ROW) throw new FormulaError('#SPILL!');
+    }
+    return { rows: modes.length, columns: 1, dense: true, implicitFirst: true, occupied: [], read: index => modes[index ?? 0] };
+  }
+
   private frequency(): FormulaArray {
     const args = this.arguments();
     if (args.length !== 2 || args.some(([first, last]) => first === last)) throw new FormulaError('#VALUE!');
@@ -2705,6 +3428,29 @@ export class FormulaReader {
     return forecast ? this.liftScalar([args[0]], read => calculate(number(read(0)))) : calculate();
   }
 
+  private regression(name: string): FormulaArray {
+    const [knownY, knownX, third, fourth, ...extra] = this.arguments();
+    if (!knownY || knownY[0] === knownY[1] || extra.length) throw new FormulaError('#VALUE!');
+    const predict = name === 'TREND' || name === 'GROWTH';
+    const readArray = (span?: Argument) => span && span[0] !== span[1]
+      ? asArray(captureError(() => this.arrayArgument(span))) : undefined;
+    const option = (span: Argument | undefined, fallback: boolean) => {
+      const input = readArray(span);
+      if (!input) return fallback;
+      if (input.rows !== 1 || input.columns !== 1) throw new FormulaError('#VALUE!');
+      const value = captureError(() => logical(input.read(0)));
+      if (value instanceof FormulaError) throw new FormulaError('#VALUE!');
+      return value;
+    };
+    return regressionArray(readArray(knownY)!, readArray(knownX), {
+      prediction: predict ? readArray(third) : undefined,
+      predict,
+      exponential: name === 'LOGEST' || name === 'GROWTH',
+      intercept: option(predict ? fourth : third, true),
+      statistics: !predict && option(fourth, false)
+    });
+  }
+
   private pairedSquares(term: (x: number, y: number) => number): number {
     const args = this.arguments();
     if (args.length !== 2 || args.some(([first, last]) => first === last)) throw new FormulaError('#VALUE!');
@@ -2732,15 +3478,30 @@ export class FormulaReader {
 
   private pairedSamples(first: Argument, second: Argument, firstArgumentErrors = false): VisitNumericPairs {
     const left = asArray(this.arrayArgument(first)), right = asArray(this.arrayArgument(second));
+    return this.pairedArraySamples(left, right, { firstArgumentErrors });
+  }
+
+  private pairedArraySamples(left: FormulaArray, right: FormulaArray,
+    { firstArgumentErrors = false, deferNull = false }: { firstArgumentErrors?: boolean; deferNull?: boolean }): VisitNumericPairs {
     const size = left.rows * left.columns;
     if (size !== right.rows * right.columns) throw new FormulaError('#N/A');
     const dense = left.dense || right.dense;
     return visit => {
-      let next = 0, rightError: FormulaError | undefined;
+      let next = 0, rightError: FormulaError | undefined, nullError: FormulaError | undefined;
+      const read = (array: FormulaArray, position?: number) => {
+        if (!deferNull) return array.read(position);
+        const value = captureError(() => array.read(position));
+        if (value instanceof FormulaError) {
+          if (value.message !== '#NULL!') throw value;
+          nullError ??= value;
+          return undefined;
+        }
+        return value;
+      };
       const add = (position: number | undefined, weight: number) => {
-        const x = left.read(position);
-        // The paired square functions give all errors in the first argument precedence.
-        const y = firstArgumentErrors ? captureError(() => right.read(position)) : right.read(position);
+        const x = read(left, position);
+        if (x === undefined) return;
+        const y = firstArgumentErrors ? captureError(() => read(right, position)) : read(right, position);
         if (y instanceof FormulaError) { rightError ??= y; return; }
         if (typeof x === 'number' && typeof y === 'number') visit(finiteMath(x), finiteMath(y), weight);
       };
@@ -2752,6 +3513,7 @@ export class FormulaReader {
       }
       if (next < size) add(undefined, size - next);
       if (rightError) throw rightError;
+      if (nullError) throw nullError;
     };
   }
 
@@ -3580,6 +4342,25 @@ export class FormulaReader {
     } : undefined));
   }
 
+  private shapeStatistic(name: string): number {
+    const kurtosis = name === 'KURT', population = name === 'SKEW.P';
+    const stats = numericSummary(7), inputs = [...this.statisticalInputs()];
+    for (const input of inputs) this.visitStatisticalInput(input, stats.add);
+    const count = stats.count, { scale, center, mean, variance } = stats.sampleMoments();
+    if (count < (kurtosis ? 4 : 3) || !variance) throw new FormulaError('#DIV/0!');
+    const deviation = Math.sqrt(population ? variance * ((count - 1) / count) : variance);
+    const sum = compensatedSum(), power = kurtosis ? 4 : 3;
+    // Reuse the scaled mean and variance, then sum the standardized central moment.
+    for (const input of inputs) this.visitStatisticalInput(input, (value, weight) => {
+      sum.add(((value / scale - center - mean) / deviation) ** power * (weight / count));
+    });
+    if (population) return sum.value;
+    const correction = (count / (count - 1)) * (count / (count - 2));
+    if (!kurtosis) return sum.value * correction;
+    return sum.value * correction * ((count + 1) / (count - 3))
+      - 3 * ((count - 1) / (count - 2)) * ((count - 1) / (count - 3));
+  }
+
   private positiveMean(geometric: boolean): number {
     let count = 0, sum = 0, correction = 0, least = Infinity, greatest = 0, nonpositive = false;
     const add = (value: number, weight: number) => {
@@ -3635,6 +4416,37 @@ export class FormulaReader {
     return result;
   }
 
+  private multinomial(): number {
+    const args = this.arguments();
+    if (args.length > 255 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    let total = 0n, coefficient = 1n, invalid = false;
+    const add = (value: RangeValue, weight = 1) => {
+      if (value instanceof FormulaError) throw value;
+      if (typeof value === 'boolean') throw new FormulaError('#VALUE!');
+      const raw = this.arithmeticNumber(value);
+      if (raw < 0 || !Number.isFinite(raw)) invalid = true;
+      if (invalid) return;
+      const count = BigInt(Math.trunc(excelTruncationInput(raw)));
+      if (!count) return;
+      // Every nonzero repetition increases the coefficient after the first term.
+      while (weight-- > 0) {
+        const next = captureError(() => binomialCoefficient(count, total, coefficient));
+        if (next instanceof FormulaError) { invalid = true; return; }
+        coefficient = next;
+        total += count;
+      }
+    };
+    for (const span of args) {
+      if (span[0] === span[1]) continue;
+      const operand = this.arrayOperand(span);
+      if (isReference(operand)) for (const area of operand.areas) this.visitReferenceValues(area, add);
+      else if (isArray(operand)) visitFormulaArray(operand, add);
+      else add(scalar(operand));
+    }
+    if (invalid) throw new FormulaError('#NUM!');
+    return Number(coefficient);
+  }
+
   private *statisticalInputs(): Iterable<StatisticalInput> {
     const args = this.arguments();
     if (args.length > 255 || (args.length === 1 && args[0][0] === args[0][1])) throw new FormulaError('#VALUE!');
@@ -3647,9 +4459,13 @@ export class FormulaReader {
     }
   }
 
-  private visitStatisticalInput(input: StatisticalInput, add: (value: number, weight: number) => void): void {
+  private visitStatisticalInput(input: StatisticalInput, add: (value: number, weight: number) => void,
+    deferNullError?: (error: FormulaError) => void): void {
     const visit = (value: RangeValue, weight: number) => {
-      if (value instanceof FormulaError) throw value;
+      if (value instanceof FormulaError) {
+        if (deferNullError && value.message === '#NULL!') deferNullError(value);
+        else throw value;
+      }
       if (typeof value === 'number') add(finiteMath(value), weight);
     };
     if (isArray(input)) visitFormulaArray(input, visit);
@@ -3660,15 +4476,21 @@ export class FormulaReader {
   private aggregate(name: string): Scalar {
     const squares = name === 'SUMSQ';
     if (squares && this.peek() === ')') throw new FormulaError('#VALUE!');
+    const statistical = statisticalAggregateModes.has(name);
+    const includeTextAndLogicals = statistical && name.endsWith('A');
     const previous = this.arrayContext;
-    this.arrayContext ||= squares || statisticalAggregateModes.has(name);
+    this.arrayContext ||= squares || statistical || name === 'XOR';
     try {
       return aggregateValues(name, add => {
         const visit = (operand: FormulaOperand | undefined) => {
           if (isArray(operand)) visitFormulaArray(operand, (value, weight) => add(value, true, weight));
           else if (operand !== undefined && isReference(operand)) {
             for (const area of operand.areas) this.visitReferenceValues(area, (value, weight) => add(value, true, weight));
-          } else add(scalar(operand), false);
+          } else {
+            const value = scalar(operand);
+            add(includeTextAndLogicals && typeof value === 'string'
+              ? readNumberText(value, false) ?? this.arithmeticNumber(value) : value, false);
+          }
         };
         if (name === 'COUNT') {
           for (const span of this.arguments()) {
@@ -3686,6 +4508,19 @@ export class FormulaReader {
         this.expect(')');
       });
     } finally { this.arrayContext = previous; }
+  }
+
+  private percentOf(): number {
+    const args = this.arguments();
+    if (args.length !== 2 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+    const sum = (span: Argument) => percentSum(add => {
+      const operand = this.arrayOperand(span);
+      const addRange = (value: RangeValue, weight: number) => add(value, true, weight);
+      if (isReference(operand)) for (const area of operand.areas) this.visitReferenceValues(area, addRange);
+      else if (isArray(operand)) visitFormulaArray(operand, addRange);
+      else add(scalar(operand), false);
+    });
+    return percentRatio(sum(args[0]), sum(args[1]));
   }
 
   private visitReferenceValues(range: Reference, visit: (value: RangeValue, weight: number) => void): void {
@@ -3890,7 +4725,7 @@ export class FormulaReader {
     if (source) return this.readTableReference(source, '[]');
     if (target.invalidAddress || indirect) throw new FormulaError('#REF!');
     if (this.letBindings) throw new FormulaError('#NAME?');
-    throw new Error('Unsupported formula token.');
+    throw new UnresolvedFormulaName('Unsupported formula token.');
   }
 
   private readTableReference(source: TableReferenceSource, specifier: string): FormulaOperand {
@@ -4399,7 +5234,9 @@ function aggregateValues(name: string, feed: (add: (value: RangeValue, fromRefer
     return result;
   }
   let sum = 0, product = 1, count = 0, min = Infinity, max = -Infinity, length = 0;
-  let anyTrue = false, anyFalse = false;
+  let trueCount = 0, anyFalse = false;
+  let invalidLogical: FormulaError | undefined;
+  const exclusive = name === 'XOR', logicalAggregate = exclusive || name === 'AND' || name === 'OR';
   const strings: string[] = [];
   const add = (value: Scalar | FormulaError, fromReference: boolean, weight = 1) => {
     if (value === null) return;
@@ -4408,9 +5245,12 @@ function aggregateValues(name: string, feed: (add: (value: RangeValue, fromRefer
       if (name === 'COUNT') return;
       throw value;
     }
-    if (name === 'AND' || name === 'OR') {
+    if (logicalAggregate) {
       if (fromReference && typeof value === 'string') return;
-      if (logical(value)) anyTrue = true;
+      const truth = exclusive && typeof value === 'string' ? captureError(() => logical(value)) : logical(value);
+      // Formula errors take precedence over text that cannot be converted to a logical value.
+      if (truth instanceof FormulaError) invalidLogical = truth;
+      else if (truth) trueCount += weight;
       else anyFalse = true;
       return;
     }
@@ -4438,9 +5278,10 @@ function aggregateValues(name: string, feed: (add: (value: RangeValue, fromRefer
     case 'MIN': return count ? min : 0;
     case 'MAX': return count ? max : 0;
     case 'CONCAT': return strings.join('');
-    case 'AND': case 'OR':
-      if (!anyTrue && !anyFalse) throw new FormulaError('#VALUE!');
-      return name === 'AND' ? !anyFalse : anyTrue;
+    case 'AND': case 'OR': case 'XOR':
+      if (invalidLogical) throw invalidLogical;
+      if (!trueCount && !anyFalse) throw new FormulaError('#VALUE!');
+      return exclusive ? trueCount % 2 === 1 : name === 'AND' ? !anyFalse : trueCount > 0;
     case 'AVERAGE':
       if (!count) throw new FormulaError('#DIV/0!');
       return sum / count;
@@ -4451,8 +5292,34 @@ function aggregateValues(name: string, feed: (add: (value: RangeValue, fromRefer
   }
 }
 
+function percentSum(feed: Parameters<typeof aggregateValues>[1]): number {
+  try { return finiteMath(number(aggregateValues('SUM', feed))); }
+  catch (error) {
+    if (error instanceof FormulaError && error.message !== '#CALC!') throw new FormulaError('#NUM!');
+    throw error;
+  }
+}
+
+function percentRatio(subset: number, total: number): number {
+  if (!total) throw new FormulaError('#DIV/0!');
+  return finiteMath(subset / total);
+}
+
+function compensatedSum() {
+  let sum = 0, correction = 0;
+  return {
+    add(value: number) {
+      const term = value - correction, next = sum + term;
+      correction = (next - sum) - term;
+      sum = next;
+    },
+    get value() { return sum; }
+  };
+}
+
 function numericSummary(mode: number, ignoreErrors = false) {
   let count = 0, sum = 0, product = 1, min = Infinity, max = -Infinity;
+  let averageOverflow = false;
   let scale = 0, center = 0, mean = 0, squaredDistance = 0;
   const values = mode >= 12 ? [] as number[] : undefined;
   const gaps = values ? new Map<number, number>() : undefined;
@@ -4465,6 +5332,40 @@ function numericSummary(mode: number, ignoreErrors = false) {
     get count() { return count; },
     get storedValues() { return (values?.length ?? 0) + (gaps?.size ?? 0); },
     rankValue,
+    trimmedMean(trim: number): number {
+      const low = rankValue(trim), high = rankValue(count - trim - 1);
+      if (low === high) return low;
+      const sorted = values!;
+      const left = firstAfter(sorted.length, i => sorted[i] <= low);
+      const right = firstAfter(sorted.length, i => sorted[i] < high);
+      let lowCount = left, highCount = sorted.length - right;
+      const scale = Math.max(Math.abs(low), Math.abs(high)), sum = compensatedSum();
+      for (let i = left; i < right; i++) sum.add(sorted[i] / scale);
+      for (const [value, weight] of gaps!) {
+        if (value <= low) lowCount += weight;
+        else if (value >= high) highCount += weight;
+        else sum.add(value / scale * weight);
+      }
+      // Boundary values may straddle a cutoff, including values repeated by sparse gaps.
+      sum.add(low / scale * (lowCount - trim));
+      sum.add(high / scale * (highCount - trim));
+      const normalized = sum.value / (count - 2 * trim);
+      return Math.max(-1, Math.min(1, normalized)) * scale;
+    },
+    sampleMoments() {
+      return { degrees: count - 1, scale, center, mean, variance: squaredDistance / (count - 1) };
+    },
+    zTestScore(target: number, deviation?: number): number {
+      if (!count) throw new FormulaError('#N/A');
+      if (count < 2 || (deviation === undefined && !squaredDistance)) throw new FormulaError('#DIV/0!');
+      // Keep the difference and deviation in common units to avoid overflow.
+      const unit = Math.max(scale, Math.abs(target), deviation ?? 0);
+      const ratio = scale / unit, offset = target - center * scale;
+      const delta = (Number.isFinite(offset) ? offset / unit : target / unit - center * ratio) - mean * ratio;
+      const spread = deviation === undefined ? Math.sqrt(squaredDistance / (count - 1)) * ratio : deviation / unit;
+      // The upper probability is the lower tail evaluated at the opposite z statistic.
+      return delta ? delta / spread * Math.sqrt(count) : 0;
+    },
     deviation(visit?: (add: (value: number, weight: number) => void) => void): number {
       if (!count) throw new FormulaError('#NUM!');
       if (!visit) return squaredDistance * scale * scale;
@@ -4490,7 +5391,18 @@ function numericSummary(mode: number, ignoreErrors = false) {
         readRank = undefined;
         if (weight === 1) values.push(value);
         else gaps!.set(value, (gaps!.get(value) ?? 0) + weight);
-      } else if (mode === 1 || mode === 9) sum += value * weight;
+      } else if (mode === 1) {
+        const total = sum + value * weight;
+        if (!averageOverflow && Number.isFinite(total)) sum = total;
+        else {
+          // Keep the mean finite when a weighted sum exceeds the numeric range.
+          const previousCount = count - weight, portion = weight / count;
+          const previous = averageOverflow ? sum : previousCount ? sum / previousCount : 0;
+          sum = Math.sign(previous) === Math.sign(value) ? previous + (value - previous) * portion
+            : previous * (previousCount / count) + value * portion;
+          averageOverflow = true;
+        }
+      } else if (mode === 9) sum += value * weight;
       else if (mode === 4) max = Math.max(max, value);
       else if (mode === 5) min = Math.min(min, value);
       else if (mode === 6) product *= value ** weight;
@@ -4521,7 +5433,7 @@ function numericSummary(mode: number, ignoreErrors = false) {
       if (mode === 9) return sum;
       const sample = mode === 7 || mode === 10;
       if (count <= Number(sample)) throw new FormulaError('#DIV/0!');
-      if (mode === 1) return sum / count;
+      if (mode === 1) return averageOverflow ? sum : sum / count;
       const variance = squaredDistance / (count - Number(sample));
       return mode <= 8 ? Math.sqrt(variance) * scale : variance * scale * scale;
     }
@@ -4718,6 +5630,45 @@ function finiteMath(value: number): number {
   return value;
 }
 
+const romanSymbols = 'MDCLXVI';
+const romanValues = [1000, 500, 100, 50, 10, 5, 1];
+
+function writeRoman(value: number, form: number): string {
+  if (!(value >= 0 && value < 4000 && form >= 0 && form < 5)) throw new FormulaError('#VALUE!');
+  let result = '';
+  for (let index = 0; value && index < romanValues.length; index += 2) {
+    const place = romanValues[index], digit = Math.floor(value / place);
+    if (digit === 4 || digit === 9) {
+      const higher = index - (digit === 4 ? 1 : 2);
+      // Concise forms allow smaller subtractive symbols if the remainder can pay for the pair.
+      const limit = Math.min(index + form, romanValues.length - 1);
+      let lower = index;
+      while (lower < limit && romanValues[higher] - romanValues[lower + 1] <= value) lower++;
+      result += romanSymbols[lower] + romanSymbols[higher];
+      value -= romanValues[higher] - romanValues[lower];
+    } else {
+      if (digit >= 5) result += romanSymbols[index - 1];
+      result += romanSymbols[index].repeat(digit % 5);
+      value %= place;
+    }
+  }
+  return result;
+}
+
+function readRoman(value: string): number {
+  const numeral = value.trim();
+  if (value.length > 255 || !/^(?:-?[MDCLXVI]+)?$/i.test(numeral)) throw new FormulaError('#VALUE!');
+  const negative = numeral.startsWith('-');
+  let result = 0, largest = 0;
+  for (let index = numeral.length - 1; index >= Number(negative); index--) {
+    const amount = romanValues[romanSymbols.indexOf(numeral[index].toUpperCase())];
+    // Excel accepts several subtractive characters before the same larger numeral.
+    result += amount < largest ? -amount : amount;
+    largest = Math.max(largest, amount);
+  }
+  return negative ? -result : result;
+}
+
 function readRadixDigits(input: string, radix: number): number {
   let value = 0;
   for (const character of input) {
@@ -4760,16 +5711,24 @@ function fallingProduct(value: number, count: number, step = 1): number {
   return finiteMath(product);
 }
 
-function binomialCoefficient(chosen: bigint, other: bigint): number {
+function binomialCoefficient(chosen: bigint, other: bigint, coefficient = 1n): bigint {
   const terms = chosen < other ? chosen : other;
   const base = chosen + other - terms;
-  let coefficient = 1n, value = 1;
   // Each iteration at least doubles the coefficient, so overflow bounds the loop.
   for (let i = 1n; i <= terms; i++) {
     coefficient = coefficient * (base + i) / i;
-    value = finiteMath(Number(coefficient));
+    finiteMath(Number(coefficient));
   }
-  return value;
+  return coefficient;
+}
+
+function seriesWeight(decay: number, count: number, alternating: boolean): number {
+  if (count === 1) return 1;
+  if (alternating) {
+    const total = count % 2 ? 1 + Math.exp(-decay * count) : -Math.expm1(-decay * count);
+    return total / (1 + Math.exp(-decay));
+  }
+  return decay ? Math.expm1(-decay * count) / Math.expm1(-decay) : count;
 }
 
 function excelPower(value: number, exponent: number): number {
@@ -4798,6 +5757,44 @@ function weekendMask(value: Scalar): number {
 
 function text(value: Scalar): string {
   return value === null ? '' : typeof value === 'boolean' ? value ? 'TRUE' : 'FALSE' : String(value);
+}
+
+function qualifyFormulaAddress(sheet: string, address: string): string {
+  return (formulaName.test(sheet) ? sheet : "'" + sheet.replace(/'/g, "''") + "'") + '!' + address;
+}
+
+function strictTextFormat(value: Scalar): boolean {
+  const format = Math.trunc(number(value));
+  if (format !== 0 && format !== 1) throw new FormulaError('#VALUE!');
+  return format === 1;
+}
+
+function formulaValueText(value: RangeValue, strict: boolean): string {
+  if (value instanceof FormulaError) return value.message;
+  if (typeof value === 'number') return formatFormulaGeneral(value, strict);
+  if (typeof value === 'string' && strict) return '"' + value.replace(/"/g, '""') + '"';
+  return text(value);
+}
+
+function formulaArrayText(source: FormulaArray, strict: boolean): string {
+  const size = source.rows * source.columns;
+  let length = strict ? size + 1 : (size - 1) * 2;
+  // Separators alone can exceed Excel's text limit, even on an empty worksheet range.
+  checkTextLength(length);
+  const parts: string[] = [];
+  let index = 0;
+  visitFormulaArray(source, (value, weight) => {
+    if (strict && size === 1 && value === null) throw new FormulaError('#VALUE!');
+    const piece = formulaValueText(value, strict);
+    length += piece.length * weight;
+    checkTextLength(length);
+    for (let repeat = 0; repeat < weight; repeat++, index++) {
+      if (index) parts.push(strict ? index % source.columns ? ',' : ';' : ', ');
+      parts.push(piece);
+    }
+  });
+  const result = parts.join('');
+  return strict ? '{' + result + '}' : result;
 }
 
 function codePointCount(value: string, end = value.length): number {

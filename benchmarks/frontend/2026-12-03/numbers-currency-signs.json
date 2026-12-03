@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-03",
+  "referenceWorkbook": {
+    "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/issue-131.numbers",
+    "sha256": "2c61db5427901274137d42ce4be807d6d891493e5a0164f613a84212e7a72c5e",
+    "cell": "Summary!B10",
+    "savedLocale": "en_GB",
+    "savedCurrencyPattern": "¤#,##0.00",
+    "savedThumbnail": "-£302.70",
+    "previewBefore": "£-302.70",
+    "previewAfter": "-£302.70",
+    "savedHighlightColor": "#ff0000"
+  },
+  "publicCorpus": {
+    "workbooksCompared": 91,
+    "unopenedCorpusFiles": 7,
+    "storedCellsCompared": 147218,
+    "workbooksWithMovedSigns": 3,
+    "cellsWithMovedSigns": 17,
+    "method": "Compare both parsers on the same public Numbers corpus and verify the positions, style metadata and amount text around each moved sign."
+  },
+  "foundationComparison": {
+    "platform": "macOS 26.6.2 arm64",
+    "locales": ["en_GB", "en_GR", "en_TR", "ru_RU", "ar_SA", "ar_AE", "he_IL", "fa_IR", "sv_SE", "de_CH", "fr_CA", "nl_NL", "en_NL", "es_CL", "zh_CN", "en_IN"],
+    "cases": 128,
+    "matchedBefore": 107,
+    "matchedAfter": 128,
+    "method": "Export Foundation NumberFormatter currency and percent patterns, symbols and reference strings for positive and negative values. Compare the complete display strings, including directional marks."
+  },
+  "intlFallbackComparison": {
+    "locales": 13,
+    "casesMatched": 104,
+    "method": "Compare the locale fallback for signed currencies and percentages with Node 20 Intl.NumberFormat, including explicit positive signs."
+  },
+  "generatedFixture": {
+    "source": "packages/iwork/test/fixtures/numbers-archive.mjs",
+    "rows": 100000,
+    "columns": 2048,
+    "lastCell": "BZT100000",
+    "greek": "-42,50 €",
+    "dutch": "€ -42,50",
+    "hebrew": "\u200f\u200e-42.50 \u200f€"
+  },
+  "verification": {
+    "iworkUnitTestsPassed": 464,
+    "numbersAndIworkRangeBrowserTestsPassed": 87,
+    "packagedWorkbookChecksPassed": 36,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": { "gzip": 3999220, "brotli": 3828637, "limitPerEncoding": 4000000 }
+}

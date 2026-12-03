@@ -1,10 +1,10 @@
 import type { ParsedArrayFormula, ParsedCell, ParsedDefinedName, ParsedMerge, ParsedSheet, ParsedTableRange, ParsedWorkbook } from './types';
 import { WorksheetCellIndex } from './cell-index';
-import { captureError, FormulaCalculationLimit, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, sliceArray, stackArrays, type FormulaArray } from './formula-array';
+import { captureError, expandFormulaArray, FormulaCalculationLimit, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, sliceArray, stackArrays, type FormulaArray } from './formula-array';
 import { containsNestedAggregate, FormulaError, FormulaReader, isLambda, type FormulaLambda, type FormulaOperand, type RankSample, type Reference, type Scalar } from './formula-reader';
 import { excelDateSerial, excelLocalDateSerial } from './excel-calendar';
 import { formulaClock, shareFormulaClock, type FormulaClock } from './formula-clock';
-import { isGeneralNumberFormat } from './number-formats';
+import { generalNumberDigits } from './number-formats';
 import { RowRangeIndex } from './row-range-index';
 import { resolveSharedFormula } from './shared-formulas';
 import type { TableReferenceSource } from './structured-references';
@@ -39,6 +39,8 @@ interface SpillPlan {
 
 interface FormulaWorkbook {
   sheets: Map<string, ParsedSheet>;
+  sourceSheetNames?: readonly string[];
+  sheetNumbers?: ReadonlyMap<string, number>;
   names: Map<string | undefined, Map<string, ParsedDefinedName | null>>;
   tables: Map<string, { sheet: ParsedSheet; table: ParsedTableRange } | null>;
 }
@@ -55,11 +57,11 @@ interface Calculation {
 type CellPosition = Pick<ParsedCell, 'row' | 'column'>;
 
 /** Associate sibling sheets and name scopes without adding graph edges to the public model. */
-export function registerWorkbookFormulas({ sheets, definedNames }: ParsedWorkbook): void {
+export function registerWorkbookFormulas({ sheets, sourceSheetNames, definedNames }: ParsedWorkbook): void {
   shareFormulaClock(sheets);
-  if (sheets.length < 2 && !definedNames?.length && !sheets.some(sheet => sheet.tables?.length)) return;
+  if (sheets.length < 2 && !sourceSheetNames && !definedNames?.length && !sheets.some(sheet => sheet.tables?.length)) return;
   const workbook: FormulaWorkbook = {
-    sheets: new Map(sheets.map(sheet => [sheet.name.toLowerCase(), sheet])), names: new Map(), tables: new Map()
+    sheets: new Map(sheets.map(sheet => [sheet.name.toLowerCase(), sheet])), sourceSheetNames, names: new Map(), tables: new Map()
   };
   for (const name of definedNames ?? []) {
     const scope = name.sheet?.toLowerCase(), key = name.name.toLowerCase();
@@ -100,10 +102,25 @@ export function evaluateWorksheetFormula(sheet: ParsedSheet, formula: string, po
   }
 }
 
+export function resolveFormulaLinkTarget(sheet: ParsedSheet, cell: ParsedCell): string | undefined {
+  if (cell.valueType === 'error') return;
+  const definition = cell.formula ?? (cell.sharedFormulaId === undefined ? undefined : sheet.sharedFormulas?.[cell.sharedFormulaId]?.formula);
+  if (!definition || !/^\s*=?\s*(?:\(\s*)*(?:_xlfn\.)?HYPERLINK\s*\(/i.test(definition)) return;
+  try {
+    const formula = cell.formula ?? resolveSharedFormula(sheet, cell);
+    if (!formula) return;
+    const calculation = newCalculation(sheet, new Set([cell]));
+    return formulaReader(sheet, formula, () => calculation, sheet, cell).readHyperlinkTarget();
+  } catch {
+    // The saved display value can remain usable when its destination cannot be resolved.
+    return undefined;
+  }
+}
+
 export function wasCalculatedWithClock(cell: ParsedCell): boolean { return calculatedAt.has(cell); }
 
 export function roundedGeneralValue(cell: ParsedCell, raw: string, format?: string | number): string | undefined {
-  if (raw.length <= 15 || cell.valueType || (cell as CalculatedCell)[calculatedNumber] !== raw || !isGeneralNumberFormat(format)) return;
+  if (raw.length <= 15 || cell.valueType || (cell as CalculatedCell)[calculatedNumber] !== raw || generalNumberDigits(format) === undefined) return;
   const rounded = Number(Number(raw).toPrecision(15));
   if (Number.isFinite(rounded)) return String(rounded);
 }
@@ -187,6 +204,7 @@ function evaluateCell(sheet: ParsedSheet, cell: ParsedCell, formula: string, cal
 
 function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calculation, caller: ParsedSheet,
   cell: CellPosition, definition = false, databaseField?: (name: string) => Reference | undefined): FormulaReader {
+  const workbook = formulaWorkbooks.get(sheet);
   return new FormulaReader(formula, ref => {
     const target = referenceSheet(sheet, ref.sheet);
     return readPosition(target, ref.firstRow, ref.firstColumn, current());
@@ -260,6 +278,12 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
           return ref && { ...ref, sheet: ref.sheet ?? sheet.name };
         }).read();
     } finally { calculation.active.delete(key); }
+  }, sheet.macRomanText, workbook?.sourceSheetNames?.length ?? workbook?.sheets.size ?? 1, name => {
+    const key = (name ?? sheet.name).toLowerCase();
+    if (!workbook) return key === sheet.name.toLowerCase() ? 1 : undefined;
+    const numbers = workbook.sheetNumbers ??= new Map(Array.from(workbook.sourceSheetNames ?? workbook.sheets.keys(),
+      (source, index) => [source.toLowerCase(), index + 1]));
+    return numbers.get(key);
   });
 }
 
@@ -478,10 +502,11 @@ function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calcul
         if (value !== null && typeof value === 'object') {
           if (value.rows === rows && value.columns === columns) plan.array = value;
           else if (!spill.dynamic) {
-            // Fixed legacy output ranges clip excess values and fill missing positions with #N/A.
             const clipped = sliceArray(value, 0, 0, Math.min(rows, value.rows), Math.min(columns, value.columns));
-            plan.array = clipped.rows === rows && clipped.columns === columns
-              ? clipped : stackArrays([clipped], true, columns, undefined, rows);
+            // A vector spanning one declared axis repeats across the other axis.
+            const repeat = (value.rows === rows && value.columns === 1) || (value.columns === columns && value.rows === 1);
+            plan.array = repeat ? expandFormulaArray(clipped, rows, columns)
+              : clipped.rows === rows && clipped.columns === columns ? clipped : stackArrays([clipped], true, columns, undefined, rows);
           }
         } else if (!spill.dynamic || (rows === 1 && columns === 1)) {
           plan.array = { rows, columns, occupied: [], read: () => value ?? 0 };

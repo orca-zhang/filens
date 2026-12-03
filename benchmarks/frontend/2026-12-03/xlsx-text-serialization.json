@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-03",
+  "referenceWorkbook": {
+    "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "sheet": "TEXT",
+    "rows": [3, 4, 54, 55],
+    "locale": "en-GB",
+    "method": "Clear cached values and result types for target formulas, shared followers and declared array followers. Keep cached dependencies and compare exact text and value types.",
+    "checked": 128,
+    "matchedBefore": 0,
+    "matchedAfter": 128,
+    "typedErrors": 19,
+    "byFormula": { "ARRAYTOTEXT": 64, "VALUETOTEXT": 63, "ISTEXT with VALUETOTEXT": 1 }
+  },
+  "independentChecks": {
+    "cases": 1280,
+    "seed": 23977,
+    "method": "Compare concise and strict text against independent row-major serialization of 640 arrays. Shapes range from 1×1 to 6×7 and include numbers, CJK and accented text, quoted text, embedded separators, empty strings and errors."
+  },
+  "worksheetFixture": {
+    "source": "packages/xlsx/test/fixtures/formula-workbook.mjs",
+    "crossSheetResults": { "XFA1048573": "{;;6}", "XFB1048573": "\"6-j\"" },
+    "oversizedSparseRange": "D:XFD",
+    "oversizedSparseRangePositions": 17176723456,
+    "oversizedSparseRangeResult": "#VALUE!",
+    "maximumAcceptedStrictLength": 32767
+  },
+  "browserChecks": {
+    "engines": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["standalone driver", "split", "all-in-one", "CLI offline HTML"],
+    "method": "Verify cache-cleared TEXT sheet examples and a generated workbook with shared formulas, formatted array outputs, error text and sparse cross-sheet values near the grid boundary."
+  }
+}

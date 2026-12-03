@@ -8,7 +8,7 @@
   { "sourceFormat": "ff", "targetFormat": "png" },
   { "sourceFormat": "dwg", "targetFormat": "cad-json" },
   { "sourceFormat": "dwg", "targetFormat": "dxf" },
-  { "sourceFormat": "dgn", "targetFormat": "cad-json" },
+  { "sourceFormat": "dgn", "targetFormat": "cad-json", "previewOnly": true },
   { "sourceFormat": "rvt", "targetFormat": "glb", "previewOnly": true },
   { "sourceFormat": "tif", "targetFormat": "png" },
   { "sourceFormat": "tiff", "targetFormat": "png" },

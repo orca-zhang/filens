@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-03",
+  "workbooks": {
+    "formulasReference": {
+      "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+      "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+      "fixedResultsExact": 41,
+      "bahttextResultsExact": 32,
+      "typedErrorsExact": 39,
+      "method": "Clear cached values and types from target ordinary formulas, shared formulas and declared array anchors and followers. Compare the recalculated strings and cell types with the original workbook."
+    },
+    "bahttextSample": {
+      "source": "https://github.com/exally-zeroact/exally/blob/a7597fd7c7e6b1fdb9f0f1d146616c6127573eac/tests/fixtures/bahttext-sample.xlsx",
+      "sha256": "021e6e90fa5c7c718211d84851a2d53866c3e353a02ab01b60d7d1f946a88f0f",
+      "cacheClearedResultsExact": 8
+    }
+  },
+  "independentChecks": {
+    "bahttextExcel365Source": "https://github.com/exally-zeroact/exally/blob/a7597fd7c7e6b1fdb9f0f1d146616c6127573eac/tests/fixtures/bahttext-golden.json",
+    "bahttextExcel365StringsExact": 116,
+    "fixedExamplesSource": "https://support.microsoft.com/en-us/excel/functions/fixed-function",
+    "fixedMicrosoftExamplesExact": 4,
+    "fixedPythonDecimalCasesExact": 9000,
+    "fixedMethod": "Compare with decimal ROUND_HALF_UP at positive and negative precisions, including 127 fractional digits and numbers with up to 15 significant digits."
+  },
+  "sparseWorkbook": {
+    "source": "packages/xlsx/test/fixtures/text-formula-workbook.mjs",
+    "lastFixedCell": "XFC1048576",
+    "lastBahttextCell": "XFD1048576",
+    "checks": "Index the last row of a cross-sheet whole-column FIXED result. Recalculate BAHTTEXT on the same last-row value, including the saved decimal tie. Preserve per-cell errors in declared arrays. The demo exercises de-DE decimal and grouping separators."
+  },
+  "verification": {
+    "xlsxSourceTypeCheckPassed": true,
+    "xlsxUnitTestsPassed": 3373,
+    "demoFormulaAndArrayBrowserTestsPassed": 168,
+    "standaloneDriverWorkbookChecksPassed": 9,
+    "previewWorkbookChecksPassed": 27,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "previewModes": ["split", "all-in-one", "CLI offline HTML"],
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3985203,
+    "brotli": 3814723,
+    "limitPerEncoding": 4000000
+  }
+}

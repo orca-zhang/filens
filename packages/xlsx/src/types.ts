@@ -4,6 +4,8 @@ import type { ConditionalIconSetName } from './conditional-icons';
 export interface ParsedWorkbook {
   sheets: ParsedSheet[];
   warnings: string[];
+  /** Source tab order when some declared sheets have no parsed grid. */
+  sourceSheetNames?: readonly string[];
   /** Saved active worksheet index in the parsed sheet order. Defaults to zero. */
   activeSheetIndex?: number;
   fonts?: PreviewFontReference[];
@@ -49,6 +51,8 @@ export interface ParsedSheet {
   date1904?: boolean;
   /** Excel Compatibility Version 2 counts a surrogate pair as one character in text formulas. */
   textCodePoints?: true;
+  /** Excel for Mac uses Mac Roman for the legacy CHAR and CODE functions. */
+  macRomanText?: true;
   /** Workbook RGB overrides for indexed number-format colors. */
   numberFormatPalette?: readonly (string | undefined)[];
   /** Workbook formats and sheet-local column defaults. Indices refer to cellXfs. */
@@ -64,8 +68,14 @@ export interface ParsedSheet {
   /** Excel table definitions used by structured references. */
   tables?: readonly ParsedTableRange[];
   autoFilterRows?: ParsedTrackRange;
+  hyperlinks?: readonly ParsedWorksheetHyperlink[];
   conditionalRules?: readonly ParsedConditionalRule[];
 }
+
+export type WorksheetHyperlink = { tooltip?: string; display?: string } &
+  ({ href: string; location?: never } | { location: string; href?: never });
+
+export type ParsedWorksheetHyperlink = ParsedMerge & WorksheetHyperlink;
 
 export interface ParsedArrayFormula extends ParsedMerge {
   /** The anchor's cell metadata identifies an Excel dynamic array. */
@@ -163,8 +173,8 @@ export type ConditionalDatePeriod = 'yesterday' | 'today' | 'tomorrow' | 'last7D
 export type ParsedCondition =
   | { type: 'cellIs'; operator: ConditionalComparison; formulas: readonly string[] }
   | { type: 'expression'; formula: string }
-  | { type: 'containsText' | 'notContainsText' | 'beginsWith' | 'endsWith'; text: string }
-  | { type: 'containsBlanks' | 'notContainsBlanks' | 'containsErrors' | 'notContainsErrors' }
+  | { type: 'containsText' | 'notContainsText' | 'beginsWith' | 'endsWith'; text: string; formula?: string }
+  | { type: 'containsBlanks' | 'notContainsBlanks' | 'containsErrors' | 'notContainsErrors'; formula?: string }
   | { type: 'top10'; rank: number; bottom: boolean; percent: boolean }
   | { type: 'aboveAverage'; above: boolean; equal: boolean; deviations: number }
   | { type: 'duplicateValues' | 'uniqueValues' }
@@ -172,7 +182,7 @@ export type ParsedCondition =
   | ParsedConditionalVisual;
 
 export interface ParsedConditionalRule {
-  /** The first range anchors relative rule formulas. */
+  /** Relative rule formulas are anchored at the top-left of the combined range bounds. */
   ranges: readonly ParsedMerge[];
   priority: number;
   stopIfTrue: boolean;

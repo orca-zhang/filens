@@ -7,7 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync, brotliDecompressSync } from 'node:zlib';
 import { chromium, expect } from '@playwright/test';
+import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js/lib/zip-core-native.js';
 import { transform } from 'esbuild';
+import { createTiffPresentation } from '../packages/core/test/fixtures/tiff-presentation.mjs';
 import { createRegexWorkbook } from '../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
 
 const directoryIndex = process.argv.indexOf('--directory');
@@ -40,7 +42,36 @@ const fixtures = await Promise.all([
   ['apps/demo/public/samples/raw/pentax-k-r.dng', 'camera.dng'],
   ['apps/demo/public/samples/filens-cosmic-atlas.pdf', 'atlas-again.pdf']
 ].map(async ([file, name]) => ({ name, base64: (await readFile(file)).toString('base64') })));
+const tiff = await createTiffPresentation(true);
+const tiffName = 'embedded-tiff.pptx';
+// Keep the second PDF open at the end to check worker teardown on destroy.
+fixtures.splice(fixtures.length - 1, 0, { name: tiffName, title: 'Master Title', base64: Buffer.from(tiff.bytes).toString('base64') });
+async function checkTiffPixels(page) {
+  const image = page.locator('.pptxv-slide img[src^="data:image/png"]').first();
+  await expect(image).toBeVisible();
+  const result = await image.evaluate(async element => {
+    await element.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = element.naturalWidth;
+    canvas.height = element.naturalHeight;
+    const context = canvas.getContext('2d');
+    context.drawImage(element, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', pixels)),
+      byte => byte.toString(16).padStart(2, '0')).join('');
+    return { width: canvas.width, height: canvas.height, hash };
+  });
+  assert.deepEqual(result, { width: tiff.width, height: tiff.height, hash: createHash('sha256').update(tiff.firstPage).digest('hex') });
+}
 const isIwork = fixture => /\.(pages|numbers|key)$/.test(fixture.name);
+const zipMarker = 'Compressed, encrypted ZIP entry.';
+const zipPassword = 'fixture password';
+const encryptedZips = await Promise.all([true, false].map(async zipCrypto => {
+  const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false });
+  const entry = await zip.add('secret.txt', new TextReader((zipMarker + '\n').repeat(128)), { password: zipPassword, zipCrypto, level: 6 });
+  assert(entry.compressedSize < entry.uncompressedSize);
+  return { name: zipCrypto ? 'zipcrypto.zip' : 'aes.zip', bytes: [...await zip.close()] };
+}));
 const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'self' blob: data:; worker-src 'self' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:";
 const server = createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost');
@@ -64,10 +95,7 @@ const server = createServer((request, response) => {
         onRendered:state=>{window.lastRendered=state},onError:error=>window.previewErrors.push(error.message)});`);
     return;
   }
-  // Existing protobuf fallback code in iWork needs dynamic functions. Keep the
-  // other formats under the stronger policy, and test iWork separately.
-  response.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': url.searchParams.has('iwork')
-    ? csp.replace("'wasm-unsafe-eval'", "'wasm-unsafe-eval' 'unsafe-eval'") : csp });
+  response.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': csp });
   response.end('<!doctype html><div id="host" style="width:800px;height:600px"></div><script type="module" src="/loader.js"></script>');
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -106,9 +134,18 @@ try {
           await page.evaluate(bytes => window.viewer.update({ src: new Uint8Array(bytes), name: 'cube.stp' }), step);
           await expect.poll(() => page.evaluate(() => window.lastRendered?.title), { timeout: 30000 }).toBe('cube.stp');
           assert.equal(await page.evaluate(() => window.lastRendered.metadata.triangleCount), 12);
-          for (const fixture of fixtures.filter(fixture => !isIwork(fixture))) {
-            await page.evaluate(({ base64, name }) => window.viewer.update({ src: Uint8Array.fromBase64(base64), name }), fixture);
-            await expect.poll(() => page.evaluate(() => window.lastRendered?.title), { timeout: 60_000 }).toBe(fixture.name);
+          for (const fixture of fixtures) {
+            await page.evaluate(({ base64, name }) => {
+              window.lastRendered = null; window.viewer.update({ src: Uint8Array.fromBase64(base64), name });
+            }, fixture);
+            if (isIwork(fixture)) {
+              await page.waitForFunction(() => window.lastRendered || window.previewErrors.length, null, { timeout: 60_000 });
+              assert.deepEqual(await page.evaluate(() => window.previewErrors), [], fixture.name);
+              assert(await page.locator('#host').innerText(), `${fixture.name} must render content.`);
+            } else {
+              await expect.poll(() => page.evaluate(() => window.lastRendered?.title), { timeout: 60_000 }).toBe(fixture.title ?? fixture.name);
+            }
+            if (fixture.name === tiffName) await checkTiffPixels(page);
           }
           const regexRequests = () => requests.filter(url => url.endsWith('/xlsx/pcre2.wasm'));
           assert.equal(regexRequests().length, 0);
@@ -119,18 +156,6 @@ try {
           }
           assert.equal(requests.filter(url => /\/filens\.js$/.test(url)).length, 1);
           assert.deepEqual(await page.evaluate(() => window.previewErrors), []);
-          await page.evaluate(() => window.viewer.destroy());
-          await page.goto(`${origin}/?kind=${kind}&iwork=1`);
-          await expect(page.locator('#host')).toContainText('Compressed transport marker');
-          for (const fixture of fixtures.filter(isIwork)) {
-            await page.evaluate(({ base64, name }) => {
-              window.lastRendered = null; window.viewer.update({ src: Uint8Array.fromBase64(base64), name });
-            }, fixture);
-            await page.waitForFunction(() => window.lastRendered || window.previewErrors.length, null, { timeout: 60_000 });
-            assert.deepEqual(await page.evaluate(() => window.previewErrors), [], fixture.name);
-            assert(await page.locator('#host').innerText(), `${fixture.name} must render content.`);
-          }
-          assert.deepEqual(await page.evaluate(() => window.previewErrors), []);
         }
         await page.evaluate(() => window.viewer.destroy());
         await expect(page.locator('#host')).toBeEmpty();
@@ -138,9 +163,31 @@ try {
         assert.deepEqual(violations, []);
       } finally { await page.close(); }
     }
+    if (kind !== 'baseline') {
+      const page = await browser.newPage({ locale: 'en-US' }), errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      try {
+        await page.addInitScript(() => { globalThis.DecompressionStream = undefined; });
+        await page.goto(`${origin}/?kind=${kind}`);
+        await expect(page.locator('#host')).toContainText('Compressed transport marker');
+        for (const file of encryptedZips) {
+          await page.evaluate(({ name, bytes }) => window.viewer.update({ src: new Uint8Array(bytes), name }), file);
+          await page.locator('tr.archivev-row').filter({ hasText: 'secret.txt' }).click();
+          const password = page.getByLabel('Document password', { exact: true });
+          await password.fill('incorrect');
+          await password.press('Enter');
+          await expect(page.getByRole('alert')).toContainText('Incorrect password.');
+          await password.fill(zipPassword);
+          await password.press('Enter');
+          await expect(page.locator('.archivev-entry-preview')).toContainText(zipMarker);
+        }
+        assert.deepEqual(errors, []);
+      } finally { await page.close(); }
+    }
     cases.push({ encoding: kind, bytes: representations[kind].length, samplesMs: samples,
       medianImportMs: [...samples].sort((a, b) => a - b)[1], cspWithoutJsEval: true,
-      formats: ['text', 'step', ...fixtures.map(fixture => fixture.name)], deferredWasm: Boolean(report.groups) });
+      formats: ['text', 'step', ...fixtures.map(fixture => fixture.name)],
+      encryptedZipWithoutNativeDecompression: kind !== 'baseline', deferredWasm: Boolean(report.groups) });
   }
   const offlineDirectory = await mkdtemp(path.join(tmpdir(), 'filens-packed-offline-'));
   const context = await browser.newContext({ offline: true });
@@ -178,8 +225,9 @@ try {
       }, fixture);
       await page.waitForFunction(() => window.lastRendered || window.previewErrors.length, null, { timeout: 60_000 });
       assert.deepEqual(await page.evaluate(() => window.previewErrors), [], fixture.name);
-      if (!isIwork(fixture)) assert.equal(await page.evaluate(() => window.lastRendered.title), fixture.name);
+      if (!isIwork(fixture)) assert.equal(await page.evaluate(() => window.lastRendered.title), fixture.title ?? fixture.name);
       if (fixture.name === 'cube.stp') assert.equal(await page.evaluate(() => window.lastRendered.metadata.triangleCount), 12);
+      if (fixture.name === tiffName) await checkTiffPixels(page);
     }
     assert.deepEqual(network, []);
     assert.deepEqual(errors, []);
@@ -190,5 +238,6 @@ try {
     await expect.poll(() => page.evaluate(() => window.localPdfWorkers)).toEqual({ started: 2, stopped: 2 });
   } finally { await context.close(); await rm(offlineDirectory, { recursive: true }); }
   console.log(JSON.stringify({ browser: browser.version(), limit: 4_000_000, exactEncodings: true, es2020: true,
-    offlineFileHtml: true, iworkCsp: 'Existing protobuf fallback requires unsafe-eval; tested separately from strict-CSP formats.', cases }, null, 2));
+    offlineFileHtml: true, exactEmbeddedTiffPixels: true,
+    cases }, null, 2));
 } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }

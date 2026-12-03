@@ -1,17 +1,20 @@
-import type { TableCell, TableItem, TextFrame } from '@filens/core';
+import type { TableCell, TableItem, TextFrame, TextRun } from '@filens/core';
 import type { IworkArchiveIndex, IworkTable, IworkTableCell } from '../types';
 import { createNumbersCustomFormatReader, type NumbersCustomFormat } from './custom-formats';
 import { createDecimalFormatter, type DecimalNumberFormat, type NumbersFormatting, type SavedDecimal } from './decimal-format';
 import { createDateSymbols } from './date-symbols';
 import { createDurationFormatter, type NumbersDurationFormat } from './duration';
 import { approximateFraction, formatBuiltInNumber, type BuiltInNumberFormat } from './number-formats';
+import { readNumbersCategoryView } from './numbers-categories';
+import { readNumbersPivotView } from './numbers-pivot';
 import { resolveCellBorders, resolveTableCellFill, tableRegion, type NumbersBlankCellStyles, type ResolvedTableBorderSide,
-  type SourceCellPaint, type TableBorderSide, type TableGridPaint, type TableRegion } from '../table-paint';
+  type SourceCellPaint, type TableBorderSide, type TableGridPaint, type TableGridRegions, type TableRegion } from '../table-paint';
 import { cellStrokeBorders, readTableStrokeEdges } from '../table-strokes';
 import {
   asArray,
   asObject,
   buildTextFrameFromStorage,
+  colorAlpha,
   colorToHex,
   fillFromValue,
   getRecord,
@@ -19,9 +22,11 @@ import {
   getRefId,
   lineFromValue,
   paddingFromValue,
+  paragraphAlignFromValue,
   readField,
   readIcuQuotedLiteral,
   resolveMergedStyle,
+  resolveNumbersInheritedFont,
   uuidToKey,
   verticalAlignFromValue
 } from './helpers';
@@ -33,6 +38,8 @@ interface TableCellInfo {
   cellType: number;
   styleKey: number;
   textStyleKey?: number;
+  conditionalStyleKey?: number;
+  conditionalRule?: number;
   formulaErrorKey?: number;
   contentKey: number;
   formatKey: number;
@@ -44,6 +51,7 @@ interface TableCellInfo {
 }
 
 interface PlainTextTemplates {
+  automatic?: boolean;
   empty?: TextFrame;
   text?: TextFrame;
   multiline?: Map<string, TextFrame>;
@@ -60,6 +68,11 @@ interface CellStorage {
 
 interface RowStorage { regular: CellStorage; preBnc: CellStorage }
 
+interface NumbersHighlight {
+  fill?: TableCell['fill'];
+  text?: Partial<TextRun>;
+}
+
 interface TableFormatEntry extends NumbersDurationFormat, BuiltInNumberFormat, DecimalNumberFormat {
   nativeCustom?: NumbersCustomFormat;
   customFormatString?: string;
@@ -75,6 +88,7 @@ interface TableContentLookup {
   strings: Map<number, string>;
   rich: Map<number, unknown>;
   styles: Map<number, number>;
+  conditionalStyles?: Map<number, NumbersHighlight[]>;
   formats: Map<number, TableFormatEntry>;
   formatsPreBnc: Map<number, TableFormatEntry>;
   controlMenus: Map<number, string[]>;
@@ -94,6 +108,8 @@ interface TableMergeMap {
   coveredAt(row: number): (column: number) => boolean;
 }
 
+interface TableRow { row: number; rowInfo: Record<string, unknown> }
+
 interface TableTrackHeaders {
   cellStyles: Map<number, number>;
   textStyles: Map<number, number>;
@@ -109,6 +125,7 @@ interface TableStyleDefaults {
   headerRowStyle?: number;
   headerColumnStyle?: number;
   footerRowStyle?: number;
+  tableProperties?: Record<string, unknown>;
   paint: TableGridPaint;
 }
 
@@ -169,10 +186,24 @@ export function buildTableItem(
     headerColumn: getRefId(readField(tableModel, ['headerColumnStyle', 'header_column_style']) ?? styleDefaults.headerColumnStyle),
     footerRow: getRefId(readField(tableModel, ['footerRowStyle', 'footer_row_style']) ?? styleDefaults.footerRowStyle)
   };
-  const hiddenColumns = mergeIndexes(columnHeaderStyles.hidden, resolveHiddenStateIndexes(archive, tableModel, 'column'));
-  const hiddenRows = mergeIndexes(rowHeaderStyles.hidden, resolveHiddenStateIndexes(archive, tableModel, 'row'));
+  const defaultTextStyles: Record<TableRegion, unknown> = {
+    body: readField(tableModel, ['bodyTextStyle', 'body_text_style']) ?? styleDefaults.bodyTextStyle,
+    headerRow: readField(tableModel, ['headerRowTextStyle', 'header_row_text_style']) ?? styleDefaults.headerRowTextStyle,
+    headerColumn: readField(tableModel, ['headerColumnTextStyle', 'header_column_text_style']) ?? styleDefaults.headerColumnTextStyle,
+    footerRow: readField(tableModel, ['footerRowTextStyle', 'footer_row_text_style']) ?? styleDefaults.footerRowTextStyle
+  };
+  let hiddenColumns = mergeIndexes(columnHeaderStyles.hidden, resolveHiddenStateIndexes(archive, tableModel, 'column'));
+  let hiddenRows = mergeIndexes(rowHeaderStyles.hidden, resolveHiddenStateIndexes(archive, tableModel, 'row'));
   const mergeMap = resolveTableMergeMap(archive, tableModel, baseDataStore, rowHeights.length, columnWidths.length);
-  const cells: IworkTableCell[] = [];
+  const savedPivot = archive.type === 'numbers' ? readNumbersPivotView(archive, tableDrawable, tableModel, totalRows, totalColumns) : undefined;
+  const pivot = savedPivot && pivotMergesStayContiguous(mergeMap.starts, savedPivot.rows.baseToView, savedPivot.columns.baseToView)
+    ? savedPivot : undefined;
+  const paintRegions: TableGridRegions = pivot ? { ...regions, rowCount: pivot.rows.viewToBase.length, columnCount: pivot.columns.viewToBase.length,
+    grandTotalRow: pivot.rows.grandTotal, grandTotalColumn: pivot.columns.grandTotal,
+    footerRowCount: pivot.rows.grandTotal === pivot.rows.viewToBase.length - 1 ? Math.max(1, footerRowCount) : footerRowCount
+  } : regions;
+  const { rowCount: paintRowCount, columnCount: paintColumnCount, footerRowCount: paintFooterCount, grandTotalRow } = paintRegions;
+  let cells: IworkTableCell[] = [];
   const plainTextStyles = new Map<unknown, PlainTextTemplates>();
   const richTextFrames = new Map<unknown, Map<unknown, TextFrame>>();
   // Scope caches to one table build: public archive edits must be reflected
@@ -206,46 +237,13 @@ export function buildTableItem(
     cellStyles.set(id, cellStyle);
     return cellStyle;
   };
-  const tableRows: Array<{ row: number; rowInfo: Record<string, unknown> }> = [];
-
-  let rowIndexBase = 0;
-  const tileSize = Number(readField(tileStorage, ['tileSize', 'tile_size']) ?? 0);
   const rowTree = asObject(readField(baseDataStore, ['rowTileTree', 'row_tile_tree']));
-  const rowNodes = asArray<Record<string, unknown>>(readField(rowTree, ['nodes']));
-  // The row tree maps absolute row starts to positions in the tile list.
-  // Tile IDs and list order alone need not match the document's row order.
-  const orderedTiles = rowNodes.length
-    ? rowNodes.map(node => ({ ref: tileRefs[Number(node.value)], start: Number(node.key) }))
-    : [...tileRefs].sort((left, right) => Number(readField(left, ['tileid', 'tileId', 'tile_id']) ?? 0) - Number(readField(right, ['tileid', 'tileId', 'tile_id']) ?? 0))
-        .map(ref => ({ ref, start: tileSize > 0 ? Number(readField(ref, ['tileid', 'tileId', 'tile_id']) ?? 0) * tileSize : undefined }));
-  for (const { ref: tileRef, start } of orderedTiles) {
-    if (!tileRef) continue;
-    if (start !== undefined) rowIndexBase = start;
-    const tile = getRecordValue<Record<string, unknown>>(archive, readField(tileRef, ['tile']));
-    if (!tile) {
-      continue;
-    }
+  const tableRows = readTableRows(archive, tileRefs, tileStorage, rowTree, mergeMap.starts.keys());
+  const columnHeaderTexts = resolveColumnHeaderTexts(archive, tableRows(), lookup, headerRowCount, columnWidths.length);
 
-    const rowInfos = asArray<Record<string, unknown>>(readField(tile, ['rowInfos', 'row_infos']));
-    for (const rowInfo of rowInfos) {
-      const localRow = Number(readField<number>(rowInfo, ['tileRowIndex', 'tile_row_index']) ?? 0);
-      const row = rowIndexBase + localRow;
-      tableRows.push({ row, rowInfo });
-    }
-
-    rowIndexBase += Number(readField<number>(tile, ['numrows']) ?? Math.max(0, ...rowInfos.map(info => Number(readField(info, ['tileRowIndex', 'tile_row_index']) ?? 0) + 1)));
-  }
-
-  const storedRows = new Set(tableRows.map(({ row }) => row));
-  for (const row of mergeMap.starts.keys()) {
-    if (!storedRows.has(row)) tableRows.push({ row, rowInfo: {} });
-  }
-  tableRows.sort((left, right) => left.row - right.row);
-  const columnHeaderTexts = resolveColumnHeaderTexts(archive, tableRows, lookup, headerRowCount, columnWidths.length);
-
-  for (const tableRow of tableRows) {
-    const row = tableRow.row;
-    const rowInfo = tableRow.rowInfo;
+  for (const { row, rowInfo } of tableRows()) {
+    const paintRow = pivot?.rows.baseToView[row] ?? row;
+    if (paintRow < 0) continue;
     const cellCount = Number(readField<number>(rowInfo, ['cellCount', 'cell_count']) ?? columnWidths.length);
     const preserveEmptyGrid = archive.type === 'pages';
     // Pages is rendered as a DOM table, so omitted empty cells would shift
@@ -261,6 +259,8 @@ export function buildTableItem(
     const covered = mergeMap.coveredAt(row);
     for (let index = 0; index < (sparseColumns?.length ?? rowColumnCount); index += 1) {
       const column = sparseColumns ? sparseColumns[index] : index;
+      const paintColumn = pivot?.columns.baseToView[column] ?? column;
+      if (paintColumn < 0) continue;
       const cellInfo = parseTableCell(archive.type, storage, column);
       const mergeSpan = anchors?.get(column);
       const isMergedContinuation = covered(column);
@@ -268,27 +268,30 @@ export function buildTableItem(
         continue;
       }
 
+      const region = tableRegion(paintRow, paintColumn, paintRegions);
       const cellStyleRefId =
         lookup.styles.get(cellInfo.styleKey) ??
         rowHeaderStyles.cellStyles.get(row) ??
         columnHeaderStyles.cellStyles.get(column) ??
-        defaultCellStyles[tableRegion(row, column, regions)];
+        defaultCellStyles[region];
       const cellStyle = getCellStyle(cellStyleRefId);
       // Every predicate used by resolveTableStyleBorders is represented here.
       // Interior cells with the same style therefore share border computation.
       const borderPosition =
-        Number(row === 0) | (Number(row === rowHeights.length - 1) << 1) |
-        (Number(row < headerRowCount) << 2) | (Number(row === headerRowCount - 1) << 3) |
-        (Number(footerRowCount > 0 && row >= rowHeights.length - footerRowCount) << 4) |
-        (Number(row === rowHeights.length - footerRowCount) << 5) |
-        (Number(footerRowCount > 0 && row === rowHeights.length - footerRowCount - 1) << 6) |
-        (Number(column === 0) << 7) | (Number(column === columnWidths.length - 1) << 8) |
-        (Number(column < headerColumnCount) << 9) | (Number(column === headerColumnCount - 1) << 10);
+        Number(paintRow === 0) | (Number(paintRow === paintRowCount - 1) << 1) |
+        (Number(paintRow < headerRowCount) << 2) | (Number(paintRow === headerRowCount - 1) << 3) |
+        (Number(paintFooterCount > 0 && paintRow >= paintRowCount - paintFooterCount) << 4) |
+        (Number(paintRow === paintRowCount - paintFooterCount) << 5) |
+        (Number(paintFooterCount > 0 && paintRow === paintRowCount - paintFooterCount - 1) << 6) |
+        (Number(paintColumn === 0) << 7) | (Number(paintColumn === paintColumnCount - 1) << 8) |
+        (Number(paintColumn < headerColumnCount) << 9) | (Number(paintColumn === headerColumnCount - 1) << 10);
       if (!cellStyle.borders.has(borderPosition)) {
-        cellStyle.borders.set(borderPosition, resolveCellBorders(cellStyle.paint, styleDefaults.paint, row, column, regions));
+        cellStyle.borders.set(borderPosition, resolveCellBorders(cellStyle.paint, styleDefaults.paint, paintRow, paintColumn, paintRegions));
       }
       const textStyleId = cellInfo.textStyleKey ? lookup.styles.get(cellInfo.textStyleKey) : undefined;
       const cellTextStyle = textStyleId !== undefined && getRecord(archive, textStyleId)?.typeName === 'TSWP.ParagraphStyleArchive' ? textStyleId : undefined;
+      const highlight = cellInfo.conditionalStyleKey
+        ? lookup.conditionalStyles?.get(cellInfo.conditionalStyleKey)?.[cellInfo.conditionalRule ?? -1] : undefined;
       const textFrame = resolveTableCellTextFrame(
         archive,
         cellInfo,
@@ -296,16 +299,7 @@ export function buildTableItem(
         cellTextStyle ??
           rowHeaderStyles.textStyles.get(row) ??
           columnHeaderStyles.textStyles.get(column) ??
-          resolveDefaultTextStyleRefId(
-            tableModel,
-            styleDefaults,
-            row,
-            column,
-            rowHeights.length,
-            headerRowCount,
-            headerColumnCount,
-            footerRowCount
-        ),
+          defaultTextStyles[region],
         { ...cellStyle.padding },
         cellStyle.verticalAlign,
         cellStyle.wrap,
@@ -323,9 +317,10 @@ export function buildTableItem(
         rowSpan: mergeSpan?.rowSpan ?? 1,
         colSpan: mergeSpan?.colSpan ?? 1,
         isMergedContinuation,
-        fill: cloneCellFill(resolveTableCellFill(cellStyle.paint.fill, styleDefaults.paint, row, headerRowCount, footerRowCount, rowHeights.length)),
+        fill: cloneCellFill(highlight?.fill ??
+          resolveTableCellFill(cellStyle.paint.fill, styleDefaults.paint, paintRow, headerRowCount, paintFooterCount, paintRowCount, grandTotalRow)),
         borders: cloneCellBorders(authoredBorders ? { ...inheritedBorders, ...authoredBorders } : inheritedBorders),
-        textFrame
+        textFrame: highlight?.text ? applyNumbersHighlight(textFrame, highlight.text) : textFrame
       });
     }
   }
@@ -342,23 +337,159 @@ export function buildTableItem(
       }
     : transform;
   let blankCellStyles: NumbersBlankCellStyles | undefined;
-  if (archive.type === 'numbers' && (strokeEdges || rowHeaderStyles.cellStyles.size || columnHeaderStyles.cellStyles.size
+  if (archive.type === 'numbers' && (pivot || strokeEdges || rowHeaderStyles.cellStyles.size || columnHeaderStyles.cellStyles.size
     || Object.values(defaultCellStyles).some(id => id !== undefined) || Object.values(styleDefaults.paint).some(value => value !== undefined))) {
     const defaults: NumbersBlankCellStyles['defaults'] = {};
     for (const region of Object.keys(defaultCellStyles) as TableRegion[]) {
       const id = defaultCellStyles[region];
       if (id !== undefined) defaults[region] = getCellStyle(id).paint;
     }
-    const trackPaint = (headers: TableTrackHeaders) => {
+    const trackPaint = (headers: TableTrackHeaders, positions?: number[]) => {
       const paint: Record<number, SourceCellPaint> = {};
       for (const [index, id] of headers.cellStyles) {
-        paint[index] = getCellStyle(id).paint;
+        const position = positions?.[index] ?? index;
+        if (position >= 0) paint[position] = getCellStyle(id).paint;
       }
       return paint;
     };
     // Reuse the resolved paint per style. Empty coordinates are resolved by the mounted grid.
-    blankCellStyles = { gridPaint: styleDefaults.paint, regions, defaults,
-      rows: trackPaint(rowHeaderStyles), columns: trackPaint(columnHeaderStyles) };
+    blankCellStyles = { gridPaint: styleDefaults.paint, regions: paintRegions, defaults,
+      rows: trackPaint(rowHeaderStyles, pivot?.rows.baseToView), columns: trackPaint(columnHeaderStyles, pivot?.columns.baseToView) };
+  }
+
+  let displayedRows = rowHeights;
+  let displayedColumns = columnWidths;
+  let categorySourceRows: number[] | undefined;
+  let categoryGutter: IworkTable['item']['categoryGutter'];
+  let pivotSource: IworkTable['item']['pivotSource'];
+  if (pivot) {
+    const { store, rows: rowAxis, columns: columnAxis } = pivot;
+    const summaryHeights = Array.from({ length: rowAxis.summaryToView.length }, () => fallbackHeight);
+    const summaryWidths = Array.from({ length: columnAxis.summaryToView.length }, () => fallbackWidth);
+    const summaryRows = applyTrackHeaders(archive, store.rowHeaders, summaryHeights, summaryWidths.length, fallbackHeight);
+    const summaryColumns = applyTrackHeaders(archive, store.columnHeaders, summaryWidths, summaryHeights.length, fallbackWidth);
+    if (blankCellStyles) {
+      const applySummaryPaint = (headers: TableTrackHeaders, axis: typeof rowAxis, paints: Readonly<Record<number, SourceCellPaint>>) => {
+        if (!headers.cellStyles.size) return paints;
+        const projected = { ...paints };
+        for (const [index, id] of headers.cellStyles) {
+          const position = axis.summaryToView[index];
+          if (axis.viewToBase[position] === -1) projected[position] = getCellStyle(id).paint;
+        }
+        return projected;
+      };
+      blankCellStyles.rows = applySummaryPaint(summaryRows, rowAxis, blankCellStyles.rows);
+      blankCellStyles.columns = applySummaryPaint(summaryColumns, columnAxis, blankCellStyles.columns);
+    }
+    displayedRows = rowAxis.viewToBase.map(source => rowHeights[source] ?? fallbackHeight);
+    displayedColumns = columnAxis.viewToBase.map(source => columnWidths[source] ?? fallbackWidth);
+    summaryHeights.forEach((height, index) => {
+      const row = rowAxis.summaryToView[index];
+      if (rowAxis.viewToBase[row] === -1) displayedRows[row] = height;
+    });
+    summaryWidths.forEach((width, index) => {
+      const column = columnAxis.summaryToView[index];
+      if (columnAxis.viewToBase[column] === -1) displayedColumns[column] = width;
+    });
+    const visibleIndexes = (indexes: Iterable<number>, map: number[]) => Array.from(indexes, index => map[index]).filter(index => index >= 0);
+    hiddenRows = mergeIndexes(rowAxis.hidden, visibleIndexes(rowHeaderStyles.hidden, rowAxis.baseToView),
+      visibleIndexes(summaryRows.hidden, rowAxis.summaryToView));
+    hiddenColumns = mergeIndexes(columnAxis.hidden, visibleIndexes(columnHeaderStyles.hidden, columnAxis.baseToView),
+      visibleIndexes(summaryColumns.hidden, columnAxis.summaryToView));
+    pivotSource = { rows: rowAxis.viewToBase, columns: columnAxis.viewToBase };
+    cells = cells.filter(cell => {
+      const row = rowAxis.baseToView[cell.row], column = columnAxis.baseToView[cell.column];
+      if (!(row >= 0 && column >= 0)) return false;
+      cell.row = row;
+      cell.column = column;
+      return true;
+    });
+
+    const summaryLookup = buildContentLookup(archive, store, formatting);
+    const summaryTiles = asObject(store.tiles);
+    const summaryTableRows = readTableRows(archive, asArray(summaryTiles?.tiles), summaryTiles, asObject(store.rowTileTree), []);
+    const summaryTextStyle = defaultTextStyles.headerRow;
+    for (const { row: summaryRow, rowInfo } of summaryTableRows()) {
+      const row = rowAxis.summaryToView[summaryRow];
+      if (!(row >= 0)) continue;
+      const storage = readRowStorage(rowInfo);
+      const sparse = resolveSparseColumns(storage, summaryWidths.length);
+      for (let index = 0; index < (sparse?.length ?? summaryWidths.length); index++) {
+        const summaryColumn = sparse ? sparse[index] : index;
+        const column = columnAxis.summaryToView[summaryColumn];
+        const addedRow = rowAxis.viewToBase[row] === -1;
+        if (!(column >= 0) || (!addedRow && columnAxis.viewToBase[column] !== -1)) continue;
+        const info = parseTableCell('numbers', storage, summaryColumn);
+        if (info.offset === 65535) continue;
+        const role = tableRegion(row, column, paintRegions);
+        const summaryStyle = role === 'headerRow' || role === 'footerRow' || column === columnAxis.grandTotal ? undefined
+          : role === 'headerColumn' ? tableModel.pivotHeaderColumnSummaryStyle
+          : addedRow ? tableModel.pivotBodySummaryRowStyle : tableModel.pivotBodySummaryColumnStyle;
+        const style = getCellStyle(summaryLookup.styles.get(info.styleKey) ?? summaryRows.cellStyles.get(summaryRow)
+          ?? summaryColumns.cellStyles.get(summaryColumn) ?? getRefId(summaryStyle) ?? defaultCellStyles[role]);
+        const textStyle = summaryLookup.styles.get(info.textStyleKey ?? 0);
+        const highlight = info.conditionalStyleKey
+          ? summaryLookup.conditionalStyles?.get(info.conditionalStyleKey)?.[info.conditionalRule ?? -1] : undefined;
+        const textFrame = resolveTableCellTextFrame(archive, info, summaryLookup,
+          (getRecord(archive, textStyle)?.typeName === 'TSWP.ParagraphStyleArchive' ? textStyle : undefined)
+            ?? summaryRows.textStyles.get(summaryRow) ?? summaryColumns.textStyles.get(summaryColumn)
+            ?? (role === 'body' ? undefined : defaultTextStyles[role]) ?? summaryTextStyle,
+          { ...style.padding }, style.verticalAlign, style.wrap, columnHeaderTexts[columnAxis.viewToBase[column]] ?? '', plainTextStyles, richTextFrames);
+        cells.push({ row, column, rowSpan: 1, colSpan: 1, isMergedContinuation: false,
+          fill: cloneCellFill(highlight?.fill ?? style.paint.fill), borders: cloneCellBorders(resolveCellBorders(style.paint, styleDefaults.paint, row, column, paintRegions)),
+          textFrame: highlight?.text ? applyNumbersHighlight(textFrame, highlight.text) : textFrame });
+      }
+    }
+    cells.sort((left, right) => left.row - right.row || left.column - right.column);
+    const labelRow = pivot.aggregateHeaderRow;
+    if (labelRow !== undefined && labelRow === headerRowCount - 1) {
+      applyPivotAggregateHeaderSpan(cells, labelRow, headerColumnCount, columnAxis, Boolean(strokeEdges));
+    }
+  }
+  // Moving a vertical merge through category headings needs a contiguous saved span.
+  const categoryView = archive.type === 'numbers' && !pivotSource
+    ? readNumbersCategoryView(archive, tableDrawable, tableModel, totalRows, totalColumns) : undefined;
+  if (categoryView && !cells.some(cell => cell.rowSpan > 1)) {
+    const { rows: categories, gutterWidth } = categoryView;
+    if (gutterWidth) {
+      displayedColumns = [gutterWidth, ...columnWidths];
+      categoryGutter = { headerRows: headerRowCount,
+        fill: cloneCellFill(getCellStyle(defaultCellStyles.headerColumn).paint.fill) };
+      hiddenColumns = hiddenColumns?.map(column => column + 1);
+    }
+    const indexes: number[] = [];
+    const headings: IworkTableCell[] = [];
+    const headingBorders = new Map<number, Pick<IworkTableCell, 'borders' | 'categoryEndBorder'>>();
+    const layout = asObject(tableDrawable.layoutEngine);
+    const fit = asArray<Record<string, unknown>>(asObject(layout?.widthHeightCache)?.rowsFittingEntries);
+    categorySourceRows = categories.map((source, index) => {
+      if (typeof source === 'number') {
+        indexes[source] = index;
+        return source;
+      }
+      const style = getCellStyle(getRefId(tableModel[`categoryLevel_${source.level}Style`]));
+      const label = formatPopupMenuItem(source.value, lookup);
+      if (categoryGutter && !headingBorders.has(source.level)) {
+        headingBorders.set(source.level, resolveCategoryHeadingBorders(source.level, style.paint, styleDefaults));
+      }
+      headings.push({ row: index, column: 0, rowSpan: 1, colSpan: categoryGutter ? 1 : displayedColumns.length,
+        categoryExpanded: !source.collapsed, ...headingBorders.get(source.level),
+        isMergedContinuation: false, fill: cloneCellFill(style.paint.fill),
+        textFrame: buildPlainTextFrame(archive, label, tableModel[`categoryLevel_${source.level}TextStyle`],
+          { ...style.padding, left: (style.padding?.left ?? 4) + (source.level - 1) * 12 },
+          style.verticalAlign, categoryGutter ? 'none' : style.wrap, plainTextStyles, false) });
+      return -1;
+    });
+    cells = cells.filter(cell => {
+      const row = indexes[cell.row];
+      if (row === undefined) return false;
+      cell.row = row;
+      if (categoryGutter) cell.column += 1;
+      return true;
+    }).concat(headings).sort((left, right) => left.row - right.row || left.column - right.column);
+    hiddenRows = mergeIndexes(categoryView.hiddenRows, hiddenRows?.flatMap(source => indexes[source] ?? []));
+    displayedRows = categorySourceRows.map((source, row) =>
+      positiveTableTrackSize(fit.length === categories.length ? fit[row]?.fittingSize : undefined, rowHeights[source] ?? fallbackHeight));
   }
 
   return {
@@ -371,9 +502,14 @@ export function buildTableItem(
     },
     order,
     groupPath,
-    columns: columnWidths,
-    rows: rowHeights,
-    ...(frozenRows > 0 || frozenColumns > 0 ? { frozenPane: { rows: frozenRows, columns: frozenColumns } } : {}),
+    columns: displayedColumns,
+    rows: displayedRows,
+    ...(categorySourceRows ? { categorySourceRows } : {}),
+    ...(categoryGutter ? { categoryGutter } : {}),
+    ...(pivotSource ? { pivotSource } : {}),
+    ...(frozenRows > 0 || frozenColumns > 0 ? { frozenPane: {
+      rows: frozenRows, columns: frozenColumns > 0 && categoryGutter ? frozenColumns + 1 : frozenColumns
+    } } : {}),
     ...(archive.type === 'pages' && !fittedRows ? { autoFitRows: true as const } : {}),
     hiddenColumns,
     hiddenRows,
@@ -381,6 +517,64 @@ export function buildTableItem(
     ...(strokeEdges ? { strokeEdges } : {}),
     cells
   };
+}
+
+function resolveCategoryHeadingBorders(level: number, style: SourceCellPaint, { tableProperties, paint }: TableStyleDefaults):
+  Pick<IworkTableCell, 'borders' | 'categoryEndBorder'> {
+  const { strokes, fallbackStroke } = style;
+  const saved = (side: string) => lineFromValue(tableProperties?.[`categoryLevel${level}${side}Stroke`]);
+  const visible = (line: ResolvedTableBorderSide, enabled?: boolean) => enabled === false || line === false ? { width: 0 } : line;
+  const vertical = paint.vStrokesVisible;
+  const exterior = vertical !== false && paint.tableBorderVisible;
+  const edge = paint.bodyVerticalBorderStroke ?? paint.bodyVerticalStroke ?? fallbackStroke;
+  return {
+    borders: {
+      top: visible(strokes.top ?? saved('Top') ?? paint.bodyHorizontalStroke ?? fallbackStroke, paint.hStrokesVisible),
+      bottom: visible(strokes.bottom ?? saved('Bottom') ?? paint.bodyHorizontalStroke ?? fallbackStroke, paint.hStrokesVisible),
+      left: visible(strokes.left ?? edge, exterior),
+      right: visible(saved('Interior') ?? paint.bodyVerticalStroke ?? fallbackStroke, vertical)
+    },
+    categoryEndBorder: visible(strokes.right ?? edge, exterior)
+  };
+}
+
+function applyPivotAggregateHeaderSpan(cells: IworkTableCell[], row: number, column: number,
+  axis: { viewToBase: number[]; grandTotal?: number }, hasAuthoredStrokes: boolean): void {
+  const count = axis.viewToBase.length;
+  if (axis.grandTotal !== undefined && axis.grandTotal !== count - 1) return;
+  const end = axis.grandTotal ?? count;
+  if (end - column < 2) return;
+  if (hasAuthoredStrokes && axis.viewToBase.slice(column, end).some((source, index) =>
+    source < 0 || source !== axis.viewToBase[column] + index)) return;
+
+  let heading: IworkTableCell | undefined;
+  for (const cell of cells) {
+    if (cell.row > row) break;
+    if (cell.row + cell.rowSpan <= row || cell.column + cell.colSpan <= column || cell.column >= end) continue;
+    if (cell.row !== row || cell.column !== column || cell.rowSpan !== 1 || cell.colSpan !== 1 || cell.isMergedContinuation) return;
+    if (heading) return;
+    heading = cell;
+  }
+  if (heading?.textFrame.paragraphs.some(p => p.runs.some(run => run.text))) heading.colSpan = end - column;
+}
+
+function pivotMergesStayContiguous(starts: TableMergeMap['starts'], rows: number[], columns: number[]): boolean {
+  if (!starts.size) return true;
+  const runs = (indexes: number[]) => {
+    const lengths = new Uint32Array(indexes.length);
+    for (let index = indexes.length - 1; index >= 0; index--) {
+      const position = indexes[index];
+      lengths[index] = position < 0 ? 0 : indexes[index + 1] === position + 1 ? lengths[index + 1] + 1 : 1;
+    }
+    return lengths;
+  };
+  const rowRuns = runs(rows), columnRuns = runs(columns);
+  for (const [row, spans] of starts) {
+    for (const [column, span] of spans) {
+      if (rowRuns[row] < span.rowSpan || columnRuns[column] < span.colSpan) return false;
+    }
+  }
+  return true;
 }
 
 function normalizePagesTableTextFonts(cells: TableCell[]): void {
@@ -665,6 +859,8 @@ function buildContentLookup(archive: IworkArchiveIndex, baseDataStore: Record<st
     strings: createStringLookup(archive, readField(baseDataStore, ['stringTable', 'string_table'])),
     rich: createRichLookup(archive, readField(baseDataStore, ['richTextTable', 'rich_text_table'])),
     styles: createStyleLookup(archive, readField(baseDataStore, ['styleTable', 'style_table'])),
+    conditionalStyles: archive.type === 'numbers'
+      ? createNumbersHighlightLookup(archive, readField(baseDataStore, ['conditionalstyletable', 'conditionalStyleTable'])) : undefined,
     formats: createFormatLookup(archive, readField(baseDataStore, ['formatTable', 'format_table']), readCustom),
     formatsPreBnc: createFormatLookup(archive, readField(baseDataStore, ['formatTablePreBnc', 'format_table_pre_bnc']), readCustom),
     controlMenus: createControlMenus(archive, readField(baseDataStore, ['multipleChoiceListFormatTable', 'multiple_choice_list_format_table']),
@@ -714,6 +910,49 @@ function createStyleLookup(archive: IworkArchiveIndex, ref: unknown): Map<number
     }
   }
   return result;
+}
+
+function createNumbersHighlightLookup(archive: IworkArchiveIndex, ref: unknown): TableContentLookup['conditionalStyles'] {
+  if (!ref) return undefined;
+  const highlights = new Map<number, NumbersHighlight[]>();
+  for (const [key, id] of createStyleLookup(archive, ref)) {
+    const record = getRecord(archive, id);
+    if (record?.typeName !== 'TST.ConditionalStyleSetArchive') continue;
+    const value = asObject(record.value);
+    const modern = asArray(readField(asObject(readField(value, ['rules'])), ['rule']));
+    const rules = modern.length ? modern : asArray(readField(value, ['rulesPrepivot', 'rules_prepivot']));
+    highlights.set(key, rules.map(rule => {
+      const entry = asObject(rule);
+      const cell = resolveMergedStyle(archive, readField(entry, ['cellStyle', 'cell_style']));
+      const rawFill = readField(asObject(readField(cell, ['cellProperties', 'cell_properties'])), ['cellFill', 'cell_fill']);
+      const style = resolveMergedStyle(archive, readField(entry, ['textStyle', 'text_style']));
+      const props = asObject(readField(style, ['charProperties', 'char_properties']));
+      const color = readField(asObject(readField(props, ['tsdFill', 'tsd_fill'])), ['color'])
+        ?? readField(props, ['fontColor', 'font_color']);
+      const bold = readField<boolean>(props, ['bold']), italic = readField<boolean>(props, ['italic']);
+      const underline = readField<number>(props, ['underline']), strike = readField<number>(props, ['strikethru']);
+      const text: Partial<TextRun> = {};
+      if (color) Object.assign(text, { color: colorToHex(color), colorAlpha: colorAlpha(color) });
+      if (typeof bold === 'boolean') text.bold = bold;
+      if (typeof italic === 'boolean') text.italic = italic;
+      if (typeof underline === 'number') text.underline = underline > 0;
+      if (typeof strike === 'number') text.strike = strike > 0;
+      return { fill: rawFill != null ? fillFromValue(rawFill, true) : undefined, text: Object.keys(text).length ? text : undefined };
+    }));
+  }
+  return highlights;
+}
+
+function applyNumbersHighlight(frame: TextFrame, text: Partial<TextRun>): TextFrame {
+  return { ...frame, paragraphs: frame.paragraphs.map(paragraph => ({
+    ...paragraph, runs: paragraph.runs.map(run => {
+      const styled = { ...run, ...text };
+      if (run.fontFamily && (text.bold === false || text.italic === false)) {
+        styled.fontFamily = readField<string>(resolveNumbersInheritedFont({ fontName: run.fontFamily }, text), ['fontName']);
+      }
+      return styled;
+    })
+  })) };
 }
 
 function createFormatLookup(archive: IworkArchiveIndex, ref: unknown,
@@ -987,9 +1226,66 @@ function mergeIndexes(...indexes: Array<Iterable<number> | undefined>): number[]
   return merged.size ? [...merged].sort((left, right) => left - right) : undefined;
 }
 
+function readTableRows(archive: IworkArchiveIndex, tileRefs: Record<string, unknown>[], tileStorage: Record<string, unknown> | undefined,
+  rowTree: Record<string, unknown> | undefined, anchorRows: Iterable<number>): () => Iterable<TableRow> {
+  const tileSize = Number(readField(tileStorage, ['tileSize', 'tile_size']) ?? 0);
+  const rowNodes = asArray<Record<string, unknown>>(readField(rowTree, ['nodes']));
+  const rowIndexFields = ['tileRowIndex', 'tile_row_index'];
+  const tileId = (ref: Record<string, unknown>) => Number(readField(ref, ['tileid', 'tileId', 'tile_id']) ?? 0);
+  const localIndex = (row: Record<string, unknown>) => Number(readField(row, rowIndexFields) ?? 0);
+  // The row tree maps absolute row starts to positions in the tile list.
+  const tileOrder = rowNodes.length
+    ? rowNodes.map(node => ({ ref: tileRefs[Number(node.value)], start: Number(node.key) }))
+    : [...tileRefs].sort((left, right) => tileId(left) - tileId(right))
+      .map(ref => ({ ref, start: tileSize > 0 ? tileId(ref) * tileSize : undefined }));
+  const missingAnchors = new Set(anchorRows);
+  const tiles: { start: number; rows: Record<string, unknown>[] }[] = [];
+  let base = 0, previous = -Infinity, ordered = true;
+  for (const { ref, start } of tileOrder) {
+    if (!ref) continue;
+    if (start !== undefined) base = start;
+    const tile = getRecordValue<Record<string, unknown>>(archive, readField(ref, ['tile']));
+    if (!tile) continue;
+    const rows = asArray<Record<string, unknown>>(readField(tile, ['rowInfos', 'row_infos']));
+    if (rows.length) tiles.push({ start: base, rows });
+    let inferredLength = 0;
+    for (const rowInfo of rows) {
+      const index = localIndex(rowInfo), row = base + index;
+      ordered &&= row >= previous;
+      previous = row;
+      if (missingAnchors.size) missingAnchors.delete(row);
+      inferredLength = Math.max(inferredLength, index + 1);
+    }
+    base += Number(readField(tile, ['numrows']) ?? inferredLength);
+  }
+
+  function* storedRows(): IterableIterator<TableRow> {
+    for (const { start, rows } of tiles) {
+      for (const rowInfo of rows) yield { row: start + localIndex(rowInfo), rowInfo };
+    }
+  }
+  if (!ordered) {
+    const rows = [...storedRows()];
+    for (const row of missingAnchors) rows.push({ row, rowInfo: {} });
+    rows.sort((left, right) => left.row - right.row);
+    return () => rows;
+  }
+  if (!missingAnchors.size) return storedRows;
+  const anchors = [...missingAnchors].sort((left, right) => left - right);
+  // Merge coverage advances with the rows. Insert missing anchors in that same order.
+  return function* () {
+    let next = 0;
+    for (const stored of storedRows()) {
+      while (next < anchors.length && anchors[next] < stored.row) yield { row: anchors[next++], rowInfo: {} };
+      yield stored;
+    }
+    while (next < anchors.length) yield { row: anchors[next++], rowInfo: {} };
+  };
+}
+
 function resolveColumnHeaderTexts(
   archive: IworkArchiveIndex,
-  tableRows: Array<{ row: number; rowInfo: Record<string, unknown> }>,
+  tableRows: Iterable<TableRow>,
   lookup: TableContentLookup,
   headerRowCount: number,
   columnCount: number
@@ -1145,6 +1441,7 @@ function resolveTableStyleDefaults(archive: IworkArchiveIndex, tableModel: Recor
   const bandedFill = fillFromValue(readField(tableProperties, ['bandedFill', 'banded_fill']), archive.type === 'numbers');
 
   return {
+    tableProperties,
     bodyTextStyle: readField(styleNetwork, ['bodyTextStyle', 'body_text_style']),
     headerRowTextStyle: readField(styleNetwork, ['headerRowTextStyle', 'header_row_text_style']),
     headerColumnTextStyle: readField(styleNetwork, ['headerColumnTextStyle', 'header_column_text_style']),
@@ -1250,28 +1547,6 @@ function tableModelObjectReferences(tableModel: Record<string, unknown>): number
   return [...refIds];
 }
 
-function resolveDefaultTextStyleRefId(
-  tableModel: Record<string, unknown>,
-  styleDefaults: TableStyleDefaults,
-  row: number,
-  column: number,
-  rowCount: number,
-  headerRowCount: number,
-  headerColumnCount: number,
-  footerRowCount: number
-): unknown {
-  if (row < headerRowCount) {
-    return readField(tableModel, ['headerRowTextStyle', 'header_row_text_style']) ?? styleDefaults.headerRowTextStyle;
-  }
-  if (footerRowCount > 0 && row >= rowCount - footerRowCount) {
-    return readField(tableModel, ['footerRowTextStyle', 'footer_row_text_style']) ?? styleDefaults.footerRowTextStyle;
-  }
-  if (column < headerColumnCount) {
-    return readField(tableModel, ['headerColumnTextStyle', 'header_column_text_style']) ?? styleDefaults.headerColumnTextStyle;
-  }
-  return readField(tableModel, ['bodyTextStyle', 'body_text_style']) ?? styleDefaults.bodyTextStyle;
-}
-
 function resolveTableCellTextFrame(
   archive: IworkArchiveIndex,
   cellInfo: TableCellInfo,
@@ -1327,7 +1602,11 @@ function resolveTableCellTextFrame(
   const text = control?.kind === 'checkbox' ? (control.checked ? '☑' : '☐')
     : control?.kind === 'rating' ? '★'.repeat(control.stars)
     : decimal?.text ?? resolveCellPlainText(archive, cellInfo, lookup, headerText);
-  const frame = buildPlainTextFrame(archive, text, defaultTextStyleRef, padding, verticalAlign, wrap, plainTextStyles);
+  const { cellType, hasNumber, native, usePreBnc, formatKey } = cellInfo;
+  // A legacy pop-up stores a choice index, even when the displayed choice is text.
+  const automaticRight = archive.type === 'numbers' && hasNumber && (cellType === 2 || cellType === 5 || cellType === 7 || cellType === 10)
+    && (native || cellType !== 2 || (usePreBnc ? lookup.formatsPreBnc : lookup.formats).get(formatKey)?.formatType !== 266);
+  const frame = buildPlainTextFrame(archive, text, defaultTextStyleRef, padding, verticalAlign, wrap, plainTextStyles, automaticRight);
   if (control) return { ...frame, control };
   if (cellInfo.formulaErrorKey) {
     const errorFormula = lookup.formulaErrors.get(cellInfo.formulaErrorKey);
@@ -1366,19 +1645,26 @@ function buildPlainTextFrame(
   padding: TextFrame['padding'],
   verticalAlign: TextFrame['verticalAlign'],
   wrap: TextFrame['wrap'],
-  styles: Map<unknown, PlainTextTemplates>
+  styles: Map<unknown, PlainTextTemplates>,
+  automaticRight: boolean
 ): TextFrame {
   const plainNumbers = archive.type === 'numbers' && !text.includes('\uFFFC');
   const multiline = plainNumbers && /[\r\n]/.test(text);
   const cacheable = plainNumbers && !multiline;
   const styleKey = getRefId(defaultTextStyleRef) ?? defaultTextStyleRef;
-  const multilineTemplate = multiline ? styles.get(styleKey)?.multiline?.get(text) : undefined;
-  if (multilineTemplate) return cloneCellTextFrame(multilineTemplate, padding, verticalAlign, wrap);
+  const cachedStyle = plainNumbers ? styles.get(styleKey) : undefined;
+  const multilineTemplate = multiline ? cachedStyle?.multiline?.get(text) : undefined;
+  if (multilineTemplate) {
+    const frame = cloneCellTextFrame(multilineTemplate, padding, verticalAlign, wrap);
+    if (automaticRight && cachedStyle?.automatic) for (const paragraph of frame.paragraphs) paragraph.align = 'right';
+    return frame;
+  }
   const variant = text.length ? 'text' : 'empty';
-  const template = cacheable ? styles.get(styleKey)?.[variant] : undefined;
+  const template = cacheable ? cachedStyle?.[variant] : undefined;
   if (template) {
     const paragraph = template.paragraphs[0];
-    const clonedParagraph = { ...paragraph, runs: [{ ...paragraph.runs[0], text }] };
+    const align = automaticRight && cachedStyle?.automatic ? 'right' : paragraph.align;
+    const clonedParagraph = { ...paragraph, align, runs: [{ ...paragraph.runs[0], text }] };
     if (paragraph.tabStops) clonedParagraph.tabStops = [...paragraph.tabStops];
     return {
       ...template, padding, verticalAlign, wrap,
@@ -1387,6 +1673,8 @@ function buildPlainTextFrame(
   }
   const mergedStyle = resolveMergedStyle(archive, defaultTextStyleRef);
   const paraProps = asObject(readField(mergedStyle, ['paraProperties', 'para_properties']));
+  const alignment = readField<number>(paraProps, ['alignment']);
+  const automatic = alignment === 4;
   const charProps = asObject(readField(mergedStyle, ['charProperties', 'char_properties']));
   const baseFrame = buildTextFrameFromStorage(
     archive,
@@ -1409,23 +1697,24 @@ function buildPlainTextFrame(
   if (baseFrame) {
     baseFrame.wrap = wrap;
     if (multiline) {
-      let templates = styles.get(styleKey);
-      if (!templates) styles.set(styleKey, templates = {});
+      const templates = cachedStyle ?? { automatic };
+      if (!cachedStyle) styles.set(styleKey, templates);
       if (!templates.multiline) templates.multiline = new Map();
       templates.multiline.set(text, baseFrame);
     }
     if (cacheable && baseFrame.paragraphs.length === 1 && baseFrame.paragraphs[0].runs.length === 1 && !baseFrame.paragraphs[0].bullet) {
-      let templates = styles.get(styleKey);
-      if (!templates) styles.set(styleKey, templates = {});
+      const templates = cachedStyle ?? { automatic };
+      if (!cachedStyle) styles.set(styleKey, templates);
       templates[variant] = baseFrame;
     }
-    return baseFrame;
+    // Keep the shared template independent of the current cell's value type.
+    return automaticRight && automatic ? { ...baseFrame, paragraphs: baseFrame.paragraphs.map(p => ({ ...p, align: 'right' })) } : baseFrame;
   }
 
   return {
     paragraphs: [
       {
-        align: Number(readField<number>(paraProps, ['alignment']) ?? 0) === 2 ? 'center' : 'left',
+        align: automaticRight && automatic ? 'right' : paragraphAlignFromValue(alignment),
         runs: [
           {
             text,
@@ -3708,6 +3997,10 @@ function parseTableCellFromBuffer(
     const textStyleOffset = offset + (flags & 0x2 ? 16 : 12);
     if (flags & 0x2 && offset + 16 <= info.recordEnd) info.styleKey = view.getUint32(offset + 12, true);
     if (flags & 0x80 && textStyleOffset + 4 <= info.recordEnd) info.textStyleKey = view.getUint32(textStyleOffset, true);
+    const conditionalOffset = textStyleOffset + (flags & 0x80 ? 4 : 0);
+    if ((flags & 0xc00) === 0xc00 && conditionalOffset + 8 <= info.recordEnd) {
+      setNumbersHighlight(info, view.getUint32(conditionalOffset, true), view.getUint32(conditionalOffset + 4, true));
+    }
     if (info.cellType === 2 || info.cellType === 5 || info.cellType === 6 || info.cellType === 7) {
       readLegacyNumbersValue(view, info, flags);
       if (info.hasNumber || info.cellType === 7) return info;
@@ -3828,11 +4121,20 @@ function readNativeNumbersCell(view: DataView, info: TableCellInfo, fields: numb
   }
   info.styleKey = key(0x20);
   if (fields & 0x40) info.textStyleKey = key(0x40);
+  if ((fields & 0x180) === 0x180) setNumbersHighlight(info, key(0x80), key(0x100));
   const resultKind = key(0x1000);
   const formatKind = resultKind >= 1 && resultKind <= 6 ? resultKind : numbersResultKinds[type];
   if (formatKind) info.formatKey = key(1 << (12 + formatKind));
   info.native = true;
   return true;
+}
+
+function setNumbersHighlight(info: TableCellInfo, key: number, rule: number): void {
+  // Numbers stores 15 for a cell without a matching rule.
+  if (key && rule < 15) {
+    info.conditionalStyleKey = key;
+    info.conditionalRule = rule;
+  }
 }
 
 function collectStyleKeys(view: DataView, offset: number, keyOffset: number, key: number): number[] {

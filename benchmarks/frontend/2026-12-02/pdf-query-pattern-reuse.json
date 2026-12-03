@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-02",
+  "environment": {"platform": "macOS 26.6.2", "architecture": "arm64", "cpu": "Apple M4 Pro", "chromium": "159.0.8154.6"},
+  "fixture": "Generated PDFs with page-tree groups of 20 and one saved line of text per page. Each line is [Document page N], with brackets in the source text.",
+  "method": "Five pairs per document in fresh Chromium processes, alternating build order. Use the standalone driver and an HTTP range server. Count search RegExp constructor calls in the driver. Time complete searches including browser, worker and range work. The first two queries use different missing literal strings with brackets, an asterisk and a dot. The final query matches the last page's full bracketed text. Every query scans all pages.",
+  "largeDocument": {
+    "pages": 15000,
+    "bytes": 5230004,
+    "sha256": "833308cba635a7b4cfa67271ad4cecf725645bee3797e6d29b2f3da9f39b8842",
+    "finalMatch": {"pageIndex": 14999, "start": 0, "end": 21},
+    "before": {
+      "patternConstructionsPerQuery": 15000,
+      "first": {"ms": [1595.2, 1201.9, 1199.7, 1146.4, 1152.3], "medianMs": 1199.7},
+      "repeat": {"ms": [517.2, 429, 408, 401.6, 392.3], "medianMs": 408},
+      "final": {"ms": [478.2, 386.2, 386.2, 399.1, 383.5], "medianMs": 386.2}
+    },
+    "after": {
+      "patternConstructionsPerQuery": 1,
+      "first": {"ms": [1215.8, 1155.4, 1184.4, 1177.8, 1145.5], "medianMs": 1177.8},
+      "repeat": {"ms": [422.6, 398.1, 413.5, 399.3, 392.4], "medianMs": 399.3},
+      "final": {"ms": [385.1, 377.2, 394.1, 375.6, 373.7], "medianMs": 377.2}
+    }
+  },
+  "cachedDocument": {
+    "pages": 4096,
+    "cachedOffscreenPagesAfterFirstQuery": 4095,
+    "bytes": 1411818,
+    "sha256": "1ba2b7ccd92f8fd6ea9fd3e4a2a8910e29138335e851199c7f49abf2f0ca3a7d",
+    "finalMatch": {"pageIndex": 4095, "start": 0, "end": 20},
+    "before": {
+      "patternConstructionsPerQuery": 4096,
+      "first": {"ms": [259.1, 248.8, 252.8, 249.9, 250.1], "medianMs": 250.1},
+      "repeat": {"ms": [2.5, 2.6, 2.5, 2.5, 2.6], "medianMs": 2.5},
+      "final": {"ms": [2.5, 3.1, 3, 3.1, 3.1], "medianMs": 3.1}
+    },
+    "after": {
+      "patternConstructionsPerQuery": 1,
+      "first": {"ms": [259, 254.8, 248, 246.5, 252.3], "medianMs": 252.3},
+      "repeat": {"ms": [1.9, 2, 2, 2, 2], "medianMs": 2},
+      "final": {"ms": [1.9, 1.9, 2, 2, 1.8], "medianMs": 1.9}
+    }
+  },
+  "verification": {
+    "pdfUnitTestsPassed": 127,
+    "searchAndTextPlaywrightTestsPassed": 72,
+    "packagedChecksPassed": 15,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "deliveryModes": ["standalone driver", "split", "all-in-one", "CLI offline HTML worker", "CLI offline HTML fallback"],
+    "packagedFixture": {"pages": 4352, "bytes": 1500388, "sha256": "54a55dd9787fada60cb1bc5e0a56c9cb06ed4071882771a1bb125368c7bc0913"},
+    "checked": "Repeat full-document searches and highlight the final page's bracketed text as a literal query. The HTTP driver and web builds and the two offline worker paths pass in all three browsers.",
+    "packedTransportRegressionPassed": true
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "before": {"gzipBytes": 3999868, "brotliBytes": 3829367},
+    "after": {"gzipBytes": 3999792, "brotliBytes": 3829703}
+  }
+}

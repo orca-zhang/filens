@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getDocument, PagesMapper, type TextLayer } from 'pdfjs-dist';
 import { PdfPreviewSession } from '../src';
-import { PDF_SEARCH_MATCH_LIMIT, createPdfTextMatcher, highlightPdfText, indexPdfText, matchPdfTextRuns } from '../src/search';
+import { PDF_SEARCH_MATCH_LIMIT, compilePdfTextMatcher, highlightPdfText, matchPdfTextRuns, readPdfText, type PdfTextProgress } from '../src/search';
 
 const selectionLimit = vi.hoisted(() => ({ runs: Infinity }));
 
@@ -52,7 +52,7 @@ function heldText(...prefix: TextRun[]) {
 }
 
 function findPdfText(text: string, query: string, pageIndex: number, limit: number) {
-  return createPdfTextMatcher(query, pageIndex, limit)(text, true);
+  return compilePdfTextMatcher(query)(pageIndex, limit)(text, true);
 }
 
 async function open(texts: (string | TextRun[][])[], sensitive = false, encrypted: boolean | null = false,
@@ -77,11 +77,15 @@ async function open(texts: (string | TextRun[][])[], sensitive = false, encrypte
 
 describe('PDF full-document search', () => {
   it('uses literal case-insensitive Unicode matches and preserves split-run offsets', () => {
-    const index = indexPdfText([{ type: 'beginMarkedContent' }, { str: 'Hello' }, { str: '', hasEOL: true }, { str: '[世界] 😀 HELLO' }]);
-    expect(index).toEqual({ text: 'Hello [世界] 😀 HELLO', offsets: [0, 5, 6] });
-    expect(findPdfText(index.text, 'hello', 3, 10)).toEqual([{ pageIndex: 3, start: 0, end: 5 }, { pageIndex: 3, start: 14, end: 19 }]);
-    expect(findPdfText(index.text, '[世界] 😀', 3, 10)).toEqual([{ pageIndex: 3, start: 6, end: 13 }]);
-    expect(findPdfText(index.text, 'Hello [世界]', 3, 10)).toHaveLength(1);
+    const chunks = [[{ type: 'beginMarkedContent' }, { str: 'Hello' }, { str: '', hasEOL: true }], [{ str: '[世界] 😀 HELLO' }]];
+    const progress: PdfTextProgress = { offsets: [], length: 0 };
+    for (const items of chunks) readPdfText(items, progress);
+    const text = chunks.map(items => readPdfText(items)).join('');
+    expect(text).toBe('Hello [世界] 😀 HELLO');
+    expect(progress).toEqual({ length: text.length, offsets: [0, 5, 6] });
+    expect(findPdfText(text, 'hello', 3, 10)).toEqual([{ pageIndex: 3, start: 0, end: 5 }, { pageIndex: 3, start: 14, end: 19 }]);
+    expect(findPdfText(text, '[世界] 😀', 3, 10)).toEqual([{ pageIndex: 3, start: 6, end: 13 }]);
+    expect(findPdfText(text, 'Hello [世界]', 3, 10)).toHaveLength(1);
     expect(findPdfText('.*+?^${}()|[]\\', '.*+?^${}()|[]\\', 0, 10)).toHaveLength(1);
     expect(findPdfText('xxxx', 'x', 0, 2)).toHaveLength(2);
   });
@@ -90,13 +94,15 @@ describe('PDF full-document search', () => {
     const strings = ['Hello ', '<world>', ' 中文😀'];
     const textDivs = strings.map(text => { const span = document.createElement('span'); span.textContent = text; return span; });
     const layer = { textDivs, textContentItemsStr: strings } as TextLayer;
-    const index = indexPdfText(strings.map(str => ({ str })));
-    const matches = findPdfText(index.text, 'o <wo', 0, 10);
-    highlightPdfText(layer, index.offsets, matches, matches[0]);
+    const items = strings.map(str => ({ str }));
+    const progress: PdfTextProgress = { offsets: [], length: 0 };
+    readPdfText(items, progress);
+    const matches = findPdfText(readPdfText(items), 'o <wo', 0, 10);
+    highlightPdfText(layer, progress.offsets, matches, matches[0]);
     expect(textDivs.map(div => div.textContent)).toEqual(strings);
     expect(textDivs.flatMap(div => [...div.querySelectorAll('mark.is-active')].map(mark => mark.textContent))).toEqual(['o ', '<wo']);
     expect(textDivs[1].querySelector('world')).toBeNull();
-    highlightPdfText(layer, index.offsets, []);
+    highlightPdfText(layer, progress.offsets, []);
     expect(textDivs.some(div => div.querySelector('mark'))).toBe(false);
     expect(textDivs.map(div => div.textContent)).toEqual(strings);
   });
@@ -108,7 +114,9 @@ describe('PDF full-document search', () => {
     const textDivs = strings.map(text => { const span = document.createElement('span'); span.textContent = text; return span; });
     const layer = { textDivs, textContentItemsStr: strings } as TextLayer;
     const untouched = textDivs[3].firstChild;
-    const { text, offsets } = indexPdfText(items);
+    const progress: PdfTextProgress = { offsets: [], length: 0 };
+    readPdfText(items, progress);
+    const { offsets } = progress, text = readPdfText(items);
     const matches = findPdfText(text, 'Target phrase', 0, 10);
     const marks = () => textDivs.flatMap(div => [...div.querySelectorAll('mark')]);
     expect(highlightPdfText(layer, offsets, matches, matches[0])?.textContent).toBe('Target');
@@ -392,7 +400,7 @@ describe('PDF full-document search', () => {
 
   it('keeps a bounded set of short pages and does not reuse incomplete text', async () => {
     const shortPage = 'a'.repeat(32_768);
-    const { session, pages } = await open(['Opening page', 'needle', shortPage + 'x', ...Array<string>(35).fill(shortPage)]);
+    const { session, pages } = await open(['Opening page', 'needle', shortPage + 'x', ...Array<string>(36).fill(shortPage)]);
     try {
       const cancelling = heldText({ str: 'incomplete' }), other = heldText();
       pages[1].streamTextContent.mockReturnValueOnce(cancelling.stream);
@@ -407,20 +415,40 @@ describe('PDF full-document search', () => {
       await session.find('another missing term');
       expect(pages[1].streamTextContent).toHaveBeenCalledTimes(2);
       expect(pages[2].streamTextContent).toHaveBeenCalledTimes(3);
-      expect(pages.slice(3).filter(page => page.streamTextContent.mock.calls.length === 1)).toHaveLength(31);
+      expect(pages.slice(3).filter(page => page.streamTextContent.mock.calls.length === 1)).toHaveLength(35);
       await session.find('needle');
       expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: pages.length });
     } finally { session.destroy(); }
   });
 
-  it('caps entries even when the offscreen pages have no text', async () => {
-    const { session, pages } = await open(['Opening page', ...Array<string>(4097).fill('')]);
+  it('reuses short offscreen pages past the former 4096-page limit', async () => {
+    const { session, pages } = await open(['Opening page', ...Array<string>(4351).fill('Short page')]);
     try {
       await session.find('missing');
       await session.find('still absent');
-      expect(session.getState().search).toMatchObject({ total: 0, pagesScanned: 4098 });
-      expect(pages[4096].streamTextContent).toHaveBeenCalledOnce();
-      expect(pages[4097].streamTextContent).toHaveBeenCalledTimes(2);
+      expect(session.getState().search).toMatchObject({ total: 0, pagesScanned: pages.length });
+      expect(pages.at(-1)?.streamTextContent).toHaveBeenCalledOnce();
+    } finally { session.destroy(); }
+  });
+
+  it('charges each empty page against the same budget', async () => {
+    const budget = 1152 * 1024, entryCost = 32;
+    const fullPage = 'a'.repeat(32_768);
+    const pagesBeforeEmpty = 35;
+    const lastPage = 'b'.repeat(budget - pagesBeforeEmpty * (fullPage.length + entryCost) - 2 * entryCost);
+    const { session, pages } = await open(['Opening page', ...Array<string>(pagesBeforeEmpty).fill(fullPage), lastPage, '', '']);
+    try {
+      const first = heldText(), second = heldText();
+      pages.at(-2)!.streamTextContent.mockReturnValueOnce(first.stream);
+      pages.at(-1)!.streamTextContent.mockReturnValueOnce(second.stream);
+      const scan = session.find('missing');
+      await vi.waitFor(() => expect(session.getState().search?.pagesScanned).toBe(pages.length - 2));
+      first.finish();
+      second.finish();
+      await scan;
+      await session.find('still absent');
+      expect(session.getState().search).toMatchObject({ total: 0, pagesScanned: pages.length });
+      expect(pages.slice(-2).map(page => page.streamTextContent.mock.calls.length).sort()).toEqual([1, 2]);
     } finally { session.destroy(); }
   });
 
@@ -525,7 +553,7 @@ describe('PDF full-document search', () => {
     vi.spyOn(performance, 'now').mockImplementation(() => now += 20);
     const controller = new AbortController();
     const scan = matchPdfTextRuns(['x'.repeat(8192), 'needle'], [0, 8192], 8198,
-      createPdfTextMatcher('needle', 0, 10), 10, controller.signal);
+      compilePdfTextMatcher('needle')(0, 10), 10, controller.signal);
     controller.abort();
     await expect(scan).rejects.toMatchObject({ name: 'AbortError' });
   });
@@ -536,9 +564,20 @@ describe('PDF full-document search', () => {
     { query: '😀a', chunks: ['x\uD83D', '\uDE00A\uD83D', '\uDE00a'], offsets: [[1, 4], [4, 7]] },
     { query: '\uD83D', chunks: ['x\uD83D', '\uDE00\uD83D'], offsets: [[3, 4]] }
   ])('preserves non-overlapping UTF-16 offsets across split chunks ($chunks)', ({ query, chunks, offsets }) => {
-    const match = createPdfTextMatcher(query, 2, 100);
+    const match = compilePdfTextMatcher(query)(2, 100);
     for (const chunk of chunks) match(chunk);
     expect(match('', true)).toEqual(offsets.map(([start, end]) => ({ pageIndex: 2, start, end })));
+  });
+
+  it('keeps chunk tails and offsets independent for interleaved pages of one query', () => {
+    const createMatcher = compilePdfTextMatcher('[😀]');
+    const first = createMatcher(2, 1), second = createMatcher(8, 2);
+    expect(first('before [\uD83D')).toEqual([]);
+    expect(second('[😀]')).toEqual([{ pageIndex: 8, start: 0, end: 4 }]);
+    expect(first('\uDE00]')).toEqual([{ pageIndex: 2, start: 7, end: 11 }]);
+    expect(second(' extra [😀]', true)).toEqual([
+      { pageIndex: 8, start: 0, end: 4 }, { pageIndex: 8, start: 11, end: 15 }
+    ]);
   });
 
   it('reports partial page failures separately from preview errors and keeps other results', async () => {

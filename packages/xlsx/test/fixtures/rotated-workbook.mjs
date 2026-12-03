@@ -62,6 +62,61 @@ export async function createRotatedWorkbook({ forceGeneral = false } = {}) {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createRotatedGeneralWorkbook() {
+  const zip = await JSZip.loadAsync(await createRotatedWorkbook());
+  const style = (angle, extra = '', mask = 0) =>
+    `<xf numFmtId="${mask}"><alignment textRotation="${angle}" ${extra}/></xf>`;
+  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="[$-02000401]General"/></numFmts>'
+    + '<cellXfs><xf/>' + style(90) + style(180, '', 164) + style(45) + style(135)
+    + style(90, 'shrinkToFit="1"') + style(90, 'wrapText="1"') + style(255) + '</cellXfs>'
+    + '<dxfs><dxf><numFmt numFmtId="165" formatCode="[$-ar-SA,0200]General"/>'
+    + '<fill><patternFill><bgColor rgb="FFDCFCE7"/></patternFill></dxf></dxfs></styleSheet>');
+  const value = (ref, index, raw) => `<c r="${ref}" s="${index}"><v>${raw}</v></c>`;
+  const decimal = 12.3456789, large = 123456789012;
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="16" defaultRowHeight="18"/>'
+    + '<cols><col min="2" max="2" width="8"/></cols><sheetData>'
+    + '<row r="1" ht="36" customHeight="1">' + value('A1', 1, decimal) + value('B1', 2, decimal)
+    + value('C1', 3, large) + value('D1', 4, decimal) + value('E1', 5, decimal) + value('F1', 6, decimal)
+    + value('G1', 7, decimal) + '<c r="H1"><f>IF(A1=12.3456789,1,0)</f></c></row>'
+    + '<row r="2">' + value('A2', 1, decimal) + value('B2', 3, decimal) + '</row>'
+    + '<row r="3" ht="17" customHeight="1">' + value('A3', 1, large) + '</row>'
+    + '<row r="5" ht="54.375" customHeight="1">' + value('A5', 1, decimal) + '</row>'
+    + '<row r="12" ht="18" customHeight="1">' + value('H12', 1, decimal) + '</row>'
+    + '<row r="13" hidden="1"/><row r="14" ht="18" customHeight="1"/>'
+    + '<row r="1048576" ht="42" customHeight="1"><c r="XFD1048576" s="1"><f>-123456789012</f></c></row>'
+    + '</sheetData><mergeCells><mergeCell ref="H12:AW14"/></mergeCells>'
+    + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createStackedGeneralWorkbook() {
+  const zip = await JSZip.loadAsync(await createRotatedWorkbook());
+  const style = (mask = 0, extra = '') => `<xf numFmtId="${mask}"><alignment textRotation="255" ${extra}/></xf>`;
+  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="[$-02000401]General"/></numFmts>'
+    + '<cellXfs><xf/>' + style() + style(164) + style(0, 'shrinkToFit="1"') + '</cellXfs>'
+    + '<dxfs><dxf><numFmt numFmtId="165" formatCode="[$-ar-SA,0200]General"/>'
+    + '<fill><patternFill><bgColor rgb="FFDCFCE7"/></patternFill></dxf></dxfs></styleSheet>');
+  const value = (ref, raw, index = 1) => `<c r="${ref}" s="${index}"><v>${raw}</v></c>`;
+  const decimal = 12.3456789, large = 123456789012;
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="16" defaultRowHeight="18"/><sheetData>'
+    + '<row r="1" ht="68" customHeight="1">' + value('A1', decimal) + value('B1', decimal, 2)
+    + value('C1', large) + value('D1', decimal) + value('E1', decimal, 3)
+    + '<c r="F1"><f>A1=12.3456789</f></c></row>'
+    + '<row r="2">' + value('A2', decimal) + '</row>'
+    + '<row r="3" ht="27" customHeight="1">' + value('A3', large) + '</row>'
+    + '<row r="12" ht="28" customHeight="1">' + value('H12', decimal) + '</row>'
+    + '<row r="13" hidden="1"/><row r="14" ht="28" customHeight="1"/>'
+    + '<row r="1048576" ht="75" customHeight="1"><c r="XFD1048576" s="1"><f>-123456789012</f></c></row>'
+    + '</sheetData><mergeCells><mergeCell ref="H12:AW14"/></mergeCells>'
+    + '<conditionalFormatting sqref="D1"><cfRule type="iconSet" priority="1"><iconSet iconSet="3TrafficLights1">'
+    + '<cfvo type="num" val="0"/><cfvo type="num" val="5"/><cfvo type="num" val="10"/>'
+    + '</iconSet></cfRule></conditionalFormatting>'
+    + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="2" dxfId="0">'
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createRotatedOverflowWorkbook() {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Overflow" sheetId="1" r:id="sheet"/></sheets></workbook>');

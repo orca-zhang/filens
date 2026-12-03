@@ -1,11 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderTableCellContent, withTextMeasurementScope } from '../src/rendering';
+import { renderTextFrame } from '../src/render/content';
 import type { TableCell } from '../src/types';
 
 vi.mock('@filens/pptx', () => { throw new Error('Table rendering imported the slide renderer.'); });
 vi.mock('utif', () => { throw new Error('Table rendering imported the TIFF decoder.'); });
 
 describe('shared table cell content', () => {
+  it('counts and scales saved right padding when an unwrapped shape fits its text', () => {
+    const frame = renderTextFrame({
+      paragraphs: [{ marginRight: 40, runs: [{ text: 'A', fontSize: 10 }] }],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 },
+      verticalAlign: 'top', wrap: 'none', autofit: { type: 'shape' }
+    }, '#000000', { availableWidth: 25 });
+    const inset = Number.parseFloat(frame.querySelector<HTMLElement>('.pptxv-paragraph')!.style.paddingRight);
+    expect(inset).toBeGreaterThan(0);
+    expect(inset).toBeLessThan(25);
+  });
+
   it('shares font probes across cells and refreshes them for the next render batch', () => {
     const originalCreateElement = document.createElement.bind(document), targetFont = 'Table Dynamic Light';
     let available = false, canvases = 0;

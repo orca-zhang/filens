@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "measured": {
+    "fixture": "createLargeGeneralWorkbook",
+    "test": "German locale, wide virtual grid, first paint of best-fit column J containing raw value 100000000001.",
+    "baselineDisplay": "100000000001",
+    "updatedDisplay": "1E+11",
+    "comparison": "Previous packaged split runtime and updated packaged split runtime in fresh browser contexts.",
+    "widths": [
+      {
+        "browser": "chromium",
+        "beforePx": 104,
+        "afterPx": 49
+      },
+      {
+        "browser": "firefox",
+        "beforePx": 104,
+        "afterPx": 49
+      },
+      {
+        "browser": "webkit",
+        "beforePx": 104,
+        "afterPx": 49
+      }
+    ]
+  },
+  "references": {
+    "decimal": {
+      "cases": 12056,
+      "method": "Python Decimal ROUND_HALF_UP with six significant digits. Random seed 123456 generates 12,000 signed inputs with 15-digit mantissas and decimal exponents from 11 through 307. Another 56 inputs check threshold, halfway rounding and exponent carry."
+    },
+    "excelWorkbook": {
+      "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+      "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+      "cells": {
+        "ENGINEERING": [
+          "C10",
+          "C18",
+          "D18",
+          "F18",
+          "G18"
+        ],
+        "EXTRA": [
+          "X2",
+          "Y2",
+          "Z2",
+          "AA2",
+          "AB2"
+        ]
+      }
+    },
+    "xlsxWriter": {
+      "version": "3.2.9",
+      "sha256": "a6a34962b54fd2193934ea1c2b338887a46300218f5cd93e2bfd5f25f01ff1c4",
+      "checks": "Stored and cached large numbers, text identifiers, arithmetic, a merged cell, and an explicit fractional mask with a conditional fill on XFD1048576."
+    }
+  },
+  "verification": {
+    "unitCases": 3025,
+    "demoBrowserCases": 360,
+    "packagedModesPerBrowser": [
+      "driver",
+      "split",
+      "all-in-one",
+      "offline"
+    ],
+    "allInOneDelivery": {
+      "gzipBytes": 3998140,
+      "brotliBytes": 3827340,
+      "limitBytes": 4000000
+    }
+  }
+}

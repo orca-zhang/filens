@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createRotatedOverflowWorkbook, createRotatedWorkbook, createTrailingRotatedOverflowWorkbook } from '../../../packages/xlsx/test/fixtures/rotated-workbook.mjs';
+import { createRotatedGeneralWorkbook, createRotatedOverflowWorkbook, createRotatedWorkbook, createStackedGeneralWorkbook, createTrailingRotatedOverflowWorkbook } from '../../../packages/xlsx/test/fixtures/rotated-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
 test('lays out XLSX angled and stacked text in source cells and clipped merges', async ({ page }) => {
@@ -78,6 +78,96 @@ test('lays out XLSX angled and stacked text in source cells and clipped merges',
   await expect(value(1048576, 16384)).toHaveText('Tail');
   await expect(value(1048576, 16384)).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test.describe('rotated XLSX General numbers', () => {
+  test.use({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
+
+  test('fits numeric text along the rotated axis of fixed rows and merged cells', async ({ page }) => {
+    const bytes = Buffer.from(await createRotatedGeneralWorkbook());
+    await page.goto('./?view=preview&lang=en');
+    await page.locator('.wb-upload input[type=file]').setInputFiles({
+      name: 'rotated-general.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: bytes
+    });
+    const grid = page.locator('.xlsxv-grid');
+    const cell = (r: number, c: number) => grid.locator(`tr[aria-rowindex="${r + 1}"] td[aria-colindex="${c + 1}"]`);
+    const value = (r: number, c: number) => cell(r, c).locator('.xlsxv-rotated-value');
+    await expect(value(1, 1)).toHaveText(/^12\.\d{1,5}$/);
+    await expect(value(1, 2)).toHaveText(/^١٢\.[٠-٩]{1,5}$/);
+    await expect(value(1, 3)).toHaveText(/^1(?:\.\d{1,4})?E\+11$/);
+    await expect(value(1, 4)).toHaveText(/^12\.\d{1,5}$/);
+    for (const col of [1, 2, 3, 4]) {
+      const bounds = await value(1, col).boundingBox();
+      expect(bounds!.height).toBeLessThanOrEqual(44.1);
+      expect(bounds!.width).toBeLessThanOrEqual((await cell(1, col).boundingBox())!.width - 15.9);
+    }
+    for (const col of [5, 6]) await expect(value(1, col)).toHaveText('12.3456789');
+    await expect(value(1, 7)).toHaveText('12');
+    await expect(cell(1, 8)).toHaveText('1');
+    await expect(value(2, 1)).toHaveText('12.3456789');
+    await expect(value(2, 2)).toHaveText(/^12\.\d{1,5}$/);
+    expect((await value(2, 2).boundingBox())!.width).toBeLessThanOrEqual((await cell(2, 2).boundingBox())!.width - 15.9);
+    await expect(value(3, 1)).toHaveText(/^#+$/);
+    await expect(value(5, 1)).toHaveText(/^12\.\d{1,6}$/);
+    const availableHeight = await cell(5, 1).locator('.xlsxv-fixed-clip').evaluate(element => {
+      const style = getComputedStyle(element);
+      return element.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    });
+    expect((await value(5, 1).boundingBox())!.height).toBeLessThanOrEqual(availableHeight + 0.1);
+
+    const merge = grid.locator('[data-merge-ref="H12"]');
+    await expect(merge).toHaveText(/^12\.\d{1,5}$/);
+    await expect(merge).toHaveAttribute('rowspan', '2');
+    const fitted = await merge.textContent();
+    await grid.evaluate(element => { element.scrollLeft = 2800; });
+    await expect(merge).not.toHaveAttribute('aria-colindex', '9');
+    await expect(merge).toHaveText(fitted ?? '');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    await expect(value(1048576, 16384)).toBeInViewport();
+    await expect(value(1048576, 16384)).toHaveText(/^-١(?:\.[٠-٩]{1,4})?E\+١١$/);
+    await expect(cell(1048576, 16384)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  });
+
+  test('fits upright stacked numbers into their source height', async ({ page }) => {
+    await page.goto('./?view=preview&lang=en');
+    await page.locator('.wb-upload input[type=file]').setInputFiles({
+      name: 'stacked-general.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(await createStackedGeneralWorkbook())
+    });
+    const grid = page.locator('.xlsxv-grid');
+    const cell = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    const value = (row: number, col: number) => cell(row, col).locator('.xlsxv-rotated-value');
+    await expect(value(1, 1)).toHaveText(/^12\.\d{1,5}$/);
+    await expect(value(1, 2)).toHaveText(/^١٢\.[٠-٩]{1,5}$/);
+    await expect(value(1, 3)).toHaveText(/^1(?:\.\d{1,3})?E\+11$/);
+    await expect(value(1, 4)).toHaveText(/^12\.\d{1,5}$/);
+    await expect(value(1, 4).locator('.xlsxv-conditional-icon')).toBeVisible();
+    for (const col of [1, 2, 3, 4]) {
+      await expect(value(1, col)).toHaveCSS('text-orientation', 'upright');
+      expect(await value(1, col).evaluate(element => {
+        const clip = element.closest('.xlsxv-fixed-clip')!;
+        const style = getComputedStyle(clip);
+        const height = clip.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        return element.getBoundingClientRect().height - height;
+      })).toBeLessThanOrEqual(0.1);
+    }
+    await expect(value(1, 5)).toHaveText('12.3456789');
+    await expect(cell(1, 6)).toHaveText('TRUE');
+    await expect(value(2, 1)).toHaveText('12.3456789');
+    await expect(value(3, 1)).toHaveText(/^#+$/);
+    const merge = grid.locator('[data-merge-ref="H12"]');
+    await expect(merge).toHaveText(/^12\.\d{1,4}$/);
+    await expect(merge).toHaveAttribute('rowspan', '2');
+    const merged = await merge.textContent();
+    await grid.evaluate(element => { element.scrollLeft = 2800; });
+    await expect(merge).not.toHaveAttribute('aria-colindex', '9');
+    await expect(merge).toHaveText(merged ?? '');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    const last = value(1048576, 16384);
+    await expect(last).toBeInViewport();
+    await expect(last).toHaveText(/^-١(?:\.[٠-٩]{1,2})?E\+١١$/);
+    await expect(cell(1048576, 16384)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  });
 });
 
 test('paints rotated text across blank tracks and retains the source anchor outside both column windows', async ({ page }) => {

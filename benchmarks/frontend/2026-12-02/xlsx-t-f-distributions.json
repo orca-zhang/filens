@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "referenceWorkbook": {
+    "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "cacheClearedSha256": "d21d3f0a3c645769732b1cae5ca066194c76b35372d99095260a732e041f1ef1",
+    "checked": 417,
+    "exactStrings": 284,
+    "matchingErrorTypes": 252,
+    "maximumRelativeNumericError": 3.097453366993408e-14
+  },
+  "numericalChecks": {
+    "method": "Boost.Math 1.90 with quad-precision arithmetic. Direct distributions use the independent Boost implementations. F inverses solve against Boost incomplete beta tails in log-odds coordinates. The grid and deterministic random samples include probabilities down to 1e-300, signed t inputs and ratios up to 1e300, t degrees up to 1e30, and F degrees up to 9,999,999,999.",
+    "cases": 15646,
+    "studentT": { "cases": 4046, "maximumRelativeError": 4.880489733633545e-13 },
+    "fDistribution": { "cases": 7500, "maximumRelativeError": 1.4912204018009297e-10 },
+    "fInverse": { "cases": 4100, "maximumRelativeError": 2.50859752460202e-13 },
+    "passingDiscreteDistributionRechecks": 18694
+  },
+  "preview": {
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "workbooks": "A cache-cleared Excel reference and a cross-sheet fixture with shared t formulas, a declared F array with an individual error, and both quantiles in row 1,048,576.",
+    "passingXlsxUnitTests": 3011,
+    "passingFormulaAndAggregateE2eTests": 78,
+    "allInOne": { "gzipBytes": 3997119, "brotliBytes": 3826773, "gzipHeadroomBytes": 2881 }
+  }
+}

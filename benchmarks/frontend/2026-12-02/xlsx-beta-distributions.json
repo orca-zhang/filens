@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "scipy": "1.18.1",
+    "mpmath": "1.3.0"
+  },
+  "excelWorkbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sourceSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "sheets": ["COMPATIBILITY", "STATISTICAL"],
+    "formulaNames": ["BETADIST", "BETAINV", "BETA.DIST", "BETA.INV"],
+    "method": "Remove the cached values and cached result types from matching formula cells and their legacy array followers. Compare recalculated values and types with the saved workbook. The relative tolerance for numeric results is 1e-12.",
+    "cells": 128,
+    "matched": 128,
+    "exactValues": 110,
+    "matchedErrors": 98,
+    "maximumRelativeNumericError": 6.05610088372815e-16,
+    "upperProbabilityEndpoint": "Both inverse formula names save #NUM! for TRUE coerced to 1 in the legacy array cells COMPATIBILITY!AO4 and STATISTICAL!AO9. The preview uses an open probability interval for both names."
+  },
+  "independentMath": {
+    "method": "Evaluate every pair of shape parameters at the listed positions and probabilities on [0,1]. The positions also include alpha / (alpha + beta) for each pair. Use SciPy betainc, beta.pdf and betaincinv. For the 44 extreme quantile cases where the SciPy result is nonfinite or below 1e-300, evaluate the leading inverse term with mpmath at 60 decimal digits. The neglected relative correction is O(beta * x) with x below 1e-25 in these cases. Measure the absolute error divided by max(abs(reference), 1e-300).",
+    "shapes": [0.125, 0.5, 1, 1.5, 2, 5.5, 100, 1000, 100000],
+    "positions": [1e-300, 1e-80, 1e-12, 1e-6, 0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99, 0.999999, 0.999999999999],
+    "probabilities": [1e-300, 1e-80, 1e-12, 1e-6, 0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99, 0.999999, 0.999999999999],
+    "tolerance": 1e-8,
+    "total": 3321,
+    "matched": 3321,
+    "cdf": {"cases": 1134, "maximumScaledError": 3.533886546144906e-11},
+    "density": {"cases": 1134, "maximumScaledError": 3.410032396950344e-13},
+    "quantile": {"cases": 1053, "maximumScaledError": 4.151895794069777e-11}
+  },
+  "verification": {
+    "xlsxUnitTestsPassed": 3059,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "deliveryModes": ["standalone XLSX driver", "split", "all-in-one", "CLI offline HTML"],
+    "checked": "Both Excel reference sheets display recalculated numbers and error cells. A separate workbook checks shared and array formulas and displays the cross-sheet quantile 4.5 at XEP1048576.",
+    "packedTransportRegressionPassed": true
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "gzipBytesAt15AssetIterations": 4000080,
+    "gzipBytesAt100AssetIterations": 3999724,
+    "brotliBytes": 3829545,
+    "method": "Matched application and asset bytes with 50 runtime iterations in both builds. One paired Node run measures compression of the packed asset prefix alone. Both prefixes decode to identical bytes.",
+    "prefixBytes": 3954301,
+    "prefixSha256": "290368e632419e4349432ed83965408b8c596a7a0d9980895adab372a9976730",
+    "prefixEncodes": [
+      {"iterations": 15, "gzipBytes": 2965923, "cpuMs": 3178.363},
+      {"iterations": 100, "gzipBytes": 2965568, "cpuMs": 16060.594}
+    ]
+  }
+}

@@ -49,11 +49,22 @@ export function readNumbersCurrencySymbols(symbols: NumbersFormatting['symbols']
   return currencies;
 }
 
-function readUnitAffixes(pattern: string | undefined, marker: string) {
-  // The positive locale pattern supplies spacing and bidi marks. The cell supplies precision and negative style.
-  const match = pattern?.match(/^([\p{Zs}\p{Cf}¤%]*)[#0,]+(?:\.[#0]+)?([\p{Zs}\p{Cf}¤%]*)(?:;|$)/u);
-  if (!match || (match[1] + match[2]).replace(/[^¤%]/g, '') !== marker) return undefined;
-  return { before: match[1], after: match[2], marker };
+function readUnitAffixes(pattern: string | undefined, marker: string, negative = false) {
+  const match = pattern?.match(/^([\p{Zs}\p{Cf}¤%\-]*)[#0,]+(?:\.[#0]+)?([\p{Zs}\p{Cf}¤%\-]*)$/u);
+  if (!match) return undefined;
+  const tokens = (match[1] + match[2]).replace(/[^¤%\-]/g, '');
+  if (negative ? tokens !== '-' + marker && tokens !== marker + '-' : tokens !== marker) return undefined;
+  return { before: match[1], after: match[2] };
+}
+
+function readIntlSignedAffixes(formatter: Intl.NumberFormat, marker: string) {
+  const parts = formatter.formatToParts(-1);
+  const first = parts.findIndex(part => part.type === 'integer');
+  let last = first;
+  while (last + 1 < parts.length && ['integer', 'decimal', 'fraction', 'group'].includes(parts[last + 1].type)) last++;
+  const affix = (items: Intl.NumberFormatPart[]) => items.map(part =>
+    part.type === 'minusSign' ? '-' : part.type === 'currency' || part.type === 'percentSign' ? marker : part.value).join('');
+  return { before: affix(parts.slice(0, first)), after: affix(parts.slice(last + 1)) };
 }
 
 export function createDecimalFormatter(formatting?: NumbersFormatting) {
@@ -63,6 +74,7 @@ export function createDecimalFormatter(formatting?: NumbersFormatting) {
     style: 'decimal' | 'currency' | 'percent';
     currency?: string;
     zero: string;
+    signedAffixes?: ReturnType<typeof readIntlSignedAffixes>;
   } | null>();
   const symbols = formatting?.symbols;
   const symbol = (camel: string, snake: string) => {
@@ -74,8 +86,12 @@ export function createDecimalFormatter(formatting?: NumbersFormatting) {
   const currencyDecimal = symbol('currencyDecimalSeparator', 'currency_decimal_separator') ?? decimal;
   const currencyGrouping = symbol('currencyGroupingSeparator', 'currency_grouping_separator') ?? grouping;
   const percent = symbol('percentSymbol', 'percent_symbol');
-  const percentAffixes = readUnitAffixes(symbol('percentPattern', 'percent_pattern'), '%');
-  const currencyAffixes = readUnitAffixes(symbol('currencyPattern', 'currency_pattern'), '¤');
+  const [percentPattern, negativePercentPattern] = symbol('percentPattern', 'percent_pattern')?.split(';') ?? [];
+  const [currencyPattern, negativeCurrencyPattern] = symbol('currencyPattern', 'currency_pattern')?.split(';') ?? [];
+  const percentAffixes = readUnitAffixes(percentPattern, '%');
+  const currencyAffixes = readUnitAffixes(currencyPattern, '¤');
+  const negativePercentAffixes = readUnitAffixes(negativePercentPattern, '%', true);
+  const negativeCurrencyAffixes = readUnitAffixes(negativeCurrencyPattern, '¤', true);
   const numberingSystem = symbol('numberingSystem', 'numbering_system');
   let minusSign = symbol('minusSign', 'minus_sign');
   let plusSign = symbol('plusSign', 'plus_sign');
@@ -140,32 +156,45 @@ export function createDecimalFormatter(formatting?: NumbersFormatting) {
         else prefix += label;
       }
     }
-    const affixes = currency ? currencyAffixes : style === 'percent' ? percentAffixes : undefined;
-    if (affixes && unit) {
-      const { before, after, marker } = affixes;
-      prefix = before.replace(marker, () => unit);
-      suffix = after.replace(marker, () => unit);
-      if (currency) {
-        currencyBefore = before.includes(marker);
-        // Currency codes and abbreviations get ICU's nonbreaking space next to the digits.
-        if (before.endsWith(marker) && /[^\p{S}\p{Z}\p{Cf}]$/u.test(unit)) prefix += '\u00a0';
-        if (after.startsWith(marker) && /^[^\p{S}\p{Z}\p{Cf}]/u.test(unit)) suffix = '\u00a0' + suffix;
-      }
-    }
-
     const red = negative && nonzero && (format.negativeStyle === 1 || format.negativeStyle === 3);
     const accounting = !!currency && format.useAccountingStyle === true;
     const parentheses = negative && (accounting || format.negativeStyle === 2 || format.negativeStyle === 3);
+    let sign = '';
     if (nonzero && !parentheses && !red && (negative || format.usesPlusSign)) {
       if (negative ? !minusSign : !plusSign) {
-        signs ??= new Intl.NumberFormat(locale, { signDisplay: 'always' });
+        signs ??= new Intl.NumberFormat(locale, { signDisplay: 'always', numberingSystem });
         const sign = negative ? 'minusSign' : 'plusSign';
-        const mark = signs.formatToParts(negative ? -1 : 1).find(part => part.type === sign)?.value;
-        if (negative) minusSign = mark ?? '-';
-        else plusSign = mark ?? '+';
+        const mark = signs.formatToParts(negative ? -1 : 1)
+          .filter(part => part.type === sign || part.type === 'literal').map(part => part.value).join('');
+        if (negative) minusSign = mark || '-';
+        else plusSign = mark || '+';
       }
-      const sign = (negative ? minusSign : plusSign) ?? '';
-      if (style === 'percent') prefix = sign + prefix;
+      sign = (negative ? minusSign : plusSign) ?? '';
+    }
+    const marker = currency ? '¤' : '%';
+    const affixes = currency ? currencyAffixes : style === 'percent' ? percentAffixes : undefined;
+    const savedNegative = currency ? negativeCurrencyAffixes : negativePercentAffixes;
+    const signedLayout = sign && unit && !accounting
+      ? (negative && savedNegative) || (!affixes ? entry.signedAffixes ??= readIntlSignedAffixes(formatter, marker) : undefined)
+      : undefined;
+    const layout = signedLayout ?? affixes;
+    if (layout && unit) {
+      const { before, after } = layout;
+      const savedLayout = layout === affixes || layout === savedNegative;
+      // The Intl template already includes the locale's directional marks.
+      const mark = savedLayout ? sign : sign.replace(/\p{Cf}/gu, '');
+      const render = (pattern: string) => pattern.replace('-', () => mark).replace(marker, () => unit);
+      prefix = render(before);
+      suffix = render(after);
+      if (currency) {
+        currencyBefore = before.includes(marker);
+        // Currency codes and abbreviations get ICU's nonbreaking space next to the digits.
+        if (savedLayout && before.endsWith(marker) && /[^\p{S}\p{Z}\p{Cf}]$/u.test(unit)) prefix += '\u00a0';
+        if (savedLayout && after.startsWith(marker) && /^[^\p{S}\p{Z}\p{Cf}]/u.test(unit)) suffix = '\u00a0' + suffix;
+      }
+    }
+    if (sign && !signedLayout) {
+      if (unit && !accounting) prefix = sign + prefix;
       else number = sign + number;
     }
     if (currency && parentheses) number = `(${number})`;

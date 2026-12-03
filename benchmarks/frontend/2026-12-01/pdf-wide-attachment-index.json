@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": "Five paired runs, alternating build order and using a fresh browser context and HTTP fixture server for each run. Add 25 ms to each range request for a name-tree leaf or file specification through Playwright routing. Measure from opening the already-visible attachment panel to insertion of the list. Transfer totals include the initial response prefix and stop before opening an attachment.",
+  "fixture": {
+    "source": "createPdfWideAttachmentIndexFixture in packages/pdf/test/fixtures/range-source.mjs",
+    "pdfBytes": 3413205,
+    "pdfSha256": "84413a5f37fd481f5b9e4fbccaf98fb5e6cc506a1246ad47f3894e9a92505758",
+    "pages": 1,
+    "attachments": 12,
+    "nameTreeLeaves": 12,
+    "description": "Each leaf and file specification resides in a distinct HTTP range. All file specifications reference a payload in a separate range."
+  },
+  "splitMeasurements": {
+    "previous": {
+      "listOpenMs": [
+        694.8,
+        691.7,
+        697.1,
+        683.8,
+        685.8
+      ],
+      "medianListOpenMs": 691.7,
+      "throughFirstPaintBytes": 87253,
+      "throughListBytes": 1660117
+    },
+    "current": {
+      "listOpenMs": [
+        122.4,
+        122.1,
+        121,
+        122.7,
+        120.7
+      ],
+      "medianListOpenMs": 122.1,
+      "throughFirstPaintBytes": 87253,
+      "throughListBytes": 1660117
+    }
+  },
+  "packagedFixture": {
+    "browsers": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "httpBuilds": [
+      "split",
+      "all-in-one"
+    ],
+    "offlineHtmlModes": [
+      "dedicated worker",
+      "main-thread fallback"
+    ],
+    "assertions": "With the first leaf held, the first group requests eight leaves. A held file-specification range keeps the first group at eight. Collapsing the panel cancels the held reads. Reopening lists all twelve filenames in tree order. Opening the last attachment reads its payload for the first time."
+  },
+  "regressions": {
+    "pdfUnitTestsPassed": 122,
+    "pdfAndAttachmentBrowserCasesPassed": 432,
+    "browserTestNote": "Two preexisting WebKit lifecycle checks initially used the Desktop Safari preset at pixel ratio 2. They passed at the default ratio of 1 used by the checked-in config.",
+    "packedTransportPassed": true,
+    "allInOneGzipBytes": 3999467,
+    "allInOneBrotliBytes": 3831345,
+    "compressedEntryLimitBytes": 4000000
+  }
+}

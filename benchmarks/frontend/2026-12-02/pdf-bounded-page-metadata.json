@@ -1,0 +1,128 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "chromium": "159.0.8154.6"
+  },
+  "method": "Four paired runs in fresh Chromium processes on the same range-loaded mixed-size PDF. After the first page paints, the harness measures main-thread heap after forced garbage collection, loads and immediately releases 12,000 display proxies without rasterizing them, and measures the heap again. It counts resident reference mappings through the display transport and compares page reference and geometry checksums. Returning to recent and early pages and rendering the final page are separate from the timed metadata scan.",
+  "workload": {
+    "visits": 12000,
+    "pageCount": 15000,
+    "sourceBytes": 5154016,
+    "sourceSha256": "e883ddc8255e5abaaed4fa86f4265f426eddc7e243e55dce3bf008e43fdb16fe",
+    "sum": 156624000,
+    "before": {
+      "median": {
+        "initialHeap": 4082500.0,
+        "finalHeap": 6368800.0,
+        "retainedHeapIncrease": 2288736.0,
+        "elapsedMs": 528.3499999046326,
+        "retained": 12000.0
+      },
+      "samples": [
+        {
+          "initialHeap": 4066536,
+          "finalHeap": 6368848,
+          "retainedHeapIncrease": 2302312,
+          "elapsedMs": 533.2999997138977,
+          "retained": 12000
+        },
+        {
+          "initialHeap": 4082504,
+          "finalHeap": 6368752,
+          "retainedHeapIncrease": 2286248,
+          "elapsedMs": 518,
+          "retained": 12000
+        },
+        {
+          "initialHeap": 4082496,
+          "finalHeap": 6368716,
+          "retainedHeapIncrease": 2286220,
+          "elapsedMs": 523.4000000953674,
+          "retained": 12000
+        },
+        {
+          "initialHeap": 4082504,
+          "finalHeap": 6373728,
+          "retainedHeapIncrease": 2291224,
+          "elapsedMs": 544,
+          "retained": 12000
+        }
+      ]
+    },
+    "after": {
+      "median": {
+        "initialHeap": 4082800.0,
+        "finalHeap": 4342102.0,
+        "retainedHeapIncrease": 259302.0,
+        "elapsedMs": 534.4000000953674,
+        "retained": 256.0
+      },
+      "samples": [
+        {
+          "initialHeap": 4082804,
+          "finalHeap": 4344168,
+          "retainedHeapIncrease": 261364,
+          "elapsedMs": 520.7999997138977,
+          "retained": 256
+        },
+        {
+          "initialHeap": 4082860,
+          "finalHeap": 4344236,
+          "retainedHeapIncrease": 261376,
+          "elapsedMs": 535.4000000953674,
+          "retained": 256
+        },
+        {
+          "initialHeap": 4082796,
+          "finalHeap": 4340036,
+          "retainedHeapIncrease": 257240,
+          "elapsedMs": 534.9000000953674,
+          "retained": 256
+        },
+        {
+          "initialHeap": 4082796,
+          "finalHeap": 4340036,
+          "retainedHeapIncrease": 257240,
+          "elapsedMs": 533.9000000953674,
+          "retained": 256
+        }
+      ]
+    }
+  },
+  "browserChecks": {
+    "fixture": {
+      "pages": 401,
+      "sha256": "e1016b573efb3cdd89cdbfaf04437e8b996026e2bfb94f3fe750d1c73da86245"
+    },
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "evictionRegression": [
+      "retains a recent reference",
+      "evicts the old reference",
+      "resolves its destination index",
+      "requests old geometry through the cancellable stream",
+      "reuses recent geometry without a worker lookup",
+      "renders the same old page width and text"
+    ],
+    "packagedBuilds": [
+      "standalone PDF driver",
+      "split preview",
+      "all-in-one preview",
+      "CLI offline HTML",
+      "CLI offline HTML with worker fallback"
+    ],
+    "allInOneTransportBytes": {
+      "gzip": 3999181,
+      "brotli": 3828296,
+      "limit": 4000000
+    }
+  },
+  "scope": "Display transport proxy geometry and its reverse reference mapping. Worker-side page references, byte ranges and measured layout dimensions are independent."
+}

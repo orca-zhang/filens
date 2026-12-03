@@ -45,17 +45,15 @@ const pagesTypeMap = JSON.parse(
 
 const descriptor = JSON.parse(readFileSync(outputJsonFile, 'utf8'));
 const schema = protobuf.Root.fromJSON(descriptor);
-const included = new Set();
+const messageIndexes = new Map();
+const messages = [];
 
-function include(node) {
-  if (!node || included.has(node.fullName)) return;
-  included.add(node.fullName);
-  include(node.parent);
-  if (node instanceof protobuf.Type) {
-    for (const field of node.fieldsArray) {
-      include(field.resolve().resolvedType);
-      include(field.declaringField);
-    }
+function include(type) {
+  if (!(type instanceof protobuf.Type) || messageIndexes.has(type.fullName)) return;
+  messageIndexes.set(type.fullName, messages.length);
+  messages.push(type);
+  for (const field of type.fieldsArray) {
+    include(field.resolve().resolvedType);
   }
 }
 
@@ -64,17 +62,23 @@ for (const mapping of [commonTypeMap, keynoteTypeMap, numbersTypeMap, pagesTypeM
   for (const name of Object.values(mapping)) include(schema.lookup(name));
 }
 
-// Keep the full descriptor JSON for tooling. Preview only needs registered
-// archives, their field dependencies and the namespaces that resolve names.
-function previewDescriptor(node, path = '') {
-  if (!node.nested) return node;
-  const entries = Object.entries(node.nested).flatMap(([name, child]) => {
-    const childPath = `${path}.${name}`;
-    return included.has(childPath) ? [[name, previewDescriptor(child, childPath)]] : [];
-  });
-  return { ...node, nested: Object.fromEntries(entries) };
-}
-writeFileSync(outputTsFile, `import type { INamespace } from 'protobufjs/light.js';\nconst descriptor = ${JSON.stringify(previewDescriptor(descriptor))} as INamespace;\nexport default descriptor;\n`);
+// Keep the full descriptor JSON for tooling and resolve field layouts at build time.
+const layouts = messages.map(type => {
+  const fields = {}, repeated = [], required = [];
+  for (const field of type.fieldsArray) {
+    if (field.map || field.delimited) throw new Error(`Unsupported iWork field layout: ${field.fullName}`);
+    const valueType = field.resolvedType instanceof protobuf.Type ? messageIndexes.get(field.resolvedType.fullName)
+      : field.resolvedType instanceof protobuf.Enum ? 'int32' : field.type;
+    fields[field.id] = field.repeated ? [field.name, valueType, true] : [field.name, valueType];
+    if (field.repeated) repeated.push(field.name);
+    if (field.required) required.push(field.name);
+  }
+  return [fields, repeated, required];
+});
+const indexes = Object.fromEntries([...messageIndexes].map(([name, index]) => [name.slice(1), index]));
+writeFileSync(outputTsFile, `import type { IworkMessageLayout } from '../parser/protobuf';\n` +
+  `export const messageIndexes: Record<string, number | undefined> = ${JSON.stringify(indexes)};\n` +
+  `export const messageLayouts: readonly IworkMessageLayout[] = ${JSON.stringify(layouts)};\n`);
 
 writeFileSync(
   typeMapsTsFile,

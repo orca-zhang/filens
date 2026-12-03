@@ -22,7 +22,7 @@ export async function openZipSource(source: string | ZipBlobSource, options: Zip
       const prefix = bufferedFirstByte === undefined ? undefined : await read(0, 1).catch(() => undefined);
       signal?.throwIfAborted();
       if (bufferedFirstByte === undefined || (prefix?.length === 1 && prefix[0] !== bufferedFirstByte)) {
-        const archive = await openRangedZipArchive(source.size, read, options).catch(() => undefined);
+        const archive = await openRangedZipArchive(source.size, read, options, true).catch(() => undefined);
         signal?.throwIfAborted();
         if (archive) return archive;
       }

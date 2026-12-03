@@ -64,11 +64,55 @@ it('rebuilds fitted offsets from mixed page sizes measured out of order', () => 
   }
 });
 
+it('packs measured dimensions and the height index and rebuilds them across fits', () => {
+  const count = 513;
+  const layout = new PdfPageLayout(count, { width: 600, height: 800 });
+  const widthAt = (index: number) => index % 3 === 1 ? 800.125 : 600;
+  const heightAt = (index: number) => index % 3 === 0 ? 800 : index % 3 === 1 ? 400 : 1600;
+  let measuredFrom = count;
+  const compare = (fit: (height: number) => number, zoom = 1) => {
+    let top = 0;
+    for (let index = 0; index < count; index++) {
+      const height = fit(index >= measuredFrom ? heightAt(index) : 800) * zoom;
+      expect(layout.offset(index)).toBe(top);
+      expect(layout.firstAfter(top + height - 0.25)).toBe(index);
+      expect(layout.firstAfter(top + height)).toBe(index + 1);
+      top += height + PDF_PAGE_GAP;
+    }
+    expect(layout.totalHeight).toBe(top - PDF_PAGE_GAP);
+  };
+  layout.measure(count - 1, widthAt(count - 1), heightAt(count - 1));
+  measuredFrom--;
+  expect(layout['sizes']).toBeInstanceOf(Map);
+  expect(layout['denseDeltas']).toBeUndefined();
+  compare(height => height);
+  while (measuredFrom) {
+    measuredFrom--;
+    layout.measure(measuredFrom, widthAt(measuredFrom), heightAt(measuredFrom));
+  }
+  expect(layout['sizes']).toBeInstanceOf(Float64Array);
+  expect(layout.size(1)).toEqual({ width: 800.125, height: 400 });
+  expect(layout.size(3)).toEqual({ width: 600, height: 800 });
+  expect(layout['denseDeltas']?.length).toBe(count + 1);
+  compare(height => height);
+  layout.setZoom(1.25);
+  layout.resize((_, height) => 600 / height);
+  expect(layout['denseDeltas']).toBeUndefined();
+  compare(() => 600, 1.25);
+  expect(layout.measure(1, 600, 800)).toBe(true);
+  expect(layout.size(1)).toEqual({ width: 600, height: 800 });
+  expect(layout.measure(1, widthAt(1), heightAt(1))).toBe(true);
+  layout.resize(() => .5);
+  expect(layout['denseDeltas']?.length).toBe(count + 1);
+  compare(height => height / 2, 1.25);
+});
+
 it('rebuilds offsets for a few known sizes in a very long document', () => {
   const count = 2_000_000;
   const layout = new PdfPageLayout(count, { width: 600, height: 800 });
   layout.measure(1, 800, 600);
   layout.measure(count - 1, 600, 1000);
+  expect(layout['sizes']).toBeInstanceOf(Map);
   layout.resize(() => .625);
   layout.setZoom(1.2);
   expect(layout.offset(count - 1)).toBe((count - 1) * 616 - 150);

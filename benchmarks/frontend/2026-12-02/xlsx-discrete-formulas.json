@@ -1,0 +1,207 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "referenceWorkbook": {
+    "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "cacheClearedSha256": "71aec309316ee891569dd951166eeac8f149b91e19fcd4a0cfabf888ac01a4b1",
+    "checked": 288,
+    "exactStrings": 221,
+    "matchingErrorTypes": 158,
+    "maximumRelativeNumericError": 8.080672651166182e-15
+  },
+  "numericalChecks": {
+    "cases": 21334,
+    "ordinary": {
+      "count": 18694,
+      "quadPrecisionRechecks": 1155,
+      "method": "Boost.Math 1.90 via deterministic parameters and generated inputs with seed 26478. Quad-precision beta and gamma integrals and log-gamma sums resolve disagreements with double-precision references. Counts reach 10 billion, probabilities reach 1e-300, and inverse results must match exactly.",
+      "checks": {
+        "mass": {
+          "count": 2821,
+          "maximumRelativeError": 1.9907265065060137e-10,
+          "worst": {
+            "args": [
+              10000000,
+              10000000000,
+              0.001,
+              0
+            ],
+            "actual": 0.0001262197507104199,
+            "expected": 0.0001262197507355468
+          }
+        },
+        "cdf": {
+          "count": 2821,
+          "maximumRelativeError": 1.941433222756516e-10,
+          "worst": {
+            "args": [
+              20004000,
+              100000000,
+              0.2,
+              0
+            ],
+            "actual": 0.8413749892334212,
+            "expected": 0.8413749890700739
+          }
+        },
+        "inverse": {
+          "count": 3394,
+          "maximumRelativeError": 0,
+          "worst": null
+        },
+        "range": {
+          "count": 2660,
+          "maximumRelativeError": 1.5045179040255963e-9,
+          "worst": {
+            "args": [
+              9999900,
+              9999950,
+              10000000,
+              0.999999999999
+            ],
+            "actual": 3.28388013e-315,
+            "expected": 3.283880135e-315
+          }
+        },
+        "poissonMass": {
+          "count": 1862,
+          "maximumRelativeError": 1.989651620879622e-10,
+          "worst": {
+            "args": [
+              9968376,
+              9999999,
+              0,
+              0
+            ],
+            "actual": 2.3101421439789088e-26,
+            "expected": 2.3101421444385466e-26
+          }
+        },
+        "poissonCdf": {
+          "count": 1862,
+          "maximumRelativeError": 1.9890087503106063e-10,
+          "worst": {
+            "args": [
+              9968376,
+              9999999,
+              0,
+              0
+            ],
+            "actual": 7.23451830812416e-24,
+            "expected": 7.234518309563112e-24
+          }
+        },
+        "negMass": {
+          "count": 1637,
+          "maximumRelativeError": 1.783912367483465e-10,
+          "worst": {
+            "args": [
+              323333333,
+              10000000,
+              0.03,
+              0
+            ],
+            "actual": 0.000003842779367365158,
+            "expected": 0.0000038427793666796395
+          }
+        },
+        "negCdf": {
+          "count": 1637,
+          "maximumRelativeError": 1.9760075327468392e-10,
+          "worst": {
+            "args": [
+              42864967,
+              100000000,
+              0.7,
+              0
+            ],
+            "actual": 0.8413458255842075,
+            "expected": 0.8413458254179569
+          }
+        }
+      }
+    },
+    "largeCounts": {
+      "count": 128,
+      "method": "mpmath 1.3.0 at 55 decimal digits integrates scaled beta densities and sums independent log-gamma binomial masses at counts up to 8 quadrillion. Inverse tests put the criterion between two adjacent high-precision CDF steps.",
+      "checks": {
+        "cdf": {
+          "count": 60,
+          "maximumRelativeError": 1.5002657333458463e-13,
+          "worst": {
+            "args": [
+              13999888964150,
+              100000000000000,
+              0.14
+            ],
+            "actual": 5.445934050550441e-225,
+            "expected": 5.445934050551258e-225
+          }
+        },
+        "inverse": {
+          "count": 18,
+          "maximumRelativeError": 0,
+          "worst": null
+        },
+        "range": {
+          "count": 18,
+          "maximumRelativeError": 5.93683494332814e-11,
+          "worst": {
+            "args": [
+              7199999329179607,
+              7199999329180375,
+              8000000000000000,
+              0.9
+            ],
+            "actual": 2.1944896467750915e-141,
+            "expected": 2.1944896469053747e-141
+          }
+        },
+        "negCdf": {
+          "count": 32,
+          "maximumRelativeError": 2.265572774932695e-13,
+          "worst": {
+            "args": [
+              1499938032266,
+              1000000000000,
+              0.4
+            ],
+            "actual": 5.3909240910310736e-225,
+            "expected": 5.390924091029852e-225
+          }
+        }
+      }
+    },
+    "ties": {
+      "checked": 2512,
+      "failed": 0,
+      "method": "Exact integer binomial sums test representable CDF thresholds for probabilities 0.25, 0.5 and 0.75 and up to 52 trials."
+    }
+  },
+  "browsers": [
+    "chromium/split: cache-cleared Excel sample and cross-sheet fixture through XFD1048576 passed",
+    "chromium/all-in-one: cache-cleared Excel sample and cross-sheet fixture through XFD1048576 passed",
+    "chromium/offline: cache-cleared Excel sample and cross-sheet fixture through XFD1048576 passed",
+    "firefox/split: cache-cleared Excel sample and cross-sheet fixture through XFD1048576 passed",
+    "firefox/all-in-one: cache-cleared Excel sample and cross-sheet fixture through XFD1048576 passed",
+    "firefox/offline: cache-cleared Excel sample and cross-sheet fixture through XFD1048576 passed",
+    "webkit/split: cache-cleared Excel sample and cross-sheet fixture through XFD1048576 passed",
+    "webkit/all-in-one: cache-cleared Excel sample and cross-sheet fixture through XFD1048576 passed",
+    "webkit/offline: cache-cleared Excel sample and cross-sheet fixture through XFD1048576 passed"
+  ],
+  "verification": {
+    "xlsxUnitCases": 2953,
+    "demoBrowserCases": 57,
+    "allInOneDelivery": {
+      "gzipBytes": 3998318,
+      "brotliBytes": 3828189,
+      "limitBytes": 4000000
+    }
+  }
+}

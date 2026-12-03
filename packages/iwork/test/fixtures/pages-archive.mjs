@@ -153,6 +153,18 @@ export function createPagesSavedTextFitArchive() {
   ]);
 }
 
+export function createPagesRightIndentArchive(rightIndent) {
+  const ref = identifier => ({ identifier });
+  return createIworkArchive([
+    [1, 10000, 'TP.DocumentArchive', { bodyStorage: ref(2), pageWidth: 144, pageHeight: 90,
+      topMargin: 25, bottomMargin: 25, leftMargin: 20, rightMargin: 20 }, [2]],
+    [2, 2001, 'TSWP.StorageArchive', { text: ['ABCD EFGH\nNext'],
+      tableParaStyle: { entries: [{ characterIndex: 0, object: ref(3) }, { characterIndex: 10, object: ref(4) }] } }, [3, 4]],
+    [3, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { fontSize: 16 }, paraProperties: { rightIndent } }, []],
+    [4, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { fontSize: 16 } }, []]
+  ]);
+}
+
 export function createPagesLongBodyArchive({ inlineDrawable = false, savedLayout } = {}) {
   const ref = identifier => ({ identifier });
   const text = savedLayout === 'glyph' ? 'Lead paragraph.\nW\nFinal paragraph.'

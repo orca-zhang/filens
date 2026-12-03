@@ -10,13 +10,14 @@ import { prefixXmlElements } from './fixtures/worksheet-batches.mjs';
 afterEach(() => vi.restoreAllMocks());
 
 describe('large XLSX shared string tables', () => {
-  it('leaves an unused shared string table unread and registers the inline fonts at completion', async () => {
-    const bytes = await createUnusedSharedStringsWorkbook();
+  it.each([undefined, 800])('leaves an unused shared string table unread and registers inline fonts (padding=%s)', async paddingCount => {
+    const bytes = await createUnusedSharedStringsWorkbook(paddingCount);
     const zipEntries = await openZipArchive(bytes);
     const entry = zipEntries.get('xl/catalog-strings.xml')!;
-    const chunks = vi.spyOn(entry, 'chunks'), read = vi.spyOn(entry, 'bytes');
+    expect(Boolean(entry.chunks)).toBe(paddingCount === undefined);
+    const chunks = entry.chunks && vi.spyOn(entry, 'chunks'), read = vi.spyOn(entry, 'bytes');
     const workbook = await readXlsxWorkbook(bytes, { descriptor: { source: bytes }, zipEntries }, { onRows() {} });
-    expect(chunks).not.toHaveBeenCalled();
+    if (chunks) expect(chunks).not.toHaveBeenCalled();
     expect(read).not.toHaveBeenCalled();
     const [catalog, summary] = workbook.sheets;
     expect(workbook.activeSheetIndex).toBe(1);
@@ -29,21 +30,31 @@ describe('large XLSX shared string tables', () => {
     expect(resolveCellValue(catalog, catalog.rows[0].cells[1])).toBe('43');
   });
 
-  it.each([false, true])('finishes an independent saved sheet before reading the string table (fallback=%s)', async malformedTail => {
-    const bytes = await createDeferredSharedStringsWorkbook({ summaryFirst: true, malformedTail });
+  it.each([[false, undefined], [true, undefined], [false, 800]] as const)('finishes an independent saved sheet before reading the string table (fallback=%s, padding=%s)', async (malformedTail, paddingCount) => {
+    const bytes = await createDeferredSharedStringsWorkbook({ summaryFirst: true, malformedTail, paddingCount });
     const zipEntries = await openZipArchive(bytes);
     const entry = zipEntries.get('xl/catalog-strings.xml')!;
-    const original = entry.chunks!.bind(entry);
     let wait!: () => void, release!: () => void;
     const held = new Promise<void>(resolve => { wait = resolve; });
     const paused = new Promise<void>(resolve => { release = resolve; });
-    entry.chunks = async function* (signal) {
-      wait();
-      await paused;
-      yield* original(signal)!;
-    };
+    if (entry.chunks) {
+      const original = entry.chunks.bind(entry);
+      entry.chunks = async function* (signal) {
+        wait();
+        await paused;
+        yield* original(signal)!;
+      };
+    } else {
+      const original = entry.bytes.bind(entry);
+      entry.bytes = async (password, signal) => {
+        wait();
+        await paused;
+        return original(password, signal);
+      };
+    }
     const onSheet = vi.fn<(sheet: ParsedSheet, sourceIndex: number) => void>();
-    const loaded = readXlsxWorkbook(bytes, { descriptor: { source: bytes }, zipEntries }, { onSheet, onRows() {} });
+    const loaded = readXlsxWorkbook(bytes, { descriptor: { source: bytes }, zipEntries },
+      paddingCount === undefined ? { onSheet, onRows() {} } : { onSheet });
     try {
       await held;
       expect(onSheet).toHaveBeenCalledTimes(1);

@@ -1,0 +1,251 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "dom": "jsdom"
+  },
+  "method": "XlsxWriter creates the source worksheet. Extra nonoverlapping merge records are added to the sheet XML. In five fresh Node processes per build and workbook, alternate the paired build order, open the same XLSX with the standalone preview driver and scroll to the final row and column. Compute retained heap and ArrayBuffer deltas against pre-preview memory after two explicit garbage collections. The timed open includes the first grid. Peak RSS covers the whole process through the final window. The jsdom run uses fixed viewport dimensions and simulated overflow text metrics. Both viewport HTML hashes must match.",
+  "workloads": {
+    "short": {
+      "mergeCount": 75000,
+      "mergeLayout": "single-row merges followed by a distant 2-by-2 merge",
+      "sourceSha256": "6ca64ad71c9b938a9118f7d2c2cb6776f0692c121306892d39c19eff3bad9a8d",
+      "fileBytes": 386335,
+      "viewportMarkupSha256": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab",
+      "before": {
+        "medians": {
+          "openMs": 336.255875,
+          "heap": 49331472,
+          "buffers": 2292264,
+          "peakRss": 229965824,
+          "retainedHeapAndArrayBufferBytes": 51623736
+        },
+        "samples": [
+          {
+            "merges": 75000,
+            "openMs": 348.401083,
+            "heap": 49346400,
+            "buffers": 2292264,
+            "peakRss": 230752256,
+            "markup": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab"
+          },
+          {
+            "merges": 75000,
+            "openMs": 336.255875,
+            "heap": 49331472,
+            "buffers": 2292264,
+            "peakRss": 225574912,
+            "markup": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab"
+          },
+          {
+            "merges": 75000,
+            "openMs": 340.635542,
+            "heap": 49339328,
+            "buffers": 2292264,
+            "peakRss": 230244352,
+            "markup": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab"
+          },
+          {
+            "merges": 75000,
+            "openMs": 335.30766700000004,
+            "heap": 49329592,
+            "buffers": 2292264,
+            "peakRss": 229965824,
+            "markup": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab"
+          },
+          {
+            "merges": 75000,
+            "openMs": 335.119042,
+            "heap": 49253824,
+            "buffers": 2292264,
+            "peakRss": 227983360,
+            "markup": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab"
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "openMs": 341.00804200000005,
+          "heap": 48421976,
+          "buffers": 1243688,
+          "peakRss": 228999168,
+          "retainedHeapAndArrayBufferBytes": 49665664
+        },
+        "samples": [
+          {
+            "merges": 75000,
+            "openMs": 341.291208,
+            "heap": 48427272,
+            "buffers": 1243688,
+            "peakRss": 228999168,
+            "markup": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab"
+          },
+          {
+            "merges": 75000,
+            "openMs": 341.00804200000005,
+            "heap": 48425640,
+            "buffers": 1243688,
+            "peakRss": 227246080,
+            "markup": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab"
+          },
+          {
+            "merges": 75000,
+            "openMs": 328.749667,
+            "heap": 48421976,
+            "buffers": 1243688,
+            "peakRss": 230342656,
+            "markup": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab"
+          },
+          {
+            "merges": 75000,
+            "openMs": 342.933667,
+            "heap": 48411928,
+            "buffers": 1243688,
+            "peakRss": 232194048,
+            "markup": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab"
+          },
+          {
+            "merges": 75000,
+            "openMs": 329.19616600000006,
+            "heap": 48407416,
+            "buffers": 1243688,
+            "peakRss": 227590144,
+            "markup": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab"
+          }
+        ]
+      }
+    },
+    "mixed": {
+      "mergeCount": 1000000,
+      "mergeLayout": "single-row merges alongside one long vertical merge, followed by a distant 2-by-2 merge",
+      "sourceSha256": "aa809cd4d63245c233f7543d03745840ba34889698aa8068378723c71114e4fe",
+      "fileBytes": 4664108,
+      "viewportMarkupSha256": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1",
+      "before": {
+        "medians": {
+          "openMs": 960.0144159999999,
+          "heap": 126537192,
+          "buffers": 50526760,
+          "peakRss": 427966464,
+          "retainedHeapAndArrayBufferBytes": 177063952
+        },
+        "samples": [
+          {
+            "merges": 1000000,
+            "openMs": 960.0144159999999,
+            "heap": 126535224,
+            "buffers": 50526760,
+            "peakRss": 427966464,
+            "markup": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1"
+          },
+          {
+            "merges": 1000000,
+            "openMs": 947.904583,
+            "heap": 126526832,
+            "buffers": 50526760,
+            "peakRss": 438894592,
+            "markup": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1"
+          },
+          {
+            "merges": 1000000,
+            "openMs": 962.90625,
+            "heap": 126546048,
+            "buffers": 50526760,
+            "peakRss": 427163648,
+            "markup": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1"
+          },
+          {
+            "merges": 1000000,
+            "openMs": 972.1085,
+            "heap": 126538944,
+            "buffers": 50526760,
+            "peakRss": 423936000,
+            "markup": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1"
+          },
+          {
+            "merges": 1000000,
+            "openMs": 932.3859160000001,
+            "heap": 126537192,
+            "buffers": 50526760,
+            "peakRss": 431849472,
+            "markup": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1"
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "openMs": 915.5745,
+          "heap": 114528880,
+          "buffers": 25360936,
+          "peakRss": 412270592,
+          "retainedHeapAndArrayBufferBytes": 139889816
+        },
+        "samples": [
+          {
+            "merges": 1000000,
+            "openMs": 916.8665000000001,
+            "heap": 114528880,
+            "buffers": 25360936,
+            "peakRss": 414728192,
+            "markup": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1"
+          },
+          {
+            "merges": 1000000,
+            "openMs": 911.831,
+            "heap": 114534400,
+            "buffers": 25360936,
+            "peakRss": 407896064,
+            "markup": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1"
+          },
+          {
+            "merges": 1000000,
+            "openMs": 916.4815840000001,
+            "heap": 114517184,
+            "buffers": 25360936,
+            "peakRss": 427114496,
+            "markup": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1"
+          },
+          {
+            "merges": 1000000,
+            "openMs": 903.369542,
+            "heap": 114524600,
+            "buffers": 25360936,
+            "peakRss": 411303936,
+            "markup": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1"
+          },
+          {
+            "merges": 1000000,
+            "openMs": 915.5745,
+            "heap": 114535528,
+            "buffers": 25360936,
+            "peakRss": 412270592,
+            "markup": "6ac9293ca47c65487e07ed0adc12b4dce229df86bb4b1b075180eb5659b03ee1"
+          }
+        ]
+      }
+    }
+  },
+  "browsers": [
+    "chromium/split: both workbooks, overflow barriers and final merge passed",
+    "chromium/all-in-one: both workbooks, overflow barriers and final merge passed",
+    "chromium/offline: both workbooks, overflow barriers and final merge passed",
+    "firefox/split: both workbooks, overflow barriers and final merge passed",
+    "firefox/all-in-one: both workbooks, overflow barriers and final merge passed",
+    "firefox/offline: both workbooks, overflow barriers and final merge passed",
+    "webkit/split: both workbooks, overflow barriers and final merge passed",
+    "webkit/all-in-one: both workbooks, overflow barriers and final merge passed",
+    "webkit/offline: both workbooks, overflow barriers and final merge passed"
+  ],
+  "verification": {
+    "xlsxUnitCases": 2954,
+    "demoBrowserCases": 72,
+    "allInOneDelivery": {
+      "gzipBytes": 3998381,
+      "brotliBytes": 3828236,
+      "limitBytes": 4000000
+    }
+  }
+}

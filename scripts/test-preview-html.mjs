@@ -215,7 +215,8 @@ try {
       if (browserName === 'webkit') await context.route(/^https?:\/\//, route => route.abort());
       for (const document of documents) {
         const page = await context.newPage();
-        if (document === largePdf) await page.setViewportSize({ width: 1000, height: 650 });
+        // Start above the preview shell's minimum height so resizing changes the page fit.
+        if (document === largePdf) await page.setViewportSize({ width: 1000, height: 800 });
         const network = [], errors = [];
         const isPdf = document.source.name.endsWith('.pdf');
         const isEncryptedPdf = document.source.name === 'encrypted.pdf';

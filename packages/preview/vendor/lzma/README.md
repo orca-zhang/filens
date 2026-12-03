@@ -8,8 +8,9 @@ The 10,201-byte WASM exports linear memory, a buffer offset and a decode
 function. The reader writes the compressed bytes into linear memory and uses
 the output buffer as the LZMA dictionary. The decoder reserves space for the
 probability table after the output. The reader verifies input consumption,
-output length, completion status and CRC-32 before exposing the assets. Node's
-`lzma@2.3.2` encodes the data during packaging.
+output length, completion status and CRC-32 before exposing the assets.
+Packaging uses the pinned `7z-wasm@1.2.0` encoder to create LZMA streams.
+The encoder runs only during the build.
 
 To rebuild the pinned decoder, install the workspace dependencies and use Clang
 and LLD 21.1.8 with `wasm-ld` on `PATH`. Pass the compiler path as the optional

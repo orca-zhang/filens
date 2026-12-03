@@ -1,0 +1,54 @@
+import JSZip from 'jszip';
+
+export async function createWorksheetLinksWorkbook(formulas = false) {
+  const zip = new JSZip();
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const packageNamespace = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  zip.file('xl/workbook.xml', `<workbook xmlns="${main}" xmlns:r="${office}"><sheets>
+    <sheet name="Summary" sheetId="1" r:id="s1"/><sheet name="O'Brien" sheetId="2" r:id="s2"/>
+    </sheets><definedNames><definedName name="Destination">'O''Brien'!$XFD$1048576</definedName>
+    </definedNames></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', `<Relationships xmlns="${packageNamespace}">
+    <Relationship Id="s1" Type="${office}/worksheet" Target="worksheets/sheet1.xml"/>
+    <Relationship Id="s2" Type="${office}/worksheet" Target="worksheets/sheet2.xml"/>
+    </Relationships>`);
+  const formulaRows = formulas ? `
+    <row r="7"><c r="A7"><f>HYPERLINK("https://example.invalid/"&amp;"cost sheet","Open cost sheet")</f></c></row>
+    <row r="8"><c r="A8"><f t="shared" si="0" ref="A8:A9">HYPERLINK(B8,C8)</f></c>
+    <c r="B8" t="str"><v>#Destination</v></c><c r="C8" t="str"><v>Formula jump</v></c></row>
+    <row r="9"><c r="A9"><f t="shared" si="0"/></c>
+    <c r="B9" t="str"><v>https://example.invalid/expense</v></c><c r="C9"><v>42</v></c></row>
+    <row r="10"><c r="A10" t="str"><f>HYPERLINK("https://example.invalid/live","Recalculated label")</f>
+    <v>Saved label</v></c></row>
+    <row r="11"><c r="A11"><f>HYPERLINK("javascript:void(0)","Unsupported target")</f></c></row>
+    <row r="12"><c r="A12"><f>HYPERLINK("#"&amp;CELL("address",INDEX(B2:B3,2)),"Indexed jump")</f></c></row>
+    <row r="13"><c r="A13"><f>HYPERLINK("https://example.invalid/",1/0)</f></c></row>
+    <row r="14"><c r="A14"><f>MID(HYPERLINK("https://example.invalid/","Extract label"),1,7)</f></c></row>
+    <row r="15"><c r="A15"><f>HYPERLINK(NA(),"broken")</f></c></row>` : '';
+  zip.file('xl/worksheets/sheet1.xml', `<worksheet xmlns="${main}" xmlns:rel="${office}" xmlns:r="urn:foreign">
+    <cols><col min="1" max="2" width="25" customWidth="1"/></cols>
+    <sheetData><row r="1"><c r="A1" t="str"><v>Existing label</v></c></row>
+    <row r="3"><c r="A3" t="str"><v>Blocked target</v></c></row>
+    <row r="4"><c r="A4" t="str"><v>Foreign relationship</v></c></row>
+    <row r="5"><c r="A5" t="str"><v>Last cell</v></c></row>
+    <row r="6"><c r="A6" t="str"><v>Local destination</v></c></row>${formulaRows}</sheetData>
+    <mergeCells count="1"><mergeCell ref="A5:B5"/></mergeCells>
+    <hyperlinks>
+      <hyperlink ref="A1" rel:id="web" location="chapter2" display="Different display" tooltip="Search &amp; notes"/>
+      <hyperlink ref="A2:B2" location="Destination" display="Named destination"/>
+      <hyperlink ref="A3" rel:id="blocked" location="B1"/>
+      <hyperlink ref="A4" r:id="web"/>
+      <hyperlink ref="A5" location="'O''Brien'!$XFD$1048576"/>
+      <hyperlink ref="A6" location="$B$3"/>
+    </hyperlinks></worksheet>`);
+  zip.file('xl/worksheets/_rels/sheet1.xml.rels', `<p:Relationships xmlns:p="${packageNamespace}">
+    <p:Relationship Id="web" Type="${office}/hyperlink" Target="https://example.invalid/search?q=one&amp;b=two" TargetMode="External"/>
+    <p:Relationship Id="blocked" Type="${office}/hyperlink" Target="javascript:void(0)" TargetMode="External"/>
+    </p:Relationships>`);
+  zip.file('xl/worksheets/sheet2.xml', `<worksheet xmlns="${main}"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews>
+    <sheetData><row r="1048576">${formulas ? '<c r="XFC1048576"><f>HYPERLINK("#Summary!A8","Back to formula")</f></c>' : ''}
+    <c r="XFD1048576" t="str"><v>Destination reached</v></c></row></sheetData>
+    </worksheet>`);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

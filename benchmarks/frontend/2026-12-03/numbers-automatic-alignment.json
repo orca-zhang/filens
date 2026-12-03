@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-03",
+  "publicCorpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "workbooksCompared": 91,
+    "unopenedCorpusFiles": 7,
+    "storedCellsCompared": 147218,
+    "workbooksWithAlignmentChanges": 29,
+    "automaticRightAlignments": 33200,
+    "sourceChecks": {
+      "checker": "numbers-parser",
+      "method": "Resolve the original paragraph alignment and stored value type independently for every changed cell.",
+      "matched": 33200,
+      "byType": { "number": 33102, "date": 92, "duration": 6 }
+    },
+    "modelComparison": "Compare stored cell coordinates, text, styles and merge metadata after normalizing the changed paragraph alignment."
+  },
+  "referenceWorkbooks": {
+    "issue-10.numbers": {
+      "sha256": "3d1a9930156522915a9be9b5b4d8938a3861482950f138430d8656bdd995def3",
+      "table": "Table 1",
+      "cells": {
+        "B2": { "text": "123", "alignment": "right", "thumbnailInkGapsPx": [80, 5] },
+        "B3": { "text": "US$12.34", "alignment": "right", "thumbnailInkGapsPx": [53, 5] },
+        "B8": { "text": "123", "alignment": "left", "thumbnailInkGapsPx": [6, 79] },
+        "B10": { "text": "4d 2h 3m", "alignment": "right", "thumbnailInkGapsPx": [55, 5] }
+      }
+    },
+    "issue-131.numbers": {
+      "sha256": "2c61db5427901274137d42ce4be807d6d891493e5a0164f613a84212e7a72c5e",
+      "cells": {
+        "Summary!B10": { "text": "-£302.70", "alignment": "right", "thumbnailInkGapsPx": [49, 3] },
+        "Transactions!C2": { "text": "£12.34", "alignment": "left", "thumbnailInkGapsPx": [4, 29] }
+      }
+    },
+    "issue-37.numbers": {
+      "sha256": "4fb2c7015eb20826b690cf14f9e40bf6fdec422a3b9bb183db281f222b292bb6",
+      "table": "Table 1",
+      "cells": {
+        "C3": { "text": "1 AM", "alignment": "right", "thumbnailInkGapsPx": [69, 5] }
+      }
+    }
+  },
+  "thumbnailMethod": "The workbook's own preview.jpg supplies the cell boundaries. Measure left and right gaps from the cell boundaries to the interior dark or red text pixels.",
+  "generatedFixture": {
+    "source": "packages/iwork/test/fixtures/numbers-archive.mjs",
+    "rows": 100000,
+    "columns": 2048,
+    "lastCell": "BZT100000",
+    "checks": "v4 and v5 dates and durations, numerical and textual values sharing one automatic style, explicit center alignment, and the final virtual cell."
+  },
+  "verification": {
+    "iworkUnitTestsPassed": 465,
+    "numbersAndIworkRangeBrowserTestsPassed": 90,
+    "packagedWorkbookChecksPassed": 36,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "packagedMethod": "Compare computed paragraph alignment and the rendered text position inside representative reference cells. Check that the final virtual cell is visible and aligned right.",
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": { "gzip": 3999368, "brotli": 3828854, "limitPerEncoding": 4000000 }
+}

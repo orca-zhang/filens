@@ -122,7 +122,9 @@ npm run publish:agent:npm -- --dry-run
 npm run publish:agent:npm
 ```
 
-Agent CLI 的发布版本独立记录在 `packaging/agent-release.json`，不改动私有工作区版本；准备下一次发布前应先更新它，已发布版本不可覆盖。产物、体积和 SHA-256 记录于 `dist/npm/release.json`。打包采用文件白名单，包含 NCNN / C++ 运行时许可与构建来源，不包含源码构建缓存或旧 Python 环境。发布脚本先校验 tarball 和 npm 身份，再写入注册表。Linux 和 Windows 二进制通过交叉编译生成；本地安装测试验证宿主平台，CI 已配置 macOS arm64、Linux x64 / arm64 和 Windows x64 的原生安装及 Windows 便携包测试，本轮尚未执行 CI。
+Agent CLI 的发布版本独立记录在 `packaging/agent-release.json`，不改动私有工作区版本。准备下一次发布前应先更新版本号，已发布版本不可覆盖。产物、体积和 SHA-256 记录于 `dist/npm/release.json`。打包采用文件白名单，包含 NCNN / C++ 运行时许可与构建来源，不包含源码构建缓存或旧 Python 环境。发布脚本先校验 tarball 和 npm 身份，再写入注册表。
+
+打包工作流检查 macOS arm64、Linux x64 / arm64 和 Windows x64 的原生安装，也测试 Windows 便携包。Linux 验证记录包含已发布包在 Debian 12 客体中的离线结果，以及两种 Ubuntu runner 上从源码构建的 CLI 测试结果。[打包工作流](../.github/workflows/agent-cli-packages.yml) · [Linux 验证记录](release-v0.6.8-linux-validation.json)
 
 全平台打包会自动更新中英文主 README、npm 说明和 `docs/agent-cli-npm-release.json` 中的可执行文件、Lite 与 Full 体积，并重新打包直到文案中的数字与最终产物一致。已有全平台产物可运行 `npm run report:agent:npm` 重新同步；单平台构建保留全平台文档中的现有数据。
 
@@ -236,7 +238,7 @@ cp -R skills/filens ~/.codex/skills/
 
 ## 原生 OCR、图片预处理和文档回调
 
-采用 RapidOCR NCNN：PP-OCRv6 small 检测、mobile v2 方向分类、PP-OCRv3 中英文识别。默认 **最大边长 960、补边 50、OpenMP 线程 2**，开启文字方向分类。检测阶段按比例缩放并对齐网络尺寸，识别阶段单独处理文字行裁剪。Photos 原生运行时负责 EXIF 方向、白色补边、通道 / 归一化和文字行 0 / 180 度分类；WASM 在回调前将透明 PNG 合成到白底。960 是实用默认值，超大扫描件中的细小文字仍可能影响准确率。
+RapidOCR NCNN 使用 PP-OCRv6 small 检测、mobile v2 方向分类和 PP-OCRv3 中英文识别。默认 **最大边长 960、补边 50**，开启文字方向分类。源码版在 x64 上使用一个 NCNN 线程，在 arm64 上使用两个。检测阶段按比例缩放并对齐网络尺寸，识别阶段单独处理文字行裁剪。Photos 原生运行时负责 EXIF 方向、白色补边、通道处理、归一化和文字行 0 / 180 度分类。WASM 在回调前将透明 PNG 合成到白底，其检测边长上限为 1600。超大扫描件中的细小文字仍可能影响准确率。
 
 独立图片和文档内嵌图片共用 OCR 回调。WASM 负责提取图片、确定阅读顺序、复用重复图片结果，以及决定 PDF 哪些页需要 OCR；Rust 宿主把临时图片路径交给隔离的原生 worker。同一文档中相同图片只识别一次，并在各自位置插入结果。PDF 优先读取文本层，扫描页通过固定版本的 PDFium WASM 渲染。Wasmi 为两个引擎分别设置 512 MiB 内存上限。文档提取仅向文本引擎挂载本次请求的临时目录；相似扫描额外挂载所选根目录，由核心按发现清单读取文件。原有 Go 提取库保留供现有集成使用。
 

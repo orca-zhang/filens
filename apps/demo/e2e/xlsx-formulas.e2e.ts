@@ -11,11 +11,33 @@ import { createLookupFormulaWorkbook } from '../../../packages/xlsx/test/fixture
 import { createLocaleDateWorkbook } from '../../../packages/xlsx/test/fixtures/locale-date-workbook.mjs';
 import { createNumericTextWorkbook } from '../../../packages/xlsx/test/fixtures/numeric-text-workbook.mjs';
 import { createSharedFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/shared-formula-workbook.mjs';
+import { createSheetInfoWorkbook } from '../../../packages/xlsx/test/fixtures/sheet-info-workbook.mjs';
 import { createStructuredReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from '../../../packages/xlsx/test/fixtures/sum-product-workbook.mjs';
-import { createTextFormulaWorkbook, createUnicodeFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
+import { createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
 
 const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+test('recalculates sheet metadata through the last Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'sheet-info.xlsx', mimeType, buffer: Buffer.from(await createSheetInfoWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  await expect(at(1, 1)).toHaveText('1');
+  await expect(at(1, 2)).toHaveText('4');
+  await expect(at(1, 3)).toHaveText('3');
+  await expect(at(1, 5)).toHaveText('4');
+  await expect(at(2, 1)).toHaveText('4');
+  await expect(at(3, 1)).toHaveText('#NAME?');
+  await expect(at(3, 4)).toHaveText('#DIV/0!');
+  await expect(at(4, 2)).toHaveText('1');
+  await expect(at(4, 4)).toHaveText('4');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16384)).toHaveText('34');
+  await expect(at(1048576, 16384)).toBeInViewport();
+});
 
 test('recalculates database formulas over sparse records through the last Excel cell', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 730 });
@@ -45,10 +67,80 @@ test('honors the saved Excel text compatibility at the end of a sheet', async ({
     await input.setInputFiles({ name: `unicode-${version}.xlsx`, mimeType, buffer: Buffer.from(await createUnicodeFormulaWorkbook(version)) });
     await expect(at(1, 1)).toHaveText(length);
     await expect(at(1, 7)).toHaveText(search);
+    await expect(at(2, 3)).toHaveText('€');
+    await expect(at(3, 3)).toHaveText('😀');
     await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
     await expect(at(1048576, 16384)).toHaveText(last);
     await expect(at(1048576, 16384)).toBeInViewport();
   }
+});
+
+test('recalculates legacy character codes in Mac and Windows workbooks', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  const input = page.getByLabel('Import files', { exact: true });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [application, first, next, euro] of [
+    ['Microsoft Macintosh Excel', 'Ä', 'Ç', '219'], ['Microsoft Excel', '€', '‚', '128']
+  ]) {
+    await input.setInputFiles({
+      name: `${application}.xlsx`, mimeType, buffer: Buffer.from(await createLegacyCharacterWorkbook(application))
+    });
+    await expect(at(1, 1)).toHaveText(first);
+    await expect(at(1, 2)).toHaveText(euro);
+    await expect(at(2, 3)).toHaveText(next);
+    await expect(at(2, 4)).toHaveText('#VALUE!');
+    await expect(at(3, 4)).toHaveText('#N/A');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    await expect(at(1048576, 16383)).toHaveText('130');
+    await expect(at(1048576, 16384)).toHaveText(next);
+    await expect(at(1048576, 16384)).toBeInViewport();
+  }
+});
+
+test('recalculates ASC, DBCS and JIS through the last Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'text-width.xlsx', mimeType, buffer: Buffer.from(await createTextWidthWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  await expect(at(1, 1)).toHaveText('ABC3 ｶﾞｯﾂﾎﾟｰｽﾞ');
+  await expect(at(1, 2)).toHaveText('Ａ１ ガッツポーズ');
+  await expect(at(1, 3)).toHaveText('ウ゛');
+  await expect(at(1, 4)).toHaveText('Saved Ａ');
+  await expect(at(2, 1)).toHaveText('ｰ｢ｶﾞ｣｡');
+  await expect(at(2, 3)).toHaveText('パ');
+  await expect(at(2, 4)).toHaveText('#N/A');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16383)).toHaveText('商品A99､ｶﾞﾗｽ');
+  await expect(at(1048576, 16384)).toHaveText('商品Ａ９９、ガラス');
+  await expect(at(1048576, 16384)).toBeInViewport();
+});
+
+test.describe('localized number-to-text formulas', () => {
+  test.use({ locale: 'de-DE' });
+
+  test('recalculates FIXED and BAHTTEXT through the last Excel cell', async ({ page }) => {
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({
+      name: 'number-to-text.xlsx', mimeType, buffer: Buffer.from(await createNumberToTextWorkbook())
+    });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    await expect(at(1, 1)).toHaveText('1.230');
+    await expect(at(1, 2)).toHaveText('ยี่สิบเอ็ดล้านเอ็ดบาทถ้วน');
+    await expect(at(1, 3)).toHaveText('#VALUE!');
+    await expect(at(1, 4)).toHaveText('1234,57');
+    await expect(at(2, 4)).toHaveText('0,25');
+    await expect(at(4, 1)).toHaveText('0,25');
+    await expect(at(4, 2)).toHaveText('ยี่สิบห้าสตางค์');
+    await expect(at(5, 2)).toHaveText('#N/A');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    await expect(at(1048576, 16383)).toHaveText('1,01');
+    await expect(at(1048576, 16384)).toHaveText('หนึ่งบาทหนึ่งสตางค์');
+    await expect(at(1048576, 16384)).toBeInViewport();
+  });
 });
 
 test('recalculates uncached financial formulas through the final Excel row', async ({ page }) => {
@@ -408,7 +500,7 @@ test('evaluates uncached cross-sheet formulas through Excel’s final cell', asy
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('./?view=preview');
   await page.getByLabel('导入文件', { exact: true }).setInputFiles({
-    name: 'cross-sheet-formulas.xlsx', mimeType, buffer: Buffer.from(await createFormulaWorkbook())
+    name: 'cross-sheet-formulas.xlsx', mimeType, buffer: Buffer.from(await createFormulaWorkbook({ regression: true }))
   });
   const grid = page.locator('.xlsxv-grid'), table = grid.locator('table');
   const at = (row: number, col: number) => table.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
@@ -453,10 +545,106 @@ test('evaluates uncached cross-sheet formulas through Excel’s final cell', asy
     await expect(at(12, column + 1)).toHaveText(value);
   }
   await expect(at(13, 3)).toHaveText('2');
+  for (const [column, value] of ['CDXCIX', 'LDVLIV', 'XDIX', 'VDIV', 'ID', '-49', '#VALUE!'].entries()) {
+    await expect(at(14, column + 1)).toHaveText(value);
+  }
+  for (const [column, value] of ['81920', '#VALUE!', '#VALUE!', '20'].entries()) {
+    await expect(at(15, column + 1)).toHaveText(value);
+  }
+  await expect(at(16, 1)).toHaveText('0');
+  for (const [column, value] of ['0.5', '0.5', '0.841345', '0.97725', '1.041'].entries()) {
+    await expect(at(17, column + 1)).toHaveText(value);
+  }
+  await expect(at(18, 1)).toHaveText('0.158655');
+  for (const [column, value] of ['24', '#NUM!', '0.632121', '0.864665'].entries()) {
+    await expect(at(19, column + 1)).toHaveText(value);
+  }
+  await expect(at(20, 1)).toHaveText('2');
+  for (const [column, value] of ['1', '#NUM!', '0.124652', '0.615961', '0.31'].entries()) {
+    await expect(at(21, column + 1)).toHaveText(value);
+  }
+  await expect(at(22, 1)).toHaveText('0.25');
+  for (const [column, value] of ['0.75', '#NUM!', '0', '0.5'].entries()) {
+    await expect(at(23, column + 1)).toHaveText(value);
+  }
+  await expect(at(24, 1)).toHaveText('0.5');
+  for (const [column, value] of ['0.5', '#NUM!', '1', '2'].entries()) {
+    await expect(at(25, column + 1)).toHaveText(value);
+  }
+  await expect(at(26, 1)).toHaveText('0.15625');
+  for (const [column, value] of ['0.894601', '#NUM!', '0', '0.632121', '0.5'].entries()) {
+    await expect(at(27, column + 1)).toHaveText(value);
+  }
+  await expect(at(28, 1)).toHaveText('0.632121');
+  await grid.evaluate(grid => { grid.scrollTop = 400; });
+  for (const [column, value] of ['0.76025', '#NUM!', '2.483328', '0.6625', '0.23975', '0.5', '0.76025'].entries()) {
+    await expect(at(29, column + 1)).toHaveText(value);
+  }
+  await expect(at(30, 1)).toHaveText('0.04948');
+  for (const [column, value] of ['0.371093', '0.028595', '0.028595', '0.028595', '0.000486'].entries()) {
+    await expect(at(31, column + 1)).toHaveText(value);
+  }
+  await expect(at(32, 4)).toHaveText('0.284627');
+  for (const [column, value] of ['1.221174', '0.1', '0.2', '0.7', '0.93522', '0.381802', '2.703924'].entries()) {
+    await expect(at(33, column + 1)).toHaveText(value);
+  }
+  await expect(at(34, 1)).toHaveText('0');
+  await expect(at(35, 1)).toHaveText('-0.105263');
+  await expect(at(35, 3)).toHaveText('2.621053');
+  await expect(at(35, 6)).toHaveText('32');
+  await expect(at(38, 1)).toHaveText('206.944444');
+  await expect(at(39, 3)).toHaveText('#N/A');
+  await expect(at(41, 1)).toHaveText('4');
+  for (const [column, value] of ['0.363261', '#NUM!', '0.465428', '1'].entries()) {
+    await expect(at(42, column + 1)).toHaveText(value);
+  }
+  await expect(at(43, 1)).toHaveText('0.381424');
+  for (const [column, value] of ['23', '23', '5', '4', '#NUM!'].entries()) {
+    await expect(at(44, column + 1)).toHaveText(value);
+  }
+  await expect(at(45, 1)).toHaveText('5');
+  for (const [column, value] of ['1', '1', '1260', '0.5', '0.5', '#NUM!'].entries()) {
+    await expect(at(46, column + 1)).toHaveText(value);
+  }
+  await expect(at(47, 1)).toHaveText('0');
+  await expect(at(47, 3)).toHaveText('1');
+  await expect(at(47, 5)).toHaveText('#REF!');
+  await expect(at(47, 6)).toHaveText('');
+  await expect(at(47, 8)).toHaveText('042');
+  await expect(at(47, 9)).toHaveText('#DIV/0!');
+  await grid.evaluate(grid => { grid.scrollTop = 610; });
+  for (const [column, value] of ['3', '0', '0', 'TRUE', 'TRUE', 'TRUE', '#REF!', '#DIV/0!'].entries()) {
+    await expect(at(48, column + 1)).toHaveText(value);
+  }
+  await expect(at(49, 4)).toHaveText('FALSE');
+  for (const [column, value] of ['2+j', '1.9, 2, TRUE, #N/A', '{1.9,2;TRUE,#N/A}', '#VALUE!', '#REF!', '"a""b"', '#VALUE!'].entries()) {
+    await expect(at(50, column + 1)).toHaveText(value);
+  }
+  await expect(at(51, 1)).toHaveText('"2+j"');
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(at(1048573, 16381)).toHaveText('{;;6}');
+  await expect(at(1048573, 16382)).toHaveText('"6-j"');
+  await expect(at(1048574, 16380)).toHaveText('4');
+  await expect(at(1048574, 16381)).toHaveText('TRUE');
+  await expect(at(1048574, 16382)).toHaveText('0.5');
+  await expect(at(1048574, 16383)).toHaveText('126');
+  await expect(at(1048574, 16384)).toHaveText('0.962074');
+  await expect(at(1048575, 16380)).toHaveText('999');
+  await expect(at(1048575, 16381)).toHaveText('IM');
   await expect(at(1048575, 16382)).toHaveText('42');
   await expect(at(1048575, 16383)).toHaveText('1260');
   await expect(at(1048575, 16384)).toHaveText('56');
+  await expect(at(1048576, 16365)).toHaveText('12');
+  await expect(at(1048576, 16366)).toHaveText('0.5');
+  await expect(at(1048576, 16367)).toHaveText('0.880223');
+  await expect(at(1048576, 16368)).toHaveText('0.23975');
+  await expect(at(1048576, 16369)).toHaveText('0.77687');
+  await expect(at(1048576, 16370)).toHaveText('4.5');
+  await expect(at(1048576, 16371)).toHaveText('1.166667');
+  await expect(at(1048576, 16372)).toHaveText('4');
+  await expect(at(1048576, 16373)).toHaveText('12');
+  await expect(at(1048576, 16374)).toHaveText('0.5');
+  await expect(at(1048576, 16375)).toHaveText('6');
   await expect(at(1048576, 16376)).toHaveText('8+3j');
   await expect(at(1048576, 16377)).toHaveText('211106232532992');
   await expect(at(1048576, 16378)).toHaveText('FFFFFFFFFA');

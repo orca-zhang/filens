@@ -26,7 +26,7 @@ describe('conditional visual rules', () => {
     expect(read).toHaveBeenCalledTimes(streamed ? 0 : 1);
     const [sheet] = workbook.sheets;
     expect(workbook.warnings).toEqual([
-      'Ignored 2 invalid conditional formatting rules in sheet Extended Rules.',
+      'Ignored 4 invalid conditional formatting rules in sheet Extended Rules.',
       'Skipped 1 unsupported conditional formatting rules in sheet Extended Rules.'
     ]);
     expect(sheet.conditionalRules?.map(rule => rule.priority)).toEqual([1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
@@ -41,6 +41,7 @@ describe('conditional visual rules', () => {
       numberFormat: '0.00" units"', borders: { top: { color: '#112233', width: 1 } } });
     expect(at(2, 2)).toEqual({ italic: true, color: '#990099' });
     expect(at(3, 2)?.color).toBe('#006644');
+    expect(at(2, 3)).toBeUndefined();
     expect(at(3, 3)).toEqual({ italic: true, color: '#990099' });
     expect(at(1, 4)).toBeUndefined();
     expect(at(2, 4)).toEqual({ fill: { type: 'solid', color: '#FFEEDD' } });

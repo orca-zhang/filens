@@ -1,7 +1,8 @@
 import type { ParsedCell, ParsedCellStyle, ParsedRichText, ParsedRow, ParsedRowHeight, ParsedSheet, ParsedTrackRange } from './types';
 import { columnNameToIndex } from './columns';
+import { readSharedFormulaId } from './shared-formulas';
 import { addHiddenTrack } from './visible-tracks';
-import { copyCellText, createWorksheetCell } from './worksheet-cell';
+import { copyCellText, createWorksheetCell, emptyPreviewCells } from './worksheet-cell';
 import { xlsxRowHeight } from './xlsx-row-heights';
 import { decodePlainSpreadsheetXmlText, decodePlainXmlText, decodeSpreadsheetText } from './xml-values';
 
@@ -25,13 +26,15 @@ interface SimpleWorksheetOptions {
   columnStyle?: (column: number) => number;
   forPreview?: boolean;
   storeFormula?: (formula: string, column: number) => string;
+  storeInlineText?: (text: string, column: number) => string;
+  rowHeightRecords?: Map<number, ParsedRowHeight>;
 }
 
 interface WorksheetFormulaEntry {
   cell: ParsedCell;
   rowOffset: number;
   type: 'shared' | 'array';
-  si?: string;
+  sharedId?: number;
   ref?: string;
   cm?: string;
   uncached: boolean;
@@ -58,7 +61,8 @@ export function readSimpleWorksheet(xml: string, options: SimpleWorksheetOptions
   return readSimpleRows(xml.slice(start, end), options);
 }
 
-export function readSimpleRows(data: string, { id, name, sharedStrings, styles, columnStyle, forPreview, storeFormula }: SimpleWorksheetOptions,
+export function readSimpleRows(data: string, { id, name, sharedStrings, styles, columnStyle, forPreview, storeFormula, storeInlineText,
+  rowHeightRecords }: SimpleWorksheetOptions,
   previousRow = 0, batch?: WorksheetBatchState): ParsedSheet | undefined {
   if (!batch && /<(?:f|is)\b/.test(data)) return undefined;
   const formulaEntries = batch?.formulaEntries;
@@ -81,7 +85,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
     if (!Number.isInteger(index) || index < 1) return undefined;
     if (rowAttrs.r === undefined && index > 1_048_576) continue;
     previousRow = index;
-    const height = xlsxRowHeight(rowAttrs.ht, rowAttrs.customHeight);
+    const height = xlsxRowHeight(rowAttrs.ht, rowAttrs.customHeight, rowHeightRecords);
     if (rowAttrs.hidden === '1' || rowAttrs.hidden === 'true' || height?.height === 0) addHiddenTrack(hiddenRows, index);
     if (height && height.height !== 0 && index <= 1_048_576) heights.set(index, height);
     const rowStyle = rowAttrs.customFormat === '1' || rowAttrs.customFormat === 'true' ? rowAttrs.s : undefined;
@@ -130,7 +134,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       const sharedIndex = kind === 's' && trimmed ? Number(raw) : -1;
       const value = kind === 's' ? sharedStrings[sharedIndex] ?? '' :
         kind === 'b' ? (trimmed === '1' || trimmed === 'true' ? 'TRUE' : 'FALSE') :
-          copyCellText(kind === 'str' ? decodeSpreadsheetText(raw) : raw, valueUnits);
+        inline && raw && storeInlineText ? storeInlineText(raw, column) : copyCellText(kind === 'str' ? decodeSpreadsheetText(raw) : raw, valueUnits);
       const type = inline || kind === 's' || kind === 'str' ? 'text' : kind === 'b' ? 'boolean'
         : kind === 'e' ? 'error' : kind === 'd' ? 'date' : undefined;
       const selfClosingValue = !inline && savedText === undefined && valueBody.includes('<v');
@@ -139,8 +143,13 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       if (batch && selfClosingValue && !savedFormula && (kind === 's' || kind === 'b')) batch.ambiguousValues = true;
       const uncached = missing || (!type && !trimmed);
       const waiting = uncached && savedFormula;
+      const styleIndex = styles?.length ? Number(attrs.s ?? rowStyleIndex ?? columnStyle?.(column) ?? 0) : 0;
+      const sharedId = shared ? readSharedFormulaId(formulaAttrs?.si) : undefined;
+      const expression = sharedId !== undefined && !formula?.trim() ? sharedId : formula
+        ? storeFormula ? storeFormula(formula, column) : copyCellText(formula, valueUnits) : undefined;
       const parsed = createWorksheetCell(attrs.r, ref ? Number(ref[2]) : index, column,
-        waiting ? '' : typeof value === 'string' ? value : value.value, type, forPreview);
+        waiting ? '' : typeof value === 'string' ? value : value.value, type, forPreview,
+        forPreview && styleIndex !== 0 ? styleIndex : undefined, expression, uncached);
       if (typeof value !== 'string' && !waiting) parsed.richText = value;
       if (batch?.sharedStrings && sharedIndex >= 0 && Number.isSafeInteger(sharedIndex)) {
         batch.sharedStrings.through = Math.max(batch.sharedStrings.through, sharedIndex);
@@ -149,17 +158,13 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
         }
       }
       if (richInline) (batch!.inlineEntries ??= []).push({ cell: parsed, xml: valueBody });
-      if (formula) {
-        parsed.formula = storeFormula ? storeFormula(formula, column) : copyCellText(formula, valueUnits);
-        parsed.needsCalculation = uncached;
-      } else if (type && missing) parsed.missingValue = true;
+      if (!formula && type && missing) parsed.missingValue = true;
       if (shared || (formulaType === 'array' && parsed.row === index)) {
-        formulaEntries!.push({ cell: parsed, rowOffset: rows.length, type: formulaType, si: formulaAttrs?.si,
+        formulaEntries!.push({ cell: parsed, rowOffset: rows.length, type: formulaType, sharedId,
           ref: formulaAttrs?.ref, cm: attrs.cm, uncached });
       }
-      if (styles?.length) {
-        const styleIndex = attrs.s === undefined ? rowStyleIndex ?? columnStyle?.(column) ?? 0 : Number(attrs.s);
-        const font = forPreview ? undefined : styles[styleIndex]?.font;
+      if (!forPreview && styles?.length) {
+        const font = styles[styleIndex]?.font;
         if (font) parsed.font = font;
         if (styleIndex !== 0) parsed.styleIndex = styleIndex;
       }
@@ -167,7 +172,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       maxColumn = Math.max(maxColumn, column);
     }
     // Keep only the populated prefix so stored rows have no spare push capacity.
-    rows.push({ index, cells: cells.slice(0, cellCount),
+    rows.push({ index, cells: forPreview && !cellCount ? emptyPreviewCells : cells.slice(0, cellCount),
       ...(styles?.length && rowStyleIndex !== undefined ? { styleIndex: rowStyleIndex } : {}) });
     maxRow = Math.max(maxRow, index);
   }

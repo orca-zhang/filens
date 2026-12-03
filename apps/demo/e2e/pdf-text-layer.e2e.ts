@@ -1,8 +1,31 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
+import { createPdfFixture, createPdfSoftMaskFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
 
 test.use({ deviceScaleFactor: 2 });
+
+for (const rotation of [0, 90]) test(`paints PDF soft masks at rotation ${rotation}`, async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'soft-mask.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.from(createPdfSoftMaskFixture(rotation)) });
+  const canvas = page.locator('canvas.pdfv-page[data-rendered="true"]');
+  await expect(canvas).toBeVisible();
+  const samples = [[60, 700, 127], [60, 470, 127], [210, 590, 105], [400, 590, 64],
+    [75, 200, 0], [210, 200, 64], [25, 200, 64], [400, 200, 191], [300, 500, 255]];
+  const actual = await canvas.evaluate((canvas: HTMLCanvasElement, { samples, rotation }) => {
+    const context = canvas.getContext('2d')!;
+    return samples.map(([x, y]) => {
+      const [left, top] = rotation ? [y / 800, x / 600] : [x / 600, 1 - y / 800];
+      return Array.from(context.getImageData(canvas.width * left, canvas.height * top, 1, 1).data);
+    });
+  }, { samples, rotation });
+  for (const [index, [x, y, expected]] of samples.entries()) {
+    const [red, green, blue, alpha] = actual[index];
+    expect([red, alpha], `PDF coordinate ${x},${y}`).toEqual([255, 255]);
+    expect(Math.abs(green - expected), `PDF coordinate ${x},${y}`).toBeLessThanOrEqual(1);
+    expect(blue).toBe(green);
+  }
+});
 
 for (const [rotation, userUnit] of [[0, 1], [90, 1], [180, 1], [270, 1], [90, 2]]) test(`selects PDF text at rotation ${rotation} and user unit ${userUnit} through zoom and fit`, async ({ page }) => {
   const errors: string[] = [];

@@ -1,0 +1,1366 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Three paired Chromium runs using fresh browser pages and HTTP servers. Count PDF response-body bytes through the first visible canvas, a no-match search of all pages, and the final paint. Compare canvas snapshots for the same engine and viewport. Packaged verification holds, cancels, and disconnects the selected shading range, then retries. Offline HTML holds and cancels a local slice with both PDF worker paths.",
+  "fixture": {
+    "label": "Shared shading on last page",
+    "shadingOffset": 786850,
+    "unusedOffset": 2359877,
+    "archiveBytes": 3281007,
+    "sha256": "56cf60dd2b0208a2af1b49cd55d45a0bf8de67f6c9f9bebc4a0dc8a1d11aeb65",
+    "pages": 12,
+    "samplesPerShadingFunction": 262144,
+    "samplePositions": [
+      [
+        0.16,
+        0.5
+      ],
+      [
+        0.42,
+        0.5
+      ],
+      [
+        0.16,
+        0.32
+      ],
+      [
+        0.42,
+        0.32
+      ]
+    ],
+    "independentMuPdfRasterRgb": [
+      [
+        255,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        255
+      ],
+      [
+        255,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        255
+      ]
+    ]
+  },
+  "workerSha256": {
+    "before": "118f13dbee2983268bc91f18297401070e2f424c733f162fc53d32fd73500704",
+    "after": "7ed3af83ce7d295ce6cd2fc206c33721031d01342d3ecac4f5141bbd6577f980"
+  },
+  "measurements": [
+    {
+      "file": "shared-shading.pdf",
+      "sample": 0,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 3281007,
+      "unusedReads": 1,
+      "startupBytes": 3231855,
+      "startupShadingReads": 1,
+      "searchBytes": 3231855,
+      "searchShadingReads": 1,
+      "lastPaintBytes": 3231855,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "c0edd1e9c7b92b681995365e1f71eb81d81917863e1305ef27a01be24d2fbddc"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "sample": 0,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "c0edd1e9c7b92b681995365e1f71eb81d81917863e1305ef27a01be24d2fbddc"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "sample": 1,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 3281007,
+      "unusedReads": 1,
+      "startupBytes": 3231855,
+      "startupShadingReads": 1,
+      "searchBytes": 3231855,
+      "searchShadingReads": 1,
+      "lastPaintBytes": 3231855,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "c0edd1e9c7b92b681995365e1f71eb81d81917863e1305ef27a01be24d2fbddc"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "sample": 1,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "c0edd1e9c7b92b681995365e1f71eb81d81917863e1305ef27a01be24d2fbddc"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "sample": 2,
+      "mode": "baseline",
+      "browser": "159.0.8154.6",
+      "bytes": 3281007,
+      "unusedReads": 1,
+      "startupBytes": 3231855,
+      "startupShadingReads": 1,
+      "searchBytes": 3231855,
+      "searchShadingReads": 1,
+      "lastPaintBytes": 3231855,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "c0edd1e9c7b92b681995365e1f71eb81d81917863e1305ef27a01be24d2fbddc"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "sample": 2,
+      "mode": "split",
+      "browser": "159.0.8154.6",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+      "lastCanvasSha256": "c0edd1e9c7b92b681995365e1f71eb81d81917863e1305ef27a01be24d2fbddc"
+    }
+  ],
+  "browserResults": [
+    {
+      "file": "shared-shading.pdf",
+      "browser": "chromium",
+      "mode": "split",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:ec5c5bf13985d70ef3a524acb70c262d92750f3c6e7989195097d073c28a17f4"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "chromium",
+      "mode": "all-in-one",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:ec5c5bf13985d70ef3a524acb70c262d92750f3c6e7989195097d073c28a17f4"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "chromium",
+      "mode": "driver",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:ec5c5bf13985d70ef3a524acb70c262d92750f3c6e7989195097d073c28a17f4"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "chromium",
+      "mode": "offline-worker",
+      "shadingReads": 2,
+      "totalSlices": 7,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ]
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "chromium",
+      "mode": "offline-fallback",
+      "shadingReads": 2,
+      "totalSlices": 7,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ]
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "firefox",
+      "mode": "split",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:ec5c5bf13985d70ef3a524acb70c262d92750f3c6e7989195097d073c28a17f4"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "firefox",
+      "mode": "all-in-one",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:ec5c5bf13985d70ef3a524acb70c262d92750f3c6e7989195097d073c28a17f4"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "firefox",
+      "mode": "driver",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "500x700:ab96cb3e8edf9fceb7ecda3efaa2e072a5bebbd6f27bc35caf71183bcc3df29f",
+      "lastCanvasSha256": "500x700:ec5c5bf13985d70ef3a524acb70c262d92750f3c6e7989195097d073c28a17f4"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "firefox",
+      "mode": "offline-worker",
+      "shadingReads": 2,
+      "totalSlices": 7,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ]
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "firefox",
+      "mode": "offline-fallback",
+      "shadingReads": 2,
+      "totalSlices": 7,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ]
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "webkit",
+      "mode": "split",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "500x700:ad4bf7ee856002293d4c31dacdce8246a129c37dc7178777c09439ebcf1d691c",
+      "lastCanvasSha256": "500x700:652f348a96024ea582e1e45562110d4a597bb4548ade058f660858824be440af"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "webkit",
+      "mode": "all-in-one",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "500x700:ad4bf7ee856002293d4c31dacdce8246a129c37dc7178777c09439ebcf1d691c",
+      "lastCanvasSha256": "500x700:652f348a96024ea582e1e45562110d4a597bb4548ade058f660858824be440af"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "webkit",
+      "mode": "driver",
+      "bytes": 3281007,
+      "unusedReads": 0,
+      "startupBytes": 151663,
+      "startupShadingReads": 0,
+      "searchBytes": 151663,
+      "searchShadingReads": 0,
+      "lastPaintBytes": 1724527,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ],
+      "firstCanvasSha256": "500x700:ad4bf7ee856002293d4c31dacdce8246a129c37dc7178777c09439ebcf1d691c",
+      "lastCanvasSha256": "500x700:652f348a96024ea582e1e45562110d4a597bb4548ade058f660858824be440af"
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "webkit",
+      "mode": "offline-worker",
+      "shadingReads": 2,
+      "totalSlices": 7,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ]
+    },
+    {
+      "file": "shared-shading.pdf",
+      "browser": "webkit",
+      "mode": "offline-fallback",
+      "shadingReads": 2,
+      "totalSlices": 7,
+      "shadingPixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          255,
+          255
+        ]
+      ]
+    }
+  ],
+  "reference": {
+    "source": "Adobe PDF 32000-1:2008",
+    "fileBytes": 22491828,
+    "sourceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "shadingPages": [
+      531,
+      533,
+      534,
+      742,
+      747,
+      749,
+      750,
+      751
+    ],
+    "browserResults": [
+      {
+        "browser": "chromium",
+        "mode": "baseline",
+        "rangeBytes": 10580660,
+        "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "shadedPages": [
+          {
+            "page": 531,
+            "canvas": "595x842:592fdc3cdaacb0421668cbc6cc7819647608dbac3ec3c577c7e239e38b4789c4",
+            "text": "07428c70951ac98779513711f4bef48f15f0ce9e97a64371f0c62210d9e09388"
+          },
+          {
+            "page": 533,
+            "canvas": "595x842:adc1721b87f98f57f9d5976a9c14b4d096d83e10a6f0f28088c1e79146af1103",
+            "text": "55d13cdf9aae812813c6fec9dfb80bad88f399e767bb917c7dab04c3000fc22a"
+          },
+          {
+            "page": 534,
+            "canvas": "595x842:89acc78b651265392e027d2c1f22befb66a31da8c298eea16ae40b713ef1f3a6",
+            "text": "079d9ca2caa164ff0138efc9b14926d7e8343361a13804ed892c5ccc8d33d6eb"
+          },
+          {
+            "page": 742,
+            "canvas": "595x842:50eeb6db5c10e80f64f1770c5d6089870a62f1a189fb07aac41db50ac6c20cf3",
+            "text": "b5b040beafe6858ebfab08d15d519384dea845c3eb52382c0330b8c99fd5965c"
+          },
+          {
+            "page": 747,
+            "canvas": "595x842:1f0eff535f3736d7012a2c9a77433f181091ef47fd52e1261786d0b2149def38",
+            "text": "945301b5cbeb63765a5c205dec3049fb237e88968a602d7c4debe8ff41210daf"
+          },
+          {
+            "page": 749,
+            "canvas": "595x842:95f70e9b49f6667505f52d4a722d678c06d8a4f87bfbe03e52dd2d52fe8d2663",
+            "text": "fe6a5d5f603db397cf4dfff1da0ca60177e9af933c3a2ab5f6967251526d09a9"
+          },
+          {
+            "page": 750,
+            "canvas": "595x842:cf9c1e91ce86d9227c176b50aa9024f30dbaee10c97cef3bcc23d41f853c9db5",
+            "text": "9d4ac50e890f0b1793cb836e31db60d2bbca6f23e550a28bfb5e1712b42938f5"
+          },
+          {
+            "page": 751,
+            "canvas": "595x842:0e90e46fc0c54c3daa0bd7fe46b1a3aa5f3fc047f7f4e6c20216524aa57c6308",
+            "text": "f29c54fa0a7bac3453fb336d85804860719e3efc689f1d250dbbd67f58b1322e"
+          }
+        ],
+        "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "searchHits": 4
+      },
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "rangeBytes": 10580660,
+        "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "shadedPages": [
+          {
+            "page": 531,
+            "canvas": "595x842:592fdc3cdaacb0421668cbc6cc7819647608dbac3ec3c577c7e239e38b4789c4",
+            "text": "07428c70951ac98779513711f4bef48f15f0ce9e97a64371f0c62210d9e09388"
+          },
+          {
+            "page": 533,
+            "canvas": "595x842:adc1721b87f98f57f9d5976a9c14b4d096d83e10a6f0f28088c1e79146af1103",
+            "text": "55d13cdf9aae812813c6fec9dfb80bad88f399e767bb917c7dab04c3000fc22a"
+          },
+          {
+            "page": 534,
+            "canvas": "595x842:89acc78b651265392e027d2c1f22befb66a31da8c298eea16ae40b713ef1f3a6",
+            "text": "079d9ca2caa164ff0138efc9b14926d7e8343361a13804ed892c5ccc8d33d6eb"
+          },
+          {
+            "page": 742,
+            "canvas": "595x842:50eeb6db5c10e80f64f1770c5d6089870a62f1a189fb07aac41db50ac6c20cf3",
+            "text": "b5b040beafe6858ebfab08d15d519384dea845c3eb52382c0330b8c99fd5965c"
+          },
+          {
+            "page": 747,
+            "canvas": "595x842:1f0eff535f3736d7012a2c9a77433f181091ef47fd52e1261786d0b2149def38",
+            "text": "945301b5cbeb63765a5c205dec3049fb237e88968a602d7c4debe8ff41210daf"
+          },
+          {
+            "page": 749,
+            "canvas": "595x842:95f70e9b49f6667505f52d4a722d678c06d8a4f87bfbe03e52dd2d52fe8d2663",
+            "text": "fe6a5d5f603db397cf4dfff1da0ca60177e9af933c3a2ab5f6967251526d09a9"
+          },
+          {
+            "page": 750,
+            "canvas": "595x842:cf9c1e91ce86d9227c176b50aa9024f30dbaee10c97cef3bcc23d41f853c9db5",
+            "text": "9d4ac50e890f0b1793cb836e31db60d2bbca6f23e550a28bfb5e1712b42938f5"
+          },
+          {
+            "page": 751,
+            "canvas": "595x842:0e90e46fc0c54c3daa0bd7fe46b1a3aa5f3fc047f7f4e6c20216524aa57c6308",
+            "text": "f29c54fa0a7bac3453fb336d85804860719e3efc689f1d250dbbd67f58b1322e"
+          }
+        ],
+        "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "searchHits": 4
+      },
+      {
+        "browser": "chromium",
+        "mode": "all-in-one",
+        "rangeBytes": 10580660,
+        "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "shadedPages": [
+          {
+            "page": 531,
+            "canvas": "595x842:592fdc3cdaacb0421668cbc6cc7819647608dbac3ec3c577c7e239e38b4789c4",
+            "text": "07428c70951ac98779513711f4bef48f15f0ce9e97a64371f0c62210d9e09388"
+          },
+          {
+            "page": 533,
+            "canvas": "595x842:adc1721b87f98f57f9d5976a9c14b4d096d83e10a6f0f28088c1e79146af1103",
+            "text": "55d13cdf9aae812813c6fec9dfb80bad88f399e767bb917c7dab04c3000fc22a"
+          },
+          {
+            "page": 534,
+            "canvas": "595x842:89acc78b651265392e027d2c1f22befb66a31da8c298eea16ae40b713ef1f3a6",
+            "text": "079d9ca2caa164ff0138efc9b14926d7e8343361a13804ed892c5ccc8d33d6eb"
+          },
+          {
+            "page": 742,
+            "canvas": "595x842:50eeb6db5c10e80f64f1770c5d6089870a62f1a189fb07aac41db50ac6c20cf3",
+            "text": "b5b040beafe6858ebfab08d15d519384dea845c3eb52382c0330b8c99fd5965c"
+          },
+          {
+            "page": 747,
+            "canvas": "595x842:1f0eff535f3736d7012a2c9a77433f181091ef47fd52e1261786d0b2149def38",
+            "text": "945301b5cbeb63765a5c205dec3049fb237e88968a602d7c4debe8ff41210daf"
+          },
+          {
+            "page": 749,
+            "canvas": "595x842:95f70e9b49f6667505f52d4a722d678c06d8a4f87bfbe03e52dd2d52fe8d2663",
+            "text": "fe6a5d5f603db397cf4dfff1da0ca60177e9af933c3a2ab5f6967251526d09a9"
+          },
+          {
+            "page": 750,
+            "canvas": "595x842:cf9c1e91ce86d9227c176b50aa9024f30dbaee10c97cef3bcc23d41f853c9db5",
+            "text": "9d4ac50e890f0b1793cb836e31db60d2bbca6f23e550a28bfb5e1712b42938f5"
+          },
+          {
+            "page": 751,
+            "canvas": "595x842:0e90e46fc0c54c3daa0bd7fe46b1a3aa5f3fc047f7f4e6c20216524aa57c6308",
+            "text": "f29c54fa0a7bac3453fb336d85804860719e3efc689f1d250dbbd67f58b1322e"
+          }
+        ],
+        "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "searchHits": 4
+      },
+      {
+        "browser": "firefox",
+        "mode": "baseline",
+        "rangeBytes": 10580660,
+        "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "shadedPages": [
+          {
+            "page": 531,
+            "canvas": "595x842:dd8806c2108f721be9a3da85e2ffed9a7226ce4b475f921b58d6cada90fb1c7a",
+            "text": "07428c70951ac98779513711f4bef48f15f0ce9e97a64371f0c62210d9e09388"
+          },
+          {
+            "page": 533,
+            "canvas": "595x842:62ad5e3e77ad7c93234747e94249e1372a3efe3389b3cb3ced2cebc535324c5b",
+            "text": "55d13cdf9aae812813c6fec9dfb80bad88f399e767bb917c7dab04c3000fc22a"
+          },
+          {
+            "page": 534,
+            "canvas": "595x842:a815e1396031536fd7d2a7fa1103cb330bf3f52796dda5d1ed75de3f376922b1",
+            "text": "079d9ca2caa164ff0138efc9b14926d7e8343361a13804ed892c5ccc8d33d6eb"
+          },
+          {
+            "page": 742,
+            "canvas": "595x842:2b02e6680f30de772e8ce898d42ab59c43e8dc07c70cc506a4a7fcdd62d02ea6",
+            "text": "b5b040beafe6858ebfab08d15d519384dea845c3eb52382c0330b8c99fd5965c"
+          },
+          {
+            "page": 747,
+            "canvas": "595x842:db5379354f62e9f6fb803ab6f355239431429069b346160f19ad6d7c9c70b166",
+            "text": "945301b5cbeb63765a5c205dec3049fb237e88968a602d7c4debe8ff41210daf"
+          },
+          {
+            "page": 749,
+            "canvas": "595x842:56abc5e660a43004225011c4b6d1951b23d046ddb659b074ead2c8f7613b1f44",
+            "text": "fe6a5d5f603db397cf4dfff1da0ca60177e9af933c3a2ab5f6967251526d09a9"
+          },
+          {
+            "page": 750,
+            "canvas": "595x842:7ed9dd94b3521474899cbe9ed69705190c2d0ffe58917a569fad92ad66f1e0f3",
+            "text": "9d4ac50e890f0b1793cb836e31db60d2bbca6f23e550a28bfb5e1712b42938f5"
+          },
+          {
+            "page": 751,
+            "canvas": "595x842:207f096b8f86b96afee31f9ae0660336a8fd97e6686dbee740c561ab545fcf95",
+            "text": "f29c54fa0a7bac3453fb336d85804860719e3efc689f1d250dbbd67f58b1322e"
+          }
+        ],
+        "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "searchHits": 4
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "rangeBytes": 10580660,
+        "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "shadedPages": [
+          {
+            "page": 531,
+            "canvas": "595x842:dd8806c2108f721be9a3da85e2ffed9a7226ce4b475f921b58d6cada90fb1c7a",
+            "text": "07428c70951ac98779513711f4bef48f15f0ce9e97a64371f0c62210d9e09388"
+          },
+          {
+            "page": 533,
+            "canvas": "595x842:62ad5e3e77ad7c93234747e94249e1372a3efe3389b3cb3ced2cebc535324c5b",
+            "text": "55d13cdf9aae812813c6fec9dfb80bad88f399e767bb917c7dab04c3000fc22a"
+          },
+          {
+            "page": 534,
+            "canvas": "595x842:a815e1396031536fd7d2a7fa1103cb330bf3f52796dda5d1ed75de3f376922b1",
+            "text": "079d9ca2caa164ff0138efc9b14926d7e8343361a13804ed892c5ccc8d33d6eb"
+          },
+          {
+            "page": 742,
+            "canvas": "595x842:2b02e6680f30de772e8ce898d42ab59c43e8dc07c70cc506a4a7fcdd62d02ea6",
+            "text": "b5b040beafe6858ebfab08d15d519384dea845c3eb52382c0330b8c99fd5965c"
+          },
+          {
+            "page": 747,
+            "canvas": "595x842:db5379354f62e9f6fb803ab6f355239431429069b346160f19ad6d7c9c70b166",
+            "text": "945301b5cbeb63765a5c205dec3049fb237e88968a602d7c4debe8ff41210daf"
+          },
+          {
+            "page": 749,
+            "canvas": "595x842:56abc5e660a43004225011c4b6d1951b23d046ddb659b074ead2c8f7613b1f44",
+            "text": "fe6a5d5f603db397cf4dfff1da0ca60177e9af933c3a2ab5f6967251526d09a9"
+          },
+          {
+            "page": 750,
+            "canvas": "595x842:7ed9dd94b3521474899cbe9ed69705190c2d0ffe58917a569fad92ad66f1e0f3",
+            "text": "9d4ac50e890f0b1793cb836e31db60d2bbca6f23e550a28bfb5e1712b42938f5"
+          },
+          {
+            "page": 751,
+            "canvas": "595x842:207f096b8f86b96afee31f9ae0660336a8fd97e6686dbee740c561ab545fcf95",
+            "text": "f29c54fa0a7bac3453fb336d85804860719e3efc689f1d250dbbd67f58b1322e"
+          }
+        ],
+        "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "searchHits": 4
+      },
+      {
+        "browser": "firefox",
+        "mode": "all-in-one",
+        "rangeBytes": 10580660,
+        "first": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "shadedPages": [
+          {
+            "page": 531,
+            "canvas": "595x842:dd8806c2108f721be9a3da85e2ffed9a7226ce4b475f921b58d6cada90fb1c7a",
+            "text": "07428c70951ac98779513711f4bef48f15f0ce9e97a64371f0c62210d9e09388"
+          },
+          {
+            "page": 533,
+            "canvas": "595x842:62ad5e3e77ad7c93234747e94249e1372a3efe3389b3cb3ced2cebc535324c5b",
+            "text": "55d13cdf9aae812813c6fec9dfb80bad88f399e767bb917c7dab04c3000fc22a"
+          },
+          {
+            "page": 534,
+            "canvas": "595x842:a815e1396031536fd7d2a7fa1103cb330bf3f52796dda5d1ed75de3f376922b1",
+            "text": "079d9ca2caa164ff0138efc9b14926d7e8343361a13804ed892c5ccc8d33d6eb"
+          },
+          {
+            "page": 742,
+            "canvas": "595x842:2b02e6680f30de772e8ce898d42ab59c43e8dc07c70cc506a4a7fcdd62d02ea6",
+            "text": "b5b040beafe6858ebfab08d15d519384dea845c3eb52382c0330b8c99fd5965c"
+          },
+          {
+            "page": 747,
+            "canvas": "595x842:db5379354f62e9f6fb803ab6f355239431429069b346160f19ad6d7c9c70b166",
+            "text": "945301b5cbeb63765a5c205dec3049fb237e88968a602d7c4debe8ff41210daf"
+          },
+          {
+            "page": 749,
+            "canvas": "595x842:56abc5e660a43004225011c4b6d1951b23d046ddb659b074ead2c8f7613b1f44",
+            "text": "fe6a5d5f603db397cf4dfff1da0ca60177e9af933c3a2ab5f6967251526d09a9"
+          },
+          {
+            "page": 750,
+            "canvas": "595x842:7ed9dd94b3521474899cbe9ed69705190c2d0ffe58917a569fad92ad66f1e0f3",
+            "text": "9d4ac50e890f0b1793cb836e31db60d2bbca6f23e550a28bfb5e1712b42938f5"
+          },
+          {
+            "page": 751,
+            "canvas": "595x842:207f096b8f86b96afee31f9ae0660336a8fd97e6686dbee740c561ab545fcf95",
+            "text": "f29c54fa0a7bac3453fb336d85804860719e3efc689f1d250dbbd67f58b1322e"
+          }
+        ],
+        "last": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "searchHits": 4
+      },
+      {
+        "browser": "webkit",
+        "mode": "baseline",
+        "rangeBytes": 10580660,
+        "first": "595x842:2341f2f5de4d6048b75003d2a7610b1188f06476ff6c11aab3466d8429602ac7",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "shadedPages": [
+          {
+            "page": 531,
+            "canvas": "595x842:7eeea843a05d5749d879a7cfa9e93f90eeea14bc78b54f1367d44267b333f8cf",
+            "text": "07428c70951ac98779513711f4bef48f15f0ce9e97a64371f0c62210d9e09388"
+          },
+          {
+            "page": 533,
+            "canvas": "595x842:095ab3ab183dd8ca1d5b42152a7c17ba94fa3c8cb1f1ef9bcf833b809dbb6c0b",
+            "text": "55d13cdf9aae812813c6fec9dfb80bad88f399e767bb917c7dab04c3000fc22a"
+          },
+          {
+            "page": 534,
+            "canvas": "595x842:add28f347534ef52aec7c14d358d5ad3c31f9d1f23c9b95e9f7e561a5879f657",
+            "text": "079d9ca2caa164ff0138efc9b14926d7e8343361a13804ed892c5ccc8d33d6eb"
+          },
+          {
+            "page": 742,
+            "canvas": "595x842:61d204947ecf410c65378401673b7f94939e79c0937afc161c10fca406fd329c",
+            "text": "b5b040beafe6858ebfab08d15d519384dea845c3eb52382c0330b8c99fd5965c"
+          },
+          {
+            "page": 747,
+            "canvas": "595x842:082712df3b2ac4fc0b313138c3c6c27bd75bea6ac8d110cfa91ec7b7a8bfea18",
+            "text": "945301b5cbeb63765a5c205dec3049fb237e88968a602d7c4debe8ff41210daf"
+          },
+          {
+            "page": 749,
+            "canvas": "595x842:98cebbea8d7096e448cb5ffefc7b9216fcef8870a914fdc1245991445537105a",
+            "text": "fe6a5d5f603db397cf4dfff1da0ca60177e9af933c3a2ab5f6967251526d09a9"
+          },
+          {
+            "page": 750,
+            "canvas": "595x842:3ababc31add699f2943ae52414faaa0adbaecf0f6e2c7aa39aa22b94ac1f14d1",
+            "text": "9d4ac50e890f0b1793cb836e31db60d2bbca6f23e550a28bfb5e1712b42938f5"
+          },
+          {
+            "page": 751,
+            "canvas": "595x842:fb779999016e71cea382c4e077444873bcfcadeb1f4b6e0cc553d30e64b40542",
+            "text": "f29c54fa0a7bac3453fb336d85804860719e3efc689f1d250dbbd67f58b1322e"
+          }
+        ],
+        "last": "595x842:557775ff00c2b9ef44234ae9359456036ee483219b0c9a158db670a9bafcf81c",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "searchHits": 4
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "rangeBytes": 10580660,
+        "first": "595x842:2341f2f5de4d6048b75003d2a7610b1188f06476ff6c11aab3466d8429602ac7",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "shadedPages": [
+          {
+            "page": 531,
+            "canvas": "595x842:7eeea843a05d5749d879a7cfa9e93f90eeea14bc78b54f1367d44267b333f8cf",
+            "text": "07428c70951ac98779513711f4bef48f15f0ce9e97a64371f0c62210d9e09388"
+          },
+          {
+            "page": 533,
+            "canvas": "595x842:095ab3ab183dd8ca1d5b42152a7c17ba94fa3c8cb1f1ef9bcf833b809dbb6c0b",
+            "text": "55d13cdf9aae812813c6fec9dfb80bad88f399e767bb917c7dab04c3000fc22a"
+          },
+          {
+            "page": 534,
+            "canvas": "595x842:add28f347534ef52aec7c14d358d5ad3c31f9d1f23c9b95e9f7e561a5879f657",
+            "text": "079d9ca2caa164ff0138efc9b14926d7e8343361a13804ed892c5ccc8d33d6eb"
+          },
+          {
+            "page": 742,
+            "canvas": "595x842:61d204947ecf410c65378401673b7f94939e79c0937afc161c10fca406fd329c",
+            "text": "b5b040beafe6858ebfab08d15d519384dea845c3eb52382c0330b8c99fd5965c"
+          },
+          {
+            "page": 747,
+            "canvas": "595x842:082712df3b2ac4fc0b313138c3c6c27bd75bea6ac8d110cfa91ec7b7a8bfea18",
+            "text": "945301b5cbeb63765a5c205dec3049fb237e88968a602d7c4debe8ff41210daf"
+          },
+          {
+            "page": 749,
+            "canvas": "595x842:98cebbea8d7096e448cb5ffefc7b9216fcef8870a914fdc1245991445537105a",
+            "text": "fe6a5d5f603db397cf4dfff1da0ca60177e9af933c3a2ab5f6967251526d09a9"
+          },
+          {
+            "page": 750,
+            "canvas": "595x842:3ababc31add699f2943ae52414faaa0adbaecf0f6e2c7aa39aa22b94ac1f14d1",
+            "text": "9d4ac50e890f0b1793cb836e31db60d2bbca6f23e550a28bfb5e1712b42938f5"
+          },
+          {
+            "page": 751,
+            "canvas": "595x842:fb779999016e71cea382c4e077444873bcfcadeb1f4b6e0cc553d30e64b40542",
+            "text": "f29c54fa0a7bac3453fb336d85804860719e3efc689f1d250dbbd67f58b1322e"
+          }
+        ],
+        "last": "595x842:557775ff00c2b9ef44234ae9359456036ee483219b0c9a158db670a9bafcf81c",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "searchHits": 4
+      },
+      {
+        "browser": "webkit",
+        "mode": "all-in-one",
+        "rangeBytes": 10580660,
+        "first": "595x842:2341f2f5de4d6048b75003d2a7610b1188f06476ff6c11aab3466d8429602ac7",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "shadedPages": [
+          {
+            "page": 531,
+            "canvas": "595x842:7eeea843a05d5749d879a7cfa9e93f90eeea14bc78b54f1367d44267b333f8cf",
+            "text": "07428c70951ac98779513711f4bef48f15f0ce9e97a64371f0c62210d9e09388"
+          },
+          {
+            "page": 533,
+            "canvas": "595x842:095ab3ab183dd8ca1d5b42152a7c17ba94fa3c8cb1f1ef9bcf833b809dbb6c0b",
+            "text": "55d13cdf9aae812813c6fec9dfb80bad88f399e767bb917c7dab04c3000fc22a"
+          },
+          {
+            "page": 534,
+            "canvas": "595x842:add28f347534ef52aec7c14d358d5ad3c31f9d1f23c9b95e9f7e561a5879f657",
+            "text": "079d9ca2caa164ff0138efc9b14926d7e8343361a13804ed892c5ccc8d33d6eb"
+          },
+          {
+            "page": 742,
+            "canvas": "595x842:61d204947ecf410c65378401673b7f94939e79c0937afc161c10fca406fd329c",
+            "text": "b5b040beafe6858ebfab08d15d519384dea845c3eb52382c0330b8c99fd5965c"
+          },
+          {
+            "page": 747,
+            "canvas": "595x842:082712df3b2ac4fc0b313138c3c6c27bd75bea6ac8d110cfa91ec7b7a8bfea18",
+            "text": "945301b5cbeb63765a5c205dec3049fb237e88968a602d7c4debe8ff41210daf"
+          },
+          {
+            "page": 749,
+            "canvas": "595x842:98cebbea8d7096e448cb5ffefc7b9216fcef8870a914fdc1245991445537105a",
+            "text": "fe6a5d5f603db397cf4dfff1da0ca60177e9af933c3a2ab5f6967251526d09a9"
+          },
+          {
+            "page": 750,
+            "canvas": "595x842:3ababc31add699f2943ae52414faaa0adbaecf0f6e2c7aa39aa22b94ac1f14d1",
+            "text": "9d4ac50e890f0b1793cb836e31db60d2bbca6f23e550a28bfb5e1712b42938f5"
+          },
+          {
+            "page": 751,
+            "canvas": "595x842:fb779999016e71cea382c4e077444873bcfcadeb1f4b6e0cc553d30e64b40542",
+            "text": "f29c54fa0a7bac3453fb336d85804860719e3efc689f1d250dbbd67f58b1322e"
+          }
+        ],
+        "last": "595x842:557775ff00c2b9ef44234ae9359456036ee483219b0c9a158db670a9bafcf81c",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "searchHits": 4
+      }
+    ]
+  },
+  "verification": {
+    "pdfUnitCases": 122,
+    "demoBrowserCases": 246,
+    "allInOneDelivery": {
+      "gzipBytes": 3995435,
+      "brotliBytes": 3825430,
+      "limitBytes": 4000000
+    }
+  }
+}

@@ -1,5 +1,4 @@
 import { columnIndexToName, columnNameToIndex } from './columns';
-import { readPath } from './xml-values';
 import { structuredBracketEnd } from './structured-references';
 import type { ParsedCell, ParsedRow, ParsedSharedFormula, ParsedSheet } from './types';
 
@@ -10,30 +9,29 @@ const cellAddress = /^(\$?)([A-Z]{1,3})(\$?)([1-9]\d*)$/i;
 const rowAddress = /^(\$?)([1-9]\d*)$/;
 const columnAddress = /^(\$?)([A-Z]{1,3})$/i;
 
+export function readSharedFormulaId(si: unknown): number | undefined {
+  const id = typeof si === 'string' && /^\d+$/.test(si) ? Number(si) : NaN;
+  return Number.isSafeInteger(id) && id <= 0xffffffff ? id : undefined;
+}
+
 export class SharedFormulaReader {
   private readonly groups = new Map<number, ParsedSharedFormula>();
   private readonly masters = new Set<number>();
   private hasFollowers = false;
   private invalid = 0;
 
-  add(node: unknown, cell: ParsedCell, uncached: boolean): void {
-    const si = readPath(node, ['si']);
-    const id = typeof si === 'string' && /^\d+$/.test(si) ? Number(si) : NaN;
-    if (!Number.isSafeInteger(id) || id > 0xffffffff) {
+  add(id: number | undefined, ref: unknown, cell: ParsedCell, uncached: boolean): void {
+    if (id === undefined) {
       if (uncached && !cell.formula) delete cell.valueType;
       this.invalid++;
       return;
     }
-    if (!cell.formula?.trim()) {
-      delete cell.formula;
-      cell.sharedFormulaId = id;
-      cell.needsCalculation = uncached;
+    if (!cell.formula) {
       this.hasFollowers = true;
       return;
     }
 
-    const ref = String(readPath(node, ['ref']) ?? '');
-    const [start, end = start, extra] = ref.trim().split(':');
+    const [start, end = start, extra] = String(ref ?? '').trim().split(':');
     const first = parseAddress(start), last = parseAddress(end);
     const anchor = parseAddress(cell.ref);
     if (this.masters.has(id)) {

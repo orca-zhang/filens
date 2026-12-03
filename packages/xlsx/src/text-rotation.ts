@@ -1,6 +1,15 @@
 import { cellTextFont } from './cell-text-metrics';
 import type { TextOverflow } from './horizontal-overflow';
+import { fitGeneralNumber, formatGeneralNumber } from './number-formats';
 import { XLSX_MAX_ROW_HEIGHT } from './xlsx-row-heights';
+
+export interface StackedNumber {
+  raw: string;
+  text: Text;
+  displayed: string;
+  digits: string;
+  height?: number;
+}
 
 interface RotationLayout {
   rotation: number;
@@ -10,6 +19,7 @@ interface RotationLayout {
   wrap?: boolean;
   shrink: boolean;
   overflow?: TextOverflow;
+  stackedNumber?: StackedNumber;
 }
 
 interface RotatedValue {
@@ -28,6 +38,82 @@ interface FillValue {
   width: number;
   start: number;
   end: number;
+}
+
+const lineHeight = (compact: boolean) => compact ? 1.15 : 1.3;
+const maxAutoHeight = (compact: boolean) => XLSX_MAX_ROW_HEIGHT - (compact ? 2 : 8);
+
+export function rotatedLineWidth(rotation: number, width: number, height: number | undefined, fontSize: number,
+  compact: boolean): number {
+  const radians = rotation * Math.PI / 180;
+  const sin = Math.abs(Math.sin(radians)), cos = Math.abs(Math.cos(radians));
+  const thickness = fontSize * lineHeight(compact);
+  // The rotated line box projects its thickness onto both cell axes.
+  const across = width - thickness * sin, down = (height ?? maxAutoHeight(compact)) - thickness * cos;
+  if (across < 0 || down < 0) return 0;
+  return Math.min(cos > 0.001 ? across / cos : Infinity, sin > 0.001 ? down / sin : Infinity);
+}
+
+function fitStackedNumbers(probe: HTMLElement, pending: readonly RotatedValue[], bounds: DOMRect[]): void {
+  type Glyphs = { samples: Map<string, HTMLElement>; advances: Map<string, number> };
+  const fonts = new Map<string, Glyphs>();
+  const jobs: { index: number; number: StackedNumber; height: number; textHeight: number; glyphs: Glyphs }[] = [];
+  let range: Range | undefined;
+  for (const [index, { value, layout }] of pending.entries()) {
+    const number = layout.stackedNumber;
+    if (!number || number.text.data !== number.displayed || !value.contains(number.text)) continue;
+    const height = number.height ?? maxAutoHeight(layout.compact);
+    if (bounds[index].height <= height) continue;
+    let textHeight = bounds[index].height;
+    if (value.firstChild !== number.text || value.childNodes.length > 1) {
+      range ??= probe.ownerDocument.createRange();
+      range.selectNodeContents(number.text);
+      textHeight = range.getBoundingClientRect().height;
+    }
+    const key = value.style.font + '\0' + value.dir;
+    let glyphs = fonts.get(key);
+    if (!glyphs) fonts.set(key, glyphs = { samples: new Map(), advances: new Map() });
+    const alphabet = formatGeneralNumber('0.123456789', undefined, number.digits) + 'E+-#';
+    for (const glyph of alphabet) {
+      if (glyphs.samples.has(glyph)) continue;
+      const sample = value.cloneNode(false) as HTMLElement;
+      sample.textContent = glyph;
+      glyphs.samples.set(glyph, sample);
+    }
+    jobs.push({ index, number, height, textHeight, glyphs });
+  }
+  if (!jobs.length) return;
+  // Insert the vertical probes together so values in one font share a layout pass.
+  for (const { samples } of fonts.values()) probe.append(...samples.values());
+  for (const { samples, advances } of fonts.values()) for (const [glyph, sample] of samples) {
+    advances.set(glyph, sample.getBoundingClientRect().height);
+  }
+  const fitted = [];
+  for (const { index, number, height, textHeight, glyphs: { advances } } of jobs) {
+    const original = number.displayed;
+    const digitWidth = Math.min(...Array.from(number.digits || '0123456789', digit => advances.get(digit) || 1));
+    const available = height - Math.max(0, bounds[index].height - textHeight);
+    const measure = (candidate: string) => {
+      if (candidate === original) return textHeight;
+      let length = 0;
+      for (const glyph of candidate) length += advances.get(glyph) ?? digitWidth;
+      return length;
+    };
+    number.text.data = fitGeneralNumber(number.raw, original, available, digitWidth, measure, number.digits);
+    if (number.text.data !== original) fitted.push({ index, number, original, height, digitWidth });
+  }
+  for (const { index } of fitted) bounds[index] = pending[index].value.getBoundingClientRect();
+  for (const { index, number, original, height, digitWidth } of fitted) {
+    if (bounds[index].height <= height + 0.1 || number.text.data === '#') continue;
+    // A font can position a run differently from its individual glyphs.
+    const { value } = pending[index];
+    const measure = (candidate: string) => {
+      number.text.data = candidate;
+      return value.getBoundingClientRect().height;
+    };
+    number.text.data = fitGeneralNumber(number.raw, original, height, digitWidth, measure, number.digits);
+    bounds[index] = value.getBoundingClientRect();
+  }
 }
 
 export function createCellTextLayout(document: Document) {
@@ -64,7 +150,7 @@ export function createCellTextLayout(document: Document) {
       const fontSize = Number.parseFloat(style.fontSize) || 12;
       value.style.font = cellTextFont(style, fontSize);
       if (layout.overflow) value.style.color = style.color;
-      value.style.lineHeight = compact ? '1.15' : '1.3';
+      value.style.lineHeight = String(lineHeight(compact));
       value.style.textDecorationLine = style.textDecorationLine;
       value.style.textDecorationStyle = style.textDecorationStyle;
       if (cell.classList.contains('xlsxv-number-tabular')) value.classList.add('xlsxv-number-tabular');
@@ -90,6 +176,7 @@ export function createCellTextLayout(document: Document) {
         // Measure the browser's actual rich runs and line breaks in one layout pass.
         const bounds = pending.map(({ value }) => value.getBoundingClientRect());
         const fillBounds = fills.map(({ pattern }) => pattern.getBoundingClientRect().width);
+        fitStackedNumbers(probe, pending, bounds);
         for (const [index, { frame, value, angle, sin, cos, layout, vertical }] of pending.entries()) {
           const { width, height, compact, shrink } = layout;
           const text = bounds[index];
@@ -99,7 +186,7 @@ export function createCellTextLayout(document: Document) {
           const half = projectedWidth * scale / 2;
           const fullHeight = projectedHeight * scale;
           // Very long vertical text shares the height limit used for saved rows.
-          const frameHeight = height === undefined ? Math.min(fullHeight, XLSX_MAX_ROW_HEIGHT - (compact ? 2 : 8)) : fullHeight;
+          const frameHeight = height === undefined ? Math.min(fullHeight, maxAutoHeight(compact)) : fullHeight;
           frame.style.height = `${frameHeight}px`;
           value.style.left = value.style.textAlign === 'center' ? '50%' : value.style.textAlign === 'right'
             ? `calc(100% - ${half}px)` : `${half}px`;

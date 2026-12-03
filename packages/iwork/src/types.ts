@@ -9,7 +9,7 @@ import type {
   TextRun,
   ViewerOptions as CoreViewerOptions
 } from '@filens/core';
-import type { NumbersBlankCellStyles } from './table-paint';
+import type { NumbersBlankCellStyles, TableBorderSide } from './table-paint';
 import type { TableStrokeEdges } from './table-strokes';
 
 export type IworkType = 'key' | 'pages' | 'numbers';
@@ -104,6 +104,8 @@ export interface IworkLine {
 }
 
 export interface IworkTableCell extends TableCell {
+  categoryExpanded?: boolean;
+  categoryEndBorder?: TableBorderSide;
   textFrame: TableCell['textFrame'] & {
     accounting?: true;
     control?: { kind: 'checkbox'; checked: boolean } | { kind: 'rating'; stars: number };
@@ -117,6 +119,11 @@ export interface IworkTable {
     cells: IworkTableCell[];
     blankCellStyles?: NumbersBlankCellStyles;
     strokeEdges?: TableStrokeEdges;
+    /** Source row indexes behind the saved category view, with -1 for headings. */
+    categorySourceRows?: number[];
+    categoryGutter?: { headerRows: number; fill: TableCell['fill'] };
+    /** Base coordinates for the saved pivot view, with -1 for summary tracks. */
+    pivotSource?: { rows: number[]; columns: number[] };
     frozenPane?: { rows: number; columns: number };
   };
 }

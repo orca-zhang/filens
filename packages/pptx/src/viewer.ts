@@ -595,15 +595,13 @@ export class PptxViewer implements ViewerInstance {
   refreshFonts(): void {
     if (!this.presentation || this.state.loading) return;
     if (this.pendingSlideTransition || this.stopSlideTransition || this.animation.playing) {
-      // Font relayout remounts slides. Keep the animated elements until playback settles.
+      // Font relayout replaces artwork. Keep the animated elements until playback settles.
       this.pendingFontRefresh = true;
       return;
     }
     const top = this.scrollArea.scrollTop, left = this.scrollArea.scrollLeft;
     // A pending slide renders with the updated font mappings when its media arrives.
-    const mounted = [...this.slideRoots.keys()];
-    for (const index of mounted) this.unmountSlide(index);
-    for (const index of mounted) this.mountSlide(index, false);
+    for (const index of this.slideRoots.keys()) this.renderMountedSlide(index);
     this.scrollArea.scrollTop = top; this.scrollArea.scrollLeft = left;
     this.animation.paint();
     this.paintCommentLocation();
@@ -611,9 +609,9 @@ export class PptxViewer implements ViewerInstance {
     this.emit('rendered', this.getState());
   }
 
-  private mountSlide(index: number, readMedia = true): void {
-    const presentation = this.presentation, registry = this.mediaRegistry;
-    if (!presentation || !registry) {
+  private mountSlide(index: number): void {
+    const presentation = this.presentation;
+    if (!presentation || !this.mediaRegistry) {
       return;
     }
 
@@ -631,20 +629,10 @@ export class PptxViewer implements ViewerInstance {
     this.updateMountedSlide(index);
 
     const slide = presentation.slides[index];
-    const render = () => {
-      const slideElement = renderSlideToElement(slide, presentation, {
-        mediaRegistry: registry,
-        translate: this.options.translate,
-        openAttachment: this.openAttachment
-      });
-      stage.replaceChildren(slideElement);
-      this.slideRoots.set(index, slideElement);
-      this.updateMountedSlide(index);
-    };
-    const controller = readMedia && this.readSlideMedia ? new AbortController() : undefined;
+    const controller = this.readSlideMedia ? new AbortController() : undefined;
     const loading = controller && this.readSlideMedia?.(slide, controller.signal);
     if (!loading || !controller) {
-      render();
+      this.renderMountedSlide(index);
       return;
     }
 
@@ -662,7 +650,7 @@ export class PptxViewer implements ViewerInstance {
     stage.appendChild(placeholder);
     const ready = loading.catch(warn).then(() => {
       if (!current()) return;
-      render();
+      this.renderMountedSlide(index);
       if (this.state.currentSlide === index) this.animation.paint();
       this.paintCommentLocation();
     }).catch(warn).finally(() => {
@@ -672,6 +660,19 @@ export class PptxViewer implements ViewerInstance {
       this.loadingSlides.delete(index);
     });
     this.loadingSlides.set(index, { ready, controller });
+  }
+
+  private renderMountedSlide(index: number): void {
+    const presentation = this.presentation, registry = this.mediaRegistry, stage = this.mountedStages.get(index);
+    if (!presentation || !registry || !stage) return;
+    const slide = renderSlideToElement(presentation.slides[index], presentation, {
+      mediaRegistry: registry,
+      translate: this.options.translate,
+      openAttachment: this.openAttachment
+    });
+    stage.replaceChildren(slide);
+    this.slideRoots.set(index, slide);
+    this.updateMountedSlide(index);
   }
 
   private updateMountedSlide(index: number): void {
@@ -780,6 +781,8 @@ export class PptxViewer implements ViewerInstance {
     this.scrollArea.classList.add('pptxv-scroll-area--comment-location');
     this.paintCommentLocation();
     if (crossSlide) {
+      // The target must be in view even while deferred media keeps its artwork unmounted.
+      if (!this.commentHighlight) this.shells[slideIndex]?.scrollIntoView({ behavior: 'instant', block: 'start' });
       const stage = this.mountedStages.get(slideIndex);
       if (stage) {
         stage.tabIndex = -1;

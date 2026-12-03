@@ -13,7 +13,7 @@ export class RowHeights {
   constructor(readonly count: number, private readonly source?: readonly number[], measured?: ReadonlyMap<number, number>,
     private readonly tracks = new VisibleTracks(count), private readonly xlsxSource?: ParsedRowHeightSource) {
     this.baseline = Math.max(1, xlsxSource?.height ?? 26);
-    if (!source) {
+    if (!source && !this.hasDenseOverrides()) {
       for (const [row, { height }] of xlsxSource?.rows ?? []) {
         if (height === undefined || !tracks.includes(row)) continue;
         const pixels = Math.max(1, height);
@@ -24,15 +24,33 @@ export class RowHeights {
     }
     this.values = new Float64Array(tracks.count);
     this.tree = new Float64Array(tracks.count + 1);
-    for (let index = 0; index < tracks.count; index++) {
-      const row = tracks.source(index + 1), minimum = this.minimum(row);
-      const height = measured?.get(row);
-      this.values[index] = height !== undefined && Number.isFinite(height) && !fixedRowHeight(xlsxSource, row)
-        ? Math.max(minimum, height) : minimum;
-      this.tree[index + 1] += this.values[index];
-      const parent = index + 1 + ((index + 1) & -(index + 1));
-      if (parent <= tracks.count) this.tree[parent] += this.tree[index + 1];
+    let ordinal = 1;
+    for (const { first, last } of tracks.visibleRanges(1, tracks.sourceCount)) {
+      for (let row = first; row <= last; row++, ordinal++) {
+        const minimum = this.minimum(row);
+        const height = source && measured?.get(row);
+        const value = height !== undefined && Number.isFinite(height) && !fixedRowHeight(xlsxSource, row)
+          ? Math.max(minimum, height) : minimum;
+        this.values[ordinal - 1] = value;
+        this.tree[ordinal] += value;
+        const parent = ordinal + (ordinal & -ordinal);
+        if (parent <= tracks.count) this.tree[parent] += this.tree[ordinal];
+      }
     }
+    if (!source) for (const [row, height] of measured ?? []) this.set(row, height);
+  }
+
+  private hasDenseOverrides(): boolean {
+    const rows = this.xlsxSource?.rows;
+    // Two packed arrays cost less than the sparse maps once enough visible rows differ.
+    const threshold = Math.max(64, Math.ceil(this.tracks.count / 4));
+    if (!rows || rows.size < threshold) return false;
+    let overrides = 0;
+    for (const [row, { height }] of rows) {
+      if (height !== undefined && Math.max(1, height) !== this.baseline && this.tracks.includes(row)
+        && ++overrides >= threshold) return true;
+    }
+    return false;
   }
 
   height(row: number): number {

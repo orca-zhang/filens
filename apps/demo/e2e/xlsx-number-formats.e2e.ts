@@ -2,11 +2,54 @@ import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createAccountingWorkbook } from '../../../packages/xlsx/test/fixtures/accounting-workbook.mjs';
 import { createDbNumberWorkbook } from '../../../packages/xlsx/test/fixtures/db-number-workbook.mjs';
-import { createExtendedLocaleWorkbook, createUmmAlQuraWorkbook } from '../../../packages/xlsx/test/fixtures/extended-locale-workbook.mjs';
+import { createEastAsianCalendarWorkbook, createExtendedLocaleWorkbook, createUmmAlQuraWorkbook } from '../../../packages/xlsx/test/fixtures/extended-locale-workbook.mjs';
 import { createLocalizedTextWorkbook } from '../../../packages/xlsx/test/fixtures/localized-text-workbook.mjs';
-import { createDecimalAndClockFormatWorkbook, createFormulaGeneralWorkbook, createGeneralWidthWorkbook, createNumberConditionsWorkbook, createNumberFormatWorkbook, createNumberSectionLiteralWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
+import { createDecimalAndClockFormatWorkbook, createFormattedWidthWorkbook, createFormulaGeneralWorkbook, createGeneralWidthWorkbook, createLargeGeneralWorkbook, createLastDayWorkbook, createNegativeTimeWorkbook, createNumberConditionsWorkbook, createNumberFormatWorkbook, createNumberSectionLiteralWorkbook, createTaggedGeneralWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { createRegionalNumberWorkbook } from '../../../packages/xlsx/test/fixtures/regional-number-workbook.mjs';
 import { createSystemDateFormatWorkbook } from '../../../packages/xlsx/test/fixtures/system-date-format-workbook.mjs';
+
+for (const date1904 of [false, true]) {
+  test(`shows the last day of 9999 in the ${date1904 ? 1904 : 1900} date system`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'last-day.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createLastDayWorkbook(date1904)) });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    await expect(at(1, 1)).toHaveText('12/31/99 23:59');
+    await expect(at(1, 2)).toHaveText('86399');
+    await expect(at(1, 3)).toHaveText('9999-12-31 23:59:59.999');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    const last = at(1048576, 16384);
+    await expect(at(1048576, 16383)).toHaveText('vendredi 31 décembre 9999');
+    await expect(last).toBeInViewport();
+    await expect(last).toHaveText('9999-12-31 23:59:59');
+    await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  });
+}
+
+test.describe('negative XLSX times', () => {
+  test.use({ locale: 'en-US' });
+  for (const date1904 of [false, true]) {
+    test(`formats negative times in the ${date1904 ? 1904 : 1900} system through the final cell`, async ({ page }) => {
+      await page.goto('./?view=preview&lang=en');
+      await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'negative-time.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createNegativeTimeWorkbook(date1904)) });
+      const grid = page.locator('.xlsxv-grid');
+      const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+      const clock = date1904 ? '-2:00' : '#';
+      const expected = [clock, date1904 ? clock : '#VALUE!', '-2', date1904 ? '-36:00:00' : '#', '0.08'];
+      for (const [index, text] of expected.entries()) await expect(at(1, index + 1)).toHaveText(text);
+      await expect(at(1, 1).locator('.xlsxv-number-fill')).toHaveCount(date1904 ? 0 : 1);
+      await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+      const last = at(1048576, 16384);
+      await expect(last).toBeInViewport();
+      await expect(last).toHaveText(clock);
+      await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+      await expect(last.locator('.xlsxv-number-fill')).toHaveCount(date1904 ? 0 : 1);
+    });
+  }
+});
 
 test('fills cells rejected by all number-format conditions', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -88,9 +131,101 @@ test.describe('XLSX General format in narrow columns', () => {
     await expect(last).toHaveText(/^-1(?:,\d+)?E\+08$/);
     await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
   });
+
+  test('uses scientific General display for 12-digit integers even in wide cells', async ({ page }) => {
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'general-large.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createLargeGeneralWorkbook()) });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    const first = ['99999999999', '1E+11', '-1,23457E+11', '1,23457E+11', '123456789012,5000',
+      '123456789012', '2,46914E+11', /^1(?:,\d{1,4})?E\+11$/, /^#+$/, '1E+11'];
+    for (const [index, expected] of first.entries()) await expect(at(1, index + 1)).toHaveText(expected);
+    const fitted = grid.locator('.xlsxv-col-header[aria-colindex="11"]');
+    const width = await fitted.evaluate(element => Number.parseFloat((element as HTMLElement).style.width));
+    expect(width).toBeGreaterThan(20);
+    expect(width).toBeLessThan(80);
+    await expect(at(2, 1)).toHaveText('TRUE');
+    await expect(at(2, 2)).toHaveText('1');
+    await expect(at(2, 3)).toHaveText('-1,23457E+11');
+    await expect(at(3, 1)).toHaveText('1E+12');
+    await expect(at(3, 1)).toHaveAttribute('colspan', '2');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    const last = at(1048576, 16384);
+    await expect(last).toBeInViewport();
+    await expect(last).toHaveText('-1,23457E+11');
+    await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  });
+
+  test('fits locale-tagged General values and preserves the selected numeral system', async ({ page }) => {
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'tagged-general.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createTaggedGeneralWorkbook()) });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    await expect(at(1, 1)).toHaveText(/^12,\d{1,5}$/);
+    await expect(at(1, 2)).toHaveText(await at(1, 1).textContent() ?? '');
+    await expect(at(1, 3)).toHaveText(/^١٢,[٠-٩]{1,5}$/);
+    await expect(at(1, 4)).toHaveText('1,23457E+11');
+    await expect(at(1, 5)).toHaveText('١E+١١');
+    for (const cell of [at(1, 2), at(1, 3), at(1, 5)]) {
+      expect(await cell.evaluate(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const style = getComputedStyle(element);
+        return range.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+          <= element.clientWidth + 1;
+      })).toBe(true);
+    }
+    await expect(at(1, 6)).toHaveText('€123,45');
+    await expect(at(1, 7)).toHaveText('1');
+    await expect(at(2, 3)).toHaveText(/^١(?:,[٠-٩]{1,4})?E\+١١$/);
+    await expect(at(2, 7)).toHaveText('123456789012');
+    await expect(at(2, 8)).toHaveText('0,3');
+    await expect(at(3, 1)).toHaveText('12,3456789');
+    await expect(at(3, 1)).toHaveAttribute('colspan', '3');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    const last = at(1048576, 16384);
+    await expect(last).toBeInViewport();
+    await expect(last).toHaveText(/^-١(?:,[٠-٩]{1,4})?E\+١١$/);
+    await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  });
 });
 
-for (const [locale, amount, currency, date, percent, scientific, clock] of [
+test('fills narrow XLSX dates and amounts without changing formulas or best-fit widths', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'formatted-width.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createFormattedWidthWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  for (const [row, column] of [[1, 1], [1, 2], [1, 7], [2, 1], [3, 1]]) {
+    await expect(at(row, column)).toHaveText('#');
+    const fill = at(row, column).locator('.xlsxv-number-fill');
+    await expect(fill).toBeVisible();
+    expect(await fill.evaluate(element => getComputedStyle(element, '::after').backgroundImage)).toContain('data:image/png');
+  }
+  for (const cell of [at(1, 3), at(1, 4), at(1, 6), at(1, 9), at(2, 2), at(2, 5)]) {
+    await expect(cell).toHaveText('2024-02-29');
+  }
+  await expect(at(1, 5)).toHaveText('TRUE');
+  await expect(at(1, 8)).toHaveText('1');
+  await expect(at(1, 8).locator('.xlsxv-number-fill')).toBeVisible();
+  const bestFit = grid.locator('.xlsxv-col-header[aria-colindex="7"]');
+  await expect.poll(() => bestFit.evaluate(element => parseFloat(element.style.width))).toBeGreaterThan(65);
+
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const clippedMerge = grid.locator('[data-merge-ref="A1048575"]');
+  await expect(clippedMerge).not.toHaveAttribute('aria-colindex', '2');
+  await expect(clippedMerge).toHaveText('2024-02-29');
+  await expect(at(1048576, 16383)).toContainText('1,234.56');
+  const last = at(1048576, 16384);
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveText('#');
+  await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+});
+
+for (const [locale, amount, currency, date, percent, scientific, clock, bothEpochs] of [
   ['en-US', '1,234.57', '1,234.57 €', 'Thursday, 29/02/2024', '28.5 %', '1.22E+07'],
   ['de-DE', '1.234,57', '1.234,57 €', 'Donnerstag, 29.02.2024', '28,5\u00a0%', '1,22E+07'],
   ['fr-FR', '1\u202f234,57', '1\u202f234,57\u00a0€', 'jeudi, 29/02/2024', '28,5\u00a0%', '1,22E+07'],
@@ -100,25 +235,34 @@ for (const [locale, amount, currency, date, percent, scientific, clock] of [
   ['pt-PT', '1\u00a0234,57', '1\u00a0234,57 €', 'quinta-feira, 29/02/2024', '28,5 %', '1,22E+07'],
   ['nl-NL', '1.234,57', '€ 1.234,57', 'donderdag, 29-02-2024', '28,5%', '1,22E+07', '1:29 PM'],
   ['sv-SE', '1\u00a0234,57', '$1\u00a0234,57', 'torsdag, 2024-02-29', '28,5\u00a0%', '1,22E+07', '1:29 EM'],
+  ['cs-CZ', '1\u00a0234,57', '1\u00a0234,57 Kč', '29. 02. 2024', '28,5%', '1,22E+07', '13:29', true],
+  ['da-DK', '1.234,57', '1.234,57 kr.', '29-02-24', '28,5%', '1,22E+07', '13:29', true],
+  ['fi-FI', '1\u00a0234,57', '1\u00a0234,57 €', 'torstai, 29.2.2024', '28,5%', '1,22E+07', '13:29', true],
+  ['hu-HU', '1\u00a0234,57', '1\u00a0234,57 Ft', '2024.02.29.', '28,5%', '1,22E+07', '1:29 du.', true],
+  ['pl-PL', '1\u00a0234,57', '1\u00a0234,57 zł', '24-02-29', '28,5%', '1,22E+07', '1:29 PM', true],
+  ['tr-TR', '1.234,57', '₺1.234,57', 'Perşembe, 29/02/24', '%28,5', '1,22E+07', '13:29:00', true],
   ['ru-RU', '1\u00a0234,57', '1\u00a0234,57 €', 'четверг, 29.02.2024', '28,5 %', '1,22E+07', '37:29:00']
-]) {
+] as const) {
   test.describe(`TEXT format arguments in ${locale}`, () => {
     test.use({ locale, viewport: { width: 1320, height: 740 } });
-    test('evaluates authored formats and referenced masks through the final cell', async ({ page }) => {
-      await page.goto('./?view=preview&lang=en');
-      await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'localized-text.xlsx',
-        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createLocalizedTextWorkbook(locale)) });
-      const grid = page.locator('.xlsxv-grid');
-      const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
-      for (const [index, text] of [amount, currency, date, percent, 'Saved 1,234.57 €', amount].entries()) {
-        await expect.poll(() => at(1, index + 1).textContent()).toBe(text);
-      }
-      if (clock) await expect(at(1, 7)).toHaveText(clock);
-      await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
-      const last = at(1048576, 16384);
-      await expect(last).toBeInViewport();
-      await expect.poll(() => last.textContent()).toBe(scientific);
-    });
+    for (const date1904 of bothEpochs ? [false, true] : [false]) {
+      test(`evaluates referenced masks through the final cell in the ${date1904 ? 1904 : 1900} date system`, async ({ page }) => {
+        await page.goto('./?view=preview&lang=en');
+        await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'localized-text.xlsx',
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          buffer: Buffer.from(await createLocalizedTextWorkbook(locale, date1904)) });
+        const grid = page.locator('.xlsxv-grid');
+        const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+        for (const [index, text] of [amount, currency, date, percent, 'Saved 1,234.57 €', amount].entries()) {
+          await expect.poll(() => at(1, index + 1).textContent()).toBe(text);
+        }
+        if (clock) await expect(at(1, 7)).toHaveText(clock);
+        await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+        const last = at(1048576, 16384);
+        await expect(last).toBeInViewport();
+        await expect.poll(() => last.textContent()).toBe(scientific);
+      });
+    }
   });
 }
 
@@ -466,6 +610,25 @@ test.describe('XLSX extended locale formats', () => {
   test.use({ locale: 'en-GB', timezoneId: 'Pacific/Apia', viewport: { width: 1340, height: 780 } });
 
   for (const date1904 of [false, true]) {
+    test(`uses explicit Japanese and Chinese lunar formats through the final cell (1904: ${date1904})`, async ({ page }) => {
+      await page.goto('./?view=preview&lang=en');
+      await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'east-asian-calendars.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        buffer: Buffer.from(await createEastAsianCalendarWorkbook(date1904)) });
+      const grid = page.locator('.xlsxv-grid');
+      const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+      const date = '٢٠٢٤-٠١-٠١ ١٤:٣٠:٤٥';
+      for (const [index, expected] of ['31-08-28', '2023 闰二月 01 14:30:45', '29-07-2016', date, '52245'].entries()) {
+        await expect(at(1, index + 1)).toHaveText(expected);
+      }
+      await expect(at(2, 1)).toHaveText('元-05-01');
+      await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+      const final = at(1048576, 16384);
+      await expect(final).toHaveText(date);
+      await expect(final).toHaveCSS('color', 'rgb(0, 0, 255)');
+      await expect(final).toBeInViewport();
+    });
+
     test(`uses Umm al-Qura dates in styles and TEXT (1904: ${date1904})`, async ({ page }) => {
       await page.goto('./?view=preview&lang=en');
       await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'umm-al-qura.xlsx',

@@ -4,9 +4,26 @@ import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import {
   createPagesAggregateColumnsArchive, createPagesLongBodyArchive, createPagesLongTableArchive, createPagesNumberingArchive,
-  createPagesParagraphBreakArchive, createPagesSavedColumnsArchive, createPagesSavedTextFitArchive,
+  createPagesParagraphBreakArchive, createPagesRightIndentArchive, createPagesSavedColumnsArchive, createPagesSavedTextFitArchive,
   pagesAggregateColumnText, pagesLongBodyText, pagesSavedTextLines, pagesTallCellText, pagesTallMergeText, pagesWrappedTableTail
 } from '../../../packages/iwork/test/fixtures/pages-archive.mjs';
+
+test('renders the saved right indent through estimated Pages pagination', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'right-indent.pages', mimeType: 'application/vnd.apple.pages',
+    buffer: Buffer.from(await createPagesRightIndentArchive(48))
+  });
+  const shells = page.locator('.iworkv-page-shell');
+  await expect(shells).toHaveCount(2);
+  const first = shells.first().locator('.pptxv-paragraph');
+  await expect(first).toHaveText('ABCD EFGH');
+  await expect(first).toHaveCSS('padding-right', '48px');
+  await expect.poll(() => first.locator('.pptxv-run').evaluate(element =>
+    new Set(Array.from(element.getClientRects(), rect => rect.top)).size)).toBe(2);
+  await shells.nth(1).scrollIntoViewIfNeeded();
+  await expect(shells.nth(1).locator('.pptxv-paragraph')).toHaveText('Next');
+});
 
 test('renders the saved headers, footers and inline image of a Pages document', async ({ page }) => {
   const errors: string[] = [];

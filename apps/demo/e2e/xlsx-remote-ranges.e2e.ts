@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { createLargeFirstWorksheetFixture, createRangeWorkbookFixture, secondWorksheetMarker, thirdWorksheetMarker, workbookAttachmentText } from '../../../packages/xlsx/test/fixtures/range-workbook.mjs';
-import { createWorkbookFixture } from '../../../packages/xlsx/test/fixtures/workbook.mjs';
+import { createManySheetWorkbook, createWorkbookFixture } from '../../../packages/xlsx/test/fixtures/workbook.mjs';
 import { createMergeBatchWorkbook } from '../../../packages/xlsx/test/fixtures/merge-batch-workbook.mjs';
 import { createRepeatedConditionalWorkbook } from '../../../packages/xlsx/test/fixtures/repeated-conditional-workbook.mjs';
 import { createDeferredSharedStringsWorkbook, createUnusedSharedStringsWorkbook, deferredSharedString, laterWorksheetBatch, oversizedSharedStringValue } from '../../../packages/xlsx/test/fixtures/shared-strings.mjs';
@@ -11,6 +11,45 @@ import { serveZipFixture } from './zip-range-fixture';
 const workbookType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const formulaResult = (page: Page) => page.locator('.xlsxv-grid tr[aria-rowindex="2"] .xlsxv-cell[aria-colindex="4"]');
 const entryRangeSize = 1024 * 1024;
+
+test('reveals the saved tab in a long XLSX tab strip and retains focus on selection', async ({ page }) => {
+  const count = 512, bytes = Buffer.from(await createManySheetWorkbook(count));
+  await page.addInitScript(size => {
+    let reads = 0;
+    const slice = Blob.prototype.slice;
+    Blob.prototype.slice = function (...args: Parameters<Blob['slice']>) {
+      if (this.size === size) reads++;
+      return slice.apply(this, args);
+    };
+    Object.assign(window, { countXlsxSlices: () => reads });
+  }, bytes.length);
+  await page.setViewportSize({ width: 760, height: 650 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'many-tabs.xlsx', mimeType: workbookType, buffer: bytes
+  });
+  const tabs = page.locator('.xlsxv-sheet-tabs button');
+  const first = tabs.first(), beforeLast = tabs.nth(count - 2), last = tabs.last();
+  const grid = page.locator('.xlsxv-grid');
+  await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+  const reads = await page.evaluate(() => (window as unknown as { countXlsxSlices(): number }).countXlsxSlices());
+  expect(reads).toBeGreaterThan(0);
+  expect(reads).toBeLessThan(40);
+  await expect(tabs).toHaveCount(count);
+  await expect(last).toHaveClass(/is-active/);
+  await expect(last).toBeInViewport();
+  await expect(grid.getByText(String(count), { exact: true })).toBeVisible();
+  const originalFirst = await first.elementHandle();
+  await beforeLast.focus();
+  await beforeLast.press('Enter');
+  await expect(beforeLast).toHaveClass(/is-active/);
+  await expect(beforeLast).toBeFocused();
+  await expect(grid.getByText(String(count - 1), { exact: true })).toBeVisible();
+  await first.click();
+  await expect(first).toHaveClass(/is-active/);
+  await expect(first).toBeInViewport();
+  expect(await first.evaluate((element, original) => element === original, originalFirst)).toBe(true);
+});
 
 function streamedWorksheetPayload(bytes: Buffer, sheet: number | string = 2) {
   const name = typeof sheet === 'number' ? `sheet${sheet}` : sheet;
@@ -106,9 +145,11 @@ test('reads a large compressed worksheet in ranges and resolves its final-row de
   } finally { await server.close(); }
 });
 
-for (const local of [false, true]) test(`completes an XLSX preview without reading its unused shared string table (local=${local})`, async ({ page }) => {
-  const bytes = Buffer.from(await createUnusedSharedStringsWorkbook());
-  const { start, size } = streamedZipPayload(bytes, 'xl/catalog-strings.xml');
+for (const [table, paddingCount] of [['streamed', undefined], ['buffered', 800]] as const) for (const local of [false, true])
+  test(`completes an XLSX preview without reading its unused ${table} shared string table (local=${local})`, async ({ page }) => {
+  const bytes = Buffer.from(await createUnusedSharedStringsWorkbook(paddingCount));
+  const { start, size } = streamedZipPayload(bytes, 'xl/catalog-strings.xml', paddingCount === undefined ? 2 * entryRangeSize : 0);
+  if (paddingCount !== undefined) expect(size).toBeLessThan(256 * 1024);
   const server = local ? undefined : await serveZipFixture(bytes, 'xlsx');
   try {
     if (server) {
@@ -134,11 +175,12 @@ for (const local of [false, true]) test(`completes an XLSX preview without readi
   } finally { await server?.close(); }
 });
 
-for (const replace of [false, true]) test(`shows a complete saved XLSX sheet before its unrelated shared string table (replace=${replace})`, async ({ page }) => {
-  const bytes = Buffer.from(await createDeferredSharedStringsWorkbook({ summaryFirst: true }));
-  const { start } = streamedZipPayload(bytes, 'xl/catalog-strings.xml');
+for (const [table, paddingCount] of [['streamed', undefined], ['buffered', 800]] as const) for (const replace of [false, true])
+  test(`shows a complete saved XLSX sheet before its unrelated ${table} shared string table (replace=${replace})`, async ({ page }) => {
+  const bytes = Buffer.from(await createDeferredSharedStringsWorkbook({ summaryFirst: true, paddingCount }));
+  const { start, size } = streamedZipPayload(bytes, 'xl/catalog-strings.xml', paddingCount === undefined ? 2 * entryRangeSize : 0);
   const server = await serveZipFixture(bytes, 'xlsx');
-  const waiting = () => server.requests.find(request => request.begin === start && request.end === start + entryRangeSize);
+  const waiting = () => server.requests.find(request => request.begin === start && request.end === start + Math.min(size, entryRangeSize));
   server.pause(start);
   const grid = page.locator('.xlsxv-grid'), tabs = page.locator('.xlsxv-sheet-tabs button');
   const state = page.locator('.wb-status');
@@ -423,18 +465,28 @@ test('shows an oversized first XLSX row before a later HTTP range arrives', asyn
   } finally { await server.close(); }
 });
 
-for (const [prefixed, separateGroups] of [[false, false], [false, true], [true, true]]) test(prefixed
+for (const [prefixed, separateGroups, trailingValidationExtension, hyperlinkCount] of [
+  [false, false, false, 0], [false, true, false, 0], [true, true, false, 0], [false, true, true, 0],
+  [false, true, false, 24_000]
+] as const) test(hyperlinkCount ? 'resumes an XLSX range inside a large hyperlink table' :
+  trailingValidationExtension ? 'resumes an XLSX range inside trailing Office 2010 validations' : prefixed
   ? 'cancels pending large XLSX conditional metadata when replaced'
   : `shows sparse rows while ${separateGroups ? 'many small' : 'large'} XLSX conditional groups are pending without reading the sheet twice`, async ({ page }) => {
   const bytes = Buffer.from(await createRepeatedConditionalWorkbook(24_000,
-    { storeWorksheet: true, prefixed, linkedBar: true, separateGroups, precedingExtensions: true,
-      phoneticProperties: separateGroups, dataValidation: separateGroups }));
-  const server = await serveZipFixture(bytes, 'xlsx');
+    { storeWorksheet: true, prefixed, linkedBar: true, separateGroups, precedingExtensions: true, trailingValidationExtension,
+      precedingValidationCount: trailingValidationExtension ? 30_000 : separateGroups ? 9_000 : 1,
+      phoneticProperties: separateGroups, dataValidationCount: separateGroups ? 12_000 : 0, hyperlinkCount }));
   const { start, size } = streamedWorksheetPayload(bytes, 's1');
-  const final = start + Math.floor((size - 1) / entryRangeSize) * entryRangeSize;
+  const heldList = hyperlinkCount ? '<hyperlinks>' : trailingValidationExtension ? '<e:dataValidations ' : undefined;
+  const held = start + (heldList
+    ? Math.ceil((bytes.indexOf(heldList, start) - start) / entryRangeSize)
+    : Math.floor((size - 1) / entryRangeSize)) * entryRangeSize;
+  if (hyperlinkCount) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf('</hyperlinks>', start));
+  if (trailingValidationExtension) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf('</e:dataValidations>', start));
+  const server = await serveZipFixture(bytes, 'xlsx');
   const ranges = () => server.requests.filter(request => request.begin >= start && request.begin < start + size);
-  const waiting = () => ranges().find(request => request.begin === final);
-  server.pause(final);
+  const waiting = () => ranges().find(request => request.begin === held);
+  server.pause(held);
   try {
     await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
     await expect.poll(() => waiting()?.sent).toBe(0);
@@ -443,6 +495,7 @@ for (const [prefixed, separateGroups] of [[false, false], [false, true], [true, 
     await expect(page.locator('.wb-status')).toHaveText('Opening file…');
     await expect(at(1, 1)).toHaveText('4');
     await expect(at(1, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    if (hyperlinkCount) await expect(grid.getByRole('link', { name: 'Inventory start' })).toHaveCount(0);
     await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
     const last = at(1_048_576, 16_384);
     await expect(last).toHaveText('9');
@@ -465,6 +518,13 @@ for (const [prefixed, separateGroups] of [[false, false], [false, true], [true, 
     const blocks = Array.from({ length: Math.ceil(size / entryRangeSize) }, (_, index) => start + index * entryRangeSize);
     expect(ranges().map(range => range.begin)).toEqual(blocks);
     expect(ranges().reduce((total, range) => total + range.sent, 0)).toBe(size);
+    if (hyperlinkCount) {
+      await grid.evaluate(element => { element.scrollTop = element.scrollLeft = 0; });
+      const link = grid.getByRole('link', { name: 'Inventory start' });
+      await expect(link).toHaveAttribute('title', 'Check inventory & shipping notes.');
+      await link.press('Enter');
+      await expect(at(1, 1)).toBeFocused();
+    }
   } finally { await server.close(); }
 });
 
@@ -534,7 +594,8 @@ test('clears the first worksheet rows when the following range fails', async ({ 
 for (const beforeMerges of [false, true]) for (const replace of [false, true]) test(replace
   ? `cancels a pending XLSX merge range on replacement (filter metadata: ${beforeMerges})`
   : `applies large trailing XLSX merge metadata after the final HTTP range (filter metadata: ${beforeMerges})`, async ({ page }) => {
-  const bytes = Buffer.from(await createMergeBatchWorkbook(75_000, { stored: true, prefixed: true, beforeMerges }));
+  const bytes = Buffer.from(await createMergeBatchWorkbook(75_000, { stored: true, prefixed: true, beforeMerges,
+    filterEntries: beforeMerges ? 9_000 : 1 }));
   const server = await serveZipFixture(bytes, 'xlsx');
   const { start, size } = streamedWorksheetPayload(bytes, 's1');
   const final = start + Math.floor((size - 1) / entryRangeSize) * entryRangeSize;

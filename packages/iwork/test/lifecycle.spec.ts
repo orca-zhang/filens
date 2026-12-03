@@ -78,7 +78,7 @@ describe('iWork parsed model reuse', () => {
     const viewer = createIworkViewer(host());
     try {
       await viewer.preview(zip(), { password: 'test' });
-      expect(mocks.parse).toHaveBeenLastCalledWith(expect.any(Uint8Array), undefined, undefined, 'test', true);
+      expect(mocks.parse).toHaveBeenLastCalledWith(expect.any(Uint8Array), undefined, undefined, 'test', true, false);
       await expect(viewer.preview(zip())).rejects.toMatchObject({ code: 'password_required' });
       expect(viewer.getState().document).toBeNull();
       expect(mocks.parse).toHaveBeenCalledTimes(2);
@@ -174,7 +174,7 @@ describe('iWork load ownership', () => {
     const viewer = createIworkViewer(host());
     const old = viewer.preview('/old.pages?token=a%2Fb');
     expect(mocks.parse).toHaveBeenCalledWith(new URL('/old.pages?token=a%2Fb', document.baseURI).href,
-      undefined, 'old.pages', undefined, false);
+      undefined, 'old.pages', undefined, false, false);
     await viewer.preview(bytes);
     await old;
     expect(fetch).not.toHaveBeenCalled();

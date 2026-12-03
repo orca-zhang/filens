@@ -16,26 +16,36 @@ export const conditionalFormatExtensionUri = '{78c0d931-6437-407d-a8ee-f0aad7539
 const ruleExtensionUri = '{b025f937-c7b1-47d3-b67f-a62eff666e3e}';
 const isTrue = (value: unknown) => value === '1' || value === 'true';
 const visualTypes = new Set(['colorScale', 'dataBar', 'iconSet']);
-const extendedFormulaTypes = new Set(['containsText', 'notContainsText', 'beginsWith', 'endsWith',
+const textRuleTypes = new Set(['containsText', 'notContainsText', 'beginsWith', 'endsWith']);
+const predicateRuleTypes = new Set([...textRuleTypes,
   'containsBlanks', 'notContainsBlanks', 'containsErrors', 'notContainsErrors']);
 
 function readCondition(entry: unknown, color: ReadColor, rightToLeft: boolean,
   extension = false): ParsedCondition | 'unsupported' | undefined {
   const savedType = readPath(entry, ['type']);
-  const type = extension && typeof savedType === 'string' && extendedFormulaTypes.has(savedType) ? 'expression' : savedType;
+  const usesSavedPredicate = typeof savedType === 'string' && predicateRuleTypes.has(savedType);
+  const type = extension && usesSavedPredicate ? 'expression' : savedType;
   const read = extension ? readLocalPath : readPath;
+  const baseFormula = !extension && usesSavedPredicate ? readTextValue(read(entry, ['formula'])).trim() : '';
+  const predicate = baseFormula && baseFormula.length <= MAX_FORMULA_LENGTH ? { formula: baseFormula } : undefined;
   switch (type) {
     case 'cellIs': case 'expression': {
       const formulas = toArray(read(entry, [extension ? 'f' : 'formula'])).map(formula => readTextValue(formula).trim());
       if (formulas.some(formula => !formula || formula.length > MAX_FORMULA_LENGTH)) return undefined;
-      if (type === 'expression') return formulas.length === 1 ? { type, formula: formulas[0] } : undefined;
+      if (type === 'expression') {
+        // Excel can save the text operand after the predicate in an x14 text rule.
+        const hasTextOperand = extension && typeof savedType === 'string' && textRuleTypes.has(savedType);
+        if (formulas.length === 1 || (hasTextOperand && formulas.length === 2)) return { type, formula: formulas[0] };
+        return undefined;
+      }
       const operator = comparisons.get(String(readPath(entry, ['operator'])));
       if (!operator || formulas.length !== (operator === 'between' || operator === 'notBetween' ? 2 : 1)) return undefined;
       return { type, operator, formulas };
     }
     case 'containsText': case 'notContainsText': case 'beginsWith': case 'endsWith': {
       const text = readPath(entry, ['text']);
-      return typeof text === 'string' && text.length <= 255 ? { type, text } : undefined;
+      if (typeof text === 'string' && text.length <= 255) return { type, text, ...predicate };
+      return predicate && { type: 'expression', ...predicate };
     }
     case 'top10': {
       const raw = readPath(entry, ['rank']);
@@ -63,6 +73,7 @@ function readCondition(entry: unknown, color: ReadColor, rightToLeft: boolean,
       }
     }
     case 'containsBlanks': case 'notContainsBlanks': case 'containsErrors': case 'notContainsErrors':
+      return { type, ...predicate };
     case 'duplicateValues': case 'uniqueValues':
       return { type };
     case 'colorScale': return readColorScale(read(entry, ['colorScale']), color, extension);
@@ -102,7 +113,6 @@ function collectPreviewRules() {
     add(rule: ParsedConditionalRule, order = next++) {
       let group = byRange.get(rule.ranges);
       if (!group) {
-        // Range order preserves the first area's relative formula anchor.
         const geometry = JSON.stringify(rule.ranges);
         group = byGeometry.get(geometry);
         if (!group) {

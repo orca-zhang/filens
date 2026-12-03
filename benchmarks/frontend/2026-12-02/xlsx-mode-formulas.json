@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "referenceWorkbook": {
+    "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "cacheClearedSha256": "1e25d4d2c0227e0d11f9f5bba256f9180f5e56098c4a0a82d0ca05ffac784185",
+    "checked": 85,
+    "matchingValuesAndTypes": 85,
+    "typedErrors": 36,
+    "cases": "Ordinary and shared formulas and cells in declared array results. The complete source workbook, including dependencies, stays in the comparison."
+  },
+  "calcCases": {
+    "sources": [
+      {
+        "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/functions/statistical/fods/mode.fods",
+        "sha256": "2ed75160e09f4663c7a7a72e3fdfb9cd233e7ccf92fcd1f8b0f5912185a75088",
+        "checked": 10,
+        "matched": 8,
+        "noModeDifferences": 2
+      },
+      {
+        "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/functions/statistical/fods/mode.sngl.fods",
+        "sha256": "f9bda96cf711eb5649b90bf29f4d581b6fcef73ad071dfb29e2a5a1a08199a71",
+        "checked": 29,
+        "matched": 28,
+        "noModeDifferences": 1
+      },
+      {
+        "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/functions/statistical/fods/mode.mult.fods",
+        "sha256": "828d1bc61cfaa7263a598ab084680d3ae239eaa0b4116c0d53f9efbe5f346111",
+        "checked": 22,
+        "matched": 21,
+        "noModeDifferences": 1
+      }
+    ],
+    "method": "Reconstructed the three Sheet2 data sets and target formulas as XLSX. Compared the saved values and fixed matrix positions, translating Calc Err:511 to the Excel-style #VALUE! argument error.",
+    "differences": "Four Calc caches use #VALUE! for empty samples or samples with no repeating number. The preview returns Excel’s #N/A. The remaining 57 values and types match, including the tied two-dimensional MODE.MULT order."
+  },
+  "sparseWorkbook": {
+    "xlsxWriterVersion": "3.2.9",
+    "sha256": "a043c37a752b576eefc0281b196b9dbaf6f3127eaca5c8fc5ce97d111b1f82d8",
+    "matchingValuesAndTypes": 13,
+    "cases": "Declared dynamic arrays, transposed output and spill references alongside a fixed legacy output range. Two equally weighted sparse calculated arrays reference 17,179,869,184 positions each. The browser renders the two tied modes at XFD1048575:XFD1048576 and their sum at XFC1048576."
+  },
+  "verification": {
+    "xlsxUnitCases": 2975,
+    "browserCases": 183,
+    "packaged": [
+      "chromium/split: cache-cleared Excel sample and XlsxWriter dynamic and legacy results through XFD1048576 passed",
+      "firefox/split: cache-cleared Excel sample and XlsxWriter dynamic and legacy results through XFD1048576 passed",
+      "webkit/split: cache-cleared Excel sample and XlsxWriter dynamic and legacy results through XFD1048576 passed",
+      "chromium/all-in-one: cache-cleared Excel sample and XlsxWriter dynamic and legacy results through XFD1048576 passed",
+      "chromium/offline: cache-cleared Excel sample and XlsxWriter dynamic and legacy results through XFD1048576 passed",
+      "firefox/all-in-one: cache-cleared Excel sample and XlsxWriter dynamic and legacy results through XFD1048576 passed",
+      "firefox/offline: cache-cleared Excel sample and XlsxWriter dynamic and legacy results through XFD1048576 passed",
+      "webkit/all-in-one: cache-cleared Excel sample and XlsxWriter dynamic and legacy results through XFD1048576 passed",
+      "webkit/offline: cache-cleared Excel sample and XlsxWriter dynamic and legacy results through XFD1048576 passed"
+    ],
+    "allInOneDelivery": {
+      "gzipBytes": 3999861,
+      "brotliBytes": 3829237,
+      "limitBytes": 4000000
+    }
+  }
+}

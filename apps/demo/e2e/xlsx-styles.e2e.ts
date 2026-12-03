@@ -88,6 +88,7 @@ test('suppresses gridlines along filled XLSX cell and merge edges', async ({ pag
     + '<conditionalFormatting sqref="D4"><cfRule type="expression" priority="1" dxfId="0"><formula>TRUE</formula></cfRule></conditionalFormatting>'
     + '<conditionalFormatting sqref="F4"><cfRule type="expression" priority="1" dxfId="1"><formula>TRUE</formula></cfRule></conditionalFormatting>'
     + '</worksheet>');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 770 });
   await page.goto('./?view=preview&lang=en');
   await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'fill-gridlines.xlsx',

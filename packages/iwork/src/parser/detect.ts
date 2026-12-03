@@ -3,6 +3,7 @@ import type { DetectIworkTypeOptions, IworkSource, IworkType } from '../types';
 import { loadIworkPackageSource } from './load-source';
 import { openIworkPackage } from './encryption';
 import { DOCUMENT_IWA_PATH, readIwaMessages, type IwaMessage } from './iwa';
+import { getTypeName } from './protobuf';
 
 const EXTENSION_MAP: Record<string, IworkType> = {
   '.key': 'key',
@@ -84,7 +85,12 @@ async function detectIworkTypeByArchiveTypes(zip: Map<string, ZipEntry>, signal?
   await readIwaMessages(file, message => {
     if (typeof message.info.type === 'number') seenTypes.add(message.info.type);
     onDocumentMessage?.(message);
-  }, { signal, sensitive, readPayload: Boolean(onDocumentMessage) });
+  }, {
+    signal, sensitive,
+    // During detection a type-specific record can precede the document record.
+    readPayload: onDocumentMessage ? typeId => Boolean(getTypeName('numbers', typeId) || getTypeName('pages', typeId)
+      || getTypeName('key', typeId)) : false
+  });
   const typeIds = [...seenTypes];
   if (typeIds.some((typeId) => typeId >= 10000 && typeId < 11000)) {
     return 'pages';

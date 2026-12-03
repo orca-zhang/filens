@@ -1,0 +1,99 @@
+{
+  "date": "2026-12-02",
+  "platform": "darwin-arm64",
+  "cpu": "Apple M4 Pro",
+  "node": "v20.20.2",
+  "zipJsVersion": "2.25.0",
+  "method": "Rebuild the all-in-one preview with identical sources and production compression settings, replacing only the shared-compression build plugin with its previous revision for the baseline. The baseline was rebuilt and its packing manifest matched the saved pre-change manifest.",
+  "limitBytesPerEncoding": 4000000,
+  "builds": {
+    "before": {
+      "rawBytes": 7597701,
+      "sha256": "d4322e16a57e1e102e62b9a2853fca9a7786220bc7c7cd736e0bef2f8461177f",
+      "gzip": {
+        "bytes": 3999096,
+        "sha256": "5850532bf4ba7f8eab2f53909964caaef3a54cf2826790c10d0073c977e53a2d",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3828087,
+        "sha256": "23f2d68af8a511c2b76aaba8ac6345805e8e1c60fb1a5bd1afb77b11af94b571",
+        "encoder": "Brotli quality 11"
+      },
+      "gzipHeadroomBytes": 904
+    },
+    "sharedInflate": {
+      "rawBytes": 7577240,
+      "sha256": "46facb8822b8062b5e1ec2bddf84822a2149ff52f4541d6ec3003809dca4e4fa",
+      "gzip": {
+        "bytes": 3992431,
+        "sha256": "63765955f736b6e03edfd2b0ae0ce5baf7b226f4d4eda34f9b0f8d87861eb423",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3822741,
+        "sha256": "78d2f9016055cd311db4f463127cd64529218b97f7ae2458fe9974f9dcd8d681",
+        "encoder": "Brotli quality 11"
+      },
+      "gzipHeadroomBytes": 7569
+    }
+  },
+  "verification": {
+    "matchingStaticAssets": 162,
+    "matchingAssetGroups": 9,
+    "matchingExternalFiles": 11,
+    "exactTransportRoundTrips": [
+      "gzip",
+      "br"
+    ],
+    "pakoInflateBundled": {
+      "split": true,
+      "allInOne": false
+    },
+    "browserVersions": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "modes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "embeddedTiff": {
+      "passingCases": 9,
+      "width": 64,
+      "height": 64,
+      "rgbaSha256": "953d0e3883f5dd88b1dbbc04e4aba49e7533b1e0dd7777e5fd04b674a86efd1b"
+    },
+    "trailingDataXlsx": {
+      "passingCases": 9,
+      "finalRow": 240,
+      "summaryCell": 21
+    },
+    "encryptedZip": {
+      "browser": "Chromium 159.0.8154.6",
+      "encodings": [
+        "gzip",
+        "br"
+      ],
+      "schemes": [
+        "AES",
+        "ZipCrypto"
+      ],
+      "wrongPasswordRetry": true,
+      "nativeDecompressionDisabled": true
+    },
+    "codecChecks": [
+      "read-only DEFLATE streams across multiple input and output buffers",
+      "truncated raw DEFLATE rejects entry reads and CRC validation",
+      "malformed DEFLATE rejects entry reads and CRC validation",
+      "ZIP.js Deflate64 preserves the checksum and extracted bytes",
+      "TIFF complete pixels (zlib)",
+      "TIFF complete pixels (gzip)",
+      "TIFF complete pixels (uncompressed)",
+      "TIFF rejects corrupt zlib checksums and truncated streams",
+      "TIFF rejects corrupt gzip checksums and truncated streams"
+    ]
+  }
+}

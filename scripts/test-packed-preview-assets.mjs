@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { constants, gunzipSync, gzipSync } from 'node:zlib';
 import { packPreviewAssets } from './preview-asset-packing.mjs';
+import { joinGzipParts } from './preview-gzip-parts.mjs';
 import { createPackedAssetReader } from '../packages/preview/src/packed-assets.mjs';
 
 const directory = await mkdtemp(path.join(os.tmpdir(), 'filens-packed-assets-test-'));
@@ -25,6 +26,14 @@ export class Example { ${JSON.stringify(longName)}(){return 7} }
 export const tagged=String.raw\`${template}\`;
 `;
 try {
+  const prefix = Buffer.from('中文 abc def packed assets '.repeat(4096)), body = Buffer.from('export const value = true;');
+  const original = Buffer.concat([prefix, body]);
+  const single = gzipSync(original);
+  const checksum = single.readUInt32LE(single.length - 8);
+  for (const options of [{ level: 0 }, { strategy: constants.Z_FIXED }, { level: 9 }]) {
+    const gzip = joinGzipParts(gzipSync(prefix, options), gzipSync(body, options), original.length, checksum);
+    assert.deepEqual(gunzipSync(gzip), original);
+  }
   const packed = await packPreviewAssets(source, { cacheDirectory: directory, threshold: 32 });
   const second = await packPreviewAssets(source, { cacheDirectory: directory, threshold: 32 });
   assert.equal(packed.code, second.code, 'Cached builds must be deterministic.');

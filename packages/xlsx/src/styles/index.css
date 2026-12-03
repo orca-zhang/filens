@@ -270,6 +270,11 @@
   pointer-events: auto;
 }
 
+.xlsxv-worksheet-link {
+  color: inherit;
+  text-decoration: inherit;
+}
+
 .xlsxv-table:not(.xlsxv-custom-borders, [dir='rtl']) .xlsxv-overflow-edge {
   border-right-color: transparent;
 }

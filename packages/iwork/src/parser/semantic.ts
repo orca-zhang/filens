@@ -2704,6 +2704,10 @@ function pagesParagraphFontSize(paragraph: TextParagraph): number {
   return paragraph.runs.reduce((largest, run) => Math.max(largest, asFiniteNumber(run.fontSize) ?? 0), 0) || 16;
 }
 
+function pagesParagraphIndentAllowance(paragraph: TextParagraph): number {
+  return Math.max(0, (paragraph.marginLeft ?? 0) + Math.abs(paragraph.indent ?? 0)) + Math.max(0, paragraph.marginRight ?? 0);
+}
+
 function estimateParagraphContentHeight(paragraph: TextParagraph, availableWidth: number, wrap = true, pageHeight = Infinity): number {
   const fontSize = pagesParagraphFontSize(paragraph);
   const baseLineHeight = typeof paragraph.lineHeight === 'number' && Number.isFinite(paragraph.lineHeight) && paragraph.lineHeight > 0
@@ -2711,8 +2715,7 @@ function estimateParagraphContentHeight(paragraph: TextParagraph, availableWidth
     : fontSize * 1.2;
   const paragraphText = paragraph.runs.map((run) => stripObjectMarker(run.text)).join('');
   const bulletText = paragraph.bullet?.char ?? (paragraph.bullet?.autoType ? '1.' : '');
-  const indentAllowance = Math.max(0, (paragraph.marginLeft ?? 0) + Math.abs(paragraph.indent ?? 0));
-  const effectiveWidth = Math.max(availableWidth - indentAllowance - 8, fontSize);
+  const effectiveWidth = Math.max(availableWidth - pagesParagraphIndentAllowance(paragraph) - 8, fontSize);
   const lineCount = paragraphText.split('\n').reduce((count, line, index) => count + (wrap
     ? estimatePagesWrappedLineCount(`${index === 0 ? bulletText : ''}${line}`, effectiveWidth, fontSize)
     : 1), 0);
@@ -3018,8 +3021,7 @@ function fitPagesParagraphLine(paragraph: TextParagraph, width: number, height: 
   const fontSize = pagesParagraphFontSize(paragraph);
   const text = collectParagraphVisibleText(paragraph);
   const bullet = paragraph.bullet?.char ?? (paragraph.bullet?.autoType ? '1.' : '');
-  const indent = Math.max(0, (paragraph.marginLeft ?? 0) + Math.abs(paragraph.indent ?? 0));
-  const textWidth = estimatePagesTextWidth(bullet + text, fontSize) + indent + 8;
+  const textWidth = estimatePagesTextWidth(bullet + text, fontSize) + pagesParagraphIndentAllowance(paragraph) + 8;
   const lineHeight = paragraph.lineHeightUnit === 'px' ? Math.max(paragraph.lineHeight ?? 0, fontSize * PAGES_GLYPH_LINE_HEIGHT)
     : Math.max(paragraph.lineHeight ?? 0, PAGES_GLYPH_LINE_HEIGHT) * fontSize;
   const textHeight = Math.max(estimateParagraphGroupHeight([paragraph], width),
@@ -3030,6 +3032,7 @@ function fitPagesParagraphLine(paragraph: TextParagraph, width: number, height: 
   return {
     ...paragraph,
     marginLeft: paragraph.marginLeft == null ? undefined : paragraph.marginLeft * scale,
+    ...(paragraph.marginRight == null ? {} : { marginRight: paragraph.marginRight * scale }),
     indent: paragraph.indent == null ? undefined : paragraph.indent * scale,
     spaceBefore: (paragraph.spaceBefore ?? 0) * scale,
     spaceAfter: (paragraph.spaceAfter ?? 0) * scale,

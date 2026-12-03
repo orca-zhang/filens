@@ -16,6 +16,7 @@ interface DocumentRequest {
   sourceName?: string;
   password?: string;
   sensitive?: boolean;
+  omitNumbersArchive?: boolean;
 }
 
 interface SheetRequest {
@@ -116,7 +117,8 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
     const { archive, zip, type } = await indexArchivePackage(source, request.hint, {
       sourceName: request.sourceName,
       password: request.password,
-      sensitive
+      sensitive,
+      reuseNumbersTileBytes: request.omitNumbersArchive
     });
     const mediaEntries = indexArchiveMedia(zip, archive);
     if (type === 'numbers' && !(source instanceof Uint8Array) && request.password === undefined) {
@@ -127,6 +129,11 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
       context,
       type === 'numbers' ? { numbersSheetIndexes: new Set([0]) } : undefined
     );
+    if (document.kind === 'numbers' && request.omitNumbersArchive) {
+      // Structured clone would evaluate every deferred record, including unopened sheets.
+      document.archive = { type, sourceName: archive.sourceName, warnings: archive.warnings,
+        records: {}, references: { incoming: {}, outgoing: {} }, dataEntries: {} };
+    }
     if (document.kind === 'numbers' && numbersMedia) await numbersMedia.publish(document.sheets, media => {
       document.media = media;
       self.postMessage({ id: request.id, document } satisfies ParseResponse);

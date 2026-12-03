@@ -42,6 +42,26 @@ function buildStorage(text: string, attachmentIds: number[]) {
 }
 
 describe('buildTextFrameFromStorage', () => {
+  it('preserves inherited right indents and lets paragraph styles reset them', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.ParagraphStyleArchive', { paraProperties: { leftIndent: 8, rightIndent: 18 } }),
+      createRecord(2, 'TSWP.ParagraphStyleArchive', {
+        super: { parent: { identifier: 1 } }, paraProperties: { firstLineIndent: 3 }
+      }),
+      createRecord(3, 'TSWP.ParagraphStyleArchive', {
+        super: { parent: { identifier: 1 } }, paraProperties: { rightIndent: 0 }
+      })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['First\nSecond'],
+      tableParaStyle: { entries: [
+        { characterIndex: 0, object: { identifier: 2 } }, { characterIndex: 6, object: { identifier: 3 } }
+      ] }
+    });
+    expect(frame?.paragraphs.map(paragraph => [paragraph.marginLeft, paragraph.marginRight, paragraph.indent]))
+      .toEqual([[8, 18, 3], [8, undefined, 0]]);
+  });
+
   it('indexes unsorted style changes while preserving duplicate offsets and empty resets', () => {
     const archive = createArchive([
       createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: { bold: true } }),
@@ -419,6 +439,7 @@ describe('buildTextFrameFromStorage', () => {
           alignment: 2,
           outline_level: 1,
           left_indent: 11,
+          right_indent: 9,
           first_line_indent: 5,
           space_before: 3,
           space_after: 4,
@@ -468,6 +489,7 @@ describe('buildTextFrameFromStorage', () => {
       align: 'center',
       level: 1,
       marginLeft: 11,
+      marginRight: 9,
       indent: 5,
       spaceBefore: 3,
       spaceAfter: 4

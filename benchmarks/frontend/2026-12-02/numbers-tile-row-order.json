@@ -1,0 +1,275 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "source": "createWideSparseNumbersArchive({ rowCount: 160000, columnCount: 32 })",
+    "bytes": 24645,
+    "sha256": "e3473f61354b85c6b0ac7d7cbb8a84d4303902b143c5b3003b537d78df48112a",
+    "rows": 160000,
+    "columns": 32,
+    "storedCells": 240000,
+    "modelSha256": "5ab64a2705f9d362bd8dfb701a111f573e84f2d61477c73b1b43515576db7876"
+  },
+  "method": {
+    "common": "Five paired fresh processes per build and measurement mode, alternating order. Index the same serialized ZIP/Snappy/IWA document with automatic type detection and the preview tile-byte option, then build the first sheet. Match the serialized table metadata and each cell in source order.",
+    "natural": "buildMs times first-sheet construction after indexing. maxRss is the process peak in KiB from startup through the sheet build. Collect garbage after indexing, before the timed stage.",
+    "heap": "preparedHeap is live V8 heap in bytes after forced GC just before header/cell decoding, minus the indexed archive baseline. Decoding lazy tile records and constructing row heights are included. GC inside this stage is measured separately from normal build timing.",
+    "limits": "The fixture contains repetitive modern and legacy cell records. Process peak includes compressed input, archive decoding and sheet assembly and is specific to this benchmark. Unordered rows still use an ordered materialized list."
+  },
+  "measurements": {
+    "natural": {
+      "before": {
+        "median": {
+          "buildMs": 418.141,
+          "maxRss": 489104
+        },
+        "runs": [
+          {
+            "trial": 0,
+            "buildMs": 424.24858300000005,
+            "maxRss": 492992
+          },
+          {
+            "trial": 1,
+            "buildMs": 405.36520799999994,
+            "maxRss": 489104
+          },
+          {
+            "trial": 2,
+            "buildMs": 418.141,
+            "maxRss": 490256
+          },
+          {
+            "trial": 3,
+            "buildMs": 413.814625,
+            "maxRss": 487840
+          },
+          {
+            "trial": 4,
+            "buildMs": 429.92825,
+            "maxRss": 486368
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "buildMs": 424.93787499999996,
+          "maxRss": 482544
+        },
+        "runs": [
+          {
+            "trial": 0,
+            "buildMs": 427.151292,
+            "maxRss": 482544
+          },
+          {
+            "trial": 1,
+            "buildMs": 413.149,
+            "maxRss": 482496
+          },
+          {
+            "trial": 2,
+            "buildMs": 429.405125,
+            "maxRss": 480848
+          },
+          {
+            "trial": 3,
+            "buildMs": 424.93787499999996,
+            "maxRss": 484272
+          },
+          {
+            "trial": 4,
+            "buildMs": 392.01475000000005,
+            "maxRss": 483360
+          }
+        ]
+      }
+    },
+    "heap": {
+      "before": {
+        "median": {
+          "preparedHeap": 119028160
+        },
+        "runs": [
+          {
+            "trial": 0,
+            "preparedHeap": 119028328
+          },
+          {
+            "trial": 1,
+            "preparedHeap": 119027784
+          },
+          {
+            "trial": 2,
+            "preparedHeap": 119028160
+          },
+          {
+            "trial": 3,
+            "preparedHeap": 119028544
+          },
+          {
+            "trial": 4,
+            "preparedHeap": 119028040
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "preparedHeap": 106007552
+        },
+        "runs": [
+          {
+            "trial": 0,
+            "preparedHeap": 106005968
+          },
+          {
+            "trial": 1,
+            "preparedHeap": 106008568
+          },
+          {
+            "trial": 2,
+            "preparedHeap": 106007008
+          },
+          {
+            "trial": 3,
+            "preparedHeap": 106010264
+          },
+          {
+            "trial": 4,
+            "preparedHeap": 106007552
+          }
+        ]
+      }
+    }
+  },
+  "publicSamples": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/4890f4890d5d0187e49febb34975ce3fdd8217cd/tests/data",
+    "matchedTableModels": [
+      {
+        "file": "test-empty-rows.numbers",
+        "mode": "samples",
+        "sha256": "69e8b49334803753f9d363d51e7a10ea8edb01f3431790df582728bf18118e88",
+        "tables": 1,
+        "cells": 20,
+        "warnings": []
+      },
+      {
+        "file": "test-styles.numbers",
+        "mode": "samples",
+        "sha256": "344a8bf791a49c51504d57384257d48541694ab68290145180ce9d195b42d187",
+        "tables": 4,
+        "cells": 354,
+        "warnings": []
+      },
+      {
+        "file": "issue-102-v14.4.numbers",
+        "mode": "samples",
+        "sha256": "45e5cbc221f15f7794336daef17c4667cdc140ba5259510b4f85ad93d2d5d309",
+        "tables": 1,
+        "cells": 58,
+        "warnings": []
+      },
+      {
+        "file": "issue-102-v15.1.numbers",
+        "mode": "samples",
+        "sha256": "45e5cbc221f15f7794336daef17c4667cdc140ba5259510b4f85ad93d2d5d309",
+        "tables": 1,
+        "cells": 58,
+        "warnings": []
+      },
+      {
+        "file": "date_formats.numbers",
+        "mode": "samples",
+        "sha256": "7f66f7bff990ce84200ffb2df0434a9d6a8f0f8645415f35fda1ec481d19ac05",
+        "tables": 6,
+        "cells": 1536,
+        "warnings": []
+      },
+      {
+        "file": "duration_112.numbers",
+        "mode": "samples",
+        "sha256": "9f538cd533081419d03cda5a959ea41ff46033e556f8a748025c361c756b5134",
+        "tables": 6,
+        "cells": 6062,
+        "warnings": []
+      },
+      {
+        "file": "issue-18.numbers",
+        "mode": "samples",
+        "sha256": "3ed434abc5ce80e12e230cf1958f00b99be4ecdb3b56489816e33cf1d14b30bd",
+        "tables": 1,
+        "cells": 14,
+        "warnings": []
+      },
+      {
+        "file": "custom-formats1.numbers",
+        "mode": "samples",
+        "sha256": "50e08cafe5623bd6838e4ebd13c7a808e8cb32eee14dd58beee6b3807bc5abec",
+        "tables": 1,
+        "cells": 2,
+        "warnings": []
+      },
+      {
+        "file": "custom-formats2.numbers",
+        "mode": "samples",
+        "sha256": "a8128e7a09091e5e82ca84aff89a892affd670fb60b7ad8593a5e6f481d3b7e2",
+        "tables": 1,
+        "cells": 2,
+        "warnings": []
+      },
+      {
+        "file": "create-formulas.numbers",
+        "mode": "samples",
+        "sha256": "5e839c04ec88996f0df7636ae0b174ec25843f62372cd93801731867c18d791b",
+        "tables": 14,
+        "cells": 541,
+        "warnings": [
+          "Failed to decode iWork record 920680 as TST.TableModelArchive: index out of range: 162 + 1 > 162",
+          "Failed to decode iWork record 951269 as TST.TableModelArchive: index out of range: 162 + 1 > 162",
+          "Failed to decode iWork record 963751 as TST.TableModelArchive: index out of range: 190 + 1 > 190"
+        ]
+      },
+      {
+        "file": "issue-37.numbers",
+        "mode": "samples",
+        "sha256": "be7957ef3c9fe4fd4ba1f4d6af0646843201cc56d34a719c84cb4d5c79848d7f",
+        "tables": 1,
+        "cells": 56,
+        "warnings": []
+      },
+      {
+        "file": "issue-266.numbers",
+        "mode": "samples",
+        "sha256": "1a331788083897e37478987dd24271c56759a1c1193f43b5daa3eb4e53ad2192",
+        "tables": 1,
+        "cells": 18,
+        "warnings": []
+      }
+    ]
+  },
+  "browserChecks": {
+    "engines": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "entryPoints": [
+      "all-in-one",
+      "offline",
+      "split"
+    ],
+    "samples": [
+      "issue-18",
+      "merge-empty",
+      "tall",
+      "test-styles"
+    ],
+    "matchingCases": 36,
+    "comparison": "Cell text, measured cell dimensions, colors, sampled borders and merge spans matched the preceding split preview for the checked locations."
+  }
+}

@@ -4,7 +4,10 @@ import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook, readXlsxWorkbook } from '../src/parser';
 import { appendSheetRows, createSheetTable, SheetRowWindow } from '../src/table';
-import { SheetMerges } from '../src/merged-cells';
+import { horizontalBarriers } from '../src/horizontal-overflow';
+import { SheetMerges, sheetMerges } from '../src/merged-cells';
+import { RowRangeIndex } from '../src/row-range-index';
+import type { ParsedSheet } from '../src/types';
 import { createMergedWorkbookFixture } from './fixtures/workbook.mjs';
 import { createMergeBatchWorkbook } from './fixtures/merge-batch-workbook.mjs';
 
@@ -12,23 +15,39 @@ beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockRetur
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 describe('merged workbook cells', () => {
-  it.each([[false, false], [true, false], [false, true], [true, true]])(
-    'parses large merge batches before the last chunk (prefixed: %s, filter metadata: %s)', async (prefixed, beforeMerges) => {
-    const bytes = await createMergeBatchWorkbook(24_000, { prefixed, beforeMerges });
+  it('reuses the rendered merge index for text barriers and retains declared array barriers', () => {
+    const merge = { firstRow: 1, lastRow: 6, firstColumn: 4, lastColumn: 5 };
+    const array = { firstRow: 2, lastRow: 4, firstColumn: 7, lastColumn: 8 };
+    const sheet: ParsedSheet = { id: 'barriers', name: 'Barriers', rows: [], rowCount: 6, columnCount: 10,
+      merges: [merge], arrayFormulas: [array] };
+    const visit = vi.spyOn(RowRangeIndex.prototype, 'forEach');
+
+    expect(sheetMerges(sheet)?.window(3, 4, 5, 10).get(3)?.[0].source).toBe(merge);
+    expect(horizontalBarriers(sheet, 3, [4, 8])).toEqual([merge, array]);
+    expect(visit.mock.contexts[1]).toBe(visit.mock.contexts[0]);
+    expect(horizontalBarriers(sheet, 5, [6, 10])).toEqual([]);
+  });
+
+  it.each([[false, 0], [true, 0], [false, 1], [true, 1], [false, 9_000], [true, 9_000]] as const)(
+    'parses large merge batches before the last chunk (prefixed: %s, filter entries: %s)', async (prefixed, filterEntries) => {
+    const beforeMerges = filterEntries > 0;
+    const bytes = await createMergeBatchWorkbook(24_000, { prefixed, beforeMerges, filterEntries });
     const full = await loadXlsxWorkbook(bytes);
     const entries = await openZipArchive(bytes), entry = entries.get('xl/worksheets/s1.xml')!;
     const xml = await entry.bytes();
     const read = vi.spyOn(entry, 'bytes');
     const parse = vi.spyOn(XMLParser.prototype, 'parse');
-    const head = 700_005;
+    const raw = Buffer.from(xml.buffer, xml.byteOffset, xml.byteLength);
+    const mergeStart = raw.indexOf(prefixed ? '<main:mergeCells ' : '<mergeCells ');
+    if (filterEntries > 1) expect(mergeStart).toBeGreaterThan(512 * 1024);
+    const head = mergeStart + 600_005;
     expect(xml.length).toBeGreaterThan(head);
     entry.chunks = async function* () {
       if (beforeMerges) {
-        const bytes = Buffer.from(xml.buffer, xml.byteOffset, xml.byteLength);
-        const split = bytes.indexOf(prefixed ? '<main:filterColumn' : '<filterColumn') + 8;
+        const split = raw.indexOf(prefixed ? '<main:filterColumn' : '<filterColumn') + 8;
         expect(split).toBeGreaterThan(8);
         yield xml.subarray(0, split);
-        yield xml.subarray(split, head);
+        for (let offset = split; offset < head; offset += 32_768) yield xml.subarray(offset, Math.min(offset + 32_768, head));
       } else yield xml.subarray(0, head);
       expect(parse.mock.calls.some(([source]) => typeof source === 'string' && source.includes('B&#49;:C2'))).toBe(true);
       yield xml.subarray(head);

@@ -28,9 +28,12 @@ export async function createLargeFirstWorksheetFixture({ rotatedTitle = false, p
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>', { date });
   const formats = '<xf/>'
     + (rotatedTitle ? `<xf><alignment textRotation="1"${rightToLeft ? ' horizontal="right"' : ''}/></xf>` : '')
-    + (wrappedReadingRow ? '<xf><alignment wrapText="1"/></xf>' : '');
-  zip.file('xl/styles.xml', '<styleSheet><dxfs><dxf><fill><patternFill patternType="solid"><fgColor rgb="FF00FF00"/></patternFill></fill></dxf></dxfs>'
-    + (rotatedTitle || wrappedReadingRow ? `<cellXfs>${formats}</cellXfs>` : '') + '</styleSheet>', { date });
+    + (wrappedReadingRow ? '<xf><alignment wrapText="1"/></xf>' : '')
+    + (bestFitNumbers ? '<xf numFmtId="164"/>' : '');
+  zip.file('xl/styles.xml', '<styleSheet>'
+    + (bestFitNumbers ? '<numFmts><numFmt numFmtId="164" formatCode="0.#"/></numFmts>' : '')
+    + (rotatedTitle || wrappedReadingRow || bestFitNumbers ? `<cellXfs>${formats}</cellXfs>` : '')
+    + '<dxfs><dxf><fill><patternFill patternType="solid"><fgColor rgb="FF00FF00"/></patternFill></fill></dxf></dxfs></styleSheet>', { date });
   zip.remove('xl/worksheets/sheet2.xml');
   let xml = (await zip.file(worksheet).async('text'))
     .replace('<sheetData>', '<sheetFormatPr defaultRowHeight="20"/><sheetData>')
@@ -47,11 +50,13 @@ export async function createLargeFirstWorksheetFixture({ rotatedTitle = false, p
     + Array.from({ length: 18 }, (_, i) => `Note ${i + 1}`).join('&#10;'));
   if (mergeReadingRow) xml = xml.replace('</mergeCells>', '<mergeCell ref="A53:A54"/></mergeCells>');
   if (bestFitNumbers) {
+    const style = 1 + Number(rotatedTitle) + Number(wrappedReadingRow);
     const columns = [2, 3, 5, 7].map(column =>
       `<col min="${column}" max="${column}" width="6" bestFit="1"${column === 7 ? ' hidden="1"' : ''}/>`).join('');
     xml = xml.replace('<sheetData>', `<cols>${columns}</cols><sheetData>`)
-      .replace('<c r="B1"><v>7</v></c>', '<c r="B1"><v>9876543210123.5</v></c>')
-      .replace('</row>', '<c r="E1"><v>123456789012345</v></c><c r="G1"><v>123456789012345</v></c><c r="AH1"><v>5</v></c></row>')
+      .replace('<c r="B1"><v>7</v></c>', `<c r="B1" s="${style}"><v>9876543210123.5</v></c>`)
+      .replace('<c r="C1"><f>', `<c r="C1" s="${style}"><f>`)
+      .replace('</row>', `<c r="E1" s="${style}"><v>123456789012345</v></c><c r="G1" s="${style}"><v>123456789012345</v></c><c r="AH1"><v>5</v></c></row>`)
       .replace('</mergeCells>', '<mergeCell ref="E1:F1"/></mergeCells>');
   }
   if (rightToLeft || frozenOrigin || viewOrigin || hideGridLines || gridColorId !== undefined) {

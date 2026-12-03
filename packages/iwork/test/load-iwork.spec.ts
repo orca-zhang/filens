@@ -8,15 +8,36 @@ import {
   loadIwork
 } from '../src/index';
 import { blankCellPaint } from '../src/table-paint';
-import { createNumbersTrackHeadersArchive } from './fixtures/numbers-archive.mjs';
+import { createNumbersConditionalHighlightArchive, createNumbersTrackHeadersArchive } from './fixtures/numbers-archive.mjs';
 import {
   createPagesAggregateColumnsArchive, createPagesLongBodyArchive, createPagesLongTableArchive, createPagesNumberingArchive,
-  createPagesParagraphBreakArchive, createPagesSavedColumnsArchive, pagesAggregateColumnText, pagesEstimatedColumnOverflowText, pagesLongBodyText,
+  createPagesParagraphBreakArchive, createPagesRightIndentArchive, createPagesSavedColumnsArchive, pagesAggregateColumnText, pagesEstimatedColumnOverflowText, pagesLongBodyText,
   pagesTallCellText, pagesTallMergeText
 } from './fixtures/pages-archive.mjs';
 import { readFixture, repackageIworkFixture } from './helpers';
 
 describe('iWork parsing', () => {
+  it('overlays saved Numbers highlighting on text, rich runs and a sparse legacy cell', async () => {
+    const document = await loadIwork(await createNumbersConditionalHighlightArchive());
+    if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const cells = document.sheets[0].tables[0].item.cells;
+    expect(cells).toHaveLength(6);
+    const [matched, unmatched, rich, blank, missing, legacy] = cells;
+    const runs = (cell: typeof matched) => cell.textFrame.paragraphs[0].runs;
+    expect(runs(matched)).toMatchObject([{ text: 'Same text', bold: true, fontSize: 17, color: '#204050' }]);
+    expect(runs(unmatched)).toMatchObject([{ text: 'Same text', bold: false, fontSize: 17, color: '#204050' }]);
+    expect(unmatched).toEqual({ ...missing, column: unmatched.column });
+    expect(runs(rich)).toMatchObject([
+      { text: 'Rich', italic: true, fontSize: 17, color: '#9c0006' },
+      { text: ' text', italic: false, fontSize: 17, color: '#9c0006' }
+    ]);
+    for (const cell of [rich, blank, legacy]) expect(cell.fill).toMatchObject({ type: 'solid', color: '#ffc7ce' });
+    for (const cell of [matched, unmatched, missing]) expect(cell.fill).toMatchObject({ type: 'solid', color: '#ccddff' });
+    expect(rich.borders).toEqual(matched.borders);
+    expect(legacy).toMatchObject({ row: 4095, column: 127 });
+    expect(runs(legacy)).toMatchObject([{ text: 'Legacy at the end', color: '#9c0006', fontSize: 17 }]);
+  });
+
   it('applies sparse indexed Numbers headers only to their saved tracks', async () => {
     const document = await loadIwork(await createNumbersTrackHeadersArchive());
     if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
@@ -281,6 +302,17 @@ describe('iWork parsing', () => {
     expect(table.autoFitRows).toBe(true);
     expect(table.transform.height).toBeGreaterThan(table.rows.reduce((sum, height) => sum + height, 0) + 30);
     expect(items[tableIndex + 1].transform.y).toBeCloseTo(table.transform.y + table.transform.height);
+  });
+
+  it('accounts for the saved right indent when estimating Pages body pagination', async () => {
+    const plain = await loadIwork(await createPagesRightIndentArchive(0), { hint: 'pages' });
+    const indented = await loadIwork(await createPagesRightIndentArchive(48), { hint: 'pages' });
+    if (plain.kind !== 'pages' || indented.kind !== 'pages') throw new Error('Expected Pages document');
+    const paragraphs = (document: typeof plain) => document.pages.map(page => page.blocks.flatMap(block => block.paragraphs ?? [])
+      .map(paragraph => paragraph.runs.map(run => run.text).join('')));
+    expect(paragraphs(plain)).toEqual([['ABCD EFGH', 'Next']]);
+    expect(paragraphs(indented)).toEqual([['ABCD EFGH'], ['Next']]);
+    expect(indented.pages[0].blocks[0].paragraphs?.[0].marginRight).toBe(48);
   });
 
   it('paginates an oversized Pages paragraph and refreshes fields on their actual pages', async () => {

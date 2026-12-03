@@ -6,10 +6,133 @@ import { buildAreaCombinationFixture, buildBubbleChartFixture, buildCachedChartF
   buildMixedChartLabelFixture, buildScatterChartFixture, buildStackedLineChartFixture, buildVerticalChartTitleFixture
 } from '../../../packages/pptx/test/fixtures/cached-charts';
 import { buildCustomGeometryTextRectangleFixture, buildGuidedCustomPathFixture } from '../../../packages/pptx/test/fixtures/custom-geometry';
+import { buildDirectionalTableFixture } from '../../../packages/pptx/test/fixtures/directional-table';
+import { rewriteTableStyle } from '../../../packages/pptx/test/fixtures/table-styles';
 import { buildSpeakerNotesFixture, firstSpeakerNotes, secondSpeakerNotes } from '../../../packages/pptx/test/fixtures/speaker-notes';
 import { buildCommentLocationsFixture, buildCommentReviewFixture, buildCommentSourcesFixture, buildSlideCommentsFixture, legacyComment, modernComment } from '../../../packages/pptx/test/fixtures/slide-comments';
 import { buildSlideTransitionsFixture } from '../../../packages/pptx/test/fixtures/slide-transitions';
 import { buildSlideAnimationsFixture } from '../../../packages/pptx/test/fixtures/slide-animations';
+
+test('lays out RTL table columns, spans and authored edge styles', async ({ page }) => {
+  const base = await readFile(resolve('packages/core/fixtures-table-style-text.pptx'));
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'rtl-table.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildDirectionalTableFixture(base, '1'))
+  });
+
+  const table = page.locator('.pptxv-slide .pptxv-table');
+  const cell = (name: string) => table.getByRole('cell', { name, exact: true });
+  await expect(table).toHaveAttribute('dir', 'rtl');
+  await expect(table.getByRole('cell')).toHaveCount(10);
+  await expect(cell('Start (42)').locator('p')).toHaveCSS('direction', 'ltr');
+  await expect(cell('Start (42)')).toHaveCSS('background-color', 'rgb(254, 202, 202)');
+  await expect(cell('Start (42)')).toHaveCSS('border-right-color', 'rgb(190, 18, 60)');
+  await expect(cell('End')).toHaveCSS('border-left-color', 'rgb(23, 37, 84)');
+  await expect(cell('Band 1')).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  await expect(cell('Band 2')).toHaveCSS('background-color', 'rgb(219, 234, 254)');
+  await expect(cell('Horizontal span')).toHaveAttribute('colspan', '2');
+  await expect(cell('Vertical span')).toHaveAttribute('rowspan', '2');
+  await expect(cell('Horizontal span')).toHaveCSS('border-left-color', 'rgb(23, 37, 84)');
+  await expect(cell('Vertical span')).toHaveCSS('border-bottom-color', 'rgb(54, 83, 20)');
+
+  await expect(async () => {
+    const [[start, header2, header3, end], [verticalSpan], [, horizontalSpan]] = await table.evaluate(element =>
+      Array.from((element as HTMLTableElement).rows, row => Array.from(row.cells, cell => {
+        const { x, width, height } = cell.getBoundingClientRect();
+        return { x, width, height };
+      }))
+    );
+    expect(start.x).toBeGreaterThan(header2.x);
+    expect(header2.x).toBeGreaterThan(header3.x);
+    expect(header3.x).toBeGreaterThan(end.x);
+    expect(end.width / start.width).toBeCloseTo(3.2, 1);
+    expect(horizontalSpan.x).toBeCloseTo(end.x, 1);
+    expect(horizontalSpan.width).toBeCloseTo(end.width + header3.width, 1);
+    expect(verticalSpan.x).toBeCloseTo(start.x, 1);
+    expect(verticalSpan.height / start.height).toBeCloseTo(2, 1);
+  }).toPass({ timeout: 5000 });
+});
+
+test('renders a built-in table style from its ID and keeps the header separator', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'built-in-table-style.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await rewriteTableStyle(base, 'id'))
+  });
+
+  const rows = page.locator('.pptxv-slide .pptxv-table tr');
+  const header = rows.first().getByRole('cell').first();
+  const body = rows.nth(1).getByRole('cell').first();
+  await expect(header).toHaveText('shapes[3]');
+  await expect(header).toHaveCSS('background-color', 'rgb(79, 129, 189)');
+  await expect(header).toHaveCSS('border-bottom-width', '4px');
+  await expect(header.locator('.pptxv-run')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(header.locator('.pptxv-run')).toHaveCSS('font-weight', '700');
+  await expect(body).toHaveCSS('background-color', 'rgb(208, 216, 232)');
+});
+
+test('renders a Medium Style 1 band and horizontal rule from the style ID', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+  const bytes = await rewriteTableStyle(base, 'id', { styleId: '{793D81CF-94F2-401A-BA57-92F5A7B2D0C5}' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'medium-table-style.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(bytes)
+  });
+
+  const cells = page.locator('.pptxv-slide .pptxv-table td');
+  await expect(cells.first()).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(cells.first()).toHaveCSS('border-bottom-color', 'rgb(0, 0, 0)');
+  await expect(cells.first()).toHaveCSS('border-right-width', '0px');
+  await expect(cells.nth(2)).toHaveCSS('background-color', 'rgb(231, 231, 231)');
+});
+
+test('renders the Light Style 2 header and theme border from the style ID', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+  const bytes = await rewriteTableStyle(base, 'id', { styleId: '{69012ECD-51FC-41F1-AA8D-1B2483CD663E}' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'light-table-style.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(bytes)
+  });
+
+  const rows = page.locator('.pptxv-slide .pptxv-table tr');
+  const header = rows.first().getByRole('cell').first();
+  const body = rows.nth(1).getByRole('cell').first();
+  await expect(header).toHaveText('shapes[3]');
+  await expect(header).toHaveCSS('background-color', 'rgb(79, 129, 189)');
+  await expect(header).toHaveCSS('border-left-width', '1px');
+  await expect(header).toHaveCSS('border-right-width', '0px');
+  await expect(header.locator('.pptxv-run')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(body).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
+test('renders Light Style 1 bands and restores the plain grid after clearing the style', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+  await page.goto('./?view=preview&lang=en');
+  const input = page.locator('input[type=file]').first();
+  const mimeType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  const styleId = '{3B4B98B0-60AC-42C2-AFA5-B58CD77FA1E5}';
+  await input.setInputFiles({ name: 'light-style-1.pptx', mimeType,
+    buffer: Buffer.from(await rewriteTableStyle(base, 'id', { styleId })) });
+
+  const cells = page.locator('.pptxv-slide .pptxv-table td');
+  const header = cells.first();
+  const body = cells.nth(2);
+  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(header).toHaveCSS('border-bottom-color', 'rgb(79, 129, 189)');
+  await expect(header).toHaveCSS('border-right-width', '0px');
+  await expect(body).toHaveCSS('background-color', 'rgba(79, 129, 189, 0.2)');
+
+  await input.setInputFiles({ name: 'clear-table-style.pptx', mimeType,
+    buffer: Buffer.from(await rewriteTableStyle(base, 'clear')) });
+  await expect(header).toHaveCSS('border-bottom-color', 'rgb(0, 0, 0)');
+  await expect(header).toHaveCSS('border-right-color', 'rgb(0, 0, 0)');
+  await expect(header).toHaveCSS('border-right-width', '1px');
+  await expect(body).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
 
 test('plays the current slide’s object effects in click order and can restore the static slide', async ({ page }) => {
   const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));

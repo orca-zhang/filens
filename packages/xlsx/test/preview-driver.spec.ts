@@ -124,6 +124,25 @@ describe('XLSX preview driver', () => {
     } finally { request.mockRestore(); }
   });
 
+  it.each(['😀', '%F0%9F%98%80'])('preserves CSV characters across a data URL boundary (%s)', async marker => {
+    const prefix = 'x'.repeat(256 * 1024 - 1);
+    const source = `data:text/csv,${prefix}${marker},last`;
+    const sheet = (await loadCsvWorkbook(source)).sheets[0];
+    expect(sheet.rows[0].cells.map(cell => cell.value)).toEqual([prefix + '😀', 'last']);
+  });
+
+  it('keeps URI-escaped base64 quartets and only accepts padding at the end of the data URL', async () => {
+    const block = Math.floor(256 * 1024 / 3) * 4;
+    const field = 'x'.repeat(block);
+    const encoded = Buffer.from(`a,${field}\ntail,z`).toString('base64');
+    const escaped = encoded.slice(0, block - 1) + '%0D%0A' + `%${encoded.charCodeAt(block - 1).toString(16)}` + encoded.slice(block);
+    const source = 'data:text/csv;base64,' + escaped;
+    const sheet = (await loadCsvWorkbook(source)).sheets[0];
+    expect(sheet.rows.map(row => row.cells.map(cell => cell.value))).toEqual([['a', field], ['tail', 'z']]);
+    const invalid = 'data:text/csv;base64,' + 'A'.repeat(block - 4) + 'YQ==Yg==';
+    await expect(loadCsvWorkbook(invalid)).rejects.toMatchObject({ name: 'InvalidCharacterError' });
+  });
+
   it('cancels a pending CSV body read and releases its reader', async () => {
     let waiting!: () => void, pulls = 0;
     const pendingRead = new Promise<void>(resolve => { waiting = resolve; });

@@ -1,0 +1,443 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Seven fresh Node processes per version and workload, alternating versions. Time the row height index constructor after building source metadata and forcing two collections. Retained bytes add the differences in heapUsed and arrayBuffers after two more collections. Timings and retained memory exclude source metadata construction, workbook parsing, and rendering.",
+  "indexFixture": {
+    "rows": 1048576,
+    "defaultPixels": 20,
+    "savedHeightPixels": [
+      37.5,
+      18.25
+    ],
+    "hiddenRanges": [
+      [
+        100000,
+        100099
+      ],
+      [
+        400000,
+        400099
+      ]
+    ],
+    "proposedMeasurements": [
+      [
+        2,
+        40
+      ],
+      [
+        5,
+        75
+      ],
+      [
+        1048576,
+        82
+      ]
+    ]
+  },
+  "bundles": {
+    "before": {
+      "bytes": 6320,
+      "sha256": "612df547ac049a31ca6c7dffe4dab50e1fe19c45f0a34a1da5cfacdb46fea560"
+    },
+    "after": {
+      "bytes": 6970,
+      "sha256": "e877c825e84140cdfec111de65d99a0d5a8936ec81eddf465e04e77e7a26d32d"
+    }
+  },
+  "workloads": {
+    "dense": {
+      "description": "Every odd row and the final row have saved heights.",
+      "savedHeights": 524289,
+      "totalHeightPixels": 25095582.5,
+      "sampleFields": [
+        "ms",
+        "heapBytes",
+        "arrayBufferBytes"
+      ],
+      "before": {
+        "medianMs": 288.07,
+        "medianRetainedBytes": 68240600,
+        "medianBufferBytes": 0,
+        "samples": [
+          [
+            297.61,
+            68241296,
+            0
+          ],
+          [
+            283.79,
+            68241520,
+            0
+          ],
+          [
+            288.07,
+            68064632,
+            0
+          ],
+          [
+            286.37,
+            68098640,
+            0
+          ],
+          [
+            281.8,
+            68240272,
+            0
+          ],
+          [
+            292.46,
+            68241200,
+            0
+          ],
+          [
+            293.13,
+            68240600,
+            0
+          ]
+        ]
+      },
+      "after": {
+        "medianMs": 69.76,
+        "medianRetainedBytes": 16874096,
+        "medianBufferBytes": 16774024,
+        "samples": [
+          [
+            66.98,
+            100528,
+            16774024
+          ],
+          [
+            72.51,
+            -88552,
+            16774024
+          ],
+          [
+            71.82,
+            55584,
+            16774024
+          ],
+          [
+            70.93,
+            -31944,
+            16774024
+          ],
+          [
+            69.76,
+            100072,
+            16774024
+          ],
+          [
+            59.29,
+            100072,
+            16774024
+          ],
+          [
+            65.54,
+            100528,
+            16774024
+          ]
+        ]
+      }
+    },
+    "threshold": {
+      "description": "The first 262,244 rows and the final row have saved heights.",
+      "savedHeights": 262245,
+      "totalHeightPixels": 23031987.75,
+      "sampleFields": [
+        "ms",
+        "heapBytes",
+        "arrayBufferBytes"
+      ],
+      "before": {
+        "medianMs": 105.82,
+        "medianRetainedBytes": 37312448,
+        "medianBufferBytes": 0,
+        "samples": [
+          [
+            105.54,
+            37313224,
+            0
+          ],
+          [
+            108.19,
+            37311832,
+            0
+          ],
+          [
+            107.46,
+            37312368,
+            0
+          ],
+          [
+            104.58,
+            37311992,
+            0
+          ],
+          [
+            105.82,
+            37312448,
+            0
+          ],
+          [
+            109.04,
+            37313432,
+            0
+          ],
+          [
+            104.91,
+            37313256,
+            0
+          ]
+        ]
+      },
+      "after": {
+        "medianMs": 48.08,
+        "medianRetainedBytes": 16876328,
+        "medianBufferBytes": 16774024,
+        "samples": [
+          [
+            49.2,
+            102304,
+            16774024
+          ],
+          [
+            47.15,
+            102312,
+            16774024
+          ],
+          [
+            48.08,
+            102312,
+            16774024
+          ],
+          [
+            48.71,
+            102152,
+            16774024
+          ],
+          [
+            48.6,
+            100816,
+            16774024
+          ],
+          [
+            46.58,
+            102304,
+            16774024
+          ],
+          [
+            47.52,
+            100816,
+            16774024
+          ]
+        ]
+      }
+    },
+    "sparse": {
+      "description": "One saved height every 1,024 rows plus the final row.",
+      "savedHeights": 1025,
+      "totalHeightPixels": 20985577,
+      "sampleFields": [
+        "ms",
+        "heapBytes",
+        "arrayBufferBytes"
+      ],
+      "before": {
+        "medianMs": 1.27,
+        "medianRetainedBytes": 633792,
+        "medianBufferBytes": 0,
+        "samples": [
+          [
+            1.26,
+            813608,
+            0
+          ],
+          [
+            1.29,
+            476344,
+            0
+          ],
+          [
+            1.27,
+            476344,
+            0
+          ],
+          [
+            1.25,
+            813608,
+            0
+          ],
+          [
+            1.33,
+            633792,
+            0
+          ],
+          [
+            1.3,
+            747112,
+            0
+          ],
+          [
+            1.17,
+            560440,
+            0
+          ]
+        ]
+      },
+      "after": {
+        "medianMs": 1.31,
+        "medianRetainedBytes": 747296,
+        "medianBufferBytes": 0,
+        "samples": [
+          [
+            1.3,
+            483312,
+            0
+          ],
+          [
+            1.26,
+            451336,
+            0
+          ],
+          [
+            1.31,
+            747296,
+            0
+          ],
+          [
+            1.36,
+            747296,
+            0
+          ],
+          [
+            1.43,
+            292792,
+            0
+          ],
+          [
+            1.33,
+            747296,
+            0
+          ],
+          [
+            1.28,
+            816000,
+            0
+          ]
+        ]
+      }
+    }
+  },
+  "browserFixture": {
+    "writer": "XlsxWriter 3.2.9",
+    "bytes": 771783,
+    "sha256": "54fb1a6fa3334fb6c5e69bbef570c8a1db5a4733d905a75ee291cc771a639913",
+    "rows": 1048576,
+    "savedHeights": 300000,
+    "visibleHeightOverrides": 299997,
+    "hiddenRange": [
+      200000,
+      200002
+    ],
+    "savedOrigin": "A199996"
+  },
+  "unitCases": {
+    "xlsx": 2885,
+    "iwork": 462
+  },
+  "demoBrowserCases": 72,
+  "differentialChecks": 168656,
+  "browserResults": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "automatic": 104.156,
+      "lastHeight": 44,
+      "hiddenBefore": 199999,
+      "hiddenAfter": 200003
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "automatic": 104.156,
+      "lastHeight": 44,
+      "hiddenBefore": 199999,
+      "hiddenAfter": 200003
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "automatic": 104.156,
+      "lastHeight": 44,
+      "hiddenBefore": 199999,
+      "hiddenAfter": 200003
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "automatic": 104.2,
+      "lastHeight": 44,
+      "hiddenBefore": 199999,
+      "hiddenAfter": 200003
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "automatic": 104.2,
+      "lastHeight": 44,
+      "hiddenBefore": 199999,
+      "hiddenAfter": 200003
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "automatic": 104.2,
+      "lastHeight": 44,
+      "hiddenBefore": 199999,
+      "hiddenAfter": 200003
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "automatic": 104.0625,
+      "lastHeight": 44,
+      "hiddenBefore": 199999,
+      "hiddenAfter": 200003
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "automatic": 104.0625,
+      "lastHeight": 44,
+      "hiddenBefore": 199999,
+      "hiddenAfter": 200003
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "automatic": 104.0625,
+      "lastHeight": 44,
+      "hiddenBefore": 199999,
+      "hiddenAfter": 200003
+    }
+  ],
+  "allInOneDelivery": {
+    "gzipBytes": 3995487,
+    "brotliBytes": 3824987,
+    "limitBytes": 4000000
+  }
+}

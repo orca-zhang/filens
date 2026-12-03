@@ -396,6 +396,7 @@ fn execute(
         metadata["execution"] = json!({"workspace":work.mode(),"workspaceMaxBytes":if work.mode() == workspace::Mode::Memory { Some(workspace::LIMIT) } else {None},"diskSpill":false,"conversionOutput":"atomic-file"});
         metadata["formats"] = capacity;
         metadata["ocr"] = engine.ocr_capacity();
+        metadata["limits"]["openmpThreads"] = metadata["ocr"]["openmpThreads"].clone();
         metadata["preview"] = preview::capacity(bundle);
         metadata["search"]["discovery"] = walk::capacity();
         metadata["similarity"]["discovery"] = walk::capacity();

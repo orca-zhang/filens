@@ -1,0 +1,96 @@
+{
+  "date": "2026-12-03",
+  "numbersSource": {
+    "file": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-styles.numbers",
+    "sha256": "6734e8dd15b77da82d8732d43d5fb2ef7552620dbe0a54758013389011949213",
+    "independentReader": "numbers-parser 4.23.2",
+    "externallyReadableWorkbooks": 88,
+    "savedRightIndentPoints": 2
+  },
+  "numbersComparison": {
+    "method": "Load the pinned Numbers corpus with both preview parsers. Match sheets, tables, and cell models after omitting only the newly preserved right-indent field. Independently read the corresponding saved paragraph style and cell from the workbook.",
+    "workbooks": 91,
+    "unopened": 7,
+    "cells": 147443,
+    "paragraphs": 148015,
+    "updatedParagraphs": [
+      {
+        "workbook": "test-styles.numbers",
+        "sheet": "Styles",
+        "table": "Table 1",
+        "row": 19,
+        "column": 3,
+        "savedRightIndent": 2,
+        "text": "right_indent=2"
+      }
+    ]
+  },
+  "pagesFixture": {
+    "source": "packages/iwork/test/fixtures/pages-archive.mjs",
+    "savedLayoutPresent": false,
+    "pageWidthPoints": 144,
+    "bodyWidthPoints": 104,
+    "savedRightIndentPoints": 48,
+    "paragraphTextByPage": {
+      "0": {
+        "before": [
+          [
+            "ABCD EFGH",
+            "Next"
+          ]
+        ],
+        "after": [
+          [
+            "ABCD EFGH",
+            "Next"
+          ]
+        ]
+      },
+      "48": {
+        "before": [
+          [
+            "ABCD EFGH",
+            "Next"
+          ]
+        ],
+        "after": [
+          [
+            "ABCD EFGH"
+          ],
+          [
+            "Next"
+          ]
+        ]
+      }
+    }
+  },
+  "verification": {
+    "coreUnitTestsPassed": 387,
+    "iworkUnitTestsPassed": 477,
+    "browserTestsPassed": 261,
+    "packagedChecksPassed": 27,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "deliveryModes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "checked": "The public workbook restores 2 px of right paragraph padding. The serialized sparse Numbers fixture wraps a narrow cell and right-aligns the final cell with 24 px of padding. The Pages fixture wraps the first paragraph and places the next paragraph on page two.",
+    "packedTransportRegressionPassed": true
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "before": {
+      "gzipBytes": 3987152,
+      "brotliBytes": 3816009
+    },
+    "after": {
+      "gzipBytes": 3987105,
+      "brotliBytes": 3816128
+    }
+  }
+}

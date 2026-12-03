@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "chromium": "159.0.8154.6"
+  },
+  "fixture": {
+    "generator": "createPdfAttachmentRangeFixture(false, true, 20 * 1024 * 1024)",
+    "documentBytes": 20972652,
+    "documentSha256": "7fac0eea8d3832f4620b1da81540fd3efb80059f990ed0621d80b075f6c24d3c",
+    "uncompressedAttachmentBytes": 20971520,
+    "attachmentSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47"
+  },
+  "method": "Five paired fresh Chromium processes per source type, alternating worker order with the same standalone driver. After first paint and attachment listing, count cumulative bytes copied by source-chunk assembly and the additional typed-array slice during the first attachment read. Verify the SHA-256 of both attachment reads and a subsequent full-document read.",
+  "workerPayloadCopiesPerRead": {
+    "before": { "assemblyBytes": 20971520, "additionalSliceBytes": 20971520, "totalBytes": 41943040 },
+    "after": { "assemblyBytes": 20971520, "additionalSliceBytes": 0, "totalBytes": 20971520 }
+  },
+  "firstAttachmentReadMs": {
+    "blob": {
+      "before": { "samples": [14.9, 18.5, 19.9, 18.5, 18.2], "median": 18.5 },
+      "after": { "samples": [12.6, 15.3, 14.6, 14.6, 20.9], "median": 14.6 }
+    },
+    "http": {
+      "before": { "samples": [11.1, 11.0, 10.8, 10.8, 10.9], "median": 10.9 },
+      "after": { "samples": [9.7, 7.9, 8.3, 10.4, 8.5], "median": 8.5 }
+    }
+  },
+  "verification": {
+    "pdfUnitTests": 128,
+    "chromiumLocalAndRemoteRangeTests": 77,
+    "attachmentAndRecoveryTestsAcrossBrowsers": 27,
+    "previewChecks": 24,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML with dedicated worker", "CLI offline HTML with main-thread fallback"],
+    "previewChecksMethod": "Cancel a held 20 MiB attachment read, download it twice and compare both payloads byte for byte. On the 756-page Adobe reference, check selectable text on the first and final pages and reproduce all four checked search hits.",
+    "referenceUrl": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "referenceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "packedAssetAndTransportTestsPassed": true
+  },
+  "allInOneDeliveryBytes": { "gzip": 3998562, "brotli": 3827737, "limitPerEncoding": 4000000 }
+}

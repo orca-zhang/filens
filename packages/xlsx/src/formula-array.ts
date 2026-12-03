@@ -152,18 +152,19 @@ function repeatFormulaArray(source: FormulaArray, rows: number, columns: number,
   };
 }
 
-export function transposeArray(source: FormulaArray): FormulaArray {
+export function transposeArray(source: FormulaArray, zeroForBlanks = true): FormulaArray {
   const { columns: rows, rows: columns } = source;
   return {
     rows, columns, dense: source.dense,
     read(position) {
-      return source.read(position === undefined ? undefined : position % columns * rows + Math.floor(position / columns)) ?? 0;
+      const value = source.read(position === undefined ? undefined : position % columns * rows + Math.floor(position / columns));
+      return value ?? (zeroForBlanks ? 0 : null);
     },
     occupied: source.dense ? [] : [function* () {
       const positions = Array.from(mergeOccupiedPositions(source.occupied), position => position % rows * columns + Math.floor(position / rows));
       yield* positions.sort((a, b) => a - b);
     }],
-    slice: (row, column, height, width) => transposeArray(sliceArray(source, column, row, width, height))
+    slice: (row, column, height, width) => transposeArray(sliceArray(source, column, row, width, height), zeroForBlanks)
   };
 }
 
@@ -743,6 +744,66 @@ export function weightedRankReader(sorted: ArrayLike<number>, repeats: ReadonlyM
     const next = spans[firstAfter(spans.length, index => spans[index].end <= rank)];
     return next && rank >= next.first ? next.value : sorted[rank - (next?.before ?? offset)];
   };
+}
+
+/** Partition only the parts of the sample that contain a requested rank. */
+export function selectNumericRanks(values: Float64Array, repeats: ReadonlyMap<number, number>, ranks: readonly number[]) {
+  const requested = [...new Set(ranks)].sort((left, right) => left - right);
+  const selected = new Map<number, number>();
+  if (!requested.length) return selected;
+  if (requested.length > 64 || values.length <= 32) {
+    const at = weightedRankReader(values.sort(), repeats);
+    for (const rank of requested) selected.set(rank, at(rank));
+    return selected;
+  }
+  const repeated = [...repeats.keys()].sort((left, right) => left - right);
+  const weights = [0];
+  for (const value of repeated) weights.push(weights[weights.length - 1] + repeats.get(value)!);
+  const select = (start: number, end: number, repeatStart: number, repeatEnd: number, before: number,
+    first: number, last: number, depth: number): void => {
+    if (first === last) return;
+    if (end - start <= 32 || depth === 0) {
+      // Small partitions and consistently poor pivots use the native sort.
+      const remaining = new Map<number, number>();
+      for (let index = repeatStart; index < repeatEnd; index++) remaining.set(repeated[index], weights[index + 1] - weights[index]);
+      const at = weightedRankReader(values.subarray(start, end).sort(), remaining);
+      for (let index = first; index < last; index++) selected.set(requested[index], at(requested[index] - before));
+      return;
+    }
+    const left = values[start], middle = values[start + ((end - start) >>> 1)], right = values[end - 1];
+    const pivot = Math.max(Math.min(left, middle), Math.min(Math.max(left, middle), right));
+    let less = start, greater = end, cursor = start;
+    while (cursor < greater) {
+      const value = values[cursor];
+      if (value < pivot) {
+        values[cursor++] = values[less];
+        values[less++] = value;
+      } else if (value > pivot) {
+        values[cursor] = values[--greater];
+        values[greater] = value;
+      } else cursor++;
+    }
+    const repeatLess = repeatStart + firstAfter(repeatEnd - repeatStart, index => repeated[repeatStart + index] < pivot);
+    const repeatGreater = repeatLess < repeatEnd && repeated[repeatLess] === pivot ? repeatLess + 1 : repeatLess;
+    const lower = before + less - start + weights[repeatLess] - weights[repeatStart];
+    const upper = lower + greater - less + weights[repeatGreater] - weights[repeatLess];
+    let index = first;
+    while (index < last && requested[index] < lower) index++;
+    select(start, less, repeatStart, repeatLess, before, first, index, depth - 1);
+    if (pivot === 0 && index < last && requested[index] < upper) {
+      // Typed-array sort distinguishes signed zeros. Extra zero weights precede both signs.
+      const firstSingle = lower + weights[repeatGreater] - weights[repeatLess];
+      let lastNegative = firstSingle;
+      for (let slot = less; slot < greater; slot++) if (Object.is(values[slot], -0)) lastNegative++;
+      while (index < last && requested[index] < upper) {
+        const rank = requested[index++];
+        selected.set(rank, rank >= firstSingle && rank < lastNegative ? -0 : 0);
+      }
+    } else while (index < last && requested[index] < upper) selected.set(requested[index++], pivot);
+    select(greater, end, repeatGreater, repeatEnd, upper, index, last, depth - 1);
+  };
+  select(0, values.length, 0, repeated.length, 0, 0, requested.length, Math.ceil(Math.log2(values.length + 1)) * 2);
+  return selected;
 }
 
 export function* mergeOccupiedPositions(sources: readonly OccupiedPositions[], reverse = false): Iterable<number> {

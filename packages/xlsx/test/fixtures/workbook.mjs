@@ -1,5 +1,23 @@
 import JSZip from 'jszip';
 
+export async function createManySheetWorkbook(count, { irregularRelationships = false } = {}) {
+  const zip = new JSZip(), date = new Date('2020-01-01T00:00:00Z');
+  const indices = Array.from({ length: count }, (_, index) => index + 1);
+  zip.file('xl/workbook.xml', '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + `<bookViews><workbookView activeTab="${count - 1}"/></bookViews><sheets>`
+    + indices.map(index => `<sheet name="Sheet ${index}" sheetId="${index}" r:id="rId${index}"/>`).join('')
+    + '</sheets></workbook>', { date });
+  const relationship = (index, target) => `<Relationship Id="rId${index}" Target="${target}"/>`;
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + [...indices].reverse().map(index =>
+    irregularRelationships && index === 2 ? '' : relationship(index, `worksheets/${index}.xml`)).join('')
+    + (irregularRelationships ? relationship(count, 'worksheets/1.xml') : '') + '</Relationships>', { date });
+  for (const index of indices) {
+    zip.file(`xl/worksheets/${index}.xml`, '<worksheet><sheetData><row r="1">'
+      + `<c r="A1"><v>${index}</v></c></row></sheetData></worksheet>`, { date });
+  }
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createWorkbookFixture() {
   const zip = new JSZip(), date = new Date('2020-01-01T00:00:00Z');
   zip.file('xl/workbook.xml', '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="First" sheetId="1" r:id="rId1"/><sheet name="Second" sheetId="2" r:id="rId2"/></sheets></workbook>', { date });

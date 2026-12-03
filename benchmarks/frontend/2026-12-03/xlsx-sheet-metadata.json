@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-03",
+  "workbooks": {
+    "excelOnline": {
+      "source": "https://github.com/ironcalc/IronCalc/blob/7e21f132a90c0d1016a925df6814d5b20799216a/xlsx/tests/calc_tests/INFORMATION/SHEET_SHEETS.xlsx",
+      "sha256": "4dc7e5697860b027a8a31b0d4054ab716b262b2ee5bebe2dca0661275a5fae92",
+      "tabIdsInWorkbookOrder": [5, 7, 8, 6],
+      "hiddenTabs": ["hidden"],
+      "cacheClearedResultsExact": 5,
+      "typedErrorsExact": 3,
+      "method": "Remove the cached values and error types from B2, C2, B3, B10 and B11 of the first worksheet. Compare calculated values and cell types with the saved results."
+    },
+    "excelChartSheet": {
+      "source": "https://github.com/apache/poi/blob/cfa95de29539d2b45acff85fde651dab3949c1b3/test-data/spreadsheet/WithChartSheet.xlsx",
+      "sha256": "792b9f21afdb6b8b1f82345864ee15d55c17a1b54d71c250e82c87304385d362",
+      "chartTab": "Chart2",
+      "chartTabPosition": 7,
+      "chartTabId": 10,
+      "method": "Add four uncached sheet metadata formulas to the first worksheet and compare them with the source tab order and tab count."
+    },
+    "excelThreeDimensionalSum": {
+      "source": "https://github.com/apache/poi/blob/cfa95de29539d2b45acff85fde651dab3949c1b3/test-data/spreadsheet/FormulaSheetRange.xlsx",
+      "sha256": "1943a81a9d439e3bb843b66fd2f9bcdcf37e31232c850ea31d47681b5d5efa12",
+      "cacheClearedResultsExact": 2,
+      "method": "Remove the saved results from D11 and D12 and compare the recalculated 3-D sums with the original values of 10 and 60."
+    }
+  },
+  "generatedWorkbook": {
+    "source": "packages/xlsx/test/fixtures/sheet-info-workbook.mjs",
+    "lastCell": "XFD1048576",
+    "checks": "Workbook order across a skipped tab, a chart tab and a very hidden worksheet. Named and reversed 3-D references, typed errors, shared formulas, declared arrays and saved-value precedence. A workbook cache clone keeps the same tab order. Reference operands leave the referenced formula unevaluated."
+  },
+  "verification": {
+    "xlsxSourceTypeCheckPassed": true,
+    "xlsxUnitTestsPassed": 3375,
+    "demoFormulaAndArrayBrowserTestsPassed": 171,
+    "standaloneDriverWorkbookChecksPassed": 12,
+    "previewWorkbookChecksPassed": 36,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "previewModes": ["split", "all-in-one", "CLI offline HTML"],
+    "packedAssetsAndTransportPassed": true
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3985743,
+    "brotli": 3815057,
+    "limitPerEncoding": 4000000
+  }
+}

@@ -1,0 +1,282 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Four paired fresh Node processes per workbook, alternating implementation order. Input bytes and ZIP indexing are prepared before timing. The streamed preview parser is timed without mounting the grid. Peak RSS includes the Node baseline and archive bytes. Event-loop delay is sampled every 5 ms and reported as the median of the per-run maxima. The first rule parse records the decoded worksheet bytes already received and whether the worksheet stream has closed. Model SHA-256 covers the parsed preview return value.",
+  "entrySha256": {
+    "before": "085f4be1d406962cd6e0c7e2b62a393b8bcf355c69425ce7414fdf3036d586b0",
+    "after": "624d99a429c194c31730ba9abfb04027b958be23c46004ef377fcad2a63e88cf"
+  },
+  "workloads": {
+    "writer-large-sparklines": {
+      "file": "writer-large-sparklines.xlsx",
+      "fileBytes": 722225,
+      "sourceSha256": "09f30b6dde482eea405f41a8edb14ef2e4532119368ca4bd1824071003876130",
+      "sourceDescription": "XlsxWriter data-bar workbook with the sparklines extension placed first. The original sparkline group contains 20,000 child records in this fixture.",
+      "sparklines": 20000,
+      "worksheetXmlBytes": 20857202,
+      "conditionalFormattingOffset": 10906768,
+      "model": {
+        "rows": 18002,
+        "rules": 18001,
+        "warnings": [],
+        "digest": "c9ec01b32e3f21ab9afaeef16926a0153b377cf95eaf2e752702f2c05a3c3a79"
+      },
+      "before": {
+        "median": {
+          "parseMs": 1381.8387705,
+          "peakRssKiB": 274840.0,
+          "maxEventLoopDelayMs": 871.6287990000001
+        },
+        "samples": [
+          {
+            "parseMs": 1415.495833,
+            "peakRssKiB": 273632,
+            "maxEventLoopDelayMs": 885.522431,
+            "firstBatch": {
+              "worksheetBytesEmitted": 20857202,
+              "worksheetEnded": true,
+              "msFromStart": 747.556333
+            }
+          },
+          {
+            "parseMs": 1397.090708,
+            "peakRssKiB": 285744,
+            "maxEventLoopDelayMs": 883.949567,
+            "firstBatch": {
+              "worksheetBytesEmitted": 20857202,
+              "worksheetEnded": true,
+              "msFromStart": 735.31775
+            }
+          },
+          {
+            "parseMs": 1366.586833,
+            "peakRssKiB": 275808,
+            "maxEventLoopDelayMs": 856.686591,
+            "firstBatch": {
+              "worksheetBytesEmitted": 20857202,
+              "worksheetEnded": true,
+              "msFromStart": 723.950292
+            }
+          },
+          {
+            "parseMs": 1362.551084,
+            "peakRssKiB": 273872,
+            "maxEventLoopDelayMs": 859.308031,
+            "firstBatch": {
+              "worksheetBytesEmitted": 20857202,
+              "worksheetEnded": true,
+              "msFromStart": 719.316375
+            }
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 1253.6500205,
+          "peakRssKiB": 255640.0,
+          "maxEventLoopDelayMs": 237.305855
+        },
+        "samples": [
+          {
+            "parseMs": 1247.342125,
+            "peakRssKiB": 255152,
+            "maxEventLoopDelayMs": 235.667455,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 509.38054100000005
+            }
+          },
+          {
+            "parseMs": 1243.171375,
+            "peakRssKiB": 253344,
+            "maxEventLoopDelayMs": 234.749951,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 510.144458
+            }
+          },
+          {
+            "parseMs": 1259.957916,
+            "peakRssKiB": 257488,
+            "maxEventLoopDelayMs": 239.992831,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 508.172791
+            }
+          },
+          {
+            "parseMs": 1260.254042,
+            "peakRssKiB": 256128,
+            "maxEventLoopDelayMs": 238.944255,
+            "firstBatch": {
+              "worksheetBytesEmitted": 11482973,
+              "worksheetEnded": false,
+              "msFromStart": 507.389667
+            }
+          }
+        ]
+      }
+    },
+    "writer-small-sparklines": {
+      "file": "writer-small-sparklines.xlsx",
+      "fileBytes": 554873,
+      "sourceSha256": "7e7b62710f58104fa97d1a38c7f83dde69e31f87fa25b05e294778bcb2876645",
+      "sourceDescription": "XlsxWriter data-bar workbook with the sparklines extension placed first. The original sparkline group contains one child record.",
+      "sparklines": 1,
+      "worksheetXmlBytes": 18810511,
+      "conditionalFormattingOffset": 8860077,
+      "model": {
+        "rows": 18002,
+        "rules": 18001,
+        "warnings": [],
+        "digest": "c9ec01b32e3f21ab9afaeef16926a0153b377cf95eaf2e752702f2c05a3c3a79"
+      },
+      "before": {
+        "median": {
+          "parseMs": 1125.6110629999998,
+          "peakRssKiB": 219456.0,
+          "maxEventLoopDelayMs": 129.957887
+        },
+        "samples": [
+          {
+            "parseMs": 1107.341834,
+            "peakRssKiB": 221376,
+            "maxEventLoopDelayMs": 126.615551,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 488.07087500000006
+            }
+          },
+          {
+            "parseMs": 1123.957709,
+            "peakRssKiB": 215712,
+            "maxEventLoopDelayMs": 131.465215,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 490.20395900000005
+            }
+          },
+          {
+            "parseMs": 1127.2644169999999,
+            "peakRssKiB": 219968,
+            "maxEventLoopDelayMs": 129.040383,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 499.418583
+            }
+          },
+          {
+            "parseMs": 1146.366084,
+            "peakRssKiB": 218944,
+            "maxEventLoopDelayMs": 130.875391,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 501.80812499999996
+            }
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 1132.2678959999998,
+          "peakRssKiB": 218368.0,
+          "maxEventLoopDelayMs": 130.12172700000002
+        },
+        "samples": [
+          {
+            "parseMs": 1148.620834,
+            "peakRssKiB": 221888,
+            "maxEventLoopDelayMs": 129.761279,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 504.219709
+            }
+          },
+          {
+            "parseMs": 1129.272667,
+            "peakRssKiB": 214416,
+            "maxEventLoopDelayMs": 132.382719,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 490.41866699999997
+            }
+          },
+          {
+            "parseMs": 1117.210875,
+            "peakRssKiB": 218000,
+            "maxEventLoopDelayMs": 130.482175,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 490.289625
+            }
+          },
+          {
+            "parseMs": 1135.263125,
+            "peakRssKiB": 218736,
+            "maxEventLoopDelayMs": 126.812159,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9395046,
+              "worksheetEnded": false,
+              "msFromStart": 502.403333
+            }
+          }
+        ]
+      }
+    }
+  },
+  "browserVerification": {
+    "workbookChecks": "Both XlsxWriter variants display the saved first value and the final Excel cell with the saved decimal format and linked green data bar.",
+    "httpChecks": "A synthetic workbook has 9,000 preceding validation entries. Resume checks apply the final fill, number format and data bar while retaining the reading position and reading each worksheet block once. Cancellation checks use a prefixed workbook and replace the pending preview.",
+    "cases": [
+      "Chromium/split/writer-large-sparklines: passed",
+      "Chromium/split/writer-small-sparklines: passed",
+      "Chromium/all-in-one/writer-large-sparklines: passed",
+      "Chromium/all-in-one/writer-small-sparklines: passed",
+      "Chromium/offline/writer-large-sparklines: passed",
+      "Chromium/offline/writer-small-sparklines: passed",
+      "Chromium/split/http resume: passed",
+      "Chromium/split/http cancel: passed",
+      "Chromium/all-in-one/http resume: passed",
+      "Chromium/all-in-one/http cancel: passed",
+      "Firefox/split/writer-large-sparklines: passed",
+      "Firefox/split/writer-small-sparklines: passed",
+      "Firefox/all-in-one/writer-large-sparklines: passed",
+      "Firefox/all-in-one/writer-small-sparklines: passed",
+      "Firefox/offline/writer-large-sparklines: passed",
+      "Firefox/offline/writer-small-sparklines: passed",
+      "Firefox/split/http resume: passed",
+      "Firefox/split/http cancel: passed",
+      "Firefox/all-in-one/http resume: passed",
+      "Firefox/all-in-one/http cancel: passed",
+      "WebKit/split/writer-large-sparklines: passed",
+      "WebKit/split/writer-small-sparklines: passed",
+      "WebKit/all-in-one/writer-large-sparklines: passed",
+      "WebKit/all-in-one/writer-small-sparklines: passed",
+      "WebKit/offline/writer-large-sparklines: passed",
+      "WebKit/offline/writer-small-sparklines: passed",
+      "WebKit/split/http resume: passed",
+      "WebKit/split/http cancel: passed",
+      "WebKit/all-in-one/http resume: passed",
+      "WebKit/all-in-one/http cancel: passed"
+    ]
+  },
+  "allInOneGzip": {
+    "bytes": 3997753,
+    "limit": 4000000
+  }
+}

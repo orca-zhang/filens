@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-03",
+  "environment": {"platform": "macOS 26.6.2", "architecture": "arm64", "cpu": "Apple M4 Pro", "chromium": "159.0.8154.6"},
+  "method": "Five paired fresh Chromium processes using the standalone PDF driver over HTTP ranges, alternating build order. Two distinct missing literal queries scan all pages, then a third query finds the final page. Timings run through find() completion. The last-page highlight is verified separately, after page rendering. Stream counts cover PDF.js GetTextContent calls during find(). Heap growth is the change in the main-thread V8 used heap before and after the first search, measured after CDP garbage collection at each endpoint.",
+  "fixture": {
+    "generator": "packages/pdf/test/fixtures/document.mjs",
+    "description": "15,000 pages in groups of 20 with one line per page, [Document page N].",
+    "bytes": 5230004,
+    "sha256": "833308cba635a7b4cfa67271ad4cecf725645bee3797e6d29b2f3da9f39b8842",
+    "finalMatch": {"pageIndex":14999,"start":0,"end":21}
+  },
+  "driverBundleSha256": {
+    "before": "67e4b8114482c85c0af40ec12b92df0267abe9ccf4d44a6a1660d7db7a12cab9",
+    "after": "29fdd4747e4a34092f410179a7eeef6a94c40c5a4136a9b2bf051b60b232d0e7"
+  },
+  "before": {
+    "cachedPagesAfterFirstQuery": 4096,
+    "firstQuery": {"ms":[1160.3,1137.6,1158.2,1120.7,1161.1],"medianMs":1158.2,"streamStarts":14999},
+    "secondAbsentQuery": {"ms":[383.2,377.5,383.5,384.8,389.3],"medianMs":383.5,"streamStarts":10903},
+    "finalPageQuery": {"ms":[383.4,378.2,375.6,385.7,384.8],"medianMs":383.4,"streamStarts":10903},
+    "mainThreadHeapGrowthBytesAfterFirstQuery": [283240,312620,301424,301396,315284],
+    "medianMainThreadHeapGrowthBytes": 301424
+  },
+  "after": {
+    "cachedPagesAfterFirstQuery": 14999,
+    "firstQuery": {"ms":[1126.1,1149.1,1141.8,1150.1,1127.1],"medianMs":1141.8,"streamStarts":14999},
+    "secondAbsentQuery": {"ms":[6.7,6.6,6.6,7,6.7],"medianMs":6.7,"streamStarts":0},
+    "finalPageQuery": {"ms":[6.6,6.7,6.5,6.7,6.5],"medianMs":6.6,"streamStarts":0},
+    "mainThreadHeapGrowthBytesAfterFirstQuery": [838120,855872,855948,842156,838120],
+    "medianMainThreadHeapGrowthBytes": 842156
+  },
+  "encryptedReferenceCheck": {
+    "pdf": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "cachedPagesBeforeAndAfter": 0,
+    "secondQueryStreamStartsBeforeAndAfter": 755,
+    "matchingUtf16OffsetsBeforeAndAfter": [
+      {"pageIndex":692,"start":354,"end":386},
+      {"pageIndex":698,"start":2613,"end":2645},
+      {"pageIndex":699,"start":1441,"end":1473},
+      {"pageIndex":699,"start":1545,"end":1577}
+    ]
+  },
+  "verification": {
+    "pdfUnitTestsPassed": 129,
+    "searchSelectionAndLocalRangeTestsPassed": 105,
+    "remoteRangeSearchTestsPassed": 24,
+    "packagedChecksPassed": 15,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "deliveryModes": ["standalone driver", "split", "all-in-one", "CLI offline HTML worker", "CLI offline HTML fallback"],
+    "packedTransportRegressionPassed": true
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "before": {"gzipBytes":3986574,"brotliBytes":3815251},
+    "after": {"gzipBytes":3986517,"brotliBytes":3815524}
+  }
+}

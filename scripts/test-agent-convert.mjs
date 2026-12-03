@@ -26,7 +26,18 @@ function invoke(args,input='',expected=0) {
 try {
   const capacity = invoke(['capacity','--full','--json','--no-ocr']).capacity;
   const pairs = JSON.parse(await readFile(path.join(root,'wasm/converter-core/manifest/conversions.json'),'utf8'));
-  assert.deepEqual(capacity.conversionPairs,pairs.filter(p=>p.sourceFormat!==p.targetFormat),'CLI must discover cross-format pairs from the running WASM');
+  const cliPairs = pairs.filter(pair => pair.previewOnly !== true && pair.sourceFormat !== pair.targetFormat);
+  assert.deepEqual(capacity.conversionPairs,cliPairs,'CLI must discover non-preview cross-format pairs from the running WASM');
+  for (const [sourceFormat, targetFormat, errorCode] of [
+    ['dgn', 'cad-json', 'invalid_request'],
+    ['rvt', 'glb', 'unsupported_format']
+  ]) {
+    const input = path.join(fixtures,'graphics',`sample.${sourceFormat}`);
+    const output = path.join(work,`preview-only.${targetFormat}`);
+    const response = invoke(['convert',input,output],'',2);
+    assert.equal(response.error.code,errorCode);
+    await assert.rejects(stat(output),{code:'ENOENT'});
+  }
   for (const [fixture,target,entry,token] of [
     ['doc/sample.doc','docx','word/document.xml','Fixture'],
     ['doc/sample.wps','docx','word/document.xml','Fixture'],

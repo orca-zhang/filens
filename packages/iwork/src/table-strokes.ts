@@ -118,13 +118,15 @@ export function cellStrokeBorders(strokes: TableStrokeEdges, row: number, column
 }
 
 /** The shared grid consumes one-based inclusive positions on a visible edge. */
-export function visibleStrokeRuns(lines: StrokeLines, boundary: number, first: number, last: number): (readonly [number, number, LineStyle])[] {
+export function visibleStrokeRuns(lines: StrokeLines, boundary: number, first: number, last: number, offset = 0): (readonly [number, number, LineStyle])[] {
   const runs = lines[boundary];
   if (!runs) return [];
+  first -= offset;
+  last -= offset;
   const visible: (readonly [number, number, LineStyle])[] = [];
   for (let i = firstStroke(runs, first - 1); i < runs.length && runs[i].start < last; i++) {
     const { start, end, line } = runs[i];
-    visible.push([Math.max(start + 1, first), Math.min(end, last), line]);
+    visible.push([Math.max(start + 1, first) + offset, Math.min(end, last) + offset, line]);
   }
   return visible;
 }

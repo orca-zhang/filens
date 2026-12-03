@@ -12,10 +12,10 @@ import { createDatabaseFormulaWorkbook } from './fixtures/database-formula-workb
 import { createFinanceFormulaWorkbook } from './fixtures/finance-formula-workbook.mjs';
 import { createLookupFormulaWorkbook } from './fixtures/lookup-formula-workbook.mjs';
 import { createDateFormulaWorkbook } from './fixtures/date-formula-workbook.mjs';
-import { createTextFormulaWorkbook, createUnicodeFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
+import { createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
 import { createStructuredReferenceWorkbook } from './fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from './fixtures/sum-product-workbook.mjs';
-import { createAggregateWorkbook, createPercentileWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from './fixtures/aggregate-workbook.mjs';
+import { createAggregateWorkbook, createModeWorkbook, createPercentileWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from './fixtures/aggregate-workbook.mjs';
 import { createLetWorkbook } from './fixtures/let-workbook.mjs';
 import { createArraySelectionWorkbook } from './fixtures/array-selection-workbook.mjs';
 
@@ -28,6 +28,171 @@ function sheet(values: string[], formula: string) {
   model.rows[0].cells.push(result);
   return { model, result };
 }
+
+describe('quotients and power series', () => {
+  it.each([
+    ['QUOTIENT(5,2)', '2'],
+    ['QUOTIENT(4.5,3.1)', '1'],
+    ['QUOTIENT(-10,3)', '-3'],
+    ['QUOTIENT(0.3,0.1)', '3'],
+    ['QUOTIENT(1,0)', '#DIV/0!'],
+    ['QUOTIENT("word",2)', '#VALUE!'],
+    ['ROUND(SERIESSUM(PI()/4,0,2,{1;-0.5;0.0416666666666667;-0.00138888888888889}),6)', '0.707103'],
+    ['SERIESSUM(2,0,1,A1:A3)', '13'],
+    ['SERIESSUM(2,0,1,{1,2;3,4})', '49'],
+    ['SERIESSUM(-2,0,1,{1;2;3})', '9'],
+    ['SERIESSUM(0,2,1,A1:A3)', '0'],
+    ['SERIESSUM(2,1,1,NA())', '#N/A'],
+    ['SERIESSUM(2,1,1,{1;"text"})', '#VALUE!'],
+    ['SUM(QUOTIENT({5;-10},2))', '-3'],
+    ['SUM(SERIESSUM({1;2},0,1,A1:A3))', '17'],
+    ['SERIESSUM(1,0,1,SEQUENCE(1048576,16384,2,0))', String(1_048_576 * 16_384 * 2)],
+    ['SERIESSUM(-1,0,1,SEQUENCE(1048576,16384,2,0))', '0']
+  ])('evaluates %s with its saved arguments', (formula, expected) => {
+    const { model, result } = sheet(['1', '', '3'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : undefined);
+  });
+
+  it('preserves coefficient positions in a sparse reference through the last worksheet cell', () => {
+    const { model, result } = sheet(['0'], 'ROUND(SERIESSUM(1.000000001,0,1,C1:XFD1048576),8)');
+    model.rowCount = 1_048_576;
+    model.columnCount = 16_384;
+    model.rows.push({ index: model.rowCount, cells: [
+      { ref: 'XFD1048576', row: model.rowCount, column: model.columnCount, value: '1' }
+    ] });
+    const pointReads = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    try {
+      expect(Number(resolveCellValue(model, result))).toBeCloseTo(1.000000001 ** (1_048_576 * 16_382 - 1), 6);
+      expect(pointReads.mock.calls.length).toBeLessThan(100);
+    } finally {
+      pointReads.mockRestore();
+    }
+  });
+});
+
+describe('legacy character code pages', () => {
+  it.each([
+    ['CHAR(128)', '€', 'text'], ['CODE("€tail")', '128', undefined],
+    ['CODE("ÿ")', '255', undefined], ['CODE(CHAR(129))', '129', undefined],
+    ['CODE(2.3)', '50', undefined], ['CODE(TRUE)', '84', undefined],
+    ['CODE("一")', '63', undefined], ['CODE("")', '#VALUE!', 'error'],
+    ['CODE(D1)', '#VALUE!', 'error'], ['CODE(NA())', '#N/A', 'error']
+  ] as const)('recalculates %s under the default Windows profile', (formula, expected, type) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
+  });
+
+  it.each([
+    ['Microsoft Macintosh Excel', 'Ä', 'Ç', '219', true],
+    ['Microsoft Excel', '€', '‚', '128', undefined],
+    [undefined, '€', '‚', '128', undefined]
+  ] as const)('uses the application marker %s for shared, declared and cross-sheet formulas', async (application, upper, lower, euro, mac) => {
+    const workbook = await loadXlsxWorkbook(await createLegacyCharacterWorkbook(application));
+    for (const { sheets: [model] } of [workbook, clonePreviewWorkbook(workbook)]) {
+      expect(model.macRomanText).toBe(mac);
+      const [base, shared, follower, last] = model.rows;
+      expect(base.cells.map(cell => resolveCellValue(model, cell))).toEqual([upper, euro, '157']);
+      expect(resolveCellValue(model, shared.cells[0])).toBe(lower);
+      expect(resolveCellValue(model, follower.cells[0])).toBe(upper);
+      for (const [row, expected] of [[2, [upper, lower, '#VALUE!']], [3, [euro, '90', '#N/A']]] as const) {
+        expect([2, 3, 4].map(column => displaySpillCell(model, row, column)?.value)).toEqual(expected);
+      }
+      expect(last.cells.map(cell => resolveCellValue(model, cell))).toEqual(['130', lower]);
+    }
+  });
+
+  it('retains formula preview when the optional application properties cannot be read', async () => {
+    const bytes = await createLegacyCharacterWorkbook('Microsoft Macintosh Excel');
+    const entries = await openZipArchive(bytes);
+    const application = entries.get('docProps/app.xml')!;
+    application.bytes = async () => { throw new Error('Damaged application properties'); };
+    const { sheets: [model] } = await loadXlsxWorkbook(bytes, { descriptor: { source: bytes }, zipEntries: entries });
+    expect(model.macRomanText).toBeUndefined();
+    expect(resolveCellValue(model, model.rows[0].cells[0])).toBe('€');
+  });
+});
+
+describe('Japanese width formulas', () => {
+  it.each([
+    ['ASC("Ａｂ３　ガッツポーズ漢字😀")', 'Ab3　ｶﾞｯﾂﾎﾟｰｽﾞ漢字😀', 'text'],
+    ['ASC("―‘’”￥「。」、カ゛")', 'ｰ`\'"\\｢｡｣､ｶﾞ', 'text'],
+    ['ASC("ヴヷヸヹヺヾ")', 'ｳﾞﾜﾞヰﾞヱﾞｦﾞヾ', 'text'],
+    ['ASC("Ée\u0301㍿①あが")', 'Ée\u0301㍿①あが', 'text'],
+    ['DBCS("A1 ｶﾞｯﾂﾎﾟｰｽﾞ漢字😀")', 'Ａ１ ガッツポーズ漢字😀', 'text'],
+    ['JIS("ｳﾞﾜﾞｦﾞﾞﾟ")', 'ウ゛ヷヺ゛゜', 'text'],
+    ['JIS(TRUE)', 'ＴＲＵＥ', 'text'],
+    ['ASC(157)', '157', 'text'],
+    ['ASC(D1)', '', 'text'],
+    ['ASC("")', '', 'text'],
+    ['DBCS(#N/A)', '#N/A', 'error'],
+    ['DBCS()', '#VALUE!', 'error'],
+    ['ASC("ａ","ｂ")', '#VALUE!', 'error'],
+    ['ASC(REPT("ガ",16384))', '#VALUE!', 'error']
+  ] as const)('recalculates %s', (formula, expected, type) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
+  });
+
+  it('recalculates shared, array and cross-sheet formulas and retains a saved result', async () => {
+    const { sheets: [model] } = await loadXlsxWorkbook(await createTextWidthWorkbook());
+    const [first, shared, final] = model.rows;
+    expect(first.cells.map(cell => resolveCellValue(model, cell))).toEqual(['ABC3 ｶﾞｯﾂﾎﾟｰｽﾞ', 'Ａ１ ガッツポーズ', 'ウ゛', 'Saved Ａ']);
+    expect(resolveCellValue(model, shared.cells[0])).toBe('ｰ｢ｶﾞ｣｡');
+    expect([2, 3, 4].map(column => displaySpillCell(model, 2, column)?.value)).toEqual(['ガ', 'パ', '#N/A']);
+    expect(displaySpillCell(model, 2, 4)?.valueType).toBe('error');
+    expect(final.cells.map(cell => resolveCellValue(model, cell))).toEqual(['商品A99､ｶﾞﾗｽ', '商品Ａ９９、ガラス']);
+  });
+});
+
+describe('number-to-text formulas', () => {
+  it.each([
+    ['FIXED(1234.567,1)', '1,234.6'],
+    ['FIXED(1234.567,-1)', '1,230'],
+    ['FIXED(-1234.567,-1,TRUE)', '-1230'],
+    ['FIXED(44.332)', '44.33'],
+    ['FIXED(1.005,,TRUE)', '1.01'],
+    ['FIXED(1234.5,1,"TrUe")', '1234.5'],
+    ['FIXED(1234.5,1,"1")', '#VALUE!'],
+    ['FIXED("123456789076754345682.2121234567832131341",3)', '123,456,789,076,754,000,000.000'],
+    ['FIXED(1.2E-126,127)', '0.' + '0'.repeat(125) + '12'],
+    ['FIXED(1,128)', '#VALUE!'],
+    ['FIXED(44.332,-128000)', '0'],
+    ['FIXED(#REF!)', '#REF!'],
+    ['BAHTTEXT(1234)', 'หนึ่งพันสองร้อยสามสิบสี่บาทถ้วน'],
+    ['BAHTTEXT(101)', 'หนึ่งร้อยเอ็ดบาทถ้วน'],
+    ['BAHTTEXT(21000001)', 'ยี่สิบเอ็ดล้านเอ็ดบาทถ้วน'],
+    ['BAHTTEXT(-1.005)', 'ลบหนึ่งบาทหนึ่งสตางค์'],
+    ['BAHTTEXT(0.995)', 'หนึ่งบาทถ้วน'],
+    ['BAHTTEXT(0.25)', 'ยี่สิบห้าสตางค์'],
+    ['BAHTTEXT(D1)', 'ศูนย์บาทถ้วน'],
+    ['BAHTTEXT("")', '#VALUE!']
+  ])('recalculates %s with the saved result type', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : 'text');
+  });
+
+  it('formats shared formulas and declared arrays with locale separators and reads the final row', async () => {
+    vi.stubGlobal('navigator', { language: 'de-DE' });
+    try {
+      const { sheets: [model] } = await loadXlsxWorkbook(await createNumberToTextWorkbook());
+      const [first, shared, array, last] = model.rows;
+      expect(first.cells.map(cell => resolveCellValue(model, cell))).toEqual(['1.230', 'ยี่สิบเอ็ดล้านเอ็ดบาทถ้วน', '#VALUE!', '1234,57']);
+      expect(resolveCellValue(model, shared.cells[0])).toBe('0,25');
+      expect(resolveCellValue(model, array.cells[0])).toBe('1.234,57');
+      expect(displaySpillCell(model, 4, 1)?.value).toBe('0,25');
+      expect(displaySpillCell(model, 4, 2)?.value).toBe('ยี่สิบห้าสตางค์');
+      expect(displaySpillCell(model, 5, 1)?.valueType).toBe('error');
+      expect(displaySpillCell(model, 5, 2)?.value).toBe('#N/A');
+      expect(last.cells.map(cell => resolveCellValue(model, cell))).toEqual(['1,01', 'หนึ่งบาทหนึ่งสตางค์']);
+      const local = sheet(['1'], 'FIXED("1.234,567",2)');
+      expect(resolveCellValue(local.model, local.result)).toBe('1.234,57');
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
 
 describe('database formulas', () => {
   it('filters sparse named records using repeated fields, wildcard and formula criteria', async () => {
@@ -64,7 +229,46 @@ describe('workbook text compatibility', () => {
         displaySpillCell(model, 3, 2)?.value,
         resolveCellValue(model, model.rows[3].cells[0])
       ]).toEqual(later);
+      expect(resolveCellValue(model, model.rows[1].cells[2])).toBe('€');
+      expect(displaySpillCell(model, 3, 3)?.value).toBe('😀');
     }
+  });
+
+  it.each([
+    ['_xlfn.UNICHAR(128512.9)', '😀', 'text'],
+    ['UNICODE(UNICHAR(1114111))', '1114111', undefined],
+    ['UNICHAR(TRUE)', '\u0001', 'text'],
+    ['UNICHAR("65")', 'A', 'text'],
+    ['UNICHAR(0.9)', '#VALUE!', 'error'],
+    ['UNICHAR(1114112)', '#VALUE!', 'error'],
+    ['UNICHAR(55296)', '#N/A', 'error'],
+    ['UNICHAR(57343.9)', '#N/A', 'error'],
+    ['UNICHAR(#REF!)', '#REF!', 'error'],
+    ['TEXTJOIN("|",FALSE,IFNA(UNICHAR({8364;128512;55296}),"invalid"))', '€|😀|invalid', 'text']
+  ] as const)('recalculates character codes in %s', (formula, expected, type) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
+  });
+});
+
+describe('Roman numeral formulas', () => {
+  it.each([
+    ['TEXTJOIN("|",FALSE,ROMAN(999.9,{0;1;2;3;4}))', 'CMXCIX|LMVLIV|XMIX|VMIV|IM', 'text'],
+    ['ROMAN(499,TRUE)', 'CDXCIX', 'text'], ['ROMAN(499,FALSE)', 'ID', 'text'],
+    ['ROMAN("49",)', 'XLIX', 'text'], ['ROMAN(3999)', 'MMMCMXCIX', 'text'], ['ROMAN(0)', '', 'text'],
+    ['ROMAN(4000)', '#VALUE!', 'error'], ['ROMAN(-0.5)', '#VALUE!', 'error'],
+    ['ROMAN(1,5)', '#VALUE!', 'error'], ['ROMAN(2,#REF!)', '#REF!', 'error'],
+    ['_xlfn.ARABIC(" -MxMvii ")', '-1997', undefined], ['ARABIC("IIII IIV")', '#VALUE!', 'error'],
+    ['ARABIC("IIIIIIV")', '-1', undefined], ['ARABIC("IILmIIC")', '1046', undefined],
+    ['ARABIC("-")', '#VALUE!', 'error'], ['ARABIC("Ⅸ")', '#VALUE!', 'error'], ['ARABIC(150)', '#VALUE!', 'error'],
+    ['ARABIC("")', '0', undefined], ['ARABIC(C1)', '0', undefined],
+    ['ARABIC(REPT("m",255))', '255000', undefined], ['ARABIC(REPT("M",256))', '#VALUE!', 'error'],
+    ['TEXTJOIN("|",FALSE,IFERROR(ARABIC({"IL";"bad";"-XL"}),"invalid"))', '49|invalid|-40', 'text']
+  ] as const)('recalculates %s', (formula, value, type) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(value);
+    expect(result.valueType).toBe(type);
   });
 });
 
@@ -856,6 +1060,728 @@ describe('factorials and permutations', () => {
   });
 });
 
+describe('CONVERT', () => {
+  it.each([
+    ['CONVERT("2.5","ft","in")', 30],
+    ['CONVERT(1,"lbm","kg")', 0.45359237],
+    ['CONVERT(1,"u","g")', 1.660538782e-24],
+    ['CONVERT(1,"pc","km")', 30856775812815.531],
+    ['CONVERT(1,"pc","J")', 4.184e-12],
+    ['CONVERT(4.184e-12,"J","pc")', 1],
+    ['CONVERT(1,"d","hr")', 24],
+    ['CONVERT(1,"p","Pa")', 1],
+    ['CONVERT(1,"lbf","N")', 4.4482216152605005],
+    ['CONVERT(1,"HP","w")', 745.69987158227025],
+    ['CONVERT(1,"ga","T")', 1e-4],
+    ['CONVERT(1,"kibyte","bit")', 8192],
+    ['CONVERT(1,"Mibit","kbit")', 1048.576],
+    ['CONVERT(1,"kbyte","kibyte")', 1000 / 1024],
+    ['CONVERT(68,"F","cel")', 20],
+    ['CONVERT(0,"C","F")', 32],
+    ['CONVERT(-459.67,"F","K")', 0],
+    ['CONVERT(1,"Rank","K")', 5 / 9],
+    ['CONVERT(0.3,"kK","C")', 26.85],
+    ['CONVERT(4,"Reau","C")', 5],
+    ['CONVERT(1,"dam^2","m2")', 100],
+    ['CONVERT(1,"cm^3","ml")', 1],
+    ['CONVERT(1,"Pang3","L")', 1e18],
+    ['CONVERT(1,"m/h","mmph")', 1 / 1.609344]
+  ] as const)('recalculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const actual = resolveCellValue(model, result);
+    if (expected === 0) expect(actual).toBe('0');
+    else expect(Number(actual) / expected).toBeCloseTo(1, 13);
+    expect(result.valueType).toBeUndefined();
+  });
+
+  it.each([
+    ['CONVERT(1,"m","sec")', '#N/A'],
+    ['CONVERT(1,"lbm","KG")', '#N/A'],
+    ['CONVERT(1,"mC","F")', '#N/A'],
+    ['CONVERT(1,"kim","m")', '#N/A'],
+    ['CONVERT(1,"kmph ","mph")', '#N/A'],
+    ['CONVERT(TRUE,"C","F")', '#VALUE!'],
+    ['CONVERT(,"m","ft")', '#VALUE!'],
+    ['CONVERT("length","m","ft")', '#VALUE!'],
+    ['CONVERT(1,#REF!,"m")', '#REF!'],
+    ['CONVERT(1e307,"Ym","ym")', '#NUM!']
+  ] as const)('keeps the typed error for %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe('error');
+  });
+
+  it('recalculates shared formulas and legacy arrays across sheets', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    for (const [ref, expected] of [['A15', '81920'], ['A16', '0'], ['D15', '20'], ['XEU1048576', '6']]) {
+      const cell = summary.rows.flatMap(row => row.cells).find(cell => cell.ref === ref)!;
+      expect(resolveCellValue(summary, cell)).toBe(expected);
+    }
+    for (const column of [2, 3]) {
+      expect(displaySpillCell(summary, 15, column)).toMatchObject({ value: '#VALUE!', valueType: 'error' });
+    }
+  });
+});
+
+describe('normal and lognormal formulas', () => {
+  it.each([
+    ['_xlfn.NORM.S.DIST(0,)', 0.3989422804014327],
+    ['_xlfn.NORM.S.DIST(-12,TRUE)', 1.776482112077679e-33],
+    ['NORMDIST(75,70,5,FALSE)', 0.04839414490382867],
+    ['NORMDIST(75,70,5,"TRUE")', 0.8413447460685429],
+    ['_xlfn.NORM.INV(0.975,10,2)', 13.919927969080108],
+    ['_xlfn.NORM.S.INV(1E-300)', -37.0470962993612],
+    ['NORMSINV(0.5)', 0],
+    ['LOGNORMDIST(1,0,1)', 0.5],
+    ['_xlfn.LOGNORM.DIST(1,0,2,FALSE)', 0.19947114020071635],
+    ['_xlfn.LOGNORM.INV(0.5,1,2)', Math.E],
+    ['_xlfn.PHI(1)', 0.24197072451914337],
+    ['_xlfn.GAUSS(-1E-12)', -3.989422804014327e-13],
+    ['STANDARDIZE(175,"160",20)', 0.75],
+    ['ERF(8,9)', 1.1224296759279752e-29],
+    ['ERF(-8,-9)', -1.1224296759279752e-29],
+    ['ERF(1,1.000000000000001)', 4.608619013308715e-16],
+    ['_xlfn.ERF.PRECISE(-1)', -0.8427007929497149],
+    ['_xlfn.ERFC.PRECISE(10)', 2.088487583762545e-45]
+  ] as const)('calculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = resolveCellValue(model, result);
+    if (expected === 0) expect(value).toBe('0');
+    else expect(Number(value) / expected).toBeCloseTo(1, 12);
+    expect(result.valueType).toBeUndefined();
+  });
+
+  it.each([
+    ['_xlfn.NORM.S.DIST(1,"1")', '#VALUE!'],
+    ['_xlfn.NORM.DIST(0,0,0,TRUE)', '#NUM!'],
+    ['NORMINV(1,0,1)', '#NUM!'],
+    ['NORMSINV(#REF!)', '#REF!'],
+    ['LOGNORMDIST(0,0,1)', '#NUM!'],
+    ['LOGINV(0.5,1000,1)', '#NUM!'],
+    ['_xlfn.GAUSS()', '#VALUE!'],
+    ['ERFC(FALSE)', '#VALUE!'],
+    ['_xlfn.ERF.PRECISE(0,1)', '#VALUE!']
+  ] as const)('preserves the worksheet error for %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe('error');
+  });
+
+  it('recalculates shared formulas and declared array followers', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    for (const [column, expected] of ['0.5', '0.841345', '0.97725'].entries()) {
+      expect(displaySpillCell(summary, 17, column + 2)?.value).toBe(expected);
+    }
+    for (const [ref, expected] of [['A17', '0.5'], ['A18', '0.158655'], ['XET1048576', '0.5']]) {
+      const cell = summary.rows.flatMap(row => row.cells).find(cell => cell.ref === ref)!;
+      expect(resolveCellValue(summary, cell)).toBe(expected);
+    }
+  });
+});
+
+describe('gamma and chi-square formulas', () => {
+  it.each([
+    ['_xlfn.GAMMA(13)', 479001600], ['_xlfn.GAMMA(-0.5)', -2 * Math.sqrt(Math.PI)],
+    ['GAMMALN(0.1)', 2.2527126517342055], ['_xlfn.GAMMALN.PRECISE(2)', 0],
+    ['GAMMADIST(5,10,30,FALSE)', 7.715641587812937e-15],
+    ['_xlfn.GAMMA.DIST(0,1,4,FALSE)', 0.25], ['_xlfn.GAMMA.DIST(0.2,0.3,1,TRUE)', 0.6575067242697217],
+    ['GAMMAINV(0.4,0.7,32)', 8.821762370852067], ['_xlfn.GAMMA.INV(0,3,2)', 0],
+    ['_xlfn.CHISQ.DIST(5,10.9,FALSE)', 0.06680094289054264], ['_xlfn.CHISQ.DIST(0,4,TRUE)', 0],
+    ['CHIDIST(200,2)', Math.exp(-100)], ['_xlfn.CHISQ.DIST.RT(200,2)', Math.exp(-100)],
+    ['_xlfn.CHISQ.DIST.RT(10000000000,10000000000)', 0.4999981193680548],
+    ['_xlfn.CHISQ.INV(0.1,9)', 4.168159008146107], ['CHIINV(1E-300,2)', -2 * Math.log(1e-300)],
+    ['_xlfn.CHISQ.INV.RT(0.01,100)', 135.80672317102679]
+  ] as const)('calculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = resolveCellValue(model, result);
+    if (expected === 0) expect(value).toBe('0');
+    else expect(Number(value) / expected).toBeCloseTo(1, 11);
+    expect(result.valueType).toBeUndefined();
+  });
+
+  it.each([
+    ['GAMMA(0)', '#NUM!'], ['GAMMA(-3)', '#NUM!'], ['GAMMA(172)', '#NUM!'],
+    ['GAMMALN(-0.5)', '#NUM!'], ['GAMMALN("invalid")', '#VALUE!'],
+    ['GAMMADIST(0,0.5,1,FALSE)', '#DIV/0!'], ['GAMMADIST(1,2,0,TRUE)', '#NUM!'],
+    ['GAMMAINV(1,3,2)', '#NUM!'], ['CHIDIST(-1,2)', '#NUM!'],
+    ['_xlfn.CHISQ.INV(0.4,0.9)', '#NUM!'], ['_xlfn.CHISQ.DIST.RT(5,10000000001)', '#NUM!'],
+    ['_xlfn.CHISQ.INV.RT(0,4)', '#NUM!'], ['_xlfn.CHISQ.DIST(1,2,"1")', '#VALUE!'],
+    ['CHIINV(NA(),2)', '#N/A']
+  ] as const)('preserves the worksheet error for %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe('error');
+  });
+
+  it('evaluates shared and array formulas through the final row', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    expect([2, 3, 4].map(column => displaySpillCell(summary, 19, column)?.value)).toEqual(['#NUM!', '0.632121', '0.864665']);
+    for (const [ref, expected] of [['A19', '24'], ['A20', '2'], ['XES1048576', '12']]) {
+      const cell = summary.rows.flatMap(row => row.cells).find(cell => cell.ref === ref)!;
+      expect(resolveCellValue(summary, cell)).toBe(expected);
+    }
+  });
+});
+
+describe('Poisson and binomial formulas', () => {
+  it.each([
+    ['POISSON(0,,)', 1], ['POISSON(2.9,5,FALSE)', 0.08422433748856833],
+    ['_xlfn.POISSON.DIST(2,5,TRUE)', 0.12465201948308114],
+    ['BINOMDIST(0,,,)', 1], ['BINOMDIST(6,10,0.5,FALSE)', 0.205078125],
+    ['_xlfn.BINOM.DIST(1,1000000000,1E-8,TRUE)', 0.0004993992069573652],
+    ['_xlfn.BINOM.DIST(50000000000000,1E14,0.5,TRUE)', 0.500000039894228],
+    ['_xlfn.BINOM.DIST(2,2,1,FALSE)', 1], ['BINOMDIST(1,2,1,TRUE)', 0],
+    ['_xlfn.BINOM.DIST.RANGE(5,0.1,0.2,FALSE)', 0.59049],
+    ['_xlfn.BINOM.DIST.RANGE(60,0.75,48)', 0.0839749674290475],
+    ['_xlfn.BINOM.DIST.RANGE(1E10,0.4,3999999900,3999999950)', 0.00041531163096408227],
+    ['_xlfn.BINOM.DIST.RANGE(1E10,0.5,5000500000,5000500500)', 7.336915786766286e-25],
+    ['CRITBINOM(2,0.5,0.75)', 1], ['_xlfn.BINOM.INV(6.9,0.5,0.75)', 4],
+    ['_xlfn.BINOM.INV(1,0.2,0.8)', 0], ['_xlfn.BINOM.INV(0,0.5,0.3)', 0],
+    ['_xlfn.BINOM.INV(5,0.5,0.8125)', 3], ['_xlfn.BINOM.INV(5,0.5,0.812500000000001)', 4],
+    ['NEGBINOMDIST(10,5,0.25)', 0.05504866037517786],
+    ['_xlfn.NEGBINOM.DIST(10,5,0.25,TRUE)', 0.3135140584781766]
+  ] as const)('calculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = resolveCellValue(model, result);
+    if (expected === 0) expect(value).toBe('0');
+    else expect(Number(value) / expected).toBeCloseTo(1, 9);
+    expect(result.valueType).toBeUndefined();
+  });
+
+  it.each([
+    ['POISSON(1,-1,FALSE)', '#NUM!'], ['POISSON(1,2,"1")', '#VALUE!'],
+    ['BINOMDIST(4,3,0.3,FALSE)', '#NUM!'], ['BINOMDIST(1,2,1.1,FALSE)', '#NUM!'],
+    ['_xlfn.BINOM.DIST.RANGE(3,-1,0.2,"TRUE")', '#VALUE!'],
+    ['_xlfn.BINOM.DIST.RANGE(3,0.4,2,1)', '#NUM!'],
+    ['_xlfn.BINOM.INV(4,0,0.5)', '#NUM!'], ['CRITBINOM(4,0.4,1)', '#NUM!'],
+    ['NEGBINOMDIST(4,2,)', '#NUM!'], ['NEGBINOMDIST(0,1,1)', '#NUM!'],
+    ['_xlfn.NEGBINOM.DIST(1,0.9,0.5,TRUE)', '#NUM!'],
+    ['_xlfn.NEGBINOM.DIST(1,2,NA(),TRUE)', '#N/A']
+  ] as const)('preserves the worksheet error for %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe('error');
+  });
+
+  it('evaluates shared and array formulas and a cross-sheet inverse through the final row', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    expect([2, 3, 4].map(column => displaySpillCell(summary, 21, column)?.value)).toEqual(['#NUM!', '0.124652', '0.615961']);
+    for (const [ref, expected] of [['A21', '1'], ['A22', '0.25'], ['XER1048576', '4']]) {
+      const cell = summary.rows.flatMap(row => row.cells).find(cell => cell.ref === ref)!;
+      expect(resolveCellValue(summary, cell)).toBe(expected);
+    }
+  });
+});
+
+describe('multinomial, numeric tests and subset percentages', () => {
+  it.each([
+    ['MULTINOMIAL(2,3,4)', '1260'], ['MULTINOMIAL({1.9;2.7},3)', '60'], ['MULTINOMIAL(1000000000,1)', '1000000001'],
+    ['MULTINOMIAL("3",1)', '4'], ['MULTINOMIAL(5000,5000)', '#NUM!'], ['MULTINOMIAL(-0.2,1)', '#NUM!'],
+    ['MULTINOMIAL(TRUE,1)', '#VALUE!'], ['MULTINOMIAL(5000,5000,NA())', '#N/A'],
+    ['DELTA(0)', '1'], ['DELTA(2.3,"2.3")', '1'], ['DELTA(2,)', '0'], ['DELTA(TRUE,1)', '#VALUE!'],
+    ['GESTEP(-1)', '0'], ['GESTEP(5,"5")', '1'], ['GESTEP(NA(),0)', '#N/A'], ['GESTEP(,2)', '#VALUE!'],
+    ['PERCENTOF({2,3;4,1},{5;5;10})', '0.5'], ['PERCENTOF({3;TRUE;"3"},12)', '0.25'],
+    ['PERCENTOF({2;3},{4;-4})', '#DIV/0!'], ['PERCENTOF(NA(),100)', '#NUM!'], ['PERCENTOF(1,{2;#REF!})', '#NUM!'],
+    ['PERCENTOF(FILTER({2;4},{FALSE;FALSE}),10)', '#CALC!'], ['PERCENTOF(1E308,1E-308)', '#NUM!']
+  ] as const)('recalculates %s with its saved result type', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : undefined);
+  });
+
+  it('visits weighted repetitions of calculated ranges without expanding them', () => {
+    const percent = sheet(['4', '9'], 'PERCENTOF(A:A+1,A:A+2)');
+    expect(Number(resolveCellValue(percent.model, percent.result))).toBeCloseTo((1048576 + 13) / (2097152 + 13), 15);
+    const counts = sheet(['2', '3'], 'MULTINOMIAL(A:A+0)');
+    expect(resolveCellValue(counts.model, counts.result)).toBe('10');
+    const tooLarge = sheet(['1'], 'MULTINOMIAL(A:A+1)');
+    expect(resolveCellValue(tooLarge.model, tooLarge.result)).toBe('#NUM!');
+  });
+
+  it('recalculates ordinary, shared and declared arrays through the final cross-sheet rows', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    expect([4, 5].map(column => displaySpillCell(summary, 46, column)?.value)).toEqual(['0.5', '0.5']);
+    for (const [ref, expected] of [['A46', '1'], ['A47', '0'], ['B46', '1'], ['C46', '1260'], ['F46', '#NUM!'], ['XFB1048574', '0.5']]) {
+      const cell = summary.rows.flatMap(row => row.cells).find(cell => cell.ref === ref)!;
+      expect(resolveCellValue(summary, cell)).toBe(expected);
+    }
+  });
+});
+
+describe('numeric and text type conversions', () => {
+  it.each([
+    ['N(12.5)', '12.5', undefined], ['N(TRUE)', '1', undefined], ['N(FALSE)', '0', undefined],
+    ['N("12")', '0', undefined], ['N(D1)', '0', undefined], ['N(DATE(1900,3,1))', '61', undefined],
+    ['T("042")', '042', 'text'], ['T(12)', '', 'text'], ['T(TRUE)', '', 'text'], ['T(D1)', '', 'text'],
+    ['N(NA())', '#N/A', 'error'], ['T(1/0)', '#DIV/0!', 'error'],
+    ['N()', '#VALUE!', 'error'], ['T("a","b")', '#VALUE!', 'error']
+  ] as const)('recalculates %s with the correct value type', (formula, expected, type) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
+  });
+
+  it('repeats the first converted value in legacy array formulas', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    const { cells } = summary.rows.find(row => row.index === 47)!;
+    expect([2, 3, 4, 5, 6, 7, 8, 9].map(column => {
+      const cell = displaySpillCell(summary, 47, column, cells.find(cell => cell.column === column))!;
+      return [resolveCellValue(summary, cell), cell.valueType];
+    })).toEqual([
+      ['1', undefined], ['1', undefined], ['1', undefined], ['#REF!', 'error'],
+      ['', 'text'], ['042', 'text'], ['042', 'text'], ['#DIV/0!', 'error']
+    ]);
+  });
+});
+
+describe('logical and text-aware aggregates', () => {
+  it.each([
+    ['AVERAGEA({4;"20";TRUE;FALSE})', '1.25', undefined],
+    ['AVERAGEA("2",TRUE)', '1.5', undefined],
+    ['MAXA({-4;"99";TRUE})', '1', undefined],
+    ['MINA({8;"99";TRUE})', '0', undefined],
+    ['MAXA(-5,D1)', '-5', undefined],
+    ['AVERAGEA("")', '#VALUE!', 'error'],
+    ['AVERAGEA(D:D)', '#DIV/0!', 'error'],
+    ['MINA({1;#N/A})', '#N/A', 'error'],
+    ['_xlfn.XOR(TRUE,TRUE,TRUE)', 'TRUE', 'boolean'],
+    ['_xlfn.XOR({TRUE;"TRUE";FALSE;2},FALSE)', 'FALSE', 'boolean'],
+    ['_xlfn.XOR({"FALSE";"TRUE"})', '#VALUE!', 'error'],
+    ['_xlfn.XOR("0",TRUE)', '#VALUE!', 'error'],
+    ['_xlfn.XOR(TRUE,"0",#REF!)', '#REF!', 'error']
+  ] as const)('recalculates %s with the saved result type', (formula, expected, type) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
+  });
+
+  it('converts direct date text in the workbook calculation locale', () => {
+    vi.stubGlobal('navigator', { language: 'en-GB' });
+    try {
+      const date = sheet(['1'], 'MAXA(-1,"29/02/1900")');
+      expect(resolveCellValue(date.model, date.result)).toBe('60');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('reduces repeated values across the entire Excel grid by weight', () => {
+    const even = sheet(['1'], '_xlfn.XOR(_xlfn.SEQUENCE(1048576,16384,1,0))');
+    const odd = sheet(['1'], '_xlfn.XOR(_xlfn.SEQUENCE(1048575,16383,1,0))');
+    const average = sheet(['1'], 'AVERAGEA(_xlfn.SEQUENCE(1048576,16384,1E300,0))');
+    expect(resolveCellValue(even.model, even.result)).toBe('FALSE');
+    expect(resolveCellValue(odd.model, odd.result)).toBe('TRUE');
+    expect(resolveCellValue(average.model, average.result)).toBe('1e+300');
+  });
+
+  it('recalculates shared, declared array and full-column formulas with typed cells', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    const cells = new Map(summary.rows.flatMap(row => row.cells.map(cell => [cell.ref, cell])));
+    for (const [ref, expected] of [['A48', '3'], ['B48', '0'], ['C48', '0'], ['D48', 'TRUE'], ['D49', 'FALSE'],
+      ['G48', '#REF!'], ['H48', '#DIV/0!'], ['XEZ1048574', '4'], ['XFA1048574', 'TRUE']]) {
+      expect(resolveCellValue(summary, cells.get(ref)!)).toBe(expected);
+    }
+    expect([5, 6].map(column => {
+      const cell = displaySpillCell(summary, 48, column)!;
+      return [cell.value, cell.valueType];
+    })).toEqual([['TRUE', 'boolean'], ['TRUE', 'boolean']]);
+  });
+});
+
+describe('value and array serialization', () => {
+  it.each([
+    ['_xlfn.VALUETOTEXT("a""b",1)', '"a""b"', 'text'],
+    ['_xlfn.VALUETOTEXT("01")', '01', 'text'],
+    ['_xlfn.VALUETOTEXT(#REF!)', '#REF!', 'text'],
+    ['_xlfn.VALUETOTEXT(D1,1)', '', 'text'],
+    ['_xlfn.VALUETOTEXT(TRUE,"1.99")', 'TRUE', 'text'],
+    ['_xlfn.VALUETOTEXT(0,#N/A)', '#N/A', 'error'],
+    ['_xlfn.VALUETOTEXT(4,2)', '#VALUE!', 'error'],
+    ['_xlfn.ARRAYTOTEXT({1,"x";TRUE,#N/A})', '1, x, TRUE, #N/A', 'text'],
+    ['_xlfn.ARRAYTOTEXT({1,"x";TRUE,#N/A},1)', '{1,"x";TRUE,#N/A}', 'text'],
+    ['_xlfn.ARRAYTOTEXT({""},1)', '{""}', 'text'],
+    ['_xlfn.ARRAYTOTEXT(D1,1)', '#VALUE!', 'error'],
+    ['_xlfn.ARRAYTOTEXT(D1:D2,1)', '{;}', 'text'],
+    ['_xlfn.ARRAYTOTEXT(D1:D2,0)', ', ', 'text'],
+    ['_xlfn.ARRAYTOTEXT(D:XFD,0)', '#VALUE!', 'error']
+  ] as const)('evaluates %s as %s', (formula, expected, type) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
+  });
+
+  it('keeps strict numeric tokens distinct from column separators in a decimal-comma locale', () => {
+    vi.stubGlobal('navigator', { language: 'de-DE' });
+    try {
+      const concise = sheet(['1'], '_xlfn.VALUETOTEXT(1.9)');
+      const strict = sheet(['1'], '_xlfn.ARRAYTOTEXT({1.9,2.3},1)');
+      expect(resolveCellValue(concise.model, concise.result)).toBe('1,9');
+      expect(resolveCellValue(strict.model, strict.result)).toBe('{1.9,2.3}');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('bounds text length without scanning individual blank cells', () => {
+    const reads = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    try {
+      const fits = sheet(['1'], '_xlfn.ARRAYTOTEXT(D1:D32766,1)');
+      const exceeds = sheet(['1'], '_xlfn.ARRAYTOTEXT(D1:D32767,1)');
+      expect(resolveCellValue(fits.model, fits.result)).toBe('{' + ';'.repeat(32765) + '}');
+      expect(resolveCellValue(exceeds.model, exceeds.result)).toBe('#VALUE!');
+      expect(reads.mock.calls.length).toBeLessThan(25);
+    } finally { reads.mockRestore(); }
+  });
+
+  it('recalculates shared text and declared arrays and retains errors as text', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    const cells = new Map(summary.rows.flatMap(row => row.cells.map(cell => [cell.ref, cell])));
+    for (const [ref, expected] of [['A50', '2+j'], ['A51', '"2+j"'], ['G50', '#VALUE!'],
+      ['XFA1048573', '{;;6}'], ['XFB1048573', '"6-j"']]) {
+      expect(resolveCellValue(summary, cells.get(ref)!)).toBe(expected);
+    }
+    expect([2, 3, 4, 5, 6].map(column => {
+      const cell = displaySpillCell(summary, 50, column)!;
+      return [cell.value, cell.valueType];
+    })).toEqual([
+      ['1.9, 2, TRUE, #N/A', 'text'], ['{1.9,2;TRUE,#N/A}', 'text'], ['#VALUE!', 'error'],
+      ['#REF!', 'text'], ['"a""b"', 'text']
+    ]);
+  });
+});
+
+describe('trimmed means', () => {
+  it.each([
+    ['TRIMMEAN({0;4;4;7;100},0.6)', '5'],
+    ['TRIMMEAN({0;4;4;7;100},0.8)', '4'],
+    ['TRIMMEAN({-100;2;"9";TRUE;10;12;24},"40%")', '8'],
+    ['TRIMMEAN({0;4;4;7;100},)', '23'],
+    ['TRIMMEAN({-1E308;-1E308;1E308;1E308},0)', '0'],
+    ['TRIMMEAN({1E308;1E308},0)', '1e+308'],
+    ['TRIMMEAN({10},0.999999999999999)', '10'],
+    ['TRIMMEAN({"text";FALSE},0)', '#DIV/0!'],
+    ['TRIMMEAN({0;4;7},1)', '#NUM!'],
+    ['TRIMMEAN({0;4;7},-0.1)', '#NUM!'],
+    ['TRIMMEAN({0;4;#N/A;100},0.8)', '#N/A'],
+    ['TRIMMEAN({0;4;7},"missing")', '#VALUE!']
+  ] as const)('calculates %s and retains error types', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : undefined);
+  });
+
+  it('counts sparse repetitions and removes only the part of a boundary group that is trimmed', () => {
+    const { model, result } = sheet(['-9', '9', '19'], 'TRIMMEAN(A1:A1000000+5,2E-6)');
+    expect(Number(resolveCellValue(model, result))).toBeCloseTo(5 + 9 / 999998, 13);
+    const weighted = sheet(['-9', '9', '19'], 'TRIMMEAN(A1:A1000000+5,0.75)');
+    expect(resolveCellValue(weighted.model, weighted.result)).toBe('5');
+  });
+
+  it('reuses one sample for shared and declared array formulas and reads the final source row', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    expect([2, 3, 4, 5].map(column => displaySpillCell(summary, 44, column)?.value)).toEqual(['23', '5', '4', '#NUM!']);
+    for (const [ref, expected] of [['A44', '23'], ['A45', '5'], ['XFC1048574', '126']]) {
+      const cell = summary.rows.flatMap(row => row.cells).find(cell => cell.ref === ref)!;
+      expect(resolveCellValue(summary, cell)).toBe(expected);
+    }
+  });
+});
+
+describe('hypergeometric formulas', () => {
+  it.each([
+    ['HYPGEOMDIST(0,,,)', 1], ['_xlfn.HYPGEOM.DIST(0,,,,)', 1],
+    ['HYPGEOMDIST(1.9,"4",8.7,20.2)', 0.3632610939112487],
+    ['HYPGEOM.DIST(1,4,8,20,"TRUE")', 0.46542827657378744],
+    ['HYPGEOM.DIST(3,4,8,20,TRUE)', 0.9855521155830753],
+    ['HYPGEOMDIST(0,10,8,12)', 0], ['HYPGEOM.DIST(0,10,8,12,TRUE)', 0],
+    ['HYPGEOMDIST(9,4,8,20)', 0], ['HYPGEOM.DIST(9,4,8,20,TRUE)', 1],
+    ['HYPGEOMDIST(8,12,8,12)', 1], ['HYPGEOMDIST(1,1,1,1000000000000)', 1e-12],
+    ['HYPGEOMDIST(1,999999999999,1,1000000000000)', 0.999999999999],
+    ['HYPGEOM.DIST(250000000,500000000,500000000,1000000000,TRUE)', 0.5000252313252013]
+  ] as const)('calculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = Number(resolveCellValue(model, result));
+    if (!expected || expected === 1) expect(value).toBe(expected);
+    else expect(value / expected).toBeCloseTo(1, 11);
+    expect(result.valueType).toBeUndefined();
+  });
+
+  it.each([
+    ['HYPGEOMDIST(-1,4,8,20)', '#NUM!'], ['HYPGEOMDIST(2,20,8,19)', '#NUM!'],
+    ['HYPGEOM.DIST(2,2,8,7,TRUE)', '#NUM!'], ['HYPGEOM.DIST(2,4,8,20,"1")', '#VALUE!'],
+    ['HYPGEOM.DIST(2,4,8,20)', '#VALUE!'], ['HYPGEOMDIST(NA(),4,8,20)', '#N/A']
+  ] as const)('preserves the worksheet error for %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe('error');
+  });
+
+  it('recalculates shared and declared arrays with a cross-sheet result near the workbook end', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    expect([2, 3, 4].map(column => displaySpillCell(summary, 42, column)?.value)).toEqual(['#NUM!', '0.465428', '1']);
+    for (const [ref, expected] of [['A42', '0.363261'], ['A43', '0.381424'], ['XFD1048574', '0.962074']]) {
+      const cell = summary.rows.flatMap(row => row.cells).find(cell => cell.ref === ref)!;
+      expect(resolveCellValue(summary, cell)).toBe(expected);
+    }
+  });
+
+  it('retains the source formula when the probability tail exceeds the calculation budget', () => {
+    const formula = 'HYPGEOM.DIST(250000000000,500000000000,500000000000,1000000000000,TRUE)';
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(`=${formula}`);
+    expect(result.valueType).toBeUndefined();
+  });
+});
+
+describe('beta distribution formulas', () => {
+  it.each([
+    ['BETADIST(2,2,3,1,5)', 0.26171875], ['_xlfn.BETA.DIST(2,2,3,FALSE,1,5)', 0.421875],
+    ['BETA.DIST(0,1,3,FALSE)', 3], ['BETA.DIST(1,4,1,FALSE)', 4],
+    ['BETA.DIST(0,2,2,TRUE)', 0], ['BETA.DIST(1,0.5,0.5,TRUE)', 1],
+    ['BETA.DIST(0,1,1,TRUE,-1E308,1E308)', 0.5], ['BETA.DIST(1E-300,1,2,TRUE)', 2e-300],
+    ['BETAINV(0.26171875,2,3,1,5)', 2], ['_xlfn.BETA.INV(1,3,2,1,5)', '#NUM!'],
+    ['BETA.INV(0.25,1,1,,-4)', '#NUM!'], ['BETA.INV(0.25,1,1,,4)', 1],
+    ['BETA.INV(0.5,2,2,-1E308,1E308)', 0], ['BETA.INV(0.5,2,2,8E307,1E308)', 9e307],
+    ['BETA.INV(1E-200,0.5,0.5,0,1E300)', Math.PI ** 2 / 4 * 1e-100],
+    ['BETA.DIST(0,0.5,1,FALSE)', '#DIV/0!'], ['BETA.DIST(1,1,0.5,FALSE)', '#DIV/0!'],
+    ['BETA.DIST(0.5,2,2,TRUE,1,0)', '#NUM!'], ['BETADIST(0.25,,3)', '#NUM!'],
+    ['BETA.INV(0,2,2)', '#NUM!'], ['BETA.DIST(0.25,2,2,NA())', '#N/A'],
+    ['TEXTJOIN("|",FALSE,IFERROR(ROUND(BETA.DIST({-1,0,0.5,1},2,2,TRUE),8),"bad"))', 'bad|0|0.5|1']
+  ] as const)('calculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = resolveCellValue(model, result);
+    if (typeof expected === 'string' || expected === 0) expect(value).toBe(String(expected));
+    else expect(Number(value) / expected).toBeCloseTo(1, 11);
+    expect(result.valueType).toBe(typeof expected === 'number' ? undefined : expected.startsWith('#') ? 'error' : 'text');
+  });
+});
+
+describe('exponential and Weibull distribution formulas', () => {
+  it.each([
+    ['_xlfn.EXPON.DIST(0.2,10,TRUE)', 0.8646647167633873],
+    ['EXPONDIST(0.2,10,FALSE)', 1.353352832366127], ['EXPONDIST(0,10,FALSE)', 10],
+    ['EXPON.DIST(1E-300,2,TRUE)', 2e-300], ['EXPON.DIST(1E-305,1E308,FALSE)', 5.07595889754942e-127],
+    ['EXPON.DIST(1E300,1E300,FALSE)', 0], ['EXPON.DIST(-1,2,TRUE)', '#NUM!'],
+    ['EXPONDIST(1,0,FALSE)', '#NUM!'], ['EXPON.DIST(1,"bad",FALSE)', '#VALUE!'],
+    ['WEIBULL(1,2,2,FALSE)', 0.38940039153570244], ['_xlfn.WEIBULL.DIST(1,2,2,TRUE)', 0.22119921692859512],
+    ['WEIBULL.DIST(0,0.5,3,TRUE)', 0], ['WEIBULL(0,1,2,FALSE)', 0.5], ['WEIBULL(0,2,2,FALSE)', 0],
+    ['WEIBULL.DIST(0,0.5,3,FALSE)', '#DIV/0!'], ['WEIBULL.DIST(1,2,0,FALSE)', '#NUM!'],
+    ['WEIBULL.DIST(1,NA(),2,FALSE)', '#N/A'], ['WEIBULL.DIST(1,2,2,"1")', '#VALUE!'],
+    ['WEIBULL.DIST(1E-200,0.25,1E200,TRUE)', 1e-100], ['WEIBULL.DIST(1E-200,0.5,1E200,FALSE)', 0.5],
+    ['WEIBULL.DIST(1E200,2,1E-200,FALSE)', 0], ['WEIBULL.DIST(1E200,2,1E-200,TRUE)', 1],
+    ['WEIBULL.DIST(1.5,2^52,1.5000000000000002,TRUE)', 0.40155288414492755],
+    ['TEXTJOIN("|",FALSE,IFERROR(ROUND(WEIBULL.DIST({-1,0,1},2,2,TRUE),6),"bad"))', 'bad|0|0.221199']
+  ] as const)('calculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = resolveCellValue(model, result);
+    if (typeof expected === 'string' || expected === 0) expect(value).toBe(String(expected));
+    else expect(Number(value) / expected).toBeCloseTo(1, 11);
+    expect(result.valueType).toBe(typeof expected === 'number' ? undefined : expected.startsWith('#') ? 'error' : 'text');
+  });
+});
+
+describe('confidence intervals and Z tests', () => {
+  it.each([
+    ['CONFIDENCE(0.05,2,5.9)', 1.7530450811531635],
+    ['_xlfn.CONFIDENCE.T(0.05,2,5)', 2.483327996407529],
+    ['CONFIDENCE.NORM(1E-300,1,100)', 3.706578788077213],
+    ['CONFIDENCE.NORM(0.05,1E308,100)', 1.959963984540054e307],
+    ['CONFIDENCE.T(0.05,2,1)', '#DIV/0!'], ['CONFIDENCE.NORM(1,1,5)', '#NUM!'],
+    ['CONFIDENCE.NORM(0.05,0,5)', '#NUM!'], ['CONFIDENCE(0.05,1,"TRUE")', '#VALUE!'],
+    ['ZTEST({1,2,3},1)', 0.041632258331775196], ['Z.TEST({1,2,3},1,2)', 0.19323811538561636],
+    ['Z.TEST({1E308,1E308},-1E308,1E308)', 0.0023388674905236327],
+    ['Z.TEST({1E-300,3E-300},1E-300)', 0.15865525393145705],
+    ['Z.TEST({4,4},4)', '#DIV/0!'], ['Z.TEST({4,4},4,1)', 0.5],
+    ['Z.TEST({1},1,1)', '#DIV/0!'], ['Z.TEST({"text",TRUE},1)', '#N/A'],
+    ['Z.TEST({1,2},1,0)', '#NUM!'], ['Z.TEST({1,#N/A},1)', '#N/A'],
+    ['Z.TEST({1,#N/A},1/0)', '#DIV/0!'],
+    ['Z.TEST(_xlfn.SEQUENCE(1048576,16384,2,0),2,1)', 0.5]
+  ] as const)('recalculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = resolveCellValue(model, result);
+    if (typeof expected === 'string') expect(value).toBe(expected);
+    else expect(Number(value) / expected).toBeCloseTo(1, 11);
+    expect(result.valueType).toBe(typeof expected === 'string' ? 'error' : undefined);
+  });
+
+  it('reuses the sparse sample for array results and reaches the final row', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    const reads = vi.spyOn(WorksheetCellIndex.prototype, 'forEachInRange');
+    try {
+      expect([2, 3, 4, 5, 6, 7].map(column => displaySpillCell(summary, 29, column)?.value))
+        .toEqual(['#NUM!', '2.483328', '0.6625', '0.23975', '0.5', '0.76025']);
+      expect(reads.mock.calls.filter(([first, last, left, right]) =>
+        first === 1 && last === 1_048_576 && left === 1 && right === 1)).toHaveLength(1);
+      const cell = summary.rows.at(-1)!.cells.find(cell => cell.ref === 'XEN1048576')!;
+      expect(resolveCellValue(summary, cell)).toBe('0.23975');
+    } finally { reads.mockRestore(); }
+  });
+});
+
+describe('probability, Fisher and sample shape formulas', () => {
+  it.each([
+    ['FISHER(0.84)', 1.2211735176846021], ['FISHER(1E-300)', 1e-300],
+    ['FISHER(1)', '#NUM!'], ['FISHER(-1)', '#NUM!'], ['FISHER("bad")', '#VALUE!'],
+    ['FISHERINV(FISHER(-0.84))', -0.84], ['FISHERINV(1E308)', 1],
+    ['PROB({1,2,1},{0.1,0.2,0.7},1)', 0.8],
+    ['PROB({1,2,3},{0.1,0.2,0.7},1,2)', 0.3],
+    ['PROB({1,2},{1,1E-300},2)', 1e-300],
+    ['PROB({1,2},{0.2,0.8},2,1)', 0],
+    ['PROB({1,2},{0.2,0.8},1,)', 0.2],
+    ['PROB({1,2},{0,1},2)', '#NUM!'], ['PROB({1,2},{0.3,0.6},2)', '#NUM!'],
+    ['PROB({1,2},{1},1)', '#N/A'], ['PROB({"a","b"},{0.2,0.8},1)', '#N/A'],
+    ['PROB(SEQUENCE(1048576,16384,2,0),SEQUENCE(1048576,16384,2^-34,0),2)', 1],
+    ['SKEW({1,2,3,8})', 1.5970779829307837],
+    ['_xlfn.SKEW.P({1,2,3,8})', 0.9220734033619126],
+    ['KURT({1,2,3,8})', 2.7039239001189053],
+    ['SKEW({1E300,2E300,3E300,8E300})', 1.5970779829307837],
+    ['KURT({1E-300,2E-300,3E-300,8E-300})', 2.7039239001189053],
+    ['SKEW.P({1,2})', '#DIV/0!'], ['KURT({1,1,1,1})', '#DIV/0!'],
+    ['KURT({1,2,3})', '#DIV/0!'], ['SKEW({1,#N/A,3})', '#N/A'],
+    ['SKEW(SEQUENCE(1048576,16384,1,0),2)', Math.sqrt(1048576 * 16384 + 1)],
+    ['KURT(SEQUENCE(1048576,16384,1,0),2)', 1048576 * 16384 + 1]
+  ] as const)('recalculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = resolveCellValue(model, result);
+    if (typeof expected === 'string' || expected === 0) expect(value).toBe(String(expected));
+    else expect(Number(value) / expected).toBeCloseTo(1, 11);
+    expect(result.valueType).toBe(typeof expected === 'string' ? 'error' : undefined);
+  });
+
+  it('reads a sparse pair of cross-sheet ranges through the final row', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    expect([2, 3, 4].map(column => displaySpillCell(summary, 33, column)?.value)).toEqual(['0.1', '0.2', '0.7']);
+    const reads = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    try {
+      const cell = summary.rows.at(-1)!.cells.find(cell => cell.ref === 'XEL1048576')!;
+      expect(resolveCellValue(summary, cell)).toBe('0.5');
+      expect(reads.mock.calls.length).toBeLessThan(30);
+    } finally { reads.mockRestore(); }
+  });
+});
+
+describe('linear and exponential regression formulas', () => {
+  it.each([
+    ['LINEST({2,4;6,8},{1,2;3,4})', 2],
+    ['TREND({3;5;8;11;14},{0,0;1,1;2,0;3,2;4,1},{5,2})', 16.56842105263158],
+    ['INDEX(TREND({3,5,8,11,14},{0,1,2,3,4;0,1,0,2,1},{5,6;2,1}),1,2)', 19.50526315789474],
+    ['TREND({11;12;13},{1,2;2,4;3,6},{4,8})', 14],
+    ['INDEX(LINEST({11;12;13},{1,2;2,4;3,6},TRUE,TRUE),4,2)', 1],
+    ['INDEX(LINEST({2;4;6},,FALSE,TRUE),1,2)', 0],
+    ['INDEX(LINEST({2;4;6},,FALSE,TRUE),2,2)', '#N/A'],
+    ['INDEX(LINEST({2;4;6},,TRUE,TRUE),4,1)', '#N/A'],
+    ['INDEX(GROWTH({2,4,8},,{4,5}),1,2)', 32],
+    ['LOGEST({3;9;27},,FALSE)', 3],
+    ['GROWTH({2;0;8},,4)', '#NUM!'],
+    ['TREND({2;4;6},{1,2;2,4;3,6},{1,2,3})', '#REF!'],
+    ['TREND({2;4;6},,{4;"text"})', '#VALUE!'],
+    ['LINEST({2;#REF!;6})', '#VALUE!'],
+    ['LINEST({2;4;6},,#N/A)', '#VALUE!']
+  ] as const)('recalculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const actual = resolveCellValue(model, result);
+    if (typeof expected === 'string') expect(actual).toBe(expected);
+    else expect(Number(actual)).toBeCloseTo(expected, 10);
+    expect(result.valueType).toBe(typeof expected === 'string' ? 'error' : undefined);
+  });
+
+  it('reads the coefficient statistics array and recalculates shared and cross-sheet predictions', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook({ regression: true }));
+    const expected = [
+      ['-0.105263', '2.831579', '2.621053'],
+      ['0.315789', '0.1671', '0.343035'],
+      ['0.995191', '0.435286', '#N/A'],
+      ['206.944444', '2', '#N/A'],
+      ['78.421053', '0.378947', '#N/A']
+    ];
+    for (const [row, values] of expected.entries()) {
+      expect(values.map((_, column) => displaySpillCell(summary, row + 35, column + 1)?.value)).toEqual(values);
+    }
+    expect([5, 6, 7, 8].map(column => displaySpillCell(summary, 35, column)?.value)).toEqual(['16', '32', '2.379566', '1']);
+    expect([40, 41, 1048576].map(row => {
+      const cell = summary.rows.find(item => item.index === row)!.cells[0];
+      return resolveCellValue(summary, cell);
+    })).toEqual(['2', '4', '12']);
+  });
+});
+
+describe('chi-square, F and t tests', () => {
+  it.each([
+    ['_xlfn.CHISQ.TEST({8,12},{10,10})', 0.37109336952269756],
+    ['CHITEST({10,0.1;10,3.2},{-2.5;0.7;0.7;0.7})', 4.6026647921927154e-17],
+    ['CHISQ.TEST({1,2},{1,2,3})', '#N/A'], ['CHITEST(1,1)', '#N/A'],
+    ['CHISQ.TEST({1,2},{0,2})', '#DIV/0!'], ['CHITEST({2,3},{-1,-2})', '#NUM!'],
+    ['CHITEST({#NULL!,#NUM!},{#REF!,2})', '#NUM!'],
+    ['F.TEST({84,126,210},{1,2,3})', 0.00048579062424095217],
+    ['FTEST({1,2,3},{84,126,210})', 0.00048579062424095217],
+    ['F.TEST({1,2,3},{1,1})', '#DIV/0!'], ['FTEST({1,#VALUE!},{#N/A,2})', '#VALUE!'],
+    ['F.TEST({#NULL!,#NUM!},{1,2})', '#NUM!'],
+    ['_xlfn.T.TEST({1,2,4},{0,1,2},1,1)', 0.028595479208968315],
+    ['TTEST({1,2,4},{0,1,2},2,2)', 0.2745766290948479],
+    ['T.TEST({1,2,4},{0,1,2},2,3)', 0.2846271787614217],
+    ['T.TEST({9,6},{3,6,12},2,3)', 0.8802234038117915],
+    ['TTEST({9,6},{3,6,12},2,1)', '#N/A'],
+    ['T.TEST({1,3},{0,2},2,1)', '#DIV/0!'],
+    ['T.TEST({1,2},{2,3},3,1)', '#NUM!'], ['T.TEST({1,2},{2,3},2,"bad")', '#VALUE!'],
+    ['T.TEST({TRUE,#VALUE!},{#N/A,#DIV/0!},1,1)', '#N/A'],
+    ['T.TEST({TRUE,#VALUE!},{#N/A,#DIV/0!},2,2)', '#VALUE!'],
+    ['TTEST({#NULL!,#NUM!},{#REF!,2},1,1)', '#NUM!'],
+    ['T.TEST({1E308,1E308},{0,1},2,3)', 3.183098861837907e-309],
+    ['CHISQ.TEST(SEQUENCE(1048576,16384,2,0),SEQUENCE(1048576,16384,2,0))', 1]
+  ] as const)('recalculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = resolveCellValue(model, result);
+    if (typeof expected === 'string') expect(value).toBe(expected);
+    else expect(Number(value) / expected).toBeCloseTo(1, 11);
+    expect(result.valueType).toBe(typeof expected === 'string' ? 'error' : undefined);
+  });
+
+  it('repeats legacy t test results across their declared columns', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    for (const column of [2, 3, 4]) {
+      expect(displaySpillCell(summary, 31, column)?.value).toBe('0.028595');
+      expect(displaySpillCell(summary, 32, column)?.value).toBe('0.284627');
+    }
+  });
+});
+
+describe('Student t and F distributions', () => {
+  it.each([
+    ['_xlfn.T.DIST(-1,1.9,TRUE)', 0.25], ['_xlfn.T.DIST(0,1,FALSE)', 1 / Math.PI],
+    ['_xlfn.T.DIST.RT(-1,1)', 0.75], ['_xlfn.T.DIST.2T(1,1)', 0.5], ['TDIST(1,1,2.9)', 0.5],
+    ['_xlfn.T.INV(0.25,1)', -1], ['_xlfn.T.INV.2T(0.05,10)', 2.228138851986274], ['TINV(1,3)', 0],
+    ['TDIST(1E200,1,2)', 2e-200 / Math.PI], ['_xlfn.T.INV.2T(1E-300,1)', 2e300 / Math.PI],
+    ['_xlfn.F.DIST(1,2.9,2.1,TRUE)', 0.5], ['_xlfn.F.DIST(1,2,2,FALSE)', 0.25],
+    ['_xlfn.F.DIST(0,2,2,FALSE)', 1], ['_xlfn.F.DIST(0,3,2,FALSE)', 0], ['_xlfn.F.DIST.RT(0,2,2)', 1],
+    ['_xlfn.F.INV(0.8,2,2)', 4], ['_xlfn.F.INV(0,2,2)', 0], ['_xlfn.F.INV.RT(1,2,2)', 0],
+    ['FDIST(1E300,2,1)', Math.SQRT1_2 * 1e-150], ['FINV(1E-150,2,1)', 5e299]
+  ] as const)('calculates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = resolveCellValue(model, result);
+    if (expected === 0) expect(value).toBe('0');
+    else expect(Number(value) / expected).toBeCloseTo(1, 11);
+    expect(result.valueType).toBeUndefined();
+  });
+
+  it.each([
+    ['T.DIST(0,,)', '#DIV/0!'], ['T.DIST(0,0,TRUE)', '#NUM!'], ['T.DIST(0,2,"1")', '#VALUE!'],
+    ['T.DIST.2T(-1,1)', '#NUM!'], ['TDIST(-1,1,1)', '#NUM!'], ['TDIST(1,1,3)', '#NUM!'],
+    ['T.INV(1,3)', '#NUM!'], ['T.INV.2T(0,3)', '#NUM!'], ['TINV(0.5,NA())', '#N/A'],
+    ['F.DIST(0,1,2,FALSE)', '#DIV/0!'], ['F.DIST(-1,2,2,TRUE)', '#NUM!'],
+    ['F.INV(1,2,2)', '#NUM!'], ['F.INV.RT(0,2,2)', '#NUM!'], ['F.INV.RT(0.5,2,1E10)', '#NUM!'],
+    ['FDIST(1,"not numeric",2)', '#VALUE!']
+  ] as const)('preserves the worksheet error for %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe('error');
+  });
+
+  it('recalculates shared, array and cross-sheet formulas through the last row', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    expect([2, 3, 4].map(column => displaySpillCell(summary, 23, column)?.value)).toEqual(['#NUM!', '0', '0.5']);
+    for (const [ref, expected] of [['A23', '0.75'], ['A24', '0.5'], ['XEQ1048576', '1.166667']]) {
+      const cell = summary.rows.flatMap(row => row.cells).find(cell => cell.ref === ref)!;
+      expect(resolveCellValue(summary, cell)).toBe(expected);
+    }
+  });
+});
+
 describe('greatest common divisor and least common multiple', () => {
   it.each([
     ['GCD(24,36)', '12'], ['GCD(5.7,15.7,63)', '1'], ['GCD(0,0)', '0'],
@@ -879,12 +1805,13 @@ describe('greatest common divisor and least common multiple', () => {
 
   it('reduces sparse cross-sheet integer ranges and repeats scalar legacy array results', async () => {
     const { sheets: [summary] } = await loadXlsxWorkbook(await createFormulaWorkbook());
+    expect(displaySpillCell(summary, 8, 2)?.value).toBe('12');
     const reads = vi.spyOn(WorksheetCellIndex.prototype, 'get');
     try {
       const { cells } = summary.rows.find(row => row.index === 1048575)!;
-      expect(cells.slice(0, 2).map(cell => resolveCellValue(summary, cell))).toEqual(['42', '1260']);
+      expect(cells.filter(cell => cell.column === 16382 || cell.column === 16383)
+        .map(cell => resolveCellValue(summary, cell))).toEqual(['42', '1260']);
       expect(reads.mock.calls.length).toBeLessThan(25);
-      expect(displaySpillCell(summary, 8, 2)?.value).toBe('12');
     } finally { reads.mockRestore(); }
   });
 });
@@ -1706,6 +2633,41 @@ describe('percentile and quartile formulas', () => {
   });
 });
 
+describe('statistical mode formulas', () => {
+  it.each([
+    ['MODE(A:A)', '9'], ['_xlfn.MODE.SNGL({9,3,3,9})', '9'],
+    ['MODE.SNGL((A2:A3,A1,A4))', '3'], ['MODE(0,0,2,2)', '0'],
+    ['MODE(TRUE,"1",2)', '1'], ['MODE(60,"1900-02-29",2)', '60'],
+    ['MODE.SNGL({3,"3",TRUE;9,9,FALSE})', '9'], ['MODE(8,8,"")', '8'],
+    ['MODE(8,8,"bad")', '#VALUE!'], ['MODE(8,8,#DIV/0!)', '#DIV/0!'],
+    ['MODE.MULT(A1:A2)', '#N/A'], ['MODE.SNGL(C:C)', '#N/A'],
+    ['MODE.MULT(2,2,)', '#VALUE!'], ['MODE()', '#VALUE!'],
+    ['TEXTJOIN("|",FALSE,MODE.MULT({9,3,3,9,2,2}))', '9|3|2'],
+    ['TEXTJOIN("|",FALSE,MODE.MULT({9,3;4,9;3,4}))', '9|4|3'],
+    ['INDEX(TRANSPOSE(_xlfn.MODE.MULT({9,3,3,9,2,2})),1,3)', '2']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['9', '3', '3', '9'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : expected.includes('|') ? 'text' : undefined);
+  });
+
+  it('counts weighted defaults over two entire grids for a tied result at the final cell', async () => {
+    const { sheets: [summary] } = await loadXlsxWorkbook(await createModeWorkbook());
+    const get = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    try {
+      expect(summary.rows[0].cells.map(cell => resolveCellValue(summary, cell))).toEqual(['9', '9', '9', '12', '997']);
+      expect(displaySpillCell(summary, 2, 3)?.value).toBe('3');
+      expect(displaySpillCell(summary, 3, 3)).toMatchObject({ value: '#N/A', valueType: 'error' });
+      expect(summary.rows[1].cells.map(cell => resolveCellValue(summary, cell))).toEqual(['#REF!', '2']);
+      expect(resolveCellValue(summary, summary.rows[2].cells[0])).toBe('8|5');
+      expect(resolveCellValue(summary, summary.rows.at(-1)!.cells[0])).toBe('6');
+      expect(displaySpillCell(summary, 1_048_575, 16_384)?.value).toBe('2');
+      expect(displaySpillCell(summary, 1_048_576, 16_384)?.value).toBe('4');
+      expect(get.mock.calls.length).toBeLessThan(150);
+    } finally { get.mockRestore(); }
+  });
+});
+
 describe('rank and percent rank formulas', () => {
   it.each([
     ['RANK(9,A:A)', '1'], ['_xlfn.RANK.EQ(5,A:A)', '3'], ['RANK.EQ(9,A:A,-1)', '3'],
@@ -2030,6 +2992,43 @@ describe('workbook text formulas', () => {
     ['sv-FI', 'TEXT(TIME(13,29,0),"TT:MM ""FM/EM""")', '13:29 FM/EM'],
     ['sv-SE', 'TEXT(DATE(2024,2,29),"[$-409]DDDD ÅÅÅÅ-MM-DD")', 'Thursday 2024-02-29'],
     ['sv-SE', 'TEXT(1234.5,"Allmänt")', '1234,5'],
+    ['cs-CZ', 'TEXT(DATE(2024,2,29),"DD. MM. RRRR")', '29. 02. 2024'],
+    ['cs-CZ', 'TEXT(1234.567,"# ##0,00 Kč")', '1\u00a0234,57 Kč'],
+    ['cs-CZ', 'TEXT(1234.5,"Obecný")', '1234,5'],
+    ['da-DK', 'TEXT(DATE(2024,2,29),"DD-MM-ÅÅ")', '29-02-24'],
+    ['da-DK', 'TEXT(1.25,"[t]:mm")', '30:00'],
+    ['da-DK', 'TEXT(1234.567,"#.##0,00 kr.")', '1.234,57 kr.'],
+    ['da-DK', 'TEXT(1234.5,"Standard")', '1234,5'],
+    ['fi-FI', 'TEXT(DATE(2024,2,29),"PPPP, P.K.VVVV")', 'torstai, 29.2.2024'],
+    ['fi-FI', 'TEXT(TIME(13,29,0),"T:MM")', '13:29'],
+    ['fi-FI', 'TEXT(1234.5,"Yleinen")', '1234,5'],
+    ['hu-HU', 'TEXT(DATE(2024,2,29)+TIME(13,29,0),"ÉÉÉÉ.HH.NN. HH:MM")', '2024.02.29. 13:29'],
+    ['hu-HU', 'TEXT(DATE(2024,2,29),"NNNN, ÉÉÉÉ.HH.NN.")', 'csütörtök, 2024.02.29.'],
+    ['hu-HU', 'TEXT(TIME(13,29,0),"Ó:PP de./du.")', '1:29 du.'],
+    ['hu-HU', 'TEXT(TIME(13,29,5),"hh:mm:ss")', '13:29:05'],
+    ['hu-HU', 'TEXT(TIME(13,29,5),"hh")', '13'],
+    ['hu-HU', 'TEXT(DATE(2024,2,29),"[$-hu-HU]HH")', '02'],
+    ['hu-HU', 'TEXT(1234.567,"#\u00a0##0,00\u00a0Ft")', '1\u00a0234,57\u00a0Ft'],
+    ['hu-HU', 'TEXT(1234.5,"Általános")', '1234,5'],
+    ['pl-PL', 'TEXT(DATE(2024,2,29),"RR-MM-DD")', '24-02-29'],
+    ['pl-PL', 'TEXT(TIME(13,29,0),"G:MM AM/PM")', '1:29 PM'],
+    ['pl-PL', 'TEXT(1234.567,"# ##0,00 zł")', '1\u00a0234,57 zł'],
+    ['pl-PL', 'TEXT(1234.5,"Ogólne")', '1234,5'],
+    ['tr-TR', 'TEXT(DATE(2024,2,29),"GGGG, GG/AA/YY")', 'Perşembe, 29/02/24'],
+    ['tr-TR', 'TEXT(DATE(2024,2,29),"[$-ja-JP,3]ggge年")', '令和6年'],
+    ['tr-TR', 'TEXT(TIME(13,29,5),"SS:DD:SS")', '13:29:05'],
+    ['tr-TR', 'TEXT(TIME(13,29,5),"DD:SS")', '29:05'],
+    ['tr-TR', 'TEXT(TIME(13,29,5),"hh:mm:ss")', '13:29:05'],
+    ['tr-TR', 'TEXT(TIME(13,29,5),"ss")', '05'],
+    ['tr-TR', 'TEXT(1.25,"[s]:dd")', '30:00'],
+    ['tr-TR', 'TEXT(1.25,"[s]")', '30'],
+    ['tr-TR', 'TEXT(1.25,"[$-409][s]")', '108000'],
+    ['tr-TR', 'TEXT(3735.8/86400,"[ss],00")', '3735,80'],
+    ['tr-TR', 'TEXT(0.285,"%0,0")', '%28,5'],
+    ['tr-TR', 'TEXT(-0.285,"%0,0;(%0,0?)")', '(%28,5 )'],
+    ['tr-TR', 'TEXT(1.25,"""GG/AA, ""0,00 ₺")', 'GG/AA, 1,25 ₺'],
+    ['tr-TR', 'TEXT(1234.5,"Genel")', '1234,5'],
+    ['en-US', 'TEXT(0.0123,"0%"";""%")', '123%;%'],
     ['en-US', 'TEXT(1234.567,"#,##0.00 €")', '1,234.57 €']
   ])('recalculates %s TEXT format arguments in %s', (language, formula, expected) => {
     vi.stubGlobal('navigator', { language });
@@ -2761,8 +3760,16 @@ describe('typed workbook formulas', () => {
     expect(row(12)).toEqual(['10+4j', '10-4j', '4', '#VALUE!', '20', '#NUM!']);
     expect(displaySpillCell(summary, 12, 5)).toMatchObject({ value: '#VALUE!', valueType: 'error' });
     expect(row(13)).toEqual(['3+2j', '2']);
-    expect(row(1048575)).toEqual(['42', '1260', '56']);
-    expect(row(1048576)).toEqual(['8+3j', '211106232532992', 'FFFFFFFFFA', '135', '120', '1099511627776', '6.5', '1048577', '225.25']);
+    expect(row(14)).toEqual(['CDXCIX', '-49', '#VALUE!']);
+    expect(displaySpillCell(summary, 14, 5)?.value).toBe('ID');
+    expect(row(25)).toEqual(['0.5', '#NUM!']);
+    expect(row(26)).toEqual(['0.15625']);
+    expect(displaySpillCell(summary, 25, 4)?.value).toBe('2');
+    expect(row(27)).toEqual(['0.894601', '#NUM!', '0.5']);
+    expect(row(28)).toEqual(['0.632121']);
+    expect(displaySpillCell(summary, 27, 4)?.value).toBe('0.632121');
+    expect(row(1048575)).toEqual(['999', 'IM', '42', '1260', '56']);
+    expect(row(1048576)).toEqual(['0.5', '0.880223', '0.23975', '0.77687', '4.5', '1.166667', '4', '12', '0.5', '6', '8+3j', '211106232532992', 'FFFFFFFFFA', '135', '120', '1099511627776', '6.5', '1048577', '225.25']);
     expect(summary.rows[0].cells[3].valueType).toBe('text');
     expect(summary.rows[1].cells[2].valueType).toBe('error');
   });

@@ -20,7 +20,12 @@ export class PdfRangeBytes {
       const bytes = new Uint8Array(value);
       // Small documents use contiguous storage and can adopt an entire transferred range.
       if (!staged && bytes.length === length) staged = bytes;
-      else (staged ??= new Uint8Array(length)).set(bytes, offset);
+      else if (chunkSize && offset % chunkSize === 0 && (bytes.length % chunkSize === 0 || offset + bytes.length === length)) {
+        // Every byte of this transferred buffer belongs to a complete storage chunk.
+        for (let start = 0; start < bytes.length; start += chunkSize) {
+          staged.chunks.set((offset + start) / chunkSize, bytes.subarray(start, start + chunkSize));
+        }
+      } else (staged ??= new Uint8Array(length)).set(bytes, offset);
       offset += value.byteLength;
     }
     if (offset !== length) throw new Error('Invalid PDF byte range response length.');
@@ -61,11 +66,19 @@ export class PdfRangeBytes {
     return this.chunks.get(Math.floor(position / this.chunkSize))[position % this.chunkSize];
   }
 
-  subarray(start, end) {
+  slice(start, end) {
+    return this.subarray(start, end, true);
+  }
+
+  subarray(start, end, copy = false) {
     const { chunkSize, chunks } = this;
     if (end <= start) return new Uint8Array(0);
     const first = Math.floor(start / chunkSize), last = Math.floor((end - 1) / chunkSize);
-    if (first === last) return chunks.get(first).subarray(start % chunkSize, end - first * chunkSize);
+    if (first === last) {
+      const chunk = chunks.get(first);
+      const begin = start % chunkSize, limit = end - first * chunkSize;
+      return copy ? chunk.slice(begin, limit) : chunk.subarray(begin, limit);
+    }
     const bytes = new Uint8Array(end - start);
     let offset = 0;
     for (let index = first; index <= last; index++) {

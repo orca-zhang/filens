@@ -15,6 +15,7 @@ import { xlsxRegexAsset } from '../../scripts/xlsx-regex-asset';
 import { ifcEngineAssets, readIfcEngineNotices } from '../../scripts/ifc-engine-assets';
 import { cadEngineAssets } from '../../scripts/cad-engine-assets';
 import { motionPhotoAsset } from '../../scripts/motion-photo-asset';
+import { ssfLastDay } from '../../scripts/ssf-last-day';
 
 const root = path.resolve(__dirname, '../..');
 const single = process.env.FILENS_PREVIEW_BUILD === 'all-in-one';
@@ -44,8 +45,10 @@ const alias = packages.flatMap(directory => {
 alias.push({ find: 'filens-step', replacement: path.join(root, 'packages/step/src/index.ts') });
 
 async function minifyWorker(code: string, module: boolean) {
+  // The embedded worker sources are compressed again by the asset packer.
+  const compress = single ? { passes: 3, inline: 1 as const, sequences: false as const } : { passes: 3 };
   return (await minify(code, {
-    module, ecma: 2020, compress: { passes: 3 }, mangle: true,
+    module, ecma: 2020, compress, mangle: true,
     format: { comments: /@license|@licstart|@preserve|^!|pdfjsVersion/ }
   })).code!;
 }
@@ -233,7 +236,7 @@ export default defineConfig({
     }
   }] : [])], rollupOptions: { output: { inlineDynamicImports: true } } },
   plugins: [archiveEngineAssets(), ifcEngineAssets(!mobile), cadEngineAssets(!mobile), motionPhotoAsset(),
-    sharedCompression({ readOnlyContainers: single }), docxPreviewZip(), xmlParserOnly(), xlsxRegexAsset(),
+    sharedCompression({ readOnlyContainers: single }), docxPreviewZip(), xmlParserOnly(), ssfLastDay(), xlsxRegexAsset(),
     pdfDocumentPages({ browserOnly: single }), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
     ...(single || mobile ? [packedLocaleDictionaries()] : []),
     ...(single ? [deferredPreviewWorkers(), packedPreviewAssets()] : [])],

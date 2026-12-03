@@ -1,0 +1,313 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "workbookWriter": "XlsxWriter 3.2.9"
+  },
+  "method": "Four paired fresh Node processes per workbook, alternating implementation order. Input bytes and ZIP indexing are prepared before timing. The streamed preview parser is measured without mounting the grid. Peak RSS includes the Node baseline and archive bytes. Event-loop delay is sampled every 5 ms and reported as the median of the per-run maxima. The XML parser spy counts characters submitted for tree construction in calls containing a dataValidation record. That count excludes the independent XML validator. The preview model is hashed after timing.",
+  "entrySha256": {
+    "before": "be6943ddf9b467333748dd2532e80495c971c9d157da8e407a3aea87f891b9b8",
+    "after": "7ca53fe3b2fbb7fb2233e555cae301c76f8ecb0df29e6968690bf96c4d6edd4f"
+  },
+  "workloads": {
+    "large-validations": {
+      "file": "large-validations.xlsx",
+      "fileBytes": 470312,
+      "sourceSha256": "35fc90e609eebd808f33cb30910b15feb8085a4469fd55e26a70216660d834b8",
+      "sheetLevelDataValidations": 20000,
+      "dataBars": 18001,
+      "worksheetXmlBytes": 23238676,
+      "sheetLevelValidationXmlBytes": 4928943,
+      "model": {
+        "rows": 18001,
+        "rules": 18001,
+        "warnings": [],
+        "digest": "7b58dd25771258ba423f74a3a2df9bcd64ed803b6c20d8a8ce9c2037b140c352"
+      },
+      "before": {
+        "median": {
+          "parseMs": 1334.2330625,
+          "peakRssKiB": 262032.0,
+          "maxEventLoopDelayMs": 306.31526299999996,
+          "validationTreeInputChars": 4929812.0
+        },
+        "samples": [
+          {
+            "parseMs": 1330.624417,
+            "peakRssKiB": 262272,
+            "maxEventLoopDelayMs": 306.184191,
+            "validationTreeInputChars": 4929812,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 520.557208
+            }
+          },
+          {
+            "parseMs": 1354.63175,
+            "peakRssKiB": 262560,
+            "maxEventLoopDelayMs": 306.446335,
+            "validationTreeInputChars": 4929812,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 535.817041
+            }
+          },
+          {
+            "parseMs": 1306.937458,
+            "peakRssKiB": 261792,
+            "maxEventLoopDelayMs": 301.203455,
+            "validationTreeInputChars": 4929812,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 506.973417
+            }
+          },
+          {
+            "parseMs": 1337.841708,
+            "peakRssKiB": 257152,
+            "maxEventLoopDelayMs": 311.689215,
+            "validationTreeInputChars": 4929812,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 517.902208
+            }
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 1230.905146,
+          "peakRssKiB": 244536.0,
+          "maxEventLoopDelayMs": 210.763775,
+          "validationTreeInputChars": 0.0
+        },
+        "samples": [
+          {
+            "parseMs": 1224.415833,
+            "peakRssKiB": 247328,
+            "maxEventLoopDelayMs": 211.550207,
+            "validationTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 509.82975
+            }
+          },
+          {
+            "parseMs": 1245.266708,
+            "peakRssKiB": 244112,
+            "maxEventLoopDelayMs": 220.987391,
+            "validationTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 515.837542
+            }
+          },
+          {
+            "parseMs": 1232.567625,
+            "peakRssKiB": 244960,
+            "maxEventLoopDelayMs": 209.977343,
+            "validationTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 515.976417
+            }
+          },
+          {
+            "parseMs": 1229.242667,
+            "peakRssKiB": 240608,
+            "maxEventLoopDelayMs": 207.880191,
+            "validationTreeInputChars": 0,
+            "firstBatch": {
+              "worksheetBytesEmitted": 13929135,
+              "worksheetEnded": false,
+              "msFromStart": 515.7431250000001
+            }
+          }
+        ]
+      }
+    },
+    "small-validations": {
+      "file": "small-validations.xlsx",
+      "fileBytes": 405955,
+      "sourceSha256": "6549fea9c9dabc719a4740e11cc15d49cfa3892d38547f78c72c9928df110262",
+      "sheetLevelDataValidations": 1,
+      "dataBars": 18001,
+      "worksheetXmlBytes": 18310021,
+      "sheetLevelValidationXmlBytes": 288,
+      "model": {
+        "rows": 18001,
+        "rules": 18001,
+        "warnings": [],
+        "digest": "7b58dd25771258ba423f74a3a2df9bcd64ed803b6c20d8a8ce9c2037b140c352"
+      },
+      "before": {
+        "median": {
+          "parseMs": 1118.467792,
+          "peakRssKiB": 222240.0,
+          "maxEventLoopDelayMs": 127.008767,
+          "validationTreeInputChars": 1157.0
+        },
+        "samples": [
+          {
+            "parseMs": 1114.422542,
+            "peakRssKiB": 222464,
+            "maxEventLoopDelayMs": 126.418943,
+            "validationTreeInputChars": 1157,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9061655,
+              "worksheetEnded": false,
+              "msFromStart": 487.27787500000005
+            }
+          },
+          {
+            "parseMs": 1122.5130419999998,
+            "peakRssKiB": 222016,
+            "maxEventLoopDelayMs": 130.875391,
+            "validationTreeInputChars": 1157,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9061655,
+              "worksheetEnded": false,
+              "msFromStart": 499.08441700000003
+            }
+          },
+          {
+            "parseMs": 1102.388292,
+            "peakRssKiB": 235104,
+            "maxEventLoopDelayMs": 125.501439,
+            "validationTreeInputChars": 1157,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9061655,
+              "worksheetEnded": false,
+              "msFromStart": 481.20141700000005
+            }
+          },
+          {
+            "parseMs": 1151.895958,
+            "peakRssKiB": 215696,
+            "maxEventLoopDelayMs": 127.598591,
+            "validationTreeInputChars": 1157,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9061655,
+              "worksheetEnded": false,
+              "msFromStart": 510.234958
+            }
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "parseMs": 1132.820396,
+          "peakRssKiB": 223928.0,
+          "maxEventLoopDelayMs": 128.385023,
+          "validationTreeInputChars": 1157.0
+        },
+        "samples": [
+          {
+            "parseMs": 1126.922292,
+            "peakRssKiB": 229152,
+            "maxEventLoopDelayMs": 129.695743,
+            "validationTreeInputChars": 1157,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9061655,
+              "worksheetEnded": false,
+              "msFromStart": 497.472917
+            }
+          },
+          {
+            "parseMs": 1138.7185,
+            "peakRssKiB": 222352,
+            "maxEventLoopDelayMs": 137.101311,
+            "validationTreeInputChars": 1157,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9061655,
+              "worksheetEnded": false,
+              "msFromStart": 498.38824999999997
+            }
+          },
+          {
+            "parseMs": 1120.808625,
+            "peakRssKiB": 225504,
+            "maxEventLoopDelayMs": 126.484479,
+            "validationTreeInputChars": 1157,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9061655,
+              "worksheetEnded": false,
+              "msFromStart": 491.53766699999994
+            }
+          },
+          {
+            "parseMs": 1149.11375,
+            "peakRssKiB": 216992,
+            "maxEventLoopDelayMs": 127.074303,
+            "validationTreeInputChars": 1157,
+            "firstBatch": {
+              "worksheetBytesEmitted": 9061655,
+              "worksheetEnded": false,
+              "msFromStart": 514.941416
+            }
+          }
+        ]
+      }
+    }
+  },
+  "browserVerification": {
+    "workbookChecks": "Both validation workbooks display their first value and the linked green data bar at XFD1048576 with the saved decimal format. A prefixed workbook with 9,000 AutoFilter values displays the final 2 \u00d7 2 merged range with its saved value and fill.",
+    "httpChecks": "Resume verifies the reading position, final cell style and one pass through the worksheet blocks. Replacement cancels a held block in the prefixed workbook.",
+    "rangeRegressions": 21,
+    "cases": [
+      "Chromium/split/large-validations: passed",
+      "Chromium/split/small-validations: passed",
+      "Chromium/split/large-filter: passed",
+      "Chromium/all-in-one/large-validations: passed",
+      "Chromium/all-in-one/small-validations: passed",
+      "Chromium/all-in-one/large-filter: passed",
+      "Chromium/offline/large-validations: passed",
+      "Chromium/offline/small-validations: passed",
+      "Chromium/offline/large-filter: passed",
+      "Chromium/split/http resume: passed",
+      "Chromium/split/http cancel: passed",
+      "Chromium/all-in-one/http resume: passed",
+      "Chromium/all-in-one/http cancel: passed",
+      "Firefox/split/large-validations: passed",
+      "Firefox/split/small-validations: passed",
+      "Firefox/split/large-filter: passed",
+      "Firefox/all-in-one/large-validations: passed",
+      "Firefox/all-in-one/small-validations: passed",
+      "Firefox/all-in-one/large-filter: passed",
+      "Firefox/offline/large-validations: passed",
+      "Firefox/offline/small-validations: passed",
+      "Firefox/offline/large-filter: passed",
+      "Firefox/split/http resume: passed",
+      "Firefox/split/http cancel: passed",
+      "Firefox/all-in-one/http resume: passed",
+      "Firefox/all-in-one/http cancel: passed",
+      "WebKit/split/large-validations: passed",
+      "WebKit/split/small-validations: passed",
+      "WebKit/split/large-filter: passed",
+      "WebKit/all-in-one/large-validations: passed",
+      "WebKit/all-in-one/small-validations: passed",
+      "WebKit/all-in-one/large-filter: passed",
+      "WebKit/offline/large-validations: passed",
+      "WebKit/offline/small-validations: passed",
+      "WebKit/offline/large-filter: passed",
+      "WebKit/split/http resume: passed",
+      "WebKit/split/http cancel: passed",
+      "WebKit/all-in-one/http resume: passed",
+      "WebKit/all-in-one/http cancel: passed"
+    ]
+  },
+  "allInOneGzip": {
+    "bytes": 3997864,
+    "limit": 4000000
+  }
+}

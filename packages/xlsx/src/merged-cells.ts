@@ -34,6 +34,10 @@ export class SheetMerges {
     return this.sourceHeights.before(row);
   }
 
+  forEachAtRow(row: number, columns: readonly [number, number], visit: (merge: ParsedMerge) => void): void {
+    this.ranges.forEach(row, row, visit, columns);
+  }
+
   /** Only mounted rows receive interval lists. Native spans are clipped to the
    * window (and HTML's limits); incremental batches retain earlier anchors. */
   window(firstRow: number, lastRow: number, firstColumn: number, lastColumn: number, incremental = false): Map<number, MergeFragment[]> {

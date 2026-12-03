@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync, zipSync } from 'fflate';
 import protobuf from 'protobufjs/light.js';
-import { createModernNumbersArchive, createNumbersMediaArchive, frameIwa } from '../../../packages/iwork/test/fixtures/numbers-archive.mjs';
+import { createModernNumbersArchive, createNumbersMediaArchive, createWideSparseNumbersArchive, frameIwa } from '../../../packages/iwork/test/fixtures/numbers-archive.mjs';
 import { encryptIworkFixture, repackageIworkFixture } from '../../../packages/iwork/test/helpers';
 import { serveZipFixture } from './zip-range-fixture';
 
@@ -45,6 +45,20 @@ function entryStart(bytes: Buffer, name: string): number {
 for (const format of ['numbers', 'pages', 'key'] as const) {
   test(`opens ${format} entries in the worker over HTTP ranges`, async ({ page }, testInfo) => {
     const bytes = await fixture(format), server = await serveZipFixture(bytes, format);
+    if (format === 'numbers') await page.addInitScript(() => {
+      const received: number[] = [];
+      Object.assign(window, { iworkArchiveRecordCounts: received });
+      const WorkerConstructor = window.Worker;
+      window.Worker = new Proxy(WorkerConstructor, {
+        construct(target, args) {
+          const worker = Reflect.construct(target, args) as Worker;
+          worker.addEventListener('message', ({ data }) => {
+            if (data.document?.kind === 'numbers') received.push(Object.keys(data.document.archive.records).length);
+          });
+          return worker;
+        }
+      });
+    });
     try {
       await openRemote(page, server.url);
       await expect(page.locator('.wb-status')).toHaveText('Preview ready');
@@ -55,6 +69,7 @@ for (const format of ['numbers', 'pages', 'key'] as const) {
       expect(startupBytes).toBeLessThan(bytes.length / 2);
       await testInfo.attach('iWork startup transfer', { body: JSON.stringify({ format, startupBytes, fileBytes: bytes.length }), contentType: 'application/json' });
       if (format === 'numbers') {
+        expect(await page.evaluate(() => (window as any).iworkArchiveRecordCounts)).toEqual([0]);
         const requests = server.requests.length;
         const tab = page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Google', exact: true });
         await tab.click();
@@ -65,16 +80,14 @@ for (const format of ['numbers', 'pages', 'key'] as const) {
   });
 }
 
-test('streams the large Numbers document entry once during automatic type detection', async ({ page }) => {
+test('streams past a multi-frame unsupported Numbers record during automatic type detection', async ({ page }) => {
   const entries = unzipSync(await createModernNumbersArchive());
-  const blocks = Array.from({ length: 36 }, (_, i) => {
-    const payload = randomBytes(64 * 1024);
-    // Unreferenced ArchiveInfo record with an unsupported message type.
-    const info = protobuf.Writer.create().uint32(8).uint32(1000 + i)
-      .uint32(18).fork().uint32(8).uint32(65_535).uint32(24).uint32(payload.length).ldelim().finish();
-    return Buffer.concat([protobuf.Writer.create().uint32(info.length).finish(), info, payload]);
-  });
-  const document = Buffer.concat([frameIwa(blocks), entries['Index/Document.iwa']]);
+  const frameSize = 64 * 1024, frameCount = 36;
+  const info = protobuf.Writer.create().uint32(8).uint32(1000)
+    .uint32(18).fork().uint32(8).uint32(65_535).uint32(24).uint32(frameSize * frameCount).ldelim().finish();
+  const prefix = protobuf.Writer.create().uint32(info.length).finish();
+  const document = Buffer.concat([frameIwa([prefix, info, ...Array.from({ length: frameCount }, () => randomBytes(frameSize))]),
+    entries['Index/Document.iwa']]);
   entries['Index/Document.iwa'] = document;
   entries['Unused/tail.bin'] = new Uint8Array(128 * 1024);
   const bytes = Buffer.from(zipSync(entries, { level: 0 })), server = await serveZipFixture(bytes, 'numbers');
@@ -185,6 +198,9 @@ test('keeps protected Numbers media usable on demand and clears viewer bytes on 
       await viewer.preview(source, { sensitive: true });
       const documentModel = viewer.getState().document;
       if (documentModel?.kind !== 'numbers') throw new Error('Could not open the protected workbook.');
+      if (!Object.values(documentModel.archive.records).some(record => record.typeName === 'TN.DocumentArchive' && record.value)) {
+        throw new Error('The public iWork viewer did not receive the Numbers archive.');
+      }
       Object.assign(window, { protectedNumbers: { viewer, media: documentModel.media } });
     }, { moduleUrl, source: server.url });
     const image = page.locator('.iworkv-numbers-objects img').first();
@@ -211,7 +227,10 @@ test('keeps protected Numbers media usable on demand and clears viewer bytes on 
 });
 
 test('sends a large Numbers upload to the worker as a Blob', async ({ page }) => {
-  const bytes = await fixture('numbers');
+  const bytes = Buffer.from(zipSync({
+    ...unzipSync(await createWideSparseNumbersArchive({ rowCount: 4096, columnCount: 2048, overview: true })),
+    'Unused/tail.bin': new Uint8Array(128 * 1024),
+  }, { level: 0 }));
   await page.addInitScript(size => {
     const reads = { whole: 0, workerBlobs: 0 };
     Object.assign(window, { iworkSourceReads: reads });
@@ -229,6 +248,13 @@ test('sends a large Numbers upload to the worker as a Blob', async ({ page }) =>
   await page.locator('.wb-upload input[type=file]').setInputFiles({ name: 'ranged.numbers', mimeType: 'application/vnd.apple.numbers', buffer: bytes });
   await expect(numbersGrid(page)).toBeVisible();
   expect(await page.evaluate(() => (window as any).iworkSourceReads)).toEqual({ whole: 0, workerBlobs: 1 });
+  await selectSheet(page, 'Wide sparse rows');
+  const grid = numbersGrid(page);
+  await expect(grid.getByText('Row start', { exact: true }).first()).toBeVisible();
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = grid.locator('tr[aria-rowindex="4097"] td[aria-colindex="2049"]');
+  await expect(last).toHaveText('Legacy edge');
+  await expect(last).toBeInViewport();
 });
 
 test('reuses the full response when an iWork server ignores the range probe', async ({ page }) => {

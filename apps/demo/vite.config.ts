@@ -13,6 +13,7 @@ import { ifcEngineAssets } from '../../scripts/ifc-engine-assets';
 import { motionPhotoAsset } from '../../scripts/motion-photo-asset';
 import { optionalEngineChunk } from '../../scripts/optional-engine-chunks';
 import { pdfDocumentPages, pdfWorkerAsset } from '../../scripts/pdf-worker-asset';
+import { ssfLastDay } from '../../scripts/ssf-last-day';
 
 const compressibleAssets = /\.(?:css|html|js|json|mjs|wasm)$/;
 
@@ -300,9 +301,9 @@ const externalSampleProxy = {
 export default defineConfig({
   worker: { plugins: () => [archiveEngineAssets()], rollupOptions: { output: { inlineDynamicImports: true } } },
   base: process.env.VITE_BASE_PATH || '/modules/filens/',
-  plugins: [previewLinkNavigation(), archiveEngineAssets(), ifcEngineAssets(), motionPhotoAsset(), sharedCompression(), docxPreviewZip(), xmlParserOnly(), pdfDocumentPages(), pdfWorkerAsset(), vue(), stepWasmAsset(), externalConverterWasms(), agentSkillAsset(), precompressAssets()],
+  plugins: [previewLinkNavigation(), archiveEngineAssets(), ifcEngineAssets(), motionPhotoAsset(), sharedCompression(), docxPreviewZip(), xmlParserOnly(), ssfLastDay(), pdfDocumentPages(), pdfWorkerAsset(), vue(), stepWasmAsset(), externalConverterWasms(), agentSkillAsset(), precompressAssets()],
   // Prebundle dependencies from lazy routes before opening an uploaded file.
-  optimizeDeps: { include: ['libheif-js/libheif-wasm/libheif.js', 'ssf'] },
+  optimizeDeps: { include: ['libheif-js/libheif-wasm/libheif.js'] },
   server: { proxy: externalSampleProxy },
   preview: { proxy: externalSampleProxy },
   resolve: {

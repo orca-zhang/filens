@@ -1,0 +1,100 @@
+{
+  "date": "2026-12-02",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Matched all-in-one builds from the same input. Timing is one paired gzip encoder run on the same JavaScript with each configuration in a fresh Node process. CPU time includes joining the DEFLATE blocks. The browser test fetches the compressed response, verifies the decoded SHA-256 and renders a text preview using the imported module.",
+  "runtime": {
+    "prepackSha256": "d8f29944f2e82183841a2be8b5dab720211559f206ac34907b379f2e09781f20",
+    "sha256": "e24632e78178a7379a0595d2e724f4eeb9217b3edc70823052ccd58cb2a4f48a",
+    "bytes": 7591733,
+    "bootstrapBytes": 3953957,
+    "assets": 162,
+    "groups": 9
+  },
+  "before": {
+    "gzip": {
+      "bytes": 3999609,
+      "sha256": "42d7dff436804ac2b8a072eedfd638adcc537ef7fb704143de1b50f7073b7297",
+      "encoder": "Zopfli 50 iterations, unrestricted block splitting"
+    },
+    "gzipHeadroomBytes": 391,
+    "encoderRun": {
+      "mode": "before",
+      "wallMs": 27217.513334,
+      "cpuMs": 27186.95,
+      "compressedBytes": 3999609,
+      "sha256": "42d7dff436804ac2b8a072eedfd638adcc537ef7fb704143de1b50f7073b7297",
+      "bootstrapBytes": 3953957
+    }
+  },
+  "after": {
+    "gzip": {
+      "bytes": 3998890,
+      "sha256": "e5da65410723b56ccca97ab1a9849d7724c0d06b9616d14c27ecbc2a24a23173",
+      "encoder": "Zopfli 15 asset and 50 runtime iterations, joined DEFLATE blocks"
+    },
+    "gzipHeadroomBytes": 1110,
+    "encoderRun": {
+      "mode": "after",
+      "wallMs": 23928.774833000003,
+      "cpuMs": 23952.053,
+      "compressedBytes": 3998890,
+      "sha256": "e5da65410723b56ccca97ab1a9849d7724c0d06b9616d14c27ecbc2a24a23173",
+      "bootstrapBytes": 3953957
+    }
+  },
+  "brotli": {
+    "bytes": 3828527,
+    "sha256": "864d8aa4b90c3c244c0b279d7a7b6f75c4a249e34d12c7bacd1deff99a4724c0",
+    "encoder": "Brotli quality 11"
+  },
+  "sizeLimitEachEncodingBytes": 4000000,
+  "singleGzipMember": true,
+  "concatenatedMembersTrial": {
+    "result": "HTTP decoding returned only the asset bootstrap and module import could not find the application export.",
+    "browsers": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "receivedBytes": 3953957,
+        "sha256": "4a228fd7902a670cd2334a783b2d163c1f8bdaf7495d6e7b7bc232154337f2b7"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "receivedBytes": 3953957,
+        "sha256": "4a228fd7902a670cd2334a783b2d163c1f8bdaf7495d6e7b7bc232154337f2b7"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "receivedBytes": 3953957,
+        "sha256": "4a228fd7902a670cd2334a783b2d163c1f8bdaf7495d6e7b7bc232154337f2b7"
+      }
+    ]
+  },
+  "browserChecks": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "receivedBytes": 7591733,
+      "sha256": "e24632e78178a7379a0595d2e724f4eeb9217b3edc70823052ccd58cb2a4f48a"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "receivedBytes": 7591733,
+      "sha256": "e24632e78178a7379a0595d2e724f4eeb9217b3edc70823052ccd58cb2a4f48a"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "receivedBytes": 7591733,
+      "sha256": "e24632e78178a7379a0595d2e724f4eeb9217b3edc70823052ccd58cb2a4f48a"
+    }
+  ]
+}
