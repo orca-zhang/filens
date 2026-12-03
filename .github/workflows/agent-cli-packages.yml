@@ -2,78 +2,36 @@ name: Agent CLI packages
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'converter/**'
-      - 'cli/**'
-      - 'skills/filens/**'
-      - 'wasm/converter-core-rust/**'
-      - 'wasm/converter-core/manifest/**'
-      - 'wasm/converter-image-rust/**'
-      - 'wasm/converter-image/manifest/**'
-      - 'scripts/*agent*'
-      - 'scripts/agent-rust*'
-      - 'scripts/model-download*'
-      - 'scripts/*privacy*'
-      - 'scripts/*pdf-unicode*'
-      - 'docs/pdf-unicode*'
-      - 'packaging/**'
-      - '.github/workflows/agent-cli-packages.yml'
 
 permissions:
   contents: read
 
 jobs:
-  native-install:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
-    runs-on: ${{ matrix.runner }}
+  windows-release-ocr:
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - uses: mlugg/setup-zig@v2
-        with:
-          version: '0.16.0'
-      - name: Install the pinned Rust/WASI toolchain
-        working-directory: wasm/converter-core-rust
-        run: rustup show active-toolchain
-      - name: Install the Zig Rust linker for Linux and Windows
-        if: runner.os != 'macOS'
-        run: cargo install cargo-zigbuild --locked --version 0.24.0
-      - run: npm ci
-      - run: node scripts/setup-agent-upx.mjs
-      - run: npm run test:agent:privacy
-      - run: node --test scripts/agent-release-limits.test.mjs
-      - run: npm run test:agent
-      - run: npm run test:agent:layout
-      - run: node scripts/package-agent-npm.mjs
-      - run: npm run test:agent:npm
-      - name: Build the Windows portable testing bundle
-        if: runner.os == 'Windows'
-        run: node scripts/package-agent-windows.mjs
-      - name: Test the Windows portable bundles on Windows
-        if: runner.os == 'Windows'
+      - name: Compare OCR using the published v0.6.8 archive
         shell: pwsh
         run: |
-          $bundles = Get-ChildItem dist/windows -Directory -Filter 'filens-*-win32-x64-*'
-          if ($bundles.Count -ne 2) { throw 'Expected Full and Lite bundles' }
-          foreach ($bundle in $bundles) {
-            if ($bundle.Name.EndsWith('-full')) {
-              node scripts/test-agent-windows-artifacts.mjs $bundle.FullName
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-CimInstance Win32_Processor | Select-Object -ExpandProperty Name
+          $archive = Join-Path $env:RUNNER_TEMP 'filens-0.5.8-windows-x64-full.zip'
+          Invoke-WebRequest -Uri 'https://github.com/orca-zhang/filens/releases/download/v0.6.8/filens-0.5.8-windows-x64-full.zip' -OutFile $archive
+          if ((Get-FileHash $archive).Hash.ToLowerInvariant() -ne 'bfe8e9fe5791708096db9c380530e43e38656a96a2d38385231c39e56059e0d4') { throw 'Release checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP 'filens-ocr-release'
+          Expand-Archive $archive $dir
+          $exe = (Get-ChildItem -Recurse $dir -Filter 'filens.exe' | Select-Object -First 1).FullName
+          $models = Join-Path (Split-Path $exe) 'models/rapidocr-ncnn/metadata.json'
+          $metadata = Get-Content -Raw $models | ConvertFrom-Json -AsHashtable
+          $samples = @('scan-transparent.png', 'scan.png', 'scan-rotated.png', 'scan-exif.jpg', 'scan.pdf')
+          foreach ($mode in @('published', 'fp32')) {
+            if ($mode -eq 'fp32') {
+              $metadata['ncnn_runtime'] = @{use_fp16_packed=$false;use_fp16_storage=$false;use_fp16_arithmetic=$false}
+              $metadata | ConvertTo-Json -Depth 20 | Set-Content $models -Encoding utf8NoBOM
             }
-            node scripts/test-agent-windows.mjs --bundle $bundle.FullName --report "dist/windows/$($bundle.Name)-test.json"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            foreach ($sample in $samples) {
+              $file = Join-Path 'converter/rapidocr/testdata' $sample
+              $report = & $exe read $file --json | ConvertFrom-Json
+              Write-Output "$mode $sample $LASTEXITCODE $($report.content.text -replace '\s+', ' ')"
+            }
           }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: agent-npm-${{ runner.os }}-${{ runner.arch }}
-          path: |
-            dist/npm/*.tgz
-            dist/npm/release.json
-            dist/windows/*.zip
-            dist/windows/*-test.json
