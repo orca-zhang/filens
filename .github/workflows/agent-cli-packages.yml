@@ -9,6 +9,10 @@ permissions:
 jobs:
   windows-release-ocr:
     runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - name: Compare OCR using the published v0.6.8 archive
