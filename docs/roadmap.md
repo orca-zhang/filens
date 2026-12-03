@@ -17,7 +17,7 @@ Updated **2026-12-01**, checked against the current repository, including work a
 - Close real-file fidelity gaps in PPTX/iWork, DOCX/XLSX layout, and DWG/STEP geometry, with fixtures for each fix.
 - Extend large-file preview behavior beyond XLSX/CSV and variable-height Numbers row/column windows, PDF text selection/search and on-demand ebooks: bounded parsing memory and range-based source loading.
 - Finish font coverage beyond the delivered loader: embedded fonts, missing typography metadata, SHX glyphs, and measured layout comparison.
-- Complete native Windows/Linux execution checks and physical-device SDK validation before extending platform compatibility claims.
+- Complete physical-device iOS and Android SDK checks before extending mobile compatibility claims.
 - Keep embedding retrieval opt-in, evaluate real-file relevance and runtime cost, and connect media ASR through the shared frontend media path.
 
 ## Track A: PPTX Quality
@@ -821,7 +821,7 @@ Status: initial delivery published.
 - [x] Linux and Windows x64 source builds request one NCNN thread for model loading and recognition and report the limit in `capacity`. The published OCR libraries return the exact transparent PNG reference in 8 of 8 single-thread versus 1 of 8 two-thread attempts on the Windows AMD EPYC 7763 runner, and in 4 of 4 single-thread versus 0 of 4 two-thread attempts in the emulated Linux x64 guest. These comparisons use the same image pixels and 960 and 1600 detector limits. [Windows thread comparison](https://github.com/orca-zhang/filens/actions/runs/47054185625/job/144073355925) · [Linux validation](release-v0.6.8-linux-validation.json)
 - [x] The updated Windows CLI recognizes the reference numbers and amount on four image variants and a two-page scanned PDF in three repeated passes on each of three Windows runners, using the v0.5.8 OCR libraries and models. The updated Linux x64 CLI with the same release libraries for Linux matches the transparent PNG and two-page PDF text under emulation. [Windows regression](https://github.com/orca-zhang/filens/actions/runs/47054923159) · [Linux validation](release-v0.6.8-linux-validation.json)
 - [x] A network-disabled Debian arm64 guest prepares the iOS source SDK from its ZIP using the included PAQ8L source. It verifies all 68 restored assets and reuses them on a second run. The tool also cross-compiles for Windows x64. [Host validation](../benchmarks/frontend/2026-12-01/mobile-sdk-source-zip.json)
-- [ ] Complete native Windows npm and portable-bundle verification with the new OCR default. [Package workflow](https://github.com/orca-zhang/filens/actions/runs/47054846286)
+- [x] The source package workflow passes on macOS arm64, Ubuntu x64 and arm64, and Windows Server 2025 x64. Windows passes native offline Full and Lite npm installs and Lite OCR setup. The Full portable ZIP passes all 17 native checks, including OCR, and Lite passes all 10, including the missing-OCR response. Both Windows bundles report one OCR thread. [Package workflow and artifacts](https://github.com/orca-zhang/filens/actions/runs/47054846286)
 - [ ] Run the iOS and Android SDK on physical devices.
 - [ ] Provide precompiled mobile artifacts/registry integration if required; remote SPM, XCFramework, and Maven publication are not delivered.
 

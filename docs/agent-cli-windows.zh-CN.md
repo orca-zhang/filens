@@ -17,6 +17,8 @@ node scripts/benchmark-agent-walk.mjs
 
 Windows x64 npm 包从 0.3.0 开始提供。已发布的 0.5.8 Full 和 Lite ZIP 在 Windows Server 2025 原生 runner 中通过了能力查询、PDF 文字提取、CSV 转 XLSX，以及 PDF 和 XLSX 离线 HTML 导出。AMD EPYC 9V45 runner 上，Full 识别出图片和两页扫描 PDF 的参考编号，Lite 返回 `ocr_failed`。同一 Full ZIP 在 AMD EPYC 7763 runner 上出现了 OCR 漏字和错字。[Windows 发布包验证](https://github.com/orca-zhang/filens/actions/runs/47053176121) · [OCR 对照](https://github.com/orca-zhang/filens/actions/runs/47053477238)
 
+采用单线程 OCR 的源码构建已通过 Windows Server 2025 x64 的 Full 和 Lite 离线 npm 安装与 Lite OCR 补装。Full 便携测试包通过 17 项原生检查，Lite 通过 10 项。工作流附有安装产物和便携包测试报告。[源码构建验证](https://github.com/orca-zhang/filens/actions/runs/47054846286)
+
 ## 安装当前版本
 
 ```powershell
