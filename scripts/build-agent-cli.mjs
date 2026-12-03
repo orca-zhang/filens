@@ -31,7 +31,7 @@ if (process.argv.includes('--with-preview')) {
 const resources = await compressAgentWASM(bundle);
 await writeFile(path.join(bundle,'cli-size.json'),JSON.stringify({implementation:'rust',platform:`${process.platform}-${process.arch}`,binaryBytes:(await stat(executable)).size,binaryCompression,resources},null,2)+'\n');
 const health = JSON.parse(await run(executable, ['capacity', '--full', '--json', ...(lite ? ['--no-ocr'] : [])], {capture:true}));
-if (!health.ok || (!lite && (!health.capacity?.ocr?.available || health.capacity.ocr.openmpThreads !== 2))) {
+if (!health.ok || (!lite && (!health.capacity?.ocr?.available || health.capacity.ocr.openmpThreads !== (windows ? 1 : 2)))) {
   throw new Error(`Agent bundle health check failed: ${JSON.stringify(health.error ?? health.capacity?.ocr)}`);
 }
-console.log(`Built ${path.relative(root, executable)} (Rust, ${((await stat(executable)).size/1048576).toFixed(2)} MiB): ${health.capacity.formats.length} input formats, ${lite ? 'OCR is optional (no OCR dependencies)' : 'native RapidOCR NCNN ready, OpenMP threads=2, max side=960 (1600 for transparent scans)'}.`);
+console.log(`Built ${path.relative(root, executable)} (Rust, ${((await stat(executable)).size/1048576).toFixed(2)} MiB): ${health.capacity.formats.length} input formats, ${lite ? 'OCR is optional (no OCR dependencies)' : `native RapidOCR NCNN ready, OpenMP threads=${health.capacity.ocr.openmpThreads}, max side=960 (1600 for transparent scans)`}.`);

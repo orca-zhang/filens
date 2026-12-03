@@ -39,7 +39,7 @@ try{
   await check('capabilities and OCR health',()=>{
     const response=json(['你能做什么？以 JSON 输出']);assert.equal(response.ok,true);capacity=response.capacity;
     assert.ok(capacity.outputFormats.includes('yaml'));
-    assert.equal(capacity.ocr.provider,'rapidocr-ncnn');assert.equal(capacity.ocr.maxSideLen,960);assert.equal(capacity.ocr.padding,50);assert.equal(capacity.ocr.openmpThreads,2);
+    assert.equal(capacity.ocr.provider,'rapidocr-ncnn');assert.equal(capacity.ocr.maxSideLen,960);assert.equal(capacity.ocr.padding,50);assert.equal(capacity.ocr.openmpThreads,1);
     assert.equal(capacity.ocr.available,capacity.profile==='full');
   });
   const text=path.join(work,'季度 报告.txt');await writeFile(text,'中文证据\nBudget 42\n');
