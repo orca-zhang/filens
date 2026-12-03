@@ -79,3 +79,11 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or $roundTrip.content.text -notmatch '56\.5') { throw "$profile XLSX readback" }
             Write-Output "$profile passed capacity, PDF text, OCR profile result, PDF and XLSX HTML, and CSV conversion"
           }
+      - name: Compare detector maximum dimensions using the published Windows runtime
+        shell: pwsh
+        run: |
+          python -m pip install Pillow==12.1.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dir = Join-Path $env:RUNNER_TEMP 'filens-release-full'
+          $exe = (Get-ChildItem -Recurse $dir -Filter 'filens.exe' | Select-Object -First 1).FullName
+          python scripts/diagnose-ocr-resolution.py (Split-Path $exe)
