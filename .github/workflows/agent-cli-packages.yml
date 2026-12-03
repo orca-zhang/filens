@@ -84,6 +84,7 @@ jobs:
             Write-Output "$profile passed capacity, PDF text, OCR profile result, PDF and XLSX HTML, and CSV conversion"
           }
       - name: Compare detector maximum dimensions using the published Windows runtime
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           python -m pip install Pillow==12.1.0
