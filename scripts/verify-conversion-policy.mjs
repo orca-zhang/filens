@@ -393,8 +393,10 @@ async function verifyManifest() {
     pairKeys.add(pairKey(pair));
     sources.add(pair.sourceFormat);
   }
-  check(manifest.find(pair => pair.sourceFormat === 'rvt' && pair.targetFormat === 'glb')?.previewOnly === true,
-    'RVT -> GLB must be confined to the preview engine');
+  for (const [source, target] of [['dgn', 'cad-json'], ['rvt', 'glb']]) {
+    check(manifest.find(pair => pair.sourceFormat === source && pair.targetFormat === target)?.previewOnly === true,
+      `${source} -> ${target} must be confined to the preview engine`);
+  }
 
   for (const source of forbiddenManifestSources) {
     check(!sources.has(source), `forbidden source leaked into default conversion manifest: ${source}`);
