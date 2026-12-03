@@ -1,6 +1,6 @@
 # Windows x64 测试与构建
 
-Windows 10/11 x64 使用 RapidOCR NCNN，无需 Python 环境；最大边长 960、补边 50、OpenMP 2 线程。CLI 是 Rust，文档解析、转换、布局归一化仍在共享 WASM 核心。Windows ARM64 暂不提供原生构建。
+Windows 10/11 x64 使用 RapidOCR NCNN，无需 Python 环境，默认最大边长 960、补边 50。已发布的 0.5.8 使用两个 NCNN 线程。源码版使用一个线程，解决在部分 Windows x64 runner 上复现的漏字和错字。CLI 是 Rust，文档解析、转换、布局归一化在共享 WASM 核心。Windows ARM64 暂无原生构建。[线程对照](https://github.com/orca-zhang/filens/actions/runs/47054185625/job/144073355925)
 
 当前源码的目录读取不再使用 hdrw。NTFS 上通过目录句柄和 `GetFileInformationByHandleEx(FileFullDirectoryInfo)`，以 64 KiB 缓冲批量获取文件名、属性和大小，减少逐文件元数据查询；非 NTFS 或 API 不支持时自动回退 `read_dir`。不需要管理员权限，不打开裸盘，跳过 junction、符号链接等 reparse point。此优化作用于搜索和相似文件扫描的目录发现，正文解析仍使用共享核心。
 
@@ -15,21 +15,21 @@ node scripts/benchmark-agent-walk.mjs
 
 本机 hdrw/原生目录发现对照及 Windows 工程估算见[性能记录](agent-cli-directory-discovery-performance.zh-CN.md)，其中 macOS 测量不代表 Windows NTFS 实机成绩。
 
-0.3.0 提供 Windows npm 包。当前 macOS 主机只能完成交叉编译、PE/DLL 检查和 UPX 校验；Windows 原生运行结果需要补充。npm `0.2.0` 不含 Windows 包。
+Windows x64 npm 包从 0.3.0 开始提供。已发布的 0.5.8 Full 和 Lite ZIP 在 Windows Server 2025 原生 runner 中通过了能力查询、PDF 文字提取、CSV 转 XLSX，以及 PDF 和 XLSX 离线 HTML 导出。AMD EPYC 9V45 runner 上，Full 识别出图片和两页扫描 PDF 的参考编号，Lite 返回 `ocr_failed`。同一 Full ZIP 在 AMD EPYC 7763 runner 上出现了 OCR 漏字和错字。[Windows 发布包验证](https://github.com/orca-zhang/filens/actions/runs/47053176121) · [OCR 对照](https://github.com/orca-zhang/filens/actions/runs/47053477238)
 
 ## 安装当前版本
 
 ```powershell
-npm install -g filens-cli@0.3.0
+npm install -g filens-cli@0.5.8
 filens capacity --json
 filens '读取 "report.pdf"，以 JSON 输出'
 
 # 或选择轻量版，需要时补装 OCR
-npm install -g filens-cli-lite@0.3.0
+npm install -g filens-cli-lite@0.5.8
 filens setup-ocr
 ```
 
-两种入口选择一种安装。Windows 内部组件使用 `@orca.zhang/filens-cli-win32-x64` 与 `@orca.zhang/filens-ocr-win32-x64`，由 npm 自动选择；用户入口仍为无 scope 的 `filens-cli` / `filens-cli-lite`。安装包包含当前搜索、嵌套压缩包及原文摘录功能；下文旧候选 ZIP 的测试结果不能代替 0.3.0 的实机验证。
+两种入口选择一种安装。Windows 内部组件使用 `@orca.zhang/filens-cli-win32-x64` 与 `@orca.zhang/filens-ocr-win32-x64`，由 npm 自动选择。用户入口仍为无 scope 的 `filens-cli` / `filens-cli-lite`。安装包包含搜索、嵌套压缩包及原文摘录功能。
 
 ## 早期候选 ZIP 测试，无需编译
 

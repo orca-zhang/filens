@@ -129,11 +129,13 @@ npm run publish:agent:npm -- --dry-run
 npm run publish:agent:npm
 ```
 
-The Agent CLI release version is set in `packaging/agent-release.json`, independently of the private workspace version. Update it before preparing a new release; published versions are immutable. Tarballs, sizes and SHA-256 hashes are recorded in `dist/npm/release.json`. Packaging uses explicit file allowlists and includes NCNN/C++ runtime notices and build provenance; it excludes source-build caches and the retired Python environment. The publication script checks tarball hashes and npm authentication before making registry writes. Linux and Windows binaries are cross-built; the installation smoke test exercises the host platform. The CI workflow is configured to validate native installs on macOS arm64, Linux x64/arm64 and Windows x64, including Windows portable bundles; it has not been run in this local session.
+The Agent CLI release version is set in `packaging/agent-release.json`, independently of the private workspace version. Update it before preparing a new release. Published versions are immutable. Tarballs, sizes and SHA-256 hashes are recorded in `dist/npm/release.json`. Packaging uses explicit file allowlists, includes NCNN/C++ runtime notices and build provenance, and excludes source-build caches and the retired Python environment. The publication script checks tarball hashes and npm authentication before making registry writes.
+
+The package workflow checks native installs on macOS arm64, Linux x64/arm64 and Windows x64 and exercises portable Windows bundles. The Linux verification record covers offline runs of the shipped bundles in Debian 12 guests and source-built CLI tests on both Ubuntu runner architectures. [Package workflow](../.github/workflows/agent-cli-packages.yml) · [Linux verification](release-v0.6.8-linux-validation.json)
 
 All-platform packaging automatically updates the executable, Lite and Full sizes in both root READMEs, the npm README and `docs/agent-cli-npm-release.json`, then repacks until the displayed totals match the final artifacts. To synchronize existing all-platform artifacts again, run `npm run report:agent:npm`. Single-platform builds leave the all-platform documentation unchanged.
 
-Packaging and publication both enforce a **2.2 MiB maximum native executable** on
+Packaging and publication both enforce a **4 MiB maximum native executable** on
 every supported platform. Document WASM, OCR models and optional frontend assets
 are measured separately. The standalone preview package has a 40 MiB installed
 budget; native media codecs and the small HEIF
@@ -307,7 +309,7 @@ cp -R skills/filens ~/.codex/skills/
 
 ## Native OCR, preprocessing and document callbacks
 
-RapidOCR uses NCNN with PP-OCRv6 small detection, mobile v2 orientation classification and PP-OCRv3 Chinese/English recognition. Defaults are **max side 960, padding 50, OpenMP threads 2**, classification enabled. The image is scaled proportionally for detection with network-aligned dimensions; text-line crops are prepared separately for recognition. The Photos runtime handles EXIF orientation, white padding, channel/normalization preparation and 0/180-degree text-line classification. WASM composites transparent PNG pixels onto white before calling OCR and allows up to 1600 pixels on the long side for those scans. The 960 setting is the practical default; larger images can still lose tiny text.
+RapidOCR uses NCNN with PP-OCRv6 small detection, mobile v2 orientation classification and PP-OCRv3 Chinese/English recognition. Defaults are **max side 960, padding 50** and orientation classification. Source builds use one NCNN thread on Windows x64 and two on macOS and Linux. The image is scaled proportionally for detection with network-aligned dimensions. Text-line crops are prepared separately for recognition. The Photos runtime handles EXIF orientation, white padding, channel preparation, normalization and 0/180-degree text-line classification. WASM composites transparent PNG pixels onto white before calling OCR and allows up to 1600 pixels on the long side for those scans. Larger images can still lose tiny text.
 
 Standalone images and embedded document images use the same callback path. The WASM core controls image extraction, reading order, duplicate-image reuse and whether a PDF page needs OCR. The Rust host reads the image from the memory workspace and sends its bytes to an isolated native worker. Repeated embedded images are recognized once per document and their text is inserted at each occurrence. A PDF text layer is preferred; scanned pages are rendered by the pinned PDFium WASM engine. Wasmi runs both engines with 512 MiB memory limits. The text engine has request workspace and memory scratch mounts. Directory searches and similarity scans also mount the selected root.
 
