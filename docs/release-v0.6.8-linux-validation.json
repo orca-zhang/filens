@@ -143,7 +143,14 @@
           { "cpuModel": "max,-avx,-avx2,-fma,-f16c,-avx512f", "imageExact": false, "pdfExact": false }
         ]
       },
-      "result": "Both Full binaries exited successfully. Only the arm64 guest preserved the expected text on both fixtures in this run. Both Lite binaries returned ocr_failed with exit 3 on the image."
+      "result": "Both Full binaries exited successfully. Only the arm64 guest preserved the expected text on both fixtures in this run. Both Lite binaries returned ocr_failed with exit 3 on the image.",
+      "x64ThreadComparison": {
+        "method": "Invoke the published Linux x64 NCNN JSON runtime with the same white-composited PNG pixels at 960 and 1600 detector limits. Each thread count runs twice at each limit in the same QEMU TCG guest.",
+        "oneThreadExact": 4,
+        "twoThreadsExact": 0,
+        "totalPerThreadCount": 4,
+        "candidateCli": "The source-built CLI and its matching text WASM use the published x64 OCR libraries and models. The CLI reports one thread in both capacity fields, matches the full reference text on the PNG and the PDF, and returns two PDF layout pages."
+      }
     },
     "ubuntuSourceCI": {
       "run": "https://github.com/orca-zhang/filens/actions/runs/47047523728",
