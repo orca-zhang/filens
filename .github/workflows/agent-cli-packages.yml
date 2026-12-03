@@ -92,3 +92,32 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'filens-release-full'
           $exe = (Get-ChildItem -Recurse $dir -Filter 'filens.exe' | Select-Object -First 1).FullName
           python scripts/diagnose-ocr-resolution.py (Split-Path $exe)
+      - uses: mlugg/setup-zig@v2
+        if: ${{ !cancelled() }}
+        with:
+          version: '0.16.0'
+      - name: Build the patched CLI with the native package target
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          cargo install cargo-zigbuild --locked --version 0.24.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo zigbuild --locked --release --manifest-path cli/Cargo.toml --target x86_64-pc-windows-gnu
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify patched CLI OCR using the published models and DLLs
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'filens-release-full'
+          $exe = (Get-ChildItem -Recurse $dir -Filter 'filens.exe' | Select-Object -First 1).FullName
+          Copy-Item 'cli/target/x86_64-pc-windows-gnu/release/filens.exe' $exe -Force
+          $health = & $exe capacity --full --json | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or !$health.capacity.ocr.available -or $health.capacity.ocr.openmpThreads -ne 1) { throw 'Patched OCR capacity' }
+          for ($repeat = 0; $repeat -lt 3; $repeat++) {
+            foreach ($sample in @('scan-transparent.png', 'scan.png', 'scan-rotated.png', 'scan-exif.jpg', 'scan.pdf')) {
+              $report = & $exe read (Join-Path 'converter/rapidocr/testdata' $sample) --json | ConvertFrom-Json
+              if ($LASTEXITCODE -ne 0 -or $report.content.text -notmatch 'FILENS2026' -or $report.content.text -notmatch '12345\.67') { throw "Patched OCR $sample $($report.content.text)" }
+              if ($sample -eq 'scan.pdf' -and $report.content.text -notmatch 'BRIGHT2027') { throw "Patched PDF OCR $($report.content.text)" }
+              Write-Output "Patched OCR pass $repeat $sample"
+            }
+          }
