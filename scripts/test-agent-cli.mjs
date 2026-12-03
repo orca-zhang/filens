@@ -23,7 +23,7 @@ try {
   const capabilities = json(['你能做什么？以 JSON 输出', '--full']);
   assert.equal(capabilities.capacity.ocr.available, true);
   assert.equal(capabilities.capacity.ocr.provider, 'rapidocr-ncnn');
-  assert.equal(capabilities.capacity.ocr.openmpThreads, process.platform === 'win32' ? 1 : 2);
+  assert.equal(capabilities.capacity.ocr.openmpThreads, process.arch === 'x64' ? 1 : 2);
   assert.equal(capabilities.capacity.limits.openmpThreads, capabilities.capacity.ocr.openmpThreads);
   assert.ok(capabilities.capacity.formats.some(f => f.format === 'pdf'));
   assert.ok(capabilities.capacity.formats.some(f => f.format === 'txt'));

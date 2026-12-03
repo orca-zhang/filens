@@ -18,8 +18,8 @@ use zeroize::{Zeroize, Zeroizing};
 
 type JsonFn = unsafe extern "C" fn(*const u8, usize, *mut u8, usize) -> usize;
 
-// Some Windows x64 hosts return inconsistent NCNN recognition with two threads.
-const OCR_THREADS: u8 = if cfg!(windows) { 1 } else { 2 };
+// Two threads can corrupt NCNN recognition on some x64 hosts.
+const OCR_THREADS: u8 = if cfg!(target_arch = "x86_64") { 1 } else { 2 };
 
 struct Native {
     _companion: Library,
