@@ -34,16 +34,18 @@ white = Image.new('RGBA', image.size, 'white')
 prepared = io.BytesIO()
 Image.alpha_composite(white, image).convert('RGB').save(prepared, 'PNG')
 encoded = base64.b64encode(prepared.getvalue()).decode()
-handle = invoke('create', {})['handle_id']
-common = dict(handle_id=handle, model_class='ocr', bundle_id='rapidocr-ncnn', thread_limit=2)
 metadata = bundle / 'models' / 'rapidocr-ncnn'
-invoke('load', dict(common, bundle_path=str(metadata), backend_candidates=['cpu'], allow_cpu_fallback=True))
-try:
-    for limit in [960, 1280, 1600, 960, 1600]:
-        params = dict(padding=50, max_side_len=limit, box_score_thresh=0.3, box_thresh=0.3, unclip_ratio=1.6,
-                      run_det=True, run_cls=True, run_rec=True, do_angle=True, most_angle=False)
-        result = invoke('infer', dict(common, task='ocr', deadline_unix_milli=int(time.time() * 1000) + 30000,
-                                     input=dict(image_base64=encoded, params=params)))
-        print(limit, result['output']['text'])
-finally:
-    invoke('destroy', dict(handle_id=handle))
+for threads in (2, 1, 2, 1):
+    handle = invoke('create', {})['handle_id']
+    common = dict(handle_id=handle, model_class='ocr', bundle_id='rapidocr-ncnn', thread_limit=threads)
+    invoke('load', dict(common, bundle_path=str(metadata), backend_candidates=['cpu'], allow_cpu_fallback=True))
+    try:
+        for limit in (960, 1600, 960, 1600):
+            params = dict(padding=50, max_side_len=limit, box_score_thresh=0.3, box_thresh=0.3, unclip_ratio=1.6,
+                          run_det=True, run_cls=True, run_rec=True, do_angle=True, most_angle=False)
+            result = invoke('infer', dict(common, task='ocr', deadline_unix_milli=int(time.time() * 1000) + 30000,
+                                         input=dict(image_base64=encoded, params=params)))
+            text = ' '.join(result['output']['text'].split())
+            print(f'{threads} threads, {limit} pixels: {text}', flush=True)
+    finally:
+        invoke('destroy', dict(handle_id=handle))
