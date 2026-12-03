@@ -259,8 +259,7 @@
     "defaultContentBytes": 8388608,
     "inputBytes": 268435456,
     "maxContentBytes": 33554432,
-    "maxOCRPages": 200,
-    "openmpThreads": 2
+    "maxOCRPages": 200
   },
   "requestSchema": {
     "type": "object",
