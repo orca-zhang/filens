@@ -35,3 +35,47 @@ jobs:
               Write-Output "$mode $sample $LASTEXITCODE $($report.content.text -replace '\s+', ' ')"
             }
           }
+      - name: Verify the published Windows Full and Lite ZIPs
+        shell: pwsh
+        run: |
+          $archives = @{
+            full='bfe8e9fe5791708096db9c380530e43e38656a96a2d38385231c39e56059e0d4'
+            lite='699c66d7a35c902934989e79c6870f05af459554ffcca2c285d5f95f87c38cad'
+          }
+          $pdf = 'apps/demo/public/samples/filens-cosmic-atlas.pdf'
+          $xlsx = 'apps/demo/public/samples/filens-observatory.xlsx'
+          $scan = 'converter/rapidocr/testdata/scan.pdf'
+          $exportHashes = @{}
+          foreach ($profile in @('full', 'lite')) {
+            $name = "filens-0.5.8-windows-x64-$profile.zip"
+            $archive = Join-Path $env:RUNNER_TEMP $name
+            Invoke-WebRequest -Uri "https://github.com/orca-zhang/filens/releases/download/v0.6.8/$name" -OutFile $archive
+            if ((Get-FileHash $archive).Hash.ToLowerInvariant() -ne $archives[$profile]) { throw "$profile checksum mismatch" }
+            $dir = Join-Path $env:RUNNER_TEMP "filens-release-$profile"
+            Expand-Archive $archive $dir
+            $exe = (Get-ChildItem -Recurse $dir -Filter 'filens.exe' | Select-Object -First 1).FullName
+            if ($profile -eq 'full') { $assets = Join-Path (Split-Path $exe) 'preview' }
+            $health = & $exe capacity --full --json | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $health.capacity.profile -ne $profile) { throw "$profile capacity" }
+            $text = & $exe read $pdf --no-ocr --json | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $text.content.text -notmatch 'COSMIC CLIFFS') { throw "$profile PDF text" }
+            $ocr = & $exe layout $scan --json | ConvertFrom-Json
+            if ($profile -eq 'full') {
+              if ($LASTEXITCODE -ne 0 -or $ocr.content.text -notmatch 'FILENS2026[\s\S]+BRIGHT2027' -or $ocr.content.layout.pages.Count -ne 2) { throw 'Full OCR reference' }
+            } elseif ($LASTEXITCODE -ne 3 -or $ocr.error.code -ne 'ocr_failed') { throw 'Lite OCR status' }
+            foreach ($sample in @($pdf, $xlsx)) {
+              $output = Join-Path $env:RUNNER_TEMP "$profile-$(Split-Path -Leaf $sample).html"
+              $export = & $exe preview $sample --assets $assets --no-open --json --output $output | ConvertFrom-Json
+              if ($LASTEXITCODE -ne 0 -or $export.mode -ne 'html' -or !$export.containsSource) { throw "$profile HTML export: $sample" }
+              $hash = (Get-FileHash $output).Hash.ToLowerInvariant()
+              if ($profile -eq 'full') { $exportHashes[$sample] = $hash }
+              elseif ($exportHashes[$sample] -ne $hash) { throw "$sample Full/Lite HTML mismatch" }
+              Write-Output "$profile HTML $sample $hash"
+            }
+            $output = Join-Path $env:RUNNER_TEMP "$profile-sample.xlsx"
+            $converted = & $exe convert 'examples/converter/fixtures/xls/sample.csv' $output --json | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or !$converted.ok) { throw "$profile CSV conversion" }
+            $roundTrip = & $exe read $output --no-ocr --json | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $roundTrip.content.text -notmatch '56\.5') { throw "$profile XLSX readback" }
+            Write-Output "$profile passed capacity, PDF text, OCR profile result, PDF and XLSX HTML, and CSV conversion"
+          }
