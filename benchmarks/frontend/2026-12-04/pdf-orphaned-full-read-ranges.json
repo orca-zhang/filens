@@ -1,0 +1,139 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "PyMuPDF 1.28.2",
+    "pages": 12,
+    "bytes": 19098354,
+    "sha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5",
+    "failedContentOffset": 3183423,
+    "orphanedContentOffset": 9548656,
+    "activeContentOffset": 15913889,
+    "method": "Read two page dictionaries to leave disjoint missing ranges. Start painting page 9 and hold its range. Start a full-document read and hold the other two ranges, then fail the earlier range. Observe whether the unused range closes before release. Resume page 9 and verify the painted canvas and selectable text. Retry the full read and compare its SHA-256 with the file. The HTTP fixture sends 1,024 bytes in each held response. CLI offline HTML opens via file:// with the dedicated worker, holds selected Blob slices and blocks all HTTP(S) requests."
+  },
+  "baselineSplit": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "orphanCancelled": false,
+      "orphanTransfers": 1,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "baseline",
+      "orphanCancelled": false,
+      "orphanTransfers": 1,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "baseline",
+      "orphanCancelled": false,
+      "orphanTransfers": 1,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    }
+  ],
+  "current": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "orphanCancelled": true,
+      "orphanTransfers": 2,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "orphanCancelled": true,
+      "orphanTransfers": 2,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "orphanCancelled": true,
+      "orphanTransfers": 2,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "orphanCancelled": true,
+      "orphanTransfers": 2,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "orphanCancelled": true,
+      "orphanTransfers": 2,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "orphanCancelled": true,
+      "orphanTransfers": 2,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "orphanCancelled": true,
+      "orphanTransfers": 2,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "orphanCancelled": true,
+      "orphanTransfers": 2,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "orphanCancelled": true,
+      "orphanTransfers": 2,
+      "activeTransfers": 1,
+      "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+    }
+  ],
+  "allInOneTransferBytes": {
+    "baseline": {
+      "gzip": 3994552,
+      "brotli": 3821589,
+      "limit": 4000000
+    },
+    "current": {
+      "gzip": 3994625,
+      "brotli": 3824245,
+      "limit": 4000000
+    }
+  }
+}

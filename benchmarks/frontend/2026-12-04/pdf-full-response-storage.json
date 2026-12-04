@@ -1,0 +1,367 @@
+{
+  "date": "2026-12-04",
+  "platform": "darwin-arm64",
+  "node": "v20.20.2",
+  "workload": {
+    "name": "Adobe PDF Reference, 756 pages",
+    "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "bytes": 22491828,
+    "method": "Use the same split preview with two instrumented PDF.js workers. The localhost HTTP server sends the whole PDF in one response. Use a fresh browser page for each pair member and measure from opening the preview to its rendered event. The worker records the contiguous assembly allocation and retained source backing bytes."
+  },
+  "measurements": {
+    "length": {
+      "before": {
+        "chrome": "159.0.8154.6",
+        "assemblyBytes": 22491828,
+        "chunked": false,
+        "retainedBytes": 22491828,
+        "logicalBytes": 22491828,
+        "firstPaintMs": [
+          177.1,
+          133.6,
+          124.6,
+          127.5,
+          132.3
+        ],
+        "medianFirstPaintMs": 132.3,
+        "first": {
+          "image": "369x521:fbfcc40f2957874376c9de7eb92b2af38a21d09d037fc057cb1ab381443c5a90",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "image": "369x521:a5973c28efa447688fbff7ef149f51e0db30016865afb09c34406de499a619df",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756
+        }
+      },
+      "after": {
+        "chrome": "159.0.8154.6",
+        "assemblyBytes": 0,
+        "chunked": true,
+        "retainedBytes": 22544384,
+        "logicalBytes": 22491828,
+        "firstPaintMs": [
+          156.6,
+          153.6,
+          148.1,
+          149.2,
+          161.2
+        ],
+        "medianFirstPaintMs": 153.6,
+        "first": {
+          "image": "369x521:fbfcc40f2957874376c9de7eb92b2af38a21d09d037fc057cb1ab381443c5a90",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "image": "369x521:a5973c28efa447688fbff7ef149f51e0db30016865afb09c34406de499a619df",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756
+        }
+      }
+    },
+    "chunked": {
+      "before": {
+        "chrome": "159.0.8154.6",
+        "assemblyBytes": 22491828,
+        "chunked": false,
+        "retainedBytes": 22491828,
+        "logicalBytes": 22491828,
+        "firstPaintMs": [
+          139.7,
+          128.5,
+          155.3,
+          153.8,
+          137.9
+        ],
+        "medianFirstPaintMs": 139.7,
+        "first": {
+          "image": "369x521:fbfcc40f2957874376c9de7eb92b2af38a21d09d037fc057cb1ab381443c5a90",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "image": "369x521:a5973c28efa447688fbff7ef149f51e0db30016865afb09c34406de499a619df",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756
+        }
+      },
+      "after": {
+        "chrome": "159.0.8154.6",
+        "assemblyBytes": 0,
+        "chunked": true,
+        "retainedBytes": 22544384,
+        "logicalBytes": 22491828,
+        "firstPaintMs": [
+          147.1,
+          172,
+          140.4,
+          156.7,
+          156.3
+        ],
+        "medianFirstPaintMs": 156.3,
+        "first": {
+          "image": "369x521:fbfcc40f2957874376c9de7eb92b2af38a21d09d037fc057cb1ab381443c5a90",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "image": "369x521:a5973c28efa447688fbff7ef149f51e0db30016865afb09c34406de499a619df",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756
+        }
+      }
+    }
+  },
+  "packaged": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "transfer": "length",
+      "first": {
+        "image": "369x521:fbfcc40f2957874376c9de7eb92b2af38a21d09d037fc057cb1ab381443c5a90",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "369x521:a5973c28efa447688fbff7ef149f51e0db30016865afb09c34406de499a619df",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "transfer": "length",
+      "first": {
+        "image": "369x521:fbfcc40f2957874376c9de7eb92b2af38a21d09d037fc057cb1ab381443c5a90",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "369x521:a5973c28efa447688fbff7ef149f51e0db30016865afb09c34406de499a619df",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "transfer": "chunked",
+      "first": {
+        "image": "369x521:fbfcc40f2957874376c9de7eb92b2af38a21d09d037fc057cb1ab381443c5a90",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "369x521:a5973c28efa447688fbff7ef149f51e0db30016865afb09c34406de499a619df",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "transfer": "chunked",
+      "first": {
+        "image": "369x521:fbfcc40f2957874376c9de7eb92b2af38a21d09d037fc057cb1ab381443c5a90",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "369x521:a5973c28efa447688fbff7ef149f51e0db30016865afb09c34406de499a619df",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "transfer": "length",
+      "first": {
+        "image": "397x561:8026e16ddfb9cf67925fb113361703a99ca29846e0ffef29e0158e5ca46ad942",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "397x561:4d3a4906891a0c61a4d0500bc78e1496c21e3dfd0721296382f68a18306636b8",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "transfer": "length",
+      "first": {
+        "image": "397x561:8026e16ddfb9cf67925fb113361703a99ca29846e0ffef29e0158e5ca46ad942",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "397x561:4d3a4906891a0c61a4d0500bc78e1496c21e3dfd0721296382f68a18306636b8",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "transfer": "chunked",
+      "first": {
+        "image": "397x561:8026e16ddfb9cf67925fb113361703a99ca29846e0ffef29e0158e5ca46ad942",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "397x561:4d3a4906891a0c61a4d0500bc78e1496c21e3dfd0721296382f68a18306636b8",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "transfer": "chunked",
+      "first": {
+        "image": "397x561:8026e16ddfb9cf67925fb113361703a99ca29846e0ffef29e0158e5ca46ad942",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "397x561:4d3a4906891a0c61a4d0500bc78e1496c21e3dfd0721296382f68a18306636b8",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "transfer": "length",
+      "first": {
+        "image": "397x561:ce2e570fce33d5d80130e50cdff9640432939575f5abec9e4f411b15476616ed",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "397x561:5240db1b83e1686624fa5d5753cd30f23b7ad64481833c553bc0d8914d0cddaf",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "transfer": "length",
+      "first": {
+        "image": "397x561:ce2e570fce33d5d80130e50cdff9640432939575f5abec9e4f411b15476616ed",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "397x561:5240db1b83e1686624fa5d5753cd30f23b7ad64481833c553bc0d8914d0cddaf",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "transfer": "chunked",
+      "first": {
+        "image": "397x561:ce2e570fce33d5d80130e50cdff9640432939575f5abec9e4f411b15476616ed",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "397x561:5240db1b83e1686624fa5d5753cd30f23b7ad64481833c553bc0d8914d0cddaf",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "transfer": "chunked",
+      "first": {
+        "image": "397x561:ce2e570fce33d5d80130e50cdff9640432939575f5abec9e4f411b15476616ed",
+        "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+      },
+      "last": {
+        "image": "397x561:5240db1b83e1686624fa5d5753cd30f23b7ad64481833c553bc0d8914d0cddaf",
+        "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+      },
+      "search": {
+        "total": 4,
+        "pagesScanned": 756
+      }
+    }
+  ],
+  "tests": {
+    "unit": 142,
+    "browserFirstRun": {
+      "passed": 489,
+      "failed": 3
+    },
+    "browserRecheck": {
+      "passed": 18,
+      "included": [
+        "Indirection through a PDF MediaBox in Firefox",
+        "PDF font inventory beyond the selection limit in WebKit",
+        "PDF search through zoom in WebKit",
+        "Identity, chunked and gzip non-range responses in all three browsers"
+      ]
+    },
+    "offlineHtml": 96
+  },
+  "allInOneDelivery": {
+    "gzipBytes": 3999771,
+    "brotliBytes": 3825869,
+    "limitBytes": 4000000,
+    "exactEncodings": true
+  }
+}

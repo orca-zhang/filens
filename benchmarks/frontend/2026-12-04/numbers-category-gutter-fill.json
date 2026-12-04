@@ -1,0 +1,555 @@
+{
+  "date": "2026-12-04",
+  "platform": "darwin-arm64",
+  "reference": {
+    "workbook": "issue-98.numbers",
+    "source": "https://github.com/user-attachments/files/20499525/test.numbers.zip",
+    "archiveSha256": "45f8299cfadfa0789b1fe18a1a033e970a9b577e16ff6e4217125137bafc2905",
+    "thumbnailSha256": "7d664b134dca897ace987a186cd33be52b223b38856a1252f9f935170f4560e1",
+    "gutterStyle": {
+      "id": 905842,
+      "parent": 904152,
+      "savedFill": {},
+      "parentColor": "#f5f5f5"
+    },
+    "sampleMethod": "Compare median RGB in the gutter at the previous Amount comparisons’ row midpoints, within 3 RGB levels per channel to allow for JPEG compression.",
+    "thumbnail": {
+      "thumbnailSize": [
+        720,
+        552
+      ],
+      "sampleX": [
+        355,
+        380
+      ],
+      "bodyCells": [
+        {
+          "row": 3,
+          "y": 78,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 4,
+          "y": 91,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 5,
+          "y": 103,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 6,
+          "y": 115,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 7,
+          "y": 128,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 8,
+          "y": 140,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 9,
+          "y": 152,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 11,
+          "y": 177,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 12,
+          "y": 190,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 13,
+          "y": 202,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 15,
+          "y": 228,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 16,
+          "y": 240,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 17,
+          "y": 252,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 19,
+          "y": 278,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 20,
+          "y": 290,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 21,
+          "y": 302,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 23,
+          "y": 328,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 24,
+          "y": 340,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 25,
+          "y": 352,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 26,
+          "y": 364,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 28,
+          "y": 390,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 29,
+          "y": 402,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 31,
+          "y": 428,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 32,
+          "y": 440,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 33,
+          "y": 452,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 34,
+          "y": 465,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 35,
+          "y": 477,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 37,
+          "y": 502,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        },
+        {
+          "row": 38,
+          "y": 515,
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "roundedMatch": true
+        }
+      ],
+      "header": {
+        "row": 1,
+        "y": 52,
+        "rgb": [
+          0,
+          162,
+          255
+        ],
+        "roundedMatch": true
+      },
+      "heading": {
+        "row": 2,
+        "y": 70,
+        "rgb": [
+          245,
+          245,
+          244
+        ],
+        "roundedMatch": true
+      }
+    },
+    "nativeBodyMatches": {
+      "before": 0,
+      "after": 29
+    }
+  },
+  "authoredFillControl": {
+    "workbook": "test-categories.numbers",
+    "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-categories.numbers",
+    "archiveSha256": "368b2349e1734c684ee055674ce3c4ba34d52e7471d9398753aca2ce5c8a865b",
+    "thumbnailSha256": "8fc2d72bfac3c2d618046a126e2a3fe5784c231da696780819bdde07f0fc3a04",
+    "thumbnail": {
+      "thumbnailSize": [
+        720,
+        552
+      ],
+      "sampleX": [
+        142,
+        150
+      ],
+      "table": "Categories",
+      "firstBodyCell": {
+        "row": 3,
+        "y": 52,
+        "rgb": [
+          220,
+          220,
+          220
+        ],
+        "roundedMatch": true
+      }
+    }
+  },
+  "publicCorpus": {
+    "readable": {
+      "numbers": 93,
+      "key": 2,
+      "pages": 2
+    },
+    "unreadable": [
+      "badindexzip.numbers",
+      "badzipfile.numbers",
+      "corrupted-zip.numbers",
+      "corrupted.numbers",
+      "encrypted-broken.numbers",
+      "encrypted-non-latin.numbers",
+      "encrypted.numbers",
+      "fixture.key",
+      "fixture.pages"
+    ],
+    "changedModels": [
+      {
+        "workbook": "issue-98.numbers",
+        "differences": {
+          "sheets.0.tables.0.item.blankCellStyles.defaults.headerColumn.fill": {
+            "before": {
+              "type": "solid",
+              "color": "#f5f5f5",
+              "alpha": 1
+            },
+            "after": {
+              "type": "none"
+            }
+          },
+          "sheets.0.tables.1.item.categoryGutter.fill": {
+            "before": {
+              "type": "solid",
+              "color": "#f5f5f5",
+              "alpha": 1
+            },
+            "after": {
+              "type": "none"
+            }
+          },
+          "sheets.0.tables.1.item.blankCellStyles.defaults.headerColumn.fill": {
+            "before": {
+              "type": "solid",
+              "color": "#f5f5f5",
+              "alpha": 1
+            },
+            "after": {
+              "type": "none"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "testResults": {
+    "iworkUnit": 486,
+    "browserRegressions": 333,
+    "offlineHtml": 96
+  },
+  "browserChecks": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "thumbnailRowsMatched": 29,
+      "gutterHeader": "#00a2ff",
+      "gutterHeading": "#f5f5f5",
+      "controlGutter": "#dcdcdc",
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "thumbnailRowsMatched": 29,
+      "gutterHeader": "#00a2ff",
+      "gutterHeading": "#f5f5f5",
+      "controlGutter": "#dcdcdc",
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "thumbnailRowsMatched": 29,
+      "gutterHeader": "#00a2ff",
+      "gutterHeading": "#f5f5f5",
+      "controlGutter": "#dcdcdc",
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "thumbnailRowsMatched": 29,
+      "gutterHeader": "#00a2ff",
+      "gutterHeading": "#f5f5f5",
+      "controlGutter": "#dcdcdc",
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "cli-offline-html",
+      "thumbnailRowsMatched": 29,
+      "gutterHeader": "#00a2ff",
+      "gutterHeading": "#f5f5f5",
+      "controlGutter": "#dcdcdc",
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "thumbnailRowsMatched": 29,
+      "gutterHeader": "#00a2ff",
+      "gutterHeading": "#f5f5f5",
+      "controlGutter": "#dcdcdc",
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "cli-offline-html",
+      "thumbnailRowsMatched": 29,
+      "gutterHeader": "#00a2ff",
+      "gutterHeading": "#f5f5f5",
+      "controlGutter": "#dcdcdc",
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "thumbnailRowsMatched": 29,
+      "gutterHeader": "#00a2ff",
+      "gutterHeading": "#f5f5f5",
+      "controlGutter": "#dcdcdc",
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "cli-offline-html",
+      "thumbnailRowsMatched": 29,
+      "gutterHeader": "#00a2ff",
+      "gutterHeading": "#f5f5f5",
+      "controlGutter": "#dcdcdc",
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    }
+  ],
+  "allInOneDelivery": {
+    "gzipBytes": 3999644,
+    "brotliBytes": 3825984,
+    "limitBytes": 4000000,
+    "exactEncodings": true
+  }
+}

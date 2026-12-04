@@ -10,6 +10,7 @@ import { chromium, expect } from '@playwright/test';
 import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js/lib/zip-core-native.js';
 import { transform } from 'esbuild';
 import { createTiffPresentation } from '../packages/core/test/fixtures/tiff-presentation.mjs';
+import { createPanoramaBitmap } from '../packages/panorama/test/fixtures/bitmap.mjs';
 import { createRegexWorkbook } from '../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
 
 const directoryIndex = process.argv.indexOf('--directory');
@@ -29,6 +30,7 @@ await transform(code.toString(), { loader: 'js', target: 'es2020', format: 'esm'
 const baselineIndex = process.argv.indexOf('--baseline');
 if (baselineIndex >= 0) representations.baseline = gzipSync(await readFile(process.argv[baselineIndex + 1]), { level: 9 });
 const step = [...await readFile('packages/model3d/test/fixtures/occt/cube.stp')];
+const panorama = { name: 'horizon.pano', base64: Buffer.from(createPanoramaBitmap(512)).toString('base64') };
 const regexWorkbook = Buffer.from(await createRegexWorkbook()).toString('base64');
 const regexEngine = await readFile(`${directory}/xlsx/pcre2.wasm`);
 const fixtures = await Promise.all([
@@ -62,6 +64,33 @@ async function checkTiffPixels(page) {
     return { width: canvas.width, height: canvas.height, hash };
   });
   assert.deepEqual(result, { width: tiff.width, height: tiff.height, hash: createHash('sha256').update(tiff.firstPage).digest('hex') });
+}
+async function checkPanorama(page) {
+  await page.evaluate(({ name, base64 }) => {
+    window.viewer.update({ name, src: Uint8Array.fromBase64(base64) });
+  }, panorama);
+  await expect.poll(() => page.evaluate(() => window.lastRendered?.title)).toBe(panorama.name);
+  const canvas = page.locator('canvas.panoramav-canvas');
+  const readRow = () => canvas.evaluate(async canvas => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const gl = canvas.getContext('webgl2');
+    const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
+    const pixels = new Uint8Array(width * 4);
+    gl.readPixels(0, Math.floor(height / 2), width, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    return { pixels: Array.from(pixels), error: gl.getError() };
+  });
+  const frame = await readRow();
+  assert.equal(frame.error, 0);
+  assert(frame.pixels.some((value, index) => value !== frame.pixels[index % 4]), 'Panorama must draw its texture.');
+  await canvas.dispatchEvent('wheel', { deltaY: -100, cancelable: true });
+  const zoomed = await readRow();
+  assert.equal(zoomed.error, 0);
+  assert.notDeepEqual(zoomed.pixels, frame.pixels, 'Panorama must redraw after zoom.');
+  const handle = await canvas.elementHandle();
+  await page.evaluate(() => window.viewer.update({ name: 'replacement.txt', src: new TextEncoder().encode('Panorama closed') }));
+  await expect(page.locator('#host')).toContainText('Panorama closed');
+  assert(await handle.evaluate(canvas => !canvas.isConnected && canvas.getContext('webgl2').isContextLost()));
+  await handle.dispose();
 }
 const isIwork = fixture => /\.(pages|numbers|key)$/.test(fixture.name);
 const zipMarker = 'Compressed, encrypted ZIP entry.';
@@ -134,6 +163,7 @@ try {
           await page.evaluate(bytes => window.viewer.update({ src: new Uint8Array(bytes), name: 'cube.stp' }), step);
           await expect.poll(() => page.evaluate(() => window.lastRendered?.title), { timeout: 30000 }).toBe('cube.stp');
           assert.equal(await page.evaluate(() => window.lastRendered.metadata.triangleCount), 12);
+          await checkPanorama(page);
           for (const fixture of fixtures) {
             await page.evaluate(({ base64, name }) => {
               window.lastRendered = null; window.viewer.update({ src: Uint8Array.fromBase64(base64), name });
@@ -186,7 +216,7 @@ try {
     }
     cases.push({ encoding: kind, bytes: representations[kind].length, samplesMs: samples,
       medianImportMs: [...samples].sort((a, b) => a - b)[1], cspWithoutJsEval: true,
-      formats: ['text', 'step', ...fixtures.map(fixture => fixture.name)],
+      formats: ['text', 'step', panorama.name, ...fixtures.map(fixture => fixture.name)],
       encryptedZipWithoutNativeDecompression: kind !== 'baseline', deferredWasm: Boolean(report.groups) });
   }
   const offlineDirectory = await mkdtemp(path.join(tmpdir(), 'filens-packed-offline-'));
@@ -219,6 +249,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(pathToFileURL(html).href);
     await expect(page.locator('#host')).toContainText('Offline grouped assets');
+    await checkPanorama(page);
     for (const fixture of [{ name: 'cube.stp', base64: Buffer.from(step).toString('base64') }, ...fixtures]) {
       await page.evaluate(({ base64, name }) => {
         window.lastRendered = null; window.viewer.update({ src: Uint8Array.fromBase64(base64), name });

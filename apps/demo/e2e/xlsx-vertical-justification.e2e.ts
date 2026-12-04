@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { createVerticalJustificationWorkbook } from '../../../packages/xlsx/test/fixtures/vertical-justification-workbook.mjs';
+import { countNearbyPixels } from './screenshot-pixels';
 
 function bounds(locator: Locator, word: string) {
   return locator.evaluate((element, word) => {
@@ -16,6 +17,45 @@ function bounds(locator: Locator, word: string) {
     throw new Error(`Missing word ${word}`);
   }, word);
 }
+
+test('positions justified and distributed text in full-height merges', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 760 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'tall-vertical-alignment.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createVerticalJustificationWorkbook({ tall: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const merge = (column: string) => grid.locator(`[data-merge-ref="${column}1"]`);
+  await expect(merge('A')).toHaveText('Upper text Middle mark Bottom text');
+  for (const [column, word] of [['A', 'Upper'], ['C', 'First'], ['D', 'Upper']]) {
+    const position = await bounds(merge(column), word);
+    expect(position.top).toBeGreaterThanOrEqual(0);
+    expect(position.top).toBeLessThan(12);
+  }
+  const scroll = (fraction: number) => grid.evaluate((el, fraction) => {
+    el.scrollTop = (el.scrollHeight - el.clientHeight) * fraction;
+  }, fraction);
+  await scroll(.5);
+  for (const [column, word] of [['A', 'Middle'], ['B', 'Solo'], ['D', 'Middle']]) {
+    await expect.poll(async () => {
+      const [position, viewport, header] = await Promise.all([
+        bounds(merge(column), word), grid.boundingBox(), grid.locator('.xlsxv-col-header').first().boundingBox()
+      ]);
+      return Math.abs(position.y - (viewport!.y + viewport!.height + header!.y + header!.height) / 2);
+    }).toBeLessThan(32);
+  }
+  await expect(merge('A').getByText('Middle mark', { exact: true })).toHaveCSS('color', 'rgb(185, 28, 28)');
+  const middle = await bounds(merge('A'), 'Middle');
+  expect(await countNearbyPixels(page, middle.x + 6, middle.y + 10, [185, 28, 28], 25, true)).toBeGreaterThan(2);
+  await expect(merge('D')).toHaveText('Upper text Middle mark Bottom text');
+  await scroll(1);
+  for (const [column, word] of [['A', 'Bottom'], ['C', 'Last'], ['D', 'Bottom']]) {
+    await expect.poll(async () => {
+      const position = await bounds(merge(column), word);
+      return position.bottom >= 0 ? position.bottom : Infinity;
+    }).toBeLessThan(12);
+  }
+});
 
 test('distributes browser-laid-out lines through fixed, automatic and clipped merged rows', async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 1000 });

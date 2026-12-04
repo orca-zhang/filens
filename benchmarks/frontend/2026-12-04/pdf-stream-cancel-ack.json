@@ -1,0 +1,130 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "baseline": "In source Chromium, cancel a PDF text reader while its worker close message is being delivered. The cancel remains pending through the one-second observation window and the transport retains its stream controller.",
+  "protocol": {
+    "method": "Extract the two patched PDF.js message handlers, pair them across Node MessageChannel ports and cancel just before the receiver processes the terminal message. Verify that both handlers release their stream records.",
+    "cases": [
+      "display close",
+      "display error",
+      "worker close",
+      "worker error"
+    ]
+  },
+  "packagedSearch": {
+    "fixture": {
+      "pages": 1200,
+      "bytes": 396631,
+      "sha256": "26ee97ac6fbfae76b724eba40e691407b4d75fe5f537af2fef61d77898cb0371"
+    },
+    "method": "In each production build, clear a search synchronously when the real worker delivers the first offscreen search stream’s close message. Observe the matching cancellation and acknowledgment on the worker port. Repeat the search with text on the final page and verify the highlight.",
+    "checks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "workerClosed": 1,
+        "cancelled": 1,
+        "acknowledged": 1,
+        "retryFoundLastPage": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "workerClosed": 1,
+        "cancelled": 1,
+        "acknowledged": 1,
+        "retryFoundLastPage": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "workerClosed": 1,
+        "cancelled": 1,
+        "acknowledged": 1,
+        "retryFoundLastPage": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "workerClosed": 1,
+        "cancelled": 1,
+        "acknowledged": 1,
+        "retryFoundLastPage": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "workerClosed": 1,
+        "cancelled": 1,
+        "acknowledged": 1,
+        "retryFoundLastPage": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "workerClosed": 1,
+        "cancelled": 1,
+        "acknowledged": 1,
+        "retryFoundLastPage": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "workerClosed": 1,
+        "cancelled": 1,
+        "acknowledged": 1,
+        "retryFoundLastPage": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "workerClosed": 1,
+        "cancelled": 1,
+        "acknowledged": 1,
+        "retryFoundLastPage": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "workerClosed": 1,
+        "cancelled": 1,
+        "acknowledged": 1,
+        "retryFoundLastPage": true
+      }
+    ]
+  },
+  "validation": {
+    "pdfUnitTests": 139,
+    "chromiumPdfEndToEndChecks": 156,
+    "targetedCrossBrowserChecks": 3,
+    "cliOfflineHtmlChecks": 96,
+    "gzipAndBrotliTransportVerified": true
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "gzip": 3999893,
+      "brotli": 3826776
+    },
+    "after": {
+      "gzip": 3999866,
+      "brotli": 3826592
+    },
+    "unchangedPackedAssets": 161,
+    "changedPackedAssets": 1,
+    "gzipHeadroom": 134,
+    "limitPerEncoding": 4000000
+  }
+}

@@ -211,6 +211,16 @@ export function resolveMergedStyle(archive: IworkArchiveIndex, refOrId: unknown,
   // (e.g. Keynote shape fills) when a parent ref exists but is incomplete.
   const mergedBase = deepMerge(stylesheetValue, parentValue);
   let merged = deepMerge(mergedBase, value);
+  if (record?.typeName === 'TST.CellStyleArchive' && merged && mergedBase) {
+    const properties = asObject(readField(merged, ['cellProperties', 'cell_properties']));
+    // A saved fill replaces the inherited fill, including an empty archive that clears it.
+    for (const style of [value, parentValue, stylesheetValue]) {
+      const fill = readField(asObject(readField(style, ['cellProperties', 'cell_properties'])), ['cellFill', 'cell_fill']);
+      if (fill === undefined) continue;
+      if (fill !== readField(properties, ['cellFill', 'cell_fill'])) merged.cellProperties = { ...properties, cellFill: fill };
+      break;
+    }
+  }
   if (record?.typeName === 'TSWP.ColumnStyleArchive' && merged) {
     const layout = [value, parentValue, stylesheetValue]
       .map(style => asObject(readField(style, ['columnProperties', 'column_properties'])))
@@ -1097,15 +1107,15 @@ export function buildTextFrameFromStorage(
     return undefined;
   }
 
-  const sourceText = asArray<string>(readField(storage, ['text'])).join('');
+  const text = asArray<string>(readField(storage, ['text'])).join('');
   const pagesBody = options.pagesBody != null;
   const paragraphBreaks = options.pagesBody?.paragraphBreaks;
-  const text = pagesBody ? sourceText : sourceText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const attachmentTextMap = options.attachmentTextMap ?? buildAttachmentTextMap(archive, storage, options.attachmentContext);
   const paragraphStarts = computeParagraphStarts(text, pagesBody);
   const paraStyleEntries = normalizeStyleEntries(readField(storage, ['tableParaStyle', 'table_para_style']), options.defaultParagraphStyleRef);
   const listStyleEntries = normalizeStyleEntries(readField(storage, ['tableListStyle', 'table_list_style']));
   const charStyleEntries = normalizeStyleEntries(readField(storage, ['tableCharStyle', 'table_char_style']));
+  const linkEntries = readTextLinks(archive, readField(storage, ['tableSmartfield', 'table_smartfield']));
   const implicitListStyleCounts = countImplicitListStyleParagraphs(
     archive,
     text,
@@ -1127,7 +1137,7 @@ export function buildTextFrameFromStorage(
     if (paragraphBreaks && readField<boolean>(paraProps, ['pageBreakBefore', 'page_break_before']) === true) {
       paragraphBreaks.add(index);
     }
-    const runs = buildRunsForParagraph(archive, paragraphText, start, charStyleEntries, paragraphCharProps, attachmentTextMap);
+    const runs = buildRunsForParagraph(archive, paragraphText, start, charStyleEntries, paragraphCharProps, attachmentTextMap, linkEntries);
     const defaultFontSize = resolveParagraphDefaultFontSize(runs, paragraphCharProps);
     const normalizedLevel = normalizeOutlineLevel(readField<number>(paraProps, ['outlineLevel', 'outline_level']));
     const listStyleRef = resolveParagraphListStyleRef(paraProps, listStyleEntries, start);
@@ -1153,7 +1163,7 @@ export function buildTextFrameFromStorage(
       ...(typeof marginRight === 'number' && Number.isFinite(marginRight) && marginRight > 0 ? { marginRight } : {}),
       indent,
       spaceBefore: Number(readField<number>(paraProps, ['spaceBefore', 'space_before']) ?? 0),
-      spaceAfter: bullet && explicitSpaceAfter <= 0 ? 6 : explicitSpaceAfter,
+      spaceAfter: bullet && archive.type !== 'numbers' && explicitSpaceAfter <= 0 ? 6 : explicitSpaceAfter,
       ...(archive.type === 'pages' ? pagesParagraphLineHeight(paraProps) : {}),
       runs: runs.length ? runs : [{ text: paragraphText }]
     });
@@ -1221,7 +1231,7 @@ export function computeParagraphStarts(text: string, pagesBody = false): number[
   const starts = [0];
   for (let index = 0; index + 1 < text.length; index += 1) {
     const current = text[index];
-    if (current === '\n' || (pagesBody && current === '\r' && text[index + 1] !== '\n')) {
+    if (current === '\n' || (current === '\r' && text[index + 1] !== '\n')) {
       starts.push(index + 1);
     } else if (pagesBody && isPagesParagraphControl(current) && index > 0) {
       // At the beginning of a paragraph, keep layout controls with the following text.
@@ -1251,6 +1261,7 @@ interface StyleEntry {
   index: number;
   refId?: number;
   inheritedRefId?: number;
+  href?: string;
 }
 
 interface StyleEntries {
@@ -1312,13 +1323,46 @@ function resolveActiveStyleRef(
   return preservePreviousOnEmpty ? entry?.inheritedRefId : entry?.refId;
 }
 
+function readTextLinks(archive: IworkArchiveIndex, smartFields: unknown): StyleEntries | undefined {
+  if (!smartFields) return;
+  const fields = normalizeStyleEntries(smartFields);
+  if (!fields.ordered) return;
+  const entries: StyleEntry[] = [];
+  for (const { index, refId } of fields.entries) {
+    if (!Number.isSafeInteger(index) || index < 0) continue;
+    const href = textLinkTarget(getRecord(archive, refId));
+    if (href !== entries.at(-1)?.href) entries.push({ index, href });
+  }
+  if (entries.length) return { entries, ordered: true };
+}
+
+function textLinkTarget(record: IworkArchiveRecord | undefined): string | undefined {
+  if (record?.typeName !== 'TSWP.HyperlinkFieldArchive' && record?.typeName !== 'TSWP.UnsupportedHyperlinkFieldArchive') return;
+  const value = asObject(record.value);
+  const target = readField(value, ['urlOriginalRef', 'url_original_ref']) ?? readField(value, ['urlRef', 'url_ref']);
+  if (typeof target !== 'string' || /[\u0000-\u001f\u007f]/.test(target)) return;
+  const url = target.trim();
+  if (!/^(?:https?:\/\/|mailto:|tel:)/i.test(url)) return;
+  try { return new URL(url).href; } catch { return undefined; }
+}
+
+function appendRunBoundaries(boundaries: number[], table: StyleEntries, start: number, end: number): void {
+  const first = table.ordered ? findStyleEntryEnd(table, start) : 0;
+  for (let index = first; index < table.entries.length; index += 1) {
+    const entry = table.entries[index];
+    if (table.ordered && entry.index >= end) break;
+    if (entry.index > start && entry.index < end && entry.index !== boundaries[boundaries.length - 1]) boundaries.push(entry.index);
+  }
+}
+
 function buildRunsForParagraph(
   archive: IworkArchiveIndex,
   paragraphText: string,
   paragraphStart: number,
   entries: StyleEntries,
   baseCharProps: AnyObject | undefined,
-  attachmentTextMap: ReadonlyMap<number, string[]>
+  attachmentTextMap: ReadonlyMap<number, string[]>,
+  links?: StyleEntries
 ): TextRun[] {
   if (!paragraphText.length) {
     if (archive.type !== 'pages') return [{ text: '' }];
@@ -1326,24 +1370,17 @@ function buildRunsForParagraph(
     const authored = asObject(readField(style, ['charProperties', 'char_properties']));
     return [buildTextRun('', deepMerge(baseCharProps, authored))];
   }
-  if (!entries.entries.length) {
+  if (!entries.entries.length && !links) {
     const text = expandAttachmentText(paragraphText, paragraphStart, attachmentTextMap);
     return text.length ? [buildTextRun(text, baseCharProps)] : [];
   }
 
   const paragraphEnd = paragraphStart + paragraphText.length;
   const boundaries = [paragraphStart];
-  const first = entries.ordered ? findStyleEntryEnd(entries, paragraphStart) : 0;
-  for (let index = first; index < entries.entries.length; index += 1) {
-    const entry = entries.entries[index];
-    if (entries.ordered && entry.index >= paragraphEnd) break;
-    if (entry.index > paragraphStart && entry.index < paragraphEnd && entry.index !== boundaries[boundaries.length - 1]) {
-      boundaries.push(entry.index);
-    }
-  }
-
+  appendRunBoundaries(boundaries, entries, paragraphStart, paragraphEnd);
+  if (links) appendRunBoundaries(boundaries, links, paragraphStart, paragraphEnd);
   boundaries.push(paragraphEnd);
-  const sorted = entries.ordered ? boundaries : [...new Set(boundaries)].sort((left, right) => left - right);
+  const sorted = entries.ordered && !links ? boundaries : [...new Set(boundaries)].sort((left, right) => left - right);
   const runs: TextRun[] = [];
   for (let index = 0; index < sorted.length - 1; index += 1) {
     const start = sorted[index];
@@ -1361,7 +1398,10 @@ function buildRunsForParagraph(
     if (!text.length && paragraphText.length) {
       continue;
     }
-    runs.push(buildTextRun(text, charProps));
+    const run = buildTextRun(text, charProps);
+    const href = links?.entries[findStyleEntryEnd(links, start) - 1]?.href;
+    if (href) run.href = href;
+    runs.push(run);
   }
 
   return runs;

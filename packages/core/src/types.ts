@@ -465,6 +465,10 @@ export interface TableItem extends BaseSlideItem {
   autoFitRows?: true;
   hiddenColumns?: number[];
   hiddenRows?: number[];
+  /** Saved table title above the grid. */
+  caption?: { textFrame: TextFrame; height?: number; border?: LineStyle };
+  /** Saved rich-text caption below the grid. */
+  captionBelow?: TextFrame;
   cells: TableCell[];
 }
 

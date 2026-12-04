@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { collectSlideFontLoadingReferences } from '@filens/core/presentation-support';
 import { loadIwork } from '../src/parser/load-iwork';
 import { indexArchivePackage } from '../src/parser/archive';
 import { buildNumbersSheetAt } from '../src/parser/semantic';
@@ -9,9 +10,36 @@ import { buildTableItem } from '../src/parser/table';
 import { blankCellPaint } from '../src/table-paint';
 import { cellStrokeBorders } from '../src/table-strokes';
 import {
-  createLargeMergedNumbersArchive, createModernNumbersArchive, createNumbersMediaArchive, createWideSparseNumbersArchive,
+  createLargeMergedNumbersArchive, createModernNumbersArchive, createNumbersMediaArchive, createNumbersTableTitlesArchive, createWideSparseNumbersArchive,
   numbersEnglishGreece, numbersEnglishTurkey, numbersPersian
 } from './fixtures/numbers-archive.mjs';
+
+it('reads Numbers table titles and rich captions with independent visibility and styling', async () => {
+  const document = await loadIwork(await createNumbersTableTitlesArchive());
+  if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+  const [overview, inventory] = document.sheets;
+  const [visible, hidden] = overview.tables.map(({ item }) => item);
+  expect(visible.caption).toMatchObject({
+    height: 38, border: { width: 2, color: '#336699' },
+    textFrame: { verticalAlign: 'middle', padding: { top: 3, right: 7, bottom: 5, left: 9 },
+      paragraphs: [{ align: 'center', runs: [{ text: 'Quarterly plan', fontFamily: 'Georgia', fontSize: 18, italic: true, color: '#336699' }] }] }
+  });
+  expect(hidden.name).toBe('Hidden heading');
+  expect(hidden.caption).toBeUndefined();
+  expect(hidden.captionBelow).toBeUndefined();
+  expect(visible.captionBelow).toMatchObject({ padding: { top: 2, right: 6, bottom: 4, left: 8 },
+    paragraphs: [
+      { align: 'center', runs: [{ text: 'Verified', bold: true, fontFamily: 'Verdana', fontSize: 14, color: '#336699' }, { text: ' totals' }] },
+      { align: 'center', runs: [{ text: 'Published in December' }] }
+    ] });
+  const single = inventory.tables[0].item;
+  expect(single.caption?.textFrame.paragraphs[0].runs[0].text).toBe('Warehouse stock');
+  expect(single.captionBelow).toBeUndefined();
+  expect(collectSlideFontLoadingReferences([{ items: [visible, hidden, single] }])).toEqual(expect.arrayContaining([
+    expect.objectContaining({ fontFamily: 'Georgia', fontStyle: 'italic', text: 'Quarterly planWarehouse stock' }),
+    expect.objectContaining({ fontFamily: 'Verdana', text: 'Verified' })
+  ]));
+});
 
 describe('Numbers merge parsing memory', () => {
   it('reads authored border layers and keeps full-axis stroke runs sparse', async () => {

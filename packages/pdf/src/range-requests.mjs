@@ -1,9 +1,49 @@
+const MAX_FULL_READ_RANGE_BYTES = 2 * 1024 * 1024;
+const MAX_FULL_READ_RANGES = 4;
+
 // The PDF.js chunk manager coalesces readers of the same source range.
 export class PdfRangeRequests {
   flights = new Map();
+  #fullRead;
 
   constructor(manager) {
     this.manager = manager;
+  }
+
+  readAll() {
+    return this.#fullRead ??= this.#readMissing().finally(() => { this.#fullRead = undefined; });
+  }
+
+  async #readMissing() {
+    const { manager, flights } = this;
+    const { stream, chunkSize } = manager;
+    const missing = stream.getMissingChunks();
+    const maxChunks = Math.max(1, Math.floor(MAX_FULL_READ_RANGE_BYTES / chunkSize));
+    const controller = new AbortController();
+    const { signal } = controller;
+    let next = 0;
+    const readNext = async () => {
+      while (!signal.aborted && !manager.aborted) {
+        while (next < missing.length && stream.hasChunk(missing[next])) next++;
+        if (next === missing.length) return;
+        const first = missing[next++], flight = flights.get(first);
+        let end = first + 1;
+        // Build the next range after earlier reads, so page loads can cover queued chunks.
+        while (end - first < maxChunks && missing[next] === end
+          && !stream.hasChunk(end) && flights.get(end) === flight) {
+          end++;
+          next++;
+        }
+        if (flight) flight.canCancel = true;
+        await manager.requestRange(first * chunkSize, end * chunkSize, signal, true);
+      }
+    };
+    try {
+      await Promise.all(Array.from({ length: Math.min(MAX_FULL_READ_RANGES, missing.length) }, readNext));
+    } catch (error) {
+      controller.abort(error);
+      throw error;
+    }
   }
 
   async send(begin, end, canCancel) {
@@ -23,7 +63,7 @@ export class PdfRangeRequests {
         manager._requestsByChunk.delete(chunk);
         this.flights.delete(chunk);
       }
-      for (const id of waiters) this.removeWaiter(id, error);
+      for (const id of waiters) this.removeWaiter(id, error, true);
     } finally {
       for (let chunk = first; chunk < last; chunk++) {
         if (this.flights.get(chunk) === flight) this.flights.delete(chunk);
@@ -31,7 +71,7 @@ export class PdfRangeRequests {
     }
   }
 
-  removeWaiter(id, reason) {
+  removeWaiter(id, reason, transferFailed = false) {
     const manager = this.manager, needed = manager._chunksNeededByRequest.get(id);
     if (!needed) return;
     manager._chunksNeededByRequest.delete(id);
@@ -44,6 +84,8 @@ export class PdfRangeRequests {
       const index = waiters?.indexOf(id) ?? -1;
       if (index >= 0) waiters.splice(index, 1);
       const flight = this.flights.get(chunk);
+      // A failed read releases its hold on sibling transfers, including ones still shared.
+      if (flight && transferFailed) flight.canCancel = true;
       if (flight?.canCancel) candidates.add(flight);
     }
     for (const flight of candidates) {

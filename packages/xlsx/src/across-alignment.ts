@@ -60,6 +60,9 @@ export function paintAlignedRange(cell: HTMLTableCellElement, host: HTMLTableCel
   const hostEnd = widths.before(host === cell ? range.anchor.column + 1 : first);
   const hostStart = host === cell ? source : widths.before(paneStart);
   const clipLeft = rtl ? hostEnd - right : left - hostStart;
+  const compressed = host !== cell && host.style.getPropertyValue('--xlsxv-spacer-shift');
+  const inset = (pixels: number, shifted: boolean) => shifted && compressed
+    ? `calc(${pixels}px + var(--xlsxv-spacer-shift))` : `${pixels}px`;
   const clip = cell.ownerDocument.createElement('div'), content = cell.ownerDocument.createElement('div');
   clip.className = 'xlsxv-center-across';
   clip.dir = 'ltr';
@@ -71,14 +74,14 @@ export function paintAlignedRange(cell: HTMLTableCellElement, host: HTMLTableCel
   content.style.marginLeft = `${rtl ? right - end : source - left}px`;
   if (fixed) {
     clip.classList.add('is-fixed');
-    clip.style.left = `${clipLeft}px`;
+    clip.style.left = inset(clipLeft, !rtl);
     if (cell.style.verticalAlign === 'middle' || cell.style.verticalAlign === 'bottom') {
       clip.style.alignContent = cell.style.verticalAlign === 'middle' ? 'center' : 'end';
     }
   } else {
     const padding = host === cell ? 8 : 0;
-    clip.style.marginLeft = `${clipLeft - padding}px`;
-    if (rtl) clip.style.marginRight = `${hostEnd - hostStart - clipLeft - (right - left) - padding}px`;
+    clip.style.marginLeft = inset(clipLeft - padding, !rtl);
+    if (rtl) clip.style.marginRight = inset(hostEnd - hostStart - clipLeft - (right - left) - padding, true);
   }
   if (host !== cell) {
     if (!fixed) host.style.paddingBlock = compact ? '1px' : '4px';
@@ -96,5 +99,5 @@ export function paintAlignedRange(cell: HTMLTableCellElement, host: HTMLTableCel
   clip.append(content);
   host.classList.add('xlsxv-overflow-host');
   host.append(clip);
-  return { clip, content, left: clipLeft };
+  return { clip, content, left: inset(clipLeft, !rtl) };
 }

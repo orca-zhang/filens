@@ -69,6 +69,22 @@ export function sharedCompression({ readOnlyContainers = false } = {}): Plugin {
         if (!code.includes(writer) || !code.includes(setting)) this.error('ZIP.js codec configuration changed. Verify the read-only bundle.');
         return { code: code.replace(writer, '').replace(setting, ''), map: null };
       }
+      if (readOnlyContainers && file.endsWith('/utif/UTIF.js')) {
+        // Embedded TIFFs use the byte decoder, without the writer or DOM image replacement.
+        for (const [first, next] of [
+          ['UTIF.encodeImage = function(', 'UTIF.decode = function('],
+          ['UTIF.ttypes = {', 'UTIF._readIFD = function('],
+          ['UTIF._writeIFD = function(', 'UTIF.toRGBA8 = function('],
+          ['UTIF.replaceIMG = function(', 'UTIF._binBE ='],
+          ['\n\twriteUshort:', '\n}\nUTIF._binBE.ui8']
+        ]) {
+          const start = code.indexOf(first);
+          const end = code.indexOf(next, start + first.length);
+          if (start < 0 || end < 0) this.error('UTIF decoder layout changed. Verify the read-only bundle.');
+          code = code.slice(0, start) + code.slice(end);
+        }
+        return { code, map: null };
+      }
       if (file === cfbSource) {
         // Office attachment extraction checks the compound-file signature before calling CFB.
         const start = code.indexOf('exports.parse = parse;\nexports.write = write;');

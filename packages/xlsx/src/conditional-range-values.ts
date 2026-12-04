@@ -44,8 +44,8 @@ export function createRangeValueReader(sheet: ParsedSheet, ranges: readonly Pars
       needsDeviation ||= !condition.equal && condition.deviations !== 0;
     } else if (condition.type === 'duplicateValues' || condition.type === 'uniqueValues') frequency = true;
   }
-  const needsRankSample = percentiles.size > 0 || rankRules.some(rule => rule.percent || rule.rank > 32);
-  const needsRange = extrema || average || needsRankSample || rankRules.length > 0;
+  const needsRankSample = rankRules.some(rule => rule.percent || rule.rank > 32);
+  const needsRange = extrema || average || percentiles.size > 0 || rankRules.length > 0;
   if (!needsRange && !frequency && !percentileFormulas) return undefined;
   let bottom = 0, top = 0;
   if (!needsRankSample) for (const rule of rankRules) {
@@ -74,8 +74,9 @@ export function createRangeValueReader(sheet: ParsedSheet, ranges: readonly Pars
       }
       if (percentileParameters) requested = new Set([...percentiles, ...percentileParameters.values()]);
     }
-    const needsSample = needsRankSample || percentileParameters !== undefined;
-    const needsNumbers = needsRange || needsSample;
+    const interior = [...requested].filter(percentile => percentile > 0 && percentile < 100);
+    const needsSample = needsRankSample || interior.length > 0;
+    const needsNumbers = needsRange || percentileParameters !== undefined;
     if (!needsNumbers && !frequency) return undefined;
     let min = Infinity, max = -Infinity, count = 0;
     let scale = 0, center = 0, sum = 0, correction = 0, mean = 0, squaredDistance = 0;
@@ -138,6 +139,8 @@ export function createRangeValueReader(sheet: ParsedSheet, ranges: readonly Pars
     const percentileValues = new Map<number, number>();
     const ranks = new Map<RankCondition, number>();
     if (count) {
+      if (requested.has(0)) percentileValues.set(0, min);
+      if (requested.has(100)) percentileValues.set(100, max);
       const rankPositions = new Map<RankCondition, number>();
       for (const rule of rankRules) {
         // Match Calc's whole-cell rounding for percentage ranks.
@@ -147,7 +150,7 @@ export function createRangeValueReader(sheet: ParsedSheet, ranges: readonly Pars
         else ranks.set(rule, rule.bottom ? smallest![limit - 1] : -largest![limit - 1]);
       }
       if (values && repeated) {
-        const positions = [...requested].map(percentile => ({ percentile, position: percentile / 100 * (count - 1) }));
+        const positions = interior.map(percentile => ({ percentile, position: percentile / 100 * (count - 1) }));
         const selected = selectNumericRanks(values.subarray(0, stored), repeated,
           [...rankPositions.values(), ...positions.flatMap(({ position }) => [Math.floor(position), Math.ceil(position)])]);
         for (const [rule, position] of rankPositions) ranks.set(rule, selected.get(position)!);

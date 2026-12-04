@@ -637,7 +637,7 @@ export function createPdfDestinationFallbackFixture(missingLimits = false) {
     branchOffset: bytes.indexOf(branchMarker) };
 }
 
-export function createPdfSearchRangeFixture(heldResource = false) {
+export function createPdfSearchRangeFixture(heldResource = false, { disjoint = false } = {}) {
   const padding = '% padding before and after the held offset\n'.repeat(10_000);
   const marker = 'text search range marker';
   const blocked = `${padding}% ${marker}\n${padding}`;
@@ -650,6 +650,7 @@ export function createPdfSearchRangeFixture(heldResource = false) {
     objects.push(stream(blocked + cmap));
   }
   const kids = [];
+  const additionalMarkers = ['first disjoint content range', 'last disjoint content range'];
   for (let index = 1; index <= 12; index++) {
     const page = objects.length + 1;
     const font = heldResource && index === 6 ? 4 : 3;
@@ -657,11 +658,33 @@ export function createPdfSearchRangeFixture(heldResource = false) {
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${page + 1} 0 R >>`);
     const content = '0.08 0.18 0.3 rg 0 0 600 800 re f\n1 1 1 rg\n'
       + `BT /F1 24 Tf 40 740 Td (Document page ${index}) Tj ET\n`;
-    objects.push(stream(!heldResource && index === 6 ? blocked + content : content));
+    const extra = disjoint && (index === 3 ? additionalMarkers[0] : index === 9 ? additionalMarkers[1] : undefined);
+    objects.push(stream(extra ? `${padding}% ${extra}\n${padding}${content}`
+      : !heldResource && index === 6 ? blocked + content : content));
   }
   objects[1] = `<< /Type /Pages /Count 12 /Kids [${kids.join(' ')}] >>`;
   const bytes = Buffer.from(encodePdfObjects(objects));
-  return { bytes, offset: bytes.indexOf(marker), match: 'Document page 6' };
+  return { bytes, offset: bytes.indexOf(marker), match: 'Document page 6',
+    ...(disjoint ? { firstOffset: bytes.indexOf(additionalMarkers[0]), lastOffset: bytes.indexOf(additionalMarkers[1]) } : {}) };
+}
+
+export function createPdfBulkRangeFixture() {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const stream = body => `<< /Length ${body.length} >>\nstream\n${body}\nendstream`;
+  const kids = [];
+  const mebibyte = 1024 * 1024;
+  const target = 'Visible page 4', tail = 'Held part of the full PDF read';
+  for (let page = 1; page <= 8; page++) {
+    if (page === 4) objects.push(stream('a'.repeat(mebibyte)));
+    if (page === 5) objects.push(stream('b'.repeat(2 * mebibyte) + tail + 'c'.repeat(16 * mebibyte)));
+    const ref = objects.length + 1;
+    kids.push(`${ref} 0 R`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 3 0 R >> >> /Contents ${ref + 1} 0 R >>`);
+    objects.push(stream(`BT /F1 24 Tf 40 740 Td (${page === 4 ? target : `Page ${page}`}) Tj ET`));
+  }
+  objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] >>`;
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, pageOffset: bytes.indexOf(target), heldOffset: bytes.indexOf(tail), target };
 }
 
 export function createPdfSearchCutoffRangeFixture() {
@@ -927,7 +950,7 @@ export function createWidePdfRangeFixture() {
   return { bytes, offset: bytes.indexOf(marker) };
 }
 
-export async function servePdfFixture(bytes, { ranges = true, rangeResponse } = {}) {
+export async function servePdfFixture(bytes, { ranges = true, rangeResponse, fullResponse } = {}) {
   const requests = [];
   const pending = new Map();
   let pause, prefixBytes = 0;
@@ -952,7 +975,7 @@ export async function servePdfFixture(bytes, { ranges = true, rangeResponse } = 
       pending.delete(response);
       record.cancelled = !response.writableFinished;
     });
-    const override = partial ? rangeResponse?.({ begin, end }) : undefined;
+    const override = partial ? rangeResponse?.({ begin, end }) : fullResponse;
     const body = override?.body ?? bytes.subarray(begin, end);
     const send = () => {
       response.end(body.subarray(record.bytesSent));
@@ -970,7 +993,7 @@ export async function servePdfFixture(bytes, { ranges = true, rangeResponse } = 
       // A range client can cancel this response as soon as it sees its headers.
       record.bytesSent = Math.min(bytes.length, 16 * 1024);
       response.write(bytes.subarray(0, record.bytesSent));
-    } else if (partial && (pause === 'all' || pause?.some(offset => begin <= offset && offset < end))) {
+    } else if (pause === 'all' || pause?.some(offset => begin <= offset && offset < end)) {
       pending.set(response, { send, record });
       record.bytesSent = Math.min(prefixBytes, body.length);
       if (record.bytesSent) response.write(body.subarray(0, record.bytesSent));

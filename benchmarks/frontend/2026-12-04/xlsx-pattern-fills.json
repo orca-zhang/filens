@@ -1,0 +1,280 @@
+{
+  "date": "2026-12-04",
+  "scope": "XLSX worksheet, base differential and Office 2010 inline differential pattern fills in macOS arm64 browsers.",
+  "patternReference": {
+    "names": "https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-xls/10767248-ab46-4581-ae08-310ffcbf026b",
+    "patterns": "https://github.com/GNOME/goffice/blob/4fa131dd1014bd471e873d200429d26eaaf25ec0/goffice/utils/go-pattern.c",
+    "mapping": "https://github.com/GNOME/gnumeric/blob/50279ccc6a4b87940c3212eefef6c50f10f14152/plugins/excel/xlsx-read.c",
+    "comparison": "Fifteen 8-by-8 masks match the Gnumeric mapping bit for bit. The two dark diagonal masks are interchanged relative to that mapping so each dark diagonal follows the direction of the corresponding light diagonal. A pixel comparison with Excel desktop is pending."
+  },
+  "fixtures": {
+    "patterns": {
+      "source": "packages/xlsx/test/fixtures/pattern-fill-workbook.mjs",
+      "sha256": "8ba33297188902795b6a67d0c830b7fb0f8e4721b0b5d1bbeae0f48d6b214319",
+      "scope": "Seventeen fills, two differential rules with distinct patterns and a merge from A1 to XFD1048576 in LTR and RTL. Four increasing scroll positions per direction exercise both axes. Sampled merge pixels show both colors."
+    },
+    "xlsxwriter-patterns": {
+      "source": "XlsxWriter 3.2.9, one formatted blank cell for each pattern index 2–18",
+      "sha256": "5494ceac0eb127065da937f0f92b3debfce9cd9447bded36b6550cee0836c17a",
+      "scope": "All 17 embedded bitmap masks and both saved palette colors match the patterned worksheet."
+    }
+  },
+  "verification": {
+    "xlsxUnitTests": 3506,
+    "browserRegressions": 117,
+    "offlineHtmlChecks": 96,
+    "packedTransportPassed": true,
+    "xlsxSourceTypeCheckPassed": true,
+    "allInOneDelivery": {
+      "gzip": 3996943,
+      "brotli": 3823066,
+      "maxBytesPerEncoding": 4000000
+    },
+    "representativeClipping": [
+      {
+        "rtl": false,
+        "fraction": 0.19,
+        "row": 199219,
+        "column": 2995,
+        "offset": [
+          -4,
+          -6
+        ]
+      },
+      {
+        "rtl": false,
+        "fraction": 0.43,
+        "row": 450875,
+        "column": 7016,
+        "offset": [
+          -6,
+          -6
+        ]
+      },
+      {
+        "rtl": false,
+        "fraction": 0.77,
+        "row": 807389,
+        "column": 12712,
+        "offset": [
+          -6,
+          -4
+        ]
+      },
+      {
+        "rtl": false,
+        "fraction": 1,
+        "row": 1048477,
+        "column": 16365,
+        "offset": [
+          0,
+          -4
+        ]
+      },
+      {
+        "rtl": true,
+        "fraction": 0.19,
+        "row": 199219,
+        "column": 2995,
+        "offset": [
+          -4,
+          -6
+        ]
+      },
+      {
+        "rtl": true,
+        "fraction": 0.43,
+        "row": 450875,
+        "column": 7016,
+        "offset": [
+          -2,
+          -6
+        ]
+      },
+      {
+        "rtl": true,
+        "fraction": 0.77,
+        "row": 807389,
+        "column": 12712,
+        "offset": [
+          -2,
+          -4
+        ]
+      },
+      {
+        "rtl": true,
+        "fraction": 1,
+        "row": 1048477,
+        "column": 16365,
+        "offset": [
+          0,
+          -4
+        ]
+      }
+    ],
+    "packagedPreviews": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "fixture": "patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 8
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "fixture": "xlsxwriter-patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "fixture": "patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 8
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "fixture": "xlsxwriter-patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "fixture": "patterns",
+        "ranges": 0,
+        "masks": 17,
+        "clippingChecks": 8
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "fixture": "xlsxwriter-patterns",
+        "ranges": 0,
+        "masks": 17,
+        "clippingChecks": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "fixture": "patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 8
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "fixture": "xlsxwriter-patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "fixture": "patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 8
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "fixture": "xlsxwriter-patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "fixture": "patterns",
+        "ranges": 0,
+        "masks": 17,
+        "clippingChecks": 8
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "fixture": "xlsxwriter-patterns",
+        "ranges": 0,
+        "masks": 17,
+        "clippingChecks": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "fixture": "patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 8
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "fixture": "xlsxwriter-patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "fixture": "patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 8
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "fixture": "xlsxwriter-patterns",
+        "ranges": 2,
+        "masks": 17,
+        "clippingChecks": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "fixture": "patterns",
+        "ranges": 0,
+        "masks": 17,
+        "clippingChecks": 8
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "fixture": "xlsxwriter-patterns",
+        "ranges": 0,
+        "masks": 17,
+        "clippingChecks": 0
+      }
+    ]
+  }
+}

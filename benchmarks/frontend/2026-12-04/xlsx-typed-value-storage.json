@@ -1,0 +1,477 @@
+{
+  "date": "2026-12-04",
+  "platform": "darwin-arm64",
+  "node": "v20.20.2",
+  "method": "Measure the live workbook and its first mounted grid in five paired fresh Node processes with jsdom on macOS arm64. Use a Blob source. Retained heap is the V8 heap after load and two collections minus the corresponding pre-open measurement.",
+  "fixtures": [
+    {
+      "name": "iso-typed",
+      "sha256": "31f37a91fabf6cd96afedab1caf4c818733e19f9037a3c3f6162a3503065a89d",
+      "rows": 125000,
+      "cells": 1000000,
+      "modelHash": "63ce7e310f6085a8b4a9498ad31df6b5c9f446f26894c507a148f6178d76fefa",
+      "firstGridHash": "a4210409ebfd2e2da535d953443627963f19501325a0e954f1e6e45448d4d7e7",
+      "crossSheetSum": "7812562500",
+      "sampledValues": [
+        [
+          "2024-02-01",
+          "#N/A"
+        ],
+        [
+          "2024-02-05",
+          "#DIV/0!"
+        ],
+        [
+          "2024-02-10",
+          "#DIV/0!"
+        ]
+      ],
+      "before": {
+        "medians": {
+          "heapBytes": 121193728,
+          "peakRssKiB": 350768,
+          "loadMs": 1696.84225
+        },
+        "runs": [
+          {
+            "run": 1,
+            "heapBytes": 121101216,
+            "peakRssKiB": 351952,
+            "loadMs": 1673.382167
+          },
+          {
+            "run": 2,
+            "heapBytes": 121209712,
+            "peakRssKiB": 350768,
+            "loadMs": 1720.846
+          },
+          {
+            "run": 3,
+            "heapBytes": 121436952,
+            "peakRssKiB": 340352,
+            "loadMs": 1686.308583
+          },
+          {
+            "run": 4,
+            "heapBytes": 121181920,
+            "peakRssKiB": 355888,
+            "loadMs": 1696.84225
+          },
+          {
+            "run": 5,
+            "heapBytes": 121193728,
+            "peakRssKiB": 349984,
+            "loadMs": 1765.688416
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "heapBytes": 117206344,
+          "peakRssKiB": 346000,
+          "loadMs": 1706.409291
+        },
+        "runs": [
+          {
+            "run": 1,
+            "heapBytes": 117206344,
+            "peakRssKiB": 352704,
+            "loadMs": 1706.409291
+          },
+          {
+            "run": 2,
+            "heapBytes": 117234360,
+            "peakRssKiB": 315168,
+            "loadMs": 1716.7187920000001
+          },
+          {
+            "run": 3,
+            "heapBytes": 117144608,
+            "peakRssKiB": 341984,
+            "loadMs": 1661.452583
+          },
+          {
+            "run": 4,
+            "heapBytes": 117152536,
+            "peakRssKiB": 347504,
+            "loadMs": 1781.0773330000002
+          },
+          {
+            "run": 5,
+            "heapBytes": 117397504,
+            "peakRssKiB": 346000,
+            "loadMs": 1681.641458
+          }
+        ]
+      }
+    },
+    {
+      "name": "text-spills",
+      "sha256": "1a8e26f65d1d397e3cd83ab4e332f942f35e809696f25ed58fe6b65593332508",
+      "rows": 125000,
+      "cells": 1000000,
+      "modelHash": "5cad87b8ed74972f28d76c6cf349407aa6383807df7b25158f7b2ec50b099c4f",
+      "firstGridHash": "66c91dca5d7da26cf5516bf3bdde5891ccfacc09df381ad20b780ea9ba78258d",
+      "crossSheetSum": "7812562500",
+      "sampledValues": [
+        [
+          "start",
+          ""
+        ],
+        [
+          "start",
+          ""
+        ],
+        [
+          "start",
+          ""
+        ]
+      ],
+      "before": {
+        "medians": {
+          "heapBytes": 156732040,
+          "peakRssKiB": 378224,
+          "loadMs": 1698.826791
+        },
+        "runs": [
+          {
+            "run": 1,
+            "heapBytes": 156683464,
+            "peakRssKiB": 379600,
+            "loadMs": 1698.826791
+          },
+          {
+            "run": 2,
+            "heapBytes": 156734488,
+            "peakRssKiB": 370416,
+            "loadMs": 1688.4160829999998
+          },
+          {
+            "run": 3,
+            "heapBytes": 156732040,
+            "peakRssKiB": 375664,
+            "loadMs": 1687.8294170000001
+          },
+          {
+            "run": 4,
+            "heapBytes": 156740800,
+            "peakRssKiB": 380560,
+            "loadMs": 1730.8132500000002
+          },
+          {
+            "run": 5,
+            "heapBytes": 156708288,
+            "peakRssKiB": 378224,
+            "loadMs": 1699.9133749999999
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "heapBytes": 153685368,
+          "peakRssKiB": 371216,
+          "loadMs": 1689.945042
+        },
+        "runs": [
+          {
+            "run": 1,
+            "heapBytes": 153668336,
+            "peakRssKiB": 365296,
+            "loadMs": 1684.4875
+          },
+          {
+            "run": 2,
+            "heapBytes": 153716544,
+            "peakRssKiB": 372384,
+            "loadMs": 1693.988833
+          },
+          {
+            "run": 3,
+            "heapBytes": 153572464,
+            "peakRssKiB": 371216,
+            "loadMs": 1689.945042
+          },
+          {
+            "run": 4,
+            "heapBytes": 153685368,
+            "peakRssKiB": 367248,
+            "loadMs": 1690.392667
+          },
+          {
+            "run": 5,
+            "heapBytes": 153708024,
+            "peakRssKiB": 373424,
+            "loadMs": 1686.437042
+          }
+        ]
+      }
+    },
+    {
+      "name": "ordinary",
+      "sha256": "35409a346aeed9d6b1062bd0b25e5efbca0057b10a88d1983ccf94e4a13e426a",
+      "rows": 125000,
+      "cells": 1000000,
+      "modelHash": "a2723f959f7582e11e8f80983278a6e4aa071a048d594054bda2e8deb9f4fd50",
+      "firstGridHash": "26673586f0e56b5e019f421fe4a0df359ea0d10950e80eba31c0b87e71fb416a",
+      "crossSheetSum": "7812562500",
+      "sampledValues": [
+        "2",
+        "125000",
+        "250000"
+      ],
+      "before": {
+        "medians": {
+          "heapBytes": 109609208,
+          "peakRssKiB": 373984,
+          "loadMs": 1456.453
+        },
+        "runs": [
+          {
+            "run": 1,
+            "heapBytes": 109456184,
+            "peakRssKiB": 373984,
+            "loadMs": 1458.458167
+          },
+          {
+            "run": 2,
+            "heapBytes": 109642448,
+            "peakRssKiB": 375824,
+            "loadMs": 1450.2412499999998
+          },
+          {
+            "run": 3,
+            "heapBytes": 109545720,
+            "peakRssKiB": 370224,
+            "loadMs": 1456.453
+          },
+          {
+            "run": 4,
+            "heapBytes": 109609208,
+            "peakRssKiB": 371840,
+            "loadMs": 1481.7804999999998
+          },
+          {
+            "run": 5,
+            "heapBytes": 109640856,
+            "peakRssKiB": 375104,
+            "loadMs": 1434.1535
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "heapBytes": 105595264,
+          "peakRssKiB": 358704,
+          "loadMs": 1455.5335
+        },
+        "runs": [
+          {
+            "run": 1,
+            "heapBytes": 105553640,
+            "peakRssKiB": 370320,
+            "loadMs": 1461.046916
+          },
+          {
+            "run": 2,
+            "heapBytes": 105559792,
+            "peakRssKiB": 367424,
+            "loadMs": 1455.5335
+          },
+          {
+            "run": 3,
+            "heapBytes": 105595264,
+            "peakRssKiB": 358480,
+            "loadMs": 1461.112541
+          },
+          {
+            "run": 4,
+            "heapBytes": 105663824,
+            "peakRssKiB": 358704,
+            "loadMs": 1449.271833
+          },
+          {
+            "run": 5,
+            "heapBytes": 105619496,
+            "peakRssKiB": 353264,
+            "loadMs": 1445.9645420000002
+          }
+        ]
+      }
+    }
+  ],
+  "browserMethod": "The browser copies widen the date and summary columns to display full values. Hold a later worksheet range in the web builds until a partial sheet appears, then verify the final row and cross-sheet sum. CLI HTML opens both copies with HTTP blocked.",
+  "browserFixtures": {
+    "iso-typed": {
+      "sha256": "b9da13291daa3891436ed63c005f2f2309ad68e5c5a72e37a89aa72fc2661c76"
+    },
+    "text-spills": {
+      "sha256": "105836a46877f81f6105f1c80d05703e7edc4dc02959aa7d744b00ca417f10dd"
+    }
+  },
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "scenario": "iso-typed",
+      "earlyRows": 26348,
+      "ranges": 11
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "scenario": "text-spills",
+      "earlyRows": 22629,
+      "ranges": 10
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "scenario": "iso-typed",
+      "earlyRows": 26348,
+      "ranges": 11
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "scenario": "text-spills",
+      "earlyRows": 22629,
+      "ranges": 10
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "scenario": "iso-typed",
+      "earlyRows": 26348,
+      "ranges": 11
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "scenario": "text-spills",
+      "earlyRows": 22629,
+      "ranges": 10
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "scenario": "iso-typed",
+      "earlyRows": 26348,
+      "ranges": 11
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "scenario": "text-spills",
+      "earlyRows": 22629,
+      "ranges": 10
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "scenario": "iso-typed",
+      "ranges": 0
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "scenario": "text-spills",
+      "ranges": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "scenario": "iso-typed",
+      "earlyRows": 26348,
+      "ranges": 11
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "scenario": "text-spills",
+      "earlyRows": 22629,
+      "ranges": 10
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "scenario": "iso-typed",
+      "ranges": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "scenario": "text-spills",
+      "ranges": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "scenario": "iso-typed",
+      "earlyRows": 26348,
+      "ranges": 11
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "scenario": "text-spills",
+      "earlyRows": 22629,
+      "ranges": 10
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "scenario": "iso-typed",
+      "ranges": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "scenario": "text-spills",
+      "ranges": 0
+    }
+  ],
+  "tests": {
+    "unit": 3511,
+    "browser": 507,
+    "offlineHtml": 96
+  },
+  "allInOneDelivery": {
+    "gzipBytes": 3999763,
+    "brotliBytes": 3825889,
+    "limitBytes": 4000000,
+    "exactEncodings": true,
+    "packedSha256": "bb3c868a64692a915f5ebce1f4a3edd0610ae71b012fb2b9f56783bce9b112f6",
+    "variants": [
+      {
+        "iterations": 50,
+        "gzipBytes": 4000151,
+        "gzipSha256": "0a51541bc2a2344e765469e81455022521a1688004281c13b83413d5b0abb284",
+        "encodingCpuMs": 30992.010000000002
+      },
+      {
+        "iterations": 100,
+        "gzipBytes": 3999763,
+        "gzipSha256": "e598f175b3a98d0870af917fb9c5bc420255e40fdd0e8cf5214e4da544047a1b",
+        "encodingCpuMs": 54327.246
+      }
+    ]
+  }
+}

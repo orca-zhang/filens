@@ -108,6 +108,55 @@ describe('buildTextFrameFromStorage', () => {
     ]);
   });
 
+  it.each(['numbers', 'pages', 'key'] as const)('preserves %s smart-field link ranges across line breaks and character styles', type => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.HyperlinkFieldArchive', { urlRef: 'https://example.invalid/report' }),
+      createRecord(2, 'TSWP.HyperlinkFieldArchive', { url_ref: 'tel:+15550100' }),
+      createRecord(3, 'TSWP.CharacterStyleArchive', { charProperties: { italic: true } })
+    ]);
+    archive.type = type;
+    const text = 'Lead\r\n🙂Click here and call.\rEnd';
+    const frame = buildTextFrameFromStorage(archive, {
+      text: [text],
+      tableCharStyle: { entries: [{ characterIndex: text.indexOf('here'), object: { identifier: 3 } },
+        { characterIndex: text.indexOf(' and') }] },
+      tableSmartfield: { entries: [
+        { characterIndex: text.indexOf('Click'), object: { identifier: 1 } },
+        { characterIndex: text.indexOf(' and') },
+        { characterIndex: text.indexOf('call'), object: { identifier: 2 } },
+        { characterIndex: text.indexOf('.') }
+      ] }
+    });
+    expect(frame?.paragraphs.map(paragraph => paragraph.runs.map(({ text, href, italic }) => [text, href, italic]))).toEqual([
+      [['Lead', undefined, false]],
+      [['🙂', undefined, false], ['Click ', 'https://example.invalid/report', false], ['here', 'https://example.invalid/report', true],
+        [' and ', undefined, false], ['call', 'tel:+15550100', false], ['.', undefined, false]],
+      [['End', undefined, false]]
+    ]);
+  });
+
+  it('uses saved legacy web targets and leaves invalid link fields as readable text', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.UnsupportedHyperlinkFieldArchive', { urlOriginalRef: 'mailto:shop@example.invalid' }),
+      createRecord(2, 'TSWP.HyperlinkFieldArchive', { urlRef: 'javascript:0' }),
+      createRecord(3, 'TSWP.HyperlinkFieldArchive', { urlRef: 'https://[bad' }),
+      createRecord(4, 'TSWP.BookmarkFieldArchive', { name: 'Not a link', urlRef: 'https://example.invalid/' })
+    ]);
+    const text = 'Email / Blocked malformed bookmark';
+    const frame = buildTextFrameFromStorage(archive, {
+      text: [text],
+      table_smartfield: { entries: [
+        { character_index: 0, object: { identifier: 1 } }, { character_index: 5 },
+        { character_index: 8, object: { identifier: 2 } },
+        { character_index: 16, object: { identifier: 3 } },
+        { character_index: 26, object: { identifier: 4 } }
+      ] }
+    });
+    expect(frame?.paragraphs[0].runs.map(({ text, href }) => [text, href])).toEqual([
+      ['Email', 'mailto:shop@example.invalid'], [' / Blocked malformed bookmark', undefined]
+    ]);
+  });
+
   it('renders smart field attachments as visible text', () => {
     const text = 'Link: \uFFFC\nMerge: \uFFFC\nBookmark: \uFFFC\nTOC: \uFFFC';
     const archive = createArchive([
@@ -592,6 +641,23 @@ describe('buildTextFrameFromStorage', () => {
         lineHeightUnit: 'multiple',
         spaceAfter: 6
       }
+    ]);
+  });
+
+  it('keeps the archived paragraph spacing on Numbers list items', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.ListStyleArchive', { labelTypes: [2], strings: ['•'] }),
+      createRecord(2, 'TSWP.ParagraphStyleArchive', { paraProperties: { listStyle: { identifier: 1 } } }),
+      createRecord(3, 'TSWP.ParagraphStyleArchive', { paraProperties: { listStyle: { identifier: 1 }, spaceAfter: 3 } })
+    ]);
+    archive.type = 'numbers';
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['One\nTwo'],
+      tableParaStyle: { entries: [{ characterIndex: 0, object: { identifier: 2 } }, { characterIndex: 4, object: { identifier: 3 } }] }
+    });
+    expect(frame?.paragraphs).toMatchObject([
+      { bullet: { char: '•' }, spaceAfter: 0 },
+      { bullet: { char: '•' }, spaceAfter: 3 }
     ]);
   });
 

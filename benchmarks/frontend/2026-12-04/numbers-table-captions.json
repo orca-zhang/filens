@@ -1,0 +1,419 @@
+{
+  "date": "2026-12-04",
+  "publicCorpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "repositorySample": "apps/demo/public/samples/a.numbers",
+    "inputWorkbooks": 99,
+    "readableWorkbooks": 92,
+    "unopenedWorkbooks": [
+      "badindexzip.numbers",
+      "badzipfile.numbers",
+      "corrupted-zip.numbers",
+      "corrupted.numbers",
+      "encrypted-broken.numbers",
+      "encrypted-non-latin.numbers",
+      "encrypted.numbers"
+    ],
+    "equalGridModels": 216,
+    "equalCellModels": 153714,
+    "gridModelSha256": "c475a16bb82333e77fb32f4eeb196db44be1ebe851665989b03efbd482d05086",
+    "shownCaptions": 179,
+    "tablesWithoutVisibleCaption": 37,
+    "unambiguousSourceVisibilityChecks": 214,
+    "ambiguousSharedNames": 2,
+    "method": "Build each readable workbook with the original and updated table parsers. Compare all table models after removing the new caption field. Compare the caption text and visibility against saved table records when all records with the same name have the same visibility."
+  },
+  "referenceWorkbooks": {
+    "test-pivot.numbers": {
+      "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-pivot.numbers",
+      "sha256": "28fb08ce183af4a04abe04a4b00300b3eb7dc38b7c17202a01bd3bdb85bd32c2",
+      "sheet": "Sales",
+      "captionsInSavedThumbnail": [
+        "Sales",
+        "Sales Pivot",
+        "Metrics"
+      ],
+      "savedFontSize": 12
+    },
+    "issue-131.numbers": {
+      "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/issue-131.numbers",
+      "sha256": "2c61db5427901274137d42ce4be807d6d891493e5a0164f613a84212e7a72c5e",
+      "sheet": "Test",
+      "captionsInSavedThumbnail": [
+        "Transactions",
+        "Summary"
+      ],
+      "savedFontSize": 13
+    },
+    "custom-format-stress-template.numbers": {
+      "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/custom-format-stress-template.numbers",
+      "sha256": "af69ba5e856706ce104a9654f4a0ef928d278a36674fe627b6e60bf801dc8b98",
+      "sheet": "Sheet 1",
+      "captionsInSavedThumbnail": [],
+      "savedFontSize": null
+    }
+  },
+  "fixture": {
+    "generator": "createNumbersTableTitlesArchive()",
+    "source": "packages/iwork/test/fixtures/numbers-archive.mjs",
+    "sha256": "e2951deb36ecfa0c8fec4c38ad98fc7ccf71c973f315b7a2952a77c8c82a27df",
+    "checks": "A centered title inherits the source font and color, uses saved padding, border and minimum height, and aligns over the visible data columns. A disabled title retains a named region. A second sheet displays its single table title."
+  },
+  "verification": {
+    "iworkUnitTests": 478,
+    "coreUnitTests": 388,
+    "xlsxWindowAndWidthUnitTests": 31,
+    "browserRegressions": 159,
+    "productionChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "verified": [
+          {
+            "file": "test-pivot.numbers",
+            "captions": [
+              "Sales",
+              "Sales Pivot",
+              "Metrics"
+            ],
+            "savedFontSize": 12
+          },
+          {
+            "file": "issue-131.numbers",
+            "captions": [
+              "Transactions",
+              "Summary"
+            ],
+            "savedFontSize": 13
+          },
+          {
+            "file": "custom-format-stress-template.numbers",
+            "captions": [],
+            "hidden": "Table 1"
+          },
+          {
+            "file": "fixture.numbers",
+            "captions": [
+              "Quarterly plan"
+            ],
+            "hidden": "Hidden heading",
+            "savedFontSize": 18,
+            "switchedTo": "Warehouse stock"
+          }
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "verified": [
+          {
+            "file": "test-pivot.numbers",
+            "captions": [
+              "Sales",
+              "Sales Pivot",
+              "Metrics"
+            ],
+            "savedFontSize": 12
+          },
+          {
+            "file": "issue-131.numbers",
+            "captions": [
+              "Transactions",
+              "Summary"
+            ],
+            "savedFontSize": 13
+          },
+          {
+            "file": "custom-format-stress-template.numbers",
+            "captions": [],
+            "hidden": "Table 1"
+          },
+          {
+            "file": "fixture.numbers",
+            "captions": [
+              "Quarterly plan"
+            ],
+            "hidden": "Hidden heading",
+            "savedFontSize": 18,
+            "switchedTo": "Warehouse stock"
+          }
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "verified": [
+          {
+            "file": "test-pivot.numbers",
+            "captions": [
+              "Sales",
+              "Sales Pivot",
+              "Metrics"
+            ],
+            "savedFontSize": 12
+          },
+          {
+            "file": "issue-131.numbers",
+            "captions": [
+              "Transactions",
+              "Summary"
+            ],
+            "savedFontSize": 13
+          },
+          {
+            "file": "custom-format-stress-template.numbers",
+            "captions": [],
+            "hidden": "Table 1"
+          },
+          {
+            "file": "fixture.numbers",
+            "captions": [
+              "Quarterly plan"
+            ],
+            "hidden": "Hidden heading",
+            "savedFontSize": 18,
+            "switchedTo": "Warehouse stock"
+          }
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "verified": [
+          {
+            "file": "test-pivot.numbers",
+            "captions": [
+              "Sales",
+              "Sales Pivot",
+              "Metrics"
+            ],
+            "savedFontSize": 12
+          },
+          {
+            "file": "issue-131.numbers",
+            "captions": [
+              "Transactions",
+              "Summary"
+            ],
+            "savedFontSize": 13
+          },
+          {
+            "file": "custom-format-stress-template.numbers",
+            "captions": [],
+            "hidden": "Table 1"
+          },
+          {
+            "file": "fixture.numbers",
+            "captions": [
+              "Quarterly plan"
+            ],
+            "hidden": "Hidden heading",
+            "savedFontSize": 18,
+            "switchedTo": "Warehouse stock"
+          }
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "verified": [
+          {
+            "file": "test-pivot.numbers",
+            "captions": [
+              "Sales",
+              "Sales Pivot",
+              "Metrics"
+            ],
+            "savedFontSize": 12
+          },
+          {
+            "file": "issue-131.numbers",
+            "captions": [
+              "Transactions",
+              "Summary"
+            ],
+            "savedFontSize": 13
+          },
+          {
+            "file": "custom-format-stress-template.numbers",
+            "captions": [],
+            "hidden": "Table 1"
+          },
+          {
+            "file": "fixture.numbers",
+            "captions": [
+              "Quarterly plan"
+            ],
+            "hidden": "Hidden heading",
+            "savedFontSize": 18,
+            "switchedTo": "Warehouse stock"
+          }
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "verified": [
+          {
+            "file": "test-pivot.numbers",
+            "captions": [
+              "Sales",
+              "Sales Pivot",
+              "Metrics"
+            ],
+            "savedFontSize": 12
+          },
+          {
+            "file": "issue-131.numbers",
+            "captions": [
+              "Transactions",
+              "Summary"
+            ],
+            "savedFontSize": 13
+          },
+          {
+            "file": "custom-format-stress-template.numbers",
+            "captions": [],
+            "hidden": "Table 1"
+          },
+          {
+            "file": "fixture.numbers",
+            "captions": [
+              "Quarterly plan"
+            ],
+            "hidden": "Hidden heading",
+            "savedFontSize": 18,
+            "switchedTo": "Warehouse stock"
+          }
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "verified": [
+          {
+            "file": "test-pivot.numbers",
+            "captions": [
+              "Sales",
+              "Sales Pivot",
+              "Metrics"
+            ],
+            "savedFontSize": 12
+          },
+          {
+            "file": "issue-131.numbers",
+            "captions": [
+              "Transactions",
+              "Summary"
+            ],
+            "savedFontSize": 13
+          },
+          {
+            "file": "custom-format-stress-template.numbers",
+            "captions": [],
+            "hidden": "Table 1"
+          },
+          {
+            "file": "fixture.numbers",
+            "captions": [
+              "Quarterly plan"
+            ],
+            "hidden": "Hidden heading",
+            "savedFontSize": 18,
+            "switchedTo": "Warehouse stock"
+          }
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "verified": [
+          {
+            "file": "test-pivot.numbers",
+            "captions": [
+              "Sales",
+              "Sales Pivot",
+              "Metrics"
+            ],
+            "savedFontSize": 12
+          },
+          {
+            "file": "issue-131.numbers",
+            "captions": [
+              "Transactions",
+              "Summary"
+            ],
+            "savedFontSize": 13
+          },
+          {
+            "file": "custom-format-stress-template.numbers",
+            "captions": [],
+            "hidden": "Table 1"
+          },
+          {
+            "file": "fixture.numbers",
+            "captions": [
+              "Quarterly plan"
+            ],
+            "hidden": "Hidden heading",
+            "savedFontSize": 18,
+            "switchedTo": "Warehouse stock"
+          }
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "verified": [
+          {
+            "file": "test-pivot.numbers",
+            "captions": [
+              "Sales",
+              "Sales Pivot",
+              "Metrics"
+            ],
+            "savedFontSize": 12
+          },
+          {
+            "file": "issue-131.numbers",
+            "captions": [
+              "Transactions",
+              "Summary"
+            ],
+            "savedFontSize": 13
+          },
+          {
+            "file": "custom-format-stress-template.numbers",
+            "captions": [],
+            "hidden": "Table 1"
+          },
+          {
+            "file": "fixture.numbers",
+            "captions": [
+              "Quarterly plan"
+            ],
+            "hidden": "Hidden heading",
+            "savedFontSize": 18,
+            "switchedTo": "Warehouse stock"
+          }
+        ]
+      }
+    ],
+    "packedTransportPassed": true,
+    "singleFilePreviewBytes": {
+      "gzip": 3998494,
+      "brotli": 3824819,
+      "limit": 4000000
+    },
+    "offlineHtmlChecks": 96
+  }
+}

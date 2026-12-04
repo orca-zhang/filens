@@ -1,0 +1,244 @@
+{
+  "date": "2026-12-04",
+  "source": {
+    "corpusCommit": "972e1cf0cbcba0ec5178d8889b9b410542ebce2c",
+    "workbook": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-titles.numbers",
+    "sha256": "a0d9bc388e8d47f6503b5f216eb678aebeca927a774629e20d7917f7b676595a",
+    "previewJpeg": {
+      "sha256": "98d9f2053d14cee00c4dcf69441b43f35cea3d9e7f4c3f62c156eba497f87418",
+      "width": 552,
+      "height": 720,
+      "observations": [
+        "The title-hidden table has no heading above the grid and a centered \"test: caption\" below it.",
+        "The table with a title and caption has the title above the grid and a separate centered \"test: caption\" below it.",
+        "The table with both hidden shows neither line outside the grid."
+      ]
+    },
+    "archiveRecords": "TableInfoArchive.super.caption links to TSA.CaptionInfoArchive (633). Its TSWP.ShapeInfoArchive links to rich text storage and an inherited shape style. Both visible captions reference TSA.CaptionPlacementArchive (634) with caption anchor 1 and drawable anchor 7."
+  },
+  "corpus": {
+    "comparison": "Compared all table data and existing titles with the preceding preview, plus warning consistency after excluding the two newly decoded types. Includes the repository sample a.numbers.",
+    "workbooks": 92,
+    "tables": 216,
+    "cells": 153714,
+    "decodedCaptions": 26,
+    "decodedPlacements": 26,
+    "modelSha256": "2f0e69799f0e56fa8536b4223ee93cdce32cb577dd5f3862f10b02fd9bb31320",
+    "visibleCaptions": [
+      {
+        "file": "test-titles.numbers",
+        "table": "test: no title, caption",
+        "title": false,
+        "paragraphs": [
+          {
+            "alignment": "center",
+            "runs": [
+              {
+                "text": "test: caption",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "strike": false,
+                "color": "#000000",
+                "colorAlpha": 1,
+                "fontSize": 12,
+                "fontFamily": "HelveticaNeue-Light",
+                "baselineShift": 0
+              }
+            ]
+          }
+        ],
+        "padding": {
+          "top": 4,
+          "right": 4,
+          "bottom": 4,
+          "left": 4
+        }
+      },
+      {
+        "file": "test-titles.numbers",
+        "table": "test: title, caption",
+        "title": true,
+        "paragraphs": [
+          {
+            "alignment": "center",
+            "runs": [
+              {
+                "text": "test: caption",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "strike": false,
+                "color": "#000000",
+                "colorAlpha": 1,
+                "fontSize": 12,
+                "fontFamily": "HelveticaNeue-Light",
+                "baselineShift": 0
+              }
+            ]
+          }
+        ],
+        "padding": {
+          "top": 4,
+          "right": 4,
+          "bottom": 4,
+          "left": 4
+        }
+      }
+    ],
+    "errors": [
+      "badindexzip.numbers",
+      "badzipfile.numbers",
+      "corrupted-zip.numbers",
+      "corrupted.numbers",
+      "encrypted-broken.numbers",
+      "encrypted-non-latin.numbers",
+      "encrypted.numbers"
+    ]
+  },
+  "fixture": {
+    "sha256": "8a5afc858671c93ccb9d004e1cd4773389bcdece4de28396344ff06635a42a53",
+    "checks": [
+      "Two caption paragraphs with a bold run, padding and a caption-only source font.",
+      "The caption spans 270 CSS pixels of visible data columns and follows row 1000.",
+      "The hidden caption is suppressed and changing sheets removes the previous caption."
+    ]
+  },
+  "browser": {
+    "contexts": 9,
+    "sampleRuns": 18,
+    "offlineTransport": "CLI-generated file:// HTML with HTTP and HTTPS blocked",
+    "runs": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "fixture": {
+          "kind": "fixture",
+          "lastRow": 1000,
+          "width": 270,
+          "gap": 10
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "fixture": {
+          "kind": "fixture",
+          "lastRow": 1000,
+          "width": 270,
+          "gap": 9.9996337890625
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "fixture": {
+          "kind": "fixture",
+          "lastRow": 1000,
+          "width": 270,
+          "gap": 10
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "fixture": {
+          "kind": "fixture",
+          "lastRow": 1000,
+          "width": 270,
+          "gap": 10
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "fixture": {
+          "kind": "fixture",
+          "lastRow": 1000,
+          "width": 270,
+          "gap": 10
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "fixture": {
+          "kind": "fixture",
+          "lastRow": 1000,
+          "width": 270,
+          "gap": 9.9996337890625
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "fixture": {
+          "kind": "fixture",
+          "lastRow": 1000,
+          "width": 270,
+          "gap": 9.9996337890625
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "fixture": {
+          "kind": "fixture",
+          "lastRow": 1000,
+          "width": 270,
+          "gap": 10
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "fixture": {
+          "kind": "fixture",
+          "lastRow": 1000,
+          "width": 270,
+          "gap": 10
+        }
+      }
+    ],
+    "sourceCases": [
+      {
+        "name": "test: title, no caption",
+        "hasTitle": true,
+        "hasCaption": false
+      },
+      {
+        "name": "test: no title, caption",
+        "hasTitle": false,
+        "hasCaption": true,
+        "width": 294,
+        "gap": 10
+      },
+      {
+        "name": "test: title, caption",
+        "hasTitle": true,
+        "hasCaption": true,
+        "width": 294,
+        "gap": 10
+      },
+      {
+        "name": "test: no title, no caption",
+        "hasTitle": false,
+        "hasCaption": false
+      }
+    ]
+  },
+  "allInOne": {
+    "gzip": 3999099,
+    "brotli": 3825073,
+    "limit": 4000000
+  }
+}

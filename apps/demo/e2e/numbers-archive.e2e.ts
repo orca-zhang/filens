@@ -2,10 +2,138 @@ import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import {
   createLargeMergedNumbersArchive, createModernNumbersArchive, createNumbersCategoriesArchive,
-  createNumbersConditionalHighlightArchive, createNumbersPictureFillArchive, createNumbersPivotArchive, createNumbersTrackHeadersArchive,
+  createNumbersConditionalHighlightArchive, createNumbersPictureFillArchive, createNumbersPivotArchive, createNumbersRichTextLinksArchive,
+  createNumbersTableTitlesArchive, createNumbersTrackHeadersArchive,
   createWideSparseNumbersArchive, numbersEnglishGreece, numbersEnglishTurkey, numbersPersian
 } from '../../../packages/iwork/test/fixtures/numbers-archive.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
+
+test('opens saved Numbers rich-text links from the last virtual row', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'rich-text-links.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createNumbersRichTextLinksArchive())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const first = grid.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]');
+  await expect(first.getByRole('link', { name: 'Email' })).toHaveAttribute('href', 'mailto:help@example.invalid');
+  await expect(first.getByRole('link', { name: 'call' })).toHaveAttribute('href', 'tel:+15550100');
+  await expect(first.getByRole('link')).toHaveCount(2);
+  await expect(first.getByText('. Blocked', { exact: true })).toBeVisible();
+
+  await grid.evaluate(el => { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; });
+  const last = grid.locator('tr[aria-rowindex="100001"] td[aria-colindex="129"]');
+  const report = last.getByRole('link', { name: 'Open report', exact: true });
+  const target = 'https://links.example.invalid/report?q=1#summary';
+  await expect(report).toBeInViewport();
+  await expect(report).toHaveAttribute('href', target);
+  await expect(report).toHaveCSS('font-weight', '700');
+  await expect(last.getByText('today', { exact: true })).toBeVisible();
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+
+  await page.context().route('https://links.example.invalid/**', route => {
+    expect(route.request().headers().referer).toBeUndefined();
+    return route.fulfill({ contentType: 'text/plain', body: 'Saved report destination' });
+  });
+  const [popup] = await Promise.all([page.waitForEvent('popup'), report.press('Enter')]);
+  await expect(popup).toHaveURL(target);
+  await expect(popup.locator('body')).toHaveText('Saved report destination');
+  expect(await popup.evaluate(() => window.opener)).toBeNull();
+  await popup.close();
+});
+
+test('keeps frozen Numbers merge links in reading order through hidden tracks and scrolling', async ({ page, browserName }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'frozen-merge-links.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createNumbersRichTextLinksArchive({ frozenMerge: true }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const merge = '[data-merge-ref="1:1"]';
+  const fragments = grid.locator(merge);
+  const origin = grid.locator(merge + ':not([aria-hidden])');
+  const copies = grid.locator(merge + '[aria-hidden="true"]');
+  await expect(fragments).toHaveCount(4);
+  await expect(origin).toHaveAttribute('aria-colindex', '3');
+  await expect(origin.locator('..')).toHaveAttribute('aria-rowindex', '3');
+  await expect(origin).toHaveCSS('border-top-color', 'rgb(34, 85, 170)');
+  await expect(copies.locator('a[href]')).toHaveCount(6);
+  await expect(copies.locator('a[href]:not([tabindex="-1"])')).toHaveCount(0);
+  const email = origin.getByRole('link', { name: 'Email', exact: true });
+  const phone = origin.getByRole('link', { name: 'call', exact: true });
+  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  await email.press(tab);
+  await expect(phone).toBeFocused();
+  await phone.press(tab);
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[aria-hidden="true"]')))).toBe(false);
+
+  await grid.evaluate(el => { el.scrollTop = 26 * 2048; el.scrollLeft = el.scrollWidth; });
+  await expect(grid.locator('th[aria-colindex="129"]')).toBeInViewport();
+  await expect(fragments).toHaveCount(4);
+  await expect(copies.locator('a[href]:not([tabindex="-1"])')).toHaveCount(0);
+  await expect(phone).toBeInViewport();
+  await expect(origin).toHaveCSS('border-top-color', 'rgb(34, 85, 170)');
+  await expect.poll(() => copies.evaluateAll(cells =>
+    cells.filter(cell => getComputedStyle(cell).borderRightColor === 'rgb(85, 34, 153)').length)).toBe(2);
+
+  await grid.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  const last = grid.locator('tr[aria-rowindex="100001"] td[aria-colindex="129"]').getByRole('link', { name: 'Open report' });
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveAttribute('href', 'https://links.example.invalid/report?q=1#summary');
+});
+
+for (const virtual of [true, false]) test(`renders saved Numbers table titles and captions with virtual=${virtual}`, async ({ page }) => {
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/iwork/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes, virtual }) => {
+    const { createIworkViewer } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0';
+    document.body.replaceChildren(host);
+    await createIworkViewer(host, { virtual }).preview(new Uint8Array(bytes), { cache: false });
+  }, { moduleUrl, bytes: [...await createNumbersTableTitlesArchive()], virtual });
+  const table = page.getByRole('region', { name: 'Quarterly plan' });
+  const caption = table.getByRole('heading', { name: 'Quarterly plan' });
+  const run = caption.locator('.pptxv-run');
+  await expect(caption).toHaveCSS('min-height', '38px');
+  await expect(caption).toHaveCSS('border-top-color', 'rgb(51, 102, 153)');
+  await expect(caption).toHaveCSS('width', '270px');
+  await expect(run).toHaveCSS('font-size', '18px');
+  await expect(run).toHaveCSS('font-style', 'italic');
+  await expect(run).toHaveCSS('color', 'rgb(51, 102, 153)');
+  await expect(caption.locator('.pptxv-paragraph')).toHaveCSS('text-align', 'center');
+  const bounds = (await caption.boundingBox())!;
+  const header = (await table.locator('.xlsxv-col-header').first().boundingBox())!;
+  expect(Math.abs(bounds.x - header.x)).toBeLessThanOrEqual(1);
+  const hidden = page.getByRole('region', { name: 'Hidden heading' });
+  await expect(hidden.getByRole('heading')).toHaveCount(0);
+  await expect(hidden.locator('.iworkv-numbers-caption-below')).toHaveCount(0);
+
+  const below = table.locator('.iworkv-numbers-caption-below');
+  const grid = page.locator('.xlsxv-grid');
+  const advance = () => grid.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  if (!virtual) {
+    await expect(below).toHaveCount(0);
+    for (let rendered = 200; rendered <= 1000; rendered += 100) {
+      await advance();
+      await expect(table.locator('tbody tr')).toHaveCount(rendered);
+    }
+  }
+  await advance();
+  await expect(below).toBeInViewport();
+  await expect(below.locator('.pptxv-paragraph')).toHaveText(['Verified totals', 'Published in December']);
+  await expect(below.locator('.pptxv-run').first()).toHaveCSS('font-weight', '700');
+  await expect(below.locator('.pptxv-run').first()).toHaveCSS('font-size', '14px');
+  await expect(below).toHaveCSS('width', '270px');
+  const belowBounds = (await below.boundingBox())!;
+  await expect(table.locator('tr[aria-rowindex="1001"]')).toBeInViewport();
+  const physicalTable = (await table.locator('table').boundingBox())!;
+  expect(belowBounds.y - physicalTable.y - physicalTable.height).toBeCloseTo(10, 0);
+  expect(Math.abs(belowBounds.x - header.x)).toBeLessThanOrEqual(1);
+  await page.getByRole('button', { name: 'Inventory', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Warehouse stock' })).toBeVisible();
+  await expect(page.locator('.iworkv-numbers-caption-below')).toHaveCount(0);
+});
 
 for (const virtual of [true, false]) test(`paints saved Numbers picture modes with virtual=${virtual}`, async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 740 });
@@ -355,11 +483,12 @@ test('renders modern and legacy stored cells at the end of a wide sparse Numbers
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });
 
-test('keeps sparse indexed Numbers sizes, visibility and styles on their own tracks', async ({ page }) => {
+test('keeps fitted and explicit Numbers heights, visibility and styles on their own tracks', async ({ page }) => {
+  const rowCount = 100_000;
   await page.goto('./?view=preview&lang=zh');
   await page.getByLabel('导入文件', { exact: true }).setInputFiles({
     name: 'indexed-tracks.numbers', mimeType: 'application/vnd.apple.numbers',
-    buffer: Buffer.from(await createNumbersTrackHeadersArchive())
+    buffer: Buffer.from(await createNumbersTrackHeadersArchive({ fittingColumns: 128, rowCount }))
   });
   const grid = page.locator('.xlsxv-grid');
   const cell = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
@@ -377,13 +506,16 @@ test('keeps sparse indexed Numbers sizes, visibility and styles on their own tra
   await expect(cell(5, 5)).toHaveText('After hidden');
   const firstSize = (await rowStyle.boundingBox())!, normalSize = (await normal.boundingBox())!;
   expect([firstSize.width, firstSize.height]).toEqual([124, 46]);
-  expect([normalSize.width, normalSize.height]).toEqual([96, 26]);
+  expect([normalSize.width, normalSize.height]).toEqual([96, 34.75]);
+  await expect(grid.locator('tr[aria-rowindex="4"]')).toHaveCSS('height', '18.25px');
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
-  const last = cell(4096, 128);
+  const last = cell(rowCount, 128);
   await expect(last).toHaveText('Last cell');
   await expect(last).toBeInViewport();
   const lastSize = (await last.boundingBox())!;
   expect([lastSize.width, lastSize.height]).toEqual([144, 51]);
+  await expect(grid.locator(`tr[aria-rowindex="${rowCount}"]`)).toHaveCSS('height', '73.5px');
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });
 
 test('honors saved Numbers right indents for wrapping and distant right-aligned text', async ({ page }) => {
@@ -470,21 +602,26 @@ test('hides descendants under a saved collapsed Numbers category', async ({ page
   }
 });
 
-test('renders category heading borders through the final Numbers column', async ({ page }) => {
+test('renders saved gutter paint, category borders and restarted banding in a wide Numbers table', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
   await page.getByLabel('Import files', { exact: true }).setInputFiles({
     name: 'wide-category.numbers', mimeType: 'application/vnd.apple.numbers',
-    buffer: Buffer.from(await createNumbersCategoriesArchive({ columnCount: 2048 }))
+    buffer: Buffer.from(await createNumbersCategoriesArchive({ columnCount: 2048, banded: true, clearGutterFill: true }))
   });
   const grid = page.locator('.xlsxv-grid');
   const heading = grid.locator('tr[aria-rowindex="3"]');
   await expect(heading.getByText('FALSE', { exact: true })).toBeVisible();
+  await expect(grid.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]')).toHaveCSS('background-color', 'rgb(153, 204, 255)');
+  await expect(grid.locator('tr[aria-rowindex="8"] td[aria-colindex="2"]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(grid.getByRole('cell', { name: 'Last in view', exact: true })).toHaveCSS('background-color', 'rgb(234, 241, 255)');
   await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
   const last = heading.locator('td[aria-colindex="2050"]');
   await expect(last).toBeVisible();
   await expect(last).toHaveCSS('background-color', 'rgb(210, 210, 210)');
   await expect(last).toHaveCSS('border-top-color', 'rgb(51, 34, 102)');
   await expect(last).toHaveCSS('border-right-color', 'rgb(170, 136, 51)');
+  await expect(grid.locator('tr[aria-rowindex="7"] td[aria-colindex="2050"]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(grid.locator('tr[aria-rowindex="8"] td[aria-colindex="2050"]')).toHaveCSS('background-color', 'rgb(234, 241, 255)');
   await expect(heading.getByText('FALSE', { exact: true })).toHaveCount(0);
 });
 
@@ -499,6 +636,7 @@ test('renders saved Numbers pivot totals in the stored row and column order', as
   await expect(cell(1, 2)).toHaveText('Q2');
   await expect(cell(1, 4)).toHaveText('Grand Total');
   await expect(cell(2, 1)).toHaveText('South');
+  await expect(grid.locator('tr[aria-rowindex="3"]')).toHaveCSS('height', '34.5px');
   await expect(cell(2, 3)).toHaveText('30');
   await expect(cell(2, 4)).toHaveText('70');
   await expect(cell(4, 1)).toHaveText('Grand Total');

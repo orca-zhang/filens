@@ -1,0 +1,293 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "openpyxl 3.1.5",
+    "sha256": "7c2b05dfe7f922dd834822db02a04843376b80c62b3aecbe947136d9cbee6e31",
+    "viewportCssPixels": [
+      1200,
+      760
+    ],
+    "rowsPerMerge": 1048576,
+    "logicalHeightCssPixels": 104857600,
+    "cases": {
+      "A": "Vertically justified rich text wrapping into three lines, with a bold red middle run.",
+      "B": "One vertically distributed line.",
+      "C": "Vertically distributed text separated by a blank line.",
+      "D": "Vertically justified plain text that wraps into three lines without authored line breaks."
+    }
+  },
+  "checks": {
+    "topOffsetsCssPixels": "Distance from the top of the merged cell to the first line at the start of scrolling. Columns A, C and D.",
+    "centerOffsetsCssPixels": "Distance from the text range midpoint to the data viewport midpoint at half scroll. Columns A, B and D.",
+    "bottomOffsetsCssPixels": "Distance from the last line to the bottom of the mounted merged cell at the end of scrolling. Columns A, C and D.",
+    "redPixels": "Pixel count in a 9 by 9 sample of the middle rich run, with expected RGB (185, 28, 28) and a tolerance of 25 per channel.",
+    "offline": "CLI HTML opened from file://. HTTP and HTTPS are blocked and checked alongside page errors."
+  },
+  "baselineSplit": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "baseline",
+      "topOffsetsCssPixels": [
+        4,
+        4,
+        4
+      ],
+      "centerOffsetsCssPixels": [
+        -8388892.398,
+        -16778519.398,
+        -8388892.398
+      ],
+      "bottomOffsetsCssPixels": [
+        446.5,
+        446.5,
+        446.5
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "baseline",
+      "topOffsetsCssPixels": [
+        4.633,
+        4.633,
+        4.633
+      ],
+      "centerOffsetsCssPixels": [
+        -8949152.4,
+        -8949153.4,
+        -8949152.4
+      ],
+      "bottomOffsetsCssPixels": [
+        10000.917,
+        10000.917,
+        10000.917
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "baseline",
+      "topOffsetsCssPixels": [
+        5,
+        5,
+        5
+      ],
+      "centerOffsetsCssPixels": [
+        -8388892.398,
+        -16778516.398,
+        -8388892.398
+      ],
+      "bottomOffsetsCssPixels": [
+        446,
+        -8388098,
+        446
+      ]
+    }
+  ],
+  "current": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "split",
+      "topOffsetsCssPixels": [
+        4.5,
+        4.5,
+        4.5
+      ],
+      "centerOffsetsCssPixels": [
+        -3.195,
+        -3.195,
+        -3.195
+      ],
+      "bottomOffsetsCssPixels": [
+        4.594,
+        4.594,
+        4.594
+      ],
+      "redPixels": 45
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "all-in-one",
+      "topOffsetsCssPixels": [
+        4.5,
+        4.5,
+        4.5
+      ],
+      "centerOffsetsCssPixels": [
+        -3.195,
+        -3.195,
+        -3.195
+      ],
+      "bottomOffsetsCssPixels": [
+        4.594,
+        4.594,
+        4.594
+      ],
+      "redPixels": 45
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "offline",
+      "topOffsetsCssPixels": [
+        4.5,
+        4.5,
+        4.5
+      ],
+      "centerOffsetsCssPixels": [
+        -3.195,
+        -3.195,
+        -3.195
+      ],
+      "bottomOffsetsCssPixels": [
+        4.594,
+        4.594,
+        4.594
+      ],
+      "redPixels": 45
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "split",
+      "topOffsetsCssPixels": [
+        4.3,
+        4.3,
+        4.3
+      ],
+      "centerOffsetsCssPixels": [
+        -5.3,
+        -5.3,
+        -5.3
+      ],
+      "bottomOffsetsCssPixels": [
+        3.8,
+        3.8,
+        3.8
+      ],
+      "redPixels": 45
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "all-in-one",
+      "topOffsetsCssPixels": [
+        4.3,
+        4.3,
+        4.3
+      ],
+      "centerOffsetsCssPixels": [
+        -5.3,
+        -5.3,
+        -5.3
+      ],
+      "bottomOffsetsCssPixels": [
+        3.8,
+        3.8,
+        3.8
+      ],
+      "redPixels": 45
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "offline",
+      "topOffsetsCssPixels": [
+        4.3,
+        4.3,
+        4.3
+      ],
+      "centerOffsetsCssPixels": [
+        -5.3,
+        -5.3,
+        -5.3
+      ],
+      "bottomOffsetsCssPixels": [
+        3.8,
+        3.8,
+        3.8
+      ],
+      "redPixels": 45
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "split",
+      "topOffsetsCssPixels": [
+        5.203,
+        5.206,
+        5.203
+      ],
+      "centerOffsetsCssPixels": [
+        -0.414,
+        -0.395,
+        -0.414
+      ],
+      "bottomOffsetsCssPixels": [
+        4.219,
+        4.203,
+        4.219
+      ],
+      "redPixels": 49
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "all-in-one",
+      "topOffsetsCssPixels": [
+        5.203,
+        5.206,
+        5.203
+      ],
+      "centerOffsetsCssPixels": [
+        -0.414,
+        -0.395,
+        -0.414
+      ],
+      "bottomOffsetsCssPixels": [
+        4.219,
+        4.203,
+        4.219
+      ],
+      "redPixels": 49
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "offline",
+      "topOffsetsCssPixels": [
+        5.203,
+        5.206,
+        5.203
+      ],
+      "centerOffsetsCssPixels": [
+        -0.414,
+        -0.395,
+        -0.414
+      ],
+      "bottomOffsetsCssPixels": [
+        4.219,
+        4.203,
+        4.219
+      ],
+      "redPixels": 49
+    }
+  ],
+  "allInOneTransferBytes": {
+    "baseline": {
+      "gzip": 3994089,
+      "brotli": 3821124,
+      "limit": 4000000
+    },
+    "current": {
+      "gzip": 3994552,
+      "brotli": 3821589,
+      "limit": 4000000
+    }
+  }
+}

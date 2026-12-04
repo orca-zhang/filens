@@ -1,0 +1,145 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "sourceWorkbook": {
+    "url": "https://cdn.ablebits.com/excel-tutorials-examples/excel-cell-function.xlsx",
+    "application": "Microsoft Excel",
+    "sha256": "ed27bc70a939fe33d04f7dcf0f59c7e7535cbf76fa84c4dd135826e4cfa39eda",
+    "sheet": "Lookup result address",
+    "savedLookupValue": {
+      "cell": "E2",
+      "value": "130"
+    },
+    "savedLookupAddress": {
+      "cell": "E3",
+      "value": "$B$5"
+    }
+  },
+  "adaptedWorkbook": {
+    "bytes": 72598,
+    "sha256": "29bf4db0d74fa73ff0bed241f745451820d35696ecb85b9a6b76822b245f17c3",
+    "method": "Add seven uncached formulas to F1:F7 of xl/worksheets/sheet3.xml. Resolve the same INDEX and MATCH expression used by the saved lookup. Compare the contents against E2 and the row and column against the address in E3. Use the documented CELL type codes for the label, number, formula and blank.",
+    "results": {
+      "F1": {
+        "formula": "CELL(\"type\",A1)",
+        "value": "l",
+        "type": "text"
+      },
+      "F2": {
+        "formula": "CELL(\"contents\",INDEX(B2:B7,MATCH(E1,A2:A7,0)))",
+        "value": "130",
+        "type": null
+      },
+      "F3": {
+        "formula": "CELL(\"row\",INDEX(B2:B7,MATCH(E1,A2:A7,0)))",
+        "value": "5",
+        "type": null
+      },
+      "F4": {
+        "formula": "CELL(\"col\",INDEX(B2:B7,MATCH(E1,A2:A7,0)))",
+        "value": "2",
+        "type": null
+      },
+      "F5": {
+        "formula": "CELL(\"type\",INDEX(B2:B7,MATCH(E1,A2:A7,0)))",
+        "value": "v",
+        "type": "text"
+      },
+      "F6": {
+        "formula": "CELL(\"type\",E3)",
+        "value": "v",
+        "type": "text"
+      },
+      "F7": {
+        "formula": "CELL(\"type\",H7)",
+        "value": "b",
+        "type": "text"
+      }
+    }
+  },
+  "fixture": {
+    "source": "packages/xlsx/test/fixtures/sheet-info-workbook.mjs",
+    "generator": "createCellValueInformationWorkbook()",
+    "checks": "Shared formulas, an upper-left named range covering the Excel grid, named and computed references, numeric and typed values, error propagation, a saved formula result, text constants and formula results, legacy and dynamic array followers, a failed spill and XFD1048576."
+  },
+  "verification": {
+    "xlsxUnitTests": 3509,
+    "browserRegressions": 87,
+    "productionChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "adaptedExcelResults": 7,
+        "lastExcelCell": "42"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "adaptedExcelResults": 7,
+        "lastExcelCell": "42"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "adaptedExcelResults": 7,
+        "lastExcelCell": "42"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "adaptedExcelResults": 7,
+        "lastExcelCell": "42"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "adaptedExcelResults": 7,
+        "lastExcelCell": "42"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "adaptedExcelResults": 7,
+        "lastExcelCell": "42"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "adaptedExcelResults": 7,
+        "lastExcelCell": "42"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "adaptedExcelResults": 7,
+        "lastExcelCell": "42"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "adaptedExcelResults": 7,
+        "lastExcelCell": "42"
+      }
+    ],
+    "packedTransportPassed": true,
+    "singleFilePreviewBytes": {
+      "gzip": 3998059,
+      "brotli": 3824510,
+      "limit": 4000000
+    },
+    "offlineHtmlChecks": 96
+  }
+}

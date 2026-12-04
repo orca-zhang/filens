@@ -353,7 +353,7 @@ export default defineConfig({
       '@filens/mindmap/style.css': path.resolve(__dirname, '../../packages/mindmap/src/styles/index.css'),
       '@filens/mindmap': path.resolve(__dirname, '../../packages/mindmap/src/index.ts'),
       '@filens/model3d/style.css': path.resolve(__dirname, '../../packages/model3d/src/styles/index.css'),
-      '@filens/model3d': path.resolve(__dirname, '../../packages/model3d/src/index.ts'),
+      '@filens/model3d': path.resolve(__dirname, '../../packages/model3d/src/preview-driver.ts'),
       '@filens/media': path.resolve(__dirname, '../../packages/media/src/index.ts'),
       '@filens/panorama/style.css': path.resolve(__dirname, '../../packages/panorama/src/styles/index.css'),
       '@filens/panorama': path.resolve(__dirname, '../../packages/panorama/src/index.ts'),

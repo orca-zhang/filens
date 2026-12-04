@@ -1,0 +1,721 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "XlsxWriter 3.2.9",
+    "viewportCssPixels": [
+      1200,
+      760
+    ],
+    "columns": 16384,
+    "logicalWidthCssPixels": 79282176,
+    "geometry": "Three rows merged from A through XFD, with two solid diagonals, a +60 gradient data bar, and a -60 gradient data bar. The data bars use -100 and +100 as endpoints, a centered zero axis, separate border and fill colors, and the worksheet direction.",
+    "samples": [
+      {
+        "rtl": false,
+        "sha256": "0dcb67d0e61d434a421ac0095268dd175c706becbc98c202cbea74d8cb604008"
+      },
+      {
+        "rtl": true,
+        "sha256": "65058ef8413647400483d3ffb7692a268282932d1616dcb28af2466cd6cccbd5"
+      }
+    ]
+  },
+  "checks": {
+    "diagonalPixels": "Matching pixels in 9 by 9 screenshot samples at one-quarter and three-quarters of the first row height, at quarter scroll and then three-quarter scroll, followed by the midpoint at half scroll. Target RGB (255, 0, 0), channel tolerance 16.",
+    "gradientPixels": "Matching pixels in 9 by 9 samples at quarter and three-quarter scroll in the painted row. Target RGB (142, 234, 142) for -60 and (166, 166, 255) for +60, channel tolerance 16.",
+    "blankPixels": "Matching white pixels in the opposite row at each of those scroll positions. The mounted data bar has no left or right border at these positions.",
+    "axisOffsetsCssPixels": "Horizontal distances of the positive and negative bar axes from the center of the data viewport at half scroll.",
+    "authoredBorderSides": "The negative bar edge at 20% of logical width and the positive bar edge at 80%, both with the other side of the mounted fill unbordered.",
+    "offline": "CLI HTML opened via file:// with all HTTP and HTTPS requests blocked. All 18 browser, direction and preview variant combinations must complete with zero page errors."
+  },
+  "baselineSplit": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "baseline",
+      "rtl": false,
+      "diagonalPixels": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "gradientPixels": [
+        0,
+        0
+      ],
+      "blankPixels": [
+        0,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -16801421,
+        -16801421
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "baseline",
+      "rtl": true,
+      "diagonalPixels": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "gradientPixels": [
+        0,
+        0
+      ],
+      "blankPixels": [
+        81,
+        0
+      ],
+      "axisOffsetsCssPixels": [
+        -16849793,
+        -16849793
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "baseline",
+      "rtl": false,
+      "diagonalPixels": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "gradientPixels": [
+        0,
+        0
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -8972052,
+        -8972052
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "baseline",
+      "rtl": true,
+      "diagonalPixels": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "gradientPixels": [
+        0,
+        0
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -9020424,
+        -9020424
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "baseline",
+      "rtl": false,
+      "diagonalPixels": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "gradientPixels": [
+        0,
+        0
+      ],
+      "blankPixels": [
+        0,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -16801421,
+        -16801421
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "baseline",
+      "rtl": true,
+      "diagonalPixels": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "gradientPixels": [
+        0,
+        0
+      ],
+      "blankPixels": [
+        81,
+        0
+      ],
+      "axisOffsetsCssPixels": [
+        -16849793,
+        -16849793
+      ]
+    }
+  ],
+  "current": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "split",
+      "rtl": false,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -8.75,
+        -8.75
+      ],
+      "authoredBorderSides": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "split",
+      "rtl": true,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        8.75,
+        8.75
+      ],
+      "authoredBorderSides": [
+        "right",
+        "left"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "all-in-one",
+      "rtl": false,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -8.75,
+        -8.75
+      ],
+      "authoredBorderSides": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "all-in-one",
+      "rtl": true,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        8.75,
+        8.75
+      ],
+      "authoredBorderSides": [
+        "right",
+        "left"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "offline",
+      "rtl": false,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -8.75,
+        -8.75
+      ],
+      "authoredBorderSides": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "build": "offline",
+      "rtl": true,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        8.75,
+        8.75
+      ],
+      "authoredBorderSides": [
+        "right",
+        "left"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "split",
+      "rtl": false,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -8.76666259765625,
+        -8.76666259765625
+      ],
+      "authoredBorderSides": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "split",
+      "rtl": true,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        8.76666259765625,
+        8.76666259765625
+      ],
+      "authoredBorderSides": [
+        "right",
+        "left"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "all-in-one",
+      "rtl": false,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -8.76666259765625,
+        -8.76666259765625
+      ],
+      "authoredBorderSides": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "all-in-one",
+      "rtl": true,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        8.76666259765625,
+        8.76666259765625
+      ],
+      "authoredBorderSides": [
+        "right",
+        "left"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "offline",
+      "rtl": false,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -8.76666259765625,
+        -8.76666259765625
+      ],
+      "authoredBorderSides": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "build": "offline",
+      "rtl": true,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        8.76666259765625,
+        8.76666259765625
+      ],
+      "authoredBorderSides": [
+        "right",
+        "left"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "split",
+      "rtl": false,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -9.25,
+        -9.25
+      ],
+      "authoredBorderSides": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "split",
+      "rtl": true,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        8.25,
+        8.25
+      ],
+      "authoredBorderSides": [
+        "right",
+        "left"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "all-in-one",
+      "rtl": false,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -9.25,
+        -9.25
+      ],
+      "authoredBorderSides": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "all-in-one",
+      "rtl": true,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        8.25,
+        8.25
+      ],
+      "authoredBorderSides": [
+        "right",
+        "left"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "offline",
+      "rtl": false,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        -9.25,
+        -9.25
+      ],
+      "authoredBorderSides": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "build": "offline",
+      "rtl": true,
+      "diagonalPixels": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "gradientPixels": [
+        81,
+        81
+      ],
+      "blankPixels": [
+        81,
+        81
+      ],
+      "axisOffsetsCssPixels": [
+        8.25,
+        8.25
+      ],
+      "authoredBorderSides": [
+        "right",
+        "left"
+      ]
+    }
+  ],
+  "allInOneTransferBytes": {
+    "baseline": {
+      "gzip": 3993670,
+      "brotli": 3820786,
+      "limit": 4000000
+    },
+    "current": {
+      "gzip": 3994165,
+      "brotli": 3820852,
+      "limit": 4000000
+    }
+  }
+}

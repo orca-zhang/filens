@@ -59,6 +59,11 @@ test('renders the saved headers, footers and inline image of a Pages document', 
     await expect(shell.getByText(index === 2 ? 'End of fixture' : sourceFooter, { exact: true })).toBeVisible();
     if (index === 0) {
       const table = shell.locator('.pptxv-table');
+      const rows = table.locator('tbody > tr');
+      for (const header of await rows.first().locator('td').all()) {
+        await expect(header).toHaveCSS('background-color', 'rgb(217, 234, 247)');
+      }
+      await expect(rows.nth(1).getByRole('cell', { name: 'Heading 1', exact: true })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       const cell = table.getByRole('cell', { name: 'Alt text may or may not survive conversion', exact: true });
       const heading = shell.getByText('4. Link and image', { exact: true });
       await expect(cell).toBeVisible();
@@ -90,6 +95,8 @@ test('renders the saved headers, footers and inline image of a Pages document', 
       await expect(heading).toHaveCSS('font-size', '14px');
       const tables = shell.locator('.pptxv-table');
       await expect(tables).toHaveCount(2);
+      await expect(tables.last().getByRole('cell', { name: '6-18-26', exact: true })).toBeVisible();
+      await expect(tables.last().getByRole('cell', { name: '$280.12', exact: true })).toBeVisible();
       const paper = (await shell.locator('.pptxv-slide').boundingBox())!;
       for (const table of await tables.all()) {
         const bounds = (await table.boundingBox())!;
@@ -1351,17 +1358,23 @@ test('matches a Pages table’s bounds and final row against the saved preview',
   const table = canvas.locator('.pptxv-table');
   await expect(table).toBeVisible();
   await expect(table.locator('td').first()).toHaveCSS('border-top-color', 'rgb(0, 0, 0)');
+  await expect(table.getByRole('cell', { name: '名称/规格', exact: true })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const finalLine = canvas.getByText(/买方已知悉上述标准/);
   await expect(finalLine).toBeVisible();
-  const pageBounds = (await canvas.boundingBox())!;
-  const tableBounds = (await table.boundingBox())!;
-  const lastRowBounds = (await table.locator('tbody > tr').last().boundingBox())!;
-  const lineBounds = (await finalLine.boundingBox())!;
-  expect(Math.abs((tableBounds.y - pageBounds.y) / pageBounds.height - expected.top)).toBeLessThan(1.5 / 842);
-  expect(Math.abs(tableBounds.width / pageBounds.width - expected.width)).toBeLessThan(1.5 / 595);
-  expect(Math.abs(tableBounds.height / pageBounds.height - expected.height)).toBeLessThan(1.5 / 842);
-  expect(Math.abs(lastRowBounds.height / pageBounds.height - expected.lastRow)).toBeLessThan(1.5 / 842);
-  expect((lineBounds.y + lineBounds.height - pageBounds.y) / pageBounds.height).toBeLessThan(770 / 842);
+  const actual = await finalLine.evaluate(element => {
+    const page = element.closest('.pptxv-slide')!;
+    const table = page.querySelector('.pptxv-table')!;
+    const paper = page.getBoundingClientRect();
+    const bounds = table.getBoundingClientRect();
+    return { top: (bounds.top - paper.top) / paper.height, width: bounds.width / paper.width, height: bounds.height / paper.height,
+      lastRow: table.querySelector('tbody > tr:last-child')!.getBoundingClientRect().height / paper.height,
+      finalLine: (element.getBoundingClientRect().bottom - paper.top) / paper.height };
+  });
+  expect(Math.abs(actual.top - expected.top)).toBeLessThan(1.5 / 842);
+  expect(Math.abs(actual.width - expected.width)).toBeLessThan(1.5 / 595);
+  expect(Math.abs(actual.height - expected.height)).toBeLessThan(1.5 / 842);
+  expect(Math.abs(actual.lastRow - expected.lastRow)).toBeLessThan(1.5 / 842);
+  expect(actual.finalLine).toBeLessThan(770 / 842);
 });
 
 test('refreshes body and inherited page fields through a restart, blank page and split paragraph', async ({ page }) => {

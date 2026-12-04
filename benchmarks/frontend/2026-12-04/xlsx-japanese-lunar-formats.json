@@ -1,0 +1,378 @@
+{
+  "date": "2026-12-04",
+  "node": "v20.20.2",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "scope": "Japanese lunisolar date fields for XLSX calendar IDs 0E and 13, including the 80 flag, long month names and both Excel date systems.",
+  "excelWorkbooks": [
+    {
+      "url": "https://bugs.documentfoundation.org/attachment.cgi?id=127136",
+      "sha256": "b3452376503e76fc8781d4bce54f00fd6c18eea1d9ad36b14eafc540eaf78b41",
+      "sheet": "Calendars",
+      "locale": "fr-FR",
+      "calendarCells": [
+        {
+          "cell": "C9",
+          "text": "03-08-2016"
+        },
+        {
+          "cell": "C14",
+          "text": "03-08-2016"
+        },
+        {
+          "cell": "C21",
+          "text": "03-08-2016"
+        },
+        {
+          "cell": "C26",
+          "text": "03-08-2016"
+        },
+        {
+          "cell": "C43",
+          "text": "03-08-2016"
+        },
+        {
+          "cell": "C48",
+          "text": "03-08-2016"
+        },
+        {
+          "cell": "C171",
+          "text": "03-08-2016"
+        },
+        {
+          "cell": "C176",
+          "text": "03-08-2016"
+        }
+      ],
+      "japaneseCalendarResults": {
+        "before": 0,
+        "after": 8,
+        "total": 8
+      },
+      "allCheckedCalendarResults": {
+        "before": 273,
+        "after": 281,
+        "total": 281
+      },
+      "method": "Remove result caches from shared TEXT formulas in column C that refer to localized calendar codes with LCID 0401. Compare recalculated text and result types with the original caches and fixed Excel displays when present."
+    },
+    {
+      "url": "https://bugs.documentfoundation.org/attachment.cgi?id=127253",
+      "sha256": "6f58723c9ce388e723d627da30bfd2ccbf8d10562d6666ec0e31374be08170b6",
+      "sheet": "Calendars",
+      "locale": "fr-FR",
+      "calendarCells": [
+        {
+          "cell": "C9",
+          "text": "29-07-2016"
+        },
+        {
+          "cell": "C14",
+          "text": "29-07-2016"
+        },
+        {
+          "cell": "C21",
+          "text": "29-07-2016"
+        },
+        {
+          "cell": "C26",
+          "text": "29-07-2016"
+        },
+        {
+          "cell": "C43",
+          "text": "29-07-2016"
+        },
+        {
+          "cell": "C48",
+          "text": "29-07-2016"
+        },
+        {
+          "cell": "C171",
+          "text": "29-07-2016"
+        },
+        {
+          "cell": "C176",
+          "text": "29-07-2016"
+        }
+      ],
+      "japaneseCalendarResults": {
+        "before": 0,
+        "after": 8,
+        "total": 8
+      },
+      "allCheckedCalendarResults": {
+        "before": 273,
+        "after": 281,
+        "total": 281
+      },
+      "method": "Remove result caches from shared TEXT formulas in column C that refer to localized calendar codes with LCID 0401. Compare recalculated text and result types with the original caches and fixed Excel displays when present."
+    }
+  ],
+  "calendarTable": {
+    "source": "https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Private.CoreLib/src/System/Globalization/JapaneseLunisolarCalendar.cs",
+    "sha256": "d6a6ed6430a8f7a842ec2f4e4544b138d202dfe84db57c928cdaae9b1df8227c",
+    "verifiedRange": [
+      "1960-01-28",
+      "2050-01-22"
+    ],
+    "dates": 32868,
+    "formatChecks": 262944,
+    "monthLabelChecks": 2226,
+    "method": "Expand the Japanese reference data by day and compare the shared East Asian lunar lookup with each date. Test four numeric masks on both date systems and verify the Japanese month label at every month boundary. Test the first day of the leap fifth month, 2017-06-24, in the browser builds."
+  },
+  "tests": {
+    "xlsxUnitTests": 3487,
+    "numberFormatBrowserRegressions": 171,
+    "cliOfflineHtmlChecks": 96,
+    "packagedCases": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "synthetic-1904"
+      }
+    ],
+    "packagedMethod": "Open two cache-cleared Excel references and two fixtures, one for each date epoch. Check both Japanese lunar IDs, leap-month labeling, clock fields, a localized conditional format at XFB1048576 and the adjacent Korean and Chinese cells. Open CLI HTML from disk with HTTP and HTTPS blocked.",
+    "exactPackedTransport": true
+  },
+  "delivery": {
+    "unit": "bytes",
+    "before": {
+      "gzip": {
+        "bytes": 3992470,
+        "sha256": "0f6d2a6da86117a3331959bc05beb457da68c0c713eb545468d3aa2ca5297e77",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3819519,
+        "sha256": "e00df38dc13e77836b02ee81181405d5542d34e0452b6084536ec3b8ed2778f3",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "after": {
+      "gzip": {
+        "bytes": 3992614,
+        "sha256": "6b0b9ef982ac10629cad1c8cb35d57511e0c13514ba50bcb28d856d743d300b4",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3820120,
+        "sha256": "2f58415587b879f4c21117b075b5ec44497b907f335c852ea4c265aa675e6eab",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 7386
+  }
+}

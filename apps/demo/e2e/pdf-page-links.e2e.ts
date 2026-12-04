@@ -270,6 +270,50 @@ test('activates PDF page links and cancels replaced destination reads', async ({
   } finally { await server.close(); }
 });
 
+test('follows links and bookmarks to wide rotated PDF pages in a right-to-left host', async ({ page }) => {
+  const { bytes } = createPdfOutlineFixture({ pageLinks: true });
+  const server = await servePdfFixture(bytes);
+  const root = page.locator('.pdfv-preview');
+  const target = root.locator('.pdfv-page-slot[data-page-index="22"]');
+  const positionedAt = (scale: number) => expect.poll(() => target.evaluate((slot, scale) => {
+    const page = slot.getBoundingClientRect(), view = slot.closest('.pdfv-preview')!;
+    const viewport = view.getBoundingClientRect();
+    // XYZ (200, 350) becomes (700, 400) after Rotate 90 and UserUnit 2.
+    return Math.round(Math.max(Math.abs(viewport.left + view.clientLeft - page.left - 700 * scale),
+      Math.abs(viewport.top + view.clientTop - page.top - 400 * scale)));
+  }, scale)).toBeLessThan(2);
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.dir = 'rtl';
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      Object.assign(window, { linkedPdf: session });
+      await session.load(source, { descriptor: { source, name: 'rtl-page-links.pdf' } });
+    }, { moduleUrl, source: server.url });
+
+    await root.getByRole('button', { name: 'Jump to rotated page' }).press('Enter');
+    await expect(target.locator('.pdfv-text-layer')).toHaveText('Document page 23');
+    await expect(root).toBeFocused();
+    await positionedAt(1);
+    await page.evaluate(() => (window as any).linkedPdf.setScale(1.25));
+    await positionedAt(1.25);
+
+    await page.evaluate(() => (window as any).linkedPdf.goToPage(0));
+    await expect(target).toHaveCount(0);
+    const outline = page.locator('.pdfv-outline');
+    await outline.locator('summary').press('Enter');
+    await outline.getByRole('button', { name: 'Expand Main chapter' }).click();
+    await outline.getByRole('button', { name: 'Rotated subject' }).press('Enter');
+    await positionedAt(1.25);
+    await expect(root).toBeFocused();
+  } finally { await server.close(); }
+});
+
 test('follows encoded PDF destinations while an unrelated name-tree branch is unavailable', async ({ page }) => {
   const { bytes, destinationOffset, unrelatedOffset } = createPdfOutlineFixture({ pageLinks: true, encodedDestination: true });
   const server = await servePdfFixture(bytes);

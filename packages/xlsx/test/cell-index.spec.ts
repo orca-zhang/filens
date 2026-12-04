@@ -147,6 +147,30 @@ describe('worksheet cell index', () => {
     expect(JSON.stringify(input)).toBe(snapshot);
   });
 
+  it('stores column bitmap offsets only for the rows that use them', () => {
+    const withBitmaps = [2, 32, 33, 98, 2048];
+    const rows = Array.from({ length: 2048 }, (_, offset) => {
+      const index = offset + 1;
+      return { index, cells: (withBitmaps.includes(index) ? [1, 31, 32, 33, 97] : [1, 33]).map(column => cell(column)) };
+    });
+    const index = new WorksheetCellIndex({ ...sheet(rows), columnCount: 97 });
+    for (const row of rows) {
+      expect(index.get(row.index, 31)).toBe(row.cells.find(cell => cell.column === 31));
+      expect(index.get(row.index, 33)).toBe(row.cells.find(cell => cell.column === 33));
+      expect(index.get(row.index, 97)).toBe(row.cells.find(cell => cell.column === 97));
+    }
+    const expected = withBitmaps.flatMap(row => [0, 1, 2].map(column => (row - 1) * 3 + column));
+    expect([...index.occupiedPositions(1, 2048, 31, 33)]).toEqual(rows.flatMap(row =>
+      row.cells.filter(cell => cell.column >= 31 && cell.column <= 33).map(cell => (row.index - 1) * 3 + cell.column - 31)));
+    const found: number[] = [];
+    index.forEachInRange(1, 2048, 31, 33, (_, row, column) => {
+      if (withBitmaps.includes(row)) found.push((row - 1) * 3 + column - 31);
+    }, true);
+    expect(found).toEqual(expected.reverse());
+    const indexBytes = Object.values(index).filter(ArrayBuffer.isView).reduce((bytes, view) => bytes + view.byteLength, 0);
+    expect(indexBytes).toBeLessThan(1024);
+  });
+
   it('merges out-of-order row declarations and ignores invalid coordinates', () => {
     const first = cell(1, 'first'), replacement = cell(1, 'last'), boundary = cell(32), next = cell(33);
     const model = sheet([

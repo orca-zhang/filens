@@ -34,3 +34,14 @@ message TestDocumentArchive {
 message PropagatePresetCommandArchive {
   required .TSK.CommandArchive super = 1;
 }
+
+message CaptionInfoArchive {
+  required .TSWP.ShapeInfoArchive super = 1;
+  optional .TSP.Reference placement = 2;
+  optional int32 childInfoKind = 3; // TSD.CaptionOrTitleKind
+}
+
+message CaptionPlacementArchive {
+  optional int32 caption_anchor_location = 1;
+  optional int32 drawable_anchor_location = 2;
+}

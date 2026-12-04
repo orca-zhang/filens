@@ -105,8 +105,11 @@ export function horizontalOverflowRow(sheet: ParsedSheet, row: HTMLTableRowEleme
         if (left >= right || (left >= source && right <= sourceEnd)) return false;
         const overlay = row.ownerDocument.createElement('div');
         overlay.className = plainBounds ? 'xlsxv-text-overflow' : 'xlsxv-rotated-overflow';
+        const inset = rtl ? hostEnd - right : left - hostStart;
+        const shifted = (rtl ? column > last : column < first) && host.style.getPropertyValue('--xlsxv-spacer-shift');
         Object.assign(overlay.style, {
-          left: `${rtl ? hostEnd - right : left - hostStart}px`, width: `${right - left}px`, paddingBlock: `${padding}px`,
+          left: shifted ? `calc(${inset}px + var(--xlsxv-spacer-shift))` : `${inset}px`,
+          width: `${right - left}px`, paddingBlock: `${padding}px`,
           justifyContent: vertical === 'middle' ? 'center' : vertical === 'bottom' ? 'flex-end' : 'flex-start'
         });
         const frame = row.ownerDocument.createElement('div');

@@ -1,0 +1,453 @@
+{
+  "date": "2026-12-04",
+  "platform": "darwin-arm64",
+  "cpu": "Apple M4 Pro",
+  "method": "Five alternating paired Chromium runs using fresh contexts. The built preview opens the workbook, scrolls to its final cell and switches away. The timed region is the synchronous worksheet tab click handler on return. A MutationObserver counts rows and data cells mounted during the click, including removed bodies and excluding frozen rows. Timings exclude source reading, browser paint and fixture creation.",
+  "fixtures": {
+    "numeric": {
+      "rows": 1048576,
+      "dataCells": 1048833,
+      "sha256": "ad01fe7f616532893a2956d419241826acf7607c89d4e14e096bbc1945d49256",
+      "sourceEvidence": "xlsx-bitmap-row-index.json"
+    },
+    "frozen": {
+      "generator": "packages/xlsx/test/fixtures/frozen-panes-workbook.mjs#createFrozenPanesWorkbook",
+      "sha256": "e32982b07a5df5ed38fce7f66ee3d6b097096cf1e0235bf73f8c50219160af2a"
+    }
+  },
+  "medians": {
+    "baseline": {
+      "milliseconds": 27.9,
+      "offTargetRows": 100,
+      "offTargetCells": 2400,
+      "targetRows": 100,
+      "targetCells": 2400
+    },
+    "split": {
+      "milliseconds": 17.2,
+      "offTargetRows": 0,
+      "offTargetCells": 0,
+      "targetRows": 100,
+      "targetCells": 2400
+    }
+  },
+  "benchmark": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 27.299999713897705,
+        "offTargetRows": 100,
+        "offTargetCells": 2400,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 17.199999809265137,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "trial": 2,
+      "numeric": {
+        "milliseconds": 17,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "trial": 2,
+      "numeric": {
+        "milliseconds": 27.199999809265137,
+        "offTargetRows": 100,
+        "offTargetCells": 2400,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "trial": 3,
+      "numeric": {
+        "milliseconds": 28.699999809265137,
+        "offTargetRows": 100,
+        "offTargetCells": 2400,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "trial": 3,
+      "numeric": {
+        "milliseconds": 17.59999990463257,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "trial": 4,
+      "numeric": {
+        "milliseconds": 17.200000286102295,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "trial": 4,
+      "numeric": {
+        "milliseconds": 28.40000009536743,
+        "offTargetRows": 100,
+        "offTargetCells": 2400,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "trial": 5,
+      "numeric": {
+        "milliseconds": 27.90000009536743,
+        "offTargetRows": 100,
+        "offTargetCells": 2400,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "trial": 5,
+      "numeric": {
+        "milliseconds": 16.300000190734863,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      }
+    }
+  ],
+  "browser": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 16.90000009536743,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      },
+      "panes": {
+        "milliseconds": 11.700000286102295,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      },
+      "rtlPanes": {
+        "milliseconds": 13.599999904632568,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 16.699999809265137,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      },
+      "panes": {
+        "milliseconds": 12.699999809265137,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      },
+      "rtlPanes": {
+        "milliseconds": 12.799999713897705,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "cli-offline-html",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 17.200000286102295,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      },
+      "panes": {
+        "milliseconds": 12.099999904632568,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      },
+      "rtlPanes": {
+        "milliseconds": 13.099999904632568,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 21,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      },
+      "panes": {
+        "milliseconds": 16,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      },
+      "rtlPanes": {
+        "milliseconds": 15,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 22,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      },
+      "panes": {
+        "milliseconds": 14,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      },
+      "rtlPanes": {
+        "milliseconds": 16,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "cli-offline-html",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 28,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      },
+      "panes": {
+        "milliseconds": 16,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      },
+      "rtlPanes": {
+        "milliseconds": 14,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 47,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      },
+      "panes": {
+        "milliseconds": 37,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      },
+      "rtlPanes": {
+        "milliseconds": 37,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 45,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      },
+      "panes": {
+        "milliseconds": 45,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      },
+      "rtlPanes": {
+        "milliseconds": 40,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "cli-offline-html",
+      "trial": 1,
+      "numeric": {
+        "milliseconds": 47,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2400,
+        "finalCell": "103"
+      },
+      "panes": {
+        "milliseconds": 34,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      },
+      "rtlPanes": {
+        "milliseconds": 38,
+        "offTargetRows": 0,
+        "offTargetCells": 0,
+        "targetRows": 100,
+        "targetCells": 2500,
+        "finalCell": "Final cell"
+      }
+    }
+  ],
+  "allInOneDelivery": {
+    "gzipBytes": 3999450,
+    "brotliBytes": 3825605,
+    "limitBytes": 4000000
+  }
+}

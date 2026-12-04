@@ -1,0 +1,1320 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "openpyxl 3.1.5",
+    "viewportCssPixels": [
+      1200,
+      760
+    ],
+    "columns": 16384,
+    "rowCount": 3,
+    "nominalColumnWidth": 254,
+    "normalFont": "Courier New 24pt",
+    "samples": [
+      {
+        "rtl": false,
+        "sha256": "1a631c199d90cb4668737bc48b9a5b59ad728bb7d597e8238dca8aedd55c6f40"
+      },
+      {
+        "rtl": true,
+        "sha256": "d1d225629c59776fde8e8347d04a108ce8d9bb61ef56a3feb223f9209a9c67eb"
+      }
+    ],
+    "descriptions": [
+      "Centered text and gradient at 32 degrees",
+      "Left-aligned text and gradient at 180 degrees",
+      "Right-aligned text"
+    ],
+    "method": "Each row is merged from A through XFD. Open identical LTR and RTL workbooks in each build. Measure the centered label from the midpoint of the data viewport at half scroll. Verify the left and right labels at the visual endpoints. Compare pixels at the quarter and three-quarter scroll positions to independently interpolated sRGB targets. Offline HTML comes from the CLI and blocks HTTP and HTTPS."
+  },
+  "baselineSplit": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -16777843,
+      "leftOffset": -537.25,
+      "rightOffset": -664,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -16777795,
+      "leftOffset": -537.25,
+      "rightOffset": -616,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "baseline",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -8971987.5,
+      "leftOffset": -537.2583312988281,
+      "rightOffset": -95979.13957977295,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "baseline",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -9020230.5,
+      "leftOffset": -537.2583312988281,
+      "rightOffset": -95979.13957977295,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "baseline",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -16777843,
+      "leftOffset": -537.2369766235352,
+      "rightOffset": -664,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "baseline",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -16777795,
+      "leftOffset": -537.2369766235352,
+      "rightOffset": -616,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 0
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 0
+        }
+      ]
+    }
+  ],
+  "corrected": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -8.5,
+      "leftOffset": -537.25,
+      "rightOffset": 532.75,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": 8.5,
+      "leftOffset": -537.25,
+      "rightOffset": 532.75,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -8.5,
+      "leftOffset": -537.25,
+      "rightOffset": 532.75,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": 8.5,
+      "leftOffset": -537.25,
+      "rightOffset": 532.75,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -8.5,
+      "leftOffset": -537.25,
+      "rightOffset": 532.75,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": 8.5,
+      "leftOffset": -537.25,
+      "rightOffset": 532.75,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -8.308319091796875,
+      "leftOffset": -537.2583312988281,
+      "rightOffset": 532.8583450317383,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": 8.291664123535156,
+      "leftOffset": -537.2583312988281,
+      "rightOffset": 532.8583450317383,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -8.308319091796875,
+      "leftOffset": -537.2583312988281,
+      "rightOffset": 532.8583450317383,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": 8.291664123535156,
+      "leftOffset": -537.2583312988281,
+      "rightOffset": 532.8583450317383,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -8.308319091796875,
+      "leftOffset": -537.2583312988281,
+      "rightOffset": 532.8583450317383,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": 8.291664123535156,
+      "leftOffset": -537.2583312988281,
+      "rightOffset": 532.8583450317383,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": 1,
+      "leftOffset": -537.2369766235352,
+      "rightOffset": 533.25,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -2,
+      "leftOffset": -537.2369766235352,
+      "rightOffset": 532.25,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": 1,
+      "leftOffset": -537.2369766235352,
+      "rightOffset": 533.25,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -2,
+      "leftOffset": -537.2369766235352,
+      "rightOffset": 532.25,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "rtl": false,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": 1,
+      "leftOffset": -537.2369766235352,
+      "rightOffset": 533.25,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "rtl": true,
+      "logicalWidthCssPixels": 79069184,
+      "centerOffset": -2,
+      "leftOffset": -537.2369766235352,
+      "rightOffset": 532.25,
+      "gradientSamples": [
+        {
+          "fraction": 0.25,
+          "row": 1,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.25,
+          "row": 2,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 1,
+          "expected": [
+            0,
+            128,
+            128
+          ],
+          "matchedPixels": 81
+        },
+        {
+          "fraction": 0.75,
+          "row": 2,
+          "expected": [
+            128,
+            128,
+            0
+          ],
+          "matchedPixels": 81
+        }
+      ]
+    }
+  ],
+  "tests": {
+    "xlsxUnitTests": 3487,
+    "browserRegressions": 60,
+    "htmlChecks": 96,
+    "exactPackedTransport": true
+  },
+  "delivery": {
+    "before": {
+      "gzip": {
+        "bytes": 3993027,
+        "sha256": "623febd20bd54cca6631f75ef0495f872eb660a6e612369101d9b5ac7839efb9",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3820444,
+        "sha256": "b49f8475f46ce00449cdc702b18d825f178360b3df2d60c0a91ced7cb578c5c1",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "after": {
+      "gzip": {
+        "bytes": 3993670,
+        "sha256": "64e48d54ff4def68bd20f42aeac72b4825c2dd3ba609e8790bf240805a0befd0",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3820786,
+        "sha256": "9f7143a217cc9af0ed028f7de5627e0aab97b2df6df277aaeb2b132649d8bc8a",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 6330
+  }
+}

@@ -1,8 +1,81 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createPdfFixture, createPdfSoftMaskFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
+import { createDensePdfSelectionFixture, createPdfFixture, createPdfSoftMaskFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
+import { servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 test.use({ deviceScaleFactor: 2 });
+
+test('stops reading dense PDF selection text and still searches the rest of the page', async ({ page }) => {
+  const server = await servePdfFixture(createDensePdfSelectionFixture());
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto('./');
+    // Avoid repeated browser layout of 100,000 overlapping positions during the stream check.
+    await page.addStyleTag({ content: '.pdfv-page-slot[data-page-index="1"] .pdfv-text-layer { display: none }' });
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      await session.load(source, { descriptor: { source, name: 'dense-selection.pdf' } });
+      const first = await (session as any).document.getPage(1);
+      const prototype = Object.getPrototypeOf(first);
+      const original = prototype.streamTextContent;
+      const streams: { runs: number; stopped?: string }[] = [];
+      prototype.streamTextContent = function (this: { pageNumber: number }, ...args: unknown[]) {
+        const stream = original.apply(this, args);
+        if (this.pageNumber !== 2) return stream;
+        const details: typeof streams[number] = { runs: 0 };
+        streams.push(details);
+        const reader = stream.getReader();
+        return new ReadableStream({
+          async pull(controller) {
+            try {
+              const { value, done } = await reader.read();
+              if (done) { reader.releaseLock(); controller.close(); }
+              else { details.runs += value.items.length; controller.enqueue(value); }
+            } catch (error) {
+              controller.error(error);
+            }
+          },
+          cancel(reason) {
+            details.stopped = reason?.message;
+            return reader.cancel(reason).finally(() => reader.releaseLock());
+          }
+        }, { highWaterMark: 0 });
+      };
+      Object.assign(window, { denseSelectionPdf: { session, streams } });
+      session.goToPage(1);
+    }, { moduleUrl, source: server.url });
+    const slot = (index: number) => page.locator(`.pdfv-page-slot[data-page-index="${index}"]`);
+    const layer = slot(1).locator('.pdfv-text-layer[data-rendered="true"]');
+    await expect(layer.locator('span').first()).toHaveText('PREFIX ANCHOR', { timeout: 15000 });
+    expect(await layer.locator('span').count()).toBe(100_001);
+    const streams = await page.evaluate(() => (window as any).denseSelectionPdf.streams);
+    expect(streams).toHaveLength(1);
+    expect(streams[0].stopped).toBe('PDF text selection limit reached.');
+    expect(streams[0].runs).toBeGreaterThanOrEqual(100_001);
+    expect(streams[0].runs).toBeLessThan(101_000);
+    const find = (query: string) => page.evaluate(async query => {
+      const { session } = (window as any).denseSelectionPdf;
+      await session.find(query);
+      return session.getState();
+    }, query);
+    expect(await find('PREFIX ANCHOR')).toMatchObject({ search: { total: 1, pagesScanned: 3 }, warnings: [] });
+    await expect(layer.locator('mark.is-active')).toHaveText('PREFIX ANCHOR');
+    expect(await find('TAIL ANCHOR')).toMatchObject({ pageIndex: 1, search: { total: 1, pagesScanned: 3 }, warnings: [] });
+    await expect(layer.locator('mark.is-active')).toHaveCount(0);
+    await page.evaluate(() => (window as any).denseSelectionPdf.session.goToPage(2));
+    await expect(slot(2).locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Document page 3');
+    expect(errors).toEqual([]);
+  } finally {
+    await page.evaluate(() => (window as any).denseSelectionPdf?.session.destroy());
+    await server.close();
+  }
+});
 
 for (const rotation of [0, 90]) test(`paints PDF soft masks at rotation ${rotation}`, async ({ page }) => {
   await page.goto('./?view=preview&lang=en');

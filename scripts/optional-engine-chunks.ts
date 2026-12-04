@@ -8,6 +8,9 @@ export function optionalEngineChunk(id: string): string | undefined {
   if (path.includes('/node_modules/@zip.js/zip.js/')) return 'zip-encrypted';
   if (path.includes('/node_modules/cfb/')) return 'office-attachments';
   if (path === '\0filens:xml-parser' || path.includes('/node_modules/fast-xml-parser/') || path.includes('/node_modules/strnum/')) return 'xml-compat';
+  // Ordinary model previews and optional loaders share texture URL resolution.
+  // Keep it out of the first optional loader Rollup encounters.
+  if (path.endsWith('/packages/model3d/src/resource-utils.ts')) return 'model-resources';
   if (path.endsWith('/packages/model3d/src/vrml-loader.ts') ||
       /\/three\/examples\/jsm\/(?:loaders\/VRMLLoader\.js|libs\/chevrotain\.module\.min\.js)(?:$|\?)/.test(path)) return 'model-vrml';
   if (path.endsWith('/packages/model3d/src/fbx-loader.ts') ||

@@ -4,10 +4,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
 import { createPdfFontInventoryFixture } from '../../../packages/pdf/test/fixtures/font-inventory.mjs';
 
-const openFixture = async (page: Page, pageCount: number, sourceType: 'file' | 'bytes') => {
+const openFixture = async (page: Page, pageCount: number, sourceType: 'file' | 'bytes', dense = false) => {
   const font = await readFile(resolve('node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf'));
-  const bytes = createPdfFontInventoryFixture(font, pageCount).toString('base64');
+  const bytes = createPdfFontInventoryFixture(font, pageCount, { dense }).toString('base64');
   await page.goto('./');
+  if (dense) await page.addStyleTag({ content: '.pdfv-text-layer { display: none }' });
   const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
   await page.evaluate(async ({ moduleUrl, bytes, sourceType }) => {
     const { createPdfPreviewDriver } = await import(/* @vite-ignore */ moduleUrl);
@@ -66,5 +67,32 @@ test('recovers the embedded font name when reopening cached first-page pixels', 
   const second = (await inventory(page)).find((font: { fontFamily?: string }) => font.fontFamily === outline.fontFamily);
   expect(second.fontId).not.toBe(first.fontId);
   await expect(page.locator('#pdf-font-test .pdfv-text-layer[data-rendered="true"]')).toContainText('EMBEDDED');
+  await page.evaluate(() => (window as any).pdfFontTest.session.destroy());
+});
+
+test('discovers painted fonts beyond the PDF selection limit, including on a cache hit', async ({ page }) => {
+  await openFixture(page, 1, 'bytes', true);
+  const check = async () => {
+    const layer = page.locator('#pdf-font-test .pdfv-text-layer[data-rendered="true"]');
+    await expect(layer).toBeAttached({ timeout: 15000 });
+    expect(await page.evaluate(() => (window as any).pdfFontTest.session.pageSlots.get(0).textLayer.textDivs.length)).toBe(100_001);
+    await expect.poll(() => inventory(page)).toEqual(expect.arrayContaining([
+      expect.objectContaining(standard), expect.objectContaining(glyphPrograms), expect.objectContaining(outline)
+    ]));
+    return (await inventory(page)).find((font: { fontFamily: string }) => font.fontFamily === outline.fontFamily).fontId;
+  };
+  const firstFontId = await check();
+  const canvasRenders = await page.evaluate(async () => {
+    const { session, open } = (window as any).pdfFontTest;
+    const proxy = await session.document.getPage(1);
+    const prototype = Object.getPrototypeOf(proxy);
+    const render = prototype.render;
+    let renders = 0;
+    prototype.render = function (...args: unknown[]) { renders++; return render.apply(this, args); };
+    await open();
+    return renders;
+  });
+  expect(canvasRenders).toBe(0);
+  expect(await check()).not.toBe(firstFontId);
   await page.evaluate(() => (window as any).pdfFontTest.session.destroy());
 });

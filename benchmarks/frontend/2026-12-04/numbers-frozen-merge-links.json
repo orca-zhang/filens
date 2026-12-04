@@ -1,0 +1,170 @@
+{
+  "date": "2026-12-04",
+  "platform": "darwin-arm64",
+  "scope": "Synthetic archived Numbers workbook; keyboard focus, visible source anchor, computed border colors and final-cell link activation.",
+  "fixture": {
+    "generator": "packages/iwork/test/fixtures/numbers-archive.mjs#createNumbersRichTextLinksArchive",
+    "options": {
+      "frozenMerge": true
+    },
+    "sha256": "5d508c49939c633b4486e24486f49f11bba175703bdf8a4d45ec7974e3befec6",
+    "rows": 100000,
+    "columns": 128,
+    "merge": "A1:DX4096",
+    "hiddenRows": [
+      1
+    ],
+    "hiddenColumns": [
+      "A"
+    ],
+    "frozenRows": 2,
+    "frozenColumns": 2
+  },
+  "duplicateLinksInTabOrderBeforeFix": {
+    "chromium": 6,
+    "firefox": 6,
+    "webkit": 6
+  },
+  "browser": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "frozenFragments": 4,
+      "duplicateLinksOutOfTabOrder": 6,
+      "keyboardFocus": [
+        "Email",
+        "call"
+      ],
+      "visibleAnchor": "B2",
+      "distantRightBorders": 2,
+      "finalCell": "DX100000",
+      "finalKeyboardPopup": true
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "frozenFragments": 4,
+      "duplicateLinksOutOfTabOrder": 6,
+      "keyboardFocus": [
+        "Email",
+        "call"
+      ],
+      "visibleAnchor": "B2",
+      "distantRightBorders": 2,
+      "finalCell": "DX100000",
+      "finalKeyboardPopup": true
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "frozenFragments": 4,
+      "duplicateLinksOutOfTabOrder": 6,
+      "keyboardFocus": [
+        "Email",
+        "call"
+      ],
+      "visibleAnchor": "B2",
+      "distantRightBorders": 2,
+      "finalCell": "DX100000",
+      "finalKeyboardPopup": true
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "frozenFragments": 4,
+      "duplicateLinksOutOfTabOrder": 6,
+      "keyboardFocus": [
+        "Email",
+        "call"
+      ],
+      "visibleAnchor": "B2",
+      "distantRightBorders": 2,
+      "finalCell": "DX100000",
+      "finalKeyboardPopup": true
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "frozenFragments": 4,
+      "duplicateLinksOutOfTabOrder": 6,
+      "keyboardFocus": [
+        "Email",
+        "call"
+      ],
+      "visibleAnchor": "B2",
+      "distantRightBorders": 2,
+      "finalCell": "DX100000",
+      "finalKeyboardPopup": true
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "frozenFragments": 4,
+      "duplicateLinksOutOfTabOrder": 6,
+      "keyboardFocus": [
+        "Email",
+        "call"
+      ],
+      "visibleAnchor": "B2",
+      "distantRightBorders": 2,
+      "finalCell": "DX100000",
+      "finalKeyboardPopup": true
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "frozenFragments": 4,
+      "duplicateLinksOutOfTabOrder": 6,
+      "keyboardFocus": [
+        "Email",
+        "call"
+      ],
+      "visibleAnchor": "B2",
+      "distantRightBorders": 2,
+      "finalCell": "DX100000",
+      "finalKeyboardPopup": true
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "frozenFragments": 4,
+      "duplicateLinksOutOfTabOrder": 6,
+      "keyboardFocus": [
+        "Email",
+        "call"
+      ],
+      "visibleAnchor": "B2",
+      "distantRightBorders": 2,
+      "finalCell": "DX100000",
+      "finalKeyboardPopup": true
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "frozenFragments": 4,
+      "duplicateLinksOutOfTabOrder": 6,
+      "keyboardFocus": [
+        "Email",
+        "call"
+      ],
+      "visibleAnchor": "B2",
+      "distantRightBorders": 2,
+      "finalCell": "DX100000",
+      "finalKeyboardPopup": true
+    }
+  ],
+  "allInOneDelivery": {
+    "gzipBytes": 3999359,
+    "brotliBytes": 3825165,
+    "limitBytes": 4000000
+  }
+}

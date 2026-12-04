@@ -1,6 +1,110 @@
 import { createIworkArchive } from './iwa-archive.mjs';
 export { frameIwa } from './iwa-archive.mjs';
 
+export function createNumbersRichTextLinksArchive({ frozenMerge = false } = {}) {
+  const ref = identifier => ({ identifier });
+  const columns = 128, rows = 100_000;
+  const lastTile = Math.floor((rows - 1) / 256), lastTileRow = (rows - 1) % 256;
+  const tile = (id, tileRowIndex, column, key) => {
+    const cellOffsets = Buffer.alloc(columns * 2, 255), cellStorageBuffer = Buffer.alloc(16);
+    cellOffsets.writeUInt16LE(0, column * 2);
+    cellStorageBuffer[0] = 5;
+    cellStorageBuffer[1] = 9;
+    cellStorageBuffer.writeUInt32LE(16, 8);
+    cellStorageBuffer.writeUInt32LE(key, 12);
+    return [id, 6002, 'TST.Tile', { maxRow: tileRowIndex, maxColumn: columns - 1, numrows: tileRowIndex + 1, numCells: 1,
+      rowInfos: [{ tileRowIndex, cellCount: 1, cellOffsets, cellStorageBuffer,
+        cellOffsetsPreBnc: Buffer.alloc(0), cellStorageBufferPreBnc: Buffer.alloc(0) }] }, []];
+  };
+  const link = (characterIndex, id) => ({ characterIndex, ...(id ? { object: ref(id) } : {}) });
+  const mergeRows = 4096;
+  const stroke = (r, g, b, width) => ({ color: { model: 1, r: r / 255, g: g / 255, b: b / 255, a: 1 }, width });
+  const strokeRun = (origin, length, line) => ({ origin, length, order: 1, stroke: line });
+  return createIworkArchive([
+    [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2)] }, [2]],
+    [2, 2, 'TN.SheetArchive', { name: 'Links', drawableInfos: [ref(3)] }, [3]],
+    [3, 6000, 'TST.TableInfoArchive', { super: {}, tableModel: ref(4) }, [4]],
+    [4, 6001, 'TST.TableModelArchive', { tableName: 'Rich text links', numberOfRows: rows, numberOfColumns: columns,
+      defaultRowHeight: 26, defaultColumnWidth: 160,
+      ...(frozenMerge ? { numberOfHeaderRows: 2, numberOfHeaderColumns: 2, headerRowsFrozen: true, headerColumnsFrozen: true,
+        strokeSidecar: ref(20) } : {}),
+      baseDataStore: { richTextTable: ref(7), tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(5) }, { tileid: lastTile, tile: ref(6) }] },
+        ...(frozenMerge ? { mergeRegionMap: ref(17), rowHeaders: { bucketHashFunction: 1, buckets: [ref(18)] },
+          columnHeaders: ref(19) } : {}) } }, [5, 6, 7, ...(frozenMerge ? [17, 18, 19, 20] : [])]],
+    tile(5, 0, 0, 1), tile(6, lastTileRow, columns - 1, 2),
+    [7, 6005, 'TST.TableDataList', { listType: 8, nextListID: 3, entries: [1, 2].map((key, index) =>
+      ({ key, refcount: 1, richTextPayload: ref(8 + index) })) }, [8, 9]],
+    [8, 6218, 'TST.RichTextPayloadArchive', { storage: ref(10), cellid: { packedData: 0 } }, [10]],
+    [9, 6218, 'TST.RichTextPayloadArchive', { storage: ref(11), cellid: { packedData: 0,
+      expandedCoord: { row: rows - 1, column: columns - 1 } } }, [11]],
+    [10, 2001, 'TSWP.StorageArchive', { text: ['Email or call. Blocked'], tableSmartfield: { entries: [
+      link(0, 12), link(5), link(9, 13), link(13), link(15, 14)
+    ] } }, [12, 13, 14]],
+    [11, 2001, 'TSWP.StorageArchive', { text: ['🙂 Summary\r\nOpen report today'], tableSmartfield: { entries: [link(12, 15), link(23)] },
+      tableCharStyle: { entries: [link(12, 16), link(23)] } }, [15, 16]],
+    [12, 2032, 'TSWP.HyperlinkFieldArchive', { urlRef: 'mailto:help@example.invalid' }, []],
+    [13, 2032, 'TSWP.HyperlinkFieldArchive', { urlRef: 'tel:+15550100' }, []],
+    [14, 2032, 'TSWP.HyperlinkFieldArchive', { urlRef: 'javascript:0' }, []],
+    [15, 2032, 'TSWP.HyperlinkFieldArchive', { urlRef: 'https://links.example.invalid/report?q=1#summary' }, []],
+    [16, 2021, 'TSWP.CharacterStyleArchive', { super: {}, charProperties: { bold: true } }, []],
+    ...(frozenMerge ? [
+      [17, 6107, 'TST.MergeRegionMapArchive', { cellRange: [{ origin: { packedData: 0 },
+        size: { packedData: 0, numRows: mergeRows, numColumns: columns } }] }, []],
+      [18, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 1,
+        headers: [{ index: 0, size: 26, hidingState: 1, numberOfCells: 1 }] }, []],
+      [19, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 1,
+        headers: [{ index: 0, size: 160, hidingState: 1, numberOfCells: 1 }] }, []],
+      [20, 6305, 'TST.StrokeSidecarArchive', { rowCount: rows, columnCount: columns,
+        topRowStrokeLayers: [ref(21)], rightColumnStrokeLayers: [ref(22)] }, [21, 22]],
+      [21, 6306, 'TST.StrokeLayerArchive', { rowColumnIndex: 0, strokeRuns: [
+        strokeRun(0, 1, stroke(170, 17, 34, 5)), strokeRun(1, 1, stroke(34, 85, 170, 3)),
+        strokeRun(2, columns - 2, stroke(34, 136, 85, 2))
+      ] }, []],
+      [22, 6306, 'TST.StrokeLayerArchive', { rowColumnIndex: columns - 1, strokeRuns: [
+        strokeRun(0, mergeRows, stroke(85, 34, 153, 3))
+      ] }, []]
+    ] : [])
+  ]);
+}
+
+export function createNumbersTableTitlesArchive() {
+  const ref = identifier => ({ identifier });
+  const color = { model: 1, r: 0.2, g: 0.4, b: 0.6, a: 1 };
+  const table = (drawable, name, enabled, numberOfRows = 2, hideColumn = false) => [
+    [drawable, 6000, 'TST.TableInfoArchive', { super: drawable === 20 ? {} : { caption: ref(34), captionHidden: !enabled },
+      tableModel: ref(drawable + 1) }, drawable === 20 ? [drawable + 1] : [drawable + 1, 34]],
+    [drawable + 1, 6001, 'TST.TableModelArchive', { tableName: name, tableNameEnabled: enabled, tableNameHeight: 38,
+      tableNameBorderEnabled: true, tableNameStyle: ref(31), tableNameShapeStyle: ref(32),
+      numberOfRows, numberOfColumns: 4, defaultColumnWidth: 90, defaultRowHeight: 24,
+      ...(hideColumn ? { baseDataStore: { columnHeaders: ref(33) } } : {}) }, hideColumn ? [31,32,33] : [31,32]]
+  ];
+  return createIworkArchive([
+    [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2),ref(3)] }, [2,3]],
+    [2, 2, 'TN.SheetArchive', { name: 'Overview', drawableInfos: [ref(10),ref(12)] }, [10,12]],
+    [3, 2, 'TN.SheetArchive', { name: 'Inventory', drawableInfos: [ref(20)] }, [20]],
+    ...table(10, 'Quarterly plan', true, 1000, true),
+    ...table(12, 'Hidden heading', false),
+    ...table(20, 'Warehouse stock', true),
+    [30, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, charProperties: { fontName: 'Georgia', fontSize: 18, fontColor: color } }, []],
+    [31, 2022, 'TSWP.ParagraphStyleArchive', { super: { parent: ref(30) }, charProperties: { italic: true },
+      paraProperties: { alignment: 2 } }, [30]],
+    [32, 2025, 'TSWP.ShapeStyleArchive', { super: { super: {}, shapeProperties: { stroke: { width: 2, color } } },
+      shapeProperties: { verticalAlignment: 1, padding: { top: 3, right: 7, bottom: 5, left: 9 } } }, []],
+    [33, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 0,
+      headers: [{ index: 1, size: 90, hidingState: 1, numberOfCells: 1 }] }, []],
+    [34, 633, 'TSA.CaptionInfoArchive', { super: { super: { super: {}, style: ref(35) }, ownedStorage: ref(36) },
+      placement: ref(39), childInfoKind: 1 }, [35, 36, 39]],
+    [35, 2025, 'TSWP.ShapeStyleArchive', { super: { super: {} },
+      shapeProperties: { paragraphStyle: ref(37), padding: { top: 2, right: 6, bottom: 4, left: 8 } } }, [37]],
+    [36, 2001, 'TSWP.StorageArchive', { text: ['Verified totals\nPublished in December'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: ref(38) }, { characterIndex: 8 }] } }, [38]],
+    [37, 2022, 'TSWP.ParagraphStyleArchive', { super: {}, paraProperties: { alignment: 2 },
+      charProperties: { fontName: 'Verdana', fontSize: 14, fontColor: color } }, []],
+    [38, 2021, 'TSWP.CharacterStyleArchive', { super: {}, charProperties: { bold: true } }, []],
+    [39, 634, 'TSA.CaptionPlacementArchive', { captionAnchorLocation: 1, drawableAnchorLocation: 7 }, []]
+  ]);
+}
+
 /** A serialized ZIP/IWA fixture exercises the real decoder, semantic builder and worker. */
 export async function createLargeMergedNumbersArchive({ rowCount = 100_000, columnCount = 1024, emptyAnchor = false,
   hiddenTracks = false, styledBlanks = false, customStrokes = false, frozenHeaders = false } = {}) {
@@ -144,9 +248,15 @@ export async function createWideSparseNumbersArchive({ rowCount = 4096, columnCo
   ]);
 }
 
-export async function createNumbersTrackHeadersArchive({ rightIndent = false } = {}) {
+export async function createNumbersTrackHeadersArchive({ rightIndent = false, fittingColumns, rowCount = 4096 } = {}) {
   const ref = identifier => ({ identifier });
-  const rowCount = 4096, columnCount = 128;
+  const columnCount = 128, lastTile = Math.floor((rowCount - 1) / 256), lastTileRows = (rowCount - 1) % 256 + 1;
+  const fit = [78, 34.75, 18.25, 60, undefined];
+  const layoutEngine = fittingColumns === undefined ? undefined : { widthHeightCache: {
+    columnsCount: fittingColumns,
+    rowsFittingEntries: Array.from({ length: rowCount }, (_, row) => ({ fittingIndex: 1,
+      fittingSize: row < fit.length ? fit[row] : row === rowCount - 1 ? 120 : row === rowCount - 2 ? 73.5 : 18.25 }))
+  } };
   const text = [rightIndent ? 'ABCD EFGH' : 'Row wins', 'Row only', 'Cell wins', 'Column only', 'Default', 'After hidden', 'Last cell'];
   const tileRow = (tileRowIndex, cells) => {
     const cellOffsets = Buffer.alloc(columnCount * 2, 255);
@@ -182,13 +292,13 @@ export async function createNumbersTrackHeadersArchive({ rightIndent = false } =
     [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2)] }, [2]],
     [2, 2, 'TN.SheetArchive', { name: 'Indexed tracks', drawableInfos: [ref(3)] }, [3]],
     [3, 6000, 'TST.TableInfoArchive', { super: { geometry: { position: { x: 0, y: 0 }, size: { width: 800, height: 600 } } },
-      tableModel: ref(4) }, [4]],
+      tableModel: ref(4), layoutEngine }, [4]],
     [4, 6001, 'TST.TableModelArchive', { numberOfRows: rowCount, numberOfColumns: columnCount, defaultRowHeight: 26, defaultColumnWidth: 96,
       baseDataStore: { storageVersionPreBnc: 4, rowHeaders: { bucketHashFunction: 1, buckets: [ref(7)] }, columnHeaders: ref(8),
-        tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(5) }, { tileid: 15, tile: ref(6) }] }, stringTable: ref(9), styleTable: ref(10) } },
+        tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(5) }, { tileid: lastTile, tile: ref(6) }] }, stringTable: ref(9), styleTable: ref(10) } },
       [5, 6, 7, 8, 9, 10]],
     tile(5, 5, 6, [tileRow(0, [[0, 1], [1, 2], [2, 3, true]]), tileRow(1, [[0, 4], [1, 5]]), tileRow(4, [[4, 6]])]),
-    tile(6, 256, 1, [tileRow(255, [[columnCount - 1, 7, rightIndent]])]),
+    tile(6, lastTileRows, 1, [tileRow(lastTileRows - 1, [[columnCount - 1, 7, rightIndent]])]),
     [7, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 1,
       headers: [track(0, 46, 3, 0, 11, 12), track(3, 24, 3, 1), track(rowCount - 1, 51, 1, 0)] }, [11, 12]],
     [8, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 1,
@@ -201,7 +311,7 @@ export async function createNumbersTrackHeadersArchive({ rightIndent = false } =
   ]);
 }
 
-export async function createNumbersCategoriesArchive({ enabled = true, collapse, columnCount = 3 } = {}) {
+export async function createNumbersCategoriesArchive({ enabled = true, collapse, columnCount = 3, banded = false, clearGutterFill = false } = {}) {
   const ref = identifier => ({ identifier });
   const uid = lower => ({ lower, upper: 1 });
   const color = (r, g, b) => ({ model: 1, r: r / 255, g: g / 255, b: b / 255, a: 1 });
@@ -233,9 +343,10 @@ export async function createNumbersCategoriesArchive({ enabled = true, collapse,
       numberOfHeaderRows: 1, numberOfFooterRows: 1,
       hiddenStatesOwner: { ownerUid: uid(40), hiddenStates: [state(40, [22]), state(41, collapse === 'trailing' ? [22] : collapse ? [20] : [])] },
       categoryOwner: ref(7), categoryLevel_1Style: ref(14), categoryLevel_2Style: ref(14), headerColumnStyle: ref(21),
-      tableStyle: ref(22), strokeSidecar: ref(15),
+      ...(clearGutterFill ? { headerRowStyle: ref(18) } : {}), tableStyle: ref(22), strokeSidecar: ref(15),
       baseDataStore: { tiles: { tileSize: 256, tiles: [{ tileid: 0, tile: ref(5) }] }, stringTable: ref(6),
-        rowHeaders: { bucketHashFunction: 0, buckets: [ref(13)] }, mergeRegionMap: ref(17) } }, [5, 6, 7, 13, 14, 15, 17, 21, 22]],
+        rowHeaders: { bucketHashFunction: 0, buckets: [ref(13)] }, mergeRegionMap: ref(17) } },
+    [5, 6, 7, 13, 14, 15, 17, 21, 22, ...(clearGutterFill ? [18] : [])]],
     [5, 6002, 'TST.Tile', { maxRow: 4, maxColumn: columnCount - 1, numrows: 5, numCells: 5,
       rowInfos: [1, 2, 3, 4, 5].map((key, index) => row(index, key)) }, []],
     [6, 6005, 'TST.TableDataList', { listType: 1, nextListID: 6, entries: ['Name', 'Last in view', 'First in view', 'Hidden in view', 'Footer']
@@ -246,16 +357,19 @@ export async function createNumbersCategoriesArchive({ enabled = true, collapse,
         { groupUid: uid(20), childRef: [ref(12)], groupCellValue: { cellValueType: 2, booleanValue: { value: false } } },
         { groupUid: uid(22), groupCellValue: { cellValueType: 5, stringValue: { value: 'Other' } } }
       ] } }, [12]],
-    [9, 6267, 'TST.ColumnRowUIDMapArchive', view(collapse === 'clipped' ? [0, 5, 7, 1, 4] : [0, 5, 6, 2, 3, 7, 1, 4]), []],
+    [9, 6267, 'TST.ColumnRowUIDMapArchive', view(collapse === 'clipped' ? [0, 5, 7, 1, 4]
+      : banded ? [0, 5, 6, 2, 7, 3, 1, 4] : [0, 5, 6, 2, 3, 7, 1, 4]), []],
     [10, 6318, 'TST.CategoryOrderArchive', { tableInfo: ref(3), uidMap: ref(11) }, [3, 11]],
     [11, 6267, 'TST.ColumnRowUIDMapArchive', view([0, 7, 1, 5, 6, 3, 2, 4]), []],
     [12, 6383, 'TST.GroupByArchive.GroupNodeArchive', { groupUid: uid(21),
       groupCellValue: { cellValueType: 5, stringValue: { value: 'Fruit' } } }, []],
     [13, 6006, 'TST.HeaderStorageBucket', { bucketHashFunction: 0, headers: [
       { index: 2, size: 28, numberOfCells: 1, hidingState: 0, cellStyle: ref(18) },
-      { index: 3, size: 26, numberOfCells: 1, hidingState: 1 }] }, [18]],
-    ...[[14, color(210, 210, 210)], [18, color(153, 204, 255)], [21, color(220, 220, 220)]].map(([id, fill]) =>
+      { index: 3, size: 26, numberOfCells: 1, hidingState: banded ? 0 : 1 }] }, [18]],
+    ...[[14, color(210, 210, 210)], [18, color(153, 204, 255)]].map(([id, fill]) =>
       [id, 6004, 'TST.CellStyleArchive', { super: {}, cellProperties: { cellFill: { color: fill } } }, []]),
+    [21, 6004, 'TST.CellStyleArchive', { super: clearGutterFill ? { parent: ref(14), isVariation: true } : {},
+      cellProperties: { cellFill: clearGutterFill ? {} : { color: color(220, 220, 220) } } }, clearGutterFill ? [14] : []],
     [15, 6305, 'TST.StrokeSidecarArchive', { rowCount: 5, columnCount, leftColumnStrokeLayers: [ref(16)],
       topRowStrokeLayers: [ref(20)] }, [16, 20]],
     [16, 6306, 'TST.StrokeLayerArchive', { rowColumnIndex: 0, strokeRuns: [
@@ -268,6 +382,7 @@ export async function createNumbersCategoriesArchive({ enabled = true, collapse,
       { origin: 1, length: 1, order: 2, stroke: { color: color(136, 85, 68), width: 3 } }
     ] }, []],
     [22, 6003, 'TST.TableStyleArchive', { tableProperties: {
+      ...(banded ? { bandedRows: true, bandedFill: { color: color(234, 241, 255) } } : {}),
       tableBodyVerticalBorderStroke: { color: color(170, 136, 51), width: 1 },
       categoryLevel1TopStroke: { color: color(51, 34, 102), width: 2 },
       categoryLevel1BottomStroke: { color: color(34, 68, 102), width: 1 },
@@ -392,7 +507,9 @@ export async function createNumbersPivotArchive({
     [1, 12002, 'TN.DocumentArchive', { super: {}, stylesheet: ref(0), sidebarOrder: ref(0), theme: ref(0), sheets: [ref(2)] }, [2]],
     [2, 2, 'TN.SheetArchive', { name: 'Saved pivot', drawableInfos: [ref(3)] }, [3]],
     [3, 6000, 'TST.TableInfoArchive', { super: { geometry: { size: { width: 400, height: 140 } } }, tableModel: ref(4),
-      summaryModel: ref(5), viewColumnRowUids: ref(7), isAPivotTable: true, hiddenStatesUuid: uid(30) }, [4, 5, 7]],
+      summaryModel: ref(5), viewColumnRowUids: ref(7), isAPivotTable: true, hiddenStatesUuid: uid(30),
+      layoutEngine: { widthHeightCache: { columnsCount: 4,
+        rowsFittingEntries: [24, 34.5, 28.25, 80].map(fittingSize => ({ fittingSize })) } } }, [4, 5, 7]],
     [4, 6001, 'TST.TableModelArchive', { tableName: 'Pivot cache', numberOfRows: 3, numberOfColumns: 3, defaultRowHeight: 24,
       defaultColumnWidth: 80, numberOfHeaderRows: aggregateHeader ? 2 : 1, numberOfHeaderColumns: 1, baseColumnRowUids: ref(6),
       ...(aggregateHeader ? { headerRowStyle: ref(16), headerColumnStyle: ref(17), footerRowStyle: ref(18), pivotOwner: ref(15) } : {}),

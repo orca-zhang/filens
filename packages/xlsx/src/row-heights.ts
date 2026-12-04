@@ -78,7 +78,8 @@ export class RowHeights {
 
   minimum(row: number): number {
     const height = this.source?.[row - 1];
-    return sourceRowHeight(this.xlsxSource, row) ?? (Number.isFinite(height) ? Math.max(26, height!) : this.baseline);
+    return sourceRowHeight(this.xlsxSource, row) ?? (height !== undefined && height > 0 && Number.isFinite(height)
+      ? Math.max(1, height) : this.baseline);
   }
 
   private update(ordinal: number, height: number, delta: number): void {

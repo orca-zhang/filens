@@ -18,7 +18,11 @@ export function visitSlideFontNodes(slides: readonly Pick<SlideModel, 'items'>[]
   };
   for (const slide of slides) for (const item of slide.items) {
     if (item.kind === 'text' || item.kind === 'shape') frame(item.textFrame);
-    else if (item.kind === 'table') item.cells.forEach(cell => frame(cell.textFrame));
+    else if (item.kind === 'table') {
+      frame(item.caption?.textFrame);
+      item.cells.forEach(cell => frame(cell.textFrame));
+      frame(item.captionBelow);
+    }
     else if (item.kind === 'chart') visitChartFonts(item, callback);
   }
 }

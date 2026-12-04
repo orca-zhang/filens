@@ -117,6 +117,8 @@ interface TableTrackHeaders {
 }
 
 interface TableStyleDefaults {
+  tableNameStyle?: unknown;
+  tableNameShapeStyle?: unknown;
   bodyTextStyle?: unknown;
   headerRowTextStyle?: unknown;
   headerColumnTextStyle?: unknown;
@@ -161,11 +163,15 @@ export function buildTableItem(
     ? Math.min(headerColumnCount, totalColumns) : 0;
   const fallbackWidth = positiveTableTrackSize(readField(tableModel, ['defaultColumnWidth', 'default_column_width']), 72);
   const fallbackHeight = positiveTableTrackSize(readField(tableModel, ['defaultRowHeight', 'default_row_height']), 22);
-  const fittedRows = resolveFittedRowHeights(archive, tableDrawable, tableModel, totalRows);
+  const layout = asObject(readField(tableDrawable, ['layoutEngine', 'layout_engine']));
+  const widthHeightCache = asObject(readField(layout, ['widthHeightCache', 'width_height_cache']));
+  const numbersFit = archive.type === 'numbers' ? widthHeightCache : undefined;
+  const fittedRows = archive.type === 'pages' ? resolveFittedRowHeights(widthHeightCache, totalRows, totalColumns) : undefined;
+  const initialRowHeight = numbersFit ? 0 : fallbackHeight;
   const columnWidths = Array.from({ length: totalColumns }, () => fallbackWidth);
-  const rowHeights = fittedRows ?? Array.from({ length: totalRows }, () => fallbackHeight);
+  const rowHeights = fittedRows ?? Array.from({ length: totalRows }, () => initialRowHeight);
   const rowHeaderStyles = applyTrackHeaders(archive, readField(baseDataStore, ['rowHeaders', 'row_headers']),
-    rowHeights, totalColumns, fittedRows ? 0 : fallbackHeight, fittedRows !== undefined);
+    rowHeights, totalColumns, fittedRows ? 0 : initialRowHeight, fittedRows !== undefined);
   const columnHeaderStyles = applyTrackHeaders(archive, readField(baseDataStore, ['columnHeaders', 'column_headers']),
     columnWidths, totalRows, fallbackWidth);
   const styleDefaults = resolveTableStyleDefaults(archive, tableModel);
@@ -198,6 +204,23 @@ export function buildTableItem(
   const savedPivot = archive.type === 'numbers' ? readNumbersPivotView(archive, tableDrawable, tableModel, totalRows, totalColumns) : undefined;
   const pivot = savedPivot && pivotMergesStayContiguous(mergeMap.starts, savedPivot.rows.baseToView, savedPivot.columns.baseToView)
     ? savedPivot : undefined;
+  let categoryView = archive.type === 'numbers' && !pivot
+    ? readNumbersCategoryView(archive, tableDrawable, tableModel, totalRows, totalColumns) : undefined;
+  if (categoryView) for (const spans of mergeMap.starts.values()) {
+    // A vertical merge may cross a group heading after projection.
+    if (Array.from(spans.values()).some(span => span.rowSpan > 1)) { categoryView = undefined; break; }
+  }
+  if (categoryView && styleDefaults.paint.bandedFill) {
+    const bands = styleDefaults.paint.categoryBands = new Uint8Array(totalRows);
+    let band = 0;
+    for (const source of categoryView.rows) {
+      if (typeof source !== 'number') band = 0;
+      else if (source >= headerRowCount && source < totalRows - footerRowCount) {
+        bands[source] = band;
+        band ^= 1;
+      }
+    }
+  }
   const paintRegions: TableGridRegions = pivot ? { ...regions, rowCount: pivot.rows.viewToBase.length, columnCount: pivot.columns.viewToBase.length,
     grandTotalRow: pivot.rows.grandTotal, grandTotalColumn: pivot.columns.grandTotal,
     footerRowCount: pivot.rows.grandTotal === pivot.rows.viewToBase.length - 1 ? Math.max(1, footerRowCount) : footerRowCount
@@ -210,6 +233,7 @@ export function buildTableItem(
   // when the caller rebuilds the model.
   const cellStyles = new Map<number | undefined, {
     paint: SourceCellPaint;
+    clearsFill: boolean;
     padding: TextFrame['padding'];
     verticalAlign: TextFrame['verticalAlign'];
     wrap: TextFrame['wrap'];
@@ -220,15 +244,19 @@ export function buildTableItem(
     if (cellStyle) return cellStyle;
     const style = resolveMergedStyle(archive, id);
     const props = asObject(readField(style, ['cellProperties', 'cell_properties']));
+    const fill = fillFromValue(readField(props, ['cellFill', 'cell_fill']), archive.type === 'numbers');
+    const authored = archive.type === 'pages' && fill.type === 'none'
+      ? asObject(readField(getRecordValue<Record<string, unknown>>(archive, id), ['cellProperties', 'cell_properties'])) : undefined;
     cellStyle = {
       paint: {
-        fill: fillFromValue(readField(props, ['cellFill', 'cell_fill']), archive.type === 'numbers'),
+        fill,
         fallbackStroke: lineFromValue(readField(props, ['stroke'])),
         strokes: {
           top: readCellBorderStroke(props, 'top'), right: readCellBorderStroke(props, 'right'),
           bottom: readCellBorderStroke(props, 'bottom'), left: readCellBorderStroke(props, 'left')
         }
       },
+      clearsFill: readField(authored, ['cellFill', 'cell_fill']) !== undefined,
       padding: paddingFromValue(readField(props, ['padding']), 4),
       verticalAlign: verticalAlignFromValue(readField(props, ['verticalAlignment', 'vertical_alignment'])),
       wrap: resolveCellTextWrap(props),
@@ -311,14 +339,15 @@ export function buildTableItem(
       const inheritedBorders = cellStyle.borders.get(borderPosition);
       const authoredBorders = strokeEdges && !isMergedContinuation && (!mergeSpan || archive.type === 'pages')
         ? cellStrokeBorders(strokeEdges, row, column, mergeSpan?.rowSpan, mergeSpan?.colSpan) : undefined;
+      const fill = cellStyle.clearsFill && cellStyleRefId !== defaultCellStyles[region] ? cellStyle.paint.fill
+        : resolveTableCellFill(cellStyle.paint.fill, styleDefaults.paint, paintRow, headerRowCount, paintFooterCount, paintRowCount, grandTotalRow);
       cells.push({
         row,
         column,
         rowSpan: mergeSpan?.rowSpan ?? 1,
         colSpan: mergeSpan?.colSpan ?? 1,
         isMergedContinuation,
-        fill: cloneCellFill(highlight?.fill ??
-          resolveTableCellFill(cellStyle.paint.fill, styleDefaults.paint, paintRow, headerRowCount, paintFooterCount, paintRowCount, grandTotalRow)),
+        fill: cloneCellFill(highlight?.fill ?? fill),
         borders: cloneCellBorders(authoredBorders ? { ...inheritedBorders, ...authoredBorders } : inheritedBorders),
         textFrame: highlight?.text ? applyNumbersHighlight(textFrame, highlight.text) : textFrame
       });
@@ -364,9 +393,9 @@ export function buildTableItem(
   let pivotSource: IworkTable['item']['pivotSource'];
   if (pivot) {
     const { store, rows: rowAxis, columns: columnAxis } = pivot;
-    const summaryHeights = Array.from({ length: rowAxis.summaryToView.length }, () => fallbackHeight);
+    const summaryHeights = Array.from({ length: rowAxis.summaryToView.length }, () => initialRowHeight);
     const summaryWidths = Array.from({ length: columnAxis.summaryToView.length }, () => fallbackWidth);
-    const summaryRows = applyTrackHeaders(archive, store.rowHeaders, summaryHeights, summaryWidths.length, fallbackHeight);
+    const summaryRows = applyTrackHeaders(archive, store.rowHeaders, summaryHeights, summaryWidths.length, initialRowHeight);
     const summaryColumns = applyTrackHeaders(archive, store.columnHeaders, summaryWidths, summaryHeights.length, fallbackWidth);
     if (blankCellStyles) {
       const applySummaryPaint = (headers: TableTrackHeaders, axis: typeof rowAxis, paints: Readonly<Record<number, SourceCellPaint>>) => {
@@ -381,7 +410,7 @@ export function buildTableItem(
       blankCellStyles.rows = applySummaryPaint(summaryRows, rowAxis, blankCellStyles.rows);
       blankCellStyles.columns = applySummaryPaint(summaryColumns, columnAxis, blankCellStyles.columns);
     }
-    displayedRows = rowAxis.viewToBase.map(source => rowHeights[source] ?? fallbackHeight);
+    displayedRows = rowAxis.viewToBase.map(source => rowHeights[source] ?? initialRowHeight);
     displayedColumns = columnAxis.viewToBase.map(source => columnWidths[source] ?? fallbackWidth);
     summaryHeights.forEach((height, index) => {
       const row = rowAxis.summaryToView[index];
@@ -446,10 +475,7 @@ export function buildTableItem(
       applyPivotAggregateHeaderSpan(cells, labelRow, headerColumnCount, columnAxis, Boolean(strokeEdges));
     }
   }
-  // Moving a vertical merge through category headings needs a contiguous saved span.
-  const categoryView = archive.type === 'numbers' && !pivotSource
-    ? readNumbersCategoryView(archive, tableDrawable, tableModel, totalRows, totalColumns) : undefined;
-  if (categoryView && !cells.some(cell => cell.rowSpan > 1)) {
+  if (categoryView) {
     const { rows: categories, gutterWidth } = categoryView;
     if (gutterWidth) {
       displayedColumns = [gutterWidth, ...columnWidths];
@@ -460,8 +486,6 @@ export function buildTableItem(
     const indexes: number[] = [];
     const headings: IworkTableCell[] = [];
     const headingBorders = new Map<number, Pick<IworkTableCell, 'borders' | 'categoryEndBorder'>>();
-    const layout = asObject(tableDrawable.layoutEngine);
-    const fit = asArray<Record<string, unknown>>(asObject(layout?.widthHeightCache)?.rowsFittingEntries);
     categorySourceRows = categories.map((source, index) => {
       if (typeof source === 'number') {
         indexes[source] = index;
@@ -488,14 +512,27 @@ export function buildTableItem(
       return true;
     }).concat(headings).sort((left, right) => left.row - right.row || left.column - right.column);
     hiddenRows = mergeIndexes(categoryView.hiddenRows, hiddenRows?.flatMap(source => indexes[source] ?? []));
-    displayedRows = categorySourceRows.map((source, row) =>
-      positiveTableTrackSize(fit.length === categories.length ? fit[row]?.fittingSize : undefined, rowHeights[source] ?? fallbackHeight));
+    displayedRows = categorySourceRows.map(source => rowHeights[source] ?? initialRowHeight);
+  }
+  if (numbersFit) {
+    const fit = matchingFittingRows(numbersFit, displayedRows.length, displayedColumns.length, Boolean(categorySourceRows));
+    for (let row = 0; row < displayedRows.length; row++) {
+      // A categorized layout saves the fitted height of each projected row, including headings.
+      if (!displayedRows[row] || categorySourceRows) {
+        displayedRows[row] = positiveTableTrackSize(readField(fit?.[row], ['fittingSize', 'fitting_size']), displayedRows[row] || fallbackHeight);
+      }
+    }
   }
 
+  const savedName = readField<string>(tableModel, ['tableName', 'table_name']);
+  const caption = archive.type === 'numbers' && typeof savedName === 'string' && savedName.trim()
+    && readField<boolean>(tableModel, ['tableNameEnabled', 'table_name_enabled']) === true
+    ? readNumbersTableCaption(archive, tableModel, styleDefaults, savedName, plainTextStyles) : undefined;
+  const captionBelow = archive.type === 'numbers' ? readNumbersCaptionBelow(archive, asObject(tableDrawable.super)) : undefined;
   return {
     id: `table-${order}-${transform.x}-${transform.y}`,
     kind: 'table',
-    name: String(readField<string>(tableModel, ['tableName', 'table_name']) ?? 'Table'),
+    name: String(savedName ?? 'Table'),
     transform: resolvedTransform,
     fill: {
       type: 'none'
@@ -504,6 +541,8 @@ export function buildTableItem(
     groupPath,
     columns: displayedColumns,
     rows: displayedRows,
+    ...(caption ? { caption } : {}),
+    ...(captionBelow ? { captionBelow } : {}),
     ...(categorySourceRows ? { categorySourceRows } : {}),
     ...(categoryGutter ? { categoryGutter } : {}),
     ...(pivotSource ? { pivotSource } : {}),
@@ -517,6 +556,38 @@ export function buildTableItem(
     ...(strokeEdges ? { strokeEdges } : {}),
     cells
   };
+}
+
+function readNumbersCaptionBelow(archive: IworkArchiveIndex, drawable: Record<string, unknown> | undefined): TextFrame | undefined {
+  if (readField(drawable, ['captionHidden', 'caption_hidden']) === true) return;
+  const record = getRecord(archive, drawable?.caption);
+  if (record?.typeName !== 'TSA.CaptionInfoArchive') return;
+  const info = asObject(asObject(record.value)?.super);
+  const style = resolveMergedStyle(archive, asObject(info?.super)?.style);
+  const shape = asObject(readField(style, ['shapeProperties', 'shape_properties']));
+  const storage = readField(info, ['ownedStorage', 'owned_storage']) ?? readField(info, ['deprecatedStorage', 'deprecated_storage']);
+  const frame = buildTextFrameFromStorage(archive, storage, {
+    defaultParagraphStyleRef: readField(shape, ['paragraphStyle', 'paragraph_style']),
+    padding: paddingFromValue(shape?.padding, 4),
+    verticalAlign: verticalAlignFromValue(readField(shape, ['verticalAlignment', 'vertical_alignment'])),
+    shapeProperties: shape
+  });
+  return frame?.paragraphs.some(paragraph => paragraph.runs.some(run => run.text.trim())) ? frame : undefined;
+}
+
+function readNumbersTableCaption(archive: IworkArchiveIndex, tableModel: Record<string, unknown>, defaults: TableStyleDefaults,
+  name: string, textStyles: Map<unknown, PlainTextTemplates>): NonNullable<TableItem['caption']> {
+  const style = resolveMergedStyle(archive, readField(tableModel, ['tableNameShapeStyle', 'table_name_shape_style']) ?? defaults.tableNameShapeStyle);
+  const shape = asObject(readField(style, ['shapeProperties', 'shape_properties']));
+  const paragraph = readField(tableModel, ['tableNameStyle', 'table_name_style'])
+    ?? defaults.tableNameStyle ?? readField(shape, ['paragraphStyle', 'paragraph_style']);
+  const textFrame = buildPlainTextFrame(archive, name, paragraph, paddingFromValue(readField(shape, ['padding'])),
+    verticalAlignFromValue(readField(shape, ['verticalAlignment', 'vertical_alignment'])), 'square', textStyles, false);
+  const graphic = asObject(readField(asObject(readField(style, ['super'])), ['shapeProperties', 'shape_properties']));
+  const border = readField<boolean>(tableModel, ['tableNameBorderEnabled', 'table_name_border_enabled']) === true
+    ? lineFromValue(readField(graphic, ['stroke'])) : undefined;
+  const height = positiveTableTrackSize(readField(tableModel, ['tableNameHeight', 'table_name_height']), 0) || undefined;
+  return { textFrame, height, border };
 }
 
 function resolveCategoryHeadingBorders(level: number, style: SourceCellPaint, { tableProperties, paint }: TableStyleDefaults):
@@ -1045,23 +1116,17 @@ function resolveTableDataListEntries(archive: IworkArchiveIndex, ref: unknown): 
   return [...entries, ...segmentedEntries];
 }
 
-function resolveFittedRowHeights(
-  archive: IworkArchiveIndex,
-  tableDrawable: Record<string, unknown>,
-  tableModel: Record<string, unknown>,
-  rowCount: number
-): number[] | undefined {
-  if (archive.type !== 'pages') return undefined;
-  const layoutEngine = asObject(readField(tableDrawable, ['layoutEngine', 'layout_engine']));
-  const widthHeightCache = asObject(readField(layoutEngine, ['widthHeightCache', 'width_height_cache']));
-  const rows = asArray<Record<string, unknown>>(readField(widthHeightCache, ['rowsFittingEntries', 'rows_fitting_entries']))
-    .map((entry) => positiveTableTrackSize(readField(entry, ['fittingSize', 'fitting_size']), 0));
-  const fittedColumnCount = readField<number>(widthHeightCache, ['columnsCount', 'columns_count']);
-  const columnCount = readField<number>(tableModel, ['numberOfColumns', 'number_of_columns']);
-  if ((fittedColumnCount == null || fittedColumnCount === columnCount) && rows.length === rowCount && rows.every(height => height > 0)) {
-    return rows;
-  }
-  return undefined;
+function matchingFittingRows(cache: Record<string, unknown> | undefined, rowCount: number, columnCount: number, allowMissingWidth: boolean) {
+  const columns = readField<number>(cache, ['columnsCount', 'columns_count']);
+  if (columns !== columnCount && !(allowMissingWidth && columns == null)) return;
+  const rows = asArray<Record<string, unknown>>(readField(cache, ['rowsFittingEntries', 'rows_fitting_entries']));
+  if (rows.length === rowCount) return rows;
+}
+
+function resolveFittedRowHeights(cache: Record<string, unknown> | undefined, rowCount: number, columnCount: number): number[] | undefined {
+  const heights = matchingFittingRows(cache, rowCount, columnCount, true)
+    ?.map(entry => positiveTableTrackSize(readField(entry, ['fittingSize', 'fitting_size']), 0));
+  if (heights?.every(height => height > 0)) return heights;
 }
 
 function positiveTableTrackSize(value: unknown, fallback: number): number {
@@ -1442,6 +1507,8 @@ function resolveTableStyleDefaults(archive: IworkArchiveIndex, tableModel: Recor
 
   return {
     tableProperties,
+    tableNameStyle: readField(styleNetwork, ['tableNameStyle', 'table_name_style']),
+    tableNameShapeStyle: readField(styleNetwork, ['tableNameShapeStyle', 'table_name_shape_style']),
     bodyTextStyle: readField(styleNetwork, ['bodyTextStyle', 'body_text_style']),
     headerRowTextStyle: readField(styleNetwork, ['headerRowTextStyle', 'header_row_text_style']),
     headerColumnTextStyle: readField(styleNetwork, ['headerColumnTextStyle', 'header_column_text_style']),
@@ -3918,8 +3985,17 @@ function parseTableCellFromBuffer(
   info.recordEnd = Math.min(nextCellBoundary(storage, column, rawOffset), buffer.length);
   info.cellType = buffer[offset + 1] ?? 0;
 
+  const recordType = buffer[offset];
+  if (recordType === 5 && info.recordEnd >= offset + 12) {
+    const fields = view.getUint32(offset + 8, true);
+    if (type === 'numbers' ? fields || info.recordEnd === offset + 12
+      : fields && !usePreBnc && (info.cellType !== 9 || fields & 16)) {
+      if (readNativeTableCell(view, info, fields)) return info;
+      if (type === 'numbers') return emptyCell();
+    }
+  }
+
   if (type !== 'numbers') {
-    const recordType = buffer[offset];
     if (recordType === 4) {
       if (offset + 16 <= buffer.length) {
         info.styleKey = view.getUint32(offset + 12, true);
@@ -3987,11 +4063,6 @@ function parseTableCellFromBuffer(
     return info;
   }
 
-  const recordType = buffer[offset];
-  if (recordType === 5 && info.recordEnd >= offset + 12) {
-    const fields = view.getUint32(offset + 8, true);
-    if (fields || info.recordEnd === offset + 12) return readNativeNumbersCell(view, info, fields) ? info : emptyCell();
-  }
   if (recordType === 4) {
     const flags = offset + 6 <= info.recordEnd ? view.getUint16(offset + 4, true) : 0;
     const textStyleOffset = offset + (flags & 0x2 ? 16 : 12);
@@ -4092,7 +4163,7 @@ function readLegacyNumbersValue(view: DataView, info: TableCellInfo, flags: numb
 // The six v5 format keys follow the cached result kind rather than the order of cell types.
 const numbersResultKinds: Record<number, number> = { 2: 1, 3: 5, 5: 3, 6: 6, 7: 4, 9: 5, 10: 2 };
 
-function readNativeNumbersCell(view: DataView, info: TableCellInfo, fields: number): boolean {
+function readNativeTableCell(view: DataView, info: TableCellInfo, fields: number): boolean {
   const decimalOffset = info.offset + 12;
   const doubleOffset = decimalOffset + (fields & 1 ? 16 : 0);
   const dateOffset = doubleOffset + (fields & 2 ? 8 : 0);

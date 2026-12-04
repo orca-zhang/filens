@@ -1,0 +1,371 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "method": "Converted Numbers-authored preview.jpg row landmarks to source units using the visible table width. Chromium measured the old and new split previews on the same Mac. All three distribution modes repeated the new measurements in Chromium, Firefox and WebKit.",
+  "source": [
+    {
+      "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/issue-4.numbers",
+      "jpegSha256": "c356dd20adcb424545e2a881dc4d440d1666395c5432bca8ba8defad4d4ce8a6",
+      "sourceWidth": 384.3687438964844,
+      "thumbnailWidth": 634,
+      "thumbnailRowBoundaries": [
+        32,
+        65,
+        237,
+        349
+      ],
+      "thumbnailRowHeights": [
+        20.0066,
+        104.2767,
+        67.9011
+      ],
+      "archiveRowHeights": [
+        19.70993,
+        103.72,
+        67.72
+      ],
+      "beforeChromium": [
+        26,
+        90,
+        64
+      ],
+      "afterChromium": [
+        19.7031,
+        103.7188,
+        67.7188
+      ]
+    },
+    {
+      "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-bullets.numbers",
+      "jpegSha256": "729fd32d2e99a17586dec124e997fdb601978a433be8e588f9326f56c59d9e77",
+      "sourceWidth": 196,
+      "thumbnailWidth": 321,
+      "thumbnailRowBoundaries": [
+        77,
+        169,
+        261,
+        353
+      ],
+      "thumbnailRowHeights": [
+        56.1745,
+        56.1745,
+        56.1745
+      ],
+      "archiveRowHeights": [
+        55.72,
+        55.72,
+        55.72
+      ],
+      "beforeChromium": [
+        81,
+        73,
+        73
+      ],
+      "afterChromium": [
+        57,
+        55.7188,
+        55.7188
+      ]
+    },
+    {
+      "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-hlinks.numbers",
+      "jpegSha256": "2dc3c14cc612fca9ee0ce841af7882b284b472073019b15c55dc2307b88bbe3c",
+      "sourceWidth": 512.2937622070312,
+      "thumbnailWidth": 655,
+      "thumbnailRowBoundaries": [
+        67,
+        93,
+        119,
+        190,
+        262
+      ],
+      "thumbnailRowHeights": [
+        20.3353,
+        20.3353,
+        55.5311,
+        56.3132
+      ],
+      "archiveRowHeights": [
+        19.72,
+        19.72,
+        55.72,
+        55.72
+      ],
+      "beforeChromium": [
+        26,
+        26,
+        73,
+        67
+      ],
+      "afterChromium": [
+        19.7188,
+        19.7188,
+        55.7188,
+        55.7188
+      ]
+    },
+    {
+      "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-border-widths.numbers",
+      "jpegSha256": "96e93d4fe3deb5f43b91d6d28720759a57c8556c41fd4a96b2814ecce12c0314",
+      "sourceWidth": 460,
+      "thumbnailWidth": 654,
+      "thumbnailRowBoundaries": [
+        71,
+        100,
+        143,
+        186,
+        229,
+        257
+      ],
+      "thumbnailRowHeights": [
+        20.3976,
+        30.2446,
+        30.2446,
+        30.2446,
+        19.6942
+      ],
+      "archiveRowHeights": [
+        19.72,
+        30,
+        30,
+        30,
+        19.72
+      ],
+      "beforeChromium": [
+        26,
+        30,
+        30,
+        30,
+        26
+      ],
+      "afterChromium": [
+        19.7188,
+        30,
+        30,
+        30,
+        19.7188
+      ]
+    },
+    {
+      "source": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/issue-69b.numbers",
+      "jpegSha256": "f0c89f597b130514e70dfc315536de5fd191910ea2eb7107f14833ec9d973dc6",
+      "sourceWidth": 200,
+      "thumbnailWidth": 328,
+      "thumbnailRowBoundaries": [
+        77,
+        242,
+        406,
+        571
+      ],
+      "thumbnailRowHeights": [
+        100.6098,
+        100,
+        100.6098
+      ],
+      "archiveRowHeights": [
+        100.26062775,
+        100.26062775,
+        100.26062775
+      ],
+      "beforeChromium": [
+        100.25,
+        100.25,
+        100.25
+      ],
+      "afterChromium": [
+        100.25,
+        100.25,
+        100.25
+      ]
+    }
+  ],
+  "growthControl": {
+    "file": "test-styles.numbers",
+    "sheet": "Styles",
+    "row": 2,
+    "jpegSha256": "8643f541f6c06576f1d7d37737b93022d876f1181ff9b6a168635be4538b586d",
+    "archivedExplicitHeight": 36.03874969482422,
+    "automaticFitCache": 56,
+    "thumbnailRowHeight": 35.1023,
+    "newBrowserMinimum": 36.0387,
+    "newBrowserHeight": 49,
+    "note": "The preview honors the authored height as the row minimum and expands for the browser-wrapped content."
+  },
+  "corpus": {
+    "revision": "972e1cf0cbcba0ec5178d8889b9b410542ebce2c",
+    "totals": {
+      "readableWorkbooks": 92,
+      "tables": 216,
+      "cells": 153714,
+      "changedTables": 144,
+      "changedRows": 70920,
+      "autofitAbovePrevious": 227,
+      "autofitBelowPrevious": 70693,
+      "removedFallbackListSpacing": 45
+    },
+    "unchangedModelSha256": "984e6ad7d7eb997bd4ac04e22e41d73771d46335c62afa49daa3f5539659505c",
+    "largestChanges": [
+      {
+        "file": "test-formats.numbers",
+        "sheet": "Sheet 1",
+        "table": "Table 1",
+        "changedRows": 18,
+        "maxIncrease": 155.79006958007812
+      },
+      {
+        "file": "issue-4.numbers",
+        "sheet": "Sheet 1",
+        "table": "Table 1",
+        "changedRows": 3,
+        "maxIncrease": 83.79006958007812
+      },
+      {
+        "file": "test-styles.numbers",
+        "sheet": "Styles",
+        "table": "Table 1",
+        "changedRows": 17,
+        "maxIncrease": 72.5050048828125
+      },
+      {
+        "file": "test-bullets.numbers",
+        "sheet": "Sheet 1",
+        "table": "Table 1",
+        "changedRows": 3,
+        "maxIncrease": 35.790069580078125
+      },
+      {
+        "file": "test-hlinks.numbers",
+        "sheet": "Sheet 1",
+        "table": "Table 1",
+        "changedRows": 4,
+        "maxIncrease": 35.790069580078125
+      },
+      {
+        "file": "check-docs-protobufs.numbers",
+        "sheet": "Sheet 1",
+        "table": "Table 1",
+        "changedRows": 5,
+        "maxIncrease": 11.790069580078125
+      },
+      {
+        "file": "duration_112.numbers",
+        "sheet": "Style-2",
+        "table": "Table 1",
+        "changedRows": 72,
+        "maxIncrease": 11.790069580078125
+      },
+      {
+        "file": "duration_112.numbers",
+        "sheet": "Auto-2",
+        "table": "Table 1",
+        "changedRows": 73,
+        "maxIncrease": 11.790069580078125
+      }
+    ],
+    "errors": [
+      "badindexzip.numbers",
+      "badzipfile.numbers",
+      "corrupted-zip.numbers",
+      "corrupted.numbers",
+      "encrypted-broken.numbers",
+      "encrypted-non-latin.numbers",
+      "encrypted.numbers"
+    ]
+  },
+  "browser": {
+    "sampleChecks": 63,
+    "fixture": {
+      "sha256": "e61333df9444ba7634ce8753340d2f4b1e824dc44470546a0e6e4b16f06d22cb",
+      "rows": 100000,
+      "columns": 128,
+      "compactHeight": 18.25,
+      "penultimateHeight": 73.5,
+      "explicitFinalHeight": 51,
+      "finalCell": "DX100000",
+      "mountedRows": 100
+    },
+    "runs": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "maxRenderedDeviation": 1.28,
+        "manualHeight": 36.0387,
+        "lastCell": "DX100000"
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "maxRenderedDeviation": 1.28,
+        "manualHeight": 36.0387,
+        "lastCell": "DX100000"
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "maxRenderedDeviation": 1.28,
+        "manualHeight": 36.0387,
+        "lastCell": "DX100000"
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "maxRenderedDeviation": 0.0067,
+        "manualHeight": 36.0388,
+        "lastCell": "DX100000"
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "maxRenderedDeviation": 0.0067,
+        "manualHeight": 36.0388,
+        "lastCell": "DX100000"
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "maxRenderedDeviation": 0.0067,
+        "manualHeight": 36.0388,
+        "lastCell": "DX100000"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "maxRenderedDeviation": 0.0106,
+        "manualHeight": 36.03875,
+        "lastCell": "DX100000"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "maxRenderedDeviation": 0.0106,
+        "manualHeight": 36.03875,
+        "lastCell": "DX100000"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "maxRenderedDeviation": 0.0106,
+        "manualHeight": 36.03875,
+        "lastCell": "DX100000"
+      }
+    ]
+  },
+  "allInOne": {
+    "gzip": 3999049,
+    "brotli": 3825296,
+    "limit": 4000000
+  }
+}

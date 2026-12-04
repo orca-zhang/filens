@@ -7,7 +7,7 @@ const stream = bytes => Buffer.concat([
 
 // The first page uses system fallback and PDF glyph operators, and the last
 // page points to a distinct embedded TrueType program.
-export function createPdfFontInventoryFixture(fontBytes, pageCount = 40) {
+export function createPdfFontInventoryFixture(fontBytes, pageCount = 40, { dense = false } = {}) {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '',
@@ -19,7 +19,8 @@ export function createPdfFontInventoryFixture(fontBytes, pageCount = 40) {
     Buffer.concat([
       Buffer.from(`<< /Length ${fontBytes.length} /Length1 ${fontBytes.length} >>\nstream\n`),
       Buffer.from(fontBytes), Buffer.from('\nendstream')
-    ])
+    ]),
+    '<< /Font [4 0 R 24] >>'
   ];
   const kids = [];
   for (let index = 0; index < pageCount; index++) {
@@ -27,14 +28,17 @@ export function createPdfFontInventoryFixture(fontBytes, pageCount = 40) {
     kids.push(`${id} 0 R`);
     const first = index === 0;
     const last = index === pageCount - 1;
-    const fonts = `/F1 3 0 R ${first ? '/F2 4 0 R' : ''} ${last ? '/F3 6 0 R' : ''}`;
+    const densePage = dense && first;
+    const fonts = `/F1 3 0 R ${first && !densePage ? '/F2 4 0 R' : ''} ${last ? '/F3 6 0 R' : ''}`;
+    const states = densePage ? '/ExtGState << /Glyph 9 0 R >>' : '';
     const text = [
       `BT /F1 18 Tf 35 750 Td (Plain font page ${index + 1}) Tj ET`,
-      first ? 'BT /F2 24 Tf 35 690 Td (A) Tj ET' : '',
+      densePage ? 'BT /F1 8 Tf 20 700 Td ' + '(x) Tj 0 -15 Td (x) Tj 0 15 Td\n'.repeat(55_000) + 'ET' : '',
+      first ? `BT ${densePage ? '/Glyph gs' : '/F2 24 Tf'} 35 690 Td (A) Tj ET` : '',
       last ? 'BT /F3 24 Tf 35 630 Td (EMBEDDED) Tj ET' : ''
     ].join('\n');
     objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << ${fonts} >> >> /Contents ${id + 1} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << ${fonts} >> ${states} >> /Contents ${id + 1} 0 R >>`,
       stream(Buffer.from(text))
     );
   }

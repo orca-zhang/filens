@@ -5,7 +5,7 @@ export class RowRangeIndex<T extends ParsedMerge> {
   private readonly ranges: T[];
   private readonly ends?: Float64Array;
   private readonly size: number;
-  private columns?: { first: Uint16Array; last: Uint16Array } | false;
+  private columns?: { first: Uint16Array; last: Uint16Array } | 'shared' | false;
 
   constructor(ranges: T[]) {
     this.ranges = ranges.sort((a, b) => a.firstRow - b.firstRow || a.firstColumn - b.firstColumn);
@@ -22,15 +22,17 @@ export class RowRangeIndex<T extends ParsedMerge> {
   forEach(firstRow: number, lastRow: number, callback: (range: T) => void,
     columns?: readonly [firstColumn: number, lastColumn: number]): void {
     const firstColumn = columns?.[0] ?? -Infinity, lastColumn = columns?.[1] ?? Infinity;
-    const bounds = columns && (this.columns ??= this.columnBounds());
     const { ranges, ends } = this, count = ranges.length;
+    const columnIndex = columns && (this.columns ??= this.columnBounds());
+    if (columnIndex === 'shared' && (ranges[0].firstColumn > lastColumn || ranges[0].lastColumn < firstColumn)) return;
+    const bounds = columnIndex === 'shared' ? undefined : columnIndex;
     const visit = (node: number, begin: number, end: number) => {
       if (begin >= count || ranges[begin].firstRow > lastRow
         || (ends ? ends[node] : ranges[Math.min(end, count) - 1].lastRow) < firstRow
         || (bounds && (bounds.first[node] > lastColumn || bounds.last[node] < firstColumn))) return;
       if (end - begin === 1) {
         const range = ranges[begin];
-        if (!columns || bounds || !(range.firstColumn > lastColumn || range.lastColumn < firstColumn)) callback(range);
+        if (!columns || columnIndex || !(range.firstColumn > lastColumn || range.lastColumn < firstColumn)) callback(range);
       } else {
         const middle = (begin + end) >>> 1;
         visit(node * 2, begin, middle);
@@ -43,8 +45,9 @@ export class RowRangeIndex<T extends ParsedMerge> {
   private columnBounds() {
     // Identical column spans give every branch the same bounds.
     const edge = this.ranges[0];
-    if (this.ranges.length < 64 || this.ranges.every(range =>
-      range.firstColumn === edge.firstColumn && range.lastColumn === edge.lastColumn)) return false as const;
+    if (this.ranges.length < 64) return false as const;
+    if (this.ranges.every(range =>
+      range.firstColumn === edge.firstColumn && range.lastColumn === edge.lastColumn)) return 'shared' as const;
     const first = new Uint16Array(this.size * 2), last = new Uint16Array(first.length);
     first.fill(0xffff);
     for (let i = 0; i < this.ranges.length; i++) {

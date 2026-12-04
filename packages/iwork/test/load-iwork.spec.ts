@@ -67,6 +67,16 @@ describe('iWork parsing', () => {
       textFrame: { paragraphs: [{ runs: [{ text: 'Last cell' }] }] } });
   });
 
+  it.each([128, 127])('uses compatible Numbers fitted heights with %d saved columns', async fittingColumns => {
+    const document = await loadIwork(await createNumbersTrackHeadersArchive({ fittingColumns }));
+    if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const table = document.sheets[0].tables[0].item;
+    const match = fittingColumns === 128;
+    expect(table.rows.slice(0, 6)).toEqual(match ? [46, 34.75, 18.25, 24, 26, 18.25] : [46, 26, 26, 24, 26, 26]);
+    expect(table.rows.slice(-2)).toEqual([match ? 73.5 : 26, 51]);
+    expect(table.hiddenRows).toEqual([3]);
+  });
+
   it('resolves the same archive records when ZIP entries are stored in a different order', async () => {
     const bytes = await readFixture('vendor/iwork-converter/testdata/a.numbers');
     const original = await JSZip.loadAsync(bytes);
@@ -220,6 +230,7 @@ describe('iWork parsing', () => {
       expect(cellText(1, 2)).toBe('只');
       expect(cellText(9, 5)).toBe('60000');
       expect(cellText(10, 5)).toBe('');
+      expect(firstTable.cells.filter(cell => !cell.isMergedContinuation).every(cell => cell.fill.type === 'none')).toBe(true);
     }
   });
 

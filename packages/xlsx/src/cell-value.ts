@@ -1,5 +1,6 @@
 import type { ParsedArrayFormula, ParsedCell, ParsedDefinedName, ParsedMerge, ParsedSheet, ParsedTableRange, ParsedWorkbook } from './types';
 import { WorksheetCellIndex } from './cell-index';
+import { sheetColumnStyle } from './column-styles';
 import { captureError, expandFormulaArray, FormulaCalculationLimit, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, sliceArray, stackArrays, type FormulaArray } from './formula-array';
 import { containsNestedAggregate, FormulaError, FormulaReader, isLambda, type FormulaLambda, type FormulaOperand, type RankSample, type Reference, type Scalar } from './formula-reader';
 import { excelDateSerial, excelLocalDateSerial } from './excel-calendar';
@@ -306,6 +307,27 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
     const numbers = workbook.sheetNumbers ??= new Map(Array.from(workbook.sourceSheetNames ?? workbook.sheets.keys(),
       (source, index) => [source.toLowerCase(), index + 1]));
     return numbers.get(key);
+  }, (ref, information) => {
+    const target = referenceSheet(sheet, ref.sheet);
+    const formats = target.cellStyles?.formats;
+    if (information === 'format' && !formats) return undefined;
+    const index = formulaIndex(target);
+    const { firstRow: row, firstColumn: column } = ref;
+    const source = index.get(row, column);
+    if (information === 'type') {
+      const stored = hasSourceValue(source);
+      if (stored && (source?.valueType !== 'text' || source.formula !== undefined || source.sharedFormulaId !== undefined)) return 'v';
+      const spill = spillAt(target, row, column);
+      if (stored) return spill ? 'v' : 'l';
+      if (!spill) return 'b';
+      if (!spill.dynamic) return 'v';
+      // A dynamic output with a saved extent may still fail to spill on recalculation.
+      const value = captureError(() => readSpill(target, spill, row, column, current()));
+      return value === undefined ? 'b' : 'v';
+    }
+    const style = source ? source.styleIndex ?? 0
+      : index.rowStyle(row) ?? sheetColumnStyle(target)?.(column) ?? 0;
+    return formats?.[style]?.numberFormat;
   });
 }
 

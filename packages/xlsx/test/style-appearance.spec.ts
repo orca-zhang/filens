@@ -353,7 +353,7 @@ describe('XLSX cell appearance', () => {
     expect(at(1, 2).textContent).toBe('');
     expect(at(1, 2).style.backgroundColor).toBe('rgb(140, 178, 217)');
     expect(at(1, 3).style.backgroundColor).toBe('');
-    expect(at(1, 4).style.backgroundImage).toContain('repeating-linear-gradient');
+    expect(at(1, 4).style.backgroundImage).toContain('data:image/bmp;base64,');
     expect(at(1, 5).style.backgroundImage).toContain('linear-gradient');
     expect(at(2, 1).style.backgroundColor).toBe('rgb(253, 230, 138)');
     expect(at(2, 1).style.paddingRight).toBe('19px');

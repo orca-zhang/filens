@@ -1,0 +1,260 @@
+{
+  "date": "2026-12-04",
+  "platform": "darwin-arm64",
+  "thumbnailMethod": "Compare the median RGB of each visible first-page table cell interior to the parsed paint on white paper. Allow four JPEG RGB levels per channel. Omit borders and the interiors of covered merge positions.",
+  "references": [
+    {
+      "file": "apps/demo/public/samples/a.pages",
+      "sourceSha256": "4714477138d0a4090fc2ee2ba2ebb6adcd0fb6ce20a28897a6247a8e17d1ddce",
+      "previewSha256": "677587ee0e2c4fd06b33e907bb50ddb01b9b86a70c22d119abe311592ab68bad",
+      "size": [
+        790,
+        1024
+      ],
+      "borders": [
+        [
+          74,
+          234,
+          395,
+          555,
+          715
+        ],
+        [
+          681,
+          708,
+          734,
+          776,
+          818,
+          860
+        ]
+      ],
+      "total": 20,
+      "changedText": [
+        {
+          "table": "Table 2-1",
+          "row": 1,
+          "column": 1,
+          "before": "",
+          "after": "6-18-26"
+        },
+        {
+          "table": "Table 2-1",
+          "row": 1,
+          "column": 3,
+          "before": "",
+          "after": "$0.35"
+        },
+        {
+          "table": "Table 2-1",
+          "row": 1,
+          "column": 4,
+          "before": "",
+          "after": "$4.20"
+        },
+        {
+          "table": "Table 2-1",
+          "row": 2,
+          "column": 1,
+          "before": "",
+          "after": "6-15-26"
+        },
+        {
+          "table": "Table 2-1",
+          "row": 2,
+          "column": 3,
+          "before": "",
+          "after": "$34.49"
+        },
+        {
+          "table": "Table 2-1",
+          "row": 2,
+          "column": 4,
+          "before": "",
+          "after": "$275.92"
+        },
+        {
+          "table": "Table 2-1",
+          "row": 3,
+          "column": 4,
+          "before": "",
+          "after": "$280.12"
+        }
+      ],
+      "matchingBefore": 1,
+      "matchingAfter": 20,
+      "colors": {
+        "#d9eaf7": 4,
+        "none": 16
+      }
+    },
+    {
+      "file": "packages/iwork/vendor/iwork-converter/testdata/a.pages",
+      "sourceSha256": "8481e3071c8ea1cc9543354bcd1ff66f79e6c2c8686096fa3ae60ab96fd49ebf",
+      "previewSha256": "1a088af875b226751bf40487a65beaf7dbbc4f444cb9e7b8fdfecf7e65ec957d",
+      "size": [
+        724,
+        1024
+      ],
+      "borders": [
+        [
+          109,
+          156,
+          303,
+          345,
+          445,
+          496,
+          613
+        ],
+        [
+          316,
+          356,
+          395,
+          435,
+          474,
+          514,
+          553,
+          593,
+          633,
+          672,
+          697,
+          734
+        ]
+      ],
+      "total": 62,
+      "changedText": [],
+      "matchingBefore": 7,
+      "matchingAfter": 62,
+      "colors": {
+        "none": 62
+      }
+    }
+  ],
+  "corpus": {
+    "readable": {
+      "numbers": 93,
+      "key": 2,
+      "pages": 4
+    },
+    "sameLoadErrors": [
+      "badindexzip.numbers",
+      "badzipfile.numbers",
+      "corrupted-zip.numbers",
+      "corrupted.numbers",
+      "encrypted-broken.numbers",
+      "encrypted-non-latin.numbers",
+      "encrypted.numbers",
+      "fixture.key",
+      "fixture.pages"
+    ],
+    "changed": [
+      "apps/demo/public/samples/a.pages",
+      "packages/iwork/vendor/iwork-converter/testdata/a.pages",
+      "pages5-extra-dir.pages"
+    ],
+    "olderControls": [
+      "https://github.com/LibreOffice/libetonyek/blob/82cc377fe44a28fe3f2d89358e0f967962f7cb5a/src/test/data/pages5-file.pages",
+      "https://github.com/LibreOffice/libetonyek/blob/82cc377fe44a28fe3f2d89358e0f967962f7cb5a/src/test/data/pages5-extra-dir.pages"
+    ]
+  },
+  "olderProposal": {
+    "file": "pages5-extra-dir.pages",
+    "sha256": "8fe56cd6789618918c444267df070e83032a7973f56d5d2d4694238adb501f26",
+    "restoredAmounts": [
+      "$100",
+      "$5,500",
+      "$90",
+      "$1,170",
+      "$50",
+      "$1,250",
+      "$0",
+      "$0",
+      "$0",
+      "$7,920"
+    ]
+  },
+  "testResults": {
+    "iworkUnit": 486,
+    "browserRegressions": 333,
+    "offlineHtml": 96
+  },
+  "browserChecks": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "firstPageCellsMatched": 82,
+      "cachedValuesRestored": 7,
+      "olderProposalTotal": "$7,920"
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "firstPageCellsMatched": 82,
+      "cachedValuesRestored": 7,
+      "olderProposalTotal": "$7,920"
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "cli-offline-html",
+      "firstPageCellsMatched": 82,
+      "cachedValuesRestored": 7,
+      "olderProposalTotal": "$7,920"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "firstPageCellsMatched": 82,
+      "cachedValuesRestored": 7,
+      "olderProposalTotal": "$7,920"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "firstPageCellsMatched": 82,
+      "cachedValuesRestored": 7,
+      "olderProposalTotal": "$7,920"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "cli-offline-html",
+      "firstPageCellsMatched": 82,
+      "cachedValuesRestored": 7,
+      "olderProposalTotal": "$7,920"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "firstPageCellsMatched": 82,
+      "cachedValuesRestored": 7,
+      "olderProposalTotal": "$7,920"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "firstPageCellsMatched": 82,
+      "cachedValuesRestored": 7,
+      "olderProposalTotal": "$7,920"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "cli-offline-html",
+      "firstPageCellsMatched": 82,
+      "cachedValuesRestored": 7,
+      "olderProposalTotal": "$7,920"
+    }
+  ],
+  "allInOneDelivery": {
+    "gzipBytes": 3999654,
+    "brotliBytes": 3825545,
+    "limitBytes": 4000000,
+    "exactEncodings": true
+  }
+}

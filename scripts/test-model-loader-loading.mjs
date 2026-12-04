@@ -25,6 +25,7 @@ const formats = [
   { engine: 'fbx', bytes: [...createFbxFixture()], extensions: ['fbx', 'fbx'], triangles: 4 },
   { engine: '3ds', bytes: [...create3dsFixture()], extensions: ['3ds', '3ds'], triangles: 4 }
 ];
+const isOptionalLoader = file => /\/model-(?:vrml|fbx|3ds)-/.test(file);
 const browser = await chromium.launch(), reports = [], pixels = new Map();
 try {
   for (const [name, root] of Object.entries(builds)) for (const variant of variants) for (const format of formats) {
@@ -52,7 +53,8 @@ try {
       const open = async (bytes, file) => page.evaluate(({ bytes, file }) => window.viewer.update({ src: new Uint8Array(bytes), name: file }), { bytes, file });
       await open([...createBinaryStlFixture(3)], 'ordinary.stl');
       await expect.poll(() => page.evaluate(() => window.lastRendered?.title)).toBe('ordinary.stl');
-      if (name === 'current') assert(!requested.some(file => /\/model-(?:vrml|fbx|3ds)-/.test(file)), 'Optional model engine loaded for text/STL.');
+      const startupEngineChunks = requested.filter(isOptionalLoader);
+      if (name === 'current') assert.deepEqual(startupEngineChunks, [], 'Optional model engine loaded for text/STL.');
       hold = name === 'current' && variant === 'split';
       await open(format.bytes, `scene.${format.extensions[0]}`);
       if (hold) {
@@ -85,11 +87,15 @@ try {
         assert.deepEqual(image, pixels.get(key), `${name}/${key}: rendered pixels changed.`);
         rendered[`${iteration}:${extension}`] = { triangleCount: metadata.triangleCount, ...image };
       }
-      if (name === 'current' && variant === 'split') assert.equal(requested.filter(file => engineChunk.test(file)).length, 1);
+      if (name === 'current' && variant === 'split') {
+        const loaded = requested.filter(isOptionalLoader);
+        assert.equal(loaded.length, 1);
+        assert.match(loaded[0], engineChunk);
+      }
       assert.deepEqual(await page.evaluate(() => window.previewErrors), []);
       await page.evaluate(() => window.viewer.destroy()); await expect(page.locator('#host')).toBeEmpty(); assert.deepEqual(errors, []);
       reports.push({ name, variant, format: format.engine, deferredForTextAndStl: name === 'current' && variant === 'split', cancelledDuringImport: name === 'current' && variant === 'split',
-        engineChunks: requested.filter(file => engineChunk.test(file)), rendered, errors });
+        startupEngineChunks, engineChunks: requested.filter(file => engineChunk.test(file)), rendered, errors });
     } finally { release(); await page.close(); }
   }
   console.log(JSON.stringify({ browser: browser.version(), cases: reports }, null, 2));

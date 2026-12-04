@@ -1,0 +1,190 @@
+{
+  "date": "2026-12-04",
+  "platform": "darwin-arm64",
+  "scope": "Named destination from a page link and an outline bookmark in a right-to-left host. Measurements give the viewer's client-area origin in the rotated page's CSS pixel coordinates.",
+  "fixture": {
+    "generator": "packages/pdf/test/fixtures/range-source.mjs#createPdfOutlineFixture",
+    "options": {
+      "pageLinks": true
+    },
+    "sha256": "3469a810720027308bcf3b293edf7537a18520b9a95a21909a389f18f9d9c851",
+    "pages": 24,
+    "targetPage": 23,
+    "rotation": 90,
+    "userUnit": 2,
+    "xyzCoordinates": [
+      200,
+      350
+    ],
+    "viewportCoordinatesAtScaleOne": [
+      700,
+      400
+    ]
+  },
+  "standaloneErrorBeforeFixPx": {
+    "chromium": 100,
+    "firefox": 100,
+    "webkit": 100
+  },
+  "maxPackagedCoordinateErrorPx": 0.594,
+  "browser": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "format": "split",
+      "linkAfterZoom": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 411.203125,
+        "viewWidth": 800
+      },
+      "bookmark": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 411.203125,
+        "viewWidth": 800
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "format": "split",
+      "linkAfterZoom": {
+        "scale": 1.026999969482422,
+        "x": 719.0999755859375,
+        "y": 410.79998779296875,
+        "viewWidth": 800
+      },
+      "bookmark": {
+        "scale": 1.026999969482422,
+        "x": 719.0999755859375,
+        "y": 410.79998779296875,
+        "viewWidth": 800
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "format": "split",
+      "linkAfterZoom": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 410.203125,
+        "viewWidth": 800
+      },
+      "bookmark": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 410.203125,
+        "viewWidth": 800
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "format": "all-in-one",
+      "linkAfterZoom": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 411.203125,
+        "viewWidth": 800
+      },
+      "bookmark": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 411.203125,
+        "viewWidth": 800
+      }
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "format": "cli-offline-html",
+      "linkAfterZoom": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 411.203125,
+        "viewWidth": 800
+      },
+      "bookmark": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 411.203125,
+        "viewWidth": 800
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "format": "all-in-one",
+      "linkAfterZoom": {
+        "scale": 1.026999969482422,
+        "x": 719.0999755859375,
+        "y": 410.79998779296875,
+        "viewWidth": 800
+      },
+      "bookmark": {
+        "scale": 1.026999969482422,
+        "x": 719.0999755859375,
+        "y": 410.79998779296875,
+        "viewWidth": 800
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "format": "cli-offline-html",
+      "linkAfterZoom": {
+        "scale": 1.026999969482422,
+        "x": 719.0999755859375,
+        "y": 410.8000030517578,
+        "viewWidth": 800
+      },
+      "bookmark": {
+        "scale": 1.026999969482422,
+        "x": 719.0999755859375,
+        "y": 410.8000030517578,
+        "viewWidth": 800
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "format": "all-in-one",
+      "linkAfterZoom": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 410.203125,
+        "viewWidth": 800
+      },
+      "bookmark": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 410.203125,
+        "viewWidth": 800
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "format": "cli-offline-html",
+      "linkAfterZoom": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 410.203125,
+        "viewWidth": 800
+      },
+      "bookmark": {
+        "scale": 1.0269921875,
+        "x": 719.1875,
+        "y": 410.203125,
+        "viewWidth": 800
+      }
+    }
+  ],
+  "allInOneDelivery": {
+    "gzipBytes": 3999450,
+    "brotliBytes": 3825313,
+    "limitBytes": 4000000
+  }
+}

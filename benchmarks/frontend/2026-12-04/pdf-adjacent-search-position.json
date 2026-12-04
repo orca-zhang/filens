@@ -1,0 +1,369 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Open a two-page PDF and an 8,000-page PDF with hits on the final two pages. Zoom the packaged viewer and position the viewport across the page boundary with a highlighted match from each page visible. Step forward and back while recording scrollTop writes and both native scroll offsets. Then select a deeper match on the adjacent page and verify one vertical scroll and a fully visible highlight.",
+  "baseline": {
+    "environment": "Chromium source build, two pages, 2x zoom",
+    "initialScrollOffset": [
+      1240,
+      120
+    ],
+    "afterAdjacentMatch": [
+      1616,
+      120
+    ],
+    "sourceRegression": "With the fix, the test preserves both offsets and verifies that the selected page index changes in both directions."
+  },
+  "fixtures": [
+    {
+      "count": 2,
+      "bytes": 971,
+      "matchPages": [
+        1,
+        2
+      ],
+      "sha256": "e25cdd8867585532fd6d2d071c7d69823c9c5cf41330b8c29b76f51ea99b6f2f"
+    },
+    {
+      "count": 8000,
+      "bytes": 2234266,
+      "matchPages": [
+        7999,
+        8000
+      ],
+      "sha256": "dc3cf58a5044c0a14b3995cb62680a09994b170f18c0e5508f2902913e4c9205"
+    }
+  ],
+  "browserChecks": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "pages": 2,
+      "compressedScrollTrack": false,
+      "before": [
+        829,
+        0
+      ],
+      "after": [
+        1386,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "pages": 2,
+      "compressedScrollTrack": false,
+      "before": [
+        829,
+        0
+      ],
+      "after": [
+        1386,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "pages": 2,
+      "compressedScrollTrack": false,
+      "before": [
+        829,
+        0
+      ],
+      "after": [
+        1386,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "pages": 8000,
+      "compressedScrollTrack": true,
+      "before": [
+        7998749,
+        0
+      ],
+      "after": [
+        7999125,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "pages": 8000,
+      "compressedScrollTrack": true,
+      "before": [
+        7998749,
+        0
+      ],
+      "after": [
+        7999125,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "pages": 8000,
+      "compressedScrollTrack": true,
+      "before": [
+        7998749,
+        0
+      ],
+      "after": [
+        7999125,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "pages": 2,
+      "compressedScrollTrack": false,
+      "before": [
+        897.8333129882812,
+        0
+      ],
+      "after": [
+        1500.1500244140625,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "pages": 2,
+      "compressedScrollTrack": false,
+      "before": [
+        897.8333129882812,
+        0
+      ],
+      "after": [
+        1500.1500244140625,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "pages": 2,
+      "compressedScrollTrack": false,
+      "before": [
+        897.8333129882812,
+        0
+      ],
+      "after": [
+        1500.1500244140625,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "pages": 8000,
+      "compressedScrollTrack": true,
+      "before": [
+        7998752.5,
+        0
+      ],
+      "after": [
+        7999083.5,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "pages": 8000,
+      "compressedScrollTrack": true,
+      "before": [
+        7998752.5,
+        0
+      ],
+      "after": [
+        7999083.5,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "pages": 8000,
+      "compressedScrollTrack": true,
+      "before": [
+        7998609.5,
+        0
+      ],
+      "after": [
+        7999083.5,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "pages": 2,
+      "compressedScrollTrack": false,
+      "before": [
+        897,
+        0
+      ],
+      "after": [
+        1500,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "pages": 2,
+      "compressedScrollTrack": false,
+      "before": [
+        897,
+        0
+      ],
+      "after": [
+        1500,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "pages": 2,
+      "compressedScrollTrack": false,
+      "before": [
+        897,
+        0
+      ],
+      "after": [
+        1500,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "pages": 8000,
+      "compressedScrollTrack": true,
+      "before": [
+        7998609,
+        0
+      ],
+      "after": [
+        7999084,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "pages": 8000,
+      "compressedScrollTrack": true,
+      "before": [
+        7998609,
+        0
+      ],
+      "after": [
+        7999084,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "pages": 8000,
+      "compressedScrollTrack": true,
+      "before": [
+        7998609,
+        0
+      ],
+      "after": [
+        7999084,
+        0
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    }
+  ],
+  "validation": {
+    "pdfUnitTests": 135,
+    "chromiumPdfEndToEndChecks": 153,
+    "targetedCrossBrowserChecks": 6,
+    "cliOfflineHtmlChecks": 96,
+    "gzipAndBrotliTransportVerified": true
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "gzip": 3999839,
+      "brotli": 3826740
+    },
+    "after": {
+      "gzip": 3999852,
+      "brotli": 3826275
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 148,
+    "limitPerEncoding": 4000000
+  }
+}

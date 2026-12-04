@@ -1,0 +1,478 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "jsdom": "25.0.1",
+    "xlsxwriter": "3.2.9"
+  },
+  "workbooks": {
+    "method": "XlsxWriter constant-memory worksheets with 125,000 rows and eight values per row. Set the creation timestamp to 2026-12-04 00:00:00. For zero-based row r and column c, write 100000 + ((17*r + 113*c) % 524287), adding ((r + 3*c) % 7 + 1) / 8 for the decimal fixture. Apply 0.000 when c % 3 equals 1. Write the tail to XFD1048576 and remove the saved result of SUM(Samples!A:A)+Samples!XFD1048576 on the Summary sheet.",
+    "fixtures": {
+      "decimal": {
+        "bytes": 5972343,
+        "sha256": "21c7fcbc1f74b24e4f964a14378fa88f374e29b4fba54dc6b976f84ffe92f0c9",
+        "tailValue": 84.5,
+        "matched": {
+          "cells": 1000001,
+          "modelHash": "5829c542a9feb733ad6cef2dd4e93e2fb9f3fcdebb85d75c084a49621c9832d8",
+          "markupHash": "34d9ed4dca55ae406bf438879b1a6fabaa7c2f9778cb16ebf0777d0de087923d",
+          "result": "44861256606.125"
+        },
+        "runs": {
+          "baseline": {
+            "median": {
+              "loadMs": 726.0342,
+              "calcMs": 26.526,
+              "heapBytes": 105359504,
+              "arrayBufferBytes": 1512622,
+              "loadPeakRssKiB": 284208,
+              "packed": 0
+            },
+            "samples": [
+              {
+                "loadMs": 731.5491,
+                "calcMs": 26.1233,
+                "heapBytes": 105359504,
+                "arrayBufferBytes": 1512622,
+                "loadPeakRssKiB": 289120,
+                "packed": 0
+              },
+              {
+                "loadMs": 708.5205,
+                "calcMs": 26.9739,
+                "heapBytes": 105359544,
+                "arrayBufferBytes": 1512622,
+                "loadPeakRssKiB": 283568,
+                "packed": 0
+              },
+              {
+                "loadMs": 726.0342,
+                "calcMs": 26.8598,
+                "heapBytes": 105281440,
+                "arrayBufferBytes": 1512622,
+                "loadPeakRssKiB": 284208,
+                "packed": 0
+              },
+              {
+                "loadMs": 733.3632,
+                "calcMs": 26.4309,
+                "heapBytes": 105299464,
+                "arrayBufferBytes": 1512622,
+                "loadPeakRssKiB": 285840,
+                "packed": 0
+              },
+              {
+                "loadMs": 715.3664,
+                "calcMs": 26.526,
+                "heapBytes": 105360752,
+                "arrayBufferBytes": 1512622,
+                "loadPeakRssKiB": 274000,
+                "packed": 0
+              }
+            ]
+          },
+          "updated": {
+            "median": {
+              "loadMs": 775.4743,
+              "calcMs": 20.0408,
+              "heapBytes": 90440384,
+              "arrayBufferBytes": 1512622,
+              "loadPeakRssKiB": 278640,
+              "packed": 1000001
+            },
+            "samples": [
+              {
+                "loadMs": 760.3615,
+                "calcMs": 19.2595,
+                "heapBytes": 90393760,
+                "arrayBufferBytes": 1512622,
+                "loadPeakRssKiB": 269840,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 783.0552,
+                "calcMs": 20.904,
+                "heapBytes": 90433848,
+                "arrayBufferBytes": 1512622,
+                "loadPeakRssKiB": 281280,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 782.3174,
+                "calcMs": 20.0408,
+                "heapBytes": 90497120,
+                "arrayBufferBytes": 1512622,
+                "loadPeakRssKiB": 282512,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 769.9784,
+                "calcMs": 19.5695,
+                "heapBytes": 90506536,
+                "arrayBufferBytes": 1512622,
+                "loadPeakRssKiB": 274880,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 775.4743,
+                "calcMs": 20.2267,
+                "heapBytes": 90440384,
+                "arrayBufferBytes": 1512622,
+                "loadPeakRssKiB": 278640,
+                "packed": 1000001
+              }
+            ]
+          }
+        }
+      },
+      "integer": {
+        "bytes": 5367565,
+        "sha256": "a5b534103caa7c4353edc905879a4b45d1ec3e3955123e45adbff7559d9b5c7c",
+        "tailValue": 84,
+        "matched": {
+          "cells": 1000001,
+          "modelHash": "f9f3477cf8f3b003a0330f4e64d785c23a223cb86f1ef85d2693992455458cc3",
+          "markupHash": "fafb85cf4bd8bc7b10e80a4f9f0f8484d89de2d4ba7a928783a8c58a0fbbe194",
+          "result": "44861194106"
+        },
+        "runs": {
+          "baseline": {
+            "median": {
+              "loadMs": 686.919,
+              "calcMs": 18.7829,
+              "heapBytes": 74444680,
+              "arrayBufferBytes": 303066,
+              "loadPeakRssKiB": 247744,
+              "packed": 1000001
+            },
+            "samples": [
+              {
+                "loadMs": 685.2373,
+                "calcMs": 18.2835,
+                "heapBytes": 74300208,
+                "arrayBufferBytes": 303066,
+                "loadPeakRssKiB": 247856,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 686.919,
+                "calcMs": 19.5595,
+                "heapBytes": 74444680,
+                "arrayBufferBytes": 303066,
+                "loadPeakRssKiB": 242592,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 695.3348,
+                "calcMs": 18.7829,
+                "heapBytes": 74497800,
+                "arrayBufferBytes": 303066,
+                "loadPeakRssKiB": 250816,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 691.2993,
+                "calcMs": 19.2005,
+                "heapBytes": 74450816,
+                "arrayBufferBytes": 303066,
+                "loadPeakRssKiB": 246832,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 684.4843,
+                "calcMs": 18.5314,
+                "heapBytes": 74391856,
+                "arrayBufferBytes": 303066,
+                "loadPeakRssKiB": 247744,
+                "packed": 1000001
+              }
+            ]
+          },
+          "updated": {
+            "median": {
+              "loadMs": 683.9917,
+              "calcMs": 18.6605,
+              "heapBytes": 74424552,
+              "arrayBufferBytes": 303066,
+              "loadPeakRssKiB": 249440,
+              "packed": 1000001
+            },
+            "samples": [
+              {
+                "loadMs": 683.9917,
+                "calcMs": 18.5543,
+                "heapBytes": 74424552,
+                "arrayBufferBytes": 303066,
+                "loadPeakRssKiB": 249936,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 685.3943,
+                "calcMs": 18.7558,
+                "heapBytes": 74393464,
+                "arrayBufferBytes": 303066,
+                "loadPeakRssKiB": 251376,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 683.7816,
+                "calcMs": 18.6605,
+                "heapBytes": 74478368,
+                "arrayBufferBytes": 303066,
+                "loadPeakRssKiB": 249440,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 683.2053,
+                "calcMs": 18.6203,
+                "heapBytes": 74335712,
+                "arrayBufferBytes": 303066,
+                "loadPeakRssKiB": 239728,
+                "packed": 1000001
+              },
+              {
+                "loadMs": 693.9737,
+                "calcMs": 18.9276,
+                "heapBytes": 74500128,
+                "arrayBufferBytes": 303066,
+                "loadPeakRssKiB": 247456,
+                "packed": 1000001
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "method": "Run five fresh Node processes per source version and workbook with alternating build order. Open each file as a file-backed Blob through the XLSX preview loader. Collect garbage twice before and after load. Measure retained heap and ArrayBuffers above startup, peak RSS through load, and the first uncached cross-sheet calculation. Hash every stored data cell and the first viewport markup with the jsdom canvas fallback.",
+  "numericSpellingCheck": {
+    "shortDecimalCases": 1000000,
+    "result": "Each fixed-point spelling was identical after Number conversion and String reconstruction."
+  },
+  "sourceBundlesSha256": {
+    "baseline": "a580f2fccfc8e7061c71933e3b465b553fbdc52e7eeb321f7b6c94cdfddff12d",
+    "updated": "7b245f5f0e9ae0eb9ac6a5219a671607bc66428645fab61286aefcc6c8ebbac9"
+  },
+  "verification": {
+    "xlsxUnitTests": 3509,
+    "browserRegressions": 324,
+    "baselineProductionChecks": [
+      {
+        "variant": "baseline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 11,
+        "bytesSent": 6033036,
+        "firstPaintDuringHeldRange": true
+      },
+      {
+        "variant": "baseline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 11,
+        "bytesSent": 6033036,
+        "firstPaintDuringHeldRange": true
+      },
+      {
+        "variant": "baseline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 0,
+        "bytesSent": 0,
+        "firstPaintDuringHeldRange": false
+      }
+    ],
+    "productionChecks": [
+      {
+        "variant": "updated",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 11,
+        "bytesSent": 6033036,
+        "firstPaintDuringHeldRange": true
+      },
+      {
+        "variant": "updated",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 11,
+        "bytesSent": 6033036,
+        "firstPaintDuringHeldRange": true
+      },
+      {
+        "variant": "updated",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 0,
+        "bytesSent": 0,
+        "firstPaintDuringHeldRange": false
+      },
+      {
+        "variant": "updated",
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 11,
+        "bytesSent": 6033036,
+        "firstPaintDuringHeldRange": true
+      },
+      {
+        "variant": "updated",
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 11,
+        "bytesSent": 6033036,
+        "firstPaintDuringHeldRange": true
+      },
+      {
+        "variant": "updated",
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 0,
+        "bytesSent": 0,
+        "firstPaintDuringHeldRange": false
+      },
+      {
+        "variant": "updated",
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 11,
+        "bytesSent": 6033036,
+        "firstPaintDuringHeldRange": true
+      },
+      {
+        "variant": "updated",
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 11,
+        "bytesSent": 6033036,
+        "firstPaintDuringHeldRange": true
+      },
+      {
+        "variant": "updated",
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "firstCells": [
+          "100000",
+          "#",
+          "100227",
+          "100339"
+        ],
+        "lastCell": "84.500",
+        "renderedSum": "4E+10",
+        "rangeRequests": 0,
+        "bytesSent": 0,
+        "firstPaintDuringHeldRange": false
+      }
+    ],
+    "packedTransportPassed": true,
+    "singleFilePreviewBytes": {
+      "gzip": 3998110,
+      "brotli": 3824348,
+      "limit": 4000000
+    },
+    "offlineHtmlChecks": 96
+  }
+}

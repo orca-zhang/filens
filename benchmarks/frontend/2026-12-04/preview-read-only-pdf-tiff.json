@@ -1,0 +1,434 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "unit": "bytes",
+  "scope": "Matched production preview builds. Only the TIFF and PDF worker dependency transforms differ. The baseline includes the same application and stream cancellation changes. Measures the served all-in-one main artifact. On-demand sidecars are separate. Split file lists and measured sizes match.",
+  "stages": {
+    "baseline": {
+      "delivery": {
+        "gzip": {
+          "bytes": 3999866,
+          "sha256": "7dfdf4a53568e43910773fda063d467a3e20cdd1111f60b313a2b928e5a8ee06",
+          "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+        },
+        "brotli": {
+          "bytes": 3826592,
+          "sha256": "8626e6d7962dc8cc3f4f0339fe74332fee43a2e3ddd09e4344bd63e2373aa997",
+          "encoder": "Brotli quality 11"
+        },
+        "limit": 4000000
+      },
+      "raw": 7626126,
+      "outputSha256": "47efb67fa09d55d5122bfd7eb48a1ab6dc1041a26b3f76b00257cbeffd09194f"
+    },
+    "tiffReaderOnly": {
+      "delivery": {
+        "gzip": {
+          "bytes": 3998674,
+          "sha256": "83796c73462eb04e2e2f38a6475a74eedcab892b5b7cc1cb57dca4a034a49abf",
+          "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+        },
+        "brotli": {
+          "bytes": 3825749,
+          "sha256": "6495051164dfa4ac0a673c03e30c39a5715cf8a6a491db9bd4582567b39616a6",
+          "encoder": "Brotli quality 11"
+        },
+        "limit": 4000000
+      },
+      "raw": 7623279,
+      "outputSha256": "7945c1c4f5141ae4d96df9a7029b9717003c91dd8ea03d8488730ef5241bdc9d"
+    },
+    "tiffAndPdfReadersOnly": {
+      "delivery": {
+        "gzip": {
+          "bytes": 3991891,
+          "sha256": "6c22dcf420028e84220fe90717493321ab548a21a2f9e8617c4d3121a479487e",
+          "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+        },
+        "brotli": {
+          "bytes": 3819191,
+          "sha256": "4987c0515592ceecec5c5dca2136b6ecbb03b3ae93a07a6ee2b8470392ff7d00",
+          "encoder": "Brotli quality 11"
+        },
+        "limit": 4000000
+      },
+      "raw": 7614266,
+      "outputSha256": "2fc3f6b40a3fd73f0baeb175b8219f442bf50fb25d89184baa7d726782270fdd"
+    }
+  },
+  "deliverySavings": {
+    "gzip": 7975,
+    "brotli": 7401,
+    "gzipHeadroom": 8109
+  },
+  "pdfWorker": {
+    "before": {
+      "decoded": {
+        "kind": "text",
+        "bytes": 1046936,
+        "sha256": "9bcc9a8c30b5d297e3e594c7ee5b839b7432c806e707917719a32c58bdc129c5"
+      },
+      "compressed": {
+        "bytes": 240087,
+        "sha256": "de9e6ef946f6baddf470ac3c6fd0e09ec4ac267e45b38f408edcc47ea248e360"
+      }
+    },
+    "after": {
+      "decoded": {
+        "kind": "text",
+        "bytes": 1020091,
+        "sha256": "8167d8bd70074c4e0f975eec01295863bfaf9ee257d3e8624b3cdb4edd847ef1"
+      },
+      "compressed": {
+        "bytes": 233326,
+        "sha256": "000577413a91cc3969d88b164a76bdcbbaef47e1c2495b181bf049bf9c13d06c"
+      }
+    },
+    "omittedHandlers": [
+      "ExtractPages",
+      "SaveDocument"
+    ],
+    "checkedReadHandlers": [
+      "GetOperatorList",
+      "GetTextContent",
+      "GetAttachments",
+      "GetAnnotations",
+      "GetData"
+    ],
+    "licenseNoticePreserved": true
+  },
+  "identicalOtherPackedAssets": 161,
+  "exactTransportRoundTrip": true,
+  "validation": {
+    "packing": {
+      "exactStringsAndWorkers": true,
+      "exactWasm": true,
+      "syntaxAndSurrogates": true,
+      "deterministicCache": true,
+      "deferredWasm": true,
+      "deferredWorkers": true,
+      "invalidInputsRejected": 28,
+      "isolatedWasmGroups": true,
+      "assets": 5
+    },
+    "chromiumTransports": [
+      {
+        "encoding": "gzip",
+        "bytes": 3991891,
+        "cspWithoutJsEval": true,
+        "encryptedZipWithoutNativeDecompression": true,
+        "deferredWasm": true
+      },
+      {
+        "encoding": "br",
+        "bytes": 3819191,
+        "cspWithoutJsEval": true,
+        "encryptedZipWithoutNativeDecompression": true,
+        "deferredWasm": true
+      }
+    ],
+    "compressionChecks": [
+      "read/write DEFLATE level default, Unicode, binary strings, views and empty entries",
+      "read/write DEFLATE level -1, Unicode, binary strings, views and empty entries",
+      "read/write DEFLATE level 0, Unicode, binary strings, views and empty entries",
+      "read/write DEFLATE level 1, Unicode, binary strings, views and empty entries",
+      "read/write DEFLATE level 6, Unicode, binary strings, views and empty entries",
+      "read/write DEFLATE level 9, Unicode, binary strings, views and empty entries",
+      "read-only compatibility ZIP extraction with trailing archive data",
+      "read-only OLE package extraction and native workbook detection",
+      "read-only DEFLATE streams across multiple input and output buffers",
+      "streamed ZIP generation, data descriptors, pause/resume and metadata",
+      "truncated raw DEFLATE rejects entry reads and CRC validation",
+      "malformed DEFLATE rejects entry reads and CRC validation",
+      "ZIP.js Deflate64 preserves the checksum and extracted bytes",
+      "TIFF complete pixels (zlib)",
+      "TIFF complete pixels (gzip)",
+      "TIFF complete pixels (uncompressed)",
+      "TIFF rejects corrupt zlib checksums and truncated streams",
+      "TIFF rejects corrupt gzip checksums and truncated streams"
+    ],
+    "pdfUnitTests": 139,
+    "offlineHtmlChecks": 96,
+    "pdfSearch": {
+      "pages": 1200,
+      "successfulCancellationAndLastPageRetry": [
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "split",
+          "armed": true,
+          "worker": true,
+          "requested": 1,
+          "workerClosed": 1,
+          "cancelled": 1,
+          "acknowledged": 1,
+          "retryFoundLastPage": true
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "all-in-one",
+          "armed": true,
+          "worker": true,
+          "requested": 1,
+          "workerClosed": 1,
+          "cancelled": 1,
+          "acknowledged": 1,
+          "retryFoundLastPage": true
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "offline",
+          "armed": true,
+          "worker": true,
+          "requested": 1,
+          "workerClosed": 1,
+          "cancelled": 1,
+          "acknowledged": 1,
+          "retryFoundLastPage": true
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "split",
+          "armed": true,
+          "worker": true,
+          "requested": 1,
+          "workerClosed": 1,
+          "cancelled": 1,
+          "acknowledged": 1,
+          "retryFoundLastPage": true
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "all-in-one",
+          "armed": true,
+          "worker": true,
+          "requested": 1,
+          "workerClosed": 1,
+          "cancelled": 1,
+          "acknowledged": 1,
+          "retryFoundLastPage": true
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "offline",
+          "armed": true,
+          "worker": true,
+          "requested": 1,
+          "workerClosed": 1,
+          "cancelled": 1,
+          "acknowledged": 1,
+          "retryFoundLastPage": true
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "split",
+          "armed": true,
+          "worker": true,
+          "requested": 1,
+          "workerClosed": 1,
+          "cancelled": 1,
+          "acknowledged": 1,
+          "retryFoundLastPage": true
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "all-in-one",
+          "armed": true,
+          "worker": true,
+          "requested": 1,
+          "workerClosed": 1,
+          "cancelled": 1,
+          "acknowledged": 1,
+          "retryFoundLastPage": true
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "offline",
+          "armed": true,
+          "worker": true,
+          "requested": 1,
+          "workerClosed": 1,
+          "cancelled": 1,
+          "acknowledged": 1,
+          "retryFoundLastPage": true
+        }
+      ]
+    },
+    "pdfAttachments": {
+      "fixture": {
+        "bytes": 3413205,
+        "sha256": "84413a5f37fd481f5b9e4fbccaf98fb5e6cc506a1246ad47f3894e9a92505758",
+        "attachments": 12
+      },
+      "successfulReadCancellationAndRetry": [
+        {
+          "engine": "chromium",
+          "mode": "split",
+          "throughFirstPaint": 87253,
+          "throughList": 1660117,
+          "concurrency": {
+            "branches": 8,
+            "specs": 8
+          }
+        },
+        {
+          "engine": "chromium",
+          "mode": "all-in-one",
+          "throughFirstPaint": 87253,
+          "throughList": 1660117,
+          "concurrency": {
+            "branches": 8,
+            "specs": 8
+          }
+        },
+        {
+          "engine": "chromium",
+          "mode": "offline-worker"
+        },
+        {
+          "engine": "chromium",
+          "mode": "offline-fallback"
+        },
+        {
+          "engine": "firefox",
+          "mode": "split",
+          "throughFirstPaint": 87253,
+          "throughList": 1660117,
+          "concurrency": {
+            "branches": 8,
+            "specs": 8
+          }
+        },
+        {
+          "engine": "firefox",
+          "mode": "all-in-one",
+          "throughFirstPaint": 87253,
+          "throughList": 1660117,
+          "concurrency": {
+            "branches": 8,
+            "specs": 8
+          }
+        },
+        {
+          "engine": "firefox",
+          "mode": "offline-worker"
+        },
+        {
+          "engine": "firefox",
+          "mode": "offline-fallback"
+        },
+        {
+          "engine": "webkit",
+          "mode": "split",
+          "throughFirstPaint": 87253,
+          "throughList": 1660117,
+          "concurrency": {
+            "branches": 8,
+            "specs": 8
+          }
+        },
+        {
+          "engine": "webkit",
+          "mode": "all-in-one",
+          "throughFirstPaint": 87253,
+          "throughList": 1660117,
+          "concurrency": {
+            "branches": 8,
+            "specs": 8
+          }
+        },
+        {
+          "engine": "webkit",
+          "mode": "offline-worker"
+        },
+        {
+          "engine": "webkit",
+          "mode": "offline-fallback"
+        }
+      ]
+    },
+    "embeddedTiffPixels": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "width": 64,
+        "height": 64,
+        "hash": "953d0e3883f5dd88b1dbbc04e4aba49e7533b1e0dd7777e5fd04b674a86efd1b"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "width": 64,
+        "height": 64,
+        "hash": "953d0e3883f5dd88b1dbbc04e4aba49e7533b1e0dd7777e5fd04b674a86efd1b"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "width": 64,
+        "height": 64,
+        "hash": "953d0e3883f5dd88b1dbbc04e4aba49e7533b1e0dd7777e5fd04b674a86efd1b"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "width": 64,
+        "height": 64,
+        "hash": "953d0e3883f5dd88b1dbbc04e4aba49e7533b1e0dd7777e5fd04b674a86efd1b"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "width": 64,
+        "height": 64,
+        "hash": "953d0e3883f5dd88b1dbbc04e4aba49e7533b1e0dd7777e5fd04b674a86efd1b"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "width": 64,
+        "height": 64,
+        "hash": "953d0e3883f5dd88b1dbbc04e4aba49e7533b1e0dd7777e5fd04b674a86efd1b"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "width": 64,
+        "height": 64,
+        "hash": "953d0e3883f5dd88b1dbbc04e4aba49e7533b1e0dd7777e5fd04b674a86efd1b"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "width": 64,
+        "height": 64,
+        "hash": "953d0e3883f5dd88b1dbbc04e4aba49e7533b1e0dd7777e5fd04b674a86efd1b"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "width": 64,
+        "height": 64,
+        "hash": "953d0e3883f5dd88b1dbbc04e4aba49e7533b1e0dd7777e5fd04b674a86efd1b"
+      }
+    ]
+  }
+}

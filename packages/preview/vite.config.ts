@@ -29,6 +29,7 @@ const packages = ['archive', 'cad', 'core', 'converter-client', 'design', 'diagr
   'ebook', 'iwork', 'media', 'mindmap', 'model3d', 'office', 'panorama', 'pdf', 'pptx', 'text', 'vue', 'xlsx'];
 const alias = packages.flatMap(directory => {
   const name = directory === 'ebook' ? 'books' : directory;
+  const entry = name === 'model3d' && !single ? 'preview-driver' : 'index';
   return [
     { find: `@filens/${name}/style.css`, replacement: path.join(root, `packages/${directory}/src/${['design', 'media', 'office', 'text', 'vue'].includes(name) ? 'style.css' : 'styles/index.css'}`) },
     ...(name === 'xlsx' ? [{ find: '@filens/xlsx/table', replacement: path.join(root, 'packages/xlsx/src/table.ts') }] : []),
@@ -39,7 +40,7 @@ const alias = packages.flatMap(directory => {
     ...(name === 'core' ? [{ find: '@filens/core/zip', replacement: path.join(root, 'packages/core/src/zip.ts') }] : []),
     ...(name === 'core' ? [{ find: '@filens/core/archive-volumes', replacement: path.join(root, 'packages/core/src/archive-volumes.ts') }] : []),
     ...(!['core', 'converter-client', 'pptx', 'vue'].includes(name) ? [{ find: `@filens/${name}/routes`, replacement: path.join(root, `packages/${directory}/src/routes.ts`) }] : []),
-    { find: `@filens/${name}`, replacement: path.join(root, `packages/${directory}/src/index.ts`) }
+    { find: `@filens/${name}`, replacement: path.join(root, `packages/${directory}/src/${entry}.ts`) }
   ];
 });
 alias.push({ find: 'filens-step', replacement: path.join(root, 'packages/step/src/index.ts') });
@@ -51,6 +52,22 @@ async function minifyWorker(code: string, module: boolean) {
     module, ecma: 2020, compress, mangle: true,
     format: { comments: /@license|@licstart|@preserve|^!|pdfjsVersion/ }
   })).code!;
+}
+
+function previewWebGlRenderer() {
+  return {
+    name: 'filens-preview-webgl-renderer',
+    transform(code: string, id: string) {
+      if (!id.replaceAll('\\', '/').endsWith('/three/build/three.module.js')) return;
+      // Model and panorama previews use ordinary canvas rendering. Three.js still
+      // consults the renderer's inactive XR state during rendering and disposal.
+      const manager = 'const xr = new WebXRManager( _this, _gl );';
+      if (!code.includes(manager)) throw new Error('Three.js WebXR manager initialization changed.');
+      return code.replace(manager, `const xr = Object.assign( new EventDispatcher(), {
+        enabled: false, isPresenting: false, getEnvironmentBlendMode() {}, setAnimationLoop() {}, dispose() {}
+      } );`);
+    }
+  };
 }
 
 function embeddedAssets() {
@@ -71,7 +88,7 @@ function embeddedAssets() {
         ? path.join(converterDir, 'converter-core-full.wasm') : file;
       if (mobile && file === path.join(converterDir, 'converter-core.wasm')) asset = path.join(converterDir, 'converter-core-mobile.wasm');
       if (mobile && file === path.join(root, 'wasm/converter-image/dist/converter-image.wasm')) asset = path.join(root, 'wasm/converter-image/dist/converter-image-mobile.wasm');
-      let bytes = isPdfWorker(asset) ? await readPdfWorker(!single && !mobile) : await readFile(asset);
+      let bytes = isPdfWorker(asset) ? await readPdfWorker(!single && !mobile, { readOnly: single }) : await readFile(asset);
       if ((single || mobile) && file.endsWith(path.join('vendor', 'libheif', 'libheif.wasm'))) {
         const { default: binaryen } = await import('binaryen');
         const api = await readFile(path.join(root, 'packages/converter-client/src/heif-decoder.ts'), 'utf8');
@@ -240,7 +257,7 @@ export default defineConfig({
     sharedCompression({ readOnlyContainers: single }), docxPreviewZip(), xmlParserOnly(), ssfLastDay(), xlsxRegexAsset(),
     pdfDocumentPages({ browserOnly: single }), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
     ...(single || mobile ? [packedLocaleDictionaries()] : []),
-    ...(single ? [deferredPreviewWorkers(), packedPreviewAssets()] : [])],
+    ...(single ? [previewWebGlRenderer(), deferredPreviewWorkers(), packedPreviewAssets()] : [])],
   resolve: { alias, preserveSymlinks: true },
   // The standalone mount and bundled components use Vue's Composition API.
   define: { 'process.env.NODE_ENV': '"production"', __VUE_OPTIONS_API__: 'false', __FILENS_IFC_ENABLED__: JSON.stringify(!mobile),
@@ -251,7 +268,8 @@ export default defineConfig({
     minify: 'esbuild', cssCodeSplit: false,
     rollupOptions: { output: single ? { inlineDynamicImports: true } : {
       chunkFileNames(chunk) {
-        const format = chunk.facadeModuleId?.replaceAll('\\', '/').match(/\/packages\/([^/]+)\/src\/index\.ts$/)?.[1];
+        const id = chunk.facadeModuleId?.replaceAll('\\', '/');
+        const format = id?.endsWith('/model3d/src/preview-driver.ts') ? 'model3d' : id?.match(/\/packages\/([^/]+)\/src\/index\.ts$/)?.[1];
         return `chunks/${format ? `${format}-driver` : '[name]'}-[hash].js`;
       },
       manualChunks(id) {

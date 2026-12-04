@@ -643,7 +643,7 @@ test.describe('XLSX extended locale formats', () => {
   test.use({ locale: 'en-GB', timezoneId: 'Pacific/Apia', viewport: { width: 1340, height: 780 } });
 
   for (const date1904 of [false, true]) {
-    test(`uses explicit Japanese and Chinese lunar formats through the final cell (1904: ${date1904})`, async ({ page }) => {
+    test(`uses Japanese era and East Asian lunar formats through the final cell (1904: ${date1904})`, async ({ page }) => {
       await page.goto('./?view=preview&lang=en');
       await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'east-asian-calendars.xlsx',
         mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -651,15 +651,22 @@ test.describe('XLSX extended locale formats', () => {
       const grid = page.locator('.xlsxv-grid');
       const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
       const date = '٢٠٢٤-٠١-٠١ ١٤:٣٠:٤٥';
-      for (const [index, expected] of ['31-08-28', '2023 闰二月 01 14:30:45', '29-07-2016', date, '52245'].entries()) {
+      for (const [index, expected] of ['31-08-28', '2023 闰二月 01 14:30:45', '29-07-2016', date, '52245',
+        '2017-02-01', '01-02-2017'].entries()) {
         await expect(at(1, index + 1)).toHaveText(expected);
       }
       await expect(at(2, 1)).toHaveText('元-05-01');
+      await expect(at(2, 2)).toHaveText('2017 閏五月 01 14:30:45');
+      await expect(at(2, 3)).toHaveText('2017-05-01');
       await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
       const final = at(1048576, 16384);
       await expect(final).toHaveText(date);
       await expect(final).toHaveCSS('color', 'rgb(0, 0, 255)');
       await expect(final).toBeInViewport();
+      await expect(at(1048576, 16383)).toHaveText('٢٠٢٣ 윤٢월 ٠١ ١٤:٣٠:٤٥');
+      await expect(at(1048576, 16383)).toHaveCSS('color', 'rgb(255, 0, 0)');
+      await expect(at(1048576, 16382)).toHaveText('٢٠١٧ 閏五月 ٠١ ١٤:٣٠:٤٥');
+      await expect(at(1048576, 16382)).toHaveCSS('color', 'rgb(255, 0, 0)');
     });
 
     test(`uses Umm al-Qura dates in styles and TEXT (1904: ${date1904})`, async ({ page }) => {

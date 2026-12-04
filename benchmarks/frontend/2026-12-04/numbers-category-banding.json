@@ -1,0 +1,559 @@
+{
+  "date": "2026-12-04",
+  "platform": "darwin-arm64",
+  "reference": {
+    "file": "issue-98.numbers",
+    "source": "https://github.com/user-attachments/files/20499525/test.numbers.zip",
+    "page": "https://github.com/masaccio/numbers-parser/issues/98",
+    "thumbnailSource": "preview.jpg",
+    "thumbnailMethod": "Use the horizontal gridlines to locate 29 complete rows in the preview. Sample the median RGB of an unprinted area of the Amount column at each row midpoint. The saved banding color is #f7f7f6. The browser inspection compares computed fills on the same rows and verifies the separate stored fill and an unstored cell in the wide fixture."
+  },
+  "publicCorpus": {
+    "readable": 93,
+    "equalTables": 217,
+    "checkedCells": 154003,
+    "changed": [
+      {
+        "name": "issue-98.numbers",
+        "table": "Same table but with group categories",
+        "changedFills": 68,
+        "cells": 149,
+        "archiveSha256": "45f8299cfadfa0789b1fe18a1a033e970a9b577e16ff6e4217125137bafc2905"
+      }
+    ],
+    "unreadable": [
+      "badindexzip.numbers",
+      "badzipfile.numbers",
+      "corrupted-zip.numbers",
+      "corrupted.numbers",
+      "encrypted-broken.numbers",
+      "encrypted-non-latin.numbers",
+      "encrypted.numbers"
+    ]
+  },
+  "nativeThumbnail": {
+    "thumbnailPixels": [
+      720,
+      552
+    ],
+    "sampleX": [
+      617,
+      639
+    ],
+    "nativeMatchesBefore": 15,
+    "nativeMatchesAfter": 29,
+    "sampledRows": [
+      {
+        "row": 3,
+        "sourceRow": 2,
+        "category": "Food",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 78,
+        "native": "plain",
+        "baseline": "plain",
+        "current": "plain"
+      },
+      {
+        "row": 4,
+        "sourceRow": 4,
+        "category": "Food",
+        "medianRGB": [
+          247,
+          247,
+          247
+        ],
+        "thumbnailY": 91,
+        "native": "banded",
+        "baseline": "plain",
+        "current": "banded"
+      },
+      {
+        "row": 5,
+        "sourceRow": 12,
+        "category": "Food",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 103,
+        "native": "plain",
+        "baseline": "plain",
+        "current": "plain"
+      },
+      {
+        "row": 6,
+        "sourceRow": 17,
+        "category": "Food",
+        "medianRGB": [
+          247,
+          247,
+          247
+        ],
+        "thumbnailY": 115,
+        "native": "banded",
+        "baseline": "banded",
+        "current": "banded"
+      },
+      {
+        "row": 7,
+        "sourceRow": 23,
+        "category": "Food",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 128,
+        "native": "plain",
+        "baseline": "banded",
+        "current": "plain"
+      },
+      {
+        "row": 8,
+        "sourceRow": 30,
+        "category": "Food",
+        "medianRGB": [
+          247,
+          247,
+          247
+        ],
+        "thumbnailY": 140,
+        "native": "banded",
+        "baseline": "plain",
+        "current": "banded"
+      },
+      {
+        "row": 9,
+        "sourceRow": 31,
+        "category": "Food",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 152,
+        "native": "plain",
+        "baseline": "banded",
+        "current": "plain"
+      },
+      {
+        "row": 11,
+        "sourceRow": 3,
+        "category": "Home",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 177,
+        "native": "plain",
+        "baseline": "banded",
+        "current": "plain"
+      },
+      {
+        "row": 12,
+        "sourceRow": 16,
+        "category": "Home",
+        "medianRGB": [
+          246,
+          246,
+          246
+        ],
+        "thumbnailY": 190,
+        "native": "banded",
+        "baseline": "plain",
+        "current": "banded"
+      },
+      {
+        "row": 13,
+        "sourceRow": 24,
+        "category": "Home",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 202,
+        "native": "plain",
+        "baseline": "plain",
+        "current": "plain"
+      },
+      {
+        "row": 15,
+        "sourceRow": 5,
+        "category": "Travel",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 228,
+        "native": "plain",
+        "baseline": "banded",
+        "current": "plain"
+      },
+      {
+        "row": 16,
+        "sourceRow": 21,
+        "category": "Travel",
+        "medianRGB": [
+          248,
+          248,
+          248
+        ],
+        "thumbnailY": 240,
+        "native": "banded",
+        "baseline": "banded",
+        "current": "banded"
+      },
+      {
+        "row": 17,
+        "sourceRow": 27,
+        "category": "Travel",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 252,
+        "native": "plain",
+        "baseline": "banded",
+        "current": "plain"
+      },
+      {
+        "row": 19,
+        "sourceRow": 6,
+        "category": "Auto",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 278,
+        "native": "plain",
+        "baseline": "plain",
+        "current": "plain"
+      },
+      {
+        "row": 20,
+        "sourceRow": 14,
+        "category": "Auto",
+        "medianRGB": [
+          247,
+          247,
+          247
+        ],
+        "thumbnailY": 290,
+        "native": "banded",
+        "baseline": "plain",
+        "current": "banded"
+      },
+      {
+        "row": 21,
+        "sourceRow": 26,
+        "category": "Auto",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 302,
+        "native": "plain",
+        "baseline": "plain",
+        "current": "plain"
+      },
+      {
+        "row": 23,
+        "sourceRow": 7,
+        "category": "Entertainment",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 328,
+        "native": "plain",
+        "baseline": "banded",
+        "current": "plain"
+      },
+      {
+        "row": 24,
+        "sourceRow": 15,
+        "category": "Entertainment",
+        "medianRGB": [
+          247,
+          247,
+          247
+        ],
+        "thumbnailY": 340,
+        "native": "banded",
+        "baseline": "banded",
+        "current": "banded"
+      },
+      {
+        "row": 25,
+        "sourceRow": 28,
+        "category": "Entertainment",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 352,
+        "native": "plain",
+        "baseline": "plain",
+        "current": "plain"
+      },
+      {
+        "row": 26,
+        "sourceRow": 29,
+        "category": "Entertainment",
+        "medianRGB": [
+          247,
+          247,
+          247
+        ],
+        "thumbnailY": 364,
+        "native": "banded",
+        "baseline": "banded",
+        "current": "banded"
+      },
+      {
+        "row": 28,
+        "sourceRow": 8,
+        "category": "Medical",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 390,
+        "native": "plain",
+        "baseline": "plain",
+        "current": "plain"
+      },
+      {
+        "row": 29,
+        "sourceRow": 25,
+        "category": "Medical",
+        "medianRGB": [
+          247,
+          247,
+          247
+        ],
+        "thumbnailY": 402,
+        "native": "banded",
+        "baseline": "banded",
+        "current": "banded"
+      },
+      {
+        "row": 31,
+        "sourceRow": 9,
+        "category": "Personal Items",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 428,
+        "native": "plain",
+        "baseline": "banded",
+        "current": "plain"
+      },
+      {
+        "row": 32,
+        "sourceRow": 18,
+        "category": "Personal Items",
+        "medianRGB": [
+          248,
+          248,
+          248
+        ],
+        "thumbnailY": 440,
+        "native": "banded",
+        "baseline": "plain",
+        "current": "banded"
+      },
+      {
+        "row": 33,
+        "sourceRow": 20,
+        "category": "Personal Items",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 452,
+        "native": "plain",
+        "baseline": "plain",
+        "current": "plain"
+      },
+      {
+        "row": 34,
+        "sourceRow": 32,
+        "category": "Personal Items",
+        "medianRGB": [
+          246,
+          246,
+          246
+        ],
+        "thumbnailY": 465,
+        "native": "banded",
+        "baseline": "plain",
+        "current": "banded"
+      },
+      {
+        "row": 35,
+        "sourceRow": 33,
+        "category": "Personal Items",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 477,
+        "native": "plain",
+        "baseline": "banded",
+        "current": "plain"
+      },
+      {
+        "row": 37,
+        "sourceRow": 10,
+        "category": "Other",
+        "medianRGB": [
+          255,
+          255,
+          255
+        ],
+        "thumbnailY": 502,
+        "native": "plain",
+        "baseline": "plain",
+        "current": "plain"
+      },
+      {
+        "row": 38,
+        "sourceRow": 19,
+        "category": "Other",
+        "medianRGB": [
+          247,
+          247,
+          247
+        ],
+        "thumbnailY": 515,
+        "native": "banded",
+        "baseline": "banded",
+        "current": "banded"
+      }
+    ]
+  },
+  "fixture": {
+    "generator": "packages/iwork/test/fixtures/numbers-archive.mjs#createNumbersCategoriesArchive",
+    "options": {
+      "banded": true,
+      "columnCount": 2048
+    },
+    "sha256": "685a706770c81c50a51614b3ca9927fb7601dc812b3d27a5642bd1ada528c39b"
+  },
+  "browser": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "thumbnailRowsMatched": 29,
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "thumbnailRowsMatched": 29,
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "thumbnailRowsMatched": 29,
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "thumbnailRowsMatched": 29,
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "cli-offline-html",
+      "thumbnailRowsMatched": 29,
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "thumbnailRowsMatched": 29,
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "cli-offline-html",
+      "thumbnailRowsMatched": 29,
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "thumbnailRowsMatched": 29,
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "cli-offline-html",
+      "thumbnailRowsMatched": 29,
+      "wideFixtureLastColumn": 2049,
+      "storedCellColor": "#eaf1ff",
+      "explicitCellColor": "#99ccff",
+      "farBlankColor": "#eaf1ff"
+    }
+  ],
+  "allInOneDelivery": {
+    "gzipBytes": 3999560,
+    "brotliBytes": 3826058,
+    "limitBytes": 4000000
+  }
+}

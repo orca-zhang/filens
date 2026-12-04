@@ -1,0 +1,359 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "unit": "bytes",
+  "scope": "Matched production builds using the same application sources and two-part 100-iteration Zopfli encoding. The candidate uses an inactive XR state for the private Three.js WebGLRenderer in the all-in-one build. Browser results are pairwise comparisons on the same engine and transport.",
+  "stages": {
+    "baseline": {
+      "raw": 7635525,
+      "outputSha256": "bb3c868a64692a915f5ebce1f4a3edd0610ae71b012fb2b9f56783bce9b112f6",
+      "delivery": {
+        "gzip": {
+          "bytes": 3999763,
+          "sha256": "e598f175b3a98d0870af917fb9c5bc420255e40fdd0e8cf5214e4da544047a1b",
+          "encoder": "Zopfli 100 asset and 100 runtime iterations, joined DEFLATE blocks"
+        },
+        "brotli": {
+          "bytes": 3825889,
+          "sha256": "a8dee52497820d009f8797798e02ced6f9853a1f6b227f5a1aa53bfae3e9bd08",
+          "encoder": "Brotli quality 11"
+        },
+        "limit": 4000000
+      },
+      "packedAssets": 162
+    },
+    "canvasRenderer": {
+      "raw": 7623421,
+      "outputSha256": "b04b2ce3715664fb086ddc20f1dcac90145d0ea5fbfc85a339eb3cba9fa020fc",
+      "delivery": {
+        "gzip": {
+          "bytes": 3995789,
+          "sha256": "0b42223f19ceca4a9bda9e48fdd7878bffeab63b2f3b905439f113ecf51fd9e5",
+          "encoder": "Zopfli 100 asset and 100 runtime iterations, joined DEFLATE blocks"
+        },
+        "brotli": {
+          "bytes": 3823431,
+          "sha256": "0a3913ab3b9b40f853518193c1e8d6cd6d7bbe5b403a50d1ef8cd82b41d75527",
+          "encoder": "Brotli quality 11"
+        },
+        "limit": 4000000
+      },
+      "packedAssets": 161
+    }
+  },
+  "bytesSaved": {
+    "raw": 12104,
+    "gzip": 3974,
+    "brotli": 2458
+  },
+  "gzipHeadroom": 4211,
+  "brotliHeadroom": 176569,
+  "assets": {
+    "byteIdenticalAndInSameOrder": 161,
+    "removed": {
+      "description": "WebXR depth-sensing fragment shader",
+      "kind": "text",
+      "bytes": 379,
+      "sha256": "8ae60d50b587ac692ef33c1cbeae99e6460b274af0e6c7ed91f2583c8251c033"
+    }
+  },
+  "splitBuildIdentical": true,
+  "exactTransportRoundTrips": true,
+  "verification": {
+    "method": "Read all RGBA bytes from WebGL2 at initial zoom and after one zoom-in wheel event. Match hashes before and after the build change for each frame. Check nonuniform colors, zoom response, zero WebGL errors, canvas detachment on destroy in the web build and context loss on panorama destroy.",
+    "webTransport": "Production gzip served over local HTTP",
+    "offlineTransport": "CLI-generated file HTML with networking disabled or blocked",
+    "pixelComparisons": 24,
+    "browserChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "transport": "gzip",
+        "fixture": "cube.stp",
+        "initial": {
+          "width": 640,
+          "height": 480,
+          "varied": 97449,
+          "error": 0,
+          "sha256": "1073b380eb2d1e0e9e5e5fcf18e8ff0fa30b5a64fc1d467bb08f00d5c03a2248"
+        },
+        "zoomed": {
+          "width": 640,
+          "height": 480,
+          "varied": 113950,
+          "error": 0,
+          "sha256": "95f2bb17dfa16e15474694d841036cbd8da8320f556db3bac2e7c792d59c6685"
+        },
+        "released": {
+          "detached": true,
+          "contextLost": false
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "transport": "gzip",
+        "fixture": "horizon.pano",
+        "initial": {
+          "width": 640,
+          "height": 420,
+          "varied": 266856,
+          "error": 0,
+          "sha256": "d847d360dba53d71566ce9110255f4545565e9e89a7026435d721e4064768dcc"
+        },
+        "zoomed": {
+          "width": 640,
+          "height": 420,
+          "varied": 268293,
+          "error": 0,
+          "sha256": "eefcb1bd08a09c7aaf00a7d800e0fe6f734ccfffeffba2742dd4759057a726ab"
+        },
+        "released": {
+          "detached": true,
+          "contextLost": true
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "transport": "cli-offline",
+        "fixture": "cube.stp",
+        "initial": {
+          "width": 1000,
+          "height": 561,
+          "varied": 132927,
+          "error": 0,
+          "sha256": "d0c617fecbc297d1cd10963d1ea2f1c77948e0c2107339f54a063fcd31c8b3d5"
+        },
+        "zoomed": {
+          "width": 1000,
+          "height": 561,
+          "varied": 155439,
+          "error": 0,
+          "sha256": "c9cba140e7385f387510f4b73894f68a38e985c2a3d18f103bfdf2142f3cfc40"
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "transport": "cli-offline",
+        "fixture": "horizon.pano",
+        "initial": {
+          "width": 1000,
+          "height": 458,
+          "varied": 454935,
+          "error": 0,
+          "sha256": "a4aef1a9c04c948fa6beaaf73db05f6f53a27565167d31b529327006136188e2"
+        },
+        "zoomed": {
+          "width": 1000,
+          "height": 458,
+          "varied": 457714,
+          "error": 0,
+          "sha256": "3ab4a81227ff2fb39ea91275a8790a7ab5d22b01fd5849c0ee22f418dbd19034"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "transport": "gzip",
+        "fixture": "cube.stp",
+        "initial": {
+          "width": 640,
+          "height": 480,
+          "varied": 97381,
+          "error": 0,
+          "sha256": "e4e95350af8a814c84d2ca97e05493c88b76146bad031ef8f22079331d9c08b3"
+        },
+        "zoomed": {
+          "width": 640,
+          "height": 480,
+          "varied": 113912,
+          "error": 0,
+          "sha256": "beca55c3a61eb5c2576762c7d8990d678e3c91df1557025ee2dcc5fb656bd6e6"
+        },
+        "released": {
+          "detached": true,
+          "contextLost": false
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "transport": "gzip",
+        "fixture": "horizon.pano",
+        "initial": {
+          "width": 640,
+          "height": 420,
+          "varied": 266870,
+          "error": 0,
+          "sha256": "c8669aa68e57ba01cc2d29e19e116a6eb30b405daf5476d924ae52d7e62d333c"
+        },
+        "zoomed": {
+          "width": 640,
+          "height": 420,
+          "varied": 268293,
+          "error": 0,
+          "sha256": "b795d768bc869278016f54e7914387110eded73351e23a9d4f18e7bd8e6b9f8e"
+        },
+        "released": {
+          "detached": true,
+          "contextLost": true
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "transport": "cli-offline",
+        "fixture": "cube.stp",
+        "initial": {
+          "width": 1000,
+          "height": 561,
+          "varied": 132811,
+          "error": 0,
+          "sha256": "688992451a93a039081f56136e02094e5e5819e5e2a1fa6db8c5396bcc564811"
+        },
+        "zoomed": {
+          "width": 1000,
+          "height": 561,
+          "varied": 155393,
+          "error": 0,
+          "sha256": "3484d89f04f8734ffb500bd361e0081d9d66758afc211796e18ff5d4ae280926"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "transport": "cli-offline",
+        "fixture": "horizon.pano",
+        "initial": {
+          "width": 1000,
+          "height": 498,
+          "varied": 497916,
+          "error": 0,
+          "sha256": "d259f2f34efdf23e3ee97cb2bc91abe3a8ebb6652eded1ab945c2a8a486f4fb0"
+        },
+        "zoomed": {
+          "width": 1000,
+          "height": 498,
+          "varied": 489282,
+          "error": 0,
+          "sha256": "8a5a130a556aa714074e2530a492fe7ccf8f58b4c99d2328da8bfcbab9cb73df"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "transport": "gzip",
+        "fixture": "cube.stp",
+        "initial": {
+          "width": 640,
+          "height": 480,
+          "varied": 97381,
+          "error": 0,
+          "sha256": "4795260528927b11f71a0a8fde868f1531ed76e9da9da88d689ee61aa1cc76bf"
+        },
+        "zoomed": {
+          "width": 640,
+          "height": 480,
+          "varied": 113912,
+          "error": 0,
+          "sha256": "ee808fcbce33d976053e73f06f7e8bff51a164aa0a45c6b7cebce9d98fa52b42"
+        },
+        "released": {
+          "detached": true,
+          "contextLost": false
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "transport": "gzip",
+        "fixture": "horizon.pano",
+        "initial": {
+          "width": 640,
+          "height": 420,
+          "varied": 266870,
+          "error": 0,
+          "sha256": "99df658ca85a751648bd51d08b0872f94d5161245fbe11b52244a5cbd0c5e738"
+        },
+        "zoomed": {
+          "width": 640,
+          "height": 420,
+          "varied": 268293,
+          "error": 0,
+          "sha256": "b795d768bc869278016f54e7914387110eded73351e23a9d4f18e7bd8e6b9f8e"
+        },
+        "released": {
+          "detached": true,
+          "contextLost": true
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "transport": "cli-offline",
+        "fixture": "cube.stp",
+        "initial": {
+          "width": 1000,
+          "height": 561,
+          "varied": 132811,
+          "error": 0,
+          "sha256": "896875a425f829f5d4946df34647ed5b42a5fd43d892513c61e7a5602064caa5"
+        },
+        "zoomed": {
+          "width": 1000,
+          "height": 561,
+          "varied": 155393,
+          "error": 0,
+          "sha256": "d96c5fa11f380fc3512eea820ecdb17bfef05b1897c2654bbc38ec88fb2d118b"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "transport": "cli-offline",
+        "fixture": "horizon.pano",
+        "initial": {
+          "width": 1000,
+          "height": 498,
+          "varied": 497916,
+          "error": 0,
+          "sha256": "a0bcb842213bf52768282d285e2f42ee55806e8efd67eec53d2e7c9d591a69df"
+        },
+        "zoomed": {
+          "width": 1000,
+          "height": 498,
+          "varied": 489282,
+          "error": 0,
+          "sha256": "f8879ab3051a8712251d901c565b196d60a4386e5e10b9af3c8ad7b6e67a7e77"
+        }
+      }
+    ]
+  },
+  "finalProductionBuild": {
+    "scope": "Includes the split model loader change. Relocating the package re-exports also changes the all-in-one bundle output.",
+    "raw": 7623427,
+    "outputSha256": "317ed314ef11dec402ccb40216257b9615943541fead9427526a4c104920b732",
+    "delivery": {
+      "gzip": {
+        "bytes": 3995841,
+        "sha256": "b6ebe543d9ed08af114dc54145460ebb462e0bee87590c403a242b50b882897f",
+        "encoder": "Zopfli 100 asset and 100 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3822971,
+        "sha256": "3ac7060901e3fea1301375dda2f7da28ad0c78c83b5dde0264e7061b3a1c1508",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "gzipHeadroom": 4159,
+    "brotliHeadroom": 177029,
+    "packedAssets": 161,
+    "exactTransportRoundTrips": true,
+    "pixelComparisons": 24,
+    "matchesRecordedFrames": true
+  }
+}

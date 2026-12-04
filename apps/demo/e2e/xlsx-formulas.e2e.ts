@@ -11,12 +11,55 @@ import { createLookupFormulaWorkbook } from '../../../packages/xlsx/test/fixture
 import { createLocaleDateWorkbook } from '../../../packages/xlsx/test/fixtures/locale-date-workbook.mjs';
 import { createNumericTextWorkbook } from '../../../packages/xlsx/test/fixtures/numeric-text-workbook.mjs';
 import { createSharedFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/shared-formula-workbook.mjs';
-import { createSheetInfoWorkbook } from '../../../packages/xlsx/test/fixtures/sheet-info-workbook.mjs';
+import { createCellFormatWorkbook, createCellValueInformationWorkbook, createSheetInfoWorkbook } from '../../../packages/xlsx/test/fixtures/sheet-info-workbook.mjs';
 import { createStructuredReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from '../../../packages/xlsx/test/fixtures/sum-product-workbook.mjs';
 import { createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
 
 const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+test('recalculates CELL format codes from styled and blank references', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'cell-formats.xlsx', mimeType, buffer: Buffer.from(await createCellFormatWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(at(1, 1)).toHaveText('C0-');
+  await expect(at(1, 2)).toHaveText('F3()');
+  await expect(at(1, 6)).toHaveText(',4');
+  await expect(at(2, 3)).toHaveText('1');
+  await expect(at(3, 1)).toHaveText('F3()');
+  await expect(at(3, 2)).toHaveText('D5');
+  await expect(at(3, 3)).toHaveText('G');
+  await expect(at(3, 7)).toHaveText('G');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = at(1048576, 16384);
+  await expect(final).toHaveText('P2-');
+  await expect(final).toBeInViewport();
+});
+
+test('recalculates typed CELL values and coordinates through the last Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'cell-values.xlsx', mimeType, buffer: Buffer.from(await createCellValueInformationWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(at(1, 1)).toHaveText('1048576');
+  await expect(at(1, 2)).toHaveText('16384');
+  await expect(at(1, 3)).toHaveText('SKU-007');
+  await expect(at(1, 6)).toHaveText('#N/A');
+  await expect(at(2, 5)).toHaveText('b');
+  await expect(at(2, 6)).toHaveText('v');
+  await expect(at(3, 1)).toHaveText('Formula text');
+  await expect(at(4, 2)).toHaveText('Beta');
+  await expect(at(4, 3)).toHaveText('b');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = at(1048576, 16384);
+  await expect(final).toHaveText('42');
+  await expect(final).toBeInViewport();
+});
 
 test('recalculates sheet metadata through the last Excel cell', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
@@ -640,7 +683,12 @@ test('evaluates uncached cross-sheet formulas through Excel’s final cell', asy
     await expect(at(50, column + 1)).toHaveText(value);
   }
   await expect(at(51, 1)).toHaveText('"2+j"');
+  for (const [column, value] of ['0.223891', '#VALUE!', '#VALUE!', '-0.959754', '-0.472617', '0.421024', '0.421024'].entries()) {
+    await expect(at(52, column + 1)).toHaveText(value);
+  }
+  await expect(at(53, 1)).toHaveText('-0.260052');
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(at(1048572, 16384)).toHaveText('-0.242873');
   await expect(at(1048573, 16381)).toHaveText('{;;6}');
   await expect(at(1048573, 16382)).toHaveText('"6-j"');
   await expect(at(1048574, 16380)).toHaveText('4');

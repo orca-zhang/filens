@@ -1,0 +1,241 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "jsdom": "25.0.1",
+    "xlsxwriter": "3.2.9"
+  },
+  "fixture": {
+    "sheet": "Conditional Windows",
+    "creationDate": "2026-12-04T00:00:00",
+    "rules": 50000,
+    "cells": {
+      "A1": 1,
+      "A51201": 11,
+      "A1048576": 9,
+      "B1048576": 17,
+      "XFD1048576": 63
+    },
+    "ruleTemplate": "For each starting row 1 through 50000, a cell-greater-than-zero rule from that row through 1048576 in the chosen column, with fill #FFCDD2 and stop-if-true.",
+    "variants": {
+      "shared": {
+        "bytes": 298776,
+        "sha256": "1470eea6b5649f1db53132b4336e3cfacff751d00f514a5aab324fdad856b3fd",
+        "columns": "All rules apply to A",
+        "runs": {
+          "baseline": {
+            "medianWallMs": 2702.2787,
+            "medianCpuMs": 2699.886,
+            "samples": [
+              {
+                "wallMs": 2682.6673,
+                "cpuMs": 2682.794
+              },
+              {
+                "wallMs": 2697.8651,
+                "cpuMs": 2696.863
+              },
+              {
+                "wallMs": 2702.2787,
+                "cpuMs": 2699.886
+              },
+              {
+                "wallMs": 2745.3972,
+                "cpuMs": 2725.509
+              },
+              {
+                "wallMs": 2731.8606,
+                "cpuMs": 2727.821
+              }
+            ]
+          },
+          "updated": {
+            "medianWallMs": 0.2112,
+            "medianCpuMs": 0.256,
+            "samples": [
+              {
+                "wallMs": 0.2199,
+                "cpuMs": 0.269
+              },
+              {
+                "wallMs": 0.1993,
+                "cpuMs": 0.247
+              },
+              {
+                "wallMs": 0.1993,
+                "cpuMs": 0.242
+              },
+              {
+                "wallMs": 0.2112,
+                "cpuMs": 0.256
+              },
+              {
+                "wallMs": 0.2342,
+                "cpuMs": 0.289
+              }
+            ]
+          }
+        }
+      },
+      "mixed": {
+        "bytes": 286913,
+        "sha256": "ba615d0e1cc8fd7ea4e4de7541d629fd11bbd6e7822bc6c5ae403d761b701f2e",
+        "columns": "Rules alternate between A and B",
+        "runs": {
+          "baseline": {
+            "medianWallMs": 0.246,
+            "medianCpuMs": 0.29,
+            "samples": [
+              {
+                "wallMs": 0.246,
+                "cpuMs": 0.291
+              },
+              {
+                "wallMs": 0.2494,
+                "cpuMs": 0.3
+              },
+              {
+                "wallMs": 0.2494,
+                "cpuMs": 0.29
+              },
+              {
+                "wallMs": 0.2138,
+                "cpuMs": 0.244
+              },
+              {
+                "wallMs": 0.2231,
+                "cpuMs": 0.264
+              }
+            ]
+          },
+          "updated": {
+            "medianWallMs": 0.2377,
+            "medianCpuMs": 0.28,
+            "samples": [
+              {
+                "wallMs": 0.7573,
+                "cpuMs": 1.6
+              },
+              {
+                "wallMs": 0.2377,
+                "cpuMs": 0.276
+              },
+              {
+                "wallMs": 0.2263,
+                "cpuMs": 0.264
+              },
+              {
+                "wallMs": 0.2361,
+                "cpuMs": 0.28
+              },
+              {
+                "wallMs": 0.2414,
+                "cpuMs": 0.298
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "method": "Five fresh Node processes per source bundle and workbook, alternating build order. Load and validate the parsed workbook and inspect the first and last styled cells. After 32 off-band queries, time 256 conditionalFormattingWindow queries and one cell probe per window. Window j covers 100 rows starting at 52000+j and 20 columns starting at 20+j, with j running from 0 to 255.",
+  "scope": "The timed windows miss the formatted columns and intersect all rule row intervals. Timings cover query and probe work with a warm index, excluding parsing, index construction, DOM rendering and browser scrolling. The production checks verify displayed values and fills while scrolling from A1 to XFD1048576 and then back to the A column.",
+  "verification": {
+    "xlsxUnitTests": 3507,
+    "browserRegressions": 66,
+    "offlineHtmlChecks": 96,
+    "baselineChecks": [
+      {
+        "variant": "baseline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "inside": "A1 and A1048576 styled",
+        "outside": "B1048576 and XFD1048576 unstyled"
+      }
+    ],
+    "productionChecks": [
+      {
+        "variant": "updated",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "inside": "A1 and A1048576 styled",
+        "outside": "B1048576 and XFD1048576 unstyled"
+      },
+      {
+        "variant": "updated",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "inside": "A1 and A1048576 styled",
+        "outside": "B1048576 and XFD1048576 unstyled"
+      },
+      {
+        "variant": "updated",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "inside": "A1 and A1048576 styled",
+        "outside": "B1048576 and XFD1048576 unstyled"
+      },
+      {
+        "variant": "updated",
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "inside": "A1 and A1048576 styled",
+        "outside": "B1048576 and XFD1048576 unstyled"
+      },
+      {
+        "variant": "updated",
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "inside": "A1 and A1048576 styled",
+        "outside": "B1048576 and XFD1048576 unstyled"
+      },
+      {
+        "variant": "updated",
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "inside": "A1 and A1048576 styled",
+        "outside": "B1048576 and XFD1048576 unstyled"
+      },
+      {
+        "variant": "updated",
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "inside": "A1 and A1048576 styled",
+        "outside": "B1048576 and XFD1048576 unstyled"
+      },
+      {
+        "variant": "updated",
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "inside": "A1 and A1048576 styled",
+        "outside": "B1048576 and XFD1048576 unstyled"
+      },
+      {
+        "variant": "updated",
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "inside": "A1 and A1048576 styled",
+        "outside": "B1048576 and XFD1048576 unstyled"
+      }
+    ],
+    "packedTransportPassed": true,
+    "singleFilePreviewBytes": {
+      "gzip": 3997271,
+      "brotli": 3823409,
+      "limit": 4000000
+    }
+  }
+}

@@ -465,11 +465,11 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
         this.rowMeasurements.set(sheet, measurements);
       }
       if (sheet.columnWidthSource) this.numberWidths ??= createNumberWidthMeasurer(this.grid.ownerDocument);
-      this.rowWindow = new SheetRowWindow(sheet, this.grid, this.grid,
-        { calculationPending: () => this.state.loading, bestFitWidths, measurements, numberWidths: this.numberWidths, translate: this.options.translate });
       const origin = sheet.frozenPane?.topLeft ?? sheet.topLeft;
-      if (position) this.rowWindow.restoreScrollPosition(position);
-      else if (origin) this.rowWindow.restoreScrollPosition({ ...origin, rowOffset: 0, columnOffset: 0 });
+      this.rowWindow = new SheetRowWindow(sheet, this.grid, this.grid, {
+        calculationPending: () => this.state.loading, bestFitWidths, measurements, numberWidths: this.numberWidths, translate: this.options.translate,
+        initialPosition: position ?? (origin && { ...origin, rowOffset: 0, columnOffset: 0 })
+      });
     } else this.grid.appendChild(createSheetTable(sheet));
   }
 

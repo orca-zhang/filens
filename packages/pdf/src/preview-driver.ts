@@ -38,7 +38,8 @@ type PreviewListenerMap = {
   [K in PreviewEventName]: Set<(payload: PreviewEventMap[K]) => void>;
 };
 type PdfTextContent = Awaited<ReturnType<PDFPageProxy['getTextContent']>>;
-type PdfTextStyles = PdfTextContent['styles'];
+type PdfFontStyles = Record<string, { fontFamily: string } | undefined>;
+type PdfOperators = Awaited<ReturnType<PDFPageProxy['getOperatorList']>>;
 type PdfDisplay = typeof import('./pdf-display');
 interface PdfAttachmentInfo { id: string; filename: string; content?: Uint8Array | null }
 type PdfAttachments = { entries: PdfAttachmentInfo[] } | PdfAttachmentInfo[] | Record<string, Omit<PdfAttachmentInfo, 'id'>> | null;
@@ -56,15 +57,21 @@ interface PdfStreamMessages {
   sendWithStream(action: string, data?: Record<string, unknown>, strategy?: QueuingStrategy, transfers?: Transferable[]): ReadableStream;
 }
 type PdfPageLookup = (pageNumber: number, signal: AbortSignal) => Promise<PDFPageProxy>;
-interface PdfSearchRead { controller: AbortController; independent?: boolean }
+interface PdfSearchRead { controller: AbortController; progressAt: number; independent?: boolean }
 const PDF_CONCURRENT_PAINTS = 2;
+const PDF_SEARCH_INITIAL_READS = 2;
+const PDF_SEARCH_MAX_READS = 4;
+const PDF_SEARCH_STALL_MS = 250;
 const PDF_SEARCH_CACHE_UNITS = 1152 * 1024;
 const PDF_SEARCH_CACHE_PAGE_UNITS = 32 * 1024;
+// PDF.js 5.4 accepts one more run before its > 100,000 selection limit.
+const PDF_SELECTION_RUN_LIMIT = 100_001;
 // Count an estimated 64 bytes per entry, including empty pages, in UTF-16 units.
 const PDF_SEARCH_CACHE_PAGE_OVERHEAD = 32;
 
 interface PdfRendererFont {
   name?: string;
+  fallbackName?: string;
   mimetype?: string;
   missingFile?: boolean;
   disableFontFace?: boolean;
@@ -356,6 +363,29 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     await scanVisible();
 
     let deadline = performance.now() + 16;
+    let scanners = 0, stallTimer: ReturnType<typeof setTimeout> | undefined;
+    let resolveScans!: () => void;
+    let rejectScans!: (error: unknown) => void;
+    const scansDone = new Promise<void>((resolve, reject) => {
+      resolveScans = resolve;
+      rejectScans = reject;
+    });
+    const canExtend = () => this.cancelRangeReads && active() && nextPage < Math.min(pdf.numPages, overflowPage)
+      && pending.size >= PDF_SEARCH_INITIAL_READS && pending.size === scanners && scanners < PDF_SEARCH_MAX_READS;
+    const checkStalls = () => {
+      stallTimer = undefined;
+      if (!canExtend()) return;
+      const latest = Math.max(...Array.from(pending.values(), request => request.progressAt));
+      const delay = latest + PDF_SEARCH_STALL_MS - performance.now();
+      if (delay > 0) stallTimer = setTimeout(checkStalls, delay);
+      else startScan();
+    };
+    function startScan() {
+      scanners++;
+      void scanPages().then(() => {
+        if (--scanners === 0) resolveScans();
+      }, rejectScans);
+    }
     const scanPages = async () => {
       while (active() && nextPage < pdf.numPages && nextPage < overflowPage) {
         const index = nextPage++;
@@ -365,10 +395,13 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         let found: PdfTextMatch[] = [];
         if (cached !== undefined) found = createMatcher(index, limit)(cached, true);
         else {
-          const request = { controller: new AbortController() }, signal = request.controller.signal;
+          const request: PdfSearchRead = { controller: new AbortController(), progressAt: performance.now() };
+          const signal = request.controller.signal;
           pending.set(index, request);
+          if (stallTimer === undefined && canExtend()) stallTimer = setTimeout(checkStalls, PDF_SEARCH_STALL_MS);
           try {
             found = await this.readSearchMatches(pdf, createMatcher, index, limit, request, matches => {
+              request.progressAt = performance.now();
               const reported = partialMatches.get(index)?.length ?? this.pageMatches.get(index)?.length ?? 0;
               if (!active() || signal.aborted || matches.length <= reported) return;
               partialMatches.set(index, matches);
@@ -399,14 +432,19 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       }
       if (active()) confirmLimit();
     };
-    await Promise.all([scanPages(), scanPages()]);
-    if (current()) {
-      this.refreshVisibleSearch = undefined;
-      this.searchController = undefined;
-      search.searching = false;
+    try {
+      for (let i = 0; i < PDF_SEARCH_INITIAL_READS; i++) startScan();
+      await scansDone;
+    } finally {
+      if (stallTimer !== undefined) clearTimeout(stallTimer);
       controller.abort();
-      this.cancelSearchFrame();
-      this.reportSearch();
+      if (current()) {
+        this.refreshVisibleSearch = undefined;
+        this.searchController = undefined;
+        search.searching = false;
+        this.cancelSearchFrame();
+        this.reportSearch();
+      }
     }
   }
 
@@ -531,10 +569,11 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const page = this.matches[index].pageIndex;
     this.outline?.cancelNavigation();
     this.cancelLinkNavigation();
-    if (page === this.state.pageIndex && this.pageSlots.get(page)?.textLength !== undefined
-      && (!this.virtual || this.visibleTextPages?.has(page))) {
+    if (this.pageSlots.get(page)?.textLength !== undefined
+      && (this.virtual ? this.visibleTextPages?.has(page) : page === this.state.pageIndex)) {
       // The mounted text layer can reveal the match from the current scroll position.
       this.bookmarkTarget = undefined;
+      this.state.pageIndex = page;
       this.pageTargetScrollTop = this.root.scrollTop;
     } else this.movePage(page);
     for (const slot of this.pageSlots.values()) this.highlightPage(slot);
@@ -944,7 +983,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const [x, y] = point;
     this.scrollToTop((layout.offset(slot.index) + y) / this.scrollRatio(), true);
     this.positionPageWindow();
-    this.scrollToLeft(slot.element.offsetLeft + x);
+    const left = slot.element.offsetLeft + x;
+    this.scrollToLeft(getComputedStyle(this.root).direction === 'rtl'
+      ? left + this.root.clientWidth - this.root.scrollWidth : left);
   }
 
   next(): void { this.goToPage(this.state.pageIndex + 1); }
@@ -1639,12 +1680,17 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       if (current()) this.warn(`Font metadata is unavailable for PDF page ${slot.index + 1}.`);
       return;
     }
-    const styles: PdfTextStyles = Object.create(null);
+    const styles: PdfFontStyles = Object.create(null);
     const progress: PdfTextProgress = { offsets: [], length: 0 };
     const { offsets } = progress;
     slot.textProgress = progress;
     const AbortException = this.pdfjs?.AbortException ?? Error;
-    let layer: TextLayer | undefined, cancelled = false, readFailed = false;
+    let layer: TextLayer | undefined, cancelled = false, readFailed = false, capped = false;
+    const cancel = (reason: unknown) => {
+      cancelled = true;
+      void reader.cancel(reason).catch(() => {});
+      reader.releaseLock();
+    };
     const textContentSource = new ReadableStream<PdfTextContent>({
       pull: async controller => {
         try {
@@ -1660,6 +1706,23 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
             return;
           }
           Object.assign(styles, value.styles);
+          const remaining = PDF_SELECTION_RUN_LIMIT - (layer?.textDivs.length ?? 0);
+          if (value.items.length >= remaining) {
+            let runs = 0;
+            const end = value.items.findIndex(item => 'str' in item && ++runs === remaining);
+            if (end >= 0) {
+              const items = value.items.slice(0, end + 1);
+              if (!progress.state) readPdfText(items, progress);
+              // A separate search stream can still read beyond the selectable prefix.
+              capped = true;
+              progress.state = 'unavailable';
+              progress.wake?.();
+              controller.enqueue({ ...value, items });
+              controller.close();
+              cancel(new AbortException('PDF text selection limit reached.'));
+              return;
+            }
+          }
           if (!progress.state) readPdfText(value.items, progress);
           controller.enqueue(value);
         } catch (error) {
@@ -1670,10 +1733,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         }
       },
       cancel(reason) {
-        cancelled = true;
         // A PDF.js worker can close its sink before acknowledging cancellation.
-        void reader.cancel(reason instanceof Error ? reason : new AbortException('PDF text selection cancelled.')).catch(() => {});
-        reader.releaseLock();
+        cancel(reason instanceof Error ? reason : new AbortException('PDF text selection cancelled.'));
       }
     }, { highWaterMark: 0 });
     const element = document.createElement('div');
@@ -1686,10 +1747,18 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       slot.textLayer = layer;
       await layer.render();
       if (!current()) return;
+      let needOperators = capped;
+      if (capped && this.pdfjs) {
+        for (const { operatorList } of page._intentStates?.values() ?? []) {
+          if (!operatorList?.lastChunk) continue;
+          addPdfOperatorFonts(operatorList, this.pdfjs.OPS, styles);
+          needOperators = false;
+        }
+      }
       this.recordFonts(page, styles);
       if (!current()) return;
       if (cachedPixels) void this.loadCachedPageFonts(page, styles,
-        () => generation === this.loadGeneration && this.pageSlots.get(slot.index) === slot);
+        () => generation === this.loadGeneration && this.pageSlots.get(slot.index) === slot && slot.page === page, needOperators);
       if (!progress.state && offsets.length === layer.textDivs.length) {
         slot.textLength = progress.length;
         progress.state = 'complete';
@@ -1721,7 +1790,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     }
   }
 
-  private recordFonts(page: PDFPageProxy, styles: PdfTextStyles): void {
+  private recordFonts(page: PDFPageProxy, styles: PdfFontStyles): void {
     let changed = false;
     for (const [fontId, style] of Object.entries(styles)) {
       const previous = this.fonts.get(fontId);
@@ -1734,7 +1803,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       // survive that cleanup; Type 3 fonts instead carry PDF glyph programs.
       const embedded = !font?.isInvalidPDFjsFont && (type3 ? Boolean(Object.keys(font?.charProcOperatorList ?? {}).length)
         : font?.missingFile === false && typeof font.mimetype === 'string' && font.mimetype.startsWith('font/'));
-      const fontFamily = name || style.fontFamily;
+      const fontFamily = name || style?.fontFamily || font?.fallbackName;
+      if (!fontFamily) continue;
       const source = embedded ? 'embedded' : 'unknown';
       const status = embedded && (type3 || font?.disableFontFace === false) ? 'available' : 'unknown';
       if (previous && previous.fontFamily === fontFamily && previous.source === source && previous.status === status) continue;
@@ -1750,14 +1820,15 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.emit('statechange', this.getState());
   }
 
-  private async loadCachedPageFonts(page: PDFPageProxy, styles: PdfTextStyles, current: () => boolean): Promise<void> {
+  private async loadCachedPageFonts(page: PDFPageProxy, styles: PdfFontStyles, current: () => boolean, needOperators: boolean): Promise<void> {
     const objects = page.commonObjs, engine = this.pdfjs;
-    if (!objects || !engine || Object.keys(styles).every(id => objects.has(id))) return;
+    if (!objects || !engine || (!needOperators && Object.keys(styles).every(id => objects.has(id)))) return;
     try {
       // A fresh PDF.js worker has no painted font objects when a cached canvas
       // was reused. Fetch just this page's operators in the background.
       const operators = await page.getOperatorList({ annotationMode: engine.AnnotationMode.DISABLE });
       if (!current()) return;
+      if (needOperators) addPdfOperatorFonts(operators, engine.OPS, styles);
       this.recordFonts(page, styles);
       if (!current()) return;
       const unresolved = new Set(Object.keys(styles).filter(id => !objects.has(id)));
@@ -1827,6 +1898,17 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
 }
 
 function canvasPixels(canvas?: HTMLCanvasElement): number { return canvas ? canvas.width * canvas.height : 0; }
+
+function addPdfOperatorFonts({ fnArray, argsArray }: PdfOperators, ops: PdfDisplay['OPS'], styles: PdfFontStyles): void {
+  const add = (id: unknown) => { if (typeof id === 'string' && !(id in styles)) styles[id] = undefined; };
+  for (let index = 0; index < fnArray.length; index++) {
+    const operation = fnArray[index];
+    if (operation === ops.setFont) add(argsArray[index][0]);
+    else if (operation === ops.setGState) {
+      for (const [key, value] of argsArray[index][0]) if (key === 'Font') add(value[0]);
+    }
+  }
+}
 
 function releasePdfPage(pdf: PDFDocumentProxy | null, page: PDFPageProxy): void {
   const transport = pdf?._transport as { releasePage?(page: PDFPageProxy): void } | undefined;

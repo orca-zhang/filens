@@ -35,6 +35,14 @@ describe('variable row heights', () => {
     expect(heights.at(offset + 80)).toBe(1_000_001);
   });
 
+  it('indexes compact heights from a dense source row array', () => {
+    const heights = new RowHeights(4, [18.25, 34.75, 0, 51]);
+    expect(heights.before(3)).toBe(53);
+    expect(heights.at(18.24)).toBe(1);
+    expect(heights.at(18.25)).toBe(2);
+    expect(heights.height(3)).toBe(26);
+  });
+
   it('locates measured sparse XLSX rows without a dense source array', () => {
     const count = 1_048_576;
     const heights = new RowHeights(count, undefined, new Map([[3, 64], [count, 70]]));

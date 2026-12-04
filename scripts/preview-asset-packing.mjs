@@ -14,8 +14,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const decoderDirectory = path.join(root, 'packages/preview/vendor/lzma');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const encoderProfile = '7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128';
-const gzipIterations = 50;
-const gzipAssetIterations = 50;
+const gzipIterations = 100;
+const gzipAssetIterations = 100;
 const dictionary = 8 * 1024 * 1024;
 
 function encodeAssetGroup(encoder, input) {

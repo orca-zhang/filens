@@ -41,7 +41,10 @@ test('pins saved XLSX rows and columns with bounded windows in LTR and RTL sheet
     await scroll(false, direction === 'RTL');
     const fragments = grid.locator('[data-merge-ref="C3"]');
     await expect(fragments).toHaveCount(4);
-    await expect(grid.locator('[data-merge-ref="C3"]:not([aria-hidden])')).toHaveText('Across panes');
+    const link = grid.getByRole('link', { name: 'Across panes', exact: true });
+    await expect(link).toHaveAttribute('href', '#xlsx-A4');
+    expect(await link.evaluate(el => (el as HTMLAnchorElement).tabIndex)).toBe(0);
+    await expect(grid.locator('[data-merge-ref="C3"][aria-hidden="true"] a[tabindex="-1"]')).toHaveCount(3);
     for (const merge of await fragments.all()) await expect(merge).toHaveCSS('background-color', 'rgb(220, 252, 231)');
     const fill = await geometry(3, 3), plain = await geometry(1, 1);
     const gridline = (x: number, y: number) => countNearbyPixels(page, x, y, [216, 222, 232], 4, true);
@@ -121,7 +124,18 @@ test('restores each worksheet’s reading position after switching tabs', async 
   await expect(nearStart).toBeInViewport();
   await expect(nearStart).toHaveText('After split');
 
-  await select('LTR');
+  const mountedOnReturn = await grid.evaluate(el => {
+    const observer = new MutationObserver(() => {});
+    observer.observe(el, { childList: true, subtree: true });
+    el.parentElement!.querySelector<HTMLButtonElement>('.xlsxv-sheet-tab')!.click();
+    const records = observer.takeRecords();
+    observer.disconnect();
+    return records.flatMap(record => Array.from(record.addedNodes).flatMap(node => node instanceof Element
+      ? Array.from(node.querySelectorAll('tr[aria-rowindex]'), row => Number(row.getAttribute('aria-rowindex')) - 1)
+      : []));
+  });
+  expect(mountedOnReturn).toContain(1_048_576);
+  expect(mountedOnReturn.filter(row => row > 3 && row < 1_000_000)).toHaveLength(0);
   await expect(final).toBeInViewport();
   expect(await grid.locator('tbody tr[aria-rowindex]').count()).toBeLessThan(130);
   await select('RTL');

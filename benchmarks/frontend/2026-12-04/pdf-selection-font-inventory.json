@@ -1,0 +1,390 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "source": "packages/pdf/test/fixtures/font-inventory.mjs",
+    "generator": "createPdfFontInventoryFixture(fontBytes, 1, { dense: true })",
+    "fontSource": "node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf",
+    "bytes": 1846325,
+    "sha256": "a6a473bc52a71c2d1db988ebc36671a049f2a047d33cd937407f907bad6ab8a9",
+    "selectionRunLimit": 100001,
+    "fontPlacement": "Helvetica in the selectable prefix; an embedded TrueType font and an embedded Type 3 font selected through a graphics state after the prefix."
+  },
+  "method": "Open the same PDF in fresh browser contexts with production split and all-in-one assets or CLI-generated file:// HTML. Hide the overlapping selection spans during streaming to isolate layout. Record PDF.js worker messages, font diagnostics and final canvas RGBA hashes. On the byte path, reopen a new copy of the same bytes in the same context to use the canvas cache. For the offline fallback, prevent construction of the dedicated PDF worker and verify the preview renders on the main thread.",
+  "scope": "Fonts selected by the page drawing instructions are reported from PDF.js font objects. The selectable prefix and independent search are unchanged. Pixel hashes are compared within the same browser and build mode.",
+  "fonts": {
+    "baseline": [
+      {
+        "family": "Helvetica",
+        "source": "unknown",
+        "status": "unknown"
+      }
+    ],
+    "updated": [
+      {
+        "family": "Helvetica",
+        "source": "unknown",
+        "status": "unknown"
+      },
+      {
+        "family": "monospace",
+        "source": "embedded",
+        "status": "available"
+      },
+      {
+        "family": "ABCDEF+LiberationSans",
+        "source": "embedded",
+        "status": "available"
+      }
+    ]
+  },
+  "workerSelectionPerOpen": {
+    "itemsReceived": 100200,
+    "chunksReceived": 1002,
+    "cancelAcknowledged": true
+  },
+  "verification": {
+    "pdfUnitTests": 142,
+    "browserRegressions": 438,
+    "offlineHtmlChecks": 96,
+    "packedTransportPassed": true,
+    "productionChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "variant": "baseline",
+        "build": "split",
+        "input": "remote",
+        "httpRanges": 5,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "3130c7e0a47455d1dff00481f355486bb75f2360756434d03dabf9a0fb98d127"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "variant": "baseline",
+        "build": "offline",
+        "input": "file",
+        "httpRanges": 0,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "08a8b2296b0e42ee003693e536fcd48b7d2be9573e0cda4d7f8a4c26d84e5e7f"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "variant": "updated",
+        "build": "split",
+        "input": "remote",
+        "httpRanges": 5,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "3130c7e0a47455d1dff00481f355486bb75f2360756434d03dabf9a0fb98d127"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "variant": "updated",
+        "build": "split",
+        "input": "bytes",
+        "httpRanges": 0,
+        "operatorIntents": [
+          2,
+          322
+        ],
+        "selectionStreams": 2,
+        "selectionSpansPerOpen": [
+          100000,
+          100000
+        ],
+        "pixelSha256": "3130c7e0a47455d1dff00481f355486bb75f2360756434d03dabf9a0fb98d127"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "variant": "updated",
+        "build": "all-in-one",
+        "input": "remote",
+        "httpRanges": 5,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "3130c7e0a47455d1dff00481f355486bb75f2360756434d03dabf9a0fb98d127"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "variant": "updated",
+        "build": "all-in-one",
+        "input": "bytes",
+        "httpRanges": 0,
+        "operatorIntents": [
+          2,
+          322
+        ],
+        "selectionStreams": 2,
+        "selectionSpansPerOpen": [
+          100000,
+          100000
+        ],
+        "pixelSha256": "3130c7e0a47455d1dff00481f355486bb75f2360756434d03dabf9a0fb98d127"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "variant": "updated",
+        "build": "offline",
+        "input": "file",
+        "httpRanges": 0,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "08a8b2296b0e42ee003693e536fcd48b7d2be9573e0cda4d7f8a4c26d84e5e7f"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "variant": "updated",
+        "build": "offline-fallback",
+        "input": "file",
+        "httpRanges": 0,
+        "operatorIntents": [],
+        "selectionStreams": 0,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "08a8b2296b0e42ee003693e536fcd48b7d2be9573e0cda4d7f8a4c26d84e5e7f"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "variant": "updated",
+        "build": "split",
+        "input": "remote",
+        "httpRanges": 5,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "3130c7e0a47455d1dff00481f355486bb75f2360756434d03dabf9a0fb98d127"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "variant": "updated",
+        "build": "split",
+        "input": "bytes",
+        "httpRanges": 0,
+        "operatorIntents": [
+          2,
+          322
+        ],
+        "selectionStreams": 2,
+        "selectionSpansPerOpen": [
+          100000,
+          100000
+        ],
+        "pixelSha256": "3130c7e0a47455d1dff00481f355486bb75f2360756434d03dabf9a0fb98d127"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "variant": "updated",
+        "build": "all-in-one",
+        "input": "remote",
+        "httpRanges": 5,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "3130c7e0a47455d1dff00481f355486bb75f2360756434d03dabf9a0fb98d127"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "variant": "updated",
+        "build": "all-in-one",
+        "input": "bytes",
+        "httpRanges": 0,
+        "operatorIntents": [
+          2,
+          322
+        ],
+        "selectionStreams": 2,
+        "selectionSpansPerOpen": [
+          100000,
+          100000
+        ],
+        "pixelSha256": "3130c7e0a47455d1dff00481f355486bb75f2360756434d03dabf9a0fb98d127"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "variant": "updated",
+        "build": "offline",
+        "input": "file",
+        "httpRanges": 0,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "f2c17c41a3470c7a9b1db186e0fd4b11249ad2d95767d6562aa6a17fd29adf15"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "variant": "updated",
+        "build": "offline-fallback",
+        "input": "file",
+        "httpRanges": 0,
+        "operatorIntents": [],
+        "selectionStreams": 0,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "f2c17c41a3470c7a9b1db186e0fd4b11249ad2d95767d6562aa6a17fd29adf15"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "variant": "updated",
+        "build": "split",
+        "input": "remote",
+        "httpRanges": 5,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "1869ac976a70a682cd7289723538e1b3b0359243ab837b7068c01a452bf72c19"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "variant": "updated",
+        "build": "split",
+        "input": "bytes",
+        "httpRanges": 0,
+        "operatorIntents": [
+          2,
+          322
+        ],
+        "selectionStreams": 2,
+        "selectionSpansPerOpen": [
+          100000,
+          100000
+        ],
+        "pixelSha256": "1869ac976a70a682cd7289723538e1b3b0359243ab837b7068c01a452bf72c19"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "variant": "updated",
+        "build": "all-in-one",
+        "input": "remote",
+        "httpRanges": 5,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "1869ac976a70a682cd7289723538e1b3b0359243ab837b7068c01a452bf72c19"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "variant": "updated",
+        "build": "all-in-one",
+        "input": "bytes",
+        "httpRanges": 0,
+        "operatorIntents": [
+          2,
+          322
+        ],
+        "selectionStreams": 2,
+        "selectionSpansPerOpen": [
+          100000,
+          100000
+        ],
+        "pixelSha256": "1869ac976a70a682cd7289723538e1b3b0359243ab837b7068c01a452bf72c19"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "variant": "updated",
+        "build": "offline",
+        "input": "file",
+        "httpRanges": 0,
+        "operatorIntents": [
+          2
+        ],
+        "selectionStreams": 1,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "2e652fb268d13d41d1ea3f54128a5e4196c4f641b26b2bca01b1c0b252df327e"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "variant": "updated",
+        "build": "offline-fallback",
+        "input": "file",
+        "httpRanges": 0,
+        "operatorIntents": [],
+        "selectionStreams": 0,
+        "selectionSpansPerOpen": [
+          100000
+        ],
+        "pixelSha256": "2e652fb268d13d41d1ea3f54128a5e4196c4f641b26b2bca01b1c0b252df327e"
+      }
+    ],
+    "singleFilePreviewBytes": {
+      "gzip": 3997302,
+      "brotli": 3823563,
+      "limitPerEncoding": 4000000
+    }
+  }
+}

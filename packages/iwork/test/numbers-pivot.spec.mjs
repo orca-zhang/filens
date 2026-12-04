@@ -20,7 +20,7 @@ it('projects both pivot data stores at their saved coordinates', async () => {
     ['North', '20', '10', '30'],
     ['Grand Total', '200', '100', '-999.25']
   ]);
-  expect(item.rows).toEqual([24, 24, 24, 37]);
+  expect(item.rows).toEqual([24, 34.5, 28.25, 37]);
   expect(item.columns).toEqual([80, 80, 80, 121]);
 });
 
@@ -47,7 +47,8 @@ it('keeps the saved summary track hiding state', async () => {
 });
 
 it('omits a filtered base row and keeps the remaining cached totals', async () => {
-  const { rows } = await preview({ omitFilteredRow: true });
+  const { item, rows } = await preview({ omitFilteredRow: true });
+  expect(item.rows).toEqual([24, 24, 37]);
   expect(rows).toEqual([['Region', 'Q2', 'Q1', 'Grand Total'], ['South', '40', '30', '70'], ['Grand Total', '200', '100', '-999.25']]);
 });
 

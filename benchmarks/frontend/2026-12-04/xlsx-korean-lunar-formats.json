@@ -1,0 +1,359 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "scope": "XLSX Korean lunar calendar 0x12 in legacy locale IDs and formatCode16, including the 0x80 flag, both Excel date epochs, uncached TEXT, conditional formats and localized month names.",
+  "excelWorkbooks": [
+    {
+      "url": "https://bugs.documentfoundation.org/attachment.cgi?id=127136",
+      "sha256": "b3452376503e76fc8781d4bce54f00fd6c18eea1d9ad36b14eafc540eaf78b41",
+      "sheet": "Calendars",
+      "locale": "fr-FR",
+      "beforeExact": 0,
+      "afterExact": 4,
+      "comparisons": [
+        {
+          "ref": "C13",
+          "expected": "03-08-2016",
+          "type": "text",
+          "actual": "03-08-2016",
+          "actualType": "text"
+        },
+        {
+          "ref": "C25",
+          "expected": "03-08-2016",
+          "type": "text",
+          "actual": "03-08-2016",
+          "actualType": "text"
+        },
+        {
+          "ref": "C47",
+          "expected": "03-08-2016",
+          "type": "text",
+          "actual": "03-08-2016",
+          "actualType": "text"
+        },
+        {
+          "ref": "C175",
+          "expected": "03-08-2016",
+          "type": "text",
+          "actual": "03-08-2016",
+          "actualType": "text"
+        }
+      ],
+      "method": "Remove the four stored shared TEXT results. Compare recalculated text and types with the original caches and fixed Excel display where present."
+    },
+    {
+      "url": "https://bugs.documentfoundation.org/attachment.cgi?id=127253",
+      "sha256": "6f58723c9ce388e723d627da30bfd2ccbf8d10562d6666ec0e31374be08170b6",
+      "sheet": "Calendars",
+      "locale": "fr-FR",
+      "beforeExact": 0,
+      "afterExact": 4,
+      "comparisons": [
+        {
+          "ref": "C13",
+          "expected": "29-07-2016",
+          "type": "text",
+          "actual": "29-07-2016",
+          "actualType": "text"
+        },
+        {
+          "ref": "C25",
+          "expected": "29-07-2016",
+          "type": "text",
+          "actual": "29-07-2016",
+          "actualType": "text"
+        },
+        {
+          "ref": "C47",
+          "expected": "29-07-2016",
+          "type": "text",
+          "actual": "29-07-2016",
+          "actualType": "text"
+        },
+        {
+          "ref": "C175",
+          "expected": "29-07-2016",
+          "type": "text",
+          "actual": "29-07-2016",
+          "actualType": "text"
+        }
+      ],
+      "method": "Remove the four stored shared TEXT results. Compare recalculated text and types with the original caches and fixed Excel display where present."
+    }
+  ],
+  "table": {
+    "source": "https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Private.CoreLib/src/System/Globalization/KoreanLunisolarCalendar.cs",
+    "method": "Expand the year data into consecutive Gregorian dates. Compare each day with the packed lookup, then compare both locale-mask forms through TEXT for dates representable in each Excel epoch. Excludes the synthetic 1900 serial zero.",
+    "dateRange": [
+      "1899-02-10",
+      "2051-02-10"
+    ],
+    "datePartsChecks": 55518,
+    "formatChecks": 217852,
+    "sha256": "cd281054d039459ac7ddfd0401d61f2ae514dd4871d12284e326a9c782187768",
+    "checkedDangiFallbackAfterTable": true,
+    "boundary": {
+      "gregorian": "2017-02-26",
+      "lookup": "2017-02-01",
+      "nodeIcuDangi": "2017-01-30"
+    }
+  },
+  "tests": {
+    "xlsxUnitTests": 3485,
+    "numberFormatBrowserRegressions": 171,
+    "cliOfflineHtmlChecks": 96,
+    "browserCases": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "name": "synthetic-1904"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "excel-127136-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "excel-127253-uncached"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "synthetic-1900"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "synthetic-1904"
+      }
+    ],
+    "packagedMethod": "Open two cache-cleared references and two fixtures, one per date epoch. Check the calendar results and localized conditional style at XFC1048576. Open CLI HTML from disk with HTTP and HTTPS blocked.",
+    "exactPackedTransport": true
+  },
+  "allInOne": {
+    "unit": "bytes",
+    "before": {
+      "gzip": {
+        "bytes": 3991891,
+        "sha256": "6c22dcf420028e84220fe90717493321ab548a21a2f9e8617c4d3121a479487e",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3819191,
+        "sha256": "4987c0515592ceecec5c5dca2136b6ecbb03b3ae93a07a6ee2b8470392ff7d00",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "after": {
+      "gzip": {
+        "bytes": 3992470,
+        "sha256": "0f6d2a6da86117a3331959bc05beb457da68c0c713eb545468d3aa2ca5297e77",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3819519,
+        "sha256": "e00df38dc13e77836b02ee81181405d5542d34e0452b6084536ec3b8ed2778f3",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 7530
+  }
+}

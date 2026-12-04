@@ -1,0 +1,343 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "xlsxWriter": "3.2.9"
+  },
+  "fixture": {
+    "storedValues": 1000000,
+    "formulaValues": 1,
+    "description": "The XlsxWriter ranked-values workbook with a color scale, fixed top and bottom ten ranks, and an uncached formula at XFD1048576. The endpoint copy sets the low parameter to literal 0 and the high parameter to ABS(100). The control keeps the 10th and 90th percentiles."
+  },
+  "method": "Five paired fresh Node processes per workload and build, alternating order. Time the first conditional-format statistics scan after parsing and garbage collection. Count Float64Array allocations and native-sort input bytes in separate runs. Subtract the shared 62,512-byte worksheet block index to isolate statistics buffers. The process RSS high-water mark was reached during parsing on this workload.",
+  "workloads": {
+    "endpoints": {
+      "before": {
+        "medianFirstStatisticsMs": 77.937,
+        "scanFloat64AllocationBytes": 16837680,
+        "statisticsBufferAllocationBytes": 16775168,
+        "largestScanFloat64AllocationBytes": 8388608,
+        "nativeSortInputBytes": 464,
+        "samples": [
+          {
+            "pass": 0,
+            "firstStatisticsMs": 75.88,
+            "processPeakBeforeScanKiB": 369648,
+            "processPeakAfterScanKiB": 369648
+          },
+          {
+            "pass": 1,
+            "firstStatisticsMs": 80.659,
+            "processPeakBeforeScanKiB": 355184,
+            "processPeakAfterScanKiB": 355184
+          },
+          {
+            "pass": 2,
+            "firstStatisticsMs": 77.629,
+            "processPeakBeforeScanKiB": 346560,
+            "processPeakAfterScanKiB": 346560
+          },
+          {
+            "pass": 3,
+            "firstStatisticsMs": 77.937,
+            "processPeakBeforeScanKiB": 358240,
+            "processPeakAfterScanKiB": 358240
+          },
+          {
+            "pass": 4,
+            "firstStatisticsMs": 77.942,
+            "processPeakBeforeScanKiB": 359344,
+            "processPeakAfterScanKiB": 359344
+          }
+        ]
+      },
+      "after": {
+        "medianFirstStatisticsMs": 63.632,
+        "scanFloat64AllocationBytes": 62672,
+        "statisticsBufferAllocationBytes": 160,
+        "largestScanFloat64AllocationBytes": 62512,
+        "nativeSortInputBytes": 0,
+        "samples": [
+          {
+            "pass": 0,
+            "firstStatisticsMs": 61.672,
+            "processPeakBeforeScanKiB": 356064,
+            "processPeakAfterScanKiB": 356064
+          },
+          {
+            "pass": 1,
+            "firstStatisticsMs": 66.075,
+            "processPeakBeforeScanKiB": 375680,
+            "processPeakAfterScanKiB": 375680
+          },
+          {
+            "pass": 2,
+            "firstStatisticsMs": 63.632,
+            "processPeakBeforeScanKiB": 361568,
+            "processPeakAfterScanKiB": 361568
+          },
+          {
+            "pass": 3,
+            "firstStatisticsMs": 62.06,
+            "processPeakBeforeScanKiB": 371888,
+            "processPeakAfterScanKiB": 371888
+          },
+          {
+            "pass": 4,
+            "firstStatisticsMs": 64.6,
+            "processPeakBeforeScanKiB": 349584,
+            "processPeakAfterScanKiB": 349584
+          }
+        ]
+      },
+      "fileBytes": 9594631,
+      "sha256": "90883bd1138fa6c64775531e4ca35472e9d56594f9c9ab09668e98fa866073f1",
+      "checkedThresholds": {
+        "min": -1000000001,
+        "max": 1000000101,
+        "ranks": [
+          499984,
+          -499983
+        ],
+        "percentiles": [
+          [
+            0,
+            -1000000001
+          ],
+          [
+            100,
+            1000000101
+          ]
+        ]
+      }
+    },
+    "interior": {
+      "before": {
+        "medianFirstStatisticsMs": 81.642,
+        "scanFloat64AllocationBytes": 16837680,
+        "statisticsBufferAllocationBytes": 16775168,
+        "largestScanFloat64AllocationBytes": 8388608,
+        "nativeSortInputBytes": 888,
+        "samples": [
+          {
+            "pass": 0,
+            "firstStatisticsMs": 80.984,
+            "processPeakBeforeScanKiB": 352656,
+            "processPeakAfterScanKiB": 352656
+          },
+          {
+            "pass": 1,
+            "firstStatisticsMs": 86.471,
+            "processPeakBeforeScanKiB": 366368,
+            "processPeakAfterScanKiB": 366368
+          },
+          {
+            "pass": 2,
+            "firstStatisticsMs": 81.642,
+            "processPeakBeforeScanKiB": 351488,
+            "processPeakAfterScanKiB": 351488
+          },
+          {
+            "pass": 3,
+            "firstStatisticsMs": 79.761,
+            "processPeakBeforeScanKiB": 356576,
+            "processPeakAfterScanKiB": 356576
+          },
+          {
+            "pass": 4,
+            "firstStatisticsMs": 82.065,
+            "processPeakBeforeScanKiB": 349312,
+            "processPeakAfterScanKiB": 349312
+          }
+        ]
+      },
+      "after": {
+        "medianFirstStatisticsMs": 85.344,
+        "scanFloat64AllocationBytes": 16837680,
+        "statisticsBufferAllocationBytes": 16775168,
+        "largestScanFloat64AllocationBytes": 8388608,
+        "nativeSortInputBytes": 888,
+        "samples": [
+          {
+            "pass": 0,
+            "firstStatisticsMs": 86.984,
+            "processPeakBeforeScanKiB": 366384,
+            "processPeakAfterScanKiB": 366384
+          },
+          {
+            "pass": 1,
+            "firstStatisticsMs": 83.558,
+            "processPeakBeforeScanKiB": 366480,
+            "processPeakAfterScanKiB": 366480
+          },
+          {
+            "pass": 2,
+            "firstStatisticsMs": 80.068,
+            "processPeakBeforeScanKiB": 349888,
+            "processPeakAfterScanKiB": 349888
+          },
+          {
+            "pass": 3,
+            "firstStatisticsMs": 85.344,
+            "processPeakBeforeScanKiB": 360992,
+            "processPeakAfterScanKiB": 360992
+          },
+          {
+            "pass": 4,
+            "firstStatisticsMs": 85.73,
+            "processPeakBeforeScanKiB": 345888,
+            "processPeakAfterScanKiB": 345888
+          }
+        ]
+      },
+      "fileBytes": 9594620,
+      "sha256": "f142e0a2e2d9bf332007adcdf6ecfefcef3ebc53899b11d092479668351c4210",
+      "checkedThresholds": {
+        "min": -1000000001,
+        "max": 1000000101,
+        "ranks": [
+          499984,
+          -499983
+        ],
+        "percentiles": [
+          [
+            10,
+            -399992
+          ],
+          [
+            90,
+            399996
+          ]
+        ]
+      }
+    }
+  },
+  "browserChecks": [
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "check": "local"
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "check": "HTTP resume and single transfer"
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "check": "HTTP cancel"
+    },
+    {
+      "browser": "chromium",
+      "mode": "all-in-one",
+      "check": "local"
+    },
+    {
+      "browser": "chromium",
+      "mode": "all-in-one",
+      "check": "HTTP resume and single transfer"
+    },
+    {
+      "browser": "chromium",
+      "mode": "all-in-one",
+      "check": "HTTP cancel"
+    },
+    {
+      "browser": "chromium",
+      "mode": "offline",
+      "check": "local"
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "check": "local"
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "check": "HTTP resume and single transfer"
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "check": "HTTP cancel"
+    },
+    {
+      "browser": "firefox",
+      "mode": "all-in-one",
+      "check": "local"
+    },
+    {
+      "browser": "firefox",
+      "mode": "all-in-one",
+      "check": "HTTP resume and single transfer"
+    },
+    {
+      "browser": "firefox",
+      "mode": "all-in-one",
+      "check": "HTTP cancel"
+    },
+    {
+      "browser": "firefox",
+      "mode": "offline",
+      "check": "local"
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "check": "local"
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "check": "HTTP resume and single transfer"
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "check": "HTTP cancel"
+    },
+    {
+      "browser": "webkit",
+      "mode": "all-in-one",
+      "check": "local"
+    },
+    {
+      "browser": "webkit",
+      "mode": "all-in-one",
+      "check": "HTTP resume and single transfer"
+    },
+    {
+      "browser": "webkit",
+      "mode": "all-in-one",
+      "check": "HTTP cancel"
+    },
+    {
+      "browser": "webkit",
+      "mode": "offline",
+      "check": "local"
+    }
+  ],
+  "validation": {
+    "xlsxUnitTests": 3483,
+    "chromiumConditionalAndRemoteChecks": 78,
+    "cliOfflineHtmlChecks": 96,
+    "gzipAndBrotliTransportVerified": true
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "gzip": 3999834,
+      "brotli": 3826239
+    },
+    "after": {
+      "gzip": 3999839,
+      "brotli": 3826740
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 161,
+    "limitPerEncoding": 4000000
+  }
+}

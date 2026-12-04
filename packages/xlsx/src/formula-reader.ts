@@ -8,6 +8,7 @@ import { internalReturn, modifiedReturn, netPresentValue, type CashFlow } from '
 import { complexPair, complexPower, complexProductPower, complexUnary, complexUnaryNames, formatComplex, mergeComplexUnits,
   multiplyComplex, parseComplex, type ComplexNumber } from './formula-complex';
 import { convertUnit } from './formula-convert';
+import { bessel } from './formula-bessel';
 import { betaDistribution, betaQuantile, fDistribution, fQuantile, fTestProbability, studentDistribution, studentQuantile, studentTail } from './formula-beta';
 import { binomialDistribution, binomialInverse, binomialRange, hypergeometricDistribution, negativeBinomialDistribution } from './formula-discrete';
 import { gamma, gammaDistribution, gammaQuantile, logGamma } from './formula-gamma';
@@ -26,7 +27,7 @@ import { pivotFormulaRows } from './formula-pivotby';
 import { regressionArray } from './formula-regression';
 import { regexFormula, runFormulaRegex, type RegexFunction } from './formula-regex';
 import { convertJapaneseTextWidth } from './formula-text-width';
-import { formatFormulaBaht, formatFormulaFixed, formatFormulaGeneral, formatFormulaText } from './number-formats';
+import { cellNumberFormatInformation, formatFormulaBaht, formatFormulaFixed, formatFormulaGeneral, formatFormulaText } from './number-formats';
 import { createFormulaTranslator } from './shared-formulas';
 import { structuredBracketEnd, tableReference, type TableReferenceSource } from './structured-references';
 import { wildcardMatcher, wildcardSearch } from './wildcard-matcher';
@@ -79,6 +80,7 @@ const pairedSquareTerms = new Map<string, (x: number, y: number) => number>([
 const aggregateNames = new Set(['SUM', 'SUMSQ', 'PRODUCT', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA', 'AND', 'OR', 'XOR', 'CONCAT',
   ...statisticalAggregateModes.keys()]);
 const scalarNames = new Set(['TRUE', 'FALSE', 'NA', 'CONCATENATE']);
+const cellInformationNames = new Set(['address', 'row', 'col', 'contents', 'type', 'format', 'color', 'parentheses']);
 const multipleRoundingNames = new Set(['CEILING', 'FLOOR', 'CEILING.MATH', 'FLOOR.MATH', 'CEILING.PRECISE', 'FLOOR.PRECISE', 'ISO.CEILING', 'MROUND']);
 const unaryMathFunctions = new Map<string, (value: number) => number>([
   ['EXP', Math.exp], ['LN', Math.log], ['LOG10', Math.log10], ['SIGN', Math.sign],
@@ -222,7 +224,8 @@ export class FormulaReader {
     private readonly uncachedErrorCell = false, private readonly textCodePoints = false,
     private readonly evaluateDatabaseCriterion?: EvaluateDatabaseCriterion,
     private readonly macRomanText = false, private readonly sheetCount = 1,
-    private readonly sheetNumber: (name?: string) => number | undefined = name => name === undefined ? 1 : undefined) {
+    private readonly sheetNumber: (name?: string) => number | undefined = name => name === undefined ? 1 : undefined,
+    private readonly readCellMetadata?: (reference: Reference, information: 'format' | 'type') => string | number | undefined) {
     this.tokens = typeof formula === 'string' ? tokenizeFormula(formula) : formula;
     this.end = this.tokens.length;
   }
@@ -516,7 +519,7 @@ export class FormulaReader {
     if (typeCheckNames.has(name)) return this.typeCheck(name);
     if (name === 'ISREF' || name === 'AREAS' || name === 'TYPE') return this.referenceInfo(name);
     if (name === 'SHEET' || name === 'SHEETS') return this.sheetInfo(name === 'SHEETS');
-    if (name === 'CELL') return this.cellAddress();
+    if (name === 'CELL') return this.cellInformation();
     if (name === 'HYPERLINK') return this.hyperlink();
     if (name === 'N' || name === 'T') {
       const args = this.arguments();
@@ -666,6 +669,19 @@ export class FormulaReader {
       });
     }
     if (name === 'BASE' || name === 'DECIMAL') return this.radixConversion(name === 'BASE');
+    if (name === 'BESSELI' || name === 'BESSELJ' || name === 'BESSELK' || name === 'BESSELY') {
+      const args = this.arguments();
+      if (args.length !== 2 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+      const numeric = (input: Scalar) => {
+        if (typeof input === 'boolean') throw new FormulaError('#VALUE!');
+        return finiteMath(this.arithmeticNumber(input));
+      };
+      return this.scalarFunctionArguments(args, read => {
+        const value = numeric(read(0)), order = numeric(read(1));
+        if (order < 0) throw new FormulaError('#NUM!');
+        return finiteMath(bessel(name, value, Math.trunc(excelTruncationInput(order))));
+      }, true);
+    }
     if (normalDistributionNames.has(name)) return this.normalDistribution(name);
     if (gammaDistributionNames.has(name)) return this.gammaDistribution(name);
     if (studentDistributionNames.has(name)) return this.studentDistribution(name);
@@ -3081,13 +3097,21 @@ export class FormulaReader {
     return sum;
   }
 
-  private cellAddress(): string {
+  private cellInformation(): Scalar {
     const args = this.arguments();
     if (args.length > 2 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
-    const information = this.argument(args[0], () => text(scalar(this.expression())));
-    if (information.toLowerCase() !== 'address') throw new Error('Unsupported CELL information type.');
-    if (!args[1] || args[1][0] === args[1][1]) throw new Error('CELL address requires an explicit reference in preview.');
-    const { firstRow, firstColumn, sheet } = this.argument(args[1], () => this.referenceRange(true));
+    const information = this.argument(args[0], () => text(scalar(this.expression()))).toLowerCase();
+    if (!args[1] || args[1][0] === args[1][1]) throw new Error('CELL requires an explicit reference in preview.');
+    if (!cellInformationNames.has(information)) throw new Error('Unsupported CELL information type.');
+    const reference = this.argument(args[1], () => this.referenceRange(true));
+    const { firstRow, firstColumn, sheet } = reference;
+    if (information === 'row') return firstRow;
+    if (information === 'col') return firstColumn;
+    if (information === 'contents') return this.readCell(atOffset(reference, 0, 0)) ?? 0;
+    if (information === 'type') return this.readCellMetadata?.(reference, 'type') ?? 'b';
+    if (information === 'format' || information === 'color' || information === 'parentheses') {
+      return cellNumberFormatInformation(this.readCellMetadata?.(reference, 'format'), information);
+    }
     const address = '$' + columnIndexToName(firstColumn) + '$' + firstRow;
     if (!sheet || (this.resolveSheetName && this.resolveSheetName(sheet) === this.resolveSheetName(undefined))) return address;
     return qualifyFormulaAddress(sheet, address);

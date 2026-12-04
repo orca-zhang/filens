@@ -1,0 +1,148 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "baseline": "Chromium cancels the zero-byte HTTP request when the mounted page is released, but its getOperatorList promise remains pending for the two-second observation window.",
+  "httpRange": {
+    "fixture": {
+      "pages": 12,
+      "bytes": 864130,
+      "heldOffset": 431759,
+      "sha256": "2f8607c8f00d7f3a41efc91c5a5dc978b7f8c83c9c7b79f04ff220e9002516a2"
+    },
+    "method": "Pause page 6 content bytes, start both getOperatorList and visible raster work, then scroll to page 11 or destroy the session. Verify the range closes without sending a body and the direct caller observes AbortException. After navigation, resume range responses and verify a new proxy and a complete operator list alongside the page raster and selection text.",
+    "checks": [
+      {
+        "browser": "chromium",
+        "action": "navigation",
+        "abortedHttpRange": true,
+        "bytesSentBeforeCancellation": 0,
+        "requestSettledWith": "AbortException",
+        "refetchedOnReturn": true
+      },
+      {
+        "browser": "webkit",
+        "action": "navigation",
+        "abortedHttpRange": true,
+        "bytesSentBeforeCancellation": 0,
+        "requestSettledWith": "AbortException",
+        "refetchedOnReturn": true
+      },
+      {
+        "browser": "chromium",
+        "action": "close",
+        "abortedHttpRange": true,
+        "bytesSentBeforeCancellation": 0,
+        "requestSettledWith": "AbortException"
+      },
+      {
+        "browser": "firefox",
+        "action": "navigation",
+        "abortedHttpRange": true,
+        "bytesSentBeforeCancellation": 0,
+        "requestSettledWith": "AbortException",
+        "refetchedOnReturn": true
+      },
+      {
+        "browser": "webkit",
+        "action": "close",
+        "abortedHttpRange": true,
+        "bytesSentBeforeCancellation": 0,
+        "requestSettledWith": "AbortException"
+      },
+      {
+        "browser": "firefox",
+        "action": "close",
+        "abortedHttpRange": true,
+        "bytesSentBeforeCancellation": 0,
+        "requestSettledWith": "AbortException"
+      }
+    ]
+  },
+  "cachedFirstPage": {
+    "fixture": {
+      "pages": 18,
+      "bytes": 22860,
+      "sha256": "ab6f4ba21fbe6d8bca5c373dec39dae91a949d89adc9fe9d78038adda1487186"
+    },
+    "checks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "cachedFirstRaster": true,
+        "settled": "AbortException",
+        "cancelledRequests": 1,
+        "firstPageRevisited": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "cachedFirstRaster": true,
+        "settled": "AbortException",
+        "cancelledRequests": 1,
+        "firstPageRevisited": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "cachedFirstRaster": true,
+        "settled": "AbortException",
+        "cancelledRequests": 1,
+        "firstPageRevisited": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "cachedFirstRaster": true,
+        "settled": "AbortException",
+        "cancelledRequests": 1,
+        "firstPageRevisited": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "cachedFirstRaster": true,
+        "settled": "AbortException",
+        "cancelledRequests": 1,
+        "firstPageRevisited": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "cachedFirstRaster": true,
+        "settled": "AbortException",
+        "cancelledRequests": 1,
+        "firstPageRevisited": true
+      }
+    ],
+    "method": "Open the same byte-buffer PDF twice in each packaged build, confirming that the second opening reuses the first raster. Intercept the PDF.js request for the cached raster’s font diagnostic operator list and record the associated promise. Navigate to the final page and verify a stream cancel and AbortException, then revisit the first page."
+  },
+  "validation": {
+    "pdfUnitTests": 135,
+    "chromiumPdfChecks": 155,
+    "cliOfflineHtmlChecks": 96,
+    "gzipAndBrotliTransportVerified": true
+  },
+  "allInOneDeliveryBytes": {
+    "before": {
+      "gzip": 3999852,
+      "brotli": 3826275
+    },
+    "after": {
+      "gzip": 3999893,
+      "brotli": 3826776
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 107,
+    "limitPerEncoding": 4000000
+  }
+}

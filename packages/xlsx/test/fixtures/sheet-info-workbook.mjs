@@ -39,3 +39,79 @@ export async function createSheetInfoWorkbook() {
   ]));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createCellFormatWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Summary" sheetId="1" r:id="summary"/>'
+    + '<sheet name="Formats" sheetId="2" r:id="formats"/></sheets>'
+    + '<definedNames><definedName name="StyledRange">Formats!$A$1:$F$1</definedName></definedNames></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + [
+    relationship('summary', 'worksheet', 'worksheets/summary.xml'),
+    relationship('formats', 'worksheet', 'worksheets/formats.xml')
+  ].join('') + '</Relationships>');
+  zip.file('xl/styles.xml', '<styleSheet><numFmts>'
+    + '<numFmt numFmtId="164" formatCode="(0.###)"/><numFmt numFmtId="165" formatCode="0.00%;[Blue]0.00%"/>'
+    + '<numFmt numFmtId="166" formatCode="0.000E+00"/><numFmt numFmtId="167" formatCode="mm/dd"/>'
+    + '<numFmt numFmtId="168" formatCode="#,###.####"/><numFmt numFmtId="169" formatCode="# ??/16"/>'
+    + '</numFmts><cellXfs>' + [0, 6, 164, 165, 166, 167, 168, 169].map(numFmtId => `<xf numFmtId="${numFmtId}"/>`).join('')
+    + '</cellXfs></styleSheet>');
+  zip.file('xl/worksheets/summary.xml', worksheet([
+    row(1, formula('A1', 'CELL("format",Formats!A1)', ' t="shared" si="0" ref="A1:F1"'),
+      ...['B', 'C', 'D', 'E', 'F'].map(col => `<c r="${col}1"><f t="shared" si="0"/></c>`)),
+    row(2, formula('A2', 'CELL("format",StyledRange)'), formula('B2', 'CELL("format",INDEX(StyledRange,1,2))'),
+      formula('C2', 'CELL("COLOR",Formats!C1)'), formula('D2', 'CELL("parentheses",Formats!B1)'),
+      formula('E2', 'CELL("parentheses",Formats!A1)'), formula('F2', 'CELL("color",Formats!B1)')),
+    row(3, formula('A3', 'CELL("format",Formats!Z3)'), formula('B3', 'CELL("format",Formats!Z4)'),
+      formula('C3', 'CELL("format",Formats!Z5)'), formula('D3', 'CELL("format",Formats!G1)'),
+      formula('E3', 'CELL("format",Formats!A1)', '', '<v>99</v>'), formula('F3', 'CELL("format",12)'),
+      formula('G3', 'CELL("format",Formats!H1)')),
+    row(1048576, formula('XFD1048576', 'CELL("format",Formats!XFD1048576)'))
+  ]));
+  zip.file('xl/worksheets/formats.xml', '<worksheet><cols><col min="26" max="26" style="2"/></cols><sheetData>'
+    + row(1, ...['A', 'B', 'C', 'D', 'E', 'F'].map((col, index) => `<c r="${col}1" s="${index + 1}"><v>1</v></c>`),
+      '<c r="G1" s="1"><f>1/0</f></c>', '<c r="H1" s="7"><v>0.5</v></c>')
+    + '<row r="4" s="5" customFormat="1"/>' + row(5, '<c r="Z5" s="0"><v>5</v></c>')
+    + row(1048576, '<c r="XFD1048576" s="3"/>') + '</sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createCellValueInformationWorkbook() {
+  const zip = new JSZip();
+  const source = "'Source Data'!";
+  const cell = (info, ref) => `CELL("${info}",${source}${ref})`;
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Summary" sheetId="1" r:id="summary"/>'
+    + '<sheet name="Source Data" sheetId="2" r:id="source"/></sheets>'
+    + '<definedNames><definedName name="WholeSheet">\'Source Data\'!$A$1:$XFD$1048576</definedName></definedNames></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + [
+    relationship('summary', 'worksheet', 'worksheets/summary.xml'),
+    relationship('source', 'worksheet', 'worksheets/source.xml'),
+    relationship('metadata', 'sheetMetadata', 'metadata.xml')
+  ].join('') + '</Relationships>');
+  zip.file('xl/metadata.xml', '<metadata xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray">'
+    + '<metadataTypes><metadataType name="XLDAPR" cellMeta="1"/></metadataTypes>'
+    + '<futureMetadata name="XLDAPR"><bk><extLst><ext><xda:dynamicArrayProperties fDynamic="1"/></ext></extLst></bk></futureMetadata>'
+    + '<cellMetadata><bk><rc t="1" v="0"/></bk></cellMetadata></metadata>');
+  zip.file('xl/worksheets/summary.xml', worksheet([
+    row(1, formula('A1', `CELL("ROW",${source}XFC1048576:XFD1048576)`),
+      formula('B1', 'CELL("col",INDEX(WholeSheet,1048576,16384))'), formula('C1', 'CELL("contents",WholeSheet)'),
+      formula('D1', cell('contents', 'B1'), ' t="shared" si="0" ref="D1:G1"'),
+      ...['E','F','G'].map(col => `<c r="${col}1"><f t="shared" si="0"/></c>`)),
+    row(2, ...['A', 'B', 'C', 'D', 'E', 'F', 'H'].map((col, index) =>
+      formula(String.fromCharCode(65 + index) + '2', cell('type', col + '1')))),
+    row(3, formula('A3', cell('contents','F1')), formula('B3', cell('contents','H1')),
+      formula('C3', 'CELL("row",Missing!A1)'), formula('D3', 'CELL("contents",17)'),
+      formula('E3', cell('contents','B1'), '', '<v>99</v>'), formula('F3', cell('type','XFD1048575'))),
+    row(4, formula('A4', cell('type','J1')), formula('B4', cell('contents','J1')),
+      formula('C4', cell('type','J2')), formula('D4', cell('type','H2'))),
+    row(1048576, formula('XFD1048576', cell('contents','XFD1048576')))
+  ]).replace('<worksheet>', '<worksheet><cols><col min="1" max="2" width="18" customWidth="1"/></cols>'));
+  zip.file('xl/worksheets/source.xml', worksheet([
+    row(1, '<c r="A1" t="inlineStr"><is><t>SKU-007</t></is></c>', '<c r="B1"><v>12.5</v></c>',
+      '<c r="C1" t="b"><v>1</v></c>', '<c r="D1" t="e"><v>#N/A</v></c>', '<c r="E1"/>',
+      formula('F1','"Formula text"'), formula('G1','{"Head","Tail"}', ' t="array" ref="G1:H1"'),
+      '<c r="H1" t="str"><v>Tail</v></c>', '<c r="I1" cm="1"><f t="array" ref="I1:J1">{"Alpha","Beta"}</f></c>'),
+    row(2, formula('G2', '7', ' t="array" ref="G2:H2"'), '<c r="I2" cm="1"><f t="array" ref="I2:J2">NA()</f></c>'),
+    row(1048576, formula('XFD1048576', '40+2'))
+  ]));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

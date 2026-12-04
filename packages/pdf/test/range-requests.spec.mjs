@@ -77,4 +77,83 @@ describe('PDF range cancellation', () => {
     requests[1].resolve();
     await remaining;
   });
+
+  it('releases orphaned sibling transfers of a failed full-document read', async () => {
+    const { manager, requests, wait, ranges } = rangeManager();
+    const error = new Error('Range read failed');
+    const full = wait(1, [8, 10, 12]);
+    const failed = ranges.send(8, 9, false);
+    const shared = ranges.send(10, 11, false);
+    const orphan = ranges.send(12, 13, false);
+    const page = wait(2, [10]);
+
+    requests[0].reject(error);
+    await failed;
+    expect(full).toHaveBeenCalledWith(error);
+    expect(page).not.toHaveBeenCalled();
+    expect(requests[1].reader.cancel).not.toHaveBeenCalled();
+    expect(requests[2].reader.cancel).toHaveBeenCalledWith(error);
+    expect(requests[2].signal.aborted).toBe(true);
+    expect(manager._requestsByChunk.has(12)).toBe(false);
+
+    wait(3, [12]);
+    const retry = ranges.send(12, 13, true);
+    requests[2].resolve();
+    await orphan;
+    expect(ranges.flights.get(12)?.reader).toBe(requests[3].reader);
+    const displaced = new Error('Page left the viewport');
+    ranges.removeWaiter(2, displaced);
+    expect(page).toHaveBeenCalledWith(displaced);
+    expect(requests[1].reader.cancel).toHaveBeenCalledWith(displaced);
+    requests[1].resolve();
+    requests[3].resolve();
+    await Promise.all([shared, retry]);
+  });
+});
+
+it('shares a bounded full read, skips chunks read by pages and cancels siblings on failure', async () => {
+  const mebibyte = 1024 * 1024;
+  const indices = Array.from({ length: 16 }, (_, i) => i);
+  const loaded = new Set();
+  const requests = [];
+  const manager = {
+    chunkSize: mebibyte,
+    stream: { getMissingChunks: () => indices.filter(index => !loaded.has(index)), hasChunk: index => loaded.has(index) },
+    requestRange(begin, end, signal) {
+      return new Promise((resolve, reject) => {
+        const chunks = [begin / mebibyte, end / mebibyte];
+        requests.push({ chunks, signal, reject, finish() {
+          for (let i = chunks[0]; i < chunks[1]; i++) loaded.add(i);
+          resolve();
+        } });
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    }
+  };
+  const ranges = new PdfRangeRequests(manager);
+  const existing = { canCancel: false };
+  ranges.flights.set(4, existing);
+  ranges.flights.set(5, existing);
+  const first = ranges.readAll();
+  expect(ranges.readAll()).toBe(first);
+  expect(requests.map(request => request.chunks)).toEqual([[0, 2], [2, 4], [4, 6], [6, 8]]);
+  expect(existing.canCancel).toBe(true);
+  loaded.add(8);
+  requests[1].finish();
+  await Promise.resolve();
+  expect(requests[4].chunks).toEqual([9, 11]);
+  const error = new Error('Range read failed');
+  requests[0].reject(error);
+  await expect(first).rejects.toBe(error);
+  expect(requests.every(request => request.signal.aborted)).toBe(true);
+
+  const retry = ranges.readAll();
+  expect(retry).not.toBe(first);
+  expect(requests.slice(5).map(request => request.chunks)).toEqual([[0, 2], [4, 6], [6, 8], [9, 11]]);
+  for (let i = 5; i < requests.length; i++) {
+    requests[i].finish();
+    await Promise.resolve();
+  }
+  await retry;
+  expect(manager.stream.getMissingChunks()).toEqual([]);
 });

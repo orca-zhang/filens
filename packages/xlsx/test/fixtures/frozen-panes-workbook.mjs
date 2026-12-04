@@ -26,7 +26,8 @@ export async function createFrozenPanesWorkbook({ frozen = true } = {}) {
       <row r="6">${cell('C6', 'Spans both panes', ' s="2"')}<c r="D6" s="2"/><c r="E6" s="2"/></row>
       <row r="${originRow}">${cell(`A${originRow}`, 'Side 65')}${cell(origin, 'Saved origin')}</row>
       <row r="1048576">${cell('A1048576', 'Final side')}${cell('XFD1048576', 'Final cell')}</row></sheetData>
-      <mergeCells count="1"><mergeCell ref="C3:E5"/></mergeCells></worksheet>`);
+      <mergeCells count="1"><mergeCell ref="C3:E5"/></mergeCells>
+      <hyperlinks><hyperlink ref="C3" location="A4"/></hyperlinks></worksheet>`);
   }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

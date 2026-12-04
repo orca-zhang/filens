@@ -98,7 +98,7 @@ function readFill(entry: unknown, color: ReturnType<typeof colorReader>, differe
   }
   if (kind === 'solid' && foregroundColor) return { type: 'solid', color: foregroundColor };
   const supportedPattern = patterns.get(kind);
-  if (supportedPattern) return { type: 'pattern', pattern: supportedPattern, foregroundColor, backgroundColor };
+  if (supportedPattern) return { type: 'pattern', pattern: supportedPattern, spreadsheetPattern: kind, foregroundColor, backgroundColor };
   const gradient = read(entry, ['gradientFill']);
   const stops = toArray(read(gradient, ['stop'])).flatMap(stop => {
     const position = Number(readPath(stop, ['position']));

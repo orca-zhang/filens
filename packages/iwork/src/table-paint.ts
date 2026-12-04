@@ -6,6 +6,7 @@ type ResolvedTableStyleBorders = Record<'top' | 'right' | 'bottom' | 'left', Res
 
 export interface TableGridPaint {
   bandedFill?: TableCell['fill'];
+  categoryBands?: Uint8Array;
   bodyHorizontalStroke?: ResolvedTableBorderSide;
   bodyVerticalStroke?: ResolvedTableBorderSide;
   bodyHorizontalBorderStroke?: ResolvedTableBorderSide;
@@ -297,5 +298,5 @@ export function resolveTableCellFill(
     return localFill;
   }
 
-  return (row - headerRowCount) % 2 === 1 ? styleDefaults.bandedFill : localFill;
+  return (styleDefaults.categoryBands?.[row] ?? (row - headerRowCount) % 2) === 1 ? styleDefaults.bandedFill : localFill;
 }

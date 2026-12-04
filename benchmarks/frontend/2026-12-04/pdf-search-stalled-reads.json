@@ -1,0 +1,221 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "PyMuPDF 1.28.2",
+    "pages": 14,
+    "bytes": 23693486,
+    "sha256": "6df098ad9680296c259aa07e429f4360a6668628add84e07c39c37aaccafb012",
+    "pagesWithMatches": [
+      4,
+      5,
+      6,
+      9,
+      12
+    ],
+    "method": "Hold page content reads on pages 4 to 7 and search for an absent phrase. Check the number of readers that reach a held range and that clearing the query cancels them. Search again with pages 4 to 6 held. Record whether pages 9 and 12 can be found and selected before release. Resume the earlier ranges, verify all five matches and confirm the selected hit and document order. The HTTP server holds each marked response before its first body byte. CLI offline HTML holds marked FileReader slices with either worker mode and blocks HTTP and HTTPS. The main-thread run blocks the dedicated PDF worker and all subsequent worker construction."
+  },
+  "baselineSplit": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "heldReads": 2,
+      "cancelledReads": 2,
+      "offscreenMatchPagesWhileHeld": [],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "baseline",
+      "heldReads": 2,
+      "cancelledReads": 2,
+      "offscreenMatchPagesWhileHeld": [],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "baseline",
+      "heldReads": 2,
+      "cancelledReads": 2,
+      "offscreenMatchPagesWhileHeld": [],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    }
+  ],
+  "current": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline-worker",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline-fallback",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "offline-worker",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "offline-fallback",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "offline-worker",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "offline-fallback",
+      "heldReads": 4,
+      "cancelledReads": 4,
+      "offscreenMatchPagesWhileHeld": [
+        9,
+        12
+      ],
+      "finalMatches": 5,
+      "queryOrderRestored": true
+    }
+  ],
+  "allInOneTransferBytes": {
+    "baseline": {
+      "gzip": 3994782,
+      "brotli": 3821786,
+      "limit": 4000000
+    },
+    "current": {
+      "gzip": 3995052,
+      "brotli": 3821734,
+      "limit": 4000000
+    }
+  }
+}

@@ -12,14 +12,14 @@ export function isPdfWorker(file: string): boolean {
   return file.replaceAll('\\', '/').endsWith('/' + workerEntry);
 }
 
-export async function readPdfWorker(minified: boolean): Promise<Buffer> {
+export async function readPdfWorker(minified: boolean, { readOnly = false } = {}): Promise<Buffer> {
   const [upstream, storage, rangeRequests, pageRefs] = await Promise.all([
     readFile(require.resolve('pdfjs-dist/build/pdf.worker.mjs'), 'utf8'),
     readFile(new URL('../packages/pdf/src/range-bytes.mjs', import.meta.url), 'utf8'),
     readFile(new URL('../packages/pdf/src/range-requests.mjs', import.meta.url), 'utf8'),
     readFile(new URL('../packages/pdf/src/page-refs.mjs', import.meta.url), 'utf8')
   ]);
-  let source = patchRangeStorage(upstream, storage);
+  let source = patchRangeStorage(patchStreamCancellation(upstream), storage);
   source = patchRangeRequests(source, rangeRequests);
   source = replace(source, '    this._reader.cancel(reason);', '    this._reader.cancel(reason).catch(() => {});', 2);
   source = patchTextRanges(source, pageRefs);
@@ -36,11 +36,35 @@ export async function readPdfWorker(minified: boolean): Promise<Buffer> {
   source = patchEncryptionDiagnostics(source);
   source = replace(source, '        fingerprints,\n        htmlForXfa\n',
     '        fingerprints,\n        filensEncrypted: Boolean(pdfManager.pdfDocument.xref.encrypt),\n        htmlForXfa\n');
+  if (readOnly) {
+    // The standalone preview reads PDFs and attachments without generating edited PDFs.
+    const start = source.indexOf('    handler.on("ExtractPages",');
+    const end = source.indexOf('    handler.on("GetOperatorList",', start);
+    const handlers = [...source.slice(start, end).matchAll(/^    handler\.on\("([^"]+)"/gm)].map(match => match[1]);
+    if (start < 0 || end < 0 || handlers.join(',') !== 'ExtractPages,SaveDocument') {
+      throw new Error('PDF.js changed its document editing handlers.');
+    }
+    source = source.slice(0, start) + source.slice(end);
+  }
   if (!minified) return Buffer.from(source);
   const { code } = await minify(source, {
     module: true, ecma: 2020, format: { comments: /@license|@licstart|@preserve|^!|pdfjsVersion/ }
   });
   return Buffer.from(code!);
+}
+
+function patchStreamCancellation(source: string): string {
+  // A close or error can already be in flight when the reader cancels.
+  source = replace(source, `      case StreamKind.CANCEL:
+        if (!streamSink) {
+          break;
+        }
+        const dataReason = wrapReason(data.reason);
+        Promise.try(streamSink.onCancel || onFn, dataReason)`, `      case StreamKind.CANCEL:
+        const dataReason = wrapReason(data.reason);
+        Promise.try(streamSink?.onCancel || onFn, dataReason)`);
+  return replace(source, '        streamSink.sinkCapability.reject(dataReason);',
+    '        if (!streamSink) break;\n        streamSink.sinkCapability.reject(dataReason);');
 }
 
 function patchGlobalImageCache(source: string): string {
@@ -169,6 +193,7 @@ export function pdfDocumentPages({ browserOnly = false } = {}): Plugin {
         '  get #pagesMapper() { return this._transport.pagesMapper; }\n  constructor(pageIndex,');
       source = replace(source, '  #pagesMapper = PagesMapper.instance;\n  constructor(messageHandler,',
         '  #pagesMapper = new PagesMapper();\n  get pagesMapper() { return this.#pagesMapper; }\n  constructor(messageHandler,');
+      source = patchStreamCancellation(source);
       return '/*! FiLens modification: document-local page state, offscreen proxy release and range cleanup. */\n'
         + patchSoftMasks(patchPageProxies(patchHttpRangeResponses(patchDisplayRangeCleanup(source))));
     }
@@ -343,6 +368,17 @@ function patchPageProxies(source: string): string {
     '      intent: renderingIntent,\n      cacheKey,\n      filensPage: this.filensPage,');
   source = replace(source, '      page._startRenderPage(data.transparency, data.cacheKey);',
     '      if (page && page.filensPage === data.filensPage) page._startRenderPage(data.transparency, data.cacheKey);');
+  source = replace(source, `      this._abortOperatorList({
+        intentState,
+        reason: new Error("Page was destroyed."),
+        force: true
+      });
+      if (intentState.opListReadCapability) {
+        continue;`, `      const reason = new AbortException("Page was destroyed.");
+      this._abortOperatorList({ intentState, reason, force: true });
+      if (intentState.opListReadCapability) {
+        intentState.opListReadCapability.reject(reason);
+        continue;`);
   source = replace(source, 'messageHandler.on("obj", ([id, pageIndex, type, imageData]) => {',
     'messageHandler.on("obj", ([id, pageIndex, type, imageData, filensPage]) => {');
   source = replace(source, '      if (pageProxy.objs.has(id)) {', `      if (!pageProxy || pageProxy.filensPage !== filensPage) {
@@ -419,6 +455,56 @@ class MessageHandler {`);
     '          data: transfer ? result.bytes : result\n        }, transfer ? [result.bytes.buffer] : undefined);');
   source = replace(source, 'return stream.bytes;', 'return stream.getByteRange(0, stream.end);', 2);
   source = replace(source, 'originalData: stream.bytes,', 'originalData: stream.getByteRange(0, stream.end),');
+  source = replace(source, 'const stream = new Stream(args.source);',
+    'const stream = args.source instanceof ChunkedStream ? args.source : new Stream(args.source);');
+  source = replace(source, `        cachedChunks = [],
+        loaded = 0;
+      fullReader.headersReady.then(function () {
+        if (!fullReader.isRangeSupported) {
+          return;
+        }`, `        cachedChunks = [],
+        loaded = 0;
+      let fullRead = false, fullBytes;
+      fullReader.headersReady.then(function () {
+        if (!fullReader.isRangeSupported) {
+          fullRead = true;
+          return;
+        }`);
+  source = replace(source, `                const pdfFile = arrayBuffersToBytes(cachedChunks);
+                cachedChunks = [];
+                if (length && pdfFile.length !== length) {
+                  warn("reported HTTP length is different from actual");
+                }
+                pdfManagerArgs.source = pdfFile;`, `                if (fullBytes && loaded > 16 * 1024 * 1024) {
+                  const stream = new ChunkedStream(loaded, rangeChunkSize, null);
+                  fullBytes.length = loaded;
+                  stream.onReceiveData(0, fullBytes);
+                  pdfManagerArgs.source = stream;
+                } else {
+                  pdfManagerArgs.source = fullBytes?.subarray(0, loaded) ?? arrayBuffersToBytes(cachedChunks);
+                }
+                if (length && loaded !== length) warn("reported HTTP length is different from actual");
+                cachedChunks = [];`);
+  source = replace(source, `              newPdfManager.sendProgressiveData(value);
+            } else {
+              cachedChunks.push(value);
+            }`, `              newPdfManager.sendProgressiveData(value);
+            } else if (fullBytes) {
+              fullBytes.set(new Uint8Array(value), loaded - value.byteLength);
+            } else {
+              cachedChunks.push(value);
+              if (fullRead && cachedChunks.length > 1
+                  && (loaded > 16 * 1024 * 1024 || fullReader.contentLength > 16 * 1024 * 1024)) {
+                // The decoded body length can differ from the HTTP length.
+                fullBytes = new PdfRangeBytes(Infinity, rangeChunkSize);
+                let offset = 0;
+                for (const chunk of cachedChunks) {
+                  fullBytes.set(new Uint8Array(chunk), offset);
+                  offset += chunk.byteLength;
+                }
+                cachedChunks = [];
+              }
+            }`);
   return source.replace(/^\/\/# sourceMappingURL=.*$/m, '');
 }
 
@@ -451,7 +537,7 @@ class ChunkedStreamManager {
     }
     return this._loadedStreamCapability.promise;`, `    if (noFetch) return this._loadedStreamCapability.promise;
     // Scope transfer failures to this call so a later read can fetch the missing bytes.
-    return this._requestChunks(this.stream.getMissingChunks()).then(() => {
+    return this.#rangeRequests.readAll().then(() => {
       if (this.aborted) throw new AbortException("PDF byte range reads cancelled.");
       return this.stream;
     });`);

@@ -30,6 +30,8 @@
 	"600": "TSA.DocumentArchive",
 	"601": "TSA.DocumentArchive",
 	"602": "TSA.DocumentArchive",
+	"633": "TSA.CaptionInfoArchive",
+	"634": "TSA.CaptionPlacementArchive",
 	"2001": "TSWP.StorageArchive",
 	"2002": "TSWP.SelectionArchive",
 	"2003": "TSWP.DrawableAttachmentArchive",

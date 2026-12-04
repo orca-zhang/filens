@@ -75,6 +75,15 @@ export function createDensePdfSearchFixture() {
   }, 0, 0);
 }
 
+export function createDensePdfSelectionFixture() {
+  return createPdfFixture(3, false, 0, (index, height) => {
+    if (index !== 1) return `BT /F1 12 Tf 40 ${height - 50} Td (Document page ${index + 1}) Tj ET\n`;
+    return '1 1 1 rg BT /F1 8 Tf 20 700 Td (PREFIX ANCHOR) Tj\n'
+      + '0 -15 Td (x) Tj\n0 15 Td (x) Tj\n'.repeat(90_000)
+      + '0 -15 Td (TAIL ANCHOR) Tj ET\n';
+  }, 0, 0);
+}
+
 export function createLongPdfSearchFixture() {
   const lines = Array.from({ length: 384 }, (_, line) =>
     `Entry [${line + 1}] copies a long paragraph with literal brackets and punctuation for the search check.`);

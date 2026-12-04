@@ -1,0 +1,231 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "PyMuPDF 1.28.2",
+    "pages": 8,
+    "bytes": 22024459,
+    "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0",
+    "page4ContentOffset": 1050339,
+    "heldOffset": 3147671,
+    "method": "Start a full read of an eight-page PDF with a long unreferenced stream. On HTTP, hold the initial responses after writing 1,572,864 bytes in each. Complete the request for page 4 only if it is independent of the later held range, then navigate to page 4. The split baseline has one combined request and no painted page 4 within the two-second observation window. With bounded ranges, the page canvas and selectable text are ready while the later response is held. In CLI offline HTML, hold a Blob slice covering the later offset, navigate to page 4 with the dedicated worker and block HTTP and HTTPS. Resume the remaining reads and compare the resulting document digest with the input."
+  },
+  "baselineSplit": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "pagePaintedWhileHeld": false,
+      "initialRequests": 1,
+      "maxRangeBytes": 21954560,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "baseline",
+      "pagePaintedWhileHeld": false,
+      "initialRequests": 1,
+      "maxRangeBytes": 21954560,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "baseline",
+      "pagePaintedWhileHeld": false,
+      "initialRequests": 1,
+      "maxRangeBytes": 21954560,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    }
+  ],
+  "current": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "pagePaintedWhileHeld": true,
+      "initialRequests": 4,
+      "maxRangeBytes": 2097152,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "pagePaintedWhileHeld": true,
+      "initialRequests": 4,
+      "maxRangeBytes": 2097152,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "pagePaintedWhileHeld": true,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "pagePaintedWhileHeld": true,
+      "initialRequests": 4,
+      "maxRangeBytes": 2097152,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "pagePaintedWhileHeld": true,
+      "initialRequests": 4,
+      "maxRangeBytes": 2097152,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "pagePaintedWhileHeld": true,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "pagePaintedWhileHeld": true,
+      "initialRequests": 4,
+      "maxRangeBytes": 2097152,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "pagePaintedWhileHeld": true,
+      "initialRequests": 4,
+      "maxRangeBytes": 2097152,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "pagePaintedWhileHeld": true,
+      "targetTransfers": 1,
+      "sha256": "930ca5cdc729eab5df99d58afd85855be88b0772727cc1637239017518da36a0"
+    }
+  ],
+  "disjointRangeFailureRegression": {
+    "bytes": 19098354,
+    "sha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5",
+    "current": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "orphanCancelled": true,
+        "orphanTransfers": 2,
+        "activeTransfers": 1,
+        "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "orphanCancelled": true,
+        "orphanTransfers": 2,
+        "activeTransfers": 1,
+        "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "orphanCancelled": true,
+        "orphanTransfers": 2,
+        "activeTransfers": 1,
+        "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "orphanCancelled": true,
+        "orphanTransfers": 2,
+        "activeTransfers": 1,
+        "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "orphanCancelled": true,
+        "orphanTransfers": 2,
+        "activeTransfers": 1,
+        "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "orphanCancelled": true,
+        "orphanTransfers": 2,
+        "activeTransfers": 1,
+        "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "orphanCancelled": true,
+        "orphanTransfers": 2,
+        "activeTransfers": 1,
+        "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "orphanCancelled": true,
+        "orphanTransfers": 2,
+        "activeTransfers": 1,
+        "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "orphanCancelled": true,
+        "orphanTransfers": 2,
+        "activeTransfers": 1,
+        "retrySha256": "f56c504afaac1e916822909a9183e82ab6b64b265daf0803c62d93e74f7726d5"
+      }
+    ]
+  },
+  "allInOneTransferBytes": {
+    "baseline": {
+      "gzip": 3994625,
+      "brotli": 3824245,
+      "limit": 4000000
+    },
+    "current": {
+      "gzip": 3994782,
+      "brotli": 3821786,
+      "limit": 4000000
+    }
+  }
+}

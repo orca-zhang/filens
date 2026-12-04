@@ -1,0 +1,251 @@
+{
+  "date": "2026-12-04",
+  "node": "v20.20.2",
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M4 Pro",
+  "jsdom": "25.0.1",
+  "method": "Five paired fresh Node processes per build in alternating order. Load an XLSX file-backed Blob through XlsxPreviewSession in jsdom. Read complete load time, process peak RSS and retained V8 heap above startup after collection. After timing, hash the worksheet cells, shared formula groups and first viewport markup and check recalculated values. Count temporary shared formula registrations in separate instrumented runs of the same bundles.",
+  "builds": {
+    "baselineTableSha256": "9af7e0daacddf11b7c3e49fd5eb2cf73eb13017969aeb2a068fd65e9442b225d",
+    "updatedTableSha256": "23198bef60a83573ebf5d7f36aa1db081a61a6f4091d63bf7bd10c92059aef03"
+  },
+  "fixtures": {
+    "followers": {
+      "generation": "JSZip SpreadsheetML workbook. Ten vertical shared groups with ROW() masters in the final row. Most followers have cached numeric row numbers. The first row, penultimate row and every (row + zero-based column) divisible by 251 omit the cache. The summary adds two uncached followers and a master.",
+      "rows": 100000,
+      "columns": 10,
+      "archiveBytes": 4225310,
+      "worksheetXmlBytes": 53819622,
+      "sha256": "0568e89668847ef82af65fc4d3a588dc42d34e8553b1cd84747293df39d69bff"
+    },
+    "wide": {
+      "generation": "JSZip SpreadsheetML workbook. Two oversized rows surround the shared formula master. The first includes a cached follower, an uncached follower and an orphan. The last contains an uncached REGEXTEST and no shared or array records. Each oversized row includes 3,600 inline text cells.",
+      "archiveBytes": 9785,
+      "worksheetXmlBytes": 1418748,
+      "sha256": "6b865f7633c07ad7d7ad7c2d123eda4d51b0b417aec2f2d90fb45c25b91ad055"
+    }
+  },
+  "stagingRecords": {
+    "baseline": 1000000,
+    "updated": 10
+  },
+  "samples": {
+    "baseline": [
+      {
+        "loadMs": 1503.969,
+        "peakRssKiB": 336896,
+        "retainedHeapBytes": 103063592
+      },
+      {
+        "loadMs": 1498.368,
+        "peakRssKiB": 336144,
+        "retainedHeapBytes": 103088312
+      },
+      {
+        "loadMs": 1492.218,
+        "peakRssKiB": 342768,
+        "retainedHeapBytes": 103227488
+      },
+      {
+        "loadMs": 1487.24,
+        "peakRssKiB": 334752,
+        "retainedHeapBytes": 103278584
+      },
+      {
+        "loadMs": 1500.15,
+        "peakRssKiB": 343264,
+        "retainedHeapBytes": 103201192
+      }
+    ],
+    "updated": [
+      {
+        "loadMs": 1394.023,
+        "peakRssKiB": 354176,
+        "retainedHeapBytes": 103122208
+      },
+      {
+        "loadMs": 1399.476,
+        "peakRssKiB": 346704,
+        "retainedHeapBytes": 103241480
+      },
+      {
+        "loadMs": 1408.244,
+        "peakRssKiB": 343424,
+        "retainedHeapBytes": 103251664
+      },
+      {
+        "loadMs": 1389.921,
+        "peakRssKiB": 354112,
+        "retainedHeapBytes": 103246216
+      },
+      {
+        "loadMs": 1374.867,
+        "peakRssKiB": 359040,
+        "retainedHeapBytes": 103203688
+      }
+    ]
+  },
+  "medians": {
+    "baseline": {
+      "loadMs": 1498.37,
+      "peakRssMiB": 329,
+      "retainedHeapMiB": 98.42
+    },
+    "updated": {
+      "loadMs": 1394.02,
+      "peakRssMiB": 345.81,
+      "retainedHeapMiB": 98.46
+    }
+  },
+  "model": {
+    "followers": 999990,
+    "uncached": 3990,
+    "modelHash": "7b5997c4fadf0de0c6f0184d749ab8797f8eb5ffafb5d85a0c58b36bf6e87f12",
+    "markupHash": "ac627cdb05a661ad09129ef855ddf9cdbe38ee028ec5b1f309d8f97901308e01",
+    "values": {
+      "firstFollower": "1",
+      "penultimateFollower": "99999",
+      "lateMaster": "100000",
+      "crossSheetSummary": "200000"
+    }
+  },
+  "verification": {
+    "xlsxUnitTests": 3488,
+    "browserRegressions": 300,
+    "offlineHtmlChecks": 96,
+    "allInOneDelivery": {
+      "gzip": 3995220,
+      "brotli": 3821941,
+      "maxBytesPerEncoding": 4000000
+    },
+    "packagedPreviews": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "fixture": "followers",
+        "ranges": 11
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "fixture": "wide",
+        "ranges": 2
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "fixture": "followers",
+        "ranges": 11
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "fixture": "wide",
+        "ranges": 2
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "fixture": "followers",
+        "ranges": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "fixture": "wide",
+        "ranges": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "fixture": "followers",
+        "ranges": 11
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "fixture": "wide",
+        "ranges": 2
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "fixture": "followers",
+        "ranges": 11
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "fixture": "wide",
+        "ranges": 2
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "fixture": "followers",
+        "ranges": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "fixture": "wide",
+        "ranges": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "fixture": "followers",
+        "ranges": 11
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "fixture": "wide",
+        "ranges": 2
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "fixture": "followers",
+        "ranges": 11
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "fixture": "wide",
+        "ranges": 2
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "fixture": "followers",
+        "ranges": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "fixture": "wide",
+        "ranges": 0
+      }
+    ]
+  }
+}

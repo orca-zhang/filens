@@ -1,6 +1,7 @@
-import { applyTableCellPaint, bindPreviewTouchGestures, MediaRegistry, previewContentKey, previewModelCache, previewPasswordErrorCode, renderTableCellContent, type TableItem } from '@filens/core';
+import { applyTableCellPaint, bindPreviewTouchGestures, lineStyleToBorder, MediaRegistry, previewContentKey, previewModelCache, previewPasswordErrorCode, renderTableCellContent, type TableItem, type TextFrame } from '@filens/core';
+import { renderTextFrame } from '@filens/core/presentation-support';
 import type { ParsedCell } from '@filens/xlsx';
-import { addHiddenTrack, appendSheetRows, createSheetTable, ROW_BATCH_SIZE, COLUMN_BATCH_SIZE, sheetTracks, SheetRowWindow,
+import { addHiddenTrack, appendSheetRows, createSheetTable, ROW_BATCH_SIZE, COLUMN_BATCH_SIZE, ROW_HEADER_WIDTH, sheetTracks, SheetRowWindow,
   type ParsedSheet, type SheetBlankCellRenderer, type SheetCellRenderer, type SheetRowMeasurements } from '@filens/xlsx/table';
 import type {
   IworkFitMode,
@@ -219,22 +220,31 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
     const tables = document.createElement('div');
     tables.className = 'iworkv-numbers-tables';
     const activeSheet = state.document.sheets[state.currentSheet];
-    const renderedTables: (ReturnType<typeof numbersTableToSheet> & { body: HTMLTableSectionElement })[] = [];
+    const renderedTables: (ReturnType<typeof numbersTableToSheet> & { body: HTMLTableSectionElement; captionBelow?: HTMLElement })[] = [];
     (activeSheet?.tables ?? []).forEach(({ item }, index) => {
-      const { sheet, renderCell, renderBlankCell } = numbersTableToSheet(item, index, mediaRegistry);
+      const { sheet, renderCell, renderBlankCell } = numbersTableToSheet(item, mediaRegistry);
       const { rows, columns } = sheetTracks(sheet);
       const previous = refreshedTables?.[index];
       const section = document.createElement('section');
       section.className = 'iworkv-numbers-table';
+      section.setAttribute('aria-label', sheet.name);
       if (item.blankCellStyles) section.classList.add('iworkv-numbers-source-borders');
       section.style.containIntrinsicBlockSize = `auto ${previous?.height || (Math.min(rows.count, ROW_BATCH_SIZE) + 1) * 26}px`;
       if (previous?.width) section.style.containIntrinsicInlineSize = `auto ${previous.width}px`;
-      if ((activeSheet?.tables.length ?? 0) > 1) {
-        const title = document.createElement('h3');
-        title.className = 'iworkv-numbers-table-title';
-        title.textContent = `Table ${index + 1}`;
+      let captionWidth = 0;
+      if (item.caption || item.captionBelow) {
+        for (let column = 1; column <= columns.count; column++) captionWidth += item.columns[columns.source(column) - 1] ?? 0;
+      }
+      if (item.caption) {
+        const { textFrame, height, border } = item.caption;
+        const title = renderNumbersCaption(textFrame, captionWidth, 'iworkv-numbers-caption');
+        title.setAttribute('role', 'heading');
+        title.setAttribute('aria-level', '3');
+        if (height) title.style.minHeight = `${height}px`;
+        if (border) title.style.border = lineStyleToBorder(border);
         section.appendChild(title);
       }
+      const captionBelow = item.captionBelow && renderNumbersCaption(item.captionBelow, captionWidth, 'iworkv-numbers-caption-below');
       tables.appendChild(section);
       const windowed = options.virtual !== false && (sheet.frozenPane || rows.count > ROW_BATCH_SIZE || columns.count > COLUMN_BATCH_SIZE);
       if (windowed) {
@@ -242,11 +252,13 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
         const measurements = rowMeasurements.get(item) ?? { heights: new Map<number, number>() };
         rowMeasurements.set(item, measurements);
         rowWindows.add(new SheetRowWindow(sheet, grid, section, { renderCell, renderBlankCell, measurements }));
+        if (captionBelow) section.appendChild(captionBelow);
       } else {
         const rendered = Math.min(rows.count, previous?.rows ?? ROW_BATCH_SIZE);
         const table = createSheetTable(sheet, rendered ? rows.source(rendered) : 0, renderCell, renderBlankCell);
         section.appendChild(table);
-        renderedTables.push({ sheet, body: table.tBodies[0], renderCell, renderBlankCell });
+        if (captionBelow && rendered === rows.count) section.appendChild(captionBelow);
+        renderedTables.push({ sheet, body: table.tBodies[0], renderCell, renderBlankCell, captionBelow });
       }
     });
     const floatingItems = activeSheet?.canvas.slide.items.filter((item) => item.kind !== 'table') ?? [];
@@ -274,11 +286,13 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
       if (grid.scrollHeight - grid.scrollTop - grid.clientHeight > grid.clientHeight * 2) {
         return;
       }
-      for (const { sheet, body, renderCell, renderBlankCell } of renderedTables) {
+      for (const { sheet, body, renderCell, renderBlankCell, captionBelow } of renderedTables) {
         const renderedRows = body.rows.length;
         const { rows } = sheetTracks(sheet);
         if (renderedRows < rows.count) {
-          appendSheetRows(body, sheet, rows.source(renderedRows + 1), rows.source(Math.min(renderedRows + ROW_BATCH_SIZE, rows.count)), renderCell, renderBlankCell);
+          const end = Math.min(renderedRows + ROW_BATCH_SIZE, rows.count);
+          appendSheetRows(body, sheet, rows.source(renderedRows + 1), rows.source(end), renderCell, renderBlankCell);
+          if (captionBelow && end === rows.count) body.parentElement?.after(captionBelow);
         }
       }
     }, { passive: true, signal: renderController!.signal });
@@ -839,7 +853,7 @@ class NumbersGridCell implements ParsedCell {
   }
 }
 
-function numbersTableToSheet(table: IworkTable['item'], index: number, registry: MediaRegistry | null):
+function numbersTableToSheet(table: IworkTable['item'], registry: MediaRegistry | null):
   { sheet: ParsedSheet; renderCell: SheetCellRenderer; renderBlankCell?: SheetBlankCellRenderer } {
   const { blankCellStyles, strokeEdges, categoryGutter, pivotSource } = table;
   const columnOffset = categoryGutter ? 1 : 0;
@@ -916,7 +930,7 @@ function numbersTableToSheet(table: IworkTable['item'], index: number, registry:
   if (unordered) rows.sort((left, right) => left.index - right.index);
   return { sheet: {
     id: table.id,
-    name: `Table ${index + 1}`,
+    name: table.name ?? 'Table',
     rows,
     columnCount: Math.max(table.columns.length, 1),
     rowCount: Math.max(table.rows.length, 1),
@@ -1002,6 +1016,15 @@ function numbersTableToSheet(table: IworkTable['item'], index: number, registry:
       if (picture) image.src = picture.url;
     });
   } };
+}
+
+function renderNumbersCaption(frame: TextFrame, width: number, className: string): HTMLElement {
+  const caption = document.createElement('div');
+  caption.className = className;
+  caption.style.marginInlineStart = `${ROW_HEADER_WIDTH}px`;
+  caption.style.width = `${width}px`;
+  caption.appendChild(renderTextFrame(frame, '#111827'));
+  return caption;
 }
 
 function resolveSourceName(source: unknown): string | undefined {

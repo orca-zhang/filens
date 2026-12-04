@@ -200,6 +200,15 @@ export async function createFormulaWorkbook({ regression = false } = {}) {
       formula('G50', `_xlfn.ARRAYTOTEXT(${data}A:A)`)
     ]),
     row(51, ['<c r="A51"><f t="shared" si="16"/></c>']),
+    row(52, [
+      '<c r="A52"><f t="shared" ref="A52:A53" si="17">ROUND(BESSELJ(ROW(A2),0),6)</f></c>',
+      '<c r="B52"><f t="array" ref="B52:C52">BESSELK({1,2},0)</f></c>',
+      formula('D52', 'ROUND(BESSELI(-3,3.9),6)'),
+      formula('E52', 'ROUND(BESSELY(2.3,2),6)'),
+      '<c r="F52"><f t="array" ref="F52:G52">ROUND(BESSELK(1,0),6)</f></c>'
+    ]),
+    row(53, ['<c r="A53"><f t="shared" si="17"/></c>']),
+    row(1048572, [formula('XFD1048572', `ROUND(BESSELJ(INDEX(${data}A:A,1048576),2),6)`)]),
     row(1048573, [
       formula('XFA1048573', `_xlfn.ARRAYTOTEXT(${data}A1048574:A1048576,1)`),
       formula('XFB1048573', `_xlfn.VALUETOTEXT(${data}G1048576,1)`)

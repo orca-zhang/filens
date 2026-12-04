@@ -1544,7 +1544,7 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
     const ambiguousValues = ambiguousBatch || batchState.ambiguousValues === true;
     const typedBatch = batchState.usesTypedValues === true || (direct !== undefined && /<is\b/.test(directXml!));
     const canAppend = direct && !(ambiguousValues && (namespaced || general || typedValues || formulas || typedBatch));
-    const { inlineEntries, sharedStrings: strings } = batchState;
+    const { formulaEntries, inlineEntries, sharedStrings: strings } = batchState;
     const inlineItems = canAppend && inlineEntries ? readInlineItems(inlineEntries) : undefined;
     const directSheet = canAppend && (!inlineEntries || inlineItems) ? direct : undefined;
     if (fragment && !directSheet) return false;
@@ -1567,7 +1567,7 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
     if (!fragment && options.pendingSharedStrings && onRows && !target.count) {
       if (directSheet && strings && !ambiguousValues && !options.sharedStrings.length
         && directSheet.rows.every((row, index, ordered) => !index || row.index > ordered[index - 1].index)) {
-        resolved = await publishDirectSharedRows(directSheet, strings.missing ?? [], options.pendingSharedStrings, batchState.formulaEntries);
+        resolved = await publishDirectSharedRows(directSheet, strings.missing ?? [], options.pendingSharedStrings, formulaEntries);
       } else {
         entries = readRowEntries(batch, namespaced);
         if (entries?.length) await previewRowsBeforeSharedStrings(entries, columnStyle, options, keepEmptyRows,
@@ -1590,10 +1590,8 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
           }
           fragment.sheet.columnCount = Math.max(fragment.sheet.columnCount, directSheet.columnCount);
         } else fragment.sheet = directSheet;
-        if (batchState.formulaEntries?.length) {
-          (fragment.formulas ??= []).push(...batchState.formulaEntries);
-        }
-      } else target.append(directSheet, batchState.formulaEntries);
+        if (formulaEntries) (fragment.formulas ??= []).push(...formulaEntries);
+      } else target.append(directSheet, formulaEntries);
     } else {
       if (ambiguous) return false;
       general = true;
@@ -2806,7 +2804,10 @@ function createWorksheetRows(options: WorksheetOptions, columnStyle: (column: nu
       lastRow = batch.rows.at(-1)?.index ?? lastRow;
       for (const row of batch.rows) {
         if (keepEmptyRows || worksheetRowHasContent(row)) rows.push(row);
-        if (formulaEntries) for (const cell of row.cells) if (cell.formula) options.noteRegex(cell.formula);
+        if (formulaEntries) for (const cell of row.cells) {
+          if (cell.formula) options.noteRegex(cell.formula);
+          else if (cell.sharedFormulaId !== undefined) shared.addFollower();
+        }
       }
       for (const entry of formulaEntries ?? []) {
         if (entry.type === 'shared') shared.add(entry.sharedId, entry.ref, entry.cell, entry.uncached);

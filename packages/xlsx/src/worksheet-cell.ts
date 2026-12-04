@@ -27,6 +27,14 @@ class StyledWorksheetValueCell extends WorksheetValueCell {
   }
 }
 
+class TypedWorksheetValueCell extends WorksheetValueCell {
+  constructor(row: number, column: number, stored: string | number, valueType: NonNullable<ParsedCell['valueType']>, styleIndex?: number) {
+    super(row, column, stored);
+    if (styleIndex !== undefined) this.styleIndex = styleIndex;
+    this.valueType = valueType;
+  }
+}
+
 // Initialize formula metadata in the constructor so it fits in the cell object.
 class WorksheetFormulaCell extends WorksheetValueCell {
   public needsCalculation: boolean;
@@ -69,24 +77,39 @@ export function createWorksheetValueCell(row: number, column: number, stored: st
       ? new StyledTypedWorksheetFormulaCell(row, column, stored, expression, uncached, styleIndex, valueType)
       : new StyledWorksheetFormulaCell(row, column, stored, expression, uncached, styleIndex);
   }
-  const cell: ParsedCell = styleIndex === undefined ? new WorksheetValueCell(row, column, stored)
+  if (valueType) return new TypedWorksheetValueCell(row, column, stored, valueType, styleIndex);
+  return styleIndex === undefined ? new WorksheetValueCell(row, column, stored)
     : new StyledWorksheetValueCell(row, column, stored, styleIndex);
-  if (valueType) cell.valueType = valueType;
-  return cell;
 }
 
 const canonicalRef = /^[A-Z]{1,3}[1-9]\d{0,6}$/;
 const canonicalInteger = /^(?:0|-?[1-9]\d{0,9})$/;
+// At most 15 digits in fixed-point notation within Number's ordinary decimal range.
+const shortDecimal = /^-?(?:0|[1-9]\d{0,8})\.\d{0,5}[1-9]$/;
+
+function compactNumber(value: string): string | number {
+  if (value.length <= 32 && value.includes('.')) {
+    const decimal = Number(value);
+    return shortDecimal.test(value) || (Number.isFinite(decimal) && String(decimal) === value) ? decimal : value;
+  }
+  if (canonicalInteger.test(value)) {
+    const integer = Number(value);
+    // A signed 31-bit integer fits inline in V8's compressed-pointer representation.
+    return integer >= -0x40000000 && integer < 0x40000000 ? integer : value;
+  }
+  return value;
+}
 
 export function createWorksheetCell(ref: string | undefined, row: number, column: number, value: string,
-  valueType: ParsedCell['valueType'], compact = false, styleIndex?: number, expression?: string | number, uncached?: boolean): ParsedCell {
+  valueType: ParsedCell['valueType'], compact = false, styleIndex?: number, expression?: string | number, uncached?: boolean,
+  valueUnits?: number[]): ParsedCell {
   if (compact && row <= 1_048_576 && column <= 16_384 && (ref === undefined || canonicalRef.test(ref))) {
-    const integer = !valueType && canonicalInteger.test(value) ? Number(value) : NaN;
-    // A signed 31-bit integer fits inline in V8's compressed-pointer representation.
-    return createWorksheetValueCell(row, column, integer >= -0x40000000 && integer < 0x40000000 ? integer : value, styleIndex,
-      valueType, expression, uncached);
+    const stored = valueType ? value : compactNumber(value);
+    return createWorksheetValueCell(row, column, valueUnits && typeof stored === 'string' ? copyCellText(stored, valueUnits) : stored,
+      styleIndex, valueType, expression, uncached);
   }
-  const cell: ParsedCell = { ref: ref ?? columnIndexToName(column) + row, row, column, value };
+  const cell: ParsedCell = { ref: ref ?? columnIndexToName(column) + row, row, column,
+    value: valueUnits ? copyCellText(value, valueUnits) : value };
   if (styleIndex !== undefined) cell.styleIndex = styleIndex;
   if (valueType) cell.valueType = valueType;
   if (typeof expression === 'number') cell.sharedFormulaId = expression;

@@ -1,0 +1,210 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "source": "packages/pdf/test/fixtures/document.mjs",
+    "bytes": 2791304,
+    "sha256": "f22573e2fcbfdca9dcf9ec98d33a34302765ea1c42891b02eb0b8f5486162cb7",
+    "pages": 3,
+    "densePage": 2,
+    "extractedItems": 180002,
+    "selectableRuns": 100001
+  },
+  "method": "Three interleaved split preview contexts per build in Chromium, opening the fixture over HTTP ranges. Observe PDF.js GetTextContent worker messages for page two through completion or cancel acknowledgement before issuing a search. Hide the overlapping selection spans during streaming to isolate the reader from browser layout. Compare rendered RGBA pixels and HTTP request counts. Durations describe this sample and include scheduling; browser regressions ran concurrently.",
+  "limits": "The selection keeps its existing cap. The independent search locates matches beyond the cap by page. A font used only beyond the selectable prefix does not contribute diagnostics from this selection read.",
+  "followUp": "pdf-selection-font-inventory.json",
+  "samples": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "variant": "baseline",
+      "workerItems": 180002,
+      "workerChunks": 1801,
+      "streamMs": 850.5,
+      "httpRanges": 3,
+      "pixelHash": "9c51e140e00c4248aefef48099ece822a525ade7e5d50138231cacc97c65dc84"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "variant": "updated",
+      "workerItems": 100200,
+      "workerChunks": 1002,
+      "streamMs": 629.1,
+      "httpRanges": 3,
+      "pixelHash": "9c51e140e00c4248aefef48099ece822a525ade7e5d50138231cacc97c65dc84"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "variant": "updated",
+      "workerItems": 100200,
+      "workerChunks": 1002,
+      "streamMs": 633.9,
+      "httpRanges": 3,
+      "pixelHash": "9c51e140e00c4248aefef48099ece822a525ade7e5d50138231cacc97c65dc84"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "variant": "baseline",
+      "workerItems": 180002,
+      "workerChunks": 1801,
+      "streamMs": 835.3,
+      "httpRanges": 3,
+      "pixelHash": "9c51e140e00c4248aefef48099ece822a525ade7e5d50138231cacc97c65dc84"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "variant": "baseline",
+      "workerItems": 180002,
+      "workerChunks": 1801,
+      "streamMs": 879.3,
+      "httpRanges": 3,
+      "pixelHash": "9c51e140e00c4248aefef48099ece822a525ade7e5d50138231cacc97c65dc84"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "variant": "updated",
+      "workerItems": 100200,
+      "workerChunks": 1002,
+      "streamMs": 637.1,
+      "httpRanges": 3,
+      "pixelHash": "9c51e140e00c4248aefef48099ece822a525ade7e5d50138231cacc97c65dc84"
+    }
+  ],
+  "verification": {
+    "pdfUnitTests": 142,
+    "browserRegressions": 435,
+    "offlineHtmlChecks": 96,
+    "packedTransportPassed": true,
+    "productionChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "workerItems": 100200,
+        "workerChunks": 1002,
+        "httpRanges": 3,
+        "pixelHash": "9c51e140e00c4248aefef48099ece822a525ade7e5d50138231cacc97c65dc84",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "workerItems": 100200,
+        "workerChunks": 1002,
+        "httpRanges": 3,
+        "pixelHash": "9c51e140e00c4248aefef48099ece822a525ade7e5d50138231cacc97c65dc84",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "workerItems": 100200,
+        "workerChunks": 1002,
+        "httpRanges": 0,
+        "pixelHash": "9c51e140e00c4248aefef48099ece822a525ade7e5d50138231cacc97c65dc84",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline-fallback",
+        "httpRanges": 0,
+        "pixelHash": "9c51e140e00c4248aefef48099ece822a525ade7e5d50138231cacc97c65dc84",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "workerItems": 100200,
+        "workerChunks": 1002,
+        "httpRanges": 3,
+        "pixelHash": "d1687cef530de49d4c5500205910e91e20adbf56e37b99a450e34ea04b475c2f",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "workerItems": 100200,
+        "workerChunks": 1002,
+        "httpRanges": 3,
+        "pixelHash": "d1687cef530de49d4c5500205910e91e20adbf56e37b99a450e34ea04b475c2f",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "workerItems": 100200,
+        "workerChunks": 1002,
+        "httpRanges": 0,
+        "pixelHash": "d1687cef530de49d4c5500205910e91e20adbf56e37b99a450e34ea04b475c2f",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline-fallback",
+        "httpRanges": 0,
+        "pixelHash": "d1687cef530de49d4c5500205910e91e20adbf56e37b99a450e34ea04b475c2f",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "workerItems": 100200,
+        "workerChunks": 1002,
+        "httpRanges": 3,
+        "pixelHash": "1dcb141c92feb8556fdbcbd677126af5d121e596e3b4c2ff15ac1c555f78eb4e",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "workerItems": 100200,
+        "workerChunks": 1002,
+        "httpRanges": 3,
+        "pixelHash": "1dcb141c92feb8556fdbcbd677126af5d121e596e3b4c2ff15ac1c555f78eb4e",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "workerItems": 100200,
+        "workerChunks": 1002,
+        "httpRanges": 0,
+        "pixelHash": "1dcb141c92feb8556fdbcbd677126af5d121e596e3b4c2ff15ac1c555f78eb4e",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline-fallback",
+        "httpRanges": 0,
+        "pixelHash": "1dcb141c92feb8556fdbcbd677126af5d121e596e3b4c2ff15ac1c555f78eb4e",
+        "checks": "First 100,001 selectable runs, prefix highlight and search hit beyond the prefix"
+      }
+    ],
+    "allInOneDelivery": {
+      "gzip": 3996948,
+      "brotli": 3823366,
+      "maxBytesPerEncoding": 4000000
+    }
+  }
+}

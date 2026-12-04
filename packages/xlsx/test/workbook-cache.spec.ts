@@ -278,11 +278,20 @@ describe('workbook preview reuse', () => {
     expect(parse).toHaveBeenCalledOnce();
   });
 
-  it('keeps integer text, numeric-looking strings and formula values equivalent across both worksheet readers', async () => {
-    const raw = ['0', '-1073741824', '1073741823', '1073741824', '-1073741825', '000123', '-0', ' 17 ', '1e3', '17.0', '1.25', '+123'];
+  it('preserves numeric spelling and compacts round-trippable decimals in both worksheet readers', async () => {
+    const numbers: [spelling: string, compact?: number][] = [
+      ['0', 0], ['-1073741824', -1073741824], ['1073741823', 1073741823], ['1073741824'], ['-1073741825'],
+      ['000123'], ['-0'], [' 17 '], ['1e3'], ['17.0'], ['1.25', 1.25], ['+123'], ['-0.125', -0.125],
+      ['0.000001', 0.000001], ['999999999.999999', 999999999.999999], ['1.123456789012345', 1.123456789012345],
+      ['0.10000000000000001'], ['-0.0'], ['.25'], ['1.25E-3']
+    ];
+    const raw = numbers.map(([spelling]) => spelling);
     const zip = await JSZip.loadAsync(await createWorkbookFixture());
     const rows = raw.map((value, index) => `<row r="${index + 1}"><c r="A${index + 1}"><v>${value}</v></c></row>`).join('');
-    const xml = '<worksheet><sheetData>' + rows + '<row r="13"><c r="A13" t="s"><v>0</v></c></row></sheetData></worksheet>';
+    const textRow = raw.length + 1, formulaRow = textRow + 1;
+    const xml = '<worksheet><sheetData>' + rows
+      + `<row r="${textRow}"><c r="A${textRow}" t="s"><v>0</v></c></row>`
+      + `<row r="${formulaRow}"><c r="A${formulaRow}"><f>PI()</f><v>3.14</v></c></row></sheetData></worksheet>`;
     zip.file('xl/sharedStrings.xml', '<sst><si><t>42</t></si></sst>');
     zip.file('xl/worksheets/sheet1.xml', xml);
     zip.file('xl/worksheets/sheet2.xml', xml.replace('<sheetData>', '<sheetData><!-- general reader -->'));
@@ -293,25 +302,28 @@ describe('workbook preview reuse', () => {
 
     for (const model of [workbook, preview, cached]) for (const sheet of model.sheets) {
       const cells = sheet.rows.flatMap(row => row.cells);
-      expect(cells.map(cell => cell.value)).toEqual([...raw, '42']);
-      expect(cells.map(cell => readCellScalar(sheet, cell))).toEqual([...raw.map(Number), '42']);
+      expect(cells.map(cell => cell.value)).toEqual([...raw, '42', '3.14']);
+      expect(cells.map(cell => readCellScalar(sheet, cell))).toEqual([...raw.map(Number), '42', 3.14]);
+      expect(cells.at(-1)?.formula).toBe('PI()');
     }
     for (const model of [preview, cached]) for (const sheet of model.sheets) {
       const cells = sheet.rows.flatMap(row => row.cells) as WorksheetValueCell[];
-      expect(cells.map(cell => cell.numericValue)).toEqual([0, -1073741824, 1073741823, ...Array(10).fill(undefined)]);
+      expect(cells.map(cell => cell.numericValue)).toEqual([...numbers.map(([, compact]) => compact), undefined, 3.14]);
     }
     preview.sheets[0].rows[0].cells[0].value = '0005';
     expect(readCellScalar(preview.sheets[0], preview.sheets[0].rows[0].cells[0])).toBe(5);
     expect(cached.sheets[0].rows[0].cells[0].value).toBe('0');
   });
 
-  it('keeps styled numeric cells compact through both worksheet readers and cache copies', async () => {
+  it('keeps styled and typed value cells compact through both worksheet readers and cache copies', async () => {
     const zip = await JSZip.loadAsync(await createWorkbookFixture());
     zip.file('xl/styles.xml', '<styleSheet><fonts><font><name val="Arial"/></font><font><name val="Courier New"/></font></fonts>'
       + '<cellXfs><xf fontId="0"/><xf fontId="1" numFmtId="2"/><xf fontId="0" numFmtId="1"/></cellXfs></styleSheet>');
     const xml = '<worksheet><cols><col min="1" max="1" style="2"/></cols><sheetData>'
       + '<row r="1" s="1" customFormat="1"><c r="A1"><v>5</v></c><c r="B1" s="2"><v>6</v></c><c r="C1" s="0"><v>7</v></c></row>'
       + '<row r="2"><c r="A2"><v>8</v></c><c r="B2" s="1"><v>10</v></c><c r="c2" s="2"><v>9</v></c></row>'
+      + '<row r="3"><c r="A3" s="0" t="inlineStr"><is><t>42</t></is></c><c r="B3" s="2" t="b"><v>1</v></c>'
+      + '<c r="C3" s="1" t="d"><v>2024-02-29</v></c><c r="D3" t="e"><v>#DIV/0!</v></c></row>'
       + '</sheetData></worksheet>';
     zip.file('xl/worksheets/sheet1.xml', xml);
     zip.file('xl/worksheets/sheet2.xml', xml.replace('<sheetData>', '<sheetData><!-- general reader -->').replace('<v>10</v>', '<f>A1*2</f>'));
@@ -331,9 +343,19 @@ describe('workbook preview reuse', () => {
       expect(Object.getPrototypeOf(cells[3])).toBe(styled);
       expect(Object.getPrototypeOf(cells[2])).toBe(WorksheetValueCell.prototype);
       expect(cells[5].ref).toBe('c2');
-      expect(cells.map(cell => cell.styleIndex)).toEqual([1, 2, undefined, 2, 1, 2]);
-      expect(createSheetTable(sheet, 2).outerHTML).toBe(createSheetTable(publicWorkbook.sheets[index], 2).outerHTML);
+      expect(cells.map(cell => cell.styleIndex)).toEqual([1, 2, undefined, 2, 1, 2, undefined, 2, 1, undefined]);
+      expect(createSheetTable(sheet, 3).outerHTML).toBe(createSheetTable(publicWorkbook.sheets[index], 3).outerHTML);
       expect(parser.resolveCellValue(sheet, cells[4])).toBe('10');
+      const typed = sheet.rows[2].cells;
+      expect(typed.map(cell => [cell.value, cell.valueType])).toEqual([
+        ['42', 'text'], ['TRUE', 'boolean'], ['2024-02-29', 'date'], ['#DIV/0!', 'error']
+      ]);
+      for (const cell of typed) {
+        expect(cell).toBeInstanceOf(WorksheetValueCell);
+        expect(Object.getPrototypeOf(cell)).not.toBe(cell.styleIndex === undefined ? WorksheetValueCell.prototype : styled);
+      }
+      first.sheets[index].rows[2].cells[0].value = 'changed';
+      expect(typed[0].value).toBe('42');
       original.styleIndex = 2;
       expect(cells[0].styleIndex).toBe(1);
     }

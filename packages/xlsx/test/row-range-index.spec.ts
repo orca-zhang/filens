@@ -52,4 +52,25 @@ describe('worksheet range windows', () => {
     index.forEach(1, 1, range => columns.push(range.firstColumn), [65_540, 65_540]);
     expect(columns).toEqual([65_539, 65_540]);
   });
+
+  it('skips overlapping ranges when the shared column span is outside the window', () => {
+    let columnReads = 0;
+    const ranges = Array.from({ length: 512 }, (_, id) => ({
+      id, firstRow: id + 1, lastRow: 1_048_576 - id,
+      get firstColumn() { columnReads++; return 16_383; },
+      get lastColumn() { columnReads++; return 16_384; }
+    }));
+    const index = new RowRangeIndex(ranges);
+    const found: number[] = [];
+    const collect = (range: typeof ranges[number]) => found.push(range.id);
+    index.forEach(1_048_575, 1_048_576, collect, [16_384, 16_384]);
+    expect(found).toEqual([0, 1]);
+    found.length = 0;
+    columnReads = 0;
+    index.forEach(512, 512, collect, [1, 16_382]);
+    expect(found).toEqual([]);
+    expect(columnReads).toBeLessThanOrEqual(2);
+    index.forEach(512, 512, collect);
+    expect(found).toEqual(ranges.map(range => range.id));
+  });
 });

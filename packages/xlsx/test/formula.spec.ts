@@ -11,6 +11,7 @@ import { createCriteriaFormulaWorkbook } from './fixtures/criteria-formula-workb
 import { createDatabaseFormulaWorkbook } from './fixtures/database-formula-workbook.mjs';
 import { createFinanceFormulaWorkbook } from './fixtures/finance-formula-workbook.mjs';
 import { createLookupFormulaWorkbook } from './fixtures/lookup-formula-workbook.mjs';
+import { createCellFormatWorkbook, createCellValueInformationWorkbook } from './fixtures/sheet-info-workbook.mjs';
 import { createDateFormulaWorkbook } from './fixtures/date-formula-workbook.mjs';
 import { createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
 import { createStructuredReferenceWorkbook } from './fixtures/structured-reference-workbook.mjs';
@@ -28,6 +29,78 @@ function sheet(values: string[], formula: string) {
   model.rows[0].cells.push(result);
   return { model, result };
 }
+
+it('reads CELL number-format properties from the reference without calculating its value', async () => {
+  const workbook = await loadXlsxWorkbook(await createCellFormatWorkbook());
+  for (const model of [workbook, clonePreviewWorkbook(workbook)]) {
+    const [summary, formats] = model.sheets;
+    const index = new WorksheetCellIndex(summary);
+    const results = (row: number) => Array.from({ length: 6 }, (_, column) => resolveCellValue(summary, index.get(row, column + 1)!));
+    expect(results(1)).toEqual(['C0-', 'F3()', 'P2-', 'S3', 'D5', ',4']);
+    expect(results(2)).toEqual(['C0-', 'F3()', '1', '1', '0', '0']);
+    expect(results(3)).toEqual(['F3()', 'D5', 'G', 'C0-', '99', '#VALUE!']);
+    expect(resolveCellValue(summary, index.get(3, 7)!)).toBe('G');
+    expect(resolveCellValue(summary, index.get(1048576, 16384)!)).toBe('P2-');
+    expect(formats.rows[0].cells.find(cell => cell.ref === 'G1')?.needsCalculation).toBe(true);
+  }
+});
+
+it('uses the upper-left reference for CELL coordinates, contents and source types', async () => {
+  const workbook = await loadXlsxWorkbook(await createCellValueInformationWorkbook());
+  for (const model of [workbook, clonePreviewWorkbook(workbook)]) {
+    const [summary, source] = model.sheets;
+    const index = new WorksheetCellIndex(summary);
+    const results = (row: number, columns: number) => Array.from({ length: columns }, (_, column) => {
+      const cell = index.get(row, column + 1)!;
+      return [resolveCellValue(summary, cell), cell.valueType];
+    });
+    expect(results(2, 7)).toEqual(['l', 'v', 'v', 'v', 'b', 'v', 'v'].map(value => [value, 'text']));
+    expect(source.rows[0].cells.find(cell => cell.ref === 'F1')?.needsCalculation).toBe(true);
+    expect(results(1, 7)).toEqual([
+      ['1048576', undefined], ['16384', undefined], ['SKU-007', 'text'], ['12.5', undefined],
+      ['TRUE', 'boolean'], ['#N/A', 'error'], ['0', undefined]
+    ]);
+    expect(results(3, 6)).toEqual([
+      ['Formula text', 'text'], ['Tail', 'text'], ['#REF!', 'error'], ['#VALUE!', 'error'], ['99', undefined], ['b', 'text']
+    ]);
+    expect(results(4, 4)).toEqual([['v', 'text'], ['Beta', 'text'], ['b', 'text'], ['v', 'text']]);
+    expect(resolveCellValue(summary, index.get(1048576, 16384)!)).toBe('42');
+  }
+});
+
+describe('Bessel formulas', () => {
+  it.each([
+    ['BESSELI(-3,3.9)', -0.9597536294960081],
+    ['BESSELJ("100",100)', 0.09636667329586157],
+    ['BESSELJ(10000000,2)', 8.683739602176509e-5],
+    ['BESSELK(1000,900)', 2.5583713223788183e-270],
+    ['BESSELI(1000,900)', 1.4526705030016937e266],
+    ['BESSELY(2.3,2)', -0.4726168606909051],
+    ['BESSELJ(0,10000000)', 0],
+    ['BESSELK(10000000,2)', 0],
+    ['BESSELI(A2,0)', 1],
+    ['SUM(_xlfn.MAP({0;2},_xlfn.LAMBDA(_xlpm.x,BESSELJ(_xlpm.x,0))))', 1.2238907791412357]
+  ] as const)('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1', ''], formula);
+    expect(Math.abs(Number(resolveCellValue(model, result)) - expected)).toBeLessThanOrEqual(1e-10 * Math.abs(expected));
+    expect(result.valueType).toBeUndefined();
+  });
+
+  it.each([
+    ['BESSELI(1,-0.5)', '#NUM!'],
+    ['BESSELJ(TRUE,0)', '#VALUE!'],
+    ['BESSELY(0,0)', '#NUM!'],
+    ['BESSELK(-1,0)', '#NUM!'],
+    ['BESSELI(10000000,2)', '#NUM!'],
+    ['BESSELK(1,#REF!)', '#REF!'],
+    ['BESSELJ("x",#REF!)', '#VALUE!'],
+    ['BESSELJ(1,)', '#VALUE!']
+  ])('preserves the typed error for %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe('error');
+  });
+});
 
 describe('quotients and power series', () => {
   it.each([

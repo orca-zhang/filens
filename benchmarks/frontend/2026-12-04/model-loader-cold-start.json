@@ -1,0 +1,249 @@
+{
+  "date": "2026-12-04",
+  "scope": "Matched split preview build with the texture URL helper in a shared chunk, compared with the previous split build. Gzip estimates use Node zlib level 9 per asset. Browser routing records requested URLs as the viewer opens text, STL, and each optional format.",
+  "split": {
+    "stlCold": {
+      "baselineOptionalLoaderRequests": [
+        {
+          "file": "model-vrml-GvWnvmCQ.js",
+          "raw": 185988,
+          "gzip": 48616
+        },
+        {
+          "file": "model-3ds-BTTXf5W5.js",
+          "raw": 8439,
+          "gzip": 2839
+        },
+        {
+          "file": "model-fbx-CHKEgwuI.js",
+          "raw": 44882,
+          "gzip": 14371
+        }
+      ],
+      "currentOptionalLoaderRequests": [],
+      "removedOptionalLoaderBytes": {
+        "raw": 239309,
+        "gzip": 65826
+      },
+      "sharedResources": {
+        "file": "model-resources-w5umuGfy.js",
+        "raw": 2720,
+        "gzip": 1209
+      }
+    },
+    "verification": {
+      "browser": "159.0.8154.6",
+      "cases": [
+        {
+          "name": "current",
+          "variant": "split",
+          "format": "vrml",
+          "deferredForTextAndStl": true,
+          "cancelledDuringImport": true,
+          "startupEngineChunks": [],
+          "engineChunks": [
+            "/chunks/model-vrml-BZFF3knN.js"
+          ],
+          "rendered": {
+            "0:wrl": {
+              "triangleCount": 13,
+              "width": 800,
+              "height": 562,
+              "colors": 919,
+              "rgbaSha256": "1b3a5da9e0e326a059942a562d6fdf84d6fcb0a5ab0c01b12b274f29842bdc59"
+            },
+            "1:vrml": {
+              "triangleCount": 13,
+              "width": 800,
+              "height": 562,
+              "colors": 919,
+              "rgbaSha256": "1b3a5da9e0e326a059942a562d6fdf84d6fcb0a5ab0c01b12b274f29842bdc59"
+            }
+          },
+          "errors": []
+        },
+        {
+          "name": "current",
+          "variant": "split",
+          "format": "fbx",
+          "deferredForTextAndStl": true,
+          "cancelledDuringImport": true,
+          "startupEngineChunks": [],
+          "engineChunks": [
+            "/chunks/model-fbx-CkEL80oC.js"
+          ],
+          "rendered": {
+            "0:fbx": {
+              "triangleCount": 4,
+              "width": 800,
+              "height": 562,
+              "colors": 599,
+              "rgbaSha256": "4ae263e683f4f01b00641719d97ac1507bfb1ea889164dc847bbb7991edf9d03"
+            },
+            "1:fbx": {
+              "triangleCount": 4,
+              "width": 800,
+              "height": 562,
+              "colors": 599,
+              "rgbaSha256": "4ae263e683f4f01b00641719d97ac1507bfb1ea889164dc847bbb7991edf9d03"
+            }
+          },
+          "errors": []
+        },
+        {
+          "name": "current",
+          "variant": "split",
+          "format": "3ds",
+          "deferredForTextAndStl": true,
+          "cancelledDuringImport": true,
+          "startupEngineChunks": [],
+          "engineChunks": [
+            "/chunks/model-3ds-CfdbdB0Q.js"
+          ],
+          "rendered": {
+            "0:3ds": {
+              "triangleCount": 4,
+              "width": 800,
+              "height": 562,
+              "colors": 3096,
+              "rgbaSha256": "d7fef42534593f397d172f764697fa6457587c4abb1f5983fb219d599b22fe31"
+            },
+            "1:3ds": {
+              "triangleCount": 4,
+              "width": 800,
+              "height": 562,
+              "colors": 3096,
+              "rgbaSha256": "d7fef42534593f397d172f764697fa6457587c4abb1f5983fb219d599b22fe31"
+            }
+          },
+          "errors": []
+        },
+        {
+          "name": "baseline",
+          "variant": "split",
+          "format": "vrml",
+          "deferredForTextAndStl": false,
+          "cancelledDuringImport": false,
+          "startupEngineChunks": [
+            "/chunks/model-vrml-GvWnvmCQ.js",
+            "/chunks/model-3ds-BTTXf5W5.js",
+            "/chunks/model-fbx-CHKEgwuI.js"
+          ],
+          "engineChunks": [
+            "/chunks/model-vrml-GvWnvmCQ.js"
+          ],
+          "rendered": {
+            "0:wrl": {
+              "triangleCount": 13,
+              "width": 800,
+              "height": 562,
+              "colors": 919,
+              "rgbaSha256": "1b3a5da9e0e326a059942a562d6fdf84d6fcb0a5ab0c01b12b274f29842bdc59"
+            },
+            "1:vrml": {
+              "triangleCount": 13,
+              "width": 800,
+              "height": 562,
+              "colors": 919,
+              "rgbaSha256": "1b3a5da9e0e326a059942a562d6fdf84d6fcb0a5ab0c01b12b274f29842bdc59"
+            }
+          },
+          "errors": []
+        },
+        {
+          "name": "baseline",
+          "variant": "split",
+          "format": "fbx",
+          "deferredForTextAndStl": false,
+          "cancelledDuringImport": false,
+          "startupEngineChunks": [
+            "/chunks/model-vrml-GvWnvmCQ.js",
+            "/chunks/model-3ds-BTTXf5W5.js",
+            "/chunks/model-fbx-CHKEgwuI.js"
+          ],
+          "engineChunks": [
+            "/chunks/model-fbx-CHKEgwuI.js"
+          ],
+          "rendered": {
+            "0:fbx": {
+              "triangleCount": 4,
+              "width": 800,
+              "height": 562,
+              "colors": 599,
+              "rgbaSha256": "4ae263e683f4f01b00641719d97ac1507bfb1ea889164dc847bbb7991edf9d03"
+            },
+            "1:fbx": {
+              "triangleCount": 4,
+              "width": 800,
+              "height": 562,
+              "colors": 599,
+              "rgbaSha256": "4ae263e683f4f01b00641719d97ac1507bfb1ea889164dc847bbb7991edf9d03"
+            }
+          },
+          "errors": []
+        },
+        {
+          "name": "baseline",
+          "variant": "split",
+          "format": "3ds",
+          "deferredForTextAndStl": false,
+          "cancelledDuringImport": false,
+          "startupEngineChunks": [
+            "/chunks/model-vrml-GvWnvmCQ.js",
+            "/chunks/model-3ds-BTTXf5W5.js",
+            "/chunks/model-fbx-CHKEgwuI.js"
+          ],
+          "engineChunks": [
+            "/chunks/model-3ds-BTTXf5W5.js"
+          ],
+          "rendered": {
+            "0:3ds": {
+              "triangleCount": 4,
+              "width": 800,
+              "height": 562,
+              "colors": 3096,
+              "rgbaSha256": "d7fef42534593f397d172f764697fa6457587c4abb1f5983fb219d599b22fe31"
+            },
+            "1:3ds": {
+              "triangleCount": 4,
+              "width": 800,
+              "height": 562,
+              "colors": 3096,
+              "rgbaSha256": "d7fef42534593f397d172f764697fa6457587c4abb1f5983fb219d599b22fe31"
+            }
+          },
+          "errors": []
+        }
+      ]
+    }
+  },
+  "productionDemo": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "optionalRequestsOnStl": 0,
+      "fbxRequests": [
+        "assets/model-fbx-B3fGyfpx.js"
+      ],
+      "colors": 4
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "optionalRequestsOnStl": 0,
+      "fbxRequests": [
+        "assets/model-fbx-B3fGyfpx.js"
+      ],
+      "colors": 5
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "optionalRequestsOnStl": 0,
+      "fbxRequests": [
+        "assets/model-fbx-B3fGyfpx.js"
+      ],
+      "colors": 5
+    }
+  ]
+}

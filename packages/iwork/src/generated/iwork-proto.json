@@ -20561,6 +20561,37 @@
             }
           }
         },
+        "CaptionInfoArchive": {
+          "edition": "proto2",
+          "fields": {
+            "super": {
+              "rule": "required",
+              "type": ".TSWP.ShapeInfoArchive",
+              "id": 1
+            },
+            "placement": {
+              "type": ".TSP.Reference",
+              "id": 2
+            },
+            "childInfoKind": {
+              "type": "int32",
+              "id": 3
+            }
+          }
+        },
+        "CaptionPlacementArchive": {
+          "edition": "proto2",
+          "fields": {
+            "captionAnchorLocation": {
+              "type": "int32",
+              "id": 1
+            },
+            "drawableAnchorLocation": {
+              "type": "int32",
+              "id": 2
+            }
+          }
+        },
         "InducedVerifyDrawableZOrdersWithServerCommandArchive": {
           "edition": "proto2",
           "fields": {

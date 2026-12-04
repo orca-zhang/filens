@@ -156,6 +156,35 @@ describe('large worksheet XML parsing', () => {
     expect(sheet.rows[0].cells[1].richText?.runs[0]).toMatchObject({ color: '#123456', fontSize: 11 * 4 / 3 });
   });
 
+  it('registers followers and ordinary regex formulas from separate oversized rows', async () => {
+    const path = 'xl/worksheets/rows.xml';
+    const zip = await JSZip.loadAsync(await createWorksheetBatchWorkbook(2));
+    const fields = `<c t="inlineStr"><is><t>${'x'.repeat(160)}</t></is></c>`.repeat(3600);
+    zip.file(path, '<worksheet><sheetData>'
+      + '<row><c><f t="shared" si="3"/></c><c><f t="shared" si="3"> \t </f><v>42</v></c>'
+      + '<c t="str"><f t="shared" si="99"/></c>' + fields + '</row>'
+      + '<row><c><f t="shared" si="3" ref="A1:B2">ROW()</f></c></row>'
+      + '<row><c><f>_xlfn.REGEXTEST("case","c.*")</f></c>' + fields + '</row>'
+      + '</sheetData></worksheet>');
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const zipEntries = await openZipArchive(source), entry = zipEntries.get(path)!;
+    const read = vi.spyOn(entry, 'bytes');
+    const prepare = vi.spyOn(formulaRegex, 'prepareFormulaRegex').mockResolvedValue(true);
+    const workbook = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, {});
+    const [sheet] = workbook.sheets;
+    const [uncached, cached, orphan] = sheet.rows[0].cells;
+    expect(read).not.toHaveBeenCalled();
+    expect(uncached).toMatchObject({ sharedFormulaId: 3, needsCalculation: true });
+    expect(cached).toMatchObject({ sharedFormulaId: 3, needsCalculation: false });
+    expect(resolveCellValue(sheet, uncached)).toBe('1');
+    expect(resolveCellValue(sheet, cached)).toBe('42');
+    expect(orphan.sharedFormulaId).toBeUndefined();
+    expect(orphan.valueType).toBeUndefined();
+    expect(orphan.needsCalculation).toBeUndefined();
+    expect(workbook.warnings).toEqual([`Ignored 1 invalid shared formula entries in sheet ${sheet.name}.`]);
+    expect(prepare).toHaveBeenCalledOnce();
+  });
+
   it('reads standard references directly and preserves other named entities through the general parser', async () => {
     const path = 'xl/worksheets/sheet.xml';
     const zip = await JSZip.loadAsync(await createColumnStyledWorkbookFixture(9500, 4));

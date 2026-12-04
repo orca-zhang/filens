@@ -74,6 +74,42 @@ describe('XLSX range statistics', () => {
     } finally { sort.mockRestore(); }
   });
 
+  it('uses extrema for endpoint percentiles and allocates a sample when a formula moves inside the range', () => {
+    const rows = Array.from({ length: 300 }, (_, index) => ({ index: index + 1,
+      cells: [{ ref: `A${index + 1}`, row: index + 1, column: 1, value: String(index) }] }));
+    const sheet: ParsedSheet = { id: 'endpoints', name: 'Endpoints', rowCount: rows.length, columnCount: 1, rows };
+    const ranges = [{ firstRow: 1, lastRow: 300, firstColumn: 1, lastColumn: 1 }];
+    const rank: ParsedCondition = { type: 'top10', rank: 4, bottom: false, percent: false };
+    const read = createRangeValueReader(sheet, ranges, [rank, { type: 'colorScale', colors: ['#000000', '#808080', '#FFFFFF'],
+      thresholds: [{ type: 'percentile', value: 0 }, { type: 'percentile', formula: 'IF(DAY(TODAY())=1,100,75)' },
+        { type: 'percentile', value: 100 }] }])!;
+    const lengths: number[] = [];
+    vi.stubGlobal('Float64Array', new Proxy(Float64Array, {
+      construct(target, args, newTarget) {
+        const array = Reflect.construct(target, args, newTarget);
+        lengths.push(array.length);
+        return array;
+      }
+    }));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2024, 0, 1));
+      const endpoints = withFormulaTime(sheet, read)!;
+      expect(endpoints.percentiles).toEqual(new Map([[0, 0], [100, 299]]));
+      expect(endpoints.ranks.get(rank)).toBe(296);
+      expect(lengths.every(length => length <= 4)).toBe(true);
+
+      vi.setSystemTime(new Date(2024, 0, 2));
+      const mixed = withFormulaTime(sheet, read)!;
+      expect(mixed.percentiles).toEqual(new Map([[0, 0], [100, 299], [75, 224.25]]));
+      expect(mixed.ranks.get(rank)).toBe(296);
+      expect(lengths.some(length => length >= 300)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each(['ordered', 'reversed', 'shuffled', 'mostly equal'] as const)('selects mixed ranks and weighted percentiles with a %s sample', order => {
     const values = Array.from({ length: 4096 }, (_, index) => (index * 1193 % 487 - 243) / 4);
     if (order === 'ordered') values.sort((a, b) => a - b);

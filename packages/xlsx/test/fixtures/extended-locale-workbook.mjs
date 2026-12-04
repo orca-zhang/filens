@@ -126,10 +126,16 @@ export async function createEastAsianCalendarWorkbook(date1904 = false) {
     <numFmts>
       <numFmt numFmtId="164" formatCode="[$-30411]dd-mm-yyyy"/>
       <numFmt numFmtId="165" formatCode="yyyy-mm-dd" fmt:formatCode16="[$-zh-CN,0F]yyyy mmmm dd hh:mm:ss"/>
+      <numFmt numFmtId="167" formatCode="yyyy-mm-dd" fmt:formatCode16="[$-ko-KR,12]yyyy-mm-dd"/>
+      <numFmt numFmtId="169" formatCode="yyyy-mm-dd" fmt:formatCode16="[$-ja-JP,0E]yyyy mmmm dd hh:mm:ss"/>
     </numFmts>
-    <cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs>
+    <cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="167"/><xf numFmtId="169"/></cellXfs>
     <dxfs><dxf><numFmt numFmtId="166" formatCode="0"
-      fmt:formatCode16="[Blue][$-zh-CN,0211]yyyy-mm-dd hh:mm:ss"/></dxf></dxfs>
+      fmt:formatCode16="[Blue][$-zh-CN,0211]yyyy-mm-dd hh:mm:ss"/></dxf>
+      <dxf><numFmt numFmtId="168" formatCode="0"
+      fmt:formatCode16="[Red][$-ko-KR,0212]yyyy mmmm dd hh:mm:ss"/></dxf>
+      <dxf><numFmt numFmtId="170" formatCode="0"
+      fmt:formatCode16="[Red][$-ja-JP,0213]yyyy mmmm dd hh:mm:ss"/></dxf></dxfs>
     </styleSheet>`);
   zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetFormatPr defaultColWidth="32"/><sheetData>
     <row r="1">
@@ -138,11 +144,22 @@ export async function createEastAsianCalendarWorkbook(date1904 = false) {
       <c r="C1"><f>TEXT(A1,"[$-110401]dd-mm-yyyy")</f></c>
       <c r="D1"><f>DATE(2024,2,10)+TIME(14,30,45)</f></c>
       <c r="E1"><f>ROUND((D1-DATE(2024,2,10))*86400,0)</f></c>
+      <c r="F1" s="3"><f>DATE(2017,2,26)</f></c>
+      <c r="G1"><f>TEXT(F1,"[$-920412]dd-mm-yyyy")</f></c>
     </row>
-    <row r="2"><c r="A2"><f>TEXT(DATE(2019,5,1),"[$-ja-JP-x-gannen,03]yyyy-mm-dd")</f></c></row>
-    <row r="1048576"><c r="XFD1048576"><f>D1</f></c></row>
+    <row r="2">
+      <c r="A2"><f>TEXT(DATE(2019,5,1),"[$-ja-JP-x-gannen,03]yyyy-mm-dd")</f></c>
+      <c r="B2" s="4" t="d"><v>2017-06-24T14:30:45Z</v></c>
+      <c r="C2"><f>TEXT(B2,"[$-130411]yyyy-mm-dd")</f></c>
+    </row>
+    <row r="1048576"><c r="XFB1048576"><f>B2</f></c>
+      <c r="XFC1048576"><f>DATE(2023,3,22)+TIME(14,30,45)</f></c><c r="XFD1048576"><f>D1</f></c></row>
     </sheetData><conditionalFormatting sqref="D1 XFD1048576">
       <cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="0"><formula>0</formula></cfRule>
+    </conditionalFormatting><conditionalFormatting sqref="XFC1048576">
+      <cfRule type="cellIs" operator="greaterThan" priority="2" dxfId="1"><formula>0</formula></cfRule>
+    </conditionalFormatting><conditionalFormatting sqref="XFB1048576">
+      <cfRule type="cellIs" operator="greaterThan" priority="3" dxfId="2"><formula>0</formula></cfRule>
     </conditionalFormatting></worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

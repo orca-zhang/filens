@@ -2,6 +2,7 @@ import SSF from 'ssf';
 import { dbNumberProfile, formatDbDateField, formatDbGeneral, type DbNumberProfile } from './db-number-formats';
 import { dayMilliseconds, excelDateParts, excelDateSerial, excelWeekday, isExcelDateSerial } from './excel-calendar';
 import { indexedColor } from './indexed-colors';
+import { koreanLunarDateParts } from './korean-lunar-calendar';
 import { numberFormatLocales } from './number-format-locales';
 import { formatLayoutNumber, roundedDecimal, roundedScientific, signedExponent } from './question-number-formats';
 import type { ParsedCell, ParsedSheet } from './types';
@@ -118,6 +119,44 @@ export function builtinNumberFormat(id: number): number | string | undefined {
   return undefined;
 }
 
+const cellDateFormatCodes = new Map([
+  ['d-mmm-yy', 'D1'], ['dd-mmm-yy', 'D1'], ['d-mmm', 'D2'], ['dd-mmm', 'D2'], ['mmm-yy', 'D3'],
+  ['m/d/yy', 'D4'], ['mm/dd/yy', 'D4'], ['m/d/yy h:mm', 'D4'], ['mm/dd', 'D5'],
+  ['h:mm:ss am/pm', 'D6'], ['h:mm am/pm', 'D7'], ['h:mm:ss', 'D8'], ['h:mm', 'D9']
+]);
+
+export function cellNumberFormatInformation(code: string | number | undefined,
+  information: 'format' | 'color' | 'parentheses'): string | number {
+  if (typeof code === 'number') {
+    const builtin = builtinNumberFormat(code);
+    code = typeof builtin === 'string' ? builtin : SSF.get_table()[code] ?? accountingFormats[code - 41];
+  }
+  if (!code || code.length > 255) return information === 'format' ? 'G' : 0;
+  const conditional = /\[[<>=]/.test(code);
+  const maskAt = (value: number) => conditional ? prepareConditionalMask(code, value, false) ?? code : code;
+  const colored = () => formatColor.test(code) && Boolean(selectNumberFormat(maskAt(-1), -1)?.color);
+  if (information === 'color') return Number(colored());
+  const sections = formatSections(maskAt(1));
+  const positive = sections[sections.length === 1 ? 0 : activeSection(sections, 1)] ?? [];
+  const content = positive.filter(token => !/^[_*]/.test(token) && (token[0] !== '[' || /^\[\$[^-\]]/.test(token)));
+  const display = content.map(token => token.replace(/^"([^"]*)"$/, '$1').replace(/^\\/, '')).join('').trim();
+  const parentheses = display.startsWith('(') && display.endsWith(')');
+  if (information === 'parentheses') return Number(parentheses);
+  let label = cellDateFormatCodes.get(display.toLowerCase()) ?? 'G';
+  if (label === 'G' && !isDateMask(positive)) {
+    const numbers = content.filter(token => /^[#\d?,.%/]$|^e[+-]$/i.test(token)).join('');
+    if (/[#0?]/.test(numbers) && !fractionFormat.test(numbers)) {
+      const [mantissa, exponent] = numbers.split(/e[+-]/i);
+      const [whole, fraction = ''] = mantissa.split('.');
+      const places = (fraction.match(/[#0?]/g) ?? []).length;
+      const currency = content.some(token => /\p{Sc}/u.test(token) || /^\[\$[^-\]]/.test(token));
+      const kind = exponent !== undefined ? 'S' : numbers.includes('%') ? 'P' : currency ? 'C' : /,[#0?]/.test(whole) ? ',' : 'F';
+      label = kind + places;
+    }
+  }
+  return label + (colored() ? '-' : '') + (parentheses ? '()' : '');
+}
+
 interface NumberSpacing {
   kind: 'pad' | 'fill';
   glyph: string;
@@ -132,12 +171,14 @@ export function numberOverflow(): FormattedCellValue {
 
 interface DbDateFormat { section: number; locale: string; kind: number; profile: DbNumberProfile }
 interface LocaleFormat { locale?: string; calendar: number; numeral: number; gannen: boolean }
-type ConvertedDateCalendar = 'chinese' | 'hebrew' | 'indian' | 'islamic-tbla' | 'islamic-umalqura';
+type ConvertedDateCalendar = 'chinese' | 'dangi' | 'hebrew' | 'indian' | 'islamic-tbla' | 'islamic-umalqura';
 const convertedDateCalendars: Partial<Record<number, ConvertedDateCalendar>> = {
-  0x06: 'islamic-tbla', 0x08: 'hebrew', 0x0f: 'chinese', 0x10: 'indian', 0x11: 'chinese', 0x17: 'islamic-umalqura'
+  // The .NET Japanese and Korean lunar tables agree throughout their overlap.
+  0x06: 'islamic-tbla', 0x08: 'hebrew', 0x0e: 'dangi', 0x0f: 'chinese', 0x10: 'indian',
+  0x11: 'chinese', 0x12: 'dangi', 0x13: 'dangi', 0x17: 'islamic-umalqura'
 };
 const convertedDateLocales: Record<ConvertedDateCalendar, string> = {
-  chinese: 'zh-CN', hebrew: 'he-IL', indian: 'en-IN', 'islamic-tbla': 'ar-SA', 'islamic-umalqura': 'ar-SA'
+  chinese: 'zh-CN', dangi: 'ko-KR', hebrew: 'he-IL', indian: 'en-IN', 'islamic-tbla': 'ar-SA', 'islamic-umalqura': 'ar-SA'
 };
 
 // An empty string denotes General with the default digits. Undefined denotes a different mask.
@@ -913,7 +954,8 @@ function numberFormatLocale(directive: string): LocaleFormat | undefined {
   const extensions = named ? parseInt(named[2] ?? '0', 16) : legacy >>> 16;
   const calendar = extensions & 0x7f, numeral = (extensions >>> 8) & 0x7f;
   const locale = named?.[1] ?? numberFormatLocales[legacy & 0xffff]
-    ?? (calendar === 3 ? 'ja-JP' : calendar === 4 ? 'zh-TW' : calendar === 5 ? 'ko-KR' : calendar === 7 ? 'th-TH' : undefined);
+    ?? (calendar === 3 || calendar === 0x0e || calendar === 0x13 ? 'ja-JP'
+      : calendar === 4 ? 'zh-TW' : calendar === 5 ? 'ko-KR' : calendar === 7 ? 'th-TH' : undefined);
   return { locale, calendar, numeral, gannen: /^ja(?:-|$).*?-x-gannen(?:-|$)/i.test(locale ?? '') };
 }
 
@@ -1024,7 +1066,7 @@ function formatLocalizedDate(code: string, value: number, date1904: boolean, dbD
   const formatted = SSF.format(dbDate ? normalizeFormatLiterals(localized, value, date1904) : localized, value, { date1904 });
   if (!fields.length || !formatted.includes('\u0000')) return formatted;
   let calendarTimestamp: number | undefined, calendarParts: Intl.DateTimeFormatPart[] | undefined;
-  let ummAlQuraDate: ReturnType<typeof ummAlQuraDateParts> | undefined;
+  let tableDate: ReturnType<typeof ummAlQuraDateParts> | undefined;
   return formatted.replace(/\u0000(\d+):([^\u0001]*)\u0001/g, (_, index: string, fallback: string) => {
     const field = fields[Number(index)];
     if (!field) return fallback;
@@ -1044,15 +1086,16 @@ function formatLocalizedDate(code: string, value: number, date1904: boolean, dbD
         const { year, month, day } = excelDateParts(date.D, date1904);
         calendarTimestamp = Date.UTC(year, month - 1, day);
       }
-      if (field.calendar === 'islamic-umalqura' && ummAlQuraDate === undefined) {
-        ummAlQuraDate = ummAlQuraDateParts(calendarTimestamp);
+      if (tableDate === undefined) {
+        tableDate = field.calendar === 'islamic-umalqura' ? ummAlQuraDateParts(calendarTimestamp)
+          : field.calendar === 'dangi' ? koreanLunarDateParts(calendarTimestamp) : null;
       }
       if (field.locale && monthName.test(field.token)) {
         // Use the middle of the table's month so ICU's different start day cannot select its neighbor.
-        const sample = ummAlQuraDate ? calendarTimestamp + (15 - ummAlQuraDate.day) * dayMilliseconds : calendarTimestamp;
+        const sample = tableDate ? calendarTimestamp + (15 - tableDate.day) * dayMilliseconds : calendarTimestamp;
         return localizedDateName(field.locale, field.token, date, fallback, sample, field.calendar);
       }
-      if (!ummAlQuraDate && !calendarParts) {
+      if (!tableDate && !calendarParts) {
         const key = `${field.calendar}/numeric`;
         let formatter = dateNameFormatters.get(key);
         if (!formatter) {
@@ -1065,11 +1108,11 @@ function formatLocalizedDate(code: string, value: number, date1904: boolean, dbD
         calendarParts = formatter.formatToParts(calendarTimestamp);
       }
       const kind = field.token[0] === 'y' ? 'year' : field.token[0] === 'm' ? 'month' : 'day';
-      const chinese = field.calendar === 'chinese';
-      const partType: string = chinese && kind === 'year' ? 'relatedYear' : kind;
-      const raw = ummAlQuraDate ? String(ummAlQuraDate[kind]) : calendarParts?.find(item => item.type === partType)?.value;
+      const eastAsianLunar = field.calendar === 'chinese' || field.calendar === 'dangi';
+      const partType: string = eastAsianLunar && kind === 'year' ? 'relatedYear' : kind;
+      const raw = tableDate ? String(tableDate[kind]) : calendarParts?.find(item => item.type === partType)?.value;
       // The numeric month keeps its number in a leap month. Localized names retain the leap marker.
-      const part = chinese && kind === 'month' ? raw?.match(/^\d+/)?.[0] : raw;
+      const part = eastAsianLunar && kind === 'month' ? raw?.match(/^\d+/)?.[0] : raw;
       if (part) {
         const shortYear = kind === 'year' && field.token.length <= 2;
         const width = kind === 'year' ? (shortYear ? 2 : 4) : field.token.length;

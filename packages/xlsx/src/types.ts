@@ -260,7 +260,7 @@ export interface ParsedCellStyle {
   color?: string;
   underline?: 'single' | 'double' | 'none';
   strike?: boolean;
-  fill?: FillStyle & { pathRectangle?: { left: number; right: number; top: number; bottom: number } };
+  fill?: FillStyle & { spreadsheetPattern?: string; pathRectangle?: { left: number; right: number; top: number; bottom: number } };
   borders?: BorderBox;
   /** Alternate physical edges when logical start/end are displayed right-to-left. */
   rtlBorders?: BorderBox;

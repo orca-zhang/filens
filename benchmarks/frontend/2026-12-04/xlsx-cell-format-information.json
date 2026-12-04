@@ -1,0 +1,137 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "excelWorkbook": {
+    "url": "https://cdn.ablebits.com/excel-tutorials-examples/excel-cell-function.xlsx",
+    "application": "Microsoft Excel",
+    "bytes": 75758,
+    "sha256": "ed27bc70a939fe33d04f7dcf0f59c7e7535cbf76fa84c4dd135826e4cfa39eda",
+    "sheet": "Number formats"
+  },
+  "uncachedWorkbook": {
+    "bytes": 72458,
+    "sha256": "65178760f3cc6ec339cc914356297f9a2e4c3edb21772ecfb18a8d2c40aba96a",
+    "method": "In xl/worksheets/sheet2.xml, remove each CELL result in column D from its v element and remove the saved string-result type. Leave the formulas, shared references, source cells and styles intact."
+  },
+  "comparison": {
+    "checkedResults": 24,
+    "matchedValues": 24,
+    "matchedTextTypes": 24,
+    "results": {
+      "D3": "G",
+      "D4": "F0",
+      "D5": ",0",
+      "D6": "F2",
+      "D7": ",2",
+      "D9": "C0",
+      "D10": "C0-",
+      "D11": "C2",
+      "D12": "C2-",
+      "D14": "P0",
+      "D15": "P2",
+      "D17": "S2",
+      "D19": "G",
+      "D20": "G",
+      "D21": "D4",
+      "D22": "D1",
+      "D23": "D2",
+      "D24": "D3",
+      "D25": "D5",
+      "D26": "G",
+      "D27": "D7",
+      "D28": "D6",
+      "D29": "D9",
+      "D30": "D8"
+    },
+    "coveredByMergedHeadings": [
+      "D20",
+      "D26"
+    ]
+  },
+  "fixture": {
+    "source": "packages/xlsx/test/fixtures/sheet-info-workbook.mjs",
+    "generator": "createCellFormatWorkbook()",
+    "checks": "Shared formulas, a cross-sheet name, an INDEX result, negative color, positive parentheses, a fixed denominator, inherited row and column formats on blanks, a cached formula result, an uncached error reference, and XFD1048576."
+  },
+  "verification": {
+    "xlsxUnitTests": 3508,
+    "browserRegressions": 84,
+    "finalFixtureBrowserRuns": 3,
+    "productionChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "visibleExcelResults": 22,
+        "lastExcelCell": "P2-"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "visibleExcelResults": 22,
+        "lastExcelCell": "P2-"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "visibleExcelResults": 22,
+        "lastExcelCell": "P2-"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "visibleExcelResults": 22,
+        "lastExcelCell": "P2-"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "visibleExcelResults": 22,
+        "lastExcelCell": "P2-"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "visibleExcelResults": 22,
+        "lastExcelCell": "P2-"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "visibleExcelResults": 22,
+        "lastExcelCell": "P2-"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "visibleExcelResults": 22,
+        "lastExcelCell": "P2-"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "visibleExcelResults": 22,
+        "lastExcelCell": "P2-"
+      }
+    ],
+    "packedTransportPassed": true,
+    "singleFilePreviewBytes": {
+      "gzip": 3998078,
+      "brotli": 3824148,
+      "limit": 4000000
+    },
+    "offlineHtmlChecks": 96
+  }
+}

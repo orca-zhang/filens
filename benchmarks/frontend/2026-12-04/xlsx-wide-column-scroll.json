@@ -1,0 +1,475 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "XlsxWriter 3.2.9",
+    "viewportCssPixels": [
+      1200,
+      760
+    ],
+    "rows": 1048576,
+    "columns": 16384,
+    "savedWidth": 254.7109375,
+    "sampledColumnCssPixels": 4839,
+    "logicalColumnWidthCssPixels": 79282176,
+    "files": [
+      {
+        "direction": "ltr",
+        "sha256": "d18feae6503a68c97cef43bde8830de1c238879ad29f32619db3a326a7b9e9f4"
+      },
+      {
+        "direction": "rtl",
+        "sha256": "739d6a701fdcd0418eb4a5bb9a34b227c1041e37675e2cb6c935f6cfd1d41164"
+      }
+    ],
+    "method": "Set the Normal font to Courier New 24 pt and column widths A:XFD to 254 characters. Put START at A1 and END at XFD1048576. Make a second workbook right-to-left with a saved one-column freeze. Use the same files in the split preview before and after. Set both scrollbars to their terminal positions and inspect the last rendered heading and the final cell."
+  },
+  "terminalScroll": [
+    {
+      "browser": "chromium",
+      "direction": "ltr",
+      "before": {
+        "engine": "chromium",
+        "direction": "ltr",
+        "left": 33553232,
+        "width": 33554432,
+        "last": "JGG",
+        "renderedWidth": "4839px",
+        "visible": false
+      },
+      "after": {
+        "engine": "chromium",
+        "direction": "ltr",
+        "left": 7998850,
+        "width": 8000050,
+        "last": "XFD",
+        "renderedWidth": "4839px",
+        "value": "END",
+        "visible": true
+      }
+    },
+    {
+      "browser": "chromium",
+      "direction": "rtl",
+      "before": {
+        "engine": "chromium",
+        "direction": "rtl",
+        "left": -33553232,
+        "width": 33554432,
+        "last": "JGG",
+        "renderedWidth": "4839px",
+        "visible": false
+      },
+      "after": {
+        "engine": "chromium",
+        "direction": "rtl",
+        "left": -7998850,
+        "width": 8000050,
+        "last": "XFD",
+        "renderedWidth": "4839px",
+        "value": "END",
+        "visible": true
+      }
+    },
+    {
+      "browser": "firefox",
+      "direction": "ltr",
+      "before": {
+        "engine": "firefox",
+        "direction": "ltr",
+        "left": 17894498,
+        "width": 17895698,
+        "last": "ELU",
+        "renderedWidth": "4839px",
+        "visible": false
+      },
+      "after": {
+        "engine": "firefox",
+        "direction": "ltr",
+        "left": 7998850,
+        "width": 8000050,
+        "last": "XFD",
+        "renderedWidth": "4839px",
+        "value": "END",
+        "visible": true
+      }
+    },
+    {
+      "browser": "firefox",
+      "direction": "rtl",
+      "before": {
+        "engine": "firefox",
+        "direction": "rtl",
+        "left": -8947849,
+        "width": 8949050,
+        "last": "BSS",
+        "renderedWidth": "4839px",
+        "visible": false
+      },
+      "after": {
+        "engine": "firefox",
+        "direction": "rtl",
+        "left": -7998850,
+        "width": 8000050,
+        "last": "XFD",
+        "renderedWidth": "4839px",
+        "value": "END",
+        "visible": true
+      }
+    },
+    {
+      "browser": "webkit",
+      "direction": "ltr",
+      "before": {
+        "engine": "webkit",
+        "direction": "ltr",
+        "left": 33553232,
+        "width": 33554432,
+        "last": "JGG",
+        "renderedWidth": "4839px",
+        "visible": false
+      },
+      "after": {
+        "engine": "webkit",
+        "direction": "ltr",
+        "left": 7998849,
+        "width": 8000050,
+        "last": "XFD",
+        "renderedWidth": "4839px",
+        "value": "END",
+        "visible": true
+      }
+    },
+    {
+      "browser": "webkit",
+      "direction": "rtl",
+      "before": {
+        "engine": "webkit",
+        "direction": "rtl",
+        "left": -33553232,
+        "width": 33554432,
+        "last": "JGG",
+        "renderedWidth": "4839px",
+        "visible": false
+      },
+      "after": {
+        "engine": "webkit",
+        "direction": "rtl",
+        "left": -7998848,
+        "width": 8000048,
+        "last": "XFD",
+        "renderedWidth": "4839px",
+        "value": "END",
+        "visible": true
+      }
+    }
+  ],
+  "packaged": {
+    "viewportCssPixels": [
+      1200,
+      760
+    ],
+    "method": "Open the regression fixtures with a narrow frozen first column. At midpoint confirm the mounted center column and carried Center Across paint for fixed and automatic rows. At the final row confirm text geometry, the merged cell and the frozen track. CLI opens file HTML with external HTTP requests blocked.",
+    "samples": [
+      {
+        "rtl": false,
+        "sha256": "76510b4159f62e26662e6eee5549fdfae00df04e7144b43dee0c4a1245c3a265"
+      },
+      {
+        "rtl": true,
+        "sha256": "75fa1a09d08ef63347fa8b3814c355568189b90dde8d6e90a3a9fd215c72c05b"
+      }
+    ],
+    "results": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "rtl": false,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          -1,
+          -1
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "rtl": true,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          1
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "rtl": false,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          -1,
+          -1
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "rtl": true,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          1
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "rtl": false,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          -1,
+          -1
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "rtl": true,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          1
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "rtl": false,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          -2.06640625,
+          -2.06640625
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "rtl": true,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          2.0703125
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "rtl": false,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          -2.06640625,
+          -2.06640625
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "rtl": true,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          2.0703125
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "rtl": false,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          -2.06640625,
+          -2.06640625
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "rtl": true,
+        "trackWidth": 8000050,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          2.0703125
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "rtl": false,
+        "trackWidth": 8000048,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          0
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "rtl": true,
+        "trackWidth": 8000048,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          0
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "rtl": false,
+        "trackWidth": 8000048,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          0
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "rtl": true,
+        "trackWidth": 8000048,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          0
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "rtl": false,
+        "trackWidth": 8000048,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          0
+        ],
+        "lastCellTextPainted": true
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "rtl": true,
+        "trackWidth": 8000048,
+        "mountedColumns": 21,
+        "sourceWidth": 4826,
+        "centerAcrossDifferencesPx": [
+          0,
+          0
+        ],
+        "lastCellTextPainted": true
+      }
+    ]
+  },
+  "tests": {
+    "xlsxUnitTests": 3487,
+    "browserRegressions": 402,
+    "offlineHtmlChecks": 96,
+    "exactPackedTransport": true
+  },
+  "delivery": {
+    "bytes": {
+      "gzip": {
+        "bytes": 3993027,
+        "sha256": "623febd20bd54cca6631f75ef0495f872eb660a6e612369101d9b5ac7839efb9",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3820444,
+        "sha256": "b49f8475f46ce00449cdc702b18d825f178360b3df2d60c0a91ced7cb578c5c1",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "beforeBytes": {
+      "gzip": {
+        "bytes": 3992614,
+        "sha256": "6b0b9ef982ac10629cad1c8cb35d57511e0c13514ba50bcb28d856d743d300b4",
+        "encoder": "Zopfli 50 asset and 50 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3820120,
+        "sha256": "2f58415587b879f4c21117b075b5ec44497b907f335c852ea4c265aa675e6eab",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "identicalPackedAssets": 162,
+    "gzipHeadroom": 6973
+  }
+}

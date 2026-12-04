@@ -3,8 +3,90 @@ import { expect, test, type Locator } from '@playwright/test';
 import JSZip from 'jszip';
 import { createLargeStyleWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
 import { createGeneralAlignmentWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
+import { createPatternFillWorkbook, patternFills } from '../../../packages/xlsx/test/fixtures/pattern-fill-workbook.mjs';
 import { createPresetTableWorkbook, createStyledTableWorkbook } from '../../../packages/xlsx/test/fixtures/styled-table-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
+
+test('paints saved XLSX patterns and keeps their phase in clipped merges', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'patterns.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createPatternFillWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (r: number, c: number) => grid.locator(`tr[aria-rowindex="${r + 1}"] td[aria-colindex="${c + 1}"]`);
+  const tile = (target: Locator, palette: number[]) => target.evaluate(async (element, palette) => {
+    const css = getComputedStyle(element).backgroundImage;
+    const source = /^url\(["']?(data:image\/bmp;base64,[A-Za-z0-9+/=]+)["']?\)$/.exec(css)?.[1];
+    if (!source) return { css };
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 8;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, 8, 8).data;
+    let mask = '';
+    for (let i = 0; i < pixels.length; i += 4) {
+      const value = pixels[i] * 65536 + pixels[i + 1] * 256 + pixels[i + 2];
+      mask += value === palette[0] ? '1' : value === palette[1] ? '0' : '?';
+    }
+    return { mask, size: [image.naturalWidth, image.naturalHeight] };
+  }, palette);
+  await expect(cell(1, 1)).toBeVisible();
+  const masks = new Set();
+  for (const [index, [pattern, density]] of patternFills.entries()) {
+    const result = await tile(cell(index + 1, 1), [0xcc1010, 0xeeeecc]);
+    expect(result, pattern).toMatchObject({ size: [8, 8] });
+    expect(result.mask, pattern).toMatch(/^[01]{64}$/);
+    expect(result.mask!.replaceAll('0', ''), pattern).toHaveLength(density);
+    masks.add(result.mask);
+  }
+  expect(masks.size).toBe(17);
+  for (const [column, density] of [[2, 16], [3, 32]]) {
+    const result = await tile(cell(1, column), [0x0044aa, 0xffddfa]);
+    expect(result.mask).toMatch(/^[01]{64}$/);
+    expect(result.mask!.replaceAll('0', '')).toHaveLength(density);
+  }
+
+  for (const rtl of [false, true]) {
+    await page.getByRole('button', { name: rtl ? 'Clipped RTL' : 'Clipped LTR', exact: true }).click();
+    const merge = grid.locator('[data-merge-ref="A1"]');
+    await expect(merge).toHaveCSS('background-size', '8px 8px');
+    const phases = new Set();
+    let lastColumn = 100, lastRow = 100;
+    for (const fraction of [.19, .43, .77]) {
+      await grid.evaluate((el, { rtl, fraction }) => {
+        el.scrollTop = (el.scrollHeight - el.clientHeight) * fraction;
+        el.scrollLeft = (rtl ? -1 : 1) * (el.scrollWidth - el.clientWidth) * fraction;
+      }, { rtl, fraction });
+      const phase = () => merge.evaluate((el: HTMLTableCellElement, rtl) => {
+        const first = Number(el.getAttribute('aria-colindex')) - 1;
+        const row = Number(el.parentElement!.getAttribute('aria-rowindex')) - 1;
+        const width = parseFloat(el.style.width) / el.colSpan;
+        const left = rtl ? 16_384 - (first + el.colSpan - 1) : first - 1;
+        const top = (row - 1) * 75;
+        const [x, y] = getComputedStyle(el).backgroundPosition.split(' ').map(parseFloat);
+        return { first, row, x: x || 0, y: y || 0, expectedX: -(left * width % 8), expectedY: -(top % 8) };
+      }, rtl);
+      await expect.poll(async () => (await phase()).first).toBeGreaterThan(lastColumn);
+      await expect.poll(async () => (await phase()).row).toBeGreaterThan(lastRow);
+      const { first, row, x, y, expectedX, expectedY } = await phase();
+      lastColumn = first;
+      lastRow = row;
+      expect(x).toBeCloseTo(expectedX);
+      expect(y).toBeCloseTo(expectedY);
+      phases.add(`${x},${y}`);
+    }
+    expect(phases.size).toBeGreaterThan(1);
+    const { x, y } = await grid.evaluate(el => {
+      const bounds = el.getBoundingClientRect();
+      return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+    });
+    expect(await countNearbyPixels(page, x, y, [204, 16, 16], 0, true)).toBeGreaterThan(0);
+    expect(await countNearbyPixels(page, x, y, [238, 238, 204], 0, true)).toBeGreaterThan(60);
+  }
+});
 
 test('renders built-in XLSX table presets with the saved theme', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
@@ -312,7 +394,7 @@ test('preserves XLSX source styles, wrapped rows and merged alignment while wind
   await expect(cell(1, 2)).toHaveText('');
   await expect(cell(1, 2)).toHaveCSS('background-color', 'rgb(140, 178, 217)');
   await expect(cell(1, 3)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(cell(1, 4)).toHaveCSS('background-image', /repeating-linear-gradient/);
+  await expect(cell(1, 4)).toHaveCSS('background-image', /data:image\/bmp;base64,/);
   await expect(cell(2, 3)).toHaveCSS('background-color', 'rgb(253, 230, 138)');
   await expect(cell(2, 2)).toHaveCSS('background-color', 'rgb(140, 178, 217)');
   await expect.poll(() => first.evaluate(cell => cell.parentElement!.offsetHeight)).toBeGreaterThan(80);

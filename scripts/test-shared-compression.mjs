@@ -167,6 +167,10 @@ try {
   result.checks.push('ZIP.js Deflate64 preserves the checksum and extracted bytes');
 
   const width = 512, height = 512;
+  for (const method of ['encode', 'encodeImage', 'replaceIMG']) {
+    assert.equal(typeof engines.current.UTIF[method], 'function');
+    assert.equal(readOnly.UTIF[method], undefined);
+  }
   const rgba = Uint8Array.from({ length: width * height * 4 }, (_, index) => index % 4 === 3 ? 255 : (index * 37 + (index >>> 9)) % 256);
   const makeTiff = compress => {
     const payload = compress(rgba), prefix = new Uint8Array(OriginalUTIF.encodeImage(rgba, width, height, { t259: [8], t279: [payload.length] })).subarray(0, 1000);

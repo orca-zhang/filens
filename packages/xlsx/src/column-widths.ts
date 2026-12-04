@@ -7,6 +7,7 @@ const BLOCK_SIZE = 128;
 export class ColumnWidths {
   private readonly offsets?: Float64Array;
   private blockGrowth?: Float64Array;
+  widest = DEFAULT_WIDTH;
 
   constructor(readonly count: number, source?: readonly number[], readonly tracks = new VisibleTracks(count),
     minimums?: ReadonlyMap<number, number>) {
@@ -15,8 +16,9 @@ export class ColumnWidths {
     for (let index = 0; index < tracks.count; index++) {
       const column = tracks.source(index + 1);
       const width = source[column - 1];
-      this.offsets[index + 1] = this.offsets[index]
-        + Math.max(Number.isFinite(width) && width > 0 ? width : DEFAULT_WIDTH, minimums?.get(column) ?? 0);
+      const resolved = Math.max(Number.isFinite(width) && width > 0 ? width : DEFAULT_WIDTH, minimums?.get(column) ?? 0);
+      this.offsets[index + 1] = this.offsets[index] + resolved;
+      this.widest = Math.max(this.widest, resolved);
     }
   }
 
@@ -34,6 +36,7 @@ export class ColumnWidths {
     if (start === end) return;
     const delta = width - (this.offset(end) - this.offset(start));
     if (!(delta > 0)) return;
+    this.widest = Math.max(this.widest, width);
     // Shift the local suffix and record one offset per later block.
     const block = Math.floor(end / BLOCK_SIZE), next = (block + 1) * BLOCK_SIZE;
     const stop = Math.min(next, offsets.length);

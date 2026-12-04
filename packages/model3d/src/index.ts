@@ -1,18 +1,17 @@
 import './styles/index.css';
 
+export { load3dsObject, load3dsObjectWithWarnings } from './3ds-loader';
+export { loadFbxObject, loadFbxObjectWithWarnings } from './fbx-loader';
+export { loadVrmlObject, loadVrmlObjectWithWarnings } from './vrml-loader';
 export {
   MODEL3D_FORMAT_ROUTES,
   Model3dPreviewSession,
   createModel3dPreviewDriver,
   createModel3dPreviewRoutes,
-  load3dsObject,
-  load3dsObjectWithWarnings,
   loadAmfObject,
   loadBvhObject,
   loadColladaObject,
   loadColladaObjectWithWarnings,
-  loadFbxObject,
-  loadFbxObjectWithWarnings,
   loadGCodeObject,
   loadKmzObject,
   loadKmzObjectWithWarnings,
@@ -39,8 +38,6 @@ export {
   loadUsdzObject,
   loadVoxObject,
   loadVtkObject,
-  loadVrmlObjectWithWarnings,
-  loadVrmlObject,
   loadXyzObject,
   listExternalGltfResources,
   listObjMaterialLibraries,

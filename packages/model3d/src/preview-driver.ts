@@ -79,9 +79,6 @@ import {
   normalizeResourceResolverResult, unpackResourceResolverResult, normalizeResolvedPreviewSource,
   gltfResourceContentType, objResourceContentType, dirname, joinResourcePath, resolveModelTextureUrl
 } from './resource-utils';
-export { loadVrmlObject, loadVrmlObjectWithWarnings, type LoadVrmlObjectOptions } from './vrml-loader';
-export { load3dsObject, load3dsObjectWithWarnings, type Load3dsObjectOptions } from './3ds-loader';
-export { loadFbxObject, loadFbxObjectWithWarnings, type LoadFbxObjectOptions } from './fbx-loader';
 
 type PreviewListenerMap = {
   [K in PreviewEventName]: Set<(payload: PreviewEventMap[K]) => void>;

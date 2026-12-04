@@ -1,8 +1,58 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createFontRefreshRowHeightWorkbook, createRowHeightWorkbook } from '../../../packages/xlsx/test/fixtures/row-height-workbook.mjs';
+import { createFontRefreshRowHeightWorkbook, createRowHeightWorkbook, createTallMergeWorkbook } from '../../../packages/xlsx/test/fixtures/row-height-workbook.mjs';
+import { countNearbyPixels } from './screenshot-pixels';
 
 test.use({ timezoneId: 'UTC' });
+
+for (const rowHeight of [75, null]) test(`aligns labels and the linear gradient in full-height XLSX merges (height=${rowHeight ?? 'default'})`, async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 760 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'tall-merges.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createTallMergeWorkbook(rowHeight)) });
+  const grid = page.locator('.xlsxv-grid');
+  const merge = (column: string) => grid.locator(`[data-merge-ref="${column}1"]`);
+  await expect(merge('B')).toHaveText('Center label');
+  const scroll = (fraction: number) => grid.evaluate((el, fraction) => {
+    el.scrollTop = (el.scrollHeight - el.clientHeight) * fraction;
+  }, fraction);
+  const textOffset = (column: string) => grid.evaluate((el, column) => {
+    const content = el.querySelector(`[data-merge-ref="${column}1"] .xlsxv-merged-content`);
+    if (!content) return Infinity;
+    const range = document.createRange();
+    range.selectNodeContents(content);
+    const text = range.getBoundingClientRect(), viewport = el.getBoundingClientRect();
+    const header = el.querySelector('.xlsxv-col-header')!.getBoundingClientRect();
+    if (column === 'A') return text.top - header.bottom;
+    if (column === 'C') {
+      return text.bottom <= viewport.bottom && text.top >= header.bottom
+        ? content.closest('td')!.getBoundingClientRect().bottom - text.bottom : Infinity;
+    }
+    return (text.top + text.bottom - header.bottom - viewport.bottom) / 2;
+  }, column);
+  await expect.poll(() => textOffset('A')).toBeGreaterThanOrEqual(0);
+  await expect.poll(() => textOffset('A')).toBeLessThan(20);
+  await scroll(.5);
+  await expect.poll(async () => Math.abs(await textOffset('B'))).toBeLessThan(32);
+  for (const [fraction, color] of [[.25, [128, 128, 0]], [.75, [0, 128, 128]]] as const) {
+    await scroll(fraction);
+    await expect.poll(async () => {
+      const bounds = await grid.boundingBox(), cell = await merge('A').boundingBox();
+      return bounds && cell
+        ? countNearbyPixels(page, cell.x + cell.width / 2, bounds.y + bounds.height / 2, [...color], 16, true) : 0;
+    }).toBeGreaterThan(60);
+  }
+  await scroll(1);
+  await expect.poll(() => textOffset('C')).toBeGreaterThanOrEqual(0);
+  await expect.poll(() => textOffset('C')).toBeLessThan(20);
+  await expect(merge('C')).toContainText('Second line');
+  await expect.poll(() => merge('C').locator('.xlsxv-merged-content').evaluate(content => {
+    const range = document.createRange();
+    range.selectNodeContents(content);
+    return new Set(Array.from(range.getClientRects(), rect => rect.top)).size;
+  })).toBe(2);
+});
 
 test('retains fractional row minima and measured wrapping across horizontal scroll and clock refresh', async ({ page }) => {
   const firstDay = new Date('2024-01-01T12:00:00Z'), secondDay = new Date('2024-01-02T12:00:00Z');

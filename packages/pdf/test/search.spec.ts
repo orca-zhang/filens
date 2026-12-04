@@ -77,6 +77,34 @@ async function open(texts: (string | TextRun[][])[], sensitive = false, encrypte
 }
 
 describe('PDF full-document search', () => {
+  it('keeps two reads while chunks arrive and opens another after both reads stall', async () => {
+    const { session, pages } = await open(['opening', '', '', 'needle'], false, false, 'https://example.test/find.pdf');
+    const first = heldText({ str: 'prefix' }), second = heldText({ str: 'prefix' });
+    pages[1].streamTextContent.mockReturnValueOnce(first.stream);
+    pages[2].streamTextContent.mockReturnValueOnce(second.stream);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const searching = session.find('needle');
+      await vi.advanceTimersByTimeAsync(150);
+      expect(pages[1].streamTextContent).toHaveBeenCalledOnce();
+      expect(pages[2].streamTextContent).toHaveBeenCalledOnce();
+      first.push({ str: 'continued text with no match' });
+      await vi.advanceTimersByTimeAsync(150);
+      expect(pages[3].streamTextContent).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(150);
+      expect(pages[3].streamTextContent).toHaveBeenCalled();
+      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 2, searching: true });
+      first.finish();
+      second.finish();
+      await vi.runAllTimersAsync();
+      await searching;
+      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 4, searching: false });
+    } finally {
+      session.destroy();
+      vi.useRealTimers();
+    }
+  });
+
   it('uses literal case-insensitive Unicode matches and preserves split-run offsets', () => {
     const chunks = [[{ type: 'beginMarkedContent' }, { str: 'Hello' }, { str: '', hasEOL: true }], [{ str: '[世界] 😀 HELLO' }]];
     const progress: PdfTextProgress = { offsets: [], length: 0 };

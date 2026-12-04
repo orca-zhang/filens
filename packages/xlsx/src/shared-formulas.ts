@@ -20,6 +20,8 @@ export class SharedFormulaReader {
   private hasFollowers = false;
   private invalid = 0;
 
+  addFollower(): void { this.hasFollowers = true; }
+
   add(id: number | undefined, ref: unknown, cell: ParsedCell, uncached: boolean): void {
     if (id === undefined) {
       if (uncached && !cell.formula) delete cell.valueType;
@@ -27,7 +29,7 @@ export class SharedFormulaReader {
       return;
     }
     if (!cell.formula) {
-      this.hasFollowers = true;
+      this.addFollower();
       return;
     }
 

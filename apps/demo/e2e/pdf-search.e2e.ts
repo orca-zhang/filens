@@ -85,6 +85,56 @@ test('keeps the reading position when the next PDF match is already visible', as
   await expect(matches.nth(3)).toBeInViewport({ ratio: 1 });
 });
 
+test('keeps the viewport when stepping between visible matches on adjacent PDF pages', async ({ page }) => {
+  const bytes = createPdfFixture(2, false, 0, (index: number, height: number) => (index ? [height - 30, height - 320] : [80])
+    .map(y => `BT /F1 18 Tf 180 ${y} Td (Needle) Tj ET\n`).join(''), 0, 0);
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes }) => {
+    const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0;width:800px;height:520px';
+    document.body.replaceChildren(host);
+    const session = new PdfPreviewSession(host, { fit: 'none', initialScale: 2 });
+    Object.assign(window, { pdfSearch: session });
+    const source = new Uint8Array(bytes);
+    await session.load(source, { descriptor: { source, name: 'adjacent-matches.pdf' } });
+    await session.find('needle');
+  }, { moduleUrl, bytes: [...bytes] });
+  const preview = page.locator('.pdfv-preview');
+  const matches = (index: number) => preview.locator(`.pdfv-page-slot[data-page-index="${index}"] mark.pdfv-search-match`);
+  const move = (backward = false) => page.evaluate(backward => (window as any).pdfSearch.findNext(backward), backward);
+  const selectedPage = () => page.evaluate(() => (window as any).pdfSearch.getState().pageIndex);
+  const position = () => preview.evaluate(element => [element.scrollTop, element.scrollLeft]);
+  await expect(matches(0)).toHaveClass(/is-active/);
+  await preview.evaluate(element => {
+    const first = element.querySelector('.pdfv-page-slot[data-page-index="0"]')!;
+    element.scrollTop += first.getBoundingClientRect().bottom - element.getBoundingClientRect().top - 360;
+    element.scrollLeft = 120;
+  });
+  await expect(matches(0)).toBeInViewport({ ratio: 1 });
+  await expect(matches(1).first()).toBeInViewport({ ratio: 1 });
+  await expect(matches(1).last()).not.toBeInViewport();
+  expect(await selectedPage()).toBe(0);
+  const initial = await position();
+  expect(initial[1]).toBe(120);
+
+  await move();
+  await expect(matches(1).first()).toHaveClass(/is-active/);
+  expect(await selectedPage()).toBe(1);
+  expect(await position()).toEqual(initial);
+  await move(true);
+  await expect(matches(0)).toHaveClass(/is-active/);
+  expect(await selectedPage()).toBe(0);
+  expect(await position()).toEqual(initial);
+
+  await move();
+  await move();
+  await expect(matches(1).last()).toHaveClass(/is-active/);
+  await expect(matches(1).last()).toBeInViewport({ ratio: 1 });
+  expect((await position())[0]).toBeGreaterThan(initial[0]);
+});
+
 test('highlights a phrase across actual PDF font-size runs and line breaks', async ({ page }) => {
   const source = createPdfFixture(1, false, 0, (_index: number, height: number) =>
     `1 1 1 rg BT /F1 24 Tf 40 ${height - 60} Td (Hello ) Tj /F1 18 Tf (world) Tj 0 -30 Td (search) Tj ET\n`);
@@ -776,6 +826,116 @@ test('finds untouched offscreen PDF pages while an earlier range remains paused'
     await page.evaluate(() => (window as any).pdfSearch.destroy());
     expect(errors).toEqual([]);
   } finally { await server.close(); }
+});
+
+test('finds offscreen PDF matches while several earlier page reads are idle', async ({ page }) => {
+  const padding = `% ${'x'.repeat(8192)}\n`.repeat(12);
+  const pages = 12;
+  const bytes = Buffer.from(createPdfFixture(pages, false, 0, (index: number) => {
+    const text = [1, 2, 3, 6, 10].includes(index) ? `Needle on page ${index + 1}` : `Page ${index + 1}`;
+    return `${padding}% Page ${index + 1} midpoint\n${padding}BT /F1 24 Tf 40 740 Td (${text}) Tj ET\n`;
+  }, 4, 0));
+  const offsets = Array.from({ length: pages }, (_, i) => bytes.indexOf(`% Page ${i + 1} midpoint`));
+  const server = await servePdfFixture(bytes);
+  const requests = (index: number) => server.requests.filter(request =>
+    request.partial && request.begin <= offsets[index] && offsets[index] < request.end);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:500px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      await session.load(source, { descriptor: { source, name: 'stalled-search.pdf' } });
+      Object.assign(window, { stalledSearch: session, stalledSearchDone: false });
+    }, { moduleUrl, source: server.url });
+    const run = (query: string) => page.evaluate(query => {
+      (window as any).stalledSearchDone = false;
+      void (window as any).stalledSearch.find(query).then(() => { (window as any).stalledSearchDone = true; });
+    }, query);
+    const search = () => page.evaluate(() => (window as any).stalledSearch.getState().search);
+    const selected = (index: number) => page.locator(`.pdfv-page-slot[data-page-index="${index}"] .pdfv-search-match.is-active`);
+    const held = [1, 2, 3, 4];
+    server.pauseRanges(held.map(index => offsets[index]));
+    await run('missing');
+    await expect.poll(() => held.map(index => requests(index)[0]?.bytesSent)).toEqual([0, 0, 0, 0]);
+    expect(requests(5)).toHaveLength(0);
+    expect(await search()).toMatchObject({ total: 0, pagesScanned: 1, searching: true });
+    await page.evaluate(() => (window as any).stalledSearch.find(''));
+    await expect.poll(() => held.map(index => requests(index)[0]?.cancelled)).toEqual([true, true, true, true]);
+    await expect.poll(() => page.evaluate(() => (window as any).stalledSearchDone)).toBe(true);
+
+    const earlier = held.slice(0, 3);
+    server.pauseRanges(earlier.map(index => offsets[index]));
+    await run('needle');
+    await expect.poll(search).toMatchObject({ total: 2, pagesScanned: 9, activeIndex: 0, searching: true });
+    await expect(selected(6)).toHaveText('Needle');
+    await page.evaluate(() => (window as any).stalledSearch.findNext());
+    await expect(selected(10)).toHaveText('Needle');
+    expect(earlier.map(index => requests(index)[1]?.bytesSent)).toEqual([0, 0, 0]);
+    server.resumeRanges();
+    await expect.poll(search).toMatchObject({ total: 5, activeIndex: 4, pagesScanned: pages, searching: false });
+    await expect(selected(10)).toHaveText('Needle');
+    await page.evaluate(() => (window as any).stalledSearch.findNext());
+    await expect(selected(1)).toHaveText('Needle');
+    await page.evaluate(() => (window as any).stalledSearch.destroy());
+    expect(errors).toEqual([]);
+  } finally { await server.close(); }
+});
+
+test('releases PDF text stream state when cancellation crosses the worker close', async ({ page }) => {
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  const status = await page.evaluate(async ({ moduleUrl, bytes }) => {
+    const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;width:800px;height:600px';
+    document.body.replaceChildren(host);
+    const session = new PdfPreviewSession(host), source = new Uint8Array(bytes);
+    const originalWorker = window.Worker;
+    const closed = new Set<number>();
+    let cancel: ((id: number) => void) | undefined;
+    window.Worker = new Proxy(originalWorker, {
+      construct(target, args) {
+        const worker = Reflect.construct(target, args) as Worker;
+        worker.addEventListener('message', ({ data }) => {
+          if (data?.stream !== 3) return;
+          closed.add(data.streamId);
+          cancel?.(data.streamId);
+        });
+        return worker;
+      }
+    });
+    try {
+      await session.load(source, { descriptor: { source, name: 'closing-stream.pdf' } });
+      const pdf = (session as any).document;
+      const handler = pdf._transport.messageHandler;
+      const proxy = await pdf.getPage(8);
+      const id = handler.streamId;
+      const reader = proxy.streamTextContent().getReader();
+      const result = await new Promise<string>(resolve => {
+        const timeout = setTimeout(() => resolve('not acknowledged'), 1000);
+        cancel = stream => {
+          if (stream !== id) return;
+          void reader.cancel(new Error('No longer needed')).then(() => {
+            clearTimeout(timeout);
+            resolve('acknowledged');
+          }, error => {
+            clearTimeout(timeout);
+            resolve(String(error));
+          });
+        };
+      });
+      reader.releaseLock();
+      const retry = await proxy.getTextContent();
+      return { result, removed: !handler.streamControllers[id], closeReceived: closed.has(id), text: retry.items[0].str };
+    } finally { session.destroy(); window.Worker = originalWorker; }
+  }, { moduleUrl, bytes: [...createPdfFixture(12)] });
+  expect(status).toEqual({ result: 'acknowledged', removed: true, closeReceived: true, text: 'Document page 8' });
 });
 
 test('reuses newly visible PDF text and releases superseded offscreen search reads', async ({ page }) => {

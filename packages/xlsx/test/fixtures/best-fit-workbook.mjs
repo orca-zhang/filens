@@ -1,5 +1,30 @@
 import JSZip from 'jszip';
 
+export async function createWideColumnWorkbook(rtl = false) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Wide" sheetId="1" r:id="s1"/>'
+    + '<sheet name="Other" sheetId="2" r:id="s2"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/>'
+    + '<Relationship Id="s2" Target="worksheets/s2.xml"/></Relationships>');
+  zip.file('xl/styles.xml', '<styleSheet><fonts><font><name val="Courier New"/><sz val="24"/></font></fonts>'
+    + '<cellXfs><xf fontId="0"/><xf fontId="0" applyAlignment="1"><alignment horizontal="right"/></xf>'
+    + '<xf fontId="0" applyAlignment="1"><alignment horizontal="centerContinuous"/></xf></cellXfs></styleSheet>');
+  const value = (ref, text, style = 0) => `<c r="${ref}" s="${style}" t="inlineStr"><is><t>${text}</t></is></c>`;
+  const centered = ['A', 'B', 'C', 'D'].flatMap(letter => Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', suffix => `L${letter}${suffix}`));
+  zip.file('xl/worksheets/s1.xml', `<worksheet><sheetViews><sheetView rightToLeft="${Number(rtl)}">
+    <pane xSplit="1" state="frozen" topLeftCell="B1"/></sheetView></sheetViews>
+    <cols><col min="1" max="1" width="6" customWidth="1"/>
+    <col min="2" max="16384" width="254" customWidth="1"/></cols><sheetData>
+    <row r="1">${value('A1', 'Start')}${value('B1', 'First wide cell')}${value('XFD1', 'Final column', rtl ? 0 : 1)}</row>
+    <row r="2" ht="15" customHeight="1">${value('LAA2', 'Center Across', 2)}${centered.slice(1).map(column => `<c r="${column}2" s="2"/>`).join('')}</row>
+    <row r="3">${value('LAA3', 'Center Across', 2)}${centered.slice(1).map(column => `<c r="${column}3" s="2"/>`).join('')}</row>
+    <row r="1048575">${value('XFC1048575', 'Merged at the end', rtl ? 0 : 1)}</row>
+    <row r="1048576">${value('A1048576', 'Pinned')}${value('XFD1048576', 'Last cell', rtl ? 0 : 1)}</row>
+    </sheetData><mergeCells><mergeCell ref="XFC1048575:XFD1048575"/></mergeCells></worksheet>`);
+  zip.file('xl/worksheets/s2.xml', '<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 // The proportional "1" advances by 210 units. OpenType tnum replaces it with an 800-unit digit.
 export const tabularDigitFont = 'd09GRgABAAAAAAMwAAsAAAAAA9AAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAABHU1VCAAAC+AAAADgAAABEuQHB/E9TLzIAAAF4AAAALgAAAGBFAEOhY21hcAAAAcAAAAA8AAAASAB4AMJnbHlmAAACDAAAAEkAAAB8jI2CImhlYWQAAAEIAAAANgAAADYwlxWkaGhlYQAAAUAAAAAdAAAAJAZCAndobXR4AAABqAAAABYAAAAWB+kAZGxvY2EAAAH8AAAADgAAAA4AbwBWbWF4cAAAAWAAAAAYAAAAIAAIAAZuYW1lAAACWAAAAH4AAADPgUL43HBvc3QAAALYAAAAIAAAADbP+Tb2AAEAAAABAAAnSp3GXw889QADA+gAAAAA5zBpDgAAAADnMGkOABkAAAMHAqgAAAADAAIAAAAAAAB4nGNgZGBgVvhvASIZJBkkmdkZgCIogBUAMVIBwQAAAHicY2BkYGBgY2BhANEMDEwMaAAAAX4AD3icY2BmvMw4gYGVgYWBMGBE5tgDAZBSYDBkVvhvwcDArMBwAk29AgMjAOfiBSYAAAH0ABkA+gAAAPAAGQDSABkDIAAZABkAAHicY2BgYGJgYGAGYhEgyQimWRhMgDQHEILkFBj0GAz//4eyDP7////w/xUgD6SWAaiWgYGVgRkA5RQJNQAAAA0ADQAYACQAMQA+AAB4nGNgZJBkYGC8zbSCgZmBwVhRUFGS8dA/OyCXASzDcJ1hGljG2FRZct++aVDRnVD1xoLKkgsWwFUzsyOZw/TurxBeGQAtUBWuAAAAeJxVir0KwjAURk9aibjUSUfJbOlLlFJwceji3CGEQCeTvr83P6B+w73nnvsBmieKFMU5z5SGo1yFNReutKjDScyNvnJDx6Oy5s5rtCGa2UczeedjWKzbt/WdrMjihioZsQQihhmf9yTbZQ4s8nXsbKx8u6X52xv+mx+55yKEAAB4nGNgYsAP2ICYmUGQQYSRiUGYPT8vVa8kMQkADycC9XicY2BkYGDgYpBj0GFgdHHzCWHgYGABijD8/88AkmEsySvNBYoxQHhAOQjNAcRsQAyCzADsdQV2';
 

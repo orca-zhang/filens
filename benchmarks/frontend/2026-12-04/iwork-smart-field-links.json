@@ -1,0 +1,314 @@
+{
+  "date": "2026-12-04",
+  "source": {
+    "workbooks": [
+      {
+        "file": "check-docs-examples.numbers",
+        "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/check-docs-examples.numbers",
+        "sha256": "e967752ea9a81250cb11a08e33402ccad6cb942705a02611752eee19fa8a2272"
+      },
+      {
+        "file": "check-docs-protobufs.numbers",
+        "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/check-docs-protobufs.numbers",
+        "sha256": "de3d17d10883b892fbe0f6dee8429f8caa529e73dfd411d9bffb205dd0505de0"
+      },
+      {
+        "file": "issue-32.numbers",
+        "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/issue-32.numbers",
+        "sha256": "68c8f551b2fc3dcd2ffaaac697ca4c8b4210ebbe5dca741d6e712d316ba57bd1"
+      },
+      {
+        "file": "issue-7.numbers",
+        "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/issue-7.numbers",
+        "sha256": "790b83f40e82d2a6d34bb87238df9158d7984724c650aac7ec6d270cb34b2d7a"
+      },
+      {
+        "file": "test-hlinks.numbers",
+        "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-hlinks.numbers",
+        "sha256": "c8b5262e3543225b8f09254f7a8d064703de96bed7efd733f4d99d2e9a70490b"
+      },
+      {
+        "file": "test-new-formulas.numbers",
+        "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-new-formulas.numbers",
+        "sha256": "c81f8b9f797b830c43a5e595c71f6d23748c9b942321867cac66e628bfa505a6"
+      }
+    ],
+    "pages": {
+      "path": "apps/demo/public/samples/a.pages",
+      "page": 1,
+      "sha256": "4714477138d0a4090fc2ee2ba2ebb6adcd0fb6ce20a28897a6247a8e17d1ddce"
+    }
+  },
+  "model": {
+    "method": "Compared slide and table models after removing hyperlink destinations and coalescing adjacent text with identical styles. Compared each emitted link against the URL in its IWA smart-field record.",
+    "counts": {
+      "numbers": 92,
+      "pages": 2,
+      "key": 2,
+      "numbersTables": 216,
+      "numbersCells": 153714,
+      "linkedRuns": 15
+    },
+    "normalizedModelSha256": "a7e701c738d0c0260ab141e628590a0baefa318f4ed61cec0236401b683686b9",
+    "found": [
+      {
+        "file": "check-docs-examples.numbers",
+        "table": "Examples",
+        "row": 1,
+        "column": 2,
+        "paragraph": 0,
+        "text": "example.com",
+        "href": "http://example.com/",
+        "sheet": "Sheet 1"
+      },
+      {
+        "file": "check-docs-protobufs.numbers",
+        "table": "Table 1",
+        "row": 2,
+        "column": 0,
+        "paragraph": 0,
+        "text": "example.com",
+        "href": "http://example.com/",
+        "sheet": "Sheet 1"
+      },
+      {
+        "file": "issue-32.numbers",
+        "table": "Table 1",
+        "row": 1,
+        "column": 2,
+        "paragraph": 0,
+        "text": "abc@gmail.com",
+        "href": "mailto:abc@gmail.com",
+        "sheet": "Sheet 1"
+      },
+      {
+        "file": "issue-32.numbers",
+        "table": "Table 1",
+        "row": 2,
+        "column": 2,
+        "paragraph": 0,
+        "text": "ccc@example.com",
+        "href": "mailto:ccc@example.com",
+        "sheet": "Sheet 1"
+      },
+      {
+        "file": "issue-32.numbers",
+        "table": "Table 1",
+        "row": 3,
+        "column": 2,
+        "paragraph": 0,
+        "text": "asd@example.com",
+        "href": "mailto:asd@asg.com",
+        "sheet": "Sheet 1"
+      },
+      {
+        "file": "issue-7.numbers",
+        "table": "A. iTunes Store",
+        "row": 5,
+        "column": 1,
+        "paragraph": 0,
+        "text": "http://www.google.com",
+        "href": "http://www.google.com/",
+        "sheet": "Test Steps"
+      },
+      {
+        "file": "issue-7.numbers",
+        "table": "A. iTunes Store",
+        "row": 5,
+        "column": 1,
+        "paragraph": 1,
+        "text": "http://www.yahoo.com",
+        "href": "http://www.yahoo.com/",
+        "sheet": "Test Steps"
+      },
+      {
+        "file": "issue-7.numbers",
+        "table": "A. iTunes Store",
+        "row": 5,
+        "column": 1,
+        "paragraph": 1,
+        "text": "http://www.cnn.com",
+        "href": "http://www.cnn.com/",
+        "sheet": "Test Steps"
+      },
+      {
+        "file": "test-hlinks.numbers",
+        "table": "Table 1",
+        "row": 0,
+        "column": 0,
+        "paragraph": 0,
+        "text": "BBC News",
+        "href": "http://news.bbc.co.uk/",
+        "sheet": "Sheet 1"
+      },
+      {
+        "file": "test-hlinks.numbers",
+        "table": "Table 1",
+        "row": 0,
+        "column": 0,
+        "paragraph": 0,
+        "text": "Google",
+        "href": "http://google.co.uk/",
+        "sheet": "Sheet 1"
+      },
+      {
+        "file": "test-hlinks.numbers",
+        "table": "Table 1",
+        "row": 1,
+        "column": 0,
+        "paragraph": 0,
+        "text": "Google",
+        "href": "http://google.co.uk/",
+        "sheet": "Sheet 1"
+      },
+      {
+        "file": "test-new-formulas.numbers",
+        "table": "Tests",
+        "row": 1,
+        "column": 0,
+        "paragraph": 0,
+        "text": "http://www.google.com",
+        "href": "http://www.google.com/",
+        "sheet": "Formulas"
+      },
+      {
+        "file": "test-new-formulas.numbers",
+        "table": "Tests",
+        "row": 1,
+        "column": 1,
+        "paragraph": 0,
+        "text": "Google",
+        "href": "http://www.google.com/",
+        "sheet": "Formulas"
+      },
+      {
+        "file": "test-new-formulas.numbers",
+        "table": "Tests",
+        "row": 1,
+        "column": 2,
+        "paragraph": 0,
+        "text": "Google",
+        "href": "http://www.google.com/",
+        "sheet": "Formulas"
+      },
+      {
+        "file": "a.pages",
+        "row": null,
+        "column": null,
+        "paragraph": 1,
+        "text": "Apple Developer Documentation",
+        "href": "https://developer.apple.com/documentation",
+        "page": 1
+      }
+    ],
+    "failed": [
+      "badindexzip.numbers",
+      "badzipfile.numbers",
+      "corrupted-zip.numbers",
+      "corrupted.numbers",
+      "encrypted-broken.numbers",
+      "encrypted-non-latin.numbers",
+      "encrypted.numbers"
+    ]
+  },
+  "browser": {
+    "mode": "CLI offline checks used file:// with external HTTP and HTTPS blocked. The synthetic popup request was fulfilled by Playwright and sent no Referer.",
+    "checked": [
+      {
+        "file": "check-docs-examples.numbers",
+        "links": 1
+      },
+      {
+        "file": "check-docs-protobufs.numbers",
+        "links": 1
+      },
+      {
+        "file": "issue-32.numbers",
+        "links": 3
+      },
+      {
+        "file": "issue-7.numbers",
+        "links": 3
+      },
+      {
+        "file": "test-hlinks.numbers",
+        "links": 3
+      },
+      {
+        "file": "test-new-formulas.numbers",
+        "links": 3
+      },
+      {
+        "file": "a.pages",
+        "links": 1,
+        "page": 1
+      },
+      {
+        "file": "fixture.numbers",
+        "links": 3,
+        "lastCell": "DX100000",
+        "mountedRows": 100,
+        "keyboardPopup": true
+      }
+    ],
+    "runs": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split"
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one"
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline"
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "split"
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one"
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "offline"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "split"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "offline"
+      }
+    ],
+    "totalSourceModeChecks": 72,
+    "totalLinkModeChecks": 162,
+    "fixture": {
+      "rows": 100000,
+      "columns": 128,
+      "sha256": "f147889cecd790393cac7017d2ca6b76bfa8c361a2aa9163018f07996bd9cbcc"
+    }
+  },
+  "allInOne": {
+    "gzip": 3999305,
+    "brotli": 3825282,
+    "limit": 4000000
+  }
+}

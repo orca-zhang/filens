@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { loadIwork } from '../src/parser/load-iwork';
+import { blankCellPaint } from '../src/table-paint';
 import { createNumbersCategoriesArchive } from './fixtures/numbers-archive.mjs';
 
 it('projects the saved Numbers category view without moving source row styles', async () => {
@@ -20,6 +21,22 @@ it('projects the saved Numbers category view without moving source row styles', 
   expect(table.cells[2].borders.top).toMatchObject({ color: '#006644', width: 3 });
   expect(table.cells[2].textFrame.padding.left).toBeGreaterThan(table.cells[1].textFrame.padding.left);
   expect(table.cells[3]).toMatchObject({ row: 3, column: 1, colSpan: 2, fill: { color: '#99ccff' } });
+});
+
+it('restarts banding for stored and empty cells at each saved category heading', async () => {
+  const document = await loadIwork(await createNumbersCategoriesArchive({ banded: true, clearGutterFill: true }));
+  const table = document.sheets[0].tables[0].item;
+  expect(table.categorySourceRows).toEqual([0, -1, -1, 2, -1, 3, 1, 4]);
+  const cell = (row, column) => table.cells.find(cell => cell.row === row && cell.column === column);
+  expect(table.categoryGutter.fill.type).toBe('none');
+  expect(cell(0, 1).fill.color).toBe('#99ccff');
+  expect(cell(1, 0).fill.color).toBe('#d2d2d2');
+  expect(cell(3, 1).fill.color).toBe('#99ccff');
+  expect(cell(5, 1).fill.type).toBe('none');
+  expect(cell(6, 1).fill.color).toBe('#eaf1ff');
+  expect(blankCellPaint(table.blankCellStyles, 3, 2).fill.type).toBe('none');
+  expect(blankCellPaint(table.blankCellStyles, 1, 2).fill.color).toBe('#eaf1ff');
+  expect(cell(7, 1).fill.type).toBe('none');
 });
 
 it.each(['full', 'clipped'])('uses the active saved category collapse state (%s view)', async collapse => {

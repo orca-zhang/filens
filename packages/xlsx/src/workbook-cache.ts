@@ -134,8 +134,10 @@ function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
     for (const row of sheet.rows) {
       for (const cell of row.cells) {
         const refLength = cell instanceof WorksheetValueCell ? 0 : cell.ref.length;
-        const valueLength = cell instanceof WorksheetValueCell && cell.numericValue !== undefined ? 0 : cell.value.length;
-        bytes += (refLength + valueLength + (cell.formula?.length ?? 0)) * 2;
+        const number = cell instanceof WorksheetValueCell ? cell.numericValue : undefined;
+        const valueBytes = number === undefined ? cell.value.length * 2
+          : Number.isInteger(number) && number >= -0x40000000 && number < 0x40000000 ? 0 : 16;
+        bytes += (refLength + (cell.formula?.length ?? 0)) * 2 + valueBytes;
         if (bytes > limit) return bytes;
         if (cell.richText) richTexts.add(cell.richText);
       }

@@ -1,0 +1,408 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "openpyxl 3.1.5",
+    "viewportCssPixels": [
+      1200,
+      760
+    ],
+    "rowsPerMerge": 1048576,
+    "columns": "A1:A1048576, B1:B1048576, C1:C1048576",
+    "variants": "The first workbook declares 75 pt default rows. The second omits the optional sheetFormatPr element and keeps the same explicit column width.",
+    "method": "Measure the top label below the sticky header at the start. Measure the centered label from the viewport midpoint below that header at half scroll. Measure the two-line label from the bottom of the final merged fragment and confirm both lines are inside the viewport. Each gradient check samples 9 by 9 pixels inside column A, midway down the viewport. The RGB targets are (128, 128, 0) at quarter scroll and (0, 128, 128) at three-quarter scroll, with a channel tolerance of 16. CLI HTML is opened from file:// with HTTP and HTTPS blocked."
+  },
+  "measurements": [
+    {
+      "declaredRowHeightPoints": 75,
+      "logicalMergeHeightCssPixels": 104857600,
+      "sha256": "78148918a393212538a1e4860c9135956d2b620fff49e91a2704a124c68eb49a",
+      "baselineSplit": [
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "build": "baseline",
+          "viewportScrollHeightCssPixels": 31991836,
+          "topLabelOffsetCssPixels": 5.5,
+          "centeredLabelOffsetCssPixels": -16778518.398,
+          "bottomLabelOffsetCssPixels": 10006.859,
+          "bottomLabelInViewport": false,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            0,
+            0
+          ]
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "build": "baseline",
+          "viewportScrollHeightCssPixels": 15991836,
+          "topLabelOffsetCssPixels": 4.933,
+          "centeredLabelOffsetCssPixels": -8949154.4,
+          "bottomLabelOffsetCssPixels": 10003.434,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            0,
+            0
+          ]
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "build": "baseline",
+          "viewportScrollHeightCssPixels": 31991836,
+          "topLabelOffsetCssPixels": 6.229,
+          "centeredLabelOffsetCssPixels": -16778516.398,
+          "bottomLabelOffsetCssPixels": 10006.229,
+          "bottomLabelInViewport": false,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            0,
+            0
+          ]
+        }
+      ],
+      "current": [
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "build": "split",
+          "viewportScrollHeightCssPixels": 31991836,
+          "topLabelOffsetCssPixels": 5.5,
+          "centeredLabelOffsetCssPixels": -3.336,
+          "bottomLabelOffsetCssPixels": 4.859,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "build": "all-in-one",
+          "viewportScrollHeightCssPixels": 31991836,
+          "topLabelOffsetCssPixels": 5.5,
+          "centeredLabelOffsetCssPixels": -3.336,
+          "bottomLabelOffsetCssPixels": 4.859,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "build": "offline",
+          "viewportScrollHeightCssPixels": 31991836,
+          "topLabelOffsetCssPixels": 5.5,
+          "centeredLabelOffsetCssPixels": -3.336,
+          "bottomLabelOffsetCssPixels": 4.859,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "build": "split",
+          "viewportScrollHeightCssPixels": 15991836,
+          "topLabelOffsetCssPixels": 4.933,
+          "centeredLabelOffsetCssPixels": -5.267,
+          "bottomLabelOffsetCssPixels": 3.434,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "build": "all-in-one",
+          "viewportScrollHeightCssPixels": 15991836,
+          "topLabelOffsetCssPixels": 4.933,
+          "centeredLabelOffsetCssPixels": -5.267,
+          "bottomLabelOffsetCssPixels": 3.434,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "build": "offline",
+          "viewportScrollHeightCssPixels": 15991836,
+          "topLabelOffsetCssPixels": 4.933,
+          "centeredLabelOffsetCssPixels": -5.267,
+          "bottomLabelOffsetCssPixels": 3.434,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "build": "split",
+          "viewportScrollHeightCssPixels": 31991836,
+          "topLabelOffsetCssPixels": 6.229,
+          "centeredLabelOffsetCssPixels": -0.398,
+          "bottomLabelOffsetCssPixels": 4.229,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "build": "all-in-one",
+          "viewportScrollHeightCssPixels": 31991836,
+          "topLabelOffsetCssPixels": 6.229,
+          "centeredLabelOffsetCssPixels": -0.398,
+          "bottomLabelOffsetCssPixels": 4.229,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "build": "offline",
+          "viewportScrollHeightCssPixels": 31991836,
+          "topLabelOffsetCssPixels": 6.229,
+          "centeredLabelOffsetCssPixels": -0.398,
+          "bottomLabelOffsetCssPixels": 4.229,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        }
+      ]
+    },
+    {
+      "declaredRowHeightPoints": null,
+      "logicalMergeHeightCssPixels": 27262976,
+      "sha256": "4d4181bedb927a2fa24f8926f8cb1db5396c98cd79ab0a6e914e2da3bbeb07d2",
+      "baselineSplit": [
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "build": "baseline",
+          "viewportScrollHeightCssPixels": 27263004,
+          "topLabelOffsetCssPixels": 6.5,
+          "centeredLabelOffsetCssPixels": -0.43,
+          "bottomLabelOffsetCssPixels": 6.063,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "build": "baseline",
+          "viewportScrollHeightCssPixels": 15991836,
+          "topLabelOffsetCssPixels": 6.033,
+          "centeredLabelOffsetCssPixels": -4683639.4,
+          "bottomLabelOffsetCssPixels": 2604.533,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            0,
+            0
+          ]
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "build": "baseline",
+          "viewportScrollHeightCssPixels": 27263004,
+          "topLabelOffsetCssPixels": 7.331,
+          "centeredLabelOffsetCssPixels": 0.594,
+          "bottomLabelOffsetCssPixels": 5.331,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        }
+      ],
+      "current": [
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "build": "split",
+          "viewportScrollHeightCssPixels": 27263004,
+          "topLabelOffsetCssPixels": 6.5,
+          "centeredLabelOffsetCssPixels": -0.43,
+          "bottomLabelOffsetCssPixels": 6.063,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "build": "all-in-one",
+          "viewportScrollHeightCssPixels": 27263004,
+          "topLabelOffsetCssPixels": 6.5,
+          "centeredLabelOffsetCssPixels": -0.43,
+          "bottomLabelOffsetCssPixels": 6.063,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "build": "offline",
+          "viewportScrollHeightCssPixels": 27263004,
+          "topLabelOffsetCssPixels": 6.5,
+          "centeredLabelOffsetCssPixels": -0.43,
+          "bottomLabelOffsetCssPixels": 6.063,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "build": "split",
+          "viewportScrollHeightCssPixels": 15991836,
+          "topLabelOffsetCssPixels": 6.033,
+          "centeredLabelOffsetCssPixels": -0.2,
+          "bottomLabelOffsetCssPixels": 4.533,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "build": "all-in-one",
+          "viewportScrollHeightCssPixels": 15991836,
+          "topLabelOffsetCssPixels": 6.033,
+          "centeredLabelOffsetCssPixels": -0.2,
+          "bottomLabelOffsetCssPixels": 4.533,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "build": "offline",
+          "viewportScrollHeightCssPixels": 15991836,
+          "topLabelOffsetCssPixels": 6.033,
+          "centeredLabelOffsetCssPixels": -0.2,
+          "bottomLabelOffsetCssPixels": 4.533,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "build": "split",
+          "viewportScrollHeightCssPixels": 27263004,
+          "topLabelOffsetCssPixels": 7.331,
+          "centeredLabelOffsetCssPixels": 0.594,
+          "bottomLabelOffsetCssPixels": 5.331,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "build": "all-in-one",
+          "viewportScrollHeightCssPixels": 27263004,
+          "topLabelOffsetCssPixels": 7.331,
+          "centeredLabelOffsetCssPixels": 0.594,
+          "bottomLabelOffsetCssPixels": 5.331,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "build": "offline",
+          "viewportScrollHeightCssPixels": 27263004,
+          "topLabelOffsetCssPixels": 7.331,
+          "centeredLabelOffsetCssPixels": 0.594,
+          "bottomLabelOffsetCssPixels": 5.331,
+          "bottomLabelInViewport": true,
+          "bottomLabelLines": 2,
+          "gradientMatchedPixels": [
+            81,
+            81
+          ]
+        }
+      ]
+    }
+  ],
+  "allInOneTransferBytes": {
+    "baseline": {
+      "gzip": 3994165,
+      "brotli": 3820852,
+      "limit": 4000000
+    },
+    "current": {
+      "gzip": 3994089,
+      "brotli": 3821124,
+      "limit": 4000000
+    }
+  }
+}

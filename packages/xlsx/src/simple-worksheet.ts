@@ -132,9 +132,11 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       if (!ref && (column >= 16_384 || index > 1_048_576)) continue;
       column = ref ? columnNameToIndex(ref[1]) : column + 1;
       const sharedIndex = kind === 's' && trimmed ? Number(raw) : -1;
+      const compactNumeric = forPreview && (!kind || kind === 'n');
       const value = kind === 's' ? sharedStrings[sharedIndex] ?? '' :
         kind === 'b' ? (trimmed === '1' || trimmed === 'true' ? 'TRUE' : 'FALSE') :
-        inline && raw && storeInlineText ? storeInlineText(raw, column) : copyCellText(kind === 'str' ? decodeSpreadsheetText(raw) : raw, valueUnits);
+        inline && raw && storeInlineText ? storeInlineText(raw, column) :
+        compactNumeric ? raw : copyCellText(kind === 'str' ? decodeSpreadsheetText(raw) : raw, valueUnits);
       const type = inline || kind === 's' || kind === 'str' ? 'text' : kind === 'b' ? 'boolean'
         : kind === 'e' ? 'error' : kind === 'd' ? 'date' : undefined;
       const selfClosingValue = !inline && savedText === undefined && valueBody.includes('<v');
@@ -149,7 +151,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
         ? storeFormula ? storeFormula(formula, column) : copyCellText(formula, valueUnits) : undefined;
       const parsed = createWorksheetCell(attrs.r, ref ? Number(ref[2]) : index, column,
         waiting ? '' : typeof value === 'string' ? value : value.value, type, forPreview,
-        forPreview && styleIndex !== 0 ? styleIndex : undefined, expression, uncached);
+        forPreview && styleIndex !== 0 ? styleIndex : undefined, expression, uncached, compactNumeric ? valueUnits : undefined);
       if (typeof value !== 'string' && !waiting) parsed.richText = value;
       if (batch?.sharedStrings && sharedIndex >= 0 && Number.isSafeInteger(sharedIndex)) {
         batch.sharedStrings.through = Math.max(batch.sharedStrings.through, sharedIndex);
@@ -159,7 +161,8 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       }
       if (richInline) (batch!.inlineEntries ??= []).push({ cell: parsed, xml: valueBody });
       if (!formula && type && missing) parsed.missingValue = true;
-      if (shared || (formulaType === 'array' && parsed.row === index)) {
+      // The row reader can register followers from the IDs already on their cells.
+      if ((shared && typeof expression !== 'number') || (formulaType === 'array' && parsed.row === index)) {
         formulaEntries!.push({ cell: parsed, rowOffset: rows.length, type: formulaType, sharedId,
           ref: formulaAttrs?.ref, cm: attrs.cm, uncached });
       }

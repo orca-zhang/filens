@@ -60,3 +60,29 @@ export async function createFontRefreshRowHeightWorkbook() {
     + '<row r="1048576"><c r="XFD1048576"><f>2+3</f></c></row></sheetData></worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createTallMergeWorkbook(rowHeight = 75) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Tall merges" sheetId="1" r:id="s1"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
+  zip.file('xl/styles.xml', `<styleSheet><fonts><font><name val="Courier New"/><sz val="18"/></font></fonts>
+    <fills><fill><patternFill patternType="none"/></fill><fill><gradientFill degree="90">
+      <stop position="0"><color rgb="FFFF0000"/></stop><stop position="0.5"><color rgb="FF00FF00"/></stop>
+      <stop position="1"><color rgb="FF0000FF"/></stop>
+    </gradientFill></fill></fills>
+    <cellXfs><xf fontId="0"/>
+      <xf fontId="0" fillId="1" applyFill="1" applyAlignment="1"><alignment vertical="top"/></xf>
+      <xf fontId="0" applyAlignment="1"><alignment vertical="center"/></xf>
+      <xf fontId="0" applyAlignment="1"><alignment vertical="bottom" wrapText="1"/></xf>
+    </cellXfs></styleSheet>`);
+  const format = rowHeight === null ? '' : `<sheetFormatPr defaultRowHeight="${rowHeight}"/>`;
+  zip.file('xl/worksheets/s1.xml', `<worksheet>${format}<cols><col min="1" max="3" width="16" customWidth="1"/></cols>
+    <sheetData><row r="1">
+      <c r="A1" s="1" t="inlineStr"><is><t>Top label</t></is></c>
+      <c r="B1" s="2" t="inlineStr"><is><t>Center label</t></is></c>
+      <c r="C1" s="3" t="inlineStr"><is><t>Bottom label&#10;Second line</t></is></c>
+    </row></sheetData>
+    <mergeCells><mergeCell ref="A1:A1048576"/><mergeCell ref="B1:B1048576"/><mergeCell ref="C1:C1048576"/></mergeCells>
+    </worksheet>`);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

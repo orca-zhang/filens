@@ -728,6 +728,44 @@ describe('XLSX number formats', () => {
       .toBe('٢٠٢٣ 闰二月 ٠١ ١٤:٣٠:٤٥ Q2');
   });
 
+  it.each([false, true])('formats Korean lunar dates in styles and TEXT (1904: %s)', date1904 => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
+    const serial = date1904 ? 41151 : 42613;
+    // Excel's fixed results in the Calendars sheet of TDF attachment 127253, E13 and E25.
+    for (const calendar of ['012', '092']) {
+      expect(formatFormulaText(serial, `[$-${calendar}0401]jj-mm-aaaa`, date1904)).toBe('29-07-2016');
+    }
+    for (const [iso, expected] of [
+      ['2017-02-25', '2017-01-29'], ['2017-02-26', '2017-02-01'], ['2017-03-27', '2017-02-30'], ['2017-03-28', '2017-03-01'],
+      ['2023-03-21', '2023-02-30'], ['2023-03-22', '2023-02-01'], ['2023-04-20', '2023-03-01'],
+      ['2024-02-09', '2023-12-30'], ['2024-02-10', '2024-01-01']
+    ]) {
+      expect(formatCellValue(iso, 'date', '[$-ko-KR,12]yyyy-mm-dd', date1904)).toBe(expected);
+    }
+    expect(formatCellValue('2023-03-22T14:30:45Z', 'date', '[$-ko-KR,0212]yyyy mmmm dd hh:mm:ss "Q2"', date1904))
+      .toBe('٢٠٢٣ 윤٢월 ٠١ ١٤:٣٠:٤٥ Q2');
+    expect(formatCellValue('60', undefined, '[$-ko-KR,12]yyyy-mm-dd')).toBe('1900-02-29');
+  });
+
+  it.each([false, true])('formats Japanese lunar months with the saved calendar code (1904: %s)', date1904 => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
+    const serial = date1904 ? 41151 : 42613;
+    // Cached results in the Calendars sheet of TDF attachment 127253.
+    for (const calendar of ['00E', '08E', '013', '093']) {
+      expect(formatFormulaText(serial, `[$-${calendar}0401]jj-mm-aaaa`, date1904)).toBe('29-07-2016');
+    }
+    for (const [iso, expected] of [
+      ['1966-01-21', '1965-12-30'], ['1966-01-22', '1966-01-01'],
+      ['2017-02-26', '2017-02-01'], ['2017-06-24', '2017-05-01'], ['2017-07-23', '2017-06-01']
+    ]) {
+      expect(formatCellValue(iso, 'date', '[$-ja-JP,0E]yyyy-mm-dd', date1904)).toBe(expected);
+    }
+    expect(formatCellValue('2012-04-21', 'date', '[$-E0000]mmmm d yyyy', date1904)).toBe('閏三月 1 2012');
+    expect(formatCellValue('2017-06-24T14:30:45Z', 'date', '[$-ja-JP,0213]yyyy mmmm dd hh:mm:ss "Q2"', date1904))
+      .toBe('٢٠١٧ 閏五月 ٠١ ١٤:٣٠:٤٥ Q2');
+    expect(formatCellValue('60', undefined, '[$-ja-JP,13]yyyy-mm-dd')).toBe('1900-02-29');
+  });
+
   it.each([false, true])('formats Saka dates and preserves clock fields (1904: %s)', date1904 => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
     // Excel's fixed results in the Calendars sheet of TDF attachment 127253, E11 and E23.

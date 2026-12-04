@@ -7,7 +7,9 @@ const BLOCK_ROWS = 256;
 export class WorksheetCellIndex {
   private readonly firstRow?: number;
   private readonly rows: readonly ParsedRow[];
+  private readonly sourceRows: readonly ParsedRow[];
   private readonly rowPages?: Uint32Array;
+  private readonly rowPageRanks?: Uint32Array;
   private readonly pages: Float64Array;
   private readonly masks: Uint32Array;
   private readonly offsets: Uint32Array;
@@ -20,6 +22,7 @@ export class WorksheetCellIndex {
     const pages: number[] = [];
     const masks: number[] = [], offsets: number[] = [];
     let firstRow: number | undefined, rows: ParsedRow[] | undefined, rowPages: number[] | undefined;
+    const rowMasks: number[] = [];
     let rowCount = 0;
     let input = sheet.rows, previousRow = 0;
     for (const row of input) {
@@ -46,11 +49,11 @@ export class WorksheetCellIndex {
       rows?.push(cells === row.cells ? row : { index: row.index, cells });
       if (!rowCount) firstRow = row.index;
       if (firstRow !== undefined && row.index - firstRow !== rowCount) firstRow = undefined;
-      const needsBitmap = cells.length > 4 && cells[cells.length - 1].column - cells[0].column !== cells.length - 1;
-      if (needsBitmap) rowPages ??= new Array<number>(rowCount).fill(0);
-      rowPages?.push(pages.length);
-      rowCount++;
-      if (!needsBitmap) continue;
+      const rowOffset = rowCount++;
+      if (cells.length <= 4 || cells[cells.length - 1].column - cells[0].column === cells.length - 1) continue;
+      (rowPages ??= []).push(pages.length);
+      const word = rowOffset >>> 5;
+      rowMasks[word] = (rowMasks[word] ?? 0) | (1 << (rowOffset % 32));
       let previousPage = -1;
       for (let i = 0; i < cells.length; i++) {
         const column = cells[i].column - 1, page = Math.floor(column / 32);
@@ -65,7 +68,19 @@ export class WorksheetCellIndex {
     }
     this.firstRow = firstRow;
     this.rows = rows ?? input;
+    this.sourceRows = input;
     if (rowPages) {
+      // Each word of row flags shares one prefix count into the packed page starts.
+      if (rowPages.length < rowCount) {
+        const ranks = this.rowPageRanks = new Uint32Array(rowMasks.length * 2);
+        let before = 0;
+        for (let word = 0; word < rowMasks.length; word++) {
+          const mask = rowMasks[word] ?? 0;
+          ranks[word * 2] = mask;
+          ranks[word * 2 + 1] = before;
+          before += popcount(mask);
+        }
+      }
       rowPages.push(pages.length);
       this.rowPages = Uint32Array.from(rowPages);
     }
@@ -89,8 +104,8 @@ export class WorksheetCellIndex {
       }
     }
     const { cells } = this.rows[at];
-    const begin = this.rowPages?.[at] ?? 0, end = this.rowPages?.[at + 1] ?? 0;
-    if (begin === end) {
+    const directory = this.rowPageIndex(at);
+    if (directory < 0) {
       // Gaps can only move the match before its offset in a consecutive row.
       for (let offset = Math.min(cells.length - 1, column - cells[0].column); offset >= 0; offset--) {
         const cell = cells[offset];
@@ -98,11 +113,17 @@ export class WorksheetCellIndex {
       }
       return undefined;
     }
+    const begin = this.rowPages![directory], end = this.rowPages![directory + 1];
     const key = Math.floor((column - 1) / 32);
     const page = lowerBound(this.pages, key, begin, end);
     if (page === end || this.pages[page] !== key) return undefined;
     const bit = 1 << ((column - 1) % 32), mask = this.masks[page];
     return mask & bit ? cells[this.offsets[page] + popcount(mask & (bit - 1))] : undefined;
+  }
+
+  rowStyle(row: number): number | undefined {
+    const source = this.sourceRows[rowLowerBound(this.sourceRows, row + 1, 0) - 1];
+    return source?.index === row ? source.styleIndex : undefined;
   }
 
   forEachInRange(firstRow: number, lastRow: number, firstColumn: number, lastColumn: number,
@@ -169,25 +190,20 @@ export class WorksheetCellIndex {
   }
 
   private findRow(row: number, start = 0): number {
-    let end = this.rows.length;
-    if (this.firstRow !== undefined) return Math.min(end, Math.max(start, Math.ceil(row - this.firstRow) || 0));
-    while (start < end) {
-      const middle = start + ((end - start) >>> 1);
-      if (this.rows[middle].index < row) start = middle + 1;
-      else end = middle;
-    }
-    return start;
+    if (this.firstRow !== undefined) return Math.min(this.rows.length, Math.max(start, Math.ceil(row - this.firstRow) || 0));
+    return rowLowerBound(this.rows, row, start);
   }
 
   private boundary(row: number, column: number, inclusive: boolean): number {
     const { cells } = this.rows[row];
-    const begin = this.rowPages?.[row] ?? 0, end = this.rowPages?.[row + 1] ?? 0;
-    if (begin === end) {
+    const directory = this.rowPageIndex(row);
+    if (directory < 0) {
       const target = inclusive ? Math.floor(column) + 1 : Math.ceil(column);
       let offset = Math.max(0, Math.min(cells.length, target - cells[0].column) || 0);
       while (offset > 0 && cells[offset - 1].column >= target) offset--;
       return offset;
     }
+    const begin = this.rowPages![directory], end = this.rowPages![directory + 1];
     const key = Math.floor((column - 1) / 32);
     const page = lowerBound(this.pages, key, begin, end);
     if (page === end) return cells.length;
@@ -198,6 +214,15 @@ export class WorksheetCellIndex {
       offset += popcount(this.masks[page] & bits);
     }
     return offset;
+  }
+
+  private rowPageIndex(row: number): number {
+    if (!this.rowPages) return -1;
+    const ranks = this.rowPageRanks;
+    if (!ranks) return row;
+    const word = (row >>> 5) * 2;
+    const mask = ranks[word], bit = 1 << (row % 32);
+    return mask & bit ? ranks[word + 1] + popcount(mask & (bit - 1)) : -1;
   }
 }
 
@@ -223,6 +248,16 @@ function orderedCells(cells: ParsedCell[]): ParsedCell[] {
 
 function validCoordinate(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
+}
+
+function rowLowerBound(rows: readonly ParsedRow[], row: number, first: number): number {
+  let last = rows.length;
+  while (first < last) {
+    const middle = first + ((last - first) >>> 1);
+    if (rows[middle].index < row) first = middle + 1;
+    else last = middle;
+  }
+  return first;
 }
 
 function lowerBound(keys: Float64Array, key: number, first: number, last: number): number {
