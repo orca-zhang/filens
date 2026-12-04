@@ -13,7 +13,7 @@ import { createFinanceFormulaWorkbook } from './fixtures/finance-formula-workboo
 import { createLookupFormulaWorkbook } from './fixtures/lookup-formula-workbook.mjs';
 import { createCellFormatWorkbook, createCellValueInformationWorkbook } from './fixtures/sheet-info-workbook.mjs';
 import { createDateFormulaWorkbook } from './fixtures/date-formula-workbook.mjs';
-import { createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
+import { createByteTextWorkbook, createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
 import { createStructuredReferenceWorkbook } from './fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from './fixtures/sum-product-workbook.mjs';
 import { createAggregateWorkbook, createModeWorkbook, createPercentileWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from './fixtures/aggregate-workbook.mjs';
@@ -266,6 +266,45 @@ describe('Japanese width formulas', () => {
     expect([2, 3, 4].map(column => displaySpillCell(model, 2, column)?.value)).toEqual(['ガ', 'パ', '#N/A']);
     expect(displaySpillCell(model, 2, 4)?.valueType).toBe('error');
     expect(final.cells.map(cell => resolveCellValue(model, cell))).toEqual(['商品A99､ｶﾞﾗｽ', '商品Ａ９９、ガラス']);
+  });
+});
+
+describe('byte-oriented text formulas', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['en-US', '4'], ['ja-JP', '5'], ['zh-CN', '7'], ['zh-TW', '6'], ['ko-KR', '7']
+  ])('recalculates shared and array formulas in %s', async (language, sharedLength) => {
+    vi.stubGlobal('navigator', { language });
+    const singleByte = language === 'en-US';
+    const { sheets: [model] } = await loadXlsxWorkbook(await createByteTextWorkbook());
+    const [first, shared, follower, final] = model.rows;
+    expect(first.cells.map(cell => resolveCellValue(model, cell))).toEqual(singleByte
+      ? ['4', '[Ａ]', '[中Z]', '[ｶ中Z]', '[Ａ*]', '4', '3']
+      : ['6', '[ ]', '[ Z]', '[ ｶ ]', '[ * Z]', '6', '4']);
+    expect(resolveCellValue(model, shared.cells[0])).toBe(sharedLength);
+    expect([2, 3].map(row => displaySpillCell(model, row, 2)?.value)).toEqual(singleByte ? ['ｶ', '國'] : [' ', ' ']);
+    expect(resolveCellValue(model, shared.cells[2])).toBe('999');
+    expect(resolveCellValue(model, follower.cells[0])).toBe(singleByte ? '[國]' : '[ ]');
+    expect(final.cells.map(cell => resolveCellValue(model, cell))).toEqual(singleByte ? ['2', '[A]'] : ['3', '[ A]']);
+  });
+
+  it.each([
+    ['LENB("頰😀")', '3', undefined],
+    ['LEN("😀")&"/"&LENB("😀")', '1/2', 'text'],
+    ['FIND("X","😀X")&"/"&FINDB("X","😀X")', '2/3', 'text'],
+    ['FINDB("中","中A",2)', '#VALUE!', 'error'],
+    ['SEARCHB("~?","中?",2)', '3', undefined],
+    ['LEFTB("中",0)', '', 'text'],
+    ['MIDB("中",2,0)', '', 'text'],
+    ['REPLACEB("中A",2,1,"!")', ' !A', 'text'],
+    ['RIGHTB("中",#N/A)', '#N/A', 'error']
+  ] as const)('evaluates %s with the Japanese code page and compatibility version 2', (formula, expected, type) => {
+    vi.stubGlobal('navigator', { language: 'ja-JP' });
+    const { model, result } = sheet(['1'], formula);
+    model.textCodePoints = true;
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
   });
 });
 
@@ -607,6 +646,7 @@ describe('discount securities and treasury bills', () => {
     ['ACCRINTM("2024-01-01","2024-07-01",10%)', '50'],
     ['ACCRINTM("2024-01-01","2024-07-01",10%,,4)', '50'],
     ['ROUND(ACCRINTM("1990-03-04","1992-03-04",7%,10000,1),8)', '1400.63868613'],
+    ['ROUND(ACCRINTM(345,1987,10%,1000,1),8)', '449.65769055'],
     ['ROUND(PRICEDISC("1980-02-15","2000-02-28",1%,100,1),8)', '79.96636684'],
     ['ROUND(RECEIVED("1980-02-15","2000-02-28",100,1%,1),8)', '125.05257392'],
     ['TEXTJOIN("|",TRUE,ROUND(DISC("2024-01-01","2024-07-01",95,100,{0,1,2,3,4}),6))', '0.1|0.100549|0.098901|0.100275|0.1'],
@@ -871,7 +911,13 @@ describe('INDEX array selectors', () => {
   it.each([
     ['TEXTJOIN("|",TRUE,IFERROR(INDEX(A1:A3,{3;5;1}),"invalid"))', '30|invalid|10'],
     ['TEXTJOIN("|",TRUE,INDEX({10,20,30},{3,1}))', '30|10'],
-    ['TEXTJOIN("|",TRUE,INDEX({10,20;30,40},{1;2},{2,1}))', '20|10|40|30']
+    ['TEXTJOIN("|",TRUE,INDEX({10,20;30,40},{1;2},{2,1}))', '20|10|40|30'],
+    ['TEXTJOIN("|",TRUE,INDEX({2,3;4,5},{1,2}))', '2|4'],
+    ['TEXTJOIN("|",TRUE,INDEX({2,3;4,5},{1}))', '2'],
+    ['TEXTJOIN("|",TRUE,INDEX({2,3;4,5},A2/10))', '4|5'],
+    ['TEXTJOIN("|",TRUE,IFERROR(INDEX({2,3;4,5},2,{0,2,3}),"invalid"))', '4|5|invalid'],
+    ['TEXTJOIN("|",TRUE,IFERROR(INDEX((A1:A2,A2:A3),{2;1;1},1,{1;2;3}),"invalid"))', '20|20|invalid'],
+    ['TEXTJOIN("|",TRUE,IFERROR(INDEX((A1:A2,A2:A3),1,1,{2,#DIV/0!,1}),"invalid"))', '20|invalid|10']
   ])('evaluates %s', (formula, expected) => {
     const { model, result } = sheet(['10', '20', '30'], formula);
     expect(resolveCellValue(model, result)).toBe(expected);
@@ -898,8 +944,12 @@ describe('IFS and SWITCH', () => {
     ['SWITCH(2,1,"one")', '#N/A'],
     ['SWITCH(2,1,"one",NA())', '#N/A'],
     ['SWITCH(2,1)', '#VALUE!'],
+    ['SWITCH(0,2,"two",,"zero","other")', 'zero'],
+    ['SWITCH(D4,,"blank","other")', 'blank'],
+    ['IFS(,1,TRUE,2)', '#VALUE!'],
     ['TEXTJOIN("|",FALSE,IFNA(IFS({1,0,0},10,{0,1,0},FALSE),"none"))', '10|FALSE|none'],
-    ['TEXTJOIN("|",FALSE,IFNA(SWITCH({1,2,3},1,"one",2,NA(),"other"),"error"))', 'one|error|other']
+    ['TEXTJOIN("|",FALSE,IFNA(SWITCH({1,2,3},1,"one",2,NA(),"other"),"error"))', 'one|error|other'],
+    ['TEXTJOIN("|",FALSE,SWITCH({0,"0",FALSE,2},,"zero",2,"two","other"))', 'zero|other|other|two']
   ])('evaluates %s', (formula, expected) => {
     const { model, result } = sheet(['1'], formula);
     expect(resolveCellValue(model, result)).toBe(expected);
@@ -910,6 +960,16 @@ describe('IFS and SWITCH', () => {
 
 describe('conditional reference results', () => {
   it.each([
+    ['IF(,,4)', '4'],
+    ['IF(,4,)', '0'],
+    ['IF(TRUE,,NA())', '0'],
+    ['IF(FALSE,NA())', 'FALSE'],
+    ['ISREF(IF(TRUE,A1,))', 'TRUE'],
+    ['SUM(IF(,,A1:A3))', '15'],
+    ['TEXTJOIN("|",FALSE,IF({TRUE,FALSE},,A1))', '0|2'],
+    ['TEXTJOIN("|",FALSE,IF({TRUE,FALSE},A1,))', '2|0'],
+    ['TEXTJOIN("|",FALSE,IF(A1:A3>2,,7))', '7|0|0'],
+    ['TEXTJOIN("|",FALSE,IF({TRUE,FALSE},7))', '7|FALSE'],
     ['SUM((A1,IF(TRUE,A2,A3)))', '7'],
     ['SUM((A1,IFS(FALSE,NA(),TRUE,A2)))', '7'],
     ['SUM((A1,SWITCH("x","Y",NA(),"X",A2,A3)))', '7'],
@@ -937,6 +997,27 @@ describe('conditional reference results', () => {
     expect(resolveCellValue(model, result)).toBe(expected);
     expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : /^(TRUE|FALSE)$/.test(expected) ? 'boolean' :
       expected.includes('|') ? 'text' : undefined);
+  });
+});
+
+describe('AVERAGEIFS blank and zero criteria', () => {
+  it.each([
+    ['AVERAGEIFS(C1:C1,A1:A1,A1)', '#DIV/0!'],
+    ['AVERAGEIFS(C1:C3,A1:A3,A1)', '30'],
+    ['AVERAGEIFS(C1:C3,A1:A3,0)', '21'],
+    ['AVERAGEIFS(C1:C3,A1:A3,"")', '9'],
+    ['AVERAGEIFS(C1:C3,A1:A3,"=")', '12'],
+    ['TEXTJOIN("|",FALSE,AVERAGEIFS(C1:C3,A1:A3,A1:A3))', '30|21|9']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['', '0', ''], formula);
+    model.rows[2].cells[0].valueType = 'text';
+    model.columnCount = 3;
+    for (const [index, value] of ['12', '30', '6'].entries()) {
+      const row = model.rows[index];
+      row.cells.push({ ref: `C${row.index}`, row: row.index, column: 3, value });
+    }
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : expected.includes('|') ? 'text' : undefined);
   });
 });
 
@@ -968,6 +1049,21 @@ describe('rounding to a multiple', () => {
     const { model, result } = sheet(['1'], formula);
     expect(resolveCellValue(model, result)).toBe(expected);
     expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : expected.includes('|') ? 'text' : undefined);
+  });
+
+  it('reads error criteria at the final grid cell through a sparse array', () => {
+    const { model, result } = sheet(['#N/A'], 'INDEX(COUNTIF(A:A,A:XFD),1048576,16384)');
+    model.rows[0].cells[0].valueType = 'error';
+    model.rows.push({ index: 1048576, cells: [{
+      ref: 'XFD1048576', row: 1048576, column: 16384, value: '#N/A', valueType: 'error'
+    }] });
+    model.rowCount = 1048576;
+    model.columnCount = 16384;
+    const visits = vi.spyOn(WorksheetCellIndex.prototype, 'forEachInRange');
+    try {
+      expect(resolveCellValue(model, result)).toBe('1');
+      expect(visits.mock.calls.length).toBeLessThan(5);
+    } finally { visits.mockRestore(); }
   });
 });
 
@@ -1995,6 +2091,51 @@ describe('reference and value information', () => {
 
 describe('scalar calculation and saved error types', () => {
   it.each([
+    ['RAND()', '0.75'], ['RAND(1)', '#VALUE!'],
+    ['RANDBETWEEN(-2,1)', '1'], ['RANDBETWEEN(1.25,2.9)', '2'],
+    ['RANDBETWEEN(4,3)', '#NUM!'], ['RANDBETWEEN(1,TRUE)', '#VALUE!'],
+    ['RANDBETWEEN(#N/A,#REF!)', '#N/A'],
+    ['RANDARRAY()', '0.75'], ['RANDARRAY(,,2,6)', '5'],
+    ['RANDARRAY(,,,3,TRUE)', '3'], ['RANDARRAY(0,1)', '#CALC!'],
+    ['RANDARRAY(1,16385)', '#SPILL!'], ['RANDARRAY(2,2,2,2)', '#VALUE!']
+  ])('calculates random formula %s', (formula, expected) => {
+    const draw = vi.spyOn(Math, 'random').mockReturnValue(0.75);
+    try {
+      const { model, result } = sheet([''], formula);
+      expect(resolveCellValue(model, result)).toBe(expected);
+      expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : undefined);
+    } finally { draw.mockRestore(); }
+  });
+
+  it.each([
+    ['AVERAGE(A1:A3,"29/02/1900")', '16.5'],
+    ['SUM(A1:A3,"29/02/1900")', '66'],
+    ['MAX(A1:A3,"29/02/1900")', '60'],
+    ['MIN(A1:A3,"January 1, 1900")', '1'],
+    ['MEDIAN(A1:A3,"29/02/1900")', '2.5'],
+    ['ROUND(VAR.P({58,62},"29/02/1900"),12)', '2.666666666667'],
+    ['ROUND(STDEV.P({59,61},"29/02/1900"),12)', '0.816496580928'],
+    ['COUNT(A1:A3,"29/02/1900","invalid",#REF!)', '4'],
+    ['COUNT({1,"29/02/1900"},A4)', '1'],
+    ['SUM(A1,A4,"29/02/1900")', '61'],
+    ['COUNTA(A4,"29/02/1900")', '2'],
+    ['CONCAT("29/02/1900")', '29/02/1900'],
+    ['AVERAGE(A1:A3,"invalid")', '#VALUE!'],
+    ['FORECAST(A4,{5;8;11},A1:A3)', '182'],
+    ['FORECAST.LINEAR(A4,A1,Z1)', '#VALUE!'],
+    ['FORECAST.LINEAR(A4,Z1:Z2,Z1:Z2)', '#DIV/0!'],
+    ['XOR("29/02/1900",TRUE)', '#VALUE!']
+  ])('coerces direct numeric date operands in %s', (formula, expected) => {
+    vi.stubGlobal('navigator', { language: 'en-GB' });
+    try {
+      const { model, result } = sheet(['1', '2', '3', '29/02/1900'], formula);
+      model.rows[3].cells[0].valueType = 'text';
+      expect(resolveCellValue(model, result)).toBe(expected);
+      expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : expected.includes('/') ? 'text' : undefined);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it.each([
     ['COUNT(NA(),1,#REF!,TRUE,"7")', '3'],
     ['COUNT((A1,A2%))', '0'],
     ['COUNT((A1,A2%),C:C,A2)', '1'],
@@ -2104,6 +2245,8 @@ describe('remainder and parity formulas', () => {
     ['MOD(1,)', '#VALUE!'], ['MOD("none",2)', '#VALUE!'], ['MOD(1e999,2)', '#NUM!'],
     ['ISEVEN(-2.9)', 'TRUE'], ['ISODD(-3.9)', 'TRUE'], ['ISODD(0)', 'FALSE'], ['ISEVEN(2.9999999999999996)', 'FALSE'],
     ['ISODD("none")', '#VALUE!'], ['ISEVEN(#N/A)', '#N/A'],
+    ['ISEVEN(TRUE)', '#VALUE!'], ['ISODD(FALSE)', '#VALUE!'], ['ISODD("1900-01-01")', 'TRUE'],
+    ['ISEVEN("1900-01-01")', 'FALSE'], ['ISODD(A1:A3)', 'TRUE'], ['ISODD(C1:E1)', '#VALUE!'],
     ['SUMPRODUCT((MOD(ROW(A1:A3),2)=1)*A1:A3)', '4'],
     ['TEXTJOIN("|",FALSE,IFERROR(MOD({1,2,3},{2,0,-2}),"error"))', '1|error|-1'],
     ['TEXTJOIN("|",FALSE,ISEVEN({1,2,-3.5,-4.5}))', 'FALSE|TRUE|FALSE|TRUE'],
@@ -2340,6 +2483,14 @@ describe('geometric and harmonic means', () => {
 describe('numeric text formulas', () => {
   it.each([
     ['_xlfn.NUMBERVALUE("2.500,27",",",".")', '2500.27'],
+    ['NUMBERVALUE("(2.500,27)",",",".")', '-2500.27'],
+    ['NUMBERVALUE("(2,500.27%)%",".",",.,")', '-0.250027'],
+    ['NUMBERVALUE("(,25,,0,0.27E + 6%)%",".",",.,")', '-250027'],
+    ['NUMBERVALUE("(2500,27E+6%)%",",")', '-250027'],
+    ['NUMBERVALUE("(-2500.27E+2%)%",".",",")', '#VALUE!'],
+    ['NUMBERVALUE("(,-2500.27)",".",",")', '#VALUE!'],
+    ['NUMBERVALUE("1","2",C1)', '#VALUE!'], ['NUMBERVALUE("1",".","")', '#VALUE!'],
+    ['NUMBERVALUE("250)027",")")', '250.027'],
     ['NUMBERVALUE("3.5%")', '0.035'], ['NUMBERVALUE(" 3 000 ")', '3000'],
     ['NUMBERVALUE("9%%")', '0.0009'], ['NUMBERVALUE("1e309%")', '1e+307'],
     ['NUMBERVALUE("10,15",",")', '10.15'], ['NUMBERVALUE("2.500,27",",;","._")', '2500.27'],
@@ -2462,6 +2613,10 @@ describe('array selection formulas', () => {
     ['TEXTJOIN(",",TRUE,CHOOSEROWS({1,2;3,4;5,6},-1,1,-1))', '5,6,1,2,5,6'],
     ['TEXTJOIN(",",TRUE,CHOOSECOLS({1,2,3;4,5,6},-1,{1;3}))', '3,1,3,6,4,6'],
     ['INDEX(CHOOSEROWS({1;2;3},-1),1)', '3'],
+    ['INDEX(CHOOSEROWS({7;8;9},"1900-01-01"),1)', '7'],
+    ['INDEX(CHOOSECOLS({7,8,9},"1900-01-01"),1,1)', '7'],
+    ['CHOOSECOLS({1,2,3;4,5,6},{1,2;2,1})', '#VALUE!'],
+    ['CHOOSEROWS({1,2;3,4},{1,#REF!;2,1})', '#VALUE!'],
     ['INDEX(CHOOSECOLS({1,2,3},0),1)', '#VALUE!'],
     ['INDEX(CHOOSECOLS({1,2,3},-4),1)', '#VALUE!'],
     ['TEXTJOIN("|",TRUE,_xlfn.TAKE({1,2,3;4,5,6;7,8,9},-2.8,2))', '4|5|7|8'],
@@ -2471,6 +2626,10 @@ describe('array selection formulas', () => {
     ['TEXTJOIN("|",TRUE,DROP({1,2;3,4},0,1))', '2|4'],
     ['TEXTJOIN("|",TRUE,DROP({1,2;3,4},,-1))', '1|3'],
     ['TEXTJOIN("|",TRUE,DROP({1,2;3,4},0,0))', '1|2|3|4'],
+    ['TEXTJOIN("|",TRUE,TAKE({1,2,3;4,5,6},1,{1;2;1}))', '1|1|1'],
+    ['TEXTJOIN("|",TRUE,DROP({1,2;3,4},{0;1},{0,1}))', '1|2|3|4'],
+    ['TEXTJOIN("|",TRUE,IFERROR(DROP({1,2;3,4},1,{0,1,2,#REF!}),"invalid"))', '3|4|invalid|invalid'],
+    ['TEXTJOIN("|",TRUE,TAKE(SEQUENCE(1048576,16384),{-1,1},-1))', '17179869184|16384'],
     ['INDEX(DROP(SORT({3;#N/A;2;1}),-1),2)', '2'],
     ['SUM(TAKE({#N/A,2;3,4},-1))', '7'],
     ['SUM(TAKE(A:A,2))', '3'],
@@ -2487,7 +2646,13 @@ describe('array selection formulas', () => {
     ['TEXTJOIN(",",TRUE,LET(data,FILTER({1;#N/A;3},{1;1;1}),IF(ISNA(data),"-",data)))', '1,-,3'],
     ['TEXTJOIN(",",TRUE,LET(data,{1;0;1},IF(data,4,IFERROR(1/0,6))))', '4,6,4'],
     ['TEXTJOIN(",",TRUE,LET(data,{1;1},IF(data,4,1/0)))', '4,4'],
-    ['COUNT(FILTER(A:A+0,A:A=0))', '1048573']
+    ['COUNT(FILTER(A:A+0,A:A=0))', '1048573'],
+    ['ROWS((A1:A2,Z2:Z3))', '#REF!'],
+    ['COLUMNS((A1:A2,Z2:Z3))', '#REF!'],
+    ['TRIMRANGE(A1:A3,{1,1},2)', '#VALUE!'],
+    ['TRIMRANGE(Z1:Z3)', '#REF!'],
+    ['TRIMRANGE(Z1:AA3)', '#REF!'],
+    ['ROWS(TRIMRANGE(Z:AA,0,0))', '1048576']
   ])('evaluates %s', (formula, expected) => {
     const { model, result } = sheet(['1', '2', '3'], formula);
     expect(resolveCellValue(model, result)).toBe(expected);
@@ -2601,6 +2766,12 @@ describe('array COUNTIF and CHOOSE', () => {
     ['TEXTJOIN("|",TRUE,COUNTIF(A1:A4,A1:A4))', '2|0|2|1'],
     ['TEXTJOIN("|",TRUE,COUNTIF(A1:A4,{"",">1","<>1","*"}))', '1|1|2|0'],
     ['TEXTJOIN("|",TRUE,IFNA(COUNTIF(A1:A4,{1,#N/A,3}),99))', '2|99|1'],
+    ['SUMPRODUCT(COUNTIF(INDIRECT({"A1:A4";"A1:A2"}),1))', '3'],
+    ['SUMPRODUCT(COUNTIF(INDIRECT({"A1:A4";"R1C1:R2C1"},{TRUE;FALSE}),1))', '3'],
+    ['SUMPRODUCT(COUNTIF(INDIRECT({"A1:A4";"A1:A2"}),{1;""}))', '3'],
+    ['SUMPRODUCT(IFERROR(COUNTIF(INDIRECT({"A1:A4";"Missing!A1:A4";"[Other.xlsx]Sheet1!A1"}),1),10))', '22'],
+    ['SUM(COUNTIF(INDIRECT("A1:A4"),{1,3}))', '3'],
+    ['SUMPRODUCT(INDIRECT({"A1";"A4"}))', '4'],
     ['INDEX(COUNTIF(A:A,A:A),1048576)', '0'],
     ['SUM(COUNTIF(A:A,A:A))', '5'],
     ['CHOOSE(2.7,1/0,42)', '42'],
@@ -2618,6 +2789,36 @@ describe('array COUNTIF and CHOOSE', () => {
   ])('evaluates %s', (formula, expected) => {
     const { model, result } = sheet(['1', '', '1', '3'], formula);
     expect(resolveCellValue(model, result)).toBe(expected);
+  });
+});
+
+describe('conditional aggregates with error cells as criteria', () => {
+  it.each([
+    ['COUNTIF(A1:A5,A1)', '2'],
+    ['COUNTIF(A1:A5,A3)', '1'],
+    ['TEXTJOIN("|",FALSE,COUNTIF(A1:A5,A1:A4))', '2|2|1|2'],
+    ['COUNTIFS(A1:A5,A1,C1:C5,">2")', '1'],
+    ['SUMIF(A1:A5,A1,C1:C5)', '9'],
+    ['SUMIFS(C1:C5,A1:A5,A1)', '9'],
+    ['AVERAGEIF(A1:A5,A1,C1:C5)', '4.5'],
+    ['AVERAGEIFS(C1:C5,A1:A5,A1)', '4.5'],
+    ['MINIFS(C1:C5,A1:A5,A1)', '2'],
+    ['MAXIFS(C1:C5,A1:A5,A1)', '7'],
+    ['SUMIFS(A1:A5,A1:A5,A3)', '#DIV/0!'],
+    ['COUNTIF(A1:A5,Missing!A1)', '#REF!'],
+    ['COUNTIF(A1:A5,NA())', '#N/A']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['#N/A', '#N/A', '', '#N/A', '12'], formula);
+    model.rows[0].cells[0].valueType = model.rows[3].cells[0].valueType = 'error';
+    model.rows[1].cells[0].valueType = 'text';
+    Object.assign(model.rows[2].cells[0], { formula: '1/0', needsCalculation: true });
+    for (const [index, value] of ['2', '50', '100', '7', '80'].entries()) {
+      const row = model.rows[index];
+      row.cells.push({ ref: `C${row.index}`, row: row.index, column: 3, value });
+    }
+    model.columnCount = 3;
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : expected.includes('|') ? 'text' : undefined);
   });
 });
 
@@ -2731,6 +2932,9 @@ describe('percentile and quartile formulas', () => {
     ['PERCENTILE.EXC(A:A,0)', '#NUM!'], ['PERCENTILE.EXC(A:A,1)', '#NUM!'],
     ['PERCENTILE.INC(A:A,-0.1)', '#NUM!'], ['PERCENTILE.INC(D:D,0.5)', '#NUM!'],
     ['PERCENTILE.INC({1,#DIV/0!,3},0.5)', '#DIV/0!'], ['PERCENTILE.INC(A:A,"invalid")', '#VALUE!'],
+    ['LARGE({1,#REF!},#N/A)', '#N/A'], ['SMALL({1,#REF!},#DIV/0!)', '#DIV/0!'],
+    ['PERCENTILE.INC({1,#REF!},#N/A)', '#N/A'], ['QUARTILE.EXC({1,#REF!},#DIV/0!)', '#DIV/0!'],
+    ['PERCENTILE.INC(A:A,"1900-01-01")', '4'], ['QUARTILE.INC(A:A,"1900-01-02")', '2.5'],
     ['QUARTILE.INC(A:A,)', '#VALUE!'], ['QUARTILE.INC(A:A,1,2)', '#VALUE!'],
     ['PERCENTILE.INC({1,TRUE,"2",4},0.5)', '2.5'],
     ['TEXTJOIN("|",FALSE,IFERROR(PERCENTILE.EXC(A:A,{0.2,0.1,0.8}),"out"))', '1|out|4'],
@@ -2797,6 +3001,9 @@ describe('rank and percent rank formulas', () => {
     ['RANK(3,(A1,A3,A4))', '3'], ['RANK(9,{3;5;9;9;TRUE;"10"})', '1'],
     ['RANK(7,A:A)', '#N/A'], ['RANK(1,C:C)', '#N/A'], ['RANK(5,A:A,)', '3'],
     ['RANK(9,{5,#DIV/0!,9})', '#DIV/0!'], ['RANK(9,A:A,"bad")', '#VALUE!'],
+    ['RANK.EQ(#N/A,{5,#REF!,9})', '#N/A'], ['RANK.AVG(#DIV/0!,{5,#REF!,9})', '#DIV/0!'],
+    ['RANK("1900-01-09",A:A)', '1'], ['PERCENTRANK(A:A,"1900-01-05")', '0.333'],
+    ['PERCENTRANK.INC({5,#REF!,9},#N/A)', '#N/A'],
     ['PERCENTRANK(A:A,9)', '0.666'], ['_xlfn.PERCENTRANK.INC(A:A,7)', '0.5'],
     ['_xlfn.PERCENTRANK.EXC(A:A,9)', '0.6'], ['PERCENTRANK.EXC(A:A,3)', '0.2'],
     ['PERCENTRANK.INC(A:A,5,5)', '0.33333'], ['PERCENTRANK.INC(A:A,5,)', '0.333'],
@@ -2827,6 +3034,19 @@ describe('rank and percent rank formulas', () => {
       expect(get.mock.calls.length).toBeLessThan(50);
       expect(resolveCellValue(summary, summary.rows[2].cells[0])).toBe('0.99999999');
     } finally { get.mockRestore(); }
+  });
+
+  it('returns an invalid selector without scanning a full worksheet sample', async () => {
+    const { sheets: [model] } = await loadXlsxWorkbook(await createRankingWorkbook());
+    const visit = vi.spyOn(WorksheetCellIndex.prototype, 'forEachInRange');
+    try {
+      for (const formula of ['LARGE(Data!A:XFD,NA())', 'RANK.EQ(NA(),Data!A:XFD)']) {
+        const result: ParsedCell = { ref: 'F3', row: 3, column: 6, value: '', formula, needsCalculation: true };
+        expect(resolveCellValue(model, result)).toBe('#N/A');
+        expect(result.valueType).toBe('error');
+      }
+      expect(visit).not.toHaveBeenCalled();
+    } finally { visit.mockRestore(); }
   });
 
   it('reuses a cross-sheet rank sample within a render and releases it before the next render', async () => {
@@ -3311,9 +3531,15 @@ describe('workbook date and time formulas', () => {
     ['DAYS(61.2,59.8)', '2'], ['DAYS("2024-02-28","2024-02-29")', '-1'], ['DAY("2024-02-30")', '#VALUE!'],
     ['EDATE(31,1)', '59'], ['EDATE(60,0)', '59'], ['EOMONTH(60.1,0.9)', '59'], ['EOMONTH(60,1)', '91'],
     ['EDATE(-0.1,0)', '#NUM!'], ['EDATE(2958465,1)', '#NUM!'], ['EOMONTH(2958465,0)', '2958465'],
+    ['EDATE(TRUE,0)', '#VALUE!'], ['EDATE(31,FALSE)', '#VALUE!'],
+    ['EOMONTH(TRUE,0)', '#VALUE!'], ['EOMONTH(31,TRUE)', '#VALUE!'],
+    ['EDATE(0.7,"1987-01-01T02:00:00")', '967223'], ['EOMONTH(0.7,"1987-01-01T02:00:00")', '967254'],
+    ['EDATE(31,"2.9")', '91'], ['EOMONTH(91,"-2.9")', '31'],
     ['WEEKDAY(1)', '1'], ['WEEKDAY(60,)', '4'], ['WEEKDAY(61,2)', '4'], ['WEEKDAY(61,3)', '3'],
     ['WEEKDAY(61,14)', '1'], ['WEEKDAY(61,17)', '5'], ['WEEKDAY(61,21)', '#NUM!'],
     ['TIME(24,0,0)', '0'], ['TIME(12.9,0,0)', '0.5'], ['TIME(-0.1,0,0)', '#NUM!'], ['TIME(0,0,32768)', '#NUM!'],
+    ['TIME(-1,90,0)', String(1 / 48)], ['TIME(1,-60,0)', '0'], ['TIME(1,-61,59)', '#NUM!'],
+    ['SECOND(TIME(1,0,-0.1))', '59'], ['SECOND(TIME(24,0,-1))', '59'],
     ['HOUR("10:53:12 PM")', '22'], ['HOUR("2024-02-29T05:30:00-05:00")', '10'],
     ['MINUTE(TIME(2,19,20))', '19'], ['SECOND("14:47:20")', '20'],
     ['SECOND(DATE(9999,12,31)+0.9999)', '51'], ['SECOND(45351+TIME(0,0,1))', '1'],
@@ -3369,9 +3595,16 @@ describe('workbook date and time formulas', () => {
     ['YEARFRAC("2003-02-28","2004-02-29",1)', 366 / 365.5],
     ['YEARFRAC("2024-03-01","2025-03-01",1)', 1],
     ['YEARFRAC("2024-04-30","2024-09-01",1)', 124 / 366],
+    ['YEARFRAC(1987,345,1)', 4.496576905522592],
+    ['YEARFRAC(59,1987,1)', (1987 - 59) * 6 / 2191],
     ['YEARFRAC(45351.5,45351.25,1)', 0],
     ['YEARFRAC(59,61,2)', 2 / 360],
     ['YEARFRAC(1,2,5)', '#NUM!'], ['YEARFRAC(-1,2)', '#NUM!'],
+    ['YEARFRAC(TRUE,345,1)', '#VALUE!'], ['YEARFRAC(3,345,TRUE)', '#VALUE!'],
+    ['YEARFRAC(0,345,"1987-01-01 05:00 AM")', '#NUM!'],
+    ['YEARFRAC(#VALUE!,345,#N/A)', '#N/A'], ['YEARFRAC(C1:D1,345,1)', '#VALUE!'],
+    ['SUM(YEARFRAC({345,1987},345,1))', 4.496576905522592],
+    ['SUM(YEARFRAC(DATE(2024,1,{1,2}),DATE(2024,2,1),1))', 61 / 366],
     ['YEARFRAC(1,2,"basis")', '#VALUE!'], ['YEARFRAC(1)', '#VALUE!'],
     ['DAYS360(#N/A,2)', '#N/A'], ['DAYS360(1,2,"method")', '#VALUE!']
   ] as const)('calculates date spans with %s', (formula, expected) => {
@@ -3434,6 +3667,18 @@ describe('workbook date and time formulas', () => {
     expect([1, 2, 3, 4, 5, 6].map(column => displaySpillCell(calendar, 11, column)?.value))
       .toEqual(['4', '48', '1462', '0', '1', '1']);
     expect([1, 2, 3].map(column => displaySpillCell(calendar, 12, column)?.value)).toEqual(['0', '-1', '-2']);
+    const fractions = calendar.rows.find(row => row.index === 13)!.cells;
+    expect(Number(resolveCellValue(calendar, fractions[0]))).toBeCloseTo(1642 * 6 / (date1904 ? 2192 : 2191), 12);
+    expect(fractions.slice(1, 4).map(cell => resolveCellValue(calendar, cell)))
+      .toEqual([date1904 ? '449.452555' : '449.657691', '#VALUE!', '#N/A']);
+    expect([5, 6].map(column => displaySpillCell(calendar, 13, column)?.value)).toEqual(['#VALUE!', '#VALUE!']);
+    expect([1, 2, 3, 4].map(column => displaySpillCell(calendar, 14, column))).toEqual(Array(4).fill(
+      expect.objectContaining({ value: '#VALUE!', valueType: 'error' })));
+    expect([5, 6].map(column => displaySpillCell(calendar, 14, column)?.value))
+      .toEqual([String(Number(raw) - 31), String(Number(raw) - 29)]);
+    expect(calendar.rows.find(row => row.index === 15)!.cells.map(cell => resolveCellValue(calendar, cell)))
+      .toEqual(['2024-02-29|2024-03-29', '2024-02-29|2024-03-31']);
+    expect(displaySpillCell(calendar, 1048574, 16384)).toMatchObject({ value: '#VALUE!', valueType: 'error' });
     const distantDifference = calendar.rows.find(row => row.index === 1048575)!.cells[0];
     expect(resolveCellValue(calendar, distantDifference)).toBe('366');
     expect(workbook.sheets[0].rows[0].cells[0].needsCalculation).toBe(true);
@@ -3459,14 +3704,19 @@ describe('workbook working-day formulas', () => {
     ['NETWORKDAYS(TRUE,10)', '#VALUE!'], ['NETWORKDAYS(1,"2006-02-30")', '#VALUE!'],
     ['NETWORKDAYS.INTL(10,1,"1111111")', '0'], ['NETWORKDAYS.INTL(1,7,"0000000")', '7'],
     ['NETWORKDAYS.INTL(1,7,"100001X")', '#VALUE!'], ['NETWORKDAYS.INTL(1,7,10)', '#NUM!'],
+    ['NETWORKDAYS.INTL(1,7,A4)', '#NUM!'], ['NETWORKDAYS.INTL(1,7,#REF!)', '#VALUE!'],
     ['NETWORKDAYS.INTL(DATE(2006,1,1),DATE(2006,1,31))', '22'],
     ['NETWORKDAYS.INTL(DATE(2006,2,28),DATE(2006,1,31))', '-21'],
     ['NETWORKDAYS.INTL(DATE(2006,1,1),DATE(2006,2,1),7,{"2006/1/2","2006/1/16"})', '22'],
     ['NETWORKDAYS.INTL(DATE(2006,1,1),DATE(2006,2,1),"0010001",{"2006/1/2","2006/1/16"})', '20'],
     ['WORKDAY(0,1)', '2'], ['WORKDAY(1.8,0.9)', '1'], ['WORKDAY(2,8)', '12'],
+    ['WORKDAY("2020-1-1","2024-1-1",A1)', '107239'], ['WORKDAY("2020-1-1","2024-1-1",#N/A)', '#N/A'],
+    ['TEXTJOIN("|",FALSE,WORKDAY("2020-1-1",{"2024-7-1","2010-3-2","2010-2-1"}))', '107495|100166|100125'],
     ['WORKDAY(100,-5,{82,93;94,95;94,100})', '88'], ['WORKDAY(98,-2,{97})', '95'],
     ['WORKDAY(2,1,A2)', '4'], ['WORKDAY(2,1,"1900-01-03")', '4'], ['WORKDAY(2,1,DATE(1900,1,3))', '4'],
     ['WORKDAY.INTL(DATE(2012,1,1),90,11)', '41013'], ['WORKDAY.INTL(DATE(2012,1,1),30,17)', '40944'],
+    ['WORKDAY.INTL("2020-1-1","2024-1-1",11)', '96672'],
+    ['WORKDAY.INTL(2,1,A4)', '#NUM!'], ['WORKDAY.INTL(2,1,#REF!)', '#NUM!'], ['WORKDAY.INTL(2,1,,{3})', '4'],
     ['WORKDAY.INTL(1,1,"1111111")', '#VALUE!'], ['WORKDAY.INTL(1,1,0)', '#NUM!'],
     ['WORKDAY.INTL(0,-1,"0000000")', '#NUM!'], ['WORKDAY.INTL(2958465,1,"0000000")', '#NUM!'],
     ['WORKDAY.INTL(0,2000000,"0000000",{1;22;2100000})', '2000002'],
@@ -3509,6 +3759,8 @@ describe('workbook coordinate formulas', () => {
     ['ADDRESS(2,3,3)', '$C2'], ['ADDRESS(2,3,4)', 'C2'],
     ['ADDRESS(2,3,2,FALSE)', 'R2C[3]'], ['ADDRESS(2,3,3,FALSE)', 'R[2]C3'],
     ['ADDRESS(2,3,4,FALSE)', 'R[2]C[3]'], ['ADDRESS(2,3,,FALSE)', 'R2C3'],
+    ['ADDRESS(2,3,4,TRUE,)', 'C2'], ['ADDRESS(2,3,4,TRUE,D4)', '!C2'],
+    ['ADDRESS(2,3,,FALSE,"")', '!R2C3'],
     ['ADDRESS(1.9,2.9,,TRUE,"Month End")', "'Month End'!$B$1"],
     ['ADDRESS(2,3,4,TRUE,"O\'Brien!")', "'O''Brien!'!C2"],
     ['ADDRESS(0,1)', '#VALUE!'], ['ADDRESS(1,16385)', '#VALUE!'], ['ADDRESS(1,1,5)', '#VALUE!'],
@@ -3556,6 +3808,15 @@ describe('workbook lookup formulas', () => {
     ['TEXTJOIN("|",FALSE,LOOKUP({1;3;4},{1;2;4},{"a","b","c"}))', 'a|b|c'],
     ['MATCH(2,A:A,0)', '2'], ['MATCH(2,A1:A4)', '3'], ['MATCH(3,A1:A4,1)', '3'],
     ['MATCH(3,A5:A8,-1)', '3'],
+    ['MATCH(2,{1;2;2;4},0)', '2'], ['MATCH(3,{1,2,2,4})', '3'], ['MATCH(3,{5;4;4;2},-1)', '3'],
+    ['MATCH("ab~*",{"Ab1","AB*","ab4"},0)', '2'], ['MATCH(TRUE,{"TRUE",1,TRUE},0)', '3'],
+    ['MATCH("STRaße",{"strasse","straße"},0)', '2'], ['XMATCH("?x",{"ssx","ßx"},2)', '2'],
+    ['XMATCH("ß",{"ss","ß"},0)', '1'],
+    ['MATCH(7,A1:A4*2,1)', '3'], ['MATCH(1048576,SEQUENCE(1048576))', '1048576'],
+    ['MATCH(3,{1,2;3,4},0)', '#VALUE!'], ['MATCH(9,{1;3;7},0)', '#N/A'],
+    ['MATCH(4.1,{"",4.1,"a",1.1})', '2'], ['MATCH(3,{4.1,3.1,2.1,1.1})', '#N/A'],
+    ['XMATCH("a*",{"ax","bx"},2,2)', '#VALUE!'], ['XMATCH(4,{5;4;3},2,-2)', '#VALUE!'],
+    ['XMATCH(#DIV/0!,{"ax"},2,2)', '#DIV/0!'],
     ['XMATCH(2,A:A,0,-1)', '8'], ['XMATCH(3,A1:A4,-1)', '2'], ['XMATCH(3,A1:A4,-1,-1)', '3'],
     ['XMATCH(3,A1:A4,1,2)', '4'], ['XMATCH(3,A5:A8,-1,-2)', '4'],
     ['XMATCH(5,A5:A8,0,-2)', '1'], ['XMATCH(8,A1:A4,0,2)', '#N/A'],
@@ -3593,6 +3854,14 @@ describe('workbook lookup formulas', () => {
     ['XLOOKUP(,IF(A:A,A:A,A:A),SEQUENCE(1048576),,0,-1)', '1048576'],
     ['XLOOKUP(,A:A+5,SEQUENCE(1048576),"missing")', 'missing'],
     ['XLOOKUP(4,{1;3;5},{10;30;50},,1,2)', '50'],
+    ['TEXTJOIN("|",FALSE,XLOOKUP({"id","id"},{"id","id"},{"first","last"},,0,{1;-1}))', 'first|first|last|last'],
+    ['TEXTJOIN("|",FALSE,XLOOKUP({5;5},{1;4;9},{10;40;90},,{-1,1}))', '40|90|40|90'],
+    ['TEXTJOIN("|",FALSE,XLOOKUP(,{0,1,2},{10,20,30},"missing",0,{1;-1}))', 'missing|missing'],
+    ['XLOOKUP(4,{4,3,2},{40,30,20},,0,-1.1)', '40'],
+    ['XLOOKUP("a*",{"abc","def"},{1,2},,2,2)', '#VALUE!'],
+    ['ERROR.TYPE(INDEX(XLOOKUP({#DIV/0!,1},{1},{7},,2,{2;-2}),1,1))', '2'],
+    ['ERROR.TYPE(INDEX(XLOOKUP({#DIV/0!,1},{1},{7},,2,{2;-2}),2,2))', '3'],
+    ['TEXTJOIN("|",FALSE,IFERROR(XLOOKUP({2,3},{1,3,5},{10,30,50},"-",{1,0,-1}),"error"))', '30|30|error'],
     ['TEXTJOIN("|",FALSE,XLOOKUP(99,A1:A3,A1:A3,{"missing";"retry"}))', 'missing|retry'],
     ['XLOOKUP(2,{1,2;3,4},{5,6;7,8})', '#VALUE!'],
     ['TEXTJOIN("|",FALSE,XLOOKUP(2,{1;2},{"yes","no";"",FALSE},1/0))', '|FALSE'],
@@ -3619,6 +3888,57 @@ describe('workbook lookup formulas', () => {
     for (const row of [1, 2, 5]) model.rows[row - 1].cells[0].valueType = 'text';
     model.rows[3].cells[0].valueType = 'boolean';
     expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it.each([
+    ['XMATCH(TRUE,{-1.1,2.1,3.1,4.1},-1)', '4'],
+    ['XMATCH("*b?u*",{"c bau c",4.1,"a",1.1},-1)', '2'],
+    ['XMATCH(2,{TRUE,3,"a"},1)', '2'],
+    ['XMATCH(4,{1,"a",FALSE},1)', '2'],
+    ['XMATCH(4,{1,"a",FALSE},1,2)', '2'],
+    ['XMATCH(4,{TRUE,"a",1},1,-2)', '2'],
+    ['XMATCH("ss",{1,"SS","c bau c",4.1},0,2)', '2'],
+    ['XMATCH(4.1,{"","a",1.1,4.1},0,2)', '#N/A'],
+    ['XMATCH(C1,{-1.1,2.1,3.1,4.1},1)', '#N/A'],
+    ['XMATCH(C1,{-1.1,2.1,3.1,4.1},-1)', '4'],
+    ['XMATCH(C1,{"a",2.1,"c bau c",4.1},-1)', '3'],
+    ['XMATCH(C1,{FALSE,2.1,TRUE,4.1},-1)', '3'],
+    ['XMATCH(C1,A1:A1048576,-1,-1)', '1048576'],
+    ['XMATCH(C1,A:A&"",-1)', '2'],
+    ['XLOOKUP(C1,{"",4.1,"a",1.1},{"L","ML","MR","R"},"missing",1)', 'missing'],
+    ['XLOOKUP(TRUE,{1,4},{"first","last"},,-1)', 'last'],
+    ['TEXTJOIN("|",FALSE,XLOOKUP({2;4},{1,"a",FALSE},{"one","word","flag"},,1))', 'word|word'],
+    ['MATCH(TRUE,{1,4},1)', '#N/A'], ['LOOKUP(TRUE,{1,4})', '#N/A'],
+    ['VLOOKUP(TRUE,{1,10;4,40},2)', '#N/A'],
+    ['VLOOKUP(3,{-1.1,5;2.1,6;3.1,7;4.1,8},{2,3},-2)', '6'],
+    ['HLOOKUP(-1.1,{-1.1,2.1,3.1,4.1;5,6,7,8},{2,3},-2)', '5'],
+    ['VLOOKUP(#DIV/0!,{1,5;2,6},{2,3},0)', '#DIV/0!']
+  ])('uses the modern lookup sort order in %s', (formula, expected) => {
+    const { model, result } = sheet(['12', '18'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    if (expected.startsWith('#')) expect(result.valueType).toBe('error');
+  });
+
+  it('searches a calculated full-column vector with a blank lookup key in a few indexed reads', () => {
+    const { model, result } = sheet(['1', '20'], 'XMATCH(C1,A:A&"",-1)');
+    model.rows[1].index = model.rows[1].cells[0].row = model.rowCount = 1048576;
+    model.rows[1].cells[0].ref = 'A1048576';
+    const read = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    try {
+      expect(resolveCellValue(model, result)).toBe('1048576');
+      expect(read.mock.calls.length).toBeLessThan(32);
+    } finally { read.mockRestore(); }
+  });
+
+  it('looks up the last entry in a calculated full-column return with array search modes', () => {
+    const { model, result } = sheet(['12', 'end'], 'INDEX(XLOOKUP("end",A:A,ROW(A:A),,0,{1;-1}),2,1)');
+    Object.assign(model.rows[1].cells[0], { ref: 'A1048576', row: 1048576, valueType: 'text' });
+    model.rows[1].index = model.rowCount = 1048576;
+    const read = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    try {
+      expect(resolveCellValue(model, result)).toBe('1048576');
+      expect(read.mock.calls.length).toBeLessThan(32);
+    } finally { read.mockRestore(); }
   });
 
   it.each([['MATCH(2,A:A,0)', 0], ['XMATCH(2,A:A,0,-1)', 1]])(
@@ -3691,8 +4011,9 @@ describe('conditional workbook aggregates', () => {
       .toEqual(['4', '33', '11', '9', '20', '1048568', '1', '21', '7']);
     expect(ledger.rows.find(row => row.index === 7)?.cells[2].needsCalculation).toBe(true);
     expect(summary.rows[1].cells.map(cell => resolveCellValue(summary, cell)))
-      .toEqual(['1', 'bad', '#VALUE!', '#DIV/0!', '77', '#REF!', '1048572']);
-    expect(resolveCellValue(summary, summary.rows[2].cells[0])).toBe('46');
+      .toEqual(['1', 'bad', '#VALUE!', '#DIV/0!', '77', '#REF!', '1048572', '1', '#DIV/0!']);
+    expect(summary.rows[2].cells.map(cell => resolveCellValue(summary, cell))).toEqual(['#DIV/0!', '7', '2', '4', '0', '0|4']);
+    expect(resolveCellValue(summary, summary.rows[3].cells[0])).toBe('47');
   });
 
   it('counts a full rectangular sheet by occupied positions without counting overlapping failures twice', async () => {

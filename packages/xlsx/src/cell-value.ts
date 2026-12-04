@@ -1,7 +1,7 @@
 import type { ParsedArrayFormula, ParsedCell, ParsedDefinedName, ParsedMerge, ParsedSheet, ParsedTableRange, ParsedWorkbook } from './types';
 import { WorksheetCellIndex } from './cell-index';
 import { sheetColumnStyle } from './column-styles';
-import { captureError, expandFormulaArray, FormulaCalculationLimit, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, sliceArray, stackArrays, type FormulaArray } from './formula-array';
+import { captureError, expandFormulaArray, FormulaCalculationLimit, legacyArrayPadding, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, sliceArray, stackArrays, type FormulaArray } from './formula-array';
 import { containsNestedAggregate, FormulaError, FormulaReader, isLambda, type FormulaLambda, type FormulaOperand, type RankSample, type Reference, type Scalar } from './formula-reader';
 import { excelDateSerial, excelLocalDateSerial } from './excel-calendar';
 import { formulaClock, shareFormulaClock, type FormulaClock } from './formula-clock';
@@ -328,6 +328,9 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
     const style = source ? source.styleIndex ?? 0
       : index.rowStyle(row) ?? sheetColumnStyle(target)?.(column) ?? 0;
     return formats?.[style]?.numberFormat;
+  }, () => {
+    current().clock.reads++;
+    return Math.random();
   });
 }
 
@@ -546,11 +549,11 @@ function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calcul
         if (value !== null && typeof value === 'object') {
           if (value.rows === rows && value.columns === columns) plan.array = value;
           else if (!spill.dynamic) {
+            const padding = legacyArrayPadding.get(value);
             const clipped = sliceArray(value, 0, 0, Math.min(rows, value.rows), Math.min(columns, value.columns));
-            // A vector spanning one declared axis repeats across the other axis.
-            const repeat = (value.rows === rows && value.columns === 1) || (value.columns === columns && value.rows === 1);
-            plan.array = repeat ? expandFormulaArray(clipped, rows, columns)
-              : clipped.rows === rows && clipped.columns === columns ? clipped : stackArrays([clipped], true, columns, undefined, rows);
+            // Repeat singleton axes before padding the remaining positions.
+            plan.array = clipped.rows === 1 || clipped.columns === 1 ? expandFormulaArray(clipped, rows, columns, padding)
+              : clipped.rows === rows && clipped.columns === columns ? clipped : stackArrays([clipped], true, columns, padding, rows);
           }
         } else if (!spill.dynamic || (rows === 1 && columns === 1)) {
           plan.array = { rows, columns, occupied: [], read: () => value ?? 0 };

@@ -1,3 +1,4 @@
+import type { BorderBox } from '@filens/core';
 import { evaluateWorksheetFormula, readCellScalar, resolveCellValue } from './cell-value';
 import { formulaClock, withFormulaTime } from './formula-clock';
 import { createRangeValueReader, numericCellValue, type ConditionalRangeValues } from './conditional-range-values';
@@ -12,14 +13,13 @@ import { cellBorders } from './cell-borders';
 
 interface RankedRule { order: number; rule: ParsedConditionalRule }
 type RuleOrigin = Pick<ParsedMerge, 'firstRow' | 'firstColumn'>;
-interface RuleGroup extends RuleOrigin { rules: RankedRule[] }
+interface RuleGroup extends RuleOrigin { rules: RankedRule[]; readRange?: RangeReader | null }
 interface RuleArea extends ParsedMerge { group: RuleGroup }
 type RuleTest = (row: number, column: number, cell?: ParsedCell) => boolean | ConditionalAppearance;
 type RangeReader = () => ConditionalRangeValues | undefined;
 const indexes = new WeakMap<ParsedSheet, {
   index: RowRangeIndex<RuleArea>;
   tests: Map<ParsedConditionalRule, RuleTest>;
-  rangeReaders: Map<readonly ParsedMerge[], RangeReader>;
 }>();
 
 /** Select only the declared ranges that intersect this batch of visible cells. */
@@ -34,7 +34,6 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
       else groups.set(rule.ranges, { rules: [{ rule, order }], firstRow: Infinity, firstColumn: Infinity });
     }
     const areas: RuleArea[] = [];
-    const rangeReaders = new Map<readonly ParsedMerge[], RangeReader>();
     for (const [ranges, group] of groups) {
       // A formula is saved relative to the top-left of the bounding rectangle.
       for (const range of ranges) {
@@ -42,13 +41,11 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
         group.firstColumn = Math.min(group.firstColumn, range.firstColumn);
         areas.push({ ...range, group });
       }
-      const readRange = createRangeValueReader(sheet, ranges, group.rules.map(({ rule }) => rule.condition));
-      if (readRange) rangeReaders.set(ranges, readRange);
     }
-    state = { index: new RowRangeIndex(areas), tests: new Map(), rangeReaders };
+    state = { index: new RowRangeIndex(areas), tests: new Map() };
     indexes.set(sheet, state);
   }
-  const { index, tests, rangeReaders } = state;
+  const { index, tests } = state;
   const intersect = (top: number, bottom: number, left: number, right: number) => {
     const groups = new Map<RuleGroup, RuleArea[]>();
     index.forEach(top, bottom, area => {
@@ -80,7 +77,7 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
   let selectedRow: number | undefined, rowCandidates = visible;
   let dateTests: Map<ParsedConditionalRule, RuleTest> | undefined;
   let today: Date | undefined;
-  return (row: number, column: number, cell?: ParsedCell): ConditionalAppearance | undefined => {
+  return (row: number, column: number, cell?: ParsedCell, merge?: ParsedMerge): ConditionalAppearance | undefined => {
     // A clipped merge can display a logical anchor outside the visible window.
     const inside = row >= firstRow && row <= lastRow && column >= firstColumn && column <= lastColumn;
     if (inside && narrowByRow && row !== selectedRow) {
@@ -100,7 +97,7 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
     if (cell && candidates.length) resolveCellValue(sheet, cell);
     let result: ConditionalAppearance | undefined;
     for (const { rule, areas } of candidates) {
-      if (!areas.some(area => row >= area.firstRow && row <= area.lastRow && column >= area.firstColumn && column <= area.lastColumn)) continue;
+      if (!areas.some(area => containsCell(area, row, column))) continue;
       const testCache = rule.condition.type === 'timePeriod' ? dateTests ??= new Map() : tests;
       let test = testCache.get(rule);
       if (!test) {
@@ -109,12 +106,35 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
           today = new Date(clock.time ?? Date.now());
           clock.reads++;
         }
-        test = compileRule(sheet, rule, areas[0].group, rangeReaders.get(rule.ranges), today);
+        const { group } = areas[0];
+        if (group.readRange === undefined) {
+          group.readRange = createRangeValueReader(sheet, rule.ranges, group.rules.map(({ rule }) => rule.condition)) ?? null;
+        }
+        test = compileRule(sheet, rule, group, group.readRange, today);
         testCache.set(rule, test);
       }
       const match = test(row, column, cell);
       if (!match) continue;
-      const style = match === true ? rule.style : rule.style ? { ...rule.style, ...match } : match;
+      let style = match === true ? rule.style : rule.style ? { ...rule.style, ...match } : match;
+      if (style?.innerBorders) {
+        const { innerBorders: { horizontal, vertical }, ...appearance } = style;
+        const inner: BorderBox = {};
+        const start = sheet.rightToLeft ? 'right' : 'left', end = sheet.rightToLeft ? 'left' : 'right';
+        // A clipped merge still owns its full source extent.
+        const bottom = merge?.lastRow ?? row, last = merge?.lastColumn ?? column;
+        for (const area of areas) {
+          if (!containsCell(area, row, column)) continue;
+          if (horizontal && row > area.firstRow) inner.top = horizontal;
+          if (horizontal && bottom < area.lastRow) inner.bottom = horizontal;
+          if (vertical && column > area.firstColumn) inner[start] = vertical;
+          if (vertical && last < area.lastColumn) inner[end] = vertical;
+        }
+        if (Object.keys(inner).length) {
+          if (appearance.rtlBorders) appearance.rtlBorders = { ...inner, ...appearance.rtlBorders };
+          appearance.borders = { ...inner, ...appearance.borders };
+        }
+        style = appearance;
+      }
       if (style) {
         const first: ConditionalAppearance | undefined = result;
         const merged: ConditionalAppearance = first ? { ...style, ...first } : style;
@@ -131,7 +151,11 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
   };
 }
 
-function compileRule(sheet: ParsedSheet, rule: ParsedConditionalRule, origin: RuleOrigin, readRange?: RangeReader, today?: Date): RuleTest {
+function containsCell(area: ParsedMerge, row: number, column: number): boolean {
+  return row >= area.firstRow && row <= area.lastRow && column >= area.firstColumn && column <= area.lastColumn;
+}
+
+function compileRule(sheet: ParsedSheet, rule: ParsedConditionalRule, origin: RuleOrigin, readRange: RangeReader | null, today?: Date): RuleTest {
   const { condition } = rule;
   const expression = (source: string) => {
     const trimmed = source.replace(/^=\s*/, '');

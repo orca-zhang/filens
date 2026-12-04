@@ -5,14 +5,108 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as formulaRegex from '../src/formula-regex';
 import { displaySpillCell } from '../src/cell-value';
 import { loadXlsxWorkbook, readXlsxWorkbook, resolveCellValue } from '../src/parser';
-import { createImplicitCoordinateWorkbook, createWorksheetBatchWorkbook, prefixXmlElements } from './fixtures/worksheet-batches.mjs';
+import { createImplicitCoordinateWorkbook, createRichErrorWorkbook, createWorksheetBatchWorkbook, prefixXmlElements } from './fixtures/worksheet-batches.mjs';
 import { createColumnStyledWorkbookFixture, createManySheetWorkbook } from './fixtures/workbook.mjs';
+import { createArraySpillWorkbook } from './fixtures/array-selection-workbook.mjs';
 
 const chunkStart = '<worksheet><sheetData>';
 const inlineBatchStart = '<inlineCells>';
 afterEach(() => vi.restoreAllMocks());
 
 describe('large worksheet XML parsing', () => {
+  it.each([
+    { prefixed: false, storedMetadata: false },
+    { prefixed: true, storedMetadata: true }
+  ])('restores rich cached errors in streamed and buffered worksheets (%o)', async settings => {
+    const source = await createRichErrorWorkbook({ ...settings, large: true });
+    const zipEntries = await openZipArchive(source);
+    const parts = ['xl/metadata/records.xml', 'xl/custom/error-values.xml', 'xl/worksheets/rows.xml'];
+    const bytes = parts.map(part => vi.spyOn(zipEntries.get(part)!, 'bytes'));
+    const context = { descriptor: { source }, zipEntries };
+    const onRows = vi.fn();
+    const streamed = await readXlsxWorkbook(source, context, { onRows });
+    for (const read of bytes) expect(read).not.toHaveBeenCalled();
+    expect(onRows.mock.calls[0][0].rows[0].cells[0]).toMatchObject({ value: '#CALC!', valueType: 'error', needsCalculation: false });
+    for (const part of parts) zipEntries.get(part)!.chunks = undefined;
+    const buffered = await readXlsxWorkbook(source, context, {});
+    expect(buffered).toEqual(streamed);
+    const [sheet] = buffered.sheets;
+    expect(sheet.arrayFormulas?.[0]).toMatchObject({ firstRow: 2, lastRow: 3, dynamic: true });
+    expect(sheet.rows[0].cells.map(cell => resolveCellValue(sheet, cell)))
+      .toEqual(['#CALC!', '42', '#SPILL!', '#VALUE!', '#VALUE!', '2', 'kept', '#VALUE!']);
+    expect(sheet.rows.at(-1)?.cells[0]).toMatchObject({ ref: 'XFD1048576', value: '#CONNECT!', valueType: 'error' });
+    expect(displaySpillCell(sheet, 3, 1)?.value).toBe('2');
+  });
+
+  it('propagates cancellation from a rich-value part without reading the full entry', async () => {
+    const source = await createRichErrorWorkbook({ large: true });
+    const zipEntries = await openZipArchive(source);
+    const entry = zipEntries.get('xl/custom/error-values.xml')!;
+    const bytes = vi.spyOn(entry, 'bytes');
+    const chunks = entry.chunks!.bind(entry);
+    const controller = new AbortController();
+    entry.chunks = async function* (signal) {
+      for await (const chunk of chunks(signal)) {
+        yield chunk;
+        controller.abort();
+        return;
+      }
+    };
+    const context = { descriptor: { source }, zipEntries, signal: controller.signal };
+    await expect(loadXlsxWorkbook(source, context)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(bytes).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('streams past workbook rich-value metadata before classifying spills (prefixed: %s)', async prefixedMetadata => {
+    const source = await createArraySpillWorkbook({ richMetadata: 22000, prefixedMetadata });
+    const zipEntries = await openZipArchive(source);
+    const entry = zipEntries.get('xl/metadata/arrays.xml')!;
+    const read = vi.spyOn(entry, 'bytes');
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const context = { descriptor: { source }, zipEntries };
+    const workbook = await readXlsxWorkbook(source, context, {});
+    expect(read).not.toHaveBeenCalled();
+    expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('xlrd:rvb'))).toBe(false);
+    expect(workbook.sheets[0].arrayFormulas?.[0]).toMatchObject({ firstRow: 1, firstColumn: 1, dynamic: true });
+    expect(workbook.sheets[0].arrayFormulas?.find(range => range.firstRow === 4 && range.firstColumn === 7)?.dynamic).toBeUndefined();
+    expect(workbook.sheets[2].arrayFormulas?.[0]).toMatchObject({ lastRow: 1048576, lastColumn: 16384, dynamic: true });
+    entry.chunks = undefined;
+    expect(await readXlsxWorkbook(source, context, {})).toEqual(workbook);
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it('retries workbook metadata with document-wide XML syntax in the buffered parser', async () => {
+    const zip = await JSZip.loadAsync(await createArraySpillWorkbook({ richMetadata: 22000 }));
+    const path = 'xl/metadata/arrays.xml';
+    const metadata = await zip.file(path)!.async('string');
+    zip.file(path, metadata.replace('</valueMetadata>', '<!-- Preserve the original XML scope. --></valueMetadata>'));
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const zipEntries = await openZipArchive(source);
+    const read = vi.spyOn(zipEntries.get(path)!, 'bytes');
+    const workbook = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, {});
+    expect(read).toHaveBeenCalledOnce();
+    expect(workbook.sheets[2].arrayFormulas?.[0]).toMatchObject({ lastRow: 1048576, lastColumn: 16384, dynamic: true });
+  });
+
+  it('cancels workbook metadata streaming without starting a buffered retry', async () => {
+    const source = await createArraySpillWorkbook({ richMetadata: 22000 });
+    const zipEntries = await openZipArchive(source);
+    const entry = zipEntries.get('xl/metadata/arrays.xml')!;
+    const read = vi.spyOn(entry, 'bytes');
+    const chunks = entry.chunks!.bind(entry);
+    const controller = new AbortController();
+    entry.chunks = async function* (signal) {
+      for await (const chunk of chunks(signal)) {
+        yield chunk;
+        controller.abort();
+        return;
+      }
+    };
+    const context = { descriptor: { source }, zipEntries, signal: controller.signal };
+    await expect(readXlsxWorkbook(source, context, {})).rejects.toMatchObject({ name: 'AbortError' });
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('opens the saved tab first while keeping workbook order and first relationship targets', async () => {
     const source = await createManySheetWorkbook(12, { irregularRelationships: true });
     const published: number[] = [];

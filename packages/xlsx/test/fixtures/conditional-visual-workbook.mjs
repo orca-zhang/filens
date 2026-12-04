@@ -92,3 +92,26 @@ export async function createFormulaThresholdWorkbook() {
   zip.file('xl/worksheets/s2.xml', sheet([row(1, n('A1', 10)), row(2, n('A2', 75))], ''));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createShortDataBarWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Short Bars" r:id="s1"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
+  const bar = (ref, priority, direction, axis, min, gradient, border = false) =>
+    `<x14:conditionalFormatting><x14:cfRule type="dataBar" priority="${priority}">`
+    + `<x14:dataBar minLength="0" maxLength="100" direction="${direction}" axisPosition="${axis}" gradient="${gradient}" border="${+border}">`
+    + `<x14:cfvo type="num"><xm:f>${min}</xm:f></x14:cfvo><x14:cfvo type="num"><xm:f>100</xm:f></x14:cfvo>`
+    + color('228844', 'x14:fillColor') + (border ? color('114422', 'x14:borderColor') : '')
+    + (axis === 'none' ? '' : color('333333', 'x14:axisColor'))
+    + `</x14:dataBar></x14:cfRule><xm:sqref>${ref}</xm:sqref></x14:conditionalFormatting>`;
+  zip.file('xl/worksheets/s1.xml', sheet([
+    row(1, n('A1', 0.0001), n('B1', -0.0001), n('C1', 0.0001)), row(2, n('A2', 1e-10)),
+    row(1048576, n('XFD1048576', 0.0001))
+  ], '<mergeCells><mergeCell ref="A2:XFD2"/></mergeCells>'
+    + '<extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"'
+    + ' xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:conditionalFormattings>'
+    + bar('A1', 1, 'leftToRight', 'none', 0, 0) + bar('B1', 2, 'leftToRight', 'automatic', -100, 1)
+    + bar('C1 XFD1048576', 3, 'rightToLeft', 'none', 0, 0) + bar('A2', 4, 'rightToLeft', 'none', 0, 0, true)
+    + '</x14:conditionalFormattings></ext></extLst>'));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

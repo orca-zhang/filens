@@ -1,0 +1,617 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "method": "Five paired fresh Node processes per fixture, alternating baseline and current build order. Run the XLSX preview in jsdom on both builds. Measure load duration and first grid where available, then force two garbage collections to measure retained memory above startup. Shared and numeric results include JavaScript heap and ArrayBuffers. Inline results report JavaScript heap. Peak RSS is the process high-water mark through the indicated workload stage. Assert equal model and rendered markup hashes and matching formula results within each pair.",
+  "stages": {
+    "sharedRich": "Blob source. Sample memory after load and before navigating to the last cell or recalculating.",
+    "inlineRich": "Blob source. Sample memory after load and before recalculating the cross-sheet formula.",
+    "numeric": "Byte-buffer source. Sample memory after loading, displaying the calculated summary and navigating to XFD1048576."
+  },
+  "fixtures": {
+    "sharedRich": {
+      "generator": "XlsxWriter 3.2.9 workbook template with expanded worksheet XML",
+      "sha256": "a84f423c15f96d12c0d3d320a9d1f82b0d8ef8578b34088426ccc6c68ea26e22",
+      "layout": "125,000 rows by eight columns plus XFD1048576. All cells use one saved shared string with three runs, including a colored Courier New run. Half of the columns add a cell fill. A second worksheet counts the plain text through a full-column COUNTIF."
+    },
+    "inlineRich": {
+      "generator": "openpyxl",
+      "sha256": "405a95991c8dcb456ab757fed51734ad4e3b9e945def8e0f89bbb98f3845fa75",
+      "layout": "125,000 rows by eight columns with one three-run inline rich string per row and numeric and formula cells in adjacent columns. A second worksheet sums the input rows."
+    },
+    "numeric": {
+      "generator": "XlsxWriter 3.2.9",
+      "sha256": "05f80409b0dd84bc331cd596bdaf0a0d409ef4927faf596cb04bc781148a446f",
+      "layout": "125,000 rows by eight numeric columns plus XFD1048576 and a separate summary sheet. No rich strings."
+    }
+  },
+  "results": {
+    "sharedRich": {
+      "summary": {
+        "loadMs": {
+          "before": 2513.45325,
+          "after": 2483.680541
+        },
+        "firstGridMs": {
+          "before": 217.82825,
+          "after": 217.22129100000004
+        },
+        "retainedBytes": {
+          "before": 215782080,
+          "after": 203975280
+        },
+        "peakRss": {
+          "before": 531349504,
+          "after": 544555008
+        }
+      },
+      "runs": [
+        {
+          "before": {
+            "firstGridMs": 219.36275000000003,
+            "loadMs": 2516.183208,
+            "retainedBytes": 215710488,
+            "peakRss": 556630016,
+            "cells": 1000001,
+            "modelHash": "cdb4346faeb693758cc8ee8a915cb198564774a48afca652e209b6d91833dd57",
+            "markupHash": "da93572ad8f8cecde9c0ab2680d1e2071d89e60e3d5e062900b2ca70fcd479b9",
+            "formula": "125000"
+          },
+          "after": {
+            "firstGridMs": 215.31308299999998,
+            "loadMs": 2483.680541,
+            "retainedBytes": 203975280,
+            "peakRss": 545996800,
+            "cells": 1000001,
+            "modelHash": "cdb4346faeb693758cc8ee8a915cb198564774a48afca652e209b6d91833dd57",
+            "markupHash": "da93572ad8f8cecde9c0ab2680d1e2071d89e60e3d5e062900b2ca70fcd479b9",
+            "formula": "125000"
+          }
+        },
+        {
+          "after": {
+            "firstGridMs": 217.22129100000004,
+            "loadMs": 2519.373333,
+            "retainedBytes": 203976744,
+            "peakRss": 550305792,
+            "cells": 1000001,
+            "modelHash": "cdb4346faeb693758cc8ee8a915cb198564774a48afca652e209b6d91833dd57",
+            "markupHash": "da93572ad8f8cecde9c0ab2680d1e2071d89e60e3d5e062900b2ca70fcd479b9",
+            "formula": "125000"
+          },
+          "before": {
+            "firstGridMs": 215.35724999999996,
+            "loadMs": 2485.77275,
+            "retainedBytes": 215785144,
+            "peakRss": 563232768,
+            "cells": 1000001,
+            "modelHash": "cdb4346faeb693758cc8ee8a915cb198564774a48afca652e209b6d91833dd57",
+            "markupHash": "da93572ad8f8cecde9c0ab2680d1e2071d89e60e3d5e062900b2ca70fcd479b9",
+            "formula": "125000"
+          }
+        },
+        {
+          "before": {
+            "firstGridMs": 220.290417,
+            "loadMs": 2508.950958,
+            "retainedBytes": 215782080,
+            "peakRss": 531349504,
+            "cells": 1000001,
+            "modelHash": "cdb4346faeb693758cc8ee8a915cb198564774a48afca652e209b6d91833dd57",
+            "markupHash": "da93572ad8f8cecde9c0ab2680d1e2071d89e60e3d5e062900b2ca70fcd479b9",
+            "formula": "125000"
+          },
+          "after": {
+            "firstGridMs": 219.379875,
+            "loadMs": 2476.6552079999997,
+            "retainedBytes": 203967680,
+            "peakRss": 544555008,
+            "cells": 1000001,
+            "modelHash": "cdb4346faeb693758cc8ee8a915cb198564774a48afca652e209b6d91833dd57",
+            "markupHash": "da93572ad8f8cecde9c0ab2680d1e2071d89e60e3d5e062900b2ca70fcd479b9",
+            "formula": "125000"
+          }
+        },
+        {
+          "after": {
+            "firstGridMs": 229.39974999999998,
+            "loadMs": 2497.533417,
+            "retainedBytes": 203993344,
+            "peakRss": 542097408,
+            "cells": 1000001,
+            "modelHash": "cdb4346faeb693758cc8ee8a915cb198564774a48afca652e209b6d91833dd57",
+            "markupHash": "da93572ad8f8cecde9c0ab2680d1e2071d89e60e3d5e062900b2ca70fcd479b9",
+            "formula": "125000"
+          },
+          "before": {
+            "firstGridMs": 216.88900000000004,
+            "loadMs": 2535.2915000000003,
+            "retainedBytes": 215821552,
+            "peakRss": 529940480,
+            "cells": 1000001,
+            "modelHash": "cdb4346faeb693758cc8ee8a915cb198564774a48afca652e209b6d91833dd57",
+            "markupHash": "da93572ad8f8cecde9c0ab2680d1e2071d89e60e3d5e062900b2ca70fcd479b9",
+            "formula": "125000"
+          }
+        },
+        {
+          "before": {
+            "firstGridMs": 217.82825,
+            "loadMs": 2513.45325,
+            "retainedBytes": 215747088,
+            "peakRss": 525271040,
+            "cells": 1000001,
+            "modelHash": "cdb4346faeb693758cc8ee8a915cb198564774a48afca652e209b6d91833dd57",
+            "markupHash": "da93572ad8f8cecde9c0ab2680d1e2071d89e60e3d5e062900b2ca70fcd479b9",
+            "formula": "125000"
+          },
+          "after": {
+            "firstGridMs": 216.27433299999998,
+            "loadMs": 2468.5415,
+            "retainedBytes": 203938096,
+            "peakRss": 541179904,
+            "cells": 1000001,
+            "modelHash": "cdb4346faeb693758cc8ee8a915cb198564774a48afca652e209b6d91833dd57",
+            "markupHash": "da93572ad8f8cecde9c0ab2680d1e2071d89e60e3d5e062900b2ca70fcd479b9",
+            "formula": "125000"
+          }
+        }
+      ]
+    },
+    "inlineRich": {
+      "summary": {
+        "loadMs": {
+          "before": 1915.1200000000001,
+          "after": 1930.225625
+        },
+        "firstGridMs": {
+          "before": 108.84045899999998,
+          "after": 108.090667
+        },
+        "heapBytes": {
+          "before": 125812696,
+          "after": 121818616
+        },
+        "peakRssKiB": {
+          "before": 391616,
+          "after": 386256
+        }
+      },
+      "runs": [
+        {
+          "before": {
+            "loadMs": 1922.139333,
+            "firstGridMs": 109.49670800000001,
+            "inlineMs": 21.373453000000097,
+            "inlineBatches": 140,
+            "inlineItems": 140,
+            "inlineChars": 33180,
+            "peakRssKiB": 392928,
+            "heapBytes": 125826224,
+            "rows": 125000,
+            "cells": 1000000,
+            "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+            "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+            "formula": "7812562500",
+            "resolved": [
+              "2",
+              "125000",
+              "250000"
+            ]
+          },
+          "after": {
+            "loadMs": 1930.225625,
+            "firstGridMs": 107.867042,
+            "inlineMs": 23.064262000000213,
+            "inlineBatches": 140,
+            "inlineItems": 140,
+            "inlineChars": 33180,
+            "peakRssKiB": 414656,
+            "heapBytes": 121830248,
+            "rows": 125000,
+            "cells": 1000000,
+            "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+            "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+            "formula": "7812562500",
+            "resolved": [
+              "2",
+              "125000",
+              "250000"
+            ]
+          }
+        },
+        {
+          "after": {
+            "loadMs": 1948.509833,
+            "firstGridMs": 109.590708,
+            "inlineMs": 22.461201999999332,
+            "inlineBatches": 140,
+            "inlineItems": 140,
+            "inlineChars": 33180,
+            "peakRssKiB": 361808,
+            "heapBytes": 121701624,
+            "rows": 125000,
+            "cells": 1000000,
+            "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+            "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+            "formula": "7812562500",
+            "resolved": [
+              "2",
+              "125000",
+              "250000"
+            ]
+          },
+          "before": {
+            "loadMs": 1913.3470419999999,
+            "firstGridMs": 108.84045899999998,
+            "inlineMs": 20.26049200000017,
+            "inlineBatches": 140,
+            "inlineItems": 140,
+            "inlineChars": 33180,
+            "peakRssKiB": 390224,
+            "heapBytes": 125812696,
+            "rows": 125000,
+            "cells": 1000000,
+            "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+            "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+            "formula": "7812562500",
+            "resolved": [
+              "2",
+              "125000",
+              "250000"
+            ]
+          }
+        },
+        {
+          "before": {
+            "loadMs": 1908.7472500000001,
+            "firstGridMs": 108.57658299999997,
+            "inlineMs": 21.787500000002012,
+            "inlineBatches": 140,
+            "inlineItems": 140,
+            "inlineChars": 33180,
+            "peakRssKiB": 391616,
+            "heapBytes": 125809632,
+            "rows": 125000,
+            "cells": 1000000,
+            "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+            "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+            "formula": "7812562500",
+            "resolved": [
+              "2",
+              "125000",
+              "250000"
+            ]
+          },
+          "after": {
+            "loadMs": 1959.664208,
+            "firstGridMs": 108.71083300000001,
+            "inlineMs": 20.893750999999554,
+            "inlineBatches": 140,
+            "inlineItems": 140,
+            "inlineChars": 33180,
+            "peakRssKiB": 396400,
+            "heapBytes": 121738344,
+            "rows": 125000,
+            "cells": 1000000,
+            "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+            "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+            "formula": "7812562500",
+            "resolved": [
+              "2",
+              "125000",
+              "250000"
+            ]
+          }
+        },
+        {
+          "after": {
+            "loadMs": 1908.2499169999999,
+            "firstGridMs": 107.99075000000002,
+            "inlineMs": 19.66804600000006,
+            "inlineBatches": 140,
+            "inlineItems": 140,
+            "inlineChars": 33180,
+            "peakRssKiB": 386256,
+            "heapBytes": 121818616,
+            "rows": 125000,
+            "cells": 1000000,
+            "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+            "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+            "formula": "7812562500",
+            "resolved": [
+              "2",
+              "125000",
+              "250000"
+            ]
+          },
+          "before": {
+            "loadMs": 1915.1200000000001,
+            "firstGridMs": 108.96545800000001,
+            "inlineMs": 23.14521000000053,
+            "inlineBatches": 140,
+            "inlineItems": 140,
+            "inlineChars": 33180,
+            "peakRssKiB": 388864,
+            "heapBytes": 125772544,
+            "rows": 125000,
+            "cells": 1000000,
+            "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+            "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+            "formula": "7812562500",
+            "resolved": [
+              "2",
+              "125000",
+              "250000"
+            ]
+          }
+        },
+        {
+          "before": {
+            "loadMs": 1980.1509999999998,
+            "firstGridMs": 108.488666,
+            "inlineMs": 22.408033999999986,
+            "inlineBatches": 140,
+            "inlineItems": 140,
+            "inlineChars": 33180,
+            "peakRssKiB": 402832,
+            "heapBytes": 125819912,
+            "rows": 125000,
+            "cells": 1000000,
+            "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+            "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+            "formula": "7812562500",
+            "resolved": [
+              "2",
+              "125000",
+              "250000"
+            ]
+          },
+          "after": {
+            "loadMs": 1903.588417,
+            "firstGridMs": 108.090667,
+            "inlineMs": 19.850505000000453,
+            "inlineBatches": 140,
+            "inlineItems": 140,
+            "inlineChars": 33180,
+            "peakRssKiB": 380416,
+            "heapBytes": 121884040,
+            "rows": 125000,
+            "cells": 1000000,
+            "modelHash": "4d4e5d82f3a82617cb88bc37d9aab216adfc913ea0b5778fee4f07c02da22def",
+            "markupHash": "203598dbb5af96edcb5901f627f2bf8a3d87bf3d9aaf3307a2979183f12fa884",
+            "formula": "7812562500",
+            "resolved": [
+              "2",
+              "125000",
+              "250000"
+            ]
+          }
+        }
+      ]
+    },
+    "numeric": {
+      "summary": {
+        "openMs": {
+          "before": 852.4419170000001,
+          "after": 857.9052919999999
+        },
+        "heap": {
+          "before": 106563832,
+          "after": 106559936
+        },
+        "buffers": {
+          "before": 202936,
+          "after": 202936
+        },
+        "peakRss": {
+          "before": 289210368,
+          "after": 289325056
+        }
+      },
+      "runs": [
+        {
+          "before": {
+            "openMs": 859.350541,
+            "heap": 106570584,
+            "buffers": 202936,
+            "peakRss": 289210368,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          },
+          "after": {
+            "openMs": 842.2448750000001,
+            "heap": 106559936,
+            "buffers": 202936,
+            "peakRss": 293224448,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          }
+        },
+        {
+          "after": {
+            "openMs": 852.1670409999999,
+            "heap": 106563736,
+            "buffers": 202936,
+            "peakRss": 289325056,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          },
+          "before": {
+            "openMs": 866.7256659999999,
+            "heap": 106562176,
+            "buffers": 202936,
+            "peakRss": 283836416,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          }
+        },
+        {
+          "before": {
+            "openMs": 844.7404170000001,
+            "heap": 106554264,
+            "buffers": 202936,
+            "peakRss": 296370176,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          },
+          "after": {
+            "openMs": 859.2710839999999,
+            "heap": 106500992,
+            "buffers": 202936,
+            "peakRss": 293224448,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          }
+        },
+        {
+          "after": {
+            "openMs": 857.9052919999999,
+            "heap": 106562760,
+            "buffers": 202936,
+            "peakRss": 288489472,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          },
+          "before": {
+            "openMs": 842.916584,
+            "heap": 106571728,
+            "buffers": 202936,
+            "peakRss": 287195136,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          }
+        },
+        {
+          "before": {
+            "openMs": 852.4419170000001,
+            "heap": 106563832,
+            "buffers": 202936,
+            "peakRss": 289243136,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          },
+          "after": {
+            "openMs": 859.040542,
+            "heap": 106550520,
+            "buffers": 202936,
+            "peakRss": 288751616,
+            "markup": "15854d926c12a0898086830e6c481d2248cb4eef5e566630b4698dff83e9d052",
+            "expected": "623777507",
+            "model": {
+              "cells": 1000001,
+              "styled": 0,
+              "sha256": "49b0ce57a1b5c3db625721fca4996fc23918920bca246bd44503ef0a1246956c"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "verification": {
+    "unitTests": 3606,
+    "demoBrowserTests": 67,
+    "packagedPreview": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "workbooks": 2
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "workbooks": 2
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "workbooks": 2
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "workbooks": 2
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "workbooks": 2
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "workbooks": 2
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "workbooks": 2
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "workbooks": 2
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "workbooks": 2
+      }
+    ],
+    "allInOneGzipBytes": 3998320
+  }
+}

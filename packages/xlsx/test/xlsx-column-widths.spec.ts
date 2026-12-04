@@ -74,6 +74,16 @@ describe('XLSX column dimensions', () => {
     expect(sheetColumnWidths(sheet, document)).toEqual(sheet.columnWidths);
   });
 
+  it.each([false, true])('keeps zero-width columns hidden in formula view (general: %s)', async general => {
+    const { sheets: [sheet], warnings } = await workbook('<sheetViews><sheetView showFormulas="1"/></sheetViews>'
+      + '<cols><col min="1" max="2" width="20"/><col min="2" max="4" width="0.00"/>'
+      + '<col min="4" max="5" width="12"/><col min="6" max="6" width="0" bestFit="1"/></cols>', { general });
+    expect(warnings).toEqual([]);
+    expect(sheet.columnWidths).toEqual([280, 280, 0, 0, 168, 0]);
+    expect(sheet.hiddenColumns).toEqual([{ first: 3, last: 4 }, { first: 6, last: 6 }]);
+    expect(sheet.rows[0].cells.at(-1)?.value).toBe('8');
+  });
+
   it.each(['0', 'false', '1', 'true', undefined])('preserves the worksheet gridline setting %s', async flag => {
     const metadata = `<sheetViews><sheetView${flag === undefined ? '' : ` showGridLines="${flag}"`}/></sheetViews>`;
     const [fast, general] = await Promise.all([false, true].map(general => workbook(metadata, { general })));
@@ -99,7 +109,7 @@ describe('XLSX column dimensions', () => {
   });
 
   it('bounds malformed declarations and cell dimensions before allocating source tracks', async () => {
-    const invalid = [[0, 2, '12'], [2.5, 4, '12'], [4, 2, '12'], [1, 4294967295, '12'], [1, 2, '-3'], [1, 2, 'NaN'], [1, 2, 'Infinity'], [1, 2, '0'], [1, 2, '1e308']];
+    const invalid = [[0, 2, '12'], [2.5, 4, '12'], [4, 2, '12'], [1, 4294967295, '12'], [1, 2, '-3'], [1, 2, 'NaN'], [1, 2, 'Infinity'], [1, 2, ''], [1, 2, '1e308']];
     const result = await workbook('<sheetFormatPr baseColWidth="8"/><cols>'
       + invalid.map(([min, max, width]) => `<col min="${min}" max="${max}" width="${width}"/>`).join('') + '</cols>',
       { cells: '<c r="XFE1048577"><v>7</v></c>' });

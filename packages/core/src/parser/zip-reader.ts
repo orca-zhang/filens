@@ -362,7 +362,7 @@ async function* streamEntry(open: OpenEntry, compressedSize: number, size: numbe
   archiveSignal?.throwIfAborted();
   if (!compressedSize || (method === 0 && compressedSize !== size)) throw new Error('Invalid ZIP entry size.');
   const controller = new AbortController();
-  const abort = (event: Event) => controller.abort((event.currentTarget as AbortSignal).reason);
+  const abort = () => controller.abort(signal?.aborted ? signal.reason : archiveSignal?.reason);
   signal?.addEventListener('abort', abort, { once: true });
   archiveSignal?.addEventListener('abort', abort, { once: true });
   let length = 0;

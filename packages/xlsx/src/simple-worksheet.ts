@@ -28,6 +28,7 @@ interface SimpleWorksheetOptions {
   storeFormula?: (formula: string, column: number) => string;
   storeInlineText?: (text: string, column: number) => string;
   rowHeightRecords?: Map<number, ParsedRowHeight>;
+  richErrors?: { get(index: unknown): string | undefined };
 }
 
 interface WorksheetFormulaEntry {
@@ -62,7 +63,7 @@ export function readSimpleWorksheet(xml: string, options: SimpleWorksheetOptions
 }
 
 export function readSimpleRows(data: string, { id, name, sharedStrings, styles, columnStyle, forPreview, storeFormula, storeInlineText,
-  rowHeightRecords }: SimpleWorksheetOptions,
+  rowHeightRecords, richErrors }: SimpleWorksheetOptions,
   previousRow = 0, batch?: WorksheetBatchState, continuation?: { column: number }): ParsedSheet | undefined {
   if (!batch && /<(?:f|is)\b/.test(data)) return undefined;
   const formulaEntries = batch?.formulaEntries;
@@ -133,10 +134,11 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       column = ref ? columnNameToIndex(ref[1]) : column + 1;
       const sharedIndex = kind === 's' && trimmed ? Number(raw) : -1;
       const compactNumeric = forPreview && (!kind || kind === 'n');
-      const value = kind === 's' ? sharedStrings[sharedIndex] ?? '' :
+      const richError = kind === 'e' && raw.trim() && attrs.vm !== undefined ? richErrors?.get(attrs.vm) : undefined;
+      const value = richError ?? (kind === 's' ? sharedStrings[sharedIndex] ?? '' :
         kind === 'b' ? (trimmed === '1' || trimmed === 'true' ? 'TRUE' : 'FALSE') :
         inline && raw && storeInlineText ? storeInlineText(raw, column) :
-        compactNumeric ? raw : copyCellText(kind === 'str' ? decodeSpreadsheetText(raw) : raw, valueUnits);
+        compactNumeric ? raw : copyCellText(kind === 'str' ? decodeSpreadsheetText(raw) : raw, valueUnits));
       const type = inline || kind === 's' || kind === 'str' ? 'text' : kind === 'b' ? 'boolean'
         : kind === 'e' ? 'error' : kind === 'd' ? 'date' : undefined;
       const selfClosingValue = !inline && savedText === undefined && valueBody.includes('<v');
@@ -149,10 +151,10 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       const sharedId = shared ? readSharedFormulaId(formulaAttrs?.si) : undefined;
       const expression = sharedId !== undefined && !formula?.trim() ? sharedId : formula
         ? storeFormula ? storeFormula(formula, column) : copyCellText(formula, valueUnits) : undefined;
+      const richText = richInline ? null : typeof value !== 'string' && !waiting ? value : undefined;
       const parsed = createWorksheetCell(attrs.r, ref ? Number(ref[2]) : index, column,
         waiting ? '' : typeof value === 'string' ? value : value.value, type, forPreview,
-        forPreview && styleIndex !== 0 ? styleIndex : undefined, expression, uncached, compactNumeric ? valueUnits : undefined);
-      if (typeof value !== 'string' && !waiting) parsed.richText = value;
+        forPreview && styleIndex !== 0 ? styleIndex : undefined, expression, uncached, compactNumeric ? valueUnits : undefined, richText);
       if (batch?.sharedStrings && sharedIndex >= 0 && Number.isSafeInteger(sharedIndex)) {
         batch.sharedStrings.through = Math.max(batch.sharedStrings.through, sharedIndex);
         if (sharedIndex >= sharedStrings.length && !waiting) {
@@ -190,7 +192,8 @@ function attributes(source: string) {
   const values = { r: undefined as string | undefined, s: undefined as string | undefined,
     t: undefined as string | undefined, customFormat: undefined as string | undefined, hidden: undefined as string | undefined,
     ht: undefined as string | undefined, customHeight: undefined as string | undefined,
-    si: undefined as string | undefined, ref: undefined as string | undefined, cm: undefined as string | undefined };
+    si: undefined as string | undefined, ref: undefined as string | undefined, cm: undefined as string | undefined,
+    vm: undefined as string | undefined };
   let offset = 0;
   while (offset < source.length) {
     attributePattern.lastIndex = offset;
@@ -198,7 +201,7 @@ function attributes(source: string) {
     if (!match) return source.slice(offset).trim() ? undefined : values;
     const key = match[1];
     if (key === 'r' || key === 's' || key === 't' || key === 'customFormat' || key === 'hidden' || key === 'ht' || key === 'customHeight'
-      || key === 'si' || key === 'ref' || key === 'cm') {
+      || key === 'si' || key === 'ref' || key === 'cm' || key === 'vm') {
       values[key] = match[2] ?? match[3];
     }
     offset = attributePattern.lastIndex;

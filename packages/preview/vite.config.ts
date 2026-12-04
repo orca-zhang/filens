@@ -157,7 +157,7 @@ function embeddedAssets() {
       if (!mobile) texts.push(await readIfcEngineNotices());
       if (single) {
         const decoderNotices = ['THIRD_PARTY_NOTICES.md', 'LZMA-SDK.txt'];
-        texts.push('Packed asset decoder: LZMA SDK 26.05\n\n' + (await Promise.all(
+        texts.push('Packed asset decoders: LZMA and PPMd7 from 7-Zip 26.05\n\n' + (await Promise.all(
           decoderNotices.map(file => readFile(path.join(root, 'packages/preview/vendor/lzma', file), 'utf8'))
         )).join('\n\n'));
       }

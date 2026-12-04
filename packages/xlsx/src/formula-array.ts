@@ -21,6 +21,8 @@ export interface FormulaArray {
   slice?(firstRow: number, firstColumn: number, rows: number, columns: number): FormulaArray;
 }
 
+export const legacyArrayPadding = new WeakMap<FormulaArray, Scalar>();
+
 export function captureError<T>(read: () => T): T | FormulaError {
   try { return read(); }
   catch (error) {
@@ -67,9 +69,7 @@ export function trimArrayBounds(array: FormulaArray, rowMode: number, columnMode
     }
     if (!complete()) includeGap(size);
   }
-  // Excel arrays need at least one row and column even when every value is blank.
-  if (firstRow > lastRow) firstRow = lastRow = rowMode === 1 ? rows - 1 : 0;
-  if (firstColumn > lastColumn) firstColumn = lastColumn = columnMode === 1 ? columns - 1 : 0;
+  if (firstRow > lastRow || firstColumn > lastColumn) throw new FormulaError('#REF!');
   return { firstRow, firstColumn, rows: lastRow - firstRow + 1, columns: lastColumn - firstColumn + 1 };
 }
 
@@ -106,7 +106,7 @@ export function mapFormulaArray(source: FormulaArray, read: (array: FormulaArray
   };
 }
 
-export function expandFormulaArray(source: FormulaArray, rows: number, columns: number): FormulaArray {
+export function expandFormulaArray(source: FormulaArray, rows: number, columns: number, padding?: Scalar | FormulaError): FormulaArray {
   if (source.rows === rows && source.columns === columns) return source;
   if (source.rows === 1 && source.columns === 1) {
     return { rows, columns, zeroForBlanks: source.zeroForBlanks, read: () => source.read(0), occupied: [] };
@@ -115,8 +115,8 @@ export function expandFormulaArray(source: FormulaArray, rows: number, columns: 
   const repeatColumns = source.columns === 1 && columns > 1;
   let result = repeatRows || repeatColumns ? repeatFormulaArray(source, repeatRows ? rows : source.rows,
     repeatColumns ? columns : source.columns, repeatRows) : source;
-  if (result.rows < rows) result = stackArrays([result], false, rows);
-  if (result.columns < columns) result = stackArrays([result], true, columns);
+  if (result.rows < rows) result = stackArrays([result], false, rows, padding);
+  if (result.columns < columns) result = stackArrays([result], true, columns, padding);
   return result;
 }
 

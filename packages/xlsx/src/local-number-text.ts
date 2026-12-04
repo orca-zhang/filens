@@ -19,6 +19,7 @@ function readLocale(language?: string) {
 let current: ReturnType<typeof readLocale> | undefined;
 
 export function readNumberText(input: string | number, explicit: boolean, decimal?: string, group?: string): number | undefined {
+  if (group === '') return;
   const language = globalThis.navigator?.language;
   if (!current || current.language !== language) current = readLocale(language);
   const locale = current;
@@ -36,9 +37,15 @@ export function readNumberText(input: string | number, explicit: boolean, decima
       return digit < 0 ? char : String(digit);
     }).join('');
   }
+  let sign = '';
   if (explicit) {
     value = value.replace(/\s+/g, '');
     if (!value) return 0;
+    const parentheses = value[0] === '(' ? /^\(([^()]+)\)(%*)$/.exec(value) : null;
+    if (parentheses) {
+      value = parentheses[1] + parentheses[2];
+      sign = '-';
+    }
   } else {
     value = value.trim();
     const parenthesized = value.startsWith('(') && value.endsWith(')');
@@ -62,7 +69,7 @@ export function readNumberText(input: string | number, explicit: boolean, decima
       groups.slice(1, -1).some(part => part.length !== locale.middleGroup) ||
       !/^\d+$/.test(first) || !groups.slice(1).every(part => /^\d+$/.test(part))) return;
   }
-  const normalized = groups.join('') + (fraction === undefined ? '' : '.' + fraction);
+  const normalized = sign + groups.join('') + (fraction === undefined ? '' : '.' + fraction);
   if (!numeric.test(normalized)) return;
   // Combine the exponent and percent before conversion to avoid intermediate overflow.
   const number = exponent || percent ? Number(`${normalized}e${Number(exponent?.[1] ?? 0) - percent * 2}`) : Number(normalized);

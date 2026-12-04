@@ -1,0 +1,468 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "method": "Use matched production split builds and a dedicated PDF.js worker with HTTP byte ranges. Wait for the first selection layer, then run two distinct absent literal queries and a query with known matches. Count outgoing GetTextContent messages and compare all result page indices and UTF-16 offsets. Alternate build order across three fresh browser-context pairs per unencrypted document. Run one encrypted reference pair to verify that caching is disabled. Main-thread memory is the Chrome DevTools Protocol used JavaScript heap plus backing storage after garbage collection, measured above the first-page baseline before any search.",
+  "cacheAccounting": {
+    "budgetBytes": 2359296,
+    "maximumPageUtf16Units": 32768,
+    "entryOverheadBytes": 64,
+    "encodedBufferOverheadBytes": 96
+  },
+  "workloads": {
+    "xlsx": {
+      "name": "Microsoft MS-XLSX specification, 2026-11-18",
+      "source": "https://officeprotocoldocs-f5hpbjgea6b8gneq.b02.azurefd.net/files/MS-XLSX/%5bMS-XLSX%5d-261118.pdf",
+      "version": "159.0.8154.6",
+      "pages": 437,
+      "sourceBytes": 11269417,
+      "sha256": "aa6e1cfd0e621aa71b9ba63aa997e5e99439483a17f2f203358086d7065d6ac1",
+      "query": "conditional formatting",
+      "exactMatchCount": 73,
+      "lastMatch": {
+        "pageIndex": 430,
+        "start": 3536,
+        "end": 3558
+      },
+      "matchOffsetSha256": "fac895ae52146e403bac20528fbf2c624ccfeddaaf38f978660287b7efac58cd",
+      "before": {
+        "cachedPages": 436,
+        "encodedPages": 0,
+        "accountedCacheBytes": 2346778,
+        "medianInitialSearchMs": 717.0999999046326,
+        "medianRepeatedSearchMs": 2,
+        "medianRepeatedTextStreams": 0,
+        "medianMainThreadHeapAndBackingBytesAboveStartup": 1515102,
+        "runs": [
+          {
+            "initialSearchMs": 734.3000001907349,
+            "repeatedSearchMs": 2,
+            "initialTextStreams": 436,
+            "repeatedTextStreams": 0,
+            "cachedPages": 436,
+            "encodedPages": 0,
+            "accountedCacheBytes": 2346778,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1503482
+          },
+          {
+            "initialSearchMs": 708.8000001907349,
+            "repeatedSearchMs": 1.8999996185302734,
+            "initialTextStreams": 436,
+            "repeatedTextStreams": 0,
+            "cachedPages": 436,
+            "encodedPages": 0,
+            "accountedCacheBytes": 2346778,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1526315
+          },
+          {
+            "initialSearchMs": 717.0999999046326,
+            "repeatedSearchMs": 2.0999999046325684,
+            "initialTextStreams": 436,
+            "repeatedTextStreams": 0,
+            "cachedPages": 436,
+            "encodedPages": 0,
+            "accountedCacheBytes": 2346778,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1515102
+          }
+        ]
+      },
+      "after": {
+        "cachedPages": 436,
+        "encodedPages": 436,
+        "accountedCacheBytes": 1230038,
+        "medianInitialSearchMs": 717.2999997138977,
+        "medianRepeatedSearchMs": 1.200000286102295,
+        "medianRepeatedTextStreams": 0,
+        "medianMainThreadHeapAndBackingBytesAboveStartup": 1411428,
+        "runs": [
+          {
+            "initialSearchMs": 718.1999998092651,
+            "repeatedSearchMs": 1.3000001907348633,
+            "initialTextStreams": 436,
+            "repeatedTextStreams": 0,
+            "cachedPages": 436,
+            "encodedPages": 436,
+            "accountedCacheBytes": 1230038,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1410584
+          },
+          {
+            "initialSearchMs": 717.2999997138977,
+            "repeatedSearchMs": 1.200000286102295,
+            "initialTextStreams": 436,
+            "repeatedTextStreams": 0,
+            "cachedPages": 436,
+            "encodedPages": 436,
+            "accountedCacheBytes": 1230038,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1421741
+          },
+          {
+            "initialSearchMs": 706.3000001907349,
+            "repeatedSearchMs": 1.1999998092651367,
+            "initialTextStreams": 436,
+            "repeatedTextStreams": 0,
+            "cachedPages": 436,
+            "encodedPages": 436,
+            "accountedCacheBytes": 1230038,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1411428
+          }
+        ]
+      }
+    },
+    "xlsb": {
+      "name": "Microsoft MS-XLSB specification, 2026-11-18",
+      "source": "https://officeprotocoldocs-f5hpbjgea6b8gneq.b02.azurefd.net/files/MS-XLSB/%5bMS-XLSB%5d-261118.pdf",
+      "version": "159.0.8154.6",
+      "pages": 1131,
+      "sourceBytes": 47591222,
+      "sha256": "82d0863e9ccf220d17bc830b898a46dc84b48c848a24328122f45113a00536aa",
+      "query": "conditional formatting",
+      "exactMatchCount": 217,
+      "lastMatch": {
+        "pageIndex": 1111,
+        "start": 2141,
+        "end": 2163
+      },
+      "matchOffsetSha256": "51287a36448f082a0e0589ce77d2e47ace9d3d6929a079538e93c8709e7a1534",
+      "before": {
+        "cachedPages": 439,
+        "encodedPages": 0,
+        "accountedCacheBytes": 2359176,
+        "medianInitialSearchMs": 2417.699999809265,
+        "medianRepeatedSearchMs": 1342.5999999046326,
+        "medianRepeatedTextStreams": 691,
+        "medianMainThreadHeapAndBackingBytesAboveStartup": 1581498,
+        "runs": [
+          {
+            "initialSearchMs": 2427.199999809265,
+            "repeatedSearchMs": 1343.3000001907349,
+            "initialTextStreams": 1130,
+            "repeatedTextStreams": 691,
+            "cachedPages": 439,
+            "encodedPages": 0,
+            "accountedCacheBytes": 2359176,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1581438
+          },
+          {
+            "initialSearchMs": 2392.3999996185303,
+            "repeatedSearchMs": 1325.4000000953674,
+            "initialTextStreams": 1130,
+            "repeatedTextStreams": 691,
+            "cachedPages": 439,
+            "encodedPages": 0,
+            "accountedCacheBytes": 2359176,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1581498
+          },
+          {
+            "initialSearchMs": 2417.699999809265,
+            "repeatedSearchMs": 1342.5999999046326,
+            "initialTextStreams": 1130,
+            "repeatedTextStreams": 691,
+            "cachedPages": 439,
+            "encodedPages": 0,
+            "accountedCacheBytes": 2359176,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1581522
+          }
+        ]
+      },
+      "after": {
+        "cachedPages": 972,
+        "encodedPages": 972,
+        "accountedCacheBytes": 2359261,
+        "medianInitialSearchMs": 2437.5,
+        "medianRepeatedSearchMs": 297.80000019073486,
+        "medianRepeatedTextStreams": 158,
+        "medianMainThreadHeapAndBackingBytesAboveStartup": 2554391,
+        "runs": [
+          {
+            "initialSearchMs": 2406.199999809265,
+            "repeatedSearchMs": 297.80000019073486,
+            "initialTextStreams": 1130,
+            "repeatedTextStreams": 158,
+            "cachedPages": 972,
+            "encodedPages": 972,
+            "accountedCacheBytes": 2359261,
+            "mainThreadHeapAndBackingBytesAboveStartup": 2325319
+          },
+          {
+            "initialSearchMs": 2437.5,
+            "repeatedSearchMs": 295.30000019073486,
+            "initialTextStreams": 1130,
+            "repeatedTextStreams": 158,
+            "cachedPages": 972,
+            "encodedPages": 972,
+            "accountedCacheBytes": 2359261,
+            "mainThreadHeapAndBackingBytesAboveStartup": 2554391
+          },
+          {
+            "initialSearchMs": 2627.5,
+            "repeatedSearchMs": 337.2000002861023,
+            "initialTextStreams": 1130,
+            "repeatedTextStreams": 158,
+            "cachedPages": 972,
+            "encodedPages": 972,
+            "accountedCacheBytes": 2359261,
+            "mainThreadHeapAndBackingBytesAboveStartup": 2558899
+          }
+        ]
+      }
+    },
+    "adobe": {
+      "name": "Adobe PDF reference with document encryption",
+      "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+      "version": "159.0.8154.6",
+      "pages": 756,
+      "sourceBytes": 22491828,
+      "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+      "query": "thumbnail shared objects section",
+      "exactMatchCount": 4,
+      "lastMatch": {
+        "pageIndex": 699,
+        "start": 1545,
+        "end": 1577
+      },
+      "matchOffsetSha256": "b27841bf58f4a535fd1e443fac4bcae673e38e36c7a8bb69f79e23838f25ccf7",
+      "before": {
+        "cachedPages": 0,
+        "encodedPages": 0,
+        "accountedCacheBytes": 0,
+        "medianInitialSearchMs": 1064.5999999046326,
+        "medianRepeatedSearchMs": 845.9000000953674,
+        "medianRepeatedTextStreams": 755,
+        "medianMainThreadHeapAndBackingBytesAboveStartup": 496510,
+        "runs": [
+          {
+            "initialSearchMs": 1064.5999999046326,
+            "repeatedSearchMs": 845.9000000953674,
+            "initialTextStreams": 755,
+            "repeatedTextStreams": 755,
+            "cachedPages": 0,
+            "encodedPages": 0,
+            "accountedCacheBytes": 0,
+            "mainThreadHeapAndBackingBytesAboveStartup": 496510
+          }
+        ]
+      },
+      "after": {
+        "cachedPages": 0,
+        "encodedPages": 0,
+        "accountedCacheBytes": 0,
+        "medianInitialSearchMs": 1080.5,
+        "medianRepeatedSearchMs": 862.0999999046326,
+        "medianRepeatedTextStreams": 755,
+        "medianMainThreadHeapAndBackingBytesAboveStartup": 494530,
+        "runs": [
+          {
+            "initialSearchMs": 1080.5,
+            "repeatedSearchMs": 862.0999999046326,
+            "initialTextStreams": 755,
+            "repeatedTextStreams": 755,
+            "cachedPages": 0,
+            "encodedPages": 0,
+            "accountedCacheBytes": 0,
+            "mainThreadHeapAndBackingBytesAboveStartup": 494530
+          }
+        ]
+      }
+    },
+    "short": {
+      "name": "Generated grouped short-page PDF",
+      "source": "packages/pdf/test/fixtures/document.mjs",
+      "version": "159.0.8154.6",
+      "pages": 15000,
+      "sourceBytes": 5200004,
+      "sha256": "15e4c69ca6871689e111ebea48a105ea6baf3491751a46148f35edbb7f0e7b66",
+      "query": "Document page 15000",
+      "exactMatchCount": 1,
+      "lastMatch": {
+        "pageIndex": 14999,
+        "start": 0,
+        "end": 19
+      },
+      "matchOffsetSha256": "cd0519a948b835d7a287d91766583d33e0e3916213a5c332681e7bf38d567d32",
+      "before": {
+        "cachedPages": 14999,
+        "encodedPages": 0,
+        "accountedCacheBytes": 1507694,
+        "medianInitialSearchMs": 1137.6999998092651,
+        "medianRepeatedSearchMs": 4.300000190734863,
+        "medianRepeatedTextStreams": 0,
+        "medianMainThreadHeapAndBackingBytesAboveStartup": 1180735,
+        "runs": [
+          {
+            "initialSearchMs": 1140.5999999046326,
+            "repeatedSearchMs": 4.300000190734863,
+            "initialTextStreams": 14999,
+            "repeatedTextStreams": 0,
+            "cachedPages": 14999,
+            "encodedPages": 0,
+            "accountedCacheBytes": 1507694,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1180747
+          },
+          {
+            "initialSearchMs": 1135.9000000953674,
+            "repeatedSearchMs": 4.300000190734863,
+            "initialTextStreams": 14999,
+            "repeatedTextStreams": 0,
+            "cachedPages": 14999,
+            "encodedPages": 0,
+            "accountedCacheBytes": 1507694,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1180735
+          },
+          {
+            "initialSearchMs": 1137.6999998092651,
+            "repeatedSearchMs": 4.300000190734863,
+            "initialTextStreams": 14999,
+            "repeatedTextStreams": 0,
+            "cachedPages": 14999,
+            "encodedPages": 0,
+            "accountedCacheBytes": 1507694,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1180663
+          }
+        ]
+      },
+      "after": {
+        "cachedPages": 14999,
+        "encodedPages": 0,
+        "accountedCacheBytes": 1507694,
+        "medianInitialSearchMs": 1143.0999999046326,
+        "medianRepeatedSearchMs": 4.200000286102295,
+        "medianRepeatedTextStreams": 0,
+        "medianMainThreadHeapAndBackingBytesAboveStartup": 1183675,
+        "runs": [
+          {
+            "initialSearchMs": 1143.0999999046326,
+            "repeatedSearchMs": 4.200000286102295,
+            "initialTextStreams": 14999,
+            "repeatedTextStreams": 0,
+            "cachedPages": 14999,
+            "encodedPages": 0,
+            "accountedCacheBytes": 1507694,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1183663
+          },
+          {
+            "initialSearchMs": 1141.5999999046326,
+            "repeatedSearchMs": 4.199999809265137,
+            "initialTextStreams": 14999,
+            "repeatedTextStreams": 0,
+            "cachedPages": 14999,
+            "encodedPages": 0,
+            "accountedCacheBytes": 1507694,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1183675
+          },
+          {
+            "initialSearchMs": 1146.0999999046326,
+            "repeatedSearchMs": 4.400000095367432,
+            "initialTextStreams": 14999,
+            "repeatedTextStreams": 0,
+            "cachedPages": 14999,
+            "encodedPages": 0,
+            "accountedCacheBytes": 1507694,
+            "mainThreadHeapAndBackingBytesAboveStartup": 1183731
+          }
+        ]
+      }
+    }
+  },
+  "productionDelivery": {
+    "baseline": {
+      "raw": 7625691,
+      "gzip": 3996840,
+      "brotli": 3823452
+    },
+    "candidate": {
+      "raw": 7625934,
+      "gzip": 3996887,
+      "brotli": 3823780
+    },
+    "gzipHeadroom": 3113
+  },
+  "verification": {
+    "pdfUnitTests": 143,
+    "browserSearchRegressions": 75,
+    "exactPackedTransportRoundTrips": true,
+    "packagedSearch": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "initialReads": 436,
+        "repeatedReads": 0,
+        "hasLastMatch": 431,
+        "matchCount": 73
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "initialReads": 436,
+        "repeatedReads": 0,
+        "hasLastMatch": 431,
+        "matchCount": 73
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "initialReads": 436,
+        "repeatedReads": 0,
+        "hasLastMatch": 431,
+        "matchCount": 73
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "initialReads": 436,
+        "repeatedReads": 0,
+        "hasLastMatch": 431,
+        "matchCount": 73
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "initialReads": 436,
+        "repeatedReads": 0,
+        "hasLastMatch": 431,
+        "matchCount": 73
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "initialReads": 436,
+        "repeatedReads": 0,
+        "hasLastMatch": 431,
+        "matchCount": 73
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "initialReads": 436,
+        "repeatedReads": 0,
+        "hasLastMatch": 431,
+        "matchCount": 73
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "initialReads": 436,
+        "repeatedReads": 0,
+        "hasLastMatch": 431,
+        "matchCount": 73
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "initialReads": 436,
+        "repeatedReads": 0,
+        "hasLastMatch": 431,
+        "matchCount": 73
+      }
+    ],
+    "cliHtmlChecks": 96
+  }
+}

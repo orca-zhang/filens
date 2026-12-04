@@ -1,4 +1,4 @@
-const wildcardSyntax = /[*?]|~[~*?]/;
+export const wildcardSyntax = /[*?]|~[~*?]/;
 
 export function wildcardMatcher(pattern: string, substring = false): (input: string) => boolean {
   if (!wildcardSyntax.test(pattern)) return substring ? input => input.includes(pattern) : input => input === pattern;

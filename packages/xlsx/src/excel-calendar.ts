@@ -136,10 +136,9 @@ export function excelDaysInYear(first: number, last: number, basis: number, date
   const start = excelDateParts(first, date1904), end = excelDateParts(last, date1904);
   const years = end.year - start.year;
   if (years > 1 || (years === 1 && (end.month > start.month || (end.month === start.month && end.day > start.day)))) {
-    // Use the average length of all calendar years touched by the interval.
-    const firstJanuary = excelSerialFromTimestamp(Date.UTC(start.year, 0, 1), date1904);
-    const lastJanuary = excelSerialFromTimestamp(Date.UTC(end.year + 1, 0, 1), date1904);
-    return (lastJanuary - firstJanuary) / (years + 1);
+    // The multi-year denominator averages Gregorian years, excluding Excel's synthetic leap day.
+    const firstJanuary = Date.UTC(start.year, 0, 1), lastJanuary = Date.UTC(end.year + 1, 0, 1);
+    return (lastJanuary - firstJanuary) / dayMilliseconds / (years + 1);
   }
   const leap = (excelLeapYear(start.year) && (years === 0 || start.month <= 2))
     || (excelLeapYear(end.year) && (end.month > 2 || (end.month === 2 && end.day === 29)));

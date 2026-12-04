@@ -499,7 +499,7 @@ describe('PDF full-document search', () => {
   });
 
   it('keeps a bounded set of short pages and does not reuse incomplete text', async () => {
-    const shortPage = 'a'.repeat(32_768);
+    const shortPage = '漢'.repeat(32_768);
     const { session, pages } = await open(['Opening page', 'needle', shortPage + 'x', ...Array<string>(36).fill(shortPage)]);
     try {
       const cancelling = heldText({ str: 'incomplete' }), other = heldText();
@@ -521,6 +521,22 @@ describe('PDF full-document search', () => {
     } finally { session.destroy(); }
   });
 
+  it('fits more complete pages in the search cache and preserves every UTF-16 unit', async () => {
+    const text = 'English text '.repeat(2_500);
+    const { session, pages } = await open(['Opening page', ...Array<string>(40).fill(text),
+      '\ufeffStart ' + text + '世界 😀', text + ' Raw \ud800 surrogate']);
+    try {
+      await session.find('missing');
+      await session.find('still absent');
+      expect(session.getState().search).toMatchObject({ total: 0, pagesScanned: pages.length });
+      for (const page of pages.slice(1)) expect(page.streamTextContent).toHaveBeenCalledOnce();
+      for (const query of ['\ufeffStart', '世界 😀', 'Raw \ud800 surrogate']) {
+        await session.find(query);
+        expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: pages.length });
+      }
+    } finally { session.destroy(); }
+  });
+
   it('reuses short offscreen pages past the former 4096-page limit', async () => {
     const { session, pages } = await open(['Opening page', ...Array<string>(4351).fill('Short page')]);
     try {
@@ -533,9 +549,9 @@ describe('PDF full-document search', () => {
 
   it('charges each empty page against the same budget', async () => {
     const budget = 1152 * 1024, entryCost = 32;
-    const fullPage = 'a'.repeat(32_768);
+    const fullPage = '漢'.repeat(32_768);
     const pagesBeforeEmpty = 35;
-    const lastPage = 'b'.repeat(budget - pagesBeforeEmpty * (fullPage.length + entryCost) - 2 * entryCost);
+    const lastPage = '界'.repeat(budget - pagesBeforeEmpty * (fullPage.length + entryCost) - 2 * entryCost);
     const { session, pages } = await open(['Opening page', ...Array<string>(pagesBeforeEmpty).fill(fullPage), lastPage, '', '']);
     try {
       const first = heldText(), second = heldText();

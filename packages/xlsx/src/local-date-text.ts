@@ -15,6 +15,7 @@ interface LocalDateFormat {
 interface DateTimeText { day?: number; time?: number }
 
 const formats = new Map<string, LocalDateFormat>();
+let defaultLocale: string | undefined;
 const dateDigits = /^(\d{1,4}) *([ ./-]) *(\d{1,4})(?: *\2 *(\d{1,4}))?\.?$/;
 const dateMarkers = /^(\d{4}) *[年년] *(\d{1,2}) *[月월] *(\d{1,2}) *[日일]?$/;
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -26,10 +27,20 @@ function localeFormat(locale: string): LocalDateFormat {
   const cached = formats.get(locale);
   if (cached) return cached;
   const digitFormatter = new Intl.NumberFormat(locale, { useGrouping: false });
-  const digits = new Map(Array.from({ length: 10 }, (_, digit) => [digitFormatter.format(digit).normalize('NFKC'), String(digit)]));
-  const digitPattern = new RegExp([...digits.keys()].map(escapeRegex).join('|'), 'g');
-  const normalize = (value: string) => value.normalize('NFKC').replace(/[\u061c\u200e\u200f\u2066-\u2069]/g, '')
-    .replace(digitPattern, digit => digits.get(digit)!).toLocaleLowerCase(locale).replace(/\s+/g, ' ').trim();
+  const digits = new Map<string, string>();
+  for (let digit = 0; digit < 10; digit++) {
+    const ascii = String(digit);
+    const localized = digitFormatter.format(digit).normalize('NFKC');
+    if (localized !== ascii) digits.set(localized, ascii);
+  }
+  const digitPattern = digits.size ? new RegExp([...digits.keys()].map(escapeRegex).join('|'), 'g') : undefined;
+  const asciiLower = !digitPattern && 'I'.toLocaleLowerCase(locale) === 'i';
+  const normalize = (value: string) => {
+    if (asciiLower && /^[\x20-\x7e]*$/.test(value)) return value.toLowerCase().replace(/ +/g, ' ').trim();
+    const text = value.normalize('NFKC').replace(/[\u061c\u200e\u200f\u2066-\u2069]/g, '');
+    return (digitPattern ? text.replace(digitPattern, digit => digits.get(digit)!) : text)
+      .toLocaleLowerCase(locale).replace(/\s+/g, ' ').trim();
+  };
   const utc = { calendar: 'gregory', timeZone: 'UTC' } as const;
   const sample = Date.UTC(2024, 10, 23);
   const numeric = new Intl.DateTimeFormat(locale, { ...utc, year: 'numeric', month: 'numeric', day: 'numeric' });
@@ -93,7 +104,7 @@ function parseDay(text: string, format: LocalDateFormat, date1904: boolean | und
     month = Number(date[fields.indexOf('month')]); day = Number(date[fields.indexOf('day')] ?? 1);
   } else {
     if (!/^[\p{L}\p{M}\d .,/\-]+$/u.test(text)) return undefined;
-    const normalized = words(text).join(' ');
+    const normalized = text.replace(/[ .,\/\-]+/g, ' ').trim();
     const name = format.monthPattern?.exec(normalized);
     if (!name) return undefined;
     month = format.monthNames.get(name[1])!;
@@ -131,9 +142,10 @@ function parseClock(text: string, format: LocalDateFormat): { start: number; tim
 }
 
 export function parseFormulaDateText(text: string, date1904: boolean | undefined, currentYear: () => number,
-  preferTime = false, locale = globalThis.navigator?.language || Intl.DateTimeFormat().resolvedOptions().locale): DateTimeText | undefined {
+  preferTime = false, locale?: string): DateTimeText | undefined {
   const raw = text.trim();
-  if (!raw || raw.length > 256) return undefined;
+  // A single numeric component can only be a day, month, year or hour.
+  if (!raw || raw.length > 256 || /^\D*\d{5,}\D*$/.test(raw)) return undefined;
   const isoTime = parseExcelIsoDate(raw);
   if (isoTime !== undefined) {
     const time = ((isoTime % dayMilliseconds + dayMilliseconds) % dayMilliseconds) / dayMilliseconds;
@@ -141,7 +153,7 @@ export function parseFormulaDateText(text: string, date1904: boolean | undefined
   }
   const clockOnly = excelTimeSerial(raw);
   if (clockOnly !== undefined) return { time: clockOnly };
-  const format = localeFormat(locale);
+  const format = localeFormat(locale ?? (globalThis.navigator?.language || (defaultLocale ??= Intl.DateTimeFormat().resolvedOptions().locale)));
   // Chinese, Japanese and Korean date suffixes can touch the following time.
   const normalized = format.normalize(raw).replace(/([日일])(?=\S)/g, '$1 ');
   const clock = parseClock(normalized, format);

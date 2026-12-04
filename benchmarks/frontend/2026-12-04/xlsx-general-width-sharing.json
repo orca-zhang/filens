@@ -1,0 +1,576 @@
+{
+  "date": "2026-12-04",
+  "machine": {
+    "os": "macOS 26.6.2",
+    "architecture": "arm64",
+    "processor": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "chromium": "159.0.8154.6"
+  },
+  "methodology": "Mount a SheetRowWindow from the production XLSX package and restore six source positions. One warm-up pair and five measured, order-alternated pairs per XlsxWriter 3.2.9 workbook. Count Canvas measureText calls during the mount and navigation. Exclude package load, workbook parsing and viewport snapshots from timed intervals. Compare visible cell text, sampled column widths, leading positions and mounted row counts in each pair.",
+  "packageTableSha256": {
+    "baseline": "af91ac16ee80f3ea118619928dfd30c9e2b17dd2230638e1a3d481df99c7c8f3",
+    "current": "6e4e8af66250e9d3ddfeb16364aa00a6109b15f94b2761bcb033b912f16f14fa"
+  },
+  "trialsPerBuild": 5,
+  "caches": {
+    "measuredWidths": 4096,
+    "generalFittedValues": 512
+  },
+  "cases": {
+    "best-fit": {
+      "rows": 12000,
+      "columns": 32,
+      "bytes": 1108021,
+      "sha256": "a17662d13f27c684636b51d1119fa7761b55c6df7e6afad58edb9c30ff6ddf70",
+      "measurements": {
+        "baseline": [
+          {
+            "openMs": 43.09999990463257,
+            "navigateMs": 141.80000019073486,
+            "throughOpen": 17100,
+            "throughLast": 31974,
+            "naturalThroughOpen": 5060,
+            "naturalThroughLast": 19064
+          },
+          {
+            "openMs": 43.80000019073486,
+            "navigateMs": 144.39999914169312,
+            "throughOpen": 17100,
+            "throughLast": 31974,
+            "naturalThroughOpen": 5060,
+            "naturalThroughLast": 19064
+          },
+          {
+            "openMs": 39.30000019073486,
+            "navigateMs": 131.30000019073486,
+            "throughOpen": 17100,
+            "throughLast": 31974,
+            "naturalThroughOpen": 5060,
+            "naturalThroughLast": 19064
+          },
+          {
+            "openMs": 41.09999990463257,
+            "navigateMs": 130,
+            "throughOpen": 17100,
+            "throughLast": 31974,
+            "naturalThroughOpen": 5060,
+            "naturalThroughLast": 19064
+          },
+          {
+            "openMs": 39.30000019073486,
+            "navigateMs": 143.10000038146973,
+            "throughOpen": 17100,
+            "throughLast": 31974,
+            "naturalThroughOpen": 5060,
+            "naturalThroughLast": 19064
+          }
+        ],
+        "current": [
+          {
+            "openMs": 35.40000009536743,
+            "navigateMs": 127.80000019073486,
+            "throughOpen": 95,
+            "throughLast": 99,
+            "naturalThroughOpen": 60,
+            "naturalThroughLast": 64
+          },
+          {
+            "openMs": 35.80000019073486,
+            "navigateMs": 126.90000009536743,
+            "throughOpen": 95,
+            "throughLast": 99,
+            "naturalThroughOpen": 60,
+            "naturalThroughLast": 64
+          },
+          {
+            "openMs": 33.59999990463257,
+            "navigateMs": 136.30000066757202,
+            "throughOpen": 95,
+            "throughLast": 99,
+            "naturalThroughOpen": 60,
+            "naturalThroughLast": 64
+          },
+          {
+            "openMs": 34.5,
+            "navigateMs": 125.59999990463257,
+            "throughOpen": 95,
+            "throughLast": 99,
+            "naturalThroughOpen": 60,
+            "naturalThroughLast": 64
+          },
+          {
+            "openMs": 33.40000009536743,
+            "navigateMs": 123.7999997138977,
+            "throughOpen": 95,
+            "throughLast": 99,
+            "naturalThroughOpen": 60,
+            "naturalThroughLast": 64
+          }
+        ]
+      },
+      "medians": {
+        "baseline": {
+          "openMs": 41.09999990463257,
+          "navigateMs": 141.80000019073486,
+          "throughOpen": 17100,
+          "throughLast": 31974,
+          "naturalThroughOpen": 5060,
+          "naturalThroughLast": 19064,
+          "openAndNavigateMs": 182.4000005722046
+        },
+        "current": {
+          "openMs": 34.5,
+          "navigateMs": 126.90000009536743,
+          "throughOpen": 95,
+          "throughLast": 99,
+          "naturalThroughOpen": 60,
+          "naturalThroughLast": 64,
+          "openAndNavigateMs": 162.7000002861023
+        }
+      },
+      "verifiedViewportCells": 12000,
+      "measurementsAt": [
+        {
+          "row": 1,
+          "column": 1,
+          "width": "136px",
+          "text": "1000000000.1234",
+          "mounted": 100
+        },
+        {
+          "row": 400,
+          "column": 8,
+          "width": "136px",
+          "text": "1000000000.5134",
+          "mounted": 100
+        },
+        {
+          "row": 1800,
+          "column": 16,
+          "width": "136px",
+          "text": "1000000000.5934",
+          "mounted": 100
+        },
+        {
+          "row": 3750,
+          "column": 26,
+          "width": "136px",
+          "text": "1000000000.6934",
+          "mounted": 100
+        },
+        {
+          "row": 8100,
+          "column": 1,
+          "width": "136px",
+          "text": "1000000000.4434",
+          "mounted": 100
+        },
+        {
+          "row": 12000,
+          "column": 32,
+          "width": "136px",
+          "text": "1000000000.7534",
+          "mounted": 100
+        }
+      ],
+      "storedWidthCharacterUnits": 6.7109375,
+      "distinctSourceNumbers": 64,
+      "bestFit": true
+    },
+    "narrow": {
+      "rows": 12000,
+      "columns": 32,
+      "bytes": 1108008,
+      "sha256": "821deaf5de5901b6987014d262c99a6a59b5d59d89bbc57af2ad14970b376344",
+      "measurements": {
+        "baseline": [
+          {
+            "openMs": 22.600000381469727,
+            "navigateMs": 120.00000047683716,
+            "throughOpen": 10020,
+            "throughLast": 60070,
+            "naturalThroughOpen": 2500,
+            "naturalThroughLast": 15000
+          },
+          {
+            "openMs": 22.600000381469727,
+            "navigateMs": 118.69999980926514,
+            "throughOpen": 10020,
+            "throughLast": 60070,
+            "naturalThroughOpen": 2500,
+            "naturalThroughLast": 15000
+          },
+          {
+            "openMs": 30.199999809265137,
+            "navigateMs": 129.10000038146973,
+            "throughOpen": 10020,
+            "throughLast": 60070,
+            "naturalThroughOpen": 2500,
+            "naturalThroughLast": 15000
+          },
+          {
+            "openMs": 24.90000009536743,
+            "navigateMs": 122.19999980926514,
+            "throughOpen": 10020,
+            "throughLast": 60070,
+            "naturalThroughOpen": 2500,
+            "naturalThroughLast": 15000
+          },
+          {
+            "openMs": 22.199999809265137,
+            "navigateMs": 119.7000002861023,
+            "throughOpen": 10020,
+            "throughLast": 60070,
+            "naturalThroughOpen": 2500,
+            "naturalThroughLast": 15000
+          }
+        ],
+        "current": [
+          {
+            "openMs": 19.59999990463257,
+            "navigateMs": 111.60000038146973,
+            "throughOpen": 74,
+            "throughLast": 88,
+            "naturalThroughOpen": 50,
+            "naturalThroughLast": 64
+          },
+          {
+            "openMs": 19.800000190734863,
+            "navigateMs": 95.69999980926514,
+            "throughOpen": 74,
+            "throughLast": 88,
+            "naturalThroughOpen": 50,
+            "naturalThroughLast": 64
+          },
+          {
+            "openMs": 19.59999990463257,
+            "navigateMs": 97.80000066757202,
+            "throughOpen": 74,
+            "throughLast": 88,
+            "naturalThroughOpen": 50,
+            "naturalThroughLast": 64
+          },
+          {
+            "openMs": 20.799999713897705,
+            "navigateMs": 106.60000038146973,
+            "throughOpen": 74,
+            "throughLast": 88,
+            "naturalThroughOpen": 50,
+            "naturalThroughLast": 64
+          },
+          {
+            "openMs": 19.59999990463257,
+            "navigateMs": 114,
+            "throughOpen": 74,
+            "throughLast": 88,
+            "naturalThroughOpen": 50,
+            "naturalThroughLast": 64
+          }
+        ]
+      },
+      "medians": {
+        "baseline": {
+          "openMs": 22.600000381469727,
+          "navigateMs": 120.00000047683716,
+          "throughOpen": 10020,
+          "throughLast": 60070,
+          "naturalThroughOpen": 2500,
+          "naturalThroughLast": 15000,
+          "openAndNavigateMs": 142.60000085830688
+        },
+        "current": {
+          "openMs": 19.59999990463257,
+          "navigateMs": 106.60000038146973,
+          "throughOpen": 74,
+          "throughLast": 88,
+          "naturalThroughOpen": 50,
+          "naturalThroughLast": 64,
+          "openAndNavigateMs": 127.40000009536743
+        }
+      },
+      "verifiedViewportCells": 15000,
+      "measurementsAt": [
+        {
+          "row": 1,
+          "column": 1,
+          "width": "70px",
+          "text": "1E+09",
+          "mounted": 100
+        },
+        {
+          "row": 400,
+          "column": 8,
+          "width": "70px",
+          "text": "1E+09",
+          "mounted": 100
+        },
+        {
+          "row": 1800,
+          "column": 16,
+          "width": "70px",
+          "text": "1E+09",
+          "mounted": 100
+        },
+        {
+          "row": 3750,
+          "column": 26,
+          "width": "70px",
+          "text": "1E+09",
+          "mounted": 100
+        },
+        {
+          "row": 8100,
+          "column": 1,
+          "width": "70px",
+          "text": "1E+09",
+          "mounted": 100
+        },
+        {
+          "row": 12000,
+          "column": 32,
+          "width": "70px",
+          "text": "1E+09",
+          "mounted": 100
+        }
+      ],
+      "storedWidthCharacterUnits": 8.7109375,
+      "distinctSourceNumbers": 64,
+      "bestFit": false
+    },
+    "distinct": {
+      "rows": 12000,
+      "columns": 32,
+      "bytes": 1266011,
+      "sha256": "f8f080c3d78d6b30a99e1ee82d32c44078f888d65dc9581ce4123ae9074a3d42",
+      "measurements": {
+        "baseline": [
+          {
+            "openMs": 20.299999713897705,
+            "navigateMs": 96.30000019073486,
+            "throughOpen": 2020,
+            "throughLast": 12070,
+            "naturalThroughOpen": 2000,
+            "naturalThroughLast": 12000
+          },
+          {
+            "openMs": 17.09999990463257,
+            "navigateMs": 108,
+            "throughOpen": 2020,
+            "throughLast": 12070,
+            "naturalThroughOpen": 2000,
+            "naturalThroughLast": 12000
+          },
+          {
+            "openMs": 18.299999713897705,
+            "navigateMs": 92.5,
+            "throughOpen": 2020,
+            "throughLast": 12070,
+            "naturalThroughOpen": 2000,
+            "naturalThroughLast": 12000
+          },
+          {
+            "openMs": 18.700000286102295,
+            "navigateMs": 94.09999990463257,
+            "throughOpen": 2020,
+            "throughLast": 12070,
+            "naturalThroughOpen": 2000,
+            "naturalThroughLast": 12000
+          },
+          {
+            "openMs": 17.300000190734863,
+            "navigateMs": 92.09999990463257,
+            "throughOpen": 2020,
+            "throughLast": 12070,
+            "naturalThroughOpen": 2000,
+            "naturalThroughLast": 12000
+          }
+        ],
+        "current": [
+          {
+            "openMs": 17.40000009536743,
+            "navigateMs": 101.2999997138977,
+            "throughOpen": 2010,
+            "throughLast": 12010,
+            "naturalThroughOpen": 2000,
+            "naturalThroughLast": 12000
+          },
+          {
+            "openMs": 17.700000286102295,
+            "navigateMs": 100.2000002861023,
+            "throughOpen": 2010,
+            "throughLast": 12010,
+            "naturalThroughOpen": 2000,
+            "naturalThroughLast": 12000
+          },
+          {
+            "openMs": 18.199999809265137,
+            "navigateMs": 98.7000002861023,
+            "throughOpen": 2010,
+            "throughLast": 12010,
+            "naturalThroughOpen": 2000,
+            "naturalThroughLast": 12000
+          },
+          {
+            "openMs": 18.59999990463257,
+            "navigateMs": 112.20000076293945,
+            "throughOpen": 2010,
+            "throughLast": 12010,
+            "naturalThroughOpen": 2000,
+            "naturalThroughLast": 12000
+          },
+          {
+            "openMs": 18.300000190734863,
+            "navigateMs": 102.2999997138977,
+            "throughOpen": 2010,
+            "throughLast": 12010,
+            "naturalThroughOpen": 2000,
+            "naturalThroughLast": 12000
+          }
+        ]
+      },
+      "medians": {
+        "baseline": {
+          "openMs": 18.299999713897705,
+          "navigateMs": 94.09999990463257,
+          "throughOpen": 2020,
+          "throughLast": 12070,
+          "naturalThroughOpen": 2000,
+          "naturalThroughLast": 12000,
+          "openAndNavigateMs": 112.80000019073486
+        },
+        "current": {
+          "openMs": 18.199999809265137,
+          "navigateMs": 101.2999997138977,
+          "throughOpen": 2010,
+          "throughLast": 12010,
+          "naturalThroughOpen": 2000,
+          "naturalThroughLast": 12000,
+          "openAndNavigateMs": 118.69999980926514
+        }
+      },
+      "verifiedViewportCells": 12000,
+      "measurementsAt": [
+        {
+          "row": 1,
+          "column": 1,
+          "width": "198px",
+          "text": "1000000000.1234",
+          "mounted": 100
+        },
+        {
+          "row": 400,
+          "column": 8,
+          "width": "198px",
+          "text": "1000000127.8734",
+          "mounted": 100
+        },
+        {
+          "row": 1800,
+          "column": 16,
+          "width": "198px",
+          "text": "1000000575.9534",
+          "mounted": 100
+        },
+        {
+          "row": 3750,
+          "column": 26,
+          "width": "198px",
+          "text": "1000001200.0534",
+          "mounted": 100
+        },
+        {
+          "row": 8100,
+          "column": 1,
+          "width": "198px",
+          "text": "1000002591.8034",
+          "mounted": 100
+        },
+        {
+          "row": 12000,
+          "column": 32,
+          "width": "198px",
+          "text": "1000003840.1134",
+          "mounted": 100
+        }
+      ],
+      "storedWidthCharacterUnits": 24.7109375,
+      "distinctSourceNumbers": 384000,
+      "bestFit": false
+    }
+  },
+  "verification": {
+    "xlsxUnitTests": 3586,
+    "browserTests": 51,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "measuredAtEnd": 1,
+        "fixtures": 3
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "measuredAtEnd": 1,
+        "fixtures": 3
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "measuredAtEnd": 1,
+        "fixtures": 3
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "measuredAtEnd": 1,
+        "fixtures": 3
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "measuredAtEnd": 1,
+        "fixtures": 3
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "measuredAtEnd": 1,
+        "fixtures": 3
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "measuredAtEnd": 1,
+        "fixtures": 3
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "measuredAtEnd": 1,
+        "fixtures": 3
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "measuredAtEnd": 1,
+        "fixtures": 3
+      }
+    ],
+    "allInOne": {
+      "gzipBytes": 3998055,
+      "brotliBytes": 3824694,
+      "gzipHeadroom": 1945
+    }
+  }
+}

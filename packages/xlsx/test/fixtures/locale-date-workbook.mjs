@@ -20,8 +20,17 @@ export async function createLocaleDateWorkbook(date1904 = false) {
     <row r="2"><c r="A2" s="1"><f>DATEVALUE("29-Feb")</f></c><c r="B2"><f>IFERROR(DAY(A2)=29,0)+0</f></c>
     <c r="C2"><f>DATEVALUE(1)</f></c><c r="D2"><f>TIMEVALUE("0.5")</f></c>
     <c r="E2"><f>TIMEVALUE("2024-02-29T06:30:00")=TIME(6,30,0)</f></c><c r="F2"><f>HOUR("12:50:00 PM")-8</f></c></row>
-    <row r="1048576"><c r="XFD1048576" s="1"><f>RegionalDate</f></c></row>
+    <row r="3"><c r="A3"><f>AVERAGEIF('Input Dates'!A:A,"&lt;="&amp;'Input Dates'!A1048576,'Input Dates'!B:B)</f></c>
+    <c r="B3"><f>TEXTJOIN("|",TRUE,COUNTIF('Input Dates'!A:A,{"01/02/2024","2024-02-29T16:30:00","&gt;01/02/2024"}))</f></c>
+    <c r="C3"><f>COUNTIF('Input Dates'!A1:A3,"29-Feb 4:30 PM")</f></c>
+    <c r="D3"><f>SUMIFS('Input Dates'!B:B,'Input Dates'!A:A,"&gt;=01/02/2024",'Input Dates'!A:A,"&lt;=2024-02-29T16:30:00")</f></c>
+    <c r="E3"><f>COUNTIF('Input Dates'!A:A,'Input Dates'!A1048576)</f></c></row>
+    <row r="1048576"><c r="XFD1048576" s="1"><f>IF(COUNTIF('Input Dates'!A1:A3,'Input Dates'!A1048576),RegionalDate,NA())</f></c></row>
     </sheetData></worksheet>`);
-  zip.file('xl/worksheets/input.xml', '<worksheet><sheetData><row r="1048576"><c r="A1048576" t="str"><v>01/02/2024</v></c></row></sheetData></worksheet>');
+  zip.file('xl/worksheets/input.xml', `<worksheet><sheetData>
+    <row r="1"><c r="A1" t="d"><v>2024-01-02</v></c><c r="B1"><v>11</v></c></row>
+    <row r="2"><c r="A2" t="d"><v>2024-02-01</v></c><c r="B2"><v>23</v></c></row>
+    <row r="3"><c r="A3" t="d"><v>2024-02-29T16:30:00</v></c><c r="B3"><v>61</v></c></row>
+    <row r="1048576"><c r="A1048576" t="str"><v>01/02/2024</v></c></row></sheetData></worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

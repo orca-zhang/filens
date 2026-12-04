@@ -1,0 +1,139 @@
+{
+  "date": "2026-12-04",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sheet": "LOOKUP",
+    "range": "AH162:AW170",
+    "method": "Clear the saved value and cached type from every cell of the legacy array, including value-only followers. Preserve source worksheet values. Compare each recalculated value and type with its cache, including the final padded row and column.",
+    "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "uncachedSha256": "aaf77bc7f4475de48f89270a103a5cbe6fb94de94c83378f8cb7394b53722576",
+    "formula": "_xlfn.XLOOKUP(C162:Q162,{-1.1,2.1,3.1,4.1},{\"L\",\"ML\",\"MR\",\"R\"},1,C163:Q163,C162:C169)",
+    "compared": 144,
+    "matches": 144,
+    "types": {
+      "text": 18,
+      "number": 16,
+      "error": 110
+    },
+    "mismatches": [],
+    "formulaRecordComparison": {
+      "compared": 570,
+      "baseline": {
+        "XLOOKUP": {
+          "total": 136,
+          "passed": 135
+        },
+        "XMATCH": {
+          "total": 434,
+          "passed": 434
+        }
+      },
+      "candidate": {
+        "XLOOKUP": {
+          "total": 136,
+          "passed": 136
+        },
+        "XMATCH": {
+          "total": 434,
+          "passed": 434
+        }
+      }
+    }
+  },
+  "fullWorkbookControl": {
+    "compared": 14974,
+    "matchedBefore": 14084,
+    "matchedAfter": 14085,
+    "newMismatches": 0,
+    "valueOnlySpillCachesRetained": true
+  },
+  "additionalWorkbook": {
+    "source": "https://cdn.ablebits.com/excel-tutorials-examples/excel-xlookup-function.xlsx",
+    "sha256": "f9619898ff62587f63a6fa106d5fffe5a04fb6c98a82e0eacfb21983a09cdfae",
+    "compared": 21,
+    "matches": 21
+  },
+  "sparseFixture": {
+    "sha256": "4da53d121612fa6a4cd228bcad0faccb8a3961f2a3cdcf6a9ede025f78bbda43",
+    "resultCell": "XFB1048576",
+    "value": "1048576",
+    "indexedReadsInUnitFixture": "fewer than 32"
+  },
+  "verification": {
+    "xlsxUnitTests": 3576,
+    "targetedBrowserRegressions": 9,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 144,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 144,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 144,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 144,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 144,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 144,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 144,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 144,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 144,
+        "syntheticCases": 4
+      }
+    ],
+    "cliHtmlChecks": 96
+  },
+  "delivery": {
+    "baselineGzipBytes": 3997833,
+    "candidateGzipBytes": 3997787,
+    "candidateBrotliBytes": 3824718,
+    "gzipHeadroom": 2213,
+    "exactEncodingRoundTrips": true
+  }
+}

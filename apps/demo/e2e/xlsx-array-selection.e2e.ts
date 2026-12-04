@@ -1,7 +1,57 @@
 import { expect, test } from '@playwright/test';
+import { createRichErrorWorkbook } from '../../../packages/xlsx/test/fixtures/worksheet-batches.mjs';
 import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySelectionWorkbook, createArraySpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
-  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createLambdaWorkbook, createMakeArrayWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createRegexLookupWorkbook, createRegexWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
-  createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from '../../../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
+  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createIndexSelectorWorkbook, createIndirectArrayWorkbook, createLambdaWorkbook, createLegacyScalarWorkbook, createLegacyTableLookupWorkbook, createMakeArrayWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createRegexLookupWorkbook, createRegexWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
+  createRandomWorkbook, createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from '../../../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
+
+test('displays saved XLSX rich errors through the final cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'rich-errors.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createRichErrorWorkbook({ large: true, storedMetadata: true }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [index, text] of ['#CALC!', '42', '#SPILL!', '#VALUE!', '#VALUE!', '2', 'kept', '#VALUE!'].entries()) {
+    await expect(cell(1, index + 1)).toHaveText(text);
+  }
+  await expect(cell(3, 1)).toHaveText('2');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1_048_576, 16_384)).toHaveText('#CONNECT!');
+  await expect(cell(1_048_576, 16_384)).toBeInViewport();
+});
+
+test('keeps XLSX random spill values stable while scrolling to the final cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'random.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createRandomWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect.poll(async () => {
+    const value = (await cell(1, 1).textContent())?.trim();
+    return Boolean(value && Number(value) >= 0 && Number(value) < 1);
+  }).toBe(true);
+  await expect(cell(1, 2)).toHaveText(/^-[234]$/);
+  await expect(cell(1, 3)).toHaveText('TRUE');
+  await expect(cell(1, 4)).toHaveText('#NUM!');
+  await expect(cell(1, 5)).toHaveText('0.125');
+  await expect(cell(2, 2)).toHaveText('17179869184');
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill', exact: true }).click();
+  const first = cell(1, 1);
+  await expect(first).toHaveText(/^\d+$/);
+  const original = (await first.textContent())!;
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toHaveText(/^\d+$/);
+  await expect(final).toBeInViewport();
+  const last = Number(await final.textContent());
+  expect(last).toBeGreaterThanOrEqual(10);
+  expect(last).toBeLessThanOrEqual(1_000_000);
+  await grid.evaluate(element => { element.scrollTop = 0; element.scrollLeft = 0; });
+  await expect(first).toHaveText(original);
+});
 
 test('loads the XLSX regex engine on demand and formats the final spill cell', async ({ page }) => {
   const engineRequests: string[] = [];
@@ -110,6 +160,10 @@ test('cross-tabulates sparse XLSX columns and displays the final formatted cell'
   const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
   await expect(cell(1, 2)).toHaveText('Blue');
   await expect(cell(1, 3)).toHaveText('Red');
+  await expect(cell(1, 7)).toHaveText('Region, Quarter');
+  await expect(cell(3, 8)).toHaveText('Q2');
+  await expect(cell(5, 7)).toHaveText('3');
+  await expect(cell(5, 8)).toHaveText('5');
   await expect(cell(3, 3)).toBeEmpty();
   await expect(cell(4, 4)).toHaveText('55');
   await expect(cell(6, 1)).toHaveText('90');
@@ -258,10 +312,15 @@ test('wraps vectors and expands sparse XLSX arrays through the final Excel cell'
   await expect(cell(2, 3)).toBeEmpty();
   await expect(cell(4, 2)).toHaveText('#REF!');
   await expect(cell(6, 2)).toHaveText('#N/A');
+  for (const [index, value] of ['1', '1', '#NUM!', '#N/A'].entries()) await expect(cell(7, index + 1)).toHaveText(value);
   await expect(cell(10, 3)).toHaveText('FALSE');
   await expect(cell(12, 1)).toHaveText('50');
   await expect(cell(12, 2)).toHaveText('1.54619E+11');
   await expect(cell(13, 2)).toHaveText('36');
+
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1_048_576, 16_383)).toHaveText('11');
+  await expect(cell(1_048_576, 16_384)).toHaveText('#NUM!');
 
   for (const [sheet, value] of [['Large Spill', '7'], ['Expand Spill', '9']]) {
     await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: sheet, exact: true }).click();
@@ -289,6 +348,15 @@ test('flattens sparse XLSX arrays in either order and displays the final Excel c
   await expect(cell(5, 8)).toHaveText('-7');
   await expect(cell(10, 1)).toHaveText('4');
   await expect(cell(10, 2)).toHaveText('6');
+  await expect(cell(11, 2)).toBeEmpty();
+  await expect(cell(11, 3)).toHaveText('#DIV/0!');
+  for (const [index, value] of ['0', 'Code', 'Code', '#VALUE!', '#REF!', '#DIV/0!', '#N/A'].entries()) {
+    await expect(cell(12, index + 1)).toHaveText(value);
+  }
+  await expect(cell(13, 1)).toHaveText('#DIV/0!');
+  await expect(cell(13, 2)).toHaveText('Code');
+  await expect(cell(18, 1)).toHaveText('Code');
+  await expect(cell(18, 2)).toHaveText('#VALUE!');
 
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
   await expect(cell(1, 1)).toHaveText('38');
@@ -296,6 +364,8 @@ test('flattens sparse XLSX arrays in either order and displays the final Excel c
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   const final = cell(1_048_576, 16_384);
   await expect(final).toHaveText('33');
+  await expect(cell(1_048_575, 16_383)).toHaveText('-7');
+  await expect(cell(1_048_576, 16_383)).toHaveText('0');
   await expect(final).toHaveCSS('background-color', 'rgb(220, 252, 231)');
   await expect(final).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
@@ -327,6 +397,33 @@ test('expands mismatched XLSX arrays and reads a sparse result through the final
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });
 
+test('recalculates INDEX array selectors through the final Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({
+    name: 'index-selectors.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createIndexSelectorWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(1, 1)).toHaveText('4|5');
+  await expect(cell(2, 2)).toHaveText('4');
+  await expect(cell(3, 2)).toHaveText('4');
+  await expect(cell(4, 2)).toHaveText('2');
+  await expect(cell(5, 1)).toHaveText('11');
+  await expect(cell(6, 1)).toHaveText('2');
+  await expect(cell(7, 1)).toHaveText('#REF!');
+  await expect(cell(8, 2)).toHaveText('9');
+
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
+  await expect(cell(1, 1)).toHaveText('7');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = cell(1048576, 16384);
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveText('7');
+  await expect(cell(1048576, 16383)).toHaveText('2');
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
 test('recalculates IFS and SWITCH through the final Excel cell', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
   await page.locator('.wb-upload input[type=file]').setInputFiles({
@@ -335,7 +432,8 @@ test('recalculates IFS and SWITCH through the final Excel cell', async ({ page }
   });
   const grid = page.locator('.xlsxv-grid');
   const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
-  const expected = [['first', 'red', '42'], ['FALSE', 'TRUE'], ['#N/A', '#N/A'], ['#N/A', 'missing']];
+  const expected = [['first', 'red', '42'], ['FALSE', 'TRUE'], ['#N/A', '#N/A'], ['#N/A', 'missing'],
+    ['zero', 'other', 'two', '#REF!', '#N/A']];
   for (const [row, values] of expected.entries()) {
     for (const [column, value] of values.entries()) await expect(cell(row + 1, column + 1)).toHaveText(value);
   }
@@ -361,10 +459,17 @@ test('recalculates reference and error information and aggregates a full-height 
   for (const [row, values] of expected.entries()) {
     for (const [column, value] of values.entries()) await expect(cell(row + 1, column + 1)).toHaveText(value);
   }
+  const padding = ['FALSE', 'FALSE', 'TRUE', 'FALSE', 'TRUE', 'TRUE', 'FALSE', 'FALSE', '#N/A'];
+  for (const [index, value] of padding.entries()) await expect(cell(index + 4, 3)).toHaveText(value);
+  await expect(cell(13, 1)).toHaveText('1048574');
+  await expect(cell(16, 3)).toHaveText('FALSE');
+  await expect(cell(18, 1)).toHaveText('TRUE');
 
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
   await expect(cell(1, 2)).toHaveText('9');
-  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(cell(1_048_576, 1)).toHaveText('TRUE');
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
   const last = cell(1_048_576, 16_384);
   await expect(last).toHaveText(String((1_048_576 * 16_382 - 2) * 4 + 81 + 441 + 66));
   await expect(last).toBeInViewport();
@@ -534,7 +639,7 @@ test('recalculates COUNTBLANK and formats the final Excel cell', async ({ page }
   await expect(last).toBeInViewport();
 });
 
-test('recalculates transpose and XMATCH arrays through the final Excel cell', async ({ page }) => {
+test('recalculates lookup arrays through the final Excel cell', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
   await page.locator('.wb-upload input[type=file]').setInputFiles({
     name: 'lookup-arrays.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -549,7 +654,20 @@ test('recalculates transpose and XMATCH arrays through the final Excel cell', as
   await expect(cell(4, 2)).toHaveText('#N/A');
   await expect(cell(5, 1)).toHaveText('1048576');
   await expect(cell(7, 2)).toHaveText('5');
+  await expect(cell(8, 1)).toHaveText('2');
+  await expect(cell(8, 2)).toHaveText('2');
+  await expect(cell(8, 3)).toHaveText('#VALUE!');
+  await expect(cell(9, 1)).toHaveText('4');
+  await expect(cell(9, 2)).toHaveText('2');
+  await expect(cell(9, 3)).toHaveText('missing');
+  await expect(cell(10, 2)).toHaveText('first');
+  await expect(cell(11, 2)).toHaveText('last');
 
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1_048_576, 16_382)).toHaveText('1048576');
+  await expect(cell(1_048_576, 16_383)).toHaveText('5');
+  await expect(cell(1_048_576, 16_384)).toHaveText('1048576');
+  await expect(cell(1_048_576, 16_384)).toBeInViewport();
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
   await expect(cell(1, 1)).toHaveText(String((1_048_576 * 16_383 - 3) * 4 + 1_048_576));
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
@@ -574,7 +692,11 @@ test('spills TEXTSPLIT fields and padding through the final Excel cell', async (
   await expect(cell(3, 3)).toBeEmpty();
   await expect(cell(3, 5)).toHaveText('2');
   await expect(cell(4, 4)).toHaveText('pad');
+  for (const [row, values] of [['Aurora', 'Bay', 'TRUE', '#DIV/0!', '#N/A'], ['Polar', '#VALUE!', '12.3', '#CALC!', '#N/A']].entries()) {
+    for (const [column, value] of values.entries()) await expect(cell(row + 5, column + 1)).toHaveText(value);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(cell(1_048_575, 16_381)).toHaveText('Far');
   await expect(cell(1_048_576, 16_383)).toHaveText('Station');
   const final = cell(1_048_576, 16_384);
   await expect(final).toHaveText('End');
@@ -609,7 +731,7 @@ test('shows uncached XLSX array results in the visible grid and at the final coo
   await page.locator('.wb-upload input[type=file]').setInputFiles({
     name: 'array-spill.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    buffer: Buffer.from(await createArraySpillWorkbook())
+    buffer: Buffer.from(await createArraySpillWorkbook({ richMetadata: 22000 }))
   });
   const grid = page.locator('.xlsxv-grid');
   const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
@@ -680,6 +802,17 @@ test('slices XLSX arrays and projects sparse DROP results through the last row a
   await expect(cell(5, 2)).toHaveText('South');
   await expect(cell(6, 1)).toHaveText('8');
   await expect(cell(8, 1)).toHaveText('#CALC!');
+  for (const [index, value] of ['3', '4', '#CALC!', '#REF!', '#REF!'].entries()) {
+    await expect(cell(10, index + 1)).toHaveText(value);
+  }
+  for (const [index, value] of ['7', '#VALUE!', '#VALUE!', '1048576'].entries()) {
+    await expect(cell(11, index + 1)).toHaveText(value);
+  }
+  await expect(cell(12, 3)).toHaveText('#VALUE!');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1_048_576, 16_383)).toHaveText('16384');
+  await expect(cell(1_048_576, 16_384)).toHaveText('17179869184');
+  await expect(cell(1_048_576, 16_384)).toBeInViewport();
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
   await expect(cell(1, 1)).toHaveText('35');
   await expect(cell(2, 1)).toHaveText(String(1_048_576 * 16_383 - 5));
@@ -768,6 +901,29 @@ test('counts array criteria and chooses sparse columns through the final Excel c
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });
 
+test('recalculates HLOOKUP and VLOOKUP arrays through the last cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1370, height: 800 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'table-lookup-arrays.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createLegacyTableLookupWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const expected = [['5', '6', '8', '#DIV/0!', '#N/A'], ['10', '11'], ['20', '21'], ['TRUE', 'literal', 'TRUE'], ['33', '6']];
+  for (const [row, values] of expected.entries()) {
+    for (const [column, value] of values.entries()) await expect(cell(row + 1, column + 1)).toHaveText(value);
+  }
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
+  await expect(cell(1, 1)).toHaveText('0');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = cell(1_048_576, 16_384);
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveText('31');
+  await expect(cell(1_048_576, 16_383)).toHaveText('2');
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
 test('spills typed XLOOKUP results for scalar and array keys through the last cell', async ({ page }) => {
   await page.setViewportSize({ width: 1370, height: 800 });
   await page.goto('./?view=preview&lang=en');
@@ -841,6 +997,9 @@ test('recalculates XLSX workday arrays and reaches the final Excel cell', async 
   for (const [column, expected] of ['2', '-1', '2', '0'].entries()) {
     await expect(cell(4, column + 1)).toHaveText(expected);
   }
+  for (const [column, expected] of ['93504', '#NUM!', '#NUM!'].entries()) {
+    await expect(cell(6, column + 1)).toHaveText(expected);
+  }
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
   await expect(cell(1, 1)).toHaveText('4');
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
@@ -867,6 +1026,7 @@ test('spills row and column coordinates and resolves cell addresses through the 
   await expect(cell(4, 5)).toHaveText('16384');
   await expect(cell(6, 1)).toHaveText('1048576');
   await expect(cell(6, 7)).toHaveText('XFD1048576');
+  await expect(cell(6, 8)).toHaveText('!XFD1048576');
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
   await expect(cell(1, 1)).toHaveText('2097151');
   await expect(cell(2, 1)).toHaveText('32767');
@@ -896,6 +1056,50 @@ test('resolves XLSX OFFSET names and spills at the final Excel cell', async ({ p
   await expect(cell(1_048_575, 16_384)).toHaveText('Station');
   await expect(cell(1_048_576, 16_383)).toHaveText('0');
   await expect(cell(1_048_576, 16_384)).toHaveText('131');
+  await expect(cell(1_048_576, 16_384)).toBeInViewport();
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('counts ranges returned by INDIRECT arrays through the final Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'indirect-ranges.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createIndirectArrayWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [row, column, text] of [[1, 1, '2'], [1, 2, '2'], [2, 2, '0'], [3, 2, '#REF!'],
+    [1, 4, '2'], [1, 5, '0'], [2, 4, '0'], [2, 5, '1'], [4, 1, '3']] as const) {
+    await expect(cell(row, column)).toHaveText(text);
+  }
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
+  await expect(cell(1, 1)).toHaveText('1');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1_048_576, 16_383)).toHaveText('2');
+  await expect(cell(1_048_576, 16_384)).toHaveText('1');
+  await expect(cell(1_048_576, 16_384)).toBeInViewport();
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('recalculates parity and CONCATENATE formulas through the final Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'legacy-functions.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createLegacyScalarWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const expected = [['FALSE', '#VALUE!', 'FALSE'], ['#VALUE!', '#VALUE!', '#VALUE!'], ['#VALUE!', '#VALUE!', '#VALUE!'],
+    ['1x', '2', '#DIV/0!', '#N/A'], ['1'], ['TRUE', 'FALSE', 'TRUE']];
+  for (const [row, values] of expected.entries()) {
+    for (const [column, value] of values.entries()) await expect(cell(row + 1, column + 1)).toHaveText(value);
+  }
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
+  await expect(cell(1, 1)).toHaveText('1');
+  await expect(cell(1, 2)).toHaveText('!|83!');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1_048_576, 16_383)).toHaveText('!');
+  await expect(cell(1_048_576, 16_384)).toHaveText('83!');
   await expect(cell(1_048_576, 16_384)).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });

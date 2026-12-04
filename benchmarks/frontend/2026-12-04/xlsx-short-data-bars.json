@@ -1,0 +1,176 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "XlsxWriter 3.2.9",
+    "sha256": "a7ec79b347f2a0e8e73e8bf960a3a556be6bfd10f34904891bf35805449065cd",
+    "sizeBytes": 5717,
+    "method": "Read each fill and track bounding box after the target cell is in view. Report the fill width, its visible intersection with the track, and its distance past the zero axis or track edge in CSS pixels.",
+    "cells": {
+      "leftToRight": "A1, solid, 0.0001",
+      "negative": "B1, gradient and automatic zero axis, -0.0001",
+      "rightToLeft": "C1, solid, 0.0001",
+      "merge": "A2:XFD2, solid with borders, 1e-10, scrolled to the right end",
+      "final": "XFD1048576, solid and right-to-left, 0.0001"
+    },
+    "baselineSplit": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "leftToRight": {
+          "width": 1,
+          "visible": 1,
+          "offset": 0
+        },
+        "negative": {
+          "width": 1,
+          "visible": 1,
+          "offset": 0.984375
+        },
+        "rightToLeft": {
+          "width": 1,
+          "visible": 0.015625,
+          "offset": 0.984375
+        },
+        "merge": {
+          "width": 2,
+          "visible": 0,
+          "offset": 2
+        },
+        "final": {
+          "width": 1,
+          "visible": 0.015625,
+          "offset": 0.984375
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "leftToRight": {
+          "width": 1,
+          "visible": 1,
+          "offset": 0
+        },
+        "negative": {
+          "width": 1,
+          "visible": 1,
+          "offset": 0.98333740234375
+        },
+        "rightToLeft": {
+          "width": 1,
+          "visible": 0.01666259765625,
+          "offset": 0.98333740234375
+        },
+        "merge": {
+          "width": 2,
+          "visible": 0,
+          "offset": 2
+        },
+        "final": {
+          "width": 1,
+          "visible": 0.0166015625,
+          "offset": 0.9833984375
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "leftToRight": {
+          "width": 1,
+          "visible": 1,
+          "offset": 0
+        },
+        "negative": {
+          "width": 1,
+          "visible": 1,
+          "offset": 0.984375
+        },
+        "rightToLeft": {
+          "width": 1,
+          "visible": 0.015625,
+          "offset": 0.984375
+        },
+        "merge": {
+          "width": 2,
+          "visible": 0,
+          "offset": 2
+        },
+        "final": {
+          "width": 1,
+          "visible": 0.015625,
+          "offset": 0.984375
+        }
+      }
+    ],
+    "candidate": {
+      "browsers": [
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6"
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0"
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2"
+        }
+      ],
+      "modes": [
+        "split",
+        "all-in-one",
+        "offline"
+      ],
+      "measurements": {
+        "leftToRight": {
+          "width": 1,
+          "visible": 1,
+          "offset": 0
+        },
+        "negative": {
+          "width": 1,
+          "visible": 1,
+          "offset": 0
+        },
+        "rightToLeft": {
+          "width": 1,
+          "visible": 1,
+          "offset": 0
+        },
+        "merge": {
+          "width": 2,
+          "visible": 2,
+          "offset": 0
+        },
+        "final": {
+          "width": 1,
+          "visible": 1,
+          "offset": 0
+        }
+      }
+    }
+  },
+  "productionDelivery": {
+    "baseline": {
+      "raw": 7626332,
+      "gzip": 3997024,
+      "brotli": 3823948
+    },
+    "candidate": {
+      "raw": 7626448,
+      "gzip": 3996997,
+      "brotli": 3823835
+    },
+    "gzipHeadroom": 3003,
+    "exactEncodingRoundTrips": true
+  },
+  "verification": {
+    "xlsxUnitTests": 3525,
+    "browserRegressions": 51,
+    "packagedPreviewChecks": 9,
+    "baselineComparisons": 3,
+    "cliHtmlChecks": 96
+  }
+}

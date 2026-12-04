@@ -1,0 +1,461 @@
+{
+  "date": "2026-12-04",
+  "sources": {
+    "workbook": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "workbookSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "errorTypes": "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/1d44a793-c90a-47da-8943-08802dfad1fd",
+    "calcErrorType": "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/a4cdc4c3-45b4-45c4-be49-d244f598a538"
+  },
+  "cachedValues": {
+    "method": "Independently follow each worksheet vm through valueMetadata, XLRICHVALUE futureMetadata, and the rich-value structure errorType slot. Compare complete workbook models after restoring the six compatibility values in the candidate.",
+    "compared": 38680,
+    "recovered": 6,
+    "dynamicArrays": [
+      703,
+      703
+    ],
+    "refs": [
+      {
+        "sheet": "LOOKUP",
+        "ref": "U16",
+        "before": "#VALUE!",
+        "value": "#CALC!",
+        "type": "error",
+        "code": 13,
+        "vm": 31
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W22",
+        "before": "#VALUE!",
+        "value": "#CALC!",
+        "type": "error",
+        "code": 13,
+        "vm": 31
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "U123",
+        "before": "#VALUE!",
+        "value": "#CALC!",
+        "type": "error",
+        "code": 13,
+        "vm": 31
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "Y123",
+        "before": "#VALUE!",
+        "value": "#CALC!",
+        "type": "error",
+        "code": 13,
+        "vm": 31
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "R140",
+        "before": "#VALUE!",
+        "value": "#CALC!",
+        "type": "error",
+        "code": 13,
+        "vm": 31
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "I20",
+        "before": "#VALUE!",
+        "value": "#CALC!",
+        "type": "error",
+        "code": 13,
+        "vm": 31
+      }
+    ]
+  },
+  "fullWorkbookControl": {
+    "method": "Remove formula-record values and cached types. Keep non-formula spill followers, and compare types and values to the saved results in each locale with UTC.",
+    "locales": {
+      "en-GB": {
+        "compared": 14974,
+        "matchedBefore": 14766,
+        "matchedAfter": 14772,
+        "newMismatches": 0
+      },
+      "en-US": {
+        "compared": 14974,
+        "matchedBefore": 14360,
+        "matchedAfter": 14366,
+        "newMismatches": 0
+      },
+      "it-IT": {
+        "compared": 14974,
+        "matchedBefore": 14712,
+        "matchedAfter": 14718,
+        "newMismatches": 0
+      }
+    }
+  },
+  "metadataBenchmark": {
+    "method": "Five paired fresh Node 20 processes per archive method on macOS arm64, alternating run order, with one production preview build active on the same host. Both versions use the same rebuilt ZIP reader. Time a complete workbook parse of the two files from the earlier rich-value metadata benchmark.",
+    "metadataXmlBytes": 32701634,
+    "files": [
+      {
+        "file": "deflated.xlsx",
+        "sizeBytes": 1322571,
+        "sha256": "e7950d4eafaba7c3c1acbd96b68d9fd587d82fc744acc6f9517e83259342d6fd",
+        "before": {
+          "medianElapsedMs": 974.998209,
+          "medianPeakRssMiB": 163.3125,
+          "medianMaxEventLoopDelayMs": 31.113215,
+          "maxMetadataParseChars": 1122,
+          "runs": [
+            {
+              "kind": "before",
+              "file": "tmp/xlsx-rich-value-metadata/deflated.xlsx",
+              "elapsed": 985.190416,
+              "rssKiB": 158128,
+              "maxEventLoopDelayMs": 31.113215,
+              "metadataParseChars": 1122,
+              "largestDiscardValidationChars": 524355,
+              "discardValidations": 63,
+              "dynamicArrays": 703,
+              "modelSha256": "bbc2db20e1b43746ff0a7f7ea26eba81f87f4870e65bd90263124ee755bb5fb2"
+            },
+            {
+              "kind": "before",
+              "file": "tmp/xlsx-rich-value-metadata/deflated.xlsx",
+              "elapsed": 978.597583,
+              "rssKiB": 167232,
+              "maxEventLoopDelayMs": 31.670271,
+              "metadataParseChars": 1122,
+              "largestDiscardValidationChars": 524355,
+              "discardValidations": 63,
+              "dynamicArrays": 703,
+              "modelSha256": "bbc2db20e1b43746ff0a7f7ea26eba81f87f4870e65bd90263124ee755bb5fb2"
+            },
+            {
+              "kind": "before",
+              "file": "tmp/xlsx-rich-value-metadata/deflated.xlsx",
+              "elapsed": 970.2737079999999,
+              "rssKiB": 171680,
+              "maxEventLoopDelayMs": 30.900223,
+              "metadataParseChars": 1122,
+              "largestDiscardValidationChars": 524355,
+              "discardValidations": 63,
+              "dynamicArrays": 703,
+              "modelSha256": "bbc2db20e1b43746ff0a7f7ea26eba81f87f4870e65bd90263124ee755bb5fb2"
+            },
+            {
+              "kind": "before",
+              "file": "tmp/xlsx-rich-value-metadata/deflated.xlsx",
+              "elapsed": 974.998209,
+              "rssKiB": 148816,
+              "maxEventLoopDelayMs": 37.191679,
+              "metadataParseChars": 1122,
+              "largestDiscardValidationChars": 524355,
+              "discardValidations": 63,
+              "dynamicArrays": 703,
+              "modelSha256": "bbc2db20e1b43746ff0a7f7ea26eba81f87f4870e65bd90263124ee755bb5fb2"
+            },
+            {
+              "kind": "before",
+              "file": "tmp/xlsx-rich-value-metadata/deflated.xlsx",
+              "elapsed": 964.7546249999999,
+              "rssKiB": 175408,
+              "maxEventLoopDelayMs": 30.998527,
+              "metadataParseChars": 1122,
+              "largestDiscardValidationChars": 524355,
+              "discardValidations": 63,
+              "dynamicArrays": 703,
+              "modelSha256": "bbc2db20e1b43746ff0a7f7ea26eba81f87f4870e65bd90263124ee755bb5fb2"
+            }
+          ]
+        },
+        "after": {
+          "medianElapsedMs": 516.580125,
+          "medianPeakRssMiB": 146.21875,
+          "medianMaxEventLoopDelayMs": 31.817727,
+          "maxMetadataParseChars": 716,
+          "runs": [
+            {
+              "kind": "after",
+              "file": "tmp/xlsx-rich-value-metadata/deflated.xlsx",
+              "elapsed": 518.768125,
+              "rssKiB": 150384,
+              "maxEventLoopDelayMs": 32.014335,
+              "metadataParseChars": 716,
+              "largestDiscardValidationChars": 0,
+              "discardValidations": 0,
+              "dynamicArrays": 703,
+              "modelSha256": "ac58d9b72731e44028698b7ace8147ae33c11a20d9db27611563f2384a6af45b"
+            },
+            {
+              "kind": "after",
+              "file": "tmp/xlsx-rich-value-metadata/deflated.xlsx",
+              "elapsed": 512.079666,
+              "rssKiB": 147568,
+              "maxEventLoopDelayMs": 35.717119,
+              "metadataParseChars": 716,
+              "largestDiscardValidationChars": 0,
+              "discardValidations": 0,
+              "dynamicArrays": 703,
+              "modelSha256": "ac58d9b72731e44028698b7ace8147ae33c11a20d9db27611563f2384a6af45b"
+            },
+            {
+              "kind": "after",
+              "file": "tmp/xlsx-rich-value-metadata/deflated.xlsx",
+              "elapsed": 507.311833,
+              "rssKiB": 149728,
+              "maxEventLoopDelayMs": 31.424511,
+              "metadataParseChars": 716,
+              "largestDiscardValidationChars": 0,
+              "discardValidations": 0,
+              "dynamicArrays": 703,
+              "modelSha256": "ac58d9b72731e44028698b7ace8147ae33c11a20d9db27611563f2384a6af45b"
+            },
+            {
+              "kind": "after",
+              "file": "tmp/xlsx-rich-value-metadata/deflated.xlsx",
+              "elapsed": 516.580125,
+              "rssKiB": 157296,
+              "maxEventLoopDelayMs": 31.555583,
+              "metadataParseChars": 716,
+              "largestDiscardValidationChars": 0,
+              "discardValidations": 0,
+              "dynamicArrays": 703,
+              "modelSha256": "ac58d9b72731e44028698b7ace8147ae33c11a20d9db27611563f2384a6af45b"
+            },
+            {
+              "kind": "after",
+              "file": "tmp/xlsx-rich-value-metadata/deflated.xlsx",
+              "elapsed": 519.502417,
+              "rssKiB": 149424,
+              "maxEventLoopDelayMs": 31.817727,
+              "metadataParseChars": 716,
+              "largestDiscardValidationChars": 0,
+              "discardValidations": 0,
+              "dynamicArrays": 703,
+              "modelSha256": "ac58d9b72731e44028698b7ace8147ae33c11a20d9db27611563f2384a6af45b"
+            }
+          ]
+        }
+      },
+      {
+        "file": "stored.xlsx",
+        "sizeBytes": 33039325,
+        "sha256": "2a865e3cbb070a18b9db020e00106c84db31abb55a3144df8025a313b9202926",
+        "before": {
+          "medianElapsedMs": 937.7232079999999,
+          "medianPeakRssMiB": 182.015625,
+          "medianMaxEventLoopDelayMs": 35.258367,
+          "maxMetadataParseChars": 1122,
+          "runs": [
+            {
+              "kind": "before",
+              "file": "tmp/xlsx-rich-value-metadata/stored.xlsx",
+              "elapsed": 944.36575,
+              "rssKiB": 178928,
+              "maxEventLoopDelayMs": 34.603007,
+              "metadataParseChars": 1122,
+              "largestDiscardValidationChars": 524355,
+              "discardValidations": 63,
+              "dynamicArrays": 703,
+              "modelSha256": "bbc2db20e1b43746ff0a7f7ea26eba81f87f4870e65bd90263124ee755bb5fb2"
+            },
+            {
+              "kind": "before",
+              "file": "tmp/xlsx-rich-value-metadata/stored.xlsx",
+              "elapsed": 950.3557089999999,
+              "rssKiB": 186384,
+              "maxEventLoopDelayMs": 35.258367,
+              "metadataParseChars": 1122,
+              "largestDiscardValidationChars": 524355,
+              "discardValidations": 63,
+              "dynamicArrays": 703,
+              "modelSha256": "bbc2db20e1b43746ff0a7f7ea26eba81f87f4870e65bd90263124ee755bb5fb2"
+            },
+            {
+              "kind": "before",
+              "file": "tmp/xlsx-rich-value-metadata/stored.xlsx",
+              "elapsed": 926.7875,
+              "rssKiB": 203280,
+              "maxEventLoopDelayMs": 35.061759,
+              "metadataParseChars": 1122,
+              "largestDiscardValidationChars": 524355,
+              "discardValidations": 63,
+              "dynamicArrays": 703,
+              "modelSha256": "bbc2db20e1b43746ff0a7f7ea26eba81f87f4870e65bd90263124ee755bb5fb2"
+            },
+            {
+              "kind": "before",
+              "file": "tmp/xlsx-rich-value-metadata/stored.xlsx",
+              "elapsed": 933.2543330000001,
+              "rssKiB": 174320,
+              "maxEventLoopDelayMs": 35.684351,
+              "metadataParseChars": 1122,
+              "largestDiscardValidationChars": 524355,
+              "discardValidations": 63,
+              "dynamicArrays": 703,
+              "modelSha256": "bbc2db20e1b43746ff0a7f7ea26eba81f87f4870e65bd90263124ee755bb5fb2"
+            },
+            {
+              "kind": "before",
+              "file": "tmp/xlsx-rich-value-metadata/stored.xlsx",
+              "elapsed": 937.7232079999999,
+              "rssKiB": 213888,
+              "maxEventLoopDelayMs": 35.520511,
+              "metadataParseChars": 1122,
+              "largestDiscardValidationChars": 524355,
+              "discardValidations": 63,
+              "dynamicArrays": 703,
+              "modelSha256": "bbc2db20e1b43746ff0a7f7ea26eba81f87f4870e65bd90263124ee755bb5fb2"
+            }
+          ]
+        },
+        "after": {
+          "medianElapsedMs": 467.73033399999997,
+          "medianPeakRssMiB": 197.9375,
+          "medianMaxEventLoopDelayMs": 36.241407,
+          "maxMetadataParseChars": 716,
+          "runs": [
+            {
+              "kind": "after",
+              "file": "tmp/xlsx-rich-value-metadata/stored.xlsx",
+              "elapsed": 468.132458,
+              "rssKiB": 216992,
+              "maxEventLoopDelayMs": 37.060607,
+              "metadataParseChars": 716,
+              "largestDiscardValidationChars": 0,
+              "discardValidations": 0,
+              "dynamicArrays": 703,
+              "modelSha256": "ac58d9b72731e44028698b7ace8147ae33c11a20d9db27611563f2384a6af45b"
+            },
+            {
+              "kind": "after",
+              "file": "tmp/xlsx-rich-value-metadata/stored.xlsx",
+              "elapsed": 454.43475000000007,
+              "rssKiB": 206592,
+              "maxEventLoopDelayMs": 35.848191,
+              "metadataParseChars": 716,
+              "largestDiscardValidationChars": 0,
+              "discardValidations": 0,
+              "dynamicArrays": 703,
+              "modelSha256": "ac58d9b72731e44028698b7ace8147ae33c11a20d9db27611563f2384a6af45b"
+            },
+            {
+              "kind": "after",
+              "file": "tmp/xlsx-rich-value-metadata/stored.xlsx",
+              "elapsed": 467.73033399999997,
+              "rssKiB": 202688,
+              "maxEventLoopDelayMs": 36.241407,
+              "metadataParseChars": 716,
+              "largestDiscardValidationChars": 0,
+              "discardValidations": 0,
+              "dynamicArrays": 703,
+              "modelSha256": "ac58d9b72731e44028698b7ace8147ae33c11a20d9db27611563f2384a6af45b"
+            },
+            {
+              "kind": "after",
+              "file": "tmp/xlsx-rich-value-metadata/stored.xlsx",
+              "elapsed": 472.62695899999994,
+              "rssKiB": 198720,
+              "maxEventLoopDelayMs": 35.323903,
+              "metadataParseChars": 716,
+              "largestDiscardValidationChars": 0,
+              "discardValidations": 0,
+              "dynamicArrays": 703,
+              "modelSha256": "ac58d9b72731e44028698b7ace8147ae33c11a20d9db27611563f2384a6af45b"
+            },
+            {
+              "kind": "after",
+              "file": "tmp/xlsx-rich-value-metadata/stored.xlsx",
+              "elapsed": 460.95074999999997,
+              "rssKiB": 190448,
+              "maxEventLoopDelayMs": 36.372479,
+              "metadataParseChars": 716,
+              "largestDiscardValidationChars": 0,
+              "discardValidations": 0,
+              "dynamicArrays": 703,
+              "modelSha256": "ac58d9b72731e44028698b7ace8147ae33c11a20d9db27611563f2384a6af45b"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "validation": {
+    "xlsxUnitTestsPassed": 3770,
+    "zipUnitTestsPassed": 53,
+    "demoBrowserTestsPassed": 153,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 12,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 12,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 12,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 12,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 12,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 12,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 12,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 12,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 12,
+        "syntheticCases": 10
+      }
+    ],
+    "allInOne": {
+      "gzip": 3997283,
+      "brotli": 3820692,
+      "limit": 4000000
+    },
+    "exactGzipAndBrotliTransport": true
+  }
+}

@@ -1,4 +1,4 @@
-import { FormulaCalculationLimit, FormulaError, MAX_DENSE_ARRAY_SCAN, type FormulaArray } from './formula-array';
+import { FormulaCalculationLimit, FormulaError, MAX_DENSE_ARRAY_SCAN, sliceArray, type FormulaArray } from './formula-array';
 import { addFieldGroups, addGroupRow, createFieldGroup, groupLabels, groupMetrics, groupValue, hasGroupHeader, orderFieldGroups,
   visitGroupingRows, type FieldGroup, type GroupAggregate, type GroupBucket, type GroupValue } from './formula-grouping';
 
@@ -30,8 +30,9 @@ export function pivotFormulaRows(rowFields: FormulaArray | undefined, columnFiel
   const rowRoot = createFieldGroup(), columnRoot = createFieldGroup();
   const intersections = new Map<FieldGroup, Map<FieldGroup, GroupBucket>>();
   const inputHeaders = hasGroupHeader(values, headers);
+  const rowFilter = filter && sliceArray(filter, 0, 0, filter.rows, 1);
   let intersectionsLeft = MAX_DENSE_ARRAY_SCAN;
-  visitGroupingRows(values, [rowFields, columnFields].filter(field => field !== undefined), filter, inputHeaders, (labels, data, count) => {
+  visitGroupingRows(values, [rowFields, columnFields].filter(field => field !== undefined), rowFilter, inputHeaders, (labels, data, count) => {
     const rows = addFieldGroups(rowRoot, rowFields ? labels[0] : noFields, data, count);
     const columns = addFieldGroups(columnRoot, columnFields ? labels[Number(Boolean(rowFields))] : noFields, data, count);
     const selectedRows = selectGroups(rows, rowDepth, rowKeys, relative === 4);
@@ -54,7 +55,7 @@ export function pivotFormulaRows(rowFields: FormulaArray | undefined, columnFiel
   const columnGroups = [...orderFieldGroups(columnRoot, columnKeys, columnDepth, columnSort, (group, measure) => metric(rowRoot, group, measure))];
   const showHeaders = headers === 2 || headers === 3
     || (headers === undefined && inputHeaders && columnKeys > 0 && (width > 1 || columnKeys > 1));
-  const columnNames = showHeaders ? columnKeys : 0;
+  const columnNames = Number(showHeaders && columnKeys > 0);
   const headerRows = columnNames + columnKeys + Number(horizontalMetrics) + Number(showHeaders);
   const height = verticalMetrics ? aggregates.length : 1;
   const rows = headerRows + rowGroups.length * height, columns = left + columnGroups.length * width;
@@ -95,9 +96,22 @@ export function pivotFormulaRows(rowFields: FormulaArray | undefined, columnFiel
     return headers === 2 ? fallback : groupValue(source, 0, index) ?? '';
   }
 
+  function columnFieldNames(): GroupValue {
+    const first = fieldName(columnFields!, 0, 'Column Field 1');
+    if (columnKeys === 1 || first instanceof FormulaError) return first;
+    let names = String(first);
+    for (let index = 1; index < columnKeys; index++) {
+      const name = fieldName(columnFields!, index, `Column Field ${index + 1}`);
+      if (name instanceof FormulaError) return name;
+      names += ', ' + name;
+      if (names.length > 32_767) return new FormulaError('#VALUE!');
+    }
+    return names;
+  }
+
   function header(row: number, column: number): GroupValue {
     const slot = (column - left) % width;
-    if (row < columnNames) return column === left ? fieldName(columnFields!, row, `Column Field ${row + 1}`) : '';
+    if (row < columnNames) return column === left ? columnFieldNames() : '';
     row -= columnNames;
     if (row < columnKeys) {
       if (column < left) return '';

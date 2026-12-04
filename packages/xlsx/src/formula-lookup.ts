@@ -1,20 +1,42 @@
 import type { FormulaError, Scalar } from './formula-reader';
 import { withFormulaRegexMatcher } from './formula-regex';
-import { wildcardMatcher } from './wildcard-matcher';
+import { wildcardMatcher, wildcardSyntax } from './wildcard-matcher';
 
 type Key = Exclude<Scalar, null>;
 type LookupValue = Key | FormulaError | null;
 export type VisitLookupKeys = (first: number, last: number, reverse: boolean,
   visit: (value: LookupValue, index: number) => false | void) => void;
 
-const fold = (value: Key): Key => typeof value === 'string' ? value.toUpperCase() : value;
-const compare = (left: Key, right: Key): number => left < right ? -1 : left > right ? 1 : 0;
+function fold(value: Key): Key;
+function fold(value: Scalar): Scalar;
+function fold(value: Scalar): Scalar { return typeof value === 'string' ? value.toUpperCase() : value; }
 
-export function indexExactLookup(length: number, visit: VisitLookupKeys, reverse: boolean): (key: Key) => number | undefined {
+function foldWildcardText(value: string): string {
+  const uppercase = value.toUpperCase();
+  if (uppercase.length === value.length) return uppercase;
+  // Expanding a letter changes both exact equality and the width of a wildcard match.
+  return Array.from(value, character => {
+    const folded = character.toUpperCase();
+    return folded.length === character.length ? folded : character;
+  }).join('');
+}
+const compare = (left: Key, right: Key): number => left < right ? -1 : left > right ? 1 : 0;
+const lookupOrder = (value: Scalar): number => value === null ? 3 : typeof value === 'boolean' ? 2 : typeof value === 'string' ? 1 : 0;
+
+function compareLookupKeys(left: Scalar, right: Scalar, ordered: boolean): number {
+  if (ordered) {
+    const byType = compare(lookupOrder(left), lookupOrder(right));
+    if (byType) return byType;
+  }
+  return left === null || right === null ? 0 : compare(left, right);
+}
+
+export function indexExactLookup(length: number, visit: VisitLookupKeys, reverse: boolean,
+  normalize: (value: Key) => Key = fold): (key: Key) => number | undefined {
   const positions = new Map<Key, number>();
   let first = 0, last = length - 1;
   return key => {
-    const needle = fold(key);
+    const needle = normalize(key);
     if (first > last || positions.has(needle)) return positions.get(needle);
     let found: number | undefined;
     // Reuse the first occurrence in search order, extending the scan only as needed.
@@ -22,7 +44,7 @@ export function indexExactLookup(length: number, visit: VisitLookupKeys, reverse
       if (reverse) last = position - 1;
       else first = position + 1;
       if (typeof value === 'object') return;
-      const candidate = fold(value);
+      const candidate = normalize(value);
       if (!positions.has(candidate)) positions.set(candidate, position);
       if (candidate === needle) { found = position; return false; }
     });
@@ -31,9 +53,21 @@ export function indexExactLookup(length: number, visit: VisitLookupKeys, reverse
   };
 }
 
+export function tableLookup(length: number, visit: () => VisitLookupKeys, indexed: boolean) {
+  let exact: ReturnType<typeof indexExactLookup> | undefined;
+  return (key: Key, approximate: boolean) => {
+    if (indexed && !approximate && (typeof key !== 'string' || !wildcardSyntax.test(key))) {
+      exact ??= indexExactLookup(length, visit(), false, value => typeof value === 'string' ? foldWildcardText(value) : value);
+      return exact(key);
+    }
+    return findLookupIndex(key, length, visit(), approximate ? -1 : 2, approximate ? 2 : 1, approximate);
+  };
+}
+
 export function findLookupIndex(key: Scalar, length: number, visit: VisitLookupKeys,
-  matchMode: number, searchMode: number, lastExact = false): number | undefined {
-  if (key === null) return findBlank(length, visit, searchMode === -1);
+  matchMode: number, searchMode: number, legacyTable = false): number | undefined {
+  const ordered = !legacyTable && Math.abs(matchMode) === 1;
+  if (key === null && !ordered) return findBlank(length, visit, searchMode === -1);
   if (matchMode === 3) {
     return withFormulaRegexMatcher(typeof key === 'boolean' ? (key ? 'TRUE' : 'FALSE') : String(key), matches => {
       let selected: number | undefined;
@@ -47,19 +81,21 @@ export function findLookupIndex(key: Scalar, length: number, visit: VisitLookupK
       return selected;
     });
   }
-  const needle = fold(key);
+  const needle = matchMode === 2 && typeof key === 'string' ? foldWildcardText(key) : fold(key);
   const pattern = matchMode === 2 && typeof needle === 'string' ? wildcardMatcher(needle) : undefined;
-  if (!pattern && Math.abs(searchMode) === 2) return findSorted(needle, length, visit, matchMode, searchMode === 2, lastExact);
-  let selected: number | undefined, closest: Key | undefined;
+  if (!pattern && Math.abs(searchMode) === 2) {
+    return findSorted(needle, length, visit, matchMode, searchMode === 2, legacyTable ? 'table' : 'modern');
+  }
+  let selected: number | undefined, closest: Scalar | undefined;
   visit(0, length - 1, searchMode === -1, (value, index) => {
-    if (!isKeyType(value, needle)) return;
-    const candidate = fold(value);
-    const relation = compare(candidate, needle);
+    if (!canCompareKey(value, needle, ordered)) return;
+    const candidate = pattern ? foldWildcardText(value as string) : fold(value);
+    const relation = compareLookupKeys(candidate, needle, ordered);
     if (pattern ? pattern(candidate as string) : relation === 0) {
       selected = index;
       return false;
     }
-    if (relation === matchMode && (closest === undefined || compare(closest, candidate) === matchMode)) {
+    if (relation === matchMode && (closest === undefined || compareLookupKeys(closest, candidate, ordered) === matchMode)) {
       closest = candidate;
       selected = index;
     }
@@ -67,12 +103,13 @@ export function findLookupIndex(key: Scalar, length: number, visit: VisitLookupK
   return selected;
 }
 
-export function findLegacyLookupIndex(key: Key, length: number, visit: VisitLookupKeys): number | undefined {
-  return findSorted(fold(key), length, visit, -1, true, true, true);
+export function findLegacyLookupIndex(key: Key, length: number, visit: VisitLookupKeys, ascending = true): number | undefined {
+  return findSorted(fold(key), length, visit, ascending ? -1 : 1, ascending, 'legacy');
 }
 
-function isKeyType(value: LookupValue, key: Key): value is Key {
-  return typeof value === typeof key;
+function canCompareKey(value: LookupValue, key: Scalar, ordered: boolean): value is Scalar {
+  if (typeof value === 'object') return value === null && key === null;
+  return ordered || typeof value === typeof key;
 }
 
 function findBlank(length: number, visit: VisitLookupKeys, reverse: boolean): number | undefined {
@@ -84,25 +121,26 @@ function findBlank(length: number, visit: VisitLookupKeys, reverse: boolean): nu
   return index >= 0 && index < length ? index : undefined;
 }
 
-function findSorted(key: Key, length: number, visit: VisitLookupKeys, matchMode: number,
-  ascending: boolean, lastExact: boolean, legacyLookup = false): number | undefined {
+function findSorted(key: Scalar, length: number, visit: VisitLookupKeys, matchMode: number,
+  ascending: boolean, method: 'legacy' | 'table' | 'modern'): number | undefined {
   let low = 0, high = length, before: number | undefined, after: number | undefined, exact: number | undefined;
   const direction = ascending ? 1 : -1;
+  const modern = method === 'modern';
   while (low < high) {
-    // LOOKUP probes the lower midpoint and keeps an exact match if a later key falls out of order.
-    const mid = low + Math.floor((high - low - Number(legacyLookup)) / 2);
+    // Legacy table formulas use the upper midpoint. MATCH, LOOKUP and modern lookups use the lower one.
+    const mid = low + Math.floor((high - low - Number(method !== 'table')) / 2);
     let index: number | undefined, relation = 0;
     // Seek an occupied, comparable key near the midpoint without materializing gaps.
     visit(mid, high - 1, false, (value, position) => {
-      if (!isKeyType(value, key)) return;
+      if (!canCompareKey(value, key, modern)) return;
       index = position;
-      relation = compare(fold(value), key) * direction;
+      relation = compareLookupKeys(fold(value), key, modern) * direction;
       return false;
     });
     if (index === undefined) high = mid;
-    else if (relation === 0 && !lastExact) return index;
+    else if (relation === 0 && modern) return index;
     else if (relation <= 0) {
-      if (legacyLookup && relation === 0) exact = index;
+      if (method === 'legacy' && relation === 0) exact = index;
       before = index;
       low = index + 1;
     } else {

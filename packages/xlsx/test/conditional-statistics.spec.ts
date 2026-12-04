@@ -3,6 +3,7 @@ import { WorksheetCellIndex } from '../src/cell-index';
 import { displaySpillCell, forEachWorksheetRangeValue } from '../src/cell-value';
 import { conditionalFormattingWindow } from '../src/conditional-formatting';
 import { createRangeValueReader } from '../src/conditional-range-values';
+import * as rangeValues from '../src/conditional-range-values';
 import { selectNumericRanks } from '../src/formula-array';
 import { withFormulaTime } from '../src/formula-clock';
 import { loadXlsxWorkbook } from '../src/parser';
@@ -19,6 +20,27 @@ function formatsIn(sheet: ParsedSheet) {
 }
 
 describe('XLSX range statistics', () => {
+  it('prepares each conditional range on first use and reuses it in later windows', async () => {
+    const { sheets: [sheet] } = await loadXlsxWorkbook(await createConditionalStatisticsWorkbook());
+    const firstCell = sheet.rows[0].cells[0], lastCell = sheet.rows.at(-1)!.cells.at(-1)!;
+    const prepare = vi.spyOn(rangeValues, 'createRangeValueReader');
+    try {
+      const first = conditionalFormattingWindow(sheet, 1, 10, 1, 9)!;
+      expect(prepare).not.toHaveBeenCalled();
+      expect(first(1, 1, firstCell)?.fill?.color).toBe('#FED7AA');
+      const initial = prepare.mock.calls.length;
+      expect(initial).toBeGreaterThan(0);
+      const last = conditionalFormattingWindow(sheet, 1048576, 1048576, 16384, 16384)!;
+      expect(prepare).toHaveBeenCalledTimes(initial);
+      expect(last(1048576, 16384, lastCell)?.fill?.color).toBe('#FFCDD2');
+      expect(prepare.mock.calls.length).toBeGreaterThan(initial);
+      const total = prepare.mock.calls.length;
+      expect(conditionalFormattingWindow(sheet, 1, 10, 1, 9)!(1, 1, firstCell)?.fill?.color).toBe('#FED7AA');
+      expect(last(1048576, 16384, lastCell)?.fill?.color).toBe('#FFCDD2');
+      expect(prepare).toHaveBeenCalledTimes(total);
+    } finally { prepare.mockRestore(); }
+  });
+
   it('ranks numbers across disjoint and overlapping ranges, including ties and offscreen formulas', async () => {
     const workbook = await loadXlsxWorkbook(await createConditionalStatisticsWorkbook());
     expect(workbook.warnings).toEqual([]);

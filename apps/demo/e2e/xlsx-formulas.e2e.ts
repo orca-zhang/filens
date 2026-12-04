@@ -14,7 +14,7 @@ import { createSharedFormulaWorkbook } from '../../../packages/xlsx/test/fixture
 import { createCellFormatWorkbook, createCellValueInformationWorkbook, createSheetInfoWorkbook } from '../../../packages/xlsx/test/fixtures/sheet-info-workbook.mjs';
 import { createStructuredReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from '../../../packages/xlsx/test/fixtures/sum-product-workbook.mjs';
-import { createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
+import { createByteTextWorkbook, createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
 
 const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -179,6 +179,34 @@ test('recalculates ASC, DBCS and JIS through the last Excel cell', async ({ page
   await expect(at(1048576, 16384)).toHaveText('商品Ａ９９、ガラス');
   await expect(at(1048576, 16384)).toBeInViewport();
 });
+
+for (const [locale, sharedLength] of [
+  ['en-US', '4'], ['ja-JP', '5'], ['zh-CN', '7'], ['zh-TW', '6'], ['ko-KR', '7']
+]) {
+  test.describe(`byte-counted text in ${locale}`, () => {
+    test.use({ locale, viewport: { width: 1440, height: 720 } });
+
+    test('recalculates byte-oriented formulas through the final Excel cell', async ({ page }) => {
+      await page.goto('./?view=preview&lang=en');
+      await page.getByLabel('Import files', { exact: true }).setInputFiles({
+        name: 'byte-text.xlsx', mimeType, buffer: Buffer.from(await createByteTextWorkbook())
+      });
+      const grid = page.locator('.xlsxv-grid');
+      const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+      const singleByte = locale === 'en-US';
+      const row = singleByte ? ['4', '[Ａ]', '[中Z]', '[ｶ中Z]', '[Ａ*]', '4', '3']
+        : ['6', '[ ]', '[ Z]', '[ ｶ ]', '[ * Z]', '6', '4'];
+      for (const [column, value] of row.entries()) await expect(at(1, column + 1)).toHaveText(value);
+      await expect(at(2, 1)).toHaveText(sharedLength);
+      await expect(at(2, 3)).toHaveText('999');
+      await expect(at(3, 3)).toHaveText(singleByte ? '[國]' : '[ ]');
+      await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+      await expect(at(1048576, 16383)).toHaveText(singleByte ? '2' : '3');
+      await expect(at(1048576, 16384)).toHaveText(singleByte ? '[A]' : '[ A]');
+      await expect(at(1048576, 16384)).toBeInViewport();
+    });
+  });
+}
 
 test.describe('localized number-to-text formulas', () => {
   test.use({ locale: 'de-DE' });
@@ -350,7 +378,10 @@ test('renders formatted labels and sparse joins through the last Excel cell', as
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });
 
-for (const [locale, expected] of [['en-US', '2024-01-02'], ['en-GB', '2024-02-01']]) {
+for (const [locale, date1904, expected, criteria] of [
+  ['en-US', false, '2024-01-02', ['11', '2|1|2', '1', '95', '2']],
+  ['en-GB', true, '2024-02-01', ['17', '2|1|1', '1', '84', '2']]
+] as const) {
   test.describe(`regional date formulas in ${locale}`, () => {
     test.use({ locale, timezoneId: 'UTC' });
 
@@ -359,7 +390,7 @@ for (const [locale, expected] of [['en-US', '2024-01-02'], ['en-GB', '2024-02-01
       await page.setViewportSize({ width: 1280, height: 730 });
       await page.goto('./?view=preview&lang=zh');
       await page.getByLabel('导入文件', { exact: true }).setInputFiles({
-        name: 'regional-dates.xlsx', mimeType, buffer: Buffer.from(await createLocaleDateWorkbook())
+        name: 'regional-dates.xlsx', mimeType, buffer: Buffer.from(await createLocaleDateWorkbook(date1904))
       });
       const grid = page.locator('.xlsxv-grid');
       const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
@@ -367,10 +398,12 @@ for (const [locale, expected] of [['en-US', '2024-01-02'], ['en-GB', '2024-02-01
       for (const [column, value] of firstRow.entries()) await expect(at(1, column + 1)).toHaveText(value);
       await expect(at(2, 1)).toHaveText('2024-02-29');
       await expect(at(2, 2)).toHaveText('1');
+      for (const [column, value] of criteria.entries()) await expect(at(3, column + 1)).toHaveText(value);
       await page.clock.setFixedTime(new Date('2025-01-01T00:00:06Z'));
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       await expect(at(2, 1)).toHaveText('#VALUE!');
       await expect(at(2, 2)).toHaveText('0');
+      await expect(at(3, 3)).toHaveText('0');
       await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
       await expect(at(1048576, 16384)).toHaveText(expected);
       await expect(at(1048576, 16384)).toBeInViewport();
@@ -403,6 +436,11 @@ for (const [locale, numberValue, value] of [['en-US', '125', '1234'], ['de-DE', 
         await expect(at(4, 2)).toHaveText('#N/A');
         await expect(at(2, 2)).toHaveCSS('background-color', green);
         await expect(at(3, 2)).toHaveCSS('background-color', green);
+        for (const row of [2, 3]) {
+          await expect(at(row, 5)).toHaveText(display('-0.250027'));
+          await expect(at(row, 6)).toHaveText('#VALUE!');
+          await expect(at(row, 7)).toHaveText('#N/A');
+        }
         await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
         const last = at(1048576, 16384);
         await expect(last).toHaveText(display('6500.29'));
@@ -509,7 +547,18 @@ test('calculates dates, day counts, week numbers and workdays in both workbook e
     for (const [index, value] of ['1', '2', '57.65%', '#NUM!', '17'].entries()) await expect(at(10, index + 1)).toHaveText(value);
     for (const [index, value] of ['4', '48', '1462', '0', '1', '1'].entries()) await expect(at(11, index + 1)).toHaveText(value);
     for (const [index, value] of ['0', '-1', '-2', '206', '66', '#NUM!'].entries()) await expect(at(12, index + 1)).toHaveText(value);
+    const fractions = date1904 ? ['449.45%', '449.452555'] : ['449.66%', '449.657691'];
+    for (const [index, value] of [...fractions, '#VALUE!', '#N/A', '#VALUE!', '#VALUE!'].entries()) {
+      await expect(at(13, index + 1)).toHaveText(value);
+    }
+    for (const [index, value] of ['#VALUE!', '#VALUE!', '#VALUE!', '#VALUE!', '2024-01-29', '2024-01-31'].entries()) {
+      await expect(at(14, index + 1)).toHaveText(value);
+    }
+    await expect(at(15, 1)).toHaveText('2024-02-29|2024-03-29');
+    await expect(at(15, 2)).toHaveText('2024-02-29|2024-03-31');
+    for (const [index, value] of ['00:00:00', '#NUM!', '00:59:59'].entries()) await expect(at(16, index + 1)).toHaveText(value);
     await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+    await expect(at(1048574, 16384)).toHaveText('#VALUE!');
     await expect(at(1048575, 16384)).toHaveText('366');
     await expect(at(1048575, 16384)).toHaveCSS('color', 'rgb(0, 128, 0)');
     await expect(at(1048576, 16381)).toHaveText('8.47%');

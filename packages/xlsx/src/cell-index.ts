@@ -10,9 +10,9 @@ export class WorksheetCellIndex {
   private readonly sourceRows: readonly ParsedRow[];
   private readonly rowPages?: Uint32Array;
   private readonly rowPageRanks?: Uint32Array;
-  private readonly pages: Float64Array;
+  private readonly pages: Uint16Array | Float64Array;
   private readonly masks: Uint32Array;
-  private readonly offsets: Uint32Array;
+  private readonly offsets: Uint16Array | Uint32Array;
   private readonly columnCount: number;
   private blockColumns?: Float64Array;
   private lastRow = -1;
@@ -21,6 +21,7 @@ export class WorksheetCellIndex {
     this.columnCount = sheet.columnCount;
     const pages: number[] = [];
     const masks: number[] = [], offsets: number[] = [];
+    let widePages = false, wideOffsets = false;
     let firstRow: number | undefined, rows: ParsedRow[] | undefined, rowPages: number[] | undefined;
     const rowMasks: number[] = [];
     let rowCount = 0;
@@ -65,6 +66,9 @@ export class WorksheetCellIndex {
         }
         masks[masks.length - 1] |= 1 << (column % 32);
       }
+      // Supplied worksheet models can exceed Excel's column limit.
+      widePages ||= previousPage > 0xffff;
+      wideOffsets ||= offsets[offsets.length - 1] > 0xffff;
     }
     this.firstRow = firstRow;
     this.rows = rows ?? input;
@@ -84,9 +88,9 @@ export class WorksheetCellIndex {
       rowPages.push(pages.length);
       this.rowPages = Uint32Array.from(rowPages);
     }
-    this.pages = Float64Array.from(pages);
+    this.pages = widePages ? Float64Array.from(pages) : Uint16Array.from(pages);
     this.masks = Uint32Array.from(masks);
-    this.offsets = Uint32Array.from(offsets);
+    this.offsets = wideOffsets ? Uint32Array.from(offsets) : Uint16Array.from(offsets);
   }
 
   get(row: number, column: number): ParsedCell | undefined {
@@ -260,7 +264,7 @@ function rowLowerBound(rows: readonly ParsedRow[], row: number, first: number): 
   return first;
 }
 
-function lowerBound(keys: Float64Array, key: number, first: number, last: number): number {
+function lowerBound(keys: Uint16Array | Float64Array, key: number, first: number, last: number): number {
   while (first < last) {
     const middle = first + Math.floor((last - first) / 2);
     if (keys[middle] < key) first = middle + 1;

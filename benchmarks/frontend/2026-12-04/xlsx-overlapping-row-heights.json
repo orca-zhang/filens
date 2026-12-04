@@ -1,0 +1,313 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "XlsxWriter 3.2.9",
+    "sha256": "0b0db834bb03e739c2f8fc2d6a836d7d4e9eb41eed5de31d4d0fe3d35e0db528",
+    "sizeBytes": 5535,
+    "method": "At UTC day one, P2 and P3 recalculate to 12 wrapped lines. E2 contains six saved lines and A2/A3 contain short labels. Scroll horizontally until E2 unmounts while P2 and P3 remain visible. Advance the clock one day to shorten both formulas. Measure actual CSS row boxes after recalculation and navigate to XFD1048576.",
+    "browsers": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "before",
+        "initial": [
+          205.3125,
+          205.3125
+        ],
+        "after": [
+          205.296875,
+          205.296875
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "initial": [
+          205.3125,
+          205.3125
+        ],
+        "after": [
+          104.140625,
+          20
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "initial": [
+          205.3125,
+          205.3125
+        ],
+        "after": [
+          104.140625,
+          20
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "initial": [
+          205.3125,
+          205.3125
+        ],
+        "after": [
+          104.140625,
+          20
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "before",
+        "initial": [
+          205.39999389648438,
+          205.40000915527344
+        ],
+        "after": [
+          205.39999389648438,
+          205.40000915527344
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "initial": [
+          205.39999389648438,
+          205.40000915527344
+        ],
+        "after": [
+          104.19999694824219,
+          20
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "initial": [
+          205.39999389648438,
+          205.40000915527344
+        ],
+        "after": [
+          104.19999694824219,
+          20
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "initial": [
+          205.39999389648438,
+          205.40000915527344
+        ],
+        "after": [
+          104.19999694824219,
+          20
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "before",
+        "initial": [
+          205.125,
+          205.125
+        ],
+        "after": [
+          205.125,
+          205.125
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "initial": [
+          205.125,
+          205.125
+        ],
+        "after": [
+          104.0625,
+          20
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "initial": [
+          205.125,
+          205.125
+        ],
+        "after": [
+          104.0625,
+          20
+        ],
+        "finalExcelCell": "71"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "initial": [
+          205.125,
+          205.125
+        ],
+        "after": [
+          104.0625,
+          20
+        ],
+        "finalExcelCell": "71"
+      }
+    ]
+  },
+  "frozenLayoutPerformance": {
+    "fixtureCells": 60000,
+    "source": "Five paired Chromium split-preview runs with the scrolling workbook from the frozen-row height benchmark.",
+    "sha256": "7dadd27fec02ede9e147dccb1799465cc73fb5d09cdbaae7039de4abe4aa8076",
+    "chromium": "159.0.8154.6",
+    "horizontalJumpsPerRun": 9,
+    "before": {
+      "medianLayoutCount": 36,
+      "medianLayoutMs": 80.613,
+      "medianScriptMs": 105.627,
+      "runs": [
+        {
+          "run": 0,
+          "mode": "before",
+          "rowsMounted": 101,
+          "baselineHeight": 103.156,
+          "layoutCount": 36,
+          "layoutMs": 82.095,
+          "scriptMs": 104.40299999999999
+        },
+        {
+          "run": 1,
+          "mode": "before",
+          "rowsMounted": 101,
+          "baselineHeight": 103.156,
+          "layoutCount": 36,
+          "layoutMs": 80.613,
+          "scriptMs": 113.21000000000001
+        },
+        {
+          "run": 2,
+          "mode": "before",
+          "rowsMounted": 101,
+          "baselineHeight": 103.156,
+          "layoutCount": 36,
+          "layoutMs": 81.88300000000001,
+          "scriptMs": 104.72000000000001
+        },
+        {
+          "run": 3,
+          "mode": "before",
+          "rowsMounted": 101,
+          "baselineHeight": 103.156,
+          "layoutCount": 36,
+          "layoutMs": 76.274,
+          "scriptMs": 110.296
+        },
+        {
+          "run": 4,
+          "mode": "before",
+          "rowsMounted": 101,
+          "baselineHeight": 103.156,
+          "layoutCount": 36,
+          "layoutMs": 80.27600000000001,
+          "scriptMs": 105.627
+        }
+      ]
+    },
+    "after": {
+      "medianLayoutCount": 36,
+      "medianLayoutMs": 81.54299999999999,
+      "medianScriptMs": 100.92799999999998,
+      "runs": [
+        {
+          "run": 0,
+          "mode": "after",
+          "rowsMounted": 101,
+          "baselineHeight": 103.156,
+          "layoutCount": 36,
+          "layoutMs": 84.67999999999998,
+          "scriptMs": 100.92799999999998
+        },
+        {
+          "run": 1,
+          "mode": "after",
+          "rowsMounted": 101,
+          "baselineHeight": 103.156,
+          "layoutCount": 36,
+          "layoutMs": 81.54299999999999,
+          "scriptMs": 100.42299999999999
+        },
+        {
+          "run": 2,
+          "mode": "after",
+          "rowsMounted": 101,
+          "baselineHeight": 103.156,
+          "layoutCount": 36,
+          "layoutMs": 87.006,
+          "scriptMs": 104.36599999999999
+        },
+        {
+          "run": 3,
+          "mode": "after",
+          "rowsMounted": 101,
+          "baselineHeight": 103.156,
+          "layoutCount": 36,
+          "layoutMs": 80.814,
+          "scriptMs": 99.90999999999998
+        },
+        {
+          "run": 4,
+          "mode": "after",
+          "rowsMounted": 101,
+          "baselineHeight": 103.156,
+          "layoutCount": 36,
+          "layoutMs": 81.147,
+          "scriptMs": 101.13399999999999
+        }
+      ]
+    }
+  },
+  "productionDelivery": {
+    "baseline": {
+      "raw": 7625934,
+      "gzip": 3996887,
+      "brotli": 3823780
+    },
+    "candidate": {
+      "raw": 7626332,
+      "gzip": 3997024,
+      "brotli": 3823948
+    },
+    "gzipHeadroom": 2976,
+    "exactEncodingRoundTrips": true
+  },
+  "verification": {
+    "xlsxUnitTests": 3525,
+    "browserLayoutRegressions": 81,
+    "packagedPreviewChecks": 9,
+    "baselineComparisons": 3,
+    "cliHtmlChecks": 96
+  }
+}

@@ -94,3 +94,22 @@ test('fallback Base64 and sliced CRC preserve arbitrary bytes and reject corrupt
     else delete Uint8Array.fromBase64;
   }
 });
+
+test('restores a PPMd group and verifies its framing, output length and checksum', async () => {
+  const decoder = (await readFile(new URL('../packages/preview/vendor/lzma/decoder.wasm', import.meta.url))).toString('base64');
+  // 7z-wasm PPMd order 6, 2 MiB model, over the CRC-32 reference string.
+  const packed = Buffer.from('/wYACAAJAAAAAAAAAAAxBCsiDdKo65PCIpMA', 'base64');
+  const checksum = 0xcbf43926;
+  const read = (bytes, size = 9, crc = checksum) =>
+    createPackedAssetReader(decoder, bytes.toString('base64'), [[0, size]], size, crc);
+  const restored = read(packed);
+  assert.equal(restored(0), '123456789');
+  assert.equal(restored(0), '123456789');
+  assert.throws(() => read(packed.subarray(0, -1))(0), /Invalid packed/);
+  assert.throws(() => read(Buffer.concat([packed, Buffer.from([0])]))(0), /Invalid packed/);
+  assert.throws(() => read(packed, 8)(0), /Invalid packed/);
+  assert.throws(() => read(packed, 9, checksum ^ 1)(0), /Invalid packed/);
+  const oversizedModel = Buffer.from(packed);
+  oversizedModel.writeUInt16LE(2049, 2);
+  assert.throws(() => read(oversizedModel)(0), /Invalid packed/);
+});

@@ -1,5 +1,5 @@
 import { cellTextContext, cellTextFont } from './cell-text-metrics';
-import type { FormattedCellValue } from './number-formats';
+import { fitGeneralNumber, type FormattedCellValue } from './number-formats';
 
 export function createNumberLayout(document: Document) {
   const measure = cellTextContext(document);
@@ -79,21 +79,24 @@ function drawGlyph(brush: CanvasRenderingContext2D, metrics: TextMetrics, glyph:
 const decimalDigits = /\p{Nd}/gu;
 const maxCachedWidths = 4096;
 const maxCachedFonts = 64;
+const maxCachedFits = 512;
 
 export function createNumberWidthMeasurer(document: Document) {
   let context: CanvasRenderingContext2D | null | undefined;
   const textWidths = new Map<string, number>();
   const digitAdjustments = new Map<string, Map<string, number>>();
+  const generalDigits = new Map<string, number>(), generalFits = new Map<string, string>();
   let currentFont: string | undefined, currentDirection: CanvasDirection | undefined, currentTabular: boolean | undefined;
-  function measureWidth(cell: HTMLTableCellElement, text: string, format?: FormattedCellValue): number | undefined {
+  function measureWidth(text: string, font: string, direction: CanvasDirection, format?: FormattedCellValue): number | undefined {
     if (context === undefined) context = cellTextContext(document);
     if (!context) return;
     const canvas = context;
-    const style = cell.style, size = Number.parseFloat(style.fontSize) || 12;
-    const font = cellTextFont(style, size), tabular = Boolean(format?.alignRight);
-    const direction = cell.dir === 'rtl' ? 'rtl' : 'ltr';
-    const key = text.length <= 256 && (format?.spacing?.length ?? 0) <= 16
-      ? JSON.stringify([font, direction, tabular, text, format?.spacing]) : '';
+    const spacing = format?.spacing, tabular = Boolean(format?.alignRight);
+    let key = '';
+    if (text.length <= 256 && (spacing?.length ?? 0) <= 16) {
+      key = spacing?.length ? JSON.stringify([font, direction, tabular, text, spacing])
+        : `${font}\0${direction}${Number(tabular)}${text}`;
+    }
     let measured = key ? textWidths.get(key) : undefined;
     if (measured === undefined) {
       if (font !== currentFont) context.font = currentFont = font;
@@ -114,23 +117,26 @@ export function createNumberWidthMeasurer(document: Document) {
         for (const glyph of adjustments.keys()) glyphs.delete(glyph);
         if (glyphs.size) measureTabularDigits(document, context, font, glyphs, adjustments);
       }
-      const measure = (part: string) => {
-        if (!part) return 0;
-        let width = canvas.measureText(part).width;
-        if (adjustments) for (const glyph of part.match(decimalDigits) ?? []) width += adjustments.get(glyph) ?? 0;
-        return width;
-      };
-      measured = 0;
-      let start = 0;
-      for (const space of format?.spacing ?? []) {
-        if (space.kind === 'fill') continue;
-        const pad = space.glyph === '0' ? measure('0') : context.measureText(space.glyph).width;
-        measured += measure(text.slice(start, space.offset)) + pad;
-        start = space.offset + 1;
+      if (!adjustments && !spacing?.length) measured = text ? canvas.measureText(text).width : 0;
+      else {
+        const measure = (part: string) => {
+          if (!part) return 0;
+          let width = canvas.measureText(part).width;
+          if (adjustments) for (const glyph of part.match(decimalDigits) ?? []) width += adjustments.get(glyph) ?? 0;
+          return width;
+        };
+        measured = 0;
+        let start = 0;
+        for (const space of spacing ?? []) {
+          if (space.kind === 'fill') continue;
+          const pad = space.glyph === '0' ? measure('0') : context.measureText(space.glyph).width;
+          measured += measure(text.slice(start, space.offset)) + pad;
+          start = space.offset + 1;
+        }
+        measured += measure(text.slice(start));
       }
-      measured += measure(text.slice(start));
       if (key && key.length <= 512) {
-        if (textWidths.size >= maxCachedWidths) textWidths.delete(textWidths.keys().next().value!);
+        if (textWidths.size >= maxCachedWidths) textWidths.clear();
         textWidths.set(key, measured);
       }
     }
@@ -138,12 +144,39 @@ export function createNumberWidthMeasurer(document: Document) {
   }
 
   return {
-    measure: measureWidth,
+    measure(cell: HTMLTableCellElement, text: string, format?: FormattedCellValue) {
+      const style = cell.style;
+      return measureWidth(text, cellTextFont(style, Number.parseFloat(style.fontSize) || 12), cell.dir === 'rtl' ? 'rtl' : 'ltr', format);
+    },
+    fitGeneral(cell: HTMLTableCellElement, raw: string, text: string, width: number, numeralDigits: string) {
+      const style = cell.style, direction = cell.dir === 'rtl' ? 'rtl' : 'ltr';
+      const font = cellTextFont(style, Number.parseFloat(style.fontSize) || 12);
+      const measured = measureWidth(text, font, direction);
+      if (measured === undefined || measured <= width) return text;
+      const metric = `${font}\0${direction}\0${numeralDigits}`;
+      const key = text.length + raw.length <= 256 ? `${metric}\0${width}\0${raw}\0${text}\0${globalThis.navigator?.language}` : '';
+      const cached = key ? generalFits.get(key) : undefined;
+      if (cached !== undefined) return cached;
+      const measure = (candidate: string) => candidate === text ? measured : measureWidth(candidate, font, direction)!;
+      let digitWidth = generalDigits.get(metric);
+      if (digitWidth === undefined) {
+        digitWidth = Math.min(...Array.from(numeralDigits || '0123456789', measure)) || 1;
+        if (generalDigits.size < maxCachedFonts) generalDigits.set(metric, digitWidth);
+      }
+      const fitted = fitGeneralNumber(raw, text, width, digitWidth, measure, numeralDigits);
+      if (key && key.length <= 512) {
+        if (generalFits.size >= maxCachedFits) generalFits.delete(generalFits.keys().next().value!);
+        generalFits.set(key, fitted);
+      }
+      return fitted;
+    },
     reset() {
       context = undefined;
       currentFont = currentDirection = currentTabular = undefined;
       textWidths.clear();
       digitAdjustments.clear();
+      generalDigits.clear();
+      generalFits.clear();
     }
   };
 }

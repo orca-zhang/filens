@@ -1,0 +1,588 @@
+{
+  "date": "2026-12-04",
+  "node": "v20.20.2",
+  "platform": "darwin-arm64",
+  "cpu": "Apple M4 Pro",
+  "method": "Five fresh Node processes per version and workbook, in alternating order. The same production XLSX reader parses the XlsxWriter 3.2.9 archives before timing and memory sampling. Index buffers are measured after construction and two explicit garbage collections, before warmup. Point timings cover 250,000 warm lookups. The warm reverse AE:AG scan includes a point lookup per matched cell. Arithmetic checks all three outputs. Timings and memory cover index operations only.",
+  "source": "Same workbooks as xlsx-bitmap-row-index.json. A stores row modulo 17. Selected rows also store row modulo 97 plus 2, 31, 32 and 97 in C, AF, AG and CS. XFD on the final Data row repeats the CS value. Summary holds four uncached formulas.",
+  "indexSha256": {
+    "before": "f266f7776ea426df70225d7e35b084678acc139ffdb92c52885dcffa28dac865",
+    "after": "d4b28829032ad514c220201779b26cd5dd7b0424ee167e5ac06506fcbbeeee2d"
+  },
+  "cases": {
+    "dense": {
+      "workload": {
+        "rowCount": 131072,
+        "indexedRows": 131072,
+        "cells": 655361,
+        "archiveBytes": 2943749,
+        "archiveSha256": "7dde6b040fa23bdd02afcbe6ff22bff85d383881649ca0bee2d78ba54afd4475",
+        "pointSum": 18098301,
+        "range": {
+          "sum": 20838698,
+          "count": 262144
+        }
+      },
+      "medians": {
+        "before": {
+          "indexBufferBytes": 6815764,
+          "retainedArrayBufferDelta": 6815764,
+          "buildMs": 22.354790999999977,
+          "pointMs": 55.29091600000004,
+          "rangeMs": 19.503332999999998
+        },
+        "after": {
+          "indexBufferBytes": 3670028,
+          "retainedArrayBufferDelta": 3670028,
+          "buildMs": 22.552708000000052,
+          "pointMs": 56.015041999999994,
+          "rangeMs": 19.613875000000007
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "indexBufferBytes": 6815764,
+            "retainedArrayBufferDelta": 6815764,
+            "buildMs": 23.276041000000077,
+            "pointMs": 55.390791000000036,
+            "rangeMs": 19.74791700000003
+          },
+          {
+            "indexBufferBytes": 6815764,
+            "retainedArrayBufferDelta": 6815764,
+            "buildMs": 21.515874999999937,
+            "pointMs": 55.157249999999976,
+            "rangeMs": 19.30366700000002
+          },
+          {
+            "indexBufferBytes": 6815764,
+            "retainedArrayBufferDelta": 6815764,
+            "buildMs": 22.91320799999994,
+            "pointMs": 55.29091600000004,
+            "rangeMs": 19.932500000000005
+          },
+          {
+            "indexBufferBytes": 6815764,
+            "retainedArrayBufferDelta": 6815764,
+            "buildMs": 22.354790999999977,
+            "pointMs": 54.068416999999954,
+            "rangeMs": 19.181582999999932
+          },
+          {
+            "indexBufferBytes": 6815764,
+            "retainedArrayBufferDelta": 6815764,
+            "buildMs": 22.29120899999998,
+            "pointMs": 56.86854100000005,
+            "rangeMs": 19.503332999999998
+          }
+        ],
+        "after": [
+          {
+            "indexBufferBytes": 3670028,
+            "retainedArrayBufferDelta": 3670028,
+            "buildMs": 22.91599999999994,
+            "pointMs": 53.942499999999995,
+            "rangeMs": 19.308041000000003
+          },
+          {
+            "indexBufferBytes": 3670028,
+            "retainedArrayBufferDelta": 3670028,
+            "buildMs": 21.784582999999998,
+            "pointMs": 57.887666999999965,
+            "rangeMs": 19.812625000000025
+          },
+          {
+            "indexBufferBytes": 3670028,
+            "retainedArrayBufferDelta": 3670028,
+            "buildMs": 22.552708000000052,
+            "pointMs": 56.015041999999994,
+            "rangeMs": 19.613875000000007
+          },
+          {
+            "indexBufferBytes": 3670028,
+            "retainedArrayBufferDelta": 3670028,
+            "buildMs": 22.462708999999904,
+            "pointMs": 54.337084000000004,
+            "rangeMs": 19.85195900000008
+          },
+          {
+            "indexBufferBytes": 3670028,
+            "retainedArrayBufferDelta": 3670028,
+            "buildMs": 22.811624999999935,
+            "pointMs": 57.03545900000006,
+            "rangeMs": 19.54091600000004
+          }
+        ]
+      },
+      "preview": {
+        "modelSha256": "5aa4f7d4d90d98930686c6bfd0d6191392ca1b3fafa208381ac214650dc50b73",
+        "viewportSha256": "2c7f0360ff1943372bd859ed7c92472044e25c2544c519422322b797bb338da9",
+        "formulas": [
+          "1048563",
+          "20838698",
+          "122",
+          "235"
+        ]
+      }
+    },
+    "mixed": {
+      "workload": {
+        "rowCount": 200000,
+        "indexedRows": 100000,
+        "cells": 600001,
+        "archiveBytes": 3019183,
+        "archiveSha256": "4689c60d8ec8c15fb391b8135156ea09bc468405fb49f2172b3f41a4ab367b5b",
+        "pointSum": 9249267,
+        "range": {
+          "sum": 15899592,
+          "count": 200000
+        }
+      },
+      "medians": {
+        "before": {
+          "indexBufferBytes": 5250020,
+          "retainedArrayBufferDelta": 5250020,
+          "buildMs": 20.351290999999947,
+          "pointMs": 58.77425000000005,
+          "rangeMs": 18.59375
+        },
+        "after": {
+          "indexBufferBytes": 2850012,
+          "retainedArrayBufferDelta": 2850012,
+          "buildMs": 20.61037500000009,
+          "pointMs": 57.702083000000016,
+          "rangeMs": 18.330375000000004
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "indexBufferBytes": 5250020,
+            "retainedArrayBufferDelta": 5250020,
+            "buildMs": 19.493875000000003,
+            "pointMs": 57.73575000000005,
+            "rangeMs": 18.35895800000003
+          },
+          {
+            "indexBufferBytes": 5250020,
+            "retainedArrayBufferDelta": 5250020,
+            "buildMs": 20.20016700000008,
+            "pointMs": 58.77425000000005,
+            "rangeMs": 19.337332999999944
+          },
+          {
+            "indexBufferBytes": 5250020,
+            "retainedArrayBufferDelta": 5250020,
+            "buildMs": 20.91091700000004,
+            "pointMs": 59.66825000000006,
+            "rangeMs": 18.59375
+          },
+          {
+            "indexBufferBytes": 5250020,
+            "retainedArrayBufferDelta": 5250020,
+            "buildMs": 20.46879100000001,
+            "pointMs": 58.89854200000002,
+            "rangeMs": 18.116750000000025
+          },
+          {
+            "indexBufferBytes": 5250020,
+            "retainedArrayBufferDelta": 5250020,
+            "buildMs": 20.351290999999947,
+            "pointMs": 58.147875,
+            "rangeMs": 19.277666000000067
+          }
+        ],
+        "after": [
+          {
+            "indexBufferBytes": 2850012,
+            "retainedArrayBufferDelta": 2850012,
+            "buildMs": 21.10104100000001,
+            "pointMs": 58.234916999999996,
+            "rangeMs": 18.330375000000004
+          },
+          {
+            "indexBufferBytes": 2850012,
+            "retainedArrayBufferDelta": 2850012,
+            "buildMs": 21.201624999999922,
+            "pointMs": 57.117500000000064,
+            "rangeMs": 18.82558400000005
+          },
+          {
+            "indexBufferBytes": 2850012,
+            "retainedArrayBufferDelta": 2850012,
+            "buildMs": 20.015499999999975,
+            "pointMs": 59.092250000000035,
+            "rangeMs": 18.175459000000046
+          },
+          {
+            "indexBufferBytes": 2850012,
+            "retainedArrayBufferDelta": 2850012,
+            "buildMs": 20.61037500000009,
+            "pointMs": 57.702083000000016,
+            "rangeMs": 18.66445900000008
+          },
+          {
+            "indexBufferBytes": 2850012,
+            "retainedArrayBufferDelta": 2850012,
+            "buildMs": 20.590833999999973,
+            "pointMs": 57.54499999999996,
+            "rangeMs": 18.32695799999999
+          }
+        ]
+      },
+      "preview": {
+        "modelSha256": "fca3472c987eb7b71ee857ab060c61ee276808a24b689d9a3e7b87e63daf2ec7",
+        "viewportSha256": "75a9b6ee1bc54fefe714337b7932a92c5fcb3692f5f8748eb2f2cad100f4c11c",
+        "formulas": [
+          "1599982",
+          "15899592",
+          "180",
+          "409"
+        ]
+      }
+    },
+    "sparse": {
+      "workload": {
+        "rowCount": 1048576,
+        "indexedRows": 64,
+        "cells": 1048833,
+        "archiveBytes": 6562676,
+        "archiveSha256": "ad01fe7f616532893a2956d419241826acf7607c89d4e14e096bbc1945d49256",
+        "pointSum": 400962,
+        "range": {
+          "sum": 10242,
+          "count": 128
+        }
+      },
+      "medians": {
+        "before": {
+          "indexBufferBytes": 265492,
+          "retainedArrayBufferDelta": 265492,
+          "buildMs": 29.623749999999973,
+          "pointMs": 30.007957999999917,
+          "rangeMs": 0.9115830000000642
+        },
+        "after": {
+          "indexBufferBytes": 263948,
+          "retainedArrayBufferDelta": 263948,
+          "buildMs": 29.885332999999946,
+          "pointMs": 29.8979589999999,
+          "rangeMs": 0.9382499999999254
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "indexBufferBytes": 265492,
+            "retainedArrayBufferDelta": 265492,
+            "buildMs": 29.623749999999973,
+            "pointMs": 27.875792000000047,
+            "rangeMs": 0.8585000000000491
+          },
+          {
+            "indexBufferBytes": 265492,
+            "retainedArrayBufferDelta": 265492,
+            "buildMs": 28.943708000000015,
+            "pointMs": 27.75779200000011,
+            "rangeMs": 0.9726250000001073
+          },
+          {
+            "indexBufferBytes": 265492,
+            "retainedArrayBufferDelta": 265492,
+            "buildMs": 29.736625000000004,
+            "pointMs": 33.006333999999924,
+            "rangeMs": 0.8656659999999192
+          },
+          {
+            "indexBufferBytes": 265492,
+            "retainedArrayBufferDelta": 265492,
+            "buildMs": 29.86529200000018,
+            "pointMs": 30.55145799999991,
+            "rangeMs": 0.9366659999998319
+          },
+          {
+            "indexBufferBytes": 265492,
+            "retainedArrayBufferDelta": 265492,
+            "buildMs": 29.09679200000005,
+            "pointMs": 30.007957999999917,
+            "rangeMs": 0.9115830000000642
+          }
+        ],
+        "after": [
+          {
+            "indexBufferBytes": 263948,
+            "retainedArrayBufferDelta": 263948,
+            "buildMs": 29.895040999999992,
+            "pointMs": 29.8979589999999,
+            "rangeMs": 0.9382499999999254
+          },
+          {
+            "indexBufferBytes": 263948,
+            "retainedArrayBufferDelta": 263948,
+            "buildMs": 29.885332999999946,
+            "pointMs": 28.044833000000153,
+            "rangeMs": 1.0344169999998485
+          },
+          {
+            "indexBufferBytes": 263948,
+            "retainedArrayBufferDelta": 263948,
+            "buildMs": 29.862540999999965,
+            "pointMs": 29.241624999999885,
+            "rangeMs": 0.9123329999999896
+          },
+          {
+            "indexBufferBytes": 263948,
+            "retainedArrayBufferDelta": 263948,
+            "buildMs": 29.6842079999999,
+            "pointMs": 29.922250000000076,
+            "rangeMs": 0.9629579999998441
+          },
+          {
+            "indexBufferBytes": 263948,
+            "retainedArrayBufferDelta": 263948,
+            "buildMs": 30.196707999999944,
+            "pointMs": 32.46391700000004,
+            "rangeMs": 0.9074170000001232
+          }
+        ]
+      },
+      "preview": {
+        "modelSha256": "5b2c5efa30d0137cf6dc267ab9ed59440d8bfd16b69e04023290d16ac5502c4f",
+        "viewportSha256": "bf574598849637247f3440db5d392328f3667af844cbe124c365b41cb2db92f1",
+        "formulas": [
+          "8388616",
+          "10242",
+          "103",
+          "178"
+        ]
+      }
+    }
+  },
+  "publicWorkbook": {
+    "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/column-style-autofilter.xlsx",
+    "sha256": "0c5c8dd675e69465e590b343089481030288fb1965d79cae19ce57a2ea238956",
+    "archiveBytes": 396312,
+    "digest": "b32709ba1ada778038398021576770d54528a5f5f69ba07f8662b3d740d7f1d6",
+    "worksheetCount": 24,
+    "cells": 62022,
+    "indexedRows": 2635,
+    "indexBufferBytes": {
+      "before": 53504,
+      "after": 32424
+    },
+    "checks": "Full identity check for every parsed cell and a reverse C:BM range comparison against the stored array for every row."
+  },
+  "previewMethod": "Real viewer session with jsdom in one fresh Node process per build and workbook. Hash the source cell refs, coordinates, values and types, and concatenate first and final viewport markup from both tabs. Assert the four uncached cross-sheet formulas before comparing result hashes.",
+  "validation": {
+    "xlsxUnitTestsPassed": 3667,
+    "xlsxUnitOptions": "--testTimeout 15000 --maxWorkers 4",
+    "demoBrowserTestsPassed": 450,
+    "packagedChecks": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "format": "split",
+        "name": "sparse",
+        "range": 8388616,
+        "clipped": 10242,
+        "final": 178,
+        "finalSource": 103,
+        "mountedRows": 100
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "format": "all-in-one",
+        "name": "sparse",
+        "range": 8388616,
+        "clipped": 10242,
+        "final": 178,
+        "finalSource": 103,
+        "mountedRows": 100
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "format": "cli-offline-html",
+        "name": "sparse",
+        "range": 8388616,
+        "clipped": 10242,
+        "final": 178,
+        "finalSource": 103,
+        "mountedRows": 100
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "format": "split",
+        "name": "sparse",
+        "range": 8388616,
+        "clipped": 10242,
+        "final": 178,
+        "finalSource": 103,
+        "mountedRows": 100
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "format": "all-in-one",
+        "name": "sparse",
+        "range": 8388616,
+        "clipped": 10242,
+        "final": 178,
+        "finalSource": 103,
+        "mountedRows": 100
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "format": "cli-offline-html",
+        "name": "sparse",
+        "range": 8388616,
+        "clipped": 10242,
+        "final": 178,
+        "finalSource": 103,
+        "mountedRows": 100
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "format": "split",
+        "name": "sparse",
+        "range": 8388616,
+        "clipped": 10242,
+        "final": 178,
+        "finalSource": 103,
+        "mountedRows": 100
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "format": "all-in-one",
+        "name": "sparse",
+        "range": 8388616,
+        "clipped": 10242,
+        "final": 178,
+        "finalSource": 103,
+        "mountedRows": 100
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "format": "cli-offline-html",
+        "name": "sparse",
+        "range": 8388616,
+        "clipped": 10242,
+        "final": 178,
+        "finalSource": 103,
+        "mountedRows": 100
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "format": "split",
+        "name": "dense",
+        "range": 1048563,
+        "clipped": 20838698,
+        "final": 235,
+        "finalSource": 122,
+        "mountedRows": 100
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "format": "all-in-one",
+        "name": "dense",
+        "range": 1048563,
+        "clipped": 20838698,
+        "final": 235,
+        "finalSource": 122,
+        "mountedRows": 100
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "format": "cli-offline-html",
+        "name": "dense",
+        "range": 1048563,
+        "clipped": 20838698,
+        "final": 235,
+        "finalSource": 122,
+        "mountedRows": 100
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "format": "split",
+        "name": "dense",
+        "range": 1048563,
+        "clipped": 20838698,
+        "final": 235,
+        "finalSource": 122,
+        "mountedRows": 100
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "format": "all-in-one",
+        "name": "dense",
+        "range": 1048563,
+        "clipped": 20838698,
+        "final": 235,
+        "finalSource": 122,
+        "mountedRows": 100
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "format": "cli-offline-html",
+        "name": "dense",
+        "range": 1048563,
+        "clipped": 20838698,
+        "final": 235,
+        "finalSource": 122,
+        "mountedRows": 100
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "format": "split",
+        "name": "dense",
+        "range": 1048563,
+        "clipped": 20838698,
+        "final": 235,
+        "finalSource": 122,
+        "mountedRows": 100
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "format": "all-in-one",
+        "name": "dense",
+        "range": 1048563,
+        "clipped": 20838698,
+        "final": 235,
+        "finalSource": 122,
+        "mountedRows": 100
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "format": "cli-offline-html",
+        "name": "dense",
+        "range": 1048563,
+        "clipped": 20838698,
+        "final": 235,
+        "finalSource": 122,
+        "mountedRows": 100
+      }
+    ],
+    "allInOne": {
+      "gzip": 3999530,
+      "brotli": 3823290,
+      "limit": 4000000
+    },
+    "exactGzipAndBrotliTransport": true
+  }
+}

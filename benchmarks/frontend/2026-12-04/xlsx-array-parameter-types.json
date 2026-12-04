@@ -1,0 +1,342 @@
+{
+  "date": "2026-12-04",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "uncachedSha256": "6865492f819d1224e44015ccfda920f460ce501bc9e74ae2d7ed64166b0be029",
+    "method": "Remove saved values and cached types from 17 selected formulas and 20 value-only spill followers on LOOKUP. Preserve all other values and dependencies. Compare numeric strings and error types exactly.",
+    "compared": 37,
+    "matchedBefore": 0,
+    "matchedAfter": 37,
+    "results": [
+      {
+        "ref": "X6",
+        "saved": "1",
+        "type": "number",
+        "anchor": true
+      },
+      {
+        "ref": "AH6",
+        "saved": "#VALUE!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "AS6",
+        "saved": "#VALUE!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "X7",
+        "saved": "4",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "X8",
+        "saved": "7",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AH9",
+        "saved": "#VALUE!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "AO9",
+        "saved": "#VALUE!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "X10",
+        "saved": "1",
+        "type": "number",
+        "anchor": true
+      },
+      {
+        "ref": "Y10",
+        "saved": "2",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "Z10",
+        "saved": "3",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "S15",
+        "saved": "#REF!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "V15",
+        "saved": "#REF!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "AE16",
+        "saved": "5",
+        "type": "number",
+        "anchor": true
+      },
+      {
+        "ref": "AF16",
+        "saved": "5",
+        "type": "number",
+        "anchor": true
+      },
+      {
+        "ref": "AG16",
+        "saved": "5",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AE17",
+        "saved": "6",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AF17",
+        "saved": "6",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AG17",
+        "saved": "6",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AE18",
+        "saved": "5",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AF18",
+        "saved": "5",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AG18",
+        "saved": "5",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "S115",
+        "saved": "#REF!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "V115",
+        "saved": "#REF!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "AE123",
+        "saved": "1",
+        "type": "number",
+        "anchor": true
+      },
+      {
+        "ref": "AF123",
+        "saved": "1",
+        "type": "number",
+        "anchor": true
+      },
+      {
+        "ref": "AG123",
+        "saved": "1",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AE124",
+        "saved": "1",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AF124",
+        "saved": "1",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AG124",
+        "saved": "1",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AE125",
+        "saved": "1",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AF125",
+        "saved": "1",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AG125",
+        "saved": "1",
+        "type": "number",
+        "anchor": false
+      },
+      {
+        "ref": "AA135",
+        "saved": "#VALUE!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "AB135",
+        "saved": "#VALUE!",
+        "type": "error",
+        "anchor": false
+      },
+      {
+        "ref": "AC135",
+        "saved": "#VALUE!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "Z136",
+        "saved": "#REF!",
+        "type": "error",
+        "anchor": true
+      },
+      {
+        "ref": "AC136",
+        "saved": "#VALUE!",
+        "type": "error",
+        "anchor": false
+      }
+    ]
+  },
+  "fullWorkbookControl": {
+    "method": "Clear all formula record caches and preserve value-only array followers. Compare in UTC with the same 1e-12 relative tolerance used by earlier controls. Ordinary OOXML error caches with separate rich error metadata are left as stored.",
+    "locales": {
+      "en-GB": {
+        "compared": 14974,
+        "matchedBefore": 14749,
+        "matchedAfter": 14766,
+        "newMismatches": 0,
+        "changedResidualMismatches": 0
+      },
+      "en-US": {
+        "compared": 14974,
+        "matchedBefore": 14343,
+        "matchedAfter": 14360,
+        "newMismatches": 0,
+        "changedResidualMismatches": 0
+      },
+      "it-IT": {
+        "compared": 14974,
+        "matchedBefore": 14695,
+        "matchedAfter": 14712,
+        "newMismatches": 0,
+        "changedResidualMismatches": 0
+      }
+    }
+  },
+  "sparseRegression": {
+    "sourcePositions": 17179869184,
+    "finalResultCell": "XFD1048576",
+    "finalResult": 17179869184
+  },
+  "validation": {
+    "xlsxUnitTestsPassed": 3767,
+    "demoBrowserTestsPassed": 150,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 37,
+        "syntheticCases": 13
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 37,
+        "syntheticCases": 13
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 37,
+        "syntheticCases": 13
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 37,
+        "syntheticCases": 13
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 37,
+        "syntheticCases": 13
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 37,
+        "syntheticCases": 13
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 37,
+        "syntheticCases": 13
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 37,
+        "syntheticCases": 13
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 37,
+        "syntheticCases": 13
+      }
+    ],
+    "allInOne": {
+      "gzip": 3996011,
+      "brotli": 3822502,
+      "limit": 4000000
+    },
+    "exactGzipAndBrotliTransport": true
+  }
+}

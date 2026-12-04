@@ -43,11 +43,25 @@ export async function createDateFormulaWorkbook(date1904 = false) {
       <c r="D12"><f>DATEDIF("2015-01-03","2016-07-28","YD")</f></c>
       <c r="E12"><f>DATEDIF("2016-01-21","2023-03-27","YD")</f></c>
       <c r="F12"><f>DATEDIF(A1,0,"D")</f></c></row>
+    <row r="13"><c r="A13" s="4"><f>YEARFRAC(1987,345,1)</f></c>
+      <c r="B13"><f>ROUND(ACCRINTM(345,1987,10%,1000,1),6)</f></c>
+      <c r="C13"><f>YEARFRAC(345,1987,TRUE)</f></c>
+      <c r="D13"><f>YEARFRAC(#VALUE!,1987,#N/A)</f></c>
+      <c r="E13"><f t="array" ref="E13:F13">YEARFRAC(A2:B2,345,1)</f></c></row>
+    <row r="14"><c r="A14"><f t="array" ref="A14:B14">EDATE(A1,A2:B2)</f></c>
+      <c r="C14"><f t="array" ref="C14:D14">EOMONTH(A1:B1,1)</f></c>
+      <c r="E14" s="1"><f t="array" ref="E14">EDATE(A1,-1)</f></c>
+      <c r="F14" s="1"><f t="array" ref="F14">EOMONTH(A1,-1)</f></c></row>
+    <row r="15"><c r="A15"><f>TEXTJOIN("|",TRUE,TEXT(EDATE(A1,SEQUENCE(1,2,0)),"yyyy-mm-dd"))</f></c>
+      <c r="B15"><f>TEXTJOIN("|",TRUE,TEXT(EOMONTH(A1,SEQUENCE(1,2,0)),"yyyy-mm-dd"))</f></c></row>
+    <row r="16"><c r="A16" s="3"><f t="array" ref="A16:C16">TIME(1,{-60,-61,0},{0,59,-1})</f></c>
+      <c r="B16" s="3"/><c r="C16" s="3"/></row>
+    <row r="1048574"><c r="XFC1048574"><f t="array" ref="XFC1048574:XFD1048574">EOMONTH('Input Dates'!A1048576:B1048576,1)</f></c></row>
     <row r="1048575"><c r="XFD1048575"><f>DATEDIF('Input Dates'!A1048576,DATE(2025,3,1),"D")</f></c></row>
     <row r="1048576"><c r="XFA1048576" s="4"><f>YEARFRAC('Input Dates'!A1048576,DATE(2024,3,31),1)</f></c>
       <c r="XFB1048576"><f>WEEKNUM('Input Dates'!A1048576,21)</f></c>
       <c r="XFC1048576" s="1"><f>WORKDAY(A1,1,'Input Dates'!B:B)</f></c>
-      <c r="XFD1048576" s="2"><f>EDATE('Input Dates'!A1048576,12)+TIME(23,59,59)</f></c></row>
+      <c r="XFD1048576" s="2"><f>EDATE('Input Dates'!A1048576,12)+TIME(24,0,-1)</f></c></row>
     </sheetData><conditionalFormatting sqref="A1"><cfRule type="expression" priority="1" dxfId="0">
     <formula>WEEKDAY(A1,2)=4</formula></cfRule></conditionalFormatting>
     <conditionalFormatting sqref="XFB1048576"><cfRule type="expression" priority="2" dxfId="0">

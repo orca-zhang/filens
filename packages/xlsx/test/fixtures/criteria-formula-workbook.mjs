@@ -41,8 +41,15 @@ export async function createCriteriaFormulaWorkbook() {
       formula('D2', `AVERAGEIF(Departments,"absent",${ledger}C:C)`),
       formula('E2', `SUMIF(Departments,"east",${ledger}C:C)`, '', '<v>77</v>'),
       formula('F2', 'COUNTIF(Missing!A:A,"")'),
-      formula('G2', `COUNTIFS(Departments,"<>East",${ledger}B:B,"<>open")`)),
-    row(1048576, formula('XFD1048576', `SUMIF(Departments,"east",${ledger}C:C)+COUNTIF(Departments,"east*")`, ' s="1"'))
+      formula('G2', `COUNTIFS(Departments,"<>East",${ledger}B:B,"<>open")`),
+      formula('H2', `COUNTIF(Departments,${ledger}A7)`),
+      formula('I2', `SUMIFS(${ledger}C:C,Departments,${ledger}A7)`)),
+    row(3, formula('A3', `AVERAGEIFS(${ledger}C:C,Departments,Rates!A2)`),
+      formula('B3', `AVERAGEIFS(${ledger}C:C,Departments,0)`),
+      formula('C3', `AVERAGEIFS(${ledger}C:C,Departments,"")`),
+      formula('D3', 'IF(,,4)'), formula('E3', 'IF(,4,)'),
+      formula('F3', 'TEXTJOIN("|",FALSE,IF({TRUE,FALSE},,4))')),
+    row(1048576, formula('XFD1048576', `SUMIF(Departments,"east",${ledger}C:C)+COUNTIF(Departments,"east*")+IF(,,H2)`, ' s="1"'))
   ]));
   zip.file('xl/worksheets/s2.xml', worksheet([
     row(1, scalar('A1', 'East', 'str'), scalar('B1', 'closed', 'str'), scalar('C1', 12)),

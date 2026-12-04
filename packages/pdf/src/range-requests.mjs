@@ -1,48 +1,117 @@
-const MAX_FULL_READ_RANGE_BYTES = 2 * 1024 * 1024;
-const MAX_FULL_READ_RANGES = 4;
+const MAX_RANGE_BYTES = 2 * 1024 * 1024;
+const MAX_PARALLEL_RANGES = 4;
+const backgroundPdfRanges = new WeakSet();
 
 // The PDF.js chunk manager coalesces readers of the same source range.
 export class PdfRangeRequests {
   flights = new Map();
   #fullRead;
+  #backgroundReads = 0;
+  #backgroundQueue = new Map();
 
   constructor(manager) {
     this.manager = manager;
   }
 
-  readAll() {
-    return this.#fullRead ??= this.#readMissing().finally(() => { this.#fullRead = undefined; });
+  get maxChunks() {
+    return Math.max(1, Math.floor(MAX_RANGE_BYTES / this.manager.chunkSize));
   }
 
-  async #readMissing() {
+  readAll() {
+    return this.#fullRead ??= this.readChunks(this.manager.stream.getMissingChunks(), undefined, undefined, true)
+      .finally(() => { this.#fullRead = undefined; });
+  }
+
+  #takeBackgroundSlot(signal, waiting, canJoin) {
+    if (this.#backgroundReads < MAX_PARALLEL_RANGES) {
+      this.#backgroundReads++;
+      return;
+    }
+    return new Promise((resolve, reject) => {
+      const remove = () => {
+        this.#backgroundQueue.delete(resume);
+        waiting.delete(resume);
+        signal.removeEventListener('abort', abort);
+      };
+      const resume = reserved => {
+        remove();
+        resolve(reserved);
+      };
+      const abort = () => {
+        remove();
+        reject(signal.reason);
+      };
+      this.#backgroundQueue.set(resume, canJoin);
+      waiting.add(resume);
+      signal.addEventListener('abort', abort, { once: true });
+    });
+  }
+
+  #releaseBackgroundSlot() {
+    const resume = this.#backgroundQueue.keys().next().value;
+    if (resume) resume(true);
+    else this.#backgroundReads--;
+  }
+
+  async readChunks(chunks, parentSignal, parallel = MAX_PARALLEL_RANGES, background = backgroundPdfRanges.has(parentSignal)) {
+    parentSignal?.throwIfAborted();
     const { manager, flights } = this;
     const { stream, chunkSize } = manager;
-    const missing = stream.getMissingChunks();
-    const maxChunks = Math.max(1, Math.floor(MAX_FULL_READ_RANGE_BYTES / chunkSize));
+    const maxChunks = this.maxChunks;
     const controller = new AbortController();
     const { signal } = controller;
+    const abort = () => controller.abort(parentSignal.reason);
+    parentSignal?.addEventListener('abort', abort, { once: true });
+    const waiting = background ? new Set() : undefined;
     let next = 0;
+    const skipLoaded = () => { while (next < chunks.length && stream.hasChunk(chunks[next])) next++; };
+    const canJoin = () => flights.has(chunks[next]);
+    const resumeUnneeded = () => { if (waiting && next === chunks.length) for (const resume of waiting) resume(false); };
     const readNext = async () => {
-      while (!signal.aborted && !manager.aborted) {
-        while (next < missing.length && stream.hasChunk(missing[next])) next++;
-        if (next === missing.length) return;
-        const first = missing[next++], flight = flights.get(first);
-        let end = first + 1;
-        // Build the next range after earlier reads, so page loads can cover queued chunks.
-        while (end - first < maxChunks && missing[next] === end
-          && !stream.hasChunk(end) && flights.get(end) === flight) {
-          end++;
-          next++;
+      while (next < chunks.length && !signal.aborted && !manager.aborted) {
+        skipLoaded();
+        if (next === chunks.length) { resumeUnneeded(); return; }
+        let reserved = false;
+        if (waiting && !canJoin()) {
+          const pending = this.#takeBackgroundSlot(signal, waiting, canJoin);
+          if (pending && !await pending) continue;
+          reserved = true;
         }
-        if (flight) flight.canCancel = true;
-        await manager.requestRange(first * chunkSize, end * chunkSize, signal, true);
+        try {
+          if (signal.aborted || manager.aborted) return;
+          skipLoaded();
+          if (next === chunks.length) return;
+          const first = chunks[next++], flight = flights.get(first);
+          let end = first + 1;
+          // Check the chunk cache again after waiting so page loads can cover queued chunks.
+          while (end - first < maxChunks && chunks[next] === end
+            && !stream.hasChunk(end) && flights.get(end) === flight) {
+            end++;
+            next++;
+          }
+          if (flight) flight.canCancel = true;
+          const request = manager.requestRange(first * chunkSize, end * chunkSize, signal, true);
+          const started = reserved && !flight && flights.get(first);
+          if (started) {
+            // A coalesced reader can keep the transfer alive after its initiator cancels.
+            started.background = true;
+            reserved = false;
+          }
+          await request;
+        } finally {
+          resumeUnneeded();
+          if (reserved) this.#releaseBackgroundSlot();
+        }
       }
     };
     try {
-      await Promise.all(Array.from({ length: Math.min(MAX_FULL_READ_RANGES, missing.length) }, readNext));
+      await Promise.all(Array.from({ length: Math.min(parallel, chunks.length) }, readNext));
+      signal.throwIfAborted();
     } catch (error) {
       controller.abort(error);
       throw error;
+    } finally {
+      parentSignal?.removeEventListener('abort', abort);
     }
   }
 
@@ -54,6 +123,7 @@ export class PdfRangeRequests {
     for (let chunk = first; chunk < last; chunk++) this.flights.set(chunk, flight);
     try {
       flight.reader = manager.pdfStream.getRangeReader(begin, end);
+      for (const [resume, canJoin] of this.#backgroundQueue) if (canJoin()) resume(false);
       await manager.sendRequest(begin, end, flight.reader, controller.signal);
     } catch (error) {
       if (manager.aborted || controller.signal.aborted) return;
@@ -68,6 +138,7 @@ export class PdfRangeRequests {
       for (let chunk = first; chunk < last; chunk++) {
         if (this.flights.get(chunk) === flight) this.flights.delete(chunk);
       }
+      if (flight.background) this.#releaseBackgroundSlot();
     }
   }
 

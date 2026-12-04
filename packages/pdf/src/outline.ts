@@ -58,7 +58,7 @@ export class PdfOutlineControls {
   private readonly status = document.createElement('p');
   private readonly retry = document.createElement('button');
   private readonly seen = new Set<string>();
-  private readonly listReads = new Map<HTMLUListElement, AbortController>();
+  private readonly listReads = new Map<HTMLUListElement, { controller: AbortController; load: () => Promise<void> }>();
   private source?: OutlineSource;
   private loading?: AbortController;
   private navigating?: AbortController;
@@ -77,8 +77,10 @@ export class PdfOutlineControls {
     this.panel.append(this.status, this.retry);
     this.element.append(this.summary, this.panel);
     this.element.addEventListener('toggle', () => {
-      if (this.element.open) void this.load();
-      else this.cancelReads();
+      if (this.element.open) {
+        void this.load();
+        this.resumeListReads(this.panel);
+      } else this.cancelReads();
     });
     this.element.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
@@ -93,6 +95,7 @@ export class PdfOutlineControls {
 
   setSource(source?: OutlineSource): void {
     this.cancelReads();
+    this.listReads.clear();
     this.source = source;
     this.loaded = false;
     this.seen.clear();
@@ -129,7 +132,13 @@ export class PdfOutlineControls {
   }
 
   private cancelListReads(container: HTMLElement): void {
-    for (const [list, controller] of this.listReads) if (container.contains(list)) controller.abort();
+    for (const [list, { controller }] of this.listReads) if (container.contains(list)) controller.abort();
+  }
+
+  private resumeListReads(container: HTMLElement): void {
+    for (const [list, { controller, load }] of this.listReads) {
+      if (controller.signal.aborted && container.contains(list)) void load();
+    }
   }
 
   private setMessage(message: string, retry = false): void {
@@ -217,6 +226,7 @@ export class PdfOutlineControls {
               else this.appendItems(children, item.items!);
             }
             void readChildren?.();
+            this.resumeListReads(children);
           }
         };
         expand(false);
@@ -253,25 +263,34 @@ export class PdfOutlineControls {
     const setLabel = (label: string) => { more.dataset.outlineLabel = label; more.textContent = this.translate(label); };
     const load = async () => {
       const source = this.source;
-      if (!source || !row.parentElement || this.listReads.has(list)) return;
-      if (this.seen.has(start)) { row.remove(); return; }
+      if (!source || !this.element.open || row.parentElement !== list || !this.panel.contains(list) || list.closest('ul[hidden]')) return;
+      if (this.listReads.get(list)?.controller.signal.aborted === false) return;
+      if (this.seen.has(start)) {
+        this.listReads.delete(list);
+        list.removeAttribute('aria-busy');
+        row.remove();
+        return;
+      }
       const controller = new AbortController();
-      this.listReads.set(list, controller);
+      this.listReads.set(list, { controller, load });
       list.setAttribute('aria-busy', 'true');
       setLabel('Loading document...');
       try {
         const batch = await source.read(controller.signal, start);
-        if (controller.signal.aborted) { setLabel('Show more'); return; }
+        if (controller.signal.aborted) return;
         const previous = row.previousElementSibling;
         const focused = more === more.ownerDocument.activeElement;
         row.remove();
         if (batch) this.appendBatch(list, batch);
         if (focused) (previous ? previous.nextElementSibling : list.firstElementChild)?.querySelector<HTMLElement>('button, a')?.focus();
       } catch {
-        setLabel(controller.signal.aborted ? 'Show more' : 'Retry');
+        if (!controller.signal.aborted) setLabel('Retry');
       } finally {
-        this.listReads.delete(list);
-        list.removeAttribute('aria-busy');
+        if (this.listReads.get(list)?.controller === controller) {
+          list.removeAttribute('aria-busy');
+          if (controller.signal.aborted) setLabel('Show more');
+          else this.listReads.delete(list);
+        }
       }
     };
     more.addEventListener('click', () => { void load(); });

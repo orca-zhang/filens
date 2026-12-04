@@ -1,0 +1,334 @@
+{
+  "date": "2026-12-04",
+  "workbook": {
+    "source": "https://cdn.ablebits.com/excel-tutorials-examples/averageif-function-excel.xlsx",
+    "sha256": "ea544b6e79b608a3cacb926274d1ee69694d5821bdca0d7befa1856169d3bc58",
+    "uncachedSha256": "c146bfb76b516b2c79837585861d97cc37580e99a9144ed8c40a4244ef05fa24",
+    "method": "Clear the cached result and cached type of each AVERAGEIF or AVERAGEIFS formula record. Use en-US for numeric date order and pin TODAY to 2022-11-09, the date in the workbook core modified property. Other formula caches are preserved.",
+    "compared": 23,
+    "matchedBefore": 18,
+    "matchedAfter": 23,
+    "fixed": [
+      {
+        "sheet": "AVERAGEIF function",
+        "ref": "G7",
+        "formula": "AVERAGEIF(D5:D17, \"<10/15/2022\", C5:C17)",
+        "value": "108.625",
+        "actual": "#DIV/0!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "AVERAGEIF based on another cell",
+        "ref": "F10",
+        "formula": "AVERAGEIF(C3:C15, \">1/10/2022\", B3:B15)",
+        "value": "108",
+        "actual": "#DIV/0!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "AVERAGEIF logical criteria",
+        "ref": "F4",
+        "formula": "AVERAGEIF(C3:C15, \"9/9/2022\", B3:B15)",
+        "value": "96.333333333333329",
+        "actual": "#DIV/0!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "AVERAGEIF with dates",
+        "ref": "E3",
+        "formula": "AVERAGEIF(C3:C15, \"<11/1/2022\", B3:B15)",
+        "value": "116",
+        "actual": "#DIV/0!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "AVERAGEIF with dates",
+        "ref": "E4",
+        "formula": "AVERAGEIF(C3:C15, \"<\"&\"11/1/2022\", B3:B15)",
+        "value": "116",
+        "actual": "#DIV/0!",
+        "actualType": "error"
+      }
+    ]
+  },
+  "fullWorkbookControl": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "method": "Clear saved formula-record values and result types, preserve value-only spill followers, and compare per locale in UTC. Compare saved text and types exactly and numbers at a relative tolerance of 1e-12.",
+    "locales": {
+      "en-US": {
+        "compared": 14974,
+        "matchedBefore": 14250,
+        "matchedAfter": 14250,
+        "changedMismatches": 0
+      },
+      "en-GB": {
+        "compared": 14974,
+        "matchedBefore": 14636,
+        "matchedAfter": 14636,
+        "changedMismatches": 0
+      },
+      "it-IT": {
+        "compared": 14974,
+        "matchedBefore": 14582,
+        "matchedAfter": 14582,
+        "changedMismatches": 0
+      }
+    }
+  },
+  "synthetic": {
+    "method": "Verify cross-sheet dates, date-time criteria, indexed criterion arrays over A:A, workbook epochs, locale ordering and recalculation of an omitted year after January 1.",
+    "finalCell": "XFD1048576",
+    "indexedRangeScans": 1
+  },
+  "countIfTextPerformance": {
+    "method": "Five fresh Node 20.20.2 processes per version and workload, alternating process order on macOS arm64. Time SUM(COUNTIF(A1:A160000,A1:A160000)) against an already-built worksheet model. The text uses seven-digit SKU suffixes. The repeated fixture has 1,000 distinct SKUs. The mixed fixture replaces the last unique SKU with one numeric date. Measurements cover formula and index construction, and concurrent preview verification ran on the same machine.",
+    "cases": {
+      "unique": {
+        "medianMs": {
+          "before": 120.16975000000001,
+          "after": 100.88291699999999
+        },
+        "result": "160000",
+        "samplesMs": {
+          "before": [
+            116.14133299999999,
+            126.432583,
+            108.45162499999999,
+            122.31179099999999,
+            120.16975000000001
+          ],
+          "after": [
+            100.88291699999999,
+            93.724333,
+            112.95929199999999,
+            116.1795,
+            98.35354199999999
+          ]
+        }
+      },
+      "repeat": {
+        "medianMs": {
+          "before": 70.378417,
+          "after": 74.6905
+        },
+        "result": "25600000",
+        "samplesMs": {
+          "before": [
+            70.29154100000001,
+            68.892084,
+            72.32225000000001,
+            70.378417,
+            70.81675
+          ],
+          "after": [
+            69.236083,
+            68.44075000000001,
+            75.22808400000001,
+            74.6905,
+            77.34383400000002
+          ]
+        }
+      },
+      "mixed": {
+        "medianMs": {
+          "before": 112.355875,
+          "after": 258.09675
+        },
+        "result": "160000",
+        "samplesMs": {
+          "before": [
+            112.788208,
+            115.22800000000001,
+            112.355875,
+            111.8385,
+            106.4305
+          ],
+          "after": [
+            246.85470800000002,
+            265.41479200000003,
+            249.062708,
+            258.09675,
+            259.873958
+          ]
+        }
+      }
+    }
+  },
+  "validation": {
+    "xlsxUnitTestsPassed": 3699,
+    "demoBrowserTestsPassed": 258,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "syntheticCases": 7
+      }
+    ],
+    "allInOne": {
+      "gzipAt100RuntimeIterations": 4000030,
+      "gzip": 3999938,
+      "brotli": 3823684,
+      "limit": 4000000,
+      "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+      "exactGzipAndBrotliTransport": true
+    }
+  }
+}

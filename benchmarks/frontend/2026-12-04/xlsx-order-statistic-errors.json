@@ -1,0 +1,195 @@
+{
+  "date": "2026-12-04",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "uncachedSha256": "6782c7c972819a69110ea68a8e91c0cbedc83a61e67804e0da3698ac0561f57f",
+    "method": "Remove saved values and cached types from targeted formula records, including shared followers. Preserve non-target dependencies and saved value-only spill followers. Compare Excel text and types exactly and numbers up to 1e-12 relative difference in en-GB using UTC.",
+    "compared": 212,
+    "matchedBefore": 134,
+    "matchedAfter": 212,
+    "newMatchesByFunction": {
+      "PERCENTILE": 7,
+      "QUARTILE": 7,
+      "RANK": 7,
+      "PERCENTILE.EXC": 7,
+      "PERCENTILE.INC": 7,
+      "QUARTILE.EXC": 7,
+      "QUARTILE.INC": 7,
+      "RANK.AVG": 7,
+      "RANK.EQ": 7,
+      "LARGE": 6,
+      "SMALL": 6,
+      "PERCENTRANK": 1,
+      "PERCENTRANK.EXC": 1,
+      "PERCENTRANK.INC": 1
+    }
+  },
+  "fullWorkbookControl": {
+    "method": "Clear all formula-record caches with the same spill policy. Compare the before and after match counts and residual mismatches in each locale.",
+    "locales": {
+      "en-US": {
+        "compared": 14974,
+        "matchedBefore": 14250,
+        "matchedAfter": 14325,
+        "newMismatches": 0
+      },
+      "en-GB": {
+        "compared": 14974,
+        "matchedBefore": 14636,
+        "matchedAfter": 14714,
+        "newMismatches": 0
+      },
+      "it-IT": {
+        "compared": 14974,
+        "matchedBefore": 14582,
+        "matchedAfter": 14660,
+        "newMismatches": 0
+      }
+    }
+  },
+  "additionalControls": [
+    {
+      "source": "https://cdn.ablebits.com/excel-tutorials-examples/excel-rank-function.xlsx",
+      "description": "Original Excel workbook",
+      "sha256": "d9a63b5f464f88dcd5694f51d95b8543ce9cf4df7fbdc0a4f35b3b64a28bdaea",
+      "compared": 54,
+      "matched": 54
+    },
+    {
+      "source": "https://support.microsoft.com/en-us/office/percentrank-inc-function-149592d0-5c06-49b9-85c0-376dd1ff1f79",
+      "description": "Workbook reconstructed from Microsoft percentile rank examples",
+      "sha256": "47745e9548d499c5ba5e208cda23e58ef0fe361e8e8d08fe9346d8480a7434de",
+      "compared": 15,
+      "matched": 15
+    }
+  ],
+  "invalidSelectorBenchmark": {
+    "method": "Five paired fresh Node 20.20.2 processes per build on macOS arm64. Parse the same XlsxWriter archive before timing. Measure LARGE(Data!A:XFD,NA()) first, then RANK.EQ(NA(),Data!A:XFD). The second query could reuse the cell index built by the first through the same parsed workbook. Other browser and packaging checks were running on the same machine.",
+    "dataRows": 131072,
+    "dataCells": 655361,
+    "sourceSha256": "7dde6b040fa23bdd02afcbe6ff22bff85d383881649ca0bee2d78ba54afd4475",
+    "result": "#N/A",
+    "metrics": {
+      "large": {
+        "medianMs": {
+          "before": 189.61258299999997,
+          "after": 6.563375000000065
+        },
+        "samplesMs": {
+          "before": [
+            155.78920800000003,
+            197.92591700000003,
+            193.97583299999997,
+            189.61258299999997,
+            139.52316600000006
+          ],
+          "after": [
+            6.823917000000051,
+            4.16233299999999,
+            13.928290999999945,
+            6.42349999999999,
+            6.563375000000065
+          ]
+        }
+      },
+      "rank": {
+        "medianMs": {
+          "before": 21.18516599999998,
+          "after": 0.35466699999994944
+        },
+        "samplesMs": {
+          "before": [
+            19.901416000000154,
+            21.828416999999945,
+            21.18516599999998,
+            28.01958300000001,
+            19.845125000000053
+          ],
+          "after": [
+            0.35466699999994944,
+            0.3516670000000204,
+            1.7116659999999229,
+            0.36979200000007495,
+            0.34199999999998454
+          ]
+        }
+      }
+    }
+  },
+  "validation": {
+    "xlsxUnitTestsPassed": 3714,
+    "demoBrowserTestsPassed": 258,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 13,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 13,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 13,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 13,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 13,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 13,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 13,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 13,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 13,
+        "syntheticCases": 17
+      }
+    ],
+    "allInOne": {
+      "gzip": 3999702,
+      "brotli": 3823738,
+      "limit": 4000000
+    },
+    "exactGzipAndBrotliTransport": true
+  }
+}

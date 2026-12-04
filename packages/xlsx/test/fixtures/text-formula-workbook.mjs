@@ -171,3 +171,29 @@ export async function createTextWidthWorkbook() {
   ]));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createByteTextWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Results" sheetId="1" r:id="r1"/>'
+    + '<sheet name="Inputs" sheetId="2" r:id="r2"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="r1" Target="worksheets/results.xml"/>'
+    + '<Relationship Id="r2" Target="worksheets/inputs.xml"/></Relationships>');
+  zip.file('xl/worksheets/results.xml', worksheet([
+    row(1, '<c r="A1"><f t="shared" si="0" ref="A1:A2">LENB(Inputs!A1)</f></c>',
+      formula('B1', '"["&LEFTB(Inputs!A1,1)&"]"'), formula('C1', '"["&RIGHTB(Inputs!A1,2)&"]"'),
+      formula('D1', '"["&MIDB(Inputs!A1,2,3)&"]"'), formula('E1', '"["&REPLACEB(Inputs!A1,2,3,"*")&"]"'),
+      formula('F1', 'FINDB("Z",Inputs!A1)'), formula('G1', 'SEARCHB("?z",Inputs!A1)')),
+    row(2, '<c r="A2"><f t="shared" si="0"/></c>',
+      '<c r="B2"><f t="array" ref="B2:B3">MIDB(Inputs!A1:A2,2,1)</f></c>',
+      formula('C2', 'LENB("uncached")', '', '<v>999</v>')),
+    row(3, formula('C3', '"["&B3&"]"')),
+    row(1048576, formula('XFC1048576', 'INDEX(LENB(Inputs!A:A),1048576)'),
+      formula('XFD1048576', '"["&MIDB(Inputs!A1048576,2,2)&"]"'))
+  ]));
+  zip.file('xl/worksheets/inputs.xml', worksheet([
+    row(1, cell('A1', 'Ａｶ中Z')),
+    row(2, cell('A2', '汉國한頰')),
+    row(1048576, cell('A1048576', '中A'))
+  ]));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

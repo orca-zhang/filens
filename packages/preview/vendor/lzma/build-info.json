@@ -7,15 +7,20 @@
     "files": {
       "C/LzmaDec.c": "4e6ec665a6df01f1722e2b2fc36dc5e3aa7c3890e0f8cb11c6a07c9a01f3309b",
       "C/LzmaDec.h": "3aaf07b4ae4173a2d103179455dc7089b5ddbc7fc3db3c0e40964a7499c69266",
+      "C/Ppmd.h": "c67e58afd6cd0b0d598ae92338bc32fc96d951d65d041c086627f46287896e00",
+      "C/Ppmd7.h": "d228a585bc801743f08686c5073431b41b258b23bb2840f3318c68f720ab319d",
+      "C/Ppmd7.c": "861cfd68c536ccc2040e1e68c4aeefe6c20982aa4d497a9a18516c35d5a62f3b",
+      "C/Ppmd7Dec.c": "d6459b7ac7f5287cf7f2c2cb7978ca36840af8f243fda542219566e271018fb7",
       "C/7zTypes.h": "a5d03b8cb65cd3a2a56bde46dd68fb356d2ebacd9d70283e7d4d20b4e0a64713",
       "C/Precomp.h": "c8903f2e36a771a272d8981e1e9ffed5ba16ca3d2f3dca6d1414d2340a6829d0",
-      "C/Compiler.h": "d5e42be77d26beaa8c81d3e62ef99fc5685736cfc079779fdb9154d05fa8bc4a"
+      "C/Compiler.h": "d5e42be77d26beaa8c81d3e62ef99fc5685736cfc079779fdb9154d05fa8bc4a",
+      "C/CpuArch.h": "259145c6f4b085f44284014574f39f3f562fc78466746bfb388efe06b4dd59b4"
     }
   },
   "compiler": "Clang and LLD 21.1.8",
   "optimizer": "Binaryen 131",
   "decoder": {
-    "bytes": 10201,
-    "sha256": "9b390f779bd6b15e0520ddcadb2bdadfaf8aa2a3b5f5d9f87de964e04c4a2076"
+    "bytes": 17319,
+    "sha256": "821a13e7d190458fbaa225aeaec2041802664a42608ec49252523b04213bd44a"
   }
 }

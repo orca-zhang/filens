@@ -15,12 +15,15 @@ test('evaluates uncached XLSX conditional aggregates across sparse sheets and wi
   for (const [index, value] of ['4', '33', '11', '9', '20', '1048568', '1', '21', '7'].entries()) {
     await expect(cell(1, index + 1)).toHaveText(value);
   }
-  for (const [index, value] of ['1', 'bad', '#VALUE!', '#DIV/0!', '77', '#REF!', '1048572'].entries()) {
+  for (const [index, value] of ['1', 'bad', '#VALUE!', '#DIV/0!', '77', '#REF!', '1048572', '1', '#DIV/0!'].entries()) {
     await expect(cell(2, index + 1)).toHaveText(value);
+  }
+  for (const [index, value] of ['#DIV/0!', '7', '2', '4', '0', '0|4'].entries()) {
+    await expect(cell(3, index + 1)).toHaveText(value);
   }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
   const last = cell(1048576, 16384);
-  await expect(last).toHaveText('46.00');
+  await expect(last).toHaveText('47.00');
   await expect(last).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
   expect(await grid.locator('.xlsxv-cell').count()).toBeLessThanOrEqual(2400);

@@ -1,0 +1,661 @@
+{
+  "date": "2026-12-04",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "uncachedSha256": "648deec2b91a12742af6f438a2d377a0266a96d266c520b25463205c60fa9a5d",
+    "method": "Remove each target formula cell’s saved value and error, text or logical type. Include shared followers with a saved value. Preserve caches for dependencies outside the target group, including value-only spill followers. Compare saved types and text exactly and numeric values at 1e-12 relative tolerance.",
+    "compared": 842,
+    "baseline": {
+      "MATCH": {
+        "total": 408,
+        "passed": 189
+      },
+      "XMATCH": {
+        "total": 434,
+        "passed": 351
+      }
+    },
+    "candidate": {
+      "MATCH": {
+        "total": 408,
+        "passed": 403
+      },
+      "XMATCH": {
+        "total": 434,
+        "passed": 371
+      }
+    },
+    "remaining": [
+      {
+        "sheet": "LOOKUP",
+        "ref": "W171",
+        "formula": "_xlfn.XMATCH(H171,{-1.1,2.1,3.1,4.1},1)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "2"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W172",
+        "formula": "_xlfn.XMATCH(H173,{FALSE,2.1,TRUE,4.1},-1)",
+        "value": "3",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W173",
+        "formula": "_xlfn.XMATCH(H173,{FALSE,2.1,TRUE,4.1},-1)",
+        "value": "3",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X173",
+        "formula": "_xlfn.XMATCH(I173,{FALSE,2.1,TRUE,4.1},-1)",
+        "value": "4",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "S175",
+        "formula": "_xlfn.XMATCH(D175,{\"c bau c\",4.1,\"a\",1.1},0,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "V175",
+        "formula": "_xlfn.XMATCH(G175,{\"c bau c\",4.1,\"a\",1.1},0,2)",
+        "value": "2",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "R176",
+        "formula": "_xlfn.XMATCH(C176,{\"\",4.1,\"a\",1.1},1,2)",
+        "value": "1",
+        "actual": "2"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "S176",
+        "formula": "_xlfn.XMATCH(D176,{\"\",4.1,\"a\",1.1},1,2)",
+        "value": "1",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "T176",
+        "formula": "_xlfn.XMATCH(E176,{\"\",4.1,\"a\",1.1},1,2)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "U176",
+        "formula": "_xlfn.XMATCH(F176,{\"\",4.1,\"a\",1.1},1,2)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "V176",
+        "formula": "_xlfn.XMATCH(G176,{\"\",4.1,\"a\",1.1},1,2)",
+        "value": "2",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W176",
+        "formula": "_xlfn.XMATCH(H176,{\"\",4.1,\"a\",1.1},1,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "2"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "S177",
+        "formula": "_xlfn.XMATCH(D177,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "T177",
+        "formula": "_xlfn.XMATCH(E177,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "U177",
+        "formula": "_xlfn.XMATCH(F177,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "V177",
+        "formula": "_xlfn.XMATCH(G177,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "2",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W177",
+        "formula": "_xlfn.XMATCH(H177,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "4",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X177",
+        "formula": "_xlfn.XMATCH(I177,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "2",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "Y177",
+        "formula": "_xlfn.XMATCH(J177,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "4",
+        "actual": "3"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W178",
+        "formula": "_xlfn.XMATCH(H178,{TRUE,4.1,FALSE,\"c bau c\"},-1,-2)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X178",
+        "formula": "_xlfn.XMATCH(I178,{TRUE,4.1,FALSE,\"c bau c\"},-1,-2)",
+        "value": "2",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "S185",
+        "formula": "_xlfn.XMATCH(D185,{\"\",4.1,\"a\",1.1},-1,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "T185",
+        "formula": "_xlfn.XMATCH(E185,{\"\",4.1,\"a\",1.1},-1,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "U185",
+        "formula": "_xlfn.XMATCH(F185,{\"\",4.1,\"a\",1.1},-1,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "V185",
+        "formula": "_xlfn.XMATCH(G185,{\"\",4.1,\"a\",1.1},-1,2)",
+        "value": "2",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W185",
+        "formula": "_xlfn.XMATCH(H185,{\"\",4.1,\"a\",1.1},-1,2)",
+        "value": "4",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X185",
+        "formula": "_xlfn.XMATCH(I185,{\"\",4.1,\"a\",1.1},-1,2)",
+        "value": "2",
+        "actual": "1"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "Y185",
+        "formula": "_xlfn.XMATCH(J185,{\"\",4.1,\"a\",1.1},-1,2)",
+        "value": "4",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "S186",
+        "formula": "_xlfn.XMATCH(D186,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "T186",
+        "formula": "_xlfn.XMATCH(E186,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "U186",
+        "formula": "_xlfn.XMATCH(F186,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "V186",
+        "formula": "_xlfn.XMATCH(G186,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "2",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W186",
+        "formula": "_xlfn.XMATCH(H186,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "4",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X186",
+        "formula": "_xlfn.XMATCH(I186,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "2",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "Y186",
+        "formula": "_xlfn.XMATCH(J186,{TRUE,4.1,FALSE,1.1},-1,2)",
+        "value": "4",
+        "actual": "3"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W189",
+        "formula": "_xlfn.XMATCH(H189,{-1.1,2.1,3.1,4.1},-1)",
+        "value": "4",
+        "actual": "1"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X189",
+        "formula": "_xlfn.XMATCH(I189,{-1.1,2.1,3.1,4.1},-1)",
+        "value": "4",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "Y189",
+        "formula": "_xlfn.XMATCH(J189,{-1.1,2.1,3.1,4.1},-1)",
+        "value": "4",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W190",
+        "formula": "_xlfn.XMATCH(H190,{\"a\",2.1,\"c bau c\",4.1},-1)",
+        "value": "3",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X190",
+        "formula": "_xlfn.XMATCH(I190,{\"a\",2.1,\"c bau c\",4.1},-1)",
+        "value": "4",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "Y190",
+        "formula": "_xlfn.XMATCH(J190,{\"a\",2.1,\"c bau c\",4.1},-1)",
+        "value": "3",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W191",
+        "formula": "_xlfn.XMATCH(H191,{FALSE,2.1,TRUE,4.1},-1)",
+        "value": "3",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X191",
+        "formula": "_xlfn.XMATCH(I191,{FALSE,2.1,TRUE,4.1},-1)",
+        "value": "4",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W192",
+        "formula": "_xlfn.XMATCH(H192,{4.1,3.1,2.1,1.1},-1)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X192",
+        "formula": "_xlfn.XMATCH(I192,{4.1,3.1,2.1,1.1},-1)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "Y192",
+        "formula": "_xlfn.XMATCH(J192,{4.1,3.1,2.1,1.1},-1)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W193",
+        "formula": "_xlfn.XMATCH(H193,{\"c bau c\",4.1,\"a\",1.1},-1)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X193",
+        "formula": "_xlfn.XMATCH(I193,{\"c bau c\",4.1,\"a\",1.1},-1)",
+        "value": "2",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "Y193",
+        "formula": "_xlfn.XMATCH(J193,{\"c bau c\",4.1,\"a\",1.1},-1)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W194",
+        "formula": "_xlfn.XMATCH(H194,{\"\",4.1,\"a\",1.1},-1)",
+        "value": "3",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "Y194",
+        "formula": "_xlfn.XMATCH(J194,{\"\",4.1,\"a\",1.1},-1)",
+        "value": "3",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W195",
+        "formula": "_xlfn.XMATCH(H195,{TRUE,4.1,FALSE,1.1},-1)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X195",
+        "formula": "_xlfn.XMATCH(I195,{TRUE,4.1,FALSE,1.1},-1)",
+        "value": "2",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W196",
+        "formula": "_xlfn.XMATCH(H196,{TRUE,4.1,FALSE,\"c bau c\"},-1)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X196",
+        "formula": "_xlfn.XMATCH(I196,{TRUE,4.1,FALSE,\"c bau c\"},-1)",
+        "value": "2",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W197",
+        "formula": "_xlfn.XMATCH(H197,{TRUE,FALSE,\"a\",\"c bau c\"},-1)",
+        "value": "1",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "K79",
+        "formula": "_xlfn.XMATCH(4.1,{\"\",\"a\",1.1,4.1},0,2)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "N81",
+        "formula": "_xlfn.XMATCH(\"ss\",{1,\"SS\",\"c bau c\",4.1},0,2)",
+        "value": "2",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "K83",
+        "formula": "_xlfn.XMATCH(4.1,{2,\"s\",\"a\",4.1,1.1},1,2)",
+        "value": "2",
+        "actual": "4"
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "L84",
+        "formula": "_xlfn.XMATCH(\"ss\",{1,\"SS\",\"c bau c\",4.1},0,2)",
+        "value": "2",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "L89",
+        "formula": "_xlfn.XMATCH(FALSE,{\"a\",4.1,3,2.1,2,TRUE,\"b\"},-1,2)",
+        "value": "5",
+        "actual": "#N/A",
+        "actualType": "error"
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "L92",
+        "formula": "_xlfn.XMATCH(FALSE,{\"a\",FALSE,4.1,3,2.1,2,FALSE,\"b\"},1,-2)",
+        "value": "2",
+        "actual": "7"
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "L93",
+        "formula": "_xlfn.XMATCH(FALSE,{\"a\",FALSE,4.1,3,2.1,2,FALSE,\"b\"},-1,-2)",
+        "value": "2",
+        "actual": "7"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "S83",
+        "formula": "MATCH(D83,{-1.1,2.1,3.1,4.1},-1)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "W83",
+        "formula": "MATCH(H83,{-1.1,2.1,3.1,4.1},-1)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "4"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "Y85",
+        "formula": "MATCH(J85,{FALSE,2.1,TRUE,4.1},-1)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "3"
+      },
+      {
+        "sheet": "LOOKUP",
+        "ref": "X88",
+        "formula": "MATCH(I88,{\"\",4.1,\"a\",1.1},-1)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "3"
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "M78",
+        "formula": "MATCH(\"A?\",{1,\"as\",2.1,\"c bau c\",4.1},5)",
+        "value": "#N/A",
+        "type": "error",
+        "actual": "#VALUE!",
+        "actualType": "error"
+      }
+    ]
+  },
+  "fullWorkbookControl": {
+    "method": "Remove the cached values and the matching cached types of all formula records in the workbook while preserving value-only spill followers.",
+    "compared": 14974,
+    "matchedBefore": 13779,
+    "matchedAfter": 14013,
+    "newMismatches": 0
+  },
+  "additionalWorkbook": {
+    "source": "https://cdn.ablebits.com/excel-tutorials-examples/excel-xmatch-function.xlsx",
+    "sha256": "fb2562d0e53ad8def73ac6c21e997f44bb46c92a5189bc5adf09ca07d219fa1d",
+    "compared": 11,
+    "matchedBefore": 11,
+    "matchedAfter": 11
+  },
+  "sparseFixture": {
+    "sha256": "8301c6a52804a3023ea157d3e46d413dd67b42da9e72775767fcd6c802d53949",
+    "finalCell": "XFD1048576",
+    "expected": "1048576"
+  },
+  "verification": {
+    "xlsxUnitTests": 3546,
+    "targetedBrowserRegressions": 9,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 9,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 9,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 9,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 9,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 9,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 9,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 9,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 9,
+        "syntheticCases": 4
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 9,
+        "syntheticCases": 4
+      }
+    ],
+    "cliHtmlChecks": 96
+  },
+  "delivery": {
+    "baselineGzipBytes": 3997185,
+    "candidateGzipBytes": 3997398,
+    "candidateBrotliBytes": 3824424,
+    "gzipHeadroom": 2602,
+    "exactEncodingRoundTrips": true
+  }
+}

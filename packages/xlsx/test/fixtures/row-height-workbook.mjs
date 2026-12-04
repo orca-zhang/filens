@@ -61,6 +61,19 @@ export async function createFontRefreshRowHeightWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createOverlappingRowHeightWorkbook() {
+  const zip = await JSZip.loadAsync(await createRowHeightWorkbook());
+  const lines = count => Array.from({ length: count }, (_, index) => `Line ${index + 1}`).join('&#10;');
+  const text = (ref, value, style = '') => `<c r="${ref}"${style} t="inlineStr"><is><t>${value}</t></is></c>`;
+  const value = ref => `<c r="${ref}" s="1"><f>IF(DAY(TODAY())=1,"${lines(12)}","short")</f></c>`;
+  zip.file('xl/worksheets/s1.xml', '<worksheet><sheetFormatPr defaultRowHeight="15" defaultColWidth="14"/><sheetData>'
+    + `<row r="2">${text('A2', 'ID')}${text('E2', lines(6), ' s="1"')}${value('P2')}</row>`
+    + `<row r="3">${text('A3', 'ID')}${value('P3')}</row>`
+    + '<row r="1048576"><c r="XFD1048576"><v>71</v></c></row>'
+    + '</sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createTallMergeWorkbook(rowHeight = 75) {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Tall merges" sheetId="1" r:id="s1"/></sheets></workbook>');

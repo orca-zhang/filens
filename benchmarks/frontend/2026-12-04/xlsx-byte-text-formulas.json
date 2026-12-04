@@ -1,0 +1,200 @@
+{
+  "date": "2026-12-04",
+  "excelWorkbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "worksheet": "TEXT",
+    "locale": "en-US",
+    "method": "Strip saved values and result types from the seven byte-oriented function rows, including shared formula followers and every stored cell in declared legacy arrays. Compare recalculated values and types with the original saves.",
+    "beforeExact": 1,
+    "afterExact": 224,
+    "total": 224,
+    "errorResults": 136,
+    "ordinaryResultsPerFunction": 15,
+    "arrayResultsPerFunction": 17
+  },
+  "codePageReference": {
+    "method": "Compare each BMP code unit against Microsoft’s published single- and double-byte assignments. Supplementary characters use their UTF-16 units.",
+    "sources": {
+      "932": "https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP932.TXT",
+      "936": "https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP936.TXT",
+      "949": "https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP949.TXT",
+      "950": "https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP950.TXT"
+    },
+    "browsers": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "locale": "ja-JP",
+        "codePage": 932,
+        "doubleByteCharacters": 7326,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "locale": "zh-CN",
+        "codePage": 936,
+        "doubleByteCharacters": 21791,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "locale": "ko-KR",
+        "codePage": 949,
+        "doubleByteCharacters": 17048,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "locale": "zh-TW",
+        "codePage": 950,
+        "doubleByteCharacters": 13493,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "locale": "ja-JP",
+        "codePage": 932,
+        "doubleByteCharacters": 7326,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "locale": "zh-CN",
+        "codePage": 936,
+        "doubleByteCharacters": 21791,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "locale": "ko-KR",
+        "codePage": 949,
+        "doubleByteCharacters": 17048,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "locale": "zh-TW",
+        "codePage": 950,
+        "doubleByteCharacters": 13493,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "locale": "ja-JP",
+        "codePage": 932,
+        "doubleByteCharacters": 7326,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "locale": "zh-CN",
+        "codePage": 936,
+        "doubleByteCharacters": 21791,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "locale": "ko-KR",
+        "codePage": 949,
+        "doubleByteCharacters": 17048,
+        "missing": 0,
+        "extra": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "locale": "zh-TW",
+        "codePage": 950,
+        "doubleByteCharacters": 13493,
+        "missing": 0,
+        "extra": 0
+      }
+    ],
+    "node": {
+      "node": "v20.20.2",
+      "mappingComparisons": 262144,
+      "checkedByteSlices": 824
+    }
+  },
+  "examples": {
+    "leftbAndMidb": [
+      "https://www.javadrive.jp/excelfunc/string/index9.html",
+      "https://www.javadrive.jp/excelfunc/string/index13.html"
+    ]
+  },
+  "fixture": "packages/xlsx/test/fixtures/text-formula-workbook.mjs",
+  "verification": {
+    "xlsxUnitTests": 3525,
+    "browserFormulaRegressions": 93,
+    "finalFormulaUnitTests": 2673,
+    "finalLocaleBrowserRegressions": 15,
+    "productionPreviewCases": 45,
+    "productionModes": [
+      "split",
+      "all-in-one",
+      "offline-html"
+    ],
+    "locales": {
+      "en-US": {
+        "sharedResult": "4",
+        "finalExcelCell": "[A]"
+      },
+      "ja-JP": {
+        "sharedResult": "5",
+        "finalExcelCell": "[ A]"
+      },
+      "zh-CN": {
+        "sharedResult": "7",
+        "finalExcelCell": "[ A]"
+      },
+      "zh-TW": {
+        "sharedResult": "6",
+        "finalExcelCell": "[ A]"
+      },
+      "ko-KR": {
+        "sharedResult": "7",
+        "finalExcelCell": "[ A]"
+      }
+    },
+    "offlineNetworkRequests": 0,
+    "realFilePreviewChecks": 90,
+    "cliHtmlChecks": 96
+  },
+  "productionDelivery": {
+    "unit": "bytes",
+    "baseline": {
+      "raw": 7623427,
+      "gzip": 3995841,
+      "brotli": 3822971
+    },
+    "candidate": {
+      "raw": 7625691,
+      "gzip": 3996840,
+      "brotli": 3823452
+    },
+    "gzipHeadroom": 3160,
+    "brotliHeadroom": 176548,
+    "exactTransportRoundTrips": true
+  }
+}

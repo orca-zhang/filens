@@ -249,6 +249,12 @@ function patchDisplayRangeCleanup(source: string): string {
   source = replace(source, `    this._reader?.cancel(reason);
     this._abortController.abort();`, `    this._reader?.cancel(reason).catch(() => {});
     this._abortController.abort();`, 2);
+  source = replace(source, `        isRangeSupported,
+        contentLength
+      };`, `        isRangeSupported,
+        contentLength,
+        filensBlobRanges: Boolean(this.#networkStream._source.pdfDataRangeTransport?.openBlobRange)
+      };`);
   source = replace(source, `  getRangeReader(begin, end) {
     const reader = super.getRangeReader(begin, end);
     if (reader) {
@@ -543,7 +549,14 @@ class ChunkedStreamManager {
     });`);
   source = replace(source, '        this._requestChunks([nextEmptyChunk]);',
     '        void this._requestChunks([nextEmptyChunk]).catch(() => {});');
-  source = replace(source, '  _requestChunks(chunks) {', '  _requestChunks(chunks, signal, canCancel) {\n    signal?.throwIfAborted();');
+  source = replace(source, '      this._contentLength = data.contentLength;',
+    '      this._contentLength = data.contentLength;\n      stream.filensBlobRanges = data.filensBlobRanges;');
+  source = replace(source, '  _requestChunks(chunks) {', `  _requestChunks(chunks, signal, canCancel) {
+    signal?.throwIfAborted();
+    if (backgroundPdfRanges.has(signal) || chunks.length > this.#rangeRequests.maxChunks) {
+      // Local Blob reads pull one slice at a time. Keep that ordering across range boundaries.
+      return this.#rangeRequests.readChunks(chunks, signal, this.pdfStream.filensBlobRanges ? 1 : undefined);
+    }`);
   source = replace(source, '    if (chunksNeeded.size === 0) {\n      return Promise.resolve();',
     '    if (chunksNeeded.size === 0) {\n      this._chunksNeededByRequest.delete(requestId);\n      return Promise.resolve();');
   source = replace(source, '        this.sendRequest(begin, end).catch(capability.reject);',
@@ -558,8 +571,15 @@ class ChunkedStreamManager {
       if (this.aborted && !signal) {`);
   source = replace(source, '  requestRange(begin, end) {\n    end = Math.min', '  requestRange(begin, end, signal, canCancel) {\n    end = Math.min');
   source = replace(source, 'return this._requestChunks(chunks);\n  }\n  requestRanges', 'return this._requestChunks(chunks, signal, canCancel);\n  }\n  requestRanges');
-  source = replace(source, '  requestRanges(ranges = []) {', '  requestRanges(ranges = [], signal, canCancel) {');
-  source = replace(source, 'return this._requestChunks(chunksToRequest);', 'return this._requestChunks(chunksToRequest, signal, canCancel);');
+  source = replace(source, `  requestRanges(ranges = []) {
+    const chunksToRequest = [];`, `  requestRanges(ranges = [], signal, canCancel) {
+    const chunksToRequest = new Set();`);
+  source = replace(source, `        if (!chunksToRequest.includes(chunk)) {
+          chunksToRequest.push(chunk);
+        }`, '        chunksToRequest.add(chunk);');
+  source = replace(source, `    chunksToRequest.sort((a, b) => a - b);
+    return this._requestChunks(chunksToRequest);`,
+    '    return this._requestChunks([...chunksToRequest].sort((a, b) => a - b), signal, canCancel);');
   source = replace(source, '            loadDocument(true).then(onSuccess, onFailure);\n          });',
     `            loadDocument(true).then(onSuccess, onFailure);
           }, error => {
@@ -689,6 +709,7 @@ function patchTextRanges(source: string, pageRefs: string): string {
           sink.error(reason);
         });
       });`, `      const controller = data.filensCancelRanges ? new AbortController() : undefined;
+      if (data.filensSearch && controller) backgroundPdfRanges.add(controller.signal);
       let task;
       sink.onCancel = () => {
         task?.terminate();
@@ -1057,7 +1078,10 @@ function patchNavigationRanges(source: string): string {
               label: data.contentsObj?.str, attachment: data.filensAttachment, action: data.action }];
           });
         }
-        if (destination === undefined) return pdfManager.ensureCatalog("getFilensOutlineBatch", [outlineStart, signal], signal);
+        if (destination === undefined) {
+          backgroundPdfRanges.add(signal);
+          return pdfManager.ensureCatalog("getFilensOutlineBatch", [outlineStart, signal], signal);
+        }
         const dest = typeof destination === "string" ? await pdfManager.ensureCatalog("getDestination", [destination, destKey ?? destination, signal], signal) : destination;
         if (!Array.isArray(dest)) return null;
         const target = dest[0];
@@ -1950,6 +1974,7 @@ function patchAttachments(source: string): string {
       if (data?.filens === "has") return pdfManager.ensureCatalog("hasFilensAttachments");
       if (data?.filens === "list") {
         const controller = new AbortController();
+        backgroundPdfRanges.add(controller.signal);
         if (sink) sink.onCancel = reason => controller.abort(reason);
         const read = pdfManager.ensureCatalog("readFilensAttachmentList", [data.limit, controller.signal], controller.signal)
           .finally(() => controller.abort());
@@ -1964,10 +1989,11 @@ function patchAttachments(source: string): string {
         return;
       }
       if (data?.filens === "read") {
-        const controller = sink ? new AbortController() : undefined;
+        const controller = new AbortController();
+        backgroundPdfRanges.add(controller.signal);
         if (sink) sink.onCancel = reason => controller.abort(reason);
         const read = async () => {
-          const signal = controller?.signal, manager = pdfManager.streamManager;
+          const signal = controller.signal, manager = pdfManager.streamManager;
           const catalog = pdfManager.pdfDocument.catalog;
           const linked = data.target || data.key !== undefined;
           const spec = linked ? await catalog.readFilensLinkSpec(data, signal) : undefined;

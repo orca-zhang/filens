@@ -33,7 +33,8 @@ export function xlsxColumnWidths(count: number, source: ParsedColumnWidthSource,
   // Apply in reverse so overlapping declarations retain the first match.
   for (let index = source.ranges.length - 1; index >= 0; index--) {
     const range = source.ranges[index];
-    widths.fill(pixels(range.width) * scale, Math.min(widths.length, range.firstColumn - 1), Math.min(widths.length, range.lastColumn));
+    widths.fill(range.width === 0 ? 0 : pixels(range.width) * scale,
+      Math.min(widths.length, range.firstColumn - 1), Math.min(widths.length, range.lastColumn));
   }
   return widths;
 }

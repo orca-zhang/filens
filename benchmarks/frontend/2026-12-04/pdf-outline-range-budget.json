@@ -1,0 +1,439 @@
+{
+  "platform": "darwin-arm64",
+  "scope": "Eight bookmark branches start reading separate ranges in a 12-page fixture. Each run uses a fresh browser context and a fresh HTTP/1.1 fixture server or an embedded local file. Timing begins before scrolling to page 12 and ends when Playwright observes its selectable text. The Chromium baseline keeps the branch responses paused for a two-second observation and captures the raster and text after resuming them.",
+  "fixture": {
+    "bytes": 1448152,
+    "sha256": "7d04d0282af207a8d5ba6d75e939469a74e1058d1b394240e085423c546b0a21",
+    "pages": 12,
+    "branches": 8
+  },
+  "medianHttpTargetTextMs": {
+    "chromium/split": 40.5,
+    "chromium/all-in-one": 93.0,
+    "firefox/split": 54.2,
+    "firefox/all-in-one": 55.7,
+    "webkit/split": 93.8,
+    "webkit/all-in-one": 45.7
+  },
+  "baseline": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before-split",
+      "run": 1,
+      "blockedReads": 6,
+      "targetTransfers": 0,
+      "observationMs": 2000,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before-split",
+      "run": 2,
+      "blockedReads": 6,
+      "targetTransfers": 0,
+      "observationMs": 2000,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before-split",
+      "run": 3,
+      "blockedReads": 6,
+      "targetTransfers": 0,
+      "observationMs": 2000,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    }
+  ],
+  "current": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 38.2,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "run": 2,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 40.5,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "run": 3,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 41.2,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 37.2,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "run": 2,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 93.0,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "run": 3,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 97.5,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 96.0,
+      "raster": {
+        "width": 402,
+        "height": 482,
+        "sha256": "07c639e50a96bca883f25dc5d73ff41e18cbd87c043dafffcebec2f9b5b7eb76"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981",
+      "worker": "created"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline-fallback",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 36.6,
+      "raster": {
+        "width": 402,
+        "height": 482,
+        "sha256": "07c639e50a96bca883f25dc5d73ff41e18cbd87c043dafffcebec2f9b5b7eb76"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981",
+      "worker": "blocked"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 54.2,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "run": 2,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 53.8,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "run": 3,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 54.6,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 55.7,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "run": 2,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 54.4,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "run": 3,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 56.5,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "5e7dd1e3d4a3867cb03fddf3f1109960faa3bd4b3a6dc0ec645f308e4e9284f4"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 54.9,
+      "raster": {
+        "width": 435,
+        "height": 522,
+        "sha256": "ce5ac4983040d756ec6a306816d91b154b22c3eba5cb0a5fb78c71339bd3f5c8"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981",
+      "worker": "created"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline-fallback",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 53.4,
+      "raster": {
+        "width": 435,
+        "height": 522,
+        "sha256": "ce5ac4983040d756ec6a306816d91b154b22c3eba5cb0a5fb78c71339bd3f5c8"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981",
+      "worker": "blocked"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 93.8,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "ddf4dcb57d19ee3aa94e43e441c2091337441c7e642ba36ff31e807be7e1024f"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "run": 2,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 47.0,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "ddf4dcb57d19ee3aa94e43e441c2091337441c7e642ba36ff31e807be7e1024f"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "run": 3,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 96.2,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "ddf4dcb57d19ee3aa94e43e441c2091337441c7e642ba36ff31e807be7e1024f"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 45.7,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "ddf4dcb57d19ee3aa94e43e441c2091337441c7e642ba36ff31e807be7e1024f"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "run": 2,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 43.1,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "ddf4dcb57d19ee3aa94e43e441c2091337441c7e642ba36ff31e807be7e1024f"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "run": 3,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 98.3,
+      "raster": {
+        "width": 500,
+        "height": 600,
+        "sha256": "ddf4dcb57d19ee3aa94e43e441c2091337441c7e642ba36ff31e807be7e1024f"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 44.2,
+      "raster": {
+        "width": 435,
+        "height": 522,
+        "sha256": "e8dae6ad93b4ad86d7c8c8815ff52e2dea5f2995f092ac8a1180a292289b909a"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981",
+      "worker": "created"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline-fallback",
+      "run": 1,
+      "blockedReads": 4,
+      "targetTransfers": 1,
+      "targetTextMs": 47.8,
+      "raster": {
+        "width": 435,
+        "height": 522,
+        "sha256": "e8dae6ad93b4ad86d7c8c8815ff52e2dea5f2995f092ac8a1180a292289b909a"
+      },
+      "textSha256": "3fd58bc1a11234d33b26750991e7067b962d0b60146ca1588e522e4f1969b981",
+      "worker": "blocked"
+    }
+  ],
+  "checks": {
+    "chromiumHttpRastersMatchBaseline": true,
+    "allTargetTextHashesMatch": true,
+    "offlineFallbackRastersMatchPerBrowser": true,
+    "queuedCancellationAndRetry": true
+  }
+}

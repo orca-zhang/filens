@@ -1,0 +1,245 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64",
+  "runtime": "Node.js 20.20.2",
+  "generator": "XlsxWriter 3.2.9, constant_memory mode",
+  "method": "Seven paired fresh processes per workbook, alternating build order. Parse the same workbook before timing. Each timed window calculates styles for 100 rows by 20 columns; the first starts at A1, the second at A201, and the last ends at XFD1048576. The first timing includes conditional-rule index initialization, cell-index creation for the first rank scan, and style evaluation. Retained heap is the difference between forced garbage collections before and after the first window. The all-in-one build was running on the same machine. Compare the serialized style of all 6,000 sampled positions.",
+  "workbooks": {
+    "many": {
+      "description": "Each local rule highlights the top value in the two adjacent numeric cells 3 and 8. Fixed rules cover A1:B1 and XFC1048576:XFD1048576. Additional rules cover A:B in consecutive rows beginning at row 201.",
+      "xlsxBytes": 1039027,
+      "xlsxSha256": "73c7240898da3c6a01eb29e1925fb05c983b9c461e2f85f1ea4db2d1db777d86",
+      "conditionalGroups": 64002,
+      "storedCells": 128004,
+      "sampledStyleSha256": "008da9d09f06dafed1d70796930e897b9dc77b55e08f5b252f1952814a302bf0",
+      "median": {
+        "firstWindowMs": {
+          "before": 83.99699999999996,
+          "after": 58.02662500000008
+        },
+        "middleWindowMs": {
+          "before": 2.743333000000007,
+          "after": 2.824124999999981
+        },
+        "lastWindowMs": {
+          "before": 4.314458000000059,
+          "after": 3.3157500000000937
+        },
+        "firstWindowRetainedHeapBytes": {
+          "before": 78929168,
+          "after": 31923600
+        }
+      },
+      "samples": {
+        "firstWindowMs": {
+          "before": [
+            83.99699999999996,
+            83.63408300000003,
+            83.40949999999998,
+            79.51583300000004,
+            84.04320899999993,
+            84.228792,
+            85.23054100000002
+          ],
+          "after": [
+            57.39083400000004,
+            58.111332999999945,
+            57.85308299999997,
+            58.04499999999996,
+            58.02662500000008,
+            57.15220800000009,
+            59.427291999999966
+          ]
+        },
+        "middleWindowMs": {
+          "before": [
+            2.67287500000009,
+            2.8160409999999274,
+            2.7783749999999827,
+            2.751041999999984,
+            2.7024169999999685,
+            2.743333000000007,
+            2.6564999999999372
+          ],
+          "after": [
+            2.9762499999999363,
+            2.847082999999998,
+            2.824124999999981,
+            2.9743330000000014,
+            2.6842920000000277,
+            2.771000000000072,
+            2.661540999999943
+          ]
+        },
+        "lastWindowMs": {
+          "before": [
+            4.314458000000059,
+            4.683791000000042,
+            4.270582999999988,
+            3.9957500000000437,
+            4.45270800000003,
+            4.437584000000015,
+            4.248042000000055
+          ],
+          "after": [
+            3.9101670000000013,
+            3.1621249999999463,
+            3.7129169999999476,
+            3.107250000000022,
+            3.3157500000000937,
+            3.2281670000000986,
+            4.47854099999995
+          ]
+        },
+        "firstWindowRetainedHeapBytes": {
+          "before": [
+            78875016,
+            78929168,
+            79143872,
+            78939024,
+            79115528,
+            78873744,
+            78925152
+          ],
+          "after": [
+            31923600,
+            31976824,
+            31874264,
+            31974384,
+            32079104,
+            31785888,
+            31917288
+          ]
+        }
+      }
+    },
+    "control": {
+      "description": "Each local rule highlights the top value in the two adjacent numeric cells 3 and 8. Fixed rules cover A1:B1 and XFC1048576:XFD1048576. Additional rules cover A:B in consecutive rows beginning at row 201.",
+      "xlsxBytes": 5095,
+      "xlsxSha256": "0368875b836e771f7a6c4cdf65473694c2cd381bb1c536bb29ac89a32d20878d",
+      "conditionalGroups": 2,
+      "storedCells": 4,
+      "sampledStyleSha256": "048930241909bff23755205c292f87ea0528c371ade4a69bce136bc434aca9b1",
+      "median": {
+        "firstWindowMs": {
+          "before": 2.043999999999997,
+          "after": 1.9878329999999949
+        },
+        "middleWindowMs": {
+          "before": 0.5450419999999951,
+          "after": 0.5434170000000051
+        },
+        "lastWindowMs": {
+          "before": 0.5840829999999926,
+          "after": 0.6047920000000033
+        },
+        "firstWindowRetainedHeapBytes": {
+          "before": 223560,
+          "after": 95368
+        }
+      },
+      "samples": {
+        "firstWindowMs": {
+          "before": [
+            1.9681250000000006,
+            2.043999999999997,
+            1.9576250000000073,
+            2.0455419999999975,
+            1.9898749999999978,
+            2.1307079999999985,
+            2.0667080000000055
+          ],
+          "after": [
+            1.9722090000000065,
+            2.1171250000000015,
+            2.100457999999989,
+            1.9878329999999949,
+            1.9864159999999913,
+            2.0036249999999995,
+            1.9712909999999937
+          ]
+        },
+        "middleWindowMs": {
+          "before": [
+            0.553167000000002,
+            0.5437500000000028,
+            0.5449170000000123,
+            0.5482920000000036,
+            0.5450419999999951,
+            0.531125000000003,
+            0.555665999999988
+          ],
+          "after": [
+            0.5495420000000024,
+            0.5422919999999891,
+            0.5450840000000028,
+            0.5434170000000051,
+            0.5359999999999872,
+            0.5512080000000026,
+            0.5335830000000072
+          ]
+        },
+        "lastWindowMs": {
+          "before": [
+            0.5840829999999926,
+            0.5771249999999952,
+            0.5796670000000006,
+            0.6147500000000008,
+            0.5958339999999964,
+            0.5832499999999925,
+            0.5857919999999979
+          ],
+          "after": [
+            0.6233749999999958,
+            0.5735000000000099,
+            0.6252920000000017,
+            0.5672499999999872,
+            0.6504999999999939,
+            0.6047920000000033,
+            0.5904999999999916
+          ]
+        },
+        "firstWindowRetainedHeapBytes": {
+          "before": [
+            319080,
+            315944,
+            96400,
+            86128,
+            318584,
+            210480,
+            223560
+          ],
+          "after": [
+            89104,
+            95368,
+            94112,
+            91872,
+            306136,
+            231480,
+            315080
+          ]
+        }
+      }
+    }
+  },
+  "validation": {
+    "xlsxTypeCheck": "passed",
+    "xlsxUnitTestsPassed": 3715,
+    "demoBrowserTestsPassed": 45,
+    "packagedBrowsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "packagedModes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "packagedCasesPassed": 9,
+    "packedTransportTest": "passed",
+    "allInOneGzipBytes": 3999806,
+    "allInOneBrotliBytes": 3823774,
+    "compressedLimitBytes": 4000000
+  }
+}

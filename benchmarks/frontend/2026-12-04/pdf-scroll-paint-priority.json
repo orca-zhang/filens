@@ -1,0 +1,101 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "standalone": {
+    "regression": "apps/demo/e2e/pdf-lifecycle.e2e.ts",
+    "scale": 0.1,
+    "fixturePages": 18,
+    "baseline": {
+      "browser": "Chromium",
+      "layout": "equal-size",
+      "observationMs": 2500,
+      "activePageCanvasAppeared": false
+    },
+    "verified": [
+      "Equal-size pages while scrolling back",
+      "Mixed-size pages with the new active page below both held pages"
+    ],
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ]
+  },
+  "packaged": {
+    "fixture": {
+      "bytes": 3546980,
+      "pages": 18,
+      "sha256": "9e30d62ecf66db007c963ea344f07c45ec461c84dad07dc418921a921143b490",
+      "heldOffsets": [
+        2068841,
+        2265806
+      ]
+    },
+    "method": "Hold page 11 and 12 content reads at zero bytes in a 75 by 600 CSS pixel PDF viewport with fit width. Scroll back to page 10. Check its raster and selectable text before unblocking either source read. Verify that the older canvas on page 12 was released and page 11 retained its canvas and read. Resume reads and check selectable text on both pages.",
+    "transport": {
+      "split": "HTTP ranges",
+      "all-in-one": "HTTP ranges",
+      "offline": "Blob slices with a dedicated worker",
+      "offline-fallback": "Blob slices with the main-thread fallback"
+    },
+    "runsPerBrowserAndMode": 1,
+    "browserChecks": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "raster": {
+          "width": 75,
+          "height": 100,
+          "sha256": "d1b7fd1044ad993ba1d47bfc3860cc6fe945921668e579095bfb19531cf98032"
+        },
+        "scrollToSelectableTextMs": {
+          "split": 41.3,
+          "all-in-one": 46.9,
+          "offline": 47.7,
+          "offline-fallback": 48.9
+        }
+      },
+      "firefox": {
+        "version": "159.0",
+        "raster": {
+          "width": 75,
+          "height": 100,
+          "sha256": "d1b7fd1044ad993ba1d47bfc3860cc6fe945921668e579095bfb19531cf98032"
+        },
+        "scrollToSelectableTextMs": {
+          "split": 40,
+          "all-in-one": 39,
+          "offline": 37,
+          "offline-fallback": 34
+        }
+      },
+      "webkit": {
+        "version": "27.2",
+        "raster": {
+          "width": 75,
+          "height": 100,
+          "sha256": "dbda3c6202e8f94f1e4d13551ce8dd7f01402e77a42a43e0df2c46352cab8472"
+        },
+        "scrollToSelectableTextMs": {
+          "split": 76,
+          "all-in-one": 43,
+          "offline": 43,
+          "offline-fallback": 51
+        }
+      }
+    }
+  },
+  "verification": {
+    "pdfUnitTests": 148,
+    "pdfBrowserCases": 516,
+    "packedTransport": true
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3997705,
+    "brotli": 3821163,
+    "limit": 4000000
+  }
+}

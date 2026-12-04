@@ -1,0 +1,370 @@
+{
+  "date": "2026-12-04",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "application": "Microsoft Macintosh Excel",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "targetUncachedSha256": "e3360c9930b05918d7b4183df959e169c112ba7b8772ab8dde61c9a601947878",
+    "method": "Remove saved values and cached types from each target formula record, including shared followers. Preserve caches outside the target group and saved value-only spill followers. The full workbook run clears all formula-record caches with the same spill policy. Compare saved types and text exactly and numeric values at 1e-12 relative tolerance with the default en-US formula locale.",
+    "isolatedCriteria": {
+      "compared": 166,
+      "matchedBefore": 125,
+      "matchedAfter": 165,
+      "fixed": {
+        "AVERAGEIFS": [
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AB7",
+            "value": "#DIV/0!",
+            "actual": "#VALUE!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AC7",
+            "value": "#NAME?",
+            "actual": "#N/A"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AD7",
+            "value": "#NULL!",
+            "actual": "#DIV/0!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AE7",
+            "value": "#NUM!",
+            "actual": "#NAME?"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AF7",
+            "value": "#REF!",
+            "actual": "#NULL!"
+          }
+        ],
+        "SUMIF": [
+          {
+            "sheet": "MATH & TRIG",
+            "ref": "AB73",
+            "value": "#DIV/0!",
+            "actual": "#VALUE!"
+          },
+          {
+            "sheet": "MATH & TRIG",
+            "ref": "AC73",
+            "value": "#NAME?",
+            "actual": "#N/A"
+          },
+          {
+            "sheet": "MATH & TRIG",
+            "ref": "AD73",
+            "value": "#NULL!",
+            "actual": "#DIV/0!"
+          },
+          {
+            "sheet": "MATH & TRIG",
+            "ref": "AE73",
+            "value": "#NUM!",
+            "actual": "#NAME?"
+          },
+          {
+            "sheet": "MATH & TRIG",
+            "ref": "AF73",
+            "value": "#REF!",
+            "actual": "#NULL!"
+          }
+        ],
+        "SUMIFS": [
+          {
+            "sheet": "MATH & TRIG",
+            "ref": "AB74",
+            "value": "#DIV/0!",
+            "actual": "#VALUE!"
+          },
+          {
+            "sheet": "MATH & TRIG",
+            "ref": "AC74",
+            "value": "#NAME?",
+            "actual": "#N/A"
+          },
+          {
+            "sheet": "MATH & TRIG",
+            "ref": "AD74",
+            "value": "#NULL!",
+            "actual": "#DIV/0!"
+          },
+          {
+            "sheet": "MATH & TRIG",
+            "ref": "AE74",
+            "value": "#NUM!",
+            "actual": "#NAME?"
+          },
+          {
+            "sheet": "MATH & TRIG",
+            "ref": "AF74",
+            "value": "#REF!",
+            "actual": "#NULL!"
+          }
+        ],
+        "AVERAGEIF": [
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AB6",
+            "value": "#DIV/0!",
+            "actual": "#VALUE!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AC6",
+            "value": "#NAME?",
+            "actual": "#N/A"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AD6",
+            "value": "#NULL!",
+            "actual": "#DIV/0!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AE6",
+            "value": "#NUM!",
+            "actual": "#NAME?"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AF6",
+            "value": "#REF!",
+            "actual": "#NULL!"
+          }
+        ],
+        "COUNTIF": [
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AB24",
+            "value": "1",
+            "actual": "#VALUE!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AC24",
+            "value": "1",
+            "actual": "#N/A"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AD24",
+            "value": "1",
+            "actual": "#DIV/0!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AE24",
+            "value": "1",
+            "actual": "#NAME?"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AF24",
+            "value": "1",
+            "actual": "#NULL!"
+          }
+        ],
+        "COUNTIFS": [
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AB25",
+            "value": "1",
+            "actual": "#VALUE!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AC25",
+            "value": "1",
+            "actual": "#N/A"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AD25",
+            "value": "1",
+            "actual": "#DIV/0!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AE25",
+            "value": "1",
+            "actual": "#NAME?"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AF25",
+            "value": "1",
+            "actual": "#NULL!"
+          }
+        ],
+        "MAXIFS": [
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AB64",
+            "value": "#DIV/0!",
+            "actual": "#VALUE!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AC64",
+            "value": "#NAME?",
+            "actual": "#N/A"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AD64",
+            "value": "#NULL!",
+            "actual": "#DIV/0!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AE64",
+            "value": "#NUM!",
+            "actual": "#NAME?"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AF64",
+            "value": "#REF!",
+            "actual": "#NULL!"
+          }
+        ],
+        "MINIFS": [
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AB68",
+            "value": "#DIV/0!",
+            "actual": "#VALUE!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AC68",
+            "value": "#NAME?",
+            "actual": "#N/A"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AD68",
+            "value": "#NULL!",
+            "actual": "#DIV/0!"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AE68",
+            "value": "#NUM!",
+            "actual": "#NAME?"
+          },
+          {
+            "sheet": "STATISTICAL",
+            "ref": "AF68",
+            "value": "#REF!",
+            "actual": "#NULL!"
+          }
+        ]
+      },
+      "remaining": [
+        {
+          "sheet": "STATISTICAL",
+          "ref": "W7",
+          "formula": "AVERAGEIFS(D7:E7,H7:I7,H7)",
+          "value": "#DIV/0!",
+          "type": "error",
+          "actual": "1"
+        }
+      ]
+    },
+    "fullWorkbookControl": {
+      "compared": 14974,
+      "matchedBefore": 14207,
+      "matchedAfter": 14247,
+      "newMismatches": 0
+    }
+  },
+  "sparseRegression": {
+    "criterionCoordinate": "XFD1048576",
+    "criterionArrayCoordinates": 17179869184,
+    "result": "1",
+    "indexedRangeVisits": "fewer than 5"
+  },
+  "validation": {
+    "xlsxUnitTestsPassed": 3681,
+    "demoBrowserTestsPassed": 258,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 40,
+        "syntheticCases": 3
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 40,
+        "syntheticCases": 3
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 40,
+        "syntheticCases": 3
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 40,
+        "syntheticCases": 3
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 40,
+        "syntheticCases": 3
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 40,
+        "syntheticCases": 3
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 40,
+        "syntheticCases": 3
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 40,
+        "syntheticCases": 3
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 40,
+        "syntheticCases": 3
+      }
+    ],
+    "allInOne": {
+      "gzip": 3999587,
+      "brotli": 3823274,
+      "limit": 4000000
+    },
+    "exactGzipAndBrotliTransport": true
+  }
+}

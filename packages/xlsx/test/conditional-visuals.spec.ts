@@ -6,7 +6,7 @@ import { createRangeValueReader } from '../src/conditional-range-values';
 import { loadXlsxWorkbook } from '../src/parser';
 import type { ParsedSheet } from '../src/types';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
-import { createConditionalExtensionWorkbook } from './fixtures/conditional-extension-workbook.mjs';
+import { createConditionalBorderWorkbook, createConditionalExtensionWorkbook } from './fixtures/conditional-extension-workbook.mjs';
 import { createConditionalVisualWorkbook, createFormulaThresholdWorkbook } from './fixtures/conditional-visual-workbook.mjs';
 
 const cellAt = (sheet: ParsedSheet, row: number, column: number) =>
@@ -68,6 +68,35 @@ describe('conditional visual rules', () => {
     expect(at(2, 1)?.fill?.color).toBe('#555555');
   });
 
+  it.each([
+    { streamed: false, prefixed: false, rtl: false }, { streamed: true, prefixed: false, rtl: true },
+    { streamed: false, prefixed: true, rtl: true }, { streamed: true, prefixed: true, rtl: false }
+  ])('paints differential inner borders on the source range edges (%o)', async ({ streamed, prefixed, rtl }) => {
+    const source = await createConditionalBorderWorkbook({ streamed, prefixed, rtl });
+    const entries = new Map(await openZipArchive(source));
+    const entry = entries.get('xl/worksheets/s1.xml')!;
+    const bytes = vi.fn(entry.bytes.bind(entry));
+    entries.set(entry.name, { ...entry, bytes, chunks: streamed ? entry.chunks : undefined });
+    const workbook = await loadXlsxWorkbook(source, { descriptor: { source }, zipEntries: entries });
+    expect(bytes).toHaveBeenCalledTimes(streamed ? 0 : 1);
+    expect(workbook.warnings).toEqual([]);
+    const [sheet] = workbook.sheets;
+    const format = conditionalFormattingWindow(sheet, 1, 5, 1, 6)!;
+    const at = (row: number, column: number) => format(row, column, cellAt(sheet, row, column),
+      sheet.merges?.find(range => row === range.firstRow && column === range.firstColumn))?.borders;
+    const start = rtl ? 'right' : 'left', end = rtl ? 'left' : 'right';
+    const horizontal = { width: 1, color: '#AA2200' }, vertical = { width: 1, color: '#004488' };
+    const cleared = { width: 0, color: 'transparent' };
+    expect(at(1, 1)).toEqual({ top: { width: 1, color: '#556677' }, bottom: horizontal, [end]: cleared });
+    expect(at(1, 2)).toEqual({ bottom: horizontal, [start]: cleared, [end]: vertical });
+    expect(at(1, 3)).toEqual({ bottom: horizontal, [start]: vertical });
+    expect(at(2, 1)).toEqual({ top: horizontal, [end]: vertical });
+    expect(at(1, 5)).toBeUndefined();
+    expect(at(3, 3)).toEqual({ top: horizontal, bottom: horizontal, left: vertical, right: vertical });
+    expect(at(5, 1)).toEqual({ [end]: vertical });
+    expect(at(1_048_576, 16_384)).toEqual({ top: { width: 1, color: '#334455' }, [start]: { width: 1, color: '#667788' } });
+  });
+
   it('evaluates two and three stops using thresholds, unique sparse values and offscreen formulas', async () => {
     const workbook = await loadXlsxWorkbook(await createConditionalVisualWorkbook());
     const [sheet] = workbook.sheets;
@@ -94,7 +123,7 @@ describe('conditional visual rules', () => {
     const bar = (row: number, column: number) => view(row, column, cellAt(sheet, row, column))?.dataBar;
     expect([1, 2, 3, 4].map(row => bar(row, 2)?.width)).toEqual([20, 35, 50, 80]);
     expect(bar(2, 2)).toMatchObject({ start: 0, color: '#0066CC', gradient: 'right', showValue: false });
-    expect(bar(2, 3)).toEqual({ start: 12.5, width: 12.5, color: '#AA1122', borderColor: '#660011',
+    expect(bar(2, 3)).toEqual({ start: 12.5, width: 12.5, leftward: true, color: '#AA1122', borderColor: '#660011',
       axis: { position: 25, color: '#334455' }, showValue: true });
     expect(bar(3, 3)).toMatchObject({ start: 25, width: 0 });
     expect(bar(4, 3)).toMatchObject({ start: 25, color: '#008866', borderColor: '#008866' });

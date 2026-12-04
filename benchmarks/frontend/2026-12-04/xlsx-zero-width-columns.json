@@ -1,0 +1,211 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64",
+  "sourceBehavior": "https://support.microsoft.com/en-us/office/change-the-column-width-and-row-height-72f5e3cc-994d-43e8-ae58-9774a0905f46",
+  "generator": "XlsxWriter 3.2.9",
+  "workbooks": [
+    {
+      "direction": "ltr",
+      "sha256": "dd540b288ed99f9abfdfd6363c6195c9e095d30f300a437ee57f89cbd06a0c72"
+    },
+    {
+      "direction": "rtl",
+      "sha256": "1beea0b8cbd93e89b8d7f098af6ca6c25ab7fee420c4194c65ea32d97c218c75"
+    }
+  ],
+  "fixture": {
+    "sourceColumns": 16384,
+    "sourceRows": 1048576,
+    "zeroWidths": [
+      "B:B",
+      "W:XFB"
+    ],
+    "hiddenColumns": 16361,
+    "method": "Write two sheets per direction. Use set_column with width 0 and no hidden option for the first sheet. Use width 10 and hidden true over the same column intervals on the control sheet. Read back both sets of col declarations from the generated XLSX.",
+    "checks": [
+      "The merge B1:C1 keeps its displayed value 8 and its conditional fill.",
+      "The merge mounts under C with one visible column.",
+      "XFD1048576 retains its A1+B1 result of 11 and is visible at the far scroll limit."
+    ]
+  },
+  "viewportCssPixels": [
+    1120,
+    720
+  ],
+  "scrollWidthCssPixels": {
+    "before": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "rtl": false,
+        "implicit": 1130545,
+        "explicit": 1636
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "rtl": true,
+        "implicit": 1130545,
+        "explicit": 1636
+      }
+    ],
+    "after": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "rtl": false,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "rtl": true,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "rtl": false,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "rtl": true,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "rtl": false,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "rtl": true,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "rtl": false,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "rtl": true,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "rtl": false,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "rtl": true,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "rtl": false,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "rtl": true,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "rtl": false,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "rtl": true,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "rtl": false,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "rtl": true,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "rtl": false,
+        "implicit": 1636,
+        "explicit": 1636
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "rtl": true,
+        "implicit": 1636,
+        "explicit": 1636
+      }
+    ]
+  },
+  "validation": {
+    "xlsxSourceTypeCheck": "passed",
+    "xlsxUnitTestsPassed": 3717,
+    "demoBrowserTestsPassed": 231,
+    "packagedDirectionalCasesPassed": 18,
+    "packedTransport": "passed",
+    "allInOneGzipBytes": 3999986,
+    "allInOneBrotliBytes": 3823931,
+    "compressedLimitBytes": 4000000
+  }
+}

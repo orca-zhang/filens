@@ -224,12 +224,18 @@ test('refits an XLSX column when the source font is narrower than its fallback',
   const moduleUrl = new URL(`@fs${resolve('packages/xlsx/src/index.ts')}`, page.url()).href;
   await page.evaluate(async ({ moduleUrl, bytes, faceBytes }) => {
     const { XlsxPreviewSession } = await import(/* @vite-ignore */ moduleUrl) as typeof import('../../../packages/xlsx/src');
+    const originalMeasure = CanvasRenderingContext2D.prototype.measureText;
+    let measurements = 0;
+    CanvasRenderingContext2D.prototype.measureText = function(text) {
+      if (text === '1111111111.11') measurements++;
+      return originalMeasure.call(this, text);
+    };
     const host = document.createElement('div');
     host.style.cssText = 'position:fixed;inset:0';
     document.body.replaceChildren(host);
     const session = new XlsxPreviewSession(host), source = new Uint8Array(bytes);
     await session.load(source, { descriptor: { source, extension: 'xlsx' } });
-    Object.assign(window, { loadBestFitFont: async () => {
+    Object.assign(window, { generalWidthMeasurements: () => measurements, loadBestFitFont: async () => {
       const bytes = Uint8Array.from(atob(faceBytes), character => character.charCodeAt(0));
       const face = await new FontFace('Best Fit Digits', bytes.buffer).load();
       document.fonts.add(face);
@@ -239,6 +245,7 @@ test('refits an XLSX column when the source font is narrower than its fallback',
   const grid = page.locator('.xlsxv-grid');
   const header = grid.locator('.xlsxv-col-header[aria-colindex="2"]');
   const last = grid.locator('tr[aria-rowindex="351"] td[aria-colindex="2"]');
+  const measurements = () => page.evaluate(() => (window as unknown as { generalWidthMeasurements: () => number }).generalWidthMeasurements());
   const width = () => header.evaluate(element => parseFloat(element.style.width));
   const textWidth = () => last.evaluate(element => {
     const range = document.createRange();
@@ -247,10 +254,12 @@ test('refits an XLSX column when the source font is narrower than its fallback',
   });
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect(last).toBeInViewport();
+  expect(await measurements()).toBe(1);
   const fallbackWidth = await width(), fallbackText = await textWidth();
   await page.evaluate(() => (window as unknown as { loadBestFitFont: () => Promise<void> }).loadBestFitFont());
   await expect.poll(textWidth).toBeLessThan(fallbackText * .7);
   await expect.poll(width).toBeLessThan(fallbackWidth * .8);
+  expect(await measurements()).toBe(2);
   await expect(last).toBeInViewport();
   expect(await last.textContent()).toBe('1111111111.11');
   expect(await width() - await textWidth()).toBeGreaterThan(15);

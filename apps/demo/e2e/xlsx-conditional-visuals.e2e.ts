@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createConditionalExtensionWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-extension-workbook.mjs';
-import { createConditionalVisualWorkbook, createFormulaThresholdWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-visual-workbook.mjs';
+import { createConditionalBorderWorkbook, createConditionalExtensionWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-extension-workbook.mjs';
+import { createConditionalVisualWorkbook, createFormulaThresholdWorkbook, createShortDataBarWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-visual-workbook.mjs';
 
 test('renders standalone Office 2010 rules with inline styles through the final Excel cell', async ({ page }) => {
   await page.setViewportSize({ width: 1150, height: 730 });
@@ -49,6 +49,41 @@ test('renders standalone Office 2010 rules with inline styles through the final 
   await expect(at(1048576, 16382)).toHaveText('#DIV/0!');
   await expect(at(1048576, 16382)).toHaveCSS('font-weight', '700');
 });
+
+for (const rtl of [false, true]) {
+  test(`renders conditional inner borders in ${rtl ? 'right-to-left' : 'left-to-right'} XLSX previews`, async ({ page }) => {
+    await page.goto('./?view=preview');
+    await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name: 'conditional-borders.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createConditionalBorderWorkbook({ rtl })) });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    const start = rtl ? 'right' : 'left', end = rtl ? 'left' : 'right';
+    const horizontal = 'rgb(170, 34, 0)', vertical = 'rgb(0, 68, 136)';
+    await expect(at(1, 1)).toHaveCSS('border-top-color', 'rgb(85, 102, 119)');
+    await expect(at(1, 1)).toHaveCSS('border-bottom-color', horizontal);
+    await expect(at(1, 1)).toHaveCSS(`border-${end}-width`, '0px');
+    await expect(at(1, 2)).toHaveCSS(`border-${start}-width`, '0px');
+    await expect(at(1, 2)).toHaveCSS(`border-${end}-color`, vertical);
+    await expect(at(1, 3)).toHaveCSS(`border-${start}-color`, vertical);
+    const merge = grid.locator('[data-merge-ref="A2"]');
+    await expect(merge).toHaveCSS('border-top-color', horizontal);
+    await expect(merge).toHaveCSS('border-bottom-width', '0px');
+    await expect(merge).toHaveCSS(`border-${end}-color`, vertical);
+    await expect(at(1, 5)).toHaveCSS(`border-${end}-width`, '0px');
+    const wide = grid.locator('[data-merge-ref="A5"]');
+    await expect(wide).toHaveCSS(`border-${end}-width`, '0px');
+    await grid.evaluate((element, rtl) => { element.scrollLeft = (rtl ? -1 : 1) * element.scrollWidth; }, rtl);
+    await expect(at(5, 16384)).toBeInViewport();
+    await expect(wide).toHaveCSS(`border-${start}-width`, '0px');
+    await expect(wide).toHaveCSS(`border-${end}-color`, vertical);
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+    const last = at(1048576, 16384);
+    await expect(last).toBeInViewport();
+    await expect(last).toHaveCSS('border-top-color', 'rgb(51, 68, 85)');
+    await expect(last).toHaveCSS(`border-${start}-color`, 'rgb(102, 119, 136)');
+    await expect(last).toHaveCSS(`border-${end}-width`, '0px');
+  });
+}
 
 test('renders XLSX scales and signed data bars across sparse windows', async ({ page }) => {
   const errors: string[] = [];
@@ -120,4 +155,35 @@ test('renders formula-valued conditional thresholds in XLSX previews', async ({ 
   const last = at(1048576, 16384);
   await expect(last).toBeInViewport();
   await expect(last.getByRole('img')).toHaveAccessibleName('Up arrow');
+});
+
+test('keeps one-pixel data bars on their authored side of the origin', async ({ page }) => {
+  await page.goto('./?view=preview');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name: 'short-data-bars.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createShortDataBarWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  const checkBar = async (cell: ReturnType<typeof at>, origin: 'left' | 'right' | 'axis', expectedWidth = 1) => {
+    const fill = cell.locator('.xlsxv-data-bar-fill');
+    await expect(fill).toHaveCount(1);
+    const { width, offset } = await fill.evaluate((element, origin) => {
+      const bar = element.getBoundingClientRect();
+      const track = element.parentElement!.getBoundingClientRect();
+      const axis = element.parentElement!.querySelector('.xlsxv-data-bar-axis')?.getBoundingClientRect();
+      const edge = origin === 'axis' ? axis!.left : track[origin];
+      return { width: bar.width, offset: (origin === 'left' ? bar.left : bar.right) - edge };
+    }, origin);
+    expect(width).toBeCloseTo(expectedWidth, 1);
+    expect(Math.abs(offset)).toBeLessThan(0.2);
+  };
+  await checkBar(at(1, 1), 'left');
+  await checkBar(at(1, 2), 'axis');
+  await checkBar(at(1, 3), 'right');
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(at(1, 16384)).toBeInViewport();
+  await checkBar(grid.locator('[data-merge-ref="A2"]'), 'right', 2);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  const last = at(1048576, 16384);
+  await expect(last).toBeInViewport();
+  await checkBar(last, 'right');
 });

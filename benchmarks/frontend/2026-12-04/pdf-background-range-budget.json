@@ -1,0 +1,623 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "bytes": 27267237,
+    "sha256": "ee70265791a9b4d2ee5e340a9f29b2bc9d439ce24110b6d2cd3c1397422b5eef",
+    "payloadBytes": 8388712,
+    "payloadHash": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1"
+  },
+  "method": "Serve the deterministic 12-page fixture over HTTP/1.1. Hold range bodies for two 8 MiB content streams that background search reads. Scroll from page 1 to page 12 while the holds remain active. In the previous Chromium split build, verify that no range covering the target page is received for two seconds. In the current builds, measure from the scroll command to completion of the target text layer. Clear the search, check that the held requests close, resume the server, and time a fresh search. The current build has already painted the destination when retry starts. Download the 8 MiB attachment and verify its SHA-256. Run three fresh contexts per recorded browser and build.",
+  "demoBrowserRegressions": "Start background search and an attachment read in both orders, check that page 12 paints before either held operation finishes, cancel active and queued work, and retry both.",
+  "summary": {
+    "beforeChromiumSplit": {
+      "retrySearchMs": 541.416917,
+      "heldRanges": 6
+    },
+    "current": {
+      "chromium/split": {
+        "navigationMs": 41.070333000000005,
+        "retrySearchMs": 769.8485830000001,
+        "heldRanges": 4
+      },
+      "chromium/all-in-one": {
+        "navigationMs": 36.451374999998734,
+        "retrySearchMs": 773.8104579999999,
+        "heldRanges": 4
+      },
+      "firefox/split": {
+        "navigationMs": 47.60399999999936,
+        "retrySearchMs": 737.3045829999992,
+        "heldRanges": 4
+      },
+      "firefox/all-in-one": {
+        "navigationMs": 49.509916000002704,
+        "retrySearchMs": 730.3782080000019,
+        "heldRanges": 4
+      },
+      "webkit/split": {
+        "navigationMs": 44.93654199999946,
+        "retrySearchMs": 595.9079579999998,
+        "heldRanges": 4
+      },
+      "webkit/all-in-one": {
+        "navigationMs": 44.43695899999875,
+        "retrySearchMs": 554.3718329999974,
+        "heldRanges": 4
+      }
+    }
+  },
+  "before": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before-split",
+      "run": 0,
+      "heldDuringJump": 6,
+      "searchMs": 541.416917,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before-split",
+      "run": 1,
+      "heldDuringJump": 6,
+      "searchMs": 539.347041,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before-split",
+      "run": 2,
+      "heldDuringJump": 6,
+      "searchMs": 557.7321249999986,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "after": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "run": 0,
+      "navigationMs": 41.070333000000005,
+      "heldDuringJump": 4,
+      "searchMs": 769.8485830000001,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "run": 1,
+      "navigationMs": 44.906584000000294,
+      "heldDuringJump": 4,
+      "searchMs": 760.0748330000001,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "run": 2,
+      "navigationMs": 38.92254200000025,
+      "heldDuringJump": 4,
+      "searchMs": 775.0544999999997,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "run": 0,
+      "navigationMs": 38.573207999999795,
+      "heldDuringJump": 4,
+      "searchMs": 760.8022500000006,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "run": 1,
+      "navigationMs": 36.347999999999956,
+      "heldDuringJump": 4,
+      "searchMs": 782.009,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "run": 2,
+      "navigationMs": 36.451374999998734,
+      "heldDuringJump": 4,
+      "searchMs": 773.8104579999999,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "run": 0,
+      "navigationMs": 46.48333300000013,
+      "heldDuringJump": 4,
+      "searchMs": 736.3578749999997,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "run": 1,
+      "navigationMs": 48.09333299999889,
+      "heldDuringJump": 4,
+      "searchMs": 737.3045829999992,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "run": 2,
+      "navigationMs": 47.60399999999936,
+      "heldDuringJump": 4,
+      "searchMs": 743.6378330000007,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "run": 0,
+      "navigationMs": 75.55899999999747,
+      "heldDuringJump": 4,
+      "searchMs": 735.2520000000004,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "run": 1,
+      "navigationMs": 47.70716700000048,
+      "heldDuringJump": 4,
+      "searchMs": 729.5553330000002,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "run": 2,
+      "navigationMs": 49.509916000002704,
+      "heldDuringJump": 4,
+      "searchMs": 730.3782080000019,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "run": 0,
+      "navigationMs": 48.07220800000141,
+      "heldDuringJump": 4,
+      "searchMs": 595.9079579999998,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "run": 1,
+      "navigationMs": 42.937291999998706,
+      "heldDuringJump": 4,
+      "searchMs": 605.0764589999999,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "run": 2,
+      "navigationMs": 44.93654199999946,
+      "heldDuringJump": 4,
+      "searchMs": 591.476375000002,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "run": 0,
+      "navigationMs": 44.43695899999875,
+      "heldDuringJump": 4,
+      "searchMs": 553.0762500000019,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "run": 1,
+      "navigationMs": 45.25679200000013,
+      "heldDuringJump": 4,
+      "searchMs": 554.3718329999974,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "run": 2,
+      "navigationMs": 43.878874999998516,
+      "heldDuringJump": 4,
+      "searchMs": 574.1237500000025,
+      "searchHits": 1,
+      "attachmentSha256": "5be2184cc8250894e22038d83ace9d1d8067b2614ea2cf0ea5558f4c888e31c1",
+      "attachmentRanges": [
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "unitTests": 144,
+  "demoBrowserTests": 345,
+  "compatibility": {
+    "longPageFixture": {
+      "bytes": 18878675,
+      "sha256": "ca3fead7e3fc0de308dc70a5fd7cff88d8f5952b8ba66e1c9ea59654d84e1f4b",
+      "heldOffsets": [
+        1050435,
+        3147604,
+        5244773,
+        7341942
+      ]
+    },
+    "adobeReference": {
+      "bytes": 22491828,
+      "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff"
+    },
+    "checked": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "maxRangeBytes": 2097152,
+        "worker": true,
+        "output": {
+          "raster": {
+            "width": 345,
+            "height": 459,
+            "sha256": "800bd24977005bdc0e2191b594fb03ccc1288f8b95edf61f8fa2e7f11b3a59ea"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "adobePagesScanned": 756,
+        "adobeSearchHits": 4
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "maxRangeBytes": 2097152,
+        "worker": true,
+        "output": {
+          "raster": {
+            "width": 345,
+            "height": 459,
+            "sha256": "800bd24977005bdc0e2191b594fb03ccc1288f8b95edf61f8fa2e7f11b3a59ea"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "adobePagesScanned": 756,
+        "adobeSearchHits": 4
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "maxRangeBytes": 1048576,
+        "worker": true,
+        "output": {
+          "raster": {
+            "width": 345,
+            "height": 459,
+            "sha256": "800bd24977005bdc0e2191b594fb03ccc1288f8b95edf61f8fa2e7f11b3a59ea"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline-fallback",
+        "maxRangeBytes": 1048576,
+        "worker": false,
+        "output": {
+          "raster": {
+            "width": 345,
+            "height": 459,
+            "sha256": "800bd24977005bdc0e2191b594fb03ccc1288f8b95edf61f8fa2e7f11b3a59ea"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "maxRangeBytes": 2097152,
+        "worker": true,
+        "output": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "c5df3aa32f907cfa45b5e7f8024fff8b55abc3210c7967a166ee30688c3b43fb"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "adobePagesScanned": 756,
+        "adobeSearchHits": 4
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "maxRangeBytes": 2097152,
+        "worker": true,
+        "output": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "c5df3aa32f907cfa45b5e7f8024fff8b55abc3210c7967a166ee30688c3b43fb"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "adobePagesScanned": 756,
+        "adobeSearchHits": 4
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "maxRangeBytes": 1048576,
+        "worker": true,
+        "output": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "c5df3aa32f907cfa45b5e7f8024fff8b55abc3210c7967a166ee30688c3b43fb"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline-fallback",
+        "maxRangeBytes": 1048576,
+        "worker": false,
+        "output": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "c5df3aa32f907cfa45b5e7f8024fff8b55abc3210c7967a166ee30688c3b43fb"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "maxRangeBytes": 2097152,
+        "worker": true,
+        "output": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "fd39958da1502c7bdcc2b51b4d5d889bc66cbf28cafbd5ad10788ca984e8025e"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "adobePagesScanned": 756,
+        "adobeSearchHits": 4
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "maxRangeBytes": 2097152,
+        "worker": true,
+        "output": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "fd39958da1502c7bdcc2b51b4d5d889bc66cbf28cafbd5ad10788ca984e8025e"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "adobePagesScanned": 756,
+        "adobeSearchHits": 4
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "maxRangeBytes": 1048576,
+        "worker": true,
+        "output": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "fd39958da1502c7bdcc2b51b4d5d889bc66cbf28cafbd5ad10788ca984e8025e"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline-fallback",
+        "maxRangeBytes": 1048576,
+        "worker": false,
+        "output": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "fd39958da1502c7bdcc2b51b4d5d889bc66cbf28cafbd5ad10788ca984e8025e"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        }
+      }
+    ],
+    "matchesBaselineRasterAndText": true,
+    "allInOneGzipBytes": 3998454
+  }
+}

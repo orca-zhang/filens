@@ -48,9 +48,10 @@ export async function createPowerSeriesWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export async function createStatisticalFormulaWorkbook() {
+export async function createStatisticalFormulaWorkbook(date1904 = false) {
   const zip = new JSZip();
-  zip.file('xl/workbook.xml', `<workbook><sheets><sheet name="Summary" sheetId="1" r:id="s1"/>
+  zip.file('xl/workbook.xml', `<workbook><workbookPr date1904="${date1904 ? 1 : 0}"/>
+    <sheets><sheet name="Summary" sheetId="1" r:id="s1"/>
     <sheet name="Data" sheetId="2" r:id="s2"/></sheets><definedNames>
     <definedName name="Strength">Data!$A:$A</definedName></definedNames></workbook>`);
   zip.file('xl/_rels/workbook.xml.rels', `<Relationships><Relationship Id="s1" Target="worksheets/summary.xml"/>
@@ -62,13 +63,17 @@ export async function createStatisticalFormulaWorkbook() {
       formula('D2', '_xlfn.VAR.P(IF(ISNUMBER(Data!A:XFD),6,2))'), formula('E2', 'MEDIAN(Strength)', 997)),
     row(3, formula('A3', 'ROUND(AVEDEV(Strength),8)'), formula('B3', 'DEVSQ(Strength)'),
       formula('C3', 'ROUND(GEOMEAN(Strength),8)'), formula('D3', 'ROUND(HARMEAN(Strength),8)'),
-      formula('E3', 'DEVSQ(58,"1900-02-29",62)')),
+      formula('E3', `DEVSQ(58,"${date1904 ? '1904-03-01' : '1900-02-29'}",62)`)),
+    row(4, formula('A4', 'SUM(59,61,"1904-03-01")'),
+      formula('B4', 'COUNT({1,"1904-03-01"},Data!C4,"1904-03-01")'),
+      formula('C4', '_xlfn.FORECAST.LINEAR(Data!C4,{5;8;11},{1;2;3})'),
+      formula('D4', 'SUM("1900-02-29")')),
     row(1048576,
       formula('XFB1048576', 'ROUND(AVEDEV(IF(ISNUMBER(Data!A:XFD),6,2))*ROWS(Data!A:A)*COLUMNS(Data!A:XFD),6)'),
       formula('XFC1048576', 'ROUND(DEVSQ(IF(ISNUMBER(Data!A:XFD),6,2)),6)'),
       formula('XFD1048576', 'ROUND(STDEV(Strength),8)+MEDIAN(IF(ISNUMBER(Data!A:XFD),6,2))'))));
   const strength = [1345, 1301, 1368, 1322, 1310, 1370, 1318, 1350, 1303, 1299];
-  const mixed = [cell('B1', 3), cell('B2', 1, 'b'), cell('B3', '9', 'str')];
+  const mixed = [cell('B1', 3), cell('B2', 1, 'b'), cell('B3', '9', 'str'), cell('C4', '1904-03-01', 'str')];
   zip.file('xl/worksheets/data.xml', sheet(...strength.map((number, index) => row(index + 1, cell(`A${index + 1}`, number), mixed[index] ?? ''))));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
@@ -85,6 +90,8 @@ export async function createPercentileWorkbook() {
       formula('C1', 'QUARTILE(Readings,3)'), formula('D1', '_xlfn.QUARTILE.EXC(Readings,1)')),
     row(2, formula('A2', 'PERCENTILE(Readings,1)'), formula('B2', '_xlfn.QUARTILE.INC(Readings,2.8)'),
       formula('C2', '_xlfn.PERCENTILE.EXC(Readings,0.1)'), formula('D2', '_xlfn.QUARTILE.INC(Readings,3)', 997)),
+    row(3, formula('A3', 'PERCENTILE(Readings,"1900-01-01")'), formula('B3', '_xlfn.QUARTILE.EXC({#REF!,1},#DIV/0!)'),
+      '<c r="C3"><f t="array" ref="C3:E3">_xlfn.PERCENTILE.INC({1,#REF!,3},{#N/A,0.5,#DIV/0!})</f></c>'),
     row(1048576, '<c r="XFA1048576"><f t="array" ref="XFA1048576:XFD1048576">'
       + '_xlfn.PERCENTILE.INC(IF(ISNUMBER(Data!A:XFD),Data!A:XFD,2),{0,0.25,0.75,1})</f></c>')));
   zip.file('xl/worksheets/data.xml', sheet(row(1, cell('A1', 1)), row(2, cell('A2', 3)), row(3, cell('A3', 2)),
@@ -97,16 +104,18 @@ export async function createFrequencyWorkbook() {
   zip.file('xl/workbook.xml', `<workbook><sheets><sheet name="Histogram" sheetId="1" r:id="s1"/>
     <sheet name="Data" sheetId="2" r:id="s2"/></sheets><definedNames>
     <definedName name="Readings">Data!$A:$A</definedName><definedName name="Bounds">Data!$B:$B</definedName>
+    <definedName name="EmptyBounds">Data!$C:$XFD</definedName>
     </definedNames></workbook>`);
   zip.file('xl/_rels/workbook.xml.rels', `<Relationships><Relationship Id="s1" Target="worksheets/histogram.xml"/>
     <Relationship Id="s2" Target="worksheets/data.xml"/></Relationships>`);
   zip.file('xl/worksheets/histogram.xml', sheet(
     row(1, '<c r="A1"><f t="array" ref="A1:A5">FREQUENCY(Readings,Bounds)</f></c>',
       formula('B1', 'SUM(A1:A5)'),
-      '<c r="XFD1"><f t="array" ref="XFD1:XFD1048576">FREQUENCY(Readings,SEQUENCE(1048575,1,3,0))</f></c>'),
+      '<c r="XFC1"><f t="array" ref="XFC1:XFC1048576">FREQUENCY(Readings,SEQUENCE(1048575,1,3,0))</f></c>'),
     row(2, formula('B2', 'INDEX(FREQUENCY(IF(ISNUMBER(Data!A:XFD),6,2),{2;6}),1)')),
-    row(3, formula('B3', 'SUM(XFD:XFD)')),
-    row(4, formula('B4', 'FREQUENCY(Missing!A1,{2})', 997))));
+    row(3, formula('B3', 'SUM(XFC:XFC)')),
+    row(4, formula('B4', 'FREQUENCY(Missing!A1,{2})', 997)),
+    row(1048575, '<c r="XFD1048575"><f t="array" ref="XFD1048575:XFD1048576">FREQUENCY(Readings,EmptyBounds)</f></c>')));
   zip.file('xl/worksheets/data.xml', sheet(
     row(1, cell('A1', 1), cell('B1', 5)),
     row(2, cell('A2', 3), cell('B2', 3)),
@@ -154,7 +163,9 @@ export async function createRankingWorkbook() {
     row(2, formula('A2', 'PERCENTRANK(Scores,9)'), formula('B2', '_xlfn.PERCENTRANK.EXC(Scores,9)'),
       formula('C2', 'RANK(3,(Data!A1,Data!A3,Data!A1048576))'), formula('D2', 'RANK(7,Scores)'),
       formula('E2', 'RANK(9,Scores)', 997)),
-    row(3, formula('A3', '_xlfn.PERCENTRANK.EXC(IF(ISNUMBER(Data!A:XFD),6,2),6,8)')),
+    row(3, formula('A3', '_xlfn.PERCENTRANK.EXC(IF(ISNUMBER(Data!A:XFD),6,2),6,8)'),
+      formula('B3', 'RANK("1900-01-09",Scores)'), formula('C3', '_xlfn.RANK.EQ(NA(),{1,#REF!,2})'),
+      formula('D3', '_xlfn.PERCENTRANK.INC(Scores,"1900-01-05")')),
     row(1048576, '<c r="XFA1048576"><f t="array" ref="XFA1048576:XFD1048576">'
       + '_xlfn.RANK.AVG({2,4,6,6},IF(ISNUMBER(Data!A:XFD),6,2),1)</f></c>')));
   zip.file('xl/worksheets/data.xml', sheet(row(1, cell('A1', 9)), row(2, cell('A2', 9)), row(3, cell('A3', 5)),

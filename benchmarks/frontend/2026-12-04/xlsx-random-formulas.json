@@ -1,0 +1,140 @@
+{
+  "date": "2026-12-04",
+  "deterministicWorkbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "uncachedSha256": "e1ad3112b9c968c7921c0ab94da009bb7776a3ef99b076289d532bcf40a4441a",
+    "method": "Remove saved values and cached types from RAND and RANDBETWEEN formula records, including shared followers. Compare the stable Boolean, numeric and typed error outputs to the saved Excel results.",
+    "compared": 16,
+    "matched": 16
+  },
+  "publicExamples": [
+    {
+      "source": "https://cdn.ablebits.com/excel-tutorials-examples/generating-random-numbers.xlsx",
+      "sha256": "3769201db34dc204746a883880e066eaca140794a55f63a0d80a9a19dff0d1dc",
+      "uncachedSha256": "f35b69d905b15c6c17dafaf3db23de91ea11e3993a9dbf404d1e23928ff2dee2",
+      "method": "Clear RAND and RANDBETWEEN formula results, then check numeric ranges, integer steps, Excel dates and times, text types and generated character classes.",
+      "compared": 166,
+      "sheets": {
+        "RAND function": 24,
+        "RANDBETWEEN function": 28,
+        "Random decimals": 18,
+        "Random dates": 24,
+        "Random times": 8,
+        "Random dates & times": 20,
+        "Random letters": 30,
+        "Random text strings": 14
+      }
+    },
+    {
+      "source": "https://cdn.ablebits.com/excel-tutorials-examples/excel-randarray-function.xlsx",
+      "sha256": "e832678531ac42857f81b75f9696d8a9744c60a77f0a987d44c57cb859d1f266",
+      "uncachedSha256": "0b563a72e330b20dcb159356e5d8ea01930f7954fb04fe09477825970d77f78c",
+      "method": "Clear the declared arrays and saved spill followers, then check dimensions, bounds, uniqueness, source-row membership, permutations, weekdays and balanced groups. Repeat reads within the same calculation.",
+      "compared": 132,
+      "sheets": {
+        "Basic RANDARRAY formula": 15,
+        "Between two numbers": 24,
+        "Random dates": 10,
+        "Random workdays": 10,
+        "Unique random numbers": 10,
+        "Random sort": 18,
+        "Random selection": 3,
+        "Select random rows": 6,
+        "Random assignment": 12,
+        "Random assignment to groups": 24
+      }
+    }
+  ],
+  "fullWorkbookControl": {
+    "method": "Clear all formula record caches after preserving value-only array followers. Compare en-GB values and types using UTC.",
+    "compared": 14974,
+    "matchedBefore": 14733,
+    "matchedAfter": 14749,
+    "newMismatches": 0
+  },
+  "sparseRegression": {
+    "positions": 17179869184,
+    "finalCell": "XFD1048576",
+    "storedRows": 1,
+    "seedsPerCalculation": 1,
+    "denseAggregateLimit": 262144,
+    "repeatedReadsStable": true,
+    "recalculationVerified": true
+  },
+  "validation": {
+    "xlsxUnitTestsPassed": 3752,
+    "demoBrowserTestsPassed": 150,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 89,
+        "syntheticCases": 9
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 89,
+        "syntheticCases": 9
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 89,
+        "syntheticCases": 9
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 89,
+        "syntheticCases": 9
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 89,
+        "syntheticCases": 9
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 89,
+        "syntheticCases": 9
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 89,
+        "syntheticCases": 9
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 89,
+        "syntheticCases": 9
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 89,
+        "syntheticCases": 9
+      }
+    ],
+    "allInOne": {
+      "gzip": 3995830,
+      "brotli": 3821971,
+      "limit": 4000000
+    },
+    "exactGzipAndBrotliTransport": true
+  }
+}

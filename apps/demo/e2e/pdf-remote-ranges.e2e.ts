@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
-import { createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfBulkRangeFixture, createPdfDenseAnnotationRangeFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfFormRangeFixture, createPdfPageTreeRangeFixture, createPdfResourcePrefetchFixture, createPdfSearchGStateRangeFixture, createPdfSearchRangeFixture, createPdfSharedColorSpaceRangeFixture, createPdfSharedFontRangeFixture, createPdfSharedFormRangeFixture, createPdfSharedGStateFontRangeFixture, createPdfSharedImageRangeFixture, createPdfSharedPatternRangeFixture, createPdfSharedShadingRangeFixture, createPdfWideAttachmentIndexFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfBulkRangeFixture, createPdfConcurrentBulkRangeFixture, createPdfDenseAnnotationRangeFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfFormRangeFixture, createPdfLongPageRangeFixture, createPdfPageTreeRangeFixture, createPdfResourcePrefetchFixture, createPdfSearchGStateRangeFixture, createPdfSearchRangeFixture, createPdfSharedColorSpaceRangeFixture, createPdfSharedFontRangeFixture, createPdfSharedFormRangeFixture, createPdfSharedGStateFontRangeFixture, createPdfSharedImageRangeFixture, createPdfSharedPatternRangeFixture, createPdfSharedShadingRangeFixture, createPdfWideAttachmentIndexFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 const bytes = Buffer.from(createPdfFixture(600, false, 0, undefined, 20));
 const canvas = (page: Page, index: number) => page.locator(`canvas.pdfv-page[data-page-index="${index}"][data-rendered="true"]`);
@@ -832,6 +832,176 @@ test('renders a PDF page while a later part of a full read is held', async ({ pa
   } finally { await server.close(); }
 });
 
+test('bounds a large PDF page stream and cancels its held ranges on navigation', async ({ page }) => {
+  const { bytes, heldOffsets } = createPdfLongPageRangeFixture();
+  const server = await servePdfFixture(bytes);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const go = (index: number) => page.locator('.pdfv-preview').evaluate((viewport, index) => {
+    viewport.scrollTop = viewport.scrollHeight * index / 12;
+  }, index);
+  const held = () => server.requests.filter(request => request.partial && heldOffsets.some(offset =>
+    request.begin <= offset && offset < request.end));
+  server.pauseRanges(heldOffsets);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await go(5);
+    await expect.poll(() => held().length).toBe(4);
+    expect(held().every(request => request.end - request.begin <= 2 * 1024 * 1024 && request.bytesSent === 0)).toBe(true);
+    await go(10);
+    await expect(canvas(page, 10)).toBeInViewport();
+    await expect.poll(() => held().every(request => request.cancelled)).toBe(true);
+    server.resumeRanges();
+    await go(5);
+    await expect(canvas(page, 5)).toBeInViewport();
+    await expect(page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-text-layer[data-rendered="true"]')).toHaveText('Document page 6');
+    expect(held()).toHaveLength(8);
+    expect(server.requests.every(request => !request.partial || request.end - request.begin <= 2 * 1024 * 1024)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await server.close(); }
+});
+
+for (const searchFirst of [true, false]) test(`keeps PDF navigation responsive while search and an attachment read are stalled (search first=${searchFirst})`, async ({ page }) => {
+  const { bytes, payload, hit, target, targetOffset, searchOffsets, attachmentOffsets } = createPdfConcurrentBulkRangeFixture();
+  const server = await servePdfFixture(bytes);
+  const held = (offsets: number[]) => server.requests.filter(request => request.partial
+    && offsets.some(offset => request.begin <= offset && offset < request.end));
+  server.pauseRanges([...searchOffsets, ...attachmentOffsets]);
+  const active = searchFirst ? searchOffsets : attachmentOffsets;
+  const queued = searchFirst ? attachmentOffsets : searchOffsets;
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source, hit }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      await session.load(source, { descriptor: { source, name: 'concurrent-ranges.pdf' } });
+      const [attachment] = await session.getAttachments();
+      let controller: AbortController;
+      let result: string | undefined;
+      Object.assign(window, { concurrentPdfReads: {
+        session,
+        result: () => result,
+        search: () => { void session.find(hit); },
+        cancelAttachment: () => controller.abort(),
+        readAttachment() {
+          controller = new AbortController();
+          result = undefined;
+          void attachment.readRaw!(controller.signal).then(async raw => {
+            const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', raw.source as Uint8Array<ArrayBuffer>));
+            result = Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
+          }, (error: Error) => { result = error.name; });
+        }
+      } });
+    }, { moduleUrl, source: server.url, hit });
+    await expect(canvas(page, 0)).toBeInViewport();
+    const read = (search: boolean) => page.evaluate(search => {
+      const probe = (window as any).concurrentPdfReads;
+      if (search) probe.search();
+      else probe.readAttachment();
+    }, search);
+    await read(searchFirst);
+    await expect.poll(() => held(active).length).toBeGreaterThanOrEqual(4);
+    await read(!searchFirst);
+    expect(held([targetOffset])).toHaveLength(0);
+    await page.evaluate(() => (window as any).concurrentPdfReads.session.goToPage(11));
+    await expect(canvas(page, 11)).toBeInViewport({ timeout: 5000 });
+    await expect(page.locator('.pdfv-page-slot[data-page-index="11"] .pdfv-text-layer[data-rendered="true"]')).toHaveText(target);
+    expect(held(active)).toHaveLength(4);
+    expect(held(active).every(request => !request.cancelled && request.bytesSent === 0)).toBe(true);
+    expect(held(queued)).toHaveLength(0);
+
+    const result = () => page.evaluate(() => (window as any).concurrentPdfReads.result());
+    await page.evaluate(searchFirst => {
+      const probe = (window as any).concurrentPdfReads;
+      if (searchFirst) probe.cancelAttachment();
+      void probe.session.find('');
+      if (!searchFirst) probe.cancelAttachment();
+    }, searchFirst);
+    await expect.poll(result).toBe('AbortError');
+    await expect.poll(() => held(active).every(request => request.cancelled)).toBe(true);
+    expect(held(queued)).toHaveLength(0);
+
+    server.resumeRanges();
+    await page.evaluate(() => {
+      const probe = (window as any).concurrentPdfReads;
+      probe.readAttachment();
+      probe.search();
+    });
+    await expect.poll(result).toBe(createHash('sha256').update(payload).digest('hex'));
+    await expect.poll(() => page.evaluate(() => (window as any).concurrentPdfReads.session.getState().search?.total)).toBe(1);
+    await page.evaluate(() => (window as any).concurrentPdfReads.session.destroy());
+  } finally { await server.close(); }
+});
+
+test('shares the visible PDF page transfer with search while background slots are held', async ({ page }) => {
+  const { bytes, target, targetOffset, attachmentOffsets } = createPdfConcurrentBulkRangeFixture();
+  const server = await servePdfFixture(bytes);
+  server.pauseRanges([...attachmentOffsets, targetOffset]);
+  const ranges = (offsets: number[]) => server.requests.filter(request => request.partial
+    && offsets.some(offset => request.begin <= offset && offset < request.end));
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      await session.load(source, { descriptor: { source, name: 'shared-ranges.pdf' } });
+      const [attachment] = await session.getAttachments();
+      const controller = new AbortController();
+      const pdf = (session as any).document;
+      const probe = {
+        session, text: undefined as string | undefined,
+        begin: () => { void attachment.readRaw!(controller.signal).catch(() => {}); },
+        cancel: () => controller.abort(),
+        async searchLastPage() {
+          const messages = pdf._transport.messageHandler;
+          const reader = messages.sendWithStream('GetTextContent', {
+            pageIndex: 11, pageId: 11, filensSearch: true, includeMarkedContent: false, disableNormalization: false
+          }, { highWaterMark: 100, size: (chunk: { items: unknown[] }) => chunk.items.length }).getReader();
+          let text = '';
+          try {
+            for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+              text += chunk.value.items.map((item: { str?: string }) => item.str ?? '').join('');
+            }
+          } finally { reader.releaseLock(); }
+          probe.text = text;
+        }
+      };
+      Object.assign(window, { sharedPdfRange: probe });
+    }, { moduleUrl, source: server.url });
+    await expect(canvas(page, 0)).toBeInViewport();
+    await page.evaluate(() => (window as any).sharedPdfRange.begin());
+    await expect.poll(() => ranges(attachmentOffsets).length).toBe(4);
+    await page.evaluate(() => {
+      const probe = (window as any).sharedPdfRange;
+      void probe.searchLastPage().catch((error: Error) => { probe.text = error.message; });
+    });
+    expect(ranges([targetOffset])).toHaveLength(0);
+    await page.evaluate(() => (window as any).sharedPdfRange.session.goToPage(11));
+    await expect.poll(() => ranges([targetOffset]).length).toBe(1);
+    server.resumeRanges(targetOffset);
+    await expect(canvas(page, 11)).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => (window as any).sharedPdfRange.text)).toBe(target);
+    expect(ranges([targetOffset])).toHaveLength(1);
+    expect(ranges(attachmentOffsets)).toHaveLength(4);
+    expect(ranges(attachmentOffsets).every(range => !range.cancelled && range.bytesSent === 0)).toBe(true);
+    await page.evaluate(() => (window as any).sharedPdfRange.cancel());
+    await expect.poll(() => ranges(attachmentOffsets).every(range => range.cancelled)).toBe(true);
+    expect(errors).toEqual([]);
+    await page.evaluate(() => (window as any).sharedPdfRange.session.destroy());
+  } finally { await server.close(); }
+});
+
 test('keeps large PDF source ranges available after concurrent full reads', async ({ page }) => {
   const { bytes, unusedOffset } = createPdfResourcePrefetchFixture(false);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -1339,7 +1509,7 @@ for (const compressed of [false, true]) test(`retries a large PDF attachment aft
     expect(await page.evaluate(() => (window as any).attachmentRead.start())).toEqual({ size: payloadSize, sha256: expected });
     expect(requests()).toHaveLength(3);
     expect(new Set(requests().map(({ begin, end }) => `${begin}-${end}`)).size).toBe(1);
-    expect(requests()[0].end - requests()[0].begin).toBeGreaterThan((compressed ? 3 : 18) * 1024 * 1024);
+    expect(server.requests.every(request => !request.partial || request.end - request.begin <= 2 * 1024 * 1024)).toBe(true);
     await expect(canvas(page, 0)).toBeInViewport();
   } finally { await server.close(); }
 });

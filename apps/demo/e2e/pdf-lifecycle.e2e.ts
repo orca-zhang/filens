@@ -732,6 +732,57 @@ test('keeps a visible PDF paint while the selected page waits for bytes', async 
   } finally { await server.close(); }
 });
 
+for (const { mixed, start, delta, target } of [
+  { mixed: false, start: 10, delta: -96, target: 9 },
+  { mixed: true, start: 9, delta: 16, target: 11 }
+]) test(`paints the active PDF page after scrolling while both paint slots wait for bytes (mixed sizes=${mixed})`, async ({ page }) => {
+  const padding = `% ${'x'.repeat(8192)}\n`.repeat(12);
+  const bytes = Buffer.from(createPdfFixture(18, mixed, 0, (index: number, height: number) =>
+    `${padding}% Page ${index + 1} midpoint\n${padding}BT /F1 24 Tf 40 ${height - 60} Td (Page ${index + 1}) Tj ET\n`, 4, 0));
+  const offsets = [start + 1, start + 2].map(number => bytes.indexOf(`% Page ${number} midpoint`));
+  const server = await servePdfFixture(bytes);
+  server.pauseRanges(offsets);
+  const ranges = (offset: number) => server.requests.filter(record => record.partial && record.begin <= offset && offset < record.end);
+  const root = page.locator('.pdfv-preview');
+  const canvas = (index: number) => root.locator(`canvas[data-page-index="${index}"]`);
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source, start }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none', initialScale: .1 });
+      Object.assign(window, { scrollingPdf: session });
+      await session.load(source, { descriptor: { source, name: 'scrolling-pdf.pdf' } });
+      session.goToPage(start);
+    }, { moduleUrl, source: server.url, start });
+    await expect.poll(() => offsets.map(offset => ranges(offset)[0]?.bytesSent)).toEqual([0, 0]);
+    const kept = await canvas(start).elementHandle();
+    const displaced = await canvas(start + 1).elementHandle();
+    await root.evaluate((element, delta) => { element.scrollTop += delta; }, delta);
+    await expect.poll(() => page.evaluate(() => (window as any).scrollingPdf.getState().pageIndex)).toBe(target);
+    await expect(canvas(target)).toHaveAttribute('data-rendered', 'true', { timeout: 2500 });
+    await expect(canvas(target)).toBeInViewport();
+    await expect(root.locator(`.pdfv-page-slot[data-page-index="${target}"] .pdfv-text-layer[data-rendered="true"]`)).toHaveText(`Page ${target + 1}`);
+    await expect(canvas(start)).toBeInViewport();
+    expect(await kept!.evaluate(element => element.isConnected)).toBe(true);
+    expect(ranges(offsets[0])).toMatchObject([{ bytesSent: 0, cancelled: false }]);
+    await expect(root.locator(`.pdfv-page-slot[data-page-index="${start + 1}"]`)).toBeInViewport();
+    expect(await displaced!.evaluate(element => (element as HTMLCanvasElement).width)).toBe(0);
+
+    server.resumeRanges();
+    for (const index of [start, start + 1]) await expect(canvas(index)).toHaveAttribute('data-rendered', 'true');
+    expect(await kept!.evaluate(element => element.dataset.rendered)).toBe('true');
+    expect(ranges(offsets[0])).toHaveLength(1);
+    await page.evaluate(() => (window as any).scrollingPdf.destroy());
+    expect(errors).toEqual([]);
+  } finally { await server.close(); }
+});
+
 test('keeps neighboring pages rendering when a PDF range fails and retries the failed page', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

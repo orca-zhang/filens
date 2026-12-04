@@ -1,0 +1,211 @@
+{
+  "date": "2026-12-04",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "application": "Microsoft Macintosh Excel",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "targetUncachedSha256": "603b0021ff1d9053a70e2e39b031f0c3278ecf93181113c9b7d7dee7b294e09b",
+    "method": "Remove saved values and cached result types from target formula records, including shared followers. Retain dependencies outside the target group and saved value-only spill followers. The full workbook control clears all formula-record caches with the same spill policy. Compare saved types and text exactly and numbers at 1e-12 relative tolerance in en-US.",
+    "targetFunctions": [
+      "IF",
+      "TEXTJOIN",
+      "AVERAGEIF",
+      "AVERAGEIFS",
+      "COUNTIF",
+      "COUNTIFS",
+      "SUMIF",
+      "SUMIFS",
+      "MINIFS",
+      "MAXIFS"
+    ],
+    "targetResults": {
+      "compared": 219,
+      "matchedBefore": 216,
+      "matchedAfter": 219,
+      "fixed": [
+        {
+          "sheet": "CORE",
+          "ref": "F29",
+          "formula": "IF(,,4)",
+          "value": "4",
+          "actual": "=IF(,,4)"
+        },
+        {
+          "sheet": "CORE",
+          "ref": "F30",
+          "formula": "IF(,4,)",
+          "value": "0",
+          "actual": "=IF(,4,)"
+        },
+        {
+          "sheet": "STATISTICAL",
+          "ref": "W7",
+          "formula": "AVERAGEIFS(D7:E7,H7:I7,H7)",
+          "value": "#DIV/0!",
+          "type": "error",
+          "actual": "1"
+        }
+      ]
+    },
+    "fullWorkbookControl": {
+      "compared": 14974,
+      "matchedBefore": 14247,
+      "matchedAfter": 14250,
+      "newMismatches": 0
+    }
+  },
+  "additionalWorkbook": {
+    "source": "https://cdn.ablebits.com/excel-tutorials-examples/averageif-function-excel.xlsx",
+    "sha256": "ea544b6e79b608a3cacb926274d1ee69694d5821bdca0d7befa1856169d3bc58",
+    "compared": 23,
+    "matchedBefore": 16,
+    "matchedAfter": 16,
+    "remaining": [
+      {
+        "sheet": "AVERAGEIF function",
+        "ref": "G7",
+        "formula": "AVERAGEIF(D5:D17, \"<10/15/2022\", C5:C17)",
+        "value": "108.625",
+        "actual": "#DIV/0!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "AVERAGEIF based on another cell",
+        "ref": "F10",
+        "formula": "AVERAGEIF(C3:C15, \">1/10/2022\", B3:B15)",
+        "value": "108",
+        "actual": "#DIV/0!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "AVERAGEIF logical criteria",
+        "ref": "F4",
+        "formula": "AVERAGEIF(C3:C15, \"9/9/2022\", B3:B15)",
+        "value": "96.333333333333329",
+        "actual": "#DIV/0!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "AVERAGEIF with dates",
+        "ref": "E3",
+        "formula": "AVERAGEIF(C3:C15, \"<11/1/2022\", B3:B15)",
+        "value": "116",
+        "actual": "#DIV/0!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "AVERAGEIF with dates",
+        "ref": "E4",
+        "formula": "AVERAGEIF(C3:C15, \"<\"&\"11/1/2022\", B3:B15)",
+        "value": "116",
+        "actual": "#DIV/0!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "AVERAGEIF with dates",
+        "ref": "E11",
+        "formula": "AVERAGEIF(C3:C15, \"<\"&TODAY(), B3:B15)",
+        "value": "116",
+        "actual": "108"
+      },
+      {
+        "sheet": "AVERAGEIF with cell reference",
+        "ref": "G14",
+        "formula": "AVERAGEIF(C3:C15, \"<=\"&TODAY(), B3:B15)",
+        "value": "116",
+        "actual": "108"
+      }
+    ],
+    "notes": "Five known mismatches use literal date criteria. Two compare a saved historical result against TODAY evaluated with the current date."
+  },
+  "syntheticFixture": {
+    "blankAndZeroResults": [
+      "#DIV/0!",
+      "7",
+      "2"
+    ],
+    "ifAndTextjoinResults": [
+      "4",
+      "0",
+      "0|4"
+    ],
+    "finalCell": "XFD1048576",
+    "finalDisplay": "47.00"
+  },
+  "validation": {
+    "xlsxUnitTestsPassed": 3697,
+    "demoBrowserTestsPassed": 258,
+    "fixtureBrowserChecksRepeated": 6,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 3,
+        "syntheticCases": 7
+      }
+    ],
+    "exactGzipAndBrotliTransport": true,
+    "allInOne": {
+      "gzip": 3999703,
+      "brotli": 3823319,
+      "limit": 4000000
+    }
+  }
+}

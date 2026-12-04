@@ -126,6 +126,30 @@ describe('worksheet cell index', () => {
     expect(found).toEqual([far]);
   });
 
+  it('stores Excel bitmap pages and their row offsets in 16 bits each', () => {
+    const cells = [1, 32, 33, 34, 16384].map(column => cell(column));
+    const index = new WorksheetCellIndex({ ...sheet([{ index: 1, cells }]), columnCount: 16384 });
+    expect(index.get(1, 16384)).toBe(cells[4]);
+    expect([...index.occupiedPositions(1, 1, 32, 16384, true)]).toEqual([16352, 2, 1, 0]);
+    const bytes = Object.values(index).filter(ArrayBuffer.isView).reduce((sum, view) => sum + view.byteLength, 0);
+    expect(bytes).toBe(8 + 3 * (2 + 4 + 2));
+  });
+
+  it('preserves bitmap pages and row offsets above their compact limits', () => {
+    const edge = 2 ** 21, far = Number.MAX_SAFE_INTEGER;
+    const columns = [1, 32, 33, edge, edge + 1, far].map(column => cell(column));
+    const first = 65537, last = first + 32;
+    const longRow = Array.from({ length: first - 1 }, (_, i) => cell(i + 1));
+    longRow.push(cell(first), cell(last));
+    const index = new WorksheetCellIndex(sheet([{ index: 1, cells: columns }, { index: 2, cells: longRow }]));
+    for (const entry of columns) expect(index.get(1, entry.column)).toBe(entry);
+    expect(index.get(2, first)).toBe(longRow[first - 1]);
+    expect(index.get(2, last)).toBe(longRow.at(-1));
+    expect([...index.occupiedPositions(1, 1, edge, edge + 1)]).toEqual([0, 1]);
+    expect([...index.occupiedPositions(1, 1, far - 1, far)]).toEqual([1]);
+    expect([...index.occupiedPositions(2, 2, first - 1, last, true)]).toEqual([33, 1, 0]);
+  });
+
   it('keeps bitmap offsets before and after empty and duplicate rows in ordered input', () => {
     const first = cell(65), replacement = cell(33, 'replacement'), last = cell(97);
     const input = sheet([

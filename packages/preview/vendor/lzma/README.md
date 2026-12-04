@@ -1,16 +1,17 @@
 # Packed preview asset decoder
 
-The standalone preview uses the public-domain LZMA decoder from 7-Zip 26.05.
+The standalone preview uses the public-domain LZMA and PPMd7 decoders from 7-Zip 26.05.
 The upstream source revision, file digests, tool versions and WASM digest are
 pinned in [build-info.json](build-info.json).
 
-The 10,201-byte WASM exports linear memory, a buffer offset and a decode
-function. The reader writes the compressed bytes into linear memory and uses
-the output buffer as the LZMA dictionary. The decoder reserves space for the
-probability table after the output. The reader verifies input consumption,
+The 17,319-byte WASM exports linear memory, a buffer offset and a decode
+function. The LZMA path uses the output buffer as its dictionary. PPMd can
+reserve up to 2 MiB of model memory after the output. A property byte of
+255 marks a PPMd payload, followed by the order, the little-endian model
+size in KiB, and a reserved zero byte. Both paths verify input consumption,
 output length, completion status and CRC-32 before exposing the assets.
-Packaging uses the pinned `7z-wasm@1.2.0` encoder to create LZMA streams.
-The encoder runs only during the build.
+The build uses `7z-wasm@1.2.0` and tries PPMd only on individually deferred
+text resources of 100 KB or more. It chooses the smaller encoding for each.
 
 To rebuild the pinned decoder, install the workspace dependencies and use Clang
 and LLD 21.1.8 with `wasm-ld` on `PATH`. Pass the compiler path as the optional

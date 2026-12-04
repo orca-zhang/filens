@@ -74,3 +74,35 @@ export async function createConditionalExtensionWorkbook({ streamed = false, pre
   zip.file('xl/worksheets/s2.xml', `<worksheet><sheetData>${row(1, number('A1', 40))}${row(2, text('A2', 'a~?*'))}</sheetData></worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createConditionalBorderWorkbook({ streamed = false, prefixed = false, rtl = false } = {}) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Conditional Borders" sheetId="1" r:id="s1"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
+  zip.file('xl/styles.xml', '<styleSheet><dxfs><dxf><border><vertical style="thin"><color rgb="FF004488"/></vertical>'
+    + '<horizontal style="thin"><color rgb="FFAA2200"/></horizontal></border></dxf><dxf><border>'
+    + '<top style="thin"><color rgb="FF556677"/></top></border></dxf></dxfs></styleSheet>');
+  const extraRows = streamed ? Array.from({ length: 14_000 }, (_, i) => row(i + 8, number(`A${i + 8}`, 1))).join('') : '';
+  const extensions = group('A1:B1', rule('expression', 1, formula('TRUE') + dxf('<s:border><s:vertical style="none"/></s:border>')))
+    + group('XFC1048575:XFD1048576', rule('expression', 4, formula('TRUE') + dxf('<s:border>'
+      + '<s:vertical style="thin"><s:color rgb="FF667788"/></s:vertical>'
+      + '<s:horizontal style="thin"><s:color rgb="FF334455"/></s:horizontal></s:border>')));
+  const worksheet = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    + ' xmlns:s="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    + ' xmlns:e="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"'
+    + ' xmlns:m="http://schemas.microsoft.com/office/excel/2006/main">'
+    + `<sheetViews><sheetView workbookViewId="0" rightToLeft="${Number(rtl)}"/></sheetViews>`
+    + '<sheetFormatPr defaultColWidth="10"/><sheetData>'
+    + row(1, number('A1', 1), number('B1', 2), number('C1', 3), number('E1', 4))
+    + row(2, number('A2', 5)) + row(5, number('A5', 6))
+    + extraRows + row(1048576, number('XFD1048576', 7)) + '</sheetData>'
+    + '<mergeCells><mergeCell ref="A2:B3"/><mergeCell ref="E1:F2"/><mergeCell ref="A5:XFC5"/></mergeCells>'
+    + '<conditionalFormatting sqref="A1:C3 C3:D4 E1:F2 A5:XFD5">'
+    + '<cfRule type="expression" priority="2" dxfId="0"><formula>TRUE</formula></cfRule></conditionalFormatting>'
+    + '<conditionalFormatting sqref="A1"><cfRule type="expression" priority="3" dxfId="1">'
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting>'
+    + `<extLst><ext uri="{78C0D931-6437-407D-A8EE-F0AAD7539E65}"><e:conditionalFormattings>${extensions}`
+    + '</e:conditionalFormattings></ext></extLst></worksheet>';
+  zip.file('xl/worksheets/s1.xml', prefixed ? prefixXmlElements(worksheet) : worksheet);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

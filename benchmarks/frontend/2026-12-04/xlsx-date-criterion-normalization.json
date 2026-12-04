@@ -1,0 +1,395 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "node": "20.20.2",
+    "platform": "darwin-arm64"
+  },
+  "parserEquivalence": {
+    "locales": 58,
+    "comparisons": 21416,
+    "valid": 18356,
+    "sha256": "97f16cb2b8134e1da9cfc73716f145242e5624e82230bfd424e490b33e20eceb",
+    "method": "Compare returned date and time parts and the number of current-year reads across formatted dates, times, mixed strings, malformed strings and SKUs. Each input is checked in both workbook date systems and with and without time preference."
+  },
+  "fullWorkbookControl": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "method": "Compare the same 14,974 cache-cleared cells and previous mismatches in three locales using UTC.",
+    "locales": {
+      "en-US": {
+        "compared": 14974,
+        "matched": 14250,
+        "changedMismatches": 0
+      },
+      "en-GB": {
+        "compared": 14974,
+        "matched": 14636,
+        "changedMismatches": 0
+      },
+      "it-IT": {
+        "compared": 14974,
+        "matched": 14582,
+        "changedMismatches": 0
+      }
+    }
+  },
+  "benchmarks": {
+    "method": "Five fresh Node processes per build and case in alternating order, on the same machine while other browser and packaging checks were running. Formula timing starts after model construction or workbook opening. Both numeric results and workbook hashes are checked.",
+    "loadedWorkbook": {
+      "description": "XlsxWriter 3.2.9 fixture with 159,999 text SKUs and one numeric date on the Data sheet. An uncached formula on the Summary sheet totals COUNTIF over the 160,000-cell vector. Long SKUs have a seven-digit decimal suffix. Compact SKUs use P plus a hexadecimal suffix.",
+      "cases": {
+        "long": {
+          "formulaMedianMs": {
+            "before": 341.74412500000005,
+            "after": 187.07845900000007
+          },
+          "samplesMs": {
+            "before": [
+              341.74412500000005,
+              379.495,
+              367.320833,
+              309.8815000000001,
+              316.3068750000001
+            ],
+            "after": [
+              170.11341700000003,
+              187.07845900000007,
+              167.44108300000005,
+              208.97462499999995,
+              266.72425
+            ]
+          },
+          "amount": "160000",
+          "dateCount": "1",
+          "final": "160001",
+          "bytes": 1223933,
+          "sha256": "0abfb5e4bab5cec569f4eea357cdcc761ae0076514ffdf7af2910de7bc34c9bb",
+          "openMediansMs": {
+            "before": 389.07595799999996,
+            "after": 351.485541
+          }
+        },
+        "compact": {
+          "formulaMedianMs": {
+            "before": 323.20512499999995,
+            "after": 274.13308399999994
+          },
+          "samplesMs": {
+            "before": [
+              323.20512499999995,
+              512.8432499999999,
+              297.423,
+              385.587583,
+              299.340958
+            ],
+            "after": [
+              315.865,
+              258.11629199999993,
+              251.29474999999996,
+              281.678042,
+              274.13308399999994
+            ]
+          },
+          "amount": "160000",
+          "dateCount": "1",
+          "final": "160001",
+          "bytes": 1281523,
+          "sha256": "48a9ba13745dd0cec9e83a08eb30a837d9ddf6f81ed9c92171bf858e7402e294",
+          "openMediansMs": {
+            "before": 409.42550000000006,
+            "after": 429.58395799999994
+          }
+        }
+      }
+    },
+    "directModel": {
+      "description": "Synthetic 160,000-position COUNTIF array including all-text and mixed date cases. The repeated control contains 1,000 unique text values.",
+      "cases": {
+        "mixed": {
+          "formulaMedianMs": {
+            "before": 431.075625,
+            "after": 206.27862499999998
+          },
+          "samplesMs": {
+            "before": [
+              490.752375,
+              416.604917,
+              502.321583,
+              390.09529100000003,
+              431.075625
+            ],
+            "after": [
+              192.429542,
+              206.27862499999998,
+              251.818042,
+              180.19541600000002,
+              227.155958
+            ]
+          },
+          "result": "160000"
+        },
+        "compact": {
+          "formulaMedianMs": {
+            "before": 312.44662500000004,
+            "after": 259.321416
+          },
+          "samplesMs": {
+            "before": [
+              326.777459,
+              275.336791,
+              627.718709,
+              312.44662500000004,
+              306.60754199999997
+            ],
+            "after": [
+              263.03766699999994,
+              244.31383300000002,
+              216.852875,
+              259.321416,
+              265.353333
+            ]
+          },
+          "result": "160000"
+        },
+        "unique": {
+          "formulaMedianMs": {
+            "before": 179.767667,
+            "after": 163.65374999999997
+          },
+          "samplesMs": {
+            "before": [
+              132.725791,
+              233.91491599999998,
+              179.767667,
+              164.90441600000003,
+              187.860417
+            ],
+            "after": [
+              125.47975,
+              126.26816699999999,
+              163.65374999999997,
+              191.515291,
+              263.230959
+            ]
+          },
+          "result": "160000"
+        },
+        "repeat": {
+          "formulaMedianMs": {
+            "before": 96.65191700000003,
+            "after": 109.07762499999998
+          },
+          "samplesMs": {
+            "before": [
+              110.99158299999999,
+              96.65191700000003,
+              83.73025000000001,
+              100.44287499999999,
+              91.17137499999998
+            ],
+            "after": [
+              103.17429199999998,
+              113.566416,
+              127.65808299999998,
+              109.07762499999998,
+              95.28049999999999
+            ]
+          },
+          "result": "25600000"
+        }
+      }
+    }
+  },
+  "validation": {
+    "xlsxUnitTestsPassed": 3702,
+    "demoBrowserTestsPassed": 258,
+    "publicDateCriteriaMatched": 23,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "largeWorkbookCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "largeWorkbookCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "largeWorkbookCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "largeWorkbookCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "largeWorkbookCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "largeWorkbookCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "largeWorkbookCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "largeWorkbookCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "largeWorkbookCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "largeWorkbookCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "largeWorkbookCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "largeWorkbookCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "largeWorkbookCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "largeWorkbookCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "largeWorkbookCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "largeWorkbookCases": 0,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "locale": "en-US",
+        "date1904": false,
+        "publicCases": 7,
+        "largeWorkbookCases": 3,
+        "syntheticCases": 7
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "locale": "en-GB",
+        "date1904": true,
+        "publicCases": 0,
+        "largeWorkbookCases": 0,
+        "syntheticCases": 7
+      }
+    ],
+    "allInOne": {
+      "gzip": 3999468,
+      "brotli": 3823835,
+      "limit": 4000000
+    },
+    "exactGzipAndBrotliTransport": true
+  }
+}

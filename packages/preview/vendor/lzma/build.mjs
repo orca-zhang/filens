@@ -11,7 +11,7 @@ const root = path.resolve(directory, '../../../..');
 const { upstream, decoder } = JSON.parse(await readFile(path.join(directory, 'build-info.json'), 'utf8'));
 const clang = process.argv[2] ?? 'clang';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-const temporary = await mkdtemp(path.join(tmpdir(), 'filens-lzma-'));
+const temporary = await mkdtemp(path.join(tmpdir(), 'filens-packed-decoder-'));
 
 try {
   await Promise.all(Object.entries(upstream.files).map(async ([file, checksum]) => {
@@ -22,14 +22,15 @@ try {
     assert.equal(sha(bytes), checksum, `Unexpected SDK source ${file}`);
     await writeFile(path.join(temporary, path.basename(file)), bytes);
   }));
-  // This SDK subset uses no errno constants. Clang lowers memcpy to memory.copy.
+  // The freestanding target lowers these builtins to WASM bulk-memory instructions.
   await writeFile(path.join(temporary, 'errno.h'), '');
   await writeFile(path.join(temporary, 'string.h'),
-    '#include <stddef.h>\nvoid *memcpy(void *destination, const void *source, size_t size);\n');
+    '#define memcpy __builtin_memcpy\n#define memset __builtin_memset\n');
   const raw = path.join(temporary, 'decoder-raw.wasm'), optimized = path.join(temporary, 'decoder.wasm');
   execFileSync(clang, ['--target=wasm32-unknown-unknown', '-Oz', '-flto', '-mbulk-memory', '-ffreestanding', '-nostdlib',
     '-I', temporary, '-Wl,--no-entry,--export=decode,--export=__heap_base,--export-memory,--strip-all',
-    '-Wl,-z,stack-size=4096', path.join(directory, 'decoder.c'), path.join(temporary, 'LzmaDec.c'), '-o', raw],
+    '-Wl,-z,stack-size=4096', path.join(directory, 'decoder.c'),
+    ...['LzmaDec.c', 'Ppmd7.c', 'Ppmd7Dec.c'].map(file => path.join(temporary, file)), '-o', raw],
     { stdio: 'inherit' });
   execFileSync(process.execPath, [path.join(root, 'node_modules/binaryen/bin/wasm-opt'), raw,
     '-Oz', '--converge', '--enable-bulk-memory', '--strip-debug', '--strip-producers', '-o', optimized], { stdio: 'inherit' });

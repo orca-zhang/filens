@@ -14,24 +14,34 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const decoderDirectory = path.join(root, 'packages/preview/vendor/lzma');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const encoderProfile = '7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128';
-const gzipIterations = 100;
+const textEncoderProfile = `${encoderProfile}-or-ppmd-o6-m2m`;
+const gzipIterations = 200;
 const gzipAssetIterations = 100;
 const dictionary = 8 * 1024 * 1024;
+const ppmdOrder = 6, ppmdMemory = 2 * 1024 * 1024;
 
-function encodeAssetGroup(encoder, input) {
+function encodeAssetGroup(encoder, input, ppmd = false) {
   const { FS } = encoder;
   FS.writeFile('/asset', input);
   try {
+    const method = ppmd ? `PPMd:o=${ppmdOrder}:mem=${ppmdMemory}b`
+      : `LZMA:a=1:mf=bt4:d=${dictionary}b:lc=3:lp=0:pb=0:fb=128:mc=128`;
     assert.equal(encoder.callMain(['a', '/asset.7z', '/asset', '-t7z', '-mhc=off', '-mmt=off', '-bd', '-bso0',
-      `-m0=LZMA:a=1:mf=bt4:d=${dictionary}b:lc=3:lp=0:pb=0:fb=128:mc=128`]), 0, 'Asset encoding failed.');
+      `-m0=${method}`]), 0, 'Asset encoding failed.');
     const archive = Buffer.from(FS.readFile('/asset.7z'));
-    // One file and a plain next header leave a single LZMA stream at byte 32.
+    // One file and a plain next header leave the compressed stream at byte 32.
     assert.equal(archive.subarray(0, 6).toString('hex'), '377abcaf271c');
     const end = 32 + Number(archive.readBigUInt64LE(12));
     assert(end > 32 && end < archive.length && archive[end] === 1, 'Unexpected 7-Zip asset stream.');
     const header = Buffer.alloc(13);
-    header[0] = 3; // lc=3, lp=0, pb=0
-    header.writeUInt32LE(dictionary, 1);
+    if (ppmd) {
+      header[0] = 255;
+      header[1] = ppmdOrder;
+      header.writeUInt16LE(ppmdMemory / 1024, 2);
+    } else {
+      header[0] = 3; // lc=3, lp=0, pb=0
+      header.writeUInt32LE(dictionary, 1);
+    }
     header.writeBigUInt64LE(BigInt(input.length), 5);
     return Buffer.concat([header, archive.subarray(32, end)]);
   } finally {
@@ -62,7 +72,10 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
   for (const members of [assets.filter(asset => asset.kind !== 2 && !large(asset)),
     ...assets.filter(large).map(asset => [asset]), ...wasm.map(asset => [asset])].filter(group => group.length)) {
     const input = Buffer.concat(members.map(asset => asset.bytes)), checksum = crc32(input), key = sha(input);
-    const cache = path.join(cacheDirectory, `${key}-${encoderProfile}.bin`);
+    // The larger PPMd model is used only for individually deferred text resources.
+    const tryPpmd = members.length === 1 && members[0].kind === 0 && large(members[0]);
+    const profile = tryPpmd ? textEncoderProfile : encoderProfile;
+    const cache = path.join(cacheDirectory, `${key}-${profile}.bin`);
     let compressed;
     try { compressed = await readFile(cache); }
     catch (error) {
@@ -72,12 +85,16 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
         encoder = await createEncoder({ print: () => {} });
       }
       compressed = encodeAssetGroup(encoder, input);
+      if (tryPpmd) {
+        const ppmd = encodeAssetGroup(encoder, input, true);
+        if (ppmd.length < compressed.length) compressed = ppmd;
+      }
       await mkdir(cacheDirectory, { recursive: true });
       await writeFile(cache, compressed);
     }
     const assetIndices = members.map(asset => indices.get(asset));
     groups.push({ compressed, layout: members.map(asset => [asset.kind, asset.bytes.length]),
-      size: input.length, checksum, sha256: key, assets: assetIndices });
+      size: input.length, checksum, sha256: key, assets: assetIndices, profile });
   }
   // Larger encoded groups first improve the gzip size of the combined runtime.
   groups.sort((left, right) => right.compressed.length - left.compressed.length);
@@ -226,10 +243,10 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
     code: packed,
     bootstrapBytes: Buffer.byteLength(prefix),
     report: {
-      format: 'lzma-alone-static-asset-groups-v2', encoder: encoderProfile, sourceSha256: sha(code), outputSha256: sha(packed),
+      format: 'static-asset-groups-v3', encoder: encoderProfile, sourceSha256: sha(code), outputSha256: sha(packed),
       decoder: { bytes: decoder.length, sha256: decoderSha256 },
       compressed: { bytes: compressed.length, sha256: sha(compressed) },
-      groups: groups.map(group => ({ assets: group.assets,
+      groups: groups.map(group => ({ assets: group.assets, encoder: group.profile, codec: group.compressed[0] === 255 ? 'ppmd' : 'lzma',
         decoded: { bytes: group.size, sha256: group.sha256, crc32: group.checksum },
         compressed: { bytes: group.compressed.length, sha256: sha(group.compressed) } })),
       decoded: { bytes: input.length, sha256: key, crc32: checksum },

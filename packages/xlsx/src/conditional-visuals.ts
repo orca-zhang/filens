@@ -11,6 +11,7 @@ export interface ConditionalAppearance extends ParsedConditionalStyle {
 export interface DataBarAppearance {
   start: number;
   width: number;
+  leftward: boolean;
   color: string;
   borderColor?: string;
   axis?: { position: number; color: string };
@@ -108,12 +109,13 @@ function dataBar(rule: ParsedDataBar, value: number, min: number, max: number): 
     else if (bounded < 0) length = -width(fraction(-bounded, Math.max(0, -max), -min), origin);
   }
   const magnitude = Math.abs(length), left = origin + Math.min(0, length);
+  const leftward = (length < 0) !== rule.rightToLeft;
   const negative = value < 0;
   const color = negative ? rule.negativeColor ?? rule.color : rule.color;
   const borderColor = negative ? rule.negativeBorderColor ?? rule.borderColor : rule.borderColor;
   return {
-    start: rule.rightToLeft ? 100 - left - magnitude : left, width: magnitude, color, borderColor,
-    ...(rule.gradient ? { gradient: (length >= 0) !== rule.rightToLeft ? 'right' : 'left' } : {}),
+    start: rule.rightToLeft ? 100 - left - magnitude : left, width: magnitude, leftward, color, borderColor,
+    ...(rule.gradient ? { gradient: leftward ? 'left' : 'right' } : {}),
     ...(rule.axisColor && origin > 0 && origin < 100 ? { axis: { position: rule.rightToLeft ? 100 - origin : origin, color: rule.axisColor } } : {}),
     showValue: rule.showValue
   };

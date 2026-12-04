@@ -1,0 +1,268 @@
+{
+  "date": "2026-12-04",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "uncachedSha256": "61e30b80d66aa0e89a204472b1a16828d616a06eff4b5fd76e9b3bc0f79af90d",
+    "method": "Clear only the selected cached results and cached types, including the value-only EXTRA!J51 array follower. Preserve other workbook values and formulas. Compare value types and errors exactly and finite numeric values within 1e-12 relative difference. Recalculate in en-GB with UTC.",
+    "compared": 21,
+    "matched": 21,
+    "results": [
+      {
+        "sheet": "STATISTICAL",
+        "ref": "S37",
+        "saved": "-20.523076923076921",
+        "recalculated": "-20.523076923076925",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "AC37",
+        "saved": "#NAME?",
+        "recalculated": "#NAME?",
+        "type": "error"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "W42",
+        "saved": "-20.741379310344826",
+        "recalculated": "-20.741379310344826",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "Y42",
+        "saved": "#DIV/0!",
+        "recalculated": "#DIV/0!",
+        "type": "error"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "W43",
+        "saved": "2",
+        "recalculated": "2",
+        "type": "number"
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "J50",
+        "saved": "0",
+        "recalculated": "0",
+        "type": "number"
+      },
+      {
+        "sheet": "COMPATIBILITY",
+        "ref": "T34",
+        "saved": "24.100518666617944",
+        "recalculated": "24.100518666617948",
+        "type": "number"
+      },
+      {
+        "sheet": "COMPATIBILITY",
+        "ref": "T35",
+        "saved": "22.00066286880163",
+        "recalculated": "22.00066286880163",
+        "type": "number"
+      },
+      {
+        "sheet": "COMPATIBILITY",
+        "ref": "T44",
+        "saved": "580.83500000000004",
+        "recalculated": "580.8350000000002",
+        "type": "number"
+      },
+      {
+        "sheet": "COMPATIBILITY",
+        "ref": "T45",
+        "saved": "484.02916666666675",
+        "recalculated": "484.02916666666675",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "T4",
+        "saved": "10.1",
+        "recalculated": "10.1",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "R21",
+        "saved": "8",
+        "recalculated": "8",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "T62",
+        "saved": "60",
+        "recalculated": "60",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "T65",
+        "saved": "-4.9999999999999989E-2",
+        "recalculated": "-0.05",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "T66",
+        "saved": "-0.3",
+        "recalculated": "-0.3",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "T97",
+        "saved": "22.00066286880163",
+        "recalculated": "22.00066286880163",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "T98",
+        "saved": "24.100518666617944",
+        "recalculated": "24.100518666617948",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "T116",
+        "saved": "484.02916666666675",
+        "recalculated": "484.02916666666675",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "T117",
+        "saved": "580.83500000000004",
+        "recalculated": "580.8350000000002",
+        "type": "number"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "V42",
+        "saved": "#VALUE!",
+        "recalculated": "#VALUE!",
+        "type": "error"
+      },
+      {
+        "sheet": "EXTRA",
+        "ref": "J51",
+        "saved": "3",
+        "recalculated": "3",
+        "type": "number"
+      }
+    ]
+  },
+  "fullWorkbookControl": {
+    "method": "Clear all formula record caches. Keep value-only array followers in this independent control.",
+    "locales": {
+      "en-GB": {
+        "compared": 14974,
+        "matchedBefore": 14714,
+        "matchedAfter": 14733,
+        "newMismatches": 0,
+        "changedResidualMismatches": 0
+      },
+      "en-US": {
+        "compared": 14974,
+        "matchedBefore": 14325,
+        "matchedAfter": 14327,
+        "newMismatches": 0,
+        "changedResidualMismatches": 0
+      },
+      "it-IT": {
+        "compared": 14974,
+        "matchedBefore": 14660,
+        "matchedAfter": 14679,
+        "newMismatches": 0,
+        "changedResidualMismatches": 0
+      }
+    }
+  },
+  "sparseRegression": {
+    "blankBinCells": 17177772032,
+    "overflowCell": "XFD1048576",
+    "firstBin": 0,
+    "overflow": 4,
+    "cellIndexReadLimit": 200
+  },
+  "validation": {
+    "xlsxUnitTestsPassed": 3737,
+    "demoBrowserTestsPassed": 27,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 21,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 21,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 21,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 21,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 21,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 21,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 21,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 21,
+        "syntheticCases": 17
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 21,
+        "syntheticCases": 17
+      }
+    ],
+    "allInOne": {
+      "gzip": 3995440,
+      "brotli": 3821964,
+      "limit": 4000000
+    },
+    "exactGzipAndBrotliTransport": true
+  }
+}

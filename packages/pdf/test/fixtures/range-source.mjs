@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { deflateSync } from 'node:zlib';
-import { encodePdfObjects } from './document.mjs';
+import { createPdfFixture, encodePdfObjects } from './document.mjs';
 
 export function createPdfResourcePrefetchFixture(broken = true) {
   const stream = body => `<< /Length ${body.length} >>\nstream\n${body}\nendstream`;
@@ -685,6 +685,78 @@ export function createPdfBulkRangeFixture() {
   objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] >>`;
   const bytes = Buffer.from(encodePdfObjects(objects));
   return { bytes, pageOffset: bytes.indexOf(target), heldOffset: bytes.indexOf(tail), target };
+}
+
+export function createPdfLongPageRangeFixture() {
+  const padding = ' '.repeat(1024 * 1024);
+  const markers = Array.from({ length: 4 }, (_, index) => `% Held portion ${index + 1}\n`);
+  const content = padding + markers.join(padding + padding) + padding.repeat(11);
+  const bytes = Buffer.from(createPdfFixture(12, false, 0, (index, height) =>
+    `${index === 5 ? content : ''}1 1 1 rg BT /F1 24 Tf 40 ${height - 60} Td (Document page ${index + 1}) Tj ET\n`, 0, 0));
+  return { bytes, heldOffsets: markers.map(marker => bytes.indexOf(marker)) };
+}
+
+export function createPdfConcurrentOutlineFixture() {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>', '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', ''];
+  const add = value => objects.push(value);
+  const padding = () => add('null\n' + ' '.repeat(128 * 1024));
+  const pages = Array.from({ length: 12 }, () => add(''));
+  objects[1] = `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map(id => `${id} 0 R`).join(' ')}] >>`;
+  let targetId;
+  pages.forEach((id, index) => {
+    const isTarget = index === pages.length - 1;
+    if (isTarget) padding();
+    const text = `BT /F1 24 Tf 40 480 Td (Outline fixture page ${index + 1}) Tj ET`;
+    const content = add(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+    objects[id - 1] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 600]
+      /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R >>`;
+    if (isTarget) targetId = content;
+  });
+  padding();
+  const parents = Array.from({ length: 8 }, () => add(''));
+  const children = parents.map((parent, index) => {
+    padding();
+    return add(`<< /Title (Section ${index + 1}) /Parent ${parent} 0 R /Dest [${pages[index + 1]} 0 R /Fit] >>`);
+  });
+  for (const [index, parent] of parents.entries()) {
+    const prev = index ? `/Prev ${parents[index - 1]} 0 R` : '';
+    const next = index + 1 < parents.length ? `/Next ${parents[index + 1]} 0 R` : '';
+    objects[parent - 1] = `<< /Title (Chapter ${index + 1}) /Parent 4 0 R ${prev} ${next}
+      /First ${children[index]} 0 R /Last ${children[index]} 0 R /Count -1 /Dest [${pages[index]} 0 R /Fit] >>`;
+  }
+  objects[3] = `<< /Type /Outlines /First ${parents[0]} 0 R /Last ${parents.at(-1)} 0 R /Count ${parents.length} >>`;
+  padding();
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  const offset = id => bytes.indexOf(`\n${id} 0 obj\n`) + 1;
+  return { bytes, branchOffsets: children.map(offset), targetOffset: offset(targetId) };
+}
+
+export function createPdfConcurrentBulkRangeFixture() {
+  const padding = ' '.repeat(1024 * 1024);
+  const markers = name => Array.from({ length: 4 }, (_, index) => `% ${name} held range ${index + 1}\n`);
+  const search = [markers('First search'), markers('Second search')], attachment = markers('Attachment');
+  const body = markers => padding + markers.join(padding + padding) + padding;
+  const payload = body(attachment), hit = 'Search marker on page 5', target = 'Navigated page 12';
+  const stream = (text, entries = '') => `<< ${entries} /Length ${text.length} >>\nstream\n${text}\nendstream`;
+  const objects = ['<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(bulk.bin) 4 0 R] >> >> >>', '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', '<< /Type /Filespec /F (bulk.bin) /EF << /F 5 0 R >> >>',
+    stream(payload, '/Type /EmbeddedFile')];
+  const kids = [];
+  for (let page = 1; page <= 12; page++) {
+    const lateContent = page === 12;
+    const ref = objects.length + 1;
+    kids.push(`${ref} 0 R`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 3 0 R >> >> /Contents ${ref + (lateContent ? 2 : 1)} 0 R >>`);
+    if (lateContent) objects.push(stream(padding));
+    const searchBody = search[page - 5];
+    objects.push(stream(`${searchBody ? body(searchBody) : ''}BT /F1 24 Tf 40 740 Td (${page === 5 ? hit : lateContent ? target : `Page ${page}`}) Tj ET`));
+  }
+  objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] >>`;
+  objects.push(stream(padding));
+  const bytes = Buffer.from(encodePdfObjects(objects));
+  return { bytes, payload, hit, target, targetOffset: bytes.indexOf(target), searchOffsets: search.flat().map(marker => bytes.indexOf(marker)),
+    attachmentOffsets: attachment.map(marker => bytes.indexOf(marker)) };
 }
 
 export function createPdfSearchCutoffRangeFixture() {

@@ -1,0 +1,689 @@
+{
+  "date": "2026-12-04",
+  "environment": "macOS arm64, Playwright headless. The Firefox comparison disabled its canvas fingerprinting protection to compare deterministic RGBA pixels.",
+  "workflow": {
+    "bytes": 18878675,
+    "sha256": "ca3fead7e3fc0de308dc70a5fd7cff88d8f5952b8ba66e1c9ea59654d84e1f4b",
+    "heldOffsets": [
+      1050435,
+      3147604,
+      5244773,
+      7341942
+    ],
+    "scenario": "Hold four positions in a large uncompressed page content stream. Paint a distant page, cancel the held reads, then return and compare the recovered canvas pixels and text."
+  },
+  "reference": {
+    "bytes": 22491828,
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "pageCount": 756,
+    "query": "thumbnail shared objects section"
+  },
+  "verification": {
+    "pdfUnitTests": 143,
+    "targetedBrowserTests": 57,
+    "gzipBytes": 3998259,
+    "gzipHeadroom": 1741
+  },
+  "baseline": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before-split",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 18874368,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 345,
+            "height": 459,
+            "sha256": "800bd24977005bdc0e2191b594fb03ccc1288f8b95edf61f8fa2e7f11b3a59ea"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 18808832,
+        "worker": true
+      },
+      "reference": {
+        "first": {
+          "raster": {
+            "width": 325,
+            "height": 460,
+            "sha256": "600a718fe7808b451ce51e7335828d857c1228a23487a2d13271b32709966238"
+          },
+          "textSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "raster": {
+            "width": 325,
+            "height": 460,
+            "sha256": "eb7edec2d54b16abc4664ab99de099969cc9fcf166f2a82350e8a1ed3e4b3e4a"
+          },
+          "textSha256": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756,
+          "activeIndex": 0
+        }
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "before-split",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 18874368,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "c5df3aa32f907cfa45b5e7f8024fff8b55abc3210c7967a166ee30688c3b43fb"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 18808832,
+        "worker": true
+      },
+      "reference": {
+        "first": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "f5066ae94fef2085c006c9273ecb4fbb404b26d39c7f4854d0d34befc026867f"
+          },
+          "textSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "48ca0237c88f55e703bee4eef71cd20b335a071b00225c29e774973aa3a7bf1d"
+          },
+          "textSha256": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756,
+          "activeIndex": 0
+        }
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "before-split",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 18874368,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "fd39958da1502c7bdcc2b51b4d5d889bc66cbf28cafbd5ad10788ca984e8025e"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 18808832,
+        "worker": true
+      },
+      "reference": {
+        "first": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "6c3509288a8c057fd0fa4a26d45873a78569b7c92521a98bdffaf2dbb4c01fa6"
+          },
+          "textSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "f71040fb15b1156c0f731efb73f890c690cd1167e8f5eab2ec2cff2f6a57d3d6"
+          },
+          "textSha256": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756,
+          "activeIndex": 0
+        }
+      }
+    }
+  ],
+  "candidate": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 2162688,
+            "bytesSent": 0
+          },
+          {
+            "begin": 2162688,
+            "end": 4259840,
+            "bytesSent": 0
+          },
+          {
+            "begin": 4259840,
+            "end": 6356992,
+            "bytesSent": 0
+          },
+          {
+            "begin": 6356992,
+            "end": 8454144,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 345,
+            "height": 459,
+            "sha256": "800bd24977005bdc0e2191b594fb03ccc1288f8b95edf61f8fa2e7f11b3a59ea"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 2097152,
+        "worker": true
+      },
+      "reference": {
+        "first": {
+          "raster": {
+            "width": 325,
+            "height": 460,
+            "sha256": "600a718fe7808b451ce51e7335828d857c1228a23487a2d13271b32709966238"
+          },
+          "textSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "raster": {
+            "width": 325,
+            "height": 460,
+            "sha256": "eb7edec2d54b16abc4664ab99de099969cc9fcf166f2a82350e8a1ed3e4b3e4a"
+          },
+          "textSha256": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756,
+          "activeIndex": 0
+        }
+      }
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 2162688,
+            "bytesSent": 0
+          },
+          {
+            "begin": 2162688,
+            "end": 4259840,
+            "bytesSent": 0
+          },
+          {
+            "begin": 4259840,
+            "end": 6356992,
+            "bytesSent": 0
+          },
+          {
+            "begin": 6356992,
+            "end": 8454144,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 345,
+            "height": 459,
+            "sha256": "800bd24977005bdc0e2191b594fb03ccc1288f8b95edf61f8fa2e7f11b3a59ea"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 2097152,
+        "worker": true
+      },
+      "reference": {
+        "first": {
+          "raster": {
+            "width": 325,
+            "height": 460,
+            "sha256": "600a718fe7808b451ce51e7335828d857c1228a23487a2d13271b32709966238"
+          },
+          "textSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "raster": {
+            "width": 325,
+            "height": 460,
+            "sha256": "eb7edec2d54b16abc4664ab99de099969cc9fcf166f2a82350e8a1ed3e4b3e4a"
+          },
+          "textSha256": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756,
+          "activeIndex": 0
+        }
+      }
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 1114112,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 345,
+            "height": 459,
+            "sha256": "800bd24977005bdc0e2191b594fb03ccc1288f8b95edf61f8fa2e7f11b3a59ea"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 1048576,
+        "worker": true
+      }
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline-fallback",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 1114112,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 345,
+            "height": 459,
+            "sha256": "800bd24977005bdc0e2191b594fb03ccc1288f8b95edf61f8fa2e7f11b3a59ea"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 1048576,
+        "worker": false
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 2162688,
+            "bytesSent": 0
+          },
+          {
+            "begin": 2162688,
+            "end": 4259840,
+            "bytesSent": 0
+          },
+          {
+            "begin": 4259840,
+            "end": 6356992,
+            "bytesSent": 0
+          },
+          {
+            "begin": 6356992,
+            "end": 8454144,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "c5df3aa32f907cfa45b5e7f8024fff8b55abc3210c7967a166ee30688c3b43fb"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 2097152,
+        "worker": true
+      },
+      "reference": {
+        "first": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "f5066ae94fef2085c006c9273ecb4fbb404b26d39c7f4854d0d34befc026867f"
+          },
+          "textSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "48ca0237c88f55e703bee4eef71cd20b335a071b00225c29e774973aa3a7bf1d"
+          },
+          "textSha256": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756,
+          "activeIndex": 0
+        }
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 2162688,
+            "bytesSent": 0
+          },
+          {
+            "begin": 2162688,
+            "end": 4259840,
+            "bytesSent": 0
+          },
+          {
+            "begin": 4259840,
+            "end": 6356992,
+            "bytesSent": 0
+          },
+          {
+            "begin": 6356992,
+            "end": 8454144,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "c5df3aa32f907cfa45b5e7f8024fff8b55abc3210c7967a166ee30688c3b43fb"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 2097152,
+        "worker": true
+      },
+      "reference": {
+        "first": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "f5066ae94fef2085c006c9273ecb4fbb404b26d39c7f4854d0d34befc026867f"
+          },
+          "textSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "48ca0237c88f55e703bee4eef71cd20b335a071b00225c29e774973aa3a7bf1d"
+          },
+          "textSha256": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756,
+          "activeIndex": 0
+        }
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 1114112,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "c5df3aa32f907cfa45b5e7f8024fff8b55abc3210c7967a166ee30688c3b43fb"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 1048576,
+        "worker": true
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline-fallback",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 1114112,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "c5df3aa32f907cfa45b5e7f8024fff8b55abc3210c7967a166ee30688c3b43fb"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 1048576,
+        "worker": false
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 2162688,
+            "bytesSent": 0
+          },
+          {
+            "begin": 2162688,
+            "end": 4259840,
+            "bytesSent": 0
+          },
+          {
+            "begin": 4259840,
+            "end": 6356992,
+            "bytesSent": 0
+          },
+          {
+            "begin": 6356992,
+            "end": 8454144,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "fd39958da1502c7bdcc2b51b4d5d889bc66cbf28cafbd5ad10788ca984e8025e"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 2097152,
+        "worker": true
+      },
+      "reference": {
+        "first": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "6c3509288a8c057fd0fa4a26d45873a78569b7c92521a98bdffaf2dbb4c01fa6"
+          },
+          "textSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "f71040fb15b1156c0f731efb73f890c690cd1167e8f5eab2ec2cff2f6a57d3d6"
+          },
+          "textSha256": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756,
+          "activeIndex": 0
+        }
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 2162688,
+            "bytesSent": 0
+          },
+          {
+            "begin": 2162688,
+            "end": 4259840,
+            "bytesSent": 0
+          },
+          {
+            "begin": 4259840,
+            "end": 6356992,
+            "bytesSent": 0
+          },
+          {
+            "begin": 6356992,
+            "end": 8454144,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "fd39958da1502c7bdcc2b51b4d5d889bc66cbf28cafbd5ad10788ca984e8025e"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 2097152,
+        "worker": true
+      },
+      "reference": {
+        "first": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "6c3509288a8c057fd0fa4a26d45873a78569b7c92521a98bdffaf2dbb4c01fa6"
+          },
+          "textSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "last": {
+          "raster": {
+            "width": 353,
+            "height": 499,
+            "sha256": "f71040fb15b1156c0f731efb73f890c690cd1167e8f5eab2ec2cff2f6a57d3d6"
+          },
+          "textSha256": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "search": {
+          "total": 4,
+          "pagesScanned": 756,
+          "activeIndex": 0
+        }
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 1114112,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "fd39958da1502c7bdcc2b51b4d5d889bc66cbf28cafbd5ad10788ca984e8025e"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 1048576,
+        "worker": true
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline-fallback",
+      "page": {
+        "pending": [
+          {
+            "begin": 65536,
+            "end": 1114112,
+            "bytesSent": 0
+          }
+        ],
+        "retry": {
+          "raster": {
+            "width": 375,
+            "height": 499,
+            "sha256": "fd39958da1502c7bdcc2b51b4d5d889bc66cbf28cafbd5ad10788ca984e8025e"
+          },
+          "textSha256": "55804941ed1ae2c3b80dc2b4b33ec90702c0101014fa3f8ffa33bb0e6b0cf58d"
+        },
+        "maxRange": 1048576,
+        "worker": false
+      }
+    }
+  ]
+}

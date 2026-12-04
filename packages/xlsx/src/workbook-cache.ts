@@ -40,7 +40,7 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
   const copyCell = (cell: ParsedCell): ParsedCell => {
     const copy: ParsedCell = cell instanceof WorksheetValueCell
       ? Object.assign(createWorksheetValueCell(cell.row, cell.column, cell.numericValue ?? cell.value, cell.styleIndex,
-        cell.valueType, cell.formula ?? cell.sharedFormulaId, cell.needsCalculation), cell)
+        cell.valueType, cell.formula ?? cell.sharedFormulaId, cell.needsCalculation, cell.richText), cell)
       : { ...cell };
     if (wasCalculatedWithClock(cell)) copy.needsCalculation = true;
     if (cell.font) copy.font = copyFont(cell.font);

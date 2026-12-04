@@ -46,34 +46,40 @@ test('recalculates shared quotients and sparse power series through the final XL
   await expect(cell(1_048_576, 16_384)).toBeInViewport();
 });
 
-test('recalculates XLSX statistical summaries across sparse sheets and through the last row', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('./?view=preview&lang=en');
-  await page.locator('.wb-upload input[type=file]').setInputFiles({
-    name: 'statistical-formulas.xlsx',
-    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    buffer: Buffer.from(await createStatisticalFormulaWorkbook())
+for (const [dateSystem, date1904, dateValues] of [
+  [1900, false, ['1642', '2', '4568', '60']],
+  [1904, true, ['180', '2', '182', '#VALUE!']]
+] as const) {
+  test(`recalculates XLSX statistical summaries and dates with the ${dateSystem} calendar`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./?view=preview&lang=en');
+    await page.locator('.wb-upload input[type=file]').setInputFiles({
+      name: 'statistical-formulas.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(await createStatisticalFormulaWorkbook(date1904))
+    });
+    const grid = page.locator('.xlsxv-grid');
+    const cell = (row: number, column: number) =>
+      grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    for (const [index, expected] of ['27.46391572', '26.05455814', '754.26666667', '678.84', '1320'].entries()) {
+      await expect(cell(1, index + 1)).toHaveText(expected);
+    }
+    await expect.poll(async () => Number(await cell(2, 1).textContent())).toBeCloseTo(7 / 3, 12);
+    await expect.poll(async () => Number(await cell(2, 2).textContent())).toBeCloseTo(14 / 9, 12);
+    await expect(cell(2, 3)).toHaveText('3');
+    await expect(cell(2, 5)).toHaveText('997');
+    for (const [index, expected] of ['23.72', '6788.4', '1328.34588334', '1328.09316412', '8'].entries()) {
+      await expect(cell(3, index + 1)).toHaveText(expected);
+    }
+    for (const [index, expected] of dateValues.entries()) await expect(cell(4, index + 1)).toHaveText(expected);
+    await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+    await expect(cell(1_048_576, 16_382)).toHaveText('88');
+    await expect(cell(1_048_576, 16_383)).toHaveText('176');
+    const final = cell(1_048_576, 16_384);
+    await expect(final).toHaveText('29.46391572');
+    await expect(final).toBeInViewport();
   });
-  const grid = page.locator('.xlsxv-grid');
-  const cell = (row: number, column: number) =>
-    grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
-  for (const [index, expected] of ['27.46391572', '26.05455814', '754.26666667', '678.84', '1320'].entries()) {
-    await expect(cell(1, index + 1)).toHaveText(expected);
-  }
-  await expect.poll(async () => Number(await cell(2, 1).textContent())).toBeCloseTo(7 / 3, 12);
-  await expect.poll(async () => Number(await cell(2, 2).textContent())).toBeCloseTo(14 / 9, 12);
-  await expect(cell(2, 3)).toHaveText('3');
-  await expect(cell(2, 5)).toHaveText('997');
-  for (const [index, expected] of ['23.72', '6788.4', '1328.34588334', '1328.09316412', '8'].entries()) {
-    await expect(cell(3, index + 1)).toHaveText(expected);
-  }
-  await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
-  await expect(cell(1_048_576, 16_382)).toHaveText('88');
-  await expect(cell(1_048_576, 16_383)).toHaveText('176');
-  const final = cell(1_048_576, 16_384);
-  await expect(final).toHaveText('29.46391572');
-  await expect(final).toBeInViewport();
-});
+}
 
 test('recalculates paired statistics and a weighted sum of squares through the last XLSX row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -114,7 +120,9 @@ test('displays XLSX percentile and quartile results through the final spill cell
   const grid = page.locator('.xlsxv-grid');
   const cell = (row: number, column: number) =>
     grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
-  for (const [row, values] of [['1.9', '1.5', '3.25', '1.25'], ['4', '2.5', '#NUM!', '997']].entries()) {
+  for (const [row, values] of [
+    ['1.9', '1.5', '3.25', '1.25'], ['4', '2.5', '#NUM!', '997'], ['4', '#DIV/0!', '#N/A', '#REF!', '#DIV/0!']
+  ].entries()) {
     for (const [column, value] of values.entries()) await expect(cell(row + 1, column + 1)).toHaveText(value);
   }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
@@ -132,7 +140,9 @@ test('displays XLSX tied ranks, interpolated percent ranks and sparse spill erro
   const grid = page.locator('.xlsxv-grid');
   const cell = (row: number, column: number) =>
     grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
-  for (const [row, values] of [['1', '1.5', '1', '0.5'], ['0.666', '0.6', '3', '#N/A', '997'], ['0.99999999']].entries()) {
+  for (const [row, values] of [
+    ['1', '1.5', '1', '0.5'], ['0.666', '0.6', '3', '#N/A', '997'], ['0.99999999', '1', '#N/A', '0.333']
+  ].entries()) {
     for (const [column, value] of values.entries()) await expect(cell(row + 1, column + 1)).toHaveText(value);
   }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
@@ -158,9 +168,11 @@ test('recalculates XLSX histograms and reads the overflow bin at the final grid 
   await expect(cell(3, 2)).toHaveText('4');
   await expect(cell(4, 2)).toHaveText('997');
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(cell(1_048_575, 16_383)).toHaveText('0');
+  await expect(cell(1_048_576, 16_383)).toHaveText('1');
   await expect(cell(1_048_575, 16_384)).toHaveText('0');
   const final = cell(1_048_576, 16_384);
-  await expect(final).toHaveText('1');
+  await expect(final).toHaveText('4');
   await expect(final).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });

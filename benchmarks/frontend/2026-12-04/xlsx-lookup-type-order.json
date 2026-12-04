@@ -1,0 +1,147 @@
+{
+  "date": "2026-12-04",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "uncachedSha256": "4c847ba9e9905a795eea73780fd82dcc7eeda40db42897100cb1ea842a6ff914",
+    "method": "Remove each target formula cell’s saved value and cached error, text or logical type, including shared followers with a saved value. Keep the caches of dependencies outside the target group and value-only spill followers. Compare types and text exactly and numbers at 1e-12 relative tolerance.",
+    "compared": 570,
+    "baseline": {
+      "XLOOKUP": {
+        "total": 136,
+        "passed": 127
+      },
+      "XMATCH": {
+        "total": 434,
+        "passed": 371
+      }
+    },
+    "candidate": {
+      "XLOOKUP": {
+        "total": 136,
+        "passed": 135
+      },
+      "XMATCH": {
+        "total": 434,
+        "passed": 434
+      }
+    },
+    "remaining": [
+      {
+        "sheet": "LOOKUP",
+        "ref": "AH162",
+        "formula": "_xlfn.XLOOKUP(C162:Q162,{-1.1,2.1,3.1,4.1},{\"L\",\"ML\",\"MR\",\"R\"},1,C163:Q163,C162:C169)",
+        "value": "R",
+        "type": "text",
+        "actual": "#VALUE!",
+        "actualType": "error"
+      }
+    ]
+  },
+  "fullWorkbookControl": {
+    "method": "Remove cached results and matching cached types of all formula records while preserving value-only spill followers.",
+    "compared": 14974,
+    "matchedBefore": 14013,
+    "matchedAfter": 14084,
+    "newMismatches": 0
+  },
+  "additionalWorkbooks": [
+    {
+      "source": "https://cdn.ablebits.com/excel-tutorials-examples/excel-xmatch-function.xlsx",
+      "sha256": "fb2562d0e53ad8def73ac6c21e997f44bb46c92a5189bc5adf09ca07d219fa1d",
+      "compared": 11,
+      "matchedBefore": 11,
+      "matchedAfter": 11
+    },
+    {
+      "source": "https://cdn.ablebits.com/excel-tutorials-examples/excel-xlookup-function.xlsx",
+      "sha256": "f9619898ff62587f63a6fa106d5fffe5a04fb6c98a82e0eacfb21983a09cdfae",
+      "compared": 21,
+      "matchedBefore": 21,
+      "matchedAfter": 21
+    }
+  ],
+  "sparseFixture": {
+    "sha256": "96bf8815578315a81be8a9969f3df2f4c5b3f703400d947cdbcc16759653c4f6",
+    "calculatedColumnLookup": "XFC1048576",
+    "calculatedColumnResult": "5",
+    "indexedReadsInUnitFixture": "fewer than 32"
+  },
+  "verification": {
+    "xlsxUnitTests": 3567,
+    "targetedBrowserRegressions": 9,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 9,
+        "syntheticCases": 5
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 9,
+        "syntheticCases": 5
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 9,
+        "syntheticCases": 5
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 9,
+        "syntheticCases": 5
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 9,
+        "syntheticCases": 5
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 9,
+        "syntheticCases": 5
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 9,
+        "syntheticCases": 5
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 9,
+        "syntheticCases": 5
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 9,
+        "syntheticCases": 5
+      }
+    ],
+    "cliHtmlChecks": 96
+  },
+  "delivery": {
+    "baselineGzipBytes": 3997398,
+    "candidateGzipBytes": 3997833,
+    "candidateBrotliBytes": 3824207,
+    "gzipHeadroom": 2167,
+    "exactEncodingRoundTrips": true
+  }
+}

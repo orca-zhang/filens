@@ -1,0 +1,265 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "pages": 12,
+    "bytes": 27267237,
+    "sha256": "ee70265791a9b4d2ee5e340a9f29b2bc9d439ce24110b6d2cd3c1397422b5eef"
+  },
+  "method": "Serve the fixture over loopback HTTP/1.1. Hold four ranges from a full-document read with zero body bytes sent. Start a PDF.js background text stream for page 12, then navigate there. Allow only the page range to finish and measure from releasing it to selectable text and background text completion. Confirm one page transfer, four background holds still active and release on destruction. Use three fresh contexts per browser and build.",
+  "beforeChromiumSplit": {
+    "completedBackgroundReads": 0,
+    "runs": 3,
+    "observationMsAfterVisibleText": 1200,
+    "visibleTextMs": 27.575083999999947
+  },
+  "medianAfter": {
+    "chromium/split": {
+      "visibleTextMs": 27.87266699999998,
+      "backgroundTextMs": 28.75395900000001
+    },
+    "chromium/all-in-one": {
+      "visibleTextMs": 28.850083999999697,
+      "backgroundTextMs": 29.928042000000005
+    },
+    "firefox/split": {
+      "visibleTextMs": 34.961333999999624,
+      "backgroundTextMs": 36.366541999999754
+    },
+    "firefox/all-in-one": {
+      "visibleTextMs": 35.59150000000045,
+      "backgroundTextMs": 36.74383400000079
+    },
+    "webkit/split": {
+      "visibleTextMs": 30.06683400000111,
+      "backgroundTextMs": 30.678625000000466
+    },
+    "webkit/all-in-one": {
+      "visibleTextMs": 29.86908300000141,
+      "backgroundTextMs": 30.643416000000798
+    }
+  },
+  "before": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before-split",
+      "run": 0,
+      "visibleMs": 27.575083999999947,
+      "baselineObservationMsAfterVisible": 1200,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before-split",
+      "run": 1,
+      "visibleMs": 5.023749999999836,
+      "baselineObservationMsAfterVisible": 1200,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before-split",
+      "run": 2,
+      "visibleMs": 27.795583999999508,
+      "baselineObservationMsAfterVisible": 1200,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    }
+  ],
+  "after": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "run": 0,
+      "visibleMs": 27.87266699999998,
+      "searchMs": 28.75395900000001,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "run": 1,
+      "visibleMs": 27.32508400000006,
+      "searchMs": 27.980792000000065,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "run": 2,
+      "visibleMs": 28.408333000000084,
+      "searchMs": 28.975791999999956,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "run": 0,
+      "visibleMs": 27.097458000000188,
+      "searchMs": 27.65933300000006,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "run": 1,
+      "visibleMs": 29.425792,
+      "searchMs": 29.928042000000005,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "run": 2,
+      "visibleMs": 28.850083999999697,
+      "searchMs": 30.936749999999847,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "run": 0,
+      "visibleMs": 37.34833400000025,
+      "searchMs": 38.40383399999973,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "run": 1,
+      "visibleMs": 34.702667000000474,
+      "searchMs": 36.09687500000018,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "run": 2,
+      "visibleMs": 34.961333999999624,
+      "searchMs": 36.366541999999754,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "run": 0,
+      "visibleMs": 36.62016700000004,
+      "searchMs": 37.563874999999825,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "run": 1,
+      "visibleMs": 35.59150000000045,
+      "searchMs": 36.74383400000079,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "run": 2,
+      "visibleMs": 35.475500000000466,
+      "searchMs": 36.44841599999927,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "run": 0,
+      "visibleMs": 30.06683400000111,
+      "searchMs": 30.678625000000466,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "run": 1,
+      "visibleMs": 30.500708000001396,
+      "searchMs": 31.123083000000406,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "run": 2,
+      "visibleMs": 29.071458000000348,
+      "searchMs": 29.72479099999873,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "run": 0,
+      "visibleMs": 29.625,
+      "searchMs": 30.173542000000452,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "run": 1,
+      "visibleMs": 29.86908300000141,
+      "searchMs": 30.643416000000798,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "run": 2,
+      "visibleMs": 30.339874999999665,
+      "searchMs": 31.1645410000001,
+      "targetTransfers": 1,
+      "heldWithoutBytes": 4
+    }
+  ],
+  "compatibility": {
+    "observations": 12,
+    "longPageMatches": 12,
+    "adobeReferenceMatches": 6,
+    "adobeReferencePages": 756,
+    "adobeSearchHits": 4,
+    "note": "Compare rendered pixel and text hashes with the preceding build. Check both web builds using the long page and Adobe reference, and check long-page cancellation and retry in offline HTML with and without a dedicated PDF worker."
+  }
+}

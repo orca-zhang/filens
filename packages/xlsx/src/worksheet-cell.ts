@@ -1,5 +1,5 @@
 import { columnIndexToName } from './columns';
-import type { ParsedCell } from './types';
+import type { ParsedCell, ParsedRichText } from './types';
 
 export const emptyPreviewCells: ParsedCell[] = [];
 Object.freeze(emptyPreviewCells);
@@ -11,6 +11,7 @@ export class WorksheetValueCell implements ParsedCell {
   declare formula?: string;
   declare sharedFormulaId?: number;
   declare needsCalculation?: boolean;
+  declare richText?: ParsedRichText;
 
   constructor(readonly row: number, readonly column: number, private stored: string | number) {}
 
@@ -32,6 +33,13 @@ class TypedWorksheetValueCell extends WorksheetValueCell {
     super(row, column, stored);
     if (styleIndex !== undefined) this.styleIndex = styleIndex;
     this.valueType = valueType;
+  }
+}
+
+class RichWorksheetValueCell extends TypedWorksheetValueCell {
+  constructor(row: number, column: number, stored: string | number, styleIndex: number | undefined,
+    public richText: ParsedRichText | undefined) {
+    super(row, column, stored, 'text', styleIndex);
   }
 }
 
@@ -68,15 +76,18 @@ class StyledTypedWorksheetFormulaCell extends StyledWorksheetFormulaCell {
 }
 
 export function createWorksheetValueCell(row: number, column: number, stored: string | number, styleIndex?: number,
-  valueType?: ParsedCell['valueType'], expression?: string | number, uncached?: boolean): ParsedCell {
+  valueType?: ParsedCell['valueType'], expression?: string | number, uncached?: boolean, richText?: ParsedRichText | null): ParsedCell {
   if (expression !== undefined && uncached !== undefined) {
-    if (styleIndex === undefined) return valueType
+    const cell = styleIndex === undefined ? valueType
       ? new TypedWorksheetFormulaCell(row, column, stored, expression, uncached, valueType)
-      : new WorksheetFormulaCell(row, column, stored, expression, uncached);
-    return valueType
+      : new WorksheetFormulaCell(row, column, stored, expression, uncached) : valueType
       ? new StyledTypedWorksheetFormulaCell(row, column, stored, expression, uncached, styleIndex, valueType)
       : new StyledWorksheetFormulaCell(row, column, stored, expression, uncached, styleIndex);
+    if (richText) cell.richText = richText;
+    return cell;
   }
+  // Null reserves the property for an inline text fragment parsed after the row.
+  if (richText !== undefined) return new RichWorksheetValueCell(row, column, stored, styleIndex, richText ?? undefined);
   if (valueType) return new TypedWorksheetValueCell(row, column, stored, valueType, styleIndex);
   return styleIndex === undefined ? new WorksheetValueCell(row, column, stored)
     : new StyledWorksheetValueCell(row, column, stored, styleIndex);
@@ -102,16 +113,17 @@ function compactNumber(value: string): string | number {
 
 export function createWorksheetCell(ref: string | undefined, row: number, column: number, value: string,
   valueType: ParsedCell['valueType'], compact = false, styleIndex?: number, expression?: string | number, uncached?: boolean,
-  valueUnits?: number[]): ParsedCell {
+  valueUnits?: number[], richText?: ParsedRichText | null): ParsedCell {
   if (compact && row <= 1_048_576 && column <= 16_384 && (ref === undefined || canonicalRef.test(ref))) {
     const stored = valueType ? value : compactNumber(value);
     return createWorksheetValueCell(row, column, valueUnits && typeof stored === 'string' ? copyCellText(stored, valueUnits) : stored,
-      styleIndex, valueType, expression, uncached);
+      styleIndex, valueType, expression, uncached, richText);
   }
   const cell: ParsedCell = { ref: ref ?? columnIndexToName(column) + row, row, column,
     value: valueUnits ? copyCellText(value, valueUnits) : value };
   if (styleIndex !== undefined) cell.styleIndex = styleIndex;
   if (valueType) cell.valueType = valueType;
+  if (richText) cell.richText = richText;
   if (typeof expression === 'number') cell.sharedFormulaId = expression;
   else if (expression !== undefined) cell.formula = expression;
   if (expression !== undefined) cell.needsCalculation = uncached;

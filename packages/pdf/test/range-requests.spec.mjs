@@ -157,3 +157,88 @@ it('shares a bounded full read, skips chunks read by pages and cancels siblings 
   await retry;
   expect(manager.stream.getMissingChunks()).toEqual([]);
 });
+
+it('shares background slots across reads and drops cancelled work before dispatch', async () => {
+  const pending = new Map();
+  const manager = {
+    chunkSize: 2 * 1024 * 1024,
+    stream: { hasChunk: () => false },
+    requestRange(begin) {
+      return new Promise(resolve => pending.set(begin / this.chunkSize, resolve));
+    }
+  };
+  const ranges = new PdfRangeRequests(manager);
+  const first = ranges.readChunks([0], undefined, 4, true);
+  const concurrent = ranges.readChunks([1, 2, 3, 9], undefined, 4, true);
+  const controller = new AbortController();
+  const cancelled = ranges.readChunks([4, 5], controller.signal, 4, true);
+  const later = ranges.readChunks([6, 7], undefined, 4, true);
+  const page = ranges.readChunks([8]);
+  expect([...pending.keys()]).toEqual([0, 1, 2, 3, 8]);
+
+  controller.abort();
+  await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+  pending.get(0)();
+  await first;
+  expect([...pending.keys()]).toEqual([0, 1, 2, 3, 8, 9]);
+  pending.get(1)();
+  await vi.waitFor(() => expect([...pending.keys()]).toEqual([0, 1, 2, 3, 8, 9, 6]));
+  for (const index of [2, 3, 6, 8, 9]) pending.get(index)();
+  await vi.waitFor(() => expect([...pending.keys()]).toEqual([0, 1, 2, 3, 8, 9, 6, 7]));
+  pending.get(7)();
+  await Promise.all([concurrent, later, page]);
+});
+
+it.each([false, true])('joins a foreground transfer with all background slots occupied (foreground first: %s)', async foregroundFirst => {
+  const { manager, requests, ranges } = rangeManager();
+  const joined = [];
+  manager.chunkSize = 1;
+  manager.stream = { hasChunk: () => false };
+  const transfers = new Map();
+  manager.requestRange = (begin, end) => {
+    joined.push(begin);
+    if (!transfers.has(begin)) transfers.set(begin, ranges.send(begin, end, true));
+    return transfers.get(begin);
+  };
+  const holds = ranges.readChunks([0, 2, 4, 6], undefined, 4, true);
+  const page = foregroundFirst ? ranges.readChunks([9]) : undefined;
+  const queued = ranges.readChunks([9], undefined, 1, true);
+  const foreground = page ?? ranges.readChunks([9]);
+
+  await vi.waitFor(() => expect(joined).toEqual([0, 2, 4, 6, 9, 9]), { timeout: 300 });
+  expect(requests.map(request => request.begin)).toEqual([0, 2, 4, 6, 9]);
+  requests[4].resolve();
+  await Promise.all([queued, foreground]);
+  expect(requests.slice(0, 4).every(request => !request.signal.aborted)).toBe(true);
+  for (const request of requests.slice(0, 4)) request.resolve();
+  await holds;
+});
+
+it('retains the background slot when a cancelled reader leaves a shared transfer active', async () => {
+  const { manager, requests, ranges } = rangeManager();
+  manager.chunkSize = 1;
+  manager.stream = { hasChunk: () => false };
+  const transfers = new Map();
+  manager.requestRange = (begin, end, signal) => {
+    if (!transfers.has(begin)) transfers.set(begin, ranges.send(begin, end, true));
+    return new Promise((resolve, reject) => {
+      transfers.get(begin).then(resolve, reject);
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+  };
+  const controller = new AbortController();
+  const owner = ranges.readChunks([0], controller.signal, 1, true);
+  const shared = ranges.readChunks([0], undefined, 1, true);
+  const others = ranges.readChunks([1, 3, 5], undefined, 3, true);
+  const queued = ranges.readChunks([7], undefined, 1, true);
+  expect(requests.map(request => request.begin)).toEqual([0, 1, 3, 5]);
+
+  controller.abort();
+  await expect(owner).rejects.toMatchObject({ name: 'AbortError' });
+  expect(requests.map(request => request.begin)).toEqual([0, 1, 3, 5]);
+  requests[0].resolve();
+  await shared;
+  await vi.waitFor(() => expect(requests.map(request => request.begin)).toEqual([0, 1, 3, 5, 7]));
+  for (const request of requests.slice(1)) request.resolve();
+  await Promise.all([others, queued]);
+});
