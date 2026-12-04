@@ -161,9 +161,10 @@ test('cross-tabulates sparse XLSX columns and displays the final formatted cell'
   await expect(cell(1, 2)).toHaveText('Blue');
   await expect(cell(1, 3)).toHaveText('Red');
   await expect(cell(1, 7)).toHaveText('Region, Quarter');
-  await expect(cell(3, 8)).toHaveText('Q2');
-  await expect(cell(5, 7)).toHaveText('3');
-  await expect(cell(5, 8)).toHaveText('5');
+  await expect(cell(2, 7)).toHaveText('N');
+  await expect(cell(3, 7)).toHaveText('Q2');
+  await expect(cell(5, 7)).toHaveText('5');
+  await expect(cell(5, 8)).toHaveText('9');
   await expect(cell(3, 3)).toBeEmpty();
   await expect(cell(4, 4)).toHaveText('55');
   await expect(cell(6, 1)).toHaveText('90');

@@ -850,7 +850,7 @@ export async function createPivotByWorkbook() {
   const zip = await JSZip.loadAsync(await createGroupByWorkbook());
   zip.file('xl/worksheets/summary.xml', sheet(
     row(1, spill('A1', 'A1:D4', '_xlfn.PIVOTBY(Ledger!A:A,Ledger!B:B,Ledger!C:C,_xleta.SUM,0,,,,,Ledger!A:A&lt;&gt;"")', '', 'str', 2),
-      spill('F1', 'F1:H5', '_xlfn.PIVOTBY({"Seller";"A";"A"},{"Region","Quarter";"N","Q1";"N","Q2"},{"Sales";3;5},_xleta.SUM,3,0,,0)', '', 'str', 2)),
+      spill('F1', 'F1:I5', '_xlfn.PIVOTBY({"Seller";"A";"A";"A"},{"Region","Quarter";"N","Q1";"N","Q2";"S","Q2"},{"Sales";9;5;2},_xleta.SUM,3,0,,0,3)', '', 'str', 2)),
     row(6, formula('A6', "SUM('Large Spill'!XFC1048576:XFD1048576)")),
     row(10, spill('A10', 'A10:ALM1010', '_xlfn.PIVOTBY(_xlfn.SEQUENCE(1000),_xlfn.SEQUENCE(1000),_xlfn.SEQUENCE(1000,1,7,0),_xleta.SUM,0,0,,0)', '', 'str', 2))));
   zip.file('xl/worksheets/large.xml', sheet(row(1048575,

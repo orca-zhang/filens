@@ -51,8 +51,11 @@ export function pivotFormulaRows(rowFields: FormulaArray | undefined, columnFiel
   if (!rowRoot.count) throw new FormulaError('#CALC!');
 
   const aggregate = groupMetrics(aggregates);
-  const rowGroups = [...orderFieldGroups(rowRoot, rowKeys, rowDepth, rowSort, (group, measure) => metric(group, columnRoot, measure))];
-  const columnGroups = [...orderFieldGroups(columnRoot, columnKeys, columnDepth, columnSort, (group, measure) => metric(rowRoot, group, measure))];
+  // Aggregates order siblings at the innermost level. Parent groups keep their field order.
+  const rowGroups = [...orderFieldGroups(rowRoot, rowKeys, rowDepth, rowSort,
+    (group, measure) => group.level === rowKeys ? metric(group, columnRoot, measure) : 0)];
+  const columnGroups = [...orderFieldGroups(columnRoot, columnKeys, columnDepth, columnSort,
+    (group, measure) => group.level === columnKeys ? metric(rowRoot, group, measure) : 0)];
   const showHeaders = headers === 2 || headers === 3
     || (headers === undefined && inputHeaders && columnKeys > 0 && (width > 1 || columnKeys > 1));
   const columnNames = Number(showHeaders && columnKeys > 0);
