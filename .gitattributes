@@ -1,0 +1,3 @@
+*.zip -filter -text
+*.aar -filter -text
+*.jar -filter -text

@@ -1,0 +1,94 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "app.filens",
+    "module": "filens-preview",
+    "version": "0.1.9",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.9"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "filens-preview-0.1.9.aar",
+          "url": "filens-preview-0.1.9.aar",
+          "size": 3945838,
+          "sha512": "556769650d71b832d966d2f1121e5565ed576fd16b89485022f187d8a61b068ef2697a18277e5631ea5e9f8337144e6ef0e5337da69f1949b6d839d44b9719de",
+          "sha256": "47e0da57723c3553417d488f7b88deae606cb8d5e0430e624a5b94a67de3cb21",
+          "sha1": "5bbec7d6a3e2279ff562b2bd21856c5acccc3e8b",
+          "md5": "8b6976b4012991a07a4721b9ef0d83ac"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.webkit",
+          "module": "webkit",
+          "version": {
+            "requires": "1.12.1"
+          }
+        },
+        {
+          "group": "org.brotli",
+          "module": "dec",
+          "version": {
+            "requires": "0.1.2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "filens-preview-0.1.9.aar",
+          "url": "filens-preview-0.1.9.aar",
+          "size": 3945838,
+          "sha512": "556769650d71b832d966d2f1121e5565ed576fd16b89485022f187d8a61b068ef2697a18277e5631ea5e9f8337144e6ef0e5337da69f1949b6d839d44b9719de",
+          "sha256": "47e0da57723c3553417d488f7b88deae606cb8d5e0430e624a5b94a67de3cb21",
+          "sha1": "5bbec7d6a3e2279ff562b2bd21856c5acccc3e8b",
+          "md5": "8b6976b4012991a07a4721b9ef0d83ac"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "filens-preview-0.1.9-sources.jar",
+          "url": "filens-preview-0.1.9-sources.jar",
+          "size": 7390,
+          "sha512": "ada63c2720167cc82307f5934e009fdaddbfc74c99b9922949dbd7726bf1aebfeb131919ced65d9884df32b7dc9fc75c7d1ca4a39ce61234cf79b7631198442b",
+          "sha256": "2afe37ea5aaa32482c599e669cc7fcbc9d197860efefe36297d9570c399cc15a",
+          "sha1": "df41c442cd90f07aff96b989dfd77a4f15a1c786",
+          "md5": "53b7a98f98e1bcaabfc9543bb5e50c6d"
+        }
+      ]
+    }
+  ]
+}
