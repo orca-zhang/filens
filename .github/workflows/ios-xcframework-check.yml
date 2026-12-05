@@ -1,0 +1,51 @@
+name: iOS SDK XCFramework check
+
+on:
+  push:
+    branches: ['codex/ios-xcframework-check-20261205']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Prepare the published offline runtime
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/source-sdk"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/ios.zip" https://github.com/orca-zhang/filens/releases/download/v0.6.8/filens-ios-sdk-0.1.9.zip
+          printf '%s  %s\n' 72cfc1bf2dd950368c7e0afe6feb327da0165a4eae73c9460f434e85e2868208 "$RUNNER_TEMP/ios.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/ios.zip" -d "$RUNNER_TEMP/source-sdk"
+          package="$RUNNER_TEMP/source-sdk/filens-ios-sdk-0.1.9"
+          node "$package/prepare-runtime.mjs"
+          cp sdk/ios/Sources/FilensPreview/*.swift "$package/sdk/ios/Sources/FilensPreview/"
+      - name: Build the device and simulator framework slices
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          node scripts/package-ios-xcframework.mjs "$RUNNER_TEMP/source-sdk/filens-ios-sdk-0.1.9/sdk/ios" "$RUNNER_TEMP/output"
+          mkdir -p "$RUNNER_TEMP/packed"
+          unzip -q "$RUNNER_TEMP/output/filens-ios-xcframework-0.1.9.zip" -d "$RUNNER_TEMP/packed"
+          framework="$RUNNER_TEMP/packed/FilensPreview.xcframework"
+          test "$(xcrun lipo -archs "$framework/ios-arm64/FilensPreview.framework/FilensPreview")" = arm64
+          test "$(xcrun lipo -archs "$framework/ios-arm64_x86_64-simulator/FilensPreview.framework/FilensPreview")" = "x86_64 arm64" || test "$(xcrun lipo -archs "$framework/ios-arm64_x86_64-simulator/FilensPreview.framework/FilensPreview")" = "arm64 x86_64"
+          for entry in "$framework"/*/FilensPreview.framework; do
+            diff -rq "$entry/filens" "$RUNNER_TEMP/source-sdk/filens-ios-sdk-0.1.9/sdk/ios/Sources/FilensPreview/Resources/filens"
+            xcrun otool -D "$entry/FilensPreview"
+          done
+          shasum -a 256 "$RUNNER_TEMP/output/filens-ios-xcframework-0.1.9.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: filens-ios-xcframework
+          path: ${{ runner.temp }}/output/filens-ios-xcframework-0.1.9.zip
+          if-no-files-found: error
+      - name: Open published PDF and XLSX samples in the iOS simulator
+        run: bash .github/ios-xcframework-simulator-check.sh
