@@ -3,13 +3,67 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
-import { createPdfAnnotationGlobalsFixture, createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfBulkRangeFixture, createPdfConcurrentBulkRangeFixture, createPdfContentArrayRangeFixture, createPdfDenseAnnotationRangeFixture, createPdfDisjointGraphicsStateRangeFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfFormRangeFixture, createPdfInheritedGlyphFontRangeFixture, createPdfLargeContentArrayFixture, createPdfLongPageRangeFixture, createPdfPageTreeRangeFixture, createPdfResourcePrefetchFixture, createPdfSearchGStateRangeFixture, createPdfSearchRangeFixture, createPdfSharedColorSpaceRangeFixture, createPdfSharedFontRangeFixture, createPdfSharedFormRangeFixture, createPdfSharedGStateFontRangeFixture, createPdfSharedImageRangeFixture, createPdfSharedPatternRangeFixture, createPdfSharedPropertiesRangeFixture, createPdfSharedShadingRangeFixture, createPdfWideAttachmentIndexFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfAnnotationGlobalsFixture, createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfBulkRangeFixture, createPdfConcurrentBulkRangeFixture, createPdfContentArrayRangeFixture, createPdfDenseAnnotationRangeFixture, createPdfDisjointGraphicsStateRangeFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfFormRangeFixture, createPdfInheritedGlyphFontRangeFixture, createPdfLargeContentArrayFixture, createPdfLongPageRangeFixture, createPdfObjectStreamRangeFixture, createPdfPageTreeRangeFixture, createPdfResourcePrefetchFixture, createPdfSearchGStateRangeFixture, createPdfSearchRangeFixture, createPdfSharedColorSpaceRangeFixture, createPdfSharedFontRangeFixture, createPdfSharedFormRangeFixture, createPdfSharedGStateFontRangeFixture, createPdfSharedImageRangeFixture, createPdfSharedPatternRangeFixture, createPdfSharedPropertiesRangeFixture, createPdfSharedShadingRangeFixture, createPdfWideAttachmentIndexFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 const bytes = Buffer.from(createPdfFixture(600, false, 0, undefined, 20));
 const canvas = (page: Page, index: number) => page.locator(`canvas.pdfv-page[data-page-index="${index}"][data-rendered="true"]`);
 const scrollToPage = (page: Page, index: number) => page.locator('.pdfv-preview').evaluate((viewport, index) => {
   viewport.scrollTop = viewport.scrollHeight * index / 600;
 }, index);
+
+for (const interruption of ['navigation', 'a failed range'] as const) test(`reads only needed PDF object stream entries and retries after ${interruption}`, async ({ page }) => {
+  const { bytes, offset } = createPdfObjectStreamRangeFixture();
+  const server = await servePdfFixture(bytes);
+  const held = () => server.requests.filter(r => r.partial && r.begin <= offset && offset < r.end);
+  const go = (index: number) => page.locator('.pdfv-preview').evaluate((root, index) => {
+    root.scrollTop = root.scrollHeight * index / 12;
+  }, index);
+  const text = (index: number) => page.locator(`.pdfv-page-slot[data-page-index="${index}"] .pdfv-text-layer`);
+  server.pauseRanges(offset);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await expect(text(0)).toHaveText('Object stream page 1');
+    await go(11);
+    await expect(canvas(page, 11)).toBeInViewport();
+    await expect(text(11)).toHaveText('Object stream page 12');
+    expect(held()).toHaveLength(0);
+
+    await go(5);
+    await expect.poll(() => held()[0]?.bytesSent).toBe(0);
+    const retry = page.getByRole('button', { name: 'Retry (Page 6)' });
+    if (interruption === 'navigation') {
+      await go(0);
+      await expect(canvas(page, 0)).toBeInViewport();
+    } else {
+      server.disconnectRange(offset);
+      await expect(retry).toBeInViewport();
+    }
+    await expect.poll(() => held()[0]?.cancelled).toBe(true);
+    server.resumeRanges();
+    if (interruption === 'navigation') await go(5);
+    else await retry.click();
+    await expect(canvas(page, 5)).toBeInViewport();
+    await expect(text(5)).toHaveText('Object stream page 6');
+    expect(held()).toHaveLength(2);
+  } finally { await server.close(); }
+});
+
+for (const compressed of [true, false]) test(`opens PDF object streams from ${compressed ? 'Flate' : 'a large response without ranges'}`, async ({ page }) => {
+  const { bytes } = createPdfObjectStreamRangeFixture(compressed, compressed ? 2 : 18);
+  const server = await servePdfFixture(bytes, { ranges: compressed });
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await expect(page.locator('.pdfv-page-slot[data-page-index="0"] .pdfv-text-layer')).toHaveText('Object stream page 1');
+    await page.locator('.pdfv-preview').evaluate(root => { root.scrollTop = root.scrollHeight; });
+    await expect(canvas(page, 11)).toBeInViewport();
+    await expect(page.locator('.pdfv-page-slot[data-page-index="11"] .pdfv-text-layer')).toHaveText('Object stream page 12');
+    await page.locator('.pdfv-preview').evaluate(root => { root.scrollTop = root.scrollHeight * 5 / 12; });
+    await expect(canvas(page, 5)).toBeInViewport();
+    await expect(page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-text-layer')).toHaveText('Object stream page 6');
+  } finally { await server.close(); }
+});
 
 for (const leave of [false, true]) test(`batches disjoint PDF content streams and retries after ${leave ? 'navigation' : 'a failed range'}`, async ({ page }) => {
   const { bytes, offsets, text } = createPdfContentArrayRangeFixture();
@@ -1524,11 +1578,49 @@ test('opens the ends of a flat PDF page tree while a middle page range remains u
   } finally { await server.close(); }
 });
 
-for (const { label, count, mixed, index } of [
+for (const leave of [true, false]) test(`batches the front of a flat PDF page tree and retries after ${leave ? 'navigation' : 'a failed range'}`, async ({ page }) => {
+  const pages = 24, target = 8;
+  const { bytes, dictionaryOffsets } = createPdfFlatPageRangeFixture(pages, false, false, { pages, padDictionaries: true });
+  const offsets = dictionaryOffsets.slice(1, 5);
+  const server = await servePdfFixture(bytes);
+  server.pauseRanges(offsets);
+  const reads = () => server.requests.filter(({ partial, begin, end }) =>
+    partial && offsets.some(offset => begin <= offset && offset < end));
+  const go = (index: number) => page.locator('.pdfv-preview').evaluate((root, { index, pages }) => {
+    root.scrollTop = root.scrollHeight * index / pages;
+  }, { index, pages });
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await go(target);
+    const waiting = () => reads().filter(read => !read.cancelled);
+    await expect.poll(() => waiting().length).toBe(4);
+    const batch = waiting();
+    expect(batch.every(read => read.bytesSent === 0)).toBe(true);
+    const slot = page.locator(`.pdfv-page-slot[data-page-index="${target}"]`);
+    const retry = slot.getByRole('button', { name: 'Retry (Page 9)' });
+    if (leave) {
+      await go(pages - 1);
+      await expect(canvas(page, pages - 1)).toBeInViewport();
+    } else {
+      server.disconnectRange(offsets[offsets.length - 1]);
+      await expect(retry).toBeInViewport();
+    }
+    await expect.poll(() => batch.every(read => read.cancelled)).toBe(true);
+    server.resumeRanges();
+    if (leave) await go(target);
+    else await retry.click();
+    await expect(canvas(page, target)).toBeInViewport();
+    await expect(slot.locator('.pdfv-text-layer')).toHaveText('Flat page 9');
+  } finally { await server.close(); }
+});
+
+for (const { label, count, mixed, index, branchAt } of [
   { label: 'recovers the actual page count when the flat PDF root overstates it', count: 14, mixed: false, index: 11 },
-  { label: 'uses page order when the PDF root has both nested and empty branches', count: 12, mixed: true, index: 10 }
+  { label: 'uses page order when the PDF root has both nested and empty branches', count: 12, mixed: true, index: 10 },
+  { label: 'uses page order when a nested branch interrupts the flat PDF prefix', count: 12, mixed: true, index: 3, branchAt: 2 }
 ]) test(label, async ({ page }) => {
-  const { bytes } = createPdfFlatPageRangeFixture(count, mixed);
+  const { bytes } = createPdfFlatPageRangeFixture(count, mixed, false, { branchAt });
   const server = await servePdfFixture(bytes);
   try {
     await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
@@ -1998,6 +2090,57 @@ for (const compressed of [false, true]) test(`retries a large PDF attachment aft
     expect(requests()).toHaveLength(3);
     expect(new Set(requests().map(({ begin, end }) => `${begin}-${end}`)).size).toBe(1);
     expect(server.requests.every(request => !request.partial || request.end - request.begin <= 2 * 1024 * 1024)).toBe(true);
+    await expect(canvas(page, 0)).toBeInViewport();
+  } finally { await server.close(); }
+});
+
+for (const filterArray of [false, true]) test(`stops fetching a compressed PDF attachment when its decoded prefix exceeds the remaining budget (array filter=${filterArray})`, async ({ page }) => {
+  const { bytes, payload, payloadOffset } = createPdfAttachmentRangeFixture(false, true, 20 * 1024 * 1024, true, filterArray);
+  const server = await servePdfFixture(bytes);
+  const requests = () => server.requests.filter(request => request.partial
+    && request.begin <= payloadOffset && payloadOffset < request.end);
+  try {
+    server.pauseRanges(payloadOffset);
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    const coreUrl = new URL(`@fs${resolve('packages/core/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, coreUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const { PREVIEW_CONTAINER_LIMITS } = await import(/* @vite-ignore */ coreUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0';
+      document.body.replaceChildren(host);
+      const occupied = PREVIEW_CONTAINER_LIMITS.maxExpandedBytes - 512 * 1024;
+      const budget = { expandedBytes: occupied };
+      const session = new PdfPreviewSession(host, { containerContext: { depth: 0, budget } });
+      await session.load(source, { descriptor: { source, name: 'prefix-limit.pdf' } });
+      const entry = (await session.getAttachments()).find((item: { name: string }) => item.name === 'large.bin');
+      const read = {
+        result: '',
+        refunded: false,
+        async retry() {
+          budget.expandedBytes = 0;
+          const { source } = await entry.readRaw();
+          const hash = await crypto.subtle.digest('SHA-256', source);
+          return { size: source.length, sha256: Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('') };
+        }
+      };
+      void entry.readRaw().then(() => { read.result = 'unexpected success'; }, (error: Error) => {
+        read.result = error.message;
+        read.refunded = budget.expandedBytes === occupied;
+      });
+      (window as any).prefixRead = read;
+    }, { moduleUrl, coreUrl, source: server.url });
+
+    await expect.poll(async () => requests().length ? 'compressed midpoint requested'
+      : await page.evaluate(() => (window as any).prefixRead.result)).toBe('Attachment exceeds the expanded preview size limit.');
+    expect(await page.evaluate(() => (window as any).prefixRead.refunded)).toBe(true);
+    expect(server.requests.filter(request => request.partial).reduce((total, request) => total + request.bytesSent, 0))
+      .toBeLessThan(1024 * 1024);
+    const retry = page.evaluate(() => (window as any).prefixRead.retry());
+    await expect.poll(() => requests()[0]?.bytesSent).toBe(0);
+    server.resumeRanges();
+    expect(await retry).toEqual({ size: payload!.length, sha256: createHash('sha256').update(payload!).digest('hex') });
     await expect(canvas(page, 0)).toBeInViewport();
   } finally { await server.close(); }
 });

@@ -1,5 +1,6 @@
 import { estimatePreviewModelBytes, previewContentKey, previewModelCache, snapshotPreviewBytes, type PreviewFontReference, type PreviewLoadContext, type PreviewSource } from '@filens/core';
 import { readXlsxWorkbook, readCsvWorkbook, type WorksheetProgress } from './parser';
+import { orderedWorksheetRows } from './cell-index';
 import { externalWorkbookCache, registerWorkbookFormulas, wasCalculatedWithClock } from './cell-value';
 import type { ParsedCell, ParsedCellStyle, ParsedRichText, ParsedSheet, ParsedWorkbook } from './types';
 import { createWorksheetValueCell, emptyPreviewCells, WorksheetValueCell } from './worksheet-cell';
@@ -75,6 +76,9 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
         columns: sheet.cellStyles.columns.map(range => ({ ...range })) } } : {}),
       rows: sheet.rows.map(row => ({ ...row, cells: row.cells === emptyPreviewCells ? emptyPreviewCells : row.cells.map(copyCell) })) }))
   };
+  for (const [index, sheet] of workbook.sheets.entries()) {
+    if (orderedWorksheetRows.has(sheet.rows)) orderedWorksheetRows.add(clone.sheets[index].rows);
+  }
   registerWorkbookFormulas(clone, externalWorkbookCache(workbook));
   return clone;
 }

@@ -1,0 +1,584 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixtureMethod": "Generated with XlsxWriter 3.2.9 in constant-memory mode. The wide workbook has 512 data tabs with six stored cells each and extends to XFD1048576. The narrow workbook has the same number of tabs and extends to F1048576. A Summary tab has formulas across the data sheets. The last data tab is right-to-left and its saved view is patched to display formulas.",
+  "fixtures": {
+    "wide": {
+      "bytes": 338356,
+      "sha256": "0a63ef66449ba035ac4f75731db0494a303f0e4fa71105e467bb7e7d92fbb788"
+    },
+    "narrow": {
+      "bytes": 332046,
+      "sha256": "52835d35766d149261df2075029432c9a89b6bd787812d15224920d1d974d6ac"
+    },
+    "view": {
+      "bytes": 88220,
+      "sha256": "767fc836c7720156a10a012c39cb7fc87b0ab5efe736a2067206810c6ab8ad7b"
+    }
+  },
+  "method": "Five paired fresh Node processes with jsdom per workload, alternating build order. Open through XlsxPreviewSession, visit the initial and final data sheets and their last cells, then calculate two cross-sheet totals and return to the earlier final cell. Compare source-width metadata, cell data and the checked grid markup. Measure retained heap and ArrayBuffers above startup after explicit GC and record peak RSS separately. The byte-buffer workload reopens the same source after the first memory measurement and records cache admission and complete reopen time.",
+  "workloads": {
+    "wide-blob": {
+      "fixture": "wide",
+      "transport": "blob",
+      "modelSha256": "07d344d4ffbbbed8d56040f6c2bec8c1f5249c74dbb5d153b9fff8bf74d390c4",
+      "viewportSha256": "f7137cc909688337a1191b72a1ccd1e75cd1505fbe60812ac631978cfb14c806",
+      "medians": {
+        "before": {
+          "firstGridMs": 147.55587500000001,
+          "loadMs": 359.42441699999995,
+          "retainedBytes": 129864144,
+          "peakRss": 325320704,
+          "savedWidths": 8388609,
+          "cached": 0
+        },
+        "after": {
+          "firstGridMs": 146.87508300000002,
+          "loadMs": 332.081083,
+          "retainedBytes": 62643592,
+          "peakRss": 223723520,
+          "savedWidths": 0,
+          "cached": 0
+        }
+      },
+      "runs": [
+        {
+          "trial": 0,
+          "build": "before",
+          "firstGridMs": 149.69920799999997,
+          "loadMs": 359.564291,
+          "cached": 0,
+          "peakRss": 325320704,
+          "retainedBytes": 129904208,
+          "savedWidths": 8388609
+        },
+        {
+          "trial": 0,
+          "build": "after",
+          "firstGridMs": 152.62075000000002,
+          "loadMs": 346.25708299999997,
+          "cached": 0,
+          "peakRss": 223723520,
+          "retainedBytes": 62770992,
+          "savedWidths": 0
+        },
+        {
+          "trial": 1,
+          "build": "after",
+          "firstGridMs": 145.645667,
+          "loadMs": 326.058458,
+          "cached": 0,
+          "peakRss": 222117888,
+          "retainedBytes": 62627488,
+          "savedWidths": 0
+        },
+        {
+          "trial": 1,
+          "build": "before",
+          "firstGridMs": 147.55587500000001,
+          "loadMs": 363.187208,
+          "cached": 0,
+          "peakRss": 325697536,
+          "retainedBytes": 129805416,
+          "savedWidths": 8388609
+        },
+        {
+          "trial": 2,
+          "build": "before",
+          "firstGridMs": 144.92549999999997,
+          "loadMs": 357.932,
+          "cached": 0,
+          "peakRss": 326189056,
+          "retainedBytes": 129862648,
+          "savedWidths": 8388609
+        },
+        {
+          "trial": 2,
+          "build": "after",
+          "firstGridMs": 148.013917,
+          "loadMs": 332.27020799999997,
+          "cached": 0,
+          "peakRss": 221855744,
+          "retainedBytes": 62643592,
+          "savedWidths": 0
+        },
+        {
+          "trial": 3,
+          "build": "after",
+          "firstGridMs": 145.08537499999997,
+          "loadMs": 326.475458,
+          "cached": 0,
+          "peakRss": 230785024,
+          "retainedBytes": 62692208,
+          "savedWidths": 0
+        },
+        {
+          "trial": 3,
+          "build": "before",
+          "firstGridMs": 146.09425,
+          "loadMs": 359.42441699999995,
+          "cached": 0,
+          "peakRss": 323862528,
+          "retainedBytes": 129864144,
+          "savedWidths": 8388609
+        },
+        {
+          "trial": 4,
+          "build": "before",
+          "firstGridMs": 149.0635,
+          "loadMs": 358.83912499999997,
+          "cached": 0,
+          "peakRss": 324173824,
+          "retainedBytes": 129904624,
+          "savedWidths": 8388609
+        },
+        {
+          "trial": 4,
+          "build": "after",
+          "firstGridMs": 146.87508300000002,
+          "loadMs": 332.081083,
+          "cached": 0,
+          "peakRss": 229212160,
+          "retainedBytes": 62635792,
+          "savedWidths": 0
+        }
+      ]
+    },
+    "wide-buffer": {
+      "fixture": "wide",
+      "transport": "buffer",
+      "modelSha256": "07d344d4ffbbbed8d56040f6c2bec8c1f5249c74dbb5d153b9fff8bf74d390c4",
+      "viewportSha256": "2dadb07e8b72fbcc7d171200d6dd8a7cff5f45a5bfb2af0e16e36429359edb6a",
+      "medians": {
+        "before": {
+          "firstGridMs": 144.996667,
+          "loadMs": 390.255125,
+          "retainedBytes": 129875488,
+          "peakRss": 469008384,
+          "savedWidths": 8388609,
+          "cached": 0,
+          "reopenMs": 302.5847500000001,
+          "reopenedRetainedBytes": 199300272
+        },
+        "after": {
+          "firstGridMs": 145.88225000000003,
+          "loadMs": 336.314375,
+          "retainedBytes": 63688896,
+          "peakRss": 281411584,
+          "savedWidths": 0,
+          "cached": 1,
+          "reopenMs": 91.68166599999995,
+          "reopenedRetainedBytes": 65030320
+        }
+      },
+      "runs": [
+        {
+          "trial": 0,
+          "build": "before",
+          "firstGridMs": 144.14295900000002,
+          "loadMs": 388.641584,
+          "reopenMs": 297.57837500000005,
+          "cached": 0,
+          "peakRss": 469204992,
+          "reopenedRetainedBytes": 199297760,
+          "retainedBytes": 129876056,
+          "savedWidths": 8388609
+        },
+        {
+          "trial": 0,
+          "build": "after",
+          "firstGridMs": 143.40858400000002,
+          "loadMs": 336.314375,
+          "reopenMs": 90.97175000000004,
+          "cached": 1,
+          "peakRss": 281640960,
+          "reopenedRetainedBytes": 65030320,
+          "retainedBytes": 63688896,
+          "savedWidths": 0
+        },
+        {
+          "trial": 1,
+          "build": "after",
+          "firstGridMs": 145.248708,
+          "loadMs": 336.231458,
+          "reopenMs": 92.90762499999994,
+          "cached": 1,
+          "peakRss": 280985600,
+          "reopenedRetainedBytes": 65065512,
+          "retainedBytes": 63725160,
+          "savedWidths": 0
+        },
+        {
+          "trial": 1,
+          "build": "before",
+          "firstGridMs": 144.996667,
+          "loadMs": 390.255125,
+          "reopenMs": 304.2137919999999,
+          "cached": 0,
+          "peakRss": 472891392,
+          "reopenedRetainedBytes": 199187368,
+          "retainedBytes": 129761616,
+          "savedWidths": 8388609
+        },
+        {
+          "trial": 2,
+          "build": "before",
+          "firstGridMs": 144.05441699999997,
+          "loadMs": 387.9116250000001,
+          "reopenMs": 305.94491600000015,
+          "cached": 0,
+          "peakRss": 468140032,
+          "reopenedRetainedBytes": 199300272,
+          "retainedBytes": 129877112,
+          "savedWidths": 8388609
+        },
+        {
+          "trial": 2,
+          "build": "after",
+          "firstGridMs": 149.31654099999997,
+          "loadMs": 344.351,
+          "reopenMs": 91.13641599999994,
+          "cached": 1,
+          "peakRss": 281411584,
+          "reopenedRetainedBytes": 65009696,
+          "retainedBytes": 63665104,
+          "savedWidths": 0
+        },
+        {
+          "trial": 3,
+          "build": "after",
+          "firstGridMs": 145.88225000000003,
+          "loadMs": 335.39025000000004,
+          "reopenMs": 91.68166599999995,
+          "cached": 1,
+          "peakRss": 280281088,
+          "reopenedRetainedBytes": 65057192,
+          "retainedBytes": 63712992,
+          "savedWidths": 0
+        },
+        {
+          "trial": 3,
+          "build": "before",
+          "firstGridMs": 146.703417,
+          "loadMs": 396.10266700000005,
+          "reopenMs": 302.5847500000001,
+          "cached": 0,
+          "peakRss": 469008384,
+          "reopenedRetainedBytes": 199304064,
+          "retainedBytes": 129840784,
+          "savedWidths": 8388609
+        },
+        {
+          "trial": 4,
+          "build": "before",
+          "firstGridMs": 153.90487500000003,
+          "loadMs": 407.32162500000004,
+          "reopenMs": 302.16774999999996,
+          "cached": 0,
+          "peakRss": 467271680,
+          "reopenedRetainedBytes": 199300728,
+          "retainedBytes": 129875488,
+          "savedWidths": 8388609
+        },
+        {
+          "trial": 4,
+          "build": "after",
+          "firstGridMs": 147.169417,
+          "loadMs": 340.567709,
+          "reopenMs": 92.87579200000005,
+          "cached": 1,
+          "peakRss": 281673728,
+          "reopenedRetainedBytes": 65023280,
+          "retainedBytes": 63680544,
+          "savedWidths": 0
+        }
+      ]
+    },
+    "narrow-blob": {
+      "fixture": "narrow",
+      "transport": "blob",
+      "modelSha256": "9b774da7c3417de576b18e0fb658565ca771d8d64d31466aeafcddf07a2d2962",
+      "viewportSha256": "eaf5cdc208a3de1ac99eabe6a2527b61eca6586278819389e6390601d65d128d",
+      "medians": {
+        "before": {
+          "firstGridMs": 80.708125,
+          "loadMs": 216.87349999999998,
+          "retainedBytes": 21486896,
+          "peakRss": 177946624,
+          "savedWidths": 3073,
+          "cached": 0
+        },
+        "after": {
+          "firstGridMs": 80.372458,
+          "loadMs": 214.928666,
+          "retainedBytes": 21364536,
+          "peakRss": 177389568,
+          "savedWidths": 0,
+          "cached": 0
+        }
+      },
+      "runs": [
+        {
+          "trial": 0,
+          "build": "before",
+          "firstGridMs": 80.708125,
+          "loadMs": 216.87349999999998,
+          "cached": 0,
+          "peakRss": 177192960,
+          "retainedBytes": 21486920,
+          "savedWidths": 3073
+        },
+        {
+          "trial": 0,
+          "build": "after",
+          "firstGridMs": 80.14695800000001,
+          "loadMs": 214.928666,
+          "cached": 0,
+          "peakRss": 179208192,
+          "retainedBytes": 21363464,
+          "savedWidths": 0
+        },
+        {
+          "trial": 1,
+          "build": "after",
+          "firstGridMs": 82.388958,
+          "loadMs": 221.994917,
+          "cached": 0,
+          "peakRss": 177553408,
+          "retainedBytes": 21382120,
+          "savedWidths": 0
+        },
+        {
+          "trial": 1,
+          "build": "before",
+          "firstGridMs": 81.71962500000001,
+          "loadMs": 217.50295899999998,
+          "cached": 0,
+          "peakRss": 178896896,
+          "retainedBytes": 21486896,
+          "savedWidths": 3073
+        },
+        {
+          "trial": 2,
+          "build": "before",
+          "firstGridMs": 80.77912500000002,
+          "loadMs": 214.657291,
+          "cached": 0,
+          "peakRss": 177291264,
+          "retainedBytes": 21460720,
+          "savedWidths": 3073
+        },
+        {
+          "trial": 2,
+          "build": "after",
+          "firstGridMs": 79.77949999999998,
+          "loadMs": 214.465375,
+          "cached": 0,
+          "peakRss": 177225728,
+          "retainedBytes": 21364536,
+          "savedWidths": 0
+        },
+        {
+          "trial": 3,
+          "build": "after",
+          "firstGridMs": 80.372458,
+          "loadMs": 214.77862499999998,
+          "cached": 0,
+          "peakRss": 177061888,
+          "retainedBytes": 21385952,
+          "savedWidths": 0
+        },
+        {
+          "trial": 3,
+          "build": "before",
+          "firstGridMs": 79.99425,
+          "loadMs": 213.98520900000003,
+          "cached": 0,
+          "peakRss": 178552832,
+          "retainedBytes": 21465736,
+          "savedWidths": 3073
+        },
+        {
+          "trial": 4,
+          "build": "before",
+          "firstGridMs": 79.99391700000001,
+          "loadMs": 219.652083,
+          "cached": 0,
+          "peakRss": 177946624,
+          "retainedBytes": 21492744,
+          "savedWidths": 3073
+        },
+        {
+          "trial": 4,
+          "build": "after",
+          "firstGridMs": 82.90745900000002,
+          "loadMs": 221.847125,
+          "cached": 0,
+          "peakRss": 177389568,
+          "retainedBytes": 21342904,
+          "savedWidths": 0
+        }
+      ]
+    }
+  },
+  "browserMethod": "The 128-data-tab browser fixture verifies selected tabs, hidden B, the last cell, the adjacent merge, doubled formula-view widths, right-to-left scrolling, two cross-sheet totals and saved scroll position in Chromium, Firefox and WebKit. The split, gzip and Brotli builds reopen the same workbook bytes. CLI offline HTML issues zero HTTP requests.",
+  "browser": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "brotli",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": false
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "brotli",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": false
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "brotli",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "width": 150,
+      "formulaWidth": 300,
+      "summary": [
+        143,
+        14
+      ],
+      "reopened": false
+    }
+  ],
+  "xlsxTests": 3952,
+  "demoTests": 12,
+  "delivery": {
+    "raw": 7668062,
+    "gzip": 3999176,
+    "brotli": 3821890,
+    "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+    "brotliEncoder": "Brotli quality 11",
+    "gzipFile": "filens.js.gz",
+    "brotliFile": "filens.js.br",
+    "limit": 4000000
+  }
+}

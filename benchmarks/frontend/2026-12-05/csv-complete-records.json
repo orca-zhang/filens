@@ -1,0 +1,669 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "runner": "Five fresh paired Node processes in alternating order per fixture, jsdom and file-backed Blobs. First and complete load include reading the file and the grid preview. Peak RSS includes both stages. After completion, six rendered windows were hashed. All values in each generated fixture match Python csv.reader.",
+  "fixtures": {
+    "telemetry": {
+      "bytes": 39455887,
+      "sourceSha256": "7f657fa28a8e9751cb30c2769f3e7cb5f5b371789c473195d9674713e2a18353",
+      "rows": 800002,
+      "columns": 16,
+      "valuesSha256": "6427b36b28cef676fe121cc8fd2672c119828d76a9599784417587edba7cbab7",
+      "medianLoadMs": {
+        "before": 964.2041250000001,
+        "after": 755.178834
+      },
+      "medianFirstMs": {
+        "before": 69.199084,
+        "after": 59.32383299999998
+      },
+      "medianPeakRssKiB": {
+        "before": 204784,
+        "after": 205328
+      },
+      "medianRetainedBytes": {
+        "before": 64511642,
+        "after": 64565466
+      },
+      "firstRows": 5544,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    "bookings": {
+      "bytes": 26100003,
+      "sourceSha256": "3f64c1144c3ae1257d7afb71c8ea0338d09d43163727a23506f097633be7713f",
+      "rows": 300000,
+      "columns": 5,
+      "valuesSha256": "8132b260d23c367c524ceb4b08c84fef479670b780f1c3d002a5a4da257bd8e7",
+      "medianLoadMs": {
+        "before": 217.54441599999998,
+        "after": 215.76658300000003
+      },
+      "medianFirstMs": {
+        "before": 35.313833999999986,
+        "after": 35.40870800000002
+      },
+      "medianPeakRssKiB": {
+        "before": 183536,
+        "after": 183232
+      },
+      "medianRetainedBytes": {
+        "before": 51382692,
+        "after": 51393564
+      },
+      "firstRows": 3013,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    "ragged": {
+      "bytes": 1013008,
+      "sourceSha256": "0f54bc98af3b005b816bf366904ac47a8c99cd90491383f47670d0dd3d097bdf",
+      "rows": 32770,
+      "columns": 16,
+      "valuesSha256": "d287c685247c4c3ec15ad0c9bf1d5aaeb8dcdee142407deeccf7d11f25c0f6e0",
+      "medianLoadMs": {
+        "before": 83.79541699999999,
+        "after": 86.26487500000002
+      },
+      "medianFirstMs": {
+        "before": 61.464124999999996,
+        "after": 62.13020899999998
+      },
+      "medianPeakRssKiB": {
+        "before": 132448,
+        "after": 132528
+      },
+      "medianRetainedBytes": {
+        "before": 13491680,
+        "after": 13494352
+      },
+      "firstRows": 9358,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    }
+  },
+  "publicReader": {
+    "source": "LibreOffice Calc regression CSVs",
+    "files": 48,
+    "rows": 4796,
+    "fields": 9064,
+    "revision": "ec8ea29412707b0d36596ae12e2c34f904eab6cb",
+    "url": "https://github.com/LibreOffice/core/tree/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data"
+  },
+  "boundaryComparison": {
+    "samples": 250,
+    "chunkWidths": [
+      1,
+      2,
+      7,
+      33
+    ],
+    "checks": 1000
+  },
+  "runs": [
+    {
+      "version": "before",
+      "fixture": "telemetry",
+      "bytes": 39455887,
+      "firstMs": 69.199084,
+      "firstRows": 5544,
+      "loadMs": 969.40575,
+      "peakRssKiB": 202944,
+      "heapDiff": 38733976,
+      "bufferDiff": 25874890,
+      "retainedBytes": 64608866,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    {
+      "version": "after",
+      "fixture": "telemetry",
+      "bytes": 39455887,
+      "firstMs": 58.889249999999976,
+      "firstRows": 5544,
+      "loadMs": 755.178834,
+      "peakRssKiB": 207888,
+      "heapDiff": 38710384,
+      "bufferDiff": 25874890,
+      "retainedBytes": 64585274,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    {
+      "version": "after",
+      "fixture": "telemetry",
+      "bytes": 39455887,
+      "firstMs": 61.19954199999998,
+      "firstRows": 5544,
+      "loadMs": 743.854917,
+      "peakRssKiB": 203520,
+      "heapDiff": 38688008,
+      "bufferDiff": 25874890,
+      "retainedBytes": 64562898,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    {
+      "version": "before",
+      "fixture": "telemetry",
+      "bytes": 39455887,
+      "firstMs": 69.35091599999998,
+      "firstRows": 5544,
+      "loadMs": 955.816416,
+      "peakRssKiB": 203744,
+      "heapDiff": 38619472,
+      "bufferDiff": 25874890,
+      "retainedBytes": 64494362,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    {
+      "version": "before",
+      "fixture": "telemetry",
+      "bytes": 39455887,
+      "firstMs": 68.255833,
+      "firstRows": 5544,
+      "loadMs": 971.537125,
+      "peakRssKiB": 205552,
+      "heapDiff": 38636752,
+      "bufferDiff": 25874890,
+      "retainedBytes": 64511642,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    {
+      "version": "after",
+      "fixture": "telemetry",
+      "bytes": 39455887,
+      "firstMs": 59.232124999999996,
+      "firstRows": 5544,
+      "loadMs": 760.377917,
+      "peakRssKiB": 206160,
+      "heapDiff": 38923864,
+      "bufferDiff": 25874890,
+      "retainedBytes": 64798754,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    {
+      "version": "after",
+      "fixture": "telemetry",
+      "bytes": 39455887,
+      "firstMs": 59.32383299999998,
+      "firstRows": 5544,
+      "loadMs": 746.004958,
+      "peakRssKiB": 203888,
+      "heapDiff": 38615720,
+      "bufferDiff": 25874890,
+      "retainedBytes": 64490610,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    {
+      "version": "before",
+      "fixture": "telemetry",
+      "bytes": 39455887,
+      "firstMs": 70.40241700000001,
+      "firstRows": 5544,
+      "loadMs": 964.2041250000001,
+      "peakRssKiB": 206096,
+      "heapDiff": 38592888,
+      "bufferDiff": 25874890,
+      "retainedBytes": 64467778,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    {
+      "version": "before",
+      "fixture": "telemetry",
+      "bytes": 39455887,
+      "firstMs": 68.42050000000003,
+      "firstRows": 5544,
+      "loadMs": 950.241833,
+      "peakRssKiB": 204784,
+      "heapDiff": 38758160,
+      "bufferDiff": 25874890,
+      "retainedBytes": 64633050,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    {
+      "version": "after",
+      "fixture": "telemetry",
+      "bytes": 39455887,
+      "firstMs": 59.556959000000006,
+      "firstRows": 5544,
+      "loadMs": 771.389084,
+      "peakRssKiB": 205328,
+      "heapDiff": 38690576,
+      "bufferDiff": 25874890,
+      "retainedBytes": 64565466,
+      "viewportSha256": "12051bc5b3043ef8576f50ab98d36161f0f13b219b2fe7c8d3c7146250a55e2b"
+    },
+    {
+      "version": "before",
+      "fixture": "bookings",
+      "bytes": 26100003,
+      "firstMs": 35.558333000000005,
+      "firstRows": 3013,
+      "loadMs": 217.54441599999998,
+      "peakRssKiB": 184448,
+      "heapDiff": 48086464,
+      "bufferDiff": 3296228,
+      "retainedBytes": 51382692,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    {
+      "version": "after",
+      "fixture": "bookings",
+      "bytes": 26100003,
+      "firstMs": 35.669375,
+      "firstRows": 3013,
+      "loadMs": 217.951625,
+      "peakRssKiB": 182528,
+      "heapDiff": 48092016,
+      "bufferDiff": 3296228,
+      "retainedBytes": 51388244,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    {
+      "version": "after",
+      "fixture": "bookings",
+      "bytes": 26100003,
+      "firstMs": 35.40870800000002,
+      "firstRows": 3013,
+      "loadMs": 216.821625,
+      "peakRssKiB": 186832,
+      "heapDiff": 48097648,
+      "bufferDiff": 3296228,
+      "retainedBytes": 51393876,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    {
+      "version": "before",
+      "fixture": "bookings",
+      "bytes": 26100003,
+      "firstMs": 35.19149999999999,
+      "firstRows": 3013,
+      "loadMs": 214.148125,
+      "peakRssKiB": 182976,
+      "heapDiff": 48000432,
+      "bufferDiff": 3296228,
+      "retainedBytes": 51296660,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    {
+      "version": "before",
+      "fixture": "bookings",
+      "bytes": 26100003,
+      "firstMs": 36.164833000000016,
+      "firstRows": 3013,
+      "loadMs": 213.867375,
+      "peakRssKiB": 182432,
+      "heapDiff": 48096352,
+      "bufferDiff": 3296228,
+      "retainedBytes": 51392580,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    {
+      "version": "after",
+      "fixture": "bookings",
+      "bytes": 26100003,
+      "firstMs": 35.05741699999999,
+      "firstRows": 3013,
+      "loadMs": 214.97775000000001,
+      "peakRssKiB": 183232,
+      "heapDiff": 48099984,
+      "bufferDiff": 3296228,
+      "retainedBytes": 51396212,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    {
+      "version": "after",
+      "fixture": "bookings",
+      "bytes": 26100003,
+      "firstMs": 35.47966600000001,
+      "firstRows": 3013,
+      "loadMs": 214.54174999999998,
+      "peakRssKiB": 182160,
+      "heapDiff": 48097336,
+      "bufferDiff": 3296228,
+      "retainedBytes": 51393564,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    {
+      "version": "before",
+      "fixture": "bookings",
+      "bytes": 26100003,
+      "firstMs": 35.13749999999999,
+      "firstRows": 3013,
+      "loadMs": 218.963625,
+      "peakRssKiB": 183536,
+      "heapDiff": 47998440,
+      "bufferDiff": 3296228,
+      "retainedBytes": 51294668,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    {
+      "version": "before",
+      "fixture": "bookings",
+      "bytes": 26100003,
+      "firstMs": 35.313833999999986,
+      "firstRows": 3013,
+      "loadMs": 218.015125,
+      "peakRssKiB": 183712,
+      "heapDiff": 48096752,
+      "bufferDiff": 3296228,
+      "retainedBytes": 51392980,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    {
+      "version": "after",
+      "fixture": "bookings",
+      "bytes": 26100003,
+      "firstMs": 34.65462500000001,
+      "firstRows": 3013,
+      "loadMs": 215.76658300000003,
+      "peakRssKiB": 183568,
+      "heapDiff": 48096856,
+      "bufferDiff": 3296228,
+      "retainedBytes": 51393084,
+      "viewportSha256": "d7872b844a1a710d30b3219575acf8ca4feb5d6f1f8a72dacdc5ef7455a98c41"
+    },
+    {
+      "version": "before",
+      "fixture": "ragged",
+      "bytes": 1013008,
+      "firstMs": 62.16708399999999,
+      "firstRows": 9358,
+      "loadMs": 84.11741699999999,
+      "peakRssKiB": 132224,
+      "heapDiff": 12447712,
+      "bufferDiff": 1043120,
+      "retainedBytes": 13490832,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    },
+    {
+      "version": "after",
+      "fixture": "ragged",
+      "bytes": 1013008,
+      "firstMs": 61.11533299999999,
+      "firstRows": 9358,
+      "loadMs": 84.97016699999998,
+      "peakRssKiB": 133168,
+      "heapDiff": 12375224,
+      "bufferDiff": 1043120,
+      "retainedBytes": 13418344,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    },
+    {
+      "version": "after",
+      "fixture": "ragged",
+      "bytes": 1013008,
+      "firstMs": 61.231457999999975,
+      "firstRows": 9358,
+      "loadMs": 83.48037499999998,
+      "peakRssKiB": 132528,
+      "heapDiff": 12412168,
+      "bufferDiff": 1043120,
+      "retainedBytes": 13455288,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    },
+    {
+      "version": "before",
+      "fixture": "ragged",
+      "bytes": 1013008,
+      "firstMs": 61.21629200000001,
+      "firstRows": 9358,
+      "loadMs": 83.30012500000004,
+      "peakRssKiB": 132448,
+      "heapDiff": 12346264,
+      "bufferDiff": 1043120,
+      "retainedBytes": 13389384,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    },
+    {
+      "version": "before",
+      "fixture": "ragged",
+      "bytes": 1013008,
+      "firstMs": 61.32404199999996,
+      "firstRows": 9358,
+      "loadMs": 83.79541699999999,
+      "peakRssKiB": 131888,
+      "heapDiff": 12448560,
+      "bufferDiff": 1043120,
+      "retainedBytes": 13491680,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    },
+    {
+      "version": "after",
+      "fixture": "ragged",
+      "bytes": 1013008,
+      "firstMs": 62.631709,
+      "firstRows": 9358,
+      "loadMs": 87.38691699999998,
+      "peakRssKiB": 133056,
+      "heapDiff": 12452136,
+      "bufferDiff": 1043120,
+      "retainedBytes": 13495256,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    },
+    {
+      "version": "after",
+      "fixture": "ragged",
+      "bytes": 1013008,
+      "firstMs": 64.10087500000003,
+      "firstRows": 9358,
+      "loadMs": 86.660166,
+      "peakRssKiB": 132016,
+      "heapDiff": 12464072,
+      "bufferDiff": 1043120,
+      "retainedBytes": 13507192,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    },
+    {
+      "version": "before",
+      "fixture": "ragged",
+      "bytes": 1013008,
+      "firstMs": 61.464124999999996,
+      "firstRows": 9358,
+      "loadMs": 83.704917,
+      "peakRssKiB": 132544,
+      "heapDiff": 12448752,
+      "bufferDiff": 1043120,
+      "retainedBytes": 13491872,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    },
+    {
+      "version": "before",
+      "fixture": "ragged",
+      "bytes": 1013008,
+      "firstMs": 61.720833999999996,
+      "firstRows": 9358,
+      "loadMs": 83.90429200000003,
+      "peakRssKiB": 132624,
+      "heapDiff": 12462744,
+      "bufferDiff": 1043120,
+      "retainedBytes": 13505864,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    },
+    {
+      "version": "after",
+      "fixture": "ragged",
+      "bytes": 1013008,
+      "firstMs": 62.13020899999998,
+      "firstRows": 9358,
+      "loadMs": 86.26487500000002,
+      "peakRssKiB": 131648,
+      "heapDiff": 12451232,
+      "bufferDiff": 1043120,
+      "retainedBytes": 13494352,
+      "viewportSha256": "fe263a01112bf29d89e17f6c556d87919bfab88f57a8422296eb5a3bb46e9e50"
+    }
+  ],
+  "checks": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "br",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "br",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "br",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "br",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "br",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "br",
+      "fixture": "ragged",
+      "rows": 32770
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "fixture": "telemetry",
+      "rows": 800002
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "fixture": "ragged",
+      "rows": 32770
+    }
+  ],
+  "delivery": {
+    "rawBytes": 7670715,
+    "gzipBytes": 3999794,
+    "brotliBytes": 3820115,
+    "limit": 4000000
+  }
+}

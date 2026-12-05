@@ -32,7 +32,7 @@ export interface ParsedSheet {
   rowHeights?: readonly number[];
   /** XLSX row height metadata in CSS pixels, with sparse one-based overrides. */
   rowHeightSource?: ParsedRowHeightSource;
-  /** Source widths in CSS pixels, indexed from zero; XLSX uses a 7px digit baseline before font measurement. */
+  /** Source widths in CSS pixels, indexed from zero. The public XLSX reader uses a 7px digit baseline. */
   columnWidths?: readonly number[];
   /** XLSX character units retained for remeasurement when the Normal font becomes available. */
   columnWidthSource?: ParsedColumnWidthSource;
@@ -116,7 +116,7 @@ export interface ParsedRowHeightSource extends ParsedRowHeight {
 export interface ParsedTrackRange { first: number; last: number }
 
 export interface ParsedColumnWidthSource {
-  ranges: readonly { firstColumn: number; lastColumn: number; width: number; bestFit?: true }[];
+  ranges: readonly { firstColumn: number; lastColumn: number; width: number; bestFit?: true; customWidth?: boolean }[];
   defaultWidth?: number;
   /** Character count excluding the five pixels of cell/grid padding. */
   baseWidth: number;

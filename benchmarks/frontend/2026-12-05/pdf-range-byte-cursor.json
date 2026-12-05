@@ -1,0 +1,608 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "browser": "159.0.8154.6",
+  "isolatedMethod": "Load the Adobe PDF into 64 KiB chunks. Alternate build order in five paired warmed Node runs. Sequential scan reads every byte. Window scan seeks to 120,000 deterministic offsets and reads 256 consecutive bytes after each seek. Compare byte sums.",
+  "isolated": {
+    "sequential": {
+      "bytesRead": 22491828,
+      "sum": 1730592111,
+      "elapsedMs": {
+        "before": 87.46829100000002,
+        "after": 45.80937499999993
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "ms": 87.87412499999999
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "ms": 45.85104200000001
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "ms": 45.80937499999993
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "ms": 87.60662500000001
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "ms": 87.46829100000002
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "ms": 45.832874999999945
+        },
+        {
+          "build": "after",
+          "trial": 3,
+          "ms": 45.72508300000004
+        },
+        {
+          "build": "before",
+          "trial": 3,
+          "ms": 87.23200000000008
+        },
+        {
+          "build": "before",
+          "trial": 4,
+          "ms": 87.12637500000005
+        },
+        {
+          "build": "after",
+          "trial": 4,
+          "ms": 45.284415999999965
+        }
+      ]
+    },
+    "windows": {
+      "bytesRead": 30720000,
+      "sum": 2361638635,
+      "elapsedMs": {
+        "before": 147.03774999999996,
+        "after": 90.29058400000008
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "ms": 148.33024999999998
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "ms": 90.14699999999993
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "ms": 90.29058400000008
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "ms": 147.6323749999999
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "ms": 146.74416599999995
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "ms": 91.29908300000011
+        },
+        {
+          "build": "after",
+          "trial": 3,
+          "ms": 89.55470800000012
+        },
+        {
+          "build": "before",
+          "trial": 3,
+          "ms": 147.03774999999996
+        },
+        {
+          "build": "before",
+          "trial": 4,
+          "ms": 146.7667080000001
+        },
+        {
+          "build": "after",
+          "trial": 4,
+          "ms": 91.5517090000003
+        }
+      ]
+    }
+  },
+  "browserMethod": "Use a fresh Chromium context per run and serve the document with HTTP ranges. The split build loads either worker from the same URL path. Measure Map lookups with instrumentation in three alternating pairs, including the first paint and search. Measure full search in five separate alternating pairs using minified workers without instrumentation, after first paint. Check search progress, counts, extracted text and raster hashes. The Adobe result checks all search pages and the first raster. The uncompressed fixture also verifies the final raster.",
+  "browserSearch": {
+    "uncompressed": {
+      "bytes": 17829982,
+      "sha256": "aa96adfcefad11e5794d23620619d871d61f1fbe4964d94a552f73b14b86d9a4",
+      "description": "Generated 12-page PDF with a 17 MiB uncompressed content stream on the last page. The search finds a marker phrase at the end of that stream.",
+      "searchResult": {
+        "query": "Sequential PDF text after the final range",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 12,
+        "pageCount": 12,
+        "truncated": false
+      },
+      "firstRaster": {
+        "width": 368,
+        "height": 491,
+        "sample": [
+          20,
+          46,
+          76,
+          255
+        ],
+        "hash": "dacfb69260e0a8a54dc70ab7272a54d33712532f6af13b989ed0eb02b0633656"
+      },
+      "lastRaster": {
+        "width": 368,
+        "height": 491,
+        "sample": [
+          20,
+          46,
+          76,
+          255
+        ],
+        "hash": "55d025f9293ccd6f3e4bf4f68a7394a5c9b834e671715dd73e7d471c84870359"
+      },
+      "firstPageTextSha256": "e8b8355262d0af49d5243e0225b02368cf12bcbe0d25afd89f7cab1bbbf151fb",
+      "lookupMedians": {
+        "before": 53482578,
+        "after": 830
+      },
+      "searchMs": {
+        "before": 541.5,
+        "after": 464.69999980926514
+      },
+      "countRuns": [
+        {
+          "build": "before",
+          "trial": 0,
+          "byteReads": 53482578,
+          "chunkLookups": 53482578,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "byteReads": 53482578,
+          "chunkLookups": 830,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "byteReads": 53482578,
+          "chunkLookups": 830,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "byteReads": 53482578,
+          "chunkLookups": 53482578,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "byteReads": 53482578,
+          "chunkLookups": 53482578,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "byteReads": 53482578,
+          "chunkLookups": 830,
+          "rangeTransfers": 11
+        }
+      ],
+      "timingRuns": [
+        {
+          "build": "before",
+          "trial": 0,
+          "searchMs": 539,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "searchMs": 464.69999980926514,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "searchMs": 464.69999980926514,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "searchMs": 541.5,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "searchMs": 544.5,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "searchMs": 459.09999990463257,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "after",
+          "trial": 3,
+          "searchMs": 460.90000009536743,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "before",
+          "trial": 3,
+          "searchMs": 539.4000000953674,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "before",
+          "trial": 4,
+          "searchMs": 544.2999997138977,
+          "rangeTransfers": 11
+        },
+        {
+          "build": "after",
+          "trial": 4,
+          "searchMs": 465.19999980926514,
+          "rangeTransfers": 11
+        }
+      ]
+    },
+    "adobe": {
+      "bytes": 22491828,
+      "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+      "description": "The 756-page Adobe PDF 1.7 reference. The search query is Portable Document Format.",
+      "searchResult": {
+        "query": "Portable Document Format",
+        "searching": false,
+        "total": 6,
+        "activeIndex": 0,
+        "pagesScanned": 756,
+        "pageCount": 756,
+        "truncated": false
+      },
+      "firstRaster": {
+        "width": 347,
+        "height": 491,
+        "sample": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "hash": "c16d56898de582b3d1ae1dada0f80a4cc27cbc480636eb7a933952f9ee02fc02"
+      },
+      "firstPageTextSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+      "lookupMedians": {
+        "before": 3064791,
+        "after": 1974
+      },
+      "searchMs": {
+        "before": 986.7999997138977,
+        "after": 987.5
+      },
+      "countRuns": [
+        {
+          "build": "before",
+          "trial": 0,
+          "byteReads": 3064791,
+          "chunkLookups": 3064791,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "byteReads": 3064791,
+          "chunkLookups": 1972,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "byteReads": 3064791,
+          "chunkLookups": 1974,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "byteReads": 3064791,
+          "chunkLookups": 3064791,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "byteReads": 3064791,
+          "chunkLookups": 3064791,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "byteReads": 3064791,
+          "chunkLookups": 1974,
+          "rangeTransfers": 145
+        }
+      ],
+      "timingRuns": [
+        {
+          "build": "before",
+          "trial": 0,
+          "searchMs": 989.3000001907349,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "searchMs": 984.0999999046326,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "searchMs": 990.3000001907349,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "searchMs": 986.2000002861023,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "searchMs": 985.2999997138977,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "searchMs": 989.4000000953674,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "after",
+          "trial": 3,
+          "searchMs": 987.5,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "before",
+          "trial": 3,
+          "searchMs": 986.7999997138977,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "before",
+          "trial": 4,
+          "searchMs": 990,
+          "rangeTransfers": 145
+        },
+        {
+          "build": "after",
+          "trial": 4,
+          "searchMs": 982.8000001907349,
+          "rangeTransfers": 145
+        }
+      ]
+    }
+  },
+  "packagedMethod": "The split, gzip and Brotli previews clear a search while the last page is waiting for a range with zero response bytes. Retry reaches the last page and matches the first and last raster hashes within each browser. CLI HTML opens the same PDF with and without a module worker and issues no HTTP requests.",
+  "packaged": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "firstText": "e8b8355262d0af49d5243e0225b02368cf12bcbe0d25afd89f7cab1bbbf151fb",
+      "first": {
+        "width": 368,
+        "height": 491,
+        "sample": [
+          20,
+          46,
+          76,
+          255
+        ],
+        "hash": "dacfb69260e0a8a54dc70ab7272a54d33712532f6af13b989ed0eb02b0633656"
+      },
+      "last": {
+        "width": 368,
+        "height": 491,
+        "sample": [
+          20,
+          46,
+          76,
+          255
+        ],
+        "hash": "55d025f9293ccd6f3e4bf4f68a7394a5c9b834e671715dd73e7d471c84870359"
+      },
+      "runs": [
+        {
+          "mode": "split",
+          "cancelled": true,
+          "rangeTransfers": 11
+        },
+        {
+          "mode": "gzip",
+          "cancelled": true,
+          "rangeTransfers": 11
+        },
+        {
+          "mode": "brotli",
+          "cancelled": true,
+          "rangeTransfers": 11
+        },
+        {
+          "mode": "offline-worker",
+          "workerState": [
+            1,
+            1
+          ]
+        },
+        {
+          "mode": "offline-fallback",
+          "workerState": [
+            1,
+            0
+          ]
+        }
+      ]
+    },
+    "firefox": {
+      "version": "159.0",
+      "firstText": "e8b8355262d0af49d5243e0225b02368cf12bcbe0d25afd89f7cab1bbbf151fb",
+      "first": {
+        "width": 398,
+        "height": 530,
+        "sample": [
+          20,
+          46,
+          76,
+          255
+        ],
+        "hash": "82fdd033407067bd701bd2a3415caf1733655a7b3b250efe6cd66b7e252e0849"
+      },
+      "last": {
+        "width": 398,
+        "height": 530,
+        "sample": [
+          20,
+          46,
+          76,
+          255
+        ],
+        "hash": "9fc569327a776cb0ec86fadd594ae9b7584e5f45ec9a721dbfde5b03325721a4"
+      },
+      "runs": [
+        {
+          "mode": "split",
+          "cancelled": true,
+          "rangeTransfers": 11
+        },
+        {
+          "mode": "gzip",
+          "cancelled": true,
+          "rangeTransfers": 11
+        },
+        {
+          "mode": "brotli",
+          "cancelled": true,
+          "rangeTransfers": 11
+        },
+        {
+          "mode": "offline-worker",
+          "workerState": [
+            1,
+            1
+          ]
+        },
+        {
+          "mode": "offline-fallback",
+          "workerState": [
+            1,
+            0
+          ]
+        }
+      ]
+    },
+    "webkit": {
+      "version": "27.2",
+      "firstText": "e8b8355262d0af49d5243e0225b02368cf12bcbe0d25afd89f7cab1bbbf151fb",
+      "first": {
+        "width": 398,
+        "height": 530,
+        "sample": [
+          20,
+          46,
+          76,
+          255
+        ],
+        "hash": "5969b6f74576059cc4556ef0e197e5faaa08d8c3a1e07cb572c107c6ea95a677"
+      },
+      "last": {
+        "width": 398,
+        "height": 530,
+        "sample": [
+          20,
+          46,
+          76,
+          255
+        ],
+        "hash": "0ef480782657953626058f1c2f2f027e220a72347c5592fdb29e0a5d2a286eb7"
+      },
+      "runs": [
+        {
+          "mode": "split",
+          "cancelled": true,
+          "rangeTransfers": 11
+        },
+        {
+          "mode": "gzip",
+          "cancelled": true,
+          "rangeTransfers": 11
+        },
+        {
+          "mode": "brotli",
+          "cancelled": true,
+          "rangeTransfers": 11
+        },
+        {
+          "mode": "offline-worker",
+          "workerState": [
+            1,
+            1
+          ]
+        },
+        {
+          "mode": "offline-fallback",
+          "workerState": [
+            1,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "unitTests": 159,
+  "delivery": {
+    "raw": 7667641,
+    "gzip": 3999051,
+    "brotli": 3821451,
+    "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+    "brotliEncoder": "Brotli quality 11",
+    "gzipFile": "filens.js.gz",
+    "brotliFile": "filens.js.br",
+    "limit": 4000000
+  }
+}

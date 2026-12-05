@@ -1,0 +1,379 @@
+{
+  "date": "2026-12-05",
+  "platform": {
+    "platform": "darwin",
+    "architecture": "arm64",
+    "osRelease": "25.6.0",
+    "node": "v20.20.2"
+  },
+  "scope": "HTTP response bodies for the original Apple iWork files from the range probe through the first rendered callback, including duplicate bytes in different ranges. Runtime assets and browser CPU or heap measurements are outside this measurement.",
+  "method": [
+    "Serve each file unchanged with a range-capable HTTP fixture server. For the paired baseline, replace just the iWork worker in the current split runtime with the preceding split worker.",
+    "Open each pair in fresh browser contexts. Compare SHA-256 hashes of page text and loaded image bytes, image dimensions and Chromium 64x64 canvas renders for each page or slide. Then repeat with the final gzip, Brotli and CLI HTML builds.",
+    "Run CLI HTML through file: with HTTP and HTTPS blocked. Count reconstructed File slices passed to FileReader. Navigate through all pages or slides in every mode."
+  ],
+  "worker": {
+    "before": {
+      "bytes": 526417,
+      "sha256": "c1c7f58d613a0f5b37f08a0922eee1f6e1d01d2acdb6cfb30b11911375906836"
+    },
+    "after": {
+      "bytes": 526961,
+      "sha256": "e371bce7a4642e6c1a64adfab50d3be1f8adad97fde9ba03b09a4a9125d7172a"
+    }
+  },
+  "delivery": {
+    "raw": 7672033,
+    "gzip": 3998510,
+    "brotli": 3820853,
+    "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+    "brotliEncoder": "Brotli quality 11",
+    "gzipFile": "filens.js.gz",
+    "brotliFile": "filens.js.br",
+    "limit": 4000000
+  },
+  "browserVersions": {
+    "chromium": "159.0.8154.6",
+    "firefox": "159.0",
+    "webkit": "27.2"
+  },
+  "fixtures": [
+    {
+      "file": "a.pages",
+      "bytes": 858258,
+      "sha256": "4714477138d0a4090fc2ee2ba2ebb6adcd0fb6ce20a28897a6247a8e17d1ddce",
+      "http": {
+        "before": {
+          "bytes": 732120,
+          "requests": 214
+        },
+        "after": {
+          "bytes": 196279,
+          "requests": 198
+        },
+        "savingsPercent": 73.19
+      },
+      "publishedMedia": {
+        "beforeCount": 9,
+        "afterCount": 1,
+        "beforeBytes": 557622,
+        "afterBytes": 22021,
+        "afterEntries": {
+          "Data/image1-31.png": 22021
+        }
+      },
+      "verification": {
+        "chromium": {
+          "matchingModes": [
+            "split",
+            "gzip",
+            "br",
+            "offline"
+          ],
+          "pages": [
+            {
+              "textSha256": "0971eb29ae1dd2e41b1896bb18cd315dc5f38e395bca859b5f58c835834d30ca",
+              "images": []
+            },
+            {
+              "textSha256": "8ad91896c6d84e36996fda4fe98d694f7b4777c2be8316b9ab753bb813caf68e",
+              "images": [
+                {
+                  "width": 1000,
+                  "height": 520,
+                  "imageSha256": "f7a6b9948aae54ade8b1304da1f2af5615bc190304446b7583011b3ae1aeb2ff",
+                  "rasterSha256": "6f8446c9d38fca1d3d390e4c6910b428ca8fe4ecf9c528c41083ad3f870d68d6"
+                }
+              ]
+            },
+            {
+              "textSha256": "047338bdc0fc33d7b1114487b260b949d27e8460b1cbf5c52d70bee5c9896317",
+              "images": []
+            }
+          ],
+          "offlineSlices": {
+            "count": 197,
+            "bytes": 196278
+          }
+        },
+        "firefox": {
+          "matchingModes": [
+            "split",
+            "gzip",
+            "br",
+            "offline"
+          ],
+          "pages": [
+            {
+              "textSha256": "0971eb29ae1dd2e41b1896bb18cd315dc5f38e395bca859b5f58c835834d30ca",
+              "images": []
+            },
+            {
+              "textSha256": "8ad91896c6d84e36996fda4fe98d694f7b4777c2be8316b9ab753bb813caf68e",
+              "images": [
+                {
+                  "width": 1000,
+                  "height": 520,
+                  "imageSha256": "f7a6b9948aae54ade8b1304da1f2af5615bc190304446b7583011b3ae1aeb2ff"
+                }
+              ]
+            },
+            {
+              "textSha256": "047338bdc0fc33d7b1114487b260b949d27e8460b1cbf5c52d70bee5c9896317",
+              "images": []
+            }
+          ],
+          "offlineSlices": {
+            "count": 197,
+            "bytes": 196278
+          }
+        },
+        "webkit": {
+          "matchingModes": [
+            "split",
+            "gzip",
+            "br",
+            "offline"
+          ],
+          "pages": [
+            {
+              "textSha256": "0971eb29ae1dd2e41b1896bb18cd315dc5f38e395bca859b5f58c835834d30ca",
+              "images": []
+            },
+            {
+              "textSha256": "8ad91896c6d84e36996fda4fe98d694f7b4777c2be8316b9ab753bb813caf68e",
+              "images": [
+                {
+                  "width": 1000,
+                  "height": 520,
+                  "imageSha256": "f7a6b9948aae54ade8b1304da1f2af5615bc190304446b7583011b3ae1aeb2ff"
+                }
+              ]
+            },
+            {
+              "textSha256": "047338bdc0fc33d7b1114487b260b949d27e8460b1cbf5c52d70bee5c9896317",
+              "images": []
+            }
+          ],
+          "offlineSlices": {
+            "count": 197,
+            "bytes": 196278
+          }
+        }
+      }
+    },
+    {
+      "file": "filens-weekend.key",
+      "bytes": 1088999,
+      "sha256": "0d1fa06a23395434089ea24ce284fce2dfee4c7e1e51138be6038bb2ab41befb",
+      "http": {
+        "before": {
+          "bytes": 1038194,
+          "requests": 122
+        },
+        "after": {
+          "bytes": 759883,
+          "requests": 64
+        },
+        "savingsPercent": 26.81
+      },
+      "publishedMedia": {
+        "beforeCount": 33,
+        "afterCount": 4,
+        "beforeBytes": 841841,
+        "afterBytes": 564400,
+        "afterEntries": {
+          "Data/aurora-banner-9094.jpg": 140276,
+          "Data/aurora-portrait-9092.jpg": 141744,
+          "Data/cosmic-cliffs-square-9096.jpg": 279005,
+          "Data/midnight-9073.png": 3375
+        }
+      },
+      "verification": {
+        "chromium": {
+          "matchingModes": [
+            "split",
+            "gzip",
+            "br",
+            "offline"
+          ],
+          "pages": [
+            {
+              "textSha256": "0215491595a25f3551b97d5e9e332bf02803f99e7a58ffecb62ff83a0c9ca5b4",
+              "images": [
+                {
+                  "width": 1200,
+                  "height": 675,
+                  "imageSha256": "15b7d72ce9a1079b7fd8b58f67ccdd9b332b22ad5b079d5ca1e1336b6e4d64da",
+                  "rasterSha256": "b9a2036a355dc94d81588e6b6916eff235657382324fedf53f6a0df9f248f18d"
+                },
+                {
+                  "width": 960,
+                  "height": 900,
+                  "imageSha256": "abdb5977e38902ea5bb5fff2a5f26b2b3c4e56acb63099de62019a37a97be2cf",
+                  "rasterSha256": "006cc265fedf635ac120818f9090285d4f76f065b672756b398e01fbf49433b9"
+                }
+              ]
+            },
+            {
+              "textSha256": "99992f7b3ae33b50c8be7d6d9205c1a0d921612d48ef123e1ae8b829320e8c00",
+              "images": [
+                {
+                  "width": 1200,
+                  "height": 675,
+                  "imageSha256": "15b7d72ce9a1079b7fd8b58f67ccdd9b332b22ad5b079d5ca1e1336b6e4d64da",
+                  "rasterSha256": "b9a2036a355dc94d81588e6b6916eff235657382324fedf53f6a0df9f248f18d"
+                },
+                {
+                  "width": 1400,
+                  "height": 630,
+                  "imageSha256": "214c25c2f0d0284a52c9bdc0bd07c22e3ba001e4b83218b1840f4b583ce9a56b",
+                  "rasterSha256": "4aa871ddc465c239252188659fcdf6ed947808690e987611e5316f1e4224dd44"
+                }
+              ]
+            },
+            {
+              "textSha256": "b1eab382c0af7d2f495f43d598dfc0a78b6e94722f25ccf946455899cc3bf456",
+              "images": [
+                {
+                  "width": 1200,
+                  "height": 675,
+                  "imageSha256": "15b7d72ce9a1079b7fd8b58f67ccdd9b332b22ad5b079d5ca1e1336b6e4d64da",
+                  "rasterSha256": "b9a2036a355dc94d81588e6b6916eff235657382324fedf53f6a0df9f248f18d"
+                },
+                {
+                  "width": 900,
+                  "height": 900,
+                  "imageSha256": "e929cc6004863d619bdcf04e1e61cc6aa87e70a98b94f18337041ffaca56c6b6",
+                  "rasterSha256": "f2d9d891d381deb399d117b44a0d6b8a6b0f5f3561a87c0642e6c8fd57d49089"
+                }
+              ]
+            }
+          ],
+          "offlineSlices": {
+            "count": 63,
+            "bytes": 759882
+          }
+        },
+        "firefox": {
+          "matchingModes": [
+            "split",
+            "gzip",
+            "br",
+            "offline"
+          ],
+          "pages": [
+            {
+              "textSha256": "0215491595a25f3551b97d5e9e332bf02803f99e7a58ffecb62ff83a0c9ca5b4",
+              "images": [
+                {
+                  "width": 1200,
+                  "height": 675,
+                  "imageSha256": "15b7d72ce9a1079b7fd8b58f67ccdd9b332b22ad5b079d5ca1e1336b6e4d64da"
+                },
+                {
+                  "width": 960,
+                  "height": 900,
+                  "imageSha256": "abdb5977e38902ea5bb5fff2a5f26b2b3c4e56acb63099de62019a37a97be2cf"
+                }
+              ]
+            },
+            {
+              "textSha256": "99992f7b3ae33b50c8be7d6d9205c1a0d921612d48ef123e1ae8b829320e8c00",
+              "images": [
+                {
+                  "width": 1200,
+                  "height": 675,
+                  "imageSha256": "15b7d72ce9a1079b7fd8b58f67ccdd9b332b22ad5b079d5ca1e1336b6e4d64da"
+                },
+                {
+                  "width": 1400,
+                  "height": 630,
+                  "imageSha256": "214c25c2f0d0284a52c9bdc0bd07c22e3ba001e4b83218b1840f4b583ce9a56b"
+                }
+              ]
+            },
+            {
+              "textSha256": "b1eab382c0af7d2f495f43d598dfc0a78b6e94722f25ccf946455899cc3bf456",
+              "images": [
+                {
+                  "width": 1200,
+                  "height": 675,
+                  "imageSha256": "15b7d72ce9a1079b7fd8b58f67ccdd9b332b22ad5b079d5ca1e1336b6e4d64da"
+                },
+                {
+                  "width": 900,
+                  "height": 900,
+                  "imageSha256": "e929cc6004863d619bdcf04e1e61cc6aa87e70a98b94f18337041ffaca56c6b6"
+                }
+              ]
+            }
+          ],
+          "offlineSlices": {
+            "count": 63,
+            "bytes": 759882
+          }
+        },
+        "webkit": {
+          "matchingModes": [
+            "split",
+            "gzip",
+            "br",
+            "offline"
+          ],
+          "pages": [
+            {
+              "textSha256": "0215491595a25f3551b97d5e9e332bf02803f99e7a58ffecb62ff83a0c9ca5b4",
+              "images": [
+                {
+                  "width": 1200,
+                  "height": 675,
+                  "imageSha256": "15b7d72ce9a1079b7fd8b58f67ccdd9b332b22ad5b079d5ca1e1336b6e4d64da"
+                },
+                {
+                  "width": 960,
+                  "height": 900,
+                  "imageSha256": "abdb5977e38902ea5bb5fff2a5f26b2b3c4e56acb63099de62019a37a97be2cf"
+                }
+              ]
+            },
+            {
+              "textSha256": "99992f7b3ae33b50c8be7d6d9205c1a0d921612d48ef123e1ae8b829320e8c00",
+              "images": [
+                {
+                  "width": 1200,
+                  "height": 675,
+                  "imageSha256": "15b7d72ce9a1079b7fd8b58f67ccdd9b332b22ad5b079d5ca1e1336b6e4d64da"
+                },
+                {
+                  "width": 1400,
+                  "height": 630,
+                  "imageSha256": "214c25c2f0d0284a52c9bdc0bd07c22e3ba001e4b83218b1840f4b583ce9a56b"
+                }
+              ]
+            },
+            {
+              "textSha256": "b1eab382c0af7d2f495f43d598dfc0a78b6e94722f25ccf946455899cc3bf456",
+              "images": [
+                {
+                  "width": 1200,
+                  "height": 675,
+                  "imageSha256": "15b7d72ce9a1079b7fd8b58f67ccdd9b332b22ad5b079d5ca1e1336b6e4d64da"
+                },
+                {
+                  "width": 900,
+                  "height": 900,
+                  "imageSha256": "e929cc6004863d619bdcf04e1e61cc6aa87e70a98b94f18337041ffaca56c6b6"
+                }
+              ]
+            }
+          ],
+          "offlineSlices": {
+            "count": 63,
+            "bytes": 759882
+          }
+        }
+      }
+    }
+  ]
+}

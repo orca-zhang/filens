@@ -9,7 +9,9 @@ export interface NumbersSheetResult {
   media?: Record<string, IworkImageAsset>;
 }
 
-export type PagesLayoutResult = Pick<ParsedPagesDocument, 'pages' | 'title' | 'warnings'>;
+export type PagesLayoutResult = Pick<ParsedPagesDocument, 'pages' | 'title' | 'warnings'> & {
+  media?: Record<string, IworkImageAsset>;
+};
 
 interface WorkerResponse {
   id: number;
@@ -66,7 +68,8 @@ export class IworkWorkerClient {
       this.pending.set(id, {
         resolve: value => {
           const document = value as ParsedIworkDocument;
-          if (this.fileSource === fileSource && (document.kind !== 'numbers' || password !== undefined)) this.releaseFileSource();
+          const needsMedia = password === undefined && (document.kind === 'numbers' || document.kind === 'pages' && !sensitive);
+          if (this.fileSource === fileSource && !needsMedia) this.releaseFileSource();
           resolve(document);
         },
         reject: error => {

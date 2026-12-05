@@ -1,4 +1,5 @@
 import type { ParsedCell, ParsedCellStyle, ParsedRichText, ParsedRow, ParsedRowHeight, ParsedSheet, ParsedTrackRange } from './types';
+import { orderedWorksheetRows } from './cell-index';
 import { columnNameToIndex } from './columns';
 import { readSharedFormulaId } from './shared-formulas';
 import { addHiddenTrack } from './visible-tracks';
@@ -26,7 +27,7 @@ interface SimpleWorksheetOptions {
   columnStyle?: (column: number) => number;
   forPreview?: boolean;
   storeFormula?: (formula: string, column: number) => string;
-  storeInlineText?: (text: string, column: number) => string;
+  storeCellText?: (text: string, column: number) => string;
   rowHeightRecords?: Map<number, ParsedRowHeight>;
   richErrors?: { get(index: unknown): string | undefined };
 }
@@ -62,7 +63,7 @@ export function readSimpleWorksheet(xml: string, options: SimpleWorksheetOptions
   return readSimpleRows(xml.slice(start, end), options);
 }
 
-export function readSimpleRows(data: string, { id, name, sharedStrings, styles, columnStyle, forPreview, storeFormula, storeInlineText,
+export function readSimpleRows(data: string, { id, name, sharedStrings, styles, columnStyle, forPreview, storeFormula, storeCellText,
   rowHeightRecords, richErrors }: SimpleWorksheetOptions,
   previousRow = 0, batch?: WorksheetBatchState, continuation?: { column: number }): ParsedSheet | undefined {
   if (!batch && /<(?:f|is)\b/.test(data)) return undefined;
@@ -72,9 +73,12 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
   const heights = new Map<number, ParsedRowHeight>();
   const rowPattern = /\s*<row\b([^<>]*?)(?:\/>|>([\s\S]*?)<\/row\s*>)/gy;
   const cellPattern = /\s*<c\b([^<>]*?)(?:\/>|>([\s\S]*?)<\/c\s*>)/gy;
+  const integerCell = forPreview && data.includes('"><v>')
+    ? /\s*<c r="([A-Z]{1,3})([1-9]\d{0,6})"(?: s="(\d{1,10})")?(?: t="n")?><v>(0|-?[1-9]\d{0,9})<\/v><\/c>/y : undefined;
   const valueUnits: number[] = [];
   const cells: ParsedCell[] = [];
   let offset = 0, maxRow = 0, maxColumn = 0;
+  let ordered = forPreview;
   while (offset < data.length) {
     rowPattern.lastIndex = offset;
     const row = rowPattern.exec(data);
@@ -85,6 +89,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
     const index = Number(rowAttrs.r ?? previousRow + 1);
     if (!Number.isInteger(index) || index < 1) return undefined;
     if (rowAttrs.r === undefined && index > 1_048_576) continue;
+    if (ordered && (index <= previousRow || index > 1_048_576)) ordered = false;
     previousRow = index;
     const height = xlsxRowHeight(rowAttrs.ht, rowAttrs.customHeight, rowHeightRecords);
     if (rowAttrs.hidden === '1' || rowAttrs.hidden === 'true' || height?.height === 0) addHiddenTrack(hiddenRows, index);
@@ -94,6 +99,21 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
     const content = row[2] ?? '';
     let cellOffset = 0, cellCount = 0, column = continuation?.column ?? 0;
     while (cellOffset < content.length) {
+      if (integerCell) {
+        integerCell.lastIndex = cellOffset;
+        const integer = integerCell.exec(content);
+        if (integer) {
+          cellOffset = integerCell.lastIndex;
+          const next = columnNameToIndex(integer[1]);
+          if (ordered && (next <= column || next > 16_384)) ordered = false;
+          column = next;
+          const style = styles?.length ? Number(integer[3] ?? rowStyleIndex ?? columnStyle?.(column) ?? 0) : 0;
+          cells[cellCount++] = createWorksheetCell(undefined, Number(integer[2]), column, integer[4], undefined, true,
+            style === 0 ? undefined : style);
+          maxColumn = Math.max(maxColumn, column);
+          continue;
+        }
+      }
       cellPattern.lastIndex = cellOffset;
       const cell = cellPattern.exec(content);
       if (!cell) { if (content.slice(cellOffset).trim()) return undefined; break; }
@@ -131,14 +151,17 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       const ref = attrs.r === undefined ? undefined : referencePattern.exec(attrs.r);
       if (ref === null) return undefined;
       if (!ref && (column >= 16_384 || index > 1_048_576)) continue;
-      column = ref ? columnNameToIndex(ref[1]) : column + 1;
+      const next = ref ? columnNameToIndex(ref[1]) : column + 1;
+      if (ordered && (next <= column || next > 16_384)) ordered = false;
+      column = next;
       const sharedIndex = kind === 's' && trimmed ? Number(raw) : -1;
       const compactNumeric = forPreview && (!kind || kind === 'n');
       const richError = kind === 'e' && raw.trim() && attrs.vm !== undefined ? richErrors?.get(attrs.vm) : undefined;
-      const value = richError ?? (kind === 's' ? sharedStrings[sharedIndex] ?? '' :
+      const plainText = kind === 'str' ? decodeSpreadsheetText(raw) : raw;
+      const value = compactNumeric ? raw : richError ?? (kind === 's' ? sharedStrings[sharedIndex] ?? '' :
         kind === 'b' ? (trimmed === '1' || trimmed === 'true' ? 'TRUE' : 'FALSE') :
-        inline && raw && storeInlineText ? storeInlineText(raw, column) :
-        compactNumeric ? raw : copyCellText(kind === 'str' ? decodeSpreadsheetText(raw) : raw, valueUnits));
+        storeCellText && (inline || kind === 'str') && plainText ? storeCellText(plainText, column) :
+        copyCellText(plainText, valueUnits));
       const type = inline || kind === 's' || kind === 'str' ? 'text' : kind === 'b' ? 'boolean'
         : kind === 'e' ? 'error' : kind === 'd' ? 'date' : undefined;
       const selfClosingValue = !inline && savedText === undefined && valueBody.includes('<v');
@@ -182,6 +205,7 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
     maxRow = Math.max(maxRow, index);
     if (continuation) continuation.column = column;
   }
+  if (ordered) orderedWorksheetRows.add(rows);
   return { id, name, rows, columnCount: maxColumn, rowCount: maxRow,
     ...(hiddenRows.length ? { hiddenRows } : {}), ...(heights.size ? { rowHeightSource: { rows: heights } } : {}) };
 }

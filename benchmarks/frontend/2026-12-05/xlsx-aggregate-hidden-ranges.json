@@ -1,0 +1,177 @@
+{
+  "date": "2026-12-05",
+  "platform": {
+    "platform": "darwin",
+    "osRelease": "25.6.0",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "scope": "Warm calculation of an uncached whole-column SUBTOTAL after the workbook and cell index are loaded. Timings exclude ZIP parsing, transfer and rendering. Cell visit counts include the column header.",
+  "authoredWorkbook": {
+    "generator": "XlsxWriter 3.2.9",
+    "bytes": 1817960,
+    "sha256": "5a625fca93f4e154a6c201600eab2157f7ab1fa5d12f8427fe7549b94d67375c",
+    "numericRecords": 240001,
+    "filterRange": "A1:A240001",
+    "criterion": {
+      "operator": "greaterThanOrEqual",
+      "val": "239999"
+    },
+    "filteredRows": 239998,
+    "manualHiddenRows": 1,
+    "formulas": {
+      "A1": "SUBTOTAL(9,Ledger!A:A)",
+      "B1": "SUBTOTAL(109,Ledger!A:A)",
+      "XFD1048576": "SUBTOTAL(109,Ledger!A:A)"
+    },
+    "subtotal9": 480004,
+    "subtotal109": 479999,
+    "note": "The summary caches were removed after saving. The source XML was separately checked for the saved filter, row visibility and expected sums."
+  },
+  "calculation": {
+    "method": "Reevaluate SUBTOTAL(9,Ledger!A:A) directly in the preview evaluator. Five alternating pairs of 40 calculations use the same workbook. Count stored-cell visits in a separate pass with the cell index visitor instrumented.",
+    "formulasPerBatch": 40,
+    "before": {
+      "visitedStoredCellsPerFormula": 240002,
+      "requestedRowRanges": [
+        [
+          1,
+          1048576
+        ]
+      ],
+      "result": 480004,
+      "elapsedMsPerBatch": [
+        198.078708,
+        200.85037499999999,
+        205.70879100000002,
+        195.51429099999996,
+        196.47362499999986
+      ],
+      "medianElapsedMsPerBatch": 198.078708
+    },
+    "after": {
+      "visitedStoredCellsPerFormula": 4,
+      "requestedRowRanges": [
+        [
+          1,
+          1
+        ],
+        [
+          240000,
+          240002
+        ]
+      ],
+      "result": 480004,
+      "elapsedMsPerBatch": [
+        0.4851669999998194,
+        0.3707919999999376,
+        0.5059579999999642,
+        0.39583300000003874,
+        0.4066250000000764
+      ],
+      "medianElapsedMsPerBatch": 0.4066250000000764
+    }
+  },
+  "spillFixture": {
+    "bytes": 22868,
+    "sha256": "b27ff7d29b71bb4c3b29999e308dc0f66953cd2254820d745372c36a77a998d4",
+    "declaredRange": "A2:AZ8193",
+    "formula": "SEQUENCE(8192,52)",
+    "totalArrayCells": 425984,
+    "visibleArrayCells": 104,
+    "filteredRows": 8190,
+    "manualHiddenValue": 5,
+    "subtotal9": 22151225,
+    "subtotal109": 22151220,
+    "aggregateIgnoringHidden": 22151220,
+    "denseVerticalRegression": {
+      "declaredRange": "A1:A1048576",
+      "formula": "SEQUENCE(1048576)",
+      "expectedVisibleEndpointSum": 1048577
+    }
+  },
+  "packagedValidation": {
+    "ledger": {
+      "firstRow": [
+        "480004",
+        "479999"
+      ],
+      "XFD1048576": "479999",
+      "browsers": {
+        "chromium": {
+          "version": "159.0.8154.6",
+          "passedModes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "firefox": {
+          "version": "159.0",
+          "passedModes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "webkit": {
+          "version": "27.2",
+          "passedModes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        }
+      }
+    },
+    "spill": {
+      "firstRow": [
+        "22151225",
+        "22151220",
+        "22151220"
+      ],
+      "XFD1048576": "22151220",
+      "browsers": {
+        "chromium": {
+          "version": "159.0.8154.6",
+          "passedModes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "firefox": {
+          "version": "159.0",
+          "passedModes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "webkit": {
+          "version": "27.2",
+          "passedModes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        }
+      }
+    }
+  },
+  "testsPassed": {
+    "xlsxUnit": 4008,
+    "focusedBrowser": 6
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3999745,
+    "brotli": 3821509,
+    "limit": 4000000
+  }
+}

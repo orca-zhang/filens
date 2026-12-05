@@ -284,6 +284,8 @@ export async function createXmatchWorkbook() {
       formula('B9', '_xlfn.XMATCH("ss",{1,"SS","c bau c",4.1},0,2)'),
       formula('C9', '_xlfn.XLOOKUP(Ledger!B2,{"",4.1,"a",1.1},{"L","ML","MR","R"},"missing",1)')),
     row(10, spill('A10', 'A10:B11', '_xlfn.XLOOKUP({"id","id"},{"id","id"},{"first","last"},,0,{1;-1})', '', 'str', 2)),
+    row(12, spill('A12', 'A12:C12', '_xlfn.XLOOKUP({"east",34,0.5},Ledger!A:A,ROW(Ledger!A:A),,-1,-1)', '', 'n', 2)),
+    row(13, spill('A13', 'A13:C13', '_xlfn.XMATCH({-1,34,"WEST"},Ledger!A:A,1,-1)', '', 'n', 2)),
     row(1048575, spill('XFB1048575', 'XFB1048575:XFB1048576',
       '_xlfn.XLOOKUP(Ledger!XFD1048576,Ledger!A:A,ROW(Ledger!A:A),,0,{1;-1})', '', 'n', 2)),
     row(1048576, formula('XFC1048576', '_xlfn.XMATCH(Ledger!B2,Ledger!A:A&amp;"",-1)'),

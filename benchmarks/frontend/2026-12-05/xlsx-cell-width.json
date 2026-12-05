@@ -1,0 +1,310 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "specifications": [
+    "https://support.microsoft.com/en-us/office/cell-function-51bd39a5-f338-4dbe-a33f-955d67c2b2cf",
+    "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.column?view=openxml-3.0.1",
+    "https://exceljet.net/formulas/count-visible-columns"
+  ],
+  "source": {
+    "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/tdf134769.xlsx",
+    "application": "Microsoft Excel",
+    "originalSha256": "50d4f7d5d0ffe17e2251b21cfb66bd5018e3b1791c7f5c27592a47a9d9e004b1",
+    "probedSha256": "6da78fb0f681f1a8648863ce831b47965abf8c45c91b50d230b24bbcef2e9aef",
+    "authoringDigitWidthPixels": 9,
+    "derivation": "A separate worksheet adds uncached CELL width and INDEX default-flag probes while the original worksheet XML and styles are preserved. Independently enumerate integer pixel widths that quantize to the saved values. The smallest matching digit width for the saved Calibri 11 layout is nine pixels. Apply the OpenXML inverse conversion and the documented integer rounding. Hidden columns contribute zero."
+  },
+  "expectedFromSourceLayout": [
+    {
+      "sourceColumn": "A",
+      "row": 1,
+      "width": 14,
+      "default": false,
+      "savedWidth": "14.44140625"
+    },
+    {
+      "sourceColumn": "B",
+      "row": 2,
+      "width": 14,
+      "default": false,
+      "savedWidth": "14.44140625"
+    },
+    {
+      "sourceColumn": "C",
+      "row": 3,
+      "width": 9,
+      "default": false,
+      "savedWidth": "9.109375"
+    },
+    {
+      "sourceColumn": "D",
+      "row": 4,
+      "width": 13,
+      "default": false,
+      "savedWidth": "14"
+    },
+    {
+      "sourceColumn": "E",
+      "row": 5,
+      "width": 11,
+      "default": false,
+      "savedWidth": "11.5546875"
+    },
+    {
+      "sourceColumn": "F",
+      "row": 6,
+      "width": 9,
+      "default": false,
+      "savedWidth": "9.109375"
+    },
+    {
+      "sourceColumn": "G",
+      "row": 7,
+      "width": 8,
+      "default": false,
+      "savedWidth": "8.88671875"
+    },
+    {
+      "sourceColumn": "H",
+      "row": 8,
+      "width": 9,
+      "default": false,
+      "savedWidth": "9.109375"
+    },
+    {
+      "sourceColumn": "I",
+      "row": 9,
+      "width": 8,
+      "default": false,
+      "savedWidth": "8.5546875"
+    },
+    {
+      "sourceColumn": "J",
+      "row": 10,
+      "width": 9,
+      "default": false,
+      "savedWidth": "9.33203125"
+    },
+    {
+      "sourceColumn": "K",
+      "row": 11,
+      "width": 9,
+      "default": false,
+      "savedWidth": "9.5546875"
+    },
+    {
+      "sourceColumn": "L",
+      "row": 12,
+      "width": 1,
+      "default": false,
+      "savedWidth": "1.44140625"
+    },
+    {
+      "sourceColumn": "M",
+      "row": 13,
+      "width": 0,
+      "default": false,
+      "savedWidth": "10"
+    },
+    {
+      "sourceColumn": "N",
+      "row": 14,
+      "width": 9,
+      "default": false,
+      "savedWidth": "10"
+    },
+    {
+      "sourceColumn": "O",
+      "row": 15,
+      "width": 3,
+      "default": true,
+      "savedWidth": "3.5546875"
+    },
+    {
+      "sourceColumn": "XFD",
+      "row": 16,
+      "width": 3,
+      "default": true,
+      "savedWidth": "3.5546875"
+    }
+  ],
+  "generatedFixture": {
+    "sha256": "d7347121e14a0887f3da583e85aec08ac2f14ef5723f33bbe171553b2054c961",
+    "cases": "Shared scalar formulas, explicit default flags, hidden-column tests, named ranges, cached results, declared fixed and dynamic arrays, a spill reference and a cross-sheet query at XFD1048576."
+  },
+  "verification": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "br",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "br",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "CLI offline HTML",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "CLI offline HTML",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "br",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "br",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "CLI offline HTML",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "CLI offline HTML",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "br",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "br",
+      "fixture": "excel-width-layout",
+      "results": 32
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "CLI offline HTML",
+      "fixture": "width-fixture",
+      "results": 18
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "CLI offline HTML",
+      "fixture": "excel-width-layout",
+      "results": 32
+    }
+  ],
+  "delivery": {
+    "gzipBytes": 3999529,
+    "brotliBytes": 3821956,
+    "limit": 4000000
+  }
+}

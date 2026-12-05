@@ -1,6 +1,7 @@
 // Shared by XLSX and iWork; importing tables never imports a workbook parser.
 import { applyTableCellPaint, applyTint, buildPreviewFontStack, lineStyleToBorder, withTextMeasurementScope, type BorderBox } from '@filens/core';
 import { displaySpillCell, hasSourceValue, resolveCellValue, resolveFormulaLinkTarget, roundedGeneralValue } from './cell-value';
+import { orderedWorksheetRows } from './cell-index';
 import { withFormulaTime } from './formula-clock';
 import { resolveSharedFormula } from './shared-formulas';
 import { createShrinkTextFitter } from './shrink-text';
@@ -18,6 +19,7 @@ import { createBestFitMeasurer, type FitColumn } from './best-fit-columns';
 import { columnIndexToName } from './columns';
 import { sheetMerges } from './merged-cells';
 import { paintCellBorderPatterns, paintMergeBorders } from './merge-borders';
+import { hasSharedPatternBorders, resolveSharedPatternBorders } from './shared-borders';
 import { suppressFilledGridlines } from './fill-gridlines';
 import { borderPatternImage, cellBorders, hasSpreadsheetBorderPattern } from './cell-borders';
 import { XLSX_PATTERN_TILE_SIZE, xlsxPatternImage } from './cell-patterns';
@@ -329,6 +331,7 @@ export function createSheetTable(sheet: ParsedSheet, rowCount = Math.max(sheet.r
   const tbody = document.createElement('tbody');
   withFormulaTime(sheet, () => withTextMeasurementScope(() =>
     appendRows(tbody, sheet, 1, rowCount, sheet.rows, { renderCell, renderBlankCell, widths })));
+  resolveSharedPatternBorders(sheet, widths, [tbody], table);
   suppressFilledGridlines(sheet, widths, [tbody]);
   table.append(tbody);
   return table;
@@ -341,17 +344,18 @@ function columnWidthsFor(sheet: ParsedSheet, document: Document, count?: number,
 }
 
 function sizeTable(table: HTMLTableElement, sheet: ParsedSheet, widths: ColumnWidths, wide = false, limit = Infinity): void {
+  const sourceColumns = sheet.columnWidthSource || sheet.columnWidths;
   table.style.minWidth = `${Math.min(widths.before(widths.count + 1), limit) + sheetHeadingOffset(sheet) * ROW_HEADER_WIDTH}px`;
   if (sheet.columnWidthSource || sheet.rightToLeft) table.dir = sheet.rightToLeft ? 'rtl' : 'ltr';
   if (sheet.columnWidthSource) table.style.setProperty('--xlsxv-max-row-height', `${XLSX_MAX_ROW_HEIGHT}px`);
   if (sheet.showGridLines === false) table.classList.add('xlsxv-no-gridlines');
   if (sheet.gridLineColor) table.style.setProperty('--xlsxv-grid-color', sheet.gridLineColor);
-  if (sheet.columnWidths) table.classList.add('xlsxv-source-columns');
+  if (sourceColumns) table.classList.add('xlsxv-source-columns');
   if (sheet.cellStyles?.formats.some(style => style.borders)
     || sheet.conditionalRules?.some(({ style }) => style?.borders || style?.innerBorders)) {
     table.classList.add('xlsxv-custom-borders');
   }
-  if (sheet.columnWidths || wide) table.style.width = table.style.minWidth;
+  if (sourceColumns || wide) table.style.width = table.style.minWidth;
 }
 
 function createSheetHeader(sheet: ParsedSheet, widths: ColumnWidths, columns?: Pick<ColumnWindow, 'first' | 'last' | 'compressed'>,
@@ -389,7 +393,7 @@ function createSheetHeader(sheet: ParsedSheet, widths: ColumnWidths, columns?: P
       header.scope = 'col';
       if (ordinal <= frozen) pinColumn(header, widths, column, ordinal === frozen, heading);
     }
-    if (columns || sheet.columnWidths) header.style.width = `${widths.width(column)}px`;
+    if (columns || sheet.columnWidthSource || sheet.columnWidths) header.style.width = `${widths.width(column)}px`;
     headerRow.appendChild(header);
   }
   if (right) headerRow.append(columnSpacer(right, 'th', columns?.compressed ? 'after' : undefined));
@@ -418,6 +422,7 @@ export function appendSheetRows(tbody: HTMLTableSectionElement, sheet: ParsedShe
   const widths = columnWidthsFor(sheet, tbody.ownerDocument);
   withFormulaTime(sheet, () => withTextMeasurementScope(() =>
     appendRows(tbody, sheet, firstRow, lastRow, sheet.rows, { renderCell, renderBlankCell, widths })));
+  resolveSharedPatternBorders(sheet, widths, [tbody], tbody.closest('table'));
   suppressFilledGridlines(sheet, widths, [tbody]);
 }
 
@@ -432,6 +437,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
   options: AppendRowsOptions): void {
   const { columns, renderCell, renderBlankCell, widths } = options;
   const rtl = Boolean(sheet.rightToLeft);
+  const trackBorders = hasSharedPatternBorders(sheet);
   const heading = sheetHeadingOffset(sheet);
   const gridLineColor = sheet.showGridLines === false ? undefined : sheet.gridLineColor ?? '#d8dee8';
   if (firstRow > lastRow) return;
@@ -463,8 +469,9 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
   let rtlCharacters: Map<number, boolean> | undefined;
   let spaceWidth: number | undefined;
   const formats = sheet.cellStyles?.formats;
-  const textOverflow = sheet.columnWidths && (!sheet.showFormulas || formats?.some(canOverflowRotation));
-  const acrossColumns = sheet.columnWidths && formats?.some(style => style.centerAcross || (style.fillAlignment && !sheet.showFormulas));
+  const sourceColumns = sheet.columnWidthSource || sheet.columnWidths;
+  const textOverflow = sourceColumns && (!sheet.showFormulas || formats?.some(canOverflowRotation));
+  const acrossColumns = sourceColumns && formats?.some(style => style.centerAcross || (style.fillAlignment && !sheet.showFormulas));
   const columnStyle = sheetColumnStyle(sheet);
   // Index only this batch. Preserve unordered/duplicate rows and caller edits
   // without allocating a complete-sheet map on every scroll.
@@ -541,7 +548,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
       }
       if (rtl) td.dir = 'ltr';
       td.setAttribute('aria-colindex', String(column + heading));
-      if (columns || sheet.columnWidths) td.style.width = `${widths.before((merge?.lastColumn ?? column) + 1) - widths.before(column)}px`;
+      if (columns || sourceColumns) td.style.width = `${widths.before((merge?.lastColumn ?? column) + 1) - widths.before(column)}px`;
       if (csv) {
         const index = csvStart + column - 1;
         td.textContent = index < csvEnd ? csv.valueAt(index) : '';
@@ -701,7 +708,16 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
       if (shrink && !rotation && td.hasChildNodes() && dataBar?.showValue !== false && iconSet?.showValue !== false) {
         if (fitText === undefined) fitText = createShrinkTextFitter(td.ownerDocument) ?? null;
         const width = widths.before(spanEnd + 1) - widths.before(merge?.source.firstColumn ?? column);
-        shrunk = Boolean(fitText?.(td, width - filterInset, indent, Boolean(rich), Boolean(iconSet?.icon)));
+        const format = rich ? undefined : formatted;
+        const measured = format && (format.alignRight || format.spacing?.length)
+          ? (numberWidths ??= createNumberWidthMeasurer(td.ownerDocument)).measure(td, format.text, format) : undefined;
+        // When the amount fills the available width, only fixed glyph reservations need to be painted.
+        const paint = format?.spacing?.length ? () => {
+          td.replaceChildren();
+          (layoutNumber ??= createNumberLayout(td.ownerDocument))(td, format, false);
+        } : undefined;
+        shrunk = Boolean(fitText?.(td, width - filterInset, indent, Boolean(rich), Boolean(iconSet?.icon),
+          measured === undefined ? undefined : { width: measured, paint }));
       }
       if (formatted?.spacing && !shrunk) {
         if (shrink) td.replaceChildren();
@@ -815,7 +831,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
         const visibleWidth = widths.before(merge.lastColumn + 1) - widths.before(merge.firstColumn);
         const sourceLeft = rtl ? widths.before(merge.lastColumn + 1) - widths.before(merge.source.lastColumn + 1)
           : widths.before(merge.source.firstColumn) - widths.before(merge.firstColumn);
-        const unit = sheet.columnWidths ? 'px' : '%', scale = sheet.columnWidths ? 1 : 100 / visibleWidth;
+        const unit = sourceColumns ? 'px' : '%', scale = sourceColumns ? 1 : 100 / visibleWidth;
         const wideMerge = unit === 'px' && sourceWidth > MAX_COLUMN_SCROLL_WIDTH;
         const align = td.style.textAlign;
         // Anchor single-line content. Wrapping, justification and fill use the source box.
@@ -849,7 +865,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
           td.style.backgroundPosition = '0 0';
         } else if (td.style.backgroundImage && td.style.backgroundRepeat === 'no-repeat') {
           td.style.backgroundSize = `${scale * sourceWidth}${unit} ${height}px`;
-          td.style.backgroundPosition = `${sheet.columnWidths ? sourceLeft : sourceWidth > visibleWidth ? -100 * sourceLeft / (sourceWidth - visibleWidth) : 0}${unit} ${-fragmentTop}px`;
+          td.style.backgroundPosition = `${sourceColumns ? sourceLeft : sourceWidth > visibleWidth ? -100 * sourceLeft / (sourceWidth - visibleWidth) : 0}${unit} ${-fragmentTop}px`;
           td.style.backgroundRepeat = 'no-repeat';
         }
         if (sourceBottom - sourceTop > 1 || fixed) {
@@ -895,7 +911,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
           ...(top !== sourceTop || bottom !== sourceBottom ? { top: `${-fragmentTop}px`, height: `${height}px` } : {})
         }, fragment);
         paintMergeBorders(td, merge, mergeIndex!, borders, differential, widths, rowTracks, before,
-          sheet.mergeBorderRuns, rtl, textRtl, gridLineColor);
+          sheet.mergeBorderRuns, rtl, textRtl, gridLineColor, trackBorders);
       } else {
         if (spacing && !across && td.hasChildNodes()) {
           td.classList.add('xlsxv-vertical-cell');
@@ -917,7 +933,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
         }
         if (dataBar) appendDataBar(td, dataBar);
         if (style?.diagonal) appendDiagonal(td, style.diagonal);
-        paintCellBorderPatterns(td, borders, rtl);
+        paintCellBorderPatterns(td, borders, rtl, trackBorders);
       }
       if (filterInset) appendFilterIndicator(td, filterState === 'active', options.translate);
       tr.appendChild(td);
@@ -1054,7 +1070,7 @@ export class SheetRowWindow {
       this.heights = new RowHeights(this.rowTracks.sourceCount, sheet.rowHeights, this.measurements.heights, this.rowTracks, sheet.rowHeightSource);
     }
     const rows = sheet.rows;
-    this.rows = rows.every((row, index) => !index || row.index >= rows[index - 1].index)
+    this.rows = orderedWorksheetRows.has(rows) || rows.every((row, index) => !index || row.index >= rows[index - 1].index)
       ? rows : [...rows].sort((a, b) => a.index - b.index);
     this.numberWidths = options.numberWidths ?? (sheet.columnWidthSource ? createNumberWidthMeasurer(grid.ownerDocument) : undefined);
     if (this.numberWidths) this.measureBestFit = createBestFitMeasurer(sheet, grid.ownerDocument, this.numberWidths.measure, options.bestFitWidths);
@@ -1673,7 +1689,10 @@ export class SheetRowWindow {
         if (this.widths.before(this.widths.count + 1) > this.columnWidthLimit) restoreLeft = true;
         continue;
       }
-      suppressFilledGridlines(this.sheet, this.widths, pinned ? [pinned, body] : [body], row => this.rowOffset(row));
+      const mountedBodies = pinned ? [pinned, body] : [body];
+      const rowOffset = (row: number) => this.rowOffset(row);
+      resolveSharedPatternBorders(this.sheet, this.widths, mountedBodies, this.table, rowOffset);
+      suppressFilledGridlines(this.sheet, this.widths, mountedBodies, rowOffset);
       if (xlsxHeights) {
         for (const row of pinned ? [...pinned.rows, ...body.rows] : body.rows) {
           const index = Number(row.getAttribute('aria-rowindex')) - this.heading;

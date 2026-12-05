@@ -32,7 +32,7 @@ export async function createDeferredSharedStringsWorkbook({
     + '<row r="5"><c r="A5" t="s"><v>1</v></c><c r="B5" t="str"><f>"Later worksheet batch"</f><v>' + laterWorksheetBatch + '</v></c>'
     + '<c r="C5" t="inlineStr"><is><r><rPr><rFont val="Cambria"/></rPr><t>Inline Cambria</t></r></is></c>'
     + paddingCells(5) + '</row>' : '';
-  const tailRow = multipleBatches ? 6 : 4;
+  const tailRow = layoutAndFormulas ? 12 : multipleBatches ? 6 : 4;
   const tailIndex = tailDependency ? paddingCount + 2 : 0;
   const inline = plainInline ? '<t>Inline plain text</t>' : '<r><rPr><rFont val="Georgia"/></rPr><t>Inline rich text</t></r>';
   let worksheet = '<worksheet><sheetFormatPr defaultColWidth="24"/><sheetData>'
@@ -44,12 +44,15 @@ export async function createDeferredSharedStringsWorkbook({
     + `<row r="1048576"><c r="XFD1048576" t="s"><v>${tailIndex}</v></c></row>`
     + '</sheetData></worksheet>';
   if (layoutAndFormulas) worksheet = worksheet
+    .replace('<sheetFormatPr ', '<sheetFormatPr zeroHeight="1" ')
     .replace('<row r="1">', '<row r="1" ht="24" customHeight="1">')
     .replace('<f>1+2</f>', '<f t="shared" si="0" ref="B1:B3">1+2</f>')
     .replace('<row r="2">', '<row r="2" hidden="1">')
     .replace('</c></row><row r="3">', '</c><c r="B2"><f t="shared" si="0"/><v>18</v></c></row><row r="3">')
-    .replace('</c></row><row r="4">', '</c><c r="B3"><f t="shared" si="0"/></c>'
-      + '<c r="C3"><f t="array" ref="C3:D10">1</f><v>1</v></c></row><row r="4" ht="36" customHeight="1">');
+    .replace('</c></row><row r="12">', '</c><c r="B3"><f t="shared" si="0"/></c>'
+      + '<c r="C3"><f t="array" ref="C3:D10">1</f><v>1</v></c></row>'
+      + '<row r="4"/><row r="10"/>'
+      + '<row r="12" ht="36" customHeight="1">');
   zip.file('xl/worksheets/catalog.xml', prefixed ? prefixXmlElements(worksheet) : worksheet);
   if (summaryFirst) {
     const book = await zip.file('xl/workbook.xml').async('string');

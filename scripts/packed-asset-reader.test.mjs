@@ -105,11 +105,14 @@ test('restores a PPMd group and verifies its framing, output length and checksum
   const restored = read(packed);
   assert.equal(restored(0), '123456789');
   assert.equal(restored(0), '123456789');
+  const largerModel = Buffer.from(packed);
+  largerModel.writeUInt16LE(4096, 2);
+  assert.equal(read(largerModel)(0), '123456789');
   assert.throws(() => read(packed.subarray(0, -1))(0), /Invalid packed/);
   assert.throws(() => read(Buffer.concat([packed, Buffer.from([0])]))(0), /Invalid packed/);
   assert.throws(() => read(packed, 8)(0), /Invalid packed/);
   assert.throws(() => read(packed, 9, checksum ^ 1)(0), /Invalid packed/);
   const oversizedModel = Buffer.from(packed);
-  oversizedModel.writeUInt16LE(2049, 2);
+  oversizedModel.writeUInt16LE(4097, 2);
   assert.throws(() => read(oversizedModel)(0), /Invalid packed/);
 });

@@ -411,6 +411,10 @@ export interface ShapeItem extends BaseSlideItem {
     | 'quadArrowCallout'
     | 'leftArrowCallout'
     | 'upArrowCallout'
+    | 'downArrowCallout'
+    | 'wedgeRectCallout'
+    | 'wedgeRoundRectCallout'
+    | 'wedgeEllipseCallout'
     | 'line'
     | 'unknown';
   geometry?: ShapeGeometry;

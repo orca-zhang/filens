@@ -40,6 +40,42 @@ export async function createSheetInfoWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createCellWidthWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Summary" sheetId="1" r:id="summary"/>'
+    + '<sheet name="Widths" sheetId="2" r:id="widths"/></sheets>'
+    + '<definedNames><definedName name="SourceRange">Widths!$F$1:$H$3</definedName></definedNames></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + [
+    relationship('summary', 'worksheet', 'worksheets/summary.xml'),
+    relationship('widths', 'worksheet', 'worksheets/widths.xml'),
+    relationship('metadata', 'sheetMetadata', 'metadata.xml')
+  ].join('') + '</Relationships>');
+  zip.file('xl/metadata.xml', '<metadata xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray">'
+    + '<metadataTypes><metadataType name="XLDAPR" cellMeta="1"/></metadataTypes><futureMetadata name="XLDAPR">'
+    + '<bk><extLst><ext><xda:dynamicArrayProperties fDynamic="1"/></ext></extLst></bk></futureMetadata>'
+    + '<cellMetadata><bk><rc t="1" v="0"/></bk></cellMetadata></metadata>');
+  zip.file('xl/worksheets/summary.xml', worksheet([
+    row(1, formula('A1', 'CELL("width",Widths!A1)', ' t="shared" si="0" ref="A1:D1"'),
+      ...['B', 'C', 'D'].map(col => `<c r="${col}1"><f t="shared" si="0"/></c>`),
+      formula('E1', 'N(CELL("width",Widths!D1)&gt;0)'), formula('F1', 'N(CELL("width",Widths!C1)&gt;0)')),
+    row(2, formula('A2', 'INDEX(CELL("width",Widths!B1),1,2)'), formula('B2', 'INDEX(CELL("width",Widths!C1),1,2)'),
+      formula('C2', 'CELL("width",SourceRange)'), formula('D2', 'INDEX(CELL("width",Widths!H1),1,2)'),
+      formula('E2', 'CELL("width",Missing!A1)'), formula('F2', 'CELL("width",Widths!A1)', '', '<v>99</v>')),
+    row(3, '<c r="A3" cm="1"><f t="array" ref="A3:B3">CELL("width",Widths!F1)</f></c>',
+      '<c r="B3"/>', formula('C3', 'INDEX(A3#,1,2)'),
+      formula('E3', 'CELL("width",Widths!C1)', ' t="array" ref="E3:F3"'), '<c r="F3"/>'),
+    row(1048576, formula('XFD1048576', 'CELL("width",Widths!XFD1048576)'))
+  ]));
+  zip.file('xl/worksheets/widths.xml', '<worksheet><sheetViews><sheetView showFormulas="1"/></sheetViews>'
+    + '<sheetFormatPr defaultColWidth="9.140625"/><cols>'
+    + '<col min="1" max="1" width="16.7109375" customWidth="1"/><col min="2" max="2" width="9.140625" customWidth="1"/>'
+    + '<col min="3" max="3" width="9.140625" customWidth="0"/><col min="4" max="4" width="12.7109375" hidden="1" customWidth="1"/>'
+    + '<col min="6" max="6" width="12.28515625" bestFit="1"/><col min="8" max="8" width="8.7109375"/>'
+    + '<col min="16384" max="16384" width="22.7109375" customWidth="1"/></cols>'
+    + '<sheetData>' + row(1, formula('A1', '1/0')) + '</sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createCellFormatWorkbook() {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Summary" sheetId="1" r:id="summary"/>'

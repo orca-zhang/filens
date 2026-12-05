@@ -46,7 +46,7 @@ static int decode_ppmd(DecoderArena *arena, const Byte *source, SizeT input, con
 {
     const unsigned order = properties[1];
     const UInt32 memory = ((UInt32)properties[2] | ((UInt32)properties[3] << 8)) << 10;
-    if (order < PPMD7_MIN_ORDER || order > 12 || memory < PPMD7_MIN_MEM_SIZE || memory > (2u << 20)
+    if (order < PPMD7_MIN_ORDER || order > 12 || memory < PPMD7_MIN_MEM_SIZE || memory > (4u << 20)
         || properties[4] != 0)
         return SZ_ERROR_UNSUPPORTED;
     // The decoder state is larger than the WASM stack. Keep it beside the model buffer.

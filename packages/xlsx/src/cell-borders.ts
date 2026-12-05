@@ -8,7 +8,7 @@ export function cellBorders(style: Pick<ParsedCellStyle, 'borders' | 'rtlBorders
 const dashDot = [9, 3, 3, 3], dashDotDot = [9, 3, 3, 3, 3, 3];
 export const spreadsheetBorderPatterns = new Map<string, number[]>([
   ['dashDot', dashDot], ['mediumDashDot', dashDot], ['dashDotDot', dashDotDot], ['mediumDashDotDot', dashDotDot],
-  ['slantDashDot', [10, 2, 4, 2]]
+  ['slantDashDot', [10, 2, 4, 2]], ['hair', [1, 1]]
 ]);
 const slantDirections = { right: '45deg', left: '315deg', bottom: '135deg' };
 export type SpreadsheetPatternedBorder = LineStyle & { dashPattern: number[] };

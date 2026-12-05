@@ -290,6 +290,44 @@ describe('XLSX number formats', () => {
   });
 
   it.each([
+    ['uk-UA', '###0,00 ₴', '1234,57 ₴', 'ДДДД, ДД.ММ.РРРР', 'четвер, 29.02.2024', 'ГГ:ХХ:СС,00', '[ГГ]:ХХ:СС,00'],
+    ['ro-RO', '#.##0,00 lei', '1.234,57 lei', 'dddd, dd.mm.yyyy', 'joi, 29.02.2024', 'HH:MM:SS,00', '[HH]:MM:SS,00'],
+    ['sk-SK', '# ##0,00 €', '1\u00a0234,57 €', 'dddd, dd/mm/rrrr', 'štvrtok, 29/02/2024', 'HH:MM:SS,00', '[HH]:MM:SS,00'],
+    ['bg-BG', '# ##0,00 лв.', '1\u00a0234,57 лв.', 'dddd, dd/mm/yyyy', 'четвъртък, 29/02/2024', 'ЧЧ:ММ:СС,00', '[ЧЧ]:ММ:СС,00'],
+    ['sl-SI', '#.##0,00 €', '1.234,57 €', 'DDDD, DD.MM.LLLL', 'četrtek, 29.02.2024', 'HH:MM:SS,00', '[HH]:MM:SS,00'],
+    ['hr-HR', '#.##0,00 USD', '1.234,57 USD', 'DDDD, DD.MM.GGGG.', 'četvrtak, 29.02.2024.', 'HH:MM:SS,00', '[HH]:MM:SS,00'],
+    ['lt-LT', '# ##0,00 €', '1\u00a0234,57 €', 'DDDD, YYYY-MM-DD', 'ketvirtadienis, 2024-02-29', 'HH:MM:SS,00', '[HH]:MM:SS,00'],
+    ['lv-LV', '# ##0,00 €', '1\u00a0234,57 €', 'DDDD, DD.MM.GGGG.', 'Ceturtdiena, 29.02.2024.', 'HH:MM:SS,00', '[HH]:MM:SS,00'],
+    ['et-EE', '# ##0,00 €', '1\u00a0234,57 €', 'PPPP, PP.KK.AAAA', 'neljapäev, 29.02.2024', 'HH:MM:SS,00', '[HH]:MM:SS,00']
+  ])('recalculates regional TEXT masks in %s', (locale, currency, amount, date, dateText, clock, elapsed) => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale);
+    for (const date1904 of [false, true]) {
+      const day = date1904 ? 43889 : 45351;
+      expect(formatFormulaText(1234.567, currency, date1904)).toBe(amount);
+      expect(formatFormulaText(day, date, date1904)).toBe(dateText);
+      expect(formatFormulaText(0.5, clock, date1904)).toBe('12:00:00,00');
+      expect(formatFormulaText(1.5, elapsed, date1904)).toBe('36:00:00,00');
+      expect(formatFormulaText(0.285, '0,0%', date1904)).toBe('28,5%');
+      expect(formatFormulaText(12_200_000, '0,00E+00', date1904)).toBe('1,22E+07');
+    }
+  });
+
+  it.each([
+    ['sl-SI', 'Splošno', 'LL'], ['hr-HR', 'Općenito', 'GG'], ['lv-LV', 'Vispārīgi', 'GG'], ['et-EE', 'Üldine', 'AA']
+  ])('retains literal tokens, explicit display languages and the General alias in %s', (locale, general, year) => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale);
+    expect(formatFormulaText(1.5, general)).toBe('1,5');
+    expect(formatFormulaText(45351, `"${year}" [$-409]MMMM ${year}`)).toBe(`${year} February 24`);
+    expect(formatFormulaText(45351, '[$-411]ggge"年"')).toBe('令和6年');
+  });
+
+  it('honors explicit locale tags and quoted text in Ukrainian date masks', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('uk-UA');
+    expect(formatFormulaText(45351, '"ДДДД РРРР" [$-409]ДДДД ММММ')).toBe('ДДДД РРРР Thursday February');
+    expect(formatFormulaText(62 / 1440 + 16 / 86400, '[ХХ]:СС')).toBe('62:16');
+  });
+
+  it.each([
     ['10', '[DBNum1][$-411]General', '十'],
     ['10', '[DBNum1][$-411]0', '一〇'],
     ['1012', '[DBNum1][$-411]General', '千十二'],

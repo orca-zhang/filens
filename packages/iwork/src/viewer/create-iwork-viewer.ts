@@ -317,6 +317,8 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
       const result = await getWorker().reflowPages(pagesMeasurements, workerHasDocument ? undefined : document);
       if (loadController !== controller) return;
       workerHasDocument = true;
+      const { media, ...layout } = result;
+      if (media) Object.assign(document.media, media);
       if (pagesLayoutDirty) return;
 
       const top = pageShells[state.currentPage]?.getBoundingClientRect().top;
@@ -328,7 +330,7 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
         page.canvas.tableSourceRows?.some(([, source]) => source?.tableId === table.tableId &&
           source.rows.some((value, index) => index >= source.repeatedHeaders && value === row)))
         : result.pages.findIndex(page => page.savedPageIndex === saved);
-      state.document = { ...document, ...result };
+      state.document = { ...document, ...layout };
       state.pageCount = result.pages.length;
       state.currentPage = corresponding >= 0 ? corresponding : Math.min(state.currentPage, state.pageCount - 1);
       state.warnings = result.warnings.slice();

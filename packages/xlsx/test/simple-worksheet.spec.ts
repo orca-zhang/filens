@@ -7,6 +7,22 @@ import { createColumnStyledWorkbookFixture } from './fixtures/workbook.mjs';
 const options = { id: '1', name: 'Sheet', sharedStrings: ['Shared 中文', 'Names & notes'] };
 
 describe('simple worksheet XML reader', () => {
+  it('keeps coordinates, integer spelling and style precedence across mixed cell encodings', () => {
+    const xml = '<row r="4" s="1" customFormat="1"><c r="A4"><v>-1073741824</v></c>'
+      + '<c r="B4" s="2" t="n"><v>1073741824</v></c><c><v>0</v></c><c r="d4"><v>0007</v></c>'
+      + '<c r="E4" t="n"><v>1.5E+2</v></c><c r="F4"><f>1+2</f><v>3</v></c></row>'
+      + '<row r="5"><c r="D5" t="n"><v>5</v></c><c r="E5" s="0"><v>6</v></c></row>';
+    for (const forPreview of [false, true]) {
+      const rows = readSimpleRows(xml, { ...options, forPreview, styles: [{}, {}, {}],
+        columnStyle: column => column === 4 || column === 5 ? 2 : 0 }, 0, { formulaEntries: [] })!.rows;
+      expect(rows.flatMap(row => row.cells.map(({ ref, value, styleIndex, formula }) => [ref, value, styleIndex, formula]))).toEqual([
+        ['A4', '-1073741824', 1, undefined], ['B4', '1073741824', 2, undefined], ['C4', '0', 1, undefined],
+        ['d4', '0007', 1, undefined], ['E4', '1.5E+2', 1, undefined], ['F4', '3', 1, '1+2'],
+        ['D5', '5', 2, undefined], ['E5', '6', undefined, undefined]
+      ]);
+    }
+  });
+
   it('decodes SpreadsheetML escapes in both parsers and preserves escaped literals', async () => {
     const encoded = 'one_x000D_two_x005F_x0001__xD83E__xDE90_';
     const expected = 'one\rtwo_x0001_🪐';

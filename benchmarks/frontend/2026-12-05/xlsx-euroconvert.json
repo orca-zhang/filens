@@ -1,0 +1,207 @@
+{
+  "date": "2026-12-05",
+  "examples": {
+    "source": "https://support.microsoft.com/en-us/excel/functions/euroconvert-function",
+    "values": [
+      0.61,
+      0.15,
+      0.152,
+      0.29728616
+    ],
+    "verifiedInBrowsers": true
+  },
+  "decimalComparison": {
+    "authoringTool": "XlsxWriter 3.2.9",
+    "fixtureBytes": 67121,
+    "fixtureSha256": "84a4703f55aab3c06fb224b84f9045e96b0b7a649076bec4cbee0458a02b4ae9",
+    "method": "Remove cached results and recalculate all 196 ordered currency pairs with five input amounts and five precision configurations. Python Decimal with 80-digit working precision and half-away rounding supplies the expected results. The tolerance of 2e-14 is relative to the expected numeric value. The input includes positive and negative amounts, zero and an intermediate euro amount of 1.005.",
+    "fixedRatesSource": "https://github.com/LibreOffice/core/blob/master/sc/source/core/tool/interpr2.cxx",
+    "compared": 4900,
+    "matched": 4900,
+    "failures": []
+  },
+  "workbookReferences": {
+    "encodingSource": "https://github.com/LibreOffice/core/blob/master/sc/source/filter/oox/formulaparser.cxx",
+    "verified": "A numbered Euro Currency Tools library reference supplies a shared formula and a cross-sheet formula at XFD1048576. A different library and a document URL fail with #NAME?. No add-in request starts."
+  },
+  "verification": {
+    "unitTests": 3997,
+    "formulaBrowserTests": 9,
+    "rangeBrowserTests": 15,
+    "deliveries": [
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "chromium",
+        "mode": "gzip",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "chromium",
+        "mode": "br",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "firefox",
+        "mode": "gzip",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "firefox",
+        "mode": "br",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "webkit",
+        "mode": "gzip",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "webkit",
+        "mode": "br",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline",
+        "values": [
+          "0.61",
+          "0.15",
+          "0.152",
+          "0.29728616",
+          "#VALUE!"
+        ],
+        "saved": "99",
+        "legacyArray": "#VALUE!",
+        "last": "613.55"
+      }
+    ]
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "gzipBytes": 3998017,
+    "brotliBytes": 3820181
+  }
+}

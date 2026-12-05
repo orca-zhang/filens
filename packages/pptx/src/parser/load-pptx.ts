@@ -5061,6 +5061,10 @@ function normalizeShapeType(value: unknown): ShapeItem['shapeType'] {
     case 'quadArrowCallout':
     case 'leftArrowCallout':
     case 'upArrowCallout':
+    case 'downArrowCallout':
+    case 'wedgeRectCallout':
+    case 'wedgeRoundRectCallout':
+    case 'wedgeEllipseCallout':
     case 'line':
       return raw;
     default:

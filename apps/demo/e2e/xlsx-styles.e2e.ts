@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { expect, test, type Locator } from '@playwright/test';
 import JSZip from 'jszip';
-import { createLargeStyleWorkbook, createMergeBorderWorkbook, createSavedWorksheetViewWorkbook, createStyledWorkbookFixture, createStyleResourceWorkbook } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
+import { createHairBorderWorkbook, createLargeStyleWorkbook, createMergeBorderWorkbook, createSavedWorksheetViewWorkbook, createSharedBorderWorkbook, createStyledWorkbookFixture, createStyleResourceWorkbook } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
 import { createGeneralAlignmentWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { createPatternFillWorkbook, patternFills } from '../../../packages/xlsx/test/fixtures/pattern-fill-workbook.mjs';
 import { createPresetTableWorkbook, createStyledTableWorkbook } from '../../../packages/xlsx/test/fixtures/styled-table-workbook.mjs';
@@ -431,6 +431,182 @@ test('paints stored XLSX merge perimeter segments across both virtual axes', asy
   await expect(merge('XFB1048575')).toHaveCSS('border-bottom-style', 'double');
   await expect(merge('XFB1048575')).toHaveCSS('border-right-color', green);
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('paints dash-dot borders in ordinary and clipped XLSX cells', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1260, height: 850 });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({ name: 'patterned-borders.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createMergeBorderWorkbook({ patterned: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const merge = (ref: string) => grid.locator(`[data-merge-ref="${ref}"]`);
+  const strokes = (target: Locator, edge: string) => target.locator(`.xlsxv-border-pattern:not([hidden])[style*="${edge}: 0px"]`);
+  const patternRuns = async (target: Locator, rgb: number[], vertical = false) => {
+    const png = (await target.screenshot({ scale: 'css' })).toString('base64');
+    return page.evaluate(async ({ png, rgb, vertical }) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), byte => byte.charCodeAt(0))], { type: 'image/png' }));
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      const lengths: number[] = [];
+      let run = 0;
+      const along = vertical ? canvas.height : canvas.width, across = vertical ? canvas.width : canvas.height;
+      for (let index = 0; index < along; index++) {
+        const colored = Array.from({ length: across }, (_, step) => (vertical ? index * canvas.width + step : step * canvas.width + index) * 4)
+          .some(offset => rgb.every((channel, component) => Math.abs(data[offset + component] - channel) < 30));
+        if (colored) run++;
+        else if (run) { lengths.push(run); run = 0; }
+      }
+      return lengths.slice(1);
+    }, { png, rgb, vertical });
+  };
+  const repeats = (runs: number[], dots: number) => runs.some((length, index) => length >= 8
+    && runs[index + dots + 1] >= 8 && runs.slice(index + 1, index + dots + 1).every(dot => dot >= 2 && dot <= 4));
+  const ordinary = grid.locator('tr[aria-rowindex="5"] td[aria-colindex="7"]');
+  await expect(ordinary).toHaveText('Pattern');
+  expect(repeats(await patternRuns(strokes(ordinary, 'top'), [207, 26, 26]), 1)).toBe(true);
+  const bottom = strokes(merge('A1'), 'bottom');
+  expect(repeats(await patternRuns(bottom, [24, 71, 199]), 2)).toBe(true);
+  const slant = strokes(grid.locator('tr[aria-rowindex="5"] td[aria-colindex="6"]'), 'top');
+  await expect(slant).toHaveCSS('height', '2px');
+  await expect(slant).toHaveCSS('background-image', /45deg/);
+  const conditional = strokes(merge('E1'), 'right');
+  await expect(conditional).toHaveCSS('width', '2px');
+  expect(repeats(await patternRuns(conditional, [129, 57, 187], true), 1)).toBe(true);
+
+  const width = (letter: string) => grid.getByText(letter, { exact: true }).evaluate(header => parseFloat((header as HTMLElement).style.width));
+  const [widthA, widthB] = await Promise.all([width('A'), width('B')]);
+  await grid.evaluate((element, left) => { element.scrollLeft = left; }, widthA * 41);
+  await expect(merge('A5')).not.toHaveAttribute('aria-colindex', '2');
+  await expect(merge('A5')).toHaveCSS('border-left-width', '0px');
+  const clipped = strokes(merge('A5'), 'top');
+  const firstColumn = Number(await merge('A5').getAttribute('aria-colindex')) - 1;
+  const sourceOffset = (firstColumn - 3) * widthA + widthB;
+  const gradient = await clipped.first().evaluate(stroke => getComputedStyle(stroke).backgroundImage);
+  const start = /rgb\(207, 26, 26\) (-?[\d.]+)px/.exec(gradient);
+  expect(Number(start?.[1])).toBeCloseTo(-(sourceOffset % 18), 3);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(merge('XFB1048575')).toHaveText('Tail');
+  await expect(strokes(merge('XFB1048575'), 'bottom')).toHaveCSS('background-image', /repeating-linear-gradient/);
+});
+
+for (const rtl of [false, true]) test(`draws one XLSX patterned stroke at shared edges (RTL=${rtl})`, async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({ name: 'shared-borders.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createSharedBorderWorkbook({ rtl, frozen: rtl })) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (r: number, c: number) => grid.locator(`tr[aria-rowindex="${r + 1}"] td[aria-colindex="${c + 1}"]`);
+  const strokes = (target: Locator) => target.locator('.xlsxv-border-pattern:not([hidden])');
+  const verticalStroke = (target: Locator) => strokes(target).and(page.locator('.xlsxv-border-vertical'));
+  const end = rtl ? 'left' : 'right';
+  const centered = async (stroke: Locator, side: 'left' | 'right' | 'bottom', color: [number, number, number]) => {
+    const bounds = await stroke.evaluate(node => {
+      const stroke = node.getBoundingClientRect(), cell = node.parentElement!.getBoundingClientRect();
+      return { x: stroke.x, y: stroke.y, width: stroke.width, height: stroke.height,
+        left: cell.left, right: cell.right, bottom: cell.bottom };
+    });
+    const horizontal = side === 'bottom', axis = bounds[side];
+    const center = horizontal ? bounds.y + bounds.height / 2 : bounds.x + bounds.width / 2;
+    expect(Math.abs(center - axis)).toBeLessThan(0.75);
+    for (const offset of [-5, 4]) {
+      const x = horizontal ? bounds.x + bounds.width / 2 : axis + offset;
+      const y = horizontal ? axis + offset : bounds.y + bounds.height / 2;
+      expect(await countNearbyPixels(page, x, y, color, 0, true)).toBeGreaterThan(0);
+    }
+  };
+  await expect(strokes(cell(1, 1))).toHaveCount(2);
+  await expect(strokes(cell(1, 2))).toHaveCount(0);
+  await expect(strokes(cell(1, 5))).toHaveCount(0);
+  await expect(strokes(cell(3, 1))).toHaveCount(0);
+  await expect(strokes(cell(3, 4))).toHaveCount(1);
+  await expect(strokes(cell(3, 4))).toHaveCSS('background-image', /118, 30, 156/);
+  await expect(cell(3, 2)).toHaveCSS(`border-${end}-color`, 'rgba(0, 0, 0, 0)');
+  await expect(cell(1, 1)).toHaveCSS('overflow', 'hidden');
+  const vertical = verticalStroke(cell(1, 1));
+  const horizontal = strokes(cell(1, 1)).and(page.locator('.xlsxv-border-horizontal'));
+  await centered(vertical, end, [204, 34, 34]);
+  await centered(horizontal, 'bottom', [204, 34, 34]);
+  const boundary = (await vertical.boundingBox())!;
+  expect(await countNearbyPixels(page, boundary.x + 1, boundary.y + 4, [204, 34, 34])).toBeGreaterThan(4);
+  expect(await countNearbyPixels(page, boundary.x + 1, boundary.y + 4, [34, 68, 204])).toBe(0);
+
+  const merge = grid.locator('[data-merge-ref="A4"]');
+  const pieces = strokes(merge);
+  await expect(pieces).toHaveCount(2);
+  await expect(cell(6, 2)).toHaveCSS('border-top-color', 'rgb(25, 115, 49)');
+  await expect(strokes(cell(6, 4))).toHaveCount(0);
+  const width = await grid.getByText('A', { exact: true }).evaluate(header => parseFloat(header.style.width));
+  const gradient = await pieces.last().evaluate(stroke => getComputedStyle(stroke).backgroundImage);
+  expect(Number(/rgb\(118, 30, 156\) (-?[\d.]+)px/.exec(gradient)?.[1])).toBeCloseTo(-(2 * width % 24), 3);
+  await centered(pieces.last(), 'bottom', [118, 30, 156]);
+
+  if (rtl) {
+    await grid.evaluate(async element => {
+      element.scrollTop = 300;
+      element.scrollLeft = -170;
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    await centered(vertical, end, [204, 34, 34]);
+    await centered(horizontal, 'bottom', [204, 34, 34]);
+  }
+
+  await grid.evaluate((element, rtl) => {
+    element.scrollTop = element.scrollHeight;
+    element.scrollLeft = rtl ? -element.scrollWidth : element.scrollWidth;
+  }, rtl);
+  await expect(cell(1048576, 16384)).toBeInViewport();
+  await expect(strokes(cell(1048576, 16384))).toHaveCount(0);
+  await expect(strokes(cell(1048576, 16383))).toHaveCount(2);
+  await centered(verticalStroke(cell(1048576, 16383)), end, [204, 34, 34]);
+});
+
+for (const rtl of [false, true]) test(`keeps the one-pixel XLSX hairline cadence through intersections (RTL=${rtl})`, async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'hairline.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createHairBorderWorkbook(rtl)) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const shown = (target: Locator) => target.locator('.xlsxv-border-pattern:not([hidden])');
+  await expect(shown(cell(2, 2))).toHaveCount(2);
+  await expect(shown(cell(4, 2)).and(page.locator('.xlsxv-border-horizontal'))).toHaveCount(0);
+  await expect(cell(5, 2)).toHaveCSS('border-top-style', 'dotted');
+  await expect(cell(5, 2)).toHaveCSS('border-top-color', 'rgb(34, 68, 204)');
+  const joins = await Promise.all([[1, 1], [1, 2], [4, 3]].map(([row, column]) => cell(row, column).evaluate((node, rtl) => {
+    const box = node.getBoundingClientRect();
+    return { x: Math.floor(rtl ? box.left : box.right), y: Math.floor(box.bottom), width: box.width };
+  }, rtl)));
+  expect(joins.map(join => join.width)).toEqual([69, 69, 70]);
+  const png = (await page.screenshot({ scale: 'css' })).toString('base64');
+  const masks = await page.evaluate(async ({ png, joins }) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), byte => byte.charCodeAt(0))], { type: 'image/png' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 17;
+    const ctx = canvas.getContext('2d')!;
+    const masks = joins.map(({ x, y }) => {
+      ctx.drawImage(bitmap, 8 - x, 8 - y);
+      const data = ctx.getImageData(0, 0, 17, 17).data;
+      return [Array.from({ length: 17 }, (_, i) => data[4 * (8 * 17 + i)] < 32 ? '1' : '0').join(''),
+        Array.from({ length: 17 }, (_, i) => data[4 * (i * 17 + 8)] < 32 ? '1' : '0').join('')];
+    });
+    bitmap.close();
+    return masks;
+  }, { png, joins });
+  expect(masks).toEqual([
+    ['01010101010101010', '01010101010101010'],
+    ['10101010101010101', '10101010101010101'],
+    [rtl ? '00000000101010101' : '10101010100000000', '10101010100000000']
+  ]);
 });
 
 test('preserves XLSX source styles, wrapped rows and merged alignment while windowing', async ({ page }) => {

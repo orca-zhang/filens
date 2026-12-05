@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createAggregateWorkbook, createForecastTimelineWorkbook, createFrequencyWorkbook, createLinearRegressionWorkbook, createModeWorkbook, createPercentileWorkbook, createPowerSeriesWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/aggregate-workbook.mjs';
+import { createAggregateWorkbook, createFilteredAggregateWorkbook, createForecastTimelineWorkbook, createFrequencyWorkbook, createLinearRegressionWorkbook, createModeWorkbook, createPercentileWorkbook, createPowerSeriesWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/aggregate-workbook.mjs';
 
 test('recalculates XLSX forecasts, periods and timeline steps through the final cell', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -75,6 +75,26 @@ test('recalculates shared quotients and sparse power series through the final XL
     await expect(cell(1_048_576, 16_381 + index)).toHaveText(value);
   }
   await expect(cell(1_048_576, 16_384)).toBeInViewport();
+});
+
+test('aggregates the visible rows of a large filtered XLSX array', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'filtered-aggregate.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createFilteredAggregateWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) =>
+    grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(1, 1)).toHaveText('22151225');
+  await expect(cell(1, 2)).toHaveText('22151220');
+  await expect(cell(1, 3)).toHaveText('22151220');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toHaveText('22151220');
+  await expect(final).toBeInViewport();
 });
 
 for (const [dateSystem, date1904, dateValues] of [

@@ -80,6 +80,25 @@ for (const format of ['numbers', 'pages', 'key'] as const) {
   });
 }
 
+for (const format of ['pages', 'key'] as const) test(`leaves declared unused ${format} media unread while rendering authored images`, async ({ page }) => {
+  const bytes = await fixture(format), server = await serveZipFixture(bytes, format);
+  const unused = format === 'pages' ? 'Data/PresetImageFill0-24.jpg' : 'Data/910457886_1434x1669-small-5644.jpeg';
+  const used = format === 'pages' ? 'Data/image1-31.png' : 'Data/aurora-portrait-9092.jpg';
+  const held = entryStart(bytes, unused) + 1024;
+  try {
+    server.pause(held);
+    await openRemote(page, server.url);
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+    expect(server.requests.some(({ begin, end }) => begin <= held && held < end)).toBe(false);
+    const shell = page.locator(`.iworkv-page-shell[data-page-index="${format === 'pages' ? 1 : 0}"]`);
+    await shell.scrollIntoViewIfNeeded();
+    const image = shell.locator('img.pptxv-image').first();
+    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+    const source = entryStart(bytes, used) + 1024;
+    expect(server.requests.some(({ begin, end, sent }) => begin <= source && source < end && sent > 0)).toBe(true);
+  } finally { await server.close(); }
+});
+
 test('streams past a multi-frame unsupported Numbers record during automatic type detection', async ({ page }) => {
   const entries = unzipSync(await createModernNumbersArchive());
   const frameSize = 64 * 1024, frameCount = 36;

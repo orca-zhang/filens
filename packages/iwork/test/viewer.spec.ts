@@ -1,15 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildNumbersSheetAt, buildParsedDocument } from '../src/parser/semantic';
 import { createIworkViewer } from '../src/viewer/create-iwork-viewer';
-import type { IworkArchiveIndex, ParsedKeynoteDocument, ParsedPagesDocument } from '../src/types';
+import * as iworkRender from '../src/viewer/render';
+import type { IworkArchiveIndex, PagesLayoutMeasurements, ParsedKeynoteDocument, ParsedPagesDocument } from '../src/types';
+import type { PagesLayoutResult } from '../src/worker/client';
 
 const parseMock = vi.fn();
 const parseSheetMock = vi.fn();
+const reflowPagesMock = vi.fn();
 
 vi.mock('../src/worker/client', () => ({
   IworkWorkerClient: class {
     parse = parseMock;
     parseSheet = parseSheetMock;
+    reflowPages = reflowPagesMock;
     cancel(): void {}
     destroy(): void {}
   }
@@ -109,6 +113,7 @@ describe('iWork viewer', () => {
     vi.unstubAllGlobals();
     parseMock.mockReset();
     parseSheetMock.mockReset();
+    reflowPagesMock.mockReset();
     document.body.innerHTML = '';
   });
 
@@ -430,6 +435,37 @@ describe('iWork viewer', () => {
     expect(content.style.transform).toBe('scale(0.5)');
     expect(viewer.getState().scale).toBe(0.5);
     viewer.destroy();
+  });
+
+  it('retains new media from a superseded Pages layout', async () => {
+    let measure!: (measurements: PagesLayoutMeasurements) => void;
+    vi.spyOn(iworkRender, 'observePagesTableGrowth').mockImplementation((_content, _canvas, _previous, _probes, update) => {
+      measure = update;
+    });
+    const original = createPagesDocument();
+    const updated = createPagesDocument();
+    updated.pages[0].canvas.slide.items.push({
+      id: 'new-image', kind: 'image', mediaId: 'new-image', order: 0, groupPath: [], fill: { type: 'none' },
+      transform: { x: 0, y: 0, width: 100, height: 100, rotation: 0, flipH: false, flipV: false }
+    });
+    let finishFirst!: (result: PagesLayoutResult) => void;
+    parseMock.mockResolvedValue(original);
+    reflowPagesMock.mockImplementationOnce(() => new Promise<PagesLayoutResult>(resolve => { finishFirst = resolve; }));
+    reflowPagesMock.mockResolvedValueOnce({ pages: updated.pages, title: 'Final layout', warnings: [] });
+    const container = document.body.appendChild(document.createElement('div'));
+    const viewer = createIworkViewer(container);
+    try {
+      await viewer.preview(new Uint8Array([1, 2, 3]));
+      const updateHeight = (height: number) => measure({ tables: new Map([['table', { width: 100, height, rows: [height] }]]), sourceRows: new Map() });
+      updateHeight(20);
+      await vi.waitFor(() => expect(reflowPagesMock).toHaveBeenCalledOnce());
+      updateHeight(25);
+      finishFirst({ pages: original.pages, title: 'Superseded layout', warnings: [], media: {
+        'new-image': { id: 'new-image', path: 'Data/new.png', contentType: 'image/png', data: Uint8Array.of(1, 2, 3) }
+      } });
+      await vi.waitFor(() => expect(viewer.getState().document).toMatchObject({ title: 'Final layout' }));
+      expect(container.querySelector('img.pptxv-image')?.getAttribute('src')).toBeTruthy();
+    } finally { viewer.destroy(); }
   });
 
   it('loads placeholder Numbers sheets on demand', async () => {

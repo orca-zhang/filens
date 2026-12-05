@@ -55,6 +55,26 @@ export async function createAggregateWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createFilteredAggregateWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Summary" sheetId="1" r:id="s1"/>'
+    + '<sheet name="Ledger" sheetId="2" r:id="s2"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/summary.xml"/>'
+    + '<Relationship Id="s2" Target="worksheets/ledger.xml"/></Relationships>');
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, formula('A1', 'SUBTOTAL(9,Ledger!A:AZ)'), formula('B1', 'SUBTOTAL(109,Ledger!A:AZ)'),
+      formula('C1', '_xlfn.AGGREGATE(9,5,Ledger!A:AZ)')),
+    row(1048576, formula('XFD1048576', 'SUBTOTAL(109,Ledger!A:AZ)'))));
+  const hidden = Array.from({ length: 8190 }, (_, index) => `<row r="${index + 3}" hidden="1"/>`).join('');
+  zip.file('xl/worksheets/ledger.xml', '<worksheet><sheetFormatPr defaultColWidth="16"/><sheetData>'
+    + row(1, cell('A1', 'Amount', 'str'))
+    + row(2, '<c r="A2"><f t="array" ref="A2:AZ8193">_xlfn.SEQUENCE(8192,52)</f></c>')
+    + hidden + '<row r="8194" hidden="1">' + cell('A8194', 5) + '</row>'
+    + '</sheetData><autoFilter ref="A1:AZ8193"><filterColumn colId="0"><filters>'
+    + '<filter val="1"/><filter val="425933"/></filters></filterColumn></autoFilter></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createPowerSeriesWorkbook() {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', `<workbook><sheets><sheet name="Summary" sheetId="1" r:id="s1"/>

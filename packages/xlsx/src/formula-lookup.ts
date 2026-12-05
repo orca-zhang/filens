@@ -1,4 +1,5 @@
 import type { FormulaError, Scalar } from './formula-reader';
+import { firstAfter } from './formula-array';
 import { withFormulaRegexMatcher } from './formula-regex';
 import { wildcardMatcher, wildcardSyntax } from './wildcard-matcher';
 
@@ -31,33 +32,41 @@ function compareLookupKeys(left: Scalar, right: Scalar, ordered: boolean): numbe
   return left === null || right === null ? 0 : compare(left, right);
 }
 
-export function indexExactLookup(length: number, visit: VisitLookupKeys, reverse: boolean,
-  normalize: (value: Key) => Key = fold): (key: Key) => number | undefined {
-  const positions = new Map<Key, number>();
+export function indexLookup(length: number, visit: VisitLookupKeys, reverse: boolean, matchMode = 0,
+  normalize: (value: Scalar) => Scalar = fold): (key: Scalar) => number | undefined {
+  const positions = new Map<Scalar, number>();
+  let sorted: Key[] | undefined;
   let first = 0, last = length - 1;
   return key => {
     const needle = normalize(key);
-    if (first > last || positions.has(needle)) return positions.get(needle);
-    let found: number | undefined;
-    // Reuse the first occurrence in search order, extending the scan only as needed.
-    visit(first, last, reverse, (value, position) => {
-      if (reverse) last = position - 1;
-      else first = position + 1;
-      if (typeof value === 'object') return;
-      const candidate = normalize(value);
-      if (!positions.has(candidate)) positions.set(candidate, position);
-      if (candidate === needle) { found = position; return false; }
-    });
-    if (found === undefined) first = length;
-    return found;
+    let found = positions.get(needle);
+    if (found !== undefined) return found;
+    if (first <= last) {
+      // Extend the scan only as far as the first exact hit in search order.
+      visit(first, last, reverse, (value, position) => {
+        if (reverse) last = position - 1;
+        else first = position + 1;
+        if (typeof value === 'object' && (value !== null || !matchMode)) return;
+        const candidate = normalize(value);
+        if (!positions.has(candidate)) positions.set(candidate, position);
+        if (candidate === needle) { found = position; return false; }
+      });
+      if (found !== undefined) return found;
+      first = length;
+    }
+    if (!matchMode) return;
+    // Blanks can match other blanks but are never approximate candidates for nonblank keys.
+    sorted ??= Array.from(positions.keys()).filter(value => value !== null).sort((a, b) => compareLookupKeys(a, b, true));
+    const insertion = firstAfter(sorted.length, i => compareLookupKeys(sorted![i], needle, true) < 0);
+    return positions.get(sorted[insertion - Number(matchMode === -1)]);
   };
 }
 
 export function tableLookup(length: number, visit: () => VisitLookupKeys, indexed: boolean) {
-  let exact: ReturnType<typeof indexExactLookup> | undefined;
+  let exact: ReturnType<typeof indexLookup> | undefined;
   return (key: Key, approximate: boolean) => {
     if (indexed && !approximate && (typeof key !== 'string' || !wildcardSyntax.test(key))) {
-      exact ??= indexExactLookup(length, visit(), false, value => typeof value === 'string' ? foldWildcardText(value) : value);
+      exact ??= indexLookup(length, visit(), false, 0, value => typeof value === 'string' ? foldWildcardText(value) : value);
       return exact(key);
     }
     return findLookupIndex(key, length, visit(), approximate ? -1 : 2, approximate ? 2 : 1, approximate);

@@ -1,0 +1,147 @@
+{
+  "date": "2026-12-06",
+  "platform": {
+    "platform": "darwin",
+    "osRelease": "25.6.0",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "scope": "Worker acknowledgement after cancelling a named PDF destination while the name-tree entries are resident. Network counts refer to target payload ranges issued before acknowledgement or on retry.",
+  "method": "Prime each three-page PDF name tree through a missing key, with the selected target object isolated behind a held HTTP range. Request a UTF-8 name whose saved key is UTF-16, and immediately cancel the worker stream. Count target range requests through acknowledgement. Activate the page link again, resume the held range, then compare the destination raster and check selectable text. Alternate the preceding and current production worker in the same split runtime. Check link resolution in all four preview modes with each browser.",
+  "workerSha256": {
+    "before": "877bd8ca85c49c62800f42bdaa1f39401a387eaf43ba5f35a07e0fe1741ccc35",
+    "after": "1d41fefe7d9a95f02e10295f888c0be1700a6f2448e327193b7c134890a68ba7"
+  },
+  "fixtures": {
+    "synthetic": {
+      "producer": "PDF range-source fixture",
+      "bytes": 8675974,
+      "sha256": "3b160383b5948486f8d2cc7d3a6f6d506760c7a664c69465aed466a683982a63",
+      "nameTreeEntries": 131073,
+      "chromium": "159.0.8154.6",
+      "pairedRuns": 3,
+      "targetRasterSha256": "1a7ab5b8b5079ba8805a091d5bab344375c78d08a83659b1c87bd5089d0033bd",
+      "before": {
+        "medianCancelAcknowledgementMs": 36.5,
+        "trialMs": [
+          37.19999980926514,
+          36.5,
+          36.19999980926514
+        ],
+        "targetRangeRequestsBeforeAcknowledgement": 1,
+        "httpTargetRequestsBeforeRetry": 1,
+        "httpRangeRequestsOnSuccessfulRetry": 1
+      },
+      "after": {
+        "medianCancelAcknowledgementMs": 16.300000190734863,
+        "trialMs": [
+          16.300000190734863,
+          16.300000190734863,
+          16.300000190734863
+        ],
+        "targetRangeRequestsBeforeAcknowledgement": 0,
+        "httpTargetRequestsBeforeRetry": 0,
+        "httpRangeRequestsOnSuccessfulRetry": 1
+      },
+      "verification": {
+        "chromium": {
+          "version": "159.0.8154.6",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "firefox": {
+          "version": "159.0",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "webkit": {
+          "version": "27.2",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        }
+      }
+    },
+    "authored": {
+      "producer": "PyMuPDF 1.28.2",
+      "bytes": 12848081,
+      "sha256": "d20e00dc5810fd6fb8205f97d71781fa0ba39132dac36da819700263d950452b",
+      "nameTreeEntries": 163841,
+      "chromium": "159.0.8154.6",
+      "pairedRuns": 3,
+      "targetRasterSha256": "1a7ab5b8b5079ba8805a091d5bab344375c78d08a83659b1c87bd5089d0033bd",
+      "before": {
+        "medianCancelAcknowledgementMs": 56.90000009536743,
+        "trialMs": [
+          57.5,
+          56.700000286102295,
+          56.90000009536743
+        ],
+        "targetRangeRequestsBeforeAcknowledgement": 1,
+        "httpTargetRequestsBeforeRetry": 1,
+        "httpRangeRequestsOnSuccessfulRetry": 1
+      },
+      "after": {
+        "medianCancelAcknowledgementMs": 16.40000009536743,
+        "trialMs": [
+          16.40000009536743,
+          16.299999713897705,
+          16.40000009536743
+        ],
+        "targetRangeRequestsBeforeAcknowledgement": 0,
+        "httpTargetRequestsBeforeRetry": 0,
+        "httpRangeRequestsOnSuccessfulRetry": 1
+      },
+      "verification": {
+        "chromium": {
+          "version": "159.0.8154.6",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "firefox": {
+          "version": "159.0",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "webkit": {
+          "version": "27.2",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        }
+      }
+    }
+  },
+  "testsPassed": {
+    "pdfUnit": 161,
+    "focusedBrowser": 12,
+    "packagedBrowser": 24
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3997489,
+    "brotli": 3819366,
+    "limit": 4000000
+  }
+}

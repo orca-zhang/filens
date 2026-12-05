@@ -1,11 +1,53 @@
 import { describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
+import { openZipArchive } from '@filens/core';
 import { WorksheetCellIndex } from '../src/cell-index';
+import { resolveCellValue } from '../src/cell-value';
+import { readXlsxWorkbook } from '../src/parser';
 import type { ParsedCell, ParsedSheet } from '../src/types';
+import { clonePreviewWorkbook } from '../src/workbook-cache';
 
 const cell = (column: number, value = String(column)): ParsedCell => ({ ref: '', row: 1, column, value });
 const sheet = (rows: ParsedSheet['rows']): ParsedSheet => ({ id: 'index', name: 'Index', rows, rowCount: 0, columnCount: 0 });
 
 describe('worksheet cell index', () => {
+  it.each([false, true])('reads formula endpoints without walking other parsed rows (streamed: %s)', async streamed => {
+    const zip = new JSZip();
+    zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Summary" sheetId="1" r:id="s1"/>'
+      + '<sheet name="Ledger" sheetId="2" r:id="s2"/><sheet name="Corrections" sheetId="3" r:id="s3"/></sheets></workbook>');
+    zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/summary.xml"/>'
+      + '<Relationship Id="s2" Target="worksheets/ledger.xml"/><Relationship Id="s3" Target="worksheets/corrections.xml"/>'
+      + '</Relationships>');
+    zip.file('xl/styles.xml', '<styleSheet><cellXfs><xf numFmtId="0"/></cellXfs></styleSheet>');
+    zip.file('xl/worksheets/summary.xml', '<worksheet><sheetData><row r="1">'
+      + '<c r="A1"><f>Ledger!A1+Ledger!XFD1048576</f></c>'
+      + '<c r="B1"><f>Corrections!D4+Corrections!B4</f></c></row></sheetData></worksheet>');
+    zip.file('xl/worksheets/ledger.xml', '<worksheet><sheetData><row r="1"><c r="A1"><v>2</v></c></row>'
+      + '<row r="12" customFormat="1" s="0"/><row r="27"><c r="D27"><v>33</v></c></row>'
+      + '<row r="1048576"><c r="XFD1048576"><v>40</v></c></row></sheetData></worksheet>');
+    zip.file('xl/worksheets/corrections.xml', '<worksheet><sheetData>'
+      + '<row r="4"><c r="D4"><v>8</v></c><c r="B4"><v>2</v></c><c r="D4"><v>40</v></c></row>'
+      + '<row r="3"><c r="D3"><v>9</v></c></row><row r="4"><c r="D4"><v>41</v></c></row>'
+      + '</sheetData></worksheet>');
+    const data = await zip.generateAsync({ type: 'uint8array' });
+    const zipEntries = await openZipArchive(data);
+    if (!streamed) for (const entry of zipEntries.values()) entry.chunks = undefined;
+    const workbook = await readXlsxWorkbook(data, { descriptor: { source: data }, zipEntries }, {});
+    for (const { sheets: [summary, ledger] } of [workbook, clonePreviewWorkbook(workbook)]) {
+      const middle = ledger.rows.find(row => row.index === 27)!, cells = middle.cells;
+      let reads = 0;
+      Object.defineProperty(middle, 'cells', { get: () => { reads++; return cells; } });
+      expect(resolveCellValue(summary, summary.rows[0].cells[0])).toBe('42');
+      expect(reads).toBe(0);
+      expect(resolveCellValue(summary, summary.rows[0].cells[1])).toBe('43');
+      const ledgerIndex = new WorksheetCellIndex(ledger);
+      expect(ledgerIndex.get(27, 4)).toBe(cells[0]);
+      expect(ledgerIndex.rowStyle(12)).toBe(0);
+      expect(ledgerIndex.get(12, 1)).toBeUndefined();
+      expect([...ledgerIndex.occupiedPositions(1, 27, 1, 4, true)]).toEqual([107, 0]);
+    }
+  });
+
   it('handles high bitmap bits, full words, gaps and inclusive page boundaries', () => {
     const cells = Array.from({ length: 64 }, (_, i) => cell(i + 1));
     cells.push(cell(1025));

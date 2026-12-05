@@ -66,6 +66,10 @@ export type PresetShapeType = Extract<
   | 'quadArrowCallout'
   | 'leftArrowCallout'
   | 'upArrowCallout'
+  | 'downArrowCallout'
+  | 'wedgeRectCallout'
+  | 'wedgeRoundRectCallout'
+  | 'wedgeEllipseCallout'
 >;
 
 export type PresetPaint = 'fill' | 'stroke' | 'none' | string;
@@ -323,6 +327,93 @@ function createCurvedDownArrowGuides(): GeometryGuide[] {
     guide('rightArcEndX', sub('w', div('th', 2))),
     guide('barY', sub('h', 'th'))
   ];
+}
+
+function createVerticalArrowCallout(down: boolean): PresetShapeDefinition {
+  const arrow: GeometryPointSpec[] = [
+    { x: 'shaftRight', y: 'bodyEdge' },
+    { x: 'shaftRight', y: 'headBase' },
+    { x: 'headRight', y: 'headBase' },
+    { x: 'hc', y: down ? 'b' : 't' },
+    { x: 'headLeft', y: 'headBase' },
+    { x: 'shaftLeft', y: 'headBase' },
+    { x: 'shaftLeft', y: 'bodyEdge' }
+  ];
+  const left = { x: 'l', y: 'bodyEdge' }, right = { x: 'r', y: 'bodyEdge' };
+  return {
+    guides: [
+      guide('adj1', 25000), guide('adj2', 25000), guide('adj3', 25000), guide('adj4', 64977),
+      guide('a2', pin(0, 'adj2', div(mul(50000, 'w'), 'ss'))),
+      guide('a1', pin(0, 'adj1', mul('a2', 2))),
+      guide('a3', pin(0, 'adj3', div(mul(100000, 'h'), 'ss'))),
+      guide('headHeight', div(mul('ss', 'a3'), 100000)),
+      guide('a4', pin(0, 'adj4', sub(100000, div(mul('ss', 'a3'), 'h')))),
+      guide('bodyHeight', div(mul('h', 'a4'), 100000)),
+      guide('halfHead', div(mul('ss', 'a2'), 100000)),
+      guide('halfShaft', div(mul('ss', 'a1'), 200000)),
+      guide('headLeft', sub('hc', 'halfHead')),
+      guide('headRight', add('hc', 'halfHead')),
+      guide('shaftLeft', sub('hc', 'halfShaft')),
+      guide('shaftRight', add('hc', 'halfShaft')),
+      guide('headBase', down ? sub('b', 'headHeight') : 'headHeight'),
+      guide('bodyEdge', down ? 'bodyHeight' : sub('b', 'bodyHeight'))
+    ],
+    textBounds: { left: 0, right: 0, top: down ? 0 : 'bodyEdge', bottom: down ? sub('b', 'bodyEdge') : 0 },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      coerceMiterJoin: 'round',
+      points: down
+        ? [{ x: 'l', y: 't' }, { x: 'r', y: 't' }, right, ...arrow, left]
+        : [left, ...arrow.reverse(), right, { x: 'r', y: 'b' }, { x: 'l', y: 'b' }]
+    }]
+  };
+}
+
+function wedgeTipGuides(): GeometryGuide[] {
+  return [
+    guide('adj1', -20833), guide('adj2', 62500),
+    guide('tipX', add('hc', div(mul('w', 'adj1'), 100000))),
+    guide('tipY', add('vc', div(mul('h', 'adj2'), 100000)))
+  ];
+}
+
+function createRectangularWedge(rounded: boolean): PresetShapeDefinition {
+  const absolute = (name: string) => maxValue(name, sub(0, name));
+  const positiveX = gt('adj1', 0), positiveY = gt('adj2', 0);
+  const guides = [
+    ...wedgeTipGuides(),
+    // Compare the adjustments in normalized shape space to select the attachment edge.
+    guide('vertical', gt(absolute('adj2'), absolute('adj1'))),
+    guide('x1', div(mul('w', ifElse(positiveX, 7, 2)), 12)),
+    guide('x2', div(mul('w', ifElse(positiveX, 10, 5)), 12)),
+    guide('y1', div(mul('h', ifElse(positiveY, 7, 2)), 12)),
+    guide('y2', div(mul('h', ifElse(positiveY, 10, 5)), 12))
+  ];
+  if (rounded) guides.push(
+    guide('adj3', 16667), guide('radius', div(mul('ss', 'adj3'), 100000)),
+    guide('inset', div(mul('radius', 29289), 100000))
+  );
+  const inset = rounded ? 'inset' : 0;
+  const line = (x: GeometryValue, y: GeometryValue): GeometryPathCommand => ({ type: 'L', x, y });
+  const tip = (condition: GeometryValue, x: string, y: string) => line(
+    ifElse(condition, 'tipX', x), ifElse(condition, 'tipY', y));
+  const arc = (startAngle: GeometryValue): GeometryPathCommand => ({
+    type: 'OA', rx: 'radius', ry: 'radius', startAngle, sweepAngle: 'cd4'
+  });
+  return { guides, textBounds: { left: inset, top: inset, right: inset, bottom: inset }, elements: [{
+    kind: 'path', commands: [
+      { type: 'M', x: 'l', y: rounded ? 'radius' : 't' }, ...(rounded ? [arc('cd2')] : []),
+      line('x1', 't'), tip(ifElse('vertical', ifElse(positiveY, 0, 1), 0), 'x1', 't'), line('x2', 't'),
+      ...(rounded ? [line(sub('r', 'radius'), 't'), arc('3cd4')] : [line('r', 't')]),
+      line('r', 'y1'), tip(ifElse('vertical', 0, positiveX), 'r', 'y1'), line('r', 'y2'),
+      ...(rounded ? [line('r', sub('b', 'radius')), arc(0)] : [line('r', 'b')]),
+      line('x2', 'b'), tip(ifElse('vertical', positiveY, 0), 'x1', 'b'), line('x1', 'b'),
+      ...(rounded ? [line('radius', 'b'), arc('cd4')] : [line('l', 'b')]),
+      line('l', 'y2'), tip(ifElse('vertical', 0, ifElse(positiveX, 0, 1)), 'l', 'y1'), line('l', 'y1'),
+      { type: 'Z' }
+    ]
+  }] };
 }
 
 export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShapeDefinition>> = {
@@ -2618,41 +2709,29 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
       }
     ]
   },
-  upArrowCallout: {
+  upArrowCallout: createVerticalArrowCallout(false),
+  downArrowCallout: createVerticalArrowCallout(true),
+  wedgeRectCallout: createRectangularWedge(false),
+  wedgeRoundRectCallout: createRectangularWedge(true),
+  wedgeEllipseCallout: {
     guides: [
-      guide('bodyTop', mul('h', 29.76955 / 85)),
-      guide('neckTop', mul('h', 21.25 / 85)),
-      guide('shaftLeft', mul('w', 48.375 / 118)),
-      guide('shaftRight', mul('w', 69.625 / 118)),
-      guide('neckLeft', mul('w', 37.75 / 118)),
-      guide('neckRight', mul('w', 80.25 / 118))
+      ...wedgeTipGuides(),
+      guide('direction', div(at2('adj1', 'adj2'), ANGLE_UNITS_PER_DEGREE)),
+      guide('start', add('direction', 11)), guide('end', sub('direction', 11)),
+      guide('xStart', cos('wd2', 'start')), guide('yStart', sin('hd2', 'start')),
+      guide('arcStart', at2('xStart', 'yStart')),
+      guide('arcEnd', at2(cos('wd2', 'end'), sin('hd2', 'end'))),
+      guide('sweep', sub('arcEnd', 'arcStart')),
+      guide('insetX', sub('wd2', cos('wd2', 45))), guide('insetY', sub('hd2', sin('hd2', 45)))
     ],
-    textBounds: {
-      left: 'l',
-      top: 'bodyTop',
-      right: 'l',
-      bottom: 't'
-    },
-    elements: [
-      {
-        kind: 'polygon',
-        defaultJoin: 'round',
-        coerceMiterJoin: 'round',
-        points: [
-          { x: 'l', y: 'bodyTop' },
-          { x: 'shaftLeft', y: 'bodyTop' },
-          { x: 'shaftLeft', y: 'neckTop' },
-          { x: 'neckLeft', y: 'neckTop' },
-          { x: 'hc', y: 't' },
-          { x: 'neckRight', y: 'neckTop' },
-          { x: 'shaftRight', y: 'neckTop' },
-          { x: 'shaftRight', y: 'bodyTop' },
-          { x: 'r', y: 'bodyTop' },
-          { x: 'r', y: 'b' },
-          { x: 'l', y: 'b' }
-        ]
-      }
-    ]
+    textBounds: { left: 'insetX', top: 'insetY', right: 'insetX', bottom: 'insetY' },
+    elements: [{ kind: 'path', commands: [
+      { type: 'M', x: 'tipX', y: 'tipY' },
+      { type: 'L', x: add('hc', 'xStart'), y: add('vc', 'yStart') },
+      { type: 'OA', rx: 'wd2', ry: 'hd2', startAngle: 'arcStart',
+        sweepAngle: ifElse(gt('sweep', 0), 'sweep', add('sweep', FULL_ROTATION)) },
+      { type: 'Z' }
+    ] }]
   },
   quadArrowCallout: {
     guides: [

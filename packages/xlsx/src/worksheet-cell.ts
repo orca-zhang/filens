@@ -148,12 +148,18 @@ export function createWorksheetTextStore(): (text: string, column: number) => st
   const last: (string | undefined)[] = [];
   const previous: (string | undefined)[] = [];
   const units: number[] = [];
+  // Keep the latest copies available to cells in other columns of the same sheet.
+  let lastCopy: string | undefined, previousCopy: string | undefined;
   return (text, column) => {
     if (column < 1 || column > 16_384) return copyCellText(text, units);
     const recent = last[column];
     if (recent === text) return recent;
     const older = previous[column];
     previous[column] = recent;
-    return last[column] = older === text ? older : copyCellText(text, units);
+    if (older === text) return last[column] = older;
+    if (lastCopy === text) return last[column] = lastCopy;
+    if (previousCopy === text) return last[column] = previousCopy;
+    previousCopy = lastCopy;
+    return last[column] = lastCopy = copyCellText(text, units);
   };
 }

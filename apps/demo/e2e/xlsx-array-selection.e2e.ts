@@ -723,6 +723,8 @@ test('recalculates lookup arrays through the final Excel cell', async ({ page })
   await expect(cell(9, 3)).toHaveText('missing');
   await expect(cell(10, 2)).toHaveText('first');
   await expect(cell(11, 2)).toHaveText('last');
+  for (const [i, value] of ['2', '3', '4'].entries()) await expect(cell(12, i + 1)).toHaveText(value);
+  for (const [i, value] of ['4', '2', '5'].entries()) await expect(cell(13, i + 1)).toHaveText(value);
 
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   await expect(cell(1_048_576, 16_382)).toHaveText('1048576');

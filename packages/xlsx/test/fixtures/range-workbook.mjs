@@ -37,7 +37,7 @@ function largeWorksheetRows(finalColumn = false) {
 
 export async function createLargeFirstWorksheetFixture({ rotatedTitle = false, prefixed = false, wideFirstRow = false, rightToLeft = false,
   frozenOrigin = '', viewOrigin = '', wrappedReadingRow = false, mergeReadingRow = false, bestFitNumbers = false,
-  hideGridLines = false, gridColorId } = {}) {
+  hideGridLines = false, gridColorId, wideColumns = false } = {}) {
   const zip = await JSZip.loadAsync(await createWorkbookFixture());
   const date = new Date('2020-01-01T00:00:00Z');
   const worksheet = 'xl/worksheets/sheet1.xml';
@@ -88,6 +88,13 @@ export async function createLargeFirstWorksheetFixture({ rotatedTitle = false, p
     const value = 'Wide-row text &amp; notes. '.repeat(700);
     const cells = Array.from({ length: 40 }, (_, i) => `<c${i ? '' : ' r="CA1"'} t="inlineStr"><is><t>${value}</t></is></c>`).join('');
     xml = xml.replace('</row>', cells + '</row>');
+  }
+  if (wideColumns) {
+    const columns = Array.from({ length: 16_384 }, (_, index) => {
+      const column = index + 1, width = index ? 13 + index % 2 : 24;
+      return `<col min="${column}" max="${column}" width="${width}" customWidth="1"${column === 5 ? ' hidden="1"' : ''}/>`;
+    });
+    xml = xml.replace('<sheetData>', `<cols>${columns.join('')}</cols><sheetData>`);
   }
   zip.file(worksheet, prefixed ? prefixXmlElements(xml) : xml, { date });
   zip.file('xl/media/unused.bin', new Uint8Array(1024 * 1024), { date, compression: 'STORE' });

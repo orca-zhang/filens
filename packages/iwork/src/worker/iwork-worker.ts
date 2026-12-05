@@ -5,7 +5,7 @@ import type { IworkArchiveSource } from '../parser/load-source';
 import type { IworkTypeHint, PagesLayoutMeasurements, ParsedIworkDocument } from '../types';
 import type { NumbersSheetResult, PagesLayoutResult } from './client';
 import { readWorkerFile, type WorkerFileSource } from './file-source';
-import { NumbersPreviewMedia } from './numbers-media';
+import { IworkPreviewMedia, numbersMediaIds, slideMediaIds } from './preview-media';
 import { clearIworkBytes, clearIworkMedia } from '../media-bytes';
 
 interface DocumentRequest {
@@ -48,7 +48,7 @@ interface ParseResponse {
 
 let context: SemanticBuildContext | null = null;
 let contextSensitive = false;
-let numbersMedia: NumbersPreviewMedia | undefined;
+let previewMedia: IworkPreviewMedia | undefined;
 let sourcePort: MessagePort | undefined;
 
 function closeSourcePort(): void {
@@ -60,8 +60,8 @@ function clearDocument(): void {
   if (contextSensitive) clearIworkMedia(context?.media);
   context = null;
   contextSensitive = false;
-  numbersMedia?.close();
-  numbersMedia = undefined;
+  previewMedia?.close();
+  previewMedia = undefined;
   closeSourcePort();
 }
 
@@ -83,6 +83,16 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
       const document = buildParsedDocument(context, { pagesLayoutMeasurements: request.measurements });
       if (document.kind !== 'pages') throw new Error('The Pages layout could not be rebuilt.');
       const { pages, title, warnings } = document;
+      if (previewMedia) {
+        try {
+          await previewMedia.publish(slideMediaIds(pages.map(page => page.canvas.slide)), media => {
+            self.postMessage({ id: request.id, pagesResult: { pages, title, warnings, media } } satisfies ParseResponse);
+          });
+          return;
+        } catch (error) {
+          warnings.push(`Unable to load media for Pages layout: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
       self.postMessage({ id: request.id, pagesResult: { pages, title, warnings } } satisfies ParseResponse);
       return;
     }
@@ -98,7 +108,7 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
       if (!sheet) {
         throw new Error(`Numbers sheet ${request.index + 1} was not found.`);
       }
-      if (numbersMedia) await numbersMedia.publish([sheet], media => {
+      if (previewMedia) await previewMedia.publish(numbersMediaIds([sheet]), media => {
         self.postMessage({ id: request.id, sheetResult: { sheet, media } } satisfies ParseResponse);
       });
       else self.postMessage({ id: request.id, sheetResult: { sheet } } satisfies ParseResponse);
@@ -121,8 +131,8 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
       reuseNumbersTileBytes: request.omitNumbersArchive
     });
     const mediaEntries = indexArchiveMedia(zip, archive);
-    if (type === 'numbers' && !(source instanceof Uint8Array) && request.password === undefined) {
-      numbersMedia = new NumbersPreviewMedia(mediaEntries, sensitive);
+    if (!(source instanceof Uint8Array) && request.password === undefined && (type === 'numbers' || !sensitive)) {
+      previewMedia = new IworkPreviewMedia(mediaEntries, sensitive);
       context = { archive, media: {}, indexedMedia: mediaEntries };
     } else context = { archive, media: await readArchiveMedia(mediaEntries, undefined, sensitive) };
     const document = buildParsedDocument(
@@ -134,11 +144,21 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
       document.archive = { type, sourceName: archive.sourceName, warnings: archive.warnings,
         records: {}, references: { incoming: {}, outgoing: {} }, dataEntries: {} };
     }
-    if (document.kind === 'numbers' && numbersMedia) await numbersMedia.publish(document.sheets, media => {
-      document.media = media;
-      self.postMessage({ id: request.id, document } satisfies ParseResponse);
-    });
-    else {
+    if (previewMedia) {
+      const ids = document.kind === 'numbers' ? numbersMediaIds(document.sheets)
+        : slideMediaIds(document.kind === 'pages' ? document.pages.map(page => page.canvas.slide) : document.presentation.slides);
+      await previewMedia.publish(ids, media => {
+        if (document.kind === 'key') document.presentation.media = media;
+        else document.media = media;
+        self.postMessage({ id: request.id, document } satisfies ParseResponse);
+      });
+      if (document.kind === 'key') {
+        previewMedia.close();
+        previewMedia = undefined;
+        context.indexedMedia = undefined;
+        closeSourcePort();
+      }
+    } else {
       closeSourcePort();
       self.postMessage({ id: request.id, document } satisfies ParseResponse);
       if (sensitive) {

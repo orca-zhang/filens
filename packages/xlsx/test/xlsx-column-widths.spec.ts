@@ -1,8 +1,8 @@
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadXlsxWorkbook } from '../src/parser';
+import { loadXlsxWorkbook, readXlsxWorkbook } from '../src/parser';
 import { createSheetTable, SheetRowWindow } from '../src/table';
-import { sheetColumnWidths, xlsxColumnWidths } from '../src/xlsx-column-widths';
+import { formulaColumnWidth, sheetColumnWidths, xlsxColumnWidths } from '../src/xlsx-column-widths';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { createXlsxPreviewDriver } from '../src/preview-driver';
 import { createColumnWidthWorkbookFixture } from './fixtures/workbook.mjs';
@@ -24,6 +24,18 @@ describe('XLSX column dimensions', () => {
     expect(xlsxColumnWidths(3, { baseWidth: 8, fontSize: 11, ranges: [] }, 10)).toEqual([85, 85, 85]);
   });
 
+  it('recovers the saved nine-pixel digit width independently of preview font metrics', async () => {
+    // Column widths saved by Excel in LibreOffice's tdf134769.xlsx fixture.
+    const { sheets: [sheet] } = await workbook('<sheetFormatPr defaultColWidth="3.5546875"/><cols>'
+      + '<col min="1" max="2" width="14.44140625" customWidth="1"/>'
+      + '<col min="3" max="3" width="9.109375" customWidth="1"/>'
+      + '<col min="13" max="13" width="10" hidden="1" customWidth="1"/>'
+      + '<col min="15" max="16384" width="3.5546875"/></cols>');
+    expect([1, 3, 13, 16384].map(column => formulaColumnWidth(sheet, column))).toEqual([
+      [14, false], [9, false], [0, false], [3, true]
+    ]);
+  });
+
   it('preserves source widths and the localized Normal style identically on both parsers', async () => {
     const fast = await loadXlsxWorkbook(await createColumnWidthWorkbookFixture());
     const general = await loadXlsxWorkbook(await createColumnWidthWorkbookFixture({ general: true }));
@@ -35,6 +47,20 @@ describe('XLSX column dimensions', () => {
     expect(sheet.columnWidths?.[30]).toBe(1785);
     expect(sheet.columnWidths?.at(-1)).toBe(140);
     expect(sheet.rows).toHaveLength(7);
+  });
+
+  it('derives preview widths from source ranges while the public reader exposes the pixel array', async () => {
+    const source = await createColumnWidthWorkbookFixture();
+    const [publicWorkbook, previewWorkbook] = await Promise.all([
+      loadXlsxWorkbook(source), readXlsxWorkbook(source, undefined, {})
+    ]);
+    const [publicSheet] = publicWorkbook.sheets;
+    const [previewSheet] = clonePreviewWorkbook(previewWorkbook).sheets;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    expect(previewSheet.columnWidths).toBeUndefined();
+    expect(previewSheet.columnWidthSource).toEqual(publicSheet.columnWidthSource);
+    expect(sheetColumnWidths(previewSheet, document)).toEqual(publicSheet.columnWidths);
+    expect(createSheetTable(previewSheet, 3).outerHTML).toBe(createSheetTable(publicSheet, 3).outerHTML);
   });
 
   it.each([false, true])('keeps first-match overlaps, escaped attributes, defaults and merge endpoints (general: %s)', async general => {

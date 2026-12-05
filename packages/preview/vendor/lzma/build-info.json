@@ -21,6 +21,6 @@
   "optimizer": "Binaryen 131",
   "decoder": {
     "bytes": 17319,
-    "sha256": "821a13e7d190458fbaa225aeaec2041802664a42608ec49252523b04213bd44a"
+    "sha256": "026f499d2318ee5d32d1d30edc0db9277169895da73d57fb40bba37142c8499f"
   }
 }

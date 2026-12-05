@@ -1,0 +1,317 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "sourceWorkbook": {
+    "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/cell-borders.xlsx",
+    "sha256": "edd882ecf3faaea2950c95d347a22b907918e6e2f883891cdfac8945778c4df7",
+    "referenceScreenshots": [
+      {
+        "zoomPercent": 100,
+        "archiveEntry": "xl/media/image1.png",
+        "sha256": "906242bcb9980c72cad86601232925b78c842c7db176632fe6434211d6d15447"
+      },
+      {
+        "zoomPercent": 150,
+        "archiveEntry": "xl/media/image2.png",
+        "sha256": "bf0c30bb68ce91e5d5e18b6a755dc8d19af24b6e877851e09cce2a9e1c450f75"
+      }
+    ],
+    "method": "Use the Excel XP for Windows images embedded in the workbook to identify the single- and double-dot repeat at 100%. Playwright reads dark pixel runs from each rendered overlay. It verifies the number and lengths of dots between dashes, the one- or two-pixel stroke width, and the change of row phase in the slanted pattern."
+  },
+  "patterns": {
+    "dashDot": {
+      "cell": "C8",
+      "thicknessCssPixels": 1,
+      "runLengths": [
+        9,
+        3,
+        3,
+        3
+      ]
+    },
+    "dashDotDot": {
+      "cell": "C6",
+      "thicknessCssPixels": 1,
+      "runLengths": [
+        9,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "mediumDashDot": {
+      "cell": "C18",
+      "thicknessCssPixels": 2,
+      "runLengths": [
+        9,
+        3,
+        3,
+        3
+      ]
+    },
+    "mediumDashDotDot": {
+      "cell": "C14",
+      "thicknessCssPixels": 2,
+      "runLengths": [
+        9,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "slantDashDot": {
+      "cell": "C16",
+      "thicknessCssPixels": 2,
+      "runLengths": [
+        10,
+        2,
+        4,
+        2
+      ],
+      "angleDegrees": 45
+    }
+  },
+  "scope": "The repeat lengths are measured at 100% reference zoom. A clipped merge uses the pattern phase of the full source edge. Patterned edges are painted inside each cell, so adjacent separately authored edges can still show two strokes. Corner joins can differ from Excel.",
+  "syntheticWorkbooks": {
+    "merge": {
+      "sha256": "52098f67b9dc2c04602f0ecb9907d943915377a1857cd8cdea13197552ccbffc",
+      "checks": "Ordinary and conditional strokes, heterogeneous perimeter segments, a clipped merge, and the merge at the final Excel cell."
+    },
+    "diagonal": {
+      "sha256": "b9a2acbd64a330177fee935da523218b18aee84fedb00e2d2548f9c5ddf4cdc6",
+      "checks": "Preserve a patterned diagonal from the saved differential style."
+    }
+  },
+  "browserChecks": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "reference"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "merge"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "reference"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "merge"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "reference"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "merge"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "reference"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "merge"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "brotli",
+      "fixture": "reference"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "brotli",
+      "fixture": "merge"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "brotli",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "fixture": "reference"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "fixture": "merge"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "reference"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "merge"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "brotli",
+      "fixture": "reference"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "brotli",
+      "fixture": "merge"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "brotli",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "fixture": "reference"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "fixture": "merge"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "reference"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "merge"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "brotli",
+      "fixture": "reference"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "brotli",
+      "fixture": "merge"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "brotli",
+      "fixture": "diagonal"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "fixture": "reference"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "fixture": "merge"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "fixture": "diagonal"
+    }
+  ],
+  "verification": {
+    "xlsxUnitChecks": 3941,
+    "distinctBrowserRegressionChecks": 24,
+    "delivery": {
+      "gzipBytes": 3996984,
+      "brotliBytes": 3819877,
+      "limitBytes": 4000000
+    }
+  }
+}

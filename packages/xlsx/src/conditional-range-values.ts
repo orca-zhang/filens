@@ -4,7 +4,7 @@ import { selectNumericRanks } from './formula-array';
 import { memoizeWithFormulaTime } from './formula-clock';
 import type { Scalar } from './formula-reader';
 import type { ParsedCell, ParsedCondition, ParsedMerge, ParsedSheet } from './types';
-import { wildcardMatcher } from './wildcard-matcher';
+import { wildcardMatcher, wildcardSyntax } from './wildcard-matcher';
 
 type RankCondition = Extract<ParsedCondition, { type: 'top10' }>;
 type FrequencyKey = string | number | boolean;
@@ -186,18 +186,47 @@ function frequencyKey(value: Scalar | undefined): FrequencyKey | undefined {
 
 function frequencyReader(sheet: ParsedSheet, counts?: ReadonlyMap<FrequencyKey, number>) {
   const wildcardCounts = new Map<string, number>();
+  let prefixScans = 0;
+  let sortedText: string[] | undefined;
   return (cell: ParsedCell) => {
     const key = frequencyKey(resolvedCellScalar(sheet, cell));
     if (key === undefined || !counts) return 0;
-    if (typeof key !== 'string' || !/[*?]|~[~*?]/.test(key)) return counts.get(key) ?? 0;
+    if (typeof key !== 'string') return counts.get(key) ?? 0;
+    const syntax = key.search(wildcardSyntax);
+    if (syntax < 0) return counts.get(key) ?? 0;
     const cached = wildcardCounts.get(key);
     if (cached !== undefined) return cached;
+    const prefix = key.slice(0, syntax);
     const matches = wildcardMatcher(key);
     let total = 0;
-    for (const [value, count] of counts) {
-      if (typeof value === 'string' && matches(value)) total += count;
-      if (total > 1) break;
+    // A few short searches are cheaper than building an index for the whole range.
+    if (prefix && counts.size >= 1024 && prefixScans >= 4 * counts.size) {
+      if (!sortedText) {
+        sortedText = [];
+        for (const value of counts.keys()) if (typeof value === 'string') sortedText.push(value);
+        sortedText.sort();
+      }
+      let first = 0, last = sortedText.length;
+      while (first < last) {
+        const middle = (first + last) >>> 1;
+        if (sortedText[middle] < prefix) first = middle + 1;
+        else last = middle;
+      }
+      for (let index = first; index < sortedText.length && sortedText[index].startsWith(prefix); index++) {
+        const value = sortedText[index];
+        if (matches(value)) total += counts.get(value)!;
+        if (total > 1) break;
+      }
+    } else {
+      let visited = 0;
+      for (const [value, count] of counts) {
+        visited++;
+        if (typeof value === 'string' && value.startsWith(prefix) && matches(value)) total += count;
+        if (total > 1) break;
+      }
+      if (prefix) prefixScans += visited;
     }
+    total = Math.min(2, total);
     wildcardCounts.set(key, total);
     return total;
   };

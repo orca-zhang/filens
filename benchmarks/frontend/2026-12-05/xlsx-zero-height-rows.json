@@ -1,0 +1,681 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "method": "Five paired fresh Node processes with jsdom per workload, alternating build order. Open as a file-backed Blob through the normal XLSX preview and visit the saved origin, the last row and the Summary sheet. Measure retained heap and ArrayBuffers above startup after explicit GC, and record peak process RSS separately. Compare worksheet dimensions, hidden ranges, row heights, nonempty and styled rows, cells, and markup at all three checked positions. Both builds verify SUM, SUBTOTAL(109) and ROWS against the source sheet. The empty row object count is tracked as the intended representation change.",
+  "workloads": {
+    "dense": {
+      "description": "XlsxWriter hides unstored rows with zeroHeight and writes consecutive rows with a saved height through row 300,000, leaving a 17-row gap near the saved origin. The authored rows include a hidden value and a value on row 1,048,576.",
+      "bytes": 771558,
+      "sha256": "196ef3578df86bdaab43a917c0c0df687d000bfc8114efdf3ced3d84a1926e29",
+      "modelSha256": "148fce3b025ddec20d7a2b368ac9873eebc1803ff8572f0351b372bf87da8e57",
+      "viewportSha256": "ce9ab0f6d7cd26ff5536917a3dd4d7724b2c95f3cc3239dbb53073c12446a263",
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "medians": {
+        "before": {
+          "firstGridMs": 76.73470800000001,
+          "loadMs": 465.872083,
+          "peakRss": 232275968,
+          "retainedBytes": 29770712,
+          "rows": 299984
+        },
+        "after": {
+          "firstGridMs": 75.89441699999998,
+          "loadMs": 449.48129199999994,
+          "peakRss": 207650816,
+          "retainedBytes": 12260744,
+          "rows": 7
+        }
+      },
+      "trials": [
+        {
+          "build": "before",
+          "trial": 0,
+          "firstGridMs": 77.07158300000003,
+          "loadMs": 465.872083,
+          "peakRss": 232554496,
+          "retainedBytes": 29693368,
+          "rows": 299984
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "firstGridMs": 77.92154200000002,
+          "loadMs": 449.48129199999994,
+          "peakRss": 207650816,
+          "retainedBytes": 12266248,
+          "rows": 7
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "firstGridMs": 75.269792,
+          "loadMs": 448.99091699999997,
+          "peakRss": 207093760,
+          "retainedBytes": 12260744,
+          "rows": 7
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "firstGridMs": 76.90029100000004,
+          "loadMs": 465.71525,
+          "peakRss": 241205248,
+          "retainedBytes": 29771200,
+          "rows": 299984
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "firstGridMs": 76.73470800000001,
+          "loadMs": 475.42820800000004,
+          "peakRss": 228229120,
+          "retainedBytes": 29770712,
+          "rows": 299984
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "firstGridMs": 75.89441699999998,
+          "loadMs": 452.272125,
+          "peakRss": 206798848,
+          "retainedBytes": 12226816,
+          "rows": 7
+        },
+        {
+          "build": "after",
+          "trial": 3,
+          "firstGridMs": 76.05712500000001,
+          "loadMs": 453.539709,
+          "peakRss": 230211584,
+          "retainedBytes": 12199224,
+          "rows": 7
+        },
+        {
+          "build": "before",
+          "trial": 3,
+          "firstGridMs": 76.12133399999999,
+          "loadMs": 463.636542,
+          "peakRss": 232112128,
+          "retainedBytes": 29771584,
+          "rows": 299984
+        },
+        {
+          "build": "before",
+          "trial": 4,
+          "firstGridMs": 75.88058300000003,
+          "loadMs": 475.7356669999999,
+          "peakRss": 232275968,
+          "retainedBytes": 29737536,
+          "rows": 299984
+        },
+        {
+          "build": "after",
+          "trial": 4,
+          "firstGridMs": 75.262958,
+          "loadMs": 447.20387500000004,
+          "peakRss": 210550784,
+          "retainedBytes": 12265712,
+          "rows": 7
+        }
+      ]
+    },
+    "sparse": {
+      "description": "Same settings, with saved heights only on every third row through 300,000 to stress frequent hidden gaps.",
+      "bytes": 267761,
+      "sha256": "27caf3d4e9d3d052114c3f197bf7047054be446067de7312efdc0891f1d8e024",
+      "modelSha256": "f85b204dc4ef343009aa89ee0d048f5e89b6d20c3a106db4b9f5b436bca5568e",
+      "viewportSha256": "836b89f4f1cb9605a6de687be278d8e65a148b381993ff2be8e1958a49284312",
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "medians": {
+        "before": {
+          "firstGridMs": 77.06870800000002,
+          "loadMs": 259.25633300000004,
+          "peakRss": 210010112,
+          "retainedBytes": 27301032,
+          "rows": 99999
+        },
+        "after": {
+          "firstGridMs": 78.43004199999999,
+          "loadMs": 258.102291,
+          "peakRss": 205078528,
+          "retainedBytes": 21595296,
+          "rows": 7
+        }
+      },
+      "trials": [
+        {
+          "build": "before",
+          "trial": 0,
+          "firstGridMs": 77.06870800000002,
+          "loadMs": 260.650833,
+          "peakRss": 210157568,
+          "retainedBytes": 27305920,
+          "rows": 99999
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "firstGridMs": 78.1465,
+          "loadMs": 258.102291,
+          "peakRss": 204259328,
+          "retainedBytes": 21595888,
+          "rows": 7
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "firstGridMs": 78.03233300000002,
+          "loadMs": 256.63262499999996,
+          "peakRss": 205078528,
+          "retainedBytes": 21595592,
+          "rows": 7
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "firstGridMs": 76.74245899999997,
+          "loadMs": 257.64970900000003,
+          "peakRss": 210010112,
+          "retainedBytes": 27246552,
+          "rows": 99999
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "firstGridMs": 76.93920800000001,
+          "loadMs": 259.387333,
+          "peakRss": 209780736,
+          "retainedBytes": 27305800,
+          "rows": 99999
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "firstGridMs": 78.43004199999999,
+          "loadMs": 257.35024999999996,
+          "peakRss": 205307904,
+          "retainedBytes": 21561336,
+          "rows": 7
+        },
+        {
+          "build": "after",
+          "trial": 3,
+          "firstGridMs": 79.35458399999999,
+          "loadMs": 259.04275,
+          "peakRss": 208125952,
+          "retainedBytes": 21498104,
+          "rows": 7
+        },
+        {
+          "build": "before",
+          "trial": 3,
+          "firstGridMs": 77.26650000000001,
+          "loadMs": 256.355083,
+          "peakRss": 209944576,
+          "retainedBytes": 27172792,
+          "rows": 99999
+        },
+        {
+          "build": "before",
+          "trial": 4,
+          "firstGridMs": 77.664208,
+          "loadMs": 259.25633300000004,
+          "peakRss": 212500480,
+          "retainedBytes": 27301032,
+          "rows": 99999
+        },
+        {
+          "build": "after",
+          "trial": 4,
+          "firstGridMs": 79.09479099999999,
+          "loadMs": 260.079541,
+          "peakRss": 202162176,
+          "retainedBytes": 21595296,
+          "rows": 7
+        }
+      ]
+    },
+    "ordinary": {
+      "description": "Same consecutive saved heights as the dense sample, with default-visible rows.",
+      "bytes": 771547,
+      "sha256": "a3a48a15e9da57b742db74bfce371e462630238cb8afd385214d20b37abaa22c",
+      "modelSha256": "aafa9fb1dcc22c4b4026395a13e669a6d21f1c5f18febf28fac369fb876e2725",
+      "viewportSha256": "dc6403b45e8aae135f210d2018de8bd1f5f07b6ef4e7891af80b504a07e2c1b2",
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "medians": {
+        "before": {
+          "firstGridMs": 75.73970800000001,
+          "loadMs": 489.40250000000003,
+          "peakRss": 230293504,
+          "retainedBytes": 12201456,
+          "rows": 7
+        },
+        "after": {
+          "firstGridMs": 75.50162499999999,
+          "loadMs": 488.31883300000004,
+          "peakRss": 229130240,
+          "retainedBytes": 12172560,
+          "rows": 7
+        }
+      },
+      "trials": [
+        {
+          "build": "before",
+          "trial": 0,
+          "firstGridMs": 77.04683300000002,
+          "loadMs": 496.03362500000003,
+          "peakRss": 231096320,
+          "retainedBytes": 12201200,
+          "rows": 7
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "firstGridMs": 75.42083399999999,
+          "loadMs": 488.220917,
+          "peakRss": 229081088,
+          "retainedBytes": 12201088,
+          "rows": 7
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "firstGridMs": 75.96570800000003,
+          "loadMs": 487.43008299999997,
+          "peakRss": 229228544,
+          "retainedBytes": 12172560,
+          "rows": 7
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "firstGridMs": 75.11475000000002,
+          "loadMs": 485.14308400000004,
+          "peakRss": 228704256,
+          "retainedBytes": 12195064,
+          "rows": 7
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "firstGridMs": 75.73970800000001,
+          "loadMs": 489.21187499999996,
+          "peakRss": 230293504,
+          "retainedBytes": 12202656,
+          "rows": 7
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "firstGridMs": 75.47233299999996,
+          "loadMs": 490.31162499999994,
+          "peakRss": 229130240,
+          "retainedBytes": 12132872,
+          "rows": 7
+        },
+        {
+          "build": "after",
+          "trial": 3,
+          "firstGridMs": 75.50162499999999,
+          "loadMs": 489.069292,
+          "peakRss": 229163008,
+          "retainedBytes": 12089552,
+          "rows": 7
+        },
+        {
+          "build": "before",
+          "trial": 3,
+          "firstGridMs": 75.53454100000002,
+          "loadMs": 489.40250000000003,
+          "peakRss": 229343232,
+          "retainedBytes": 12210384,
+          "rows": 7
+        },
+        {
+          "build": "before",
+          "trial": 4,
+          "firstGridMs": 76.056792,
+          "loadMs": 492.443584,
+          "peakRss": 231620608,
+          "retainedBytes": 12201456,
+          "rows": 7
+        },
+        {
+          "build": "after",
+          "trial": 4,
+          "firstGridMs": 75.84391600000001,
+          "loadMs": 488.31883300000004,
+          "peakRss": 228425728,
+          "retainedBytes": 12220568,
+          "rows": 7
+        }
+      ]
+    }
+  },
+  "previewMethod": "Chromium, Firefox and WebKit verify two workbooks over HTTP and in CLI offline HTML. The XlsxWriter workbook starts at row 39 and keeps both an explicit visible empty row and a hidden gap. The shared-string workbook has an empty visible row in its first prefix, a hidden unstored row and an array that makes additional rows visible after loading. Each web run holds the second 1 MiB worksheet or shared-string range with zero body bytes until the early checks pass. Resuming checks the final Excel row, fixed row heights, formula output and cross-sheet results. Offline checks use the complete source and issue no HTTP requests.",
+  "browserFixtures": {
+    "view": {
+      "bytes": 1963189,
+      "sha256": "76e1b0069b3f2a516cb956c7d9c81655d0810c693e095790e536211f9733e898",
+      "start": 1013,
+      "held": 1049589,
+      "compressedSize": 1957681
+    },
+    "shared": {
+      "bytes": 3002543,
+      "sha256": "7d6ee6c9bf8338d557794de70a49eb73b30bbd18e04f027b87460242bf758659",
+      "start": 388,
+      "held": 1048964,
+      "compressedSize": 3001073
+    }
+  },
+  "browser": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "view",
+      "earlyRows": 25836,
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 7
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "shared",
+      "earlyRows": 10,
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 10
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "view",
+      "earlyRows": 25836,
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 7
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "shared",
+      "earlyRows": 10,
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 10
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "brotli",
+      "fixture": "view",
+      "earlyRows": 25836,
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 7
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "brotli",
+      "fixture": "shared",
+      "earlyRows": 10,
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 10
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "fixture": "view",
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 0
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "fixture": "shared",
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "view",
+      "earlyRows": 25836,
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 7
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "shared",
+      "earlyRows": 10,
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 10
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "view",
+      "earlyRows": 25836,
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 7
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "shared",
+      "earlyRows": 10,
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 10
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "brotli",
+      "fixture": "view",
+      "earlyRows": 25836,
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 7
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "brotli",
+      "fixture": "shared",
+      "earlyRows": 10,
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 10
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "fixture": "view",
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "fixture": "shared",
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "view",
+      "earlyRows": 25836,
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 7
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "shared",
+      "earlyRows": 10,
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 10
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "view",
+      "earlyRows": 25836,
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 7
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "shared",
+      "earlyRows": 10,
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 10
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "brotli",
+      "fixture": "view",
+      "earlyRows": 25836,
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 7
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "brotli",
+      "fixture": "shared",
+      "earlyRows": 10,
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 10
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "fixture": "view",
+      "formulaResults": [
+        "1232",
+        "1031",
+        "1048576"
+      ],
+      "rangeResponses": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "fixture": "shared",
+      "formulaResults": [
+        "9"
+      ],
+      "rangeResponses": 0
+    }
+  ],
+  "xlsxTests": 3951,
+  "demoRangeTests": 3,
+  "delivery": {
+    "raw": 7668040,
+    "gzip": 3999206,
+    "brotli": 3821699,
+    "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+    "brotliEncoder": "Brotli quality 11",
+    "gzipFile": "filens.js.gz",
+    "brotliFile": "filens.js.br",
+    "limit": 4000000
+  }
+}

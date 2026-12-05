@@ -97,6 +97,20 @@ describe('conditional visual rules', () => {
     expect(at(1_048_576, 16_384)).toEqual({ top: { width: 1, color: '#334455' }, [start]: { width: 1, color: '#667788' } });
   });
 
+  it('retains Office 2010 dash patterns on conditional inner borders at the final cell', async () => {
+    const zip = await JSZip.loadAsync(await createConditionalBorderWorkbook({ streamed: true, rtl: true }));
+    const path = 'xl/worksheets/s1.xml';
+    const xml = (await zip.file(path)!.async('string')).replace('<s:vertical style="thin">', '<s:vertical style="mediumDashDot">')
+      .replace('<s:horizontal style="thin">', '<s:horizontal style="dashDotDot">');
+    zip.file(path, xml);
+    const { sheets: [sheet], warnings } = await loadXlsxWorkbook(await zip.generateAsync({ type: 'uint8array' }));
+    expect(warnings).toEqual([]);
+    const view = conditionalFormattingWindow(sheet, 1_048_576, 1_048_576, 16_384, 16_384)!;
+    const borders = view(1_048_576, 16_384, cellAt(sheet, 1_048_576, 16_384))?.borders;
+    expect(borders?.top).toMatchObject({ width: 1, color: '#334455', dashPattern: [9, 3, 3, 3, 3, 3] });
+    expect(borders?.right).toMatchObject({ width: 2, color: '#667788', dashPattern: [9, 3, 3, 3] });
+  });
+
   it('evaluates two and three stops using thresholds, unique sparse values and offscreen formulas', async () => {
     const workbook = await loadXlsxWorkbook(await createConditionalVisualWorkbook());
     const [sheet] = workbook.sheets;

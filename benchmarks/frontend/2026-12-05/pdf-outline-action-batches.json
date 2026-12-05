@@ -1,0 +1,219 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "sha256": "29d5a9dab7ab44b3c30010a60cdedaaab70ffae20d91cb81a81dc6e2442a9241",
+    "bytes": 5226284,
+    "pages": 24,
+    "indirectActions": 24,
+    "actionRangeDelayMs": 45
+  },
+  "method": "Five pairs of fresh Chromium pages alternate the two minified preview workers in the same split build. Open an HTTP ranged PDF at page one, then hold each dedicated action range and release it after 45 ms. Measure from opening the table of contents until the last bookmark appears. Compare the ordered titles, transferred bytes through listing, and the target canvas hash after following the last bookmark. A separate eight-action fixture checks an interrupted and a failed group on HTTP and follows a bookmark in offline HTML.",
+  "medians": {
+    "before": {
+      "loadMs": 1170.0999999046326,
+      "peakHeldActionRanges": 1,
+      "transferBytes": 1835008
+    },
+    "after": {
+      "loadMs": 366,
+      "peakHeldActionRanges": 4,
+      "transferBytes": 1835008
+    }
+  },
+  "runs": [
+    {
+      "mode": "before",
+      "elapsedMs": 1172.5,
+      "maximum": 1,
+      "transferred": 1835008,
+      "actions": 24,
+      "raster": "70c18672a075aefd4f49f67e93863c88c844925bc93fdd4f96b459a0665e29b3"
+    },
+    {
+      "mode": "after",
+      "elapsedMs": 366,
+      "maximum": 4,
+      "transferred": 1835008,
+      "actions": 24,
+      "raster": "70c18672a075aefd4f49f67e93863c88c844925bc93fdd4f96b459a0665e29b3"
+    },
+    {
+      "mode": "after",
+      "elapsedMs": 368,
+      "maximum": 4,
+      "transferred": 1835008,
+      "actions": 24,
+      "raster": "70c18672a075aefd4f49f67e93863c88c844925bc93fdd4f96b459a0665e29b3"
+    },
+    {
+      "mode": "before",
+      "elapsedMs": 1167.6999998092651,
+      "maximum": 1,
+      "transferred": 1835008,
+      "actions": 24,
+      "raster": "70c18672a075aefd4f49f67e93863c88c844925bc93fdd4f96b459a0665e29b3"
+    },
+    {
+      "mode": "before",
+      "elapsedMs": 1170.0999999046326,
+      "maximum": 1,
+      "transferred": 1835008,
+      "actions": 24,
+      "raster": "70c18672a075aefd4f49f67e93863c88c844925bc93fdd4f96b459a0665e29b3"
+    },
+    {
+      "mode": "after",
+      "elapsedMs": 369.19999980926514,
+      "maximum": 4,
+      "transferred": 1835008,
+      "actions": 24,
+      "raster": "70c18672a075aefd4f49f67e93863c88c844925bc93fdd4f96b459a0665e29b3"
+    },
+    {
+      "mode": "after",
+      "elapsedMs": 363.2999997138977,
+      "maximum": 4,
+      "transferred": 1835008,
+      "actions": 24,
+      "raster": "70c18672a075aefd4f49f67e93863c88c844925bc93fdd4f96b459a0665e29b3"
+    },
+    {
+      "mode": "before",
+      "elapsedMs": 1169.2999997138977,
+      "maximum": 1,
+      "transferred": 1835008,
+      "actions": 24,
+      "raster": "70c18672a075aefd4f49f67e93863c88c844925bc93fdd4f96b459a0665e29b3"
+    },
+    {
+      "mode": "before",
+      "elapsedMs": 1173.3000001907349,
+      "maximum": 1,
+      "transferred": 1835008,
+      "actions": 24,
+      "raster": "70c18672a075aefd4f49f67e93863c88c844925bc93fdd4f96b459a0665e29b3"
+    },
+    {
+      "mode": "after",
+      "elapsedMs": 366,
+      "maximum": 4,
+      "transferred": 1835008,
+      "actions": 24,
+      "raster": "70c18672a075aefd4f49f67e93863c88c844925bc93fdd4f96b459a0665e29b3"
+    }
+  ],
+  "browser": [
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "held": 4,
+      "cancelled": true,
+      "retried": true,
+      "page": 13,
+      "raster": "09f24a1a38eefe12b0067e4cb6b73f869e8b423a6f82858e0e7737a6568ff80d"
+    },
+    {
+      "engine": "chromium",
+      "mode": "gzip",
+      "held": 4,
+      "cancelled": true,
+      "retried": true,
+      "page": 13,
+      "raster": "09f24a1a38eefe12b0067e4cb6b73f869e8b423a6f82858e0e7737a6568ff80d"
+    },
+    {
+      "engine": "chromium",
+      "mode": "br",
+      "held": 4,
+      "cancelled": true,
+      "retried": true,
+      "page": 13,
+      "raster": "09f24a1a38eefe12b0067e4cb6b73f869e8b423a6f82858e0e7737a6568ff80d"
+    },
+    {
+      "engine": "chromium",
+      "mode": "CLI offline HTML",
+      "page": 13,
+      "raster": "130b72abba528bae5d1572dff669e6e68985c084421406916bd08b9adc2f6630"
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "sample": "Adobe PDF Reference",
+      "page": 581
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "held": 4,
+      "cancelled": true,
+      "retried": true,
+      "page": 13,
+      "raster": "09f24a1a38eefe12b0067e4cb6b73f869e8b423a6f82858e0e7737a6568ff80d"
+    },
+    {
+      "engine": "firefox",
+      "mode": "gzip",
+      "held": 4,
+      "cancelled": true,
+      "retried": true,
+      "page": 13,
+      "raster": "09f24a1a38eefe12b0067e4cb6b73f869e8b423a6f82858e0e7737a6568ff80d"
+    },
+    {
+      "engine": "firefox",
+      "mode": "br",
+      "held": 4,
+      "cancelled": true,
+      "retried": true,
+      "page": 13,
+      "raster": "09f24a1a38eefe12b0067e4cb6b73f869e8b423a6f82858e0e7737a6568ff80d"
+    },
+    {
+      "engine": "firefox",
+      "mode": "CLI offline HTML",
+      "page": 13,
+      "raster": "130b72abba528bae5d1572dff669e6e68985c084421406916bd08b9adc2f6630"
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "held": 4,
+      "cancelled": true,
+      "retried": true,
+      "page": 13,
+      "raster": "6efa4fef4a8a6ba82446c8a01cab281b8943d18755c5ac2f9a0eb1589009ee87"
+    },
+    {
+      "engine": "webkit",
+      "mode": "gzip",
+      "held": 4,
+      "cancelled": true,
+      "retried": true,
+      "page": 13,
+      "raster": "6efa4fef4a8a6ba82446c8a01cab281b8943d18755c5ac2f9a0eb1589009ee87"
+    },
+    {
+      "engine": "webkit",
+      "mode": "br",
+      "held": 4,
+      "cancelled": true,
+      "retried": true,
+      "page": 13,
+      "raster": "6efa4fef4a8a6ba82446c8a01cab281b8943d18755c5ac2f9a0eb1589009ee87"
+    },
+    {
+      "engine": "webkit",
+      "mode": "CLI offline HTML",
+      "page": 13,
+      "raster": "adc2a0d6589fe3f22d2dea4fd49073033143682b5072af7dd74b0410c3f82449"
+    }
+  ],
+  "delivery": {
+    "gzipBytes": 3997002,
+    "brotliBytes": 3819421,
+    "limit": 4000000
+  }
+}

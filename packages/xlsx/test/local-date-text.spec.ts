@@ -86,7 +86,8 @@ describe('regional XLSX date and time text', () => {
       first === 1 && last === 1048576 && left === 1 && right === 1)).toHaveLength(1);
     visit.mockRestore();
     expect(row(2)).toEqual(['17', '2|1|1', '1', '84', '2']);
-    expect(row(3)).toEqual([String(45323 - dayOffset)]);
+    expect(row(3)).toEqual(['0.20833333333212067', 'TRUE', 'TRUE', 'TRUE']);
+    expect(row(4)).toEqual([String(45323 - dayOffset)]);
     vi.setSystemTime(new Date(2025, 0, 1));
     expect(row(1)).toEqual(['#VALUE!', '0', '#VALUE!', '#VALUE!', 'TRUE', '4']);
     expect(row(2)[2]).toBe('0');

@@ -1,0 +1,205 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "writer": "XlsxWriter 3.2.9",
+    "bytes": 2124811,
+    "sha256": "50be9eca9ee8a7298a1164009a8012a4d2a945c29f5c7844c7982d256e4eff88",
+    "storedCells": 200052,
+    "range": "A1:A1048576",
+    "description": "Rows 1–32 contain SKU-00000-* through SKU-00031-*. Rows 33 and 34 contain SKU-ITEM-~? and *special?. The next 200,000 rows contain six-digit SKUs with the suffix (index × 133331) mod 200000 + 100000. The 16 even-numbered patterns have a second match in rows 200035–200065. Rows 1048575 and 1048576 contain sku-item-? and unique-specialX. Duplicate and unique rules apply red and green fills to the full column."
+  },
+  "method": "Five before/after pairs in fresh Node processes with alternating run order. The bundles differ only in the wildcard frequency reader. Each timer starts after parsing and explicit garbage collection and ends after the range count and 34 wildcard queries. Timings exclude worksheet parsing, network transfer and rendering.",
+  "before": {
+    "countRangeMs": {
+      "samples": [
+        29.894,
+        27.56,
+        27.267,
+        25.717,
+        27.355
+      ],
+      "median": 27.355
+    },
+    "matchPatternsMs": {
+      "samples": [
+        780.45,
+        753.248,
+        750.365,
+        809.259,
+        780.385
+      ],
+      "median": 780.385
+    },
+    "combinedMs": {
+      "samples": [
+        810.344,
+        780.808,
+        777.632,
+        834.976,
+        807.739
+      ],
+      "median": 807.739
+    }
+  },
+  "after": {
+    "countRangeMs": {
+      "samples": [
+        28.766,
+        28.178,
+        26.615,
+        28.802,
+        26.528
+      ],
+      "median": 28.178
+    },
+    "matchPatternsMs": {
+      "samples": [
+        110.598,
+        110.962,
+        106.531,
+        108.326,
+        114.651
+      ],
+      "median": 110.598
+    },
+    "combinedMs": {
+      "samples": [
+        139.364,
+        139.14,
+        133.145,
+        137.128,
+        141.179
+      ],
+      "median": 139.14
+    }
+  },
+  "reference": {
+    "matchCountsThroughTwo": [
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      1,
+      2
+    ],
+    "matchingFirst34Fills": true,
+    "matchingFinalRowFill": true
+  },
+  "verification": {
+    "xlsxUnitChecks": 3972,
+    "conditionalStatisticsBrowserRegressions": 15,
+    "deliveryChecks": [
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "chromium",
+        "mode": "gzip",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "chromium",
+        "mode": "br",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "firefox",
+        "mode": "gzip",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "firefox",
+        "mode": "br",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "webkit",
+        "mode": "gzip",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "webkit",
+        "mode": "br",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline",
+        "checkedPatterns": 34,
+        "last": "A1048576"
+      }
+    ]
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "gzipBytes": 3997161,
+    "brotliBytes": 3819415
+  }
+}

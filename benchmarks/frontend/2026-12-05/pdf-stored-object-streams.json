@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-05",
+  "platform": {
+    "platform": "darwin",
+    "osRelease": "25.6.0",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "scope": "Transfer through the first page paint and selectable text and through the first and last pages, on two 12-page PDFs with stored object streams. Counts response body bytes, including the 16 KiB initial response prefix. Runtime bytes, image decoding costs and total process memory are outside this measurement.",
+  "method": "Run three alternating Chromium pairs using the current split runtime and substituting the preceding production split worker in the baseline. Compare rendered canvas hashes and the selectable text on both endpoint pages. Verify a held offset in the sixth dictionary is skipped at both endpoints. Later navigation starts that read, leaving cancels it, and retry paints the sixth page. Repeat the cancellation check in the split, gzip, Brotli and CLI offline HTML previews.",
+  "workerSha256": {
+    "before": "71eea6c25476c80bd803b0c8efa3c56de1f213f8882eda2964be91d92a3d7cd0",
+    "after": "91b1ae02df92daeca0ab9337aa31a36295bbc3a84c7f2296a198d13fc0472dfe"
+  },
+  "fixtures": {
+    "synthetic": {
+      "description": "A 12-page PDF with a stored object stream and cross-reference stream. It packs the page dictionaries, including a 2 MiB array of small strings inside page six.",
+      "fileBytes": 2100642,
+      "sha256": "dcbfc6fa9f69a3b09ad768dac9d9817a6b44bbf7dde9533bca6dbc728370cae5",
+      "pairs": 3,
+      "throughFirstPaintAndText": {
+        "before": {
+          "bytes": 2117026,
+          "ranges": 3
+        },
+        "after": {
+          "bytes": 85410,
+          "ranges": 2
+        },
+        "transferredReductionPercent": 95.97
+      },
+      "throughBothEndpoints": {
+        "before": {
+          "bytes": 2117026,
+          "ranges": 3
+        },
+        "after": {
+          "bytes": 85410,
+          "ranges": 2
+        }
+      },
+      "chromiumRasterSha256": {
+        "first": "3d8d180bf481637efb538733881335f4c7bfdc94ca4f2ade452696c0d5c1366c",
+        "last": "dee47f27a83f3ef88938ec4963496bc2d98775e9f5a0647c511ebe38dda38874"
+      }
+    },
+    "author": {
+      "description": "PyMuPDF 1.28.2 saved 12 pages with searchable text, authored color rectangles and a private data array in the sixth page dictionary. Saved with use_objstms=1, garbage=4 and deflate disabled.",
+      "fileBytes": 19671385,
+      "sha256": "0f3ccf3df856e500ac0ef005b0a883773c40d5a8c47e0814d4d31da9d5b1c354",
+      "pairs": 3,
+      "throughFirstPaintAndText": {
+        "before": {
+          "bytes": 19687769,
+          "ranges": 12
+        },
+        "after": {
+          "bytes": 92505,
+          "ranges": 2
+        },
+        "transferredReductionPercent": 99.53
+      },
+      "throughBothEndpoints": {
+        "before": {
+          "bytes": 19687769,
+          "ranges": 12
+        },
+        "after": {
+          "bytes": 92505,
+          "ranges": 2
+        }
+      },
+      "chromiumRasterSha256": {
+        "first": "6efac63e3ab0c9e6c542f2cf934bfbe42434f2ce9f421fd881cc889534eb52d3",
+        "last": "544035c3251bdf8e1007029c64f3388a34565b091cbd79ffec62593d000f71a3"
+      }
+    }
+  },
+  "browsers": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "webChecks": 6,
+      "offlineChecks": 1,
+      "offlineBytesThroughBothEndpoints": 76121,
+      "offlineSlicesThroughBothEndpoints": 2
+    },
+    "firefox": {
+      "version": "159.0",
+      "webChecks": 6,
+      "offlineChecks": 1,
+      "offlineBytesThroughBothEndpoints": 76121,
+      "offlineSlicesThroughBothEndpoints": 2
+    },
+    "webkit": {
+      "version": "27.2",
+      "webChecks": 6,
+      "offlineChecks": 1,
+      "offlineBytesThroughBothEndpoints": 76121,
+      "offlineSlicesThroughBothEndpoints": 2
+    }
+  },
+  "delivery": {
+    "raw": 7672804,
+    "gzip": 3998956,
+    "brotli": 3821129,
+    "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+    "brotliEncoder": "Brotli quality 11",
+    "gzipFile": "filens.js.gz",
+    "brotliFile": "filens.js.br",
+    "limit": 4000000
+  },
+  "regressions": {
+    "pdfUnit": 159,
+    "browser": 15,
+    "packaged": 21
+  }
+}

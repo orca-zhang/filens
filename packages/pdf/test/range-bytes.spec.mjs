@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { PdfContentBytes, PdfRangeBytes } from '../src/range-bytes.mjs';
 
 it('allocates only written PDF chunks and reads across a split progressive write', () => {
@@ -12,6 +12,23 @@ it('allocates only written PDF chunks and reads across a split progressive write
   expect([...bytes.subarray(size - 2, size + 4)]).toEqual([1, 2, 3, 4, 5, 6]);
   expect([...bytes.subarray(length - 3, length)]).toEqual([7, 8, 9]);
   expect(bytes.byteAt(length - 1)).toBe(9);
+});
+
+it('reuses the current chunk for consecutive reads and sees bytes committed in place', () => {
+  const bytes = new PdfRangeBytes(11, 4);
+  bytes.set(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11), 0);
+  const lookup = vi.spyOn(bytes.chunks, 'get');
+  const positions = [0, 3, 2, 4, 7, 9, 10, 6, 5];
+  expect(positions.map(position => bytes.byteAt(position))).toEqual([1, 4, 3, 5, 8, 10, 11, 7, 6]);
+  expect(lookup.mock.calls).toEqual([[0], [1], [2], [1]]);
+  lookup.mockRestore();
+
+  const replacement = new PdfRangeBytes(4, 4);
+  replacement.set(Uint8Array.of(12, 13, 14, 15), 0);
+  bytes.commitRange(replacement, 4);
+  expect(bytes.byteAt(5)).toBe(13);
+  bytes.set(Uint8Array.of(16), 5);
+  expect(bytes.byteAt(5)).toBe(16);
 });
 
 it('reads page content across raw chunks and decoded parts without copying their backing storage', () => {

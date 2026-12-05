@@ -2488,16 +2488,16 @@ describe('loadPptx', () => {
   it('records warnings and placeholders for unsupported preset shapes', async () => {
     const presentation = await loadPptx(await readFixture('fixtures-unsupported-shape.pptx'));
     const unsupported = presentation.slides[0].items.find(
-      (item) => item.kind === 'unsupported' && item.name === 'Unsupported Wedge Callout'
+      (item) => item.kind === 'unsupported' && item.name === 'Unsupported Accent Border Callout'
     );
 
     expect(unsupported && unsupported.kind === 'unsupported').toBe(true);
     expect(presentation.warnings).toContain(
-      'Unsupported shape Unsupported Wedge Callout (wedgeRoundRectCallout).'
+      'Unsupported shape Unsupported Accent Border Callout (accentBorderCallout1).'
     );
 
     if (unsupported && unsupported.kind === 'unsupported') {
-      expect(unsupported.unsupportedType).toBe('wedgeRoundRectCallout');
+      expect(unsupported.unsupportedType).toBe('accentBorderCallout1');
       expect(unsupported.label).toBe('Unsupported shape');
     }
   });

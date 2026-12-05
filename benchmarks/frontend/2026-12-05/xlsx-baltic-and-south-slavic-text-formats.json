@@ -1,0 +1,595 @@
+{
+  "date": "2026-12-05",
+  "platform": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "version": "26.6.2",
+    "chip": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "sources": {
+    "sl-SI": {
+      "examples": "https://support.microsoft.com/sl-si/excel/functions/text-function",
+      "syntax": "https://support.microsoft.com/sl-si/excel/review-guidelines-for-customizing-a-number-format"
+    },
+    "hr-HR": {
+      "examples": "https://support.microsoft.com/hr-hr/excel/functions/text-function",
+      "syntax": "https://support.microsoft.com/hr-hr/excel/review-guidelines-for-customizing-a-number-format"
+    },
+    "lt-LT": {
+      "examples": "https://support.microsoft.com/lt-lt/excel/functions/text-function",
+      "syntax": "https://support.microsoft.com/lt-lt/excel/review-guidelines-for-customizing-a-number-format"
+    },
+    "lv-LV": {
+      "examples": "https://support.microsoft.com/lv-lv/excel/functions/text-function",
+      "syntax": "https://support.microsoft.com/lv-lv/excel/review-guidelines-for-customizing-a-number-format"
+    },
+    "et-EE": {
+      "examples": "https://support.microsoft.com/et-ee/excel/functions/text-function",
+      "syntax": "https://support.microsoft.com/et-ee/excel/review-guidelines-for-customizing-a-number-format"
+    }
+  },
+  "reference": {
+    "workbook": "https://download.microsoft.com/download/6/A/8/6A818B0B-06F4-4E41-80DE-D383A3B89865/TEXT%20function%20examples.xlsx",
+    "sha256": "10a1173997377266c2fbbb8be3bfc5e14e0038248af502af859ecb060ca6db7d",
+    "method": "Remove cached results from 47 selected TEXT formulas. Adapt the date masks to the documented viewer locale and use decimal commas for the two fractional-time examples. Compare the original cached values after adapting separators and day and month names or day-period text to the viewer locale. Use en-US unchanged as a control. The baseline bundles the same parser with the preceding number-formats.ts.",
+    "before": [
+      {
+        "locale": "en-US",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "sl-SI",
+        "checked": 47,
+        "matching": 36,
+        "differences": [
+          {
+            "sheet": "Months, days, years",
+            "ref": "E8",
+            "expected": "okt.",
+            "actual": "Oct",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E9",
+            "expected": "oktober",
+            "actual": "October",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E10",
+            "expected": "o",
+            "actual": "O",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E13",
+            "expected": "čet.",
+            "actual": "Thu",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E14",
+            "expected": "četrtek",
+            "actual": "Thursday",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E15",
+            "expected": "16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E16",
+            "expected": "2016",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E12",
+            "expected": "4 pop.",
+            "actual": "4 PM",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E13",
+            "expected": "4:47 pop.",
+            "actual": "4:47 PM",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E15",
+            "expected": "16:47:25,76",
+            "actual": "16:47:26,42671",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E18",
+            "expected": "3735,80",
+            "actual": "3736,00",
+            "expectedType": "text",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "locale": "hr-HR",
+        "checked": 47,
+        "matching": 38,
+        "differences": [
+          {
+            "sheet": "Months, days, years",
+            "ref": "E8",
+            "expected": "lis",
+            "actual": "Oct",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E9",
+            "expected": "listopad",
+            "actual": "October",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E10",
+            "expected": "l",
+            "actual": "O",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E13",
+            "expected": "čet",
+            "actual": "Thu",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E14",
+            "expected": "četvrtak",
+            "actual": "Thursday",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E15",
+            "expected": "16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E16",
+            "expected": "2016",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E15",
+            "expected": "16:47:25,76",
+            "actual": "16:47:26,42671",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E18",
+            "expected": "3735,80",
+            "actual": "3736,00",
+            "expectedType": "text",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "locale": "lt-LT",
+        "checked": 47,
+        "matching": 38,
+        "differences": [
+          {
+            "sheet": "Months, days, years",
+            "ref": "E8",
+            "expected": "10",
+            "actual": "Oct",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E9",
+            "expected": "spalis",
+            "actual": "October",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E10",
+            "expected": "s",
+            "actual": "O",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E13",
+            "expected": "kt",
+            "actual": "Thu",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E14",
+            "expected": "ketvirtadienis",
+            "actual": "Thursday",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E12",
+            "expected": "4 popiet",
+            "actual": "4 PM",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E13",
+            "expected": "4:47 popiet",
+            "actual": "4:47 PM",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E15",
+            "expected": "16:47:25,76",
+            "actual": "16:47:26,42671",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E18",
+            "expected": "3735,80",
+            "actual": "3736,00",
+            "expectedType": "text",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "locale": "lv-LV",
+        "checked": 47,
+        "matching": 36,
+        "differences": [
+          {
+            "sheet": "Months, days, years",
+            "ref": "E8",
+            "expected": "okt.",
+            "actual": "Oct",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E9",
+            "expected": "oktobris",
+            "actual": "October",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E10",
+            "expected": "o",
+            "actual": "O",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E13",
+            "expected": "Ceturtd.",
+            "actual": "Thu",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E14",
+            "expected": "Ceturtdiena",
+            "actual": "Thursday",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E15",
+            "expected": "16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E16",
+            "expected": "2016",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E12",
+            "expected": "4 pēcp.",
+            "actual": "4 PM",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E13",
+            "expected": "4:47 pēcp.",
+            "actual": "4:47 PM",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E15",
+            "expected": "16:47:25,76",
+            "actual": "16:47:26,42671",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E18",
+            "expected": "3735,80",
+            "actual": "3736,00",
+            "expectedType": "text",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "locale": "et-EE",
+        "checked": 47,
+        "matching": 34,
+        "differences": [
+          {
+            "sheet": "Months, days, years",
+            "ref": "E6",
+            "expected": "10",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E7",
+            "expected": "10",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E8",
+            "expected": "okt",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E9",
+            "expected": "oktoober",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E10",
+            "expected": "o",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E11",
+            "expected": "27",
+            "actual": "P",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E12",
+            "expected": "27",
+            "actual": "PP",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E13",
+            "expected": "N",
+            "actual": "PPP",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E14",
+            "expected": "neljapäev",
+            "actual": "PPPP",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E15",
+            "expected": "16",
+            "actual": "AA",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E16",
+            "expected": "2016",
+            "actual": "AAAA",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E15",
+            "expected": "16:47:25,76",
+            "actual": "16:47:26,42671",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E18",
+            "expected": "3735,80",
+            "actual": "3736,00",
+            "expectedType": "text",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "after": [
+      {
+        "locale": "en-US",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "sl-SI",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "hr-HR",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "lt-LT",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "lv-LV",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "et-EE",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      }
+    ],
+    "matchesAcrossFiveLocales": {
+      "before": 182,
+      "after": 235,
+      "total": 235
+    }
+  },
+  "browser": {
+    "method": "In each browser verify a generated two-sheet workbook per locale and per date epoch. Check localized currency, weekday, percentage and time, a saved TEXT string, a canonical grouped mask and a result using a cross-sheet reference at XFD1048576. Verify the HTTP content encoding and open CLI HTML with networking blocked.",
+    "delivery": {
+      "raw": 7672316,
+      "gzip": 3998624,
+      "brotli": 3820783,
+      "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+      "brotliEncoder": "Brotli quality 11",
+      "gzipFile": "filens.js.gz",
+      "brotliFile": "filens.js.br",
+      "limit": 4000000
+    },
+    "proof": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "modes": [
+          "split",
+          "gzip",
+          "br",
+          "offline"
+        ],
+        "cases": 40
+      },
+      "firefox": {
+        "version": "159.0",
+        "modes": [
+          "split",
+          "gzip",
+          "br",
+          "offline"
+        ],
+        "cases": 40
+      },
+      "webkit": {
+        "version": "27.2",
+        "modes": [
+          "split",
+          "gzip",
+          "br",
+          "offline"
+        ],
+        "cases": 40
+      }
+    },
+    "demoCases": 246,
+    "browserCases": 120
+  },
+  "unitTests": 4006
+}

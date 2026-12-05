@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-06",
+  "platform": { "os": "macOS", "release": "25.6.0", "arch": "arm64", "node": "20.20.2", "chromium": "159.0.8154.6" },
+  "fixture": {
+    "producer": "createPdfFlatPageRangeFixture",
+    "pages": 48000,
+    "bytes": 13828627,
+    "sha256": "0423315a0a4f2a5022df5c7450e7ae295773fa34714b4f6fc1833c0c7c4f5f70",
+    "targetPage": 22001,
+    "independentPage": 48000
+  },
+  "method": "Alternate the two production split workers in the same preview session code for five paired Chromium runs, each with a fresh browser context. Open the PDF via HTTP ranges and call getData() so the source bytes are resident. Start the target geometry lookup, cancel it immediately, and ask the worker for the already verified final page. Measure the cancellation acknowledgement and final-page geometry from the start of the target lookup. Once both settle, time a fresh target lookup. Finally jump to that page and verify the raster and selectable text.",
+  "workerSha256": {
+    "before": "1d41fefe7d9a95f02e10295f888c0be1700a6f2448e327193b7c134890a68ba7",
+    "after": "795564c27d22758660ba0a8ae3a46233139e67320489478de0c5d706b835e0b3"
+  },
+  "before": {
+    "cancelAcknowledgementMs": { "median": 180.2, "trials": [180.6, 182, 180.2, 180.1, 178.7] },
+    "independentGeometryMs": { "median": 180.3, "trials": [180.6, 182, 180.3, 180.1, 178.8] },
+    "retryGeometryMs": { "median": 0.2, "trials": [0.3, 0.2, 0.1, 0.3, 0.2] }
+  },
+  "after": {
+    "cancelAcknowledgementMs": { "median": 18.8, "trials": [18.3, 18.9, 19, 18.5, 18.8] },
+    "independentGeometryMs": { "median": 18.8, "trials": [18.3, 18.9, 19, 18.5, 18.8] },
+    "retryGeometryMs": { "median": 186, "trials": [178.6, 186, 188.5, 184.4, 187.1] }
+  },
+  "target": {
+    "selectableText": "Flat page 22001",
+    "canvasDataUrlSha256": "b7ad4e3f6f6a4c1ccba9096ae671b1fc85069fb90916a6d50f260e1d9bcd203b"
+  },
+  "verification": {
+    "pdfUnitTests": 164,
+    "focusedBrowserTests": 48,
+    "packagedBrowserChecks": 12,
+    "browsers": { "chromium": "159.0.8154.6", "firefox": "159.0", "webkit": "27.2" },
+    "packages": ["split", "HTTP gzip", "HTTP Brotli", "CLI offline HTML"]
+  },
+  "allInOneDeliveryBytes": { "gzip": 3997533, "brotli": 3819049, "limit": 4000000 }
+}

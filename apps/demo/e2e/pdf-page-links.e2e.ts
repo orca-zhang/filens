@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createPdfAttachmentIndexFixture, createPdfDestinationFallbackFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfNestedLinkRangeFixture, createPdfOutlineFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfAttachmentIndexFixture, createPdfCachedNameScanFixture, createPdfDestinationFallbackFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfNestedLinkRangeFixture, createPdfOutlineFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 test('defers PDF file annotation payloads and opens them from pins, links and bookmarks', async ({ page }) => {
   const { bytes, specOffset, payloadOffset, unrelatedOffset } = createPdfFileAnnotationFixture();
@@ -360,6 +360,50 @@ test('follows encoded PDF destinations while an unrelated name-tree branch is un
   } finally { await server.close(); }
 });
 
+test('cancels a cached PDF name scan before requesting the destination', async ({ page }) => {
+  const { bytes, targetOffset } = createPdfCachedNameScanFixture();
+  const server = await servePdfFixture(bytes);
+  const reads = () => server.requests.filter(request => request.partial && request.begin <= targetOffset && targetOffset < request.end);
+  const root = page.locator('.pdfv-preview');
+  const link = root.getByRole('button', { name: 'Open cached name', exact: true });
+  try {
+    server.pauseRanges(targetOffset);
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    const requestedBeforeCancel = await page.evaluate(async ({ moduleUrl, source, targetOffset }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      await session.load(source, { descriptor: { source, name: 'cached-name.pdf' } });
+      const pdf = (session as any).document;
+      await pdf.getDestination('missing destination');
+      const messages = pdf._transport.messageHandler;
+      const getRange = messages.actionHandler.GetRangeReader;
+      let requests = 0;
+      messages.actionHandler.GetRangeReader = function (range: { begin: number; end: number }, sink: unknown) {
+        if (range.begin <= targetOffset && targetOffset < range.end) requests++;
+        return getRange.call(this, range, sink);
+      };
+      try {
+        const reader = messages.sendWithStream('GetFilensNavigation', { destination: 'Chapter', destKey: '\xef\xbb\xbfChapter' }).getReader();
+        await reader.cancel(new DOMException('Test navigation displaced.', 'AbortError'));
+        return requests;
+      } finally { messages.actionHandler.GetRangeReader = getRange; }
+    }, { moduleUrl, source: server.url, targetOffset });
+    expect(requestedBeforeCancel).toBe(0);
+    expect(reads()).toHaveLength(0);
+    await link.press('Enter');
+    await expect.poll(() => reads()[0]?.bytesSent).toBe(0);
+    server.resumeRanges();
+    const target = root.locator('[data-page-index="2"] .pdfv-text-layer[data-rendered="true"]');
+    await expect(target).toHaveText('Named page 3');
+    await expect(target).toBeInViewport();
+    expect(reads()).toHaveLength(1);
+  } finally { await server.close(); }
+});
+
 for (const missingLimits of [false, true]) test(`stops at an exact PDF destination with ${missingLimits ? 'missing' : 'stale'} name-tree limits`, async ({ page }) => {
   const { bytes, destinationOffset, unrelatedOffset, branchOffset } = createPdfDestinationFallbackFixture(missingLimits);
   const server = await servePdfFixture(bytes);
@@ -590,6 +634,45 @@ test('adds preceding PDF branch counts that resolve concurrently', async ({ page
     const destination = page.locator('.pdfv-page-slot[data-page-index="34"]');
     await expect(destination.locator('canvas[data-rendered="true"]')).toBeInViewport();
     await expect(destination.locator('.pdfv-text-layer')).toHaveText('Nested page 35');
+  } finally { await server.close(); }
+});
+
+test('keeps nested PDF page order through a cancelled jump, a backward jump and search', async ({ page }) => {
+  const { bytes, held } = createPdfNestedLinkRangeFixture(true);
+  const server = await servePdfFixture(bytes);
+  const root = page.locator('.pdfv-preview');
+  const at = (index: number) => root.locator(`.pdfv-page-slot[data-page-index="${index}"]`);
+  const go = (index: number) => root.evaluate((element, index) => {
+    element.scrollTop = element.scrollHeight * index / 36;
+  }, index);
+  const reached = async (index: number) => {
+    await expect(at(index).locator('canvas[data-rendered="true"]')).toBeInViewport();
+    await expect(at(index).locator('.pdfv-text-layer')).toHaveText(`Nested page ${index + 1}`);
+  };
+  const request = () => server.requests.find(read => read.partial && read.begin <= held && held < read.end);
+  server.pauseRanges(held);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await reached(0);
+    await go(34);
+    await expect.poll(() => request()?.bytesSent).toBe(0);
+    await go(0);
+    await expect.poll(() => request()?.cancelled).toBe(true);
+    server.resumeRanges();
+    await go(34);
+    await reached(34);
+    await go(5);
+    await reached(5);
+    await go(18);
+    await reached(18);
+
+    const search = page.locator('.pdfv-search-controls');
+    await search.locator('summary').click();
+    const input = search.getByRole('searchbox');
+    await input.fill('Nested page 12');
+    await input.press('Enter');
+    await expect(search.locator('output')).toHaveText('1 / 1');
+    await reached(11);
   } finally { await server.close(); }
 });
 

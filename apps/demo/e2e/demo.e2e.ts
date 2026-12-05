@@ -416,9 +416,10 @@ test('renders remote bullets, shape text, and table styles on key slides', async
     'points',
     '0,0 66.341,0 66.341,47.454 118.706,47.454 118.706,31.636 150.342,63.272 118.706,94.908 118.706,79.09 66.341,79.09 66.341,126.544 0,126.544'
   );
+  // DrawingML defaults evaluated at the saved 1504756 × 1082823 EMU extent.
   await expect(slide4.locator('.pptxv-item--shape[data-shape-type="upArrowCallout"] polygon')).toHaveAttribute(
     'points',
-    '0,39.815 64.765,39.815 64.765,28.421 50.54,28.421 78.99,0 107.44,28.421 93.215,28.421 93.215,39.815 157.98,39.815 157.98,113.682 0,113.682'
+    '0,39.815 64.78,39.815 64.78,28.421 50.569,28.421 78.99,0 107.41,28.421 93.2,28.421 93.2,39.815 157.98,39.815 157.98,113.682 0,113.682'
   );
   const slide4ShapeStrokeSummary = await slide4.evaluate((element) => {
     const readJoin = (shapeType: string) => {
@@ -819,12 +820,12 @@ test('renders remote bullets, shape text, and table styles on key slides', async
 
   const loveNode = smartArtTextBounds.find((entry) => entry.text === '爱情');
   expect(loveNode).toBeDefined();
-  expect((loveNode?.insetLeft ?? 0) / Math.max(loveNode?.shapeWidth ?? 1, 1)).toBeLessThan(0.02);
+  expect((loveNode?.insetLeft ?? 0) / Math.max(loveNode?.shapeWidth ?? 1, 1)).toBeCloseTo(198306 / 1354118, 2);
   expect((loveNode?.insetTop ?? 0) / Math.max(loveNode?.shapeWidth ?? 1, 1)).toBeGreaterThan(0.28);
   expect((loveNode?.insetTop ?? 0) / Math.max(loveNode?.shapeWidth ?? 1, 1)).toBeLessThan(0.34);
   expect(Math.abs((loveNode?.insetLeft ?? 0) - (loveNode?.insetRight ?? 0))).toBeLessThan(1);
   expect(Math.abs((loveNode?.insetTop ?? 0) - (loveNode?.insetBottom ?? 0))).toBeLessThan(1);
-  expect(loveNode?.textWidth ?? 0).toBeGreaterThan((loveNode?.shapeWidth ?? 0) * 0.95);
+  expect((loveNode?.textWidth ?? 0) / Math.max(loveNode?.shapeWidth ?? 1, 1)).toBeCloseTo(957506 / 1354118, 2);
 
   await goToSlide(page, 11);
   await expect(status).toContainText('12 / 13');

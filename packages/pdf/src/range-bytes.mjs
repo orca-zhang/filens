@@ -1,5 +1,7 @@
 export class PdfRangeBytes {
   chunks = new Map();
+  #byteChunk;
+  #byteChunkStart = 0;
 
   constructor(length, chunkSize) {
     this.length = length;
@@ -63,7 +65,15 @@ export class PdfRangeBytes {
   }
 
   byteAt(position) {
-    return this.chunks.get(Math.floor(position / this.chunkSize))[position % this.chunkSize];
+    let chunk = this.#byteChunk, offset = position - this.#byteChunkStart;
+    if (!chunk || offset < 0 || offset >= this.chunkSize) {
+      const index = Math.floor(position / this.chunkSize);
+      this.#byteChunk = chunk = this.chunks.get(index);
+      this.#byteChunkStart = index * this.chunkSize;
+      offset = position - this.#byteChunkStart;
+    }
+    // Progressive writes and commits update an existing chunk in place.
+    return chunk[offset];
   }
 
   slice(start, end) {

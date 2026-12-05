@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "placement": "The vertical stroke beside A1 moved from 2 CSS pixels inside the cell to the cell boundary in a directly rendered table in all three browsers. The preview regression checks ink on both sides of tested boundaries. The measured center error is below 0.75 CSS pixels.",
+  "scope": "Ordinary and partially shared merge borders, LTR and RTL layouts, frozen row and column after scrolling, and the vertical edge beside XFD1048576. Excel corner joins remain pending.",
+  "denseWindow": {
+    "method": "Chromium viewport 1240 by 820 CSS pixels. Four paired trials with the same 2,000-by-64 workbook. Every cell has a right and bottom pattern. Each trial jumps through 12 mounted row and column windows with 4,000 to 4,200 visible stroke elements and waits two animation frames per jump. Chrome DevTools Performance metrics are cumulative across all 12 jumps. The prototype was measured with anchor paint enabled and disabled on the same loaded table.",
+    "prototypeTimings": {
+      "LayoutDuration": {
+        "insetMedianMs": 272,
+        "anchoredMedianMs": 1031.4
+      },
+      "RecalcStyleDuration": {
+        "insetMedianMs": 217.9,
+        "anchoredMedianMs": 413.2
+      },
+      "TaskDuration": {
+        "insetMedianMs": 1212.8,
+        "anchoredMedianMs": 2414.7
+      }
+    },
+    "cutoff": "The preview switches the table to inset painting once a mounted window exceeds 512 visible patterned segments. The final renderer uses inset placement on all 12 jumps of the dense workbook, as do browsers without support for the CSS anchor features.",
+    "checkedMountCounts": [
+      4000,
+      4200,
+      4000,
+      4200,
+      4200,
+      4000,
+      4200,
+      4000,
+      4200,
+      4200,
+      4000,
+      4200
+    ]
+  },
+  "browsers": {
+    "chromium": "159.0.8154.6",
+    "firefox": "159.0",
+    "webkit": "27.2"
+  },
+  "checks": {
+    "xlsxUnit": 3944,
+    "browserRegression": 117,
+    "directTable": 3,
+    "delivery": {
+      "split": 9,
+      "gzip": 9,
+      "brotli": 9,
+      "offline": 9
+    }
+  },
+  "fixtures": {
+    "ltr": {
+      "sha256": "5849985d496c2c3e801eed915ca6343d70226dd1aa14fa6eda69276654885929"
+    },
+    "rtl": {
+      "sha256": "6c8eee46e42db3d664d7897b0a0064aa74eddbae41c3e69d19fc96afb0e80585"
+    },
+    "reference": {
+      "sha256": "edd882ecf3faaea2950c95d347a22b907918e6e2f883891cdfac8945778c4df7",
+      "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/cell-borders.xlsx"
+    }
+  },
+  "previewDeliveryBytes": {
+    "gzip": 3998339,
+    "brotli": 3821364,
+    "limit": 4000000
+  }
+}

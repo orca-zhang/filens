@@ -75,6 +75,29 @@ describe('XLSX range statistics', () => {
     } finally { sort.mockRestore(); }
   });
 
+  it('reuses a text index for repeated anchored wildcard searches', () => {
+    const values = [
+      ...Array.from({ length: 10 }, (_, index) => `SKU:${index}-*`),
+      'SKU-ITEM-~?', 'İTEM-?', '🦦*', '*only?', 'part-~**', 'item-??',
+      ...Array.from({ length: 2000 }, (_, index) => `sku:${index + 1000}`),
+      'sku:9-stock', 'sku-item-?', 'i\u0307tem-X', '🦦9', 'spare-onlyX', 'part-*part', 'item-x', 'item-xy'
+    ];
+    const rows = values.map((value, index) => ({ index: index + 1,
+      cells: [{ ref: `A${index + 1}`, row: index + 1, column: 1, value, valueType: 'text' as const }] }));
+    const sheet: ParsedSheet = { id: 'inventory', name: 'Inventory', rowCount: rows.length, columnCount: 1, rows };
+    const range = { firstRow: 1, lastRow: rows.length, firstColumn: 1, lastColumn: 1 };
+    const stats = createRangeValueReader(sheet, [range], [{ type: 'duplicateValues' }])!()!;
+    const sort = vi.spyOn(Array.prototype, 'sort');
+    try {
+      const first = stats.frequency(rows[0].cells[0]);
+      expect(first).toBe(1);
+      expect(sort).not.toHaveBeenCalled();
+      const frequencies = rows.slice(0, 16).map(row => stats.frequency(row.cells[0]));
+      expect(frequencies).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 2, 2, 2, 1, 2]);
+      expect(sort).toHaveBeenCalledTimes(1);
+    } finally { sort.mockRestore(); }
+  });
+
   it('keeps small fixed ranks without sorting the worksheet values', () => {
     const values = Array.from({ length: 10_000 }, (_, index) => (index * 7919 % 1009 - 504) / 4);
     const rows = values.map((value, index) => ({ index: index + 1,

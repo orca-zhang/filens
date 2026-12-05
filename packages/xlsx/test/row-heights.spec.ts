@@ -115,12 +115,14 @@ describe('variable row heights', () => {
       + '<row r="1" ht="12" customHeight="true"/><row r="2" ht="12" customHeight="0"/>'
       + '<row r="3" customHeight="1"/><row r="4" customHeight="true"/>'
       + '<row r="5" ht="0" customHeight="1"/><row r="7" customFormat="1" s="1"/>' + emptyRows
+      + '<row r="16010" customFormat="1" s="1"/>'
       + '<row r="1048576"><c r="XFD1048576"><v>71</v></c></row></sheetData></worksheet>');
     const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     const snapshots: ParsedSheet[] = [];
     const preview = await readXlsxWorkbook(bytes, undefined, { onRows: sheet => snapshots.push(sheet) });
     const sheet = preview.sheets[0], heights = sheet.rowHeightSource!.rows;
     expect(heights).toBeInstanceOf(PackedXlsxRowHeights);
+    expect(sheet.rows.map(row => row.index)).toEqual([7, 16010, 1048576]);
     expect(sheet.rows[0].cells).toBe(sheet.rows.at(-2)!.cells);
     expect(Object.isFrozen(sheet.rows[0].cells)).toBe(true);
     expect(sheet.rows.find(row => row.index === 7)).toMatchObject({ styleIndex: 1, cells: [] });
@@ -132,11 +134,15 @@ describe('variable row heights', () => {
     expect(heights.get(3)).toEqual({ height: undefined, fixed: true });
     expect(heights.has(5)).toBe(false);
     expect(sheet.hiddenRows).toEqual(expect.arrayContaining([{ first: 5, last: 5 }, { first: 6, last: 6 }, { first: 8, last: 8 }]));
+    expect([1, 5, 9, 16008, 16009, 16010, 1048576].map(row => sheetTracks(sheet).rows.includes(row)))
+      .toEqual([true, false, true, true, false, true, true]);
     expect(sheet.rows.at(-1)?.cells[0]).toMatchObject({ ref: 'XFD1048576', value: '71' });
     if (!general) {
       const first = snapshots[0];
-      expect(first.rows.length).toBeLessThan(sheet.rows.length);
+      expect(first.rows.map(row => row.index)).toEqual([7]);
       expect(first.rowHeightSource!.rows.get(1)).toBe(heights.get(1));
+      expect(sheetTracks(first).rows.includes(8)).toBe(false);
+      expect(sheetTracks(first).rows.includes(9)).toBe(true);
     }
     for (const snapshot of snapshots) {
       const partial = snapshot.rowHeightSource!.rows;
@@ -148,6 +154,8 @@ describe('variable row heights', () => {
     expect(cached.rowHeightSource!.rows.get(1)).not.toBe(heights.get(1));
     expect(cached.rowHeightSource!.rows.get(1)).toBe(cached.rowHeightSource!.rows.get(16008));
     const publicSheet = (await loadXlsxWorkbook(bytes)).sheets[0];
+    expect(publicSheet.rows).toHaveLength(16_008);
+    expect(publicSheet.hiddenRows).toEqual(sheet.hiddenRows);
     expect(publicSheet.rowHeightSource!.rows).toBeInstanceOf(Map);
     expect([...publicSheet.rowHeightSource!.rows]).toEqual([...heights]);
     expect(publicSheet.rowHeightSource!.height).toBe(sheet.rowHeightSource!.height);
@@ -157,7 +165,8 @@ describe('variable row heights', () => {
 
   it.each([
     [false, false], [false, true], [true, false], [true, true]
-  ])('stores empty row layout separately (streamed: %s, namespaced: %s)', async (streamed, namespaced) => {
+  ].flatMap(([streamed, namespaced]) => [[streamed, namespaced, false], [streamed, namespaced, true]]))
+  ('stores empty row layout separately (streamed: %s, namespaced: %s, zeroHeight: %s)', async (streamed, namespaced, zeroHeight) => {
     const zip = await JSZip.loadAsync(await createRowHeightWorkbook());
     const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
     const root = namespaced ? `<worksheet xmlns="${ns}" xmlns:x="${ns}">` : '<worksheet>';
@@ -172,7 +181,7 @@ describe('variable row heights', () => {
       `<${rowTag}><c><v>37</v></c></${rowTag}>`,
       `<${rowTag} r="1048576"/>`
     ];
-    zip.file('xl/worksheets/s1.xml', root + '<sheetFormatPr defaultRowHeight="15"/><sheetData>'
+    zip.file('xl/worksheets/s1.xml', root + `<sheetFormatPr defaultRowHeight="15" zeroHeight="${Number(zeroHeight)}"/><sheetData>`
       + rows.join('') + '</sheetData></worksheet>');
     const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     const snapshots: ParsedSheet[] = [];
@@ -182,7 +191,7 @@ describe('variable row heights', () => {
     expect(sheet.rows[1]).toMatchObject({ styleIndex: 1, cells: [] });
     expect(sheet.rows.at(-1)?.cells[0]).toMatchObject({ ref: 'A' + next, value: '37' });
     expect(sheet.rowCount).toBe(1048576);
-    expect(sheet.hiddenRows).toEqual([{ first: 3, last: 3 }]);
+    expect(sheet.hiddenRows).toEqual([{ first: 3, last: 3 }, ...(zeroHeight ? [{ first: next + 1, last: 1048575 }] : [])]);
     expect(sheet.rowHeightSource!.rows.get(2)).toEqual({ height: 100 / 3, fixed: true });
     expect(sheet.rowHeightSource!.rows.get(next - 1)).toEqual({ height: 16, fixed: true });
     if (streamed) {
@@ -197,6 +206,7 @@ describe('variable row heights', () => {
     const original = (await loadXlsxWorkbook(bytes)).sheets[0];
     expect(original.rows).toHaveLength(count + 6);
     expect(original.rows.at(-1)).toEqual({ index: 1048576, cells: [] });
+    expect(original.hiddenRows).toEqual(sheet.hiddenRows);
   });
 
   it('indexes a million rows with source lengths, skips hidden rows and measures only automatic rows', async () => {

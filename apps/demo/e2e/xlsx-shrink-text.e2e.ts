@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { createTabularBestFitWorkbook, tabularDigitFont } from '../../../packages/xlsx/test/fixtures/best-fit-workbook.mjs';
 import { createShrinkTextWorkbook, longLabel, mergedLabel } from '../../../packages/xlsx/test/fixtures/shrink-text-workbook.mjs';
 
 async function expectTextToFit(cell: Locator, value: string) {
@@ -72,4 +73,31 @@ test('shrinks displayed XLSX text within its source cell and merged width', asyn
   await page.getByRole('button', { name: 'Formulas', exact: true }).click();
   await expect(at(1, 1)).toHaveText('="An expression shown in formula view"');
   await expect(at(1, 1).locator('.xlsxv-shrink-text')).toHaveCount(0);
+});
+
+test('fits painted XLSX tabular digits and retains reserved digit spaces', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.evaluate(async base64 => {
+    const data = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+    document.fonts.add(await new FontFace('Best Fit Digits', data.buffer).load());
+  }, tabularDigitFont);
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'shrink-tabular.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createTabularBestFitWorkbook({ shrink: true }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  const first = cell(1, 1);
+  await expect(first).toHaveText('1111111111.11');
+  await expect(first).toHaveCSS('font-variant-numeric', 'tabular-nums');
+  const fitted = await expectTextToFit(first, '1111111111.11');
+  const pad = first.locator('.xlsxv-shrink-text .xlsxv-number-pad');
+  await expect(pad).toHaveCount(1);
+  expect(await pad.evaluate(element => parseFloat(getComputedStyle(element).width))).toBeCloseTo(12.8, 1);
+
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = cell(1048576, 16384);
+  await expect(last).toBeInViewport();
+  expect(await expectTextToFit(last, '1111111111.11')).toBeCloseTo(fitted, 5);
+  await expect(last.locator('.xlsxv-shrink-text .xlsxv-number-pad')).toHaveCount(1);
 });

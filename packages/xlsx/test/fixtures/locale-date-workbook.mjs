@@ -25,6 +25,10 @@ export async function createLocaleDateWorkbook(date1904 = false) {
     <c r="C3"><f>COUNTIF('Input Dates'!A1:A3,"29-Feb 4:30 PM")</f></c>
     <c r="D3"><f>SUMIFS('Input Dates'!B:B,'Input Dates'!A:A,"&gt;=01/02/2024",'Input Dates'!A:A,"&lt;=2024-02-29T16:30:00")</f></c>
     <c r="E3"><f>COUNTIF('Input Dates'!A:A,'Input Dates'!A1048576)</f></c></row>
+    <row r="4"><c r="A4" s="2"><f>TIMEVALUE("1/1/1987 05:00 AM")</f></c>
+    <c r="B4"><f>A4=0.20833333333212067</f></c>
+    <c r="C4"><f>TIMEVALUE("1/1/1990 05:00 AM")=MOD(DATE(1990,1,1)+TIME(5,0,0),1)</f></c>
+    <c r="D4"><f>TIMEVALUE("05:00 AM")=TIME(5,0,0)</f></c></row>
     <row r="1048576"><c r="XFD1048576" s="1"><f>IF(COUNTIF('Input Dates'!A1:A3,'Input Dates'!A1048576),RegionalDate,NA())</f></c></row>
     </sheetData></worksheet>`);
   zip.file('xl/worksheets/input.xml', `<worksheet><sheetData>

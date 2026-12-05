@@ -1,0 +1,159 @@
+{
+  "date": "2026-12-05",
+  "platform": {
+    "platform": "darwin",
+    "osRelease": "25.6.0",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "scope": "Single-line XLSX numeric shrink-to-fit. Widths are DOM text range bounds in CSS pixels after the shrink transform.",
+  "method": "Use the same authored workbook and browser font in the split build before and after the change. In all delivery modes check the displayed value, available width, scale, both fixed reservations and the final cell after scrolling both axes. CLI offline HTML rejects HTTP requests.",
+  "workbook": {
+    "producer": "XlsxWriter 3.2.9",
+    "fileBytes": 5245,
+    "sha256": "dbdbbc81da2ff8d2fa2d450159487288437cf386d6a40a28c34648d359d0a3b8",
+    "format": "0.00?_0",
+    "displayedValue": "1111111111.11",
+    "font": "Best Fit Digits, 12 pt, proportional and tabular advances from the browser regression fixture",
+    "columnWidths": {
+      "A": 20,
+      "B": 34,
+      "C:D": 10,
+      "E": 6,
+      "XFD": 20
+    },
+    "merge": "C1:D1",
+    "formula": {
+      "cell": "XFD1048576",
+      "expression": "=A1",
+      "cachedValue": "Removed from the authored sheet XML to exercise formula evaluation"
+    }
+  },
+  "chromiumSplit": {
+    "A1": {
+      "availableWidthPx": 149,
+      "before": {
+        "textRangeWidthPx": 183.05,
+        "scale": 1,
+        "reservedDigits": 2
+      },
+      "after": {
+        "textRangeWidthPx": 148.55,
+        "scale": 0.811555,
+        "reservedDigits": 2
+      }
+    },
+    "B1": {
+      "availableWidthPx": 261,
+      "before": {
+        "textRangeWidthPx": 183.05,
+        "scale": 1,
+        "reservedDigits": 2
+      },
+      "after": {
+        "textRangeWidthPx": 183.05,
+        "scale": 1,
+        "reservedDigits": 2
+      }
+    },
+    "C1": {
+      "availableWidthPx": 156,
+      "before": {
+        "textRangeWidthPx": 183.05,
+        "scale": 1,
+        "reservedDigits": 2
+      },
+      "after": {
+        "textRangeWidthPx": 154.53,
+        "scale": 0.844235,
+        "reservedDigits": 2
+      }
+    },
+    "E1": {
+      "availableWidthPx": 37,
+      "before": {
+        "textRangeWidthPx": 117.01,
+        "scale": 0.707237,
+        "reservedDigits": 0
+      },
+      "after": {
+        "textRangeWidthPx": 36.89,
+        "scale": 0.201527,
+        "reservedDigits": 2
+      }
+    },
+    "XFD1048576": {
+      "availableWidthPx": 149,
+      "before": {
+        "textRangeWidthPx": 183.05,
+        "scale": 1,
+        "reservedDigits": 2
+      },
+      "after": {
+        "textRangeWidthPx": 148.55,
+        "scale": 0.811555,
+        "reservedDigits": 2
+      }
+    }
+  },
+  "browserResults": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "passedPreviewModes": [
+        "split",
+        "HTTP gzip",
+        "HTTP Brotli",
+        "CLI offline HTML"
+      ],
+      "textRangeWidthPx": {
+        "A1": 148.55,
+        "B1": 183.05,
+        "C1": 154.53,
+        "E1": 36.89,
+        "XFD1048576": 148.55
+      },
+      "browserRegressionTestsPassed": 17
+    },
+    "firefox": {
+      "version": "159.0",
+      "passedPreviewModes": [
+        "split",
+        "HTTP gzip",
+        "HTTP Brotli",
+        "CLI offline HTML"
+      ],
+      "textRangeWidthPx": {
+        "A1": 148.55,
+        "B1": 183.03,
+        "C1": 154.53,
+        "E1": 36.9,
+        "XFD1048576": 148.55
+      },
+      "browserRegressionTestsPassed": 17
+    },
+    "webkit": {
+      "version": "27.2",
+      "passedPreviewModes": [
+        "split",
+        "HTTP gzip",
+        "HTTP Brotli",
+        "CLI offline HTML"
+      ],
+      "textRangeWidthPx": {
+        "A1": 148.54,
+        "B1": 183.03,
+        "C1": 154.52,
+        "E1": 36.89,
+        "XFD1048576": 148.54
+      },
+      "browserRegressionTestsPassed": 17
+    }
+  },
+  "xlsxUnitTestsPassed": 4006,
+  "allInOneDeliveryBytes": {
+    "raw": 7673180,
+    "gzip": 3999093,
+    "brotli": 3821068,
+    "limit": 4000000
+  }
+}

@@ -167,7 +167,7 @@ describe('large XLSX shared string tables', () => {
       expect(snapshot.rows[0].cells[2]).toMatchObject({ value: '', needsCalculation: true });
       if (!inlineFirst) expect(snapshot.rows[1].cells[0].richText?.runs[0]).toMatchObject({ color: '#336699' });
       if (layoutAndFormulas) {
-        expect(snapshot.hiddenRows).toEqual([{ first: 2, last: 2 }]);
+        expect(snapshot.hiddenRows).toEqual([{ first: 2, last: 2 }, { first: 5, last: 9 }]);
         expect([...snapshot.rowHeightSource!.rows]).toEqual([[1, { height: 32, fixed: true }]]);
         expect(snapshot.rows[1].cells[1]).toMatchObject({ sharedFormulaId: 0, value: '18', needsCalculation: false });
         expect(snapshot.rows[2].cells[1]).toMatchObject({ sharedFormulaId: 0, needsCalculation: true });
@@ -199,7 +199,8 @@ describe('large XLSX shared string tables', () => {
       }
       expect(workbook).toEqual(await readXlsxWorkbook(bytes, undefined, {}));
       if (layoutAndFormulas) {
-        expect(catalog.rowHeightSource?.rows.get(4)).toEqual({ height: 48, fixed: true });
+        expect(catalog.rowHeightSource?.rows.get(12)).toEqual({ height: 48, fixed: true });
+        expect(catalog.hiddenRows).toEqual([{ first: 2, last: 2 }, { first: 11, last: 11 }, { first: 13, last: 1048575 }]);
         expect(resolveCellValue(catalog, catalog.rows[2].cells[1])).toBe('3');
       }
       expect(catalog.rows.at(-1)?.cells[0].value).toBe(tail);

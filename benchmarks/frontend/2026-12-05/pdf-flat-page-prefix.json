@@ -1,0 +1,533 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "os": "macOS 26.6.2 arm64",
+    "processor": "Apple M4 Pro",
+    "browser": "159.0.8154.6",
+    "node": "v20.20.2"
+  },
+  "fixtures": {
+    "jump": {
+      "bytes": 11033067,
+      "sha256": "040db531f1310ca26ff28991aa86a480621c45c89d2e3d8625edc682e1d37879",
+      "pages": 48,
+      "targetPage": 21,
+      "addedDelayMsPerRange": 30,
+      "source": "The flat range fixture spaces all page dictionaries apart and gives each page unique selectable text."
+    },
+    "flatSearch": {
+      "bytes": 5109219,
+      "sha256": "eaf9aa04ce3498f6c0af409fc9f1ad264a4113f3915496d7219e31e454c839d6",
+      "pages": 15000,
+      "rootKids": 15000,
+      "targetPage": 7311,
+      "source": "PyMuPDF flattens the page tree of the existing 15,000-page mixed-size fixture. Page dictionaries, dimensions and painted text are retained."
+    },
+    "nestedSearch": {
+      "bytes": 5141994,
+      "sha256": "4cd9f834087d39a637b3ce4867c8fe4634bcc3d7ebce87aa021593d234ee348d",
+      "pages": 15000,
+      "rootKids": 150,
+      "targetPage": 7311,
+      "source": "The existing mixed-size fixture has 150 branches of 100 pages each."
+    }
+  },
+  "method": "Three paired Chromium runs per workload, with a fresh page and range server per run. Build the workers from the recorded previous source and current source, with the same package assets and a counter for child entries appended by the regular page tree walk. Time direct navigation until selectable text is ready, or a cold full-document search until the driver has scanned all pages. Count referenced dictionary range responses for the delayed jump and total source transfer for search. Check search result state and raster hashes against the paired run.",
+  "medians": {
+    "jump": {
+      "before": {
+        "elapsedMs": 787.9723330000002,
+        "concurrentPrefixRanges": 1,
+        "transferredBytes": 1179648
+      },
+      "after": {
+        "elapsedMs": 282.9288750000005,
+        "concurrentPrefixRanges": 4,
+        "transferredBytes": 1179648
+      }
+    },
+    "flatSearch": {
+      "before": {
+        "elapsedMs": 2595.5,
+        "pageTreeChildEntriesPushed": 112485000,
+        "transferredBytes": 5125603
+      },
+      "after": {
+        "elapsedMs": 1051.5,
+        "pageTreeChildEntriesPushed": 0,
+        "transferredBytes": 5125603
+      }
+    },
+    "nestedSearch": {
+      "before": {
+        "elapsedMs": 919.1000003814697,
+        "pageTreeChildEntriesPushed": 3749500,
+        "transferredBytes": 5158378
+      },
+      "after": {
+        "elapsedMs": 914.9000000953674,
+        "pageTreeChildEntriesPushed": 3749500,
+        "transferredBytes": 5158378
+      }
+    }
+  },
+  "runs": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 0,
+      "mode": "before",
+      "workload": "jump",
+      "elapsedMs": 788.3867500000001,
+      "peakPending": 1,
+      "transferred": 1179648,
+      "firstHash": "827315626c91c4b976133afea4f084e89be95100140239ed3d3937e38d72ad7d",
+      "targetHash": "582c52f8c2c0c61d4144b80b07db7921090587ebe7648efd0086e9cb7f4f5d8e"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 0,
+      "mode": "after",
+      "workload": "jump",
+      "elapsedMs": 281.498333,
+      "peakPending": 4,
+      "transferred": 1179648,
+      "firstHash": "827315626c91c4b976133afea4f084e89be95100140239ed3d3937e38d72ad7d",
+      "targetHash": "582c52f8c2c0c61d4144b80b07db7921090587ebe7648efd0086e9cb7f4f5d8e"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 1,
+      "mode": "after",
+      "workload": "jump",
+      "elapsedMs": 286.698625,
+      "peakPending": 4,
+      "transferred": 1179648,
+      "firstHash": "827315626c91c4b976133afea4f084e89be95100140239ed3d3937e38d72ad7d",
+      "targetHash": "582c52f8c2c0c61d4144b80b07db7921090587ebe7648efd0086e9cb7f4f5d8e"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 1,
+      "mode": "before",
+      "workload": "jump",
+      "elapsedMs": 786.0376249999999,
+      "peakPending": 1,
+      "transferred": 1179648,
+      "firstHash": "827315626c91c4b976133afea4f084e89be95100140239ed3d3937e38d72ad7d",
+      "targetHash": "582c52f8c2c0c61d4144b80b07db7921090587ebe7648efd0086e9cb7f4f5d8e"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 2,
+      "mode": "before",
+      "workload": "jump",
+      "elapsedMs": 787.9723330000002,
+      "peakPending": 1,
+      "transferred": 1179648,
+      "firstHash": "827315626c91c4b976133afea4f084e89be95100140239ed3d3937e38d72ad7d",
+      "targetHash": "582c52f8c2c0c61d4144b80b07db7921090587ebe7648efd0086e9cb7f4f5d8e"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 2,
+      "mode": "after",
+      "workload": "jump",
+      "elapsedMs": 282.9288750000005,
+      "peakPending": 4,
+      "transferred": 1179648,
+      "firstHash": "827315626c91c4b976133afea4f084e89be95100140239ed3d3937e38d72ad7d",
+      "targetHash": "582c52f8c2c0c61d4144b80b07db7921090587ebe7648efd0086e9cb7f4f5d8e"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 0,
+      "mode": "before",
+      "workload": "search",
+      "elapsedMs": 930.2000002861023,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 3749500,
+      "transferred": 5158378,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 0,
+      "mode": "after",
+      "workload": "search",
+      "elapsedMs": 914.9000000953674,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 3749500,
+      "transferred": 5158378,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 1,
+      "mode": "after",
+      "workload": "search",
+      "elapsedMs": 907.2000002861023,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 3749500,
+      "transferred": 5158378,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 1,
+      "mode": "before",
+      "workload": "search",
+      "elapsedMs": 919.1000003814697,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 3749500,
+      "transferred": 5158378,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 2,
+      "mode": "before",
+      "workload": "search",
+      "elapsedMs": 918.5999999046326,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 3749500,
+      "transferred": 5158378,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 2,
+      "mode": "after",
+      "workload": "search",
+      "elapsedMs": 916.5999999046326,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 3749500,
+      "transferred": 5158378,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 0,
+      "mode": "before",
+      "workload": "flat search",
+      "elapsedMs": 2626.5,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 112485000,
+      "transferred": 5125603,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 0,
+      "mode": "after",
+      "workload": "flat search",
+      "elapsedMs": 1042.8000001907349,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 0,
+      "transferred": 5125603,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 1,
+      "mode": "after",
+      "workload": "flat search",
+      "elapsedMs": 1073.1999998092651,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 0,
+      "transferred": 5125603,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 1,
+      "mode": "before",
+      "workload": "flat search",
+      "elapsedMs": 2579.300000190735,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 112485000,
+      "transferred": 5125603,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 2,
+      "mode": "before",
+      "workload": "flat search",
+      "elapsedMs": 2595.5,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 112485000,
+      "transferred": 5125603,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "trial": 2,
+      "mode": "after",
+      "workload": "flat search",
+      "elapsedMs": 1051.5,
+      "scan": {
+        "query": "Document page 7311",
+        "searching": false,
+        "total": 1,
+        "activeIndex": 0,
+        "pagesScanned": 15000,
+        "pageCount": 15000,
+        "truncated": false
+      },
+      "walkEntries": 0,
+      "transferred": 5125603,
+      "targetHash": "c83304c182160c9c7bf4bbb26bb467d092de18187437b1bf263b754325f471ba"
+    }
+  ],
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "firstHash": "600x800:89a9f39203b848ff89dfb5ff8e64a8ae66076615b5339fdab48ac6f7ee5007bc",
+      "targetHash": "600x800:824dc805e6a56cf07da14f1070cfa98e7efbe69ba8d485dd6869da8e6da66dca",
+      "cancelledRanges": 4
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "firstHash": "600x800:89a9f39203b848ff89dfb5ff8e64a8ae66076615b5339fdab48ac6f7ee5007bc",
+      "targetHash": "600x800:824dc805e6a56cf07da14f1070cfa98e7efbe69ba8d485dd6869da8e6da66dca",
+      "cancelledRanges": 4
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "br",
+      "firstHash": "600x800:89a9f39203b848ff89dfb5ff8e64a8ae66076615b5339fdab48ac6f7ee5007bc",
+      "targetHash": "600x800:824dc805e6a56cf07da14f1070cfa98e7efbe69ba8d485dd6869da8e6da66dca",
+      "cancelledRanges": 4
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline worker",
+      "firstHash": "356x474:438d784a169f55d09d15df3a4fae3df437ee6a09ea42c476d7f025b32a0b7530",
+      "targetHash": "356x474:9bb7263806fccdaa5bc196bd99282418356a1e363c6bc33e8f14c66dac992f07",
+      "workers": [
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline fallback",
+      "firstHash": "356x474:438d784a169f55d09d15df3a4fae3df437ee6a09ea42c476d7f025b32a0b7530",
+      "targetHash": "356x474:9bb7263806fccdaa5bc196bd99282418356a1e363c6bc33e8f14c66dac992f07",
+      "workers": [
+        1,
+        0
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "firstHash": "600x800:89a9f39203b848ff89dfb5ff8e64a8ae66076615b5339fdab48ac6f7ee5007bc",
+      "targetHash": "600x800:824dc805e6a56cf07da14f1070cfa98e7efbe69ba8d485dd6869da8e6da66dca",
+      "cancelledRanges": 4
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "firstHash": "600x800:89a9f39203b848ff89dfb5ff8e64a8ae66076615b5339fdab48ac6f7ee5007bc",
+      "targetHash": "600x800:824dc805e6a56cf07da14f1070cfa98e7efbe69ba8d485dd6869da8e6da66dca",
+      "cancelledRanges": 4
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "br",
+      "firstHash": "600x800:89a9f39203b848ff89dfb5ff8e64a8ae66076615b5339fdab48ac6f7ee5007bc",
+      "targetHash": "600x800:824dc805e6a56cf07da14f1070cfa98e7efbe69ba8d485dd6869da8e6da66dca",
+      "cancelledRanges": 4
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline worker",
+      "firstHash": "386x514:67c675407072cf7c503a68f9f25c86ec8cbe7001f542d970d89c7e472d270e9c",
+      "targetHash": "386x514:d35e13d600b77fc3527deca1ceb770463a370cfa83b5c8b27db3a5d903e04c6e",
+      "workers": [
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline fallback",
+      "firstHash": "386x514:67c675407072cf7c503a68f9f25c86ec8cbe7001f542d970d89c7e472d270e9c",
+      "targetHash": "386x514:d35e13d600b77fc3527deca1ceb770463a370cfa83b5c8b27db3a5d903e04c6e",
+      "workers": [
+        1,
+        0
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "firstHash": "600x800:c88d9490925533f26fff038877d65e2cea93ae492d452c864128fa518971a0c1",
+      "targetHash": "600x800:7ffca4404cc1f1d9f944f37a7724d32c75ffa4df98cfa6c7f37c9b03c7daf449",
+      "cancelledRanges": 4
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "firstHash": "600x800:c88d9490925533f26fff038877d65e2cea93ae492d452c864128fa518971a0c1",
+      "targetHash": "600x800:7ffca4404cc1f1d9f944f37a7724d32c75ffa4df98cfa6c7f37c9b03c7daf449",
+      "cancelledRanges": 4
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "br",
+      "firstHash": "600x800:c88d9490925533f26fff038877d65e2cea93ae492d452c864128fa518971a0c1",
+      "targetHash": "600x800:7ffca4404cc1f1d9f944f37a7724d32c75ffa4df98cfa6c7f37c9b03c7daf449",
+      "cancelledRanges": 4
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline worker",
+      "firstHash": "386x514:a14f4e7ed863b2ca661f853ba563b5750805a66ad13961ccb9d46c8602ab2c8f",
+      "targetHash": "386x514:c388e67fd4254564f9fd66820c7dd3747e84d7abf27625fbadefbdefff18e843",
+      "workers": [
+        1,
+        1
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline fallback",
+      "firstHash": "386x514:a14f4e7ed863b2ca661f853ba563b5750805a66ad13961ccb9d46c8602ab2c8f",
+      "targetHash": "386x514:c388e67fd4254564f9fd66820c7dd3747e84d7abf27625fbadefbdefff18e843",
+      "workers": [
+        1,
+        0
+      ]
+    }
+  ],
+  "delivery": {
+    "gzipBytes": 3999129,
+    "brotliBytes": 3821787,
+    "limit": 4000000
+  }
+}

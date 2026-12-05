@@ -1,6 +1,7 @@
 import type { ParsedArrayFormula, ParsedCell, ParsedDefinedName, ParsedMerge, ParsedSheet, ParsedTableRange, ParsedWorkbook } from './types';
 import { WorksheetCellIndex } from './cell-index';
 import { sheetColumnStyle } from './column-styles';
+import { formulaColumnWidth } from './xlsx-column-widths';
 import { captureError, expandFormulaArray, FormulaCalculationLimit, legacyArrayPadding, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, sliceArray, stackArrays, type FormulaArray, type OccupiedPositions } from './formula-array';
 import { containsNestedAggregate, FormulaError, FormulaReader, isLambda, type FormulaLambda, type FormulaOperand, type RankSample, type Reference, type ReferenceValue, type Scalar } from './formula-reader';
 import { excelDateSerial, excelLocalDateSerial } from './excel-calendar';
@@ -10,7 +11,7 @@ import { generalNumberDigits } from './number-formats';
 import { RowRangeIndex } from './row-range-index';
 import { resolveSharedFormula } from './shared-formulas';
 import type { TableReferenceSource } from './structured-references';
-import { sheetTracks } from './visible-tracks';
+import { sheetTracks, VisibleTracks } from './visible-tracks';
 import { WorksheetValueCell } from './worksheet-cell';
 
 const MAX_DEPENDENCY_DEPTH = 64;
@@ -19,6 +20,7 @@ const MAX_RANK_SAMPLE_RANGES = 16;
 const MAX_RANK_SAMPLE_VALUES = 1_048_576;
 const MAX_FORECAST_HISTORIES = 16;
 const cellIndexes = new WeakMap<ParsedSheet, WorksheetCellIndex>();
+const filterTracks = new WeakMap<ParsedSheet, VisibleTracks | null>();
 const formulaWorkbooks = new WeakMap<ParsedSheet, FormulaWorkbook>();
 const calculatedAt = new WeakMap<ParsedCell, number>();
 const calculatedNumber = Symbol();
@@ -43,6 +45,7 @@ interface SpillPlan {
 export interface ExternalWorkbookCache {
   sheets: ReadonlyMap<string, ParsedSheet>;
   names: ReadonlyMap<string, ReferenceValue | string>;
+  euroToolBooks?: ReadonlySet<string>;
 }
 
 interface FormulaWorkbook {
@@ -247,10 +250,12 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
   }, (ref, visit, matches, reverse, filter) => {
     const target = referenceSheet(sheet, ref.sheet);
     const calculation = current();
-    const visibleRows = (filter?.skipHidden || filter?.skipFiltered) && target.hiddenRows?.length ? sheetTracks(target).rows : undefined;
-    visitRangeCells(target, ref, calculation, (dependency, row, column, spill) => {
+    const visibleRows = (filter?.skipHidden || filter?.skipFiltered) && target.hiddenRows?.length
+      ? filter.skipHidden ? sheetTracks(target).rows : filteredRows(target)
+      : undefined;
+    let stopped = false;
+    const read = (dependency: ParsedCell | undefined, row: number, column: number, spill?: SpillRange) => {
       if (matches && !matches(row, column)) return;
-      if (visibleRows && !visibleRows.includes(row) && (filter?.skipHidden || filterCoversRow(target, row))) return;
       if (filter?.skipNested && dependency) {
         const formula = dependency.formula ?? resolveSharedFormula(target, dependency);
         if (formula && containsNestedAggregate(formula, filter.skipNested === 'both')) return;
@@ -264,8 +269,32 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
         if (!(error instanceof FormulaError)) throw error;
         value = error;
       }
-      return visit(value, row, column);
-    }, reverse);
+      if (visit(value, row, column) === false) { stopped = true; return false; }
+    };
+    const { firstRow, lastRow } = ref;
+    if (!visibleRows || visibleRows.before(lastRow + 1) - visibleRows.before(firstRow) === lastRow - firstRow + 1) {
+      visitRangeCells(target, ref, calculation, read, reverse);
+      return;
+    }
+    let bands = visibleRows.visibleRanges(firstRow, lastRow);
+    if (!target.arrayFormulas?.length) {
+      // Dense runs of short visibility bands can use one stored-cell scan.
+      const ranges = [];
+      for (const band of bands) {
+        ranges.push(band);
+        if (ranges.length >= 32) {
+          visitRangeCells(target, ref, calculation, (cell, row, column) => {
+            if (visibleRows.includes(row)) return read(cell, row, column);
+          }, reverse);
+          return;
+        }
+      }
+      bands = ranges;
+    }
+    for (const { first, last } of reverse ? [...bands].reverse() : bands) {
+      visitRangeCells(target, { ...ref, firstRow: first, lastRow: last }, calculation, read, reverse);
+      if (stopped) break;
+    }
   }, (name, qualifier) => {
     const field = qualifier === undefined ? databaseField?.(name) : undefined;
     return field ? { areas: [field], isRange: false } : readDefinedName(sheet, name, qualifier, current, caller, cell);
@@ -371,7 +400,8 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
       calculation.remainingNames = remainingNames;
       return false;
     }
-  }, (values, timeline, build) => reuseForecastHistory(sheet, cell, values, timeline, current(), build));
+  }, (values, timeline, build) => reuseForecastHistory(sheet, cell, values, timeline, current(), build),
+  ref => formulaColumnWidth(referenceSheet(sheet, ref.sheet), ref.firstColumn), workbook?.external?.euroToolBooks);
 }
 
 function rangeReadsOutput(sheet: ParsedSheet, cell: CellPosition, range: Reference, target: ParsedSheet): boolean {
@@ -435,9 +465,20 @@ function reuseRankSample(sheet: ParsedSheet, cell: CellPosition, range: Referenc
   return sample;
 }
 
-function filterCoversRow(sheet: ParsedSheet, row: number): boolean {
-  const inRange = (range?: ParsedSheet['autoFilterRows']) => range !== undefined && row >= range.first && row <= range.last;
-  return inRange(sheet.autoFilterRows) || (sheet.tables?.some(table => inRange(table.autoFilterRows)) ?? false);
+function filteredRows(sheet: ParsedSheet): VisibleTracks | null {
+  const known = filterTracks.get(sheet);
+  if (known !== undefined) return known;
+  const active = sheet.autoFilterRows ? [sheet.autoFilterRows] : [];
+  for (const table of sheet.tables ?? []) if (table.autoFilterRows) active.push(table.autoFilterRows);
+  const rows = sheetTracks(sheet).rows;
+  const covered = new VisibleTracks(rows.sourceCount, active);
+  const hidden = [];
+  for (const { first, last } of covered.excludedRanges(1, rows.sourceCount)) {
+    for (const range of rows.excludedRanges(first, last)) hidden.push(range);
+  }
+  const tracks = hidden.length ? new VisibleTracks(rows.sourceCount, hidden) : null;
+  filterTracks.set(sheet, tracks);
+  return tracks;
 }
 
 function readTableSource(sheet: ParsedSheet, caller: ParsedSheet, cell: CellPosition,

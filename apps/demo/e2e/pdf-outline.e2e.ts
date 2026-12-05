@@ -1,7 +1,21 @@
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
 import { createPdfConcurrentOutlineFixture, createPdfOutlineFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+
+async function openOutlinePreview(page: Page, source: string, name: string) {
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, source, name }) => {
+    const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+    document.body.replaceChildren(host);
+    const session = new PdfPreviewSession(host, { fit: 'none' });
+    Object.assign(window, { outlinePdf: session });
+    await session.load(source, { descriptor: { source, name } });
+  }, { moduleUrl, source, name });
+}
 
 test('keeps page navigation responsive with eight expanded PDF bookmark branches', async ({ page }) => {
   const { bytes, branchOffsets, targetOffset } = createPdfConcurrentOutlineFixture();
@@ -12,17 +26,7 @@ test('keeps page navigation responsive with eight expanded PDF bookmark branches
   const slot = (index: number) => page.locator(`.pdfv-page-slot[data-page-index="${index}"]`);
   server.pauseRanges(branchOffsets);
   try {
-    await page.goto('./');
-    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
-    await page.evaluate(async ({ moduleUrl, source }) => {
-      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
-      const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
-      document.body.replaceChildren(host);
-      const session = new PdfPreviewSession(host, { fit: 'none' });
-      Object.assign(window, { outlinePdf: session });
-      await session.load(source, { descriptor: { source, name: 'concurrent-bookmarks.pdf' } });
-    }, { moduleUrl, source: server.url });
+    await openOutlinePreview(page, server.url, 'concurrent-bookmarks.pdf');
     await expect(slot(0).locator('canvas[data-rendered="true"]')).toBeInViewport();
     await outline.locator('summary').click();
     const toggle = (action: string, index: number) => outline.getByRole('button', { name: `${action} Chapter ${index}`, exact: true });
@@ -54,6 +58,42 @@ test('keeps page navigation responsive with eight expanded PDF bookmark branches
   } finally { await server.close(); }
 });
 
+test('reads independent PDF bookmark actions in bounded groups and releases them on close or failure', async ({ page }) => {
+  const { bytes, actionOffsets } = createPdfOutlineFixture({ extraBookmarks: 8, indirectActions: true });
+  const server = await servePdfFixture(bytes);
+  const held = actionOffsets.slice(2, 6);
+  const reads = (offset: number) => server.requests.filter(request => request.partial && request.begin <= offset && offset < request.end);
+  const outline = page.locator('.pdfv-outline');
+  const summary = outline.locator('summary');
+  const slot = (index: number) => page.locator(`.pdfv-page-slot[data-page-index="${index}"]`);
+  const paused = (attempt: number) => held.every(offset => reads(offset)[attempt]?.bytesSent === 0);
+  const cancelled = (attempt: number) => held.every(offset => reads(offset)[attempt]?.cancelled);
+  try {
+    await openOutlinePreview(page, server.url, 'indirect-bookmark-actions.pdf');
+    await expect(slot(0).locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Document page 1');
+    for (const offset of actionOffsets) expect(reads(offset)).toHaveLength(0);
+    server.pauseRanges(held);
+    await summary.click();
+    await expect.poll(() => paused(0)).toBe(true);
+    for (const offset of actionOffsets.slice(6)) expect(reads(offset)).toHaveLength(0);
+    await summary.press('Escape');
+    await expect.poll(() => cancelled(0)).toBe(true);
+
+    await summary.press('Enter');
+    await expect.poll(() => paused(1)).toBe(true);
+    server.disconnectRange(held[2]);
+    await expect(outline.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+    await expect.poll(() => cancelled(1)).toBe(true);
+    server.resumeRanges();
+    await outline.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(outline.getByRole('button', { name: /^Extra bookmark / })).toHaveText(
+      Array.from({ length: 8 }, (_, i) => `Extra bookmark ${i + 1}`));
+    await outline.getByRole('button', { name: 'Extra bookmark 6', exact: true }).click();
+    await expect(slot(12).locator('canvas[data-rendered="true"]')).toBeInViewport();
+    await expect(slot(12).locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Document page 13');
+  } finally { await server.close(); }
+});
+
 test('reads PDF bookmarks on demand and cancels displaced outline and destination reads', async ({ page }) => {
   const { bytes, outlineOffset, destinationOffset, childOffset, nextOffset } = createPdfOutlineFixture({ extraBookmarks: 104, deferOutline: true });
   const server = await servePdfFixture(bytes);
@@ -70,17 +110,7 @@ test('reads PDF bookmarks on demand and cancels displaced outline and destinatio
     return { x: root.left - page.left, y: root.top - page.top };
   });
   try {
-    await page.goto('./');
-    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
-    await page.evaluate(async ({ moduleUrl, source }) => {
-      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
-      const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
-      document.body.replaceChildren(host);
-      const session = new PdfPreviewSession(host, { fit: 'none' });
-      Object.assign(window, { outlinePdf: session });
-      await session.load(source, { descriptor: { source, name: 'bookmarks.pdf' } });
-    }, { moduleUrl, source: server.url });
+    await openOutlinePreview(page, server.url, 'bookmarks.pdf');
 
     await expect(slot(0).locator('canvas[data-rendered="true"]')).toBeInViewport();
     expect(requests(outlineOffset)).toHaveLength(0);

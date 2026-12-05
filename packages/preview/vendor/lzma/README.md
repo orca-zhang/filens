@@ -6,12 +6,13 @@ pinned in [build-info.json](build-info.json).
 
 The 17,319-byte WASM exports linear memory, a buffer offset and a decode
 function. The LZMA path uses the output buffer as its dictionary. PPMd can
-reserve up to 2 MiB of model memory after the output. A property byte of
+reserve up to 4 MiB of model memory after the output. A property byte of
 255 marks a PPMd payload, followed by the order, the little-endian model
 size in KiB, and a reserved zero byte. Both paths verify input consumption,
 output length, completion status and CRC-32 before exposing the assets.
 The build uses `7z-wasm@1.2.0` and tries PPMd only on individually deferred
-text resources of 100 KB or more. It chooses the smaller encoding for each.
+text resources of 100 KB or more. It compares orders 6, 7 and 10 with a
+2 MiB model and order 7 with a 4 MiB model, and retains the smallest stream.
 For WASM resources, it also tries encoding the data section with each byte
 XORed against the original byte four positions earlier. If this makes the
 stream smaller, the JavaScript reader reverses the filter before checking the

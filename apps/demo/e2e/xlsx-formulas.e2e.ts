@@ -6,13 +6,13 @@ import { createDatabaseFormulaWorkbook } from '../../../packages/xlsx/test/fixtu
 import { createDefinedNameWorkbook } from '../../../packages/xlsx/test/fixtures/defined-name-workbook.mjs';
 import { createDateFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/date-formula-workbook.mjs';
 import { createExternalReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/external-reference-workbook.mjs';
-import { createFinanceFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/finance-formula-workbook.mjs';
+import { createEuroConvertWorkbook, createFinanceFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/finance-formula-workbook.mjs';
 import { createFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/formula-workbook.mjs';
 import { createLookupFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/lookup-formula-workbook.mjs';
 import { createLocaleDateWorkbook } from '../../../packages/xlsx/test/fixtures/locale-date-workbook.mjs';
 import { createNumericTextWorkbook } from '../../../packages/xlsx/test/fixtures/numeric-text-workbook.mjs';
 import { createSharedFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/shared-formula-workbook.mjs';
-import { createCellFormatWorkbook, createCellStyleInformationWorkbook, createCellValueInformationWorkbook, createSheetInfoWorkbook } from '../../../packages/xlsx/test/fixtures/sheet-info-workbook.mjs';
+import { createCellFormatWorkbook, createCellStyleInformationWorkbook, createCellValueInformationWorkbook, createCellWidthWorkbook, createSheetInfoWorkbook } from '../../../packages/xlsx/test/fixtures/sheet-info-workbook.mjs';
 import { createStructuredReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from '../../../packages/xlsx/test/fixtures/sum-product-workbook.mjs';
 import { createByteTextWorkbook, createFilterXmlWorkbook, createLegacyCharacterWorkbook, createNumberToTextWorkbook, createPhoneticWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
@@ -136,6 +136,21 @@ test('recalculates typed CELL values and coordinates through the last Excel cell
   const final = at(1048576, 16384);
   await expect(final).toHaveText('42');
   await expect(final).toBeInViewport();
+});
+
+test('recalculates CELL width, hidden columns and the default flag in a spill', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'cell-width.xlsx', mimeType, buffer: Buffer.from(await createCellWidthWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [row, values] of [[1, ['16', '8', '8', '0', '0', '1']],
+    [2, ['FALSE', 'TRUE', '12', 'FALSE', '#REF!', '99']], [3, ['12', 'FALSE', 'FALSE']]] as const) {
+    for (const [index, value] of values.entries()) await expect(at(row, index + 1)).toHaveText(value);
+  }
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16384)).toHaveText('22');
 });
 
 test('recalculates CELL label prefixes and lock flags through the last Excel cell', async ({ page }) => {
@@ -402,6 +417,28 @@ test('recalculates uncached financial formulas through the final Excel row', asy
   await expect(last).toBeInViewport();
 });
 
+test('recalculates legacy currency conversions through the final Excel cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'currency-conversions.xlsx', mimeType, buffer: Buffer.from(await createEuroConvertWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) =>
+    grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [index, result] of ['0.61', '0.15', '0.152', '0.29728616', '#VALUE!'].entries()) {
+    await expect(at(index + 2, 4)).toHaveText(result);
+  }
+  await expect(at(2, 5)).toHaveText('99');
+  await expect(at(3, 5)).toHaveText('#VALUE!');
+  await expect(at(7, 4)).toHaveText('#NAME?');
+  await expect(at(7, 5)).toHaveText('#NAME?');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = at(1_048_576, 16_384);
+  await expect(last).toHaveText('613.55');
+  await expect(last).toBeInViewport();
+});
+
 test('renders uncached SUMPRODUCT over sparse cross-sheet ranges through the final cell', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 730 });
   await page.goto('./?view=preview');
@@ -501,6 +538,8 @@ for (const [locale, date1904, expected, criteria] of [
       await expect(at(2, 1)).toHaveText('2024-02-29');
       await expect(at(2, 2)).toHaveText('1');
       for (const [column, value] of criteria.entries()) await expect(at(3, column + 1)).toHaveText(value);
+      await expect(at(4, 1)).toHaveText('05:00:00');
+      for (const column of [2, 3, 4]) await expect(at(4, column)).toHaveText('TRUE');
       await page.clock.setFixedTime(new Date('2025-01-01T00:00:06Z'));
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       await expect(at(2, 1)).toHaveText('#VALUE!');

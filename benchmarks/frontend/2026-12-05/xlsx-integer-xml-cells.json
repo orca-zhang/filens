@@ -1,0 +1,843 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "method": "Paired fresh Node processes with alternating execution order. Both builds parse the same Blob via the ranged ZIP index. Change only simple-worksheet.ts. Measure parse time from the open ZIP index, first row publication, and process peak RSS through parse completion. Compare saved cell coordinates, values, formula text, types and style IDs across the first worksheet. For the wide workbook, verify both the final cell and the recalculated reference to it.",
+  "workloads": {
+    "wide": {
+      "shape": "One sheet with the first column set to width 24 and subsequent columns alternating widths 14 and 13. Rows 3–200000 contain two increasing numbers, a remainder and a unique inline string. The last row has numbers in B and XFD. An unused 128 KiB stored entry places the ZIP directory probe outside the worksheet payload.",
+      "fixtureSha256": "19e7550d47dcd67b6f0b4fd4f1850fe4f15c0033a3d0c3bf7090d5ad025045eb",
+      "compressedBytes": 5136542,
+      "worksheetBytes": 36918678,
+      "sha256OfModel": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5",
+      "medians": {
+        "before": {
+          "parseMs": 936.831459,
+          "peakRssMiB": 252.296875,
+          "firstRowsMs": 117.189292
+        },
+        "after": {
+          "parseMs": 831.786667,
+          "peakRssMiB": 233.78125,
+          "firstRowsMs": 117.243084
+        }
+      },
+      "runs": [
+        {
+          "version": "before",
+          "parseMs": 993.8586250000001,
+          "peakRssKiB": 241216,
+          "firstRows": {
+            "ms": 144.540416,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "after",
+          "parseMs": 877.828792,
+          "peakRssKiB": 234128,
+          "firstRows": {
+            "ms": 132.48325,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "after",
+          "parseMs": 821.2335830000001,
+          "peakRssKiB": 254512,
+          "firstRows": {
+            "ms": 119.64166699999998,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "before",
+          "parseMs": 940.6727500000001,
+          "peakRssKiB": 257312,
+          "firstRows": {
+            "ms": 116.770375,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "before",
+          "parseMs": 934.399833,
+          "peakRssKiB": 249872,
+          "firstRows": {
+            "ms": 117.768708,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "after",
+          "parseMs": 831.085667,
+          "peakRssKiB": 226928,
+          "firstRows": {
+            "ms": 117.620542,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "after",
+          "parseMs": 833.5990830000001,
+          "peakRssKiB": 239392,
+          "firstRows": {
+            "ms": 116.09799999999998,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "before",
+          "parseMs": 944.88275,
+          "peakRssKiB": 263088,
+          "firstRows": {
+            "ms": 117.35887500000001,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "before",
+          "parseMs": 932.902584,
+          "peakRssKiB": 258352,
+          "firstRows": {
+            "ms": 117.189292,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "after",
+          "parseMs": 816.7609170000001,
+          "peakRssKiB": 243808,
+          "firstRows": {
+            "ms": 116.41049999999998,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "after",
+          "parseMs": 835.715542,
+          "peakRssKiB": 242816,
+          "firstRows": {
+            "ms": 117.243084,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "before",
+          "parseMs": 936.6967500000001,
+          "peakRssKiB": 261216,
+          "firstRows": {
+            "ms": 116.966666,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "before",
+          "parseMs": 936.831459,
+          "peakRssKiB": 260880,
+          "firstRows": {
+            "ms": 114.93437500000002,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        },
+        {
+          "version": "after",
+          "parseMs": 831.786667,
+          "peakRssKiB": 234464,
+          "firstRows": {
+            "ms": 116.78449999999998,
+            "rows": 10,
+            "streamedBytes": 1044493
+          },
+          "fullReads": 0,
+          "streamedBytes": 36918678,
+          "complete": true,
+          "entryBytes": 36918678,
+          "compressedFileBytes": 5136542,
+          "warnings": [],
+          "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+        }
+      ]
+    },
+    "styled": {
+      "shape": "75,000 rows × eight cells. XlsxWriter constant-memory output with integer cells, fractional numbers, cached formulas, Boolean values and repeating text. Row and column styles alternate with explicit cell formatting.",
+      "fixtureSha256": "ccad5a766a631f9c45e2cac4c79185af8fd25f5e547442ef4d1062d17f9d31ef",
+      "compressedBytes": 3456013,
+      "worksheetBytes": 26974958,
+      "sha256OfModel": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e",
+      "medians": {
+        "before": {
+          "parseMs": 678.196292,
+          "peakRssMiB": 202.546875,
+          "firstRowsMs": 49.178167
+        },
+        "after": {
+          "parseMs": 612.752625,
+          "peakRssMiB": 212.25,
+          "firstRowsMs": 45.99695799999999
+        }
+      },
+      "runs": [
+        {
+          "version": "before",
+          "parseMs": 678.375625,
+          "peakRssKiB": 218160,
+          "rowCount": 75000,
+          "lastCell": "H75000",
+          "firstRows": {
+            "ms": 49.178167,
+            "rows": 1566,
+            "streamedBytes": 529582
+          },
+          "fullReads": 0,
+          "streamedBytes": 26974958,
+          "complete": true,
+          "entryBytes": 26974958,
+          "compressedFileBytes": 3456013,
+          "warnings": [],
+          "digest": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e"
+        },
+        {
+          "version": "after",
+          "parseMs": 614.56125,
+          "peakRssKiB": 217344,
+          "rowCount": 75000,
+          "lastCell": "H75000",
+          "firstRows": {
+            "ms": 45.37649999999999,
+            "rows": 1566,
+            "streamedBytes": 529582
+          },
+          "fullReads": 0,
+          "streamedBytes": 26974958,
+          "complete": true,
+          "entryBytes": 26974958,
+          "compressedFileBytes": 3456013,
+          "warnings": [],
+          "digest": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e"
+        },
+        {
+          "version": "after",
+          "parseMs": 600.713667,
+          "peakRssKiB": 202256,
+          "rowCount": 75000,
+          "lastCell": "H75000",
+          "firstRows": {
+            "ms": 45.52475,
+            "rows": 1566,
+            "streamedBytes": 529582
+          },
+          "fullReads": 0,
+          "streamedBytes": 26974958,
+          "complete": true,
+          "entryBytes": 26974958,
+          "compressedFileBytes": 3456013,
+          "warnings": [],
+          "digest": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e"
+        },
+        {
+          "version": "before",
+          "parseMs": 671.171417,
+          "peakRssKiB": 207408,
+          "rowCount": 75000,
+          "lastCell": "H75000",
+          "firstRows": {
+            "ms": 47.995583,
+            "rows": 1566,
+            "streamedBytes": 529582
+          },
+          "fullReads": 0,
+          "streamedBytes": 26974958,
+          "complete": true,
+          "entryBytes": 26974958,
+          "compressedFileBytes": 3456013,
+          "warnings": [],
+          "digest": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e"
+        },
+        {
+          "version": "before",
+          "parseMs": 673.246791,
+          "peakRssKiB": 198736,
+          "rowCount": 75000,
+          "lastCell": "H75000",
+          "firstRows": {
+            "ms": 47.626916,
+            "rows": 1566,
+            "streamedBytes": 529582
+          },
+          "fullReads": 0,
+          "streamedBytes": 26974958,
+          "complete": true,
+          "entryBytes": 26974958,
+          "compressedFileBytes": 3456013,
+          "warnings": [],
+          "digest": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e"
+        },
+        {
+          "version": "after",
+          "parseMs": 612.752625,
+          "peakRssKiB": 226752,
+          "rowCount": 75000,
+          "lastCell": "H75000",
+          "firstRows": {
+            "ms": 46.741499999999995,
+            "rows": 1566,
+            "streamedBytes": 529582
+          },
+          "fullReads": 0,
+          "streamedBytes": 26974958,
+          "complete": true,
+          "entryBytes": 26974958,
+          "compressedFileBytes": 3456013,
+          "warnings": [],
+          "digest": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e"
+        },
+        {
+          "version": "after",
+          "parseMs": 611.652208,
+          "peakRssKiB": 228352,
+          "rowCount": 75000,
+          "lastCell": "H75000",
+          "firstRows": {
+            "ms": 45.99695799999999,
+            "rows": 1566,
+            "streamedBytes": 529582
+          },
+          "fullReads": 0,
+          "streamedBytes": 26974958,
+          "complete": true,
+          "entryBytes": 26974958,
+          "compressedFileBytes": 3456013,
+          "warnings": [],
+          "digest": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e"
+        },
+        {
+          "version": "before",
+          "parseMs": 687.139167,
+          "peakRssKiB": 202960,
+          "rowCount": 75000,
+          "lastCell": "H75000",
+          "firstRows": {
+            "ms": 51.44004199999999,
+            "rows": 1566,
+            "streamedBytes": 529582
+          },
+          "fullReads": 0,
+          "streamedBytes": 26974958,
+          "complete": true,
+          "entryBytes": 26974958,
+          "compressedFileBytes": 3456013,
+          "warnings": [],
+          "digest": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e"
+        },
+        {
+          "version": "before",
+          "parseMs": 678.196292,
+          "peakRssKiB": 214848,
+          "rowCount": 75000,
+          "lastCell": "H75000",
+          "firstRows": {
+            "ms": 49.401917000000005,
+            "rows": 1566,
+            "streamedBytes": 529582
+          },
+          "fullReads": 0,
+          "streamedBytes": 26974958,
+          "complete": true,
+          "entryBytes": 26974958,
+          "compressedFileBytes": 3456013,
+          "warnings": [],
+          "digest": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e"
+        },
+        {
+          "version": "after",
+          "parseMs": 617.444041,
+          "peakRssKiB": 211088,
+          "rowCount": 75000,
+          "lastCell": "H75000",
+          "firstRows": {
+            "ms": 46.30375,
+            "rows": 1566,
+            "streamedBytes": 529582
+          },
+          "fullReads": 0,
+          "streamedBytes": 26974958,
+          "complete": true,
+          "entryBytes": 26974958,
+          "compressedFileBytes": 3456013,
+          "warnings": [],
+          "digest": "9e006d59370a5f960caa7d22da802407f657581db221aeed18c4a05b4ce3029e"
+        }
+      ]
+    },
+    "formulas": {
+      "shape": "125,000 rows × eight cached XlsxWriter formulas plus a summary sheet.",
+      "fixtureSha256": "049eaa78c65bf670d90064ac17e7f1b4f38bd4c5817193085881cfa321e95f7d",
+      "compressedBytes": 6092975,
+      "worksheetBytes": 47448579,
+      "sha256OfModel": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2",
+      "medians": {
+        "before": {
+          "parseMs": 1095.7019169999999,
+          "peakRssMiB": 241.1875,
+          "firstRowsMs": 47.924209000000005
+        },
+        "after": {
+          "parseMs": 1103.626792,
+          "peakRssMiB": 238.15625,
+          "firstRowsMs": 49.156791999999996
+        }
+      },
+      "runs": [
+        {
+          "version": "before",
+          "parseMs": 1095.7019169999999,
+          "peakRssKiB": 242928,
+          "rowCount": 125000,
+          "lastCell": "H125000",
+          "firstRows": {
+            "ms": 46.54754199999999,
+            "rows": 1508,
+            "streamedBytes": 525670
+          },
+          "fullReads": 0,
+          "streamedBytes": 47448579,
+          "complete": true,
+          "entryBytes": 47448579,
+          "compressedFileBytes": 6092975,
+          "warnings": [],
+          "digest": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2"
+        },
+        {
+          "version": "after",
+          "parseMs": 1088.078833,
+          "peakRssKiB": 236880,
+          "rowCount": 125000,
+          "lastCell": "H125000",
+          "firstRows": {
+            "ms": 47.047,
+            "rows": 1508,
+            "streamedBytes": 525670
+          },
+          "fullReads": 0,
+          "streamedBytes": 47448579,
+          "complete": true,
+          "entryBytes": 47448579,
+          "compressedFileBytes": 6092975,
+          "warnings": [],
+          "digest": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2"
+        },
+        {
+          "version": "after",
+          "parseMs": 1107.043709,
+          "peakRssKiB": 241792,
+          "rowCount": 125000,
+          "lastCell": "H125000",
+          "firstRows": {
+            "ms": 51.053709,
+            "rows": 1508,
+            "streamedBytes": 525670
+          },
+          "fullReads": 0,
+          "streamedBytes": 47448579,
+          "complete": true,
+          "entryBytes": 47448579,
+          "compressedFileBytes": 6092975,
+          "warnings": [],
+          "digest": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2"
+        },
+        {
+          "version": "before",
+          "parseMs": 1099.682042,
+          "peakRssKiB": 250288,
+          "rowCount": 125000,
+          "lastCell": "H125000",
+          "firstRows": {
+            "ms": 47.924209000000005,
+            "rows": 1508,
+            "streamedBytes": 525670
+          },
+          "fullReads": 0,
+          "streamedBytes": 47448579,
+          "complete": true,
+          "entryBytes": 47448579,
+          "compressedFileBytes": 6092975,
+          "warnings": [],
+          "digest": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2"
+        },
+        {
+          "version": "before",
+          "parseMs": 1097.867375,
+          "peakRssKiB": 247472,
+          "rowCount": 125000,
+          "lastCell": "H125000",
+          "firstRows": {
+            "ms": 48.184959,
+            "rows": 1508,
+            "streamedBytes": 525670
+          },
+          "fullReads": 0,
+          "streamedBytes": 47448579,
+          "complete": true,
+          "entryBytes": 47448579,
+          "compressedFileBytes": 6092975,
+          "warnings": [],
+          "digest": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2"
+        },
+        {
+          "version": "after",
+          "parseMs": 1096.6615000000002,
+          "peakRssKiB": 247680,
+          "rowCount": 125000,
+          "lastCell": "H125000",
+          "firstRows": {
+            "ms": 48.193417,
+            "rows": 1508,
+            "streamedBytes": 525670
+          },
+          "fullReads": 0,
+          "streamedBytes": 47448579,
+          "complete": true,
+          "entryBytes": 47448579,
+          "compressedFileBytes": 6092975,
+          "warnings": [],
+          "digest": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2"
+        },
+        {
+          "version": "after",
+          "parseMs": 1103.626792,
+          "peakRssKiB": 243872,
+          "rowCount": 125000,
+          "lastCell": "H125000",
+          "firstRows": {
+            "ms": 49.156791999999996,
+            "rows": 1508,
+            "streamedBytes": 525670
+          },
+          "fullReads": 0,
+          "streamedBytes": 47448579,
+          "complete": true,
+          "entryBytes": 47448579,
+          "compressedFileBytes": 6092975,
+          "warnings": [],
+          "digest": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2"
+        },
+        {
+          "version": "before",
+          "parseMs": 1087.858958,
+          "peakRssKiB": 246976,
+          "rowCount": 125000,
+          "lastCell": "H125000",
+          "firstRows": {
+            "ms": 46.9845,
+            "rows": 1508,
+            "streamedBytes": 525670
+          },
+          "fullReads": 0,
+          "streamedBytes": 47448579,
+          "complete": true,
+          "entryBytes": 47448579,
+          "compressedFileBytes": 6092975,
+          "warnings": [],
+          "digest": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2"
+        },
+        {
+          "version": "before",
+          "parseMs": 1092.2567080000001,
+          "peakRssKiB": 246800,
+          "rowCount": 125000,
+          "lastCell": "H125000",
+          "firstRows": {
+            "ms": 48.561125,
+            "rows": 1508,
+            "streamedBytes": 525670
+          },
+          "fullReads": 0,
+          "streamedBytes": 47448579,
+          "complete": true,
+          "entryBytes": 47448579,
+          "compressedFileBytes": 6092975,
+          "warnings": [],
+          "digest": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2"
+        },
+        {
+          "version": "after",
+          "parseMs": 1123.6538750000002,
+          "peakRssKiB": 250384,
+          "rowCount": 125000,
+          "lastCell": "H125000",
+          "firstRows": {
+            "ms": 54.301833,
+            "rows": 1508,
+            "streamedBytes": 525670
+          },
+          "fullReads": 0,
+          "streamedBytes": 47448579,
+          "complete": true,
+          "entryBytes": 47448579,
+          "compressedFileBytes": 6092975,
+          "warnings": [],
+          "digest": "af9710f13b5b7b7c884dadea0b0d1aef40eddb4c6f800bec283f51c1ecdf1fe2"
+        }
+      ]
+    }
+  },
+  "browsers": [
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "mode": "gzip",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "mode": "br",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "mode": "CLI offline HTML",
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "mode": "gzip",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "mode": "br",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "mode": "CLI offline HTML",
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "mode": "gzip",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "mode": "br",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "mode": "CLI offline HTML",
+      "formula": 63,
+      "styledLastRow": [
+        "74,999",
+        "-074999",
+        "075000"
+      ]
+    }
+  ],
+  "delivery": {
+    "gzipBytes": 3997069,
+    "brotliBytes": 3819327,
+    "limit": 4000000
+  }
+}

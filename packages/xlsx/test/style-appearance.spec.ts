@@ -2,9 +2,9 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { openZipArchive } from '@filens/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook, readXlsxWorkbook, resolveCellValue } from '../src/parser';
-import { createSheetTable, SheetRowWindow } from '../src/table';
+import { appendSheetRows, createSheetTable, SheetRowWindow } from '../src/table';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
-import { createDiagonalBorderWorkbook, createLargeStyleWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture, createStyleResourceWorkbook } from './fixtures/styled-workbook.mjs';
+import { createDiagonalBorderWorkbook, createHairBorderWorkbook, createLargeStyleWorkbook, createMergeBorderWorkbook, createSharedBorderWorkbook, createStyledWorkbookFixture, createStyleResourceWorkbook } from './fixtures/styled-workbook.mjs';
 import { createShrinkTextWorkbook } from './fixtures/shrink-text-workbook.mjs';
 import { createRotatedJustificationWorkbook, createRotatedWorkbook, createTrailingRotatedOverflowWorkbook } from './fixtures/rotated-workbook.mjs';
 import { createCenterAcrossWorkbook } from './fixtures/center-across-workbook.mjs';
@@ -362,17 +362,71 @@ describe('XLSX cell appearance', () => {
     expect(formats[3].borders?.top).toMatchObject({ width: 2, dashPattern: [9, 3, 3, 3, 3, 3] });
     expect(formats[4].borders?.left).toMatchObject({ width: 2, dash: 'slantDashDot' });
     const table = createSheetTable(sheet, 80);
-    const strokes = (ref: string) => [...table.querySelectorAll<HTMLElement>(`[data-merge-ref="${ref}"] .xlsxv-border-pattern`)];
+    const strokes = (ref: string) => [...table.querySelectorAll<HTMLElement>(`[data-merge-ref="${ref}"] .xlsxv-border-pattern:not([hidden])`)];
     expect(strokes('A1')).toHaveLength(2);
     expect(strokes('E1').some(stroke => /#8139bb|129, 57, 187/i.test(stroke.style.backgroundImage))).toBe(true);
     expect(strokes('A5').some(stroke => /#1847c7|24, 71, 199/i.test(stroke.style.backgroundImage))).toBe(true);
-    expect(table.querySelector('tr[aria-rowindex="5"] td[aria-colindex="2"] .xlsxv-border-pattern')).not.toBeNull();
+    expect(table.querySelector('tr[aria-rowindex="5"] td[aria-colindex="6"] .xlsxv-border-pattern:not([hidden])')).not.toBeNull();
 
     const { sheets: [diagonal] } = await loadXlsxWorkbook(await createDiagonalBorderWorkbook({ patterned: true }));
     const diagonalTable = createSheetTable({ ...diagonal, columnCount: 5 }, 2);
     const stroke = diagonalTable.querySelector<HTMLElement>('tr[aria-rowindex="3"] td[aria-colindex="3"] .xlsxv-diagonal-source > .is-up');
     expect(stroke?.style.backgroundImage).toContain('repeating-linear-gradient');
     expect(stroke?.style.height).toBe('2px');
+  });
+
+  it.each([false, true])('selects one authored stroke per shared edge (right-to-left: %s)', async rtl => {
+    const { sheets: [sheet] } = await loadXlsxWorkbook(await createSharedBorderWorkbook({ rtl }));
+    const compact = { ...sheet, rowCount: 7, columnCount: 5 };
+    const table = createSheetTable(compact, 5);
+    appendSheetRows(table.tBodies[0], compact, 6, 6);
+    appendSheetRows(table.tBodies[0], compact, 7, 7);
+    const cell = (row: number, column: number) => table.querySelector<HTMLElement>(
+      `tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`)!;
+    const shown = (value: HTMLElement) => [...value.querySelectorAll<HTMLElement>('.xlsxv-border-pattern:not([hidden])')];
+    const end = rtl ? 'left' : 'right';
+    expect(shown(cell(1, 1))).toHaveLength(2);
+    expect(shown(cell(1, 2))).toHaveLength(0);
+    expect(shown(cell(3, 1))).toHaveLength(0);
+    expect(shown(cell(3, 4))).toHaveLength(1);
+    expect(cell(3, 2).style.getPropertyValue(`border-${end}-color`)).toBe('transparent');
+    expect(cell(6, 2).style.borderTopColor).toBe('rgb(25, 115, 49)');
+    const pieces = shown(table.querySelector('[data-merge-ref="A4"]')!);
+    expect(pieces).toHaveLength(2);
+    expect(pieces.every(piece => parseFloat(piece.style.width) < 50)).toBe(true);
+    expect(shown(cell(6, 4))).toHaveLength(0);
+  });
+
+  it('keeps inset strokes after a table grows beyond the anchored paint limit', async () => {
+    const { sheets: [sheet] } = await loadXlsxWorkbook(await createSharedBorderWorkbook());
+    const rows = Array.from({ length: 270 }, (_, index) => ({
+      index: index + 1,
+      cells: [{ ...sheet.rows[0].cells[0], ref: `A${index + 1}` }]
+    }));
+    const dense = { ...sheet, rowCount: rows.length, columnCount: 1, rows, merges: undefined, hiddenRows: undefined };
+    const table = createSheetTable(dense, 10);
+    expect(table.classList.contains('xlsxv-pattern-borders')).toBe(true);
+    appendSheetRows(table.tBodies[0], dense, 11, rows.length);
+    expect(table.classList.contains('xlsxv-pattern-borders')).toBe(false);
+    expect(table.querySelectorAll('.xlsxv-border-pattern:not([hidden])')).toHaveLength(rows.length * 2);
+  });
+
+  it('restores native cell borders when an appended hairline grid becomes dense', async () => {
+    const { sheets: [sheet] } = await loadXlsxWorkbook(await createHairBorderWorkbook());
+    const rows = Array.from({ length: 270 }, (_, index) => ({
+      index: index + 1,
+      cells: [{ ...sheet.rows[0].cells[0], ref: `A${index + 1}` }]
+    }));
+    const dense = { ...sheet, rowCount: rows.length, columnCount: 1, rows };
+    const table = createSheetTable(dense, 10);
+    const first = table.querySelector<HTMLTableCellElement>('td.xlsxv-cell')!;
+    expect(first.style.borderRightColor).toBe('transparent');
+    expect(first.querySelector('.xlsxv-border-pattern')).not.toBeNull();
+    appendSheetRows(table.tBodies[0], dense, 11, rows.length);
+    expect(table.classList.contains('xlsxv-pattern-borders')).toBe(false);
+    expect(table.querySelectorAll('.xlsxv-border-pattern')).toHaveLength(0);
+    expect(first.style.borderRightStyle).toBe('dotted');
+    expect(first.style.borderRightColor).toBe('rgb(0, 0, 0)');
   });
 
   it('retains shrink-to-fit on direct and inherited alignment in loaded and cached workbooks', async () => {

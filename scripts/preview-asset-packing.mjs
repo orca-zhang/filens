@@ -15,17 +15,19 @@ const decoderDirectory = path.join(root, 'packages/preview/vendor/lzma');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const encoderProfile = '7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128';
 const largeWasmEncoderProfile = `${encoderProfile}-or-bt3-fb273-mc256`;
-const ppmdOrders = [6, 7, 10], ppmdMemory = 2 * 1024 * 1024;
-const textEncoderProfile = `${encoderProfile}-or-ppmd-o${ppmdOrders.join('_')}-m2m`;
+const ppmdModels = [[6, 2], [7, 2], [10, 2], [7, 4]];
+const textEncoderProfile = `${encoderProfile}-or-ppmd-${ppmdModels.map(([order, mib]) => `o${order}-m${mib}m`).join('_')}`;
+const smallTextModels = [[7, 1]];
+const smallTextEncoderProfile = `${encoderProfile}-or-ppmd-o7-m1m`;
 const gzipIterations = 200;
 const gzipAssetIterations = 100;
 const dictionary = 8 * 1024 * 1024;
 
-function encodeAssetGroup(encoder, input, ppmdOrder = 0, matchSearch = 'mf=bt4:fb=128:mc=128') {
+function encodeAssetGroup(encoder, input, { ppmdOrder = 0, ppmdMemoryMiB = 2, matchSearch = 'mf=bt4:fb=128:mc=128' } = {}) {
   const { FS } = encoder;
   FS.writeFile('/asset', input);
   try {
-    const method = ppmdOrder ? `PPMd:o=${ppmdOrder}:mem=${ppmdMemory}b`
+    const method = ppmdOrder ? `PPMd:o=${ppmdOrder}:mem=${ppmdMemoryMiB * 1024 * 1024}b`
       : `LZMA:a=1:d=${dictionary}b:lc=3:lp=0:pb=0:${matchSearch}`;
     assert.equal(encoder.callMain(['a', '/asset.7z', '/asset', '-t7z', '-mhc=off', '-mmt=off', '-bd', '-bso0',
       `-m0=${method}`]), 0, 'Asset encoding failed.');
@@ -38,7 +40,7 @@ function encodeAssetGroup(encoder, input, ppmdOrder = 0, matchSearch = 'mf=bt4:f
     if (ppmdOrder) {
       header[0] = 255;
       header[1] = ppmdOrder;
-      header.writeUInt16LE(ppmdMemory / 1024, 2);
+      header.writeUInt16LE(ppmdMemoryMiB * 1024, 2);
     } else {
       header[0] = 3; // lc=3, lp=0, pb=0
       header.writeUInt32LE(dictionary, 1);
@@ -86,21 +88,23 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
   let encoder;
   // Large resources and each WASM file get independent dictionaries so using
   // one worker or engine does not restore code for unrelated formats.
-  const large = asset => asset.kind !== 2 && asset.bytes.length >= 100_000;
+  const large = asset => asset.kind !== 2 && asset.bytes.length >= (asset.kind === 0 ? 64 * 1024 : 100_000);
   const wasm = assets.filter(asset => asset.kind === 2);
   for (const members of [assets.filter(asset => asset.kind !== 2 && !large(asset)),
     ...assets.filter(large).map(asset => [asset]), ...wasm.map(asset => [asset])].filter(group => group.length)) {
     const input = Buffer.concat(members.map(asset => asset.bytes)), checksum = crc32(input), key = sha(input);
-    // The larger PPMd model is used only for individually deferred text resources.
-    const tryPpmd = members.length === 1 && members[0].kind === 0 && large(members[0]);
+    // An independent stylesheet can use the smaller text model during startup.
+    const separateText = members.length === 1 && members[0].kind === 0 && large(members[0]);
+    const models = separateText ? input.length < 100_000 ? smallTextModels : ppmdModels : undefined;
     const tryLongerWasmMatches = members[0].kind === 2 && input.length >= 512 * 1024;
-    let profile = tryPpmd ? textEncoderProfile : tryLongerWasmMatches ? largeWasmEncoderProfile : encoderProfile;
-    let compressed = await compress(input, key, profile, tryPpmd, tryLongerWasmMatches);
+    let profile = models === smallTextModels ? smallTextEncoderProfile
+      : models ? textEncoderProfile : tryLongerWasmMatches ? largeWasmEncoderProfile : encoderProfile;
+    let compressed = await compress(input, key, profile, models, tryLongerWasmMatches);
     let xorRange;
     const data = members[0].kind === 2 ? wasmDataRange(input) : undefined;
     if (data) {
       const filteredProfile = `${profile}-wasm-data-xor4`;
-      const filtered = await compress(input, key, filteredProfile, false, tryLongerWasmMatches, data);
+      const filtered = await compress(input, key, filteredProfile, undefined, tryLongerWasmMatches, data);
       if (filtered.length < compressed.length) {
         compressed = filtered;
         profile = filteredProfile;
@@ -116,7 +120,7 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
   groups.forEach((group, index) => group.assets.forEach((asset, local) => { mapping[asset] = [index, local]; }));
   return { groups, mapping };
 
-  async function compress(input, key, profile, tryPpmd, tryLongerWasmMatches, xorRange) {
+  async function compress(input, key, profile, models, tryLongerWasmMatches, xorRange) {
     const cache = path.join(cacheDirectory, `${key}-${profile}.bin`);
     try { return await readFile(cache); }
     catch (error) {
@@ -134,11 +138,11 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
     }
     let compressed = encodeAssetGroup(encoder, input);
     if (tryLongerWasmMatches) {
-      const longer = encodeAssetGroup(encoder, input, 0, 'mf=bt3:fb=273:mc=256');
+      const longer = encodeAssetGroup(encoder, input, { matchSearch: 'mf=bt3:fb=273:mc=256' });
       if (longer.length < compressed.length) compressed = longer;
     }
-    if (tryPpmd) for (const order of ppmdOrders) {
-      const ppmd = encodeAssetGroup(encoder, input, order);
+    for (const [ppmdOrder, ppmdMemoryMiB] of models ?? []) {
+      const ppmd = encodeAssetGroup(encoder, input, { ppmdOrder, ppmdMemoryMiB });
       if (ppmd.length < compressed.length) compressed = ppmd;
     }
     await mkdir(cacheDirectory, { recursive: true });

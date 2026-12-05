@@ -9,10 +9,10 @@ import type { ParsedCell, ParsedSheet } from '../src/types';
 import { createFormulaWorkbook } from './fixtures/formula-workbook.mjs';
 import { createCriteriaFormulaWorkbook } from './fixtures/criteria-formula-workbook.mjs';
 import { createDatabaseFormulaWorkbook } from './fixtures/database-formula-workbook.mjs';
-import { createFinanceFormulaWorkbook } from './fixtures/finance-formula-workbook.mjs';
+import { createEuroConvertWorkbook, createFinanceFormulaWorkbook } from './fixtures/finance-formula-workbook.mjs';
 import { createLookupFormulaWorkbook } from './fixtures/lookup-formula-workbook.mjs';
 import { createExternalReferenceWorkbook } from './fixtures/external-reference-workbook.mjs';
-import { createCellFormatWorkbook, createCellStyleInformationWorkbook, createCellValueInformationWorkbook } from './fixtures/sheet-info-workbook.mjs';
+import { createCellFormatWorkbook, createCellStyleInformationWorkbook, createCellValueInformationWorkbook, createCellWidthWorkbook } from './fixtures/sheet-info-workbook.mjs';
 import { createDateFormulaWorkbook } from './fixtures/date-formula-workbook.mjs';
 import { createByteTextWorkbook, createFilterXmlWorkbook, createLegacyCharacterWorkbook, createNumberToTextWorkbook, createPhoneticWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
 import { createStructuredReferenceWorkbook } from './fixtures/structured-reference-workbook.mjs';
@@ -186,6 +186,24 @@ it('uses the upper-left reference for CELL coordinates, contents and source type
     ]);
     expect(results(4, 4)).toEqual([['v', 'text'], ['Beta', 'text'], ['b', 'text'], ['v', 'text']]);
     expect(resolveCellValue(summary, index.get(1048576, 16384)!)).toBe('42');
+  }
+});
+
+it('reads saved column widths as CELL scalars, array results and dependent spills', async () => {
+  const source = await createCellWidthWorkbook();
+  const workbook = await loadXlsxWorkbook(source);
+  for (const { sheets: [summary, widths] } of [workbook, clonePreviewWorkbook(await readXlsxWorkbook(source, undefined, {}))]) {
+    const index = new WorksheetCellIndex(summary);
+    const read = (row: number, column: number) => {
+      const cell = index.get(row, column);
+      return resolveCellValue(summary, displaySpillCell(summary, row, column, cell) ?? cell!);
+    };
+    expect([1, 2, 3, 4, 5, 6].map(column => read(1, column))).toEqual(['16', '8', '8', '0', '0', '1']);
+    expect([1, 2, 3, 4, 5, 6].map(column => read(2, column))).toEqual(['FALSE', 'TRUE', '12', 'FALSE', '#REF!', '99']);
+    expect([1, 2, 3, 5, 6].map(column => read(3, column))).toEqual(['12', 'FALSE', 'FALSE', '8', 'TRUE']);
+    expect(displaySpillCell(summary, 3, 2)?.valueType).toBe('boolean');
+    expect(read(1048576, 16384)).toBe('22');
+    expect(widths.rows[0].cells[0].needsCalculation).toBe(true);
   }
 });
 
@@ -817,6 +835,49 @@ describe('fractional dollar quotes', () => {
   ])('evaluates %s', (formula, expected) => {
     const { model, result } = sheet(['1'], formula);
     expect(resolveCellValue(model, result)).toBe(expected);
+  });
+});
+
+describe('EUROCONVERT', () => {
+  it.each([
+    ['EUROCONVERT(1.2,"DEM","EUR")', '0.61'],
+    ['EUROCONVERT(1,"FRF","EUR",TRUE,3)', '0.152'],
+    ['EUROCONVERT(1,"FRF","EUR",FALSE,3)', '0.15'],
+    ['EUROCONVERT(1,"FRF","DEM",TRUE,3)', 0.29728616],
+    ['EUROCONVERT(1900,"DEM","EUR",TRUE,3)', '971'],
+    ['EUROCONVERT(0.1,"FRF","EUR",TRUE,3)', '0.0152'],
+    ['EUROCONVERT(13.8291015,"ATS","EUR",TRUE,3)', '1.01'],
+    ['EUROCONVERT(-13.8291015,"ATS","EUR",TRUE,3)', '-1.01'],
+    ['EUROCONVERT(1.23456,"eur","EUR")', '1.23456'],
+    ['EUROCONVERT(1,"EUR","FRF",,3)', '6.56'],
+    ['EUROCONVERT(-100,"EUR","PTE")', '-20048'],
+    ['EUROCONVERT(1,"EUR","GRD")', '341'],
+    ['EUROCONVERT(1,"EUR","SIT")', '239.64'],
+    ['EUROCONVERT("1.2","DEM","EUR")', '0.61'],
+    ['EUROCONVERT(1,"USD","USD")', '#VALUE!'],
+    ['EUROCONVERT(1,"ſIT","EUR")', '#VALUE!'],
+    ['EUROCONVERT(1,"EUR","DEM",TRUE,2)', '#VALUE!'],
+    ['EUROCONVERT(1,"FRF","EUR",TRUE,3.5)', '#VALUE!'],
+    ['EUROCONVERT(1,"FRF","EUR","invalid")', '#VALUE!'],
+    ['EUROCONVERT(1,"FRF")', '#VALUE!'],
+    ['EUROCONVERT(1,, "EUR")', '#VALUE!'],
+    ['EUROCONVERT({1,2},"EUR","DEM")', '#VALUE!'],
+    ['EUROCONVERT(NA(),"EUR","DEM")', '#N/A'],
+    ['EUROCONVERT(1,"EUR",#REF!)', '#REF!']
+  ])('evaluates %s', (formula, expected) => {
+    const { model, result } = sheet(['1'], formula);
+    const value = resolveCellValue(model, result);
+    if (typeof expected === 'number') expect(Number(value)).toBeCloseTo(expected, 15);
+    else expect(value).toBe(expected);
+  });
+
+  it('uses shared references and preserves stored results', async () => {
+    const { sheets: [model] } = await loadXlsxWorkbook(await createEuroConvertWorkbook());
+    const row = (index: number) => model.rows.find(entry => entry.index === index)!.cells;
+    expect(row(2).slice(3).map(cell => resolveCellValue(model, cell))).toEqual(['0.61', '99']);
+    expect(row(3).slice(3).map(cell => resolveCellValue(model, cell))).toEqual(['0.15', '#VALUE!']);
+    expect(row(7).map(cell => resolveCellValue(model, cell))).toEqual(['#NAME?', '#NAME?']);
+    expect(resolveCellValue(model, row(1048576)[0])).toBe('613.55');
   });
 });
 
@@ -3481,6 +3542,34 @@ describe('structured table references', () => {
     expect(resolveCellValue(summary, summary.rows[0].cells[2])).toBe('5');
   });
 
+  it('skips hidden row bands covered by overlapping worksheet and table filters', () => {
+    const { model, result } = sheet(Array.from({ length: 12 }, (_, i) => String(i + 1)), 'SUBTOTAL(9,A1:A12)');
+    model.hiddenRows = [{ first: 2, last: 6 }, { first: 8, last: 10 }, { first: 12, last: 12 }];
+    model.autoFilterRows = { first: 4, last: 5 };
+    model.tables = [[6, 8], [3, 4], [9, 9]].map(([first, last], i) => ({
+      name: 'Filter' + i, firstRow: first - 1, lastRow: last, firstColumn: i + 3, lastColumn: i + 3,
+      headerRows: 1, totalRows: 0, columns: ['Amount'], autoFilterRows: { first, last },
+    }));
+    const scan = vi.spyOn(WorksheetCellIndex.prototype, 'forEachInRange');
+    try {
+      expect(resolveCellValue(model, result)).toBe('43');
+      expect(scan.mock.calls.map(([first, last]) => [first, last])).toEqual([[1, 2], [7, 7], [10, 12]]);
+      expect(evaluateWorksheetFormula(model, 'SUBTOTAL(109,A1:A12)', result)).toBe(19);
+      expect(evaluateWorksheetFormula(model, 'AGGREGATE(9,5,A1:A12)', result)).toBe(19);
+    } finally { scan.mockRestore(); }
+  });
+
+  it('reads visible endpoints of a dense array below the formula range scan limit', () => {
+    const { model, result } = sheet([''], 'SUBTOTAL(109,A:A)');
+    model.rowCount = 1_048_576;
+    model.hiddenRows = [{ first: 2, last: model.rowCount - 1 }];
+    model.arrayFormulas = [{ firstRow: 1, lastRow: model.rowCount, firstColumn: 1, lastColumn: 1, dynamic: true }];
+    Object.assign(model.rows[0].cells[0], { formula: 'SEQUENCE(1048576)', needsCalculation: true });
+
+    expect(resolveCellValue(model, result)).toBe('1048577');
+    expect(evaluateWorksheetFormula(model, 'AGGREGATE(9,5,A:A)', result)).toBe(1048577);
+  });
+
   it.each([
     ['SUBTOTAL(1,A:A)', '2'], ['SUBTOTAL(2,A:A)', '3'], ['SUBTOTAL(3,A:A)', '3'],
     ['SUBTOTAL(4,A:A)', '3'], ['SUBTOTAL(5,A:A)', '1'], ['SUBTOTAL(6,A:A)', '6'],
@@ -4199,6 +4288,10 @@ describe('workbook lookup formulas', () => {
     ['XLOOKUP(C1,{"",4.1,"a",1.1},{"L","ML","MR","R"},"missing",1)', 'missing'],
     ['XLOOKUP(TRUE,{1,4},{"first","last"},,-1)', 'last'],
     ['TEXTJOIN("|",FALSE,XLOOKUP({2;4},{1,"a",FALSE},{"one","word","flag"},,1))', 'word|word'],
+    ['TEXTJOIN("|",FALSE,XMATCH({4;5;"Z";TRUE},{5,2,"a",5,FALSE,#REF!},-1))', '2|1|3|5'],
+    ['TEXTJOIN("|",FALSE,XMATCH({4;5;"Z";TRUE},{5,2,"a",5,FALSE,#REF!},-1,-1))', '2|4|3|5'],
+    ['TEXTJOIN("|",FALSE,XLOOKUP({4;5;"Z"},{5,2,"a",5,FALSE,#REF!},{1,2,3,4,5,6},"missing",1,-1))', '4|4|5'],
+    ['TEXTJOIN("|",FALSE,XMATCH(C1:C2,A:A,-1,-1))', '1048576|1048576'],
     ['MATCH(TRUE,{1,4},1)', '#N/A'], ['LOOKUP(TRUE,{1,4})', '#N/A'],
     ['VLOOKUP(TRUE,{1,10;4,40},2)', '#N/A'],
     ['VLOOKUP(3,{-1.1,5;2.1,6;3.1,7;4.1,8},{2,3},-2)', '6'],
@@ -4209,6 +4302,25 @@ describe('workbook lookup formulas', () => {
     expect(resolveCellValue(model, result)).toBe(expected);
     if (expected.startsWith('#')) expect(result.valueType).toBe('error');
   });
+
+  it('keeps unused worksheet cells lazy when the first approximate lookup is exact', () => {
+    const { model, result } = sheet(['2', ''], 'INDEX(XMATCH({2;3},A:A,-1),1)');
+    const unused = model.rows[1].cells[0];
+    Object.assign(unused, { formula: 'B1', needsCalculation: true });
+    expect(resolveCellValue(model, result)).toBe('1');
+    expect(unused.needsCalculation).toBe(true);
+  });
+
+  it.each(['XMATCH(SEQUENCE(128,1,1.5),A:A,-1)', 'XLOOKUP(SEQUENCE(128,1,1.5),A:A,ROW(A:A),,-1,-1)'])(
+    'reads the lookup vector once for a batch of approximate matches in %s', formula => {
+      const { model, result } = sheet(Array.from({ length: 8192 }, (_, i) => String(i + 1)), `SUM(${formula})`);
+      const visit = vi.spyOn(WorksheetCellIndex.prototype, 'forEachInRange');
+      try {
+        expect(resolveCellValue(model, result)).toBe('8256');
+        expect(visit).toHaveBeenCalledTimes(1);
+      } finally { visit.mockRestore(); }
+    }
+  );
 
   it('searches a calculated full-column vector with a blank lookup key in a few indexed reads', () => {
     const { model, result } = sheet(['1', '20'], 'XMATCH(C1,A:A&"",-1)');

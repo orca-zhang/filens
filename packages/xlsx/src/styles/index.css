@@ -81,6 +81,26 @@
 
 .xlsxv-has-border-pattern { position: relative; }
 
+@supports (anchor-scope: --xlsxv-border) and (left: anchor(left)) and (width: anchor-size(width)) {
+  /* Give strokes a containing block outside the clipped cell content. */
+  .xlsxv-pattern-borders { contain: layout; }
+
+  .xlsxv-pattern-borders .xlsxv-has-border-pattern {
+    anchor-name: --xlsxv-border;
+    anchor-scope: --xlsxv-border;
+  }
+
+  .xlsxv-pattern-borders .xlsxv-border-pattern {
+    position: fixed;
+    position-anchor: --xlsxv-border;
+    inset: var(--xlsxv-border-insets) !important;
+    z-index: 1;
+  }
+
+  .xlsxv-pattern-borders .xlsxv-border-horizontal { width: var(--xlsxv-border-length) !important; }
+  .xlsxv-pattern-borders .xlsxv-border-vertical { height: var(--xlsxv-border-length) !important; }
+}
+
 .xlsxv-merged-clip {
   position: absolute;
   inset: 0;

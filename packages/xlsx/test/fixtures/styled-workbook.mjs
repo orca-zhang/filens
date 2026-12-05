@@ -123,7 +123,7 @@ export async function createMergeBorderWorkbook({ includeTail = true, patterned 
     + '<cols><col min="2" max="2" width="18"/><col min="4" max="4" hidden="1"/></cols><sheetData>'
     + row(1, cell('A1', 1, 'Uniform'), '<c r="E1" s="1"><v>1</v></c>')
     + row(3, cell('C3', 2), cell('G3', 2))
-    + (patterned ? row(4, cell('A4', 7, 'Slant'), cell('B4', 1, 'Pattern')) : '')
+    + (patterned ? row(4, cell('E4', 7, 'Slant'), cell('F4', 1, 'Pattern')) : '')
     + row(5, cell('A5', 1, 'Segmented'), cell('B5', 3), cell('C5', 3), cell('D5', 7), cell('AT5', 3))
     + row(8, cell('A8', 4)) + row(50, cell('J50', 7)) + row(110, cell('BA110', 6)) + row(150, cell('A150', 4))
     + row(204, cell('A204', 5), cell('AO204', 5), cell('BA204', 2))
@@ -161,6 +161,53 @@ export async function createDiagonalBorderWorkbook({ patterned = false } = {}) {
     + '<conditionalFormatting sqref="B2"><cfRule type="cellIs" operator="equal" priority="1" dxfId="0"><formula>21</formula></cfRule></conditionalFormatting>'
     + '<conditionalFormatting sqref="C2"><cfRule type="cellIs" operator="equal" priority="2" dxfId="1"><formula>22</formula></cfRule></conditionalFormatting>'
     + '</worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createSharedBorderWorkbook({ rtl = false, frozen = false } = {}) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Shared borders" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  const stroke = (side, style, color) => `<${side} style="${style}"><color rgb="FF${color}"/></${side}>`;
+  const end = rtl ? 'left' : 'right', start = rtl ? 'right' : 'left';
+  const red = 'CC2222', blue = '2244CC', green = '197331', violet = '761E9C';
+  const borders = ['', stroke(end, 'mediumDashDot', red) + stroke('bottom', 'mediumDashDot', red),
+    stroke(start, 'dashDotDot', blue), stroke('top', 'dashDotDot', blue), stroke('bottom', 'mediumDashDotDot', violet),
+    stroke('top', 'thick', green), stroke('top', 'thin', blue), stroke(start, 'mediumDashDot', blue),
+    stroke(end, 'thin', blue), stroke('top', 'mediumDashDotDot', violet)];
+  zip.file('xl/styles.xml', '<styleSheet><borders>' + borders.map(border => `<border>${border}</border>`).join('')
+    + '</borders><cellXfs>' + borders.map((_, index) => `<xf borderId="${index}"/>`).join('')
+    + `</cellXfs><dxfs><dxf><border>${stroke(start, 'mediumDashDot', violet)}</border></dxf></dxfs></styleSheet>`);
+  const cell = (ref, style) => `<c r="${ref}" s="${style}"><v>1</v></c>`;
+  zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetViews><sheetView rightToLeft="${Number(rtl)}" showGridLines="0">`
+    + (frozen ? '<pane xSplit="1" ySplit="1" topLeftCell="B3" state="frozen"/>' : '')
+    + '</sheetView></sheetViews><sheetFormatPr defaultColWidth="12" defaultRowHeight="22.5" customHeight="1"/>'
+    + '<cols><col min="3" max="3" hidden="1"/></cols><sheetData>'
+    + `<row r="1">${cell('A1', 1)}${cell('B1', 2)}${cell('D1', 1)}${cell('E1', 7)}</row>`
+    + '<row r="2" hidden="1"/>'
+    + `<row r="3">${cell('A3', 3)}${cell('B3', 8)}${cell('D3', 2)}</row>`
+    + `<row r="4">${cell('A4', 4)}</row>`
+    + `<row r="6">${cell('A6', 6)}${cell('B6', 5)}${cell('D6', 9)}</row>`
+    + `<row r="1048576">${cell('XFC1048576', 1)}${cell('XFD1048576', 2)}</row>`
+    + '</sheetData><mergeCells><mergeCell ref="A4:D5"/></mergeCells>'
+    + '<conditionalFormatting sqref="D3"><cfRule type="expression" priority="1" dxfId="0">'
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createHairBorderWorkbook(rtl = false) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Hairline borders" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  const outline = ['left', 'right', 'top', 'bottom'].map(side => `<${side} style="hair"/>`).join('');
+  zip.file('xl/styles.xml', `<styleSheet><borders><border/><border>${outline}</border>`
+    + '<border><top style="dotted"><color rgb="FF2244CC"/></top></border></borders>'
+    + '<cellXfs><xf borderId="0"/><xf borderId="1"/><xf borderId="2"/></cellXfs></styleSheet>');
+  const rows = [1, 2, 3, 4].map(row => `<row r="${row}"><c r="A${row}" s="1"/><c r="B${row}" s="1"/><c r="C${row}" s="1"/></row>`).join('');
+  zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetViews><sheetView rightToLeft="${Number(rtl)}" showGridLines="0"/></sheetViews>`
+    + '<sheetFormatPr defaultColWidth="9.857421875" defaultRowHeight="13.5" customHeight="1"/>'
+    + '<cols><col min="3" max="3" width="10" customWidth="1"/></cols>'
+    + `<sheetData>${rows}<row r="5"><c r="B5" s="2"/></row></sheetData></worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

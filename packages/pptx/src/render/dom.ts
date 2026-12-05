@@ -246,8 +246,7 @@ function renderShapeItem(item: ShapeItem, registry: MediaResolver): HTMLElement 
 function applyShapeTextBounds(element: HTMLElement, item: ShapeItem): void {
   element.style.position = 'absolute';
 
-  const customBounds = item.geometry?.type === 'custom' ? item.textBounds : undefined;
-  const bounds = customBounds ?? resolveShapeTextBounds(item);
+  const bounds = item.textBounds ?? resolveShapeTextBounds(item);
   const boxWidth = Math.max(1, item.transform.width - bounds.left - bounds.right);
   const boxHeight = Math.max(1, item.transform.height - bounds.top - bounds.bottom);
 
@@ -259,8 +258,8 @@ function applyShapeTextBounds(element: HTMLElement, item: ShapeItem): void {
   element.style.bottom = '';
   element.style.transform = '';
 
-  if (item.textFrame?.verticalAlign === 'middle' || (!customBounds && item.placeholder?.type === 'title')) {
-    const center = customBounds ? bounds.top + boxHeight / 2 : item.transform.height / 2;
+  if (item.textFrame?.verticalAlign === 'middle' || (!item.textBounds && item.placeholder?.type === 'title')) {
+    const center = bounds.top + boxHeight / 2;
     element.style.top = `${Number(center.toFixed(3))}px`;
     element.style.transform = 'translateY(-50%)';
     return;
@@ -280,15 +279,13 @@ function resolveShapeTextBounds(item: ShapeItem): { left: number; top: number; r
     return scaleInsetBox(item.transform.width, item.transform.height, 0, 0, 0, 0);
   }
 
-  const resolved =
-    item.textBounds ??
-    (item.geometry?.type === 'preset'
-      ? resolvePresetShapeTextBounds(item.shapeType, {
-          width: item.transform.width,
-          height: item.transform.height,
-          adjustments: item.geometry.adjustments
-        })
-      : undefined);
+  const resolved = item.geometry?.type === 'preset'
+    ? resolvePresetShapeTextBounds(item.shapeType, {
+        width: item.transform.width,
+        height: item.transform.height,
+        adjustments: item.geometry.adjustments
+      })
+    : undefined;
   if (resolved) {
     return applyShapeTextInsetCompensation(item, normalizeInsetBox(resolved));
   }
@@ -346,6 +343,7 @@ function resolveShapeTextBounds(item: ShapeItem): { left: number; top: number; r
       fallbackBounds = scaleInsetBox(width, height, 0.16, 0.28, 0.16, 0.1);
       break;
     case 'downArrow':
+    case 'downArrowCallout':
       fallbackBounds = scaleInsetBox(width, height, 0.16, 0.1, 0.16, 0.28);
       break;
     case 'leftRightArrow':
@@ -425,16 +423,14 @@ function applyShapeTextInsetCompensation(item: ShapeItem, bounds: InsetBox): Ins
     return bounds;
   }
 
-  const width = Math.max(item.transform.width, 1);
-  const height = Math.max(item.transform.height, 1);
-  const maxHorizontalInset = Math.max((width - 1) / 2, 0);
-  const maxVerticalInset = Math.max((height - 1) / 2, 0);
+  const horizontalInset = Math.max(0, Math.min(strokeInset, (item.transform.width - bounds.left - bounds.right - 1) / 2));
+  const verticalInset = Math.max(0, Math.min(strokeInset, (item.transform.height - bounds.top - bounds.bottom - 1) / 2));
 
   return normalizeInsetBox({
-    left: Math.min(bounds.left + strokeInset, maxHorizontalInset),
-    top: Math.min(bounds.top + strokeInset, maxVerticalInset),
-    right: Math.min(bounds.right + strokeInset, maxHorizontalInset),
-    bottom: Math.min(bounds.bottom + strokeInset, maxVerticalInset)
+    left: bounds.left + horizontalInset,
+    top: bounds.top + verticalInset,
+    right: bounds.right + horizontalInset,
+    bottom: bounds.bottom + verticalInset
   });
 }
 

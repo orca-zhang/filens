@@ -1,0 +1,348 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "platform": "macOS 26.6.2",
+    "architecture": "arm64",
+    "hardware": "Apple M4 Pro",
+    "browser": "Chromium",
+    "node": "v20.20.2"
+  },
+  "fixtures": {
+    "payload": {
+      "bytes": 20971520,
+      "sha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+    },
+    "synthetic": {
+      "pdfBytes": 4213143,
+      "pdfSha256": "b840a0f44e6c7ed55561a739a627a5c5413c5e65ec76aa3f2eaedfeffae8ba97",
+      "compressedBytes": 4211992
+    },
+    "pymupdf": {
+      "writer": "PyMuPDF 1.28.2",
+      "pdfBytes": 4217752,
+      "pdfSha256": "4ef6d94f2b786319143a5047362aea000f8ab34e9f8a11ee773662d2f7868ee7",
+      "compressedBytes": 4212864
+    }
+  },
+  "method": "Five before/after pairs per file on fresh Chromium pages with alternating run order and the same split preview. After the initial page and attachment list load, the first attachment request has a 512 KiB decoded budget. Count additional HTTP partial-response payload bytes through the visible size error. Restore the normal limit and verify the entire downloaded file by SHA-256. The loopback readings exclude startup transfer, headers and the retry phase.",
+  "paired": {
+    "synthetic": {
+      "before": {
+        "rejectedBytes": 4128768,
+        "rejectionMs": [
+          8.2,
+          9.8,
+          9.6,
+          9.3,
+          10.5
+        ],
+        "midpointRequested": true,
+        "throughFullRetryBytes": 4128768
+      },
+      "after": {
+        "rejectedBytes": 524288,
+        "rejectionMs": [
+          5.9,
+          8.1,
+          7.1,
+          8.2,
+          6.7
+        ],
+        "midpointRequested": false,
+        "throughFullRetryBytes": 4128768
+      }
+    },
+    "pymupdf": {
+      "before": {
+        "rejectedBytes": 4128768,
+        "rejectionMs": [
+          8.4,
+          9.1,
+          9.5,
+          10.3,
+          9.6
+        ],
+        "midpointRequested": true,
+        "throughFullRetryBytes": 4128768
+      },
+      "after": {
+        "rejectedBytes": 524288,
+        "rejectionMs": [
+          8.6,
+          8.1,
+          7.3,
+          7.7,
+          7.1
+        ],
+        "midpointRequested": false,
+        "throughFullRetryBytes": 4128768
+      }
+    }
+  },
+  "verification": {
+    "unitTests": 159,
+    "attachmentBrowserTests": 27,
+    "linkedAttachmentAndIndexBrowserTests": 27,
+    "http": [
+      {
+        "browser": "chromium",
+        "name": "pymupdf",
+        "mode": "split",
+        "elapsedMs": 6.5,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4212864,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "chromium",
+        "name": "array",
+        "mode": "split",
+        "elapsedMs": 6.800000190734863,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4211992,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "chromium",
+        "name": "pymupdf",
+        "mode": "gzip",
+        "elapsedMs": 7.200000286102295,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4212864,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "chromium",
+        "name": "array",
+        "mode": "gzip",
+        "elapsedMs": 5.699999809265137,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4211992,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "chromium",
+        "name": "pymupdf",
+        "mode": "br",
+        "elapsedMs": 7.300000190734863,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4212864,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "chromium",
+        "name": "array",
+        "mode": "br",
+        "elapsedMs": 6.799999713897705,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4211992,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "firefox",
+        "name": "pymupdf",
+        "mode": "split",
+        "elapsedMs": 8,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4212864,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "firefox",
+        "name": "array",
+        "mode": "split",
+        "elapsedMs": 9,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4211992,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "firefox",
+        "name": "pymupdf",
+        "mode": "gzip",
+        "elapsedMs": 7,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4212864,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "firefox",
+        "name": "array",
+        "mode": "gzip",
+        "elapsedMs": 8,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4211992,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "firefox",
+        "name": "pymupdf",
+        "mode": "br",
+        "elapsedMs": 8,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4212864,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "firefox",
+        "name": "array",
+        "mode": "br",
+        "elapsedMs": 9,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4211992,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "webkit",
+        "name": "pymupdf",
+        "mode": "split",
+        "elapsedMs": 10,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4212864,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "webkit",
+        "name": "array",
+        "mode": "split",
+        "elapsedMs": 11,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4211992,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "webkit",
+        "name": "pymupdf",
+        "mode": "gzip",
+        "elapsedMs": 12,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4212864,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "webkit",
+        "name": "array",
+        "mode": "gzip",
+        "elapsedMs": 12,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4211992,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "webkit",
+        "name": "pymupdf",
+        "mode": "br",
+        "elapsedMs": 13,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4212864,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      },
+      {
+        "browser": "webkit",
+        "name": "array",
+        "mode": "br",
+        "elapsedMs": 12,
+        "rejectedBytes": 524288,
+        "midpointRequested": false,
+        "unifiedBytes": 4128768,
+        "storedBytes": 4211992,
+        "payloadSha256": "e40e87bdc73a0f18240aab4755b633ca47b8c12bd5e9ece3bca6ce86f4f08953"
+      }
+    ],
+    "offline": [
+      {
+        "engines": "chromium",
+        "mode": "offline-worker",
+        "payload": 20971520,
+        "file": "compressed-attachment.pdf",
+        "largest": 1048576,
+        "cancelledAt": 2097152,
+        "reads": 8
+      },
+      {
+        "engines": "chromium",
+        "mode": "offline-fallback",
+        "payload": 20971520,
+        "file": "compressed-attachment.pdf",
+        "largest": 1048576,
+        "cancelledAt": 2097152,
+        "reads": 8
+      },
+      {
+        "engines": "firefox",
+        "mode": "offline-worker",
+        "payload": 20971520,
+        "file": "compressed-attachment.pdf",
+        "largest": 1048576,
+        "cancelledAt": 2097152,
+        "reads": 8
+      },
+      {
+        "engines": "firefox",
+        "mode": "offline-fallback",
+        "payload": 20971520,
+        "file": "compressed-attachment.pdf",
+        "largest": 1048576,
+        "cancelledAt": 2097152,
+        "reads": 8
+      },
+      {
+        "engines": "webkit",
+        "mode": "offline-worker",
+        "payload": 20971520,
+        "file": "compressed-attachment.pdf",
+        "largest": 1048576,
+        "cancelledAt": 2097152,
+        "reads": 8
+      },
+      {
+        "engines": "webkit",
+        "mode": "offline-fallback",
+        "payload": 20971520,
+        "file": "compressed-attachment.pdf",
+        "largest": 1048576,
+        "cancelledAt": 2097152,
+        "reads": 8
+      }
+    ]
+  },
+  "allInOneDelivery": {
+    "limitBytesPerEncoding": 4000000,
+    "gzipBytes": 3998321,
+    "brotliBytes": 3820859
+  }
+}

@@ -13,6 +13,45 @@ import { buildCommentLocationsFixture, buildCommentReviewFixture, buildCommentSo
 import { buildSlideTransitionsFixture } from '../../../packages/pptx/test/fixtures/slide-transitions';
 import { buildSlideAnimationsFixture } from '../../../packages/pptx/test/fixtures/slide-animations';
 
+test('centers adjusted vertical arrow callout labels in their rectangular bodies', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles(resolve('packages/core/fixtures-shape-text-bounds.pptx'));
+  for (const [label, center, tip] of [['Up callout', 80, '100,0'], ['Down callout', 20, '100,100']] as const) {
+    const shape = page.locator('.pptxv-item--shape').filter({ hasText: label });
+    const text = shape.locator('.pptxv-shape-text');
+    await expect(text).toHaveText(label);
+    await expect(text).toHaveCSS('top', `${center}px`);
+    await expect(text).toHaveCSS('max-height', '40px');
+    const points = (await shape.locator('polygon').getAttribute('points'))!.split(' ');
+    expect(points).toContain(tip);
+  }
+});
+
+test('renders wedge callout pointers beyond the body and centers their text boxes', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles(resolve('packages/core/fixtures-shape-text-bounds.pptx'));
+  for (const [label, tip, width, arcs] of [
+    ['Rectangle bubble', 'L 160 -40', 200, 0],
+    ['Rounded bubble', 'L 250 65', 187.112, 4],
+    ['Ellipse bubble', 'M -50 25', 141.422, 1]
+  ] as const) {
+    const shape = page.locator('.pptxv-item--shape').filter({ hasText: label });
+    const text = shape.locator('.pptxv-shape-text');
+    await expect(text).toHaveText(label);
+    await expect(text).toHaveCSS('top', '50px');
+    expect(await text.evaluate(element => parseFloat(element.style.width))).toBeCloseTo(width, 2);
+    const path = shape.locator('svg path');
+    const outline = await path.getAttribute('d');
+    expect(outline).toContain(tip + ' ');
+    expect(outline?.match(/\bA /g)?.length ?? 0).toBe(arcs);
+    expect(await path.evaluate((element: SVGPathElement) => {
+      const box = element.getBBox();
+      return box.x < 0 || box.y < 0 || box.x + box.width > 200;
+    })).toBe(true);
+    await expect(shape.locator('svg')).toHaveAttribute('overflow', 'visible');
+  }
+});
+
 test('lays out RTL table columns, spans and authored edge styles', async ({ page }) => {
   const base = await readFile(resolve('packages/core/fixtures-table-style-text.pptx'));
   await page.goto('./?view=preview&lang=en');

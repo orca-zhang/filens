@@ -1507,6 +1507,7 @@ function lineCompoundToBorderStyle(
 
 function lineDashToBorderStyle(dash: string | undefined): 'solid' | 'dashed' | 'dotted' {
   switch (dash) {
+    case 'hair':
     case 'dot':
     case 'sysDot':
       return 'dotted';

@@ -18,9 +18,43 @@ import {
   sqrtValue,
   sub
 } from '../src/render/geometry';
-import { resolvePresetShapeTextBounds } from '../src/render/preset-geometry';
+import { createPresetShapeNode, resolvePresetShapeTextBounds } from '../src/render/preset-geometry';
 
 describe('geometry helpers', () => {
+  it.each([
+    ['upArrowCallout', 60, 0, '0,60 85,60 85,30 60,30 100,0 140,30 115,30 115,60 200,60 200,100 0,100'],
+    ['downArrowCallout', 0, 60, '0,0 200,0 200,40 115,40 115,70 140,70 100,100 60,70 85,70 85,40 0,40']
+  ] as const)('resolves adjusted %s outline and text box in shape coordinates', (type, top, bottom, points) => {
+    const context = { width: 200, height: 100, adjustments: { adj1: 30000, adj2: 40000, adj3: 30000, adj4: 40000 } };
+    expect(resolvePresetShapeTextBounds(type, context)).toEqual({ left: 0, right: 0, top, bottom });
+    const node = createPresetShapeNode(type, { ...context, fill: '#000', stroke: 'none', strokeWidth: 0, line: undefined,
+      applyLineStyles() {}, applyDashPattern() {} });
+    expect(node?.getAttribute('points')).toBe(points);
+    const clamped = resolvePresetShapeTextBounds(type, { width: 80, height: 120, adjustments: { adj3: 999999, adj4: 999999 } });
+    expect(clamped?.top).toBeCloseTo(type === 'upArrowCallout' ? 120 : 0);
+    expect(clamped?.bottom).toBeCloseTo(type === 'upArrowCallout' ? 0 : 120);
+  });
+
+  it.each([
+    ['wedgeRectCallout', { adj1: 30000, adj2: -90000 }, 'L 160 -40', 0, 0, 0],
+    ['wedgeRectCallout', { adj1: -80000, adj2: -10000 }, 'L -60 40', 0, 0, 0],
+    ['wedgeRectCallout', {}, 'L 58.334 112.5', 0, 0, 0],
+    ['wedgeRoundRectCallout', { adj1: 75000, adj2: 15000, adj3: 22000 }, 'L 250 65', 6.44358, 6.44358, 4],
+    ['wedgeEllipseCallout', { adj1: -75000, adj2: -25000 }, 'M -50 25', 29.28932188, 14.64466094, 1]
+  ] as const)('uses the saved pointer and DrawingML text insets for %s', (type, adjustments, tip, insetX, insetY, arcs) => {
+    const context = { width: 200, height: 100, adjustments };
+    const bounds = resolvePresetShapeTextBounds(type, context)!;
+    expect(bounds?.left).toBeCloseTo(insetX, 5);
+    expect(bounds?.right).toBeCloseTo(insetX, 5);
+    expect(bounds?.top).toBeCloseTo(insetY, 5);
+    expect(bounds?.bottom).toBeCloseTo(insetY, 5);
+    const node = createPresetShapeNode(type, { ...context, fill: '#000', stroke: 'none', strokeWidth: 0, line: undefined,
+      applyLineStyles() {}, applyDashPattern() {} });
+    const path = node?.getAttribute('d') ?? '';
+    expect(path).toContain(tip + ' ');
+    expect(path.match(/\bA /g)?.length ?? 0).toBe(arcs);
+  });
+
   it('resolves guide expressions against slide dimensions and builtins', () => {
     const context = createGeometryContext(200, 100, [
       guide('cap', mul('h', 0.16)),
@@ -312,12 +346,8 @@ describe('geometry helpers', () => {
       right: 0,
       bottom: 0
     });
-    expect(upArrowCalloutBounds).toEqual({
-      left: 0,
-      top: 29.76955,
-      right: 0,
-      bottom: 0
-    });
+    expect(upArrowCalloutBounds).toMatchObject({ left: 0, right: 0, bottom: 0 });
+    expect(upArrowCalloutBounds?.top).toBeCloseTo(29.76955, 5);
     expect(snipSameBounds?.left).toBeCloseTo(0, 3);
     expect(snipSameBounds?.top).toBeCloseTo(0, 3);
     expect(snipSameBounds?.right).toBeCloseTo(0, 3);

@@ -1,0 +1,246 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "source": {
+    "url": "https://github.com/apache/poi/blob/dfa08541f18c3d11c0202d6f5887060329b55330/poi/src/main/resources/org/apache/poi/sl/draw/geom/presetShapeDefinitions.xml",
+    "sha256": "4a762444d8d85876881c02a5b1dedf6f73006fcd8acb7b4e393435615b37c780",
+    "comparison": "Independently evaluate the DrawingML guides and compare every path command coordinate, arc and text inset. Five aspect ratios and 13 default or authored adjustment cases per shape."
+  },
+  "standards": {
+    "groups": {
+      "wedgeRectCallout": 65,
+      "wedgeRoundRectCallout": 65,
+      "wedgeEllipseCallout": 65
+    },
+    "cases": 195,
+    "comparedCoordinates": 6500,
+    "maxDifference": 3.725290298461914e-9
+  },
+  "fixture": {
+    "path": "packages/core/fixtures-shape-text-bounds.pptx",
+    "sha256": "c307cc5f5c19b34b6d71959c8f7d7e51f94e4cb0a44faa2f76158f615414e912"
+  },
+  "browser": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "br",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "CLI offline HTML",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "br",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "CLI offline HTML",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "br",
+      "shapes": 3,
+      "numbers": "    aws"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "CLI offline HTML",
+      "shapes": 3,
+      "numbers": "    aws"
+    }
+  ],
+  "transport": {
+    "browser": "159.0.8154.6",
+    "limit": 4000000,
+    "exactEncodings": true,
+    "es2020": true,
+    "offlineFileHtml": true,
+    "exactEmbeddedTiffPixels": true,
+    "cases": [
+      {
+        "encoding": "gzip",
+        "bytes": 3996705,
+        "samplesMs": [
+          138.5,
+          138.40000009536743,
+          138.19999980926514
+        ],
+        "medianImportMs": 138.40000009536743,
+        "cspWithoutJsEval": true,
+        "formats": [
+          "text",
+          "step",
+          "horizon.pano",
+          "atlas.pdf",
+          "legacy.doc",
+          "sample.pages",
+          "sample.numbers",
+          "weekend.key",
+          "color.heic",
+          "grid-alpha.heic",
+          "camera.dng",
+          "embedded-tiff.pptx",
+          "atlas-again.pdf"
+        ],
+        "encryptedZipWithoutNativeDecompression": true,
+        "deferredWasm": true
+      },
+      {
+        "encoding": "br",
+        "bytes": 3819186,
+        "samplesMs": [
+          139.80000019073486,
+          139.59999990463257,
+          137.5
+        ],
+        "medianImportMs": 139.59999990463257,
+        "cspWithoutJsEval": true,
+        "formats": [
+          "text",
+          "step",
+          "horizon.pano",
+          "atlas.pdf",
+          "legacy.doc",
+          "sample.pages",
+          "sample.numbers",
+          "weekend.key",
+          "color.heic",
+          "grid-alpha.heic",
+          "camera.dng",
+          "embedded-tiff.pptx",
+          "atlas-again.pdf"
+        ],
+        "encryptedZipWithoutNativeDecompression": true,
+        "deferredWasm": true
+      }
+    ]
+  },
+  "packing": {
+    "decodedAssets": 163,
+    "applicationBodySha256": "b36601418b74aa6f3ee8a0b52fd1eff16754e097c18ec8064831ea6305b153b3",
+    "unchangedDecodedBytes": 521397,
+    "resourceSha256": "0b6452082af647769a80e5cf7cc21a407680826f4edcbe369ea8de25c5643464",
+    "beforePackedBytes": 124351,
+    "afterPackedBytes": 120464,
+    "beforeWorkerOrder": 7,
+    "afterWorkerOrder": 7,
+    "beforeModelMiB": 2,
+    "afterModelMiB": 4,
+    "decoder": {
+      "before": {
+        "linearMemoryBytes": 2818048,
+        "medianMs": 29.652353500000004,
+        "samplesMs": [
+          42.68275,
+          29.136875000000003,
+          29.317499999999995,
+          29.612791000000016,
+          29.258375,
+          30.704499999999996,
+          29.519000000000005,
+          29.981667000000016,
+          30.591499999999996,
+          30.57158400000003,
+          28.91345799999999,
+          29.827208999999925,
+          29.691915999999992,
+          29.496334000000047,
+          29.517875000000004,
+          29.75108399999999,
+          29.833167000000003,
+          30.22849999999994,
+          29.15195800000015,
+          29.417249999999967
+        ]
+      },
+      "after": {
+        "linearMemoryBytes": 4915200,
+        "medianMs": 29.518853499999977,
+        "samplesMs": [
+          41.85225,
+          28.348083000000003,
+          29.64629099999999,
+          29.639917000000025,
+          29.901291999999955,
+          29.881291999999974,
+          28.922458000000006,
+          28.69795899999997,
+          29.123249999999985,
+          29.100749999999948,
+          28.868832999999995,
+          30.058457999999973,
+          30.185625000000073,
+          29.2052920000001,
+          29.474040999999943,
+          29.123291999999992,
+          30.16104200000018,
+          43.868334000000004,
+          29.270750000000135,
+          29.563666000000012
+        ]
+      }
+    },
+    "rejectedGzipBytes": 4000603,
+    "finalGzipBytes": 3996705,
+    "finalBrotliBytes": 3819186,
+    "limit": 4000000,
+    "method": "Verify both delivered transports decompress to the exact JavaScript. Compare the application body of the rejected build and all original decoded asset hashes. Time 20 alternating pairs of fresh WASM decoders for the unchanged iWork worker, with each module compiled once. Time includes instantiation, input copying and decoding. Linear memory is per active decode instance."
+  }
+}

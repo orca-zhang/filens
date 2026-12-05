@@ -1,0 +1,220 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "authoringTool": "XlsxWriter 3.2.9, constant-memory mode",
+    "bytes": 5136542,
+    "sha256": "19e7550d47dcd67b6f0b4fd4f1850fe4f15c0033a3d0c3bf7090d5ad025045eb",
+    "expandedWorksheetBytes": 36918678,
+    "sourceColumnDefinitions": 16384,
+    "storedRows": 200001,
+    "lastSourceCell": "XFD1048576",
+    "expectedFormulaA2": 63,
+    "hiddenColumn": "E",
+    "shape": "One sheet with the first column set to width 24 and subsequent columns alternating widths 14 and 13. Rows 3–200000 contain two increasing numbers, a remainder and a unique inline string. The last row has numbers in B and XFD. An unused 128 KiB stored entry places the ZIP directory probe outside the worksheet payload."
+  },
+  "method": "Three pairs of fresh Node processes, running the former header limit followed by the current parser in each pair. Both builds use the same source for every other part of the parser. Read the Blob through the ranged ZIP index and the progressive preview reader. Measure parser time from the indexed archive, process peak RSS at parse completion, and sheet bytes at the first row snapshot. Compare the digest of all stored cell addresses, values, formula text, types and style IDs and the sheet width and visibility metadata.",
+  "modelSha256": "d37b4b5abf869d94527986586b6b3967a49f1ea22fa00b70f6c3911dea96b439",
+  "medians": {
+    "before": {
+      "parseMs": 3162.291416,
+      "peakRssMiB": 630.296875,
+      "fullWorksheetReads": 1,
+      "medianFirstRows": null
+    },
+    "after": {
+      "parseMs": 1043.7745,
+      "peakRssMiB": 229.1875,
+      "fullWorksheetReads": 0,
+      "medianFirstRows": {
+        "ms": 113.411,
+        "rows": 10,
+        "expandedWorksheetBytes": 1044493
+      }
+    }
+  },
+  "runs": [
+    {
+      "version": "before",
+      "parseMs": 3235.8002500000002,
+      "peakRssKiB": 661664,
+      "fullReads": 1,
+      "streamedBytes": 540105,
+      "complete": false,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "d37b4b5abf869d94527986586b6b3967a49f1ea22fa00b70f6c3911dea96b439"
+    },
+    {
+      "version": "after",
+      "parseMs": 1061.181417,
+      "peakRssKiB": 248416,
+      "firstRows": {
+        "ms": 127.15187499999999,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "d37b4b5abf869d94527986586b6b3967a49f1ea22fa00b70f6c3911dea96b439"
+    },
+    {
+      "version": "before",
+      "parseMs": 3162.291416,
+      "peakRssKiB": 645424,
+      "fullReads": 1,
+      "streamedBytes": 540105,
+      "complete": false,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "d37b4b5abf869d94527986586b6b3967a49f1ea22fa00b70f6c3911dea96b439"
+    },
+    {
+      "version": "after",
+      "parseMs": 1043.7745,
+      "peakRssKiB": 231696,
+      "firstRows": {
+        "ms": 113.411,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "d37b4b5abf869d94527986586b6b3967a49f1ea22fa00b70f6c3911dea96b439"
+    },
+    {
+      "version": "before",
+      "parseMs": 3119.734667,
+      "peakRssKiB": 577152,
+      "fullReads": 1,
+      "streamedBytes": 540105,
+      "complete": false,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "d37b4b5abf869d94527986586b6b3967a49f1ea22fa00b70f6c3911dea96b439"
+    },
+    {
+      "version": "after",
+      "parseMs": 1036.105666,
+      "peakRssKiB": 234688,
+      "firstRows": {
+        "ms": 113.162791,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "d37b4b5abf869d94527986586b6b3967a49f1ea22fa00b70f6c3911dea96b439"
+    }
+  ],
+  "browsers": [
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "chromium",
+      "mode": "gzip",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "chromium",
+      "mode": "br",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "chromium",
+      "mode": "CLI offline HTML",
+      "formula": 63
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "firefox",
+      "mode": "gzip",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "firefox",
+      "mode": "br",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "firefox",
+      "mode": "CLI offline HTML",
+      "formula": 63
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "webkit",
+      "mode": "gzip",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "webkit",
+      "mode": "br",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "webkit",
+      "mode": "CLI offline HTML",
+      "formula": 63
+    }
+  ],
+  "delivery": {
+    "gzipBytes": 3999318,
+    "brotliBytes": 3821971,
+    "limit": 4000000
+  }
+}

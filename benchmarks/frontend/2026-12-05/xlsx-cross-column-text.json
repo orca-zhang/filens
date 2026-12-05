@@ -1,0 +1,681 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "method": "Alternate build order in three paired fresh Node processes with jsdom per workload. Open each workbook as a file-backed Blob using XlsxPreviewSession. Record first grid and complete load time, visit the last row and cross-sheet sum, then collect V8 heap and ArrayBuffer bytes above the pre-load baseline after explicit GC. Record process peak RSS separately. Compare cell references, raw values, types, formula expressions, style indices and pending calculation flags. Hash the rendered opening, final-row and summary grid windows and check the expected cross-sheet sum.",
+  "cache": "On a column cache miss, check the worksheet store’s two most recent detached copies before allocating another. Plain inline cells and saved formula text share one store. Expressions use an independent store. Both worksheet readers use the same stores during preview.",
+  "workloads": {
+    "row-label": {
+      "description": "Seven inline text columns contain the same label in each source row. Each row has a unique label. The eighth column contains numbers.",
+      "bytes": 3538103,
+      "sha256": "6659fea3297e435fae4e0a002b988e6eb4ad6e93ccc10fa9d3376f935fc9081d",
+      "cells": 1000000,
+      "modelSha256": "1d659867b3016eb22dcc8d3eaeec782823c18768b7b3b27dfb3d162da50790ff",
+      "viewportMarkupSha256": "c6bb3820190e489ca589b1854bdfd6cf3677a1eed4ee334bfd162005f9439517",
+      "medians": {
+        "before": {
+          "firstGridMs": 107.50087500000001,
+          "loadMs": 2011.5813339999997,
+          "retainedBytes": 174736216,
+          "peakRss": 453836800
+        },
+        "after": {
+          "firstGridMs": 105.344833,
+          "loadMs": 1921.4931669999999,
+          "retainedBytes": 108731864,
+          "peakRss": 443564032
+        }
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "firstGridMs": 107.60845900000004,
+          "loadMs": 2011.5813339999997,
+          "retainedBytes": 174736216,
+          "peakRss": 453836800
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "firstGridMs": 105.344833,
+          "loadMs": 1921.4931669999999,
+          "retainedBytes": 108742744,
+          "peakRss": 443564032
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "firstGridMs": 102.91758300000001,
+          "loadMs": 1919.631958,
+          "retainedBytes": 108694968,
+          "peakRss": 431456256
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "firstGridMs": 107.40666699999997,
+          "loadMs": 2058.9525000000003,
+          "retainedBytes": 174662448,
+          "peakRss": 469024768
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "firstGridMs": 107.50087500000001,
+          "loadMs": 1978.660541,
+          "retainedBytes": 174779744,
+          "peakRss": 449478656
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "firstGridMs": 106.44924999999998,
+          "loadMs": 1932.537833,
+          "retainedBytes": 108731864,
+          "peakRss": 448774144
+        }
+      ]
+    },
+    "row-alternating": {
+      "description": "Seven inline text columns alternate between two row-specific labels. The eighth column contains numbers.",
+      "bytes": 4213199,
+      "sha256": "4af628771b6027173a7859cfe9827582cc0df42c86f7fc768ec05f58b0b81573",
+      "cells": 1000000,
+      "modelSha256": "f0aec9da688f81c37ce6c95a8db2b048658a7cae1560abe09ab29178a528758b",
+      "viewportMarkupSha256": "d91e1a5170104215906218285ba37d8def5093f129ff85f8297628ca593fc898",
+      "medians": {
+        "before": {
+          "firstGridMs": 106.41883399999998,
+          "loadMs": 2047.9830410000002,
+          "retainedBytes": 174729424,
+          "peakRss": 448331776
+        },
+        "after": {
+          "firstGridMs": 106.830458,
+          "loadMs": 1987.1227920000001,
+          "retainedBytes": 119734936,
+          "peakRss": 400244736
+        }
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "firstGridMs": 105.21362499999998,
+          "loadMs": 2042.8801670000003,
+          "retainedBytes": 174729424,
+          "peakRss": 458375168
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "firstGridMs": 106.830458,
+          "loadMs": 1967.032208,
+          "retainedBytes": 119728808,
+          "peakRss": 445562880
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "firstGridMs": 105.60108299999999,
+          "loadMs": 1991.4755409999998,
+          "retainedBytes": 119734936,
+          "peakRss": 400244736
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "firstGridMs": 107.246958,
+          "loadMs": 2047.9830410000002,
+          "retainedBytes": 174777952,
+          "peakRss": 448331776
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "firstGridMs": 106.41883399999998,
+          "loadMs": 2072.029042,
+          "retainedBytes": 174727792,
+          "peakRss": 443105280
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "firstGridMs": 107.71579200000002,
+          "loadMs": 1987.1227920000001,
+          "retainedBytes": 119742688,
+          "peakRss": 399998976
+        }
+      ]
+    },
+    "row-cached": {
+      "description": "100,000 instead of 125,000 data rows keep the uncompressed worksheet entry within the existing ZIP preview limit. Seven columns alternate between two scalar formulas with saved text matching the interleaved inline workload. The eighth column contains numbers.",
+      "bytes": 3656530,
+      "sha256": "ad3436fc7bcba2e860d478246e83aa6f3c360c3475bbf07956c1cc25f28afa44",
+      "cells": 800000,
+      "modelSha256": "dc1662f6934624671dc7b65726f55d8bc8ad70cdd222be9d2b0adde2863fdeb4",
+      "viewportMarkupSha256": "afe7ed20fc5d4e8924fe97dac4c8d7f22838e4d7d1642e48862f0ffc428ec0f6",
+      "medians": {
+        "before": {
+          "firstGridMs": 103.10737500000002,
+          "loadMs": 2116.079042,
+          "retainedBytes": 154984152,
+          "peakRss": 442105856
+        },
+        "after": {
+          "firstGridMs": 104.40733300000002,
+          "loadMs": 2083.6872080000003,
+          "retainedBytes": 111101944,
+          "peakRss": 408911872
+        }
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "firstGridMs": 104.31350000000003,
+          "loadMs": 2116.079042,
+          "retainedBytes": 154971312,
+          "peakRss": 426213376
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "firstGridMs": 104.40733300000002,
+          "loadMs": 2061.842666,
+          "retainedBytes": 111101944,
+          "peakRss": 408911872
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "firstGridMs": 104.87379099999998,
+          "loadMs": 2096.483833,
+          "retainedBytes": 111140056,
+          "peakRss": 415662080
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "firstGridMs": 103.10737500000002,
+          "loadMs": 2138.195292,
+          "retainedBytes": 155129568,
+          "peakRss": 443842560
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "firstGridMs": 102.44270800000001,
+          "loadMs": 2094.927792,
+          "retainedBytes": 154984152,
+          "peakRss": 442105856
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "firstGridMs": 103.81704199999999,
+          "loadMs": 2083.6872080000003,
+          "retainedBytes": 111062752,
+          "peakRss": 395886592
+        }
+      ]
+    },
+    "unique": {
+      "description": "Six inline text columns contain distinct labels including the column and row identity. The remaining columns contain a number and an uncached formula.",
+      "bytes": 6113086,
+      "sha256": "b3749b159fb62ac3ad130ba6e1728e2bd60c08463285161f2965a5f0d3d2bfd7",
+      "cells": 1000000,
+      "modelSha256": "8c2422bbcab3609aaf4aaaf73d5400ebca77cb600d8c63a5c17006ae3efa7ec3",
+      "viewportMarkupSha256": "b68776ea4c75e419cf504f7f81a286613e1aceaf63311437ae37f9945a9d80cc",
+      "medians": {
+        "before": {
+          "firstGridMs": 107.96391700000001,
+          "loadMs": 1994.471625,
+          "retainedBytes": 169175960,
+          "peakRss": 450510848
+        },
+        "after": {
+          "firstGridMs": 108.30087500000002,
+          "loadMs": 1979.131959,
+          "retainedBytes": 169181096,
+          "peakRss": 447168512
+        }
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "firstGridMs": 106.18025000000003,
+          "loadMs": 2029.271,
+          "retainedBytes": 169155280,
+          "peakRss": 445333504
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "firstGridMs": 108.30087500000002,
+          "loadMs": 1967.442125,
+          "retainedBytes": 169181096,
+          "peakRss": 451280896
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "firstGridMs": 108.14220799999998,
+          "loadMs": 2006.9127500000002,
+          "retainedBytes": 169213648,
+          "peakRss": 430374912
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "firstGridMs": 107.96391700000001,
+          "loadMs": 1994.471625,
+          "retainedBytes": 169185752,
+          "peakRss": 450510848
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "firstGridMs": 108.18995800000002,
+          "loadMs": 1980.2922500000002,
+          "retainedBytes": 169175960,
+          "peakRss": 456294400
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "firstGridMs": 109.79124999999999,
+          "loadMs": 1979.131959,
+          "retainedBytes": 169165584,
+          "peakRss": 447168512
+        }
+      ]
+    },
+    "alternating": {
+      "description": "The six inline text columns have column-specific labels that alternate vertically. The remaining columns contain a number and an uncached formula.",
+      "bytes": 4138122,
+      "sha256": "0cc348ba60f837287b226894bfac2d38d86449b6bf37f4f026ca19de68ccb93d",
+      "cells": 1000000,
+      "modelSha256": "311c2dc29ad6d39ed91125f08cca58969c9618ca20d638206bdfaf099a308567",
+      "viewportMarkupSha256": "de1bb70be7d86cce66513eafe8a5b4b0c75bf09d0847e33ac288c73e20818df0",
+      "medians": {
+        "before": {
+          "firstGridMs": 108.569083,
+          "loadMs": 1890.9734170000002,
+          "retainedBytes": 103183392,
+          "peakRss": 452034560
+        },
+        "after": {
+          "firstGridMs": 107.246125,
+          "loadMs": 1908.054917,
+          "retainedBytes": 103172760,
+          "peakRss": 451608576
+        }
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "firstGridMs": 109.84883299999998,
+          "loadMs": 1890.134417,
+          "retainedBytes": 103183392,
+          "peakRss": 419610624
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "firstGridMs": 109.46612499999998,
+          "loadMs": 1908.054917,
+          "retainedBytes": 103172760,
+          "peakRss": 454311936
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "firstGridMs": 107.246125,
+          "loadMs": 1884.1946670000002,
+          "retainedBytes": 103199744,
+          "peakRss": 401489920
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "firstGridMs": 108.569083,
+          "loadMs": 1890.9734170000002,
+          "retainedBytes": 103104672,
+          "peakRss": 452608000
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "firstGridMs": 108.32337499999997,
+          "loadMs": 1938.8892920000003,
+          "retainedBytes": 103183784,
+          "peakRss": 452034560
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "firstGridMs": 105.97708300000002,
+          "loadMs": 1913.6156660000001,
+          "retainedBytes": 103154792,
+          "peakRss": 451608576
+        }
+      ]
+    },
+    "numeric": {
+      "description": "All eight data columns contain integer values.",
+      "bytes": 4060522,
+      "sha256": "6e9b1093d730437f0c3c04389eac0c5ef85e233b2749074f81158d5eae82fd51",
+      "cells": 1000000,
+      "modelSha256": "e8d946477050403bc4605993d733e5ebbdff0118fefc0d79228f64ed5843f958",
+      "viewportMarkupSha256": "fe71a5330f9cab97184c9cc1597590d783d25bd5fd2a90831fa5a71de968ab6f",
+      "medians": {
+        "before": {
+          "firstGridMs": 120.12554200000002,
+          "loadMs": 1301.8155,
+          "retainedBytes": 90526680,
+          "peakRss": 368721920
+        },
+        "after": {
+          "firstGridMs": 112.74462500000001,
+          "loadMs": 1291.471916,
+          "retainedBytes": 90567456,
+          "peakRss": 364625920
+        }
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "firstGridMs": 120.12554200000002,
+          "loadMs": 1330.831125,
+          "retainedBytes": 90526680,
+          "peakRss": 367230976
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "firstGridMs": 112.74462500000001,
+          "loadMs": 1291.471916,
+          "retainedBytes": 90567456,
+          "peakRss": 361906176
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "firstGridMs": 111.156916,
+          "loadMs": 1302.4391249999999,
+          "retainedBytes": 90568240,
+          "peakRss": 373489664
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "firstGridMs": 111.52824999999999,
+          "loadMs": 1278.301375,
+          "retainedBytes": 90549416,
+          "peakRss": 374374400
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "firstGridMs": 127.007667,
+          "loadMs": 1301.8155,
+          "retainedBytes": 90475904,
+          "peakRss": 368721920
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "firstGridMs": 114.10595899999998,
+          "loadMs": 1290.138625,
+          "retainedBytes": 90505448,
+          "peakRss": 364625920
+        }
+      ]
+    }
+  },
+  "browserMethod": "Two 30,000-row workbooks with interleaved inline labels or cached formula results. Check the first two and last two data rows across five label columns and a numeric column, then the computed cross-sheet sum. Verify HTTP byte-range responses in web builds, the all-in-one Content-Encoding header and zero HTTP requests from the CLI-generated offline HTML.",
+  "browserFixtures": {
+    "view-inline": {
+      "bytes": 1014116,
+      "sha256": "399b261304d13cd8976d48c2262c0487ff9a33e734e833f3697fa8e864a8ed79"
+    },
+    "view-cached": {
+      "bytes": 1098374,
+      "sha256": "0962eae1db9d5a59e7712591f21310b14c472070207aeb5fe4d7e1f881fa7689"
+    }
+  },
+  "browserResults": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "brotli",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "brotli",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 0
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "brotli",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "brotli",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "brotli",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "brotli",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 6
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "fixture": "view-inline",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "fixture": "view-cached",
+      "checkedCells": 25,
+      "crossSheetSum": 900030000,
+      "rangeResponses": 0
+    }
+  ],
+  "xlsxUnitTests": 3947,
+  "delivery": {
+    "raw": 7667636,
+    "gzip": 3998887,
+    "brotli": 3821278,
+    "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+    "brotliEncoder": "Brotli quality 11",
+    "gzipFile": "filens.js.gz",
+    "brotliFile": "filens.js.br",
+    "limit": 4000000
+  }
+}

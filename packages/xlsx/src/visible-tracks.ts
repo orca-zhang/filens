@@ -71,6 +71,16 @@ export class VisibleTracks {
       yield { first: Math.max(first, blocks[offset]), last: Math.min(last, blocks[offset + 1]) };
     }
   }
+
+  *excludedRanges(first: number, last: number): Iterable<ParsedTrackRange> {
+    let next = Math.max(1, first);
+    last = Math.min(last, this.sourceCount);
+    for (const range of this.visibleRanges(next, last)) {
+      if (next < range.first) yield { first: next, last: range.first - 1 };
+      next = range.last + 1;
+    }
+    if (next <= last) yield { first: next, last };
+  }
 }
 
 function firstAtLeast(blocks: Uint32Array | Float64Array, value: number, field: 1 | 2): number {
@@ -97,8 +107,10 @@ export function sheetTracks(sheet: ParsedSheet) {
   return known;
 }
 
-export function addHiddenTrack(ranges: ParsedTrackRange[], index: number): void {
+export function appendTrack(ranges: ParsedTrackRange[], index: number): void {
   const previous = ranges.at(-1);
   if (previous?.last === index - 1) previous.last = index;
   else ranges.push({ first: index, last: index });
 }
+
+export { appendTrack as addHiddenTrack };

@@ -2853,13 +2853,17 @@ describe('renderSlideToElement', () => {
     expect(overlay?.style.transform).toBe('translateY(-50%)');
   });
 
-  it('adds extra safety inset for thick outlined shape text bounds', () => {
+  it.each([
+    ['rightArrow', undefined, 15.5, 50, 93.8, 62.6],
+    ['downArrowCallout', { adj4: 40000 }, 2.7, 20, 154.6, 34.6]
+  ] as const)('insets thick outlined %s text around its text rectangle center', (shapeType, adjustments, left, top, width, height) => {
     const slide = createBaseSlide([
       {
         id: 'shape-text-bounds-thick-line',
         kind: 'shape',
         name: 'Thick outline arrow',
-        shapeType: 'rightArrow',
+        shapeType,
+        geometry: adjustments ? { type: 'preset', preset: shapeType, adjustments } : undefined,
         transform: {
           x: 0,
           y: 0,
@@ -2899,21 +2903,22 @@ describe('renderSlideToElement', () => {
     const rendered = renderSlideToElement(slide, createPresentation(slide));
     const overlay = rendered.querySelector('.pptxv-shape-text') as HTMLDivElement | null;
 
-    expect(Number.parseFloat(overlay?.style.left ?? '0')).toBeCloseTo(15.5, 3);
-    expect(Number.parseFloat(overlay?.style.top ?? '0')).toBeCloseTo(50, 3);
-    expect(Number.parseFloat(overlay?.style.width ?? '0')).toBeCloseTo(93.8, 3);
-    expect(Number.parseFloat(overlay?.style.maxHeight ?? '0')).toBeCloseTo(62.6, 3);
+    expect(Number.parseFloat(overlay?.style.left ?? '0')).toBeCloseTo(left, 3);
+    expect(Number.parseFloat(overlay?.style.top ?? '0')).toBeCloseTo(top, 3);
+    expect(Number.parseFloat(overlay?.style.width ?? '0')).toBeCloseTo(width, 3);
+    expect(Number.parseFloat(overlay?.style.maxHeight ?? '0')).toBeCloseTo(height, 3);
     expect(overlay?.style.height).toBe('auto');
     expect(overlay?.style.transform).toBe('translateY(-50%)');
   });
 
-  it('uses the full ellipse box for shape text bounds and lets padding handle inset', () => {
+  it.each([false, true])('centers ellipse text in its authored box when present (%s)', (authored) => {
     const slide = createBaseSlide([
       {
         id: 'shape-text-bounds-ellipse',
         kind: 'shape',
         name: 'Ellipse text',
         shapeType: 'ellipse',
+        textBounds: authored ? { left: 18, top: 32, right: 24, bottom: 8 } : undefined,
         transform: {
           x: 0,
           y: 0,
@@ -2954,10 +2959,10 @@ describe('renderSlideToElement', () => {
     const rendered = renderSlideToElement(slide, createPresentation(slide));
     const overlay = rendered.querySelector('.pptxv-shape-text') as HTMLDivElement | null;
 
-    expect(overlay?.style.left).toBe('0px');
-    expect(overlay?.style.top).toBe('50px');
-    expect(overlay?.style.width).toBe('160px');
-    expect(overlay?.style.maxHeight).toBe('100px');
+    expect(overlay?.style.left).toBe(authored ? '18px' : '0px');
+    expect(overlay?.style.top).toBe(authored ? '62px' : '50px');
+    expect(overlay?.style.width).toBe(authored ? '118px' : '160px');
+    expect(overlay?.style.maxHeight).toBe(authored ? '60px' : '100px');
     expect(overlay?.style.height).toBe('auto');
     expect(overlay?.style.transform).toBe('translateY(-50%)');
   });

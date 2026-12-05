@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "reference": {
+    "workbook": "https://bugs.documentfoundation.org/attachment.cgi?id=100637",
+    "workbookSha256": "bf219c06acad7059a2e97917d0bac81254e8b0b0c9bf032cb02208be8962387b",
+    "screenshot": "https://bugs.documentfoundation.org/attachment.cgi?id=100639",
+    "screenshotSha256": "b3a1c61ce14a07cdb024d60403d26f644f3b53d43d243e6bdd8d55e5bb780536",
+    "method": "The Excel 2010 screenshot has a 72 by 18 pixel cell grid. The preview defaults to 69 by 18 pixels on this host. For direct comparison set defaultColWidth to 9 in the single populated worksheet, yielding 72 by 18 CSS pixels. Compare 17 horizontal and 17 vertical pixels around each junction at device pixel ratio 1. Both masks of the six interior junctions are 10101010101010101. Both masks at the lower right corner are 10101010100000000.",
+    "normalizedWorkbookSha256": "d26cc00e50b52e71c4c82c4ae1f1b80677f4ea976028b144300ab8908177d3e1",
+    "matchedJunctionsPerBrowserAndDelivery": 7,
+    "oddWidthWorkbook": "The untouched workbook also has alternating hairline pixels around the same seven positions, with a gap at odd-parity intersections in the 69-pixel column layout.",
+    "mixedBorderWorkbook": "https://bugs.documentfoundation.org/attachment.cgi?id=176092",
+    "mixedBorderWorkbookSha256": "6587b6d91d095bd86b46265f58bcbeb4b046c6300cec9216a7e60fa70d45adae"
+  },
+  "denseGrid": {
+    "browser": "Chromium 159.0.8154.6",
+    "rows": 2000,
+    "columns": 64,
+    "mountedCells": 2600,
+    "method": "Four paired trials with the same hairline grid and a 1240 by 820 viewport. Timings are cumulative Chrome DevTools metrics for 12 position changes per trial. Both implementations used native dotted borders and allocated zero patterned stroke elements in the dense windows. The first implementation of anchored hairlines allocated up to 10,400 elements in a window before staging the native fallback.",
+    "median": {
+      "LayoutDuration": {
+        "beforeMs": 262.9,
+        "afterMs": 264.5
+      },
+      "RecalcStyleDuration": {
+        "beforeMs": 71.9,
+        "afterMs": 74
+      },
+      "ScriptDuration": {
+        "beforeMs": 195.9,
+        "afterMs": 229.5
+      },
+      "TaskDuration": {
+        "beforeMs": 784.3,
+        "afterMs": 843.3
+      }
+    }
+  },
+  "verification": {
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "xlsxUnitChecks": 3945,
+    "browserRegressionChecks": 123,
+    "deliveryChecks": {
+      "split": 9,
+      "gzip": 9,
+      "brotli": 9,
+      "offline": 9
+    },
+    "previewBytes": {
+      "gzip": 3998807,
+      "brotli": 3821323,
+      "limit": 4000000
+    }
+  }
+}

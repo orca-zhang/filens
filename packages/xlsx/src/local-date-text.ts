@@ -163,5 +163,7 @@ export function parseFormulaDateText(text: string, date1904: boolean | undefined
   if (!clock) return undefined;
   if (clock.start === 0) return { time: clock.time };
   const date = parseDay(normalized.slice(0, clock.start).replace(/[, ]+$/, ''), format, date1904, currentYear);
-  return date === undefined ? undefined : { day: date, time: clock.time };
+  if (date === undefined) return undefined;
+  // TIMEVALUE extracts the fraction after the regional date-time becomes a worksheet serial.
+  return { day: date, time: preferTime ? (date + clock.time) - date : clock.time };
 }

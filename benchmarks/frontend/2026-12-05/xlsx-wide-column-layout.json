@@ -1,0 +1,576 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "fixture": {
+    "authoringTool": "XlsxWriter 3.2.9, constant-memory mode",
+    "bytes": 5136542,
+    "sha256": "19e7550d47dcd67b6f0b4fd4f1850fe4f15c0033a3d0c3bf7090d5ad025045eb",
+    "expandedWorksheetBytes": 36918678,
+    "sourceColumnDefinitions": 16384,
+    "storedRows": 200001,
+    "lastSourceCell": "XFD1048576",
+    "expectedFormulaA2": 63,
+    "hiddenColumn": "E",
+    "shape": "One sheet with the first column set to width 24 and subsequent columns alternating widths 14 and 13. Rows 3–200000 contain two increasing numbers, a remainder and a unique inline string. The last row has numbers in B and XFD. An unused 128 KiB stored entry places the ZIP directory probe outside the worksheet payload."
+  },
+  "method": "Seven paired fresh Node processes load the same ranged Blob through the progressive XLSX reader, with one build from before this change. Record the complete parse time from the indexed archive, process peak RSS through completion, and first row snapshot. Instrument worksheet metadata XML parses and column width/visibility reads in both versions. Check every progressive width range count and hidden column, and compare all stored cell references, values, formulas, types and style indices plus final column layout and warnings. Both versions receive the first 10 rows after the same 1,044,493 expanded worksheet bytes.",
+  "modelSha256": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5",
+  "medians": {
+    "before": {
+      "parseMs": 1058.609459,
+      "peakRssMiB": 235.765625,
+      "firstRowsMs": 115.975334,
+      "parsedWorksheetMetadataCharacters": 2086408,
+      "worksheetMetadataXmlParseMs": 120.9954170000001,
+      "columnLayoutReads": 16,
+      "columnLayoutReadMs": 81.04462899999965
+    },
+    "after": {
+      "parseMs": 944.4806249999999,
+      "peakRssMiB": 254.390625,
+      "firstRowsMs": 118.50187500000001,
+      "parsedWorksheetMetadataCharacters": 1043649,
+      "worksheetMetadataXmlParseMs": 65.89754300000004,
+      "columnLayoutReads": 1,
+      "columnLayoutReadMs": 8.96041600000001
+    }
+  },
+  "runs": [
+    {
+      "version": "before",
+      "parseMs": 1124.2748339999998,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 129.5728340000001,
+          "chars": 2086408
+        },
+        "widths": {
+          "count": 16,
+          "ms": 42.11987399999987,
+          "chars": 0
+        },
+        "hidden": {
+          "count": 16,
+          "ms": 46.58711899999983,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 254048,
+      "firstRows": {
+        "ms": 131.670209,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "after",
+      "parseMs": 930.516625,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 65.452917,
+          "chars": 1043649
+        },
+        "layout": {
+          "count": 1,
+          "ms": 8.96041600000001,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 241488,
+      "firstRows": {
+        "ms": 117.27433400000001,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "before",
+      "parseMs": 1055.171167,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 119.70595800000008,
+          "chars": 2086408
+        },
+        "widths": {
+          "count": 16,
+          "ms": 36.9625819999998,
+          "chars": 0
+        },
+        "hidden": {
+          "count": 16,
+          "ms": 41.27574799999985,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 236128,
+      "firstRows": {
+        "ms": 114.30129199999999,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "after",
+      "parseMs": 954.6461670000001,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 75.82591600000003,
+          "chars": 1043649
+        },
+        "layout": {
+          "count": 1,
+          "ms": 9.143124999999998,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 264880,
+      "firstRows": {
+        "ms": 129.02237499999998,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "before",
+      "parseMs": 1058.609459,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 122.59283400000002,
+          "chars": 2086408
+        },
+        "widths": {
+          "count": 16,
+          "ms": 38.42887499999989,
+          "chars": 0
+        },
+        "hidden": {
+          "count": 16,
+          "ms": 42.9889169999999,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 246752,
+      "firstRows": {
+        "ms": 115.975334,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "after",
+      "parseMs": 948.3712909999999,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 66.84066699999997,
+          "chars": 1043649
+        },
+        "layout": {
+          "count": 1,
+          "ms": 10.231415999999996,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 264480,
+      "firstRows": {
+        "ms": 120.608958,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "before",
+      "parseMs": 1054.1429580000001,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 120.40941699999985,
+          "chars": 2086408
+        },
+        "widths": {
+          "count": 16,
+          "ms": 37.13412200000025,
+          "chars": 0
+        },
+        "hidden": {
+          "count": 16,
+          "ms": 41.64054200000024,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 239408,
+      "firstRows": {
+        "ms": 116.79820799999999,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "after",
+      "parseMs": 933.158125,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 64.78362399999997,
+          "chars": 1043649
+        },
+        "layout": {
+          "count": 1,
+          "ms": 8.448207999999994,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 260496,
+      "firstRows": {
+        "ms": 116.24420799999999,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "before",
+      "parseMs": 1061.21975,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 120.9954170000001,
+          "chars": 2086408
+        },
+        "widths": {
+          "count": 16,
+          "ms": 37.18241899999984,
+          "chars": 0
+        },
+        "hidden": {
+          "count": 16,
+          "ms": 43.862209999999806,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 248080,
+      "firstRows": {
+        "ms": 115.007459,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "after",
+      "parseMs": 944.4806249999999,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 65.89754300000004,
+          "chars": 1043649
+        },
+        "layout": {
+          "count": 1,
+          "ms": 8.551791000000009,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 242144,
+      "firstRows": {
+        "ms": 118.50187500000001,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "before",
+      "parseMs": 1057.877125,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 120.46100000000007,
+          "chars": 2086408
+        },
+        "widths": {
+          "count": 16,
+          "ms": 36.31654199999983,
+          "chars": 0
+        },
+        "hidden": {
+          "count": 16,
+          "ms": 42.959206000000165,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 241424,
+      "firstRows": {
+        "ms": 114.76495800000001,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "after",
+      "parseMs": 940.665584,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 64.69037399999999,
+          "chars": 1043649
+        },
+        "layout": {
+          "count": 1,
+          "ms": 8.54287500000001,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 269616,
+      "firstRows": {
+        "ms": 115.95704200000002,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "before",
+      "parseMs": 1117.727875,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 130.80908399999993,
+          "chars": 2086408
+        },
+        "widths": {
+          "count": 16,
+          "ms": 39.089709000000056,
+          "chars": 0
+        },
+        "hidden": {
+          "count": 16,
+          "ms": 44.48466800000003,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 240384,
+      "firstRows": {
+        "ms": 122.011625,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    },
+    {
+      "version": "after",
+      "parseMs": 956.0075420000001,
+      "metadataStats": {
+        "xml": {
+          "count": 2,
+          "ms": 68.27395899999998,
+          "chars": 1043649
+        },
+        "layout": {
+          "count": 1,
+          "ms": 9.382542,
+          "chars": 0
+        }
+      },
+      "peakRssKiB": 240720,
+      "firstRows": {
+        "ms": 123.441875,
+        "rows": 10,
+        "streamedBytes": 1044493
+      },
+      "fullReads": 0,
+      "streamedBytes": 36918678,
+      "complete": true,
+      "entryBytes": 36918678,
+      "compressedFileBytes": 5136542,
+      "warnings": [],
+      "digest": "b46996e96a2a0d66410dfc08449b212c6fc0691dba8143dc3c3988d163025bb5"
+    }
+  ],
+  "browsers": [
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "chromium",
+      "mode": "gzip",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "chromium",
+      "mode": "br",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "chromium",
+      "mode": "CLI offline HTML",
+      "formula": 63
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "firefox",
+      "mode": "gzip",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "firefox",
+      "mode": "br",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "firefox",
+      "mode": "CLI offline HTML",
+      "formula": 63
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "webkit",
+      "mode": "gzip",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "webkit",
+      "mode": "br",
+      "firstRowsBeforeHeldRange": true,
+      "worksheetBytes": 5000718,
+      "rangeCount": 5,
+      "formula": 63
+    },
+    {
+      "browser": "webkit",
+      "mode": "CLI offline HTML",
+      "formula": 63
+    }
+  ],
+  "delivery": {
+    "gzipBytes": 3996897,
+    "brotliBytes": 3818878,
+    "limit": 4000000
+  }
+}

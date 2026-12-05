@@ -35,6 +35,7 @@ export async function readPdfWorker(minified: boolean, { readOnly = false } = {}
   source = patchGlobalImageCache(source);
   source = patchAnnotationRanges(source);
   source = patchAttachments(source);
+  source = patchObjectStreamRanges(source);
   source = patchEncryptionDiagnostics(source);
   source = replace(source, '        fingerprints,\n        htmlForXfa\n',
     '        fingerprints,\n        filensEncrypted: Boolean(pdfManager.pdfDocument.xref.encrypt),\n        htmlForXfa\n');
@@ -504,6 +505,10 @@ function patchRangeStorage(upstream: string, storage: string): string {
   stream = replace(stream, '  getByteRange(begin, end) {', '  getByteRange(begin, end, copy = false) {');
   stream = replace(stream, '    return this.bytes.subarray(begin, end);',
     '    return copy ? this.bytes.slice(begin, end) : this.bytes.subarray(begin, end);');
+  stream = replace(stream, '  makeSubStream(start, length, dict = null) {',
+    '  makeSubStream(start, length, dict = null, deferred = false) {');
+  stream = replace(stream, '      if (start + length > this.progressiveDataLength) {',
+    '      if (!deferred && start + length > this.progressiveDataLength) {');
   stream = replace(stream, '  getBaseStreams() {', `  clone() {
     if (this.bytes instanceof Uint8Array) return super.clone();
     return new Stream(this.getByteRange(this.start, this.end, true), 0, this.length, this.dict.clone());
@@ -868,7 +873,8 @@ function patchPageLookupRanges(source: string): string {
   const end = source.indexOf('  async getAllPageDicts(', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its page tree lookup.');
   const original = source.slice(start, end);
-  let lookup = replace(original, '  async getPageDict(pageIndex) {', `  #filensPageTail;
+  let lookup = replace(original, '  async getPageDict(pageIndex) {', `  #filensFlatPages;
+  #filensPagePrefixes = new WeakMap();
   async #getFilensLastPageDict(pageIndex) {
     const root = this.toplevelPagesDict, parent = this.#catDict.getRaw("Pages");
     const kids = await this.pdfManager.ensure(root, "get", ["Kids"]);
@@ -890,60 +896,108 @@ function patchPageLookupRanges(source: string): string {
     const ref = kids.at(-1), last = await this.xref.fetchAsync(ref);
     if (!leaf(last)) return;
     this.pageKidsCountCache.put(ref, 1);
-    this.#filensPageTail = { kids, leaf, first: pageIndex };
+    this.#filensFlatPages = { kids, leaf, prefix: 1, suffix: pageIndex };
     return [last, ref];
   }
-  async #getFilensTailPageDict(pageIndex, signal) {
-    const tail = this.#filensPageTail;
-    if (!tail || pageIndex < Math.floor(tail.kids.length / 2)) return;
-    if (tail.first > pageIndex) {
+  async #getFilensFlatPageDict(pageIndex, signal) {
+    const tree = this.#filensFlatPages;
+    const needsCheck = () => pageIndex >= tree.prefix && pageIndex < tree.suffix;
+    if (needsCheck()) {
       signal?.throwIfAborted();
+      const fromEnd = pageIndex >= Math.floor(tree.kids.length / 2);
       const controller = new AbortController();
       const abort = () => controller.abort(signal.reason);
       signal?.addEventListener("abort", abort, { once: true });
       const parallel = this.pdfManager.streamManager.pdfStream.filensBlobRanges ? 1 : MAX_PARALLEL_RANGES;
+      const checkpoint = this.#filensScanCheckpoint(controller.signal);
       try {
-        while (this.#filensPageTail === tail && tail.first > pageIndex) {
-          const first = Math.max(pageIndex, tail.first - parallel);
-          const refs = tail.kids.slice(first, tail.first);
+        while (this.#filensFlatPages === tree && needsCheck()) {
+          const pause = checkpoint();
+          if (pause) {
+            await pause;
+            continue;
+          }
+          const first = fromEnd ? Math.max(pageIndex, tree.suffix - parallel) : tree.prefix;
+          const end = fromEnd ? tree.suffix : Math.min(pageIndex + 1, first + parallel);
+          const refs = tree.kids.slice(first, end);
           await Promise.all(refs.map(async ref => {
             const dict = await this.xref.fetchAsync(ref, undefined, controller.signal);
-            if (!tail.leaf(dict)) throw new FormatError("Invalid leaf in flat PDF page tree.");
+            if (!tree.leaf(dict)) throw new FormatError("Invalid leaf in flat PDF page tree.");
           }));
           controller.signal.throwIfAborted();
           for (const ref of refs) this.pageKidsCountCache.put(ref, 1);
-          // A concurrent page lookup may already have verified a longer suffix.
-          tail.first = Math.min(tail.first, first);
+          // A concurrent page lookup may already have extended the checked interval.
+          if (fromEnd) tree.suffix = Math.min(tree.suffix, first);
+          else tree.prefix = Math.max(tree.prefix, end);
         }
       } catch (error) {
         signal?.throwIfAborted();
         if (!(error instanceof XRefEntryException || error instanceof FormatError)) throw error;
-        if (this.#filensPageTail === tail) this.#filensPageTail = undefined;
+        if (this.#filensFlatPages === tree) this.#filensFlatPages = undefined;
       } finally {
         controller.abort();
         signal?.removeEventListener("abort", abort);
       }
     }
-    if (this.#filensPageTail !== tail) return;
-    const ref = tail.kids[pageIndex];
+    if (this.#filensFlatPages !== tree) return;
+    const ref = tree.kids[pageIndex];
     if (ref) return [await this.xref.fetchAsync(ref, undefined, signal), ref];
   }
   async getPageDict(pageIndex, signal, checkLastPage) {
+    signal?.throwIfAborted();
     const endpoint = checkLastPage && this.pdfManager.streamManager?.disableAutoFetch;
-    if (endpoint || this.#filensPageTail) {
-      const match = endpoint ? await this.#getFilensLastPageDict(pageIndex) : await this.#getFilensTailPageDict(pageIndex, signal);
+    if (endpoint || this.#filensFlatPages) {
+      const match = endpoint ? await this.#getFilensLastPageDict(pageIndex) : await this.#getFilensFlatPageDict(pageIndex, signal);
       if (match) return match;
     }`);
   for (const reference of ['currentNode', 'type', 'count', 'kids']) lookup = replace(lookup,
     `xref.fetchAsync(${reference})`, `xref.fetchAsync(${reference}, undefined, signal)`, reference === 'type' ? 2 : 1);
-  lookup = replace(lookup, 'if (currentNode === this.toplevelPagesDict &&',
-    'if (!signal && !this.pdfManager.streamManager?.disableAutoFetch && currentNode === this.toplevelPagesDict &&');
+  lookup = replace(lookup, '    const nodesToVisit = [this.toplevelPagesDict];',
+    '    const checkpoint = this.#filensScanCheckpoint(signal);\n    const nodesToVisit = [{ kids: [this.toplevelPagesDict], next: 0 }];');
+  lookup = replace(lookup, '      const currentNode = nodesToVisit.pop();', `      const frame = nodesToVisit.at(-1);
+      const pause = checkpoint?.();
+      if (pause) await pause;
+      if (frame.next === frame.kids.length) {
+        nodesToVisit.pop();
+        continue;
+      }
+      let currentNode = frame.kids[frame.next++];`);
   lookup = replace(lookup, '        nodesToVisit.push(obj);\n        continue;', `        // A branch or invalid child found by the regular walk invalidates the flat-tree shortcut.
-        this.#filensPageTail = undefined;
-        nodesToVisit.push(obj);
-        continue;`);
+        this.#filensFlatPages = undefined;
+        currentNode = obj;`);
+  lookup = replace(lookup, `      for (let last = kids.length - 1; last >= 0; last--) {
+        const lastKid = kids[last];
+        nodesToVisit.push(lastKid);
+        if (currentNode === this.toplevelPagesDict && lastKid instanceof Ref && !pageDictCache.has(lastKid)) {
+          pageDictCache.put(lastKid, xref.fetchAsync(lastKid));
+        }
+      }`, `      if (!signal && !this.pdfManager.streamManager?.disableAutoFetch && currentNode === this.toplevelPagesDict) {
+        for (let last = kids.length - 1; last >= 0; last--) {
+          const kid = kids[last];
+          if (kid instanceof Ref && !pageDictCache.has(kid)) pageDictCache.put(kid, xref.fetchAsync(kid));
+        }
+      }
+      const target = pageIndex - currentPageIndex;
+      const prefix = this.#filensPagePrefixes.get(kids);
+      let next = 0, skipped = 0;
+      if (prefix && prefix.skipped <= target) ({ next, skipped } = prefix);
+      // Keep the latest checked position so sequential lookups can resume after a backward jump.
+      for (; next < kids.length; next++) {
+        const pause = checkpoint?.();
+        if (pause) await pause;
+        const kid = kids[next];
+        const count = kid instanceof Ref ? pageKidsCountCache.get(kid) : undefined;
+        if (!(count >= 0 && skipped + count <= target)) break;
+        skipped += count;
+      }
+      if (next !== (prefix?.next ?? 0)) this.#filensPagePrefixes.set(kids, { next, skipped });
+      currentPageIndex += skipped;
+      nodesToVisit.push({ kids, next });`);
   source = replace(source, original, lookup);
-  source = replace(source, '    this.#actualNumPages = num;', '    this.#actualNumPages = num;\n    this.#filensPageTail = undefined;');
+  source = replace(source, '    this.pageKidsCountCache.clear();',
+    '    this.pageKidsCountCache.clear();\n    this.#filensPagePrefixes = new WeakMap();');
+  source = replace(source, '    this.#actualNumPages = num;',
+    '    this.#actualNumPages = num;\n    this.#filensFlatPages = undefined;\n    this.#filensPagePrefixes = new WeakMap();');
   source = replace(source, '  getPage(pageIndex, cache = true, signal) {', '  getPage(pageIndex, cache = true, signal, checkLastPage) {');
   source = replace(source, 'await this.getPage(numPages - 1);', 'await this.getPage(numPages - 1, true, undefined, !recoveryMode && !this.linearization);');
   source = replace(source, 'async #getLinearizationPage(pageIndex) {', 'async #getLinearizationPage(pageIndex, signal) {');
@@ -1027,14 +1081,17 @@ function patchNavigationRanges(source: string): string {
       if (exact) return exact;
     }
     const aliases = [];
+    const checkpoint = this.#filensScanCheckpoint(signal);
     for (const obj of scopes) {
       if (obj instanceof NameTree) {
-        const result = await this.findFilensNameTreeEntry(obj, rawKey, id, read, signal);
+        const result = await this.findFilensNameTreeEntry(obj, rawKey, id, read, signal, checkpoint);
         if (result.exact) return result.exact;
         aliases.push(result.aliases);
       } else {
         const matches = [];
         for (const [name, value] of obj.getRawEntries()) {
+          const pause = checkpoint?.();
+          if (pause) await pause;
           if (name !== rawKey && stringToPDFString(name, true) === id) matches.push(value);
         }
         aliases.push(matches);
@@ -1049,7 +1106,21 @@ function patchNavigationRanges(source: string): string {
   readFilensDestination(raw) {
     return fetchDest(this.xref.fetchIfRef(raw));
   }
-  async *readFilensNameTree(tree, signal, width = 1) {
+  #filensScanCheckpoint(signal) {
+    if (!signal) return;
+    let start = performance.now(), inspected = 0;
+    // Cached reads resolve in microtasks. Yield so worker cancellation messages can run.
+    return () => {
+      if (++inspected & 127) return;
+      signal.throwIfAborted();
+      if (performance.now() - start < 16) return;
+      return new Promise(resolve => setTimeout(resolve, 0)).then(() => {
+        signal.throwIfAborted();
+        start = performance.now();
+      });
+    };
+  }
+  async *readFilensNameTree(tree, signal, width = 1, checkpoint = this.#filensScanCheckpoint(signal)) {
     const { pdfManager, xref } = this;
     const queue = [tree.root], seen = new Set();
     const read = async ref => {
@@ -1064,6 +1135,8 @@ function patchNavigationRanges(source: string): string {
     };
     for (let index = 0; index < queue.length;) {
       signal?.throwIfAborted();
+      const pause = checkpoint?.();
+      if (pause) await pause;
       const nodes = await Promise.all(queue.slice(index, index + width).map(read));
       index += nodes.length;
       for (const node of nodes) {
@@ -1074,11 +1147,13 @@ function patchNavigationRanges(source: string): string {
       }
     }
   }
-  async findFilensNameTreeEntry(tree, rawKey, id, read, signal) {
+  async findFilensNameTreeEntry(tree, rawKey, id, read, signal, checkpoint = this.#filensScanCheckpoint(signal)) {
     const { xref } = this;
     const aliases = new Map();
-    for await (const entries of this.readFilensNameTree(tree, signal)) {
+    for await (const entries of this.readFilensNameTree(tree, signal, 1, checkpoint)) {
       for (let i = 0; i < entries.length; i += 2) {
+        const pause = checkpoint?.();
+        if (pause) await pause;
         const raw = entries[i], value = entries[i + 1];
         const name = raw instanceof Ref ? await xref.fetchAsync(raw, undefined, signal) : raw;
         if (name === rawKey) {
@@ -1093,19 +1168,30 @@ function patchNavigationRanges(source: string): string {
     return { aliases: [...aliases.values()].reverse() };
   }`);
   source = replace(source, '  get documentOutline() {', `  async getFilensOutlineBatch(start, signal) {
+    const { pdfManager, xref } = this;
+    const manager = pdfManager.streamManager;
+    const width = signal && manager?.disableAutoFetch && !manager.pdfStream.filensBlobRanges ? MAX_PARALLEL_RANGES : 1;
     let ref;
     if (start) ref = Ref.fromString(start);
     else {
-      const outline = await this.pdfManager.ensure(this.#catDict, "get", ["Outlines"], signal);
+      const outline = await pdfManager.ensure(this.#catDict, "get", ["Outlines"], signal);
       ref = outline instanceof Dict ? outline.getRaw("First") : null;
     }
     const items = [], seen = new RefSet();
     while (ref instanceof Ref && !seen.has(ref) && items.length < 100) {
-      seen.put(ref);
-      const dict = await this.xref.fetchAsync(ref, undefined, signal);
-      if (!(dict instanceof Dict)) return { items };
-      items.push(await this.pdfManager.ensure(this, "readFilensOutlineItem", [dict, ref], signal));
-      ref = dict.getRaw("Next");
+      const entries = [];
+      // Sibling references form a linked list. Their action and title objects can load independently.
+      do {
+        seen.put(ref);
+        const dict = await xref.fetchAsync(ref, undefined, signal);
+        if (!(dict instanceof Dict)) {
+          ref = null;
+          break;
+        }
+        entries.push([dict, ref]);
+        ref = dict.getRaw("Next");
+      } while (entries.length < width && items.length + entries.length < 100 && ref instanceof Ref && !seen.has(ref));
+      items.push(...await Promise.all(entries.map(entry => pdfManager.ensure(this, "readFilensOutlineItem", entry, signal))));
     }
     return { items, next: ref instanceof Ref && !seen.has(ref) ? ref.toString() : undefined };
   }
@@ -1122,14 +1208,13 @@ function patchNavigationRanges(source: string): string {
   const start = source.indexOf('  getPageIndex(pageRef) {'), end = source.indexOf('  get baseUrl() {', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its outline page lookup.');
   const original = source.slice(start, end);
-  let lookup = replace(original, 'getPageIndex(pageRef)', 'async getPageIndex(pageRef, signal)');
-  lookup = replace(lookup, '    const xref = this.xref;', `    signal?.throwIfAborted();
-    const tail = this.#filensPageTail;
-    if (tail) {
-      const index = tail.kids.findIndex(ref => isRefsEqual(ref, pageRef));
-      // Reuse the checked suffix before the regular lookup reads all preceding siblings.
-      if (index >= Math.floor(tail.kids.length / 2) &&
-          (index >= tail.first || await this.#getFilensTailPageDict(index, signal))) return index;
+  let lookup = replace(original, 'getPageIndex(pageRef) {', 'async getPageIndex(pageRef, signal) {\n    signal?.throwIfAborted();');
+  lookup = replace(lookup, '    const xref = this.xref;', `    const checkpoint = this.#filensScanCheckpoint(signal);
+    const tree = this.#filensFlatPages;
+    if (tree) {
+      const index = tree.kids.findIndex(ref => isRefsEqual(ref, pageRef));
+      if (index >= 0 && (index < tree.prefix || index >= tree.suffix ||
+          await this.#getFilensFlatPageDict(index, signal))) return index;
     }
     const { xref, pdfManager, pageKidsCountCache } = this;
     const readAhead = signal && pdfManager.streamManager?.disableAutoFetch ? 8 : Infinity;`);
@@ -1143,6 +1228,8 @@ function patchNavigationRanges(source: string): string {
         const readSiblings = async () => {
           const pending = [];
           for (const kid of kids) {
+            const pause = checkpoint?.();
+            if (pause) await pause;
             if (!(kid instanceof Ref)) throw new FormatError("Kid must be a reference.");
             if (isRefsEqual(kid, kidRef)) {
               await Promise.all(pending);
@@ -1357,9 +1444,9 @@ function patchTextResourceRanges(source: string): string {
   source = replace(source, '      allowStreams: true\n    });\n    const obj1 = parser.getObj();',
     '      allowStreams: true\n    });\n    parser.objectMetadata = objectMetadata;\n    const obj1 = parser.getObj();');
   source = replace(source, '  makeStream(dict, cipherTransform) {', `  makeStream(dict, cipherTransform) {
-    if (this.objectMetadata) {
+    if (this.objectMetadata === "XObject") {
       const subtype = dict.get("Subtype");
-      if (isName(subtype, "Image") || (this.objectMetadata === "XObject" && isName(subtype, "Form"))) {
+      if (isName(subtype, "Image") || isName(subtype, "Form")) {
         // Keep the dictionary without caching a replacement for the real stream.
         const metadata = new NullStream();
         metadata.dict = dict;
@@ -2338,6 +2425,21 @@ function patchAttachments(source: string): string {
 }
 
 function patchFlateAttachments(source: string): string {
+  source = replace(source, 'function pickPlatformItem(dict) {', 'function pickPlatformItem(dict, objectMetadata) {');
+  source = replace(source, '        return dict.get(key);', `        const value = dict.getRaw(key);
+        return value instanceof Ref && dict.xref ? dict.xref.fetch(value, dict.suppressEncryption, objectMetadata) : value;`);
+  source = replace(source, '    const ef = pickPlatformItem(this.root?.get("EF"));',
+    '    const ef = pickPlatformItem(this.root?.get("EF"), limit === undefined ? undefined : "FlateAttachment");');
+  source = replace(source, '    stream = stream.makeSubStream(startPos, length, dict);', `    const filter = this.objectMetadata === "FlateAttachment" && !cipherTransform &&
+      stream instanceof ChunkedStream && stream.manager.disableAutoFetch && typeof DecompressionStream === "function" &&
+      dict.get("F", "Filter");
+    const single = Array.isArray(filter) ? filter.length === 1 && this.xref.fetchIfRef(filter[0]) : filter;
+    let deferred = false;
+    if (isName(single, "FlateDecode") || isName(single, "Fl")) {
+      const params = dict.get("DP", "DecodeParms");
+      deferred = !(Array.isArray(filter) && Array.isArray(params) ? this.xref.fetchIfRef(params[0]) : params);
+    }
+    stream = stream.makeSubStream(startPos, length, dict, deferred);`);
   source = replace(source, '  ensureBuffer(requested) {\n    const buffer = this.buffer;', `  ensureBuffer(requested) {
     if (requested > this.filensAttachmentLimit) throw filensAttachmentSizeError();
     const buffer = this.buffer;`);
@@ -2350,24 +2452,44 @@ async function readFilensFlateAttachment(decoder, limit, signal) {
   signal?.throwIfAborted();
   const input = decoder.stream;
   if (input instanceof Stream && typeof DecompressionStream === "function") {
-    let position = input.start;
+    const controller = new AbortController();
+    const rangeSignal = controller.signal;
+    const abort = () => controller.abort(signal.reason);
+    backgroundPdfRanges.add(rangeSignal);
+    let position = input.start, length = 0;
     const reader = new ReadableStream({
-      pull(controller) {
-        if (position === input.end) { controller.close(); return; }
+      async pull(output) {
+        rangeSignal.throwIfAborted();
+        if (position === input.end) { output.close(); return; }
         const end = Math.min(position + 16384, input.end);
-        controller.enqueue(input.getByteRange(position, end));
+        let bytes;
+        try {
+          bytes = input.getByteRange(position, end);
+        } catch (error) {
+          if (!(error instanceof MissingDataException) || !(input instanceof ChunkedStream)) throw error;
+          const width = input.manager.pdfStream.filensBlobRanges ? 1 : MAX_PARALLEL_RANGES;
+          const { chunkSize } = input;
+          const remaining = Math.min(limit - length, width * MAX_RANGE_BYTES);
+          const chunks = Math.max(1, Math.floor(remaining / chunkSize));
+          const boundary = (Math.floor(position / chunkSize) + chunks) * chunkSize;
+          await input.manager.requestRange(error.begin, Math.min(input.end, Math.max(boundary, end)), rangeSignal, true);
+          rangeSignal.throwIfAborted();
+          bytes = input.getByteRange(position, end);
+        }
+        output.enqueue(bytes);
         position = end;
       }
-    }).pipeThrough(new DecompressionStream("deflate"), { signal }).getReader();
+    }).pipeThrough(new DecompressionStream("deflate"), { signal: rangeSignal }).getReader();
+    signal?.addEventListener("abort", abort, { once: true });
     const chunks = [];
-    let length = 0, complete = false, lastYield = performance.now();
+    let complete = false, lastYield = performance.now();
     try {
       for (;;) {
         let next;
         try { next = await reader.read(); }
         catch (error) {
           signal?.throwIfAborted();
-          if (error instanceof MissingDataException) throw error;
+          if (error instanceof MissingDataException || PdfRangeRequests.isTransferFailure(error)) throw error;
           // PDF.js can recover some streams that fail the native zlib checks.
           break;
         }
@@ -2382,7 +2504,11 @@ async function readFilensFlateAttachment(decoder, limit, signal) {
         }
       }
     } finally {
-      if (!complete) await reader.cancel().catch(() => {});
+      signal?.removeEventListener("abort", abort);
+      if (!complete) {
+        controller.abort();
+        await reader.cancel().catch(() => {});
+      }
       reader.releaseLock();
     }
     if (complete) {
@@ -2396,10 +2522,81 @@ async function readFilensFlateAttachment(decoder, limit, signal) {
       }
       return bytes;
     }
+    if (input instanceof ChunkedStream) await input.manager.requestRange(input.start, input.end, signal, true);
   }
   decoder.filensAttachmentLimit = limit;
   try { return decoder.getBytes().slice(); }
   finally { delete decoder.filensAttachmentLimit; }
 }
 class FileSpec {`);
+}
+
+function patchObjectStreamRanges(source: string): string {
+  source = replace(source, '    stream = stream.makeSubStream(startPos, length, dict, deferred);', `    const partialObjects = this.objectMetadata === "ObjectStream" && !cipherTransform &&
+      stream instanceof ChunkedStream && stream.manager?.disableAutoFetch && length > stream.chunkSize &&
+      isName(dict.get("Type"), "ObjStm") && !dict.get("F", "Filter");
+    stream = stream.makeSubStream(startPos, length, dict, deferred || partialObjects);
+    if (partialObjects) stream.filensPartialObjects = true;`);
+  source = replace(source, '    this._cacheMap.clear();', '    this._cacheMap.clear();\n    this.#filensObjectStream = undefined;');
+  return replace(source, `  fetchCompressed(ref, xrefEntry, suppressEncryption = false) {
+    const tableOffset = xrefEntry.offset;
+    const stream = this.fetch(Ref.get(tableOffset, 0));`, `  #filensObjectStream;
+  #fetchFilensObject(ref, entry, stream) {
+    const id = entry.offset, flate = stream instanceof FlateStream;
+    let index = this.#filensObjectStream;
+    if (index?.id !== id) {
+      const first = stream.dict.get("First"), count = stream.dict.get("N");
+      const base = stream.start ?? 0, limit = stream.end ?? Infinity;
+      if (!Number.isSafeInteger(first) || first <= 0 || base + first >= limit ||
+          !Number.isInteger(count) || count <= 0 || count > first / 3) return;
+      const start = base + first;
+      // The regular parse caches small groups of objects together.
+      const minFlateLength = 65536;
+      const header = stream.makeSubStream(base, flate ? Math.max(first, minFlateLength) : first);
+      if (flate) {
+        if (stream.bufferLength <= minFlateLength || first >= stream.bufferLength) return;
+        header.end = first;
+      }
+      const lexer = new Lexer(header);
+      const nums = [], offsets = [];
+      for (let i = 0; i < count; i++) {
+        const num = lexer.getObj(), offset = lexer.getObj();
+        if (!Number.isInteger(num) || !Number.isSafeInteger(offset) || offset <= (offsets[i - 1] ?? -1) ||
+            !Number.isSafeInteger(start + offset) || start + offset >= limit) return;
+        nums.push(num);
+        offsets.push(offset);
+      }
+      for (let i = 0; i < nums.length; i++) {
+        const candidate = this.getEntry(nums[i]);
+        if (candidate?.offset === id) candidate.gen = i;
+      }
+      // Nearby objects reuse the last header without retaining an index for every stream.
+      index = this.#filensObjectStream = { id, stream, start, nums, offsets };
+    }
+    const ordinal = entry.gen;
+    if (index.nums[ordinal] !== ref.num) return;
+    const start = index.start + index.offsets[ordinal];
+    const end = ordinal + 1 < index.offsets.length ? index.start + index.offsets[ordinal + 1] : stream.end;
+    const part = stream.makeSubStream(start, end === undefined ? undefined : end - start, stream.dict);
+    if (flate) {
+      if (start >= stream.bufferLength || (end !== undefined && end > stream.bufferLength)) return;
+      part.end = Math.min(part.end, stream.bufferLength);
+    }
+    const parser = new Parser({ lexer: new Lexer(part), xref: this, allowStreams: true });
+    const object = parser.getObj();
+    if (!(object instanceof BaseStream)) this._cacheMap.set(ref.num, object);
+    return object;
+  }
+  fetchCompressed(ref, xrefEntry, suppressEncryption = false) {
+    const tableOffset = xrefEntry.offset;
+    const memo = this.#filensObjectStream;
+    const stream = memo?.id === tableOffset ? memo.stream : this.fetch(Ref.get(tableOffset, 0), false, "ObjectStream");
+    if (stream?.filensPartialObjects || (!this.encrypt && !this.trailer?.has("Encrypt") &&
+        stream instanceof FlateStream && stream.stream instanceof Stream && isName(stream.dict.get("Type"), "ObjStm"))) {
+      const object = this.#fetchFilensObject(ref, xrefEntry, stream);
+      if (object !== undefined) return object;
+      if (this.#filensObjectStream?.id === tableOffset) this.#filensObjectStream = undefined;
+      if (stream.filensPartialObjects) stream.ensureRange(stream.start, stream.end);
+      stream.reset();
+    }`);
 }

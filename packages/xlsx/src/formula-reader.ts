@@ -17,7 +17,7 @@ import { datedDepreciationValue, depreciationArguments, depreciationValue } from
 import { accruedCouponValue, annuityNames, annuityValue, bondNames, bondValue, compoundRateArguments, compoundRateValue, couponNames, couponValue,
   discountSecurityNames, discountSecurityValue, dollarQuoteValue, maturitySecurityNames, maturitySecurityValue,
   oddBondDateCounts, oddFirstBondValue, oddLastBondValue, treasuryBillNames, treasuryBillValue } from './formula-finance';
-import { findLegacyLookupIndex, findLookupIndex, indexExactLookup, tableLookup, type VisitLookupKeys } from './formula-lookup';
+import { findLegacyLookupIndex, findLookupIndex, indexLookup, tableLookup, type VisitLookupKeys } from './formula-lookup';
 import { captureError, chooseArray, chooseValueArray, eliminateMatrix, expandFormulaArray, filterArray, firstAfter, flattenArray, FormulaCalculationLimit, FormulaError, formulaSortComparator,
   generatedArrayPositions, identityMatrix, legacyArrayPadding, mapFormulaArray, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, multiplyMatrices, reorderArray, sliceArray, stackArrays, transposeArray, trimArrayBounds, uniqueArray, weightedRankReader, wrapVector,
   type FormulaArray, type SelectedInterval } from './formula-array';
@@ -82,7 +82,7 @@ const pairedSquareTerms = new Map<string, (x: number, y: number) => number>([
 const aggregateNames = new Set(['SUM', 'SUMSQ', 'PRODUCT', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA', 'AND', 'OR', 'XOR', 'CONCAT',
   ...statisticalAggregateModes.keys()]);
 const scalarNames = new Set(['TRUE', 'FALSE', 'NA']);
-const cellInformationNames = new Set(['address', 'row', 'col', 'contents', 'type', 'format', 'color', 'parentheses', 'prefix', 'protect']);
+const cellInformationNames = new Set(['address', 'row', 'col', 'contents', 'type', 'format', 'color', 'parentheses', 'prefix', 'protect', 'width']);
 const multipleRoundingNames = new Set(['CEILING', 'FLOOR', 'CEILING.MATH', 'FLOOR.MATH', 'CEILING.PRECISE', 'FLOOR.PRECISE', 'ISO.CEILING', 'MROUND']);
 const unaryMathFunctions = new Map<string, (value: number) => number>([
   ['EXP', Math.exp], ['LN', Math.log], ['LOG10', Math.log10], ['SIGN', Math.sign],
@@ -110,6 +110,12 @@ const dateArgumentCounts = new Map([
   ['DAYS', 2], ['DATEDIF', 3], ['EDATE', 2], ['EOMONTH', 2], ['WEEKDAY', 1], ['DATEVALUE', 1], ['TIMEVALUE', 1]
 ]);
 const workdayNames = new Set(['NETWORKDAYS', 'NETWORKDAYS.INTL', 'WORKDAY', 'WORKDAY.INTL']);
+const euroRates = new Map<string, readonly [rate: number, places: number]>([
+  ['EUR', [1, 2]], ['ATS', [13.7603, 2]], ['BEF', [40.3399, 0]], ['DEM', [1.95583, 2]],
+  ['ESP', [166.386, 0]], ['FIM', [5.94573, 2]], ['FRF', [6.55957, 2]], ['GRD', [340.75, 0]],
+  ['IEP', [0.787564, 2]], ['ITL', [1936.27, 0]], ['LUF', [40.3399, 0]], ['NLG', [2.20371, 2]],
+  ['PTE', [200.482, 0]], ['SIT', [239.64, 2]]
+]);
 const conditionalAggregateNames = new Set(['COUNTIFS', 'SUMIF', 'SUMIFS', 'AVERAGEIF', 'AVERAGEIFS', 'MINIFS', 'MAXIFS']);
 const databaseSummaryModes = new Map([
   ['DAVERAGE', 1], ['DCOUNT', 2], ['DCOUNTA', 3], ['DMAX', 4], ['DMIN', 5], ['DPRODUCT', 6],
@@ -232,7 +238,9 @@ export class FormulaReader {
     private readonly readCellMetadata?: (reference: Reference, information: 'format' | 'type' | 'phonetic' | 'prefix' | 'protect') => string | number | undefined,
     private readonly readRandom: () => number = Math.random,
     private readonly tryConditionalSpillScan?: (scan: () => boolean) => boolean,
-    private readonly reuseForecastHistory?: (values: Reference, timeline: Reference, build: () => Observation[]) => Observation[]) {
+    private readonly reuseForecastHistory?: (values: Reference, timeline: Reference, build: () => Observation[]) => Observation[],
+    private readonly readColumnWidth?: (reference: Reference) => readonly [number, boolean],
+    private readonly euroToolBooks?: ReadonlySet<string>) {
     this.tokens = typeof formula === 'string' ? tokenizeFormula(formula) : formula;
     this.end = this.tokens.length;
   }
@@ -442,6 +450,12 @@ export class FormulaReader {
     }
     const start = this.index;
     const token = this.take();
+    if (this.peek() === '!' && externalWorkbookId(token) === token
+      && this.tokens[this.index + 1]?.toUpperCase() === 'EUROCONVERT' && this.tokens[this.index + 2] === '(') {
+      if (!this.euroToolBooks?.has(token)) throw new FormulaError('#NAME?');
+      this.index += 3;
+      return this.nested(() => this.euroConvert());
+    }
     if (formulaName.test(token) && this.peek() === '(' && !anchorArrayName.test(token) && !referenceFunctionName.test(token)
       && !(cellRef.test(token) && this.tokens.spaces?.has(this.index))) {
       this.take();
@@ -525,6 +539,7 @@ export class FormulaReader {
     const compoundRateCount = compoundRateArguments.get(name);
     if (compoundRateCount) return this.compoundRate(name, compoundRateCount);
     if (name === 'DOLLARDE' || name === 'DOLLARFR') return this.dollarQuote(name === 'DOLLARDE');
+    if (name === 'EUROCONVERT') return this.euroConvert();
     if (discountSecurityNames.has(name) || treasuryBillNames.has(name)) return this.shortSecurity(name);
     if (name === 'ACCRINT' || maturitySecurityNames.has(name)) return this.interestSecurity(name);
     const oddBondDates = oddBondDateCounts.get(name);
@@ -1338,6 +1353,35 @@ export class FormulaReader {
       if (!denominator) throw new FormulaError('#DIV/0!');
       return finiteMath(dollarQuoteValue(quote, denominator, decimal));
     });
+  }
+
+  private euroConvert(): number {
+    const args = this.arguments();
+    if (this.legacyArrayContext || args.length < 3 || args.length > 5
+      || args.slice(0, 3).some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+    const [amount, from, to, fullPrecision = null, digits] = args.map(span => {
+      if (span[0] === span[1]) return null;
+      const value = this.arrayArgument(span, 'single');
+      if (isArray(value) && value.rows * value.columns > 1) throw new FormulaError('#VALUE!');
+      return scalar(value);
+    });
+    const currency = (code: Scalar) =>
+      typeof code === 'string' && /^[a-z]{3}$/i.test(code) ? euroRates.get(code.toUpperCase()) : undefined;
+    const source = currency(from), target = currency(to);
+    if (!source || !target) throw new FormulaError('#VALUE!');
+    const value = finiteMath(this.financialNumber(amount));
+    const full = logical(fullPrecision);
+    const precision = digits === undefined ? undefined : number(digits);
+    if (precision !== undefined && (!Number.isInteger(precision) || precision < 3)) throw new FormulaError('#VALUE!');
+    if (source === target) return value;
+    let euros = value / source[0];
+    if (source[0] !== 1 && precision !== undefined && precision < 17 && euros) {
+      const intermediate = precision < 15 ? excelTruncationInput(euros) : euros;
+      const exponent = Number(intermediate.toExponential().split('e')[1]);
+      euros = round('ROUND', intermediate, precision - 1 - exponent);
+    }
+    const converted = finiteMath(euros * target[0]);
+    return full ? converted : round('ROUND', converted, target[1]);
   }
 
   private shortSecurity(name: string): Value {
@@ -3432,7 +3476,7 @@ export class FormulaReader {
     return sum;
   }
 
-  private cellInformation(): Scalar {
+  private cellInformation(): Value {
     const args = this.arguments();
     if (args.length > 2 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
     const information = this.argument(args[0], () => text(scalar(this.expression()))).toLowerCase();
@@ -3440,6 +3484,11 @@ export class FormulaReader {
     if (!cellInformationNames.has(information)) throw new Error('Unsupported CELL information type.');
     const reference = this.argument(args[1], () => this.referenceRange(true));
     const { firstRow, firstColumn, sheet } = reference;
+    if (information === 'width') {
+      const values = this.readColumnWidth?.(reference) ?? [8, true];
+      if (!this.arrayContext) return values[0];
+      return { rows: 1, columns: 2, dense: true, occupied: [], read: index => index === undefined ? null : values[index] ?? null };
+    }
     if (information === 'row') return firstRow;
     if (information === 'col') return firstColumn;
     if (information === 'contents') return this.readCell(atOffset(reference, 0, 0)) ?? 0;
@@ -4554,9 +4603,9 @@ export class FormulaReader {
 
   private lookupVector(keys: LookupArea, vertical: boolean, length: number, match: number, search: number, indexed: boolean) {
     const visit = (includeBlanks = false) => 'occupied' in keys ? arrayLookupKeys(keys) : this.lookupKeys(keys, vertical, includeBlanks);
-    if (indexed && match === 0 && Math.abs(search) === 1) {
-      const find = indexExactLookup(length, visit(), search === -1);
-      return (key: Scalar) => find(key ?? 0);
+    if (indexed && Math.abs(match) <= 1 && Math.abs(search) === 1) {
+      const find = indexLookup(length, visit(match !== 0), search === -1, match);
+      return match === 0 ? (key: Scalar) => find(key ?? 0) : find;
     }
     return (key: Scalar) => {
       // A blank lookup value keeps its own sort position in approximate modes.
@@ -6607,20 +6656,24 @@ export function containsNestedAggregate(formula: string, includeAggregate: boole
   }
 }
 
-export function collectExternalWorkbookReferences(formula: string, books: Set<string>): boolean {
+export function collectExternalWorkbookReferences(formula: string, books: Set<string> | undefined, euroToolBooks: Set<string>): boolean {
   if (!formula.includes('[') && !/\bINDIRECT\s*\(/i.test(formula)) return true;
   try {
     const tokens = tokenizeFormula(formula);
+    let complete = true;
     for (let index = 0; index + 1 < tokens.length; index++) {
       const token = tokens[index], next = tokens[index + 1];
       // INDIRECT can construct a reference without a workbook number in the formula text.
-      if (next === '(' && token.replace(savedFunctionPrefix, '').toUpperCase() === 'INDIRECT') return false;
+      if (next === '(' && token.replace(savedFunctionPrefix, '').toUpperCase() === 'INDIRECT') complete = false;
       if (next === '!' || next === ':') {
         const book = externalWorkbookId(token.startsWith("'") ? token.slice(1) : token);
-        if (book) books.add(book);
+        if (!book) continue;
+        books?.add(book);
+        if (token === book && next === '!' && tokens[index + 2]?.toUpperCase() === 'EUROCONVERT'
+          && tokens[index + 3] === '(') euroToolBooks.add(book);
       }
     }
-    return true;
+    return complete;
   } catch {
     return false;
   }

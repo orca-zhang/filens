@@ -22,7 +22,7 @@ beforeEach(() => { FakeWorker.instances = []; vi.stubGlobal('Worker', FakeWorker
 afterEach(() => vi.unstubAllGlobals());
 
 describe('iWork worker lifecycle', () => {
-  it('serves bounded file URL reads through the worker channel and aborts pending reads on replacement', async () => {
+  it.each(['numbers', 'pages'] as const)('serves bounded file URL reads for %s and aborts pending reads on replacement', async kind => {
     vi.stubGlobal('location', { protocol: 'file:' });
     const held = vi.fn(), abort = vi.fn();
     let pause = false;
@@ -44,13 +44,14 @@ describe('iWork worker lifecycle', () => {
       expect(remote.size).toBe(3);
       expect([...new Uint8Array(await remote.slice(1, 3).arrayBuffer())]).toEqual([2, 3]);
       await expect(remote.slice(0, 4).arrayBuffer()).rejects.toThrow('Could not read');
-      worker.reply({ id, document: { kind: 'numbers' } });
+      worker.reply({ id, document: { kind } });
       await task;
       expect([...new Uint8Array(await remote.slice(0, 1).arrayBuffer())]).toEqual([1]);
 
       pause = true;
-      const sheet = client.parseSheet(1);
-      const cancelled = expect(sheet).rejects.toMatchObject({ name: 'AbortError' });
+      const update = kind === 'numbers' ? client.parseSheet(1)
+        : client.reflowPages({ tables: new Map(), sourceRows: new Map() });
+      const cancelled = expect(update).rejects.toMatchObject({ name: 'AbortError' });
       source.port.postMessage({ id: 100, start: 1, end: 2 });
       await vi.waitFor(() => expect(held).toHaveBeenCalledWith(1));
       const replacement = client.parse(input());

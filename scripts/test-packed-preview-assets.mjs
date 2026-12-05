@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { constants, gunzipSync, gzipSync } from 'node:zlib';
-import { packPreviewAssets } from './preview-asset-packing.mjs';
+import { packAssetGroups, packPreviewAssets } from './preview-asset-packing.mjs';
 import { joinGzipParts } from './preview-gzip-parts.mjs';
 import { createPackedAssetReader } from '../packages/preview/src/packed-assets.mjs';
 
@@ -113,6 +113,18 @@ try {
     const invalidLayout = layout.map(entry => [...entry]); invalidLayout[0][1]++;
     assert.throws(() => reader(compressed, invalidLayout, group.decoded.bytes, group.decoded.crc32)(0), /Invalid packed/);
     assert.throws(() => reader(compressed, invalidLayout, group.decoded.bytes + 1, group.decoded.crc32)(0), /Invalid packed/);
+  }
+  const stylesheet = Buffer.from(Array.from({ length: 1500 }, (_, i) =>
+    `.preview-item-${i}{padding:${i % 8}px;color:var(--filens-accent)}`).join('\n'));
+  assert(stylesheet.length >= 64 * 1024 && stylesheet.length < 100_000);
+  const styles = await packAssetGroups([{ kind: 0, bytes: stylesheet }, { kind: 0, bytes: Buffer.from(text) }], directory);
+  assert.equal(styles.groups.length, 2);
+  const [styleGroup] = styles.mapping[0];
+  const { compressed, layout, size, checksum: styleChecksum } = styles.groups[styleGroup];
+  assert.equal(reader(compressed, layout, size, styleChecksum)(0), stylesheet.toString());
+  if (compressed[0] === 255) {
+    assert.equal(compressed[1], 7);
+    assert.equal(compressed.readUInt16LE(2), 1024);
   }
   console.log(JSON.stringify({ exactStringsAndWorkers: true, exactWasm: true, syntaxAndSurrogates: true,
     deterministicCache: true, deferredWasm: true, deferredWorkers: true,

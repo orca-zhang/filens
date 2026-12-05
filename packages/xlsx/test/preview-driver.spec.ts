@@ -76,6 +76,26 @@ describe('XLSX preview driver', () => {
     } finally { fetch.mockRestore(); }
   });
 
+  it('combines complete and split CSV records at every byte boundary', async () => {
+    const bytes = new TextEncoder().encode('\uFEFFname,,last\r\n"甲,\r\n😀","a""b",\rliteral"quote,x,\n\r\n"close"suffix,z\r\nend,"unterminated');
+    const rows = [['name', '', 'last'], ['甲,\r\n😀', 'a"b', ''], ['literal"quote', 'x', ''],
+      [''], ['closesuffix', 'z'], ['end', 'unterminated']];
+    const fetch = vi.spyOn(globalThis, 'fetch');
+    try {
+      for (let split = 0; split <= bytes.length; split++) {
+        const body = new ReadableStream<Uint8Array>({ start(controller) {
+          controller.enqueue(bytes.subarray(0, split));
+          controller.enqueue(bytes.subarray(split));
+          controller.close();
+        } });
+        fetch.mockResolvedValueOnce(new Response(body));
+        const { sheets: [sheet] } = await loadCsvWorkbook('https://files.example.test/mixed.csv');
+        expect(sheet.rows.map(row => row.cells.map(cell => cell.value)), `byte ${split}`).toEqual(rows);
+        expect(sheet.columnCount).toBe(3);
+      }
+    } finally { fetch.mockRestore(); }
+  });
+
   it.each(['utf-16le', 'utf-16be'])('decodes %s CSV from buffers, Blobs, data URLs and split HTTP responses', async encoding => {
     const text = '\uFEFF编号,"天空😀, ""蓝色""\r\n第二行"\r\n2,结束';
     const bytes = Buffer.from(text, 'utf16le');

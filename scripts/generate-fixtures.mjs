@@ -1429,13 +1429,13 @@ const SUPPORTED_SLIDE2_SHAPES = `      <p:sp>
 
 const UNSUPPORTED_SLIDE2_SHAPE = `      <p:sp>
         <p:nvSpPr>
-          <p:cNvPr id="22" name="Unsupported Wedge Callout"/>
+          <p:cNvPr id="22" name="Unsupported Accent Border Callout"/>
           <p:cNvSpPr/>
           <p:nvPr/>
         </p:nvSpPr>
         <p:spPr>
           <a:xfrm><a:off x="4800600" y="4183380"/><a:ext cx="2514600" cy="640080"/></a:xfrm>
-          <a:prstGeom prst="wedgeRoundRectCallout"><a:avLst/></a:prstGeom>
+          <a:prstGeom prst="accentBorderCallout1"><a:avLst/></a:prstGeom>
           <a:solidFill><a:schemeClr val="accent5"><a:tint val="45000"/></a:schemeClr></a:solidFill>
           <a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln>
         </p:spPr>
@@ -1620,6 +1620,38 @@ const SHAPE_TEXT_BOUNDS_SLIDE = `<?xml version="1.0" encoding="UTF-8" standalone
         </p:spPr>
         <p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r><a:rPr sz="1800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:rPr><a:t>Platform</a:t></a:r></a:p></p:txBody>
       </p:sp>
+      ${['Up', 'Down'].map((direction, index) => `<p:sp>
+        <p:nvSpPr><p:cNvPr id="${index + 6}" name="${direction} callout"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="${457200 + index * 2286000}" y="2286000"/><a:ext cx="1905000" cy="952500"/></a:xfrm>
+          <a:prstGeom prst="${direction.toLowerCase()}ArrowCallout"><a:avLst>
+            <a:gd name="adj1" fmla="val 30000"/><a:gd name="adj2" fmla="val 40000"/>
+            <a:gd name="adj3" fmla="val 30000"/><a:gd name="adj4" fmla="val 40000"/>
+          </a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent1"><a:tint val="25000"/></a:schemeClr></a:solidFill>
+          <a:ln w="12700"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln>
+        </p:spPr>
+        <p:txBody><a:bodyPr anchor="ctr" tIns="0" bIns="0"/><a:lstStyle/><a:p><a:pPr algn="ctr"/>
+          <a:r><a:rPr sz="1600"/><a:t>${direction} callout</a:t></a:r></a:p></p:txBody>
+      </p:sp>`).join('\n')}
+      ${[
+        ['Rectangle', 'wedgeRectCallout', 30000, -90000],
+        ['Rounded', 'wedgeRoundRectCallout', 75000, 15000],
+        ['Ellipse', 'wedgeEllipseCallout', -75000, -25000]
+      ].map(([label, preset, dx, dy], index) => `<p:sp>
+        <p:nvSpPr><p:cNvPr id="${index + 8}" name="${label} bubble"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="${457200 + index * 3048000}" y="3810000"/><a:ext cx="1905000" cy="952500"/></a:xfrm>
+          <a:prstGeom prst="${preset}"><a:avLst>
+            <a:gd name="adj1" fmla="val ${dx}"/><a:gd name="adj2" fmla="val ${dy}"/>
+            ${index === 1 ? '<a:gd name="adj3" fmla="val 22000"/>' : ''}
+          </a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent1"><a:tint val="25000"/></a:schemeClr></a:solidFill>
+          <a:ln w="12700"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln>
+        </p:spPr>
+        <p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/><a:p><a:pPr algn="ctr"/>
+          <a:r><a:rPr sz="1600"/><a:t>${label} bubble</a:t></a:r></a:p></p:txBody>
+      </p:sp>`).join('\n')}
     </p:spTree>
   </p:cSld>
   <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>

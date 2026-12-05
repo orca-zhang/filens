@@ -529,9 +529,10 @@ for (const [table, paddingCount] of [['streamed', undefined], ['buffered', 800]]
 
 for (const ending of ['complete', 'fail', 'replace', 'oversized', 'replace-oversized', 'multiple-batches', 'replace-multiple-batches',
   'direct', 'replace-direct', 'layout-formulas', 'prefixed-strings', 'replace-prefixed-strings']) test(`shows ready rows before a shared string range ends (${ending})`, async ({ page }) => {
-  const multipleBatches = ending.endsWith('multiple-batches'), tailRow = multipleBatches ? 6 : 4;
+  const multipleBatches = ending.endsWith('multiple-batches');
   const plainInline = ending.endsWith('direct');
   const layoutAndFormulas = ending === 'layout-formulas';
+  const tailRow = layoutAndFormulas ? 12 : multipleBatches ? 6 : 4;
   const bytes = Buffer.from(await createDeferredSharedStringsWorkbook({ oversized: ending.endsWith('oversized'), multipleBatches,
     plainInline, layoutAndFormulas, prefixedStrings: ending.endsWith('prefixed-strings') }));
   const { start, size } = streamedZipPayload(bytes, 'xl/catalog-strings.xml');
@@ -558,8 +559,11 @@ for (const ending of ['complete', 'fail', 'replace', 'oversized', 'replace-overs
       await expect(cell(5, 1)).toHaveText('Shared rich text');
       await expect(cell(5, 2)).toHaveText(laterWorksheetBatch);
     }
-    if (layoutAndFormulas) await expect(cell(tailRow, 1)).toHaveText('');
-    else await expect(cell(tailRow, 1)).toHaveCount(0);
+    if (layoutAndFormulas) {
+      await expect(cell(4, 1)).toHaveText('');
+      await expect(cell(5, 1)).toHaveCount(0);
+    }
+    await expect(cell(tailRow, 1)).toHaveCount(0);
     expect(waiting()?.sent).toBe(0);
     if (ending === 'fail') {
       server.disconnect();
@@ -580,7 +584,9 @@ for (const ending of ['complete', 'fail', 'replace', 'oversized', 'replace-overs
       await expect(cell(1, 3)).toHaveText(String(deferredSharedString.length));
       if (layoutAndFormulas) {
         await expect(cell(3, 2)).toHaveText('3');
-        await expect(grid.locator('tr[aria-rowindex="5"]')).toHaveCSS('height', '48px');
+        await expect(grid.locator('tr[aria-rowindex="13"]')).toHaveCSS('height', '48px');
+        await expect(cell(5, 3)).toHaveText('1');
+        await expect(cell(11, 1)).toHaveCount(0);
       }
       if (ending === 'oversized') {
         await expect(cell(4, 4).getByText(oversizedSharedStringValue)).toHaveCSS('color', 'rgb(51, 102, 153)');
@@ -765,9 +771,12 @@ for (const mergeReadingRow of [false, true]) test(`keeps the reading offset insi
   } finally { await server.close(); }
 });
 
-test('shows an oversized first XLSX row before a later HTTP range arrives', async ({ page }) => {
-  const bytes = await createLargeFirstWorksheetFixture({ wideFirstRow: true }), server = await serveZipFixture(bytes, 'xlsx');
-  const { start } = streamedWorksheetPayload(bytes, 1);
+for (const wideColumns of [false, true]) test(wideColumns
+  ? 'shows XLSX rows after large column definitions while a later HTTP range is held'
+  : 'shows an oversized first XLSX row before a later HTTP range arrives', async ({ page }) => {
+  const bytes = await createLargeFirstWorksheetFixture({ wideFirstRow: !wideColumns, wideColumns });
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const { start, size } = streamedWorksheetPayload(bytes, 1);
   const offset = start + entryRangeSize;
   const held = () => server.requests.find(request => request.begin <= offset && offset < request.end);
   server.pause(offset);
@@ -776,6 +785,10 @@ test('shows an oversized first XLSX row before a later HTTP range arrives', asyn
     await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
     await expect.poll(() => held()?.sent).toBe(0);
     await expect(grid.getByText('First 1', { exact: true })).toBeInViewport();
+    if (wideColumns) {
+      const firstColumn = grid.locator('th[aria-colindex="2"]');
+      await expect.poll(() => firstColumn.evaluate(cell => cell.getBoundingClientRect().width)).toBeGreaterThan(140);
+    }
     await expect(formulaResult(page)).toHaveAttribute('aria-busy', 'true');
     await expect(status).toHaveText('Opening file…');
     expect(held()?.begin).toBe(offset);
@@ -785,6 +798,10 @@ test('shows an oversized first XLSX row before a later HTTP range arrives', asyn
     await expect(formulaResult(page)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
     await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
     await expect(grid.locator('tr[aria-rowindex="1048577"] td[aria-colindex="3"]')).toHaveText('21');
+    if (wideColumns) {
+      const reads = server.requests.filter(request => request.begin >= start && request.end <= start + size);
+      expect(reads.reduce((total, request) => total + request.sent, 0)).toBe(size);
+    }
   } finally { await server.close(); }
 });
 

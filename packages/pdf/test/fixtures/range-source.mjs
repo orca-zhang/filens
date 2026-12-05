@@ -23,6 +23,51 @@ export function createPdfResourcePrefetchFixture(broken = true) {
   return { bytes, unusedOffset: bytes.indexOf(marker), fontOffset: bytes.indexOf('9 0 obj\n') };
 }
 
+export function createPdfObjectStreamRangeFixture(compressed = false, payloadMiB = 2) {
+  const pages = 12, firstPageId = 4 + pages, objectStream = firstPageId + pages, xrefId = objectStream + 1;
+  const marker = 'Held body of page six';
+  const halfPayload = `(${'x'.repeat(8192)})`.repeat(payloadMiB * 64);
+  const parts = [Buffer.from('%PDF-1.7\n')], offsets = new Map();
+  let size = parts[0].length;
+  function writeObject(id, body) {
+    offsets.set(id, size);
+    for (const part of [Buffer.from(`${id} 0 obj\n`), Buffer.from(body), Buffer.from('\nendobj\n')]) {
+      parts.push(part);
+      size += part.length;
+    }
+  }
+  const stream = (body, metadata = '') => Buffer.concat([
+    Buffer.from(`<< /Length ${body.length} ${metadata} >>\nstream\n`), Buffer.from(body), Buffer.from('\nendstream')
+  ]);
+  const kids = Array.from({ length: pages }, (_, i) => `${firstPageId + i} 0 R`).join(' ');
+  writeObject(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  writeObject(2, `<< /Type /Pages /Count ${pages} /Kids [${kids}] /Resources << /Font << /F1 3 0 R >> >> >>`);
+  writeObject(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  let header = '', data = '';
+  for (let page = 0; page < pages; page++) {
+    writeObject(4 + page, stream(`BT /F1 24 Tf 40 500 Td (Object stream page ${page + 1}) Tj ET`));
+    header += `${firstPageId + page} ${data.length} `;
+    const privateText = page === 5 ? `/PrivateData [${halfPayload}(${marker})${halfPayload}]` : '';
+    data += `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 600] /Contents ${4 + page} 0 R ${privateText} >>\n`;
+  }
+  const body = Buffer.from(header + data);
+  writeObject(objectStream, stream(compressed ? deflateSync(body) : body,
+    `/Type /ObjStm /N ${pages} /First ${header.length}${compressed ? ' /Filter /FlateDecode' : ''}`));
+
+  const xrefOffset = size, table = Buffer.alloc((xrefId + 1) * 7);
+  table.writeUInt16BE(65535, 5);
+  for (let id = 1; id <= xrefId; id++) {
+    const entry = id * 7, packed = id >= firstPageId && id < objectStream;
+    table[entry] = packed ? 2 : 1;
+    table.writeUInt32BE(packed ? objectStream : id === xrefId ? xrefOffset : offsets.get(id), entry + 1);
+    if (packed) table.writeUInt16BE(id - firstPageId, entry + 5);
+  }
+  writeObject(xrefId, stream(table, `/Type /XRef /W [1 4 2] /Size ${xrefId + 1} /Root 1 0 R`));
+  parts.push(Buffer.from(`startxref\n${xrefOffset}\n%%EOF\n`));
+  const bytes = Buffer.concat(parts);
+  return { bytes, offset: bytes.indexOf(marker) };
+}
+
 export function createPdfSearchImageRangeFixture() {
   const stream = (body, entries = '') => `<< ${entries} /Length ${body.length} >>\nstream\n${body}\nendstream`;
   const pixels = 'FF0000'.repeat(4), margin = ' '.repeat(9 * 1024 * 1024);
@@ -464,7 +509,8 @@ export function createPdfSharedGStateFontRangeFixture(nested = false) {
   return { bytes, offset: bytes.indexOf(marker), unusedOffset: bytes.indexOf(unusedMarker), label: 'Galactic Ω' };
 }
 
-export function createPdfAttachmentRangeFixture(linkToAttachment = false, compressed = true, largeSize = 4 * 1024 * 1024, compressLarge = false) {
+export function createPdfAttachmentRangeFixture(linkToAttachment = false, compressed = true, largeSize = 4 * 1024 * 1024,
+  compressLarge = false, filterArray = false) {
   const text = 'Small attachment decoded from the PDF.';
   const marker = 'final payload belongs to the large attachment';
   const large = Buffer.alloc(largeSize, 0x61);
@@ -492,7 +538,8 @@ export function createPdfAttachmentRangeFixture(linkToAttachment = false, compre
     '<< /Type /Filespec /F (large.bin) /EF << /F 8 0 R >> >>',
     stream(compressed ? '/Type /EmbeddedFile /Filter /FlateDecode' : '/Type /EmbeddedFile',
       compressed ? deflateSync(text) : Buffer.from(text)),
-    stream(compressLarge ? '/Type /EmbeddedFile /Filter /FlateDecode' : '/Type /EmbeddedFile', stored),
+    stream('/Type /EmbeddedFile' + (compressLarge ? filterArray
+      ? ' /Filter [/FlateDecode] /DecodeParms [null]' : ' /Filter /FlateDecode' : ''), stored),
     `<< /Type /Annot /Subtype /Link /Rect [30 30 100 60] /A << ${action} >> >>`
   ];
   const chunks = [Buffer.from('%PDF-1.7\n')], offsets = [];
@@ -636,7 +683,8 @@ export function createPdfFileAnnotationFixture() {
     unrelatedOffset: bytes.indexOf('unrelated destination branch') };
 }
 
-export function createPdfOutlineFixture({ extraBookmarks = 0, pageLinks = false, deferOutline = false, encodedDestination = false, namedActions = false } = {}) {
+export function createPdfOutlineFixture({ extraBookmarks = 0, pageLinks = false, deferOutline = false, encodedDestination = false,
+  namedActions = false, indirectActions = false } = {}) {
   const objects = ['', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
   const groups = [], pages = [];
   for (let index = 0; index < 24; index++) {
@@ -658,6 +706,7 @@ export function createPdfOutlineFixture({ extraBookmarks = 0, pageLinks = false,
   const actions = namedActions ? ['FirstPage', 'PrevPage', 'NextPage', 'LastPage', 'Print'] : [];
   const namedAction = action => `/A << /S /Named /N /${action} >>`;
   const extra = Array.from({ length: extraBookmarks + actions.length }, () => objects.push(''));
+  const actionMarkers = [];
   const destinationName = encodedDestination ? '<FEFF7AE08282>' : '(rotated)';
   const unrelatedMarker = 'unrelated PDF named destination';
   objects[0] = `<< /Type /Catalog /Pages 2 0 R /Outlines ${outline} 0 R /Names << /Dests ${names} 0 R >> >>`;
@@ -671,7 +720,14 @@ export function createPdfOutlineFixture({ extraBookmarks = 0, pageLinks = false,
     const next = index + 1 < extra.length ? `/Next ${extra[index + 1]} 0 R` : '';
     const action = actions[index - extraBookmarks];
     const title = action ? `Bookmark ${action}` : `Extra bookmark ${index + 1}`;
-    const destination = action ? namedAction(action) : `/Dest [${pages[0]} 0 R /Fit]`;
+    let destination = action ? namedAction(action) : `/Dest [${pages[0]} 0 R /Fit]`;
+    if (indirectActions && !action) {
+      const marker = `isolated outline action ${index + 1}\n`;
+      actionMarkers.push(marker);
+      objects.push(`${padding}${padding}null`);
+      const target = objects.push(`<< % ${marker}/S /GoTo /D [${pages[(index + 7) % pages.length]} 0 R /Fit] >>`);
+      destination = `/A ${target} 0 R`;
+    }
     objects[ref - 1] = `<<${index === 98 ? hold(nextMarker) : ''} /Title (${title}) /Parent ${outline} 0 R /Prev ${extra[index - 1] ?? link} 0 R ${next} ${destination} >>`;
   }
   const target = `[${pages[22]} 0 R /XYZ 200 350 null]`;
@@ -710,7 +766,8 @@ export function createPdfOutlineFixture({ extraBookmarks = 0, pageLinks = false,
   objects.push(`${padding}null`);
   const bytes = Buffer.from(encodePdfObjects(objects, encodedDestination ? '2.0' : '1.7'));
   return { bytes, outlineOffset: bytes.indexOf(outlineMarker), destinationOffset: bytes.indexOf(destinationMarker),
-    childOffset: bytes.indexOf(childMarker), nextOffset: bytes.indexOf(nextMarker), unrelatedOffset: bytes.indexOf(unrelatedMarker) };
+    childOffset: bytes.indexOf(childMarker), nextOffset: bytes.indexOf(nextMarker), unrelatedOffset: bytes.indexOf(unrelatedMarker),
+    actionOffsets: actionMarkers.map(marker => bytes.indexOf(marker)) };
 }
 
 export function createPdfDestinationFallbackFixture(missingLimits = false) {
@@ -747,6 +804,41 @@ export function createPdfDestinationFallbackFixture(missingLimits = false) {
   const bytes = Buffer.from(encodePdfObjects(objects, '2.0'));
   return { bytes, destinationOffset: bytes.indexOf(destinationMarker), unrelatedOffset: bytes.indexOf(unrelatedMarker),
     branchOffset: bytes.indexOf(branchMarker) };
+}
+
+export function createPdfCachedNameScanFixture() {
+  const utf16 = '<FEFF0043006800610070007400650072>', utf8 = '<EFBBBF43686170746572>';
+  const objects = ['', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const pages = [];
+  for (let i = 1; i <= 3; i++) {
+    const body = `0.2 0.4 ${i / 4} rg 0 0 500 550 re f\n1 1 1 rg BT /F1 24 Tf 30 500 Td (Named page ${i}) Tj ET\n`;
+    const ref = objects.length + 1;
+    pages.push(ref);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 550] /Resources << /Font << /F1 3 0 R >> >> /Contents ${ref + 1} 0 R >>`,
+      `<< /Length ${body.length} >>\nstream\n${body}endstream`);
+  }
+  const add = object => `${objects.push(object)} 0 R`;
+  const link = add(`<< /Type /Annot /Subtype /Link /Rect [20 30 240 70] /Contents (Open cached name) /Dest ${utf8} >>`);
+  objects[pages[0] - 1] = objects[pages[0] - 1].slice(0, -2) + `/Annots [${link}] >>`;
+  const pad = `% ${'d'.repeat(8192)}\n`.repeat(32);
+  add(pad + 'null');
+  const marker = 'Cached name destination value';
+  const target = add(`<< /D [${pages[2]} 0 R /Fit] /Marker (${marker}) >>`);
+  add(pad + 'null');
+
+  const leaves = 128, perLeaf = 1024;
+  const name = index => `(destination entry ${String(index).padStart(6, '0')} in a large document name tree)`;
+  const refs = [];
+  for (let leaf = 0; leaf < leaves; leaf++) {
+    const first = leaf * perLeaf, last = first + perLeaf - 1;
+    const names = Array.from({ length: perLeaf }, (_, index) => name(first + index) + ' null');
+    if (leaf === leaves - 1) names.push(`${utf16} ${target}`);
+    refs.push(add(`<< /Limits [${name(first)} ${leaf === leaves - 1 ? utf16 : name(last)}] /Names [${names.join('\n')}] >>`));
+  }
+  objects[0] = `<< /Type /Catalog /Pages 2 0 R /Names << /Dests << /Kids [${refs.join(' ')}] >> >> >>`;
+  objects[1] = `<< /Type /Pages /Count 3 /Kids [${pages.map(page => `${page} 0 R`).join(' ')}] >>`;
+  const bytes = Buffer.from(encodePdfObjects(objects, '2.0'));
+  return { bytes, targetOffset: bytes.indexOf(marker), nameCount: leaves * perLeaf + 1 };
 }
 
 export function createPdfSearchRangeFixture(heldResource = false, { disjoint = false } = {}) {
@@ -1067,7 +1159,7 @@ export function createPdfNestedLinkRangeFixture(grouped = false) {
 }
 
 export function createPdfFlatPageRangeFixture(count = 12, mixed = false, links = false,
-  { pages = 12, destinationPage = 11, padDictionaries = false } = {}) {
+  { pages = 12, destinationPage = 11, padDictionaries = false, branchAt = 9 } = {}) {
   const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
   const kids = [], dictionaryMarkers = [];
   const marker = 'held flat page dictionary';
@@ -1099,13 +1191,14 @@ export function createPdfFlatPageRangeFixture(count = 12, mixed = false, links =
   }
   if (mixed) {
     const branch = objects.length + 1;
-    for (const ref of kids.slice(9, 11)) {
+    const children = kids.slice(branchAt, branchAt + 2);
+    for (const ref of children) {
       const index = parseInt(ref, 10) - 1;
       objects[index] = objects[index].replace('/Parent 2 0 R', `/Parent ${branch} 0 R`);
     }
-    objects.push(`<< /Type /Pages /Parent 2 0 R /Count 2 /Kids [${kids.slice(9, 11).join(' ')}] >>`,
+    objects.push(`<< /Type /Pages /Parent 2 0 R /Count 2 /Kids [${children.join(' ')}] >>`,
       '<< /Type /Pages /Parent 2 0 R /Count 0 /Kids [] >>');
-    kids.splice(9, 2, `${branch} 0 R`, `${branch + 1} 0 R`);
+    kids.splice(branchAt, 2, `${branch} 0 R`, `${branch + 1} 0 R`);
   }
   objects[1] = `<< /Type /Pages /Count ${count} /Kids [${kids.join(' ')}] >>`;
   const bytes = Buffer.from(encodePdfObjects(objects));

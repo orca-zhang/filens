@@ -1,0 +1,1543 @@
+{
+  "date": "2026-12-05",
+  "node": "v20.20.2",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "sources": {
+    "sk-SK": {
+      "examples": "https://support.microsoft.com/sk-sk/office/20d5ac4d-7b94-49fd-bb38-93d29371225c",
+      "syntax": "https://support.microsoft.com/sk-sk/office/c0a1d1fa-d3f4-4018-96b7-9c9354dd99f5"
+    },
+    "ro-RO": {
+      "examples": "https://support.microsoft.com/ro-ro/office/20d5ac4d-7b94-49fd-bb38-93d29371225c",
+      "syntax": "https://support.microsoft.com/ro-ro/office/c0a1d1fa-d3f4-4018-96b7-9c9354dd99f5"
+    },
+    "bg-BG": {
+      "examples": "https://support.microsoft.com/bg-bg/office/20d5ac4d-7b94-49fd-bb38-93d29371225c",
+      "syntax": "https://support.microsoft.com/bg-bg/office/c0a1d1fa-d3f4-4018-96b7-9c9354dd99f5"
+    },
+    "uk-UA": {
+      "examples": "https://support.microsoft.com/uk-ua/office/20d5ac4d-7b94-49fd-bb38-93d29371225c",
+      "syntax": "https://support.microsoft.com/uk-ua/office/c0a1d1fa-d3f4-4018-96b7-9c9354dd99f5"
+    }
+  },
+  "reference": {
+    "workbook": "https://download.microsoft.com/download/6/A/8/6A818B0B-06F4-4E41-80DE-D383A3B89865/TEXT%20function%20examples.xlsx",
+    "sha256": "10a1173997377266c2fbbb8be3bfc5e14e0038248af502af859ecb060ca6db7d",
+    "method": "Clear the cached values of the selected workbook formulas and keep the source input cells. Rewrite the supported date and clock placeholders in the translated masks. Compare result types and saved strings after adapting the separators, day and month names, and day periods to each viewer locale. Compare the current parser to the same parser with its previous number-formats.ts file and use en-US as a control.",
+    "before": [
+      {
+        "locale": "en-US",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "sk-SK",
+        "checked": 47,
+        "matching": 38,
+        "differences": [
+          {
+            "sheet": "Months, days, years",
+            "ref": "E8",
+            "expected": "okt",
+            "actual": "Oct",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E9",
+            "expected": "október",
+            "actual": "October",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E10",
+            "expected": "o",
+            "actual": "O",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E13",
+            "expected": "št",
+            "actual": "Thu",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E14",
+            "expected": "štvrtok",
+            "actual": "Thursday",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E15",
+            "expected": "16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E16",
+            "expected": "2016",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E15",
+            "expected": "16:47:25,76",
+            "actual": "16:47:26,42671",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E18",
+            "expected": "3735,80",
+            "actual": "3736,00",
+            "expectedType": "text",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "locale": "ro-RO",
+        "checked": 47,
+        "matching": 38,
+        "differences": [
+          {
+            "sheet": "Months, days, years",
+            "ref": "E8",
+            "expected": "oct.",
+            "actual": "Oct",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E9",
+            "expected": "octombrie",
+            "actual": "October",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E10",
+            "expected": "o",
+            "actual": "O",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E13",
+            "expected": "joi",
+            "actual": "Thu",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E14",
+            "expected": "joi",
+            "actual": "Thursday",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E12",
+            "expected": "4 p.m.",
+            "actual": "4 PM",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E13",
+            "expected": "4:47 p.m.",
+            "actual": "4:47 PM",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E15",
+            "expected": "16:47:25,76",
+            "actual": "16:47:26,42671",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E18",
+            "expected": "3735,80",
+            "actual": "3736,00",
+            "expectedType": "text",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "locale": "bg-BG",
+        "checked": 47,
+        "matching": 29,
+        "differences": [
+          {
+            "sheet": "Months, days, years",
+            "ref": "E8",
+            "expected": "10",
+            "actual": "Oct",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E9",
+            "expected": "октомври",
+            "actual": "October",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E10",
+            "expected": "о",
+            "actual": "O",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E13",
+            "expected": "чт",
+            "actual": "Thu",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E14",
+            "expected": "четвъртък",
+            "actual": "Thursday",
+            "expectedType": "text",
+            "type": "text"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E6",
+            "expected": "16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E7",
+            "expected": "16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E8",
+            "expected": "10",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E9",
+            "expected": "10",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E10",
+            "expected": "26",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E11",
+            "expected": "26",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E12",
+            "expected": "4 pm",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E13",
+            "expected": "4:47 pm",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E14",
+            "expected": "4:47:26 P",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E15",
+            "expected": "16:47:25,76",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E16",
+            "expected": "1:02",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E17",
+            "expected": "62:16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E18",
+            "expected": "3735,80",
+            "actual": " 00",
+            "expectedType": "text",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "locale": "uk-UA",
+        "checked": 47,
+        "matching": 23,
+        "differences": [
+          {
+            "sheet": "Months, days, years",
+            "ref": "E6",
+            "expected": "10",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E7",
+            "expected": "10",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E8",
+            "expected": "жовт.",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E9",
+            "expected": "жовтень",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E10",
+            "expected": "ж",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E11",
+            "expected": "27",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E12",
+            "expected": "27",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E13",
+            "expected": "чт",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E14",
+            "expected": "четвер",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E15",
+            "expected": "16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Months, days, years",
+            "ref": "E16",
+            "expected": "2016",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E6",
+            "expected": "16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E7",
+            "expected": "16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E8",
+            "expected": "10",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E9",
+            "expected": "10",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E10",
+            "expected": "26",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E11",
+            "expected": "26",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E12",
+            "expected": "4 пп",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E13",
+            "expected": "4:47 пп",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E14",
+            "expected": "4:47:26 P",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E15",
+            "expected": "16:47:25,76",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E16",
+            "expected": "1:02",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E17",
+            "expected": "62:16",
+            "actual": "#VALUE!",
+            "expectedType": "text",
+            "type": "error"
+          },
+          {
+            "sheet": "Hours, minutes, seconds",
+            "ref": "E18",
+            "expected": "3735,80",
+            "actual": " 00",
+            "expectedType": "text",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "after": [
+      {
+        "locale": "en-US",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "sk-SK",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "ro-RO",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "bg-BG",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      },
+      {
+        "locale": "uk-UA",
+        "checked": 47,
+        "matching": 47,
+        "differences": []
+      }
+    ]
+  },
+  "browser": [
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "split",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "gzip",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "gzip",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "gzip",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "gzip",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "gzip",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "gzip",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "split",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "gzip",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "split",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "gzip",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "gzip",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "br",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "gzip",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "gzip",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "br",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "br",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "gzip",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "br",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "gzip",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "gzip",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "br",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "br",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "gzip",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "gzip",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "br",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "gzip",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "br",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "gzip",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "gzip",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "gzip",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "gzip",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "gzip",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "gzip",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "gzip",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "br",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "br",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "br",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "br",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "chromium",
+      "mode": "offline",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "br",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "br",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "br",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "br",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "br",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "br",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "br",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "br",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "br",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "br",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "br",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "br",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline",
+      "doc": "localized-sk-SK-1900",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline",
+      "doc": "localized-sk-SK-1904",
+      "currency": "1 234,57 €",
+      "date": "štvrtok, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline",
+      "doc": "localized-ro-RO-1900",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline",
+      "doc": "localized-ro-RO-1904",
+      "currency": "1.234,57 lei",
+      "date": "joi, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline",
+      "doc": "localized-bg-BG-1900",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline",
+      "doc": "localized-bg-BG-1904",
+      "currency": "1 234,57 лв.",
+      "date": "четвъртък, 29/02/2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline",
+      "doc": "localized-uk-UA-1900",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "webkit",
+      "mode": "offline",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    },
+    {
+      "engine": "firefox",
+      "mode": "offline",
+      "doc": "localized-uk-UA-1904",
+      "currency": "1234,57 ₴",
+      "date": "четвер, 29.02.2024",
+      "percent": "28,5%",
+      "clock": "13:29",
+      "finalCell": "1,22E+07"
+    }
+  ],
+  "delivery": {
+    "gzipBytes": 3996953,
+    "brotliBytes": 3819598,
+    "limit": 4000000
+  }
+}

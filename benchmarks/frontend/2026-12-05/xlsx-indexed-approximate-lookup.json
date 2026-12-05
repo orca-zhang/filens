@@ -1,0 +1,326 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "source": {
+    "generator": "XlsxWriter. 24,576 unsorted even-numbered keys and a duplicate at row 1,048,576. Worksheet formula caches were removed.",
+    "sha256": "634d739c18f7247d3d2cc4e10340ebff5429e92993e3219f6d9407447f6a3323",
+    "records": 24577,
+    "searchesPerArray": 512,
+    "expected": [
+      [
+        1,
+        1,
+        "1313280"
+      ],
+      [
+        1,
+        2,
+        "2213271"
+      ],
+      [
+        1,
+        3,
+        "6270720"
+      ],
+      [
+        1,
+        4,
+        "7319295"
+      ],
+      [
+        1,
+        5,
+        "unpriced|900001"
+      ],
+      [
+        1048576,
+        16384,
+        "900001"
+      ]
+    ]
+  },
+  "workload": "Time to resolve the first five visible cells after preview parsing in five fresh paired Node processes, alternating order. Check the far-corner result separately. Peak RSS includes parsing and all six calculations. A separate instrumented pair counts worksheet scans and visited cells for the first five formulas.",
+  "medianMs": {
+    "before": 1132.703292,
+    "after": 45.47037499999999
+  },
+  "medianPeakRssKiB": {
+    "before": 120208,
+    "after": 124384
+  },
+  "runs": [
+    {
+      "mode": "before",
+      "firstWindow": [
+        "1313280",
+        "2213271",
+        "6270720",
+        "7319295",
+        "unpriced|900001"
+      ],
+      "corner": "900001",
+      "firstWindowMs": 1115.0393330000002,
+      "peakRssKiB": 122800
+    },
+    {
+      "mode": "after",
+      "firstWindow": [
+        "1313280",
+        "2213271",
+        "6270720",
+        "7319295",
+        "unpriced|900001"
+      ],
+      "corner": "900001",
+      "firstWindowMs": 45.201333000000005,
+      "peakRssKiB": 127088
+    },
+    {
+      "mode": "after",
+      "firstWindow": [
+        "1313280",
+        "2213271",
+        "6270720",
+        "7319295",
+        "unpriced|900001"
+      ],
+      "corner": "900001",
+      "firstWindowMs": 44.126334000000014,
+      "peakRssKiB": 124384
+    },
+    {
+      "mode": "before",
+      "firstWindow": [
+        "1313280",
+        "2213271",
+        "6270720",
+        "7319295",
+        "unpriced|900001"
+      ],
+      "corner": "900001",
+      "firstWindowMs": 1132.085,
+      "peakRssKiB": 120208
+    },
+    {
+      "mode": "before",
+      "firstWindow": [
+        "1313280",
+        "2213271",
+        "6270720",
+        "7319295",
+        "unpriced|900001"
+      ],
+      "corner": "900001",
+      "firstWindowMs": 1132.703292,
+      "peakRssKiB": 118400
+    },
+    {
+      "mode": "after",
+      "firstWindow": [
+        "1313280",
+        "2213271",
+        "6270720",
+        "7319295",
+        "unpriced|900001"
+      ],
+      "corner": "900001",
+      "firstWindowMs": 45.47037499999999,
+      "peakRssKiB": 126560
+    },
+    {
+      "mode": "after",
+      "firstWindow": [
+        "1313280",
+        "2213271",
+        "6270720",
+        "7319295",
+        "unpriced|900001"
+      ],
+      "corner": "900001",
+      "firstWindowMs": 45.98233300000001,
+      "peakRssKiB": 122224
+    },
+    {
+      "mode": "before",
+      "firstWindow": [
+        "1313280",
+        "2213271",
+        "6270720",
+        "7319295",
+        "unpriced|900001"
+      ],
+      "corner": "900001",
+      "firstWindowMs": 1144.403375,
+      "peakRssKiB": 122848
+    },
+    {
+      "mode": "before",
+      "firstWindow": [
+        "1313280",
+        "2213271",
+        "6270720",
+        "7319295",
+        "unpriced|900001"
+      ],
+      "corner": "900001",
+      "firstWindowMs": 1161.03725,
+      "peakRssKiB": 117216
+    },
+    {
+      "mode": "after",
+      "firstWindow": [
+        "1313280",
+        "2213271",
+        "6270720",
+        "7319295",
+        "unpriced|900001"
+      ],
+      "corner": "900001",
+      "firstWindowMs": 47.15245899999999,
+      "peakRssKiB": 122880
+    }
+  ],
+  "counts": [
+    {
+      "mode": "before",
+      "scans": 2050,
+      "keys": 50382850
+    },
+    {
+      "mode": "after",
+      "scans": 5,
+      "keys": 122885
+    }
+  ],
+  "directComparison": {
+    "fixtures": 250,
+    "checks": 24000
+  },
+  "publicWorkbooks": [
+    {
+      "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+      "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+      "removed": 570,
+      "passed": 570,
+      "missed": 0,
+      "counts": {
+        "other": {
+          "total": 136,
+          "passed": 136
+        },
+        "XMATCH": {
+          "total": 434,
+          "passed": 434
+        }
+      },
+      "failures": {}
+    },
+    {
+      "source": "https://cdn.ablebits.com/excel-tutorials-examples/excel-xlookup-function.xlsx",
+      "sha256": "f9619898ff62587f63a6fa106d5fffe5a04fb6c98a82e0eacfb21983a09cdfae",
+      "removed": 21,
+      "passed": 21,
+      "missed": 0,
+      "counts": {
+        "other": {
+          "total": 21,
+          "passed": 21
+        }
+      },
+      "failures": {}
+    }
+  ],
+  "deliveryChecks": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "br",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "CLI offline HTML",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "br",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "CLI offline HTML",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "br",
+      "fixture": "rates",
+      "results": 6
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "CLI offline HTML",
+      "fixture": "rates",
+      "results": 6
+    }
+  ],
+  "delivery": {
+    "rawBytes": 7670453,
+    "gzipBytes": 3999693,
+    "brotliBytes": 3819825,
+    "limit": 4000000
+  }
+}

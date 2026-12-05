@@ -114,3 +114,46 @@ export async function createFinanceFormulaWorkbook(date1904 = false) {
     + '</sheetData></worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createEuroConvertWorkbook() {
+  const zip = new JSZip();
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const library = 'http://schemas.microsoft.com/office/2006/relationships/xlExternalLinkPath/xlLibrary';
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Conversions" sheetId="1" r:id="rId1"/>'
+    + '<sheet name="Amounts" sheetId="2" r:id="rId2"/></sheets><externalReferences>'
+    + '<externalReference r:id="tool"/><externalReference r:id="other"/><externalReference r:id="document"/>'
+    + '</externalReferences></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="worksheets/conversions.xml"/>'
+    + '<Relationship Id="rId2" Target="worksheets/amounts.xml"/>'
+    + ['tool', 'other', 'document'].map(name => `<Relationship Id="${name}" Type="${rel}/externalLink" Target="externalLinks/${name}.xml"/>`).join('')
+    + '</Relationships>');
+  for (const [name, type, target] of [
+    ['tool', library, 'EUROTOOL.XLAM'],
+    ['other', library, 'OTHER.XLAM'],
+    ['document', rel + '/externalLinkPath', 'https://example.invalid/EUROTOOL.XLAM']
+  ]) {
+    zip.file(`xl/externalLinks/${name}.xml`, `<externalLink xmlns:r="${rel}"><externalBook r:id="rId1"/></externalLink>`);
+    zip.file(`xl/externalLinks/_rels/${name}.xml.rels`, '<Relationships>'
+      + `<Relationship Id="rId1" Type="${type}" Target="${target}" TargetMode="External"/></Relationships>`);
+  }
+  const input = (ref, value, type = 'n') => `<c r="${ref}" t="${type}"><v>${value}</v></c>`;
+  zip.file('xl/worksheets/conversions.xml', '<worksheet><sheetFormatPr defaultColWidth="16"/><sheetData>'
+    + row(2, input('A2', 1.2), input('B2', 'DEM', 'str'), input('C2', 'EUR', 'str'),
+      '<c r="D2"><f t="shared" si="0" ref="D2:D3">[1]!EUROCONVERT(A2,B2,C2)</f></c>',
+      '<c r="E2"><f>EUROCONVERT(1,"DEM","EUR")</f><v>99</v></c>')
+    + row(3, input('A3', 1), input('B3', 'FRF', 'str'), input('C3', 'EUR', 'str'),
+      '<c r="D3"><f t="shared" si="0"/></c>',
+      '<c r="E3"><f t="array" ref="E3:E4">EUROCONVERT({1;2},"EUR","DEM")</f></c>')
+    + row(4, input('A4', 1), input('B4', 'FRF', 'str'), input('C4', 'EUR', 'str'),
+      '<c r="D4"><f>EUROCONVERT(A4,B4,C4,TRUE,3)</f></c>')
+    + row(5, input('A5', 1), input('B5', 'FRF', 'str'), input('C5', 'DEM', 'str'),
+      '<c r="D5"><f>EUROCONVERT(A5,B5,C5,TRUE,3)</f></c>')
+    + row(6, '<c r="D6"><f>EUROCONVERT(1,"CHF","EUR")</f></c>')
+    + row(7, '<c r="D7"><f>[2]!EUROCONVERT(1,"DEM","EUR")</f></c>',
+      '<c r="E7"><f>[3]!EUROCONVERT(1,"DEM","EUR")</f></c>')
+    + row(1048576, '<c r="XFD1048576"><f>[1]!EUROCONVERT(Amounts!A1048576,"dem","EUR")</f></c>')
+    + '</sheetData></worksheet>');
+  zip.file('xl/worksheets/amounts.xml', '<worksheet><sheetData>'
+    + row(1048576, input('A1048576', 1200)) + '</sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

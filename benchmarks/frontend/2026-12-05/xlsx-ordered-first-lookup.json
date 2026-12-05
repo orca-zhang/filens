@@ -1,0 +1,290 @@
+{
+  "date": "2026-12-05",
+  "platform": {
+    "platform": "darwin",
+    "osRelease": "25.6.0",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "scope": "Preview worksheet parsing from a local Blob, first uncached cross-sheet formula after parsing, and repeated indexed point lookups. Index bytes count typed-array storage owned by a separately constructed worksheet index before any range block scans.",
+  "method": "Run five alternating pairs in fresh Node processes per XlsxWriter workbook. Parse the workbook, resolve its three summary formulas, and verify a checksum for 200,000 indexed point lookups after 30,000 warm-up lookups. Verify the summary values, table switching and the last Excel cell in each packaged browser mode.",
+  "workbookProducer": "XlsxWriter 3.2.9 with constant-memory writing. The three saved formula values were removed from the summary worksheet XML.",
+  "fixtures": {
+    "dense": {
+      "columns": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "fileBytes": 3218734,
+      "sha256": "b01737c6e1389a597cd1412fdef6e384cf5f28e798091f5fe0093d23057a60ec",
+      "storedRows": 125001,
+      "storedCells": 1000001,
+      "values": {
+        "A1": "934",
+        "B1": "140",
+        "XFD1048576": "1250927"
+      },
+      "pointLookupChecksum": 125001900000,
+      "before": {
+        "indexArrayBufferBytes": 0,
+        "median": {
+          "parseMs": 460.84237499999995,
+          "firstFormulaMs": 10.802999999999997,
+          "parseThroughFirstFormulaMs": 471.923542,
+          "pointMs": 68.47316599999999
+        },
+        "samples": [
+          {
+            "parseMs": 464.84558400000003,
+            "firstFormulaMs": 10.802999999999997,
+            "parseThroughFirstFormulaMs": 475.648584,
+            "pointMs": 70.230458
+          },
+          {
+            "parseMs": 460.355583,
+            "firstFormulaMs": 11.12029199999995,
+            "parseThroughFirstFormulaMs": 471.475875,
+            "pointMs": 67.34295799999995
+          },
+          {
+            "parseMs": 450.651709,
+            "firstFormulaMs": 10.363500000000045,
+            "parseThroughFirstFormulaMs": 461.015209,
+            "pointMs": 63.871374999999944
+          },
+          {
+            "parseMs": 460.84237499999995,
+            "firstFormulaMs": 11.08116700000005,
+            "parseThroughFirstFormulaMs": 471.923542,
+            "pointMs": 68.47316599999999
+          },
+          {
+            "parseMs": 462.601959,
+            "firstFormulaMs": 10.622208,
+            "parseThroughFirstFormulaMs": 473.224167,
+            "pointMs": 69.46749999999997
+          }
+        ]
+      },
+      "after": {
+        "indexArrayBufferBytes": 0,
+        "median": {
+          "parseMs": 463.465958,
+          "firstFormulaMs": 3.782208999999966,
+          "parseThroughFirstFormulaMs": 467.005042,
+          "pointMs": 71.4805
+        },
+        "samples": [
+          {
+            "parseMs": 462.535375,
+            "firstFormulaMs": 4.043916999999965,
+            "parseThroughFirstFormulaMs": 466.57929199999995,
+            "pointMs": 71.4805
+          },
+          {
+            "parseMs": 463.869375,
+            "firstFormulaMs": 3.5825419999999895,
+            "parseThroughFirstFormulaMs": 467.451917,
+            "pointMs": 68.11404100000004
+          },
+          {
+            "parseMs": 461.643625,
+            "firstFormulaMs": 3.801541000000043,
+            "parseThroughFirstFormulaMs": 465.44516600000003,
+            "pointMs": 71.88687500000003
+          },
+          {
+            "parseMs": 463.465958,
+            "firstFormulaMs": 3.5390840000000026,
+            "parseThroughFirstFormulaMs": 467.005042,
+            "pointMs": 74.19100000000003
+          },
+          {
+            "parseMs": 464.067833,
+            "firstFormulaMs": 3.782208999999966,
+            "parseThroughFirstFormulaMs": 467.850042,
+            "pointMs": 64.69975
+          }
+        ]
+      },
+      "passedBrowsers": {
+        "chromium": {
+          "version": "159.0.8154.6",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "firefox": {
+          "version": "159.0",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "webkit": {
+          "version": "27.2",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        }
+      }
+    },
+    "sparse": {
+      "columns": [
+        "A",
+        "D",
+        "O",
+        "BL",
+        "SR",
+        "AMJ",
+        "FAN",
+        "XFD"
+      ],
+      "fileBytes": 2426476,
+      "sha256": "e85c9cd58d351f313653aace2bc963c453ab2e2b186463a1e3f9d693835da5f3",
+      "storedRows": 65537,
+      "storedCells": 524289,
+      "values": {
+        "A1": "934",
+        "B1": "70",
+        "XFD1048576": "656287"
+      },
+      "pointLookupChecksum": 66170286560,
+      "before": {
+        "indexArrayBufferBytes": 3424260,
+        "median": {
+          "parseMs": 273.074834,
+          "firstFormulaMs": 16.23595800000004,
+          "parseThroughFirstFormulaMs": 289.630834,
+          "pointMs": 65.75150000000002
+        },
+        "samples": [
+          {
+            "parseMs": 273.074834,
+            "firstFormulaMs": 16.961333000000025,
+            "parseThroughFirstFormulaMs": 290.03616700000003,
+            "pointMs": 59.635875
+          },
+          {
+            "parseMs": 271.674708,
+            "firstFormulaMs": 16.23595800000004,
+            "parseThroughFirstFormulaMs": 287.91066600000005,
+            "pointMs": 69.647875
+          },
+          {
+            "parseMs": 273.173084,
+            "firstFormulaMs": 16.457749999999976,
+            "parseThroughFirstFormulaMs": 289.630834,
+            "pointMs": 67.429167
+          },
+          {
+            "parseMs": 270.122125,
+            "firstFormulaMs": 16.149125000000026,
+            "parseThroughFirstFormulaMs": 286.27125,
+            "pointMs": 60.80545900000004
+          },
+          {
+            "parseMs": 275.469333,
+            "firstFormulaMs": 16.052999999999997,
+            "parseThroughFirstFormulaMs": 291.522333,
+            "pointMs": 65.75150000000002
+          }
+        ]
+      },
+      "after": {
+        "indexArrayBufferBytes": 0,
+        "median": {
+          "parseMs": 271.82125,
+          "firstFormulaMs": 3.685457999999983,
+          "parseThroughFirstFormulaMs": 275.509416,
+          "pointMs": 55.11424999999997
+        },
+        "samples": [
+          {
+            "parseMs": 275.084167,
+            "firstFormulaMs": 3.685457999999983,
+            "parseThroughFirstFormulaMs": 278.76962499999996,
+            "pointMs": 59.015625
+          },
+          {
+            "parseMs": 271.21716599999996,
+            "firstFormulaMs": 3.5896250000000123,
+            "parseThroughFirstFormulaMs": 274.806791,
+            "pointMs": 54.720417
+          },
+          {
+            "parseMs": 274.302875,
+            "firstFormulaMs": 3.8026250000000346,
+            "parseThroughFirstFormulaMs": 278.1055,
+            "pointMs": 62.765916000000004
+          },
+          {
+            "parseMs": 269.037917,
+            "firstFormulaMs": 3.555499999999995,
+            "parseThroughFirstFormulaMs": 272.593417,
+            "pointMs": 55.11424999999997
+          },
+          {
+            "parseMs": 271.82125,
+            "firstFormulaMs": 3.688165999999967,
+            "parseThroughFirstFormulaMs": 275.509416,
+            "pointMs": 52.17387500000001
+          }
+        ]
+      },
+      "passedBrowsers": {
+        "chromium": {
+          "version": "159.0.8154.6",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "firefox": {
+          "version": "159.0",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        },
+        "webkit": {
+          "version": "27.2",
+          "modes": [
+            "split",
+            "HTTP gzip",
+            "HTTP Brotli",
+            "CLI offline HTML"
+          ]
+        }
+      }
+    }
+  },
+  "testsPassed": {
+    "xlsxUnit": 4010,
+    "focusedBrowser": 15,
+    "packagedBrowser": 24
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3997442,
+    "brotli": 3819167,
+    "limit": 4000000
+  }
+}

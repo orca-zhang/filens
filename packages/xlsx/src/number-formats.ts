@@ -75,9 +75,9 @@ function eastAsianBuiltinFormat(id: number): string | undefined {
 }
 
 const dbDateTokens = new RegExp(String.raw`\[ss?\]\.0{1,3}(?!0)|\.0{1,3}(?!0)|y+|h+|s+|g+|e+|上午/下午|a/p|${formatTokens.source}`, 'giu');
-const localCurrency = /r\$|zł|kč|ft|kr\.?|₺/.source;
+const localCurrency = /r\$|zł|kč|ft|kr\.?|lei|usd|лв\.|₺|₴/.source;
 const textCurrency = new RegExp(`^(?:${localCurrency})$`, 'i');
-const textFormatTokens = new RegExp(String.raw`standaard|standard|allmänt|generelt|general(?:e)?|geral|γενικά|общий|obecný|ogólne|yleinen|általános|genel|${localCurrency}|am/pm|fm/em|de\./du\.|πμ/μμ|π/μ|a/p|t+|j+|a+|g+|u+|å+|r+|p+|k+|v+|n+|é+|ó+|h+|s+|д+|г+|ч+|м+|с+|η+|μ+|ε+|ω+|λ+|δ+|${formatTokens.source}`, 'giu');
+const textFormatTokens = new RegExp(String.raw`standaard|standard|allmänt|generelt|general(?:e)?|geral|γενικά|общий|obecný|ogólne|yleinen|általános|genel|splošno|općenito|vispārīgi|üldine|${localCurrency}|am/pm|fm/em|de\./du\.|πμ/μμ|π/μ|a/p|t+|j+|a+|g+|u+|å+|r+|p+|k+|l+|v+|n+|é+|ó+|h+|s+|д+|г+|ч+|м+|с+|р+|х+|η+|μ+|ε+|ω+|λ+|δ+|${formatTokens.source}`, 'giu');
 const scientificFormat = /[Ee][+-][#0?]/;
 const exponentMarker = /^[Ee][+-]$/;
 const spacedPercent = /[ \u00a0\u202f]%/;
@@ -116,11 +116,20 @@ const textFormatLocales = new Map<string, TextFormatLocale>([
   ['el', { day: 'η', month: 'μ', year: 'ε', clock: { ω: 'h', λ: 'm', δ: 's' },
     dayPeriod: 'πμ/μμ', shortDayPeriod: 'π/μ', general: 'γενικά' }],
   ['cs', { day: 'd', year: 'r', general: 'obecný' }],
+  ['sk', { day: 'd', year: 'r', general: 'general' }],
+  ['ro', { day: 'd', year: 'y', general: 'general' }],
+  ['bg', { day: 'd', year: 'y', clock: { ч: 'h', м: 'm', с: 's' }, general: 'general' }],
+  ['sl', { day: 'd', year: 'l', general: 'splošno' }],
+  ['hr', { day: 'd', year: 'g', general: 'općenito' }],
+  ['lt', { day: 'd', year: 'y', general: 'general' }],
+  ['lv', { day: 'd', year: 'g', general: 'vispārīgi' }],
+  ['et', { day: 'p', month: 'k', year: 'a', general: 'üldine' }],
   ['da', { day: 'd', year: 'å', clock: { t: 'h' }, general: 'standard' }],
   ['fi', { day: 'p', month: 'k', year: 'v', clock: { t: 'h' }, general: 'yleinen' }],
   ['hu', { day: 'n', month: 'h', year: 'é', clock: { ó: 'h', p: 'm' }, dayPeriod: 'de./du.', general: 'általános' }],
   ['pl', { day: 'd', year: 'r', clock: { g: 'h' }, general: 'ogólne' }],
   ['tr', { day: 'g', month: 'a', year: 'y', general: 'genel' }],
+  ['uk', { day: 'д', year: 'р', clock: { г: 'h', х: 'm', м: 'm', с: 's' }, general: 'general' }],
   ['ru', { day: 'д', year: 'г', clock: { ч: 'h', м: 'm', с: 's' }, general: 'общий', spaceScale: true,
     colors: ['черный', 'белый', 'красный', 'зеленый', 'синий', 'желтый', 'пурпурный', 'голубой'] }]
 ]);

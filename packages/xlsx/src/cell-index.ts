@@ -1,9 +1,10 @@
 import type { ParsedCell, ParsedRow, ParsedSheet } from './types';
 
 const BLOCK_ROWS = 256;
+// Worksheet readers record arrays with strictly increasing rows and columns.
+export const orderedWorksheetRows = new WeakSet<readonly ParsedRow[]>();
 
-/** Locate cells in the worksheet's ordered arrays. Consecutive rows and columns
- * use offsets. Short sparse rows are searched directly, and larger sparse rows use bitmaps. */
+/** Seek by offset or binary search on verified rows, with packed bitmaps for normalized sparse rows. */
 export class WorksheetCellIndex {
   private readonly firstRow?: number;
   private readonly rows: readonly ParsedRow[];
@@ -19,6 +20,14 @@ export class WorksheetCellIndex {
 
   constructor(sheet: ParsedSheet) {
     this.columnCount = sheet.columnCount;
+    if (orderedWorksheetRows.has(sheet.rows)) {
+      this.rows = this.sourceRows = sheet.rows;
+      const first = this.rows[0]?.index;
+      if (first !== undefined && this.rows[this.rows.length - 1].index - first === this.rows.length - 1) this.firstRow = first;
+      this.pages = this.offsets = new Uint16Array(0);
+      this.masks = new Uint32Array(0);
+      return;
+    }
     const pages: number[] = [];
     const masks: number[] = [], offsets: number[] = [];
     let widePages = false, wideOffsets = false;
@@ -110,12 +119,10 @@ export class WorksheetCellIndex {
     const { cells } = this.rows[at];
     const directory = this.rowPageIndex(at);
     if (directory < 0) {
-      // Gaps can only move the match before its offset in a consecutive row.
-      for (let offset = Math.min(cells.length - 1, column - cells[0].column); offset >= 0; offset--) {
-        const cell = cells[offset];
-        if (cell.column <= column) return cell.column === column ? cell : undefined;
-      }
-      return undefined;
+      const direct = cells[column - (cells[0]?.column ?? column)];
+      if (direct?.column === column) return direct;
+      const cell = cells[columnBoundary(cells, column)];
+      return cell?.column === column ? cell : undefined;
     }
     const begin = this.rowPages![directory], end = this.rowPages![directory + 1];
     const key = Math.floor((column - 1) / 32);
@@ -137,6 +144,7 @@ export class WorksheetCellIndex {
       const start = reverse ? stop - 1 : first;
       for (let row = start; row >= first && row < stop; row += step) {
         const { cells, index } = this.rows[row];
+        if (!cells.length) continue;
         // Only clipped ends need a search within the row.
         const begin = cells[0].column < firstColumn ? this.boundary(row, firstColumn, false) : 0;
         const end = cells[cells.length - 1].column > lastColumn ? this.boundary(row, lastColumn, true) : cells.length;
@@ -185,6 +193,7 @@ export class WorksheetCellIndex {
         const limit = Math.min(stop, this.rows.length);
         for (let row = start; row < limit; row++) {
           const { cells } = this.rows[row];
+          if (!cells.length) continue;
           const left = cells[0].column, right = cells[cells.length - 1].column;
           min = Math.min(min, left);
           max = Math.max(max, right);
@@ -216,9 +225,7 @@ export class WorksheetCellIndex {
     const directory = this.rowPageIndex(row);
     if (directory < 0) {
       const target = inclusive ? Math.floor(column) + 1 : Math.ceil(column);
-      let offset = Math.max(0, Math.min(cells.length, target - cells[0].column) || 0);
-      while (offset > 0 && cells[offset - 1].column >= target) offset--;
-      return offset;
+      return columnBoundary(cells, target);
     }
     const begin = this.rowPages![directory], end = this.rowPages![directory + 1];
     const key = Math.floor((column - 1) / 32);
@@ -241,6 +248,19 @@ export class WorksheetCellIndex {
     const mask = ranks[word], bit = 1 << (row % 32);
     return mask & bit ? ranks[word + 1] + popcount(mask & (bit - 1)) : -1;
   }
+}
+
+function columnBoundary(cells: readonly ParsedCell[], column: number): number {
+  // Gaps can only move a boundary before its offset in a consecutive row.
+  let high = Math.max(0, Math.min(cells.length, column - (cells[0]?.column ?? column)) || 0);
+  if (!high || cells[high - 1].column < column) return high;
+  let low = 0;
+  while (low < high) {
+    const middle = low + ((high - low) >>> 1);
+    if (cells[middle].column < column) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }
 
 function columnGroup(column: number, width: number): number {

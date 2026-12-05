@@ -11,12 +11,76 @@ import { createColumnStyledWorkbookFixture, createManySheetWorkbook, createWorkb
 import { createArraySpillWorkbook } from './fixtures/array-selection-workbook.mjs';
 import { createExternalReferenceWorkbook } from './fixtures/external-reference-workbook.mjs';
 import { createSavedWorksheetViewWorkbook } from './fixtures/styled-workbook.mjs';
+import { createLargeFirstWorksheetFixture } from './fixtures/range-workbook.mjs';
 
 const chunkStart = '<worksheet><sheetData>';
 const inlineBatchStart = '<inlineCells>';
 afterEach(() => vi.restoreAllMocks());
 
 describe('large worksheet XML parsing', () => {
+  it.each([false, true])('streams rows after wide column metadata across a split sheetData opening (prefixed: %s)', async prefixed => {
+    const source = await createLargeFirstWorksheetFixture({ wideColumns: true, prefixed });
+    const path = 'xl/worksheets/sheet1.xml';
+    const zipEntries = await openZipArchive(source);
+    const entry = zipEntries.get(path)!;
+    const bytes = await entry.bytes();
+    const opening = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).indexOf(prefixed ? '<main:sheetData>' : '<sheetData>');
+    expect(opening).toBeGreaterThan(512 * 1024);
+    const split = opening + 4, next = split + 768 * 1024;
+    const read = vi.spyOn(entry, 'bytes');
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const onRows = vi.fn();
+    entry.chunks = async function* () {
+      yield bytes.subarray(0, split);
+      yield bytes.subarray(split, next);
+      expect(onRows.mock.calls[0]?.[0].rows[0].cells[0].value).toBe('First 1');
+      yield bytes.subarray(next);
+    };
+    const context = { descriptor: { source }, zipEntries };
+    const streamed = await readXlsxWorkbook(source, context, { onRows });
+    expect(read).not.toHaveBeenCalled();
+    const columns = prefixed ? '<main:cols><main:col ' : '<cols><col ';
+    expect(parse.mock.calls.filter(([xml]) => typeof xml === 'string' && xml.includes(columns))).toHaveLength(1);
+    const first = onRows.mock.calls[0][0];
+    expect(first.rows[0].cells[0].value).toBe('First 1');
+    expect(first.columnWidthSource.ranges).toHaveLength(16_384);
+    expect(first.columnWidthSource.ranges[0]).toEqual({ firstColumn: 1, lastColumn: 1, width: 24, customWidth: true });
+    expect(first.hiddenColumns).toEqual([{ first: 5, last: 5 }]);
+    expect(streamed.sheets[0]).toMatchObject({
+      columnWidthSource: first.columnWidthSource,
+      hiddenColumns: first.hiddenColumns,
+      merges: [{ firstRow: 3, lastRow: 3, firstColumn: 1, lastColumn: 4 }],
+      conditionalRules: [{ style: { fill: { color: '#00FF00' } } }]
+    });
+    entry.chunks = async function* () {
+      yield bytes;
+      yield new TextEncoder().encode(prefixed ? '</main:worksheet>' : '</worksheet>');
+    };
+    expect(await readXlsxWorkbook(source, context, {})).toEqual(streamed);
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it('resolves wide column metadata again when the worksheet tail changes parser scope', async () => {
+    const zip = await JSZip.loadAsync(await createLargeFirstWorksheetFixture({ wideColumns: true }));
+    const path = 'xl/worksheets/sheet1.xml';
+    const namespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    const xml = (await zip.file(path)!.async('string'))
+      .replace('<col min="5" ', '<col xmlns="urn:foreign" min="5" ')
+      .replace('</worksheet>', `<s:hyperlinks xmlns:s="${namespace}"><s:hyperlink ref="A1" location="A2"/></s:hyperlinks></worksheet>`);
+    zip.file(path, xml);
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const zipEntries = await openZipArchive(source);
+    const entry = zipEntries.get(path)!;
+    const read = vi.spyOn(entry, 'bytes');
+    const onRows = vi.fn();
+    const { sheets: [sheet] } = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, { onRows });
+    expect(read).not.toHaveBeenCalled();
+    expect(onRows.mock.calls[0][0].hiddenColumns).toEqual([{ first: 5, last: 5 }]);
+    expect(sheet.hiddenColumns).toBeUndefined();
+    expect(sheet.columnWidthSource?.ranges).toHaveLength(16_383);
+    expect(sheet.hyperlinks).toHaveLength(1);
+  });
+
   it('publishes saved visibility settings before a prefixed worksheet finishes streaming', async () => {
     const zip = await JSZip.loadAsync(await createSavedWorksheetViewWorkbook());
     const path = 'xl/worksheets/view2.xml';
@@ -729,6 +793,43 @@ describe('large worksheet XML parsing', () => {
     expect(cells.at(-1)).toMatchObject({ ref: 'A7000', value: labels[1] });
     cells[0].value = 'changed';
     expect(cells[2].value).toBe(labels[0]);
+  });
+
+  it.each([false, true])('reuses matching text and expressions across columns (general: %s)', async general => {
+    const zip = await JSZip.loadAsync(await createWorksheetBatchWorkbook(2));
+    const rowCount = 4200;
+    const label = (prefix: string, row: number) => `${prefix} & 物流 ticket ${String(row).padStart(4, '0')}`;
+    const expression = (row: number) => `LEN("Warehouse tracking ${String(row).padStart(4, '0')}")`;
+    const escaped = (value: string) => value.replace('&', '&amp;');
+    const inline = (value: string) => `<c t="inlineStr"><is><t>${escaped(value)}</t></is></c>`;
+    const cached = (value: string) => `<c t="str"><f>"not the saved result"</f><v>${escaped(value).replace('物', '_x7269_')}</v></c>`;
+    const rows = Array.from({ length: rowCount }, (_, index) => {
+      const order = label('Order', index), route = label('Route', index);
+      const a = inline(order), b = inline(route);
+      const formula = `<c><f>${expression(index)}</f></c>`;
+      return `<row r="${index + 1}">${general ? '<!-- general parser -->' : ''}${a}${b}${a}${b}${formula}${formula}${cached(order)}${cached(route)}</row>`;
+    }).join('');
+    zip.file('xl/worksheets/rows.xml', `<worksheet><sheetData>${rows}</sheetData></worksheet>`);
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const copy = vi.spyOn(String, 'fromCharCode');
+    const onRows = vi.fn();
+    const { sheets: [sheet] } = await readXlsxWorkbook(source, { descriptor: { source } }, { onRows });
+    const copies = [label('Order', 0), label('Route', 0), expression(0)].map(text =>
+      copy.mock.calls.filter(units => units.length === text.length && units[0] === text.charCodeAt(0)).length);
+    const parsedRows = parse.mock.calls.some(([xml]) => typeof xml === 'string' && /<row\b/.test(xml));
+    copy.mockRestore();
+    parse.mockRestore();
+    expect(copies).toEqual([rowCount, rowCount, rowCount]);
+    expect(parsedRows).toBe(general);
+    if (!general) expect(onRows.mock.calls[0][0].rowCount).toBeLessThan(rowCount);
+    const [a, b, c, d, e, f, g, h] = sheet.rows.at(-1)!.cells;
+    expect([a.value, b.value, c.value, d.value]).toEqual(['Order', 'Route', 'Order', 'Route'].map(prefix => label(prefix, rowCount - 1)));
+    a.value = 'edited';
+    expect(c).toMatchObject({ ref: 'C4200', value: label('Order', rowCount - 1) });
+    expect([e.formula, f.formula]).toEqual([expression(rowCount - 1), expression(rowCount - 1)]);
+    expect(resolveCellValue(sheet, f)).toBe('23');
+    expect([g, h].map(cell => resolveCellValue(sheet, cell))).toEqual(['Order', 'Route'].map(prefix => label(prefix, rowCount - 1)));
   });
 
   it.each([false, true])('parses identical inline rich text once per preview batch (prefixed: %s)', async prefixed => {

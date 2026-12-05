@@ -1,0 +1,242 @@
+{
+  "date": "2026-12-05",
+  "platform": {
+    "platform": "darwin",
+    "osRelease": "25.6.0",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "scope": "Decode progress and parsed PDF page dictionaries. The decoded byte count is the largest logical decoder buffer length reached by that stage, independent of capacity. Worker timings cover xref parsing and dictionary lookups with source bytes in memory. Browser checks cover rendering, selectable text and range response bytes.",
+  "method": "Run five alternating pairs per 12-page fixture using the generated worker code. Open the xref, then fetch the first, last and sixth page dictionaries. Count the cached entries corresponding to the 12 leaf dictionaries. Run a separate Chromium comparison with the preceding and current production split workers. Visit pages one, twelve and six, verify selectable text and compare raster checksums. Verify the same pages and authored fill samples for the PyMuPDF file in the packaged previews.",
+  "workerSha256": {
+    "before": "91b1ae02df92daeca0ab9337aa31a36295bbc3a84c7f2296a198d13fc0472dfe",
+    "after": "877bd8ca85c49c62800f42bdaa1f39401a387eaf43ba5f35a07e0fe1741ccc35"
+  },
+  "fixtures": {
+    "synthetic": {
+      "description": "The browser regression fixture with 12 pages in one Flate object stream. Page six includes a 2 MiB private array of short strings.",
+      "bytes": 4951,
+      "sha256": "846b2c5339c6ca648595e9440109f15b5132502374320a6ce70ec1136c95503a",
+      "pairs": 5,
+      "worker": {
+        "before": {
+          "medianOpenThroughFirstDictionaryMs": 49.969,
+          "medianSubsequentPageSixDictionaryMs": 0,
+          "throughFirst": {
+            "occupiedPageCacheEntries": 12,
+            "middleDictionaryCached": true,
+            "largestDecodeBytes": 2098689
+          },
+          "throughFirstAndLast": {
+            "occupiedPageCacheEntries": 12,
+            "middleDictionaryCached": true,
+            "largestDecodeBytes": 2098689
+          },
+          "throughPageSix": {
+            "occupiedPageCacheEntries": 12,
+            "middleDictionaryCached": true,
+            "largestDecodeBytes": 2098689
+          }
+        },
+        "after": {
+          "medianOpenThroughFirstDictionaryMs": 11.085,
+          "medianSubsequentPageSixDictionaryMs": 18.42,
+          "throughFirst": {
+            "occupiedPageCacheEntries": 1,
+            "middleDictionaryCached": false,
+            "largestDecodeBytes": 2098689
+          },
+          "throughFirstAndLast": {
+            "occupiedPageCacheEntries": 2,
+            "middleDictionaryCached": false,
+            "largestDecodeBytes": 2098689
+          },
+          "throughPageSix": {
+            "occupiedPageCacheEntries": 3,
+            "middleDictionaryCached": true,
+            "largestDecodeBytes": 2098689
+          }
+        }
+      },
+      "chromium": {
+        "version": "159.0.8154.6",
+        "rasterSha256ByPage": {
+          "1": "3d8d180bf481637efb538733881335f4c7bfdc94ca4f2ade452696c0d5c1366c",
+          "6": "11e8ea65798e48eefb58c000e28cf1867c1c3a80e1a1aa47149495b2c514c287",
+          "12": "dee47f27a83f3ef88938ec4963496bc2d98775e9f5a0647c511ebe38dda38874"
+        },
+        "responseBytes": {
+          "before": 4951,
+          "after": 4951
+        },
+        "partialRequests": {
+          "before": 0,
+          "after": 0
+        }
+      }
+    },
+    "pymupdf": {
+      "description": "PyMuPDF 1.28.2 saved 12 authored pages with searchable text, color rectangles, and a private data array in the sixth page dictionary. Saved with use_objstms=1, garbage=4 and deflate enabled. A 512 KiB pseudo-random unreferenced attachment makes the file eligible for HTTP ranges.",
+      "bytes": 572965,
+      "sha256": "765c0ba658798f4443e2f6e3285a1a767ab4da062bf7b6c079f140df6c411882",
+      "pairs": 5,
+      "worker": {
+        "before": {
+          "medianOpenThroughFirstDictionaryMs": 436.994,
+          "medianSubsequentPageSixDictionaryMs": 0.001,
+          "throughFirst": {
+            "occupiedPageCacheEntries": 6,
+            "middleDictionaryCached": true,
+            "largestDecodeBytes": 19666817
+          },
+          "throughFirstAndLast": {
+            "occupiedPageCacheEntries": 12,
+            "middleDictionaryCached": true,
+            "largestDecodeBytes": 19666817
+          },
+          "throughPageSix": {
+            "occupiedPageCacheEntries": 12,
+            "middleDictionaryCached": true,
+            "largestDecodeBytes": 19666817
+          }
+        },
+        "after": {
+          "medianOpenThroughFirstDictionaryMs": 11.524,
+          "medianSubsequentPageSixDictionaryMs": 235.954,
+          "throughFirst": {
+            "occupiedPageCacheEntries": 1,
+            "middleDictionaryCached": false,
+            "largestDecodeBytes": 4127899
+          },
+          "throughFirstAndLast": {
+            "occupiedPageCacheEntries": 7,
+            "middleDictionaryCached": false,
+            "largestDecodeBytes": 4127899
+          },
+          "throughPageSix": {
+            "occupiedPageCacheEntries": 8,
+            "middleDictionaryCached": true,
+            "largestDecodeBytes": 19666817
+          }
+        }
+      },
+      "chromium": {
+        "version": "159.0.8154.6",
+        "rasterSha256ByPage": {
+          "1": "7eb9c18a35324bfbcf20038e19f21ec98cc7ab7fc24de3b60c4d5ce3e9968ebd",
+          "6": "88200526c38ce766a3811989f4fcb5b209338298ad3309e17e225e49526c01f1",
+          "12": "b73e465073a4cdf3f2d77f61fc26820d4f0bd2b495b8f9f793b05400457d2b92"
+        },
+        "responseBytes": {
+          "before": 130597,
+          "after": 130597
+        },
+        "partialRequests": {
+          "before": 2,
+          "after": 2
+        }
+      }
+    }
+  },
+  "browserRegressionTestsPassed": 12,
+  "unitTestsPassed": 160,
+  "packagedValidation": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "passedModes": [
+        "split",
+        "HTTP gzip",
+        "HTTP Brotli",
+        "CLI offline HTML"
+      ],
+      "rgbaByPage": {
+        "1": [
+          51,
+          102,
+          20,
+          255
+        ],
+        "6": [
+          51,
+          102,
+          118,
+          255
+        ],
+        "12": [
+          51,
+          102,
+          235,
+          255
+        ]
+      },
+      "rasterSha256ByPage": {
+        "1": "22660d868e4151744a40c2816707966c0831caea02fbda22fbabfa64feff7924",
+        "6": "3f409f226c4b6c46a5d1c2a7375b45c24ceab85817f3240ae974a92ffc2870df",
+        "12": "5b0ac657d05c15fad421a5afec5b703ff30e2d331a57a165d959e9e68af11bf7"
+      }
+    },
+    "firefox": {
+      "version": "159.0",
+      "passedModes": [
+        "split",
+        "HTTP gzip",
+        "HTTP Brotli",
+        "CLI offline HTML"
+      ],
+      "rgbaByPage": {
+        "1": [
+          51,
+          102,
+          20,
+          255
+        ],
+        "6": [
+          51,
+          102,
+          118,
+          255
+        ],
+        "12": [
+          51,
+          102,
+          235,
+          255
+        ]
+      }
+    },
+    "webkit": {
+      "version": "27.2",
+      "passedModes": [
+        "split",
+        "HTTP gzip",
+        "HTTP Brotli",
+        "CLI offline HTML"
+      ],
+      "rgbaByPage": {
+        "1": [
+          51,
+          102,
+          20,
+          255
+        ],
+        "6": [
+          51,
+          102,
+          118,
+          255
+        ],
+        "12": [
+          51,
+          102,
+          235,
+          255
+        ]
+      }
+    }
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3999268,
+    "brotli": 3821275,
+    "limit": 4000000
+  }
+}
