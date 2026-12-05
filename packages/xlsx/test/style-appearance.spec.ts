@@ -366,7 +366,7 @@ describe('XLSX cell appearance', () => {
     expect(strokes('A1')).toHaveLength(2);
     expect(strokes('E1').some(stroke => /#8139bb|129, 57, 187/i.test(stroke.style.backgroundImage))).toBe(true);
     expect(strokes('A5').some(stroke => /#1847c7|24, 71, 199/i.test(stroke.style.backgroundImage))).toBe(true);
-    expect(table.querySelector('tr[aria-rowindex="51"] td[aria-colindex="11"] .xlsxv-border-pattern')).not.toBeNull();
+    expect(table.querySelector('tr[aria-rowindex="5"] td[aria-colindex="2"] .xlsxv-border-pattern')).not.toBeNull();
 
     const { sheets: [diagonal] } = await loadXlsxWorkbook(await createDiagonalBorderWorkbook({ patterned: true }));
     const diagonalTable = createSheetTable({ ...diagonal, columnCount: 5 }, 2);

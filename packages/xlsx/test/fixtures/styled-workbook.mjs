@@ -123,6 +123,7 @@ export async function createMergeBorderWorkbook({ includeTail = true, patterned 
     + '<cols><col min="2" max="2" width="18"/><col min="4" max="4" hidden="1"/></cols><sheetData>'
     + row(1, cell('A1', 1, 'Uniform'), '<c r="E1" s="1"><v>1</v></c>')
     + row(3, cell('C3', 2), cell('G3', 2))
+    + (patterned ? row(4, cell('A4', 7, 'Slant'), cell('B4', 1, 'Pattern')) : '')
     + row(5, cell('A5', 1, 'Segmented'), cell('B5', 3), cell('C5', 3), cell('D5', 7), cell('AT5', 3))
     + row(8, cell('A8', 4)) + row(50, cell('J50', 7)) + row(110, cell('BA110', 6)) + row(150, cell('A150', 4))
     + row(204, cell('A204', 5), cell('AO204', 5), cell('BA204', 2))
