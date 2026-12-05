@@ -104,7 +104,18 @@ export function findLookupIndex(key: Scalar, length: number, visit: VisitLookupK
 }
 
 export function findLegacyLookupIndex(key: Key, length: number, visit: VisitLookupKeys, ascending = true): number | undefined {
-  return findSorted(fold(key), length, visit, ascending ? -1 : 1, ascending, 'legacy');
+  const needle = fold(key);
+  if (!ascending) {
+    let withinBounds = false;
+    // A descending MATCH stops when its first comparable key is already below the lookup value.
+    visit(0, length - 1, false, value => {
+      if (!canCompareKey(value, needle, false)) return;
+      withinBounds = compareLookupKeys(fold(value), needle, false) >= 0;
+      return false;
+    });
+    if (!withinBounds) return undefined;
+  }
+  return findSorted(needle, length, visit, ascending ? -1 : 1, ascending, 'legacy');
 }
 
 function canCompareKey(value: LookupValue, key: Scalar, ordered: boolean): value is Scalar {

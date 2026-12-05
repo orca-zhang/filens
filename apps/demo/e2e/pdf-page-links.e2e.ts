@@ -482,6 +482,42 @@ test('resolves the linked page inside a branch of a mostly flat PDF tree', async
   } finally { await server.close(); }
 });
 
+test('bounds flat PDF suffix validation and releases the batch on cancel or failure', async ({ page }) => {
+  const { bytes, dictionaryOffsets } = createPdfFlatPageRangeFixture(48, false, true,
+    { pages: 48, destinationPage: 32, padDictionaries: true });
+  const server = await servePdfFixture(bytes);
+  const suffix = dictionaryOffsets.slice(31, -1);
+  const held = () => server.requests.filter(request => request.partial && suffix.some(offset => request.begin <= offset && offset < request.end));
+  const outline = page.locator('.pdfv-outline');
+  const summary = outline.locator('summary');
+  const bookmark = outline.getByRole('button', { name: 'Bookmark near end' });
+  server.pauseRanges(suffix);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(page.getByRole('button', { name: 'Jump near end' })).toBeVisible();
+    expect(held()).toHaveLength(0);
+    await summary.press('Enter');
+    await bookmark.press('Enter');
+    await expect.poll(() => held().length).toBe(4);
+    expect(held().every(request => request.bytesSent === 0)).toBe(true);
+    await summary.press('Enter');
+    await expect.poll(() => held().filter(request => request.cancelled).length).toBe(4);
+
+    await summary.press('Enter');
+    await bookmark.press('Enter');
+    await expect.poll(() => held().length).toBe(8);
+    server.disconnectRange(dictionaryOffsets[44]);
+    await expect(outline.getByText('Bookmark unavailable')).toBeVisible();
+    await expect.poll(() => held().filter(request => request.cancelled).length).toBe(8);
+
+    server.resumeRanges();
+    await bookmark.press('Enter');
+    const target = page.locator('.pdfv-page-slot[data-page-index="31"]');
+    await expect(target.locator('canvas[data-rendered="true"]')).toBeInViewport();
+    await expect(target.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Flat page 32');
+  } finally { await server.close(); }
+});
+
 test('bounds the preceding page reads started by a cancelled PDF bookmark', async ({ page }) => {
   const { bytes, slow: held, following, beyondWindow } = createPdfNestedLinkRangeFixture();
   const server = await servePdfFixture(bytes);

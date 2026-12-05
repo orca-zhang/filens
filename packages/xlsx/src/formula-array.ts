@@ -17,6 +17,8 @@ export interface FormulaArray {
   /** With no position, read the common value outside the occupied positions. */
   read(position?: number): Scalar;
   occupied: readonly OccupiedPositions[];
+  /** Enumerate occupied positions relative to a window in either order, keeping the original default. */
+  occupiedInWindow?(firstRow: number, firstColumn: number, rows: number, columns: number, reverse: boolean): Iterable<number>;
   /** Narrow the underlying range before enumerating its positions. Offsets are zero-based. */
   slice?(firstRow: number, firstColumn: number, rows: number, columns: number): FormulaArray;
 }

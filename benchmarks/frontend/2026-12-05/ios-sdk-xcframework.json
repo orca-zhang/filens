@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-05",
+  "sdkVersion": "0.1.9",
+  "scope": "An iOS binary SDK built from the checkout’s Swift bridge with offline runtime assets restored from the published iOS source SDK.",
+  "workflow": "https://github.com/orca-zhang/filens/actions/runs/47488533358",
+  "verificationCommit": "cea0d14e39a1f28f956978594c5834a2812d9bd8",
+  "toolchain": {
+    "xcode": "16.4",
+    "build": "16F6",
+    "iosSdk": "18.5",
+    "minimumIos": "15.0"
+  },
+  "artifact": {
+    "file": "filens-ios-xcframework-0.1.9.zip",
+    "bytes": 8126194,
+    "swiftPackageChecksum": "09e5cbfc35f7fe370718671179a1cd864c79f34f930f46da66f51d35f9de2dde"
+  },
+  "runtime": {
+    "source": "https://github.com/orca-zhang/filens/releases/download/v0.6.8/filens-ios-sdk-0.1.9.zip",
+    "sourceSha256": "72cfc1bf2dd950368c7e0afe6feb327da0165a4eae73c9460f434e85e2868208",
+    "filesVerifiedPerFramework": 60
+  },
+  "slices": [
+    {
+      "platform": "iOS",
+      "architectures": [
+        "arm64"
+      ]
+    },
+    {
+      "platform": "iOS Simulator",
+      "architectures": [
+        "arm64",
+        "x86_64"
+      ]
+    }
+  ],
+  "verification": {
+    "simulator": {
+      "hostApp": "app.filens.xcframework.check",
+      "mode": "Embedded XCFramework",
+      "rendered": [
+        "PDF",
+        "XLSX"
+      ]
+    },
+    "swiftInterfaces": 3,
+    "macOsLoopbackHttpChecks": 16,
+    "localSwiftPm": "The Command Line Tools PackageDescription manifest fails to link. The Swift HTTP harness runs directly."
+  },
+  "pending": [
+    "Physical device execution",
+    "Remote Swift Package and Maven distribution"
+  ]
+}

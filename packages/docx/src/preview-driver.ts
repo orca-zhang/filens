@@ -11,7 +11,7 @@ import {
   type PreviewSession,
   type PreviewSource
 } from '@filens/core';
-import type { ZipEntry } from '@filens/core/zip';
+import { openUnencryptedZipArchive, type ZipEntry } from '@filens/core/zip';
 import { prepareDocxFonts, readDocxFontTraits } from './fonts';
 import { sampleDocxFonts } from './font-usage';
 import { createDocxEmbeddedFonts } from './embedded-fonts';
@@ -101,9 +101,11 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
     this.root.replaceChildren(container);
     this.root.scrollTop = 0;
     const urls = new Set<string>();
+    let protectedPackage: Uint8Array | undefined;
     const abort = () => controller.abort();
     signal.addEventListener('abort', () => {
       context.signal?.removeEventListener('abort', abort);
+      protectedPackage?.fill(0);
       stopImages?.();
       for (const url of urls) URL.revokeObjectURL(url);
       urls.clear();
@@ -133,21 +135,28 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
     try {
       if (context.signal?.aborted) controller.abort();
       checkAborted(signal);
-      const entries = context.zipEntries;
-      const deferImages = entries && this.options.virtual !== false && typeof IntersectionObserver === 'function';
+      const sensitive = Boolean(context.descriptor.sensitive || context.descriptor.password !== undefined);
+      let entries = context.zipEntries;
       const data = entries ? undefined : await sourceToData(source, { ...context, signal });
+      if (sensitive && data instanceof ArrayBuffer) protectedPackage = new Uint8Array(data);
       if (signal.aborted) {
+        protectedPackage?.fill(0);
         if (context.signal?.aborted) checkAborted(signal);
         return;
       }
+      if (sensitive && data) {
+        entries = await openUnencryptedZipArchive(data instanceof ArrayBuffer ? new Uint8Array(data) : data, { signal, sensitive });
+      }
+      const deferImages = entries && this.options.virtual !== false && typeof IntersectionObserver === 'function';
       const { parseAsync, renderDocument } = await import('docx-preview');
       if (signal.aborted) {
         if (context.signal?.aborted) checkAborted(signal);
         return;
       }
       const renderOptions = { breakPages: true, ignoreLastRenderedPageBreak: false, ignoreFonts: true };
-      const parseOptions = entries ? { ...renderOptions, filensZip: indexedDocxZip(entries, signal) } : renderOptions;
-      const document = await parseAsync(data, parseOptions);
+      const protectedFonts = new WeakSet<Uint8Array>();
+      const parseOptions = entries ? { ...renderOptions, filensZip: indexedDocxZip(entries, signal, protectedFonts) } : renderOptions;
+      const document = await parseAsync(entries ? undefined : data, parseOptions);
       if (signal.aborted) {
         if (context.signal?.aborted) checkAborted(signal);
         return;
@@ -158,7 +167,9 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
         if (context.signal?.aborted) checkAborted(signal);
         return;
       }
-      const embedded = createDocxEmbeddedFonts(document, this.host.ownerDocument, signal);
+      const embedded = createDocxEmbeddedFonts(document, this.host.ownerDocument, signal, bytes => {
+        if (protectedFonts.delete(bytes)) bytes.fill(0);
+      });
       const paginator = createDocxPagination(document);
       const body = document.documentPart?.body?.children ?? [];
       const measureFlow = !someDocxElement(body, element => element.break === 'lastRenderedPageBreak');
@@ -453,8 +464,7 @@ async function sourceToData(source: PreviewSource, context: PreviewLoadContext):
   return source.slice(0);
 }
 
-function indexedDocxZip(entries: ReadonlyMap<string, ZipEntry>, signal: AbortSignal) {
-  const decoder = new TextDecoder();
+function indexedDocxZip(entries: ReadonlyMap<string, ZipEntry>, signal: AbortSignal, protectedFonts: WeakSet<Uint8Array>) {
   return { files: new Proxy(Object.create(null), {
     get(_target, path) {
       if (typeof path !== 'string') return undefined;
@@ -463,17 +473,26 @@ function indexedDocxZip(entries: ReadonlyMap<string, ZipEntry>, signal: AbortSig
       return {
         async async(type: string, _update?: unknown, readSignal = signal) {
           signal.throwIfAborted();
-          const bytes = await entry.bytes(undefined, readSignal);
-          signal.throwIfAborted();
-          readSignal.throwIfAborted();
-          if (type === 'string') return decoder.decode(bytes);
-          if (type === 'blob') {
-            const data = bytes.buffer instanceof ArrayBuffer
-              ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : new Uint8Array(bytes);
-            return new Blob([data]);
+          if (type === 'string') {
+            const text = await entry.text(readSignal);
+            signal.throwIfAborted();
+            return text;
           }
-          if (type === 'uint8array') return bytes;
-          throw new Error(`Unsupported DOCX ZIP output type: ${type}.`);
+          const bytes = await entry.bytes(undefined, readSignal);
+          try {
+            signal.throwIfAborted();
+            readSignal.throwIfAborted();
+            if (type === 'blob') {
+              const data = bytes.buffer instanceof ArrayBuffer
+                ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : new Uint8Array(bytes);
+              return new Blob([data]);
+            }
+            if (type === 'uint8array') {
+              if (entry.sensitive) protectedFonts.add(bytes);
+              return bytes;
+            }
+            throw new Error(`Unsupported DOCX ZIP output type: ${type}.`);
+          } finally { if (entry.sensitive && !protectedFonts.has(bytes)) bytes.fill(0); }
         }
       };
     }

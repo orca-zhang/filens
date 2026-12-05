@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-05",
+  "scope": "Android SDK built from the current checkout and published to a local Maven repository.",
+  "toolchain": {
+    "host": "macOS 26.6.2 arm64",
+    "jdk": "OpenJDK 21.0.12",
+    "gradle": "8.9",
+    "androidGradlePlugin": "8.7.3",
+    "compileSdk": 35,
+    "buildTools": "34.0.0",
+    "minSdk": 26
+  },
+  "coordinates": "app.filens:filens-preview:0.1.9",
+  "runtimeDependencies": [
+    "androidx.webkit:webkit:1.12.1",
+    "org.brotli:dec:0.1.2"
+  ],
+  "releaseAar": {
+    "file": "filens-preview-0.1.9.aar",
+    "bytes": 4442197,
+    "sha256": "bb32600900e0da3b93ce7c1a14e61b35812d6ccad15c83e25a164e490eab4ca0"
+  },
+  "localMavenArchive": {
+    "file": "filens-android-maven-0.1.9.zip",
+    "bytes": 4452566,
+    "sha256": "71c1d46d780766ec8b8f93928a97f71262fc3ab25330cbac636b63744db633ae"
+  },
+  "consumerCheckApk": {
+    "file": "filens-android-preview-check-0.1.9.apk",
+    "bytes": 6371888,
+    "sha256": "6a5f6d0db402d0467eb6539726a2bd1da7e068b08a689ec1e44030c467165efb"
+  },
+  "verification": {
+    "preparedSourceLayout": "Using the root SDK ZIP manifest for the version, publishes offline and produces a byte-identical AAR.",
+    "independentConsumer": "A debug app declaring only the FiLens dependency builds with Gradle metadata and with POM-only resolution. Its signed APK includes both transitive libraries, the FiLens view and sample PDF and XLSX files.",
+    "exactOfflineAssetsPerArtifact": 70,
+    "nativeJvmChecks": [
+      "Byte ranges",
+      "Brotli and gzip asset handling",
+      "Fallback without Brotli"
+    ],
+    "browserMobileBridgeChecks": 40
+  },
+  "pending": [
+    "Physical-device execution",
+    "iOS XCFramework build",
+    "Remote Maven and Swift Package distribution"
+  ]
+}

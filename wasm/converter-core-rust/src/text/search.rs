@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::collections::BTreeMap;
 use unicode_normalization::UnicodeNormalization;
+use zeroize::Zeroize;
 
 #[cfg(feature = "search-simd")]
 #[path = "search_simd.rs"]
@@ -22,6 +23,17 @@ struct Corpus {
     limit: usize,
     format: String,
     files: Vec<Source>,
+    #[serde(default)]
+    sensitive: bool,
+}
+impl Drop for Corpus {
+    fn drop(&mut self) {
+        if self.sensitive {
+            for file in &mut self.files {
+                file.text.zeroize();
+            }
+        }
+    }
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -154,14 +166,15 @@ fn visit_normalized_terms_scalar(text: &str, mut emit: impl FnMut(&str, f64)) {
 struct ChunkTerms<'a> {
     files: &'a [Source],
     files_only: bool,
+    sensitive: bool,
     file: usize,
     path: BTreeMap<String, f64>,
     query_ids: BTreeMap<&'a str, usize>,
     frequencies: Vec<f64>,
 }
 impl<'a> ChunkTerms<'a> {
-    fn new(files: &'a [Source], files_only: bool, query: &'a BTreeMap<String, f64>) -> Self {
-        Self { files, files_only, file: usize::MAX, path: BTreeMap::new(),
+    fn new(files: &'a [Source], files_only: bool, query: &'a BTreeMap<String, f64>, sensitive: bool) -> Self {
+        Self { files, files_only, sensitive, file: usize::MAX, path: BTreeMap::new(),
             query_ids: query.keys().enumerate().map(|(id, term)| (term.as_str(), id)).collect(),
             frequencies: if files_only { Vec::new() } else { vec![0.0; query.len()] } }
     }
@@ -186,7 +199,7 @@ impl<'a> ChunkTerms<'a> {
         // terms. Quarter-unit weights sum exactly within the input bounds.
         let query_ids = &self.query_ids;
         let frequencies = &mut self.frequencies;
-        let body = normalized(&self.files[span.file].text[span.start..span.end]);
+        let mut body = normalized(&self.files[span.file].text[span.start..span.end]);
         let body_phrase = body.contains(phrase);
         visit_normalized_terms(&body, |term, weight| {
             length += weight;
@@ -194,6 +207,9 @@ impl<'a> ChunkTerms<'a> {
                 frequencies[id] += weight;
             }
         });
+        if self.sensitive {
+            body.zeroize();
+        }
         for (term, &frequency) in &self.path {
             length += frequency;
             if let Some(&id) = self.query_ids.get(term.as_str()) {
@@ -415,7 +431,7 @@ fn evaluate_ranked(corpus: Corpus, feature_budget: usize, vectors: Option<Vector
     };
     let lexical_enabled = !vector_only && (!hybrid || !query.is_empty());
     let lexical_chunks = if lexical_enabled { chunks.as_slice() } else { &[] };
-    let mut tokens = ChunkTerms::new(&corpus.files, files_only, &query);
+    let mut tokens = ChunkTerms::new(&corpus.files, files_only, &query, corpus.sensitive);
     let exact = normalized(corpus.query.trim());
     // Retain one phrase-hit byte per BM25 chunk, at most MAX_CHUNKS bytes.
     // Reuse its tokenization normalization without retaining body strings.
@@ -738,6 +754,7 @@ mod tests {
             limit,
             format: "json".into(),
             files,
+            sensitive: false,
         })
         .unwrap()
     }
@@ -910,7 +927,7 @@ mod tests {
             let exact = normalized(query);
             let query = terms(query);
             for files_only in [false, true] {
-                let mut streamed = ChunkTerms::new(&files, files_only, &query);
+                let mut streamed = ChunkTerms::new(&files, files_only, &query, false);
                 // Revisit files to exercise scratch reset and filename replacement.
                 for file in [0, 1, 2, 0, 2, 1] {
                     let span = Span { file, start: 0, end: if files_only { 0 } else { files[file].text.len() } };
@@ -1049,6 +1066,7 @@ mod tests {
             mode: "bm25".into(),
             limit: 10,
             format: "json".into(),
+            sensitive: false,
             files: vec![
                 source("one.txt", "现行预算需要 approval。"),
                 source("two.txt", "approval budget notes"),
@@ -1070,6 +1088,7 @@ mod tests {
     fn phrase_hits_preserve_normalization_and_single_character_matches() {
         let corpus = |query: &str| Corpus {
             query: query.into(), mode: "bm25".into(), limit: 10, format: "json".into(),
+            sensitive: false,
             files: vec![
                 source("body.txt", "sequence ＢＵＤＧＥＴ ＡＰＰＲＯＶＡＬ café ﬃ"),
                 source("miss.txt", "unrelated background"),
@@ -1098,6 +1117,7 @@ mod tests {
             fallback.relative_path.clear();
             Corpus {
                 query: "budget".into(), mode: "files".into(), limit: 10, format: "json".into(),
+                sensitive: false,
                 files: vec![file, source("unrelated.txt", "budget"), fallback],
             }
         };
@@ -1130,6 +1150,7 @@ mod tests {
             file.relative_path = format!("{}notes.txt", "budget ".repeat(repeats));
             Corpus {
                 query: "budget".into(), mode: "bm25".into(), limit: 10, format: "json".into(),
+                sensitive: false,
                 files: vec![file, source("none.txt", "ordinary background")],
             }
         };

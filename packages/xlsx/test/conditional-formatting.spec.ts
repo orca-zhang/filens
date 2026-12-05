@@ -5,6 +5,7 @@ import { openZipArchive } from '@filens/core';
 import { WorksheetCellIndex } from '../src/cell-index';
 import { conditionalFormattingWindow } from '../src/conditional-formatting';
 import { loadXlsxWorkbook, readXlsxWorkbook, resolveCellValue } from '../src/parser';
+import { RowRangeIndex } from '../src/row-range-index';
 import { createSheetTable } from '../src/table';
 import type { ParsedSheet } from '../src/types';
 import { clonePreviewWorkbook, loadPreviewWorkbook } from '../src/workbook-cache';
@@ -14,6 +15,24 @@ import { createRepeatedConditionalWorkbook } from './fixtures/repeated-condition
 const getCell = (sheet: ParsedSheet, row: number, column: number) => sheet.rows.find(entry => entry.index === row)?.cells.find(cell => cell.column === column);
 
 describe('XLSX conditional formatting', () => {
+  it('keeps tied priorities and the shared formula origin across indexed rule areas', () => {
+    const cell = (row: number, column: number) => ({ firstRow: row, lastRow: row, firstColumn: column, lastColumn: column });
+    const single = [cell(4, 7)], disjoint = [cell(9, 3), cell(4, 7)];
+    const sheet: ParsedSheet = {
+      id: 'priority', name: 'Priority', rowCount: 9, columnCount: 7, rows: [],
+      conditionalRules: [
+        { ranges: disjoint, priority: 1, stopIfTrue: false, condition: { type: 'expression', formula: 'ROW()=4' }, style: { color: '#A00000' } },
+        { ranges: single, priority: 1, stopIfTrue: false, condition: { type: 'expression', formula: 'ROW()=4' }, style: { color: '#0000AA' } },
+        { ranges: disjoint, priority: 2, stopIfTrue: false, condition: { type: 'expression', formula: 'ROW(C4)=ROW()' }, style: { bold: true } },
+        { ranges: single, priority: 3, stopIfTrue: false, condition: { type: 'expression', formula: 'TRUE' }, style: { italic: true } }
+      ]
+    };
+    const first = conditionalFormattingWindow(sheet, 4, 4, 7, 7)!;
+    expect(first(4, 7)).toEqual({ color: '#A00000', bold: true, italic: true });
+    expect(first(9, 3)).toEqual({ bold: true });
+    expect(first(4, 3)).toBeUndefined();
+  });
+
   it('uses saved nonblank and text predicates for errors, blanks and distant cells', async () => {
     const { sheets: [sheet] } = await loadXlsxWorkbook(await createConditionalFormattingWorkbook());
     const paint = conditionalFormattingWindow(sheet, 1, 4, 1, 11)!;
@@ -61,6 +80,26 @@ describe('XLSX conditional formatting', () => {
     expect(first(1, 1, getCell(sheet, 1, 1))?.fill).toBeUndefined();
     expect(first(2, 1, getCell(sheet, 2, 1))).toMatchObject({ bold: true, fill: { color: '#DCFCE7' } });
     expect(last(1048576, 16384, getCell(sheet, 1048576, 16384))).toMatchObject({ bold: true, fill: { color: '#FDE68A' } });
+  });
+
+  it('narrows many disjoint areas in a few shared rules and reuses the selection across each row', async () => {
+    const sheet = (await loadXlsxWorkbook(await createConditionalFormattingWorkbook(false, { disjointRules: true }))).sheets[3];
+    expect(sheet.conditionalRules).toHaveLength(3);
+    expect(sheet.conditionalRules?.[0].ranges).toHaveLength(1300);
+    const scan = vi.spyOn(RowRangeIndex.prototype, 'forEach');
+    try {
+      const first = conditionalFormattingWindow(sheet, 1, 100, 1, 20)!;
+      expect(first(1, 1, getCell(sheet, 1, 1))).toMatchObject({ bold: true, fill: { color: '#FFCDD2' } });
+      expect(first(1, 2, getCell(sheet, 1, 2))).toBeUndefined();
+      expect(first(1, 3, getCell(sheet, 1, 3))).toEqual({ bold: true, color: '#336699' });
+      expect(first(2, 1, getCell(sheet, 2, 1))).toBeUndefined();
+      const last = conditionalFormattingWindow(sheet, 1048477, 1048576, 16365, 16384)!;
+      expect(last(1048576, 16383, getCell(sheet, 1048576, 16383))).toBeUndefined();
+      expect(last(1048576, 16384, getCell(sheet, 1048576, 16384))).toMatchObject({ bold: true, fill: { color: '#FFCDD2' } });
+      expect(scan.mock.calls.map(([firstRow, lastRow]) => [firstRow, lastRow])).toEqual([
+        [1, 100], [1, 1], [2, 2], [1048477, 1048576], [1048576, 1048576]
+      ]);
+    } finally { scan.mockRestore(); }
   });
 
   it.each([

@@ -39,10 +39,10 @@ describe('large XLSX shared string tables', () => {
     const paused = new Promise<void>(resolve => { release = resolve; });
     if (entry.chunks) {
       const original = entry.chunks.bind(entry);
-      entry.chunks = async function* (signal) {
+      entry.chunks = async function* (signal, options) {
         wait();
         await paused;
-        yield* original(signal)!;
+        yield* original(signal, options)!;
       };
     } else {
       const original = entry.bytes.bind(entry);
@@ -78,6 +78,60 @@ describe('large XLSX shared string tables', () => {
     }
   });
 
+  it('shares inline and shared font references before the string table closes', async () => {
+    const bytes = await createDeferredSharedStringsWorkbook({ summaryFirst: true });
+    const zipEntries = await openZipArchive(bytes);
+    const entry = zipEntries.get('xl/catalog-strings.xml')!;
+    const original = entry.chunks!.bind(entry);
+    let wait!: () => void, release!: () => void;
+    const held = new Promise<void>(resolve => { wait = resolve; });
+    const paused = new Promise<void>(resolve => { release = resolve; });
+    entry.chunks = async function* (signal, options) {
+      let blocks = 0;
+      for await (const chunk of original(signal, options)!) {
+        if (blocks++ === 1) { wait(); await paused; }
+        yield chunk;
+      }
+    };
+    const onSheet = vi.fn<(sheet: ParsedSheet, sourceIndex: number) => void>();
+    const onRows = vi.fn<(sheet: ParsedSheet, sourceIndex: number) => void>();
+    const loaded = readXlsxWorkbook(bytes, { descriptor: { source: bytes }, zipEntries }, { onSheet, onRows });
+    try {
+      await held;
+      const summary = onSheet.mock.calls[0][0];
+      const catalog = onRows.mock.calls.find(([sheet]) => sheet.name === 'Catalog')![0];
+      const inlineFace = summary.rows[1].cells[0].richText?.runs[0].font;
+      const sharedFace = catalog.rows[1].cells[0].richText?.runs[0].font;
+      expect(inlineFace?.fontFamily).toBe('Courier New');
+      expect(sharedFace).toBe(inlineFace);
+      release();
+      const workbook = await loaded;
+      expect(workbook.fonts?.map(font => font.fontFamily)).toEqual(['Courier New', 'Verdana', 'Georgia']);
+      expect(workbook.fonts?.[0]).toBe(inlineFace);
+    } finally {
+      release();
+      await loaded.catch(() => {});
+    }
+  });
+
+  it('discards staged font registrations when a worksheet falls back to the buffered reader', async () => {
+    const bytes = await createUnusedSharedStringsWorkbook();
+    const zipEntries = await openZipArchive(bytes);
+    const entry = zipEntries.get('xl/worksheets/catalog.xml')!;
+    const original = new TextDecoder().decode(await entry.bytes());
+    const read = vi.spyOn(entry, 'bytes');
+    entry.chunks = async function* () {
+      yield new TextEncoder().encode(original.replace('Courier New', 'Obsolete Face').replace('</worksheet>', '</invalid>'));
+    };
+    const workbook = await readXlsxWorkbook(bytes, { descriptor: { source: bytes }, zipEntries }, { onRows() {} });
+    expect(read).toHaveBeenCalledTimes(1);
+    const [catalog, summary] = workbook.sheets;
+    expect(workbook.fonts?.map(font => font.fontFamily)).not.toContain('Obsolete Face');
+    const face = catalog.rows[0].cells[0].richText?.runs[0].font;
+    expect(face?.fontFamily).toBe('Courier New');
+    expect(face).toBe(summary.rows[1].cells[0].richText?.runs[0].font);
+  });
+
   it.each(['complete', 'fallback', 'abort', 'inline-first', 'oversized', 'abort-oversized', 'direct-complete', 'direct-fallback', 'direct-abort', 'direct-inline-first', 'layout-formulas', 'layout-fallback'])('previews ready rows while a shared string block is held (%s)', async mode => {
     const inlineFirst = mode.endsWith('inline-first'), direct = mode.startsWith('direct-'), fallback = mode.endsWith('fallback');
     const layoutAndFormulas = mode.startsWith('layout-');
@@ -91,10 +145,10 @@ describe('large XLSX shared string tables', () => {
     let release!: () => void, waiting!: () => void, closed = false;
     const pause = new Promise<void>(resolve => { release = resolve; });
     const held = new Promise<void>(resolve => { waiting = resolve; });
-    entry.chunks = async function* (signal) {
+    entry.chunks = async function* (signal, options) {
       let blocks = 0;
       try {
-        for await (const chunk of original(signal)!) {
+        for await (const chunk of original(signal, options)!) {
           if (blocks++ === (inlineFirst ? 0 : 1)) { waiting(); await pause; }
           yield chunk;
         }
@@ -170,9 +224,9 @@ describe('large XLSX shared string tables', () => {
     let hold!: () => void, resume!: () => void;
     const held = new Promise<void>(resolve => { hold = resolve; });
     const paused = new Promise<void>(resolve => { resume = resolve; });
-    strings.chunks = async function* (signal) {
+    strings.chunks = async function* (signal, options) {
       let blocks = 0;
-      for await (const chunk of original(signal)!) {
+      for await (const chunk of original(signal, options)!) {
         if (blocks++ === 1) { hold(); await paused; }
         yield chunk;
       }
@@ -211,7 +265,8 @@ describe('large XLSX shared string tables', () => {
     const zip = await JSZip.loadAsync(await createSharedStringsWorkbook(4));
     const wide = oversizedSharedStringItem()
       .replace('<si>', '<si><r><t xml:space="preserve">Lead </t></r>')
-      .replace('</si>', '<r><t xml:space="preserve"> Tail</t></r><rPh sb="0" eb="1"><t>Ignored phonetics</t></rPh></si \t\n>');
+      .replace('</si>', '<r><t xml:space="preserve"> Tail</t></r><rPh sb="13" eb="14"><t>ホシ</t></rPh>'
+        + '<phoneticPr fontId="0" type="Hiragana"/></si \t\n>');
     let xml = '<sst><si><t>Before wide</t></si>' + wide
       + '<si><t>After wide</t></si><si><t>Final string</t></si></sst>';
     if (prefixed) xml = prefixXmlElements(xml).replaceAll('main:', 'sheet.ml:').replace('xmlns:main=', 'xmlns:sheet.ml=');
@@ -258,13 +313,15 @@ describe('large XLSX shared string tables', () => {
     });
     expect(checkedPrefix).toBe(true);
     expect(published.at(-1)?.rows[1].cells[0].value).toBe(`Lead ${oversizedSharedStringValue} Tail`);
+    expect(published.at(-1)?.rows[1].cells[0].richText?.phonetic).toBe('Lead Large & ほし Tail');
     expect(read).not.toHaveBeenCalled();
     zip.file(path, xml.replace(/<\/(?:sheet\.ml:)?sst>$/, '<!-- full parser -->$&'));
     const general = await loadXlsxWorkbook(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
     expect(streamed).toEqual(general);
     const [catalog, summary] = streamed.sheets;
     expect(catalog.rows.map(row => row.cells[0].value)).toEqual(['Before wide', `Lead ${oversizedSharedStringValue} Tail`, 'After wide', 'Final string']);
-    const runs = catalog.rows[1].cells[0].richText!.runs;
+    const { runs, phonetic } = catalog.rows[1].cells[0].richText!;
+    expect(phonetic).toBe('Lead Large & ほし Tail');
     expect(runs.map(run => run.text)).toEqual(['Lead ', oversizedSharedStringValue, ' Tail']);
     const run = runs[1];
     expect(run.color).toBe('#336699');

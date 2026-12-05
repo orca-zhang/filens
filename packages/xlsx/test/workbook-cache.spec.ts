@@ -85,6 +85,21 @@ describe('workbook preview reuse', () => {
     const next = await loadPreviewWorkbook(await zip.generateAsync({ type: 'uint8array' }), context());
     expect(next.sheets[0].name).toBe('Changed');
   });
+
+  it('accounts for shared workbook styles without serializing the style table', async () => {
+    const bytes = await createColumnStyledWorkbookFixture(11, 8);
+    const serialize = vi.spyOn(JSON, 'stringify');
+    const first = await loadPreviewWorkbook(bytes, context());
+    const source = first.sheets[0].cellStyles!.formats;
+    expect(previewModelCache.size).toBe(1);
+    expect(serialize.mock.calls.some(([value]) => value === source)).toBe(false);
+
+    source[0].fontSize = 81;
+    const cached = await loadPreviewWorkbook(bytes, context());
+    const format = cached.sheets[0].cellStyles!.formats[0];
+    expect(format.fontSize).not.toBe(81);
+    expect(format.font).toBe(cached.fonts![0]);
+  });
   it('bypasses protected and CSV input and refuses a pre-aborted cache hit', async () => {
     const bytes = await createWorkbookFixture(); await loadPreviewWorkbook(bytes, context());
     const parse = vi.spyOn(parser, 'readXlsxWorkbook');
@@ -97,13 +112,19 @@ describe('workbook preview reuse', () => {
     await expect(loadPreviewWorkbook(bytes, { ...context(), signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' });
   });
 
-  it.each(['cells', 'merges'])('skips cell text accounting when %s already exceed the cache budget', async kind => {
+  it.each(['cells', 'merges', 'styles'])('skips cell text accounting when %s already exceed the cache budget', async kind => {
     let reads = 0;
     const cell = { ref: 'A1', row: 1, column: 1, get value() { reads++; return 'identifier'; } };
     const rows = kind === 'cells' ? Array(20_000).fill({ index: 1, cells: Array(20).fill(cell) })
       : [{ index: 1, cells: [cell] }];
     const merges = kind === 'merges' ? Array(1_000_000).fill({ firstRow: 1, lastRow: 2, firstColumn: 1, lastColumn: 1 }) : undefined;
-    const model = { sheets: [{ id: 'data', name: 'Data', columnCount: 20, rowCount: 1_048_576, rows, merges }], warnings: [] };
+    const style = { numberFormat: '"' + 'x'.repeat(250) + '"0', color: '#234567', fontSize: 12, underline: 'double',
+      strike: true, horizontal: 'center', readingOrder: 1, justifyLastLine: true, vertical: 'middle',
+      wrap: true, shrinkToFit: true, textRotation: 30, indent: 2 } as const;
+    const cellStyles = kind === 'styles'
+      ? { formats: Array.from({ length: 65_000 }, () => ({ ...style })), columns: [], variableHeight: true }
+      : undefined;
+    const model = { sheets: [{ id: 'data', name: 'Data', columnCount: 20, rowCount: 1_048_576, rows, merges, cellStyles }], warnings: [] };
     const parse = vi.spyOn(parser, 'readXlsxWorkbook').mockResolvedValue(model);
     const bytes = new Uint8Array([80, 75]);
     for (let pass = 0; pass < 2; pass++) expect(await loadPreviewWorkbook(bytes, context())).toBe(model);

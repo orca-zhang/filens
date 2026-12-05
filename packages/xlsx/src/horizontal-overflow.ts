@@ -3,6 +3,7 @@ import type { ColumnWidths } from './column-widths';
 import { sheetMerges } from './merged-cells';
 import { RowRangeIndex } from './row-range-index';
 import type { ParsedArrayFormula, ParsedCell, ParsedCellStyle, ParsedMerge, ParsedSheet } from './types';
+import { sheetHeadingOffset } from './visible-tracks';
 
 export interface TextOverflow {
   paint(value: HTMLSpanElement, width: number, height: number, vertical: string, padding: number, fixed: boolean): boolean;
@@ -40,6 +41,7 @@ export function horizontalOverflowRow(sheet: ParsedSheet, row: HTMLTableRowEleme
   cells: readonly ParsedCell[], widths: ColumnWidths, first: number, last: number, extend?: (end: number) => void,
   alignedEnd?: (column: number) => number, paneStart = 1, paneEnd = widths.count) {
   const rtl = Boolean(sheet.rightToLeft);
+  const heading = sheetHeadingOffset(sheet);
   const start = widths.before(first), end = widths.before(last + 1), sheetEnd = widths.before(widths.count + 1);
   const { tracks } = widths, hidden = tracks.count < tracks.sourceCount;
 
@@ -124,7 +126,7 @@ export function horizontalOverflowRow(sheet: ParsedSheet, row: HTMLTableRowEleme
           row.style.height = `${Math.max(Number.parseFloat(row.style.height) || 0, height + 2 * padding)}px`;
         }
         for (const cell of row.cells) {
-          const index = Number(cell.getAttribute('aria-colindex')) - 1;
+          const index = Number(cell.getAttribute('aria-colindex')) - heading;
           if (index < first || index >= last) continue;
           const edge = widths.before(index + 1);
           if (edge > left && edge < right) cell.classList.add('xlsxv-overflow-edge');

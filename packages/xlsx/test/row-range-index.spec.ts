@@ -53,6 +53,26 @@ describe('worksheet range windows', () => {
     expect(columns).toEqual([65_539, 65_540]);
   });
 
+  it('filters individual rectangles when the bounds of a block span unrelated columns and rows', () => {
+    const start = 2 ** 32;
+    const ranges = Array.from({ length: 129 }, (_, id) => ({
+      id, firstRow: start + id, lastRow: start + (id === 4 || id === 66 ? 129 : id),
+      firstColumn: id % 2 === 0 ? 1 : 16_384, lastColumn: id % 2 === 0 ? 1 : 16_384
+    }));
+    const index = new RowRangeIndex(ranges.slice());
+    const ids = (row: number, column: number) => {
+      const result: number[] = [];
+      index.forEach(start + row, start + row, range => result.push(range.id), [column, column]);
+      return result;
+    };
+    expect(ids(67, 1)).toEqual([4, 66]);
+    expect(ids(67, 16_384)).toEqual([67]);
+    expect(ids(67, 8_192)).toEqual([]);
+    expect(ids(128, 1)).toEqual([4, 66, 128]);
+    expect(ids(129, 1)).toEqual([4, 66]);
+    expect(ids(130, 1)).toEqual([]);
+  });
+
   it('skips overlapping ranges when the shared column span is outside the window', () => {
     let columnReads = 0;
     const ranges = Array.from({ length: 512 }, (_, id) => ({

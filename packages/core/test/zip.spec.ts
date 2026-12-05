@@ -37,6 +37,82 @@ describe('Shared ZIP reader', () => {
     expect(input).toEqual(original);
   });
 
+  it('reads protected DEFLATE from a prefixed ZIP without altering the borrowed source', async () => {
+    const data = new Uint8Array(300_000).fill(42);
+    const zip = await new JSZip().file('entry.bin', data).generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const input = new Uint8Array(zip.length + 16).fill(7);
+    input.set(zip, 16);
+    const original = input.slice();
+    const controller = new AbortController();
+    const entry = (await openZipArchive(input, { sensitive: true, signal: controller.signal })).get('entry.bin')!;
+    expect(Buffer.compare(await entry.bytes(), data)).toBe(0);
+    controller.abort();
+    expect(Buffer.compare(input, original)).toBe(0);
+    await expect(entry.bytes()).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it.each([false, true])('clears protected text bytes after reading or aborting (compatibility reader: %s)', async prefixed => {
+    const zip = new JSZip().file('entry.txt', 'Protected payload');
+    const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
+    const input = prefixed ? new Uint8Array(bytes.length + 16) : bytes;
+    if (prefixed) input.set(bytes, 16);
+    const entry = (await openZipArchive(input, { sensitive: true })).get('entry.txt')!;
+    const read = entry.bytes;
+    const controller = new AbortController();
+    let owned: Uint8Array | undefined;
+    entry.bytes = async (password, signal) => {
+      owned = await read(password, signal);
+      expect(new TextDecoder().decode(owned)).toBe('Protected payload');
+      if (signal === controller.signal) controller.abort();
+      return owned;
+    };
+
+    await expect(entry.text()).resolves.toBe('Protected payload');
+    expect(owned?.every(byte => byte === 0)).toBe(true);
+    await expect(entry.text(controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(owned?.every(byte => byte === 0)).toBe(true);
+    await expect(entry.text()).resolves.toBe('Protected payload');
+  });
+
+  it.each(['STORE', 'DEFLATE'] as const)('clears temporary protected %s chunks without changing the archive', async compression => {
+    const data = Uint8Array.from({ length: 1_100_000 }, (_, index) => index % 251 + 1);
+    const zip = new JSZip().file('large.bin', data);
+    const bytes = await zip.generateAsync({ type: 'uint8array', compression });
+    const original = bytes.slice();
+    const archive = new AbortController();
+    const entry = (await openZipArchive(bytes, { sensitive: true, signal: archive.signal })).get('large.bin')!;
+    const temporary = { temporary: true };
+    let offset = 0, previous: Uint8Array | undefined;
+    for await (const chunk of entry.chunks!(undefined, temporary)!) {
+      if (previous) expect(previous.every(byte => byte === 0)).toBe(true);
+      expect(Buffer.compare(chunk, data.subarray(offset, offset + chunk.length))).toBe(0);
+      offset += chunk.length;
+      previous = chunk;
+    }
+    expect(previous?.every(byte => byte === 0)).toBe(true);
+    expect(offset).toBe(data.length);
+
+    let held: Uint8Array | undefined;
+    for await (const chunk of entry.chunks!(undefined, temporary)!) { held = chunk; break; }
+    expect(held?.every(byte => byte === 0)).toBe(true);
+
+    for (const controller of [new AbortController(), archive]) {
+      const iterator = entry.chunks!(controller === archive ? undefined : controller.signal, temporary)![Symbol.asyncIterator]();
+      const first = (await iterator.next()).value as Uint8Array;
+      expect(first[0]).toBe(1);
+      controller.abort();
+      expect(first.every(byte => byte === 0)).toBe(true);
+      await expect(iterator.next()).rejects.toMatchObject({ name: 'AbortError' });
+    }
+
+    const stable = (await openZipArchive(bytes, { sensitive: true })).get('large.bin')!;
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of stable.chunks!()!) chunks.push(chunk);
+    expect(Buffer.compare(Buffer.concat(chunks), data)).toBe(0);
+    expect(Buffer.compare(await stable.bytes(), data)).toBe(0);
+    expect(Buffer.compare(bytes, original)).toBe(0);
+  });
+
   it.each([false, true])('inflates a large binary entry without changing its bytes (sensitive=%s)', async sensitive => {
     const data = Uint8Array.from({ length: 1024 * 1024 }, (_, index) => index % 251);
     const zip = new JSZip();

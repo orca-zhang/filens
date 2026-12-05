@@ -7,9 +7,12 @@ export interface ZipEntry {
   size?: number;
   modified?: number;
   encrypted?: boolean;
+  /** The bytes returned by each read are owned by the caller and should be cleared after use. */
+  readonly sensitive?: boolean;
   bytes(password?: string, signal?: AbortSignal): Promise<Uint8Array>;
-  text(): Promise<string>;
-  chunks?(signal?: AbortSignal): AsyncIterable<Uint8Array> | undefined;
+  text(signal?: AbortSignal): Promise<string>;
+  /** Temporary chunks from a sensitive archive expire when the iterator advances, closes, or is aborted. */
+  chunks?(signal?: AbortSignal, options?: { temporary?: boolean }): AsyncIterable<Uint8Array> | undefined;
 }
 
 const decoder = new TextDecoder();
@@ -29,6 +32,7 @@ interface Zip64Locator { record: number; locator: number }
 
 export interface ZipArchiveOptions {
   password?: string;
+  /** Archive lifetime. Aborting also clears any owned, sensitive source snapshot. */
   signal?: AbortSignal;
   maxEntryBytes?: number;
   /** Return fresh owned bytes from entry.bytes(), without caching its output. */
@@ -52,18 +56,30 @@ export async function openUnencryptedZipArchive(bytes: Uint8Array, options: ZipA
   options.signal?.throwIfAborted();
   const cache = { remaining: 8 * 1024 * 1024 };
   return new Map(Object.values(zip.files).map(file => {
-    const metadata = file as typeof file & { _data?: { uncompressedSize?: number } };
-    const read = entryReader(async () => {
-      if ((metadata._data?.uncompressedSize ?? 0) > (options.maxEntryBytes ?? defaultEntryLimit)) {
+    const { _data: data } = file as typeof file & {
+      _data?: { uncompressedSize: number; compression?: { magic: string }; compressedContent?: Uint8Array }
+    };
+    const size = data?.uncompressedSize;
+    const read = entryReader(async signal => {
+      if ((size ?? 0) > (options.maxEntryBytes ?? defaultEntryLimit)) {
         throw new Error('Archive entry exceeds the preview size limit.');
       }
-      const data = await file.async('uint8array');
-      return options.sensitive ? new Uint8Array(data) : data;
-    }, metadata._data?.uncompressedSize, cache, options);
-    return [file.name, {
-      name: file.name, directory: file.dir, size: metadata._data?.uncompressedSize,
-      modified: file.date?.getTime(), bytes: read, text: () => readEntryText(read, options.sensitive)
-    }];
+      if (options.sensitive && data?.compressedContent) {
+        // JSZip exposes archive views here. Use the shared decoder to avoid its intermediate output chunks.
+        const magic = data.compression?.magic;
+        if (magic === '\x00\x00' || magic === '\x08\x00') {
+          return readEntryPayload(data.compressedContent, data.uncompressedSize, magic === '\x00\x00' ? 0 : 8,
+            file.name, signal, true, false);
+        }
+      }
+      return file.async('uint8array');
+    }, size, cache, options);
+    const entry: ZipEntry = {
+      name: file.name, directory: file.dir, size,
+      modified: file.date?.getTime(), sensitive: options.sensitive, bytes: read,
+      text(signal) { return readEntryText(this ?? entry, options, signal); }
+    };
+    return [file.name, entry];
   }));
 }
 
@@ -82,37 +98,53 @@ function indexZip(bytes: Uint8Array, options: ZipArchiveOptions): Map<string, Zi
   }, { remaining: 8 * 1024 * 1024 });
 }
 
-/** Index a single-volume ZIP using only its tail and central directory. */
+/** Index a single-volume ZIP using its tail and central directory. Sensitive range reads must return owned bytes. */
 export async function openRangedZipArchive(length: number, read: ReadRange, options: ZipArchiveOptions, local = false):
   Promise<Map<string, ZipEntry> | undefined> {
+  const { signal, sensitive } = options;
   const tailStart = Math.max(0, length - ZIP_TAIL_LENGTH);
-  const tail = await read(tailStart, length - tailStart, options.signal);
-  const location = findDirectory(tail, length);
-  if (!location) return undefined;
-  const readBytes: ReadRange = async (offset, size, signal) => {
+  const tail = await read(tailStart, length - tailStart, signal);
+  let record: Uint8Array | undefined, central: Uint8Array | undefined;
+  try {
     signal?.throwIfAborted();
-    if (!size) return new Uint8Array();
-    if (offset >= tailStart) return tail.subarray(offset - tailStart, offset - tailStart + size);
-    return read(offset, size, signal);
-  };
-  const directory = 'record' in location
-    ? readZip64Directory(await readBytes(location.record, zip64RecordLength, options.signal), location)
-    : location;
-  if (!directory || directory.size > defaultEntryLimit) return undefined;
-  const central = await readBytes(directory.start, directory.size, options.signal);
-  // Dense local packages amortize Blob reads across adjacent small entries.
-  const readSmall = local && !options.sensitive && directory.count >= 128
-    ? bufferedZipReads(readBytes, directory.start) : undefined;
-  return indexDirectory(central, directory.count, options, (offset, size, originalSize) => {
-    if (offset > directory.start - 30 - size) return undefined;
-    const readEntry = readSmall && size <= smallEntrySize && originalSize <= smallEntrySize ? readSmall : readBytes;
-    return async signal => {
-      const header = await readEntry(offset, 30, signal);
-      const start = entryDataStart(new DataView(header.buffer, header.byteOffset, header.byteLength), 0, offset, size, directory.start);
-      if (start === undefined) throw new Error('Invalid ZIP local file header.');
-      return (relative, length) => readEntry(start + relative, length, signal);
+    const location = findDirectory(tail, length);
+    if (!location) return undefined;
+    const readBytes: ReadRange = async (offset, size, requestSignal) => {
+      requestSignal?.throwIfAborted();
+      if (!size) return new Uint8Array();
+      if (offset >= tailStart) return tail.subarray(offset - tailStart, offset - tailStart + size);
+      return read(offset, size, requestSignal);
     };
-  });
+    const directory = 'record' in location
+      ? readZip64Directory(record = await readBytes(location.record, zip64RecordLength, signal), location)
+      : location;
+    if (!directory || directory.size > defaultEntryLimit) return undefined;
+    central = await readBytes(directory.start, directory.size, signal);
+    signal?.throwIfAborted();
+    // Dense local packages amortize Blob reads across adjacent small entries.
+    const readSmall = local && !sensitive && directory.count >= 128
+      ? bufferedZipReads(readBytes, directory.start) : undefined;
+    const readLocal = sensitive ? read : readBytes;
+    return indexDirectory(central, directory.count, options, (offset, size, originalSize) => {
+      if (offset > directory.start - 30 - size) return undefined;
+      const readEntry = readSmall && size <= smallEntrySize && originalSize <= smallEntrySize ? readSmall : readLocal;
+      return async requestSignal => {
+        const header = await readEntry(offset, 30, requestSignal);
+        try {
+          requestSignal?.throwIfAborted();
+          const start = entryDataStart(new DataView(header.buffer, header.byteOffset, header.byteLength), 0, offset, size, directory.start);
+          if (start === undefined) throw new Error('Invalid ZIP local file header.');
+          return (relative, length) => readEntry(start + relative, length, requestSignal);
+        } finally { if (sensitive) header.fill(0); }
+      };
+    }, undefined, sensitive);
+  } finally {
+    if (sensitive) {
+      tail.fill(0);
+      record?.fill(0);
+      central?.fill(0);
+    }
+  }
 }
 
 function bufferedZipReads(read: ReadRange, end: number): ReadRange {
@@ -223,7 +255,7 @@ function entryDataStart(view: DataView, header: number, offset: number, size: nu
 
 function indexDirectory(bytes: Uint8Array, count: number, options: ZipArchiveOptions,
   compressedEntry: (offset: number, size: number, originalSize: number) => OpenEntry | undefined,
-  cache?: { remaining: number }): Map<string, ZipEntry> | undefined {
+  cache?: { remaining: number }, ownedRanges = false): Map<string, ZipEntry> | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const maxEntryBytes = options.maxEntryBytes ?? defaultEntryLimit;
   const entries = new Map<string, ZipEntry>();
@@ -296,17 +328,19 @@ function indexDirectory(bytes: Uint8Array, count: number, options: ZipArchiveOpt
       const readRange = await openCompressed(signal);
       signal?.throwIfAborted();
       const compressed = await readRange(0, compressedSize);
-      signal?.throwIfAborted();
-      const data = method === 0 ? compressed : await inflateEntry(compressed, originalSize, signal, options.sensitive);
-      if (data.length !== originalSize) {
-        if (options.sensitive && method === 8) data.fill(0);
-        throw new Error(`Invalid ZIP entry size: ${name}.`);
-      }
-      return options.sensitive && method === 0 ? new Uint8Array(data) : data;
+      let keepRange = false;
+      try {
+        signal?.throwIfAborted();
+        const data = await readEntryPayload(compressed, originalSize, method, name, signal, options.sensitive, ownedRanges);
+        keepRange = method === 0;
+        return data;
+      } finally { if (ownedRanges && !keepRange) compressed.fill(0); }
     }, originalSize, cache, options);
-    const entry: ZipEntry = { name, directory, size: originalSize, modified, bytes: read, text: () => readEntryText(read, options.sensitive) };
+    const entry: ZipEntry = { name, directory, size: originalSize, modified, sensitive: options.sensitive, bytes: read,
+      text(signal) { return readEntryText(this ?? entry, options, signal); } };
     if ((method === 0 || method === 8) && originalSize >= streamThreshold) {
-      entry.chunks = (signal = options.signal) => streamEntry(openCompressed, compressedSize, originalSize, method, signal, options.signal);
+      entry.chunks = (signal, chunkOptions) => streamEntry(openCompressed, compressedSize, originalSize, method,
+        signal, options, chunkOptions?.temporary, ownedRanges);
     }
     entries.set(name, entry);
     offset = next;
@@ -314,10 +348,26 @@ function indexDirectory(bytes: Uint8Array, count: number, options: ZipArchiveOpt
   return offset === end ? entries : undefined;
 }
 
-async function readEntryText(read: ZipEntry['bytes'], sensitive?: boolean): Promise<string> {
-  const bytes = await read();
-  try { return decoder.decode(bytes); }
-  finally { if (sensitive) bytes.fill(0); }
+async function readEntryPayload(compressed: Uint8Array, size: number, method: number, name: string,
+  signal: AbortSignal | undefined, sensitive: boolean | undefined, owned: boolean): Promise<Uint8Array> {
+  const data = method === 0 ? compressed : await inflateEntry(compressed, size, signal, sensitive);
+  if (data.length !== size) {
+    if (sensitive && method === 8) data.fill(0);
+    throw new Error(`Invalid ZIP entry size: ${name}.`);
+  }
+  return sensitive && method === 0 && !owned ? new Uint8Array(data) : data;
+}
+
+export async function readEntryText(entry: ZipEntry, { signal: archiveSignal, sensitive }: ZipArchiveOptions,
+  signal?: AbortSignal): Promise<string> {
+  archiveSignal?.throwIfAborted();
+  signal?.throwIfAborted();
+  const bytes = await entry.bytes(undefined, signal);
+  try {
+    archiveSignal?.throwIfAborted();
+    signal?.throwIfAborted();
+    return decoder.decode(bytes);
+  } finally { if (sensitive || entry.encrypted) bytes.fill(0); }
 }
 
 function entryReader(read: (signal?: AbortSignal) => Promise<Uint8Array>, size: number | undefined,
@@ -357,16 +407,23 @@ function nativeInflater(): DecompressionStream | undefined {
 }
 
 async function* streamEntry(open: OpenEntry, compressedSize: number, size: number, method: 0 | 8,
-  signal?: AbortSignal, archiveSignal?: AbortSignal): AsyncGenerator<Uint8Array> {
+  signal: AbortSignal | undefined, { signal: archiveSignal, sensitive }: ZipArchiveOptions,
+  temporary?: boolean, ownedRanges = false): AsyncGenerator<Uint8Array> {
   signal?.throwIfAborted();
   archiveSignal?.throwIfAborted();
+  temporary = sensitive && temporary;
   if (!compressedSize || (method === 0 && compressedSize !== size)) throw new Error('Invalid ZIP entry size.');
   const controller = new AbortController();
-  const abort = () => controller.abort(signal?.aborted ? signal.reason : archiveSignal?.reason);
+  let data: Uint8Array = new Uint8Array();
+  let range: Uint8Array | undefined;
+  const abort = () => {
+    if (temporary) data.fill(0);
+    range?.fill(0);
+    controller.abort(signal?.aborted ? signal.reason : archiveSignal?.reason);
+  };
   signal?.addEventListener('abort', abort, { once: true });
   archiveSignal?.addEventListener('abort', abort, { once: true });
   let length = 0;
-  let data: Uint8Array = new Uint8Array();
   // Pull a new range only after the parser consumes the previous output.
   const inflate = method === 8 ? new Inflate(chunk => { data = chunk; }) : undefined;
   try {
@@ -375,9 +432,17 @@ async function* streamEntry(open: OpenEntry, compressedSize: number, size: numbe
       controller.signal.throwIfAborted();
       const count = Math.min(entryRangeSize, compressedSize - offset);
       const block = await read(offset, count);
+      if (ownedRanges) range = block;
       controller.signal.throwIfAborted();
       if (block.byteLength !== count) throw new Error('Invalid ZIP range response length.');
-      if (!inflate) { yield block; continue; }
+      if (!inflate) {
+        const chunk = sensitive && !ownedRanges ? new Uint8Array(block) : block;
+        if (temporary) data = chunk;
+        range = undefined;
+        yield chunk;
+        if (temporary) data.fill(0);
+        continue;
+      }
 
       // Bound the expansion from each synchronous DEFLATE push.
       for (let start = 0; start < count; start += 4096) {
@@ -388,13 +453,19 @@ async function* streamEntry(open: OpenEntry, compressedSize: number, size: numbe
         if (length > size) throw new Error('Invalid ZIP entry size.');
         for (let index = 0; index < data.byteLength; index += inflatedChunkSize) {
           controller.signal.throwIfAborted();
-          yield data.subarray(index, index + inflatedChunkSize);
+          const chunk = data.subarray(index, index + inflatedChunkSize);
+          yield chunk;
+          if (temporary) chunk.fill(0);
         }
       }
+      range?.fill(0);
+      range = undefined;
     }
     controller.signal.throwIfAborted();
     if (inflate && length !== size) throw new Error('Invalid ZIP entry size.');
   } finally {
+    if (temporary) data.fill(0);
+    range?.fill(0);
     signal?.removeEventListener('abort', abort);
     archiveSignal?.removeEventListener('abort', abort);
   }

@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "method": "Transcribe the four formulas and their results in the US English and German Microsoft Excel examples. Create XlsxWriter workbooks with those inputs and clear the result fields. Use Python Decimal with ROUND_HALF_UP for 512 seeded values and decimal-place choices per locale. Verify text results, positive and negative presentation, shared formulas, array followers, cache precedence and a cross-sheet full-column input evaluated at XFB1048576.",
+  "sources": {
+    "excelEnglish": "https://support.microsoft.com/en-us/excel/functions/dollar-function",
+    "excelGerman": "https://support.microsoft.com/de-de/excel/functions/dollar-function",
+    "currencyCodes": "https://github.com/unicode-org/cldr-json/blob/48.1.0/cldr-json/cldr-core/supplemental/currencyData.json",
+    "controlWorkbook": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx"
+  },
+  "fixtureSha256": {
+    "dollar-excel-examples-uncached.xlsx": "379452e11f3ef2d70efe0f85027ba479f47eefed72c338912b1aca121d8a5e67",
+    "dollar-sparse.xlsx": "5f4ba387b883eec4cfa850148c3ad2d537f45b266344878c0a7222cb0c1eb1ff",
+    "dollar-decimal-uncached.xlsx": "753536a23961d436dcafe3ae889fb17aedb9e75d7169b24d42aec551c713c95e"
+  },
+  "referenceChecks": [
+    {
+      "kind": "official",
+      "locale": "en-US",
+      "matched": 4
+    },
+    {
+      "kind": "official",
+      "locale": "de-DE",
+      "matched": 4
+    },
+    {
+      "kind": "decimal",
+      "locale": "en-US",
+      "matched": 512
+    },
+    {
+      "kind": "decimal",
+      "locale": "de-DE",
+      "matched": 512
+    }
+  ],
+  "regionalCurrencyCodesCompared": 255,
+  "wholeWorkbookControl": [
+    {
+      "locale": "en-US",
+      "formulaCachesCleared": 14974,
+      "matchedSavedValues": 14453,
+      "newMismatches": 0
+    },
+    {
+      "locale": "it-IT",
+      "formulaCachesCleared": 14974,
+      "matchedSavedValues": 14805,
+      "newMismatches": 0
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 3874,
+    "xlsxFormulaBrowserTests": 96,
+    "packagedChecks": 36,
+    "packagedCellsChecked": 198,
+    "browserVersions": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "deliveryModes": [
+      "split",
+      "all-in-one HTTP gzip",
+      "CLI offline HTML"
+    ],
+    "locales": [
+      "en-US",
+      "de-DE"
+    ],
+    "exactHttpEncodings": true,
+    "packagedBytes": {
+      "gzip": 3999122,
+      "br": 3823697
+    },
+    "byteLimit": 4000000
+  }
+}

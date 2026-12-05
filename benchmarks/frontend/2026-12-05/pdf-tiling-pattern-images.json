@@ -1,0 +1,167 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "browser": "Chromium 159.0.8154.6",
+  "fixture": {
+    "bytes": 18413404,
+    "pages": 12,
+    "sha256": "7a8770b1cad0ab1f14610e2663387ec52c615b471cf350bf741ac1026327c42b",
+    "description": "Page 12 paints a tiling pattern whose indirect XObject dictionary contains a used image and an unused 2048 by 2048 RGB image."
+  },
+  "method": "Run three fresh Chromium page pairs with the prior and updated split builds. Count PDF source bytes through initial paint, a complete no-hit search, and navigation to the last page through its text match. Compare the two page rasters and four pixel samples.",
+  "transfer": {
+    "pairs": 3,
+    "firstPaintBytes": 210780,
+    "afterFullSearchBytes": 210780,
+    "throughLastPaintBefore": [
+      16856924,
+      16856924,
+      16856924
+    ],
+    "throughLastPaintAfter": [
+      4339548,
+      4339548,
+      4339548
+    ],
+    "savedBytes": 12517376,
+    "unusedImageMidpointRequestsBefore": 1,
+    "unusedImageMidpointRequestsAfter": 0
+  },
+  "raster": {
+    "firstSha256": "333238620757c2aecbb193516cf3f13df421e3774f0d964336f755ebdd1d436d",
+    "lastSha256": "0e9893671d60193c01ed3680247774264c7b386c535cfcc831de6ad99991a844",
+    "sampleRgba": [
+      [
+        255,
+        0,
+        0,
+        255
+      ],
+      [
+        0,
+        0,
+        255,
+        255
+      ],
+      [
+        0,
+        255,
+        0,
+        255
+      ],
+      [
+        0,
+        255,
+        0,
+        255
+      ]
+    ]
+  },
+  "verification": {
+    "pdfUnitTests": 149,
+    "remoteAndLocalBrowserTests": 291,
+    "packagedBrowsers": [
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "dormantImageMidpointRequests": 0
+      },
+      {
+        "browser": "chromium",
+        "mode": "all-in-one",
+        "dormantImageMidpointRequests": 0
+      },
+      {
+        "browser": "chromium",
+        "mode": "driver",
+        "dormantImageMidpointRequests": 0
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline-worker",
+        "imageSlices": 2
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline-fallback",
+        "imageSlices": 2
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "dormantImageMidpointRequests": 0
+      },
+      {
+        "browser": "firefox",
+        "mode": "all-in-one",
+        "dormantImageMidpointRequests": 0
+      },
+      {
+        "browser": "firefox",
+        "mode": "driver",
+        "dormantImageMidpointRequests": 0
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline-worker",
+        "imageSlices": 2
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline-fallback",
+        "imageSlices": 2
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "dormantImageMidpointRequests": 0
+      },
+      {
+        "browser": "webkit",
+        "mode": "all-in-one",
+        "dormantImageMidpointRequests": 0
+      },
+      {
+        "browser": "webkit",
+        "mode": "driver",
+        "dormantImageMidpointRequests": 0
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline-worker",
+        "imageSlices": 2
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline-fallback",
+        "imageSlices": 2
+      }
+    ],
+    "allInOneDeliveryBytes": {
+      "gzip": 3997613,
+      "brotli": 3822614,
+      "limit": 4000000
+    }
+  },
+  "adobeReference": {
+    "source": "Adobe PDF 32000-1:2008",
+    "fileBytes": 22491828,
+    "sourceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "comparedPages": [
+      1,
+      548,
+      597,
+      745,
+      746,
+      747,
+      748,
+      752,
+      756
+    ],
+    "searchHits": 4,
+    "rangeBytes": 9597620,
+    "matchingRasterAndTextByBrowser": true
+  },
+  "scope": "The range savings are measured for a tiling stream with a direct PatternType and indirect resource dictionaries. Adobe checks cover only the listed pages and the recorded search."
+}

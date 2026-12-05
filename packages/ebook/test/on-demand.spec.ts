@@ -40,19 +40,42 @@ async function open(bytes: Uint8Array, extension = 'epub', options: core.Preview
 }
 
 describe('on-demand ebook previews', () => {
-  it('preserves full-extraction URL callback order when comic pages finish decompressing out of order', async () => {
-    const bytes = await createComicFixture(2), entries = await core.openZipArchive(bytes);
+  it.each([false, true])('preserves comic page callback order after out-of-order reads (sensitive: %s)', async sensitive => {
+    const bytes = await createComicFixture(2), entries = await core.openZipArchive(bytes, { sensitive });
     const first = entries.get('pages/page-1.svg')!, read = first.bytes;
+    let held: Uint8Array | undefined;
     vi.spyOn(first, 'bytes').mockImplementationOnce(async (...args) => {
-      await new Promise(resolve => setTimeout(resolve, 30)); return read(...args);
+      await new Promise(resolve => setTimeout(resolve, 30));
+      return held = await read(...args);
     });
     vi.spyOn(core, 'openZipArchive').mockResolvedValueOnce(entries);
     const blobs: Blob[] = [];
-    const book = await loadCbzBook(bytes, undefined, blob => { blobs.push(blob); return `blob:ordered-${blobs.length}`; });
+    const book = await loadCbzBook(bytes, { descriptor: { source: bytes, sensitive } }, blob => {
+      blobs.push(blob); return `blob:ordered-${blobs.length}`;
+    });
     const images = await Promise.all(blobs.map(blob => blob.text()));
     expect(images[0]).toContain('>Page 1</text>'); expect(images[1]).toContain('>Page 2</text>');
     expect(book.chapters[0].html).toContain('blob:ordered-1');
     expect(book.chapters[1].html).toContain('blob:ordered-2');
+    expect(held?.every(byte => byte === 0)).toBe(sensitive);
+  });
+
+  it('clears a protected comic page completing after abort without publishing an image', async () => {
+    const bytes = await createComicFixture(2), entries = await core.openZipArchive(bytes, { sensitive: true });
+    const controller = new AbortController();
+    const first = entries.get('pages/page-1.svg')!, read = first.bytes;
+    let held: Uint8Array | undefined;
+    first.bytes = async (...args) => {
+      held = await read(...args);
+      controller.abort();
+      return held;
+    };
+    vi.spyOn(core, 'openZipArchive').mockResolvedValueOnce(entries);
+    const createUrl = vi.fn();
+    await expect(loadCbzBook(bytes, { descriptor: { source: bytes, sensitive: true }, signal: controller.signal }, createUrl))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    expect(createUrl).not.toHaveBeenCalled();
+    expect(held?.every(byte => byte === 0)).toBe(true);
   });
 
   it('opens only the selected EPUB chapter and assets, retaining one chapter URL set across distant navigation', async () => {
@@ -99,6 +122,26 @@ describe('on-demand ebook previews', () => {
       expect(active.size).toBe(1);
     } finally { session.destroy(); }
     expect(active.size).toBe(0);
+  });
+
+  it('releases the protected package snapshot when closing an on-demand book', async () => {
+    const source = await illustratedBook(2), original = source.slice();
+    const read = core.openZipArchive;
+    let snapshot: Uint8Array | undefined;
+    vi.spyOn(core, 'openZipArchive').mockImplementationOnce((input, options) => {
+      snapshot = input as Uint8Array;
+      return read(input, options);
+    });
+    const host = document.body.appendChild(document.createElement('div'));
+    const session = createEbookPreviewDriver().createSession(host);
+    try {
+      await session.load(source, { descriptor: { source, extension: 'epub', sensitive: true } });
+      session.goToPage?.(1);
+      await vi.waitFor(() => expect(session.getState()).toMatchObject({ chapterTitle: 'Chapter 2', chapterLoading: false }));
+      expect(snapshot?.some(byte => byte !== 0)).toBe(true);
+    } finally { session.destroy(); }
+    expect(snapshot?.every(byte => byte === 0)).toBe(true);
+    expect(source).toEqual(original);
   });
 
   it.each(['epub3', 'ncx'])('uses %s navigation titles without reading unopened chapter bodies', async kind => {

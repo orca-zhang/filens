@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "locale": "it-IT",
+  "method": "Clear saved formula values and types, keep value-only followers for the whole-workbook control, and compare types exactly and numbers within a relative tolerance of 1e-12. In the targeted preview checks, also clear the saved values and types of the declared SEASONALITY array followers.",
+  "scope": "Detect the seasonal period and the STAT type 8 timeline step. Seasonality uses bounded autocorrelation of first differences. Forecast values, confidence intervals, and fitted STAT types 1–7 are outside the measured implementation.",
+  "workbooks": [
+    {
+      "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+      "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+      "etsFormulaCells": 68,
+      "matchedBefore": 0,
+      "matchedAfter": 28,
+      "previewCells": [
+        "STATISTICAL!R40:AW40",
+        "STATISTICAL!V41:AF41"
+      ],
+      "wholeWorkbookComparison": {
+        "formulaCells": 14974,
+        "matchedBefore": 14805,
+        "matchedAfter": 14833,
+        "newlyUnmatched": 0
+      }
+    },
+    {
+      "source": "https://download.microsoft.com/download/7/8/E/78E7FB59-A554-4586-B3F4-AEAEBC4036AF/Forecast_ets_example.xlsx",
+      "sha256": "71eddb4f9dda1f3c61824bd545f84850cbc88b5d4d9bc99725edd82add72652a",
+      "etsFormulaCells": 74,
+      "matchedBefore": 0,
+      "matchedAfter": 1,
+      "previewCells": [
+        "'Forecast.ets sample'!I75"
+      ],
+      "savedSeasonality": 12
+    },
+    {
+      "source": "https://cdn.ablebits.com/excel-tutorials-examples/excel-forecast-function.xlsx",
+      "sha256": "1c005725f45858d21f30d5f8d9a2bc0da12e80b6c504a0661b6f7b91c26b9e0a",
+      "etsFormulaCells": 23,
+      "matchedBefore": 0,
+      "matchedAfter": 2,
+      "previewCells": [
+        "'ETS forecast'!M2",
+        "'ETS forecast'!K9"
+      ],
+      "savedSeasonality": 7,
+      "savedStep": 1
+    }
+  ],
+  "fixture": {
+    "file": "packages/xlsx/test/fixtures/aggregate-workbook.mjs",
+    "checkedCells": 11,
+    "cells": [
+      "Summary!A1:F1",
+      "Summary!A2:D2",
+      "Summary!XFD1048576"
+    ]
+  },
+  "verification": {
+    "xlsxUnitTests": 3919,
+    "aggregateBrowserTests": 30,
+    "conversionPolicyChecks": 2081,
+    "packagedPreview": {
+      "browsers": {
+        "chromium": "159.0.8154.6",
+        "webkit": "27.2",
+        "firefox": "159.0"
+      },
+      "modes": [
+        "split",
+        "gzip",
+        "br",
+        "offline"
+      ],
+      "combinations": 12,
+      "publicCellsPerCombination": 46,
+      "fixtureCellsPerCombination": 11
+    },
+    "allInOneDelivery": {
+      "gzipBytes": 3994520,
+      "brotliBytes": 3818079,
+      "limitBytes": 4000000,
+      "exactEncodings": true
+    }
+  }
+}

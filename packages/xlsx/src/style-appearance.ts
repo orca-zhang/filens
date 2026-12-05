@@ -3,6 +3,7 @@ import type { ParsedCellStyle, ParsedConditionalStyle } from './types';
 import { decodeSpreadsheetText, readLocalPath, readPath, toArray } from './xml-values';
 import { builtinNumberFormat } from './number-formats';
 import { indexedColor } from './indexed-colors';
+import { spreadsheetBorderPatterns } from './cell-borders';
 
 const themeSlots = ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6', 'hlink', 'folHlink'];
 const fallbackTheme = 'FFFFFF 000000 EEECE1 1F497D 4F81BD C0504D 9BBB59 8064A2 4BACC6 F79646 0000FF 800080'.split(' ');
@@ -149,9 +150,14 @@ function readBorderLine(node: unknown, color: ReturnType<typeof colorReader>, di
   const line: LineStyle = { color: color(read(node, ['color'])) ?? '#000000', width: 1 };
   if (style === 'double') { line.compound = 'double'; line.width = 3; }
   else if (style === 'thick') line.width = 3;
-  else if (style.startsWith('medium')) line.width = 2;
+  else if (style.startsWith('medium') || style === 'slantDashDot') line.width = 2;
+  const pattern = spreadsheetBorderPatterns.get(style);
+  if (pattern) {
+    line.dash = style;
+    line.dashPattern = pattern.slice();
+  }
   if (style === 'dotted' || style === 'hair') line.dash = 'dot';
-  else if (/dash/i.test(style)) line.dash = 'dash';
+  else if (!pattern && /dash/i.test(style)) line.dash = 'dash';
   return line;
 }
 
@@ -220,23 +226,42 @@ function readAlignment(value: unknown): Pick<ParsedCellStyle, 'horizontal' | 're
   };
 }
 
-export function createCellStyleReader(styleSheet: unknown, color: ReturnType<typeof colorReader>, fontEntries: unknown[],
-  fonts: PreviewFontReference[], bases: unknown[]): (cell: unknown) => ParsedCellStyle {
+export const styleListElements = {
+  numFmts: 'numFmt', fonts: 'font', fills: 'fill', borders: 'border',
+  cellStyleXfs: 'xf', cellStyles: 'cellStyle', cellXfs: 'xf', dxfs: 'dxf'
+} as const;
+export type ReadStyleList = <T>(group: keyof typeof styleListElements, read: (entry: unknown, index: number) => T) => Promise<T[]>;
+
+export async function createCellStyleReader(readList: ReadStyleList, color: ReturnType<typeof colorReader>, theme: unknown) {
   const customFormats = new Map<number, string>();
-  for (const entry of toArray(readPath(styleSheet, ['numFmts', 'numFmt']))) {
-    const id = Number(readPath(entry, ['numFmtId']));
-    const code = readNumberFormatCode(entry);
+  await readList('numFmts', entry => {
+    const id = Number(readPath(entry, ['numFmtId'])), code = readNumberFormatCode(entry);
     if (Number.isSafeInteger(id) && id >= 0 && code !== undefined) customFormats.set(id, code);
-  }
-  const fills = toArray(readPath(styleSheet, ['fills', 'fill'])).map(entry => readFill(entry, color));
-  const borders = toArray(readPath(styleSheet, ['borders', 'border'])).map(entry => ({
-    ...readBorders(entry, color), diagonal: readDiagonal(entry, color)
-  }));
-  const typography = fontEntries.map(entry => {
-    const font = readFontAppearance(entry, color);
-    return { ...font, underline: font.underline === 'none' ? undefined : font.underline, strike: font.strike ?? false };
   });
-  return cell => {
+  const bases = await readList('cellStyleXfs', entry => ({
+    fontId: readPath(entry, ['fontId']), fillId: readPath(entry, ['fillId']), borderId: readPath(entry, ['borderId']),
+    numFmtId: readPath(entry, ['numFmtId']), alignment: readPath(entry, ['alignment']), protection: readPath(entry, ['protection'])
+  }));
+  const namedStyles = await readList('cellStyles', entry =>
+    String(readPath(entry, ['builtinId'])) === '0' || readPath(entry, ['name']) === 'Normal'
+      ? Number(readPath(entry, ['xfId']) ?? 0) : undefined);
+  const normal = namedStyles.find(index => index !== undefined) ?? 0;
+  const normalFontId = Number(bases[normal]?.fontId ?? 0);
+  let normalSize = 11;
+  const fontStyles = await readList('fonts', (entry, index) => {
+    if (index === normalFontId) {
+      const size = Number(readPath(entry, ['sz', 'val']));
+      if (Number.isFinite(size) && size > 0) normalSize = size;
+    }
+    const appearance = readFontAppearance(entry, color);
+    return { font: readFontReference(entry, theme), typography: { ...appearance,
+      underline: appearance.underline === 'none' ? undefined : appearance.underline, strike: appearance.strike ?? false } };
+  });
+  const fonts = fontStyles.map(style => style.font);
+  const typography = fontStyles.map(style => style.typography);
+  const fills = await readList('fills', entry => readFill(entry, color));
+  const borders = await readList('borders', entry => ({ ...readBorders(entry, color), diagonal: readDiagonal(entry, color) }));
+  const read = (cell: unknown): ParsedCellStyle => {
     const base = bases[Number(readPath(cell, ['xfId']) ?? 0)];
     const property = (key: string, apply: string) => {
       const inherited = readPath(base, [key]);
@@ -244,13 +269,16 @@ export function createCellStyleReader(styleSheet: unknown, color: ReturnType<typ
     };
     const fontId = Number(property('fontId', 'applyFont') ?? 0);
     const formatId = Number(property('numFmtId', 'applyNumberFormat') ?? 0);
+    const protection = property('protection', 'applyProtection');
     return {
       font: fonts[fontId],
       ...typography[fontId],
       fill: fills[Number(property('fillId', 'applyFill') ?? 0)],
       ...borders[Number(property('borderId', 'applyBorder') ?? 0)],
       numberFormat: customFormats.get(formatId) ?? builtinNumberFormat(formatId),
+      ...(isFalse(readPath(protection, ['locked'])) ? { locked: false } : {}),
       ...readAlignment(property('alignment', 'applyAlignment'))
     };
   };
+  return { fonts, read, columnWidthFont: { font: fonts[normalFontId], fontSize: normalSize } };
 }

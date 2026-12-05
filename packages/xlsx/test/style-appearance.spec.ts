@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadXlsxWorkbook, readXlsxWorkbook, resolveCellValue } from '../src/parser';
 import { createSheetTable, SheetRowWindow } from '../src/table';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
-import { createDiagonalBorderWorkbook, createLargeStyleWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture } from './fixtures/styled-workbook.mjs';
+import { createDiagonalBorderWorkbook, createLargeStyleWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture, createStyleResourceWorkbook } from './fixtures/styled-workbook.mjs';
 import { createShrinkTextWorkbook } from './fixtures/shrink-text-workbook.mjs';
 import { createRotatedJustificationWorkbook, createRotatedWorkbook, createTrailingRotatedOverflowWorkbook } from './fixtures/rotated-workbook.mjs';
 import { createCenterAcrossWorkbook } from './fixtures/center-across-workbook.mjs';
@@ -15,11 +15,29 @@ import { createReadingOrderWorkbook } from './fixtures/reading-order-workbook.mj
 import { createFilterHeaderWorkbook, createPresetTableWorkbook, createStyledTableWorkbook } from './fixtures/styled-table-workbook.mjs';
 import { colorReader } from '../src/style-appearance';
 import { readTableStyle, readTableStyles } from '../src/table-styles';
+import { columnStyleLookup } from '../src/column-styles';
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 describe('XLSX cell appearance', () => {
+  it('resolves column styles in ordered, overlapping and unordered declarations', () => {
+    const ranges = Array.from({ length: 64 }, (_, index) => ({
+      firstColumn: index * 3 + 1, lastColumn: index * 3 + 2, styleIndex: index + 1
+    }));
+    ranges.push({ firstColumn: 16_383, lastColumn: 16_384, styleIndex: 65 });
+    const columns = [1, 2, 3, 4, 11, 12, 13, 14, 190, 191, 192, 16_382, 16_383, 16_384, 16_385, 2];
+    const lookup = columnStyleLookup(ranges);
+    expect(columns.map(lookup)).toEqual([1, 1, 0, 2, 4, 0, 5, 5, 64, 64, 0, 0, 65, 65, 0, 1]);
+
+    // An explicit zero still masks a later matching declaration.
+    const first = { firstColumn: 9, lastColumn: 13, styleIndex: 0 };
+    const overlap = columnStyleLookup([first, ...ranges]);
+    expect([8, 9, 10, 11, 13, 14, 16_384].map(overlap)).toEqual([3, 0, 0, 0, 0, 5, 65]);
+    const unordered = columnStyleLookup(ranges.slice().reverse());
+    expect(columns.map(unordered)).toEqual(columns.map(lookup));
+  });
+
   it.each([false, true])('releases table filter values during preview reading (prefixed=%s)', async prefixedTable => {
     const source = await createFilterHeaderWorkbook({ large: true, prefixedTable });
     const expected = await loadXlsxWorkbook(source);
@@ -137,6 +155,29 @@ describe('XLSX cell appearance', () => {
     expect(sheet.rows[1].cells[0]).toMatchObject({ ref: 'XFD1048576', styleIndex: 8001 });
     expect(sheet.conditionalRules?.[0].style).toMatchObject({ numberFormat: '0.0', fill: { color: '#C1F1BF' } });
   });
+  it.each([false, true])('resolves style resources in bounded batches (prefixed: %s)', async prefixed => {
+    const source = await createStyleResourceWorkbook(prefixed);
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const actual = await loadXlsxWorkbook(source);
+    const batches = parse.mock.calls.flatMap(([xml]) =>
+      typeof xml === 'string' && /<(?:main:)?styleSheet[\s>]/.test(xml) ? [xml] : []);
+    for (const group of ['numFmt', 'font', 'fill', 'border', 'xf', 'cellStyle']) {
+      expect(batches.filter(xml => new RegExp(`<(?:main:)?${group}[\\s>]`).test(xml)).length).toBeGreaterThan(1);
+    }
+    expect(Math.max(...batches.map(xml => xml.length))).toBeLessThanOrEqual(512 * 1024 + 256);
+    parse.mockRestore();
+    expect(actual).toEqual(await loadXlsxWorkbook(await createStyleResourceWorkbook(prefixed, true)));
+    const [sheet] = actual.sheets;
+    expect(sheet.columnWidthSource).toMatchObject({ fontSize: 16, font: { fontFamily: '尾行字体' } });
+    expect(sheet.cellStyles?.formats[1]).toMatchObject({
+      font: { fontFamily: '尾行字体', traits: { weight: 700 } },
+      color: '#172E48', fill: { type: 'solid', color: '#3678B2' },
+      borders: { left: { width: 1, color: '#172E48' }, right: { width: 3 } },
+      horizontal: 'right', numberFormat: '"Tail "0.000'
+    });
+    expect(sheet.rows[1].cells[0]).toMatchObject({ ref: 'XFD1048576', styleIndex: 1, value: '42' });
+  });
+
   it('decodes stylesheet chunks across split tags and a split UTF-8 font name', async () => {
     const source = await createLargeStyleWorkbook({ prefixed: true });
     const zipEntries = await openZipArchive(source);
@@ -173,6 +214,28 @@ describe('XLSX cell appearance', () => {
     });
     await expect(loadXlsxWorkbook(source, { descriptor: { source }, signal: controller.signal })).rejects.toHaveProperty('name', 'AbortError');
     expect(batches).toBe(1);
+  });
+  it('cancels the pending stylesheet read when a concurrent workbook manifest read fails', async () => {
+    const source = await createLargeStyleWorkbook();
+    const zipEntries = await openZipArchive(source);
+    const failure = new Error('Manifest read failed');
+    let start!: () => void;
+    const started = new Promise<void>(resolve => { start = resolve; });
+    let styleSignal: AbortSignal | undefined;
+    vi.spyOn(zipEntries.get('xl/styles.xml')!, 'chunks').mockImplementation(async function* (signal) {
+      styleSignal = signal;
+      await new Promise<void>(resolve => {
+        signal?.addEventListener('abort', () => resolve(), { once: true });
+        start();
+      });
+      signal?.throwIfAborted();
+    });
+    vi.spyOn(zipEntries.get('xl/workbook.xml')!, 'text').mockImplementation(async () => {
+      await started;
+      throw failure;
+    });
+    await expect(loadXlsxWorkbook(source, { descriptor: { source }, zipEntries })).rejects.toBe(failure);
+    expect(styleSignal?.reason).toBe(failure);
   });
   it('retains valid direct and inherited reading order through the workbook cache', async () => {
     const { sheets: [sheet] } = clonePreviewWorkbook(await loadXlsxWorkbook(await createReadingOrderWorkbook()));
@@ -289,6 +352,27 @@ describe('XLSX cell appearance', () => {
     expect(at(2, 2).querySelector<HTMLElement>('.xlsxv-diagonal-source > .is-up')?.style.borderTopStyle).toBe('dashed');
     expect(at(2, 2).querySelector('.xlsxv-diagonal-source > .is-down')).toBeNull();
     expect(at(2, 3).querySelector('.xlsxv-diagonal-source')).toBeNull();
+  });
+
+  it('keeps mixed dash patterns on ordinary, merged, and conditional borders', async () => {
+    const { sheets: [sheet] } = await loadXlsxWorkbook(await createMergeBorderWorkbook({ includeTail: false, patterned: true }));
+    const formats = sheet.cellStyles!.formats;
+    expect(formats[1].borders?.top).toMatchObject({ width: 1, dashPattern: [9, 3, 3, 3] });
+    expect(formats[2].borders?.bottom).toMatchObject({ width: 1, dashPattern: [9, 3, 3, 3, 3, 3] });
+    expect(formats[3].borders?.top).toMatchObject({ width: 2, dashPattern: [9, 3, 3, 3, 3, 3] });
+    expect(formats[4].borders?.left).toMatchObject({ width: 2, dash: 'slantDashDot' });
+    const table = createSheetTable(sheet, 80);
+    const strokes = (ref: string) => [...table.querySelectorAll<HTMLElement>(`[data-merge-ref="${ref}"] .xlsxv-border-pattern`)];
+    expect(strokes('A1')).toHaveLength(2);
+    expect(strokes('E1').some(stroke => /#8139bb|129, 57, 187/i.test(stroke.style.backgroundImage))).toBe(true);
+    expect(strokes('A5').some(stroke => /#1847c7|24, 71, 199/i.test(stroke.style.backgroundImage))).toBe(true);
+    expect(table.querySelector('tr[aria-rowindex="51"] td[aria-colindex="11"] .xlsxv-border-pattern')).not.toBeNull();
+
+    const { sheets: [diagonal] } = await loadXlsxWorkbook(await createDiagonalBorderWorkbook({ patterned: true }));
+    const diagonalTable = createSheetTable({ ...diagonal, columnCount: 5 }, 2);
+    const stroke = diagonalTable.querySelector<HTMLElement>('tr[aria-rowindex="3"] td[aria-colindex="3"] .xlsxv-diagonal-source > .is-up');
+    expect(stroke?.style.backgroundImage).toContain('repeating-linear-gradient');
+    expect(stroke?.style.height).toBe('2px');
   });
 
   it('retains shrink-to-fit on direct and inherited alignment in loaded and cached workbooks', async () => {

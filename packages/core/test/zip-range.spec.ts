@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js/lib/zip-core-native.js';
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openZipArchive } from '../src/parser/zip';
+import { openUnencryptedZipArchive, openZipArchive } from '../src/parser/zip';
 import { openRangedZipArchive } from '../src/parser/zip-reader';
 
 const url = 'https://files.example.test/large.cbz';
@@ -22,6 +22,22 @@ async function zip64Fixture(offset = 0, commentLength = 0) {
   await writer.add('first.txt', new Uint8ArrayReader(new TextEncoder().encode('ZIP64 page.')), { level: 0 });
   await writer.add('padding.bin', new Uint8ArrayReader(new Uint8Array(768 * 1024)), { level: 0 });
   return writer.close(new Uint8Array(commentLength));
+}
+
+function trackBlobRanges(bytes: Uint8Array) {
+  const reads: Uint8Array[] = [];
+  const blob = {
+    size: bytes.length,
+    arrayBuffer: vi.fn(async () => { throw new Error('Unexpected full archive read'); }),
+    slice(start: number, end: number) {
+      return { arrayBuffer: async () => {
+        const range = new Uint8Array(bytes.subarray(start, end));
+        reads.push(range);
+        return range.buffer;
+      } };
+    }
+  };
+  return { blob, reads };
 }
 
 function mockSource(bytes: Uint8Array, mode: 'range' | 'full' | 'hidden-headers' = 'range') {
@@ -54,6 +70,157 @@ function mockSource(bytes: Uint8Array, mode: 'range' | 'full' | 'hidden-headers'
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ranged ZIP source', () => {
+  it.each(['Blob', 'HTTP'] as const)('clears an owned full %s read after closing and preserves returned bytes', async kind => {
+    const content = new Uint8Array(300_000).fill(42);
+    const original = await new JSZip().file('payload.bin', content).generateAsync({ type: 'uint8array', compression: 'STORE' });
+    // Extra leading bytes require the compatibility index. Leave the Blob on the direct index to exercise chunks.
+    const snapshot = new Uint8Array(original.length + (kind === 'HTTP' ? 16 : 0));
+    snapshot.set(original, snapshot.length - original.length);
+    const response = new Response();
+    vi.spyOn(response, 'arrayBuffer').mockResolvedValue(snapshot.buffer);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+    const source = kind === 'HTTP' ? url : {
+      size: original.length,
+      async arrayBuffer() { return snapshot.buffer; },
+      // Simulate a source that permits only full reads.
+      slice() { throw new Error('Unsupported range'); }
+    };
+    const archive = new AbortController();
+    const entry = (await openUnencryptedZipArchive(source, { sensitive: true, signal: archive.signal })).get('payload.bin')!;
+    const data = await entry.bytes();
+    let chunk: Uint8Array | undefined;
+    if (kind === 'Blob') {
+      for await (const part of entry.chunks!()!) { chunk = part; break; }
+      expect(chunk).toBeDefined();
+      chunk![0] = 7;
+      expect((await entry.bytes())[0]).toBe(42);
+    }
+    expect(Buffer.compare(snapshot.subarray(-original.length), original)).toBe(0);
+    archive.abort();
+    expect(snapshot.every(byte => byte === 0)).toBe(true);
+    expect(Buffer.compare(data, content)).toBe(0);
+    if (chunk) expect(chunk[0]).toBe(7);
+    await expect(entry.bytes(undefined, new AbortController().signal)).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it.each(['invalid ZIP', 'cancelled read'] as const)('clears a protected full Blob read on %s', async failure => {
+    const snapshot = Uint8Array.of(80, 75, 13, 42);
+    const controller = new AbortController();
+    const blob = {
+      size: snapshot.length,
+      slice() { throw new Error('Unexpected range'); },
+      async arrayBuffer() {
+        if (failure === 'cancelled read') controller.abort();
+        return snapshot.buffer;
+      }
+    };
+    const opening = openUnencryptedZipArchive(blob, { sensitive: true, signal: controller.signal });
+    if (failure === 'cancelled read') await expect(opening).rejects.toMatchObject({ name: 'AbortError' });
+    else await expect(opening).rejects.toThrow();
+    expect(snapshot.every(byte => byte === 0)).toBe(true);
+  });
+
+  it.each(['STORE', 'DEFLATE'] as const)('releases protected tail, header and %s payload ranges', async compression => {
+    const content = 'Protected attachment from the ZIP tail';
+    const bytes = await new JSZip().file('padding.bin', new Uint8Array(128 * 1024), { compression: 'STORE' })
+      .file('late.txt', content, { compression }).generateAsync({ type: 'uint8array' });
+    const original = bytes.slice();
+    const { blob, reads } = trackBlobRanges(bytes);
+    const archive = await openUnencryptedZipArchive(blob, { sensitive: true });
+    expect(reads).toHaveLength(1);
+    expect(reads[0].every(byte => byte === 0)).toBe(true);
+    const entry = archive.get('late.txt')!;
+    const payload = await entry.bytes();
+    expect(new TextDecoder().decode(payload)).toBe(content);
+    expect(reads).toHaveLength(3);
+    expect(reads[1].every(byte => byte === 0)).toBe(true);
+    if (compression === 'STORE') expect(payload.buffer).toBe(reads[2].buffer);
+    else expect(reads[2].every(byte => byte === 0)).toBe(true);
+    payload.fill(0);
+    await expect(entry.text()).resolves.toBe(content);
+    expect(reads.every(range => range.every(byte => byte === 0))).toBe(true);
+    expect(Buffer.compare(bytes, original)).toBe(0);
+    expect(blob.arrayBuffer).not.toHaveBeenCalled();
+  });
+
+  it.each(['STORE', 'DEFLATE'] as const)('clears protected %s streaming ranges on return and abort', async compression => {
+    const content = randomBytes(1024 * 1024 + 8192);
+    content[0] = 80;
+    const bytes = await new JSZip().file('padding.bin', new Uint8Array(128 * 1024), { compression: 'STORE' })
+      .file('stream.txt', content, { compression }).generateAsync({ type: 'uint8array' });
+    const { blob, reads } = trackBlobRanges(bytes);
+    const entry = (await openUnencryptedZipArchive(blob, { sensitive: true })).get('stream.txt')!;
+    for (const exit of ['return', 'abort'] as const) {
+      const controller = new AbortController();
+      const iterator = entry.chunks!(controller.signal, { temporary: true })![Symbol.asyncIterator]();
+      const { value } = await iterator.next();
+      expect(value[0]).toBe(80);
+      if (exit === 'return') await iterator.return!();
+      else {
+        controller.abort();
+        expect(value.every((byte: number) => byte === 0)).toBe(true);
+        expect(reads.every(range => range.every(byte => byte === 0))).toBe(true);
+        await expect(iterator.next()).rejects.toMatchObject({ name: 'AbortError' });
+      }
+      expect(value.every((byte: number) => byte === 0)).toBe(true);
+      expect(reads.every(range => range.every(byte => byte === 0))).toBe(true);
+    }
+    const retained: Uint8Array[] = [];
+    for await (const chunk of entry.chunks!()!) retained.push(chunk);
+    expect(Buffer.compare(Buffer.concat(retained), content)).toBe(0);
+    for (const chunk of retained) chunk.fill(0);
+    expect(reads.every(range => range.every(byte => byte === 0))).toBe(true);
+  });
+
+  it('clears a protected ZIP64 record and directory fetched separately from the tail', async () => {
+    const { blob, reads } = trackBlobRanges(await zip64Fixture(0, 65_535));
+    const archive = await openUnencryptedZipArchive(blob, { sensitive: true });
+    expect(reads).toHaveLength(3);
+    expect(reads.every(range => range.every(byte => byte === 0))).toBe(true);
+    await expect(archive.get('first.txt')!.text()).resolves.toBe('ZIP64 page.');
+    expect(reads.every(range => range.every(byte => byte === 0))).toBe(true);
+  });
+
+  it('clears consumed HTTP response chunks, including those from a short protected range', async () => {
+    const bytes = await fixture(), chunks: Uint8Array[] = [];
+    let truncate = false;
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, options: RequestInit) => {
+      const [, first, last] = /^bytes=(\d+)-(\d+)$/.exec(new Headers(options.headers).get('Range')!)!;
+      const start = Number(first), end = Number(last) + 1;
+      const data = new Uint8Array(bytes.subarray(start, truncate ? end - 1 : end));
+      if (end - start > 1) chunks.push(data);
+      const body = new ReadableStream({ start(controller) { controller.enqueue(data); controller.close(); } });
+      return new Response(body, { status: 206, headers: { 'Content-Range': `bytes ${first}-${last}/${bytes.length}` } });
+    }));
+    const archive = await openZipArchive(url, { sensitive: true });
+    await expect(archive.get('first.txt')!.text()).resolves.toBe('First selected file.');
+    expect(chunks).toHaveLength(4);
+    expect(chunks.every(chunk => chunk.every(byte => byte === 0))).toBe(true);
+    truncate = true;
+    await expect(archive.get('last.txt')!.text()).rejects.toThrow('Invalid ZIP range response length');
+    expect(chunks).toHaveLength(5);
+    expect(chunks.at(-1)?.every(byte => byte === 0)).toBe(true);
+  });
+
+  it('clears a protected Blob slice that resolves after a cancelled read', async () => {
+    const bytes = await fixture(), { blob } = trackBlobRanges(bytes);
+    const archive = await openUnencryptedZipArchive(blob, { sensitive: true });
+    const entry = archive.get('first.txt')!, slice = blob.slice;
+    let deliver!: (buffer: ArrayBuffer) => void;
+    const delayed = new Promise<ArrayBuffer>(resolve => { deliver = resolve; });
+    const held = new Uint8Array(bytes.subarray(30 + 'first.txt'.length, 30 + 'first.txt'.length + entry.size!));
+    const start = vi.fn(() => delayed);
+    vi.spyOn(blob, 'slice').mockImplementation((from, end) => end - from === entry.size ? { arrayBuffer: start } : slice(from, end));
+    const controller = new AbortController();
+    const pending = entry.bytes(undefined, controller.signal);
+    await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+    controller.abort();
+    deliver(held.buffer);
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(held.every(byte => byte === 0)).toBe(true);
+    await expect(archive.get('last.txt')!.text()).resolves.toBe('Last selected file.');
+  });
+
   it('reads a separate central directory and fetches only selected entries', async () => {
     const bytes = await fixture(), source = mockSource(bytes);
     const archive = await openZipArchive(url);

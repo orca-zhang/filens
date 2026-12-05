@@ -72,6 +72,75 @@ export async function createUrlFormulaWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createFilterXmlWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Results" sheetId="1" r:id="r1"/>'
+    + '<sheet name="Inputs" sheetId="2" r:id="r2"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="r1" Target="worksheets/results.xml"/>'
+    + '<Relationship Id="r2" Target="worksheets/inputs.xml"/>'
+    + '<Relationship Id="metadata" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata" Target="metadata.xml"/></Relationships>');
+  zip.file('xl/metadata.xml', '<metadata xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray">'
+    + '<metadataTypes><metadataType name="XLDAPR"/></metadataTypes><futureMetadata name="XLDAPR">'
+    + '<bk><extLst><ext><xda:dynamicArrayProperties fDynamic="1"/></ext></extLst></bk></futureMetadata>'
+    + '<cellMetadata><bk><rc t="1" v="0"/></bk></cellMetadata></metadata>');
+  zip.file('xl/worksheets/results.xml', worksheet([
+    row(1, '<c r="A1"><f t="array" ref="A1:A4">_xlfn.FILTERXML(Inputs!A1,"//item/@id")</f></c>',
+      '<c r="B1"><f t="shared" si="1" ref="B1:B2">_xlfn.FILTERXML(Inputs!A1,"//item[1]")</f></c>',
+      formula('C1', 'SUM(_xlfn.FILTERXML(Inputs!A1,"//item/@id"))'),
+      formula('D1', '_xlfn.FILTERXML(Inputs!A1,"//unknown")'),
+      formula('E1', '_xlfn.FILTERXML(Inputs!A2,"//item")', ' t="str"', '<v>Saved XML value</v>'),
+      formula('F1', '_xlfn.FILTERXML(Inputs!A3,"//item")'), formula('G1', '_xlfn.FILTERXML(Inputs!A4,"//root")'),
+      '<c r="H1" cm="1"><f t="array" ref="H1:H3">_xlfn.FILTERXML(Inputs!A1,"//item[3]|//item[1]|//item[2]")</f></c>'),
+    row(2, '<c r="B2"><f t="shared" si="1"/></c>'),
+    row(1048576, formula('XFC1048576', 'INDEX(_xlfn.FILTERXML(Inputs!A1048576,"//lot/item"),2)'),
+      formula('XFD1048576', '_xlfn.FILTERXML(Inputs!A1048576,"//item[1]/@id")'))
+  ]));
+  zip.file('xl/worksheets/inputs.xml', worksheet([
+    row(1, cell('A1', '<root><item id="12">North &amp; <b>West</b></item><item id="4">東京</item><item id="6">South</item></root>')),
+    row(2, cell('A2', '<root><item>Prepared</item></root>')),
+    row(3, cell('A3', '#REF!', 'e')),
+    row(4, cell('A4', '<!DOCTYPE root SYSTEM "https://example.invalid/data.dtd"><root>external</root>')),
+    row(1048576, cell('A1048576', '<lot><item id="55">First</item><item id="99">Far &amp; Final</item></lot>'))
+  ]));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createPhoneticWorkbook() {
+  const zip = new JSZip();
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const hint = (start, end, text) => `<rPh sb="${start}" eb="${end}"><t>${text}</t></rPh>`;
+  zip.file('xl/workbook.xml', `<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>
+    <sheet name="Results" sheetId="1" r:id="r1"/><sheet name="Inputs" sheetId="2" r:id="r2"/>
+    </sheets><definedNames><definedName name="Towns">Inputs!$A$1:$A$2</definedName>
+    <definedName name="Separate">Inputs!$A$1,Inputs!$A$3</definedName></definedNames></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="r1" Type="${rel}/worksheet" Target="worksheets/results.xml"/>
+    <Relationship Id="r2" Type="${rel}/worksheet" Target="worksheets/inputs.xml"/>
+    <Relationship Id="r3" Type="${rel}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`);
+  zip.file('xl/sharedStrings.xml', `<sst xmlns="${main}"><si><t>東京都</t>${hint(0, 2, 'トウキョウ')}${hint(2, 3, 'ト')}</si>
+    <si><t>東京 2026</t>${hint(0, 2, 'トウキョウ')}<phoneticPr fontId="0" type="Hiragana"/></si></sst>`);
+  zip.file('xl/worksheets/results.xml', worksheet([
+    row(1, '<c r="A1"><f t="shared" si="1" ref="A1:A2">PHONETIC(Inputs!A1)</f></c>',
+      formula('B1', 'PHONETIC(Towns)'), formula('C1', 'PHONETIC(Separate)'),
+      formula('D1', 'PHONETIC(Inputs!A3)'), formula('E1', 'PHONETIC(Inputs!A1)', ' t="str"', '<v>Saved reading</v>'),
+      formula('F1', 'PHONETIC(Inputs!A4)'), formula('G1', 'PHONETIC(Inputs!A5)'), formula('H1', 'PHONETIC(Inputs!A6)')),
+    row(2, '<c r="A2"><f t="shared" si="1"/></c>', formula('B2', 'PHONETIC(INDEX(Inputs!A1:A3,2))'),
+      formula('C2', 'PHONETIC("仮名")'), formula('D2', 'PHONETIC(Inputs!A7)'), formula('E2', 'PHONETIC(Inputs!A8)')),
+    row(1048576, formula('XFD1048576', 'PHONETIC(Inputs!XFD1048576)'))
+  ]));
+  zip.file('xl/worksheets/inputs.xml', worksheet([
+    row(1, cell('A1', '0', 's')),
+    row(2, `<c r="A2" t="inlineStr"><is><r><rPr><b/></rPr><t>大</t></r><r><t>阪府</t></r>${hint(0, 2, 'オオサカ')}${hint(2, 3, 'フ')}</is></c>`),
+    row(3, cell('A3', '1', 's')), row(4, cell('A4', 'Plain label')), row(5, cell('A5', '#REF!', 'e')),
+    row(6, `<c r="A6" t="inlineStr"><is><t>はけんの窓口</t>${hint(4, 6, 'マドグチ')}<phoneticPr fontId="0"/></is></c>`),
+    row(7, `<c r="A7" t="inlineStr"><is><t>東京 2026</t>${hint(0, 2, 'トウキョウ')}<phoneticPr fontId="0" type="halfwidthKatakana"/></is></c>`),
+    row(8, `<c r="A8" t="inlineStr"><is><t>東京 2026</t>${hint(0, 2, 'トウきょう')}<phoneticPr fontId="0" type="noConversion"/></is></c>`),
+    row(1048576, `<c r="XFD1048576" t="inlineStr"><is><t>😀福岡</t>${hint(2, 4, 'フクオカ')}</is></c>`)
+  ]));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createUnicodeFormulaWorkbook(version, versionNamespace = 'http://schemas.microsoft.com/office/spreadsheetml/2024/workbookCompatibilityVersion') {
   const zip = new JSZip();
   const compatibility = version === undefined ? '' : `<extLst><ext uri="{D14903EA-33C4-47F7-8F05-3474C54BE107}">
@@ -135,11 +204,14 @@ export async function createNumberToTextWorkbook() {
     + '<Relationship Id="r2" Target="worksheets/inputs.xml"/></Relationships>');
   zip.file('xl/worksheets/results.xml', worksheet([
     row(1, formula('A1', 'FIXED(1234.567,-1)'), formula('B1', 'BAHTTEXT(21000001)'),
-      formula('C1', 'FIXED(1,128)'), '<c r="D1"><f t="shared" si="0" ref="D1:D2">FIXED(Inputs!A1,2,TRUE)</f></c>'),
-    row(2, '<c r="D2"><f t="shared" si="0"/></c>'),
+      formula('C1', 'FIXED(1,128)'), '<c r="D1"><f t="shared" si="0" ref="D1:D2">FIXED(Inputs!A1,2,TRUE)</f></c>',
+      '<c r="E1"><f t="shared" si="1" ref="E1:E2">DOLLAR(Inputs!A1)</f></c>', formula('F1', 'DOLLAR(7)', ' t="str"', '<v>CA$7.00</v>')),
+    row(2, '<c r="D2"><f t="shared" si="0"/></c>', '<c r="E2"><f t="shared" si="1"/></c>'),
     row(3, '<c r="A3"><f t="array" ref="A3:A5">FIXED(Inputs!A1:A3,2)</f></c>',
-      '<c r="B3"><f t="array" ref="B3:B5">BAHTTEXT(Inputs!A1:A3)</f></c>'),
-    row(1048576, formula('XFC1048576', 'INDEX(FIXED(Inputs!A:A,2,TRUE),1048576)'),
+      '<c r="B3"><f t="array" ref="B3:B5">BAHTTEXT(Inputs!A1:A3)</f></c>',
+      '<c r="C3"><f t="array" ref="C3:C5">DOLLAR(Inputs!A1:A3)</f></c>'),
+    row(1048576, formula('XFB1048576', 'INDEX(DOLLAR(Inputs!A:A),1048576)'),
+      formula('XFC1048576', 'INDEX(FIXED(Inputs!A:A,2,TRUE),1048576)'),
       formula('XFD1048576', 'BAHTTEXT(Inputs!A1048576)'))
   ]));
   zip.file('xl/worksheets/inputs.xml', worksheet([

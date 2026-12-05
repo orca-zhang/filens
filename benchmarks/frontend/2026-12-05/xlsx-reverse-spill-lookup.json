@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "platform": "macOS arm64",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "generator": "createReverseSpillLookupWorkbook",
+    "path": "packages/xlsx/test/fixtures/array-selection-workbook.mjs",
+    "sourceRows": 100000,
+    "bytes": 554297,
+    "sha256": "89a0a3460c7dd0eb546fb60bb1f7c90d1018e1d032e8ad8e670ff9ee1e7790cb",
+    "layout": "A full-height spill and a 16,383-column spill both refer to sparse worksheet ranges. The formulas exercise direct and calculated-name inputs, repeated keys, a saved spill follower, an error and a blank gap."
+  },
+  "method": "Time the four uncached summary cells after parsing the workbook and running GC. Compare five pairs of fresh Node processes with alternate before/after order. Index work triggered by the formulas is included.",
+  "milliseconds": {
+    "before": [152.801459, 148.604333, 146.400709, 153.108125, 149.310334],
+    "after": [9.070917, 9.994333, 9.098250, 8.791417, 9.424125]
+  },
+  "medianMilliseconds": {
+    "before": 149.310334,
+    "after": 9.098250
+  },
+  "matchingDisplayValues": ["1048574", "1048574", "1048576|1048574|1048573|1048572", "16383|16381|16380"],
+  "verticalSourcePositions": {
+    "method": "Count the positions yielded by WorksheetCellIndex.occupiedPositions for the vertical source column while the same four formulas recalculate.",
+    "sourceRows": 4096,
+    "before": 24606,
+    "after": 11
+  },
+  "previewVerification": {
+    "sourceRows": 100000,
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "checkedCellsPerRun": 5,
+    "lastCell": "XFD1048576",
+    "lastValue": "1048574",
+    "allInOneGzipBytes": 3988705
+  }
+}

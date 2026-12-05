@@ -48,6 +48,25 @@ export async function createRowHeightWorkbook({ forceGeneral = false, formula = 
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createRichRowHeightWorkbook() {
+  const zip = new JSZip();
+  const runs = lines => '<r><rPr><b/></rPr><t>Heading</t></r>'
+    + `<r><rPr><color rgb="FF9C0006"/></rPr><t xml:space="preserve">${lines}</t></r>`;
+  const inline = (ref, lines) => `<c r="${ref}" t="inlineStr"><is>${runs(lines)}</is></c>`;
+  const long = Array.from({ length: 200 }, (_, i) => `&#10;Line ${i + 1}`).join('');
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Rich text" sheetId="1" r:id="s1"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
+  zip.file('xl/sharedStrings.xml', `<sst><si>${runs(long)}</si></sst>`);
+  zip.file('xl/styles.xml', '<styleSheet><fonts><font><sz val="11"/></font></fonts>'
+    + '<cellXfs><xf fontId="0"/><xf fontId="0" numFmtId="49" applyNumberFormat="1"/></cellXfs></styleSheet>');
+  zip.file('xl/worksheets/s1.xml', '<worksheet><sheetFormatPr defaultRowHeight="15" defaultColWidth="14"/><sheetData>'
+    + `<row r="1">${inline('A1', long)}</row><row r="2"><c r="A2" s="1" t="s"><v>0</v></c></row>`
+    + `<row r="3">${inline('A3', ' text')}</row><row r="1048575">${inline('XFD1048575', long)}</row>`
+    + '<row r="1048576"><c r="XFD1048576"><v>71</v></c></row>'
+    + '</sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createFontRefreshRowHeightWorkbook() {
   const zip = await JSZip.loadAsync(await createRowHeightWorkbook());
   zip.file('xl/styles.xml', '<styleSheet><fonts><font><name val="Arial"/><sz val="11"/></font></fonts>'
@@ -61,16 +80,39 @@ export async function createFontRefreshRowHeightWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export async function createOverlappingRowHeightWorkbook() {
+export async function createOverlappingRowHeightWorkbook(merge, { borders = false, overlay } = {}) {
   const zip = await JSZip.loadAsync(await createRowHeightWorkbook());
+  const diagonal = overlay === 'diagonal';
+  if (borders || diagonal) {
+    const path = 'xl/styles.xml';
+    const styles = await zip.file(path).async('string');
+    const edges = borders ? '<border><top style="thin"/><bottom style="medium"/></border><border><bottom style="thick"/></border>' : '';
+    const stroke = diagonal ? '<border diagonalDown="1"><diagonal style="thin"><color rgb="FF000000"/></diagonal></border>' : '';
+    const edgeStyles = borders ? '<xf fontId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>'
+      + '<xf fontId="0" borderId="2" applyBorder="1"/>' : '';
+    const diagonalStyle = diagonal ? `<xf fontId="0" borderId="${borders ? 3 : 1}" applyBorder="1" applyAlignment="1"><alignment wrapText="1"/></xf>` : '';
+    zip.file(path, styles.replace('<cellXfs>', `<borders><border/>${edges}${stroke}</borders><cellXfs>`)
+      .replace('</cellXfs>', `${edgeStyles}${diagonalStyle}</cellXfs>`));
+  }
+  const wrapStyle = borders ? 2 : 1;
+  const formulaStyle = diagonal ? borders ? 4 : 2 : wrapStyle;
   const lines = count => Array.from({ length: count }, (_, index) => `Line ${index + 1}`).join('&#10;');
   const text = (ref, value, style = '') => `<c r="${ref}"${style} t="inlineStr"><is><t>${value}</t></is></c>`;
-  const value = ref => `<c r="${ref}" s="1"><f>IF(DAY(TODAY())=1,"${lines(12)}","short")</f></c>`;
+  const value = ref => `<c r="${ref}" s="${formulaStyle}"><f>IF(DAY(TODAY())=1,"${lines(12)}","short")</f></c>`;
+  const merges = merge === 'vertical' ? ['P5:P6'] : merge === 'horizontal' ? ['P2:AT2', 'P3:AT3'] : [];
+  const mergeBorders = borders && merge === 'horizontal' ? '<c r="Q2" s="3"/><c r="AL2" s="3"/>' : '';
+  const bar = overlay === 'data-bar';
   zip.file('xl/worksheets/s1.xml', '<worksheet><sheetFormatPr defaultRowHeight="15" defaultColWidth="14"/><sheetData>'
-    + `<row r="2">${text('A2', 'ID')}${text('E2', lines(6), ' s="1"')}${value('P2')}</row>`
+    + (borders ? '<row r="1"><c r="P1" s="3"/></row>' : '')
+    + `<row r="2">${text('A2', 'ID')}${text('E2', lines(6), ` s="${wrapStyle}"`)}${value('P2')}${mergeBorders}${bar ? '<c r="Q2"><v>5</v></c>' : ''}</row>`
     + `<row r="3">${text('A3', 'ID')}${value('P3')}</row>`
+    + (merge === 'vertical' ? `<row r="5">${text('P5', 'Merged section')}</row>` : '')
     + '<row r="1048576"><c r="XFD1048576"><v>71</v></c></row>'
-    + '</sheetData></worksheet>');
+    + '</sheetData>' + (overlay === 'filter' ? '<autoFilter ref="P2:P3"/>' : '')
+    + (merges.length ? `<mergeCells>${merges.map(ref => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>` : '')
+    + (bar ? '<conditionalFormatting sqref="Q2"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="num" val="0"/>'
+      + '<cfvo type="num" val="10"/><color rgb="FF4477AA"/></dataBar></cfRule></conditionalFormatting>' : '')
+    + '</worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

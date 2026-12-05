@@ -100,7 +100,8 @@ describe('converter client adapters', () => {
       endpoint: '/convert',
       fetch: async (_url, init) => {
         expect((init?.body as FormData).get('password')).toBe(password ?? null);
-        return Response.json({ base64: btoa('plaintext'), format: 'docx' });
+        expect(init?.cache).toBe('no-store');
+        return Response.json({ base64: btoa('plaintext'), format: 'docx', cacheKey: 'shared' });
       }
     });
     const result = await client.convert({ source, sourceFormat: 'doc', targetFormat: 'docx', password }, {
@@ -108,10 +109,42 @@ describe('converter client adapters', () => {
     });
     const output = result.source as Uint8Array;
     expect(new TextDecoder().decode(output)).toBe('plaintext');
+    expect(result.cacheKey).toBeUndefined();
     expect(result.releaseSensitiveSource).toBeTypeOf('function');
     result.releaseSensitiveSource!();
     expect(output).toEqual(new Uint8Array(output.length));
     expect(source).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it.each(['url', 'dataUrl'] as const)('decodes and clears a protected inline %s response', async key => {
+    const source = Uint8Array.of(1);
+    const client = createHttpConverterClient({ endpoint: '/convert', fetch: async () => Response.json({
+      [key]: 'data:application/octet-stream,%01%FF%80+Z', format: 'docx', cacheKey: 'shared'
+    }) });
+    const result = await client.convert({ source, sourceFormat: 'doc', targetFormat: 'docx' }, {
+      descriptor: { source, sensitive: true }
+    });
+    expect(result.contentType).toBe('application/octet-stream');
+    expect(result.cacheKey).toBeUndefined();
+    const output = result.source as Uint8Array;
+    expect([...output]).toEqual([1, 255, 128, 43, 90]);
+    result.releaseSensitiveSource!();
+    expect(new Uint8Array(output.buffer).every(byte => byte === 0)).toBe(true);
+  });
+
+  it('releases a protected binary response with an explicitly empty password', async () => {
+    const input = Uint8Array.of(1, 2, 3), output = Uint8Array.of(80, 75, 3, 4);
+    const response = new Response(null, { headers: { 'content-type': 'application/zip', 'x-preview-cache-key': 'shared' } });
+    vi.spyOn(response, 'arrayBuffer').mockResolvedValue(output.buffer);
+    const client = createHttpConverterClient({ endpoint: '/convert', responseType: 'blob', fetch: async () => response });
+    const result = await client.convert({ source: input, sourceFormat: 'doc', targetFormat: 'docx', password: '' }, {
+      descriptor: { source: input }
+    });
+    expect(result).toMatchObject({ source: output, contentType: 'application/zip' });
+    expect(result.cacheKey).toBeUndefined();
+    result.releaseSensitiveSource!();
+    expect(output).toEqual(new Uint8Array(4));
+    expect(input).toEqual(Uint8Array.of(1, 2, 3));
   });
 
   it('converts through a blob HTTP endpoint', async () => {

@@ -22,19 +22,27 @@ interface DecoderExports extends WebAssembly.Exports {
 }
 
 // This function is also serialized into the worker.
-function convert(module: WebAssembly.Module, source: ArrayBuffer): ArrayBuffer | undefined {
-  const wasm = new WebAssembly.Instance(module).exports as DecoderExports;
-  const input = wasm.reserve_input(source.byteLength);
-  if (!input) return undefined;
-  new Uint8Array(wasm.memory.buffer, input, source.byteLength).set(new Uint8Array(source));
-  const pointer = wasm.render_svg();
-  if (pointer) return wasm.memory.buffer.slice(pointer, pointer + wasm.output_size()) as ArrayBuffer;
+function convert(module: WebAssembly.Module, source: ArrayBuffer, sensitive: boolean): ArrayBuffer | undefined {
+  let wasm: DecoderExports | undefined;
+  try {
+    wasm = new WebAssembly.Instance(module).exports as DecoderExports;
+    const input = wasm.reserve_input(source.byteLength);
+    if (!input) return undefined;
+    new Uint8Array(wasm.memory.buffer, input, source.byteLength).set(new Uint8Array(source));
+    const pointer = wasm.render_svg();
+    if (pointer) return wasm.memory.buffer.slice(pointer, pointer + wasm.output_size()) as ArrayBuffer;
+  } finally {
+    if (sensitive) {
+      new Uint8Array(source).fill(0);
+      if (wasm?.memory) new Uint8Array(wasm.memory.buffer).fill(0);
+    }
+  }
 }
 
 function runWorker(decode: typeof convert): void {
-  self.onmessage = ({ data }: MessageEvent<{ module: WebAssembly.Module; source: ArrayBuffer }>) => {
+  self.onmessage = ({ data }: MessageEvent<{ module: WebAssembly.Module; source: ArrayBuffer; sensitive: boolean }>) => {
     let image: ArrayBuffer | undefined;
-    try { image = decode(data.module, data.source); } catch { /* A failed image has no preview. */ }
+    try { image = decode(data.module, data.source, data.sensitive); } catch { /* A failed image has no preview. */ }
     self.postMessage(image, { transfer: image ? [image] : [] });
   };
 }
@@ -53,8 +61,9 @@ export function createMetafileDecoder(signal?: AbortSignal) {
   };
   return {
     destroy,
-    async render(source: Uint8Array): Promise<Uint8Array | undefined> {
+    async render(source: Uint8Array, sensitive = false): Promise<Uint8Array | undefined> {
       if (closed || signal?.aborted || source.byteLength > maxInputBytes) return undefined;
+      let bytes: ArrayBuffer | undefined;
       try {
         modulePromise ??= loadMetafileModule().catch(error => {
           modulePromise = undefined;
@@ -62,9 +71,9 @@ export function createMetafileDecoder(signal?: AbortSignal) {
         });
         const module = await modulePromise;
         if (closed || signal?.aborted) return undefined;
-        const bytes = Uint8Array.from(source).buffer;
+        const input = bytes = Uint8Array.from(source).buffer;
         if (typeof Worker === 'undefined') {
-          const image = convert(module, bytes);
+          const image = convert(module, input, sensitive);
           return image ? new Uint8Array(image) : undefined;
         }
         if (!worker) {
@@ -85,12 +94,14 @@ export function createMetafileDecoder(signal?: AbortSignal) {
           decoder.onmessage = ({ data }) => finish(data instanceof ArrayBuffer ? data : undefined);
           decoder.onerror = event => { event.preventDefault(); cancel(); };
           decoder.onmessageerror = cancel;
-          try { decoder.postMessage({ module, source: bytes }, [bytes]); }
+          try { decoder.postMessage({ module, source: input, sensitive }, [input]); }
           catch { cancel(); }
         });
       } catch {
         destroy();
         return undefined;
+      } finally {
+        if (sensitive && bytes?.byteLength) new Uint8Array(bytes).fill(0);
       }
     }
   };

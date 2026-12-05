@@ -1,0 +1,101 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "toolchain": {
+    "rust": "1.93.0",
+    "binaryen": 131,
+    "node": "20.20.2"
+  },
+  "method": "Build the full-feature converter-core target for wasm32-wasip1 with the regular release profile. Run Binaryen -Oz and -Oz --converge on the same input. Compare production preview builds with the same assets and settings, using Zopfli 100 asset and 200 runtime iterations and Brotli quality 11.",
+  "wasm": {
+    "inputSha256": "9d353fa553a07c40ce98b3d95101ee10113a3bf701479d43b5b0060d07cf6387",
+    "before": {
+      "bytes": 5542506,
+      "packed": 1437950,
+      "sha256": "28f3f5e0ab3fb194be1d4d446de9de6a012985a7aba48b808ca2d99ef2f8ace8"
+    },
+    "after": {
+      "bytes": 5539579,
+      "packed": 1435682,
+      "sha256": "e3bc94c054eb34308a328f2ea5aeac5601bb91a033d971307070a7c8e3e30aff"
+    },
+    "optimizerWallSeconds": {
+      "before": 57.98,
+      "after": 216.06
+    },
+    "optimizerCpuSeconds": {
+      "before": 59.14,
+      "after": 216.79
+    },
+    "timingScope": "One invocation per setting. Timings cover wasm-opt only. Other local builds ran concurrently."
+  },
+  "allInOne": {
+    "limitPerEncoding": 4000000,
+    "before": {
+      "raw": 7646423,
+      "gzip": 3999941,
+      "brotli": 3824914
+    },
+    "after": {
+      "raw": 7643400,
+      "gzip": 3997641,
+      "brotli": 3822818
+    },
+    "savedBytes": {
+      "raw": 3023,
+      "gzip": 2300,
+      "brotli": 2096
+    },
+    "headroomBytes": {
+      "gzip": 2359,
+      "brotli": 177182
+    }
+  },
+  "previousBuildInputControl": {
+    "before": {
+      "raw": 7646499,
+      "gzip": 3999927,
+      "brotli": 3825098
+    },
+    "after": {
+      "raw": 7642316,
+      "gzip": 3996986,
+      "brotli": 3822173
+    }
+  },
+  "verification": {
+    "matchingWasmImportSignatures": 18,
+    "matchingWasmExports": 3,
+    "initialWasmMemoryPages": 52,
+    "matchingWasiJobOutputs": 330,
+    "matchingAllInOneApplicationCode": true,
+    "matchingOtherPackedAssets": 160,
+    "matchingSplitBuildFiles": 81,
+    "exactPackedAssetAndTransportRoundTrips": true,
+    "httpTransport": {
+      "browser": "Chromium",
+      "version": "159.0.8154.6",
+      "encodings": [
+        "gzip",
+        "br"
+      ]
+    },
+    "cliOfflineHtml": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "checks": 32
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "checks": 32
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "checks": 32
+      }
+    ]
+  }
+}

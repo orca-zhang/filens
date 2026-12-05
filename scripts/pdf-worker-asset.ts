@@ -20,6 +20,7 @@ export async function readPdfWorker(minified: boolean, { readOnly = false } = {}
     readFile(new URL('../packages/pdf/src/page-refs.mjs', import.meta.url), 'utf8')
   ]);
   let source = patchRangeStorage(patchStreamCancellation(upstream), storage);
+  source = patchContentStreams(source);
   source = patchRangeRequests(source, rangeRequests);
   source = replace(source, '    this._reader.cancel(reason);', '    this._reader.cancel(reason).catch(() => {});', 2);
   source = patchTextRanges(source, pageRefs);
@@ -29,6 +30,7 @@ export async function readPdfWorker(minified: boolean, { readOnly = false } = {}
   source = patchPaintResourceRanges(source);
   source = patchColorSpaceRanges(source);
   source = patchNavigationRanges(source);
+  source = patchOptionalContentRanges(source);
   source = patchOperatorRanges(source);
   source = patchGlobalImageCache(source);
   source = patchAnnotationRanges(source);
@@ -194,10 +196,74 @@ export function pdfDocumentPages({ browserOnly = false } = {}): Plugin {
       source = replace(source, '  #pagesMapper = PagesMapper.instance;\n  constructor(messageHandler,',
         '  #pagesMapper = new PagesMapper();\n  get pagesMapper() { return this.#pagesMapper; }\n  constructor(messageHandler,');
       source = patchStreamCancellation(source);
+      source = patchDisplayOptionalContent(source);
       return '/*! FiLens modification: document-local page state, offscreen proxy release and range cleanup. */\n'
         + patchSoftMasks(patchPageProxies(patchHttpRangeResponses(patchDisplayRangeCleanup(source))));
     }
   };
+}
+
+const optionalContentOperator = `function usesOptionalContent(fn, args) {
+  if (fn === OPS.beginMarkedContentProps) return args[0] === "OC" && Boolean(args[1]);
+  if (fn === OPS.showText) return args[1] === true;
+  if ((fn === OPS.setFillColorN || fn === OPS.setStrokeColorN) && args[0] === "TilingPattern") {
+    const { fnArray, argsArray } = args[2];
+    return fnArray.some((op, index) => usesOptionalContent(op, argsArray[index]));
+  }
+  return false;
+}
+`;
+
+function patchDisplayOptionalContent(source: string): string {
+  source = replace(source, 'class InternalRenderTask {', optionalContentOperator + 'class InternalRenderTask {');
+  source = replace(source, '    optionalContentConfigPromise ||= this._transport.getOptionalContentConfig(renderingIntent);', `    const lazyConfig = !optionalContentConfigPromise && this._transport.filensDeferOptionalContent;
+    optionalContentConfigPromise ||= lazyConfig ? new OptionalContentConfig(null, renderingIntent)
+      : this._transport.getOptionalContentConfig(renderingIntent);`);
+  source = replace(source, '    (intentState.renderTasks ||= new Set()).add(internalRenderTask);', `    if (lazyConfig) {
+      internalRenderTask.loadOptionalContent = signal => this._transport.readFilensOptionalContent(renderingIntent, signal);
+    }
+    (intentState.renderTasks ||= new Set()).add(internalRenderTask);`);
+  source = replace(source, '  getOptionalContentConfig(renderingIntent) {', `  #filensOptionalContent;
+  async readFilensOptionalContent(renderingIntent, signal) {
+    if (this.#filensOptionalContent === undefined) {
+      const reader = this.messageHandler.sendWithStream("GetOptionalContentConfig", null).getReader();
+      const abort = () => void reader.cancel(new AbortException("PDF page drawing cancelled.")).catch(() => {});
+      signal.addEventListener("abort", abort, { once: true });
+      try {
+        const { value } = await reader.read();
+        signal.throwIfAborted();
+        this.#filensOptionalContent = value;
+      } finally {
+        signal.removeEventListener("abort", abort);
+        reader.releaseLock();
+      }
+    }
+    return new OptionalContentConfig(this.#filensOptionalContent, renderingIntent);
+  }
+  getOptionalContentConfig(renderingIntent) {`);
+  source = replace(source, '  cancel(error = null, extraDelay = 0) {\n    this.running = false;',
+    '  cancel(error = null, extraDelay = 0) {\n    this.optionalContentRequest?.abort();\n    this.running = false;');
+  return replace(source, '    this.operatorListIdx = this.gfx.executeOperatorList(this.operatorList,', `    if (this.loadOptionalContent) {
+      const { fnArray, argsArray } = this.operatorList;
+      for (let i = this.optionalContentChecked ?? 0; i < fnArray.length; i++) {
+        this.optionalContentChecked = i + 1;
+        if (!usesOptionalContent(fnArray[i], argsArray[i])) continue;
+        const request = this.optionalContentRequest = new AbortController();
+        try {
+          const config = await this.loadOptionalContent(request.signal);
+          if (this.cancelled) return;
+          this.gfx.optionalContentConfig = config;
+          this.loadOptionalContent = null;
+        } catch (error) {
+          if (this.cancelled) return;
+          throw error;
+        } finally {
+          this.optionalContentRequest = null;
+        }
+        break;
+      }
+    }
+    this.operatorListIdx = this.gfx.executeOperatorList(this.operatorList,`);
 }
 
 function patchSoftMasks(source: string): string {
@@ -347,6 +413,8 @@ function patchPageProxies(source: string): string {
     })).then(pageInfo => {`);
   source = replace(source, '      this.#pageCache.set(pageIndex, page);',
     '      this.#pageMetadata.delete(newPageIndex);\n      page.filensPage = ++this.#nextPageId;\n      this.#pageCache.set(pageIndex, page);');
+  source = replace(source, '      return page;\n    });\n    this.#pagePromises.set(pageIndex, promise);',
+    '      return page;\n    }).catch(error => {\n      this.#pagePromises.delete(pageIndex);\n      throw error;\n    });\n    this.#pagePromises.set(pageIndex, promise);');
   source = replace(source, '  async getPageIndex(ref) {', `  hasFilensPage(pageNumber, pageIndex) {
     return this.#pageCache.has(pageNumber - 1) || this.#pageMetadata.has(pageIndex);
   }
@@ -428,28 +496,28 @@ function patchRangeStorage(upstream: string, storage: string): string {
     super(new Uint8Array(sparse ? 0 : length), 0, length, null);
     if (sparse) this.bytes = new PdfRangeBytes(length, chunkSize);`);
   stream = replace(stream, '    this.bytes.set(new Uint8Array(chunk), begin);',
-    `    if (chunk instanceof PdfRangeBytes) this.bytes.commitRange(chunk, begin);
+    `    if (chunk instanceof PdfContentBytes) this.bytes = chunk;
+    else if (chunk instanceof PdfRangeBytes) this.bytes.commitRange(chunk, begin);
     else this.bytes.set(chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk), begin);`);
   stream = replace(stream, 'return this.bytes[this.pos++];',
-    'return this.bytes instanceof PdfRangeBytes ? this.bytes.byteAt(this.pos++) : this.bytes[this.pos++];');
+    'return this.bytes instanceof Uint8Array ? this.bytes[this.pos++] : this.bytes.byteAt(this.pos++);');
   stream = replace(stream, '  getByteRange(begin, end) {', '  getByteRange(begin, end, copy = false) {');
   stream = replace(stream, '    return this.bytes.subarray(begin, end);',
     '    return copy ? this.bytes.slice(begin, end) : this.bytes.subarray(begin, end);');
   stream = replace(stream, '  getBaseStreams() {', `  clone() {
-    if (!(this.bytes instanceof PdfRangeBytes)) return super.clone();
+    if (this.bytes instanceof Uint8Array) return super.clone();
     return new Stream(this.getByteRange(this.start, this.end, true), 0, this.length, this.dict.clone());
   }
   getBaseStreams() {`);
   let source = upstream.slice(0, first) + '/*! FiLens modification: allocate PDF range storage by received chunk. */\n'
-    + storage.replace('export class', 'class') + '\n' + stream + upstream.slice(last);
+    + storage.replaceAll('export class', 'class') + '\n' + stream + upstream.slice(last);
   source = replace(source, 'new Uint8Array(stream.bytes.buffer, stream.start, stream.end - stream.start)',
     'stream.getByteRange(stream.start, stream.end)');
   source = replace(source, 'length: stream.bytes.byteLength', 'length: stream.end');
   source = replace(source, 'then(stream => stream.bytes)', `then(stream => {
-        // Sparse storage assembles an owned result. The source chunks stay with the document.
-        return stream.bytes instanceof PdfRangeBytes
-          ? new PdfTransferBytes(stream.getByteRange(0, stream.end, true))
-          : stream.getByteRange(0, stream.end);
+        // Chunked storage assembles an owned result. The source chunks stay with the document.
+        return stream.bytes instanceof Uint8Array ? stream.getByteRange(0, stream.end)
+          : new PdfTransferBytes(stream.getByteRange(0, stream.end, true));
       })`);
   source = replace(source, 'class MessageHandler {', `class PdfTransferBytes {
   constructor(bytes) { this.bytes = bytes; }
@@ -463,61 +531,79 @@ class MessageHandler {`);
   source = replace(source, 'originalData: stream.bytes,', 'originalData: stream.getByteRange(0, stream.end),');
   source = replace(source, 'const stream = new Stream(args.source);',
     'const stream = args.source instanceof ChunkedStream ? args.source : new Stream(args.source);');
-  source = replace(source, `        cachedChunks = [],
-        loaded = 0;
-      fullReader.headersReady.then(function () {
-        if (!fullReader.isRangeSupported) {
-          return;
-        }`, `        cachedChunks = [],
-        loaded = 0;
-      let fullRead = false, fullBytes;
-      fullReader.headersReady.then(function () {
-        if (!fullReader.isRangeSupported) {
-          fullRead = true;
-          return;
-        }`);
-  source = replace(source, `                const pdfFile = arrayBuffersToBytes(cachedChunks);
+  return replace(source, `                const pdfFile = arrayBuffersToBytes(cachedChunks);
                 cachedChunks = [];
                 if (length && pdfFile.length !== length) {
                   warn("reported HTTP length is different from actual");
                 }
-                pdfManagerArgs.source = pdfFile;`, `                if (fullBytes && loaded > 16 * 1024 * 1024) {
+                pdfManagerArgs.source = pdfFile;`, `                if (loaded > 16 * 1024 * 1024 && cachedChunks.length > 1) {
+                  // The display reader already transferred ownership of the response buffers.
+                  const fullBytes = new PdfContentBytes();
+                  for (const chunk of cachedChunks) fullBytes.append(new Uint8Array(chunk));
                   const stream = new ChunkedStream(loaded, rangeChunkSize, null);
-                  fullBytes.length = loaded;
                   stream.onReceiveData(0, fullBytes);
                   pdfManagerArgs.source = stream;
                 } else {
-                  pdfManagerArgs.source = fullBytes?.subarray(0, loaded) ?? arrayBuffersToBytes(cachedChunks);
+                  pdfManagerArgs.source = arrayBuffersToBytes(cachedChunks);
                 }
                 if (length && loaded !== length) warn("reported HTTP length is different from actual");
-                cachedChunks = [];`);
-  source = replace(source, `              newPdfManager.sendProgressiveData(value);
-            } else {
-              cachedChunks.push(value);
-            }`, `              newPdfManager.sendProgressiveData(value);
-            } else if (fullBytes) {
-              fullBytes.set(new Uint8Array(value), loaded - value.byteLength);
-            } else {
-              cachedChunks.push(value);
-              if (fullRead && cachedChunks.length > 1
-                  && (loaded > 16 * 1024 * 1024 || fullReader.contentLength > 16 * 1024 * 1024)) {
-                // The decoded body length can differ from the HTTP length.
-                fullBytes = new PdfRangeBytes(Infinity, rangeChunkSize);
-                let offset = 0;
-                for (const chunk of cachedChunks) {
-                  fullBytes.set(new Uint8Array(chunk), offset);
-                  offset += chunk.byteLength;
-                }
-                cachedChunks = [];
-              }
-            }`);
-  return source.replace(/^\/\/# sourceMappingURL=.*$/m, '');
+                cachedChunks = [];`).replace(/^\/\/# sourceMappingURL=.*$/m, '');
 }
 
 function replace(source: string, original: string, replacement: string, count = 1): string {
   const parts = source.split(original);
   if (parts.length !== count + 1) throw new Error(`PDF.js source changed near "${original}".`);
   return parts.join(replacement);
+}
+
+function patchContentStreams(source: string): string {
+  source = replace(source, `    const stream = streams.shift();
+    let chunk;
+    try {
+      chunk = stream.getBytes();`, `    const stream = streams.shift();
+    const segmented = this.buffer instanceof PdfContentBytes;
+    let chunk;
+    try {
+      if (segmented && stream instanceof ChunkedStream && !(stream.bytes instanceof Uint8Array)) {
+        stream.ensureRange(stream.pos, stream.end);
+        chunk = stream.bytes.views(stream.pos, stream.end);
+      } else {
+        const bytes = stream.getBytes();
+        chunk = segmented ? [bytes] : bytes;
+      }`);
+  source = replace(source, '    const newLength = bufferLength + chunk.length;', `    if (segmented) {
+      for (const bytes of chunk) this.buffer.append(bytes);
+      this.bufferLength = this.buffer.length;
+      return;
+    }
+    const newLength = bufferLength + chunk.length;`);
+  source = replace(source, 'class ColorSpaceUtils {', `class PdfContentSequence extends StreamsSequenceStream {
+  constructor(streams, onError) {
+    super(streams, onError);
+    this.buffer = new PdfContentBytes();
+  }
+  ensureBuffer() {
+    return this.buffer;
+  }
+  getByte() {
+    while (this.bufferLength <= this.pos) {
+      if (this.eof) return -1;
+      this.readBlock();
+    }
+    return this.buffer.byteAt(this.pos++);
+  }
+  makeSubStream(start, length, dict = null) {
+    const end = length === undefined ? Infinity : start + length;
+    while (this.bufferLength < end && !this.eof) this.readBlock();
+    const bytes = this.buffer.subarray(start, end);
+    return new Stream(bytes, 0, bytes.length, dict);
+  }
+}
+class ColorSpaceUtils {`);
+  return replace(source, '      return new StreamsSequenceStream(content, this.#onSubStreamError.bind(this));',
+    `      const Sequence = this.xref.stream instanceof ChunkedStream && !(this.xref.stream.bytes instanceof Uint8Array)
+        ? PdfContentSequence : StreamsSequenceStream;
+      return new Sequence(content, this.#onSubStreamError.bind(this));`);
 }
 
 function patchRangeRequests(source: string, requests: string): string {
@@ -553,9 +639,8 @@ class ChunkedStreamManager {
     '      this._contentLength = data.contentLength;\n      stream.filensBlobRanges = data.filensBlobRanges;');
   source = replace(source, '  _requestChunks(chunks) {', `  _requestChunks(chunks, signal, canCancel) {
     signal?.throwIfAborted();
-    if (backgroundPdfRanges.has(signal) || chunks.length > this.#rangeRequests.maxChunks) {
-      // Local Blob reads pull one slice at a time. Keep that ordering across range boundaries.
-      return this.#rangeRequests.readChunks(chunks, signal, this.pdfStream.filensBlobRanges ? 1 : undefined);
+    if (backgroundPdfRanges.has(signal) || this.#rangeRequests.shouldQueue(chunks)) {
+      return this.#rangeRequests.readChunks(chunks, signal);
     }`);
   source = replace(source, '    if (chunksNeeded.size === 0) {\n      return Promise.resolve();',
     '    if (chunksNeeded.size === 0) {\n      this._chunksNeededByRequest.delete(requestId);\n      return Promise.resolve();');
@@ -596,8 +681,35 @@ function patchTextRanges(source: string, pageRefs: string): string {
     '      await this.streamManager.requestRange(ex.begin, ex.end, signal, true);\n      return this.ensure(obj, prop, args, signal);');
   source = replace(source, '  ensureCatalog(prop, args) {\n    return this.ensure(this.pdfDocument.catalog, prop, args);',
     '  ensureCatalog(prop, args, signal) {\n    return this.ensure(this.pdfDocument.catalog, prop, args, signal);');
+  source = replace(source, '  ensureDoc(prop, args) {\n    return this.ensure(this.pdfDocument, prop, args);',
+    '  ensureDoc(prop, args, signal) {\n    return this.ensure(this.pdfDocument, prop, args, signal);');
   source = replace(source, '  async getContentStream() {\n    const content = await this.pdfManager.ensure(this, "content");',
-    '  async getContentStream(signal) {\n    const content = await this.pdfManager.ensure(this, "content", undefined, signal);');
+    `  async getContentStream(signal) {
+    const manager = this.pdfManager.streamManager;
+    let content;
+    if (signal && manager?.disableAutoFetch && !manager.pdfStream.filensBlobRanges && !this.xref.stream.isDataLoaded) {
+      content = await this.pageDict.getAsync("Contents", undefined, undefined, signal);
+      if (Array.isArray(content)) {
+        content = content.slice();
+        const refs = [];
+        for (let index = 0; index < content.length; index++) if (content[index] instanceof Ref) refs.push(index);
+        // Queue independent reads together while preserving content and graphics state in array order.
+        for (let pending = refs; pending.length;) {
+          signal.throwIfAborted();
+          const missing = [];
+          pending = pending.filter(index => {
+            try { content[index] = this.xref.fetch(content[index], this.pageDict.suppressEncryption); }
+            catch (error) {
+              if (!(error instanceof MissingDataException)) throw error;
+              missing.push(error);
+              return true;
+            }
+            return false;
+          });
+          if (missing.length) await manager.requestRanges(missing, signal, true);
+        }
+      }
+    } else content = await this.pdfManager.ensure(this, "content", undefined, signal);`);
   source = replace(source, `  async loadResources(keys) {
     await (this.#resourcesPromise ??= this.pdfManager.ensure(this, "resources"));
     await ObjectLoader.load(this.resources, keys, this.xref);
@@ -784,22 +896,33 @@ function patchPageLookupRanges(source: string): string {
   async #getFilensTailPageDict(pageIndex, signal) {
     const tail = this.#filensPageTail;
     if (!tail || pageIndex < Math.floor(tail.kids.length / 2)) return;
-    while (this.#filensPageTail === tail && tail.first > pageIndex) {
-      const index = tail.first - 1, ref = tail.kids[index];
-      let dict;
+    if (tail.first > pageIndex) {
+      signal?.throwIfAborted();
+      const controller = new AbortController();
+      const abort = () => controller.abort(signal.reason);
+      signal?.addEventListener("abort", abort, { once: true });
+      const parallel = this.pdfManager.streamManager.pdfStream.filensBlobRanges ? 1 : MAX_PARALLEL_RANGES;
       try {
-        dict = await this.xref.fetchAsync(ref, undefined, signal);
+        while (this.#filensPageTail === tail && tail.first > pageIndex) {
+          const first = Math.max(pageIndex, tail.first - parallel);
+          const refs = tail.kids.slice(first, tail.first);
+          await Promise.all(refs.map(async ref => {
+            const dict = await this.xref.fetchAsync(ref, undefined, controller.signal);
+            if (!tail.leaf(dict)) throw new FormatError("Invalid leaf in flat PDF page tree.");
+          }));
+          controller.signal.throwIfAborted();
+          for (const ref of refs) this.pageKidsCountCache.put(ref, 1);
+          // A concurrent page lookup may already have verified a longer suffix.
+          tail.first = Math.min(tail.first, first);
+        }
       } catch (error) {
         signal?.throwIfAborted();
         if (!(error instanceof XRefEntryException || error instanceof FormatError)) throw error;
+        if (this.#filensPageTail === tail) this.#filensPageTail = undefined;
+      } finally {
+        controller.abort();
+        signal?.removeEventListener("abort", abort);
       }
-      signal?.throwIfAborted();
-      if (!tail.leaf(dict)) {
-        this.#filensPageTail = undefined;
-        return;
-      }
-      this.pageKidsCountCache.put(ref, 1);
-      tail.first = Math.min(tail.first, index);
     }
     if (this.#filensPageTail !== tail) return;
     const ref = tail.kids[pageIndex];
@@ -1105,9 +1228,9 @@ function patchNavigationRanges(source: string): string {
 
 function patchPageFontRanges(source: string): string {
   source = replace(source, 'class ObjectLoader {', `class ObjectLoader {
-  static async loadUsedRanges(resources, keys, xref, signal, task, streamOnly = false) {
+  static async loadUsedRanges(resources, keys, xref, signal, task, mode) {
     try {
-      await this.load(resources, keys, xref, signal, false, streamOnly);
+      await this.load(resources, keys, xref, signal, false, mode);
     } catch (error) {
       // Evaluator recovery can ignore resource errors. Failed transfers must still be retryable.
       task.rangeError ??= error;
@@ -1119,7 +1242,7 @@ function patchPageFontRanges(source: string): string {
   source = replace(source, 'await ObjectLoader.load(localResources, keys, this.xref, signal);',
     'await ObjectLoader.load(localResources, keys, this.xref, signal, true);');
   source = replace(source, 'static async load(obj, keys, xref, signal) {\n    if (xref.stream.isDataLoaded)',
-    'static async load(obj, keys, xref, signal, pageResources = false, streamOnly = false) {\n    if (xref.stream.isDataLoaded)');
+    'static async load(obj, keys, xref, signal, pageResources = false, mode) {\n    if (xref.stream.isDataLoaded)');
   source = replace(source, '    const objLoader = new ObjectLoader(obj, keys, xref);', `    if (pageResources && signal && xref.stream.manager?.disableAutoFetch && keys.includes("Font")) {
       // The evaluator still needs the dictionary itself for synchronous lookups.
       const fonts = obj.getRaw("Font");
@@ -1132,25 +1255,92 @@ function patchPageFontRanges(source: string): string {
       keys = keys.filter(key => key !== "Font");
     }
     const objLoader = new ObjectLoader(obj, keys, xref);`);
-  source = replace(source, '  loadFont(fontName, font, resources, task, fallbackFontDict = null, cssFontInfo = null) {',
-    '  async loadFont(fontName, font, resources, task, fallbackFontDict = null, cssFontInfo = null) {');
+  source = replace(source, '  loadFont(fontName, font, resources, task, fallbackFontDict = null, cssFontInfo = null) {', `  async loadFont(fontName, font, resources, task, fallbackFontDict, cssFontInfo) {
+    const translated = await this.getTranslatedFont(fontName, font, resources, task, fallbackFontDict, cssFontInfo);
+    if (!translated.font.isType3Font || translated.font.charProcOperatorList) return translated;
+    try {
+      await translated.loadType3Data(this, resources, task);
+      return translated;
+    } catch (reason) {
+      task.rangeSignal?.throwIfAborted();
+      if (task.rangeError) throw task.rangeError;
+      warn("Type3 font load error: " + reason);
+      return new TranslatedFont({ loadedName: translated.loadedName, font: new ErrorFont(reason?.message), dict: translated.dict });
+    }
+  }
+  async getTranslatedFont(fontName, font, resources, task, fallbackFontDict = null, cssFontInfo = null) {`);
   source = replace(source, '    let fontRef;\n    if (font) {', `    const signal = this.xref.stream.manager?.disableAutoFetch ? task.rangeSignal : undefined;
     let fontRef, fontRes;
     if (font) {`);
-  source = replace(source, '      const fontRes = resources.get("Font");', '      fontRes = resources.get("Font");');
+  source = replace(source, '      const fontRes = resources.get("Font");',
+    '      fontRes = signal ? await ObjectLoader.getUsedDictionary(resources, "Font", signal, task) : resources.get("Font");');
   source = replace(source, '      try {\n        font = this.xref.fetchIfRef(fontRef);', `      if (signal && fontRes instanceof Dict) {
         await ObjectLoader.loadUsedRanges(fontRes, [fontName], this.xref, signal, task);
       }
       try {
         font = this.xref.fetchIfRef(fontRef);`);
-  source = replace(source, '    if (font.cacheKey && this.fontCache.has(font.cacheKey)) {', `    if (signal && isName(font.get("Subtype"), "Type3") && !font.get("Resources")) {
-      // A Type 3 glyph can fall back to fonts in its page's resource dictionary.
-      const glyphFonts = fontRes ?? resources.get("Font");
-      if (glyphFonts instanceof Dict) await ObjectLoader.loadUsedRanges(glyphFonts, glyphFonts.getKeys(), this.xref, signal, task);
-    }
-    signal?.throwIfAborted();
+  source = replace(source, '    if (font.cacheKey && this.fontCache.has(font.cacheKey)) {', `    signal?.throwIfAborted();
     if (signal && fontRef instanceof Ref && this.fontCache.has(fontRef)) return this.fontCache.get(fontRef);
     if (font.cacheKey && this.fontCache.has(font.cacheKey)) {`);
+  source = replace(source, '    this.translateFont(preEvaluatedFont).then(async translatedFont => {',
+    '    this.translateFont(preEvaluatedFont).then(translatedFont => {');
+  source = replace(source, `      if (translatedFont.isType3Font) {
+        try {
+          await translated.loadType3Data(this, resources, task);
+        } catch (reason) {
+          throw new Error(\`Type3 font load error: \${reason}\`);
+        }
+      }
+`, '');
+  source = replace(source, `  loadType3Data(evaluator, resources, task) {
+    if (this.#type3Loaded) {
+      return this.#type3Loaded;
+    }`, `  async loadType3Data(evaluator, resources, task) {
+    // Range readers need independent signals and priority. They share the transferred bytes.
+    if (task.rangeSignal) return this.#compileType3Glyphs(evaluator, resources, task);
+    return this.#type3Loaded ??= this.#compileType3Glyphs(evaluator, resources, task);
+  }
+  async #compileType3Glyphs(evaluator, resources, task) {
+    task.rangeSignal?.throwIfAborted();
+    if (this.font.charProcOperatorList) return;`);
+  source = replace(source, `    const {
+      font,
+      type3Dependencies
+    } = this;`, `    const { font } = this;
+    const type3Dependencies = new Set();
+    const metrics = {};`);
+  source = replace(source, '        const glyphStream = charProcs.get(key);', `        task.rangeSignal?.throwIfAborted();
+        if (font.charProcOperatorList) return;
+        const glyphStream = charProcs.get(key);`);
+  source = replace(source, 'this.#removeType3ColorOperators(operatorList, fontBBoxSize);',
+    'this.#removeType3ColorOperators(operatorList, fontBBoxSize, metrics);');
+  source = replace(source, 'this.#guessType3FontBBox(operatorList);', 'this.#guessType3FontBBox(operatorList, metrics);');
+  source = replace(source, '          warn(`Type3 font resource "${key}" is not available.`);', `          task.rangeSignal?.throwIfAborted();
+          if (task.rangeError) throw task.rangeError;
+          warn(\`Type3 font resource "\${key}" is not available.\`);`);
+  source = replace(source, `    this.#type3Loaded = loadCharProcsPromise.then(() => {
+      font.charProcOperatorList = charProcOperatorList;
+      if (this._bbox) {
+        font.isCharBBox = true;
+        font.bbox = this._bbox;
+      }
+    });
+    return this.#type3Loaded;`, `    await loadCharProcsPromise;
+    task.rangeSignal?.throwIfAborted();
+    if (task.rangeError) throw task.rangeError;
+    if (font.charProcOperatorList) return;
+    this.type3Dependencies = type3Dependencies;
+    font.charProcOperatorList = charProcOperatorList;
+    if (metrics.bbox) {
+      font.isCharBBox = true;
+      font.bbox = metrics.bbox;
+    }`);
+  source = replace(source, '#removeType3ColorOperators(operatorList, fontBBoxSize = NaN) {',
+    '#removeType3ColorOperators(operatorList, fontBBoxSize, metrics) {');
+  source = replace(source, '#guessType3FontBBox(operatorList) {', '#guessType3FontBBox(operatorList, metrics) {');
+  source = replace(source, 'this._bbox ??= [Infinity, Infinity, -Infinity, -Infinity];',
+    'metrics.bbox ??= [Infinity, Infinity, -Infinity, -Infinity];', 2);
+  source = replace(source, ', this._bbox);', ', metrics.bbox);', 2);
   source = replace(source, '      return opList;\n    });\n    let [pageOpList, annotations, newAnnotations]',
     '      if (task.rangeError) throw task.rangeError;\n      return opList;\n    });\n    let [pageOpList, annotations, newAnnotations]');
   return source;
@@ -1183,7 +1373,7 @@ function patchTextResourceRanges(source: string): string {
         if (!(dictionary instanceof Ref)) continue;`);
   source = replace(source, 'await xref.fetchAsync(fonts, obj.suppressEncryption, signal);',
     'await xref.fetchAsync(dictionary, obj.suppressEncryption, signal);');
-  source = replace(source, 'keys = keys.filter(key => key !== "Font");', 'keys = keys.filter(key => !deferred.includes(key));');
+  source = replace(source, 'keys = keys.filter(key => key !== "Font");', 'keys = keys.filter(key => key !== "Properties" && !deferred.includes(key));');
   const start = source.indexOf('    function applyInverseRotation(');
   const end = source.indexOf('  async extractDataStructures(', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its text evaluator.');
@@ -1265,21 +1455,22 @@ function patchPaintResourceRanges(source: string): string {
     if (pageResources && signal && xref.stream.manager?.disableAutoFetch && keys.includes("Font")) {`);
   source = replace(source, '    const objLoader = new ObjectLoader(obj, keys, xref);', `    const objLoader = new ObjectLoader(obj,
       deferPaint ? keys.filter(key => key !== "Shading" && key !== "Pattern" && key !== "ColorSpace") : keys, xref);
-    objLoader.streamOnly = streamOnly;
-    if (deferPaint) {
-      objLoader.formResources = new Set();
-      objLoader.formFontDictionaries = new Set();
+    objLoader.streamOnly = mode === "stream";
+    if (deferPaint || mode === "pattern") {
+      objLoader.paintResources = new Set();
+      objLoader.fontDictionaries = new Set();
       objLoader.xObjectDictionaries = new Set();
       objLoader.stateDictionaries = new Set();
-      const [states, xObjects] = await Promise.all(["ExtGState", "XObject"].map(key => xref.pdfManager.ensure(obj, "get", [key], signal)));
+      const [states, xObjects] = deferPaint
+        ? await Promise.all(["ExtGState", "XObject"].map(key => xref.pdfManager.ensure(obj, "get", [key], signal))) : [];
       objLoader.deferredStates = new Set(states instanceof Dict ? states.getRawValues() : []);
       objLoader.deferredXObjects = new Set(xObjects instanceof Dict ? xObjects.getRawValues() : []);
     }`);
   source = replace(source, '      let currentNode = nodesToVisit.pop();',
     `      let currentNode = nodesToVisit.pop();
       const deferState = this.deferredStates?.has(currentNode);
-      const deferPaintResources = this.formResources?.has(currentNode);
-      const deferFonts = this.formFontDictionaries?.has(currentNode);
+      const deferPaintResources = this.paintResources?.has(currentNode);
+      const deferFonts = this.fontDictionaries?.has(currentNode);
       const scanStates = this.stateDictionaries?.has(currentNode);
       const scanXObjects = this.xObjectDictionaries?.has(currentNode);`);
   source = replace(source, '          currentNode = this.xref.fetch(currentNode);', `          const deferXObject = this.deferredXObjects?.has(currentNode);
@@ -1303,7 +1494,7 @@ function patchPaintResourceRanges(source: string): string {
                 const deferredForm = signal && xref.filensDeferredForms?.has(xobj);
                 if (signal && (deferredForm || xref.filensDeferredImages?.has(xobj))) {
                   // Prepared form dictionaries already visited their dependencies.
-                  await ObjectLoader.loadUsedRanges(xobjs, [name], xref, signal, task, deferredForm);
+                  await ObjectLoader.loadUsedRanges(xobjs, [name], xref, signal, task, deferredForm ? "stream" : undefined);
                   if (deferredForm) xref.filensDeferredForms.remove(xobj);
                   else xref.filensDeferredImages.remove(xobj);
                 }
@@ -1325,12 +1516,13 @@ function patchPaintResourceRanges(source: string): string {
       if (scanStates && currentNode instanceof Dict) {
         for (const ref of currentNode.getRawValues()) this.deferredStates.add(ref);
       }
-      if (this.formResources && currentNode instanceof BaseStream && isName(currentNode.dict.getRaw("Subtype"), "Form")) {
+      if (this.paintResources && currentNode instanceof BaseStream && (isName(currentNode.dict.getRaw("Subtype"), "Form")
+          || currentNode.dict.getRaw("PatternType") === PatternType.TILING)) {
         const resources = currentNode.dict.getRaw("Resources");
-        if (resources instanceof Ref || resources instanceof Dict) this.formResources.add(resources);
-        // XMP and application-private data aren't dependencies of Form XObject drawing.
+        if (resources instanceof Ref || resources instanceof Dict) this.paintResources.add(resources);
+        // A draw resolves optional-content membership when it actually paints this form.
         for (const [key, value] of currentNode.dict.getRawEntries()) {
-          if (key !== "Metadata" && key !== "PieceInfo" && mayHaveChildren(value)) nodesToVisit.push(value);
+          if (key !== "Metadata" && key !== "PieceInfo" && key !== "OC" && mayHaveChildren(value)) nodesToVisit.push(value);
         }
         continue;
       }
@@ -1341,16 +1533,24 @@ function patchPaintResourceRanges(source: string): string {
         if (states instanceof Ref || states instanceof Dict) this.stateDictionaries.add(states);
         // hasBlendModes needs BM before drawing. The gs operator loads the other entries.
         for (const [key, value] of currentNode.getRawEntries()) {
-          if (!mayHaveChildren(value) || (deferPaintResources && (key === "Shading" || key === "Pattern" || key === "ColorSpace"))) continue;
+          if (!mayHaveChildren(value) || (deferPaintResources && (key === "Shading" || key === "Pattern" || key === "ColorSpace" || key === "Properties"))) continue;
           if (deferPaintResources && key === "Font") {
             // Load an indirect dictionary for lookup. Font operators load its entries on demand.
             if (!(value instanceof Ref)) continue;
-            this.formFontDictionaries.add(value);
+            this.fontDictionaries.add(value);
           }
           if (deferState && key !== "BM") ObjectLoader.deferredStates.add(currentNode);
           else nodesToVisit.push(value);
         }
       } else addChildren(currentNode, nodesToVisit);`);
+  source = replace(source, '  async parseMarkedContentProps(contentProperties, resources) {', `  async parseMarkedContentProps(readProperties, resources, task) {
+    return ObjectLoader.withUsedRanges(this.xref, task, () => this._parseMarkedContentProps(readProperties(), resources));
+  }
+  _parseMarkedContentProps(contentProperties, resources) {`);
+  source = replace(source, 'this.parseMarkedContentProps(dict.get("OC"), resources)',
+    'this.parseMarkedContentProps(() => dict.get("OC"), resources, task)', 2);
+  source = replace(source, 'self.parseMarkedContentProps(args[1], resources)', 'self.parseMarkedContentProps(() => args[1], resources, task)');
+  source = replace(source, 'evaluator.parseMarkedContentProps(this.oc, null)', 'evaluator.parseMarkedContentProps(() => this.oc, null, task)', 2);
   source = replace(source, '            next(new Promise(function (resolveGState, rejectGState) {', '            next((async () => {');
   source = replace(source, '              self.setGState({\n                resources,', `              const signal = xref.stream.manager?.disableAutoFetch ? task.rangeSignal : undefined;
               if (signal && ObjectLoader.deferredStates.has(gState)) {
@@ -1372,7 +1572,7 @@ function patchPaintResourceRanges(source: string): string {
       const patterns = (signal ? await ObjectLoader.getUsedDictionary(resources, "Pattern", signal, task)
         : resources.get("Pattern")) || Dict.empty;
       const rawPattern = patterns.getRaw(patternName.name);`);
-  source = replace(source, '      const pattern = this.xref.fetchIfRef(rawPattern);', `      if (signal) await ObjectLoader.loadUsedRanges(patterns, [patternName.name], xref, signal, task);
+  source = replace(source, '      const pattern = this.xref.fetchIfRef(rawPattern);', `      if (signal) await ObjectLoader.loadUsedRanges(patterns, [patternName.name], xref, signal, task, "pattern");
       const pattern = xref.fetchIfRef(rawPattern);`);
   source = replace(source, '    function closePendingRestoreOPS(argument) {', `    function paintShading(name) {
       let shading;
@@ -1415,6 +1615,72 @@ function patchPaintResourceRanges(source: string): string {
 `);
   return replace(source, '              }).then(resolveGState, rejectGState);\n            }).catch(function (reason) {',
     '              });\n            })().catch(function (reason) {');
+}
+
+function patchOptionalContentRanges(source: string): string {
+  source = replace(source, 'class OperatorList {', optionalContentOperator
+    + 'const layeredType3Programs = new WeakSet();\nclass OperatorList {');
+  source = replace(source, '          charProcOperatorList[key] = operatorList.getIR();', `          const program = charProcOperatorList[key] = operatorList.getIR();
+          if (program.fnArray.some((op, index) => usesOptionalContent(op, program.argsArray[index]))) {
+            layeredType3Programs.add(program);
+          }`);
+  source = replace(source, '        operatorList.addOp(fn, args);\n      }\n      if (stop) {', `        if (fn === OPS.showText) {
+          // The canvas runs Type 3 glyph programs synchronously inside showText.
+          const programs = stateManager.state.font?.charProcOperatorList;
+          if (programs && args[0].some(glyph => layeredType3Programs.has(programs[glyph.operatorListId]))) {
+            args[1] = true;
+          }
+        }
+        operatorList.addOp(fn, args);
+      }
+      if (stop) {`);
+  source = replace(source, '  get optionalContentConfig() {', `  async getFilensOptionalContentConfig(signal) {
+    const { pdfManager } = this;
+    const manager = pdfManager.streamManager;
+    if (!manager?.disableAutoFetch || this.xref.stream.isDataLoaded) {
+      return pdfManager.ensure(this, "readFilensOptionalContentConfig", undefined, signal);
+    }
+    const ranges = [];
+    for (;;) {
+      const config = await pdfManager.ensure(this, "readFilensOptionalContentConfig", [ranges], signal);
+      if (!ranges.length) return config;
+      await manager.requestRanges(ranges, signal, true);
+    }
+  }
+  readFilensOptionalContentConfig(ranges) {
+    if (ranges) ranges.length = 0;`);
+  source = replace(source, '        return shadow(this, "optionalContentConfig", null);', '        return null;', 3);
+  source = replace(source, '        groupRefCache.put(groupRef, this.#readOptionalContentGroup(groupRef));', `        try {
+          groupRefCache.put(groupRef, this.#readOptionalContentGroup(groupRef));
+        } catch (error) {
+          if (!ranges || !(error instanceof MissingDataException)) throw error;
+          ranges.push(error);
+        }`);
+  source = replace(source, '      config = this.#readOptionalContentConfig(defaultConfig, groupRefCache);', `      if (ranges?.length) return null;
+      config = this.#readOptionalContentConfig(defaultConfig, groupRefCache);`);
+  source = replace(source, '      warn(`Unable to read optional content config: ${ex}`);', `      if (ranges) ranges.length = 0;
+      warn(\`Unable to read optional content config: \${ex}\`);`);
+  source = replace(source, '    return shadow(this, "optionalContentConfig", config);', '    return config;');
+  return replace(source, `    handler.on("GetOptionalContentConfig", function (data) {
+      return pdfManager.ensureCatalog("optionalContentConfig");
+    });`, `    handler.on("GetOptionalContentConfig", function (data, sink) {
+      if (!sink) return pdfManager.ensureCatalog("getFilensOptionalContentConfig");
+      const controller = new AbortController();
+      const signal = controller.signal;
+      const task = new WorkerTask("PDF optional content");
+      startWorkerTask(task);
+      sink.onCancel = reason => controller.abort(reason);
+      void pdfManager.ensureCatalog("getFilensOptionalContentConfig", [signal], signal).then(config => {
+        if (sink.isCancelled || terminated) return;
+        sink.enqueue(config);
+        sink.close();
+      }, reason => {
+        if (!sink.isCancelled && !terminated) sink.error(reason);
+      }).finally(() => {
+        controller.abort();
+        finishWorkerTask(task);
+      });
+    });`);
 }
 
 function patchColorSpaceRanges(source: string): string {
@@ -1577,15 +1843,52 @@ function patchOperatorRanges(source: string): string {
 }
 
 function patchAnnotationRanges(source: string): string {
+  source = replace(source, '  get annotationGlobals() {', `  get filensPageAnnotationGlobals() {
+    const document = this, { catalog, pdfManager } = this;
+    // AnnotationFactory constructs each annotation inside ensure(), with its own range signal.
+    return shadow(this, "filensPageAnnotationGlobals", {
+      pdfManager,
+      get acroForm() { return catalog.acroForm ?? Dict.empty; },
+      get xfaDatasets() { return document.xfaDatasets; },
+      get structTreeRoot() { return catalog.structTreeRoot; },
+      get baseUrl() { return catalog.baseUrl; },
+      globalColorSpaceCache: catalog.globalColorSpaceCache
+    });
+  }
+  get annotationGlobals() {`);
+  source = replace(source, `    const {
+      acroForm,
+      pdfManager
+    } = annotationGlobals;`, '    const { pdfManager } = annotationGlobals;');
+  source = replace(source, 'needAppearances: !collectFields && acroForm.get("NeedAppearances") === true,',
+    'needAppearances: subtype === "Widget" && !collectFields && annotationGlobals.acroForm.get("NeedAppearances") === true,');
+  source = replace(source, '    if (annotationGlobals.structTreeRoot) {',
+    '    const structTree = dict.has("StructParent") ? annotationGlobals.structTreeRoot : null;\n    if (structTree) {');
+  source = replace(source, 'annotationGlobals.structTreeRoot.addAnnotationIdToPage(params.pageRef, structParent);',
+    'structTree.addAnnotationIdToPage(params.pageRef, structParent);');
+  source = replace(source, `    if (fieldValue === undefined && annotationGlobals.xfaDatasets) {
+      const path = this._title.str;
+      if (path) {
+        this._hasValueFromXFA = true;
+        data.fieldValue = fieldValue = annotationGlobals.xfaDatasets.getValue(path);
+      }
+    }`, `    if (fieldValue === undefined && this._title.str) {
+      const datasets = annotationGlobals.xfaDatasets;
+      if (datasets) {
+        this._hasValueFromXFA = true;
+        data.fieldValue = fieldValue = datasets.getValue(this._title.str);
+      }
+    }`);
   source = replace(source, '  static _create(xref, ref, annotationGlobals,', `  static needsFilensOrphanParent(xref, ref) {
     const dict = xref.fetch(ref);
     return dict instanceof Dict && !dict.has("Parent") && isName(dict.get("Subtype"), "Widget");
   }
   static _create(xref, ref, annotationGlobals,`);
   source = replace(source, '  get fieldObjects() {', `  get filensFieldRoots() {
-    if (!this.formInfo.hasFields) return shadow(this, "filensFieldRoots", null);
+    const fields = this.catalog.acroForm?.get("Fields");
+    if (!Array.isArray(fields) || !fields.length) return shadow(this, "filensFieldRoots", null);
     const roots = new RefSet();
-    for (const ref of this.catalog.acroForm.get("Fields")) if (ref instanceof Ref) roots.put(ref);
+    for (const ref of fields) if (ref instanceof Ref) roots.put(ref);
     return shadow(this, "filensFieldRoots", roots);
   }
   get fieldObjects() {`);
@@ -1593,6 +1896,7 @@ function patchAnnotationRanges(source: string): string {
     'static async create(xref, ref, annotationGlobals, idFactory, collectFields, orphanFields, collectByType, pageRef, signal) {');
   source = replace(source, 'annotationGlobals.pdfManager.ensure(this, "_create", [xref, ref, annotationGlobals, idFactory, collectFields, orphanFields, collectByType, pageIndex, pageRef]);',
     'annotationGlobals.pdfManager.ensure(this, "_create", [xref, ref, annotationGlobals, idFactory, collectFields, orphanFields, collectByType, pageIndex, pageRef], signal);');
+  source = replace(source, '  #areAnnotationsCached = false;', '  #areAnnotationsCached = false;\n  #filensPendingAnnotations;');
   source = replace(source, `  get _parsedAnnotations() {
     const promise = this.pdfManager.ensure(this, "annotations").then(async annots => {`, `  get _parsedAnnotations() {
     return this._loadParsedAnnotations();
@@ -1613,6 +1917,10 @@ function patchAnnotationRanges(source: string): string {
   }
   _loadParsedAnnotations(signal) {
     if (this.#areAnnotationsCached) return this._parsedAnnotations;
+    if (this.#filensPendingAnnotations) return this.#filensPendingAnnotations;
+    const shared = !signal;
+    const controller = shared && this.pdfManager.streamManager?.disableAutoFetch ? new AbortController() : null;
+    signal ??= controller?.signal;
     const promise = this.pdfManager.ensure(this, "annotations", undefined, signal).then(async annots => {`);
   source = replace(source, `      const [annotationGlobals, fieldObjects] = await Promise.all([this.pdfManager.ensureDoc("annotationGlobals"), this.pdfManager.ensureDoc("fieldObjects")]);
       if (!annotationGlobals) {
@@ -1621,14 +1929,12 @@ function patchAnnotationRanges(source: string): string {
       const orphanFields = fieldObjects?.orphanFields;
       const annotationPromises = [];
       for (const annotationRef of annots) {
-        annotationPromises.push(AnnotationFactory.create(this.xref, annotationRef, annotationGlobals, this._localIdFactory, false, orphanFields, null, this.ref).catch(function (reason) {`, `      const annotationGlobals = await this.pdfManager.ensureDoc("annotationGlobals");
+        annotationPromises.push(AnnotationFactory.create(this.xref, annotationRef, annotationGlobals, this._localIdFactory, false, orphanFields, null, this.ref).catch(function (reason) {`, `      const annotationGlobals = this.pdfManager.pdfDocument.filensPageAnnotationGlobals;
       signal?.throwIfAborted();
-      if (!annotationGlobals) return [];
       // The field tree is needed only to repair a widget missing its parent.
-      const hasFields = annotationGlobals.acroForm.has("Fields");
       const readAnnotation = async ref => {
         let orphanFields;
-        if (hasFields && ref instanceof Ref &&
+        if (ref instanceof Ref &&
             await this.pdfManager.ensure(AnnotationFactory, "needsFilensOrphanParent", [this.xref, ref], signal)) {
           const roots = await this.pdfManager.ensureDoc("filensFieldRoots", undefined, signal);
           if (roots && !roots.has(ref)) orphanFields = (await this.pdfManager.ensureDoc("fieldObjects"))?.orphanFields;
@@ -1637,7 +1943,8 @@ function patchAnnotationRanges(source: string): string {
         return AnnotationFactory.create(this.xref, ref, annotationGlobals, this._localIdFactory, false, orphanFields, null, this.ref, signal);
       };
       const annotations = await this.#readFilensAnnotations(annots, ref => readAnnotation(ref).catch(function (reason) {
-        signal?.throwIfAborted();`);
+        signal?.throwIfAborted();
+        if (PdfRangeRequests.isTransferFailure(reason)) throw reason;`);
   source = replace(source, `          warn(\`_parsedAnnotations: "\${reason}".\`);
           return null;
         }));
@@ -1651,15 +1958,18 @@ function patchAnnotationRanges(source: string): string {
       let popupAnnotations, widgetAnnotations;
       for (const annotation of annotations) {`);
   source = replace(source, `    this.#areAnnotationsCached = true;
-    return shadow(this, "_parsedAnnotations", promise);`, `    const cache = value => {
+    return shadow(this, "_parsedAnnotations", promise);`, `    const ready = promise.then(annotations => {
+      signal?.throwIfAborted();
+      if (this.#areAnnotationsCached) return this._parsedAnnotations;
       this.#areAnnotationsCached = true;
-      return shadow(this, "_parsedAnnotations", value);
-    };
-    // A scoped draw can abandon its read without putting a rejected promise in the page cache.
-    return signal ? promise.then(annotations => {
-      signal.throwIfAborted();
-      return this.#areAnnotationsCached ? this._parsedAnnotations : cache(Promise.resolve(annotations));
-    }) : cache(promise);`);
+      return shadow(this, "_parsedAnnotations", Promise.resolve(annotations));
+    });
+    if (!shared) return ready;
+    // Explicit queries share in-flight work and release any sibling reads after a failed transfer.
+    return this.#filensPendingAnnotations = ready.finally(() => {
+      controller?.abort();
+      this.#filensPendingAnnotations = undefined;
+    });`);
   source = replace(source, 'await Promise.all([pageListPromise, this._parsedAnnotations, newAnnotationsPromise]);',
     'await Promise.all([pageListPromise, this._loadParsedAnnotations(signal), newAnnotationsPromise]);\n    signal?.throwIfAborted();');
   source = replace(source, `    const opListPromises = [];
@@ -1682,6 +1992,7 @@ function patchAnnotationRanges(source: string): string {
       annotation => annotation.getOperatorList(partialEvaluator, task, intent, annotationStorage).catch(reason => {
         signal?.throwIfAborted();
         if (task.rangeError) throw task.rangeError;
+        if (PdfRangeRequests.isTransferFailure(reason)) throw reason;
         warn("getOperatorList - ignoring annotation data during " + \`"\${task.name}" task: "\${reason}".\`);
         return { opList: null, separateForm: false, separateCanvas: false };
       }), signal);

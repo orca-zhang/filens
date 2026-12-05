@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "method": "Compare the preview decoder with the Python codecs for the high 128 bytes of each supported page and check the low 128 bytes as ASCII. Create R2000 DXF drawings with ezdxf 1.4.5 and write matching R2000 DWG files with acadrust 0.6.8. Read the DWG code page indices from the file headers. Compare the stroke endpoints with ezdxf shapefile.render_shapes for glyph IDs 0xE9 and 0xEA. Offline HTML opens each drawing from a ZIP containing the SHX sidecar.",
+  "codePages": [
+    437,
+    850,
+    852,
+    855,
+    857,
+    860,
+    861,
+    863,
+    864,
+    865,
+    869
+  ],
+  "mappingChecks": {
+    "highBytesCompared": 1408,
+    "asciiBytesCompared": 1408,
+    "strictUnmappedByteRejection": true,
+    "multiBlockDecoding": true
+  },
+  "fixtures": [
+    {
+      "codePage": 437,
+      "expectedLabel": "ΘΩ",
+      "dxfTextBytesHex": "e9ea",
+      "dxfSha256": "2d962db99cc76568b20f80e3fb0e6211144ba8c3c92568464fc4e0b9fc823214",
+      "dwgCodePageIndex": 11,
+      "dwgSha256": "6f40885e362002ffbcc8e197b12681132534bddeec9b61df07ec70aee457671f"
+    },
+    {
+      "codePage": 850,
+      "expectedLabel": "ÚÛ",
+      "dxfTextBytesHex": "e9ea",
+      "dxfSha256": "f1577203ac9c73ccea0d0295f41ad5a1100b942daddd1ceb09afe1d80ff16446",
+      "dwgCodePageIndex": 12,
+      "dwgSha256": "1e33e9f14a0d8233111d0ff75957bf9696299e127614e7c22c0fc098caefd0e2"
+    }
+  ],
+  "shxSha256": "f0a5e4d313b5bc7a6f533f108ee964747490c5e35238ea7eb29fee8933bed4f5",
+  "expectedSvgPath": "M0 0L0 -4M0 0L4 0",
+  "verification": {
+    "cadUnitTests": 96,
+    "cadResourceBrowserTests": 42,
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "packagedCases": 48,
+    "perBrowserAndDeliveryMode": 4,
+    "deliveryModes": [
+      "split",
+      "all-in-one HTTP gzip",
+      "all-in-one HTTP Brotli",
+      "CLI offline HTML"
+    ],
+    "offlineHttpRequests": 0,
+    "exactTransportRoundTrip": true,
+    "exactPackedAssetRoundTrip": true
+  },
+  "packagedBytes": {
+    "gzipBeforeEncoderAdjustment": 4001170,
+    "gzip": 3998266,
+    "brotli": 3822665,
+    "limit": 4000000,
+    "largestWasmAssetLzmaBefore": 1435682,
+    "largestWasmAssetLzmaAfter": 1432737
+  },
+  "scope": "The packaged DXF and DWG cases use representative OEM pages 437 and 850. Native CAD application comparisons and further vertical layout cases remain open."
+}

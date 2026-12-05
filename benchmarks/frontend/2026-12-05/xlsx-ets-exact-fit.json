@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "locale": "it-IT",
+  "method": "Clear formula caches and compare saved error types exactly and numeric values within 1e-12 relative tolerance. Preserve value-only array followers in the whole-workbook comparison. Clear the complete saved output range for each targeted array in the browser checks.",
+  "scope": "Linear and additive seasonal series with a constant change between corresponding phases after timeline preparation. These have no fitted residuals. FORECAST.ETS projects the trend and seasonal phase, CONFINT returns radius zero, and STAT types 4 through 7 return error metrics of zero.",
+  "reference": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "etsFormulaCells": 68,
+    "matchedBefore": 28,
+    "matchedAfter": 68,
+    "wholeWorkbook": {
+      "formulaCells": 14974,
+      "matchedBefore": 14833,
+      "matchedAfter": 14873,
+      "newlyUnmatched": 0
+    },
+    "previewRange": "STATISTICAL!R38:AW41"
+  },
+  "noisyReference": {
+    "source": "https://stats.stackexchange.com/questions/529696/simple-exponential-smoothing-with-forecast-ets-in-excel-what-are-the-calculatio",
+    "workbookSha256": "5177fcb2f649a29cd28a72665594851c0bace3c275e237b44627bab3024ff157",
+    "etsFormulaCells": 7,
+    "recalculated": 0,
+    "cachedAlpha": 0.25,
+    "levelAtLastObservationInferredFromForecast": 10907.210266248176,
+    "trendInferredFromForecast": 119.98476510913315
+  },
+  "confidenceRadiusEvidence": {
+    "method": "Scale by the first saved radius and compare sqrt(1 + sum((alpha + k*beta + gamma*I(k%period=0))², k=1..h-1)) against subsequent saved radius ratios. This isolates propagation from fitting the initial residual scale. These nonzero radii are outside the implementation.",
+    "cases": [
+      {
+        "source": "https://download.microsoft.com/download/7/8/E/78E7FB59-A554-4586-B3F4-AEAEBC4036AF/Forecast_ets_example.xlsx",
+        "period": 12,
+        "parameters": [
+          0.251,
+          0.001,
+          0.001
+        ],
+        "radii": 24,
+        "maxRelativeError": 1.9984014443252818e-15
+      },
+      {
+        "source": "https://cdn.ablebits.com/excel-tutorials-examples/excel-forecast-function.xlsx",
+        "period": 7,
+        "parameters": [
+          0.501,
+          0.001,
+          0.001
+        ],
+        "radii": 7,
+        "maxRelativeError": 1.1102230246251565e-16
+      }
+    ]
+  },
+  "verification": {
+    "xlsxUnitTests": 3932,
+    "aggregateBrowserTests": 30,
+    "conversionPolicyChecks": 2081,
+    "packagedPreview": {
+      "browsers": {
+        "chromium": "159.0.8154.6",
+        "webkit": "27.2",
+        "firefox": "159.0"
+      },
+      "modes": [
+        "split",
+        "gzip",
+        "br",
+        "offline"
+      ],
+      "combinations": 12,
+      "publicCellsPerCombination": 131,
+      "fixtureCellsPerCombination": 17,
+      "lastCells": [
+        "XFC1048576",
+        "XFD1048576"
+      ]
+    },
+    "allInOneDelivery": {
+      "gzipBytes": 3995208,
+      "brotliBytes": 3818356,
+      "limitBytes": 4000000,
+      "verifiedAssets": 163,
+      "exactEncodings": true
+    }
+  }
+}

@@ -375,14 +375,21 @@ URL from `resourceResolver` for requests with `family: 'cad'` and
 `relation: 'font'`. Extensionless CAD references such as `txt` look up `txt.shx`.
 The drawing's file references do not trigger network requests on their own.
 
-FiLens draws horizontal text from AutoCAD-86 `shapes` 1.0/1.1, `unifont` 1.0,
-and `bigfont` 1.0 files as SVG strokes, including arcs and scaled Big Font
-primitives. Non-ASCII glyphs in legacy SHX files use a supported drawing code
-page. Supported East Asian mappings include Shift JIS, GBK, Big5, and EUC-KR.
+FiLens draws text from AutoCAD-86 `shapes` 1.0/1.1, `unifont` 1.0, and `bigfont`
+1.0 files as SVG strokes, including arcs and scaled Big Font primitives. DXF
+and DWG styles can request vertical text from a dual-mode font. The preview
+uses the font's vertical commands, glyph advances and column spacing. DXF
+MTEXT also honors an explicit top-to-bottom or left-to-right direction.
+Non-ASCII glyphs in legacy SHX files use a supported drawing code page.
+Supported East Asian mappings include Shift JIS, GBK, Big5, and EUC-KR.
+DXF and DWG also support SHX glyph lookup for OEM code pages 437, 850, 852,
+855, 857, 860, 861, 863, 864, 865, and 869. Pre-2007 DXF uses the declared
+page to decode the drawing text and match it to the companion font's glyph IDs.
+Undefined bytes appear as Unicode replacement characters in browser text.
 Explicit `fontResolver` aliases take precedence. When a text entity has a missing
 glyph, a missing or unreadable sidecar, or an unsupported writing mode, it stays
-readable as browser text and the preview reports the fallback. Vertical SHX
-layout and other legacy encodings have partial coverage.
+readable as browser text and the preview reports the fallback. The vertical
+stroke comparisons use ISO3098 and KST32B. [Verification record](../benchmarks/frontend/2026-12-05/cad-vertical-shx.json)
 
 ### Routing, retry and fallback
 

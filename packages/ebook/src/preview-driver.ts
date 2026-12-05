@@ -1,7 +1,7 @@
 import { createEpubResources, resolveArchivePath } from './epub-resources';
 import { parseContents, resolveChapterLocation, type ChapterLocation, type ContentsEntry } from './navigation';
 import { readingThemeCss, readingThemes, type ReadingTheme } from './reading-theme';
-import { createFrameResourceUrl, needsInlineFrameResources } from './frame-resource-url';
+import { needsInlineFrameResources, snapshotFrameResource } from './frame-resource-url';
 import {
   openZipArchive,
   waitForContainerTask,
@@ -159,6 +159,7 @@ export class EpubPreviewSession implements PreviewSession<EbookPreviewState> {
     this.emit('loading', this.state);
     this.emit('statechange', this.state);
 
+    let releasePackage: (() => void) | undefined;
     try {
       if (signal?.aborted) controller.abort();
       checkAborted(controller.signal);
@@ -168,10 +169,15 @@ export class EpubPreviewSession implements PreviewSession<EbookPreviewState> {
       }
 
       const loadContext = { ...context, signal: controller.signal };
+      const opened = await openBookZip(source, loadContext, true);
+      releasePackage = opened.release;
+      if (controller.signal.aborted) releasePackage?.();
+      checkAborted(controller.signal);
+      if (releasePackage) controller.signal.addEventListener('abort', releasePackage, { once: true });
       const book =
         format === 'cbz'
-          ? await indexCbzBook(source, loadContext, true)
-          : await indexEpubBook(source, loadContext, true);
+          ? indexCbzBook(opened.zip, loadContext)
+          : await indexEpubBook(opened.zip, loadContext);
       if (generation !== this.loadGeneration) return;
       checkAborted(controller.signal);
       this.book = book;
@@ -202,6 +208,10 @@ export class EpubPreviewSession implements PreviewSession<EbookPreviewState> {
       this.emit('rendered', this.state);
       this.emit('statechange', this.state);
     } catch (error) {
+      if (releasePackage) {
+        controller.signal.removeEventListener('abort', releasePackage);
+        releasePackage();
+      }
       if (generation !== this.loadGeneration) return;
       this.releaseBook();
       this.state.loading = false;
@@ -589,21 +599,23 @@ export async function loadEpubBook(
   createUrl: (blob: Blob) => string = (blob) => URL.createObjectURL(blob),
   resourceResolver?: PreviewResourceResolver
 ): Promise<ParsedEpubBook> {
-  const book = await indexEpubBook(source, context);
-  const resources = await createEpubResources(book.zip, book.epub!.manifest, book.epub!.packageDir,
-    createUrl, context.signal, resourceResolver, book.warnings);
-  const chapters: ParsedEpubChapter[] = [];
-  for (let index = 0; index < book.chapters.length; index++) {
-    const chapter = await readChapter(book, index, createUrl, context.signal, resources);
-    if (chapter) chapters.push(chapter);
-    else book.warnings.push(`Missing chapter file ${resolveArchivePath(book.epub!.packageDir, book.chapters[index].href)}.`);
-  }
-  if (!chapters.length) throw new Error('Invalid EPUB: no readable HTML chapters found.');
-  return { title: book.title, chapters, warnings: book.warnings };
+  const { zip, release } = await openBookZip(source, context);
+  try {
+    const book = await indexEpubBook(zip, context);
+    const resources = await createEpubResources(book.zip, book.epub!.manifest, book.epub!.packageDir,
+      createUrl, context.signal, resourceResolver, book.warnings);
+    const chapters: ParsedEpubChapter[] = [];
+    for (let index = 0; index < book.chapters.length; index++) {
+      const chapter = await readChapter(book, index, createUrl, context.signal, resources);
+      if (chapter) chapters.push(chapter);
+      else book.warnings.push(`Missing chapter file ${resolveArchivePath(book.epub!.packageDir, book.chapters[index].href)}.`);
+    }
+    if (!chapters.length) throw new Error('Invalid EPUB: no readable HTML chapters found.');
+    return { title: book.title, chapters, warnings: book.warnings };
+  } finally { release?.(); }
 }
 
-async function indexEpubBook(source: PreviewSource, context: PreviewLoadContext, ranged = false): Promise<IndexedBook> {
-  const zip = await openBookZip(source, context, ranged);
+async function indexEpubBook(zip: Map<string, ZipEntry>, context: PreviewLoadContext): Promise<IndexedBook> {
   const warnings: string[] = [];
   const container = await readZipText(zip, 'META-INF/container.xml', context.signal);
   if (!container) {
@@ -689,25 +701,26 @@ export async function loadCbzBook(
   },
   createUrl: (blob: Blob) => string = (blob) => URL.createObjectURL(blob)
 ): Promise<ParsedEpubBook> {
-  const book = await indexCbzBook(source, context);
-  const chapters: ParsedEpubChapter[] = [];
-  for (let start = 0; start < book.chapters.length; start += 8) {
-    checkAborted(context.signal);
-    const batch = book.chapters.slice(start, start + 8);
-    const pages = await Promise.all(batch.map(chapter =>
-      book.zip.get(chapter.href)!.bytes(undefined, context.signal)));
-    checkAborted(context.signal);
-    for (const [index, chapter] of batch.entries()) {
+  const { zip, release } = await openBookZip(source, context);
+  try {
+    const book = indexCbzBook(zip, context);
+    const chapters: ParsedEpubChapter[] = [];
+    for (let start = 0; start < book.chapters.length; start += 8) {
       checkAborted(context.signal);
-      const url = createFrameResourceUrl(pages[index], imageContentType(chapter.href), createUrl);
-      chapters.push({ ...chapter, html: createComicPageHtml(chapter.title, url) });
+      const batch = book.chapters.slice(start, start + 8);
+      const pages = await Promise.all(batch.map(chapter => readComicPage(zip.get(chapter.href)!, context.signal)));
+      for (const [index, chapter] of batch.entries()) {
+        checkAborted(context.signal);
+        const page = pages[index];
+        const url = typeof page === 'string' ? page : createUrl(page);
+        chapters.push({ ...chapter, html: createComicPageHtml(chapter.title, url) });
+      }
     }
-  }
-  return { title: book.title, chapters, warnings: book.warnings };
+    return { title: book.title, chapters, warnings: book.warnings };
+  } finally { release?.(); }
 }
 
-async function indexCbzBook(source: PreviewSource, context: PreviewLoadContext, ranged = false): Promise<IndexedBook> {
-  const zip = await openBookZip(source, context, ranged);
+function indexCbzBook(zip: Map<string, ZipEntry>, context: PreviewLoadContext): IndexedBook {
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const entries = [...zip.values()]
     .filter((file) => !file.directory && isComicImage(file.name))
@@ -735,10 +748,18 @@ async function readChapter(book: IndexedBook, index: number, createUrl: (blob: B
     const content = await rewriteChapterHtml(html, chapter.href, book.epub.packageDir, resources!, signal);
     return { ...chapter, title: content.title ?? chapter.title, html: content.html };
   }
-  const bytes = await book.zip.get(chapter.href)!.bytes(undefined, signal);
+  const page = await readComicPage(book.zip.get(chapter.href)!, signal);
   checkAborted(signal);
-  const url = createFrameResourceUrl(bytes, imageContentType(chapter.href), createUrl);
+  const url = typeof page === 'string' ? page : createUrl(page);
   return { ...chapter, html: createComicPageHtml(chapter.title, url) };
+}
+
+async function readComicPage(file: ZipEntry, signal?: AbortSignal): Promise<Blob | string> {
+  const bytes = await file.bytes(undefined, signal);
+  try {
+    checkAborted(signal);
+    return snapshotFrameResource(bytes, imageContentType(file.name));
+  } finally { if (file.sensitive) bytes.fill(0); }
 }
 
 function revokeUrls(urls: Set<string>): void {
@@ -746,13 +767,21 @@ function revokeUrls(urls: Set<string>): void {
   urls.clear();
 }
 
-async function openBookZip(source: PreviewSource, context: PreviewLoadContext, ranged: boolean): Promise<Map<string, ZipEntry>> {
-  const input = ranged && (typeof source === 'string' || source instanceof Blob)
-    ? source : new Uint8Array(await sourceToArrayBuffer(source, context));
-  checkAborted(context.signal);
-  const zip = await openZipArchive(input, { signal: context.signal });
-  checkAborted(context.signal);
-  return zip;
+async function openBookZip(source: PreviewSource, context: PreviewLoadContext, ranged = false) {
+  const sensitive = Boolean(context.descriptor.sensitive || context.descriptor.password !== undefined);
+  const input = ranged && (typeof source === 'string' || source instanceof Blob) ? source
+    : new Uint8Array(await sourceToArrayBuffer(source, context));
+  const release = sensitive && input instanceof Uint8Array && !(source instanceof ArrayBuffer)
+    ? () => { input.fill(0); } : undefined;
+  try {
+    checkAborted(context.signal);
+    const zip = await openZipArchive(input, { signal: context.signal, sensitive });
+    checkAborted(context.signal);
+    return { zip, release };
+  } catch (error) {
+    release?.();
+    throw error;
+  }
 }
 
 async function sourceToArrayBuffer(source: PreviewSource, context: PreviewLoadContext): Promise<ArrayBuffer> {
@@ -762,9 +791,7 @@ async function sourceToArrayBuffer(source: PreviewSource, context: PreviewLoadCo
     if (!response.ok) {
       throw new Error(`Failed to load EPUB source: ${response.status} ${response.statusText}`.trim());
     }
-    const bytes = await response.arrayBuffer();
-    checkAborted(context.signal);
-    return bytes;
+    return response.arrayBuffer();
   }
   if (ArrayBuffer.isView(source)) {
     const bytes = new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
@@ -775,11 +802,7 @@ async function sourceToArrayBuffer(source: PreviewSource, context: PreviewLoadCo
   if (source instanceof ArrayBuffer) {
     return source;
   }
-  if (source instanceof Blob) {
-    const bytes = await source.arrayBuffer();
-    checkAborted(context.signal);
-    return bytes;
-  }
+  if (source instanceof Blob) return source.arrayBuffer();
   return new TextEncoder().encode(String(source)).buffer as ArrayBuffer;
 }
 
@@ -789,7 +812,7 @@ async function readZipText(zip: Map<string, ZipEntry>, path: string, signal?: Ab
   if (!file) {
     return null;
   }
-  const text = new TextDecoder().decode(await file.bytes(undefined, signal));
+  const text = await file.text(signal);
   checkAborted(signal);
   return text;
 }

@@ -1,0 +1,166 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "method": "Open a 12-page PDF with a Type 3 font whose glyph uses a nested font in the inherited, indirect page font dictionary. The same dictionary contains a second font with an unused ToUnicode stream. Count response-body bytes from the first paint through page 6 paint and its selectable text in five paired fresh Chromium contexts. Compare each full target raster to the preceding production split build. PyMuPDF independently extracts A and draws 6,188 pure green pixels on the target page at the default document scale.",
+  "fixture": {
+    "bytes": 4135415,
+    "sha256": "0c4f86e4e88bcb3f96eae3c3e881f3d26095ddb69d6cb3b80c9b4e332c4b761d",
+    "pageCount": 12,
+    "targetPage": 6,
+    "text": "A"
+  },
+  "httpMeasurement": {
+    "browser": "Chromium 159.0.8154.6",
+    "pairedRuns": 5,
+    "initialPaintBytes": 154103,
+    "targetPaintAndTextBytesBefore": 4086263,
+    "targetPaintAndTextBytesAfter": 2120183,
+    "unusedMarkerReadsBefore": 1,
+    "unusedMarkerReadsAfter": 0,
+    "allTargetRastersMatch": true
+  },
+  "sharedTransfer": {
+    "operation": "Start offscreen search, hold the selected font range, navigate to page 6 and clear search.",
+    "requestsForHeldRange": 1,
+    "cancelled": false,
+    "bytesBeforeResume": 0
+  },
+  "verification": {
+    "pdfUnitTests": 149,
+    "browserRegressions": 324,
+    "packagedChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "initialBytes": 154103,
+        "targetBytes": 2120183,
+        "unusedReads": 0,
+        "raster": {
+          "width": 300,
+          "height": 420,
+          "green": 195888,
+          "hash": "8085f028d8fa517f25d9f29fad8a68134744be1d7dc1c56fc2d16ed1ae308775"
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "initialBytes": 154103,
+        "targetBytes": 2120183,
+        "unusedReads": 0,
+        "raster": {
+          "width": 300,
+          "height": 420,
+          "green": 195888,
+          "hash": "8085f028d8fa517f25d9f29fad8a68134744be1d7dc1c56fc2d16ed1ae308775"
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "failures": 1,
+        "sliceReads": 8,
+        "slicedBytes": 4004343,
+        "raster": {
+          "width": 300,
+          "height": 420,
+          "green": 195888,
+          "hash": "8085f028d8fa517f25d9f29fad8a68134744be1d7dc1c56fc2d16ed1ae308775"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "initialBytes": 154103,
+        "targetBytes": 2120183,
+        "unusedReads": 0,
+        "raster": {
+          "width": 300,
+          "height": 420,
+          "green": 195888,
+          "hash": "8085f028d8fa517f25d9f29fad8a68134744be1d7dc1c56fc2d16ed1ae308775"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "initialBytes": 154103,
+        "targetBytes": 2120183,
+        "unusedReads": 0,
+        "raster": {
+          "width": 300,
+          "height": 420,
+          "green": 195888,
+          "hash": "8085f028d8fa517f25d9f29fad8a68134744be1d7dc1c56fc2d16ed1ae308775"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "failures": 1,
+        "sliceReads": 8,
+        "slicedBytes": 4004343,
+        "raster": {
+          "width": 300,
+          "height": 420,
+          "green": 195888,
+          "hash": "8085f028d8fa517f25d9f29fad8a68134744be1d7dc1c56fc2d16ed1ae308775"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "initialBytes": 154103,
+        "targetBytes": 2120183,
+        "unusedReads": 0,
+        "raster": {
+          "width": 300,
+          "height": 420,
+          "green": 197088,
+          "hash": "8ae382a22e04c2b07e2189c347df0b4958bcbc60e8a14494d888398ef3513846"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "initialBytes": 154103,
+        "targetBytes": 2120183,
+        "unusedReads": 0,
+        "raster": {
+          "width": 300,
+          "height": 420,
+          "green": 197088,
+          "hash": "8ae382a22e04c2b07e2189c347df0b4958bcbc60e8a14494d888398ef3513846"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "failures": 1,
+        "sliceReads": 8,
+        "slicedBytes": 4004343,
+        "raster": {
+          "width": 300,
+          "height": 420,
+          "green": 197088,
+          "hash": "8ae382a22e04c2b07e2189c347df0b4958bcbc60e8a14494d888398ef3513846"
+        }
+      }
+    ],
+    "exactGzipAndBrotliRoundTrip": true
+  },
+  "packagedBytes": {
+    "gzip": 3998261,
+    "brotli": 3822638,
+    "limit": 4000000
+  }
+}

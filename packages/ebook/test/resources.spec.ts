@@ -84,6 +84,69 @@ describe('EPUB resource paths', () => {
     }
   });
 
+  it('clears protected document and resource bytes while retaining the rendered EPUB content', async () => {
+    const source = await createStyledBookFixture(), original = source.slice();
+    const observed = new Map<string, Uint8Array>();
+    const readArchive = core.openZipArchive;
+    let snapshot: Uint8Array | undefined;
+    const open = vi.spyOn(core, 'openZipArchive').mockImplementationOnce(async (input, options) => {
+      expect(options?.sensitive).toBe(true);
+      snapshot = input as Uint8Array;
+      const entries = await readArchive(input, options);
+      for (const [path, entry] of entries) {
+        if (entry.directory) continue;
+        const read = entry.bytes;
+        entry.bytes = async (...args) => {
+          const bytes = await read(...args);
+          expect(bytes.some(byte => byte !== 0)).toBe(true);
+          observed.set(path, bytes);
+          return bytes;
+        };
+      }
+      return entries;
+    });
+    const blobs: Blob[] = [];
+    try {
+      const book = await loadEpubBook(source, { descriptor: { source, sensitive: true } }, blob => {
+        blobs.push(blob); return `blob:asset-${blobs.length}`;
+      });
+      expect(book.chapters.map(chapter => chapter.title)).toEqual(['First chapter', 'Last chapter']);
+      for (const path of ['META-INF/container.xml', 'OPS/package.opf', 'OPS/nav.xhtml', 'OPS/text/chapter1.xhtml',
+        'OPS/styles/main.css', 'OPS/styles/nested/colors.css', 'OPS/fonts/preview.woff', 'OPS/images/sky blue.svg']) {
+        expect(observed.get(path)?.every(byte => byte === 0), path).toBe(true);
+      }
+      expect(await blobs.find(blob => blob.type === 'image/svg+xml')?.text()).toContain('<rect');
+      expect((await blobs.find(blob => blob.type === 'font/woff')?.text())?.slice(0, 4)).toBe('wOFF');
+      expect(snapshot?.every(byte => byte === 0)).toBe(true);
+      expect(source).toEqual(original);
+    } finally { open.mockRestore(); }
+  });
+
+  it('clears protected stylesheet bytes before a pending import and wipes a late image after cancellation', async () => {
+    const source = await createStyledBookFixture(), controller = new AbortController();
+    const entries = await core.openZipArchive(source, { sensitive: true });
+    const main = entries.get('OPS/styles/main.css')!, imported = entries.get('OPS/styles/nested/colors.css')!;
+    const image = entries.get('OPS/images/sky blue.svg')!;
+    const readMain = main.bytes, readImport = imported.bytes, readImage = image.bytes;
+    let css: Uint8Array | undefined, picture: Uint8Array | undefined;
+    main.bytes = async (...args) => css = await readMain(...args);
+    imported.bytes = (...args) => {
+      expect(css?.every(byte => byte === 0)).toBe(true);
+      return readImport(...args);
+    };
+    image.bytes = async (...args) => {
+      picture = await readImage(...args);
+      controller.abort();
+      return picture;
+    };
+    const open = vi.spyOn(core, 'openZipArchive').mockResolvedValueOnce(entries);
+    try {
+      await expect(loadEpubBook(source, { descriptor: { source, sensitive: true }, signal: controller.signal }, () => 'blob:asset'))
+        .rejects.toMatchObject({ name: 'AbortError' });
+      expect(picture?.every(byte => byte === 0)).toBe(true);
+    } finally { open.mockRestore(); }
+  });
+
   it('resolves each missing path once across chapters and leaves external URLs untouched', async () => {
     const zip = await JSZip.loadAsync(await createBookFixture(12, 1));
     for (let index = 1; index <= 12; index++) {

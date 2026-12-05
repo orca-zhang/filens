@@ -63,6 +63,7 @@ export function createHttpConverterClient(options: HttpConverterClientOptions): 
   return {
     async convert(request, context) {
       const signal = context.signal;
+      const sensitive = Boolean(context.descriptor?.sensitive || request.password !== undefined);
       throwIfAborted(signal);
       const body = new FormData();
       body.set('sourceFormat', request.sourceFormat);
@@ -70,7 +71,7 @@ export function createHttpConverterClient(options: HttpConverterClientOptions): 
       if (request.name) body.set('name', request.name);
       if (request.password !== undefined) body.set('password', request.password);
       if (request.locale) body.set('locale', request.locale);
-      body.set('file', await sourceToBlob(request.source, request, fetchImpl, signal), inferUploadFileName(request));
+      body.set('file', await sourceToBlob(request.source, request, fetchImpl, signal, sensitive), inferUploadFileName(request));
       throwIfAborted(signal);
 
       const headers = typeof options.headers === 'function' ? options.headers(request) : options.headers;
@@ -79,28 +80,44 @@ export function createHttpConverterClient(options: HttpConverterClientOptions): 
         method: 'POST',
         body,
         signal,
+        ...(sensitive ? { cache: 'no-store' } : {}),
         credentials: options.credentials,
         headers
-      }), signal);
-      throwIfAborted(signal);
+      }), signal, discardResponse);
+      checkResponseAbort(response, signal);
 
       if (!response.ok) {
         throw await waitForConversion(httpConversionError(response, request), signal);
       }
 
-      if ((options.responseType ?? 'json') === 'blob') {
-        return waitForConversion(blobResponseToConversionResult(response, request.targetFormat), signal);
+      let result: ConversionResult;
+      if (options.responseType === 'blob') {
+        result = await blobResponseToConversionResult(response, request.targetFormat, sensitive, signal);
+      } else {
+        const payload = await waitForConversion(response.json(), signal);
+        throwIfAborted(signal);
+        result = jsonResponseToConversionResult(payload, request, response, sensitive);
       }
-
-      const payload = await waitForConversion(response.json(), signal);
+      if (sensitive) {
+        delete result.cacheKey;
+        if (ArrayBuffer.isView(result.source)) {
+          result.releaseSensitiveSource = releaseSensitiveBytes(result.source);
+          if (signal?.aborted) result.releaseSensitiveSource();
+        }
+      }
       throwIfAborted(signal);
-      const result = jsonResponseToConversionResult(payload, request, response);
-      if (result.source instanceof Uint8Array && (context.descriptor?.sensitive || request.password !== undefined)) {
-        result.releaseSensitiveSource = releaseSensitiveBytes(result.source);
-      }
       return result;
     }
   };
+}
+
+function discardResponse(response: Response): void {
+  void response.body?.cancel().catch(() => {});
+}
+
+function checkResponseAbort(response: Response, signal?: AbortSignal): void {
+  if (signal?.aborted) discardResponse(response);
+  throwIfAborted(signal);
 }
 
 async function httpConversionError(response: Response, request: ConversionRequest): Promise<HttpConversionError> {
@@ -139,6 +156,7 @@ async function readHttpErrorResult(response: Response, request: ConversionReques
     }
   }
 
+  discardResponse(response);
   const headerResult = httpErrorResultFromHeaders(response.headers, request);
   return headerResult.errorCode || headerResult.errorMessage ? headerResult : undefined;
 }
@@ -180,7 +198,8 @@ function httpErrorResultFromHeaders(headers: Headers, request: ConversionRequest
   };
 }
 
-async function sourceToBlob(source: PreviewSource, request: ConversionRequest, fetchImpl: typeof fetch, signal?: AbortSignal): Promise<Blob> {
+async function sourceToBlob(source: PreviewSource, request: ConversionRequest, fetchImpl: typeof fetch,
+  signal: AbortSignal | undefined, sensitive: boolean): Promise<Blob> {
   const inferredType = inferContentType(request.name, request.sourceFormat);
   if (source instanceof Blob) {
     if (source.type || inferredType === 'application/octet-stream') {
@@ -192,12 +211,17 @@ async function sourceToBlob(source: PreviewSource, request: ConversionRequest, f
   }
   if (typeof source === 'string') {
     if (isDataUrl(source)) {
-      return dataUrlToBlob(source, inferredType);
+      const { bytes, contentType } = readDataUrl(source);
+      try { return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: contentType ?? inferredType }); }
+      finally { if (sensitive) bytes.fill(0); }
     }
     if (isConversionSourceUrl(source)) {
-      const response = await waitForConversion(fetchImpl(source, { signal }), signal);
-      throwIfAborted(signal);
-      if (!response.ok) throw new Error(`Failed to fetch conversion source: ${response.status} ${response.statusText}`.trim());
+      const response = await waitForConversion(fetchImpl(source, { signal, ...(sensitive ? { cache: 'no-store' } : {}) }), signal, discardResponse);
+      checkResponseAbort(response, signal);
+      if (!response.ok) {
+        discardResponse(response);
+        throw new Error(`Failed to fetch conversion source: ${response.status} ${response.statusText}`.trim());
+      }
       const blob = await waitForConversion(response.blob(), signal);
       throwIfAborted(signal);
       return blob.type ? blob : new Blob([blob], { type: inferredType });
@@ -212,16 +236,15 @@ async function sourceToBlob(source: PreviewSource, request: ConversionRequest, f
     // Blob rejects SharedArrayBuffer views; keep a snapshot for those callers.
     const copy = new Uint8Array(bytes.byteLength);
     copy.set(bytes);
-    return new Blob([copy.buffer as ArrayBuffer], {
-      type: inferredType
-    });
+    try { return new Blob([copy.buffer as ArrayBuffer], { type: inferredType }); }
+    finally { if (sensitive) copy.fill(0); }
   }
   return new Blob([source], {
     type: inferredType
   });
 }
 
-function jsonResponseToConversionResult(payload: unknown, request: ConversionRequest, response: Response): ConversionResult {
+function jsonResponseToConversionResult(payload: unknown, request: ConversionRequest, response: Response, sensitive: boolean): ConversionResult {
   if (!payload || typeof payload !== 'object') {
     throw new Error('Conversion response must be a JSON object.');
   }
@@ -230,24 +253,30 @@ function jsonResponseToConversionResult(payload: unknown, request: ConversionReq
   if (record.ok === false || typeof record.errorCode === 'string' || typeof record.errorMessage === 'string') {
     throw new HttpConversionError(response.status, response.statusText, normalizeHttpErrorResult(record, request));
   }
-  const source = decodeJsonSource(record);
   const format = String(record.format ?? record.targetFormat ?? request.targetFormat);
+  const warnings = Array.isArray(record.warnings) ? record.warnings.map(String) : undefined;
+  const url = typeof record.url === 'string' ? record.url : record.dataUrl;
+  const inline = sensitive && typeof url === 'string' && isDataUrl(url) ? readDataUrl(url) : undefined;
   return {
-    source,
+    source: inline?.bytes ?? decodeJsonSource(record),
     format,
-    contentType: typeof record.contentType === 'string' ? record.contentType : undefined,
-    warnings: Array.isArray(record.warnings) ? record.warnings.map(String) : undefined,
+    contentType: typeof record.contentType === 'string' ? record.contentType : inline?.contentType,
+    warnings,
     cacheKey: typeof record.cacheKey === 'string' ? record.cacheKey : undefined
   };
 }
 
-async function blobResponseToConversionResult(response: Response, targetFormat: string): Promise<ConversionResult> {
+async function blobResponseToConversionResult(response: Response, targetFormat: string, sensitive: boolean,
+  signal?: AbortSignal): Promise<ConversionResult> {
+  const format = readHeader(response.headers, 'x-preview-format') ?? targetFormat;
+  const contentType = response.headers.get('content-type') ?? undefined;
+  const warnings = parseWarningsHeader(response.headers);
+  const cacheKey = readHeader(response.headers, 'x-preview-cache-key');
   return {
-    source: await response.blob(),
-    format: readHeader(response.headers, 'x-preview-format') ?? targetFormat,
-    contentType: response.headers.get('content-type') ?? undefined,
-    warnings: parseWarningsHeader(response.headers),
-    cacheKey: readHeader(response.headers, 'x-preview-cache-key')
+    source: sensitive
+      ? new Uint8Array(await waitForConversion(response.arrayBuffer(), signal, buffer => { new Uint8Array(buffer).fill(0); }))
+      : await waitForConversion(response.blob(), signal),
+    format, contentType, warnings, cacheKey
   };
 }
 
@@ -265,13 +294,6 @@ function decodeJsonSource(record: Record<string, unknown>): PreviewSource {
     return new TextEncoder().encode(record.text);
   }
   throw new Error('Conversion JSON response must include url, dataUrl, base64, or text.');
-}
-
-function dataUrlToBlob(dataUrl: string, fallbackContentType = 'application/octet-stream'): Blob {
-  const { bytes, contentType } = readDataUrl(dataUrl);
-  return new Blob([bytes as Uint8Array<ArrayBuffer>], {
-    type: contentType ?? fallbackContentType
-  });
 }
 
 function parseWarningsHeader(headers: Headers): string[] | undefined {

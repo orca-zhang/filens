@@ -1,0 +1,188 @@
+{
+  "date": "2026-12-05",
+  "change": "Use binary search on first access to a column when there are at least 32 valid sorted and disjoint style ranges. Cache styles only for requested columns. Preserve first-declaration precedence for overlapping or unordered ranges.",
+  "fixture": "XlsxWriter 3.2.9. Assign alternating column fills and decimal formats. Remove the explicit style attribute written to each data cell so Excel column defaults supply both. The wide fixture has eight full rows and one final-cell value; the narrow control has 8,192 full rows. Both model and initial grid markup hashes match across all runs.",
+  "environment": "Apple M4 Pro, macOS 26.6.2",
+  "pairedRuns": 7,
+  "platform": "darwin arm64 25.6.0",
+  "node": "v20.20.2",
+  "stage": "Preview session load from Blob through final update in fresh Node processes using jsdom. Model and initial grid markup hash after load.",
+  "workloads": [
+    {
+      "name": "wide",
+      "sha256": "c59b38c99661ef30c595037f8fda761b66465fd24dd89b66503e5d402c5ba505",
+      "bytes": 445451,
+      "cells": 131073,
+      "columns": 16384,
+      "terminalCell": "XFD1048576",
+      "modelHash": "90cc0495520191c36be8189ce4cc4cfab99f34913172cc8f88c2c95880ce467e",
+      "markupHash": "2f78b182560d6713d9879ca749f2c1baa4699f9bf3a2323296e4b38bbc5c0bbd",
+      "samples": {
+        "before": [
+          490.170084,
+          502.56575,
+          491.901375,
+          492.602958,
+          496.05504099999996,
+          496.13649999999996,
+          486.668917
+        ],
+        "after": [
+          374.42987500000004,
+          377.175583,
+          371.08787499999994,
+          374.469625,
+          376.46895800000004,
+          371.00516600000003,
+          386.14591600000006
+        ]
+      },
+      "medianLoadMs": {
+        "before": 492.602958,
+        "after": 374.469625
+      }
+    },
+    {
+      "name": "narrow",
+      "sha256": "b2f664fa240b1f0782a5c8a9b9b0cc3b1b506cb11ce6b0bf448cc31fdfb9339a",
+      "bytes": 261226,
+      "cells": 131072,
+      "columns": 16,
+      "terminalCell": "P8192",
+      "modelHash": "1fa3f8d7af49e54e7f65a8900066caa32c96453b88283cd297f5e84dfaf8542d",
+      "markupHash": "0f27291e4cb3224d0bbd3a557dde83c70a0a9de982d0253a760b1b66f81d08a5",
+      "samples": {
+        "before": [
+          827.120083,
+          828.088833,
+          825.8829579999999,
+          833.9775,
+          823.4782499999999,
+          834.8285830000001,
+          838.2415
+        ],
+        "after": [
+          835.853167,
+          833.2172500000001,
+          831.332334,
+          828.367708,
+          834.426583,
+          831.6992920000001,
+          832.877125
+        ]
+      },
+      "medianLoadMs": {
+        "before": 828.088833,
+        "after": 832.877125
+      }
+    }
+  ],
+  "browser": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "split",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "gzip",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "brotli",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "offline",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "split",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "gzip",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "brotli",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "offline",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "split",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "gzip",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "brotli",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "offline",
+      "finalCell": "XFD1048576",
+      "value": "123.500",
+      "adjacentBlankCellInheritsFill": true
+    }
+  ],
+  "allInOneDelivery": {
+    "gzip": 3995681,
+    "brotli": 3819033,
+    "limit": 4000000,
+    "exactRoundTrips": true
+  },
+  "xlsxUnitTests": {
+    "files": 32,
+    "passed": 3937
+  }
+}

@@ -65,7 +65,12 @@ public final class FilensPreviewView: UIView, WKNavigationDelegate {
         guard !destroyed else { report("view_destroyed", "Create a new FilensPreviewView after destroy()."); return }
         close()
         guard fileURL.isFileURL else { report("io_error", "A local file URL is required."); return }
-        guard let assets = Bundle.module.resourceURL?.appendingPathComponent("filens") else {
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle(for: FilensPreviewView.self)
+        #endif
+        guard let assets = bundle.resourceURL?.appendingPathComponent("filens", isDirectory: true) else {
             report("engine_unavailable", "Missing SDK assets. Run npm run build:sdk:mobile before building the app.")
             return
         }

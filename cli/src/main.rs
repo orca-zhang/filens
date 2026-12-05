@@ -31,6 +31,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use zeroize::Zeroizing;
 
 const HELP: &str = include_str!("../help.txt");
 fn failure(response: &mut Value, code: &str, message: impl ToString) {
@@ -58,8 +59,8 @@ fn finish(format: &str, value: &Value, code: i32) -> i32 {
 }
 
 fn run() -> Result<i32> {
-    let mut args: Vec<_> = std::env::args().skip(1).collect();
-    if args == ["--ocr-worker"] {
+    let mut args = Zeroizing::new(std::env::args().skip(1).collect::<Vec<_>>());
+    if args.as_slice() == ["--ocr-worker"] {
         ocr::worker()?;
         return Ok(0);
     }
@@ -88,6 +89,7 @@ fn run() -> Result<i32> {
             };
         return Ok(finish(format, &value, 2));
     }
+    drop(args);
     if options.help {
         std::io::stdout().write_all(HELP.as_bytes())?;
         return Ok(0);
@@ -230,12 +232,27 @@ fn run() -> Result<i32> {
             options.request.force,
         )
     });
+    let protected_output = (conversion.is_some()
+        && options
+            .request
+            .options
+            .get("password")
+            .is_some_and(Value::is_string))
+    .then(|| work.memory_scratch());
+    let worker_output = protected_output.clone();
     let timeout = options.timeout;
     let initial = value.clone();
     let worker_pid = pid.clone();
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let result = execute(&mut options, value, &bundle, &work_path, worker_pid);
+        let result = execute(
+            &mut options,
+            value,
+            &bundle,
+            &work_path,
+            worker_output.as_ref(),
+            worker_pid,
+        );
         drop(options);
         let _ = tx.send(result);
     });
@@ -264,7 +281,7 @@ fn run() -> Result<i32> {
                 if code == 0
                     && let Some((output, target, force)) = &conversion
                     && let Err(error) = convert::commit(
-                        &work,
+                        protected_output.as_ref().unwrap_or(&work),
                         target,
                         &std::path::absolute(output)?,
                         *force,
@@ -301,6 +318,7 @@ fn execute(
     mut response: Value,
     bundle: &Path,
     work: &Workspace,
+    protected_output: Option<&Workspace>,
     pid: Arc<AtomicU32>,
 ) -> Result<(Value, i32)> {
     let profile = std::env::var("FILENS_PROFILE")
@@ -350,7 +368,7 @@ fn execute(
         }
     };
     if o.request.operation == "convert" {
-        return convert::execute(o, response, engine, bundle, work, pid);
+        return convert::execute(o, response, engine, bundle, work, protected_output, pid);
     }
     if o.request.operation == "inspect" {
         return inspect::execute(o, response, engine);
@@ -493,8 +511,9 @@ fn extract_content(
         "/scratch/result.json",
     ]
     .map(String::from);
-    let wire = engine.run(&args)?;
-    let Some(content) = wire.get("payload").filter(|v| v.is_object()) else {
+    let mut wire = engine.run(&args)?;
+    let content = wire.get_mut("payload").map(Value::take).unwrap_or_default();
+    if !content.is_object() {
         failure(
             &mut response,
             wire["errorCode"].as_str().unwrap_or("engine_error"),
@@ -503,9 +522,8 @@ fn extract_content(
                 .unwrap_or("missing extraction payload"),
         );
         return Ok((response, 3));
-    };
-    response["content"] = content.clone();
-    if content["complete"] != true {
+    }
+    let status = if content["complete"] != true {
         failure(
             &mut response,
             content["errorCode"].as_str().unwrap_or("extraction_failed"),
@@ -513,23 +531,24 @@ fn extract_content(
                 .as_str()
                 .unwrap_or("incomplete extraction"),
         );
-        let code = if content["errorCode"] == "invalid_request" {
+        if content["errorCode"] == "invalid_request" {
             2
         } else {
             3
-        };
-        return Ok((response, code));
-    }
-    if content["truncated"] == true {
+        }
+    } else if content["truncated"] == true {
         failure(
             &mut response,
             "content_truncated",
             "content limit reached; the returned text is incomplete",
         );
-        return Ok((response, 3));
-    }
-    response["ok"] = json!(true);
-    Ok((response, 0))
+        3
+    } else {
+        response["ok"] = json!(true);
+        0
+    };
+    response["content"] = content;
+    Ok((response, status))
 }
 
 fn main() {

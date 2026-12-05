@@ -150,6 +150,32 @@ describe('conversion source ownership', () => {
     expect(before).toBe('AbortError');
   });
 
+  it.each(['/convert', '/source.rtf'])('cancels the HTTP body when a response from %s arrives after abort', async endpoint => {
+    const work = deferred<Response>(), controller = new AbortController();
+    const cancel = vi.fn(), fetch = vi.fn(() => work.promise);
+    const source = endpoint === '/convert' ? input : endpoint;
+    const client = createHttpConverterClient({ endpoint: '/convert', fetch });
+    const pending = client.convert(request(source), { descriptor: { source, sensitive: true }, signal: controller.signal });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(endpoint, expect.objectContaining({ cache: 'no-store' })));
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    work.resolve(new Response(new ReadableStream({ cancel })));
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalledOnce());
+  });
+
+  it('clears a protected binary result that finishes after cancellation', async () => {
+    const work = deferred<ArrayBuffer>(), controller = new AbortController();
+    const result = new Response(), read = vi.spyOn(result, 'arrayBuffer').mockReturnValue(work.promise);
+    const client = createHttpConverterClient({ endpoint: '/convert', responseType: 'blob', fetch: async () => result });
+    const pending = client.convert({ ...request(input), password: '' }, context(input, controller.signal));
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    const bytes = Uint8Array.of(80, 75, 3, 4);
+    work.resolve(bytes.buffer);
+    await vi.waitFor(() => expect(bytes).toEqual(new Uint8Array(4)));
+  });
+
   it('settles cancellation of a delayed WASM Blob read without loading a module', async () => {
     const work = deferred<ArrayBuffer>(), controller = new AbortController();
     const source = new Blob([]); Object.defineProperty(source, 'arrayBuffer', { value: () => work.promise });

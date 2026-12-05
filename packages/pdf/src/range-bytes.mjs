@@ -81,12 +81,83 @@ export class PdfRangeBytes {
     }
     const bytes = new Uint8Array(end - start);
     let offset = 0;
-    for (let index = first; index <= last; index++) {
-      const base = index * chunkSize, chunk = chunks.get(index);
-      const segment = chunk.subarray(Math.max(0, start - base), end - base);
-      bytes.set(segment, offset);
-      offset += segment.length;
+    for (const part of this.views(start, end)) {
+      bytes.set(part, offset);
+      offset += part.length;
     }
     return bytes;
+  }
+
+  *views(start, end) {
+    if (end <= start) return;
+    const { chunkSize, chunks } = this;
+    const first = Math.floor(start / chunkSize), last = Math.floor((end - 1) / chunkSize);
+    for (let index = first; index <= last; index++) {
+      const base = index * chunkSize, chunk = chunks.get(index);
+      yield chunk.subarray(Math.max(0, start - base), end - base);
+    }
+  }
+}
+
+export class PdfContentBytes {
+  length = 0;
+  #parts = [];
+  #current = { start: 0, end: 0 };
+
+  get byteLength() { return this.length; }
+
+  append(bytes) {
+    if (!bytes.length) return;
+    const start = this.length;
+    this.length += bytes.length;
+    this.#parts.push({ bytes, start, end: this.length });
+  }
+
+  #find(position) {
+    let low = 0, high = this.#parts.length - 1;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (position < this.#parts[mid].end) high = mid;
+      else low = mid + 1;
+    }
+    return low;
+  }
+
+  byteAt(position) {
+    let part = this.#current;
+    if (position >= part.end || position < part.start) {
+      part = this.#current = this.#parts[this.#find(position)];
+    }
+    return part.bytes[position - part.start];
+  }
+
+  slice(start, end) {
+    return this.subarray(start, end, true);
+  }
+
+  subarray(start, end, copy = false) {
+    end = Math.min(end, this.length);
+    if (end <= start) return new Uint8Array(0);
+    const index = this.#find(start), part = this.#parts[index];
+    if (end <= part.end) {
+      const begin = start - part.start, limit = end - part.start;
+      return copy ? part.bytes.slice(begin, limit) : part.bytes.subarray(begin, limit);
+    }
+    const bytes = new Uint8Array(end - start);
+    let offset = 0;
+    for (const part of this.views(start, end, index)) {
+      bytes.set(part, offset);
+      offset += part.length;
+    }
+    return bytes;
+  }
+
+  *views(start, end, index = this.#find(start)) {
+    end = Math.min(end, this.length);
+    while (start < end) {
+      const part = this.#parts[index++];
+      yield part.bytes.subarray(start - part.start, end - part.start);
+      start = part.end;
+    }
   }
 }

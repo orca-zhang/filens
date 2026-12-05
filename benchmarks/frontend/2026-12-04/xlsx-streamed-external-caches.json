@@ -1,0 +1,237 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "fixture": {
+    "generator": "packages/xlsx/test/fixtures/external-reference-workbook.mjs",
+    "options": {
+      "cacheRows": 100000
+    },
+    "archiveSha256": "34ded902b15d55140f4b55230b808789e47b65758c40a938354c36067394a5ea",
+    "archiveBytes": 4818279,
+    "externalCacheXmlBytes": 38099723,
+    "cachedRows": 100005,
+    "cachedCells": 800008,
+    "modelSha256": "0674589a77836245ce2b044b7ac13a83c72706a58ff71d6a88ade7f6a3eb1234",
+    "sampledResults": [
+      "5000550000",
+      "東京 & 🧭",
+      "8",
+      "84"
+    ]
+  },
+  "method": "Each run opens the same compressed XLSX as a local Blob with one indexed archive. The parser receives an AbortSignal and the normal progressive preview callback. Wall time ends when workbook parsing completes, before formula checking and hashing. Peak RSS comes from process.resourceUsage().maxRSS in a fresh Node process. The event-loop delay monitor uses 5 ms resolution. The model hash covers all cached external rows, typed cell values, defined names and recalculated worksheet formulas. Paired runs alternate which version goes first.",
+  "summary": {
+    "before": {
+      "runs": 5,
+      "medianPeakRssMiB": 926.546875,
+      "medianParseSeconds": 2.747170916,
+      "medianFirstSheetMs": 19.108541000000002,
+      "medianMaxEventLoopDelayMs": 2657.091583
+    },
+    "after": {
+      "runs": 5,
+      "medianPeakRssMiB": 366.65625,
+      "medianParseSeconds": 3.119552041,
+      "medianFirstSheetMs": 19.028667,
+      "medianMaxEventLoopDelayMs": 67.174399
+    }
+  },
+  "runs": [
+    {
+      "variant": "before",
+      "bytesCalls": 1,
+      "maxChunkBytes": 0,
+      "decompressedBytes": 0,
+      "parseMs": 2747.170916,
+      "peakRssKiB": 948928,
+      "firstSheetMs": 22.725041000000004,
+      "maxEventLoopDelayMs": 2657.091583
+    },
+    {
+      "variant": "after",
+      "bytesCalls": 0,
+      "maxChunkBytes": 33453,
+      "decompressedBytes": 38099723,
+      "parseMs": 3119.552041,
+      "peakRssKiB": 375456,
+      "firstSheetMs": 18.64725,
+      "maxEventLoopDelayMs": 65.535999
+    },
+    {
+      "variant": "after",
+      "bytesCalls": 0,
+      "maxChunkBytes": 33453,
+      "decompressedBytes": 38099723,
+      "parseMs": 3131.875584,
+      "peakRssKiB": 375136,
+      "firstSheetMs": 19.015958999999995,
+      "maxEventLoopDelayMs": 67.174399
+    },
+    {
+      "variant": "before",
+      "bytesCalls": 1,
+      "maxChunkBytes": 0,
+      "decompressedBytes": 0,
+      "parseMs": 2816.985834,
+      "peakRssKiB": 948784,
+      "firstSheetMs": 18.929834000000014,
+      "maxEventLoopDelayMs": 2726.297599
+    },
+    {
+      "variant": "before",
+      "bytesCalls": 1,
+      "maxChunkBytes": 0,
+      "decompressedBytes": 0,
+      "parseMs": 2740.758334,
+      "peakRssKiB": 942592,
+      "firstSheetMs": 18.592249999999993,
+      "maxEventLoopDelayMs": 2654.994431
+    },
+    {
+      "variant": "after",
+      "bytesCalls": 0,
+      "maxChunkBytes": 33453,
+      "decompressedBytes": 38099723,
+      "parseMs": 3150.599875,
+      "peakRssKiB": 371952,
+      "firstSheetMs": 19.80395800000001,
+      "maxEventLoopDelayMs": 66.846719
+    },
+    {
+      "variant": "after",
+      "bytesCalls": 0,
+      "maxChunkBytes": 33453,
+      "decompressedBytes": 38099723,
+      "parseMs": 3035.6155830000002,
+      "peakRssKiB": 377616,
+      "firstSheetMs": 19.028667,
+      "maxEventLoopDelayMs": 74.711039
+    },
+    {
+      "variant": "before",
+      "bytesCalls": 1,
+      "maxChunkBytes": 0,
+      "decompressedBytes": 0,
+      "parseMs": 2722.2574999999997,
+      "peakRssKiB": 949008,
+      "firstSheetMs": 19.108541000000002,
+      "maxEventLoopDelayMs": 2629.828607
+    },
+    {
+      "variant": "before",
+      "bytesCalls": 1,
+      "maxChunkBytes": 0,
+      "decompressedBytes": 0,
+      "parseMs": 2777.156208,
+      "peakRssKiB": 943840,
+      "firstSheetMs": 19.606250000000003,
+      "maxEventLoopDelayMs": 2688.548863
+    },
+    {
+      "variant": "after",
+      "bytesCalls": 0,
+      "maxChunkBytes": 33453,
+      "decompressedBytes": 38099723,
+      "parseMs": 3093.164875,
+      "peakRssKiB": 401776,
+      "firstSheetMs": 19.24525,
+      "maxEventLoopDelayMs": 67.895295
+    }
+  ],
+  "baseline": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "before",
+      "resultCells": 9,
+      "fullCacheDecodes": 1,
+      "externalRequests": 0
+    }
+  ],
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "resultCells": 9,
+      "fullCacheDecodes": 0,
+      "externalRequests": 0
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "resultCells": 9,
+      "fullCacheDecodes": 0,
+      "externalRequests": 0
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "resultCells": 9,
+      "fullCacheDecodes": 0,
+      "externalRequests": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "resultCells": 9,
+      "fullCacheDecodes": 0,
+      "externalRequests": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "resultCells": 9,
+      "fullCacheDecodes": 0,
+      "externalRequests": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "resultCells": 9,
+      "fullCacheDecodes": 0,
+      "externalRequests": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "resultCells": 9,
+      "fullCacheDecodes": 0,
+      "externalRequests": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "resultCells": 9,
+      "fullCacheDecodes": 0,
+      "externalRequests": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "resultCells": 9,
+      "fullCacheDecodes": 0,
+      "externalRequests": 0
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 3790,
+    "browserTests": 294,
+    "externalCacheRangeBrowserTests": 6,
+    "packedTransportExactEncodings": true,
+    "allInOneDeliveryBytes": {
+      "gzip": 3999238,
+      "brotli": 3824433,
+      "limit": 4000000
+    }
+  }
+}

@@ -1,5 +1,10 @@
 import type { ParsedSheet, ParsedTrackRange } from './types';
 
+/** Account for the heading track when mapping source coordinates to table coordinates. */
+export function sheetHeadingOffset(sheet: ParsedSheet): number {
+  return sheet.showRowColHeaders === false ? 0 : 1;
+}
+
 /** Translate between source coordinates and visible ordinals without expanding hidden intervals. */
 export class VisibleTracks {
   readonly count: number;

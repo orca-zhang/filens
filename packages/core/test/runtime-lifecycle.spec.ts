@@ -1,3 +1,4 @@
+import { zipSync } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
 import { createPreviewer } from '../src/preview/previewer';
 import { PreviewPasswordError } from '../src/preview/password';
@@ -409,6 +410,57 @@ describe('Previewer load ownership', () => {
       previewer.destroy();
       expect(releaseSensitiveSource).toHaveBeenCalledOnce();
     });
+
+  it('clears the protected OpenXML probe copy after the driver releases it', async () => {
+    const source = zipSync({ 'ppt/presentation.xml': new TextEncoder().encode('<presentation/>') });
+    const original = source.slice();
+    let snapshot: Uint8Array | undefined;
+    const fixture = setup(async (session, context) => {
+      snapshot = context.descriptor.source as Uint8Array;
+      expect(snapshot).not.toBe(source);
+      expect(snapshot).toEqual(original);
+      vi.mocked(session.destroy).mockImplementation(() => expect(snapshot).toEqual(original));
+    });
+    fixture.driver.supports = format => format === 'pptx';
+    const previewer = createPreviewer(fixture.host, { drivers: [fixture.driver], routes: [
+      { extensions: ['pptx'], family: 'text', driverId: 'text' }
+    ] });
+    await previewer.preview(source, { name: 'protected.pptx', sensitive: true });
+    expect(fixture.sessions).toHaveLength(1);
+    previewer.destroy();
+    expect(snapshot?.every(byte => byte === 0)).toBe(true);
+    expect(source).toEqual(original);
+  });
+
+  it('reprobes the original protected envelope before retrying with a password', async () => {
+    const source = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    const original = source.slice();
+    const result = new Uint8Array([9]);
+    const snapshots: Uint8Array[] = [];
+    const fixture = setup();
+    fixture.driver.supports = format => ['txt', 'pptx'].includes(format);
+    const releaseSensitiveSource = vi.fn(() => { result.fill(0); });
+    const previewer = createPreviewer(fixture.host, { drivers: [fixture.driver], routes: [
+      { extensions: ['pptx'], family: 'text', driverId: 'text' }, ...conversionRoutes
+    ], converter: { convert: async request => {
+      const snapshot = request.source as Uint8Array;
+      expect(snapshot).toEqual(original);
+      snapshots.push(snapshot);
+      if (!request.password) throw new PreviewPasswordError('password_required');
+      return { source: result, format: 'txt', releaseSensitiveSource };
+    } }, requestPassword: async () => {
+      expect(snapshots[0].every(byte => byte === 0)).toBe(true);
+      return 'secret';
+    } });
+    await previewer.preview(source, { name: 'protected.pptx', sensitive: true });
+    expect(snapshots).toHaveLength(2);
+    expect(snapshots[1]).toEqual(original);
+    previewer.destroy();
+    expect(snapshots[1].every(byte => byte === 0)).toBe(true);
+    expect(source).toEqual(original);
+    expect(releaseSensitiveSource).toHaveBeenCalledOnce();
+    expect(result[0]).toBe(0);
+  });
 
   it('destroys a session superseded inside its factory without loading it', async () => {
     const fixture = setup(); const original = fixture.driver.createSession;

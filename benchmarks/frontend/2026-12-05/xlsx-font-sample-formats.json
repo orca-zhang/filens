@@ -1,0 +1,336 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "scope": "Optional workbook glyph sampling after worksheet parsing. Workbook model reused across each paired trial. Seven measured pairs in alternating order after two warmup pairs, with collection before each timed call.",
+  "change": "Reuse the most recent display input per format code for the same font sample and cell value type. Keep at most 64 codes per sheet.",
+  "workbookSource": "XlsxWriter 3.2.9. Each timed ledger has 120,000 rows of formatted dates, monetary values, durations, counts, percentages and plain labels, one late cell, and an appendix. The changing control varies monetary entries.",
+  "workloads": [
+    {
+      "file": "repeated",
+      "bytes": 2536908,
+      "sha256": "3c8942213ade7deb49028802170cae287a1f481738b5591b3433ad942cd0089a",
+      "storedRows": 120002,
+      "cells": 720002,
+      "refsHash": "f77975daf84da8e2110d6a74c2604a599d6746d78c261d9ebfdd051da5a975c8",
+      "completeSample": "令和8年12月5日1,250.25 円2時間30分12件12.50% 割合処理済昭和60年6月7日別表追補",
+      "repetitions": {
+        "sample": {
+          "samples": {
+            "before": [
+              1533.9902500000007,
+              1556.851166999999,
+              1546.3775409999998,
+              1556.2345000000005,
+              1558.8486249999987,
+              1570.3139159999973,
+              1565.9739999999983
+            ],
+            "after": [
+              50.1340420000015,
+              61.81324999999924,
+              50.882541999999376,
+              61.33066599999984,
+              51.36558399999922,
+              61.6613750000015,
+              50.15333299999838
+            ]
+          },
+          "medianMs": {
+            "before": 1556.851166999999,
+            "after": 51.36558399999922
+          }
+        },
+        "inventoryOnly": {
+          "samples": {
+            "before": [
+              0.008874999999534339,
+              0.0034999999988940544,
+              0.006790999999793712,
+              0.0062499999985448085,
+              0.004915999998047482,
+              0.0022920000010344665,
+              0.0024169999996956903
+            ],
+            "after": [
+              0.006250000002182787,
+              0.004542000002402347,
+              0.0026670000006561168,
+              0.0022090000020398293,
+              0.0026670000006561168,
+              0.0020409999997355044,
+              0.003540999998222105
+            ]
+          },
+          "medianMs": {
+            "before": 0.004915999998047482,
+            "after": 0.0026670000006561168
+          }
+        }
+      }
+    },
+    {
+      "file": "changing",
+      "bytes": 2949210,
+      "sha256": "4f1b991a3ea7dc6512d5bc419a8562286ba750f49c95db115aa87f0fb98cc14d",
+      "storedRows": 120002,
+      "cells": 720002,
+      "refsHash": "dbae33ace501b44e99d1d4946320f7f7cfcec4ab632f44681f291aea67b57243",
+      "repetitions": {
+        "sample": {
+          "samples": {
+            "before": [
+              8.632666999998037,
+              9.39337499999965,
+              9.023958000001585,
+              8.139166000000841,
+              8.053541000001132,
+              8.967541999998502,
+              8.712834000001749
+            ],
+            "after": [
+              1.989916999998968,
+              2.083708000001934,
+              1.819959000000381,
+              1.9847919999992882,
+              1.6809589999975287,
+              1.9634169999990263,
+              1.6880830000009155
+            ]
+          },
+          "medianMs": {
+            "before": 8.712834000001749,
+            "after": 1.9634169999990263
+          }
+        },
+        "inventoryOnly": {
+          "samples": {
+            "before": [
+              0.012291999999433756,
+              0.006583000002137851,
+              0.007208000002719928,
+              0.005041000000346685,
+              0.012417000001732958,
+              0.005249999998341082,
+              0.0035829999978886917
+            ],
+            "after": [
+              0.01395799999954761,
+              0.008083000000624452,
+              0.006207999998878222,
+              0.006166999999550171,
+              0.007250000002386514,
+              0.004750000000058208,
+              0.010291999999026302
+            ]
+          },
+          "medianMs": {
+            "before": 0.006583000002137851,
+            "after": 0.007250000002386514
+          }
+        }
+      }
+    }
+  ],
+  "subsetWorkbook": {
+    "bytes": 1004221,
+    "sha256": "0a1af1946436b5e8a7d573097d753b945f30b419a0b626f68b17394b2df5af30",
+    "storedCells": 240002,
+    "sample": "0123456789令和8年1,250.253追別",
+    "fontRelease": "https://registry.npmjs.org/@fontsource/noto-sans-jp/-/noto-sans-jp-5.2.6.tgz",
+    "fontReleaseSha256": "fcc8a8edccf534cf4a0cb81d207422ba70d4689f3a6c1a7128ca27aefe76e96d",
+    "scope": "The web tests route requests to exact pinned Fontsource bytes. CLI offline HTML uses default font loading and verifies local rendering and tab navigation. Final-cell assertions wait until the full workbook is ready."
+  },
+  "browser": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "split",
+      "subsetsLoaded": 5,
+      "fontRequests": [
+        "noto-sans-jp-112-400-normal.woff2",
+        "noto-sans-jp-113-400-normal.woff2",
+        "noto-sans-jp-115-400-normal.woff2",
+        "noto-sans-jp-117-400-normal.woff2",
+        "noto-sans-jp-latin-400-normal.woff2",
+        "unicode.json"
+      ],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "split",
+      "subsetsLoaded": 5,
+      "fontRequests": [
+        "noto-sans-jp-112-400-normal.woff2",
+        "noto-sans-jp-113-400-normal.woff2",
+        "noto-sans-jp-115-400-normal.woff2",
+        "noto-sans-jp-117-400-normal.woff2",
+        "noto-sans-jp-latin-400-normal.woff2",
+        "unicode.json"
+      ],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "split",
+      "subsetsLoaded": 5,
+      "fontRequests": [
+        "noto-sans-jp-112-400-normal.woff2",
+        "noto-sans-jp-113-400-normal.woff2",
+        "noto-sans-jp-115-400-normal.woff2",
+        "noto-sans-jp-117-400-normal.woff2",
+        "noto-sans-jp-latin-400-normal.woff2",
+        "unicode.json"
+      ],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "gzip",
+      "subsetsLoaded": 5,
+      "fontRequests": [
+        "noto-sans-jp-112-400-normal.woff2",
+        "noto-sans-jp-113-400-normal.woff2",
+        "noto-sans-jp-115-400-normal.woff2",
+        "noto-sans-jp-117-400-normal.woff2",
+        "noto-sans-jp-latin-400-normal.woff2",
+        "unicode.json"
+      ],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "brotli",
+      "subsetsLoaded": 5,
+      "fontRequests": [
+        "noto-sans-jp-112-400-normal.woff2",
+        "noto-sans-jp-113-400-normal.woff2",
+        "noto-sans-jp-115-400-normal.woff2",
+        "noto-sans-jp-117-400-normal.woff2",
+        "noto-sans-jp-latin-400-normal.woff2",
+        "unicode.json"
+      ],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "offline",
+      "subsetsLoaded": 0,
+      "fontRequests": [],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "gzip",
+      "subsetsLoaded": 5,
+      "fontRequests": [
+        "noto-sans-jp-112-400-normal.woff2",
+        "noto-sans-jp-113-400-normal.woff2",
+        "noto-sans-jp-115-400-normal.woff2",
+        "noto-sans-jp-117-400-normal.woff2",
+        "noto-sans-jp-latin-400-normal.woff2",
+        "unicode.json"
+      ],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "brotli",
+      "subsetsLoaded": 5,
+      "fontRequests": [
+        "noto-sans-jp-112-400-normal.woff2",
+        "noto-sans-jp-113-400-normal.woff2",
+        "noto-sans-jp-115-400-normal.woff2",
+        "noto-sans-jp-117-400-normal.woff2",
+        "noto-sans-jp-latin-400-normal.woff2",
+        "unicode.json"
+      ],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "offline",
+      "subsetsLoaded": 0,
+      "fontRequests": [],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "gzip",
+      "subsetsLoaded": 5,
+      "fontRequests": [
+        "noto-sans-jp-112-400-normal.woff2",
+        "noto-sans-jp-113-400-normal.woff2",
+        "noto-sans-jp-115-400-normal.woff2",
+        "noto-sans-jp-117-400-normal.woff2",
+        "noto-sans-jp-latin-400-normal.woff2",
+        "unicode.json"
+      ],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "brotli",
+      "subsetsLoaded": 5,
+      "fontRequests": [
+        "noto-sans-jp-112-400-normal.woff2",
+        "noto-sans-jp-113-400-normal.woff2",
+        "noto-sans-jp-115-400-normal.woff2",
+        "noto-sans-jp-117-400-normal.woff2",
+        "noto-sans-jp-latin-400-normal.woff2",
+        "unicode.json"
+      ],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "offline",
+      "subsetsLoaded": 0,
+      "fontRequests": [],
+      "lastCell": "XFD1048576",
+      "finalValue": "3追",
+      "appendix": "別"
+    }
+  ],
+  "allInOneDelivery": {
+    "gzip": 3996069,
+    "brotli": 3818989,
+    "limit": 4000000,
+    "exactRoundTrips": true
+  },
+  "unitTests": 3939
+}

@@ -48,7 +48,7 @@ export class Previewer implements PreviewerInstance {
 
   private activeSession: PreviewSession | null = null;
   private activeUnsubscribes: Array<() => void> = [];
-  private activeConversionRelease?: () => void;
+  private activeSourceRelease?: () => void;
   private activeConversionWarnings?: string[];
   private activeAbortController: AbortController | null = null;
   private requestToken = 0;
@@ -359,17 +359,29 @@ export class Previewer implements PreviewerInstance {
 
     let encryptedOffice = false;
     let zipEntries: PreviewLoadContext['zipEntries'];
+    let releaseInput: (() => void) | undefined;
     const { sourceFormat } = resolved.route;
     if (!resolved.route.conversion?.required && ['docx', 'xlsx', 'pptx'].includes(sourceFormat)) {
       const source = descriptor.source;
+      const sensitive = descriptor.sensitive || descriptor.password !== undefined;
+      const ranged = typeof source === 'string' || source instanceof Blob;
       // Encrypted OOXML uses a compound-file envelope. Keep it on the shared converter path.
-      const packageSource = (typeof source === 'string' || source instanceof Blob)
-        ? await openZipSource(source, { signal, sensitive: descriptor.sensitive || descriptor.password !== undefined }, compoundFileSignature[0])
-        : await loadSourceBytes(source, { signal });
-      if (token !== this.requestToken) return null;
+      const packageSource = ranged
+        ? await openZipSource(source, { signal, sensitive }, compoundFileSignature[0])
+        : await loadSourceBytes(source, { signal, sensitive });
+      if (!(packageSource instanceof Map) && sensitive && (ranged || ArrayBuffer.isView(source))) {
+        releaseInput = () => { packageSource.fill(0); };
+      }
+      if (token !== this.requestToken || signal?.aborted) {
+        releaseInput?.();
+        return null;
+      }
+      this.activeSourceRelease = releaseInput;
       if (packageSource instanceof Map) zipEntries = packageSource;
       else {
-        descriptor.source = packageSource;
+        // Password retries still need the original input after we release this copy.
+        if (releaseInput) descriptor = { ...descriptor, source: packageSource };
+        else descriptor.source = packageSource;
         encryptedOffice = compoundFileSignature.every((byte, index) => packageSource[index] === byte);
       }
     }
@@ -412,7 +424,10 @@ export class Previewer implements PreviewerInstance {
       return null;
     }
     // Keep the result through deferred driver loading and all reads in the active session.
-    this.activeConversionRelease = release;
+    this.activeSourceRelease = release && releaseInput ? () => {
+      try { release(); }
+      finally { releaseInput(); }
+    } : release ?? releaseInput;
 
     const sensitive = release || descriptor.sensitive || descriptor.password !== undefined || encryptedOffice;
     const convertedDescriptor = normalizeSourceDescriptor(conversion.source, {
@@ -486,10 +501,10 @@ export class Previewer implements PreviewerInstance {
   private clearSession(): void {
     const unsubscribes = this.activeUnsubscribes;
     const session = this.activeSession;
-    const release = this.activeConversionRelease;
+    const release = this.activeSourceRelease;
     this.activeUnsubscribes = [];
     this.activeSession = null;
-    this.activeConversionRelease = undefined;
+    this.activeSourceRelease = undefined;
     this.activeConversionWarnings = undefined;
     try {
       for (const unsubscribe of unsubscribes) unsubscribe();

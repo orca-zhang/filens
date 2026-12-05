@@ -69,8 +69,22 @@ application size.
 
 Requires iOS 15+, Swift 5.9+, and Xcode. In Xcode, use **Add Local Package** to add
 `sdk/ios` from this repository, then link `FilensPreview` to your app. Generate the
-assets above before building the app. A local Swift Package is provided; a remote
-SPM package and an XCFramework have not been published.
+assets above before building the app.
+
+To build a precompiled framework after preparing the runtime, run the following
+from the repository root with Xcode selected:
+
+```sh
+npm run package:sdk:ios
+# dist/mobile-sdk/filens-ios-xcframework-0.1.9.zip
+```
+
+The ZIP contains `FilensPreview.xcframework` with an arm64 device slice,
+arm64 and x86_64 simulator slices, and the complete offline resources. In Xcode,
+add the extracted framework to **Frameworks, Libraries, and Embedded Content** and
+select **Embed & Sign**. The app uses the same Swift API and local networking
+setting shown below. To build from prepared source SDK files, pass the extracted
+`sdk/ios` directory and an output directory to `scripts/package-ios-xcframework.mjs`.
 
 ```swift
 import FilensPreview
@@ -141,7 +155,26 @@ gradle -p sdk/android :filens-preview:assembleRelease
 When using the AAR directly, the host must also declare
 `implementation("androidx.webkit:webkit:1.12.1")` and
 `implementation("org.brotli:dec:0.1.2")`; a plain AAR does not bundle its
-Maven dependencies. Maven coordinates have not been published.
+Maven dependencies.
+
+To resolve the AAR and its dependencies together, publish the release variant
+to a local Maven repository after preparing the runtime:
+
+```sh
+gradle -p sdk/android :filens-preview:publishReleasePublicationToSdkRepository
+# sdk/android/build/maven/
+```
+
+Add that directory to the host's repositories alongside `google()` and
+`mavenCentral()`. Use the version from the SDK manifest:
+
+```kotlin
+// settings.gradle.kts, inside dependencyResolutionManagement.repositories
+maven { url = uri("../filens/sdk/android/build/maven") }
+
+// App build.gradle.kts
+dependencies { implementation("app.filens:filens-preview:0.1.9") }
+```
 
 ```kotlin
 import app.filens.preview.FilensPreviewView
@@ -167,6 +200,36 @@ HTTP and cross-origin file access disabled. Manifest merging adds the `INTERNET`
 permission for WebView; all preview resources come from app assets and the current
 file.
 
+## Pinned binary SDK snapshot
+
+The 0.1.9 snapshot uses the offline assets from the published v0.6.8 source SDKs.
+To use the iOS binary from Swift Package Manager, add the following dependency
+and link the `FilensPreview` product to your application target:
+
+```swift
+.package(url: "https://github.com/orca-zhang/filens.git",
+         revision: "dce2591e33cc602cd5dc901be665f7cfb74b2037")
+```
+
+SwiftPM downloads the XCFramework and verifies the checksum in the manifest.
+Keep the local networking setting shown above in the app's `Info.plist`.
+
+For Android, add the pinned HTTPS Maven repository alongside `google()` and
+`mavenCentral()`, then declare the SDK dependency:
+
+```kotlin
+// settings.gradle.kts, inside dependencyResolutionManagement.repositories
+maven {
+    url = uri("https://raw.githubusercontent.com/orca-zhang/filens/b281539c3bfb80c39df28a18531647fef19bf6bd/maven")
+    content { includeGroup("app.filens") }
+}
+
+// App build.gradle.kts
+dependencies { implementation("app.filens:filens-preview:0.1.9") }
+```
+
+[Validation branch](https://github.com/orca-zhang/filens/tree/codex/mobile-binary-integration-20261205) · [Verification record](../benchmarks/frontend/2026-12-05/mobile-sdk-https.json)
+
 ## Capabilities and limitations
 
 - Format support and fidelity follow the [frontend format matrix](../docs/support-matrix.md),
@@ -185,9 +248,8 @@ file.
   sidecar files or multipart archives. Use supported self-contained files or ZIPs.
 - `close` / `destroy` remove the SDK's temporary copies. The OS or host app is
   responsible for clearing caches left after an app crash.
-- These are source SDKs. Browser automation, native compilation, and simulator
-  validation do not replace large-file, codec, and memory testing on physical
-  iPhone and Android devices.
+- Large-file, codec, and memory testing on physical iPhone and Android devices
+  is pending.
 
 ## Validation
 
@@ -222,7 +284,12 @@ DWG, JPEG XL and HEIC. The compact WASM core/image pass 328 conversion fixtures.
 Sixteen native Swift HTTP checks cover Brotli, legacy gzip, HEAD, ranges and path
 restrictions. Android compiles against API 35 / WebKit 1.12.1; stream tests cover
 mixed single/bulk reads and safe fallback when the Brotli dependency is missing.
-Full Gradle AAR / IPA builds and physical-device tests were not run. The local
-`swift test` command is blocked by a SwiftPM manifest linker failure; direct
-Swift compilation and the HTTP harness were used instead. Host preparation was
-validated on macOS; Windows/Linux compiler paths have not been executed.
+This run used direct Swift compilation and an HTTP harness after a local
+SwiftPM manifest linker failure. It verified host preparation on macOS.
+
+Binary snapshot validation (2026-12-05): an independent SwiftPM client downloaded
+and verified the XCFramework and built for iOS device and simulator targets.
+A simulator app using the same binary opened PDF and XLSX. An independent
+Android app built from the HTTPS Maven repository with Gradle module metadata
+and with POM-only resolution. The signed APK contains all 60 offline runtime
+assets and both transitive dependencies. [Verification record](../benchmarks/frontend/2026-12-05/mobile-sdk-https.json)

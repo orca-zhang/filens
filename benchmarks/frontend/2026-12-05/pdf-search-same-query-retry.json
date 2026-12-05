@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2",
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    }
+  },
+  "fixture": {
+    "bytes": 864130,
+    "pages": 12,
+    "failedPage": 6,
+    "failedOffset": 431759,
+    "sha256": "2f8607c8f00d7f3a41efc91c5a5dc978b7f8c83c9c7b79f04ff220e9002516a2"
+  },
+  "method": "Fail the first read covering the marker on page 6. Navigate a retained hit, activate Retry from the keyboard, confirm focus and the unchanged query, then navigate to the restored sixth hit. The HTTP runs also hold the retry range and check that Retry is hidden while it is pending.",
+  "baseline": "The Chromium source regression had 11 results after the failed Blob slice and no keyboard-accessible retry control.",
+  "result": {
+    "query": "Document page",
+    "matchesBeforeRetry": 11,
+    "matchesAfterRetry": 12,
+    "recoveredMatchIndex": 6,
+    "attempts": 2,
+    "failures": 1,
+    "rangeStart": 65536,
+    "rangeEndExclusive": 851968,
+    "httpResponseBytes": [
+      0,
+      786432
+    ]
+  },
+  "packagedVerification": {
+    "scenarios": [
+      {
+        "mode": "split",
+        "transport": "blob"
+      },
+      {
+        "mode": "split",
+        "transport": "http"
+      },
+      {
+        "mode": "all-in-one",
+        "transport": "blob",
+        "contentEncoding": "gzip"
+      },
+      {
+        "mode": "all-in-one",
+        "transport": "http",
+        "contentEncoding": "br"
+      },
+      {
+        "mode": "offline-worker",
+        "transport": "blob"
+      },
+      {
+        "mode": "offline-fallback",
+        "transport": "blob"
+      }
+    ],
+    "runs": 18,
+    "offlineHttpRequests": 0,
+    "allInOneGzipBytes": 3997822,
+    "allInOneBrotliBytes": 3823289
+  }
+}

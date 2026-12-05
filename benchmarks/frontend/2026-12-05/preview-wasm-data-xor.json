@@ -1,0 +1,366 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "method": {
+    "comparison": "Use the same all-in-one application body and decoded resources. Compare the immediately preceding production build with the production build that tries the four-byte data-section XOR filter. Verify the exact served gzip and Brotli representations, SHA-256 of every restored asset, and unchanged compressed groups outside the selected module.",
+    "timing": "20 alternating Node pairs with a fresh reader per trial after two warmup pairs. Measure the first CSS restoration and then the first metafile WASM restoration from an already parsed bootstrap. Linear memory is the size of each decoder instance after restoration. This excludes application startup, network, and WebAssembly compilation of the restored module."
+  },
+  "sourceSha256": "9ad0db24c564e640c6b405652d2c0e05c32fca73dfa343e770b70175b847561a",
+  "applicationBodySha256": "1950f186f035338c1835e7d456537169068ab56fc1e8d8e34b955cbe39513b26",
+  "exactRestoredAssets": 163,
+  "filteredModule": {
+    "module": "metafile.wasm",
+    "sha256": "a157c20a5740e678364d84703f50ea4463f5e97f98c10e04a880f064cde9578b",
+    "outputBytes": 278249,
+    "dataSection": {
+      "start": 233438,
+      "endExclusive": 278220
+    },
+    "oldPackedBytes": 116651,
+    "newPackedBytes": 104108,
+    "sampledApplication": "EMF and WMF attached as OLE preview images in a presentation"
+  },
+  "delivery": {
+    "before": {
+      "gzip": 3999785,
+      "brotli": 3824420
+    },
+    "after": {
+      "gzip": 3987342,
+      "brotli": 3811826
+    },
+    "limit": 4000000,
+    "gzipHeadroom": 12658,
+    "brotliHeadroom": 188174,
+    "gzipSaved": 12443,
+    "brotliSaved": 12594
+  },
+  "nodeDecoderRestoration": {
+    "before": {
+      "median": {
+        "startupMs": 7.380374999999958,
+        "metafileMs": 6.514999999999873,
+        "cssMemory": 589824,
+        "metafileMemory": 458752
+      },
+      "samples": [
+        [
+          5.4083329999999705,
+          4.7003330000000005
+        ],
+        [
+          9.231083000000012,
+          7.288583999999901
+        ],
+        [
+          5.990166000000045,
+          17.198458999999957
+        ],
+        [
+          6.4472090000000435,
+          7.578791000000024
+        ],
+        [
+          8.361541999999986,
+          7.548541
+        ],
+        [
+          22.87133300000005,
+          9.261124999999993
+        ],
+        [
+          11.427332999999862,
+          9.147917000000007
+        ],
+        [
+          6.445291999999881,
+          8.742208000000119
+        ],
+        [
+          9.275916000000052,
+          5.8781249999999545
+        ],
+        [
+          5.4028749999999945,
+          5.54729199999997
+        ],
+        [
+          5.92858299999989,
+          5.815958000000137
+        ],
+        [
+          7.465332999999873,
+          5.619916999999987
+        ],
+        [
+          5.874459000000115,
+          6.514999999999873
+        ],
+        [
+          5.905624999999873,
+          8.051791999999978
+        ],
+        [
+          8.051625000000058,
+          5.41662499999984
+        ],
+        [
+          7.233791999999994,
+          6.0932920000000195
+        ],
+        [
+          7.380374999999958,
+          5.400250000000142
+        ],
+        [
+          6.888417000000118,
+          6.181957999999895
+        ],
+        [
+          11.521124999999984,
+          6.404332999999951
+        ],
+        [
+          7.3819160000000466,
+          7.210000000000036
+        ]
+      ]
+    },
+    "after": {
+      "median": {
+        "startupMs": 7.17904099999987,
+        "metafileMs": 5.508915999999999,
+        "cssMemory": 589824,
+        "metafileMemory": 458752
+      },
+      "samples": [
+        [
+          6.645582999999988,
+          4.30824999999993
+        ],
+        [
+          5.671084000000064,
+          5.508915999999999
+        ],
+        [
+          7.451082999999926,
+          6.130208000000039
+        ],
+        [
+          6.7545410000000174,
+          5.621917000000053
+        ],
+        [
+          8.398083999999926,
+          5.004083000000037
+        ],
+        [
+          13.485957999999982,
+          6.528583000000026
+        ],
+        [
+          8.77299999999991,
+          6.6772500000001855
+        ],
+        [
+          6.680584000000181,
+          6.563083000000006
+        ],
+        [
+          10.628417000000127,
+          7.630042000000003
+        ],
+        [
+          6.523208000000068,
+          4.364624999999933
+        ],
+        [
+          5.605417000000216,
+          4.388082999999824
+        ],
+        [
+          7.044499999999971,
+          5.123000000000047
+        ],
+        [
+          7.17904099999987,
+          5.932375000000093
+        ],
+        [
+          7.304667000000109,
+          5.347416000000067
+        ],
+        [
+          6.5747499999999945,
+          5.037959000000001
+        ],
+        [
+          5.776832999999897,
+          6.082417000000078
+        ],
+        [
+          7.250541999999996,
+          4.696249999999964
+        ],
+        [
+          5.451708000000053,
+          4.762708999999859
+        ],
+        [
+          15.30191600000012,
+          7.023416999999881
+        ],
+        [
+          15.936457999999902,
+          5.3367500000001655
+        ]
+      ]
+    }
+  },
+  "verification": {
+    "directAssetTests": true,
+    "fixtureSha256": "229d33e09669b0d025d89be8ad8be2e06472928c22857c408e49a0940eb0973d",
+    "demoCases": 3,
+    "browserPixels": [
+      {
+        "browser": "chromium",
+        "modes": [
+          "gzip",
+          "br",
+          "offline",
+          "split"
+        ],
+        "pictures": [
+          {
+            "width": 120,
+            "height": 60,
+            "rgba": [
+              34,
+              85,
+              160,
+              255
+            ],
+            "sha256": "ae9c0406213b10cc21a52ad7cf4af9f81a103bc69a0c12f4b2171eb9c964ca36"
+          },
+          {
+            "width": 120,
+            "height": 60,
+            "rgba": [
+              49,
+              128,
+              75,
+              255
+            ],
+            "sha256": "558ce9570bf888962027c2f9e8d2d9af91584d7816d47834576fcc9fe774549f"
+          }
+        ]
+      },
+      {
+        "browser": "firefox",
+        "modes": [
+          "gzip",
+          "br",
+          "offline",
+          "split"
+        ],
+        "pictures": [
+          {
+            "width": 120,
+            "height": 60,
+            "rgba": [
+              34,
+              85,
+              160,
+              255
+            ],
+            "sha256": "33a1a5690026a0317c223127957e1d62486d3eb11d8c8d9df3ace3432d1e72b3"
+          },
+          {
+            "width": 120,
+            "height": 60,
+            "rgba": [
+              49,
+              128,
+              75,
+              255
+            ],
+            "sha256": "054b17699a9a6de542db6b2f861af3f7d41c71547f5c6bfab590137bd0685d2e"
+          }
+        ]
+      },
+      {
+        "browser": "webkit",
+        "modes": [
+          "gzip",
+          "br",
+          "offline",
+          "split"
+        ],
+        "pictures": [
+          {
+            "width": 120,
+            "height": 60,
+            "rgba": [
+              34,
+              85,
+              160,
+              255
+            ],
+            "sha256": "f0b428d352b2d35f8b6597d11ffdb8cb103a3102e069c5f4e72ff0881fe0905b"
+          },
+          {
+            "width": 120,
+            "height": 60,
+            "rgba": [
+              49,
+              128,
+              75,
+              255
+            ],
+            "sha256": "5a19445f1924557bb6f61b427c09ce9cc1fa6117d20191f781b74cb0ade0dfea"
+          }
+        ]
+      }
+    ],
+    "chromiumTransport": [
+      {
+        "encoding": "gzip",
+        "formats": [
+          "text",
+          "step",
+          "horizon.pano",
+          "atlas.pdf",
+          "legacy.doc",
+          "sample.pages",
+          "sample.numbers",
+          "weekend.key",
+          "color.heic",
+          "grid-alpha.heic",
+          "camera.dng",
+          "embedded-tiff.pptx",
+          "atlas-again.pdf"
+        ]
+      },
+      {
+        "encoding": "br",
+        "formats": [
+          "text",
+          "step",
+          "horizon.pano",
+          "atlas.pdf",
+          "legacy.doc",
+          "sample.pages",
+          "sample.numbers",
+          "weekend.key",
+          "color.heic",
+          "grid-alpha.heic",
+          "camera.dng",
+          "embedded-tiff.pptx",
+          "atlas-again.pdf"
+        ]
+      }
+    ],
+    "cliOfflineChecks": 96
+  }
+}

@@ -5,18 +5,95 @@ import { createClockFormulaWorkbook } from '../../../packages/xlsx/test/fixtures
 import { createDatabaseFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/database-formula-workbook.mjs';
 import { createDefinedNameWorkbook } from '../../../packages/xlsx/test/fixtures/defined-name-workbook.mjs';
 import { createDateFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/date-formula-workbook.mjs';
+import { createExternalReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/external-reference-workbook.mjs';
 import { createFinanceFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/finance-formula-workbook.mjs';
 import { createFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/formula-workbook.mjs';
 import { createLookupFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/lookup-formula-workbook.mjs';
 import { createLocaleDateWorkbook } from '../../../packages/xlsx/test/fixtures/locale-date-workbook.mjs';
 import { createNumericTextWorkbook } from '../../../packages/xlsx/test/fixtures/numeric-text-workbook.mjs';
 import { createSharedFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/shared-formula-workbook.mjs';
-import { createCellFormatWorkbook, createCellValueInformationWorkbook, createSheetInfoWorkbook } from '../../../packages/xlsx/test/fixtures/sheet-info-workbook.mjs';
+import { createCellFormatWorkbook, createCellStyleInformationWorkbook, createCellValueInformationWorkbook, createSheetInfoWorkbook } from '../../../packages/xlsx/test/fixtures/sheet-info-workbook.mjs';
 import { createStructuredReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from '../../../packages/xlsx/test/fixtures/sum-product-workbook.mjs';
-import { createByteTextWorkbook, createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
+import { createByteTextWorkbook, createFilterXmlWorkbook, createLegacyCharacterWorkbook, createNumberToTextWorkbook, createPhoneticWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
 
 const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+test('recalculates PHONETIC from saved Japanese readings through the last Excel cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'phonetic.xlsx', mimeType, buffer: Buffer.from(await createPhoneticWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [index, value] of ['トウキョウト', 'トウキョウト', '#N/A', 'とうきょう 2026', 'Saved reading', 'Plain label', '#REF!', 'ハケンノマドグチ'].entries()) {
+    await expect(at(1, index + 1)).toHaveText(value);
+  }
+  await expect(at(2, 1)).toHaveText('オオサカフ');
+  await expect(at(2, 2)).toHaveText('オオサカフ');
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Inputs', exact: true }).click();
+  await expect(at(1, 1)).toHaveText('東京都');
+  await expect(at(2, 1)).toHaveText('大阪府');
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Results', exact: true }).click();
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16384)).toHaveText('😀フクオカ');
+  await expect(at(1048576, 16384)).toBeInViewport();
+});
+
+test('recalculates FILTERXML elements and attributes through the last Excel cell', async ({ page }) => {
+  const requests: string[] = [];
+  await page.route('https://example.invalid/**', route => {
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'filterxml.xlsx', mimeType, buffer: Buffer.from(await createFilterXmlWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [column, value] of ['12', 'North & West', '22', '#VALUE!', 'Saved XML value', '#REF!', '#VALUE!', 'North & West'].entries()) {
+    await expect(at(1, column + 1)).toHaveText(value);
+  }
+  await expect(at(2, 2)).toHaveText('Prepared');
+  await expect(at(4, 1)).toHaveText('#N/A');
+  await expect(at(2, 8)).toHaveText('東京');
+  await expect(at(3, 8)).toHaveText('South');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16383)).toHaveText('Far & Final');
+  await expect(at(1048576, 16384)).toHaveText('55');
+  expect(requests).toEqual([]);
+});
+
+test('uses saved external workbook values through the final Excel cell', async ({ page }) => {
+  const externalRequests: string[] = [];
+  await page.route('https://example.invalid/**', route => {
+    externalRequests.push(route.request().url());
+    return route.abort();
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'linked-cache.xlsx', mimeType, buffer: Buffer.from(await createExternalReferenceWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(page.locator('.xlsxv-sheet-tabs button')).toHaveText(['Summary', 'Data']);
+  for (const [index, value] of ['22', 'TRUE', 'Saved & 中', '7', '#N/A', '#REF!', '999', '2'].entries()) {
+    await expect(at(1, index + 1)).toHaveText(value);
+  }
+  await expect(at(2, 2)).toHaveText('#SPILL!');
+  await expect(at(4, 1)).toHaveText('5');
+  for (const [index, value] of ['7', 'TRUE', '#NAME?', '#VALUE!', '#VALUE!', '#REF!', '#VALUE!'].entries()) {
+    await expect(at(5, index + 1)).toHaveText(value);
+  }
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16384)).toHaveText('84');
+  await expect(at(1048576, 16384)).toBeInViewport();
+  expect(externalRequests).toEqual([]);
+});
 
 test('recalculates CELL format codes from styled and blank references', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
@@ -59,6 +136,25 @@ test('recalculates typed CELL values and coordinates through the last Excel cell
   const final = at(1048576, 16384);
   await expect(final).toHaveText('42');
   await expect(final).toBeInViewport();
+});
+
+test('recalculates CELL label prefixes and lock flags through the last Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'cell-style-information.xlsx', mimeType, buffer: Buffer.from(await createCellStyleInformationWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [index, value] of ['^', '"', '\\', '', "'", '', '', ''].entries()) {
+    await expect(at(1, index + 1)).toHaveText(value);
+  }
+  for (const [index, value] of ['1', '0', '0', '1', '1', '0', '1', '0'].entries()) {
+    await expect(at(2, index + 1)).toHaveText(value);
+  }
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16383)).toHaveText("'");
+  await expect(at(1048576, 16384)).toHaveText('0');
+  await expect(at(1048576, 16384)).toBeInViewport();
 });
 
 test('recalculates sheet metadata through the last Excel cell', async ({ page }) => {
@@ -211,7 +307,7 @@ for (const [locale, sharedLength] of [
 test.describe('localized number-to-text formulas', () => {
   test.use({ locale: 'de-DE' });
 
-  test('recalculates FIXED and BAHTTEXT through the last Excel cell', async ({ page }) => {
+  test('recalculates FIXED, BAHTTEXT and DOLLAR through the last Excel cell', async ({ page }) => {
     await page.goto('./?view=preview&lang=en');
     await page.getByLabel('Import files', { exact: true }).setInputFiles({
       name: 'number-to-text.xlsx', mimeType, buffer: Buffer.from(await createNumberToTextWorkbook())
@@ -222,11 +318,17 @@ test.describe('localized number-to-text formulas', () => {
     await expect(at(1, 2)).toHaveText('ยี่สิบเอ็ดล้านเอ็ดบาทถ้วน');
     await expect(at(1, 3)).toHaveText('#VALUE!');
     await expect(at(1, 4)).toHaveText('1234,57');
+    await expect(at(1, 5)).toHaveText('1.234,57 €');
+    await expect(at(1, 6)).toHaveText('CA$7.00');
     await expect(at(2, 4)).toHaveText('0,25');
+    await expect(at(2, 5)).toHaveText('0,25 €');
     await expect(at(4, 1)).toHaveText('0,25');
     await expect(at(4, 2)).toHaveText('ยี่สิบห้าสตางค์');
     await expect(at(5, 2)).toHaveText('#N/A');
+    await expect(at(4, 3)).toHaveText('0,25 €');
+    await expect(at(5, 3)).toHaveText('#N/A');
     await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    await expect(at(1048576, 16382)).toHaveText('1,01 €');
     await expect(at(1048576, 16383)).toHaveText('1,01');
     await expect(at(1048576, 16384)).toHaveText('หนึ่งบาทหนึ่งสตางค์');
     await expect(at(1048576, 16384)).toBeInViewport();
@@ -308,7 +410,7 @@ test('renders uncached SUMPRODUCT over sparse cross-sheet ranges through the fin
   });
   const grid = page.locator('.xlsxv-grid');
   const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
-  for (const [index, value] of ['60', '10', '13', '#VALUE!', '#N/A', '777', '#REF!'].entries()) {
+  for (const [index, value] of ['60', '10', '13', '#VALUE!', '#N/A', '777', '#REF!', '#REF!'].entries()) {
     await expect(at(1, index + 1)).toHaveText(value);
   }
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
@@ -594,7 +696,11 @@ test('evaluates uncached lookup formulas across named ranges and the final cell'
   for (const [index, value] of ['#N/A', 'Tier B', 'Tier C'].entries()) {
     await expect(at(4, index + 1)).toHaveText(value);
   }
+  for (const [index, value] of ['#N/A', '4', '#REF!', '#VALUE!', 'Tier B', '#N/A'].entries()) {
+    await expect(at(5, index + 1)).toHaveText(value);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(at(1048576, 16382)).toHaveText('1048576');
   await expect(at(1048576, 16383)).toHaveText('120.00');
   await expect(at(1048576, 16384)).toHaveText('20.00');
   await expect(at(1048576, 16384)).toHaveCSS('color', 'rgb(0, 102, 68)');
@@ -846,8 +952,14 @@ test('resolves XLSX defined names in both scopes and through Excel’s final cel
   await expect(at(1, 4)).toHaveText('21');
   await expect(at(1, 7)).toHaveText('99');
   await expect(at(2, 4)).toHaveText('31');
+  await expect(at(2, 8)).toHaveText('64.2');
   await expect(at(3, 3)).toHaveText('12');
   await expect(at(3, 6)).toHaveText('21');
+  for (const [index, value] of ['1', '6', '128', '0', '#VALUE!', '6'].entries()) {
+    await expect(at(5, index + 1)).toHaveText(value);
+  }
+  await expect(at(5, 8)).toHaveText('2');
+  await expect(at(6, 7)).toHaveText('6');
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
   await expect(at(1048576, 16384)).toHaveText('67.50');
   await expect(at(1048576, 16384)).toBeInViewport();

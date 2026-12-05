@@ -44,7 +44,11 @@ export async function createLookupFormulaWorkbook() {
       formula('F3', '_xlfn.FORMULATEXT(_xlfn.XLOOKUP("id-1",StockKeys,StockValues,,0,-1))'),
       formula('G3', 'SUM(_xlfn.XLOOKUP("Tier A",Rates!D3:F3,Rates!D2:F2):_xlfn.XLOOKUP("Tier C",Rates!D3:F3,Rates!D2:F2))')),
     row(4, '<c r="A4"><f t="array" ref="A4:C4">LOOKUP({0,8,10},Rates!D2:F2,Rates!D3:F3)</f></c>'),
-    row(1048576, formula('XFC1048576', 'LOOKUP(11,RateKeys,RateValues)', ' s="1"'),
+    row(5, formula('A5', 'MATCH(1.1,{-1.1,2.1,3.1,4.1},-1)'), formula('B5', 'MATCH(-2,{-1.1,2.1,3.1,4.1},-1)'),
+      formula('C5', 'INDEX(Rates!D2:F3,2)'), formula('D5', 'INDEX(Rates!D2:F3,-1)'),
+      formula('E5', 'INDEX(Rates!D2:F3,2)'), formula('F5', 'MATCH("A?",{1,"as",2.1,"c bau c",4.1},5)')),
+    row(1048576, formula('XFB1048576', 'MATCH(1,Rates!XFD:XFD,-1)'),
+      formula('XFC1048576', 'LOOKUP(11,RateKeys,RateValues)', ' s="1"'),
       formula('XFD1048576', 'INDEX(StockValues,_xlfn.XMATCH("ID-1",StockKeys,0,-1))', ' s="1"'))
   ], '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
     + '<formula>_xlfn.ISFORMULA(_xlfn.XLOOKUP("id-1",StockKeys,StockValues,,0,-1))</formula></cfRule></conditionalFormatting>'));
@@ -58,13 +62,13 @@ export async function createLookupFormulaWorkbook() {
     row(1048576, scalar('A1048576', 'iD-1', 'str'), formula('B1048576', 'Rates!A1*2'))
   ]));
   zip.file('xl/worksheets/s2.xml', worksheet([
-    row(1, scalar('A1', 10), scalar('G1', -1), formula('H1', '1/0')),
+    row(1, scalar('A1', 10), scalar('G1', -1), formula('H1', '1/0'), scalar('XFD1', 256)),
     row(2, scalar('D2', 2), scalar('E2', 6), scalar('F2', 10)),
     row(3, scalar('D3', 'Tier A', 'str'), scalar('E3', 'Tier B', 'str'), scalar('F3', 'Tier C', 'str')),
     row(5, scalar('D5', 2), scalar('E5', 'Low', 'str')),
     row(7, scalar('D7', 6), scalar('E7', 'Middle', 'str')),
     row(10, scalar('D10', 10), scalar('E10', 'High', 'str')),
-    row(1048576, scalar('G1048576', 10), formula('H1048576', 'A1*12'))
+    row(1048576, scalar('G1048576', 10), formula('H1048576', 'A1*12'), scalar('XFD1048576', 1))
   ]));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

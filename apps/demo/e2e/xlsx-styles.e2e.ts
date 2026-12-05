@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { expect, test, type Locator } from '@playwright/test';
 import JSZip from 'jszip';
-import { createLargeStyleWorkbook, createMergeBorderWorkbook, createStyledWorkbookFixture } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
+import { createLargeStyleWorkbook, createMergeBorderWorkbook, createSavedWorksheetViewWorkbook, createStyledWorkbookFixture, createStyleResourceWorkbook } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
 import { createGeneralAlignmentWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { createPatternFillWorkbook, patternFills } from '../../../packages/xlsx/test/fixtures/pattern-fill-workbook.mjs';
 import { createPresetTableWorkbook, createStyledTableWorkbook } from '../../../packages/xlsx/test/fixtures/styled-table-workbook.mjs';
@@ -202,6 +202,23 @@ test('preserves late XLSX cell styles and differential styles at the final cell'
   await expect(last).toBeInViewport();
 });
 
+test('preserves inherited XLSX font, fill and borders from large style tables', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'style-resources.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createStyleResourceWorkbook(true)) });
+  const grid = page.locator('.xlsxv-grid');
+  await expect(grid.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]')).toHaveText('Tail 7.000');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = grid.locator('tr[aria-rowindex="1048577"] td[aria-colindex="16385"]');
+  await expect(last).toHaveText('Tail 42.000');
+  await expect(last).toHaveCSS('color', 'rgb(23, 46, 72)');
+  await expect(last).toHaveCSS('font-weight', '700');
+  await expect(last).toHaveCSS('background-color', 'rgb(54, 120, 178)');
+  await expect(last).toHaveCSS('border-left-color', 'rgb(23, 46, 72)');
+  await expect(last).toBeInViewport();
+});
+
 test('suppresses gridlines along filled XLSX cell and merge edges', async ({ page }) => {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Fills" sheetId="1" r:id="sheet"/></sheets></workbook>');
@@ -254,6 +271,51 @@ test('suppresses gridlines along filled XLSX cell and merge edges', async ({ pag
   await expect(last).toBeInViewport();
   expect(await pixels(last, .5, 0)).toBe(0);
   expect(await pixels(last, 0, .5)).toBe(0);
+});
+
+test('honors saved XLSX zero and heading visibility in frozen worksheets', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 770 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'sheet-views.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createSavedWorksheetViewWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const tabs = page.locator('.xlsxv-sheet-tabs');
+  const cell = (r: number, c: number) => grid.locator(`tr[aria-rowindex="${r}"] td[aria-colindex="${c}"]`);
+  await expect(grid.locator('.xlsxv-col-header').first()).toHaveText('A');
+  await expect(cell(2, 2)).toHaveText('0');
+  await expect(cell(2, 9)).toHaveText('zero');
+  for (const name of ['Hidden', 'Hidden RTL']) {
+    await tabs.getByRole('button', { name, exact: true }).click();
+    await expect(grid.locator('.xlsxv-row-header, .xlsxv-col-header, .xlsxv-corner')).toHaveCount(0);
+    await expect(grid.locator('table')).toHaveAttribute('aria-rowcount', '1048576');
+    await expect(grid.locator('table')).toHaveAttribute('aria-colcount', '16384');
+    const zero = cell(1, 1);
+    await expect(zero).toBeEmpty();
+    await expect(zero).toHaveCSS('background-color', 'rgb(187, 238, 221)');
+    for (const [column, text] of [[2, '0'], [3, 'FALSE'], [4, '#DIV/0!'], [5, '0']] as const) {
+      await expect(cell(1, column)).toHaveText(text);
+    }
+    for (let column = 6; column <= 9; column++) await expect(cell(1, column)).toBeEmpty();
+    await expect(grid.locator('[data-merge-ref="D2"]')).toHaveText('');
+    const rtl = name.endsWith('RTL');
+    const freezeIsAtEdge = () => zero.evaluate((element, rtl) => {
+      const grid = element.closest('.xlsxv-grid')!;
+      const cell = element.getBoundingClientRect(), bounds = grid.getBoundingClientRect();
+      const left = bounds.left + grid.clientLeft;
+      return Math.abs((rtl ? cell.right : cell.left) - left - (rtl ? grid.clientWidth : 0)) < 2
+        && Math.abs(cell.top - bounds.top - grid.clientTop) < 2;
+    }, rtl);
+    await expect.poll(freezeIsAtEdge).toBe(true);
+    await grid.getByRole('link', { name: 'Jump' }).click();
+    await expect(cell(1048576, 16384)).toHaveText('1');
+    await expect(cell(1048576, 16384)).toBeFocused();
+    await expect(cell(1048576, 16384)).toBeInViewport();
+    await expect(cell(1048576, 16383)).toBeEmpty();
+    await expect.poll(freezeIsAtEdge).toBe(true);
+  }
+  await tabs.getByRole('button', { name: 'Formulas', exact: true }).click();
+  await expect(cell(1, 7)).toHaveText('=A1');
+  await expect(cell(1, 1)).toBeEmpty();
 });
 
 test('honors saved XLSX gridline colors and visibility while retaining authored borders', async ({ page }) => {

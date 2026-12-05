@@ -13,7 +13,7 @@ const binary = process.env.FILENS_AGENT_BINARY ?? path.join(root, 'dist', proces
 const work = await mkdtemp(path.join(os.tmpdir(), 'filens-workspace-test-'));
 const strict = process.platform === 'darwin';
 const policy = '(version 1)(allow default)(deny file-write*)(allow file-write* (literal "/dev/null"))';
-const pdfPolicy = '(version 1)(allow default)(deny file-write* (regex #"/filens-work-[^/]+/(pdf-page[.]png|pdf-unicode-recovered[.]pdf|image-[^/]+|result[.]json|search-corpus[.]json)$"))';
+const pdfPolicy = '(version 1)(allow default)(deny file-write* (regex #"/filens-work-[^/]+/(search-worker-[^/]+/)?(pdf-page[.]png|pdf-unicode-recovered[.]pdf|image-[^/]+|result[.]json|search-corpus[.]json)$"))';
 const env = { ...process.env, TMPDIR: path.join(work, 'absent-tmp'), TMP: path.join(work, 'absent-tmp'), TEMP: path.join(work, 'absent-tmp'), FILENS_SEARCH_JOBS: '4' };
 const checks = [];
 function run(label, args, { expected = 0, extraEnv = {}, confined = strict, sandbox = confined ? policy : null, input } = {}) {
@@ -107,6 +107,15 @@ try {
   ], 3, pdfSandbox);
   assert.equal(protectedHit.search.matchedFiles, 1);
   assert.match(protectedHit.search.results[0].path, /01-permissions[.]pdf$/);
+  const protectedWasmHit = run('protected PDF mixed search through WASM ranking', [
+    'search', protectedCorpus, '--query', 'Permission restricted PDF', '--search-mode', 'exact', '--ocr', 'never', '--json',
+    '--workspace', 'disk',
+  ], { expected: 3, sandbox: pdfSandbox, extraEnv: {
+    ...diskEnv, FILENS_TEXT_WASM: path.join(path.dirname(binary), 'converter-text.wasm'),
+  } });
+  assert.equal(protectedWasmHit.search.scan.execution.ranking, 'wasm');
+  assert.deepEqual(protectedWasmHit.search.results, protectedHit.search.results);
+  assert.deepEqual(protectedWasmHit.search.scan.extractionErrors, protectedHit.search.scan.extractionErrors);
   const diskSearch = onDisk('disk parallel workers', ['search', corpus, '--query', 'MEMORY2026', '--layout', '--json']);
   assert.equal(diskSearch.ok, true, JSON.stringify(diskSearch));
   assert.equal(diskSearch.search.matchedFiles, 40);

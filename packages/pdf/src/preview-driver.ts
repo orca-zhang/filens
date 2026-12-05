@@ -28,7 +28,7 @@ import { pdfContentKey, pdfPageCache, pdfPageKey } from './page-cache';
 import { PDF_PAGE_GAP, PDF_SCROLL_HEIGHT, PdfPageLayout } from './page-layout';
 import { budgetPdfRasters, PDF_DETAIL_RASTER_PIXELS, PDF_MAX_RASTER_PIXELS, sizePdfRaster, sizeVirtualPdfRaster } from './page-raster';
 import { PDF_SEARCH_MATCH_LIMIT, compilePdfTextMatcher, highlightPdfRanges, highlightPdfText, matchPdfTextRuns, readPdfText, releasePdfTextHighlights,
-  type PdfTextMatch, type PdfTextProgress } from './search';
+  type PdfTextMatch, type PdfTextMatcher, type PdfTextProgress } from './search';
 import { createPdfBlobRange, PDF_RANGE_CHUNK_BYTES } from './blob-range';
 import { createLocalPdfWorker, type LocalPdfWorker } from './local-worker';
 import { PdfOutlineControls, pdfPageAction, type PdfAnnotationAttachment, type PdfAttachmentLink, type PdfDestination, type PdfNavigationTarget, type PdfOutlineBatch } from './outline';
@@ -66,9 +66,11 @@ const PDF_SEARCH_CACHE_BYTES = 2304 * 1024;
 const PDF_SEARCH_CACHE_PAGE_UNITS = 32 * 1024;
 // PDF.js 5.4 accepts one more run before its > 100,000 selection limit.
 const PDF_SELECTION_RUN_LIMIT = 100_001;
-// Count cache entry overhead even for empty pages, and charge for encoded buffer objects.
+// Include cache entry and buffer overhead in the shared search budget.
 const PDF_SEARCH_CACHE_PAGE_OVERHEAD = 64;
 const PDF_SEARCH_CACHE_BUFFER_OVERHEAD = 96;
+const PDF_SEARCH_EMPTY_GROUP_PAGES = 256;
+const PDF_SEARCH_EMPTY_GROUP_BYTES = PDF_SEARCH_CACHE_PAGE_OVERHEAD + PDF_SEARCH_CACHE_BUFFER_OVERHEAD + PDF_SEARCH_EMPTY_GROUP_PAGES / 8;
 const searchTextEncoder = new TextEncoder();
 const searchTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
@@ -135,6 +137,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
   private matches: PdfTextMatch[] = [];
   private readonly pageMatches = new Map<number, PdfTextMatch[]>();
   private readonly searchPageText = new Map<number, string | Uint8Array>();
+  private readonly searchEmptyPages = new Map<number, Uint32Array>();
   private searchTextCacheAllowed = false;
   private searchTextBytes = 0;
   private document: PDFDocumentProxy | null = null;
@@ -343,8 +346,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
             const limit = PDF_SEARCH_MATCH_LIMIT - this.searchMatchOffset(index) + 1;
             let found: PdfTextMatch[] | undefined;
             try {
-              found = await matchPdfTextRuns(runs, offsets, length,
-                createMatcher(index, limit), limit, controller.signal);
+              const matchChunk = this.cacheSearchMatcher(index, controller.signal, createMatcher(index, limit), length);
+              found = await matchPdfTextRuns(runs, offsets, length, matchChunk, limit, controller.signal);
             } catch {
               // The ordered scan can retry an unavailable preview result.
             }
@@ -398,7 +401,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         let found: PdfTextMatch[] = [];
         if (cached !== undefined) {
           found = createMatcher(index, limit)(typeof cached === 'string' ? cached : searchTextDecoder.decode(cached), true);
-        } else {
+        } else if (!this.isEmptySearchPage(index)) {
           const request: PdfSearchRead = { controller: new AbortController(), progressAt: performance.now() };
           const signal = request.controller.signal;
           pending.set(index, request);
@@ -507,18 +510,22 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     onMatches: (found: PdfTextMatch[]) => void): Promise<PdfTextMatch[]> {
     const signal = request.controller.signal;
     const slot = this.pageSlots.get(index);
-    if (slot?.textLength === 0) return [];
+    if (slot?.textLength === 0) {
+      this.cacheSearchText(index, '');
+      return [];
+    }
     const progress = slot?.textProgress, offsets = progress?.offsets ?? slot?.textOffsets;
     const length = progress?.length ?? slot?.textLength;
     if (length !== undefined && slot?.textLayer && offsets) {
+      const matchChunk = this.cacheSearchMatcher(index, signal, createMatcher(index, limit), length);
       const found = await matchPdfTextRuns(slot.textLayer.textContentItemsStr, offsets, length,
-        createMatcher(index, limit), limit, signal, progress, onMatches);
+        matchChunk, limit, signal, progress, onMatches);
       if (found) return found;
     }
 
     // A replacement stream replays the same normalized runs, so published offsets survive selection eviction.
     request.independent = true;
-    const matchChunk = createMatcher(index, limit);
+    const matchChunk = this.cacheSearchMatcher(index, signal, createMatcher(index, limit));
     signal.throwIfAborted();
     let stream = openPdfSearchText(pdf, this.pdfjs, index);
     if (!stream) {
@@ -530,21 +537,12 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const reader = stream.getReader();
     const cancel = () => { void reader.cancel(new AbortException('PDF search cancelled.')).catch(() => {}); };
     signal.addEventListener('abort', cancel, { once: true });
-    // A UTF-8 representation always occupies at least as many bytes as there are UTF-16 units.
-    const capacity = Math.min(PDF_SEARCH_CACHE_PAGE_UNITS,
-      PDF_SEARCH_CACHE_BYTES - this.searchTextBytes - PDF_SEARCH_CACHE_PAGE_OVERHEAD);
-    let completeText = this.searchTextCacheAllowed && capacity >= 0 ? '' : undefined;
     try {
       for (;;) {
         const { value, done } = await reader.read();
         signal.throwIfAborted();
-        if (done) {
-          if (completeText !== undefined) this.cacheSearchText(index, completeText);
-          return matchChunk('', true);
-        }
-        const text = readPdfText(value.items);
-        if (completeText !== undefined) completeText = completeText.length + text.length <= capacity ? completeText + text : undefined;
-        const matches = matchChunk(text);
+        if (done) return matchChunk('', true);
+        const matches = matchChunk(readPdfText(value.items));
         if (matches.length === limit) {
           void reader.cancel(new AbortException('PDF search result limit reached.')).catch(() => {});
           return matches;
@@ -557,7 +555,45 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     }
   }
 
+  private cacheSearchMatcher(index: number, signal: AbortSignal, matchChunk: PdfTextMatcher, length = 0): PdfTextMatcher {
+    if (!this.searchTextCacheAllowed || this.searchPageText.has(index)) return matchChunk;
+    // A UTF-8 representation always occupies at least as many bytes as there are UTF-16 units.
+    const capacity = Math.max(0, Math.min(PDF_SEARCH_CACHE_PAGE_UNITS,
+      PDF_SEARCH_CACHE_BYTES - this.searchTextBytes - PDF_SEARCH_CACHE_PAGE_OVERHEAD));
+    if (length > capacity) return matchChunk;
+    let completeText: string | undefined = '';
+    return (chunk, final) => {
+      if (completeText !== undefined) {
+        completeText = completeText.length + chunk.length <= capacity ? completeText + chunk : undefined;
+        if (final && completeText !== undefined && !signal.aborted) {
+          this.cacheSearchText(index, completeText);
+          completeText = undefined;
+        }
+      }
+      return matchChunk(chunk, final);
+    };
+  }
+
+  private isEmptySearchPage(index: number): boolean {
+    const group = this.searchEmptyPages.get(Math.floor(index / PDF_SEARCH_EMPTY_GROUP_PAGES));
+    return Boolean(group && (group[(index % PDF_SEARCH_EMPTY_GROUP_PAGES) >>> 5] & (1 << (index % 32))));
+  }
+
   private cacheSearchText(index: number, text: string): void {
+    // A selection scan and its independent replacement can finish on the same page.
+    if (!this.searchTextCacheAllowed || this.searchPageText.has(index) || this.isEmptySearchPage(index)) return;
+    if (!text) {
+      const key = Math.floor(index / PDF_SEARCH_EMPTY_GROUP_PAGES);
+      let group = this.searchEmptyPages.get(key);
+      if (!group) {
+        if (this.searchTextBytes + PDF_SEARCH_EMPTY_GROUP_BYTES > PDF_SEARCH_CACHE_BYTES) return;
+        group = new Uint32Array(PDF_SEARCH_EMPTY_GROUP_PAGES / 32);
+        this.searchEmptyPages.set(key, group);
+        this.searchTextBytes += PDF_SEARCH_EMPTY_GROUP_BYTES;
+      }
+      group[(index % PDF_SEARCH_EMPTY_GROUP_PAGES) >>> 5] |= 1 << (index % 32);
+      return;
+    }
     let value: string | Uint8Array = text;
     let cost = text.length * 2;
     if (text.length > PDF_SEARCH_CACHE_BUFFER_OVERHEAD) {
@@ -817,10 +853,14 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       const pdf = await waitForContainerTask(task.promise, controller.signal);
       if (generation !== this.loadGeneration) return;
 
-      const messages = pdf._transport?.messageHandler;
+      const transport = pdf._transport as typeof pdf._transport & { filensDeferOptionalContent?: boolean };
+      const messages = transport?.messageHandler;
       this.cancelRangeReads = httpRanges || Boolean(blobRange);
       if (this.virtual && messages?.sendWithStream) {
-        if (this.cancelRangeReads) bindPdfPageRangeCancellation(messages);
+        if (this.cancelRangeReads) {
+          transport.filensDeferOptionalContent = true;
+          bindPdfPageRangeCancellation(messages);
+        }
         this.pageLookup = bindPdfPageLookup(pdf, pdfjs);
       }
       this.document = pdf;
@@ -830,17 +870,20 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       this.root.setAttribute('role', 'document');
       this.root.setAttribute('aria-label', context.descriptor.name ?? 'PDF preview');
       this.root.replaceChildren();
+      const firstPage = pdf.getPage(1);
       const [first, unencrypted] = await waitForContainerTask(Promise.all([
-        pdf.getPage(1),
+        useRanges ? firstPage.catch(() => undefined) : firstPage,
         !this.sensitive && isUnencryptedPdf(pdf, Boolean(contentKey))
       ]), controller.signal);
       if (generation !== this.loadGeneration) return;
       this.contentKey = unencrypted ? contentKey : undefined;
       this.searchTextCacheAllowed = unencrypted;
-      const viewport = first.getViewport({ scale: 1 });
-      this.layout = new PdfPageLayout(pdf.numPages, viewport);
+      // A ranged page lookup can fail after PDF.js has already opened the document.
+      this.layout = new PdfPageLayout(pdf.numPages, first?.getViewport({ scale: 1 }) ?? { width: 612, height: 792 });
       if (this.virtual) this.root.append(this.pageTrack);
-      this.mountPage(0).page = first;
+      const firstSlot = this.mountPage(0);
+      if (first) firstSlot.page = first;
+      else this.showPageRetry(pdf, firstSlot, generation, this.renderGeneration);
       if (!this.virtual) for (let index = 1; index < pdf.numPages; index++) this.mountPage(index);
       this.scrollToTop(0, this.virtual);
       this.layoutPages();
@@ -852,8 +895,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         if (generation !== this.loadGeneration) return;
         if (!found) this.warn(this.options.translate?.('Link destination unavailable') ?? 'Link destination unavailable');
       }
-      // Reveal the first painted page without waiting for the rest of a tall
-      // viewport. Nearby pages continue through the normal rendering queue.
+      // Reveal the first page or its retry control without waiting for the rest
+      // of a tall viewport. Nearby pages continue through the normal rendering queue.
       // Non-virtual (print/export) previews still finish every page before ready.
       await waitForContainerTask(this.renderVisiblePages(this.virtual), controller.signal);
       if (generation !== this.loadGeneration) return;
@@ -1370,8 +1413,15 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
             ? [priority, ...Array.from(visible).filter(index => index !== priority)] : visible.size ? visible : needed;
           for (const index of pages) {
             if (generation !== this.loadGeneration || epoch !== this.renderGeneration || this.renderAgain) break;
-            await this.renderPage(pdf, index, generation, epoch);
-            if (firstPageOnly && this.pageSlots.get(index)?.canvas?.dataset.rendered === 'true') break;
+            const slot = this.pageSlots.get(index);
+            if (firstPageOnly && slot?.retry) break;
+            if (!slot || slot.retry) continue;
+            try { await this.renderPage(pdf, index, generation, epoch); }
+            catch (error) {
+              if (!firstPageOnly) throw error;
+              this.showPageRetry(pdf, slot, generation, epoch);
+            }
+            if (firstPageOnly && (slot.retry || slot.canvas?.dataset.rendered === 'true')) break;
           }
         }
       } while (this.renderAgain && generation === this.loadGeneration);
@@ -1403,8 +1453,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       pending.add(slot);
       const drawing = viewport ? this.renderDetail(slot, viewport) : this.renderPage(pdf, index, generation, epoch, kind === 'page');
       void drawing.then(() => settled(slot), () => {
-        if (generation === this.loadGeneration && epoch === this.renderGeneration && this.pageSlots.get(index) === slot) {
-          this.showPageRetry(pdf, slot);
+        if (this.showPageRetry(pdf, slot, generation, epoch)) {
           this.budgetPageWindow(needed, this.visibleTextPages!);
         }
         settled(slot);
@@ -1526,7 +1575,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     } finally { if (slot.task === task) slot.task = undefined; }
   }
 
-  private showPageRetry(pdf: PDFDocumentProxy, slot: PageSlot): void {
+  private showPageRetry(pdf: PDFDocumentProxy, slot: PageSlot, generation: number, epoch: number): boolean {
+    if (generation !== this.loadGeneration || epoch !== this.renderGeneration || this.pageSlots.get(slot.index) !== slot) return false;
     this.clearCanvas(slot);
     // A new proxy must rebuild the failed operator list and its resource readers.
     if (slot.page) releasePdfPage(pdf, slot.page);
@@ -1544,6 +1594,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       this.scheduleRender();
     }, { once: true });
     slot.element.append(button);
+    return true;
   }
 
   private labelPageRetry(slot: PageSlot): void {
@@ -1909,6 +1960,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.contentKey = undefined;
     this.sensitive = false;
     this.searchPageText.clear();
+    this.searchEmptyPages.clear();
     this.searchTextCacheAllowed = false;
     this.searchTextBytes = 0;
     this.findControls.close();

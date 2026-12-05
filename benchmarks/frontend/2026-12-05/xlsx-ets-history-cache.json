@@ -1,0 +1,233 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "fixture": {
+    "producer": "XlsxWriter 3.2.9",
+    "sha256": "12d99c3ddc3ca8e049820dad696d49d95ff448160f6cf9af479e85e1f6267930",
+    "bytes": 215170,
+    "observations": 16384,
+    "source": "Descending integer timestamps. At each timestamp t, the value is 3 × t plus the phase value at (t − 1) modulo 7.",
+    "phases": [
+      0,
+      6,
+      -1,
+      4,
+      -3,
+      7,
+      -4
+    ],
+    "formulaCells": 257,
+    "forecastColumns": [
+      "FORECAST.ETS",
+      "FORECAST.ETS.CONFINT"
+    ],
+    "finalCell": "XFD1048576",
+    "finalValue": 49871
+  },
+  "method": "In a 1040 × 830 viewport, count sorting calls on the 16,384-point observation array. Measure elapsed wall time from attaching the workbook to ready state and confirmed display of the first and twentieth forecast and interval values. Use five fresh pages per split build, alternating their order. Check the sparse final cell and count any later sorts separately. The XLSX contains no saved forecast results. Compare formula results and types with the cache disabled and enabled in groups of 100.",
+  "chromium": "159.0.8154.6",
+  "splitBuildRuns": [
+    {
+      "run": 0,
+      "build": "previous split",
+      "readyMs": 402,
+      "initialSorts": 200,
+      "sortsThroughLastCell": 201
+    },
+    {
+      "run": 0,
+      "build": "split",
+      "readyMs": 272.3,
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "run": 1,
+      "build": "split",
+      "readyMs": 269.1,
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "run": 1,
+      "build": "previous split",
+      "readyMs": 409.3,
+      "initialSorts": 200,
+      "sortsThroughLastCell": 201
+    },
+    {
+      "run": 2,
+      "build": "previous split",
+      "readyMs": 405.9,
+      "initialSorts": 200,
+      "sortsThroughLastCell": 201
+    },
+    {
+      "run": 2,
+      "build": "split",
+      "readyMs": 269.9,
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "run": 3,
+      "build": "split",
+      "readyMs": 267.4,
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "run": 3,
+      "build": "previous split",
+      "readyMs": 402.8,
+      "initialSorts": 200,
+      "sortsThroughLastCell": 201
+    },
+    {
+      "run": 4,
+      "build": "previous split",
+      "readyMs": 402.8,
+      "initialSorts": 200,
+      "sortsThroughLastCell": 201
+    },
+    {
+      "run": 4,
+      "build": "split",
+      "readyMs": 271.2,
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    }
+  ],
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "br",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "br",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "br",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "initialSorts": 1,
+      "sortsThroughLastCell": 2
+    }
+  ],
+  "comparisons": [
+    {
+      "file": "ets-reference-fit-uncached.xlsx",
+      "compared": 68,
+      "unchanged": 68,
+      "unsupportedEts": 0
+    },
+    {
+      "file": "ets-microsoft-fit-uncached.xlsx",
+      "compared": 1,
+      "unchanged": 1,
+      "unsupportedEts": 0
+    },
+    {
+      "file": "ets-ablebits-fit-uncached.xlsx",
+      "compared": 2,
+      "unchanged": 2,
+      "unsupportedEts": 0
+    },
+    {
+      "file": "history.xlsx",
+      "compared": 257,
+      "unchanged": 257,
+      "unsupportedEts": 0
+    },
+    {
+      "file": "reference-uncached.xlsx",
+      "compared": 14974,
+      "unchanged": 14974,
+      "unsupportedEts": 0
+    }
+  ],
+  "publicReferenceAgainstExcel": {
+    "formulaCells": 14974,
+    "matches": 14873
+  },
+  "allInOne": {
+    "gzipBytes": 3995702,
+    "brotliBytes": 3819329,
+    "limitBytes": 4000000
+  },
+  "verification": {
+    "xlsxUnitTests": 3936,
+    "aggregateBrowserTests": 30,
+    "packagedBrowserCombinations": 12
+  }
+}

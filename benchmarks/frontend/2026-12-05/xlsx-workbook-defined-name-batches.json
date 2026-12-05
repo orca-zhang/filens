@@ -1,0 +1,232 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "v20.20.2",
+  "workbook": {
+    "writer": "XlsxWriter 3.2.9",
+    "definedNames": 120002,
+    "workbookXmlBytes": 8840761,
+    "expectedRecalculatedCells": {
+      "Summary!A1": "46",
+      "Summary!XFD1048576": "29"
+    },
+    "modelSha256": "224c9848d4e216eac3c5623ad83c82f5d085531321b2f5268f687805a921ad49"
+  },
+  "method": "Use fresh Node processes with alternating build order and warm filesystem reads. Time workbook parsing from resident archive bytes. Read peak process RSS after checking two uncached formulas and before serializing the model. The two ZIP variants differ only in how the workbook manifest is stored.",
+  "cases": [
+    {
+      "zipMethod": "DEFLATE",
+      "archiveBytes": 724099,
+      "sha256": "26d4ef6ba9e573ed26f43ce159218258d33e0038b49b319bf996f55d00b3b8e5",
+      "before": {
+        "observations": [
+          {
+            "pair": 1,
+            "parseMs": 483.347,
+            "peakRssKiB": 259664
+          },
+          {
+            "pair": 2,
+            "parseMs": 470.425,
+            "peakRssKiB": 259776
+          },
+          {
+            "pair": 3,
+            "parseMs": 476.123,
+            "peakRssKiB": 259904
+          },
+          {
+            "pair": 4,
+            "parseMs": 466.906,
+            "peakRssKiB": 260208
+          },
+          {
+            "pair": 5,
+            "parseMs": 467.391,
+            "peakRssKiB": 259888
+          }
+        ],
+        "medianParseMs": 470.4,
+        "medianPeakRssMiB": 253.8
+      },
+      "after": {
+        "observations": [
+          {
+            "pair": 1,
+            "parseMs": 316.514,
+            "peakRssKiB": 203552
+          },
+          {
+            "pair": 2,
+            "parseMs": 314.346,
+            "peakRssKiB": 206064
+          },
+          {
+            "pair": 3,
+            "parseMs": 310.286,
+            "peakRssKiB": 210048
+          },
+          {
+            "pair": 4,
+            "parseMs": 317.375,
+            "peakRssKiB": 210112
+          },
+          {
+            "pair": 5,
+            "parseMs": 310.134,
+            "peakRssKiB": 207808
+          }
+        ],
+        "medianParseMs": 314.3,
+        "medianPeakRssMiB": 202.9
+      }
+    },
+    {
+      "zipMethod": "STORE",
+      "archiveBytes": 9187463,
+      "sha256": "b4452d6885cc022a1932370377f63468b3c149080144cc2d8bef6156eb801ceb",
+      "before": {
+        "observations": [
+          {
+            "pair": 1,
+            "parseMs": 454.777,
+            "peakRssKiB": 232640
+          },
+          {
+            "pair": 2,
+            "parseMs": 442.157,
+            "peakRssKiB": 232576
+          },
+          {
+            "pair": 3,
+            "parseMs": 445.299,
+            "peakRssKiB": 235056
+          },
+          {
+            "pair": 4,
+            "parseMs": 447.162,
+            "peakRssKiB": 230976
+          },
+          {
+            "pair": 5,
+            "parseMs": 452.06,
+            "peakRssKiB": 234624
+          }
+        ],
+        "medianParseMs": 447.2,
+        "medianPeakRssMiB": 227.2
+      },
+      "after": {
+        "observations": [
+          {
+            "pair": 1,
+            "parseMs": 306.129,
+            "peakRssKiB": 200624
+          },
+          {
+            "pair": 2,
+            "parseMs": 290.982,
+            "peakRssKiB": 201136
+          },
+          {
+            "pair": 3,
+            "parseMs": 291.207,
+            "peakRssKiB": 202128
+          },
+          {
+            "pair": 4,
+            "parseMs": 290.946,
+            "peakRssKiB": 201136
+          },
+          {
+            "pair": 5,
+            "parseMs": 294.058,
+            "peakRssKiB": 201264
+          }
+        ],
+        "medianParseMs": 291.2,
+        "medianPeakRssMiB": 196.4
+      }
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 3854,
+    "rangeAndFormulaBrowserTests": 324,
+    "browserRuns": [
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "partBytes": 3142029,
+        "requests": 3,
+        "heldOffset": 1048576,
+        "checkedCells": 5
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "partBytes": 3142029,
+        "requests": 3,
+        "heldOffset": 1048576,
+        "checkedCells": 5
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "partBytes": 3142029,
+        "requests": 3,
+        "heldOffset": 1048576,
+        "checkedCells": 5
+      },
+      {
+        "browser": "chromium",
+        "mode": "all-in-one",
+        "partBytes": 3142029,
+        "requests": 3,
+        "heldOffset": 1048576,
+        "checkedCells": 5
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline",
+        "partBytes": 3142029,
+        "httpRequests": 0,
+        "checkedCells": 5
+      },
+      {
+        "browser": "firefox",
+        "mode": "all-in-one",
+        "partBytes": 3142029,
+        "requests": 3,
+        "heldOffset": 1048576,
+        "checkedCells": 5
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline",
+        "partBytes": 3142029,
+        "httpRequests": 0,
+        "checkedCells": 5
+      },
+      {
+        "browser": "webkit",
+        "mode": "all-in-one",
+        "partBytes": 3142029,
+        "requests": 3,
+        "heldOffset": 1048576,
+        "checkedCells": 5
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline",
+        "partBytes": 3142029,
+        "httpRequests": 0,
+        "checkedCells": 5
+      }
+    ]
+  },
+  "previewDelivery": {
+    "gzipBytes": 3999556,
+    "brotliBytes": 3824518,
+    "limitBytes": 4000000
+  }
+}

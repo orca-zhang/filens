@@ -1,0 +1,567 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "fixture": {
+    "bytes": 6166555,
+    "sha256": "ac4a88f687230ca9fa17bea20044f162b12fae8cac388a7142a17152bb47a8db",
+    "groupOffsets": [
+      131718,
+      262879,
+      394042,
+      525205,
+      656368,
+      787531,
+      918694,
+      1049857,
+      1181020,
+      1312183,
+      1443347,
+      1574511
+    ],
+    "pageCount": 12
+  },
+  "measurement": {
+    "method": "Five alternating pairs of fresh Chromium contexts per split build. The HTTP fixture delays each of the 12 disjoint optional-content group ranges by 45 ms. Measure from opening the URL until the first raster is reported rendered. Both builds load the same ranges and paint matching first and last page rasters.",
+    "chromium": "159.0.8154.6",
+    "delayPerGroupRangeMs": 45,
+    "initialTransferBytes": 874523,
+    "firstAndLastRaster": {
+      "first": "d2ec3fd046a25f8d04a822d21bd2f30abc03ca5e99740fe16c89fd07720397ec",
+      "last": "1bf5c05cb6fc823e4715f6e6bf66c57eaddb45a8c79f17e924a1c98bd2d0671e",
+      "pixels": [
+        [
+          255,
+          0,
+          0,
+          255
+        ],
+        [
+          255,
+          255,
+          255,
+          255
+        ]
+      ]
+    },
+    "baseline": {
+      "maxConcurrent": 1,
+      "medianMs": 685.8,
+      "samplesMs": [
+        681.6,
+        714.4,
+        670.2,
+        770.6,
+        685.8
+      ]
+    },
+    "split": {
+      "maxConcurrent": 4,
+      "medianMs": 256.3,
+      "samplesMs": [
+        250.6,
+        256.3,
+        332.5,
+        237.7,
+        282
+      ]
+    }
+  },
+  "browserChecks": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "delayMs": 45,
+      "peak": 4,
+      "groupRequests": 12,
+      "initialBytes": 874523,
+      "raster": {
+        "first": "500x700:213bcc691a7ac58a892241b2d3f5f916734beb9a668acdd1b1f94cf7bb457060",
+        "last": "500x700:e137a3f7675f149d50794c4ed5bce17c3e9e42fe6133265b112d20cadf1750ca",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "delayMs": 45,
+      "peak": 4,
+      "groupRequests": 12,
+      "initialBytes": 874523,
+      "raster": {
+        "first": "500x700:213bcc691a7ac58a892241b2d3f5f916734beb9a668acdd1b1f94cf7bb457060",
+        "last": "500x700:e137a3f7675f149d50794c4ed5bce17c3e9e42fe6133265b112d20cadf1750ca",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline-worker",
+      "initialSlicesWhileHeld": 1,
+      "groupReads": 12,
+      "raster": {
+        "first": "356x498:aa666563da8a6e9206b059600d14cab2a082010d9de1cb56ec27fffaa8071f21",
+        "last": "356x498:cff6b92141c6b89ffe92867e4eb77977db9cfd4e5133a1c2377a965200e0e141",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline-fallback",
+      "initialSlicesWhileHeld": 1,
+      "groupReads": 12,
+      "raster": {
+        "first": "356x498:aa666563da8a6e9206b059600d14cab2a082010d9de1cb56ec27fffaa8071f21",
+        "last": "356x498:cff6b92141c6b89ffe92867e4eb77977db9cfd4e5133a1c2377a965200e0e141",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "delayMs": 45,
+      "peak": 4,
+      "groupRequests": 12,
+      "initialBytes": 874523,
+      "raster": {
+        "first": "500x700:213bcc691a7ac58a892241b2d3f5f916734beb9a668acdd1b1f94cf7bb457060",
+        "last": "500x700:e137a3f7675f149d50794c4ed5bce17c3e9e42fe6133265b112d20cadf1750ca",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "delayMs": 45,
+      "peak": 4,
+      "groupRequests": 12,
+      "initialBytes": 874523,
+      "raster": {
+        "first": "500x700:213bcc691a7ac58a892241b2d3f5f916734beb9a668acdd1b1f94cf7bb457060",
+        "last": "500x700:e137a3f7675f149d50794c4ed5bce17c3e9e42fe6133265b112d20cadf1750ca",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline-worker",
+      "initialSlicesWhileHeld": 1,
+      "groupReads": 12,
+      "raster": {
+        "first": "385x538:39f004462c47ef2bdeada927dd621dfbfb1c793f4224586f3b1172b112168f89",
+        "last": "385x538:6b1ff851fd03d6292f28603b7c494856bb749cddf34a080c398b793983f0308c",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline-fallback",
+      "initialSlicesWhileHeld": 1,
+      "groupReads": 12,
+      "raster": {
+        "first": "385x538:39f004462c47ef2bdeada927dd621dfbfb1c793f4224586f3b1172b112168f89",
+        "last": "385x538:6b1ff851fd03d6292f28603b7c494856bb749cddf34a080c398b793983f0308c",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "delayMs": 45,
+      "peak": 4,
+      "groupRequests": 12,
+      "initialBytes": 874523,
+      "raster": {
+        "first": "500x700:42c6ab088ce82fb299fd55a915558300b28b29a1c604e8aa97e07f4c421f2b34",
+        "last": "500x700:79d84fd5b4f89c05e81b081465e22fb8bc8393309d5bc6337dfc5860117f9549",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "delayMs": 45,
+      "peak": 4,
+      "groupRequests": 12,
+      "initialBytes": 874523,
+      "raster": {
+        "first": "500x700:42c6ab088ce82fb299fd55a915558300b28b29a1c604e8aa97e07f4c421f2b34",
+        "last": "500x700:79d84fd5b4f89c05e81b081465e22fb8bc8393309d5bc6337dfc5860117f9549",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline-worker",
+      "initialSlicesWhileHeld": 1,
+      "groupReads": 12,
+      "raster": {
+        "first": "385x538:a94f4ea0b0332d135dc4b113b960cd81184c33387670a468f285869d1a8c65a8",
+        "last": "385x538:ced6dd3e5a932fafcb234836e6b1c06b9e4780612d5aa5761bf1ee60f9db5775",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline-fallback",
+      "initialSlicesWhileHeld": 1,
+      "groupReads": 12,
+      "raster": {
+        "first": "385x538:a94f4ea0b0332d135dc4b113b960cd81184c33387670a468f285869d1a8c65a8",
+        "last": "385x538:ced6dd3e5a932fafcb234836e6b1c06b9e4780612d5aa5761bf1ee60f9db5775",
+        "pixels": [
+          [
+            255,
+            0,
+            0,
+            255
+          ],
+          [
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
+      }
+    }
+  ],
+  "referenceDocuments": [
+    {
+      "source": "PyMuPDF 1.28.2 layered document",
+      "pageCount": 12,
+      "fileBytes": 405467,
+      "sourceSha256": "2a1b111569e3e07cf46402ae9277f63d11926cab0cfb0a15eb4475ae0a1aa298",
+      "sampleChecks": [
+        {
+          "browser": "chromium",
+          "samples": [
+            {
+              "page": 1,
+              "canvas": "500x700:823414fb63ddf01fa9a7d72a5105a78fc3252b292470d87982ac074e8c04a69c",
+              "text": "8072fae0d712817c5608ee2d2168c1b9e6a645ec9c7db1159734fa36dace3e73"
+            },
+            {
+              "page": 6,
+              "canvas": "500x700:119d469fd54689d005d374cdaecb614321fb970dc3ef3ba8502d06edd1ee5aae",
+              "text": "7e2e7ebf1df2e70a9e205234101099c3fdcbb9b00b7f46cb07d2492e76cede03"
+            },
+            {
+              "page": 12,
+              "canvas": "500x700:8b55e4c0b0525bca2615cac6ea851640793bb59f41608bb5fa271df1bae7eadf",
+              "text": "ff7bd90b1ffd9baa832cfd3b3b449ade2e3853453b3ff01b499e850d2dc2f728"
+            }
+          ],
+          "rangeBytes": 94171
+        },
+        {
+          "browser": "firefox",
+          "samples": [
+            {
+              "page": 1,
+              "canvas": "500x700:823414fb63ddf01fa9a7d72a5105a78fc3252b292470d87982ac074e8c04a69c",
+              "text": "8072fae0d712817c5608ee2d2168c1b9e6a645ec9c7db1159734fa36dace3e73"
+            },
+            {
+              "page": 6,
+              "canvas": "500x700:119d469fd54689d005d374cdaecb614321fb970dc3ef3ba8502d06edd1ee5aae",
+              "text": "7e2e7ebf1df2e70a9e205234101099c3fdcbb9b00b7f46cb07d2492e76cede03"
+            },
+            {
+              "page": 12,
+              "canvas": "500x700:8b55e4c0b0525bca2615cac6ea851640793bb59f41608bb5fa271df1bae7eadf",
+              "text": "ff7bd90b1ffd9baa832cfd3b3b449ade2e3853453b3ff01b499e850d2dc2f728"
+            }
+          ],
+          "rangeBytes": 94171
+        },
+        {
+          "browser": "webkit",
+          "samples": [
+            {
+              "page": 1,
+              "canvas": "500x700:d0e23c3e20739282325cb77c14151607aa25817bd71a39a4e73d98472c315c52",
+              "text": "8072fae0d712817c5608ee2d2168c1b9e6a645ec9c7db1159734fa36dace3e73"
+            },
+            {
+              "page": 6,
+              "canvas": "500x700:9e8a3ee1151a7001169943b80bedce8dcc55c134cd3e1482401ec3d35834d98b",
+              "text": "7e2e7ebf1df2e70a9e205234101099c3fdcbb9b00b7f46cb07d2492e76cede03"
+            },
+            {
+              "page": 12,
+              "canvas": "500x700:254e56ee7fbd56176e09489c120cecd87ea3751bce2969b787549d108ae59ddf",
+              "text": "ff7bd90b1ffd9baa832cfd3b3b449ade2e3853453b3ff01b499e850d2dc2f728"
+            }
+          ],
+          "rangeBytes": 94171
+        }
+      ]
+    },
+    {
+      "source": "Adobe PDF Reference",
+      "pageCount": 756,
+      "fileBytes": 22491828,
+      "sourceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+      "sampleChecks": [
+        {
+          "browser": "chromium",
+          "samples": [
+            {
+              "page": 1,
+              "canvas": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+              "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+            },
+            {
+              "page": 2,
+              "canvas": "595x842:3eff66bcd2ca53ca9c9f2b5c2f75794d30bbf54ce837b7ca43c66d39031cfc31",
+              "text": "c4d8469379519fe05479225a9c4605598aca6b615dfe6287c7ac23115e5425ce"
+            },
+            {
+              "page": 53,
+              "canvas": "595x842:071c368d8f40de956926d434f708a30c4befcaa443650efacff6e090ef66a66c",
+              "text": "7201a1ccb072931ec22c73199429236c76296a40efef21463ce193b949b51e44"
+            },
+            {
+              "page": 745,
+              "canvas": "595x842:1ad8c78e2b1fad533cc31f3d73cba207ab4ca44bd0ac59a16a70f81254eb054a",
+              "text": "edbe8d2490faaf26dd9dbc49f0acccb0fe9dfbfb3e3ef612097227cc132379eb"
+            },
+            {
+              "page": 756,
+              "canvas": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+              "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+            }
+          ],
+          "rangeBytes": 3961524
+        },
+        {
+          "browser": "firefox",
+          "samples": [
+            {
+              "page": 1,
+              "canvas": "595x842:34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+              "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+            },
+            {
+              "page": 2,
+              "canvas": "595x842:b0e1bf43812cf60f5c66104f1ad2c736c64bd0e205c5324f8573192e1b269d7b",
+              "text": "c4d8469379519fe05479225a9c4605598aca6b615dfe6287c7ac23115e5425ce"
+            },
+            {
+              "page": 53,
+              "canvas": "595x842:071c368d8f40de956926d434f708a30c4befcaa443650efacff6e090ef66a66c",
+              "text": "7201a1ccb072931ec22c73199429236c76296a40efef21463ce193b949b51e44"
+            },
+            {
+              "page": 745,
+              "canvas": "595x842:deb99a177d3c4e70c28377f8dcc994e8871a5716ed6b404d6504d2f76e6d16f0",
+              "text": "edbe8d2490faaf26dd9dbc49f0acccb0fe9dfbfb3e3ef612097227cc132379eb"
+            },
+            {
+              "page": 756,
+              "canvas": "595x842:a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+              "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+            }
+          ],
+          "rangeBytes": 3961524
+        },
+        {
+          "browser": "webkit",
+          "samples": [
+            {
+              "page": 1,
+              "canvas": "595x842:2341f2f5de4d6048b75003d2a7610b1188f06476ff6c11aab3466d8429602ac7",
+              "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+            },
+            {
+              "page": 2,
+              "canvas": "595x842:03719386768dcc08fd9149c94a1ee8cc160dffadc92fd2932918aa1595e71fe1",
+              "text": "c4d8469379519fe05479225a9c4605598aca6b615dfe6287c7ac23115e5425ce"
+            },
+            {
+              "page": 53,
+              "canvas": "595x842:069222ed2fa39617a6a68475361c451f17b0180f27448668f5b8f141144c9431",
+              "text": "7201a1ccb072931ec22c73199429236c76296a40efef21463ce193b949b51e44"
+            },
+            {
+              "page": 745,
+              "canvas": "595x842:dfe639f49b50e916b9eac30626dd964d253d5a335bf0d3943ce01802efd2d6d0",
+              "text": "edbe8d2490faaf26dd9dbc49f0acccb0fe9dfbfb3e3ef612097227cc132379eb"
+            },
+            {
+              "page": 756,
+              "canvas": "595x842:557775ff00c2b9ef44234ae9359456036ee483219b0c9a158db670a9bafcf81c",
+              "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+            }
+          ],
+          "rangeBytes": 3961524
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "pdfUnitTests": 149,
+    "browserRangeTests": 288,
+    "replacementAndFailureCases": 3,
+    "allInOneDeliveryBytes": {
+      "gzip": 3999536,
+      "brotli": 3824855,
+      "limit": 4000000
+    }
+  }
+}

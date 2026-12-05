@@ -1,0 +1,394 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "method": "Seven paired fresh Node processes per workbook, alternating build order. Parse the same XlsxWriter workbook, force GC and time rule index initialization and cell style evaluation. Measure additional retained heap on the first window between forced GCs. Each 100 × 20 window contributes to an exact serialized style hash. The windows start at A1 and A201 and end at XFD1048576. The two-rule workbook exercises the same first and last rank formatting.",
+  "styleSamplesPerWorkbook": 6000,
+  "workloads": [
+    {
+      "name": "many",
+      "rules": 64002,
+      "workbookBytes": 1039027,
+      "workbookSha256": "73c7240898da3c6a01eb29e1925fb05c983b9c461e2f85f1ea4db2d1db777d86",
+      "sampledStyleSha256": "008da9d09f06dafed1d70796930e897b9dc77b55e08f5b252f1952814a302bf0",
+      "before": {
+        "medianFirstWindowMs": 58.31441700000005,
+        "medianMiddleWindowMs": 2.68754100000001,
+        "medianLastWindowMs": 3.162832999999978,
+        "additionalRetainedHeapBytes": 31989192,
+        "samples": [
+          {
+            "pair": 0,
+            "firstMs": 59.26758300000006,
+            "middleMs": 2.756458000000066,
+            "lastMs": 3.0877909999999247,
+            "retained": 32195504
+          },
+          {
+            "pair": 1,
+            "firstMs": 57.983375000000024,
+            "middleMs": 2.884042000000022,
+            "lastMs": 3.7057499999999663,
+            "retained": 32035016
+          },
+          {
+            "pair": 2,
+            "firstMs": 55.91079100000002,
+            "middleMs": 2.61004099999991,
+            "lastMs": 3.239749999999958,
+            "retained": 31924264
+          },
+          {
+            "pair": 3,
+            "firstMs": 58.41224999999997,
+            "middleMs": 2.7352500000000646,
+            "lastMs": 3.1529160000000047,
+            "retained": 31989192
+          },
+          {
+            "pair": 4,
+            "firstMs": 56.474334,
+            "middleMs": 2.6335419999999203,
+            "lastMs": 3.135417000000075,
+            "retained": 31820512
+          },
+          {
+            "pair": 5,
+            "firstMs": 59.013915999999995,
+            "middleMs": 2.68754100000001,
+            "lastMs": 3.207667000000015,
+            "retained": 32038208
+          },
+          {
+            "pair": 6,
+            "firstMs": 58.31441700000005,
+            "middleMs": 2.6615419999999403,
+            "lastMs": 3.162832999999978,
+            "retained": 31975160
+          }
+        ]
+      },
+      "after": {
+        "medianFirstWindowMs": 16.713666999999987,
+        "medianMiddleWindowMs": 2.573291999999924,
+        "medianLastWindowMs": 2.279207999999926,
+        "additionalRetainedHeapBytes": 5396184,
+        "samples": [
+          {
+            "pair": 0,
+            "firstMs": 17.351833000000056,
+            "middleMs": 2.668124999999918,
+            "lastMs": 2.282000000000039,
+            "retained": 5480408
+          },
+          {
+            "pair": 1,
+            "firstMs": 17.60308299999997,
+            "middleMs": 2.4640419999999494,
+            "lastMs": 2.2071659999999156,
+            "retained": 5396184
+          },
+          {
+            "pair": 2,
+            "firstMs": 16.713666999999987,
+            "middleMs": 2.6612499999999955,
+            "lastMs": 2.3114590000000135,
+            "retained": 5230312
+          },
+          {
+            "pair": 3,
+            "firstMs": 16.068958000000066,
+            "middleMs": 2.7081249999999955,
+            "lastMs": 2.291458000000034,
+            "retained": 5422976
+          },
+          {
+            "pair": 4,
+            "firstMs": 16.647959000000014,
+            "middleMs": 2.5539999999999736,
+            "lastMs": 2.217624999999998,
+            "retained": 5386704
+          },
+          {
+            "pair": 5,
+            "firstMs": 17.197333999999955,
+            "middleMs": 2.5065419999999676,
+            "lastMs": 2.2342910000000984,
+            "retained": 5390096
+          },
+          {
+            "pair": 6,
+            "firstMs": 16.42308300000002,
+            "middleMs": 2.573291999999924,
+            "lastMs": 2.279207999999926,
+            "retained": 5456672
+          }
+        ]
+      }
+    },
+    {
+      "name": "control",
+      "rules": 2,
+      "workbookBytes": 5095,
+      "workbookSha256": "0368875b836e771f7a6c4cdf65473694c2cd381bb1c536bb29ac89a32d20878d",
+      "sampledStyleSha256": "048930241909bff23755205c292f87ea0528c371ade4a69bce136bc434aca9b1",
+      "before": {
+        "medianFirstWindowMs": 2.1076670000000064,
+        "medianMiddleWindowMs": 0.5377909999999986,
+        "medianLastWindowMs": 0.5921669999999892,
+        "additionalRetainedHeapBytes": 174528,
+        "samples": [
+          {
+            "pair": 0,
+            "firstMs": 2.122333999999995,
+            "middleMs": 0.539749999999998,
+            "lastMs": 0.5902500000000117,
+            "retained": 174528
+          },
+          {
+            "pair": 1,
+            "firstMs": 2.179458000000011,
+            "middleMs": 0.5377909999999986,
+            "lastMs": 0.5834580000000074,
+            "retained": 208016
+          },
+          {
+            "pair": 2,
+            "firstMs": 2.122,
+            "middleMs": 0.5605840000000057,
+            "lastMs": 0.5941249999999911,
+            "retained": 85008
+          },
+          {
+            "pair": 3,
+            "firstMs": 2.1076670000000064,
+            "middleMs": 0.5168749999999989,
+            "lastMs": 0.6072499999999934,
+            "retained": 86616
+          },
+          {
+            "pair": 4,
+            "firstMs": 2.091124999999991,
+            "middleMs": 0.5470830000000007,
+            "lastMs": 0.5951670000000036,
+            "retained": 91720
+          },
+          {
+            "pair": 5,
+            "firstMs": 2.074374999999989,
+            "middleMs": 0.5323749999999876,
+            "lastMs": 0.5921669999999892,
+            "retained": 180640
+          },
+          {
+            "pair": 6,
+            "firstMs": 2.0756660000000124,
+            "middleMs": 0.5362920000000031,
+            "lastMs": 0.5867910000000052,
+            "retained": 318416
+          }
+        ]
+      },
+      "after": {
+        "medianFirstWindowMs": 2.087292000000005,
+        "medianMiddleWindowMs": 0.5367920000000055,
+        "medianLastWindowMs": 0.6203749999999957,
+        "additionalRetainedHeapBytes": 93880,
+        "samples": [
+          {
+            "pair": 0,
+            "firstMs": 2.0679169999999942,
+            "middleMs": 0.5367920000000055,
+            "lastMs": 0.5998339999999871,
+            "retained": 93880
+          },
+          {
+            "pair": 1,
+            "firstMs": 2.042291000000006,
+            "middleMs": 0.5395419999999973,
+            "lastMs": 0.6203749999999957,
+            "retained": 91568
+          },
+          {
+            "pair": 2,
+            "firstMs": 2.1338750000000033,
+            "middleMs": 0.5342919999999935,
+            "lastMs": 0.6280830000000037,
+            "retained": 192408
+          },
+          {
+            "pair": 3,
+            "firstMs": 2.087292000000005,
+            "middleMs": 0.5412919999999986,
+            "lastMs": 0.6356250000000045,
+            "retained": 92728
+          },
+          {
+            "pair": 4,
+            "firstMs": 2.070875000000001,
+            "middleMs": 0.5144159999999971,
+            "lastMs": 0.6164169999999984,
+            "retained": 241000
+          },
+          {
+            "pair": 5,
+            "firstMs": 2.1073750000000047,
+            "middleMs": 0.5436660000000018,
+            "lastMs": 0.6337910000000022,
+            "retained": 197320
+          },
+          {
+            "pair": 6,
+            "firstMs": 2.1025000000000063,
+            "middleMs": 0.527000000000001,
+            "lastMs": 0.6162920000000014,
+            "retained": 90416
+          }
+        ]
+      }
+    }
+  ],
+  "packages": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "baseline",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "baseline",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "checked": [
+        "A1",
+        "B1",
+        "XFD1048576",
+        "B1 (revisit)"
+      ]
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 3816,
+    "conditionalBrowserTests": 51,
+    "allInOneDeliveryBytes": {
+      "gzip": 3999783,
+      "brotli": 3824788,
+      "limit": 4000000
+    }
+  }
+}

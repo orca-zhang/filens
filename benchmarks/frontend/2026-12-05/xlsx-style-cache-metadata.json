@@ -1,0 +1,230 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "method": "Generate XlsxWriter workbooks with styled numeric rows and a conditional style at XFD1048576. Open and close each workbook twice from the same byte buffer in a fresh Node process with jsdom. Capture process peak RSS, style table JSON serialization, cache accounting and style entry reads. Compare first and last viewport HTML across all runs. Browser package checks reopen byte buffers in the split and gzip all-in-one builds and render File sources through CLI offline HTML.",
+  "workloads": {
+    "eligible": {
+      "cellFormats": 8193,
+      "fileBytes": 116998,
+      "sha256": "01eeac38df116f26c7893aff32032ed1dbb03dc74f76b89f888f9fed9c924d4b",
+      "pairedRuns": 3,
+      "viewportHtmlSha256": "518a13b728375f0ae06f8796ec4f4b33354bfe978bfeef06db0e24430a54e695",
+      "before": {
+        "medianPeakRssBytes": 225771520,
+        "peakRssSamplesBytes": [
+          220119040,
+          229097472,
+          225771520
+        ],
+        "serializedStyleCodeUnitsPerTwoOpens": 3551367,
+        "accountedCacheBytesAfterFirstOpen": 9585442,
+        "styleParses": [
+          1,
+          0
+        ],
+        "cacheEntries": [
+          1,
+          1
+        ]
+      },
+      "after": {
+        "medianPeakRssBytes": 228360192,
+        "peakRssSamplesBytes": [
+          228360192,
+          223100928,
+          229703680
+        ],
+        "serializedStyleCodeUnitsPerTwoOpens": 0,
+        "accountedCacheBytesAfterFirstOpen": 8990382,
+        "styleParses": [
+          1,
+          0
+        ],
+        "cacheEntries": [
+          1,
+          1
+        ]
+      }
+    },
+    "oversized": {
+      "cellFormats": 65489,
+      "fileBytes": 892192,
+      "sha256": "8d9b27534e2d49652bdb2bae0bed83e6754befc9a463702a9c965a4351d7c3eb",
+      "pairedRuns": 3,
+      "viewportHtmlSha256": "759b184d39a71f792c6ed06d1fb1d984948dade3398a51a305cd6bab3381007f",
+      "before": {
+        "medianPeakRssBytes": 420528128,
+        "peakRssSamplesBytes": [
+          437420032,
+          420528128,
+          362217472
+        ],
+        "serializedStyleCodeUnitsPerTwoOpens": 56251210,
+        "accountedCacheBytesAfterFirstOpen": 0,
+        "styleParses": [
+          1,
+          1
+        ],
+        "cacheEntries": [
+          0,
+          0
+        ]
+      },
+      "after": {
+        "medianPeakRssBytes": 387989504,
+        "peakRssSamplesBytes": [
+          387989504,
+          379879424,
+          388857856
+        ],
+        "serializedStyleCodeUnitsPerTwoOpens": 0,
+        "accountedCacheBytesAfterFirstOpen": 0,
+        "styleParses": [
+          1,
+          1
+        ],
+        "cacheEntries": [
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "verification": {
+    "xlsxUnitTests": 3876,
+    "styleAndRangeBrowserTests": 258,
+    "packagedWorkbookCases": 18,
+    "browsers": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "eligible",
+        "firstReads": 1,
+        "secondReads": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "oversized",
+        "firstReads": 1,
+        "secondReads": 1
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "eligible",
+        "firstReads": 1,
+        "secondReads": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "oversized",
+        "firstReads": 1,
+        "secondReads": 1
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "eligible",
+        "firstReads": 1,
+        "secondReads": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "oversized",
+        "firstReads": 1,
+        "secondReads": 1
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "name": "eligible",
+        "firstReads": 1,
+        "secondReads": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "name": "oversized",
+        "firstReads": 1,
+        "secondReads": 1
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "workbooks": [
+          "eligible",
+          "oversized"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "name": "eligible",
+        "firstReads": 1,
+        "secondReads": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "name": "oversized",
+        "firstReads": 1,
+        "secondReads": 1
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "workbooks": [
+          "eligible",
+          "oversized"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "name": "eligible",
+        "firstReads": 1,
+        "secondReads": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "name": "oversized",
+        "firstReads": 1,
+        "secondReads": 1
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "workbooks": [
+          "eligible",
+          "oversized"
+        ]
+      }
+    ],
+    "exactHttpEncodings": true,
+    "packagedBytes": {
+      "gzip": 3998784,
+      "br": 3823375
+    },
+    "byteLimit": 4000000
+  }
+}

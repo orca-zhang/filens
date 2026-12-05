@@ -1,0 +1,230 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "locale": "it-IT",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5"
+  },
+  "method": "Clear the cached values and types of stored formula cells, retain value-only spill followers, provide the shipped PCRE2 WASM, and compare values and types with the original. Numeric differences allow a relative tolerance of 1e-12. Repeat for the ten targeted cells including the three declared fixed-array followers, with all ten cached values and types removed together. Browser checks verify those public cells and the fixture including XFD1048576.",
+  "formulaCells": {
+    "checked": 14974,
+    "matchedBefore": 14793,
+    "matchedAfter": 14799,
+    "newlyUnmatched": 0
+  },
+  "repaired": [
+    {
+      "sheet": "INFORMATION",
+      "ref": "S24",
+      "formula": "TYPE(_xleta.SUM)",
+      "value": "128",
+      "actual": "=TYPE(_xleta.SUM)"
+    },
+    {
+      "sheet": "LOGICAL",
+      "ref": "T15",
+      "formula": "_xlfn.MAKEARRAY(E14,\"1\",_xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x+1+_xlpm.y))",
+      "value": "#VALUE!",
+      "type": "error",
+      "actual": "=_xlfn.MAKEARRAY(E14,\"1\",_xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x+1+_xlpm.y))"
+    },
+    {
+      "sheet": "STATISTICAL",
+      "ref": "S83",
+      "formula": "_xlfn.PERMUTATIONA(0, D83)",
+      "value": "0",
+      "actual": "#NUM!",
+      "actualType": "error"
+    },
+    {
+      "sheet": "CORE",
+      "ref": "K6",
+      "formula": "{1,2;1,2}",
+      "value": "1",
+      "actual": "={1,2;1,2}"
+    },
+    {
+      "sheet": "CORE",
+      "ref": "L6",
+      "formula": "K6+K5",
+      "value": "6",
+      "actual": "=K6+K5"
+    },
+    {
+      "sheet": "CORE",
+      "ref": "F25",
+      "formula": "_1234\\5678\\90+_1234\\5678\\91",
+      "value": "1",
+      "actual": "=_1234\\5678\\90+_1234\\5678\\91"
+    }
+  ],
+  "targeted": {
+    "checked": 10,
+    "matched": 10,
+    "cells": [
+      {
+        "sheet": "INFORMATION",
+        "ref": "S24",
+        "row": 24,
+        "column": 19,
+        "formula": "TYPE(_xleta.SUM)",
+        "value": "128"
+      },
+      {
+        "sheet": "LOGICAL",
+        "ref": "T15",
+        "row": 15,
+        "column": 20,
+        "formula": "_xlfn.MAKEARRAY(E14,\"1\",_xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x+1+_xlpm.y))",
+        "value": "#VALUE!",
+        "valueType": "error"
+      },
+      {
+        "sheet": "LOGICAL",
+        "ref": "Y15",
+        "row": 15,
+        "column": 25,
+        "formula": "_xlfn.MAKEARRAY(J14,1,_xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x+1+_xlpm.y))",
+        "value": "3"
+      },
+      {
+        "sheet": "STATISTICAL",
+        "ref": "S83",
+        "row": 83,
+        "column": 19,
+        "formula": "_xlfn.PERMUTATIONA(0, D83)",
+        "value": "0"
+      },
+      {
+        "sheet": "CORE",
+        "ref": "K6",
+        "row": 6,
+        "column": 11,
+        "formula": "{1,2;1,2}",
+        "value": "1"
+      },
+      {
+        "sheet": "CORE",
+        "ref": "L6",
+        "row": 6,
+        "column": 12,
+        "formula": "K6+K5",
+        "value": "6"
+      },
+      {
+        "sheet": "CORE",
+        "ref": "M6",
+        "row": 6,
+        "column": 13,
+        "value": "6"
+      },
+      {
+        "sheet": "CORE",
+        "ref": "L7",
+        "row": 7,
+        "column": 12,
+        "value": "6"
+      },
+      {
+        "sheet": "CORE",
+        "ref": "M7",
+        "row": 7,
+        "column": 13,
+        "value": "6"
+      },
+      {
+        "sheet": "CORE",
+        "ref": "F25",
+        "row": 25,
+        "column": 6,
+        "formula": "_1234\\5678\\90+_1234\\5678\\91",
+        "value": "1"
+      }
+    ]
+  },
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 10
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 10
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 10
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 10
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 10
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 10
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 10
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 10
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 10
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 3821,
+    "browserTests": 96,
+    "packedTransportExactEncodings": true,
+    "allInOneDeliveryBytes": {
+      "gzip": 3999927,
+      "brotli": 3825098,
+      "limit": 4000000
+    }
+  }
+}

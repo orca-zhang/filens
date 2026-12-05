@@ -1,0 +1,475 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "method": "Run five pairs of fresh Node processes with jsdom per workload and alternate build order. Supply a file-backed Blob to the normal XLSX preview. Record first grid and complete load time, then visit the final row and the cross-sheet sum tab. Retained bytes are used JavaScript heap plus ArrayBuffers after explicit GC, above the pre-load baseline. Report process peak RSS separately. Compare stored cell fields, markup for the initial and final row windows and the sum sheet, and the expected formula results.",
+  "cache": "Track the two most recent distinct strings per source column within each parser session. Inline text and ordinary formula text have separate stores. Both the direct and general XML readers share this behavior.",
+  "workloads": {
+    "alternating": {
+      "description": "The openpyxl register fixture, with the last character of the six inline text columns rewritten to alternate 1 and 0 by source row. All 125,000 data rows and the cross-sheet formula are kept.",
+      "bytes": 4138122,
+      "sha256": "0cc348ba60f837287b226894bfac2d38d86449b6bf37f4f026ca19de68ccb93d",
+      "cells": 1000000,
+      "modelSha256": "311c2dc29ad6d39ed91125f08cca58969c9618ca20d638206bdfaf099a308567",
+      "viewportMarkupSha256": "de1bb70be7d86cce66513eafe8a5b4b0c75bf09d0847e33ac288c73e20818df0",
+      "medians": {
+        "before": {
+          "firstGridMs": 99.04487500000002,
+          "loadMs": 1838.160875,
+          "retainedBytes": 163149544,
+          "peakRss": 473022464
+        },
+        "after": {
+          "firstGridMs": 98.46141599999999,
+          "loadMs": 1755.576458,
+          "retainedBytes": 103138568,
+          "peakRss": 394723328
+        }
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "loadMs": 1830.72775,
+          "firstGridMs": 97.789625,
+          "peakRss": 473022464,
+          "retainedBytes": 163066264
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "loadMs": 1755.576458,
+          "firstGridMs": 97.528292,
+          "peakRss": 426459136,
+          "retainedBytes": 103025168
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "loadMs": 1772.490084,
+          "firstGridMs": 99.03508399999998,
+          "peakRss": 383533056,
+          "retainedBytes": 103187592
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "loadMs": 1843.167541,
+          "firstGridMs": 99.04487500000002,
+          "peakRss": 463011840,
+          "retainedBytes": 163175240
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "loadMs": 1838.160875,
+          "firstGridMs": 100.06762500000002,
+          "peakRss": 470810624,
+          "retainedBytes": 163149544
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "loadMs": 1745.892834,
+          "firstGridMs": 97.89933400000001,
+          "peakRss": 401604608,
+          "retainedBytes": 103067304
+        },
+        {
+          "build": "after",
+          "trial": 3,
+          "loadMs": 1794.4792499999999,
+          "firstGridMs": 98.46141599999999,
+          "peakRss": 394723328,
+          "retainedBytes": 103191184
+        },
+        {
+          "build": "before",
+          "trial": 3,
+          "loadMs": 1857.488666,
+          "firstGridMs": 98.54587500000002,
+          "peakRss": 475840512,
+          "retainedBytes": 163152832
+        },
+        {
+          "build": "before",
+          "trial": 4,
+          "loadMs": 1837.5261249999999,
+          "firstGridMs": 99.59516699999998,
+          "peakRss": 473923584,
+          "retainedBytes": 163050464
+        },
+        {
+          "build": "after",
+          "trial": 4,
+          "loadMs": 1746.433709,
+          "firstGridMs": 98.56120899999999,
+          "peakRss": 392101888,
+          "retainedBytes": 103138568
+        }
+      ]
+    },
+    "repeated": {
+      "description": "The openpyxl register fixture. Each of the six text columns uses a label that changes only every 250 rows.",
+      "bytes": 4104785,
+      "sha256": "dcfd203b42f9a8e7c52bb9187627a6a55cda037a1e2c15a98b8bdc17982d710c",
+      "cells": 1000000,
+      "modelSha256": "57716cb1c58837624a00a518107e73f645a3769e0dee2f4a53a0442420087f34",
+      "viewportMarkupSha256": "35df686c0193ea832851f5926bd7e8d5975b5bb8a16394e12ce0711e14c3c16d",
+      "medians": {
+        "before": {
+          "firstGridMs": 98.676792,
+          "loadMs": 1770.2520419999998,
+          "retainedBytes": 103401104,
+          "peakRss": 396967936
+        },
+        "after": {
+          "firstGridMs": 98.57999999999998,
+          "loadMs": 1775.392417,
+          "retainedBytes": 103427776,
+          "peakRss": 395902976
+        }
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "loadMs": 1722.1948750000001,
+          "firstGridMs": 98.29108399999998,
+          "peakRss": 366231552,
+          "retainedBytes": 103395952
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "loadMs": 1753.773458,
+          "firstGridMs": 98.054375,
+          "peakRss": 403275776,
+          "retainedBytes": 103409768
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "loadMs": 1775.392417,
+          "firstGridMs": 98.64212500000002,
+          "peakRss": 386072576,
+          "retainedBytes": 103431888
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "loadMs": 1770.2520419999998,
+          "firstGridMs": 97.67141699999999,
+          "peakRss": 405848064,
+          "retainedBytes": 103401104
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "loadMs": 1788.628917,
+          "firstGridMs": 98.676792,
+          "peakRss": 396967936,
+          "retainedBytes": 103431280
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "loadMs": 1772.142625,
+          "firstGridMs": 98.57999999999998,
+          "peakRss": 387481600,
+          "retainedBytes": 103432112
+        },
+        {
+          "build": "after",
+          "trial": 3,
+          "loadMs": 1799.826667,
+          "firstGridMs": 98.997875,
+          "peakRss": 395902976,
+          "retainedBytes": 103413800
+        },
+        {
+          "build": "before",
+          "trial": 3,
+          "loadMs": 1801.030375,
+          "firstGridMs": 98.780959,
+          "peakRss": 403668992,
+          "retainedBytes": 103409192
+        },
+        {
+          "build": "before",
+          "trial": 4,
+          "loadMs": 1741.5882499999998,
+          "firstGridMs": 98.88945799999999,
+          "peakRss": 394444800,
+          "retainedBytes": 103386544
+        },
+        {
+          "build": "after",
+          "trial": 4,
+          "loadMs": 1778.853875,
+          "firstGridMs": 98.374833,
+          "peakRss": 398213120,
+          "retainedBytes": 103427776
+        }
+      ]
+    },
+    "unique": {
+      "description": "The openpyxl register fixture with the source row written into each of the six text labels.",
+      "bytes": 6113086,
+      "sha256": "b3749b159fb62ac3ad130ba6e1728e2bd60c08463285161f2965a5f0d3d2bfd7",
+      "cells": 1000000,
+      "modelSha256": "8c2422bbcab3609aaf4aaaf73d5400ebca77cb600d8c63a5c17006ae3efa7ec3",
+      "viewportMarkupSha256": "b68776ea4c75e419cf504f7f81a286613e1aceaf63311437ae37f9945a9d80cc",
+      "medians": {
+        "before": {
+          "firstGridMs": 99.56649999999999,
+          "loadMs": 1842.5155,
+          "retainedBytes": 169179968,
+          "peakRss": 447692800
+        },
+        "after": {
+          "firstGridMs": 99.43975,
+          "loadMs": 1831.952833,
+          "retainedBytes": 169174544,
+          "peakRss": 441810944
+        }
+      },
+      "runs": [
+        {
+          "build": "before",
+          "trial": 0,
+          "loadMs": 1816.9292500000001,
+          "firstGridMs": 98.982292,
+          "peakRss": 424640512,
+          "retainedBytes": 169157392
+        },
+        {
+          "build": "after",
+          "trial": 0,
+          "loadMs": 1811.3694580000001,
+          "firstGridMs": 99.610333,
+          "peakRss": 453197824,
+          "retainedBytes": 169161712
+        },
+        {
+          "build": "after",
+          "trial": 1,
+          "loadMs": 1833.687042,
+          "firstGridMs": 99.09750000000003,
+          "peakRss": 430866432,
+          "retainedBytes": 169174544
+        },
+        {
+          "build": "before",
+          "trial": 1,
+          "loadMs": 1820.953375,
+          "firstGridMs": 99.03666699999997,
+          "peakRss": 468451328,
+          "retainedBytes": 169179968
+        },
+        {
+          "build": "before",
+          "trial": 2,
+          "loadMs": 1885.1441249999998,
+          "firstGridMs": 99.56649999999999,
+          "peakRss": 461471744,
+          "retainedBytes": 169180056
+        },
+        {
+          "build": "after",
+          "trial": 2,
+          "loadMs": 1831.952833,
+          "firstGridMs": 99.20958300000001,
+          "peakRss": 437747712,
+          "retainedBytes": 169186688
+        },
+        {
+          "build": "after",
+          "trial": 3,
+          "loadMs": 1858.1788749999998,
+          "firstGridMs": 100.28975000000003,
+          "peakRss": 454426624,
+          "retainedBytes": 169183920
+        },
+        {
+          "build": "before",
+          "trial": 3,
+          "loadMs": 1842.5155,
+          "firstGridMs": 99.79958300000001,
+          "peakRss": 447692800,
+          "retainedBytes": 169189576
+        },
+        {
+          "build": "before",
+          "trial": 4,
+          "loadMs": 1853.6574580000001,
+          "firstGridMs": 100.14816599999997,
+          "peakRss": 444399616,
+          "retainedBytes": 169174680
+        },
+        {
+          "build": "after",
+          "trial": 4,
+          "loadMs": 1827.34175,
+          "firstGridMs": 99.43975,
+          "peakRss": 441810944,
+          "retainedBytes": 169173416
+        }
+      ]
+    }
+  },
+  "verification": {
+    "xlsxUnitChecks": 3939,
+    "xlsxRangeBrowserChecks": 24,
+    "delivery": {
+      "gzipBytes": 3996204,
+      "brotliBytes": 3819255,
+      "limitBytes": 4000000
+    },
+    "browserWorkbook": {
+      "description": "The alternating-label workload with the sum column widened to display every digit in General format.",
+      "bytes": 4138151,
+      "sha256": "2d77e90f5312e299ce8095b92211a9d2839b15f8bd43be651c6998ba0401a9ad"
+    },
+    "browserDelivery": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "scenario": "alternating",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "scenario": "alternating",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "scenario": "alternating",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "scenario": "alternating",
+        "ranges": 0
+      },
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "gzip",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "brotli",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "scenario": "alternating",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "scenario": "alternating",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "scenario": "alternating",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "scenario": "alternating",
+        "ranges": 0
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "gzip",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "brotli",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "scenario": "alternating",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "scenario": "alternating",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "scenario": "alternating",
+        "earlyRows": 25835,
+        "ranges": 9
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "scenario": "alternating",
+        "ranges": 0
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "gzip",
+        "cancelledHeldTextRange": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "brotli",
+        "cancelledHeldTextRange": true
+      }
+    ]
+  }
+}

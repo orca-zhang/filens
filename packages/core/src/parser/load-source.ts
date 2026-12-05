@@ -2,6 +2,7 @@ import type { PptxSource } from '../types';
 
 export interface LoadSourceOptions {
   signal?: AbortSignal;
+  sensitive?: boolean;
 }
 
 export async function loadSourceBytes(source: PptxSource, options: LoadSourceOptions = {}): Promise<Uint8Array> {
@@ -16,9 +17,7 @@ export async function loadSourceBytes(source: PptxSource, options: LoadSourceOpt
       throw new Error(`Failed to fetch PPTX source: ${response.status} ${response.statusText}`);
     }
 
-    const bytes = await response.arrayBuffer();
-    throwIfAborted(options.signal);
-    return new Uint8Array(bytes);
+    return readBodyBytes(response, options);
   }
 
   if (ArrayBuffer.isView(source)) {
@@ -29,13 +28,16 @@ export async function loadSourceBytes(source: PptxSource, options: LoadSourceOpt
     return new Uint8Array(source);
   }
 
-  if (isBlobLike(source)) {
-    const bytes = await source.arrayBuffer();
-    throwIfAborted(options.signal);
-    return new Uint8Array(bytes);
-  }
+  if (isBlobLike(source)) return readBodyBytes(source, options);
 
   throw new Error('Unsupported PPTX source type.');
+}
+
+async function readBodyBytes(source: Pick<Blob, 'arrayBuffer'>, { signal, sensitive }: LoadSourceOptions): Promise<Uint8Array> {
+  const bytes = new Uint8Array(await source.arrayBuffer());
+  if (sensitive && signal?.aborted) bytes.fill(0);
+  throwIfAborted(signal);
+  return bytes;
 }
 
 export function throwIfAborted(signal?: AbortSignal): void {
@@ -54,7 +56,7 @@ function createAbortError(): Error {
   }
 }
 
-function isArrayBufferLike(value: unknown): value is ArrayBufferLike {
+export function isArrayBufferLike(value: unknown): value is ArrayBufferLike {
   return (
     value instanceof ArrayBuffer ||
     Object.prototype.toString.call(value) === '[object ArrayBuffer]' ||

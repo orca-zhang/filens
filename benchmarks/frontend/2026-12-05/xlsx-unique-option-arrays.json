@@ -1,0 +1,230 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "locale": "it-IT",
+  "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+  "workbookSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+  "method": "Clear the cache, cached type and value metadata for the three UNIQUE arrays and their followers. Compare displayed values and types with the original Excel caches. Separately clear stored formula-cell caches across the workbook, leaving value-only followers intact. Numeric comparisons use the existing relative tolerance of 1e-12.",
+  "formulaCells": {
+    "checked": 14974,
+    "matchedBefore": 14801,
+    "matchedAfter": 14804,
+    "newlyUnmatched": 0
+  },
+  "clearedArrayCells": [
+    {
+      "sheet": "LOOKUP",
+      "ref": "AK140",
+      "row": 140,
+      "column": 37,
+      "value": "1",
+      "formula": "_xlfn.UNIQUE(D140:G142,H140:K141)"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AL140",
+      "row": 140,
+      "column": 38,
+      "value": "#VALUE!",
+      "valueType": "error"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AM140",
+      "row": 140,
+      "column": 39,
+      "value": "0"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AN140",
+      "row": 140,
+      "column": 40,
+      "value": "#VALUE!",
+      "valueType": "error"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AK141",
+      "row": 141,
+      "column": 37,
+      "value": "0"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AL141",
+      "row": 141,
+      "column": 38,
+      "value": "0"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AM141",
+      "row": 141,
+      "column": 39,
+      "value": "0"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AN141",
+      "row": 141,
+      "column": 40,
+      "value": "0"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AK142",
+      "row": 142,
+      "column": 37,
+      "value": "2",
+      "formula": "_xlfn.UNIQUE({2,1,2,1},{1,1,1})"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AL142",
+      "row": 142,
+      "column": 38,
+      "value": "0"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AM142",
+      "row": 142,
+      "column": 39,
+      "value": "0"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AS142",
+      "row": 142,
+      "column": 45,
+      "value": "2",
+      "formula": "_xlfn.UNIQUE({2,1,2,1},{1,1,1},{0,1,1})"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AT142",
+      "row": 142,
+      "column": 46,
+      "value": "0"
+    },
+    {
+      "sheet": "LOOKUP",
+      "ref": "AU142",
+      "row": 142,
+      "column": 47,
+      "value": "0"
+    }
+  ],
+  "sparseFixture": {
+    "sha256": "52ca26446808ef4acb862d802dd2dd5b2a5a15c738a7eaad6073d9dc762155f5",
+    "rows": 1048576,
+    "columns": 16384,
+    "neighboringValue": "0",
+    "finalCell": "XFD1048576",
+    "finalValue": "#REF!"
+  },
+  "verification": {
+    "xlsxUnitTests": 3838,
+    "browserTests": 225,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "contentEncoding": "gzip",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "contentEncoding": "br",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "contentEncoding": "gzip",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "contentEncoding": "br",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "contentEncoding": "gzip",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "contentEncoding": "br",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "excelCells": 14,
+        "sparseFixtureCells": 17
+      }
+    ],
+    "offlineHttpRequests": 0
+  },
+  "delivery": {
+    "gzip": 3998491,
+    "brotli": 3823434,
+    "limit": 4000000,
+    "exactRoundTrips": true
+  }
+}

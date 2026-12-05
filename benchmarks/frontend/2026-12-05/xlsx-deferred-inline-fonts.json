@@ -1,0 +1,264 @@
+{
+  "date": "2026-12-05",
+  "node": "v20.20.2",
+  "platform": "macOS arm64",
+  "cpu": "Apple M4 Pro",
+  "xlsxWriter": "3.2.9",
+  "method": "Run each build in a fresh Node process with jsdom and a file-backed Blob. Use three alternating baseline and updated pairs for the workbook with a dormant shared-string table and two alternating pairs for the same workbook without the table. Time from opening through initial grid DOM and completed preview. Force collection after the third sheet is published and again after the workbook finishes. Report heap above startup, process peak RSS, and load time excluding the first forced collection. Compare all cell values and rich runs, initial grid markup, font order and identity, and the final-cell cross-sheet result.",
+  "workloads": {
+    "deferred": {
+      "description": "XlsxWriter constant-memory workbook with 300,000 inline rich-text cells, three styled runs per cell, 300,000 numeric values and an unreferenced shared-string table.",
+      "richTextCells": 300000,
+      "richTextRuns": 900000,
+      "dataSheets": 3,
+      "archiveBytes": 5694894,
+      "sha256": "6b5b809f1323c294ed3cdbc24b7e6d18e3a5ac60cc6aca92ebd797850c4a3358",
+      "expandedWorksheetBytes": 139447035,
+      "results": {
+        "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+        "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+        "fonts": [
+          "Calibri",
+          "Courier New",
+          "Georgia",
+          "Verdana"
+        ],
+        "summaryResult": "45000150000"
+      },
+      "medians": {
+        "baseline": {
+          "loadMs": 13409.12,
+          "firstGridMs": 150.94,
+          "preCommitHeap": 329381312,
+          "retainedHeap": 337556536,
+          "peakRssKiB": 1051968
+        },
+        "updated": {
+          "loadMs": 12842.7,
+          "firstGridMs": 149.41,
+          "preCommitHeap": 320230760,
+          "retainedHeap": 337648384,
+          "peakRssKiB": 1038096
+        }
+      },
+      "samples": {
+        "baseline": [
+          {
+            "loadMs": 12944.237083,
+            "firstGridMs": 146.416,
+            "peakRssKiB": 1051968,
+            "preCommitHeap": 329339968,
+            "retainedHeap": 337502120,
+            "arrayBuffers": 195112,
+            "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+            "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+            "fonts": [
+              "Calibri",
+              "Courier New",
+              "Georgia",
+              "Verdana"
+            ],
+            "summaryResult": "45000150000"
+          },
+          {
+            "loadMs": 13429.845416,
+            "firstGridMs": 150.943208,
+            "peakRssKiB": 1012192,
+            "preCommitHeap": 329381312,
+            "retainedHeap": 337660688,
+            "arrayBuffers": 195112,
+            "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+            "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+            "fonts": [
+              "Calibri",
+              "Courier New",
+              "Georgia",
+              "Verdana"
+            ],
+            "summaryResult": "45000150000"
+          },
+          {
+            "loadMs": 13409.121540999999,
+            "firstGridMs": 151.05995799999997,
+            "peakRssKiB": 1114736,
+            "preCommitHeap": 329428856,
+            "retainedHeap": 337556536,
+            "arrayBuffers": 195112,
+            "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+            "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+            "fonts": [
+              "Calibri",
+              "Courier New",
+              "Georgia",
+              "Verdana"
+            ],
+            "summaryResult": "45000150000"
+          }
+        ],
+        "updated": [
+          {
+            "loadMs": 12842.701916999999,
+            "firstGridMs": 148.02341700000002,
+            "peakRssKiB": 1038096,
+            "preCommitHeap": 320230760,
+            "retainedHeap": 337623816,
+            "arrayBuffers": 195112,
+            "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+            "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+            "fonts": [
+              "Calibri",
+              "Courier New",
+              "Georgia",
+              "Verdana"
+            ],
+            "summaryResult": "45000150000"
+          },
+          {
+            "loadMs": 12821.280958,
+            "firstGridMs": 149.412375,
+            "peakRssKiB": 1044112,
+            "preCommitHeap": 320243080,
+            "retainedHeap": 337648384,
+            "arrayBuffers": 195112,
+            "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+            "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+            "fonts": [
+              "Calibri",
+              "Courier New",
+              "Georgia",
+              "Verdana"
+            ],
+            "summaryResult": "45000150000"
+          },
+          {
+            "loadMs": 12950.590042,
+            "firstGridMs": 150.37150000000003,
+            "peakRssKiB": 1030624,
+            "preCommitHeap": 320176008,
+            "retainedHeap": 337746320,
+            "arrayBuffers": 195112,
+            "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+            "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+            "fonts": [
+              "Calibri",
+              "Courier New",
+              "Georgia",
+              "Verdana"
+            ],
+            "summaryResult": "45000150000"
+          }
+        ]
+      }
+    },
+    "inline": {
+      "description": "The same XlsxWriter workbook before adding the shared-string table.",
+      "richTextCells": 300000,
+      "richTextRuns": 900000,
+      "dataSheets": 3,
+      "archiveBytes": 5105537,
+      "sha256": "37090100685b0966467f67e0e6559716b674a4b6c75aa8b7e4ff64e42b2205e8",
+      "expandedWorksheetBytes": 139447035,
+      "results": {
+        "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+        "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+        "fonts": [
+          "Calibri",
+          "Courier New",
+          "Georgia",
+          "Verdana"
+        ],
+        "summaryResult": "45000150000"
+      },
+      "medians": {
+        "baseline": {
+          "loadMs": 12896.66,
+          "firstGridMs": 151.43,
+          "preCommitHeap": 320189556.0,
+          "retainedHeap": 337590960.0,
+          "peakRssKiB": 1089544.0
+        },
+        "updated": {
+          "loadMs": 12872.51,
+          "firstGridMs": 152.46,
+          "preCommitHeap": 320119944.0,
+          "retainedHeap": 337529156.0,
+          "peakRssKiB": 1056720.0
+        }
+      },
+      "samples": {
+        "baseline": [
+          {
+            "loadMs": 12833.331832,
+            "firstGridMs": 150.39387499999998,
+            "peakRssKiB": 1099200,
+            "preCommitHeap": 320180216,
+            "retainedHeap": 337579744,
+            "arrayBuffers": 195112,
+            "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+            "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+            "fonts": [
+              "Calibri",
+              "Courier New",
+              "Georgia",
+              "Verdana"
+            ],
+            "summaryResult": "45000150000"
+          },
+          {
+            "loadMs": 12959.992,
+            "firstGridMs": 152.46829100000002,
+            "peakRssKiB": 1079888,
+            "preCommitHeap": 320198896,
+            "retainedHeap": 337602176,
+            "arrayBuffers": 195112,
+            "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+            "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+            "fonts": [
+              "Calibri",
+              "Courier New",
+              "Georgia",
+              "Verdana"
+            ],
+            "summaryResult": "45000150000"
+          }
+        ],
+        "updated": [
+          {
+            "loadMs": 12887.853374999999,
+            "firstGridMs": 151.56454200000002,
+            "peakRssKiB": 1024208,
+            "preCommitHeap": 320019016,
+            "retainedHeap": 337431232,
+            "arrayBuffers": 195112,
+            "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+            "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+            "fonts": [
+              "Calibri",
+              "Courier New",
+              "Georgia",
+              "Verdana"
+            ],
+            "summaryResult": "45000150000"
+          },
+          {
+            "loadMs": 12857.160292,
+            "firstGridMs": 153.364584,
+            "peakRssKiB": 1089232,
+            "preCommitHeap": 320220872,
+            "retainedHeap": 337627080,
+            "arrayBuffers": 195112,
+            "modelHash": "b2613eb1032b6395ca60f7daa6575805b3966e0e7ff2e0449bbe2bedce22126f",
+            "markupHash": "867fac2a2cc685db0a73d25c862cac059034b07bf749dec22f37440742cb70a0",
+            "fonts": [
+              "Calibri",
+              "Courier New",
+              "Georgia",
+              "Verdana"
+            ],
+            "summaryResult": "45000150000"
+          }
+        ]
+      }
+    }
+  }
+}

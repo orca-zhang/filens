@@ -1,0 +1,120 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "locale": "it-IT",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5"
+  },
+  "method": "Clear saved formula values and cached types. Compare the recalculated value and type with the original for each formula cell with a saved value. The numerical comparison uses a relative tolerance of 1e-12. Both runs use the shipped PCRE2 WASM and the same workbook and locale.",
+  "wholeWorkbookComparison": {
+    "formulaCells": 14974,
+    "matchedBefore": 14799,
+    "matchedAfter": 14801,
+    "newlyMismatchedCells": 0
+  },
+  "repaired": [
+    {
+      "sheet": "MATH & TRIG",
+      "ref": "AE75",
+      "formula": "SUMPRODUCT(P75:Q75,H75:I75,I75:K75)",
+      "savedValue": "#NUM!",
+      "savedType": "error",
+      "baselineValue": "#VALUE!"
+    },
+    {
+      "sheet": "MATH & TRIG",
+      "ref": "AF75",
+      "formula": "SUMPRODUCT(Q75:R75,I75:K75,K75:L75)",
+      "savedValue": "#REF!",
+      "savedType": "error",
+      "baselineValue": "#VALUE!"
+    }
+  ],
+  "sparseFixture": {
+    "sheet": "Totals",
+    "cell": "H1",
+    "formula": "SUMPRODUCT('Orders'!D10:D1048576,'Orders'!B1:B2)",
+    "value": "#REF!",
+    "errorCell": "Orders!D1048576",
+    "finalCell": "XFD1048576",
+    "finalCellValue": "17175674879",
+    "worksheetCellIndexLookupsUpperBound": 9
+  },
+  "verification": {
+    "xlsxUnitTests": 3825,
+    "browserTests": 102,
+    "packagedBrowsers": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCells": 2,
+        "sparseFixtureCells": 2
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCells": 2,
+        "sparseFixtureCells": 2
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCells": 2,
+        "sparseFixtureCells": 2
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCells": 2,
+        "sparseFixtureCells": 2
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCells": 2,
+        "sparseFixtureCells": 2
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCells": 2,
+        "sparseFixtureCells": 2
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCells": 2,
+        "sparseFixtureCells": 2
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCells": 2,
+        "sparseFixtureCells": 2
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCells": 2,
+        "sparseFixtureCells": 2
+      }
+    ],
+    "packedTransportExactEncodings": true,
+    "allInOneDeliveryBytes": {
+      "gzip": 3997568,
+      "brotli": 3822690,
+      "limit": 4000000
+    }
+  },
+  "scope": "For mismatched shapes, dense generated arrays larger than the preview scan limit check their first value for an input error. Sparse arrays use their stored positions and their shared gap value."
+}

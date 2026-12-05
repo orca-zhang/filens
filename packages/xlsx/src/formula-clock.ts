@@ -1,5 +1,6 @@
 import type { ParsedSheet } from './types';
 import type { RankSample } from './formula-reader';
+import type { Observation } from './formula-forecast';
 
 export interface FormulaClock {
   time?: number;
@@ -8,6 +9,11 @@ export interface FormulaClock {
     sheets: Map<ParsedSheet, Map<string, { sample: RankSample; volatile: boolean }>>;
     ranges: number;
     storedValues: number;
+  };
+  forecastHistories?: {
+    sheets: Map<ParsedSheet, Map<string, { observations: Observation[]; volatile: boolean }>>;
+    ranges: number;
+    points: number;
   };
 }
 
@@ -31,10 +37,12 @@ export function withFormulaTime<T>(sheet: ParsedSheet, run: () => T): T {
   const pinned = clock.time !== undefined;
   if (!pinned) clock.time = Date.now();
   clock.rankSamples = { sheets: new Map(), ranges: 0, storedValues: 0 };
+  clock.forecastHistories = { sheets: new Map(), ranges: 0, points: 0 };
   try { return run(); }
   finally {
     if (!pinned) clock.time = undefined;
     clock.rankSamples = undefined;
+    clock.forecastHistories = undefined;
   }
 }
 

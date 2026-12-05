@@ -26,7 +26,7 @@ function isHighSurrogate(code: number): boolean {
   return code >= 0xd800 && code <= 0xdbff;
 }
 
-type PdfTextMatcher = (chunk: string, final?: boolean) => PdfTextMatch[];
+export type PdfTextMatcher = (chunk: string, final?: boolean) => PdfTextMatch[];
 
 export function compilePdfTextMatcher(query: string) {
   const hasText = Boolean(query.trim());

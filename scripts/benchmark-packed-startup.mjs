@@ -45,7 +45,8 @@ if (groupedMode) {
   }
   const { groups, mapping } = await packAssetGroups(assets);
   groupSizes = groups.map(group => ({ decodedBytes: group.size, compressedBytes: group.compressed.length }));
-  const groupArguments = groups.map(group => [group.compressed.toString('base64'), group.layout, group.size, group.checksum]);
+  const groupArguments = groups.map(group => [group.compressed.toString('base64'), group.layout, group.size, group.checksum,
+    ...(group.xorRange ? [group.xorRange] : [])]);
   const groupedBootstrap = (await transform(`const reader=(${createGroupedPackedAssetReader.toString()})(${createPackedAssetReader.toString()},${JSON.stringify(args[0])},${JSON.stringify(groupArguments)},${JSON.stringify(mapping)});`,
     { minify: true, target: 'es2020' })).code;
   const groupedAst = ts.createSourceFile('reader.js', groupedBootstrap, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);

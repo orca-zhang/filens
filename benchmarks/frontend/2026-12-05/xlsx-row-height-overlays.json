@@ -1,0 +1,237 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "producer": "XlsxWriter 3.2.9",
+  "fixture": {
+    "bytes": 5760,
+    "sha256": "d02f1eb04edb19d54048c1de7cb93108f1f4abbe785ff43618410203b03c6028",
+    "dimensions": "A2:XFD1048576",
+    "wrappedOffscreenCell": "E2",
+    "recalculatedCells": [
+      "P2",
+      "P3"
+    ],
+    "diagonalCells": [
+      "P2",
+      "P3"
+    ],
+    "filterHeader": "P2",
+    "dataBarCell": "Q2",
+    "finalCell": "XFD1048576",
+    "finalDisplayedValue": "71"
+  },
+  "method": "Remove the two formula caches. Open a fresh 1040 × 830 CSS-pixel preview on January 1 UTC and measure the rendered heights of rows 2 and 3. Scroll 1,200 px horizontally, keeping column P visible while column E leaves the window. Advance to January 2 UTC, send a visibility change and wait for both formulas to display short. Measure both rows again and check the diagonal, filter marker and data bar. Scroll back to E2 and measure row 2. Finally check that XFD1048576 is visible. The previous production split build is the baseline.",
+  "units": "CSS pixels",
+  "measurements": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "previous split",
+      "initialRow2And3": [
+        205.31,
+        205.31
+      ],
+      "recalculatedRow2And3": [
+        205.3,
+        205.3
+      ],
+      "row2AfterScrollingBack": 104.16
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "split",
+      "initialRow2And3": [
+        205.31,
+        205.31
+      ],
+      "recalculatedRow2And3": [
+        104.14,
+        20
+      ],
+      "row2AfterScrollingBack": 104.16
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "all-in-one gzip",
+      "initialRow2And3": [
+        205.31,
+        205.31
+      ],
+      "recalculatedRow2And3": [
+        104.14,
+        20
+      ],
+      "row2AfterScrollingBack": 104.16
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "all-in-one Brotli",
+      "initialRow2And3": [
+        205.31,
+        205.31
+      ],
+      "recalculatedRow2And3": [
+        104.14,
+        20
+      ],
+      "row2AfterScrollingBack": 104.16
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "CLI offline HTML",
+      "initialRow2And3": [
+        205.31,
+        205.31
+      ],
+      "recalculatedRow2And3": [
+        104.14,
+        20
+      ],
+      "row2AfterScrollingBack": 104.16
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "previous split",
+      "initialRow2And3": [
+        205.4,
+        205.4
+      ],
+      "recalculatedRow2And3": [
+        205.4,
+        205.4
+      ],
+      "row2AfterScrollingBack": 104.2
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "split",
+      "initialRow2And3": [
+        205.4,
+        205.4
+      ],
+      "recalculatedRow2And3": [
+        104.2,
+        20
+      ],
+      "row2AfterScrollingBack": 104.2
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "all-in-one gzip",
+      "initialRow2And3": [
+        205.4,
+        205.4
+      ],
+      "recalculatedRow2And3": [
+        104.2,
+        20
+      ],
+      "row2AfterScrollingBack": 104.2
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "all-in-one Brotli",
+      "initialRow2And3": [
+        205.4,
+        205.4
+      ],
+      "recalculatedRow2And3": [
+        104.2,
+        20
+      ],
+      "row2AfterScrollingBack": 104.2
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "CLI offline HTML",
+      "initialRow2And3": [
+        205.4,
+        205.4
+      ],
+      "recalculatedRow2And3": [
+        104.2,
+        20
+      ],
+      "row2AfterScrollingBack": 104.2
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "previous split",
+      "initialRow2And3": [
+        205.13,
+        205.13
+      ],
+      "recalculatedRow2And3": [
+        205.13,
+        205.13
+      ],
+      "row2AfterScrollingBack": 104.06
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "split",
+      "initialRow2And3": [
+        205.13,
+        205.13
+      ],
+      "recalculatedRow2And3": [
+        104.06,
+        20
+      ],
+      "row2AfterScrollingBack": 104.06
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "all-in-one gzip",
+      "initialRow2And3": [
+        205.13,
+        205.13
+      ],
+      "recalculatedRow2And3": [
+        104.06,
+        20
+      ],
+      "row2AfterScrollingBack": 104.06
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "all-in-one Brotli",
+      "initialRow2And3": [
+        205.13,
+        205.13
+      ],
+      "recalculatedRow2And3": [
+        104.06,
+        20
+      ],
+      "row2AfterScrollingBack": 104.06
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "CLI offline HTML",
+      "initialRow2And3": [
+        205.13,
+        205.13
+      ],
+      "recalculatedRow2And3": [
+        104.06,
+        20
+      ],
+      "row2AfterScrollingBack": 104.06
+    }
+  ]
+}

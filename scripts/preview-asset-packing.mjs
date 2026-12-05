@@ -14,18 +14,19 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const decoderDirectory = path.join(root, 'packages/preview/vendor/lzma');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const encoderProfile = '7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128';
-const textEncoderProfile = `${encoderProfile}-or-ppmd-o6-m2m`;
+const largeWasmEncoderProfile = `${encoderProfile}-or-bt3-fb273-mc256`;
+const ppmdOrders = [6, 7, 10], ppmdMemory = 2 * 1024 * 1024;
+const textEncoderProfile = `${encoderProfile}-or-ppmd-o${ppmdOrders.join('_')}-m2m`;
 const gzipIterations = 200;
 const gzipAssetIterations = 100;
 const dictionary = 8 * 1024 * 1024;
-const ppmdOrder = 6, ppmdMemory = 2 * 1024 * 1024;
 
-function encodeAssetGroup(encoder, input, ppmd = false) {
+function encodeAssetGroup(encoder, input, ppmdOrder = 0, matchSearch = 'mf=bt4:fb=128:mc=128') {
   const { FS } = encoder;
   FS.writeFile('/asset', input);
   try {
-    const method = ppmd ? `PPMd:o=${ppmdOrder}:mem=${ppmdMemory}b`
-      : `LZMA:a=1:mf=bt4:d=${dictionary}b:lc=3:lp=0:pb=0:fb=128:mc=128`;
+    const method = ppmdOrder ? `PPMd:o=${ppmdOrder}:mem=${ppmdMemory}b`
+      : `LZMA:a=1:d=${dictionary}b:lc=3:lp=0:pb=0:${matchSearch}`;
     assert.equal(encoder.callMain(['a', '/asset.7z', '/asset', '-t7z', '-mhc=off', '-mmt=off', '-bd', '-bso0',
       `-m0=${method}`]), 0, 'Asset encoding failed.');
     const archive = Buffer.from(FS.readFile('/asset.7z'));
@@ -34,7 +35,7 @@ function encodeAssetGroup(encoder, input, ppmd = false) {
     const end = 32 + Number(archive.readBigUInt64LE(12));
     assert(end > 32 && end < archive.length && archive[end] === 1, 'Unexpected 7-Zip asset stream.');
     const header = Buffer.alloc(13);
-    if (ppmd) {
+    if (ppmdOrder) {
       header[0] = 255;
       header[1] = ppmdOrder;
       header.writeUInt16LE(ppmdMemory / 1024, 2);
@@ -62,6 +63,24 @@ function crc32(bytes) {
   return (value ^ -1) >>> 0;
 }
 
+function wasmDataRange(bytes) {
+  if (bytes.length < 8 || bytes.readUInt32LE(0) !== 0x6d736100 || bytes.readUInt32LE(4) !== 1) return;
+  for (let offset = 8; offset < bytes.length;) {
+    const id = bytes[offset++];
+    let size = 0, shift = 0, byte;
+    do {
+      if (offset >= bytes.length || shift > 28) return;
+      byte = bytes[offset++];
+      size += (byte & 127) * 2 ** shift;
+      shift += 7;
+    } while (byte & 128);
+    const end = offset + size;
+    if (end > bytes.length) return;
+    if (id === 11) return size > 4 ? [offset, end] : undefined;
+    offset = end;
+  }
+}
+
 export async function packAssetGroups(assets, cacheDirectory = path.join(root, 'node_modules/.cache/filens-assets')) {
   const groups = [], mapping = [], indices = new Map(assets.map((asset, index) => [asset, index]));
   let encoder;
@@ -74,32 +93,58 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
     const input = Buffer.concat(members.map(asset => asset.bytes)), checksum = crc32(input), key = sha(input);
     // The larger PPMd model is used only for individually deferred text resources.
     const tryPpmd = members.length === 1 && members[0].kind === 0 && large(members[0]);
-    const profile = tryPpmd ? textEncoderProfile : encoderProfile;
-    const cache = path.join(cacheDirectory, `${key}-${profile}.bin`);
-    let compressed;
-    try { compressed = await readFile(cache); }
-    catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      if (!encoder) {
-        const { default: createEncoder } = await import('7z-wasm');
-        encoder = await createEncoder({ print: () => {} });
+    const tryLongerWasmMatches = members[0].kind === 2 && input.length >= 512 * 1024;
+    let profile = tryPpmd ? textEncoderProfile : tryLongerWasmMatches ? largeWasmEncoderProfile : encoderProfile;
+    let compressed = await compress(input, key, profile, tryPpmd, tryLongerWasmMatches);
+    let xorRange;
+    const data = members[0].kind === 2 ? wasmDataRange(input) : undefined;
+    if (data) {
+      const filteredProfile = `${profile}-wasm-data-xor4`;
+      const filtered = await compress(input, key, filteredProfile, false, tryLongerWasmMatches, data);
+      if (filtered.length < compressed.length) {
+        compressed = filtered;
+        profile = filteredProfile;
+        xorRange = data;
       }
-      compressed = encodeAssetGroup(encoder, input);
-      if (tryPpmd) {
-        const ppmd = encodeAssetGroup(encoder, input, true);
-        if (ppmd.length < compressed.length) compressed = ppmd;
-      }
-      await mkdir(cacheDirectory, { recursive: true });
-      await writeFile(cache, compressed);
     }
     const assetIndices = members.map(asset => indices.get(asset));
     groups.push({ compressed, layout: members.map(asset => [asset.kind, asset.bytes.length]),
-      size: input.length, checksum, sha256: key, assets: assetIndices, profile });
+      size: input.length, checksum, sha256: key, assets: assetIndices, profile, xorRange });
   }
   // Larger encoded groups first improve the gzip size of the combined runtime.
   groups.sort((left, right) => right.compressed.length - left.compressed.length);
   groups.forEach((group, index) => group.assets.forEach((asset, local) => { mapping[asset] = [index, local]; }));
   return { groups, mapping };
+
+  async function compress(input, key, profile, tryPpmd, tryLongerWasmMatches, xorRange) {
+    const cache = path.join(cacheDirectory, `${key}-${profile}.bin`);
+    try { return await readFile(cache); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    if (!encoder) {
+      const { default: createEncoder } = await import('7z-wasm');
+      encoder = await createEncoder({ print: () => {} });
+    }
+    if (xorRange) {
+      // Encode backwards so each byte is XORed with the original byte four positions earlier.
+      input = Buffer.from(input);
+      const [start, end] = xorRange;
+      for (let offset = end - 1; offset >= start + 4; offset--) input[offset] ^= input[offset - 4];
+    }
+    let compressed = encodeAssetGroup(encoder, input);
+    if (tryLongerWasmMatches) {
+      const longer = encodeAssetGroup(encoder, input, 0, 'mf=bt3:fb=273:mc=256');
+      if (longer.length < compressed.length) compressed = longer;
+    }
+    if (tryPpmd) for (const order of ppmdOrders) {
+      const ppmd = encodeAssetGroup(encoder, input, order);
+      if (ppmd.length < compressed.length) compressed = ppmd;
+    }
+    await mkdir(cacheDirectory, { recursive: true });
+    await writeFile(cache, compressed);
+    return compressed;
+  }
 }
 
 /** @returns {import('vite').Plugin} */
@@ -197,7 +242,11 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
   const input = Buffer.concat(assets.map(asset => asset.bytes));
   const checksum = crc32(input), key = sha(input);
   const { groups, mapping } = await packAssetGroups(assets, cacheDirectory);
-  const groupArguments = groups.map(group => [group.compressed.toString('base64'), group.layout, group.size, group.checksum]);
+  const groupArguments = groups.map(group => {
+    const args = [group.compressed.toString('base64'), group.layout, group.size, group.checksum];
+    if (group.xorRange) args.push(group.xorRange);
+    return args;
+  });
   const compressed = Buffer.concat(groups.map(group => group.compressed));
   const [decoder, buildInfo] = await Promise.all([
     readFile(path.join(decoderDirectory, 'decoder.wasm')),
@@ -247,6 +296,7 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
       decoder: { bytes: decoder.length, sha256: decoderSha256 },
       compressed: { bytes: compressed.length, sha256: sha(compressed) },
       groups: groups.map(group => ({ assets: group.assets, encoder: group.profile, codec: group.compressed[0] === 255 ? 'ppmd' : 'lzma',
+        ...(group.xorRange ? { xorRange: group.xorRange } : {}),
         decoded: { bytes: group.size, sha256: group.sha256, crc32: group.checksum },
         compressed: { bytes: group.compressed.length, sha256: sha(group.compressed) } })),
       decoded: { bytes: input.length, sha256: key, crc32: checksum },

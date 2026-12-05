@@ -13,8 +13,8 @@ import { cellBorders } from './cell-borders';
 
 interface RankedRule { order: number; rule: ParsedConditionalRule }
 type RuleOrigin = Pick<ParsedMerge, 'firstRow' | 'firstColumn'>;
-interface RuleGroup extends RuleOrigin { rules: RankedRule[]; readRange?: RangeReader | null }
-interface RuleArea extends ParsedMerge { group: RuleGroup }
+interface RuleGroup extends ParsedMerge, RankedRule { additional?: RankedRule[]; readRange?: RangeReader | null }
+type RuleArea = RuleGroup | (ParsedMerge & { group: RuleGroup });
 type RuleTest = (row: number, column: number, cell?: ParsedCell) => boolean | ConditionalAppearance;
 type RangeReader = () => ConditionalRangeValues | undefined;
 const indexes = new WeakMap<ParsedSheet, {
@@ -28,13 +28,20 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
   let state = indexes.get(sheet);
   if (!state) {
     const groups = new Map<readonly ParsedMerge[], RuleGroup>();
-    for (const [order, rule] of sheet.conditionalRules.entries()) {
-      const group = groups.get(rule.ranges);
-      if (group) group.rules.push({ rule, order });
-      else groups.set(rule.ranges, { rules: [{ rule, order }], firstRow: Infinity, firstColumn: Infinity });
-    }
     const areas: RuleArea[] = [];
-    for (const [ranges, group] of groups) {
+    for (const [order, rule] of sheet.conditionalRules.entries()) {
+      const { ranges } = rule;
+      if (!ranges.length) continue;
+      const existing = groups.get(ranges);
+      if (existing) {
+        (existing.additional ??= []).push({ rule, order });
+        continue;
+      }
+      const { firstRow, lastRow, firstColumn, lastColumn } = ranges[0];
+      const group: RuleGroup = { firstRow, lastRow, firstColumn, lastColumn, rule, order };
+      groups.set(ranges, group);
+      // A single area needs no separate group record in the index.
+      if (ranges.length === 1) { areas.push(group); continue; }
       // A formula is saved relative to the top-left of the bounding rectangle.
       for (const range of ranges) {
         group.firstRow = Math.min(group.firstRow, range.firstRow);
@@ -47,24 +54,32 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
   }
   const { index, tests } = state;
   const intersect = (top: number, bottom: number, left: number, right: number) => {
+    const candidates: (RankedRule & { areas: RuleArea[] })[] = [];
+    const add = ({ rule, order, additional }: RuleGroup, areas: RuleArea[]) => {
+      candidates.push({ rule, order, areas });
+      for (const ranked of additional ?? []) candidates.push({ ...ranked, areas });
+    };
     const groups = new Map<RuleGroup, RuleArea[]>();
     index.forEach(top, bottom, area => {
+      if (!('group' in area)) { add(area, [area]); return; }
       const areas = groups.get(area.group);
       if (areas) areas.push(area);
       else groups.set(area.group, [area]);
     }, [left, right]);
-    const candidates: (RankedRule & { areas: RuleArea[] })[] = [];
-    for (const [{ rules }, areas] of groups) for (const rule of rules) candidates.push({ ...rule, areas });
+    for (const [group, areas] of groups) add(group, areas);
     return candidates.sort((a, b) => a.rule.priority - b.rule.priority || a.order - b.order);
   };
   const visible = intersect(firstRow, lastRow, firstColumn, lastColumn);
+  const countAreas = (candidates: typeof visible) => candidates.reduce((total, { areas }) => total + areas.length, 0);
+  const visibleAreaCount = countAreas(visible);
   const hasShortRanges = (from: number, to: number, start: 'firstRow' | 'firstColumn', end: 'lastRow' | 'lastColumn') => {
-    if (visible.length <= 64) return false;
+    if (visibleAreaCount <= 64 || from === to) return false;
     const half = (to - from + 1) / 2;
     let broad = 0;
     for (const { areas } of visible) {
-      if (areas.some(area => Math.min(to, area[end]) - Math.max(from, area[start]) + 1 >= half)
-        && ++broad >= visible.length / 2) return false;
+      for (const area of areas) {
+        if (Math.min(to, area[end]) - Math.max(from, area[start]) + 1 >= half && ++broad >= visibleAreaCount / 2) return false;
+      }
     }
     return true;
   };
@@ -90,7 +105,7 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
       if (saved) candidates = saved;
       else if (columnCacheBudget > 0) {
         candidates = intersect(firstRow, lastRow, column, column);
-        columnCacheBudget -= Math.max(1, candidates.length);
+        columnCacheBudget -= Math.max(1, countAreas(candidates));
         if (columnCacheBudget >= 0) columnCandidates.set(column, candidates);
       }
     }
@@ -106,9 +121,12 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
           today = new Date(clock.time ?? Date.now());
           clock.reads++;
         }
-        const { group } = areas[0];
+        const area = areas[0];
+        const group = 'group' in area ? area.group : area;
         if (group.readRange === undefined) {
-          group.readRange = createRangeValueReader(sheet, rule.ranges, group.rules.map(({ rule }) => rule.condition)) ?? null;
+          const conditions = [group.rule.condition];
+          for (const { rule } of group.additional ?? []) conditions.push(rule.condition);
+          group.readRange = createRangeValueReader(sheet, rule.ranges, conditions) ?? null;
         }
         test = compileRule(sheet, rule, group, group.readRange, today);
         testCache.set(rule, test);

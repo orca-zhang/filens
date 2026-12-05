@@ -1,0 +1,152 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "method": "Remove the saved caches and follower cells from all declared PIVOTBY formulas. Compare text and error codes exactly, compare numeric results within 1e-12 relative tolerance and check the saved type of each result.",
+    "totals": {
+      "cells": 588,
+      "matchedBefore": 214,
+      "matchedAfter": 571,
+      "newMismatches": 0
+    },
+    "affectedSpills": [
+      {
+        "sheet": "LOOKUP",
+        "anchor": "N93",
+        "cells": 165,
+        "matchedBefore": 0,
+        "matchedAfter": 165
+      },
+      {
+        "sheet": "LOOKUP",
+        "anchor": "AR96",
+        "cells": 24,
+        "matchedBefore": 10,
+        "matchedAfter": 24
+      },
+      {
+        "sheet": "LOOKUP",
+        "anchor": "AP101",
+        "cells": 30,
+        "matchedBefore": 12,
+        "matchedAfter": 30
+      },
+      {
+        "sheet": "EXTRA",
+        "anchor": "BD95",
+        "cells": 80,
+        "matchedBefore": 0,
+        "matchedAfter": 80
+      },
+      {
+        "sheet": "EXTRA",
+        "anchor": "BM95",
+        "cells": 80,
+        "matchedBefore": 0,
+        "matchedAfter": 80
+      }
+    ],
+    "remainingMismatches": [
+      {
+        "sheet": "EXTRA",
+        "anchor": "L96",
+        "cells": 1,
+        "input": "Worksheet reference with saved #N/A in the aggregation argument"
+      },
+      {
+        "sheet": "EXTRA",
+        "anchor": "H100",
+        "cells": 16,
+        "input": "IF supplied as the aggregation function"
+      }
+    ]
+  },
+  "regression": {
+    "previousWorkbookResults": 1729,
+    "unitTests": 3774,
+    "formulaBrowserTests": 219,
+    "rangeBrowserTests": 192,
+    "browserChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 379,
+        "syntheticCases": 6
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 379,
+        "syntheticCases": 6
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 379,
+        "syntheticCases": 6
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 379,
+        "syntheticCases": 6
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 379,
+        "syntheticCases": 6
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 379,
+        "syntheticCases": 6
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 379,
+        "syntheticCases": 6
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 379,
+        "syntheticCases": 6
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 379,
+        "syntheticCases": 6
+      }
+    ],
+    "packedTransport": true
+  },
+  "sparsePreview": {
+    "cell": "XFD1048576",
+    "value": "45",
+    "fill": "#DCFCE7"
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3997728,
+    "brotli": 3821239,
+    "limit": 4000000
+  }
+}

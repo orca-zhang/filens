@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMetafileDecoder } from '../src/render/metafile';
 import { buildEmfPoster, buildWmfPoster } from './fixtures/metafile';
 
@@ -32,5 +32,25 @@ describe('metafile WebAssembly decoder', () => {
     } finally {
       decoder.destroy();
     }
+  });
+
+  it.each([false, true])('clears protected metafile linear memory after rendering (invalid: %s)', async invalid => {
+    const Instance = WebAssembly.Instance;
+    let memory: WebAssembly.Memory | undefined;
+    const spy = vi.spyOn(WebAssembly, 'Instance').mockImplementation(function (module, imports) {
+      const instance = new Instance(module, imports);
+      memory = instance.exports.memory as WebAssembly.Memory;
+      return instance;
+    });
+    const decoder = createMetafileDecoder();
+    const emf = buildEmfPoster(), source = invalid ? emf.subarray(0, 88) : emf;
+    const original = source.slice();
+    try {
+      const image = await decoder.render(source, true);
+      if (invalid) expect(image).toBeUndefined();
+      else expect(new TextDecoder().decode(image)).toContain('Embedded EMF');
+      expect(memory && new Uint8Array(memory.buffer).every(byte => byte === 0)).toBe(true);
+      expect(source).toEqual(original);
+    } finally { spy.mockRestore(); decoder.destroy(); }
   });
 });

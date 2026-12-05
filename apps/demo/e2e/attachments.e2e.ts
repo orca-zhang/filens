@@ -5,6 +5,8 @@ import JSZip from 'jszip';
 import * as cfb from 'cfb';
 import SevenZip from '7z-wasm';
 import { ZipWriter, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js/lib/zip-core-native.js';
+import { createDocxFixture } from '../../../packages/docx/test/fixtures/document.mjs';
+import { createComicFixture, createStyledBookFixture } from '../../../packages/ebook/test/fixtures/books.mjs';
 import { createWorkbookFixture } from '../../../packages/xlsx/test/fixtures/workbook.mjs';
 import { buildOleObjectsFixture, embeddedObjectName } from '../../../packages/pptx/test/fixtures/ole-objects';
 
@@ -50,6 +52,70 @@ test('keeps a workbook inside a decrypted nested ZIP out of the shared model cac
   await upload.setInputFiles({ name: 'ledger.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: workbook });
   await expect(page.locator('.xlsxv-grid')).toContainText('First 1');
   await expect.poll(cacheSize).toBe(1);
+});
+
+test('reopens protected EPUB, CBZ and illustrated DOCX entries from the same encrypted ZIP', async ({ page }) => {
+  const password = 'entry secret';
+  const buffer = await encryptedZip([
+    { name: 'book.epub', data: await createStyledBookFixture(), password },
+    { name: 'comic.cbz', data: await createComicFixture(2), password },
+    { name: 'report.docx', data: createDocxFixture(1), password }
+  ]);
+  await page.goto('./?view=preview&lang=zh_CN');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name: 'locked.zip', mimeType: 'application/zip', buffer });
+  const field = page.getByLabel('文档密码', { exact: true });
+  const child = page.locator('.archivev-entry-preview');
+  const frame = child.frameLocator('iframe.ebookv-frame');
+  const imageWidth = (image: HTMLImageElement) => image.complete ? image.naturalWidth : 0;
+  for (let visit = 0; visit < 2; visit++) {
+    for (const name of ['book.epub', 'comic.cbz', 'report.docx']) {
+      await page.locator('tr.archivev-row').filter({ hasText: name }).click();
+      await expect(field).toBeVisible();
+      await field.fill(password);
+      await field.press('Enter');
+      if (name === 'book.epub') {
+        await expect(frame.locator('h1')).toHaveText('First chapter');
+        await expect(frame.locator('.imported')).toHaveCSS('color', 'rgb(18, 52, 86)');
+        await expect.poll(() => frame.locator('img').evaluate(imageWidth)).toBe(80);
+        await child.getByRole('button', { name: 'Last chapter', exact: true }).click();
+        await expect(frame.locator('h1')).toHaveText('Last chapter');
+      } else if (name === 'comic.cbz') {
+        await expect(frame.getByAltText('Page 1')).toBeVisible();
+        await child.getByRole('button', { name: 'Page 2', exact: true }).click();
+        await expect.poll(() => frame.getByAltText('Page 2').evaluate(imageWidth)).toBeGreaterThan(0);
+      } else {
+        await expect(child.locator('section.docx')).toContainText('Image 1');
+        await expect.poll(() => child.locator('section.docx img').evaluate(imageWidth)).toBe(256);
+      }
+      await page.getByRole('button', { name: 'locked.zip', exact: true }).click();
+    }
+  }
+});
+
+test('reopens a protected PPTX and draws its deferred metafiles from an encrypted ZIP', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  const source = await buildOleObjectsFixture(base, new Uint8Array([1]), true);
+  const password = 'entry secret';
+  const buffer = await encryptedZip([{ name: 'deck.pptx', data: source, password }]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./?view=preview&lang=zh_CN');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name: 'locked.zip', mimeType: 'application/zip', buffer });
+  const field = page.getByLabel('文档密码', { exact: true });
+  const viewer = page.locator('.archivev-entry-preview .pptxv-viewer');
+  const slide = viewer.locator('.pptxv-slide-shell[data-slide-index="1"]');
+  const objects = slide.locator('.pptxv-item--ole');
+  for (let visit = 0; visit < 2; visit++) {
+    await page.locator('tr.archivev-row').filter({ hasText: 'deck.pptx' }).click();
+    await expect(field).toBeVisible();
+    await field.fill(password);
+    await field.press('Enter');
+    await expect(viewer.locator('.pptxv-slide-stage').first()).toBeVisible();
+    await slide.scrollIntoViewIfNeeded();
+    await expect(objects).toHaveCount(3);
+    await expect.poll(() => objects.evaluateAll(items => items.slice(0, 2).map(item =>
+      (item.querySelector('img')?.naturalWidth ?? 0) > 0))).toEqual([true, true]);
+    await page.getByRole('button', { name: 'locked.zip', exact: true }).click();
+  }
 });
 
 for (const encryptHeaders of [false, true]) {
@@ -150,6 +216,32 @@ async function documentWithAttachment(format: 'docx' | 'xlsx' | 'pptx', source: 
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 
+test('reopens and downloads an OLE attachment inside a protected DOCX entry', async ({ page }) => {
+  const payload = Buffer.from('Protected document attachment');
+  const name = 'protected-note.txt', password = 'entry secret';
+  const report = await documentWithAttachment('docx', olePackage(name, payload), 'object.bin');
+  const buffer = await encryptedZip([{ name: 'report.docx', data: report, password }]);
+  await page.goto('./?view=preview&lang=zh_CN');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name: 'locked.zip', mimeType: 'application/zip', buffer });
+  await page.locator('tr.archivev-row').filter({ hasText: 'report.docx' }).click();
+  const field = page.getByLabel('文档密码', { exact: true });
+  await expect(field).toBeVisible();
+  await field.fill(password); await field.press('Enter');
+  const reportPreview = page.locator('.archivev-entry-preview');
+  await reportPreview.locator('.filens-attachments summary').click();
+  for (let visit = 0; visit < 2; visit++) {
+    await reportPreview.getByRole('button', { name: 'object.bin', exact: true }).click();
+    await expect(reportPreview.locator('.filens-attachment-preview')).toContainText(payload.toString());
+    const downloading = page.waitForEvent('download');
+    await reportPreview.locator('.filens-attachment-navigation').getByRole('button', { name: '下载附件', exact: true }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe(name);
+    expect(await readFile((await download.path())!)).toEqual(payload);
+    await reportPreview.getByRole('button', { name: '返回文档', exact: true }).click();
+    await expect(reportPreview.locator('section.docx').first()).toBeVisible();
+  }
+});
+
 function pdfWithAttachment(payload: Uint8Array): Buffer {
   const objects: Array<Buffer | string> = [
     '<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(bundle.zip) 6 0 R] >> >> >>',
@@ -176,7 +268,8 @@ for (const zipCrypto of [true, false]) {
   test(`opens encrypted ZIP entries with password retry (${zipCrypto ? 'ZipCrypto' : 'AES'})`, async ({ page }) => {
     const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
     const password = ' ZIP 密码🔐 ';
-    const buffer = await encryptedZip([{ name: 'secret.txt', data: Buffer.from('Decrypted ZIP preview'), password }], zipCrypto);
+    const buffer = zipCrypto ? await readFile('packages/core/test/fixtures/zipcrypto-verifier-collision.zip')
+      : await encryptedZip([{ name: 'secret.txt', data: Buffer.from('Decrypted ZIP preview'), password }]);
     await page.goto('./?view=preview&lang=zh_CN');
     await page.getByLabel('导入文件', { exact: true }).setInputFiles({ name: 'encrypted.zip', mimeType: 'application/zip', buffer });
     await page.locator('tr.archivev-row').filter({ hasText: 'secret.txt' }).click();

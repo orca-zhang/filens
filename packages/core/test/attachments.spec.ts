@@ -2,11 +2,17 @@ import JSZip from 'jszip';
 import * as cfb from 'cfb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readOfficeAttachments, unwrapOfficeAttachment } from '../src/parser/attachments';
+import * as zipReader from '../src/parser/zip';
 import { createPreviewContainerContext, descendPreviewContainer, PREVIEW_CONTAINER_LIMITS, readPreviewContainerEntry, readWithPreviewPassword } from '../src/preview/containers';
 import { PreviewPasswordError } from '../src/preview/password';
 import { createPreviewer, createDefaultPreviewRoutes, createTextPreviewDriver } from '../src/preview';
 import { createAttachmentPreviewSession } from '../src/preview/attachment-session';
 import type { PreviewAttachmentSource, PreviewDriver, PreviewerInstance, PreviewItemState, PreviewLoadContext } from '../src/preview';
+
+vi.mock('cfb', async importOriginal => {
+  const actual = await importOriginal<typeof import('cfb')>();
+  return { ...actual, read: vi.fn(actual.read) };
+});
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
@@ -90,12 +96,83 @@ describe('Office embedded payloads', () => {
     expect(new TextDecoder().decode(borrowed)).toBe('Cached bytes');
   });
 
+  it.each([false, true])('transfers an owned ZIP entry and protects its attachment (protected parent: %s)', async parentSensitive => {
+    const name = 'word/embeddings/notes.txt';
+    const packageBytes = await office({ 'notes.txt': 'Protected note' });
+    const index = await zipReader.openZipArchive(packageBytes, { sensitive: true });
+    const entry = index.get(name)!, read = entry.bytes;
+    let expanded: Uint8Array | undefined;
+    entry.bytes = async (...args) => expanded = await read(...args);
+    const [attachment] = await readOfficeAttachments(index, createPreviewContainerContext(), undefined, undefined, parentSensitive);
+    const first = await attachment.readRaw!();
+    expect(first.source).toBe(expanded);
+    expect(first.sensitive).toBe(true);
+    const second = await attachment.read();
+    expect(second.sensitive).toBe(true);
+    expect(second.source).toBe(expanded);
+    expect(second.source).not.toBe(first.source);
+    first.releaseSensitiveSource!();
+    expect((first.source as Uint8Array).every(byte => byte === 0)).toBe(true);
+    expect(new TextDecoder().decode(second.source as Uint8Array)).toBe('Protected note');
+    second.releaseSensitiveSource!();
+    expect((second.source as Uint8Array).every(byte => byte === 0)).toBe(true);
+  });
+
+  it.each(['parent', 'reader'])('clears an owned entry that arrives after %s cancellation', async owner => {
+    const name = 'word/embeddings/notes.txt', bytes = encode('Protected note');
+    const parent = new AbortController(), reader = new AbortController();
+    let deliver!: (data: Uint8Array) => void;
+    const read = vi.fn(() => new Promise<Uint8Array>(resolve => { deliver = resolve; }));
+    const index = new Map([[name, { name, directory: false, sensitive: true, size: bytes.length,
+      bytes: read, text: async () => '' }]]);
+    const context = createPreviewContainerContext();
+    const [attachment] = await readOfficeAttachments(index, context, parent.signal, undefined, true);
+    const pending = attachment.readRaw!(reader.signal);
+    const cancelled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    (owner === 'parent' ? parent : reader).abort();
+    await cancelled;
+    expect(context.budget.expandedBytes).toBe(0);
+    deliver(bytes);
+    await vi.waitFor(() => expect(bytes.every(byte => byte === 0)).toBe(true));
+  });
+
   it('rejects a truncated OLE payload and sanitizes embedded filenames', async () => {
     const descriptor = await unwrapOfficeAttachment(olePackage('C:\\temp\\safe.txt', encode('safe')), 'object.bin');
     expect(descriptor.name).toBe('safe.txt');
     const file = cfb.utils.cfb_new();
     cfb.utils.cfb_add(file, '\u0001Ole10Native', new Uint8Array([255, 255, 255, 255, 2, 0]));
     await expect(unwrapOfficeAttachment(new Uint8Array(cfb.write(file, { type: 'array' })), 'object.bin')).rejects.toThrow('truncated');
+  });
+
+  it.each(['wrapped', 'native', 'invalid'])('clears the CFB stream buffers after a protected %s read', async kind => {
+    const spy = vi.mocked(cfb.read), cfbRead = spy.getMockImplementation()!;
+    let streams: cfb.CFB$Blob[] = [];
+    spy.mockImplementationOnce((...args) => {
+      const parsed = cfbRead(...args);
+      streams = parsed.FileIndex.flatMap(({ content }) => content?.length ? [content] : []);
+      return parsed;
+    });
+    const file = cfb.utils.cfb_new();
+    cfb.utils.cfb_add(file, 'UnselectedStream', encode('Other protected stream'));
+    if (kind === 'wrapped') cfb.utils.cfb_add(file, 'Package', encode('Packaged note'));
+    else if (kind === 'native') cfb.utils.cfb_add(file, 'Workbook', encode('Native workbook'));
+    else cfb.utils.cfb_add(file, '\u0001Ole10Native', new Uint8Array([1, 2, 3]));
+    const bytes = new Uint8Array(cfb.write(file, { type: 'array' }));
+    const original = bytes.slice();
+    try {
+      const result = unwrapOfficeAttachment(bytes, kind === 'wrapped' ? 'note.txt' : 'object.bin', true);
+      if (kind === 'invalid') await expect(result).rejects.toThrow('truncated');
+      else {
+        const unpacked = await result;
+        if (kind === 'wrapped') {
+          expect(new TextDecoder().decode(unpacked.source as Uint8Array)).toBe('Packaged note');
+          expect(bytes.every(byte => byte === 0)).toBe(true);
+        } else expect(unpacked.source).toEqual(original);
+        unpacked.releaseSensitiveSource!();
+      }
+      expect(streams.length).toBeGreaterThanOrEqual(2);
+      for (const stream of streams) expect(stream.every(byte => byte === 0)).toBe(true);
+    } finally { spy.mockReset().mockImplementation(cfbRead); }
   });
 
   it.each([
@@ -215,6 +292,66 @@ describe('document attachment navigation', () => {
     const descriptor = load.mock.calls[1][0].descriptor;
     expect(descriptor).toMatchObject({ name: 'child.docx', sensitive: true });
     expect(descriptor).not.toHaveProperty('password');
+  });
+
+  it.each(['view', 'buffer'])('keeps one protected index and releases its owned package snapshot (%s source)', async kind => {
+    const original = await office({ 'one.txt': 'First note' }, 'ppt');
+    const source = kind === 'view' ? original.slice() : new Uint8Array(original).buffer;
+    const bytes = new Uint8Array(source instanceof ArrayBuffer ? source : source.buffer);
+    const host = document.body.appendChild(document.createElement('div'));
+    const open = zipReader.openZipArchive;
+    const copies: Uint8Array[] = [];
+    const spy = vi.spyOn(zipReader, 'openZipArchive').mockImplementation((input, options) => {
+      if (ArrayBuffer.isView(input)) copies.push(input);
+      return open(input, options);
+    });
+    const child = { preview: vi.fn(), destroy: vi.fn(), on: () => () => {}, getState: () => state } as unknown as PreviewerInstance;
+    const state: PreviewItemState = { family: 'paged', loading: false, error: null, warnings: [], capabilities: {} };
+    let openInline: PreviewLoadContext['openAttachment'];
+    const trigger = document.createElement('button');
+    const session = createAttachmentPreviewSession(host, { previewerFactory: () => child }, 'pptx', documentHost => ({
+      load: async (_source, context) => { openInline = context.openAttachment; documentHost.append(trigger); },
+      destroy: vi.fn(), getState: () => state, on: () => () => {}
+    }));
+    try {
+      await session.load(source, { descriptor: { source, sensitive: true, name: 'protected.pptx' } });
+      openInline!('ppt/media/picture.png', trigger);
+      await vi.waitFor(() => expect(child.preview).toHaveBeenCalledOnce());
+      expect(copies).toHaveLength(1);
+      expect(copies[0]).toEqual(original);
+      session.destroy();
+      expect(copies[0].every(byte => byte === 0)).toBe(kind === 'view');
+      expect(bytes).toEqual(original);
+    } finally { session.destroy(); spy.mockRestore(); }
+  });
+
+  it.each(['blob', 'fetch', 'buffer'])('snapshots protected download content and clears only owned bytes (%s source)', async kind => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const bytes = encode('Protected download'), original = bytes.slice();
+    const body = { size: bytes.length, arrayBuffer: async () => bytes.buffer } as Blob;
+    const source = kind === 'blob' ? body : kind === 'fetch' ? '/attachment.bin' : bytes.buffer;
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ...body, ok: true })));
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:protected-download');
+    vi.stubGlobal('URL', class extends URL { static createObjectURL = createObjectURL; static revokeObjectURL = vi.fn(); });
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const state: PreviewItemState = { family: 'paged', loading: false, error: null, warnings: [], capabilities: {} };
+    const session = createAttachmentPreviewSession(host, {}, 'pdf', () => ({
+      load: async () => {}, destroy: vi.fn(), getState: () => state, on: () => () => {},
+      getAttachments: async () => [{ id: 'file', name: 'file.bin', read: async () => ({ source, sensitive: true }) }]
+    }));
+    try {
+      await session.load(new Uint8Array(), { descriptor: { source: new Uint8Array() } });
+      click(host, 'Download attachment');
+      await vi.waitFor(() => expect(clicked).toHaveBeenCalledOnce());
+      const saved = await new Promise<ArrayBuffer>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as ArrayBuffer);
+        reader.onerror = reject;
+        reader.readAsArrayBuffer(createObjectURL.mock.calls[0][0]);
+      });
+      expect([...new Uint8Array(saved)]).toEqual([...original]);
+      expect([...bytes]).toEqual(kind === 'buffer' ? [...original] : Array(bytes.length).fill(0));
+    } finally { session.destroy(); clicked.mockRestore(); vi.unstubAllGlobals(); }
   });
 
   it('aborts a held attachment read on return and ignores a late payload', async () => {

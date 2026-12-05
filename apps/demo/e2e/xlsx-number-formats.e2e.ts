@@ -2,11 +2,32 @@ import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createAccountingWorkbook } from '../../../packages/xlsx/test/fixtures/accounting-workbook.mjs';
 import { createDbNumberWorkbook } from '../../../packages/xlsx/test/fixtures/db-number-workbook.mjs';
-import { createEastAsianCalendarWorkbook, createExtendedLocaleWorkbook, createThaiFormatWorkbook, createUmmAlQuraWorkbook } from '../../../packages/xlsx/test/fixtures/extended-locale-workbook.mjs';
+import { createEastAsianBuiltinWorkbook, createEastAsianCalendarWorkbook, createExtendedLocaleWorkbook, createThaiFormatWorkbook, createUmmAlQuraWorkbook, eastAsianBuiltinIds, eastAsianBuiltinText } from '../../../packages/xlsx/test/fixtures/extended-locale-workbook.mjs';
 import { createLocalizedTextWorkbook } from '../../../packages/xlsx/test/fixtures/localized-text-workbook.mjs';
 import { createDecimalAndClockFormatWorkbook, createFormattedWidthWorkbook, createFormulaGeneralWorkbook, createGeneralWidthWorkbook, createLargeGeneralWorkbook, createLastDayWorkbook, createNegativeTimeWorkbook, createNumberConditionsWorkbook, createNumberFormatWorkbook, createNumberSectionLiteralWorkbook, createTaggedGeneralWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { createRegionalNumberWorkbook } from '../../../packages/xlsx/test/fixtures/regional-number-workbook.mjs';
 import { createSystemDateFormatWorkbook } from '../../../packages/xlsx/test/fixtures/system-date-format-workbook.mjs';
+
+for (const [locale, expected] of Object.entries(eastAsianBuiltinText)) test.describe(`East Asian XLSX built-ins in ${locale}`, () => {
+  test.use({ locale, viewport: { width: 1280, height: 900 } });
+  test('formats all implied date and time styles and preserves the source serial', async ({ page }) => {
+    const date1904 = locale === 'zh-TW' || locale === 'ko-KR';
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'east-asian-builtins.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(await createEastAsianBuiltinWorkbook(date1904)) });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    for (const [index, text] of expected.entries()) await expect(at(index + 1, 1)).toHaveText(text);
+    await expect(at(1, 2)).toHaveText(date1904 ? '43889' : '45351');
+    await expect(at(1, 3)).toHaveText('2024-02-29 14:30:45');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    const last = at(1048576, 16384);
+    await expect(last).toBeInViewport();
+    await expect(last).toHaveText(expected[eastAsianBuiltinIds.indexOf(35)]);
+    await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  });
+});
 
 for (const locale of ['th-TH', 'en-US']) test.describe(`Thai XLSX masks in ${locale}`, () => {
   test.use({ locale, viewport: { width: 1280, height: 720 } });
@@ -591,12 +612,17 @@ test('preserves XLSX date, percent and number formats through virtual windows an
   expect(errors).toEqual([]);
 });
 
-test('renders the built-in date format in the existing XLSX data types sample', async ({ page }) => {
-  await page.goto('./?view=preview');
-  await page.getByLabel('导入文件', { exact: true })
-    .setInputFiles(resolve('apps/demo/public/samples/rich-xlsx-data-types.xlsx'));
-  await expect(page.locator('.xlsxv-table tr[aria-rowindex="5"] td[aria-colindex="3"]')).toHaveText('5/17/16');
-});
+for (const [locale, date] of [['en-US', '5/17/16'], ['en-GB', '17/05/2016'], ['ja-JP', '2016/05/17'], ['zh-CN', '2016/5/17']]) {
+  test.describe(`built-in short dates in ${locale}`, () => {
+    test.use({ locale });
+    test('renders the built-in date in the XLSX data types sample', async ({ page }) => {
+      await page.goto('./?view=preview&lang=en');
+      await page.getByLabel('Import files', { exact: true })
+        .setInputFiles(resolve('apps/demo/public/samples/rich-xlsx-data-types.xlsx'));
+      await expect(page.locator('.xlsxv-table tr[aria-rowindex="5"] td[aria-colindex="3"]')).toHaveText(date);
+    });
+  });
+}
 
 test.describe('East Asian XLSX number formats', () => {
   test.use({ locale: 'zh-Hant-TW', viewport: { width: 1340, height: 780 } });
@@ -747,9 +773,9 @@ test.describe('XLSX extended locale formats', () => {
   }
 });
 
-for (const [locale, leapDay, clock, daylightClock, finalDate] of [
-  ['en-US', 'Thursday, February 29, 2024', '2:30:45 PM', '2:30:45 AM', 'Friday, December 31, 9999'],
-  ['en-GB', 'Thursday, 29 February 2024', '14:30:45', '02:30:45', 'Friday, 31 December 9999'],
+for (const [locale, leapDay, shortDate, clock, daylightClock, finalDate] of [
+  ['en-US', 'Thursday, February 29, 2024', '2/29/24', '2:30:45 PM', '2:30:45 AM', 'Friday, December 31, 9999'],
+  ['en-GB', 'Thursday, 29 February 2024', '29/02/2024', '14:30:45', '02:30:45', 'Friday, 31 December 9999'],
 ]) {
   test.describe(`system date and time formats in ${locale}`, () => {
     test.use({ locale, timezoneId: 'America/New_York' });
@@ -767,11 +793,15 @@ for (const [locale, leapDay, clock, daylightClock, finalDate] of [
       await expect(at(1, 3)).toHaveText(leapDay);
       await expect(at(1, 4)).toHaveText(daylightClock);
       await expect(at(1, 4)).toHaveCSS('color', 'rgb(0, 0, 255)');
+      await expect(at(1, 5)).toHaveText(shortDate);
+      await expect(at(1, 6)).toHaveText('2/29/24');
+      await expect(at(1, 7)).toHaveText('45352');
       await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight * 1000 / 1048576; grid.scrollLeft = 4400; });
       const anchor = grid.locator('[data-merge-ref="A5"]');
       await expect(anchor).toHaveText(leapDay);
       await expect(anchor).toBeInViewport();
       await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+      await expect(at(1048576, 16383)).toHaveText(shortDate);
       await expect(at(1048576, 16384)).toHaveText(finalDate);
       await expect(at(1048576, 16384)).toBeInViewport();
       await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);

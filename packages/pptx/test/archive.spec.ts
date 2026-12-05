@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { unzipSync, zipSync } from 'fflate';
+import * as zipReader from '@filens/core/zip';
 import { loadPptxArchive, PptxArchiveEntry } from '../src/parser/archive';
 import { loadPptx } from '../src/parser/load-pptx';
 import { readFixture } from '../../core/test/helpers';
@@ -40,6 +41,72 @@ describe('presentation archive', () => {
     await expect(entry.async('text')).resolves.toBe('<slide/>');
     await expect(entry.async('text')).resolves.toBe('<slide/>');
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears protected XML reads throughout a presentation without changing its package', async () => {
+    const source = await readFixture('fixtures-text-theme.pptx');
+    const original = new Uint8Array(source);
+    const zipEntries = await zipReader.openZipArchive(source, { sensitive: true });
+    const observed = new Map<string, Uint8Array>();
+    for (const [name, entry] of zipEntries) {
+      if (!/\.(?:xml|rels)$/.test(name)) continue;
+      const read = entry.bytes;
+      entry.bytes = async (...args) => {
+        const bytes = await read(...args);
+        expect(bytes[0]).toBe(60);
+        observed.set(name, bytes);
+        return bytes;
+      };
+    }
+    const model = await loadPptx(source, { zipEntries });
+    expect(model.slides).toHaveLength(1);
+    expect(observed.has('ppt/slides/slide1.xml')).toBe(true);
+    expect(observed.has('ppt/theme/theme1.xml')).toBe(true);
+    for (const [name, bytes] of observed) expect(bytes.every(byte => byte === 0), name).toBe(true);
+    expect(Buffer.compare(source, original)).toBe(0);
+  });
+
+  it('does not cache protected raw bytes and clears late results after cancellation', async () => {
+    const payload = new TextEncoder().encode('<slide/>');
+    const source = zipSync({ 'slide.xml': payload });
+    const zipEntries = await zipReader.openZipArchive(source, { sensitive: true });
+    const part = zipEntries.get('slide.xml')!, read = part.bytes;
+    const controller = new AbortController();
+    const archive = await loadPptxArchive(source, { zipEntries, signal: controller.signal });
+    const entry = archive.file('slide.xml')!;
+    const first = await entry.async('uint8array');
+    const other = await entry.async('uint8array');
+    expect(first).not.toBe(other);
+    first.fill(0);
+    expect(other).toEqual(payload);
+    let late: Uint8Array | undefined;
+    part.bytes = async (...args) => {
+      late = await read(...args);
+      controller.abort();
+      return late;
+    };
+    await expect(entry.async('uint8array')).rejects.toMatchObject({ name: 'AbortError' });
+    expect(late?.every(byte => byte === 0)).toBe(true);
+  });
+
+  it.each([false, true])('clears the owned snapshot after a protected public read (invalid: %s)', async invalid => {
+    const source = invalid ? zipSync({ 'unused.xml': new Uint8Array([1]) }) : await readFixture('fixtures-text-theme.pptx');
+    const original = new Uint8Array(source);
+    const open = zipReader.openZipArchive;
+    let snapshot: Uint8Array | undefined;
+    const spy = vi.spyOn(zipReader, 'openZipArchive').mockImplementationOnce((input, options) => {
+      expect(options?.sensitive).toBe(true);
+      snapshot = input as Uint8Array;
+      expect(snapshot.buffer).not.toBe(source.buffer);
+      return open(input, options);
+    });
+    try {
+      const result = loadPptx(source, { sensitive: true });
+      if (invalid) await expect(result).rejects.toThrow('presentation.xml is missing');
+      else expect((await result).slides).toHaveLength(1);
+      expect(snapshot?.every(byte => byte === 0)).toBe(true);
+      expect(Buffer.compare(source, original)).toBe(0);
+    } finally { spy.mockRestore(); }
   });
 
   it.each([false, true])('cancels later and cached reads in the %s fallback archive', async fallback => {

@@ -64,7 +64,8 @@ export class PptxPreviewSession implements PreviewSession<PagedPreviewState> {
 
   async load(source: PreviewSource, _context: PreviewLoadContext): Promise<void> {
     this.fontLoading.reset(_context.signal, _context.route?.targetFormat ?? _context.descriptor.extension ?? 'pptx');
-    const loadTask = this.viewer.preview(source, _context.signal, _context.zipEntries, _context.openAttachment);
+    const sensitive = Boolean(_context.descriptor.sensitive || _context.descriptor.password !== undefined);
+    const loadTask = this.viewer.preview(source, _context.signal, _context.zipEntries, _context.openAttachment, sensitive);
     this.emit('loading', this.getState());
     this.emit('statechange', this.getState());
     await loadTask;

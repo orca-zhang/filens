@@ -1,0 +1,248 @@
+{
+  "date": "2026-12-05",
+  "reference": "LibreOffice Calc 26.8.3 on macOS arm64",
+  "method": "Write a two-sheet workbook with XlsxWriter 3.2.9. Save recalculated XLSX results through Calc, remove the 38 formula caches on Results, and compare the preview values and types against the saved results. The reported cases match after treating the Calc empty-prefix marker _x0000_ as empty text.",
+  "referenceWorkbookSha256": "a55ca7981b3f834371c9f6455cddb6fd2dbfeacf80dafbe9003407f8dfa1f1fb",
+  "cacheClearedWorkbookSha256": "7b3fb4a15cc499706283bc38667677c9660704c09e5b1f5f2269d8d4ec94719a",
+  "matched": 38,
+  "emptyPrefixCells": [
+    "D1",
+    "F1",
+    "G1",
+    "H1",
+    "I1",
+    "O1",
+    "P1",
+    "R1"
+  ],
+  "cases": [
+    {
+      "cell": "A1",
+      "formula": "CELL(\"prefix\",'Source Data'!A1)",
+      "value": "^",
+      "type": "text"
+    },
+    {
+      "cell": "B1",
+      "formula": "CELL(\"prefix\",'Source Data'!B1)",
+      "value": "\"",
+      "type": "text"
+    },
+    {
+      "cell": "C1",
+      "formula": "CELL(\"prefix\",'Source Data'!C1)",
+      "value": "\\",
+      "type": "text"
+    },
+    {
+      "cell": "D1",
+      "formula": "CELL(\"prefix\",'Source Data'!D1)",
+      "value": "",
+      "type": "text"
+    },
+    {
+      "cell": "E1",
+      "formula": "CELL(\"prefix\",'Source Data'!E1)",
+      "value": "'",
+      "type": "text"
+    },
+    {
+      "cell": "F1",
+      "formula": "CELL(\"prefix\",'Source Data'!F1)",
+      "value": "",
+      "type": "text"
+    },
+    {
+      "cell": "G1",
+      "formula": "CELL(\"prefix\",'Source Data'!G1)",
+      "value": "",
+      "type": "text"
+    },
+    {
+      "cell": "H1",
+      "formula": "CELL(\"prefix\",'Source Data'!H1)",
+      "value": "",
+      "type": "text"
+    },
+    {
+      "cell": "I1",
+      "formula": "CELL(\"prefix\",'Source Data'!I1)",
+      "value": "",
+      "type": "text"
+    },
+    {
+      "cell": "J1",
+      "formula": "CELL(\"prefix\",'Source Data'!J1)",
+      "value": "'",
+      "type": "text"
+    },
+    {
+      "cell": "K1",
+      "formula": "CELL(\"prefix\",'Source Data'!K1)",
+      "value": "'",
+      "type": "text"
+    },
+    {
+      "cell": "L1",
+      "formula": "CELL(\"prefix\",'Source Data'!L1)",
+      "value": "^",
+      "type": "text"
+    },
+    {
+      "cell": "M1",
+      "formula": "CELL(\"prefix\",'Source Data'!M1)",
+      "value": "'",
+      "type": "text"
+    },
+    {
+      "cell": "N1",
+      "formula": "CELL(\"prefix\",'Source Data'!N1)",
+      "value": "'",
+      "type": "text"
+    },
+    {
+      "cell": "O1",
+      "formula": "CELL(\"prefix\",'Source Data'!O1)",
+      "value": "",
+      "type": "text"
+    },
+    {
+      "cell": "P1",
+      "formula": "CELL(\"prefix\",'Source Data'!P1)",
+      "value": "",
+      "type": "text"
+    },
+    {
+      "cell": "Q1",
+      "formula": "CELL(\"prefix\",'Source Data'!Q1)",
+      "value": "'",
+      "type": "text"
+    },
+    {
+      "cell": "R1",
+      "formula": "CELL(\"prefix\",'Source Data'!R1)",
+      "value": "",
+      "type": "text"
+    },
+    {
+      "cell": "A2",
+      "formula": "CELL(\"protect\",'Source Data'!A1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "B2",
+      "formula": "CELL(\"protect\",'Source Data'!B1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "C2",
+      "formula": "CELL(\"protect\",'Source Data'!C1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "D2",
+      "formula": "CELL(\"protect\",'Source Data'!D1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "E2",
+      "formula": "CELL(\"protect\",'Source Data'!E1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "F2",
+      "formula": "CELL(\"protect\",'Source Data'!F1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "G2",
+      "formula": "CELL(\"protect\",'Source Data'!G1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "H2",
+      "formula": "CELL(\"protect\",'Source Data'!H1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "I2",
+      "formula": "CELL(\"protect\",'Source Data'!I1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "J2",
+      "formula": "CELL(\"protect\",'Source Data'!J1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "K2",
+      "formula": "CELL(\"protect\",'Source Data'!K1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "L2",
+      "formula": "CELL(\"protect\",'Source Data'!L1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "M2",
+      "formula": "CELL(\"protect\",'Source Data'!M1)",
+      "value": "0",
+      "type": "number"
+    },
+    {
+      "cell": "N2",
+      "formula": "CELL(\"protect\",'Source Data'!N1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "O2",
+      "formula": "CELL(\"protect\",'Source Data'!O1)",
+      "value": "0",
+      "type": "number"
+    },
+    {
+      "cell": "P2",
+      "formula": "CELL(\"protect\",'Source Data'!P1)",
+      "value": "0",
+      "type": "number"
+    },
+    {
+      "cell": "Q2",
+      "formula": "CELL(\"protect\",'Source Data'!Q1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "R2",
+      "formula": "CELL(\"protect\",'Source Data'!R1)",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "cell": "A3",
+      "formula": "CELL(\"protect\",'Source Data'!Z3)",
+      "value": "0",
+      "type": "number"
+    },
+    {
+      "cell": "B3",
+      "formula": "CELL(\"protect\",'Source Data'!A2)",
+      "value": "0",
+      "type": "number"
+    }
+  ]
+}

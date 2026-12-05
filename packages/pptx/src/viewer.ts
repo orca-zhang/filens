@@ -21,6 +21,7 @@ import { renderSlideComments } from './render/slide-comments';
 import { playableSlideTransition, playSlideTransition } from './render/slide-transition';
 import { SlideAnimationPlayer } from './render/slide-animations';
 import { SlideMediaCache } from './slide-media-cache';
+import { clearSensitiveMedia } from './sensitive-media';
 
 type ListenerMap = {
   [K in ViewerEventName]: Set<(payload: ViewerEventMap[K]) => void>;
@@ -61,6 +62,7 @@ export class PptxViewer implements ViewerInstance {
   private requestToken = 0;
   private fallbackScrollRaf = 0;
   private activeAbortController: AbortController | null = null;
+  private releasePresentationResources?: () => void;
   private mediaRegistry: MediaRegistry | null = null;
   private presentation: ParsedPresentation | null = null;
   private lastViewedSlide: number | null = null;
@@ -136,7 +138,7 @@ export class PptxViewer implements ViewerInstance {
   }
 
   async preview(source: Parameters<ViewerInstance['preview']>[0], signal?: AbortSignal,
-    zipEntries?: PptxArchiveOptions['zipEntries'], openAttachment?: RenderSlideOptions['openAttachment']): Promise<void> {
+    zipEntries?: PptxArchiveOptions['zipEntries'], openAttachment?: RenderSlideOptions['openAttachment'], sensitive = false): Promise<void> {
     this.unbindTouch();
     const token = ++this.requestToken;
     this.activeAbortController?.abort();
@@ -150,12 +152,18 @@ export class PptxViewer implements ViewerInstance {
     this.renderLoadingState();
 
     try {
-      const { presentation, embeddedFonts, readSlideMedia } = await readPptxPresentation(source, {
+      const { presentation, embeddedFonts, readSlideMedia, releaseSource } = await readPptxPresentation(source, {
         signal: controller?.signal,
         zipEntries,
-        deferSlideMedia: !!zipEntries && this.options.virtual
+        sensitive,
+        deferSlideMedia: (Boolean(zipEntries) || sensitive) && this.options.virtual
       });
-      if (token !== this.requestToken) return;
+      const release = () => {
+        releaseSource?.();
+        for (const asset of Object.values(presentation.media)) clearSensitiveMedia(asset);
+      };
+      if (token !== this.requestToken) { release(); return; }
+      this.releasePresentationResources = release;
       throwIfAborted(controller?.signal);
       const loadFonts = preparePptxEmbeddedFonts(presentation, embeddedFonts, this.container.ownerDocument, controller?.signal);
       this.readSlideMedia = readSlideMedia;
@@ -169,6 +177,8 @@ export class PptxViewer implements ViewerInstance {
       if (token !== this.requestToken) {
         return;
       }
+      controller?.abort();
+      this.releaseMedia();
       if (isAbortError(error)) {
         this.state.loading = false;
         this.clearRenderedSlides();
@@ -189,7 +199,7 @@ export class PptxViewer implements ViewerInstance {
     this.activeAbortController?.abort();
     this.activeAbortController = null;
     this.resizeObserver?.disconnect();
-    this.mediaRegistry?.destroy();
+    this.releaseMedia();
     this.root.removeEventListener('click', this.handleLinkClick);
     for (const panel of [this.speakerNotes, this.comments]) {
       panel.details.removeEventListener('toggle', this.handleSlidePanelToggle);
@@ -1137,7 +1147,7 @@ export class PptxViewer implements ViewerInstance {
   private beginLoadingState(): void {
     this.readSlideMedia = undefined;
     this.slideMediaCache = undefined;
-    this.mediaRegistry?.destroy();
+    this.releaseMedia();
     this.mediaRegistry = null;
     this.presentation = null;
     this.resetSlidePanels();
@@ -1151,6 +1161,12 @@ export class PptxViewer implements ViewerInstance {
     this.state.currentSlide = 0;
     this.state.slideCount = 0;
     this.state.warnings = [];
+  }
+
+  private releaseMedia(): void {
+    this.mediaRegistry?.destroy();
+    this.releasePresentationResources?.();
+    this.releasePresentationResources = undefined;
   }
 
   private clearRenderedSlides(): void {

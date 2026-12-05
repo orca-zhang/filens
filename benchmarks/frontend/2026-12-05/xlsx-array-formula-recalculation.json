@@ -1,0 +1,189 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "locale": "it-IT",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5"
+  },
+  "method": "Clear saved values and their cached types from the targeted array anchors and followers. Compare display values and types with Excel. Numeric ranks and the broader workbook comparisons use a relative tolerance of 1e-12.",
+  "textFunctions": {
+    "checked": 124,
+    "matchedBefore": 116,
+    "matchedAfter": 124,
+    "newlyUnmatched": [],
+    "repaired": [
+      {
+        "cell": "CORE!AB14",
+        "function": "SUBSTITUTE",
+        "savedValue": "#VALUE!",
+        "savedType": "error",
+        "previousValue": "0, 1.9,2.3,10,,ciao, TRUE"
+      },
+      {
+        "cell": "CORE!AB15",
+        "function": "SUBSTITUTE",
+        "savedValue": "#VALUE!",
+        "savedType": "error",
+        "previousValue": "0, 1.9,2.3,10"
+      },
+      {
+        "cell": "CORE!AB16",
+        "function": "SUBSTITUTE",
+        "savedValue": "#VALUE!",
+        "savedType": "error",
+        "previousValue": "0, 1,ciao, TRUE"
+      },
+      {
+        "cell": "CORE!AB17",
+        "function": "SUBSTITUTE",
+        "savedValue": "#VALUE!",
+        "savedType": "error",
+        "previousValue": "0, 1.9,2.3,10,,ciao, TRUE"
+      },
+      {
+        "cell": "CORE!AB18",
+        "function": "SUBSTITUTE",
+        "savedValue": "#VALUE!",
+        "savedType": "error",
+        "previousValue": "0, 1.9,2.3,10,,ciao, TRUE"
+      },
+      {
+        "cell": "CORE!AB19",
+        "function": "SUBSTITUTE",
+        "savedValue": "#VALUE!",
+        "savedType": "error",
+        "previousValue": "0, 1.9,2.3,10,,ciao, TRUE"
+      },
+      {
+        "cell": "EXTRA!M28",
+        "function": "TEXTSPLIT",
+        "savedValue": "26/08TRUE19|87",
+        "savedType": "text",
+        "previousValue": "=_xlfn.TEXTSPLIT(H28:H28,TEXT!F46,\" \", {1,2},{1,2},1)"
+      },
+      {
+        "cell": "EXTRA!N28",
+        "function": "TEXTSPLIT",
+        "savedValue": "#VALUE!",
+        "savedType": "error",
+        "previousValue": ""
+      }
+    ]
+  },
+  "rankFunctions": {
+    "checked": 34,
+    "matchedBefore": 33,
+    "matchedAfter": 34,
+    "newlyUnmatched": [],
+    "repaired": [
+      {
+        "cell": "STATISTICAL!AK57",
+        "function": "LARGE",
+        "savedValue": "0.1",
+        "savedType": "number",
+        "previousValue": "0.9"
+      }
+    ]
+  },
+  "legacyArrayCellsBeforeAndAfterRankCorrection": {
+    "checked": 7548,
+    "matchedBefore": 7395,
+    "matchedAfter": 7396,
+    "newlyUnmatched": []
+  },
+  "formulaCellsWithoutCaches": {
+    "checked": 14974,
+    "matchedBefore": 14804,
+    "matchedAfter": 14805,
+    "newlyUnmatched": []
+  },
+  "verification": {
+    "xlsxUnitTests": 3851,
+    "xlsxBrowserTests": 915,
+    "offlineHttpRequests": 0,
+    "browserRuns": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicTextCells": 8,
+        "publicRankCells": 1,
+        "textFixtureCells": 11,
+        "rankFixtureCells": 5
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicTextCells": 8,
+        "publicRankCells": 1,
+        "textFixtureCells": 11,
+        "rankFixtureCells": 5
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicTextCells": 8,
+        "publicRankCells": 1,
+        "textFixtureCells": 11,
+        "rankFixtureCells": 5
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicTextCells": 8,
+        "publicRankCells": 1,
+        "textFixtureCells": 11,
+        "rankFixtureCells": 5
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicTextCells": 8,
+        "publicRankCells": 1,
+        "textFixtureCells": 11,
+        "rankFixtureCells": 5
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicTextCells": 8,
+        "publicRankCells": 1,
+        "textFixtureCells": 11,
+        "rankFixtureCells": 5
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicTextCells": 8,
+        "publicRankCells": 1,
+        "textFixtureCells": 11,
+        "rankFixtureCells": 5
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicTextCells": 8,
+        "publicRankCells": 1,
+        "textFixtureCells": 11,
+        "rankFixtureCells": 5
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicTextCells": 8,
+        "publicRankCells": 1,
+        "textFixtureCells": 11,
+        "rankFixtureCells": 5
+      }
+    ]
+  }
+}

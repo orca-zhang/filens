@@ -1,0 +1,208 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64",
+  "source": "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.sheetview",
+  "workbooks": [
+    {
+      "name": "fixture",
+      "source": "Repository regression fixture with both OOXML Boolean spellings, a negative zero spelling and a cache-cleared zero formula.",
+      "bytes": 3340,
+      "sha256": "74cbfcfed6d6f8b51f370bf8f452501e5269511bc342dfb110c804b22355d42f"
+    },
+    {
+      "name": "authored",
+      "source": "Full XlsxWriter 3.2.9 workbook using hide_zero(), hide_row_col_headers(), and freeze_panes().",
+      "bytes": 7696,
+      "sha256": "32e27e53a8fbbd4a2f246625571d43b068010851a237efd9622c0dcddda7e4c2"
+    }
+  ],
+  "browserAssertions": [
+    "Preserve default-visible headings and the custom zero format in the control sheet.",
+    "Hide numeric zeros, including formatted zeros, merge anchors and cache-cleared results. Preserve text, Boolean and error types, and a nonzero value rounded to zero.",
+    "Use the hidden zero value in the conditional fill and in COUNT(A1). The formula view shows =A1 when enabled.",
+    "Pin the frozen first row and column to the viewport edges for LTR and RTL, with source-sized accessible table coordinates. The in-sheet link reaches and focuses XFD1048576.",
+    "Keep at most 101 source rows mounted after following the link in the 1440 × 770 test viewport."
+  ],
+  "browser": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "split",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "split",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "gzip",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "gzip",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "brotli",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "brotli",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "offline",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "offline",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "split",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "split",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "gzip",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "gzip",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "brotli",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "brotli",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "offline",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "offline",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "split",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "split",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "gzip",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "gzip",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "brotli",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "brotli",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "offline",
+      "workbook": "fixture",
+      "maxMountedRows": 101
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "offline",
+      "workbook": "authored",
+      "maxMountedRows": 101
+    }
+  ],
+  "allInOneDelivery": {
+    "gzip": 3995847,
+    "brotli": 3819194,
+    "limit": 4000000,
+    "exactRoundTrips": true
+  },
+  "testResults": {
+    "xlsxUnit": 3938,
+    "iworkUnit": 486,
+    "demoBrowser": 111
+  },
+  "reruns": "The first parallel unit run timed out on one number-format case; all cases passed in the full rerun with four workers. Two Firefox cases hit disk space errors while closing their contexts with tracing; both passed on a targeted sequential rerun with tracing off. The complete packaged matrix passed after an initial response-observation timeout."
+}

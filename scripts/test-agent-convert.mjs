@@ -12,9 +12,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const work = await mkdtemp(path.join(os.tmpdir(),'filens-convert-test-'));
 const binary = process.env.FILENS_AGENT_BINARY || path.join(root,'dist/agent-lite',executableName(`${process.platform}-${process.arch}`));
 const fixtures = path.join(root,'examples/converter/fixtures');
+const protectedSandbox = process.platform === 'darwin'
+  ? '(version 1)(allow default)(deny file-write* (regex #"/filens-work-[^/]+/(converted[.][^/]+|options[.]json)$"))' : null;
 let checks = 0;
-function invoke(args,input='',expected=0) {
-  const result = spawnSync(binary,args,{cwd:work,input,encoding:'utf8',timeout:120000,maxBuffer:16<<20});
+function invoke(args,input='',expected=0,sandbox=null) {
+  const result = spawnSync(sandbox ? '/usr/bin/sandbox-exec' : binary,
+    sandbox ? ['-p',sandbox,binary,...args] : args,
+    {cwd:work,input,encoding:'utf8',timeout:120000,maxBuffer:16<<20});
   assert.equal(result.error,undefined,result.error?.message);
   assert.equal(result.status,expected,`${args.join(' ')}\n${result.stderr}\n${result.stdout}`);
   const response = JSON.parse(result.stdout);
@@ -58,18 +62,29 @@ try {
   const encrypted = path.join(root,'packages/converter-client/test/fixtures/password/agile.docx');
   const password = ' filens 密码🔐 ';
   const unlocked = path.join(work,'unlocked.docx');
+  if (protectedSandbox) {
+    const output = path.join(work, 'blocked.xlsx');
+    const blocked = invoke(['convert', path.join(fixtures, 'xls/sample.csv'), output, '--workspace', 'disk'], '', 3, protectedSandbox);
+    assert.equal(blocked.error.code, 'io_error');
+    await assert.rejects(stat(output), { code: 'ENOENT' });
+  }
   const encryptedRequest = {op:'convert',input:encrypted,output:unlocked,workspace:'disk'};
   const required = invoke([],JSON.stringify(encryptedRequest),3);
   assert.equal(required.error.code,'password_required');
-  const rejected = invoke([],JSON.stringify({...encryptedRequest,options:{password:'incorrect'}}),3);
+  const rejected = invoke([],JSON.stringify({...encryptedRequest,options:{password:'incorrect'}}),3,protectedSandbox);
   assert.equal(rejected.error.code,'password_invalid');
-  const decrypted = invoke([],JSON.stringify({...encryptedRequest,options:{password}}));
-  assert.ok(strFromU8(unzipSync(await readFile(decrypted.output.path))['word/document.xml']).includes('Fixture DOCX document'));
+  await assert.rejects(stat(unlocked), { code: 'ENOENT' });
+  const decrypted = invoke([],JSON.stringify({...encryptedRequest,options:{password}}),0,protectedSandbox);
+  const unlockedBytes = await readFile(decrypted.output.path);
+  assert.ok(strFromU8(unzipSync(unlockedBytes)['word/document.xml']).includes('Fixture DOCX document'));
   assert.ok(!JSON.stringify(decrypted).includes(password), 'conversion output metadata must exclude credentials');
+  const canceledProtected = invoke(['-', '--timeout', '1ns'], JSON.stringify({ ...encryptedRequest, force: true, options: { password } }), 1, protectedSandbox);
+  assert.equal(canceledProtected.error.code, 'canceled');
+  assert.deepEqual(await readFile(unlocked), unlockedBytes);
   const empty = { ...encryptedRequest, input: path.join(path.dirname(encrypted), 'empty-agile.docx'), output: path.join(work, 'empty-unlocked.docx') };
   assert.equal(invoke([], JSON.stringify(empty), 3).error.code, 'password_required');
   assert.equal(invoke([], JSON.stringify({ ...empty, options: { password: 'wrong' } }), 3).error.code, 'password_invalid');
-  const emptyUnlocked = invoke([], JSON.stringify({ ...empty, options: { password: '' } }));
+  const emptyUnlocked = invoke([], JSON.stringify({ ...empty, options: { password: '' } }), 0, protectedSandbox);
   assert.ok(strFromU8(unzipSync(await readFile(emptyUnlocked.output.path))['word/document.xml']).includes('Fixture DOCX document'));
   const wps = path.join(work, 'office-envelope.wps');
   const wpsOutput = path.join(work, 'from-wps.docx');
@@ -79,7 +94,7 @@ try {
   if (process.env.FILENS_LARGE_OFFICE_FIXTURE) {
     const input = path.resolve(root, process.env.FILENS_LARGE_OFFICE_FIXTURE);
     const output = path.join(work, 'large-unlocked.docx');
-    const large = invoke([], JSON.stringify({ ...encryptedRequest, input, output, options: { password } }));
+    const large = invoke([], JSON.stringify({ ...encryptedRequest, input, output, options: { password } }), 0, protectedSandbox);
     const zip = unzipSync(await readFile(large.output.path));
     assert.ok(strFromU8(zip['word/document.xml']).includes('Fixture DOCX document'));
     assert.equal(zip['filens-test-padding.txt'].length, 32 << 20);

@@ -1,0 +1,205 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "fixture": {
+    "entries": 8000,
+    "bytes": 998912,
+    "sha256": "072410dceb21dad4a6390c884fe40b995b2e1fdc5855e34477cafd9c42cf497f"
+  },
+  "measurement": {
+    "method": "Five alternating pairs of fresh Chromium contexts with the same local HTTP range server and 930 × 640 CSS pixel preview host. Time starts when the archive is opened and ends at the preview rendered callback. Row and element counts are taken after the initial render.",
+    "chromium": "159.0.8154.6",
+    "httpBytesThroughInitialRender": 553578,
+    "baseline": {
+      "rows": 8000,
+      "listingElements": 88013,
+      "medianMs": 101.4,
+      "samplesMs": [
+        99.7,
+        102.9,
+        100.1,
+        101.4,
+        103.1
+      ]
+    },
+    "split": {
+      "rows": 13,
+      "listingElements": 158,
+      "medianMs": 42.9,
+      "samplesMs": [
+        44.7,
+        42.9,
+        43.7,
+        42.4,
+        40.6
+      ]
+    }
+  },
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "startupBytes": 553578,
+      "initialRows": 13,
+      "finalRows": 14,
+      "scrollHeight": 576086,
+      "restoredFocus": true,
+      "entrySha256": "3cb4e563546c1256fe6ccd2ca2934514028a1c9194e4c9025699b55ebf826c0b"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "startupBytes": 553578,
+      "initialRows": 13,
+      "finalRows": 14,
+      "scrollHeight": 576086,
+      "restoredFocus": true,
+      "entrySha256": "3cb4e563546c1256fe6ccd2ca2934514028a1c9194e4c9025699b55ebf826c0b"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "initialRows": 14,
+      "finalRows": 14,
+      "scrollHeight": 576086,
+      "restoredFocus": true,
+      "entrySha256": "3cb4e563546c1256fe6ccd2ca2934514028a1c9194e4c9025699b55ebf826c0b"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "startupBytes": 553578,
+      "initialRows": 14,
+      "finalRows": 14,
+      "scrollHeight": 576086,
+      "restoredFocus": true,
+      "entrySha256": "3cb4e563546c1256fe6ccd2ca2934514028a1c9194e4c9025699b55ebf826c0b"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "startupBytes": 553578,
+      "initialRows": 14,
+      "finalRows": 14,
+      "scrollHeight": 576086,
+      "restoredFocus": true,
+      "entrySha256": "3cb4e563546c1256fe6ccd2ca2934514028a1c9194e4c9025699b55ebf826c0b"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "initialRows": 14,
+      "finalRows": 14,
+      "scrollHeight": 576086,
+      "restoredFocus": true,
+      "entrySha256": "3cb4e563546c1256fe6ccd2ca2934514028a1c9194e4c9025699b55ebf826c0b"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "startupBytes": 553578,
+      "initialRows": 14,
+      "finalRows": 14,
+      "scrollHeight": 576086,
+      "restoredFocus": true,
+      "entrySha256": "3cb4e563546c1256fe6ccd2ca2934514028a1c9194e4c9025699b55ebf826c0b"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "startupBytes": 553578,
+      "initialRows": 14,
+      "finalRows": 14,
+      "scrollHeight": 576086,
+      "restoredFocus": true,
+      "entrySha256": "3cb4e563546c1256fe6ccd2ca2934514028a1c9194e4c9025699b55ebf826c0b"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "initialRows": 14,
+      "finalRows": 14,
+      "scrollHeight": 576086,
+      "restoredFocus": true,
+      "entrySha256": "3cb4e563546c1256fe6ccd2ca2934514028a1c9194e4c9025699b55ebf826c0b"
+    }
+  ],
+  "reference": {
+    "url": "https://codeload.github.com/python/cpython/zip/refs/tags/v3.12.0",
+    "folder": "cpython-3.12.0/Lib/test",
+    "checkedFile": "test_tarfile.py",
+    "bytes": 29577805,
+    "sha256": "98185fcaa7a89cc361157296460989cb529fcdd697258512f5e82dce324bc3c0",
+    "checks": [
+      {
+        "browser": "chromium",
+        "mode": "baseline",
+        "folderEntries": 612,
+        "initialRows": 612,
+        "startupBytes": 554141,
+        "entrySha256": "8508f97356276d51757870fcaeec84e6049cfeec6917b1670480f64c9be6585a"
+      },
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "folderEntries": 612,
+        "initialRows": 13,
+        "startupBytes": 554141,
+        "entrySha256": "8508f97356276d51757870fcaeec84e6049cfeec6917b1670480f64c9be6585a"
+      },
+      {
+        "browser": "firefox",
+        "mode": "baseline",
+        "folderEntries": 612,
+        "initialRows": 612,
+        "startupBytes": 554141,
+        "entrySha256": "8508f97356276d51757870fcaeec84e6049cfeec6917b1670480f64c9be6585a"
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "folderEntries": 612,
+        "initialRows": 14,
+        "startupBytes": 554141,
+        "entrySha256": "8508f97356276d51757870fcaeec84e6049cfeec6917b1670480f64c9be6585a"
+      },
+      {
+        "browser": "webkit",
+        "mode": "baseline",
+        "folderEntries": 612,
+        "initialRows": 612,
+        "startupBytes": 554141,
+        "entrySha256": "8508f97356276d51757870fcaeec84e6049cfeec6917b1670480f64c9be6585a"
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "folderEntries": 612,
+        "initialRows": 14,
+        "startupBytes": 554141,
+        "entrySha256": "8508f97356276d51757870fcaeec84e6049cfeec6917b1670480f64c9be6585a"
+      }
+    ]
+  },
+  "verification": {
+    "archiveUnitTests": 316,
+    "browserArchiveTests": 21,
+    "allInOneDeliveryBytes": {
+      "gzip": 3999673,
+      "brotli": 3824975,
+      "limit": 4000000
+    },
+    "verifiedPackedAssets": 161,
+    "unchangedPackedAssets": 160,
+    "gzipBootstrapBytesSavedOnPreviousRuntime": 484
+  }
+}

@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { openZipArchive } from '@filens/core/zip';
 import type { ParsedPresentation } from '../../core/src/types';
 import { createViewer, PptxViewer } from '../src/viewer';
 import { readFixture } from '../../core/test/helpers';
-import { embeddedFontDeck } from './fixtures/embedded-font-deck';
+import { embeddedFontDeck, eotFont } from './fixtures/embedded-font-deck';
+import { buildOleObjectsFixture } from './fixtures/ole-objects';
 import { buildSpeakerNotesFixture, firstSpeakerNotes, secondSpeakerNotes } from './fixtures/speaker-notes';
 import { buildSlideCommentsFixture, legacyComment, modernComment } from './fixtures/slide-comments';
 import { toPagedPreviewState } from '../src/preview/pptx-driver';
@@ -152,24 +154,36 @@ describe('PptxViewer', () => {
     container.remove();
   });
 
-  it('drops a pending embedded face when its presentation is replaced', async () => {
+  it.each([false, true])('drops a pending embedded face when its presentation is replaced (sensitive: %s)', async sensitive => {
     const container = document.body.appendChild(document.createElement('div'));
-    const viewer = createViewer(container);
+    const viewer = new PptxViewer(container);
     const descriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
     const add = vi.fn();
     Object.defineProperty(document, 'fonts', { configurable: true, value: { add, delete: vi.fn() } });
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
     const decode = vi.fn(() => pending);
-    vi.stubGlobal('FontFace', class { async load() { await decode(); return this; } });
+    let fontData: Uint8Array | undefined, fontPart: Uint8Array | undefined;
+    vi.stubGlobal('FontFace', class {
+      constructor(_alias: string, bytes: Uint8Array) { fontData = bytes; }
+      async load() { await decode(); return this; }
+    });
     try {
       const bytes = await readFixture('../../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf');
-      await viewer.preview(await embeddedFontDeck([{ family: 'Pending Face', bytes }]));
+      const source = await embeddedFontDeck([{ family: 'Pending Face', bytes: eotFont(bytes, { flags: 0x10000000 }) }]);
+      const zipEntries = await openZipArchive(source, { sensitive });
+      const entry = zipEntries.get('ppt/fonts/font0.fntdata')!, read = entry.bytes;
+      entry.bytes = async (...args) => fontPart = await read(...args);
+      await viewer.preview(source, undefined, zipEntries);
       await vi.waitFor(() => expect(decode).toHaveBeenCalledTimes(1));
+      expect(fontData?.some(byte => byte !== 0)).toBe(true);
       await viewer.preview(await embeddedFontDeck([{ family: 'Current Face' }]));
       release();
       await pending;
-      await Promise.resolve();
+      await vi.waitFor(() => {
+        expect(fontData?.every(byte => byte === 0)).toBe(sensitive);
+        expect(fontPart?.every(byte => byte === 0)).toBe(sensitive);
+      });
       expect(add).not.toHaveBeenCalled();
       expect(container.querySelector('.pptxv-run')?.getAttribute('style')).toContain('Current Face');
     } finally {
@@ -179,6 +193,29 @@ describe('PptxViewer', () => {
       vi.unstubAllGlobals();
       if (descriptor) Object.defineProperty(document, 'fonts', descriptor);
       else Reflect.deleteProperty(document, 'fonts');
+    }
+  });
+
+  it('clears rendered protected media on replacement while keeping ordinary presentation data readable', async () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const viewer = new PptxViewer(container, { virtual: false });
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const source = await buildOleObjectsFixture(base, new Uint8Array([1]), true);
+    const path = 'ppt/media/ole-preview.emf';
+    try {
+      await viewer.preview(source, undefined, undefined, undefined, true);
+      const protectedAsset = viewer.getState().presentation!.media[path];
+      expect(new TextDecoder().decode(protectedAsset.data.subarray(40, 44))).toBe(' EMF');
+      expect(new TextDecoder().decode(protectedAsset.preview?.data)).toContain('Embedded EMF');
+      await viewer.preview(source);
+      expect(protectedAsset.data.every(byte => byte === 0)).toBe(true);
+      expect(protectedAsset.preview?.data.every(byte => byte === 0)).toBe(true);
+      const ordinary = viewer.getState().presentation!.media[path];
+      viewer.destroy();
+      expect(new TextDecoder().decode(ordinary.data.subarray(40, 44))).toBe(' EMF');
+    } finally {
+      viewer.destroy();
+      container.remove();
     }
   });
 

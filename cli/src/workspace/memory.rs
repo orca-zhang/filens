@@ -2,7 +2,7 @@
 use std::{
     any::Any,
     collections::BTreeMap,
-    io::{IoSlice, IoSliceMut, Read, SeekFrom},
+    io::{IoSlice, IoSliceMut, Read, SeekFrom, Write},
     path::Path,
     sync::{Arc, Mutex},
 };
@@ -135,6 +135,12 @@ impl MemoryFs {
             "memory file exceeds {limit} byte limit"
         );
         Ok(data.bytes.clone())
+    }
+    pub fn copy_to(&self, name: &str, output: &mut impl Write) -> anyhow::Result<()> {
+        let file = self.file(name)?;
+        let data = file.lock().unwrap();
+        output.write_all(&data.bytes)?;
+        Ok(())
     }
     pub fn len(&self, name: impl AsRef<str>) -> anyhow::Result<usize> {
         Ok(self.file(name.as_ref())?.lock().unwrap().bytes.len())

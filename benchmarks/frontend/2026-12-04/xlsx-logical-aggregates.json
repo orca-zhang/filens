@@ -1,0 +1,158 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "uncachedSha256": "e54047846a2d590ccb755cf7d1fb523e91b2fd6665487b8a819ab728e56b942d",
+    "casesByFunction": {
+      "AND": 35,
+      "OR": 23,
+      "XOR": 25
+    },
+    "matchedBefore": 76,
+    "matchedAfter": 83,
+    "repaired": [
+      {
+        "sheet": "LOGICAL",
+        "ref": "AP3",
+        "formula": "AND(TRUE,\"0\",#REF!)",
+        "value": "#REF!",
+        "type": "error",
+        "actual": "#VALUE!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOGICAL",
+        "ref": "AS3",
+        "formula": "AND(TRUE,\"ciao\",#REF!,\"0\")",
+        "value": "#REF!",
+        "type": "error",
+        "actual": "#VALUE!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOGICAL",
+        "ref": "AT3",
+        "formula": "AND(TRUE,\"0\")",
+        "value": "TRUE",
+        "type": "boolean",
+        "actual": "#VALUE!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOGICAL",
+        "ref": "AP4",
+        "formula": "AND(TRUE,\"0\",#REF!)",
+        "value": "#REF!",
+        "type": "error",
+        "actual": "#VALUE!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOGICAL",
+        "ref": "AS4",
+        "formula": "AND(TRUE,\"ciao\",#REF!,\"0\")",
+        "value": "#REF!",
+        "type": "error",
+        "actual": "#VALUE!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOGICAL",
+        "ref": "AT4",
+        "formula": "AND(TRUE,\"0\")",
+        "value": "TRUE",
+        "type": "boolean",
+        "actual": "#VALUE!",
+        "actualType": "error"
+      },
+      {
+        "sheet": "LOGICAL",
+        "ref": "AP21",
+        "formula": "OR(TRUE,\"0\",#REF!)",
+        "value": "#REF!",
+        "type": "error",
+        "actual": "#VALUE!",
+        "actualType": "error"
+      }
+    ]
+  },
+  "method": "Remove the saved result and its cached type from every AND, OR and XOR formula on the LOGICAL sheet. Compare recalculated values and cell types against the saved workbook in Node with the it-IT locale. Check the 83 result cells as the virtual grid mounts them in each packaged browser run. In the sparse fixture, OR reads XFD1048576 from another sheet and displays TRUE at XFC1048576. The unit suite also aggregates a repeated zero across a 1,048,576 by 16,384 formula array.",
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "publicCases": 83,
+      "sparseCases": 5
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "publicCases": 83,
+      "sparseCases": 5
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "publicCases": 83,
+      "sparseCases": 5
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "publicCases": 83,
+      "sparseCases": 5
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "publicCases": 83,
+      "sparseCases": 5
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "publicCases": 83,
+      "sparseCases": 5
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "publicCases": 83,
+      "sparseCases": 5
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "publicCases": 83,
+      "sparseCases": 5
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "publicCases": 83,
+      "sparseCases": 5
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 3785,
+    "unitTimeoutMs": 15000,
+    "formulaBrowserTests": 120,
+    "packedTransportExactEncodings": true,
+    "allInOneDeliveryBytes": {
+      "gzip": 3997910,
+      "brotli": 3823669,
+      "limit": 4000000
+    }
+  }
+}

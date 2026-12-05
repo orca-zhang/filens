@@ -66,3 +66,41 @@ export async function createWorksheetLinksWorkbook(formulas = false) {
     </worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createLargeWorksheetLinksWorkbook({ records = 16_000, prefixed = true, duplicate = false,
+  localNamespace = false, largeWorkbookRels = false } = {}) {
+  const zip = await JSZip.loadAsync(await createWorksheetLinksWorkbook());
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const namespace = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  const prefix = prefixed ? 'p:' : '';
+  async function extend(path, tagPrefix, tail) {
+    const source = await zip.file(path).async('string');
+    const relationship = tagPrefix + 'Relationship';
+    const recordsXml = Array.from({ length: records }, (_, index) =>
+      `<${relationship} Id="unused${index}" Type="${office}/customXml" Target="../customXml/unused-${index}.xml"/>`).join('');
+    zip.file(path, source.replace(`</${relationship}s>`, recordsXml + tail + `</${relationship}s>`), { compression: 'STORE' });
+  }
+  const path = 'xl/worksheets/_rels/sheet1.xml.rels';
+  if (!prefixed) {
+    const source = await zip.file(path).async('string');
+    zip.file(path, source.replaceAll('<p:', '<').replaceAll('</p:', '</').replace('xmlns:p=', 'xmlns='));
+  }
+  const tag = prefix + 'Relationship';
+  const table = `<${tag} Id="table" Type="${office}/table" Target="../tables/amounts.xml"/>`;
+  const tailLink = `<${tag} Id="tail" Type="${office}/hyperlink" Target="https://example.invalid/東京?q=1&amp;r=2" TargetMode="External"/>`;
+  const duplicateLink = duplicate ? `<${tag} Id="web" Type="${office}/hyperlink" Target="https://example.invalid/duplicate" TargetMode="External"/>` : '';
+  const alternate = localNamespace ? `<alternate:Relationship xmlns:alternate="${namespace}" Id="alternate" Target="ignored.xml"/>` : '';
+  await extend(path, prefix, table + tailLink + duplicateLink + alternate);
+  if (largeWorkbookRels) await extend('xl/_rels/workbook.xml.rels', '', '');
+  const sheet = await zip.file('xl/worksheets/sheet1.xml').async('string');
+  zip.file('xl/worksheets/sheet1.xml', sheet.replace('<v>Existing label</v></c></row>', '<v>Existing label</v></c>'
+    + '<c r="C1" t="str"><v>Amount</v></c></row><row r="2"><c r="C2"><v>7</v></c></row>')
+    .replace('</sheetData>', '<row r="7"><c r="D7"><f>SUM(Amounts[Amount])</f></c></row></sheetData>')
+    .replace('</hyperlinks>', '<hyperlink ref="D7" rel:id="tail"/></hyperlinks><tableParts count="1"><tablePart rel:id="table"/></tableParts>'));
+  zip.file('xl/tables/amounts.xml', `<table xmlns="${main}" id="1" name="Amounts" displayName="Amounts" ref="C1:C2">`
+    + '<tableColumns count="1"><tableColumn id="1" name="Amount"/></tableColumns></table>');
+  // Keep the ZIP directory probe out of the relationship payload.
+  zip.comment = ' '.repeat(65_535);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

@@ -3,9 +3,10 @@ import { roundedGeneralValue } from './cell-value';
 import { formatCellValue, formatGeneralNumber, generalNumberDigits } from './number-formats';
 import { RowRangeIndex } from './row-range-index';
 import { resolveSharedFormula } from './shared-formulas';
-import type { ParsedRichText, ParsedRichTextRun, ParsedWorkbook } from './types';
+import type { ParsedCell, ParsedRichText, ParsedRichTextRun, ParsedWorkbook } from './types';
 
 const SAMPLE_LIMIT = 4096;
+const RECENT_FORMAT_LIMIT = 64;
 const subsetScripts = new Set(['cjk-sc', 'cjk-tc', 'japanese', 'korean', 'emoji']);
 
 interface FontSample {
@@ -87,6 +88,7 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
     }) : [];
     const conditional = ranges.length ? new RowRangeIndex(ranges) : undefined;
     const richFormatParts = new Map<string | number | undefined, string[]>();
+    const recentFormats = new Map<string | number, { sample: FontSample; value: string; type: ParsedCell['valueType'] }>();
     for (const row of sheet.rows) {
       if (row.styleIndex !== undefined) addStyleFont(row.styleIndex);
       if (!unused.size && !pendingSamples) break sheets;
@@ -95,7 +97,7 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
         const cellStyle = formats?.[cell.styleIndex ?? 0];
         const font = cell.font ?? cellStyle?.font;
         if (font) unused.delete(font);
-        const rich = cell.richText;
+        const rich = cell.richText?.runs.length ? cell.richText : undefined;
         if (rich && !richTexts.has(rich)) {
           let hasSample = false;
           for (const run of rich.runs) if (run.font?.fontFamily) {
@@ -146,12 +148,25 @@ export function workbookFontReferences(workbook: ParsedWorkbook, collectSamples:
           if (parts.length > 1) for (const run of rich.runs) addRun(run, font);
         } else if (cell.value) {
           const display = roundedGeneralValue(cell, cell.value, numberFormat) ?? cell.value;
-          if (sheet.columnWidthSource && !cell.valueType) {
+          const type = cell.valueType;
+          if (sample?.complete && numberFormat !== undefined) {
+            // The same display input only contributes once to this face's glyph sample.
+            const previous = recentFormats.get(numberFormat);
+            if (previous) {
+              if (previous.sample === sample && previous.value === display && previous.type === type) continue;
+              previous.sample = sample;
+              previous.value = display;
+              previous.type = type;
+            } else if (recentFormats.size < RECENT_FORMAT_LIMIT) {
+              recentFormats.set(numberFormat, { sample, value: display, type });
+            }
+          }
+          if (sheet.columnWidthSource && !type) {
             const digits = generalNumberDigits(numberFormat);
             if (digits !== undefined) append(font, generalGlyphs + digits);
           }
-          append(font, numberFormat === undefined ? formatGeneralNumber(display, cell.valueType)
-            : formattedFontSample(display, cell.valueType, numberFormat, sheet.date1904, sheet.numberFormatPalette));
+          append(font, numberFormat === undefined ? formatGeneralNumber(display, type)
+            : formattedFontSample(display, type, numberFormat, sheet.date1904, sheet.numberFormatPalette));
         }
       }
     }

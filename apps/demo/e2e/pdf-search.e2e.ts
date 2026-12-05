@@ -681,7 +681,7 @@ for (const pages of [600, 4352]) test(`repeats offscreen PDF searches without op
     const pageReads: number[] = [], pageLookups: number[] = [], post = Worker.prototype.postMessage;
     Object.assign(window, { pageReads, pageLookups });
     Worker.prototype.postMessage = function (message) {
-      if (message?.action === 'GetTextContent') pageReads.push(message.data.pageIndex);
+      if (message?.action === 'GetTextContent' && message.data?.filensSearch) pageReads.push(message.data.pageIndex);
       if (message?.action === 'GetPage') pageLookups.push(message.data.pageIndex);
       return Reflect.apply(post, this, arguments);
     };
@@ -697,7 +697,8 @@ for (const pages of [600, 4352]) test(`repeats offscreen PDF searches without op
       Object.assign(window, { pdfSearch: session });
       await session.load(url, { descriptor: { source: url, name: 'repeat-search.pdf' } });
     }, { moduleUrl, url: server.url });
-    await expect(page.locator('.pdfv-text-layer[data-rendered="true"]')).toBeVisible();
+    const firstPage = page.locator('.pdfv-page-slot[data-page-index="0"]');
+    await expect(firstPage.locator('.pdfv-text-layer[data-rendered="true"]')).toBeVisible();
     const result = await page.evaluate(async () => {
       const { pdfSearch, pageReads, pageLookups } = window as any;
       pageReads.length = pageLookups.length = 0;
@@ -715,6 +716,15 @@ for (const pages of [600, 4352]) test(`repeats offscreen PDF searches without op
     expect(server.requests.some(request => request.partial)).toBe(true);
     await page.evaluate(query => (window as any).pdfSearch.find(query), `page ${pages}`);
     await expect(page.locator(`.pdfv-page-slot[data-page-index="${pages - 1}"] mark.is-active`)).toHaveText(`page ${pages}`);
+    await expect(firstPage).toHaveCount(0);
+    const afterJump = await page.evaluate(async () => {
+      const { pdfSearch, pageReads } = window as any;
+      pageReads.length = 0;
+      await pdfSearch.find('page 1');
+      return pageReads.includes(0);
+    });
+    expect(afterJump).toBe(false);
+    await expect(firstPage.locator('mark.is-active')).toHaveText('page 1');
     await page.evaluate(() => (window as any).pdfSearch.destroy());
   } finally { await server.close(); }
 });

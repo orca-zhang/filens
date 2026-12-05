@@ -45,40 +45,46 @@ export async function createEpubResources(
     // Inflate only resources a chapter or stylesheet references. Keep URLs,
     // rather than another copy of every expanded asset in the manifest.
     const file = zip.get(path);
-    let source: PreviewSource | undefined = file ? await file.bytes(undefined, signal) : undefined;
-    checkAborted(signal);
+    const entryBytes = file && await file.bytes(undefined, signal);
+    let source: PreviewSource | undefined = entryBytes;
+    let css: string | undefined, url: string | undefined;
     let type = mediaTypes.get(path) || contentType(path);
-    if (!file && resourceResolver) {
-      const result = await resourceResolver({ family: 'ebook', sourceFormat: 'epub', source: path,
-        relation: stylesheet ? 'stylesheet' : 'resource', name: path.split('/').pop() ?? path });
+    try {
       checkAborted(signal);
-      if (result && typeof result === 'object' && !(result instanceof Blob) && !(result instanceof ArrayBuffer) && !ArrayBuffer.isView(result)) {
-        source = result.source;
-      } else source = result || undefined;
-    }
-    let url: string | undefined;
-    if (typeof source === 'string') url = source;
-    else if (source !== undefined) {
-      if (source instanceof Blob && source.type) type = source.type;
-      if (type.split(';', 1)[0] === 'text/css' || stylesheet) {
-        const bytes = source instanceof Blob ? await source.arrayBuffer() : source instanceof ArrayBuffer
-          ? source : new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+      if (!file && resourceResolver) {
+        const result = await resourceResolver({ family: 'ebook', sourceFormat: 'epub', source: path,
+          relation: stylesheet ? 'stylesheet' : 'resource', name: path.split('/').pop() ?? path });
         checkAborted(signal);
-        const next = new Set(ancestors); next.add(path);
-        const css = await rewrite(decodeCss(bytes, type), dirname(path), next);
-        checkAborted(signal);
-        url = createFrameResourceUrl(css, 'text/css;charset=utf-8', createUrl);
-      } else if (source instanceof Blob && !needsInlineFrameResources()) {
-        url = createUrl(source.type ? source : new Blob([source], { type }));
-      } else if (file || source instanceof Blob) {
-        const bytes = source instanceof Blob ? await source.arrayBuffer() : source instanceof ArrayBuffer
-          ? source : new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
-        checkAborted(signal);
-        url = createFrameResourceUrl(bytes, type, createUrl);
-      } else {
-        const bytes = source instanceof ArrayBuffer ? new Uint8Array(source) : new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
-        url = bytesToDataUrl(bytes, type);
+        if (result && typeof result === 'object' && !(result instanceof Blob) && !(result instanceof ArrayBuffer) && !ArrayBuffer.isView(result)) {
+          source = result.source;
+        } else source = result || undefined;
       }
+      if (typeof source === 'string') url = source;
+      else if (source !== undefined) {
+        if (source instanceof Blob && source.type) type = source.type;
+        if (type.split(';', 1)[0] === 'text/css' || stylesheet) {
+          const bytes = source instanceof Blob ? await source.arrayBuffer() : source instanceof ArrayBuffer
+            ? source : new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+          checkAborted(signal);
+          css = decodeCss(bytes, type);
+        } else if (source instanceof Blob && !needsInlineFrameResources()) {
+          url = createUrl(source.type ? source : new Blob([source], { type }));
+        } else if (file || source instanceof Blob) {
+          const bytes = source instanceof Blob ? await source.arrayBuffer() : source instanceof ArrayBuffer
+            ? source : new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+          checkAborted(signal);
+          url = createFrameResourceUrl(bytes, type, createUrl);
+        } else {
+          const bytes = source instanceof ArrayBuffer ? new Uint8Array(source) : new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+          url = bytesToDataUrl(bytes, type);
+        }
+      }
+    } finally { if (file?.sensitive) entryBytes?.fill(0); }
+    if (css !== undefined) {
+      const next = new Set(ancestors); next.add(path);
+      const rewritten = await rewrite(css, dirname(path), next);
+      checkAborted(signal);
+      url = createFrameResourceUrl(rewritten, 'text/css;charset=utf-8', createUrl);
     }
     checkAborted(signal);
     resolved.set(key, url);

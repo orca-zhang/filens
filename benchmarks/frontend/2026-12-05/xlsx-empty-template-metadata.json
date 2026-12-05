@@ -1,0 +1,318 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "method": "Five alternating baseline and updated Node processes per XlsxWriter 3.2.9 fixture load a file-backed Blob into the preview workbook parser. All fixtures contain 30,000 validation records. The merged blank fixture rewrites the equivalent explicit empty sheetData pair to a self-closing tag. Worksheet bytes and batch timing are measured at the decompressed ZIP reader. RSS is the process peak. Model hashes cover the entire parsed workbook.",
+  "measurements": [
+    {
+      "fixture": "template",
+      "sha256": "a9f1b13c83a421e86436e4db000a6e1e91ee18c297175ef5a1fe71b82fa0b26f",
+      "archiveBytes": 219088,
+      "xmlBytes": 19508747,
+      "rows": 0,
+      "merges": 0,
+      "modelSha256": "ca4f15b915cb4262960fcd39b71685e61fbeb5e49ac8ddb6e43fdafccd3eb97b",
+      "before": {
+        "fullWorksheetReads": 1,
+        "firstValidationAfterDecodedBytes": null,
+        "maxBatchCharacters": null,
+        "medianParseMs": 469.32,
+        "medianPeakRssMiB": 248.03,
+        "medianMaxEventLoopDelayMs": 429.39
+      },
+      "after": {
+        "fullWorksheetReads": 0,
+        "firstValidationAfterDecodedBytes": 553852,
+        "maxBatchCharacters": 524119,
+        "medianParseMs": 323.36,
+        "medianPeakRssMiB": 136.38,
+        "medianMaxEventLoopDelayMs": 25.84
+      }
+    },
+    {
+      "fixture": "template-stored",
+      "sha256": "3ada4ac6da06b8afaeb16bf39a84242cb24e325027badeba5f7a359d3e93cfd3",
+      "archiveBytes": 19513433,
+      "xmlBytes": 19508747,
+      "rows": 0,
+      "merges": 0,
+      "modelSha256": "ca4f15b915cb4262960fcd39b71685e61fbeb5e49ac8ddb6e43fdafccd3eb97b",
+      "before": {
+        "fullWorksheetReads": 1,
+        "firstValidationAfterDecodedBytes": null,
+        "maxBatchCharacters": null,
+        "medianParseMs": 450.72,
+        "medianPeakRssMiB": 231.91,
+        "medianMaxEventLoopDelayMs": 439.09
+      },
+      "after": {
+        "fullWorksheetReads": 0,
+        "firstValidationAfterDecodedBytes": 1048576,
+        "maxBatchCharacters": 524119,
+        "medianParseMs": 289.91,
+        "medianPeakRssMiB": 138.67,
+        "medianMaxEventLoopDelayMs": 18.55
+      }
+    },
+    {
+      "fixture": "merged-stored",
+      "sha256": "db5598690a62ddb3d19e1a6fadb44ab9c0f08c2e2de80251709afaa1da1a811f",
+      "archiveBytes": 19513543,
+      "xmlBytes": 19508857,
+      "rows": 0,
+      "merges": 2,
+      "modelSha256": "120a60a099417b702f3e10ddb776c69ab1635ddf532a1c19b6a26600b055f823",
+      "before": {
+        "fullWorksheetReads": 1,
+        "firstValidationAfterDecodedBytes": null,
+        "maxBatchCharacters": null,
+        "medianParseMs": 448.52,
+        "medianPeakRssMiB": 234.88,
+        "medianMaxEventLoopDelayMs": 436.99
+      },
+      "after": {
+        "fullWorksheetReads": 0,
+        "firstValidationAfterDecodedBytes": 1048576,
+        "maxBatchCharacters": 524119,
+        "medianParseMs": 287.09,
+        "medianPeakRssMiB": 137.75,
+        "medianMaxEventLoopDelayMs": 18.19
+      }
+    },
+    {
+      "fixture": "filled-stored",
+      "sha256": "ebd460342abc1a54b6b926d9c2132a46f92bf3196cd63ee4281a84229ac3b850",
+      "archiveBytes": 19514039,
+      "xmlBytes": 19509049,
+      "rows": 2,
+      "merges": 2,
+      "modelSha256": "e9b32006303a5df7ba842506811ba1288265c61b541a49f46ec52861c660883c",
+      "before": {
+        "fullWorksheetReads": 0,
+        "firstValidationAfterDecodedBytes": 1048576,
+        "maxBatchCharacters": 524119,
+        "medianParseMs": 290.7,
+        "medianPeakRssMiB": 137.7,
+        "medianMaxEventLoopDelayMs": 18.74
+      },
+      "after": {
+        "fullWorksheetReads": 0,
+        "firstValidationAfterDecodedBytes": 1048576,
+        "maxBatchCharacters": 524119,
+        "medianParseMs": 288.15,
+        "medianPeakRssMiB": 139.09,
+        "medianMaxEventLoopDelayMs": 18.5
+      }
+    }
+  ],
+  "remote": {
+    "baselineBytes": 20557433,
+    "updatedBytes": 19508857,
+    "cancelledBytes": 1048576
+  },
+  "verification": {
+    "baseline": {
+      "mode": "baseline",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "cancel": false,
+      "wholeWorksheetDecodes": 1,
+      "rangeBytes": 20557433,
+      "reads": 2
+    },
+    "runs": [
+      {
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "cancel": false,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 19508857,
+        "reads": 19
+      },
+      {
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "cancel": true,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 1048576,
+        "reads": 2
+      },
+      {
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "cancel": false,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 19508857,
+        "reads": 19
+      },
+      {
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "cancel": true,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 1048576,
+        "reads": 2
+      },
+      {
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "cancel": false,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 19508857,
+        "reads": 19
+      },
+      {
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "cancel": true,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 1048576,
+        "reads": 2
+      },
+      {
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "cancel": false,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 19508857,
+        "reads": 19
+      },
+      {
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "cancel": true,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 1048576,
+        "reads": 2
+      },
+      {
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "cancel": false,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 19508857,
+        "reads": 19
+      },
+      {
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "cancel": true,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 1048576,
+        "reads": 2
+      },
+      {
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "files": 2
+      },
+      {
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "cancel": false,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 19508857,
+        "reads": 19
+      },
+      {
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "cancel": true,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 1048576,
+        "reads": 2
+      },
+      {
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "cancel": false,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 19508857,
+        "reads": 19
+      },
+      {
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "cancel": true,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 1048576,
+        "reads": 2
+      },
+      {
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "files": 2
+      },
+      {
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "cancel": false,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 19508857,
+        "reads": 19
+      },
+      {
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "cancel": true,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 1048576,
+        "reads": 2
+      },
+      {
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "cancel": false,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 19508857,
+        "reads": 19
+      },
+      {
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "cancel": true,
+        "wholeWorksheetDecodes": 0,
+        "rangeBytes": 1048576,
+        "reads": 2
+      },
+      {
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "files": 2
+      }
+    ],
+    "offlineHttpRequests": 0,
+    "xlsxUnitTests": 3840,
+    "browserTests": 258
+  },
+  "delivery": {
+    "gzip": 3998525,
+    "brotli": 3823660,
+    "limit": 4000000,
+    "exactRoundTrips": true
+  }
+}

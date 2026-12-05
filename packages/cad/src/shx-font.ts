@@ -1,3 +1,5 @@
+import { createCadTextDecoder } from './text-encoding';
+
 export const MAX_SHX_BYTES = 8 * 1024 * 1024;
 
 type Point = { x: number; y: number };
@@ -14,12 +16,13 @@ export interface ShxFont {
   below: number;
   bigFont: boolean;
   unicode: boolean;
+  vertical: boolean;
   encoding?: string;
-  glyph(character: string, budget: ShxWorkBudget): Glyph | undefined;
+  glyph(character: string, budget: ShxWorkBudget, vertical?: boolean): Glyph | undefined;
 }
 
 interface Glyph {
-  advance: number;
+  advance: Point;
   strokes: Stroke[];
   bounds: Bounds;
 }
@@ -103,7 +106,7 @@ export function parseShxFont(bytes: Uint8Array, encoding?: string): ShxFont {
 
   const byCharacter = new Map<string, number>();
   if (!unifont && encoding) {
-    const decoder = new TextDecoder(encoding, { fatal: true });
+    const decoder = createCadTextDecoder(encoding, true);
     for (const id of records.keys()) {
       if (id > 255 && (!bigFont || !leadBytes.some(([first, last]) => id >> 8 >= first && id >> 8 <= last))) continue;
       try {
@@ -113,35 +116,39 @@ export function parseShxFont(bytes: Uint8Array, encoding?: string): ShxFont {
       } catch { /* The font can also contain internal subshapes. */ }
     }
   }
-  const cache = new Map<number, Glyph | undefined>();
-  const readGlyph = (id: number, budget: ShxWorkBudget) => {
+  const horizontalCache = new Map<number, Glyph | undefined>(), verticalCache = new Map<number, Glyph | undefined>();
+  const readGlyph = (id: number, budget: ShxWorkBudget, vertical: boolean) => {
+    const cache = vertical ? verticalCache : horizontalCache;
     if (!cache.has(id) && records.has(id) && budget.instructions > 0) {
       let glyph: Glyph | undefined;
-      try { glyph = decodeGlyph(id, records, unifont, bigFont, primitiveWidth, above, budget); }
+      try { glyph = decodeGlyph(id, records, unifont, bigFont, primitiveWidth, above, budget, vertical); }
       catch { /* Other glyphs can still be used when a program is invalid. */ }
       cache.set(id, glyph);
     }
     return cache.get(id);
   };
   return {
-    above, below, bigFont, unicode: unifont, encoding,
-    glyph(character, budget) {
+    above, below, bigFont, unicode: unifont, vertical: mode === 2, encoding,
+    glyph(character, budget, vertical = false) {
+      if (vertical && mode !== 2) return undefined;
       const code = character.codePointAt(0)!;
       if (code === 32 && !bigFont && !records.has(32)) {
-        return { advance: readGlyph(65, budget)?.advance || above / 2, strokes: [], bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0 } };
+        const letter = readGlyph(65, budget, vertical)?.advance;
+        const advance = vertical ? letter ?? { x: 0, y: -above - below } : { x: letter?.x || above / 2, y: 0 };
+        return { advance, strokes: [], bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0 } };
       }
-      if (unifont) return readGlyph(code, budget) ?? (code === 0x2300 || code === 0xd8 ? readGlyph(0x2205, budget) : undefined);
+      if (unifont) return readGlyph(code, budget, vertical) ?? (code === 0x2300 || code === 0xd8 ? readGlyph(0x2205, budget, vertical) : undefined);
       const symbol = code === 0xb0 ? 256 : code === 0xb1 ? 257 : code === 0x2300 || code === 0xd8 ? 258 : undefined;
-      if (!bigFont && symbol && records.has(symbol)) return readGlyph(symbol, budget);
+      if (!bigFont && symbol && records.has(symbol)) return readGlyph(symbol, budget, vertical);
       const id = byCharacter.get(character) ?? (code < 128 ? code : undefined);
-      return id === undefined ? undefined : readGlyph(id, budget);
+      return id === undefined ? undefined : readGlyph(id, budget, vertical);
     }
   };
 }
 
 function decodeGlyph(
   id: number, records: Map<number, Uint8Array>, unifont: boolean, bigFont: boolean,
-  primitiveWidth: number, primitiveHeight: number, budget: ShxWorkBudget
+  primitiveWidth: number, primitiveHeight: number, budget: ShxWorkBudget, vertical: boolean
 ): Glyph {
   let point = ORIGIN, scale = 1, penDown = true, steps = 0;
   let origin = ORIGIN, scaleX = 1, scaleY = 1, stack: Point[] = [];
@@ -286,20 +293,20 @@ function decodeGlyph(
           }
           break;
         }
-        case 14: skip = execute; break;
+        case 14: skip = execute && !vertical; break;
         default: if (execute) invalid();
       }
     }
   };
 
   run(id, 0);
-  return { strokes, bounds, advance: point.x };
+  return { strokes, bounds, advance: point };
 }
 
 export function layoutShxText(
   lines: string[], font: ShxFont | undefined, bigFont: ShxFont | undefined, height: number,
   horizontal: 'left' | 'center' | 'right', vertical: 'baseline' | 'bottom' | 'middle' | 'top',
-  budget: ShxWorkBudget
+  budget: ShxWorkBudget, stacked = false
 ): (ShxTextPath & { fonts: Set<ShxFont> }) | undefined {
   const commands: string[] = [];
   const fonts = new Set<ShxFont>();
@@ -308,44 +315,64 @@ export function layoutShxText(
   const descent = height * below + (lines.length - 1) * lineHeight;
   const baseline = vertical === 'top' ? height : vertical === 'middle' ? (height - descent) / 2 : vertical === 'bottom' ? -descent : 0;
   const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  const glyphs: Array<Point & { scale: number; glyph: Glyph }> = [];
+  const columnFont = stacked && lines.length > 1 ? (font?.vertical ? font : bigFont) : undefined;
+  const columnAdvance = columnFont?.glyph('\n', budget, true)?.advance.x;
+  const columnStep = columnFont && columnAdvance ? columnAdvance * height / columnFont.above : -lineHeight;
   const number = (value: number) => String(+value.toPrecision(11));
   let count = 0;
   for (const [index, line] of lines.entries()) {
-    const glyphs: Array<{ x: number; scale: number; glyph: Glyph }> = [];
-    let advance = 0;
+    const first = glyphs.length;
+    const column = stacked ? index * columnStep : 0;
+    const lineY = stacked ? 0 : baseline + index * lineHeight;
+    let advanceX = 0, advanceY = 0;
     for (const character of line) {
       if (++count > 4096) return undefined;
       const preferred = font?.unicode || !bigFont || character.codePointAt(0)! < 128 ? font : bigFont;
       const alternate = preferred === font ? bigFont : font;
-      let active = preferred, glyph = active?.glyph(character, budget);
-      if (!glyph) { active = alternate; glyph = active?.glyph(character, budget); }
+      let active = preferred, glyph = active?.glyph(character, budget, stacked);
+      if (!glyph) { active = alternate; glyph = active?.glyph(character, budget, stacked); }
       if (!active || !glyph) return undefined;
       fonts.add(active);
       if ((budget.strokes -= Math.max(glyph.strokes.length, 1)) < 0) return undefined;
       const scale = height / active.above;
-      glyphs.push({ x: advance, scale, glyph });
-      advance += glyph.advance * scale;
+      glyphs.push({ x: column + advanceX, y: lineY + advanceY, scale, glyph });
+      advanceX += glyph.advance.x * scale;
+      if (stacked) advanceY -= glyph.advance.y * scale;
     }
-    const xOffset = horizontal === 'right' ? -advance : horizontal === 'center' ? -advance / 2 : 0;
-    const y = baseline + index * lineHeight;
-    for (const { x: origin, scale, glyph } of glyphs) {
-      const x = origin + xOffset;
-      const format = (point: Point) => `${number(x + point.x * scale)} ${number(y - point.y * scale)}`;
-      let end: Point | undefined;
-      for (const stroke of glyph.strokes) {
-        if (!end || stroke.start.x !== end.x || stroke.start.y !== end.y) commands.push(`M${format(stroke.start)}`);
-        if (stroke.radii && stroke.sweep) {
-          commands.push(`A${number(stroke.radii.x * scale)} ${number(stroke.radii.y * scale)} 0 ${Math.abs(stroke.sweep) > Math.PI ? 1 : 0} ${stroke.sweep < 0 ? 1 : 0} ${format(stroke.end)}`);
-        } else {
-          commands.push(`L${format(stroke.end)}`);
-        }
-        end = stroke.end;
-      }
-      bounds.minX = Math.min(bounds.minX, x + glyph.bounds.minX * scale, x + glyph.advance * scale);
-      bounds.maxX = Math.max(bounds.maxX, x + glyph.bounds.maxX * scale, x + glyph.advance * scale);
-      bounds.minY = Math.min(bounds.minY, y - glyph.bounds.maxY * scale);
-      bounds.maxY = Math.max(bounds.maxY, y - glyph.bounds.minY * scale);
+    const xOffset = stacked ? 0 : horizontal === 'right' ? -advanceX : horizontal === 'center' ? -advanceX / 2 : 0;
+    for (let glyphIndex = first; glyphIndex < glyphs.length; glyphIndex++) {
+      const placement = glyphs[glyphIndex];
+      placement.x += xOffset;
+      const { x, y, scale, glyph } = placement;
+      bounds.minX = Math.min(bounds.minX, x + glyph.bounds.minX * scale, x + glyph.advance.x * scale);
+      bounds.maxX = Math.max(bounds.maxX, x + glyph.bounds.maxX * scale, x + glyph.advance.x * scale);
+      const nextY = stacked ? y - glyph.advance.y * scale : y;
+      bounds.minY = Math.min(bounds.minY, y - glyph.bounds.maxY * scale, nextY);
+      bounds.maxY = Math.max(bounds.maxY, y - glyph.bounds.minY * scale, nextY);
     }
   }
+  // Insertion-aligned SHX text retains the font program's own vertical origin.
+  const anchorX = !stacked ? 0 : horizontal === 'right' ? -bounds.maxX : horizontal === 'center'
+    ? -(bounds.minX + bounds.maxX) / 2 : vertical === 'baseline' ? 0 : -bounds.minX;
+  const anchorY = !stacked || vertical === 'baseline' ? 0 : vertical === 'top' ? -bounds.minY
+    : vertical === 'bottom' ? -bounds.maxY : -(bounds.minY + bounds.maxY) / 2;
+  for (const { x, y, scale, glyph } of glyphs) {
+    const format = (point: Point) => `${number(x + anchorX + point.x * scale)} ${number(y + anchorY - point.y * scale)}`;
+    let end: Point | undefined;
+    for (const stroke of glyph.strokes) {
+      if (!end || stroke.start.x !== end.x || stroke.start.y !== end.y) commands.push(`M${format(stroke.start)}`);
+      if (stroke.radii && stroke.sweep) {
+        commands.push(`A${number(stroke.radii.x * scale)} ${number(stroke.radii.y * scale)} 0 ${Math.abs(stroke.sweep) > Math.PI ? 1 : 0} ${stroke.sweep < 0 ? 1 : 0} ${format(stroke.end)}`);
+      } else {
+        commands.push(`L${format(stroke.end)}`);
+      }
+      end = stroke.end;
+    }
+  }
+  bounds.minX += anchorX;
+  bounds.maxX += anchorX;
+  bounds.minY += anchorY;
+  bounds.maxY += anchorY;
   return { path: commands.join(''), bounds, fonts };
 }

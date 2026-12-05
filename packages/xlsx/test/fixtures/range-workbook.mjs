@@ -7,6 +7,23 @@ export const workbookAttachmentText = 'Remote workbook attachment.';
 export const secondWorksheetMarker = 'Second 1';
 export const thirdWorksheetMarker = 'Third sheet for deferred calculation';
 
+export async function createCharacterProfileRangeWorkbook(useCharacterProfile = false) {
+  const zip = await JSZip.loadAsync(await createWorkbookFixture());
+  const workbook = zip.file('xl/workbook.xml');
+  const singleSheet = (await workbook.async('text')).replace(/<sheet name="Second"[^>]*\/>/, '');
+  zip.file(workbook.name, useCharacterProfile ? singleSheet.replace('</workbook>',
+    '<definedNames><definedName name="LegacyCharacter">CHAR(128)</definedName></definedNames></workbook>') : singleSheet);
+  zip.remove('xl/worksheets/sheet2.xml');
+  zip.file('docProps/app.xml', '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
+    + `<Application>Microsoft Macintosh Excel</Application><Company>${'A'.repeat(256 * 1024)}</Company></Properties>`, { compression: 'STORE' });
+  zip.file('xl/media/unused.bin', new Uint8Array(128 * 1024), { compression: 'STORE' });
+  if (useCharacterProfile) {
+    const sheet = zip.file('xl/worksheets/sheet1.xml');
+    zip.file(sheet.name, (await sheet.async('text')).replace('SUM(B1:B2)', 'LegacyCharacter'));
+  }
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 function largeWorksheetRows(finalColumn = false) {
   const contents = randomBytes(2500 * 1024).toString('base64');
   const rows = Array.from({ length: Math.ceil(contents.length / 1024) }, (_, index) => {
@@ -77,7 +94,7 @@ export async function createLargeFirstWorksheetFixture({ rotatedTitle = false, p
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 
-export async function createRangeWorkbookFixture({ streamed = false, progressive = false, activeTab } = {}) {
+export async function createRangeWorkbookFixture({ streamed = false, progressive = false, activeTab, firstSheetLink = false } = {}) {
   const zip = await JSZip.loadAsync(await createWorkbookFixture());
   const first = zip.file('xl/worksheets/sheet1.xml'), second = zip.file('xl/worksheets/sheet2.xml');
   const date = new Date('2020-01-01T00:00:00Z');
@@ -100,6 +117,8 @@ export async function createRangeWorkbookFixture({ streamed = false, progressive
     zip.file(workbook.name, (await workbook.async('text')).replace('<sheets>',
       `<bookViews><workbookView activeTab="${activeTab}"/></bookViews><sheets>`), { date });
   }
+  if (firstSheetLink) firstXml = firstXml.replace('</worksheet>',
+    '<hyperlinks><hyperlink ref="A1" location="A2"/></hyperlinks></worksheet>');
   zip.file(first.name, firstXml, { date, compression: activeTab === undefined ? 'DEFLATE' : 'STORE' });
   let secondXml = await second.async('text');
   if (activeTab === 1) secondXml = secondXml.replace('<sheetData>',

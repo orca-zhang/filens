@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { createRichErrorWorkbook } from '../../../packages/xlsx/test/fixtures/worksheet-batches.mjs';
-import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySelectionWorkbook, createArraySpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
-  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createIndexSelectorWorkbook, createIndirectArrayWorkbook, createLambdaWorkbook, createLegacyScalarWorkbook, createLegacyTableLookupWorkbook, createMakeArrayWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createRegexLookupWorkbook, createRegexWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
-  createRandomWorkbook, createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from '../../../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
+import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySelectionWorkbook, createArraySpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createConditionalSpillAggregateWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
+  createDeferredRegexWorkbook, createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createIndexSelectorWorkbook, createIndirectArrayWorkbook, createLambdaWorkbook, createLegacyScalarWorkbook, createLegacyTableLookupWorkbook, createMakeArrayWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createRegexLookupWorkbook, createRegexWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
+  createRandomWorkbook, createReverseSpillLookupWorkbook, createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createUniqueOptionWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from '../../../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
 
 test('displays saved XLSX rich errors through the final cell', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
@@ -72,6 +72,13 @@ test('loads the XLSX regex engine on demand and formats the final spill cell', a
   await expect(cell(1, 2)).toHaveText('a1 b! c3');
   await expect(cell(2, 1)).toHaveText('17');
   await expect(cell(2, 2)).toHaveText('42');
+  await expect(cell(3, 1)).toHaveText('TRUE');
+  await expect(cell(3, 2)).toHaveText('#VALUE!');
+  await expect(cell(3, 3)).toHaveText('17');
+  await expect(cell(4, 3)).toHaveText('#VALUE!');
+  await expect(cell(3, 4)).toHaveText('2b');
+  await expect(cell(3, 5)).toHaveText('2');
+  await expect(cell(3, 6)).toHaveText('#N/A');
   expect(engineRequests).toHaveLength(1);
 
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill', exact: true }).click();
@@ -80,6 +87,52 @@ test('loads the XLSX regex engine on demand and formats the final spill cell', a
   await expect(final).toHaveText('ID');
   await expect(final).toHaveCSS('background-color', 'rgb(220, 252, 231)');
   expect(engineRequests).toHaveLength(1);
+});
+
+for (const [streamed, replace] of [[false, false], [true, false], [true, true]]) test(
+  `shows XLSX saved values while PCRE2 is held (streamed=${streamed}, replace=${replace})`, async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let requests = 0;
+  await page.route('**/pcre2.wasm', async route => {
+    requests++;
+    await held;
+    await route.continue();
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const upload = page.getByLabel('Import files', { exact: true });
+  try {
+    await page.goto('./?view=preview&lang=en');
+    await upload.setInputFiles({
+      name: 'deferred-regex.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(await createDeferredRegexWorkbook(streamed))
+    });
+    await expect.poll(() => requests).toBe(1);
+    await expect(page.locator('.wb-status')).toHaveText('Opening file…');
+    await expect(cell(1, 1)).toHaveText('Report ID17');
+    await expect(cell(1, 2)).toHaveText('99');
+    await expect(cell(1, 3)).toHaveAttribute('aria-busy', 'true');
+    await expect(cell(1, 3)).toHaveText('…');
+    if (replace) {
+      await upload.setInputFiles({ name: 'replacement.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement preview') });
+      await expect(page.locator('.wb-preview-stage')).toContainText('Replacement preview');
+      const response = page.waitForResponse('**/pcre2.wasm');
+      release();
+      expect((await response).ok()).toBe(true);
+      await expect(grid).toHaveCount(0);
+      await expect(page.locator('.wb-preview-stage')).toContainText('Replacement preview');
+      return;
+    }
+    release();
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+    await expect(cell(1, 2)).toHaveText('99');
+    await expect(cell(1, 3)).toHaveText('17');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    await expect(cell(1048576, 16384)).toHaveText('17');
+    await expect(cell(1048576, 16384)).toBeInViewport();
+    expect(requests).toBe(1);
+  } finally { release(); }
 });
 
 test('loads PCRE2 only for regex lookup and searches sparse whole columns', async ({ page }) => {
@@ -168,6 +221,10 @@ test('cross-tabulates sparse XLSX columns and displays the final formatted cell'
   await expect(cell(3, 3)).toBeEmpty();
   await expect(cell(4, 4)).toHaveText('55');
   await expect(cell(6, 1)).toHaveText('90');
+  await expect(cell(6, 2)).toHaveText('#N/A');
+  await expect(cell(6, 7)).toHaveText('1');
+  await expect(cell(7, 7)).toHaveText('#VALUE!');
+  await expect(cell(8, 7)).toBeEmpty();
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   await expect(cell(1010, 1001)).toHaveText('7');
   await expect(cell(1010, 1000)).toBeEmpty();
@@ -242,6 +299,9 @@ test('recalculates XLSX trim references through the final cell', async ({ page }
   await expect(cell(2, 2)).toHaveText('TRUE');
   await expect(cell(2, 4)).toHaveText('#N/A');
   await expect(cell(3, 3)).toHaveText('22');
+  for (const [index, value] of ['300000', '5', '1500000', '300001', '6'].entries()) {
+    await expect(cell(4, index + 1)).toHaveText(value);
+  }
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill', exact: true }).click();
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   const final = cell(1_048_576, 16_384);
@@ -696,6 +756,9 @@ test('spills TEXTSPLIT fields and padding through the final Excel cell', async (
   for (const [row, values] of [['Aurora', 'Bay', 'TRUE', '#DIV/0!', '#N/A'], ['Polar', '#VALUE!', '12.3', '#CALC!', '#N/A']].entries()) {
     for (const [column, value] of values.entries()) await expect(cell(row + 5, column + 1)).toHaveText(value);
   }
+  for (const [row, values] of [['AB', '#VALUE!'], ['X', ''], ['X', 'End'], ['x-a', '#VALUE!', '#REF!']].entries()) {
+    for (const [column, value] of values.entries()) await expect(cell(row + 7, column + 1)).toHaveText(value);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
   await expect(cell(1_048_575, 16_381)).toHaveText('Far');
   await expect(cell(1_048_576, 16_383)).toHaveText('Station');
@@ -879,6 +942,50 @@ test('deduplicates XLSX rows across a sheet span and spills sparse records to th
   await expect(cell(7, 16_384)).toBeInViewport();
 });
 
+test('recalculates UNIQUE option arrays with typed errors through the final Excel cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'unique-options.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createUniqueOptionWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const expected = { 1: ['1', '#VALUE!', '0', '#VALUE!'], 2: ['0', '0', '0', '0'], 4: ['2', '0', '0'], 5: ['2', '0', '0'], 6: ['2'] };
+  for (const [row, values] of Object.entries(expected)) {
+    for (const [column, value] of values.entries()) await expect(cell(Number(row), column + 1)).toHaveText(value);
+  }
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill' }).click();
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = cell(1_048_576, 16_384);
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveText('#REF!');
+  await expect(cell(1_048_576, 16_383)).toHaveText('0');
+});
+
+test('aggregates matching repeated spill values through the final XLSX cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'conditional-spill.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createConditionalSpillAggregateWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [row, values] of [
+    ['2097162', '2097153', '1048574'],
+    ['2.000011444', '2.000004768', '1048574'],
+    ['-3', '10', '#DIV/0!'],
+    ['2', '1048574|1', '1'],
+    ['954']
+  ].entries()) {
+    for (const [column, expected] of values.entries()) await expect(cell(row + 1, column + 1)).toHaveText(expected);
+  }
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill', exact: true }).click();
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toBeInViewport();
+  await expect(final).toHaveText('2097153');
+});
+
 test('counts array criteria and chooses sparse columns through the final Excel cell', async ({ page }) => {
   await page.setViewportSize({ width: 1370, height: 800 });
   await page.goto('./?view=preview&lang=en');
@@ -960,6 +1067,25 @@ test('spills typed XLOOKUP results for scalar and array keys through the last ce
   await expect(final).toHaveText('131');
   await expect(final).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('searches sparse XLSX spills backwards through the final row and column', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'reverse-spill-lookup.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createReverseSpillLookupWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(1, 1)).toHaveText('1048574');
+  await expect(cell(1, 2)).toHaveText('1048574');
+  await expect(cell(2, 1)).toHaveText('1048576|1048574|1048573|1048572');
+  await expect(cell(2, 2)).toHaveText('16383|16381|16380');
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill', exact: true }).click();
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toBeInViewport();
+  await expect(final).toHaveText('1048574');
 });
 
 test('combines XLSX array predicates and recalculates months across a sparse spill', async ({ page }) => {

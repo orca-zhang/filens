@@ -1,0 +1,390 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS 26.6.2 arm64",
+  "cpu": "Apple M4 Pro",
+  "node": "v20.20.2",
+  "method": "Five pairs of fresh Node processes per workbook, alternating build order. The same disk-backed Blob and ZIP reader build feed both XLSX parsers. Timed readXlsxWorkbook in preview mode with progressive row callbacks and a cancellation signal. Fixture creation, imports, ZIP indexing, rendering and post-load model verification are outside the timed interval. Peak process RSS is sampled immediately after parsing and includes startup allocations. Every streamed worksheet and shared-string entry rejects buffered fallback. The comparisons hash sheet metadata, warnings, cell addresses, types, values, formulas, rich text and style indices before any formula evaluation.",
+  "scope": "The stored fixtures and DEFLATE controls measure parsing, not browser or network time. Other build and test work occurred on the host during sampling. A slow pair appears in the wide STORE and shared DEFLATE workloads. The paired parsers isolate the XML change and predate the separate PROB correction.",
+  "bindings": {
+    "beforeXlsxModuleSha256": "81d3238320937c7d0c58184fd5a57c7222e91740f5b84f652062730c99127235",
+    "afterXlsxModuleSha256": "8bf74e12128d636402981b022652eff5cfd44468abba8e446214916beabcfc13",
+    "coreModuleSha256": "be74a4c2cb07aa36b7ec0f48721477a98fc60e4adf48701a70c5875977bf176d"
+  },
+  "workloads": [
+    {
+      "fixture": "inline-formulas",
+      "compression": "store",
+      "contents": "1,000,001 stored cells with inline text and formulas",
+      "workbookBytes": 79546297,
+      "workbookSha256": "a883be1a47e99bb17ce7869faa0572eab5e7f6ef96501b0dee82b69ac70a865c",
+      "rows": 125001,
+      "cells": 1000001,
+      "modelSha256": "030d405a6fa6ea8bd8d8a1a58de7b2a60efc019427090569d86e43af944fd6b2",
+      "streamedSourceBytes": 79528286,
+      "maxSourceBlockBytes": 1048576,
+      "results": {
+        "before": {
+          "maxDecodeBlockBytes": 1048576,
+          "medianPeakRssMiB": 345.766,
+          "peakRssKiB": [
+            351856,
+            345840,
+            360896,
+            356128,
+            354064
+          ],
+          "medianParseMs": 1167.801,
+          "parseMs": [
+            1202.813,
+            1167.801,
+            1173.213,
+            1167.597,
+            1163.26
+          ],
+          "medianFirstRowsMs": 31.264,
+          "firstRowsMs": [
+            32.29,
+            31.264,
+            32.742,
+            30.912,
+            31.24
+          ]
+        },
+        "after": {
+          "maxDecodeBlockBytes": 131072,
+          "medianPeakRssMiB": 340.141,
+          "peakRssKiB": [
+            349232,
+            348304,
+            358048,
+            341008,
+            340144
+          ],
+          "medianParseMs": 1163.423,
+          "parseMs": [
+            1149.088,
+            1172.629,
+            1148.659,
+            1163.423,
+            1189.088
+          ],
+          "medianFirstRowsMs": 31.325,
+          "firstRowsMs": [
+            30.876,
+            32.808,
+            31.094,
+            31.325,
+            31.976
+          ]
+        }
+      }
+    },
+    {
+      "fixture": "shared-strings",
+      "compression": "store",
+      "contents": "400,000 shared text identifiers with adjacent numeric values and a summary formula",
+      "workbookBytes": 55461058,
+      "workbookSha256": "fb78403cb61151c36a6f143b314d2611c40a0cf3e825b958bcd1e5c21b7180db",
+      "rows": 400001,
+      "cells": 800001,
+      "modelSha256": "c933e1e97934504be19c6b460c9d72e514e8ef8c268f3f50d8fd7f5b7b28a958",
+      "streamedSourceBytes": 55446676,
+      "maxSourceBlockBytes": 1048576,
+      "results": {
+        "before": {
+          "maxDecodeBlockBytes": 1048576,
+          "medianPeakRssMiB": 378.688,
+          "peakRssKiB": [
+            387776,
+            421376,
+            374000,
+            363328,
+            391248
+          ],
+          "medianParseMs": 883.691,
+          "parseMs": [
+            883.691,
+            874,
+            880.828,
+            900.703,
+            1101.876
+          ],
+          "medianFirstRowsMs": 42.322,
+          "firstRowsMs": [
+            42.322,
+            43.956,
+            42.068,
+            42.462,
+            41.976
+          ]
+        },
+        "after": {
+          "maxDecodeBlockBytes": 131072,
+          "medianPeakRssMiB": 341.188,
+          "peakRssKiB": [
+            347328,
+            347264,
+            349376,
+            357440,
+            351760
+          ],
+          "medianParseMs": 844.07,
+          "parseMs": [
+            841.462,
+            864.167,
+            844.07,
+            832.438,
+            1857.19
+          ],
+          "medianFirstRowsMs": 42.193,
+          "firstRowsMs": [
+            42.193,
+            42.99,
+            41.192,
+            41.225,
+            44.713
+          ]
+        }
+      }
+    },
+    {
+      "fixture": "wide-row",
+      "compression": "store",
+      "contents": "16,384 columns with 4,096-character strings and sparse values in the final row",
+      "workbookBytes": 67867238,
+      "workbookSha256": "25c6dbc5d1c5f704dc8294a499531ead2fefbc647ccf123610e6122eee4830f1",
+      "rows": 2,
+      "cells": 16386,
+      "modelSha256": "05477794fe05d9a197458decbb8f5809db93d666b53e66142fc188c7531a0f8d",
+      "streamedSourceBytes": 67854255,
+      "maxSourceBlockBytes": 1048576,
+      "results": {
+        "before": {
+          "maxDecodeBlockBytes": 1048576,
+          "medianPeakRssMiB": 250.922,
+          "peakRssKiB": [
+            256944,
+            249728,
+            251968,
+            261408,
+            259776
+          ],
+          "medianParseMs": 420.389,
+          "parseMs": [
+            412.608,
+            416.178,
+            420.389,
+            421.1,
+            1039.78
+          ]
+        },
+        "after": {
+          "maxDecodeBlockBytes": 131072,
+          "medianPeakRssMiB": 193.219,
+          "peakRssKiB": [
+            201904,
+            198112,
+            193968,
+            194032,
+            197856
+          ],
+          "medianParseMs": 458.619,
+          "parseMs": [
+            454.441,
+            458.619,
+            459.759,
+            453.719,
+            1165.149
+          ]
+        }
+      }
+    },
+    {
+      "fixture": "shared-strings",
+      "compression": "deflate",
+      "contents": "Compressed version of the shared-string fixture",
+      "workbookBytes": 6488904,
+      "workbookSha256": "b3ba0674549af80698d4716f928291db707f0a01a93cee525e04bb181a95b815",
+      "rows": 400001,
+      "cells": 800001,
+      "modelSha256": "c933e1e97934504be19c6b460c9d72e514e8ef8c268f3f50d8fd7f5b7b28a958",
+      "streamedSourceBytes": 55446676,
+      "maxSourceBlockBytes": 60159,
+      "results": {
+        "before": {
+          "maxDecodeBlockBytes": 60159,
+          "medianPeakRssMiB": 305.719,
+          "peakRssKiB": [
+            313056,
+            302432,
+            336416,
+            296336,
+            340448
+          ],
+          "medianParseMs": 1097.653,
+          "parseMs": [
+            1099.884,
+            1090.617,
+            1089.944,
+            1097.653,
+            2896.082
+          ],
+          "medianFirstRowsMs": 55.057,
+          "firstRowsMs": [
+            54.174,
+            54.604,
+            57.111,
+            55.057,
+            103.546
+          ]
+        },
+        "after": {
+          "maxDecodeBlockBytes": 60159,
+          "medianPeakRssMiB": 310.328,
+          "peakRssKiB": [
+            297776,
+            317776,
+            329888,
+            316016,
+            343456
+          ],
+          "medianParseMs": 1108.575,
+          "parseMs": [
+            1082.383,
+            1108.575,
+            1134.309,
+            1104.15,
+            1240.344
+          ],
+          "medianFirstRowsMs": 55.277,
+          "firstRowsMs": [
+            54.871,
+            53.145,
+            60.135,
+            55.277,
+            64.942
+          ]
+        }
+      }
+    },
+    {
+      "fixture": "wide-row",
+      "compression": "deflate",
+      "contents": "Compressed version of the wide worksheet fixture",
+      "workbookBytes": 3667710,
+      "workbookSha256": "5f41073c89a8de01563794fe2a00a0404ec31edb3e2ef222450b9f34980e001c",
+      "rows": 2,
+      "cells": 16386,
+      "modelSha256": "05477794fe05d9a197458decbb8f5809db93d666b53e66142fc188c7531a0f8d",
+      "streamedSourceBytes": 67854255,
+      "maxSourceBlockBytes": 65536,
+      "results": {
+        "before": {
+          "maxDecodeBlockBytes": 65536,
+          "medianPeakRssMiB": 230.219,
+          "peakRssKiB": [
+            215744,
+            210416,
+            245920,
+            235744,
+            246528
+          ],
+          "medianParseMs": 697.358,
+          "parseMs": [
+            693.738,
+            697.112,
+            736.138,
+            697.358,
+            778.571
+          ]
+        },
+        "after": {
+          "maxDecodeBlockBytes": 65536,
+          "medianPeakRssMiB": 223.969,
+          "peakRssKiB": [
+            236576,
+            213728,
+            240960,
+            229344,
+            214816
+          ],
+          "medianParseMs": 709.13,
+          "parseMs": [
+            709.13,
+            697.025,
+            709.376,
+            705.555,
+            761.278
+          ]
+        }
+      }
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 3778,
+    "coreZipRangeTests": 20,
+    "xlsxRangeBrowserTests": 192,
+    "packagedUtf8": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "maxDecodeBlock": 131072
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "maxDecodeBlock": 131072
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "maxDecodeBlock": 131072
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "maxDecodeBlock": 131072
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "maxDecodeBlock": 131072
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "maxDecodeBlock": 131072
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "maxDecodeBlock": 131072
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "maxDecodeBlock": 131072
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "maxDecodeBlock": 131072
+      }
+    ],
+    "allInOneDeliveryBytes": {
+      "gzip": 3997818,
+      "brotli": 3821067,
+      "limit": 4000000
+    },
+    "packedTransportExactEncodings": true
+  }
+}

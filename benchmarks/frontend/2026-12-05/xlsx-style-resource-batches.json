@@ -1,0 +1,213 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "runtime": "Node.js 20.20.2",
+  "method": "Five alternating pairs of fresh Node processes per archive. Read an on-disk Blob with an AbortSignal through the XLSX preview entry point and measure the complete parse and the maximum event-loop delay at 5 ms resolution. The XML parser is instrumented to record stylesheet input lengths. Model hashes cover the complete returned workbook.",
+  "workloads": "XlsxWriter 3.2.9 generates 36,000 combinations with distinct fills and borders, 256 authored font records, and a styled result at XFD1048576. A copy stores only the stylesheet ZIP entry uncompressed. The 65,489-format control shares a small collection of fonts, fills and borders.",
+  "scope": "Batches end at complete style records. Indexed colors in the stylesheet tail and the theme resolve before applying palette-dependent properties. Memory measurements include the preview model and the whole parse process on this host.",
+  "cases": [
+    {
+      "file": "report.xlsx",
+      "sha256": "040374c13d217ba4b5ebc932b3931a28fe7dc8317f6e5ee43e6c69a03fae6708",
+      "bytes": 1028173,
+      "stylesheetCompression": "DEFLATE",
+      "stylesheetXmlBytes": 16150045,
+      "styleRecords": {
+        "numFmts": 1,
+        "fonts": 257,
+        "fills": 36002,
+        "borders": 36001,
+        "cellStyleXfs": 1,
+        "cellXfs": 36001,
+        "cellStyles": 1,
+        "dxfs": 0,
+        "tableStyles": 0
+      },
+      "modelSha256": "a8e09745f99ea60071c55ec29de7c8e6538b691d20d08f067a2411d054c341f6",
+      "before": {
+        "medianCompleteParseMs": 857.94,
+        "medianPeakRssMiB": 286.22,
+        "peakRssRangeMiB": [
+          283.11,
+          319.03
+        ],
+        "medianMaximumEventLoopDelayMs": 492.83,
+        "stylesheetParseCalls": 15,
+        "largestStylesheetParserInputCharacters": 9203419
+      },
+      "after": {
+        "medianCompleteParseMs": 891.1,
+        "medianPeakRssMiB": 248.06,
+        "peakRssRangeMiB": [
+          230.64,
+          275.58
+        ],
+        "medianMaximumEventLoopDelayMs": 53.41,
+        "stylesheetParseCalls": 38,
+        "largestStylesheetParserInputCharacters": 524403
+      }
+    },
+    {
+      "file": "report-stored.xlsx",
+      "sha256": "5a3fb8eac0ae76b7cc827dcce52ecebf6cb4ea5afc5c297c7785f7bc5c14c204",
+      "bytes": 16507203,
+      "stylesheetCompression": "STORE",
+      "stylesheetXmlBytes": 16150045,
+      "styleRecords": {
+        "numFmts": 1,
+        "fonts": 257,
+        "fills": 36002,
+        "borders": 36001,
+        "cellStyleXfs": 1,
+        "cellXfs": 36001,
+        "cellStyles": 1,
+        "dxfs": 0,
+        "tableStyles": 0
+      },
+      "modelSha256": "a8e09745f99ea60071c55ec29de7c8e6538b691d20d08f067a2411d054c341f6",
+      "before": {
+        "medianCompleteParseMs": 825.13,
+        "medianPeakRssMiB": 308.19,
+        "peakRssRangeMiB": [
+          307.34,
+          310.25
+        ],
+        "medianMaximumEventLoopDelayMs": 474.48,
+        "stylesheetParseCalls": 15,
+        "largestStylesheetParserInputCharacters": 9203419
+      },
+      "after": {
+        "medianCompleteParseMs": 867.71,
+        "medianPeakRssMiB": 243.05,
+        "peakRssRangeMiB": [
+          220.55,
+          247.73
+        ],
+        "medianMaximumEventLoopDelayMs": 54.3,
+        "stylesheetParseCalls": 38,
+        "largestStylesheetParserInputCharacters": 524403
+      }
+    },
+    {
+      "file": "control.xlsx",
+      "sha256": "8d9b27534e2d49652bdb2bae0bed83e6754befc9a463702a9c965a4351d7c3eb",
+      "bytes": 892192,
+      "stylesheetCompression": "DEFLATE",
+      "stylesheetXmlBytes": 13356822,
+      "styleRecords": {
+        "numFmts": 4,
+        "fonts": 4,
+        "fills": 10,
+        "borders": 5,
+        "cellStyleXfs": 1,
+        "cellXfs": 65489,
+        "cellStyles": 1,
+        "dxfs": 1,
+        "tableStyles": 0
+      },
+      "modelSha256": "76038d9ebb479e672e4551205b90122ebe993c07876233309082516cd621c8ef",
+      "before": {
+        "medianCompleteParseMs": 582.77,
+        "medianPeakRssMiB": 216.27,
+        "peakRssRangeMiB": [
+          211.89,
+          218.72
+        ],
+        "medianMaximumEventLoopDelayMs": 44.66,
+        "stylesheetParseCalls": 28,
+        "largestStylesheetParserInputCharacters": 524404
+      },
+      "after": {
+        "medianCompleteParseMs": 581.31,
+        "medianPeakRssMiB": 208.3,
+        "peakRssRangeMiB": [
+          183.75,
+          222.41
+        ],
+        "medianMaximumEventLoopDelayMs": 34.87,
+        "stylesheetParseCalls": 34,
+        "largestStylesheetParserInputCharacters": 524404
+      }
+    }
+  ],
+  "publicExamples": {
+    "workbooks": 7,
+    "storedCells": 657,
+    "matches": [
+      {
+        "file": "UsingTables.xlsx",
+        "sheets": 1,
+        "cells": 40,
+        "modelSha256": "d1d66847e9e98b86402dd1330a9cd142cf47c86f740ec98086d6516489ffb2b3"
+      },
+      {
+        "file": "InsertingTables.xlsx",
+        "sheets": 1,
+        "cells": 94,
+        "modelSha256": "d8f0213e653431706e6dd41f2584117bc0a5516707fec8f720d2f1413dd5afc0"
+      },
+      {
+        "file": "TableStyle-input.xlsx",
+        "sheets": 1,
+        "cells": 18,
+        "modelSha256": "051c68374de57d2e34c98a58b44e9d6d5b901661f284eb8ed2581b14d5af3855"
+      },
+      {
+        "file": "TableWithCustomTheme.xlsx",
+        "sheets": 1,
+        "cells": 20,
+        "modelSha256": "28d2f078f91bc1bbe02aaa53e4e1608fc690a82840102e5b3a2595c144807f9c"
+      },
+      {
+        "file": "tdf151755_stylesLostOnXLSXExport.xlsx",
+        "sheets": 1,
+        "cells": 109,
+        "modelSha256": "f12d6f973d3cf5df47a09a3b6cfe39a3ac8639565284ca44ea19f93765f5ac66"
+      },
+      {
+        "file": "xf_default_values.xlsx",
+        "sheets": 1,
+        "cells": 132,
+        "modelSha256": "21e54829fc51771fb8e102d7676ac7f034839cfd9882caa64bfceb4a896be025"
+      },
+      {
+        "file": "ets-microsoft.xlsx",
+        "sheets": 2,
+        "cells": 244,
+        "modelSha256": "c6f0c62d1781249917ffd6a1790d0566ac278bb2417079c0c8b37d99ae13376d"
+      }
+    ]
+  },
+  "verification": {
+    "xlsxUnitTests": 3934,
+    "browserE2e": 18,
+    "conversionPolicyChecks": 2081,
+    "packagedPreview": {
+      "browsers": {
+        "chromium": "159.0.8154.6",
+        "webkit": "27.2",
+        "firefox": "159.0"
+      },
+      "modes": [
+        "split",
+        "gzip",
+        "br",
+        "offline"
+      ],
+      "combinations": 12,
+      "workbooksPerCombination": 2,
+      "lastCell": "XFD1048576",
+      "workbooks": [
+        "XlsxWriter report with the final column widened to show its full formatted value",
+        "Namespace-prefixed style fixture with a trailing indexed palette"
+      ]
+    },
+    "allInOneDelivery": {
+      "gzipBytes": 3995524,
+      "brotliBytes": 3818389,
+      "limitBytes": 4000000,
+      "verifiedAssets": 163,
+      "exactEncodings": true
+    }
+  }
+}

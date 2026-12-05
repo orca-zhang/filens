@@ -12,13 +12,17 @@ function abortError(): Error {
   return Object.assign(new Error('The conversion was aborted.'), { name: 'AbortError' });
 }
 
-export function waitForConversion<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+export function waitForConversion<T>(work: Promise<T>, signal?: AbortSignal, discard?: (value: T) => void): Promise<T> {
   if (!signal) return work;
   return new Promise<T>((resolve, reject) => {
     const abort = () => reject(abortError());
     // Observe late failures even if the operation was cancelled synchronously.
     work.then(
-      value => { signal.removeEventListener('abort', abort); resolve(value); },
+      value => {
+        signal.removeEventListener('abort', abort);
+        if (signal.aborted) discard?.(value);
+        else resolve(value);
+      },
       error => { signal.removeEventListener('abort', abort); reject(error); }
     );
     if (signal.aborted) abort();
@@ -73,6 +77,7 @@ export function readDataUrl(source: string): { bytes: Uint8Array; contentType?: 
     }
     bytes[written++] = bytes[i];
   }
+  bytes.fill(0, written);
   return { bytes: bytes.subarray(0, written), contentType };
 }
 

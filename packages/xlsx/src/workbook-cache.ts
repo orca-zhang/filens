@@ -1,7 +1,7 @@
-import { previewContentKey, previewModelCache, snapshotPreviewBytes, type PreviewFontReference, type PreviewLoadContext, type PreviewSource } from '@filens/core';
+import { estimatePreviewModelBytes, previewContentKey, previewModelCache, snapshotPreviewBytes, type PreviewFontReference, type PreviewLoadContext, type PreviewSource } from '@filens/core';
 import { readXlsxWorkbook, readCsvWorkbook, type WorksheetProgress } from './parser';
-import { registerWorkbookFormulas, wasCalculatedWithClock } from './cell-value';
-import type { ParsedAutoFilter, ParsedCell, ParsedCellStyle, ParsedConditionalStyle, ParsedMerge, ParsedRichText, ParsedSheet, ParsedWorkbook } from './types';
+import { externalWorkbookCache, registerWorkbookFormulas, wasCalculatedWithClock } from './cell-value';
+import type { ParsedCell, ParsedCellStyle, ParsedRichText, ParsedSheet, ParsedWorkbook } from './types';
 import { createWorksheetValueCell, emptyPreviewCells, WorksheetValueCell } from './worksheet-cell';
 import { PackedXlsxRowHeights } from './xlsx-row-heights';
 
@@ -15,11 +15,11 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
     if (!copy) { copy = structuredClone(font); fonts.set(font, copy); }
     return copy;
   };
-  const formats = new Map<readonly ParsedCellStyle[], ParsedCellStyle[]>();
+  const formats = new Map<readonly ParsedCellStyle[], readonly ParsedCellStyle[]>();
   const copyFormats = (source: readonly ParsedCellStyle[]) => {
     let copy = formats.get(source);
     if (!copy) {
-      copy = structuredClone(source.map(({ font, ...style }) => style));
+      copy = structuredClone(source);
       for (let index = 0; index < copy.length; index++) {
         const font = source[index].font;
         if (font) copy[index].font = copyFont(font);
@@ -32,7 +32,7 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
   const copyRichText = (text: ParsedRichText) => {
     let copy = richTexts.get(text);
     if (!copy) {
-      copy = { value: text.value, runs: text.runs.map(run => ({ ...run, ...(run.font ? { font: copyFont(run.font) } : {}) })) };
+      copy = { ...text, runs: text.runs.map(run => ({ ...run, ...(run.font ? { font: copyFont(run.font) } : {}) })) };
       richTexts.set(text, copy);
     }
     return copy;
@@ -75,17 +75,18 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
         columns: sheet.cellStyles.columns.map(range => ({ ...range })) } } : {}),
       rows: sheet.rows.map(row => ({ ...row, cells: row.cells === emptyPreviewCells ? emptyPreviewCells : row.cells.map(copyCell) })) }))
   };
-  registerWorkbookFormulas(clone);
+  registerWorkbookFormulas(clone, externalWorkbookCache(workbook));
   return clone;
 }
 
 const rangeBytes = 70;
-const filterBytes = (filter: ParsedAutoFilter) => rangeBytes + (filter.columns?.size ?? 0) * 40;
 
 function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
   let bytes = 256;
+  const external = externalWorkbookCache(workbook);
+  const sheets = external ? [...workbook.sheets, ...external.sheets.values()] : workbook.sheets;
   // The fixed cost alone can rule out a large workbook before reading cells or styles.
-  for (const sheet of workbook.sheets) {
+  for (const sheet of sheets) {
     bytes += sheet.rows.length * 80;
     if (sheet.merges) bytes += 48 + sheet.merges.length * rangeBytes;
     if (bytes > limit) return bytes;
@@ -94,43 +95,20 @@ function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
       if (bytes > limit) return bytes;
     }
   }
-  bytes += (workbook.sheets.find(sheet => sheet.numberFormatPalette)?.numberFormatPalette?.length ?? 0) * 24;
-  for (const name of workbook.definedNames ?? []) bytes += 160 + (name.name.length + name.formula.length + (name.sheet?.length ?? 0)) * 2;
-  const formats = new Set<readonly ParsedCellStyle[]>();
+  // Account for shared metadata once and stop walking it when the budget is used.
+  const { sheets: _, ...header } = workbook;
+  const metadata: unknown[] = [header, external?.names];
+  for (const { rows, merges, rowHeightSource, ...sheet } of sheets) {
+    metadata.push(sheet);
+    if (rowHeightSource?.rows instanceof PackedXlsxRowHeights) {
+      bytes += 80 + rowHeightSource.rows.byteLength;
+    } else if (rowHeightSource) metadata.push(rowHeightSource);
+  }
+  bytes += estimatePreviewModelBytes(metadata, limit - bytes);
+  if (bytes > limit) return bytes;
+
   const richTexts = new Set<ParsedRichText>();
-  const conditionalStyles = new Set<ParsedConditionalStyle>();
-  const conditionalRanges = new Set<readonly ParsedMerge[]>();
-  for (const sheet of workbook.sheets) {
-    bytes += 256 + sheet.name.length * 2;
-    bytes += (sheet.columnWidths?.length ?? 0) * 8 + (sheet.columnWidthSource?.ranges.length ?? 0) * 32;
-    bytes += ((sheet.hiddenRows?.length ?? 0) + (sheet.hiddenColumns?.length ?? 0)) * 48;
-    const heights = sheet.rowHeightSource?.rows;
-    if (heights) bytes += 80 + (heights instanceof PackedXlsxRowHeights ? heights.byteLength : heights.size * 64);
-    if (sheet.sharedFormulas) for (const group of Object.values(sheet.sharedFormulas)) bytes += 96 + group.formula.length * 2;
-    bytes += (sheet.arrayFormulas?.length ?? 0) * 64;
-    for (const link of sheet.hyperlinks ?? []) {
-      bytes += 96 + ((link.href ?? link.location ?? '').length + (link.tooltip?.length ?? 0) + (link.display?.length ?? 0)) * 2;
-      if (bytes > limit) return bytes;
-    }
-    for (const table of sheet.tables ?? []) {
-      bytes += 128 + table.name.length * 2 + table.columns.reduce((size, name) => size + 24 + name.length * 2, 0);
-      if (table.autoFilter) bytes += filterBytes(table.autoFilter);
-      if (table.style) for (const { appearance } of Object.values(table.style.elements)) {
-        bytes += 64;
-        conditionalStyles.add(appearance);
-      }
-    }
-    if (sheet.autoFilter) bytes += filterBytes(sheet.autoFilter);
-    for (const rule of sheet.conditionalRules ?? []) {
-      bytes += 160 + (JSON.stringify(rule.condition).length + (rule.activeFormula?.length ?? 0)) * 2;
-      if (bytes > limit) return bytes;
-      conditionalRanges.add(rule.ranges);
-      if (rule.style) conditionalStyles.add(rule.style);
-    }
-    if (sheet.cellStyles) {
-      formats.add(sheet.cellStyles.formats);
-      bytes += sheet.cellStyles.columns.length * 32;
-    }
+  for (const sheet of sheets) {
     for (const row of sheet.rows) {
       for (const cell of row.cells) {
         const refLength = cell instanceof WorksheetValueCell ? 0 : cell.ref.length;
@@ -138,20 +116,16 @@ function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
         const valueBytes = number === undefined ? cell.value.length * 2
           : Number.isInteger(number) && number >= -0x40000000 && number < 0x40000000 ? 0 : 16;
         bytes += (refLength + (cell.formula?.length ?? 0)) * 2 + valueBytes;
+        const richText = cell.richText;
+        if (richText && !richTexts.has(richText)) {
+          richTexts.add(richText);
+          bytes += 64 + (richText.phonetic?.length ?? 0) * 2;
+          for (const run of richText.runs) bytes += 128 + run.text.length * 2;
+        }
         if (bytes > limit) return bytes;
-        if (cell.richText) richTexts.add(cell.richText);
       }
     }
   }
-  for (const styles of formats) bytes += JSON.stringify(styles).length * 2;
-  for (const style of conditionalStyles) bytes += 80 + JSON.stringify(style).length * 2;
-  for (const ranges of conditionalRanges) bytes += 48 + ranges.length * rangeBytes;
-  for (const text of richTexts) {
-    bytes += 64;
-    for (const run of text.runs) bytes += 128 + run.text.length * 2;
-  }
-  for (const font of workbook.fonts ?? []) bytes += 512 + JSON.stringify(font).length * 2;
-  for (const warning of workbook.warnings) bytes += 32 + warning.length * 2;
   return bytes;
 }
 

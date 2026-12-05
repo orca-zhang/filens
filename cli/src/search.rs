@@ -1,6 +1,10 @@
 //! Search orchestration only; no persistent index, cache or source hashing. Extraction, chunks, ranking and exports use WASM.
 use crate::workspace::Workspace;
-use crate::{request::Options, runtime::Runtime, walk};
+use crate::{
+    request::Options,
+    runtime::{Runtime, clear_json_strings},
+    walk,
+};
 use anyhow::{Result, ensure};
 use serde_json::{Value, json};
 use std::{
@@ -19,6 +23,7 @@ struct Extracted {
     batches: usize,
     native_files: usize,
     text_bytes: usize,
+    sensitive: bool,
 }
 impl Extracted {
     fn merge(&mut self, other: Self) {
@@ -27,6 +32,7 @@ impl Extracted {
         self.truncated |= other.truncated;
         self.batches += other.batches;
         self.native_files += other.native_files;
+        self.sensitive |= other.sensitive;
         self.bound_text(TEXT_BUDGET);
     }
     fn insert(&mut self, id: usize, outcome: Value) {
@@ -122,7 +128,7 @@ fn batches(
             serde_json::to_vec(&json!({"files":inputs,"options":options}))?,
         )?;
         result.batches += 1;
-        let wire = engine.run_with_directory(
+        let wire = engine.extract_batch(
             &[
                 "converter-text",
                 "--operation",
@@ -139,8 +145,11 @@ fn batches(
                 "/scratch/result.json",
             ]
             .map(String::from),
-            Some(root),
-        );
+            root,
+        ).map(|(wire, sensitive)| {
+            result.sensitive |= sensitive;
+            wire
+        });
         match wire {
             Ok(mut wire) if wire["ok"] == true => {
                 result.truncated |= wire["payload"]["truncated"] == true;
@@ -469,11 +478,11 @@ pub fn execute(
             files.push(source);
         }
     }
-    let mut corpus = json!({"query":o.request.query,"mode":o.request.search_mode,"limit":o.request.max_results.unwrap_or(10),"format":o.request.format});
+    let mut corpus = json!({"query":o.request.query,"mode":o.request.search_mode,"limit":o.request.max_results.unwrap_or(10),"format":o.request.format,"sensitive":extracted.sensitive});
     corpus["files"] = Value::Array(files);
     let assembly_ms = assembly_started.elapsed().as_millis();
     let ranking_started = std::time::Instant::now();
-    let payload = if engine.uses_native_search() {
+    let mut payload = if engine.uses_native_search() {
         match crate::native_search::evaluate(corpus) {
             Ok(value) => value,
             Err(error) => {
@@ -483,10 +492,15 @@ pub fn execute(
         }
     } else {
         let ranking = work.memory_scratch();
-        let corpus_bytes = zeroize::Zeroizing::new(serde_json::to_vec(&corpus)?);
+        let serialized = serde_json::to_vec(&corpus);
+        if extracted.sensitive {
+            clear_json_strings(&mut corpus);
+        }
+        drop(corpus);
+        let corpus_bytes = zeroize::Zeroizing::new(serialized?);
         ranking.write("search-corpus.json", corpus_bytes.as_slice())?;
         drop(corpus_bytes);
-        let wire = engine.fork_without_ocr(&ranking)?.run(
+        let mut wire = engine.fork_without_ocr(&ranking)?.rank_search(
             &[
                 "converter-text",
                 "--operation",
@@ -503,6 +517,7 @@ pub fn execute(
                 "/scratch/result.json",
             ]
             .map(String::from),
+            extracted.sensitive,
         )?;
         if wire["ok"] != true {
             crate::failure(
@@ -514,11 +529,11 @@ pub fn execute(
             );
             return Ok((response, 2));
         }
-        wire["payload"].clone()
+        wire["payload"].take()
     };
     let ranking_ms = ranking_started.elapsed().as_millis();
-    response["search"] = payload["search"].clone();
-    response["content"] = payload["content"].clone();
+    response["search"] = payload["search"].take();
+    response["content"] = payload["content"].take();
     response["search"]["scan"] = json!({"backend":scan.backend,"visited":scan.visited,"discoveredFiles":entries.len(),"skipped":scan.skipped,"prunedDirectories":scan.pruned_directories,"truncated":scan.truncated,
         "discoveryMs":discovery_ms,"extractionMs":extraction_ms,"assemblyMs":assembly_ms,"rankingMs":ranking_ms,"errors":scan.errors,"errorCount":scan.error_count,"extractionErrors":extraction_errors,"extractionErrorCount":extraction_error_count,
         "incompleteSources":incomplete_sources,"textBytes":text_bytes,"archives":{"files":archive_files,"visited":archive_visited,"expandedBytes":archive_expanded_bytes,"maxDepth":8,"maxExpandedBytesPerBatch":268435456},"cache":{"enabled":false,"storage":"none","hits":0,"writes":0,"errors":0},"integrity":"assumed","execution":{"workers":jobs,"sharedTextModules":engine.loaded_modules(),"nativeFiles":native_files,"ranking":if engine.uses_native_search(){"native-rust"}else{"wasm"},"extractionBatches":extraction_batches,"batchSize":256}});

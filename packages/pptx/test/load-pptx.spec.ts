@@ -75,6 +75,37 @@ describe('loadPptx', () => {
     expect(readSlideMedia!(presentation.slides[1])).toBeUndefined();
   });
 
+  it('clears a protected deferred media read cancelled before it reaches the presentation', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const fixture = await buildOleObjectsFixture(base, new Uint8Array([1]));
+    const zipEntries = await openZipArchive(fixture, { sensitive: true });
+    const path = 'ppt/media/ole-preview.png';
+    const entry = zipEntries.get(path)!, read = entry.bytes;
+    const controller = new AbortController();
+    let late: Uint8Array | undefined;
+    entry.bytes = async (...args) => {
+      late = await read(...args);
+      controller.abort();
+      return late;
+    };
+    const { presentation, readSlideMedia } = await readPptxPresentation(fixture, { zipEntries, deferSlideMedia: true });
+    await expect(readSlideMedia!(presentation.slides[1], controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.waitFor(() => expect(late?.every(byte => byte === 0)).toBe(true));
+    expect(presentation.media[path]).toBeUndefined();
+  });
+
+  it('clears already loaded protected source images when a later slide fails', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const fixture = await buildOleObjectsFixture(base, new Uint8Array([1]));
+    const zipEntries = await openZipArchive(fixture, { sensitive: true });
+    const poster = zipEntries.get('ppt/media/ole-preview.png')!, read = poster.bytes;
+    let image: Uint8Array | undefined;
+    poster.bytes = async (...args) => image = await read(...args);
+    zipEntries.get('ppt/slides/slide3.xml')!.bytes = async () => { throw new Error('Slide read failed'); };
+    await expect(readPptxPresentation(fixture, { zipEntries })).rejects.toThrow('Slide read failed');
+    expect(image?.every(byte => byte === 0)).toBe(true);
+  });
+
   it('reads traditional and modern comment threads, metadata and only the referenced modern part', async () => {
     const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
     const model = await loadPptx(await buildSlideCommentsFixture(base));

@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "platform": "macOS arm64",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "generator": "XlsxWriter 3.2.9 constant-memory mode",
+    "bytes": 1177967,
+    "sha256": "326865b1cf6a3e393e4acaa41a3f0e971c0dc081abcc09510ec254573f996a43",
+    "data": "Data!D5:O30004 contains integers 1 through 360000 in row order.",
+    "formulas": [
+      "ROWS(TRIMRANGE(Data!A:XFD))",
+      "COLUMNS(TRIMRANGE(Data!A:XFD))",
+      "INDEX(TRIMRANGE(Data!A:XFD),30000,12)"
+    ]
+  },
+  "method": "Compare five paired fresh Node processes using saved standalone XLSX builds and alternating order. Exclude package parsing and initial worksheet index creation. Warm the index with Data!D5, run GC and time the three uncached formulas together.",
+  "milliseconds": {
+    "before": [
+      118.141167,
+      117.05541699999998,
+      117.355459,
+      119.100417,
+      117.73779099999996
+    ],
+    "after": [
+      6.491833999999983,
+      6.895083,
+      6.658667000000037,
+      6.070083000000011,
+      6.50566699999996
+    ]
+  },
+  "medianMilliseconds": {
+    "before": 117.73779099999996,
+    "after": 6.50566699999996
+  },
+  "matchingValues": [
+    30000,
+    12,
+    360000
+  ],
+  "cachedPublicResults": {
+    "ExcelJet TRIMRANGE": 74,
+    "Ablebits TRIMRANGE": 289,
+    "ExcelJet automatic row numbers": 23,
+    "ExcelJet BYROW": 10
+  },
+  "declaredSpill": {
+    "input": "A generated 300000 by 5 SEQUENCE occupying Ledger!M748577:Q1048576",
+    "previous": "Cell retained the formula text after reaching the dense-spill scan limit.",
+    "recalculated": [
+      300000,
+      5,
+      1500000,
+      300001,
+      6
+    ]
+  }
+}

@@ -17,7 +17,7 @@ pub fn capabilities(engine: &mut Runtime) -> Result<Value> {
             "--operation",
             "conversion-capabilities",
             "--result",
-            "/work/result.json",
+            "/scratch/result.json",
         ]
         .map(String::from),
     )?;
@@ -37,6 +37,7 @@ pub fn execute(
     mut engine: Runtime,
     bundle: &Path,
     work: &Workspace,
+    protected_output: Option<&Workspace>,
     pid: Arc<AtomicU32>,
 ) -> Result<(Value, i32)> {
     let capacity = capabilities(&mut engine)?;
@@ -91,9 +92,14 @@ pub fn execute(
         serde_json::to_vec(&r.options)
     };
     r.clear_conversion_password();
-    // A disk workspace may hold request files, but never the conversion options.
-    let options = Workspace::new();
-    options.write("options.json", Zeroizing::new(serialized?).as_slice())?;
+    let scratch = protected_output.cloned().unwrap_or_else(|| work.memory_scratch());
+    let output_mount = if protected_output.is_some() {
+        "/scratch"
+    } else {
+        "/work"
+    };
+    let output_name = format!("converted.{}", r.target_format);
+    scratch.write("options.json", Zeroizing::new(serialized?).as_slice())?;
     let args = [
         if image {
             "converter-image"
@@ -103,20 +109,19 @@ pub fn execute(
         "--input",
         &format!("/work/input.{}", r.source_format),
         "--output",
-        &format!("/work/converted.{}", r.target_format),
+        &format!("{output_mount}/{output_name}"),
         "--source",
         &r.source_format,
         "--target",
         &r.target_format,
         "--options",
-        "/convert-options/options.json",
+        "/scratch/options.json",
         "--result",
-        "/work/result.json",
+        "/scratch/result.json",
     ]
     .map(String::from);
-    work.remove("result.json")?;
-    let result = engine.run_with_conversion_options(&args, &options);
-    options.remove("options.json")?;
+    let result = engine.run_conversion(&args, &scratch, protected_output.is_some());
+    scratch.remove("options.json")?;
     let result = result?;
     response["conversion"] = result.clone();
     if result["ok"] != true {
@@ -130,7 +135,7 @@ pub fn execute(
         );
         return Ok((response, if code == "unsupported_format" { 2 } else { 3 }));
     }
-    let size = work.len(format!("converted.{}", r.target_format))?;
+    let size = protected_output.unwrap_or(work).len(output_name)?;
     ensure!(
         size > 0 && size <= 256 << 20,
         "WASM produced invalid or oversized conversion output"
@@ -148,13 +153,13 @@ pub fn commit(
     force: bool,
     canceled: impl Fn() -> bool,
 ) -> Result<()> {
+    ensure!(!canceled(), "request canceled before output commit");
     let parent = output.parent().unwrap();
     std::fs::create_dir_all(parent)?;
     let mut pending = tempfile::Builder::new()
         .prefix(".filens-output-")
         .tempfile_in(parent)?;
-    use std::io::Write;
-    pending.write_all(&work.read(format!("converted.{target}"))?)?;
+    work.copy_to(&format!("converted.{target}"), pending.as_file_mut())?;
     pending.as_file().sync_all()?;
     ensure!(!canceled(), "request canceled before output commit");
     // Commit only after the supervisor accepted the completed request. A
@@ -177,7 +182,13 @@ mod tests {
         work.write("converted.docx", b"new output").unwrap();
         let destination = directory.path().join("existing.docx");
         std::fs::write(&destination, b"original output").unwrap();
-        assert!(commit(&work, "docx", &destination, true, || true).is_err());
+        let checks = std::cell::Cell::new(0);
+        assert!(commit(&work, "docx", &destination, true, || {
+            let previous = checks.get();
+            checks.set(previous + 1);
+            previous != 0
+        }).is_err());
+        assert_eq!(checks.get(), 2);
         assert_eq!(std::fs::read(&destination).unwrap(), b"original output");
         assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
         assert!(commit(&work, "docx", &destination, false, || false).is_err());

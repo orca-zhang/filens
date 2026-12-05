@@ -1,0 +1,153 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "node": "v20.20.2",
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    }
+  },
+  "source": "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.numberingformat?view=openxml-3.0.1#remarks",
+  "workbooks": {
+    "author": "XlsxWriter 3.2.9",
+    "sha256ByEpoch": {
+      "1900": "fb276ce2530e6ec355e761a207cfcb8b7fe86712390245ddb00c12065685d48a",
+      "1904": "3752705170917716df39bfebd4f63b06a9a81b90f1af19341fa8075dc0e24c33"
+    },
+    "date": "2024-02-29 14:30:45",
+    "numFmtIds": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+    ]
+  },
+  "baseline": "The four Chromium source cases displayed built-in ID 27 as 2/29/24.",
+  "method": "Check each of the 19 style IDs against the published language tables in each viewer locale and date system. Check the integer serial and an explicitly formatted copy, then navigate to XFD1048576 and verify the uncached formula result. The source regression also applies ID 35 from the differential style at the final cell.",
+  "locales": {
+    "zh-CN": [
+      "2024年2月",
+      "2月29日",
+      "2月29日",
+      "2-29-24",
+      "2024年2月29日",
+      "14时30分",
+      "14时30分45秒",
+      "下午2时30分",
+      "下午2时30分45秒",
+      "2024年2月",
+      "2024年2月",
+      "2月29日",
+      "2024年2月",
+      "2月29日",
+      "2月29日",
+      "下午2时30分",
+      "下午2时30分45秒",
+      "2024年2月",
+      "2月29日"
+    ],
+    "zh-TW": [
+      "113/2/29",
+      "113年2月29日",
+      "113年2月29日",
+      "2/29/24",
+      "2024年2月29日",
+      "14時30分",
+      "14時30分45秒",
+      "下午02時30分",
+      "下午02時30分45秒",
+      "113/2/29",
+      "113/2/29",
+      "113年2月29日",
+      "下午02時30分",
+      "下午02時30分45秒",
+      "113年2月29日",
+      "下午02時30分",
+      "下午02時30分45秒",
+      "113/2/29",
+      "113年2月29日"
+    ],
+    "ja-JP": [
+      "R6.2.29",
+      "令和6年2月29日",
+      "令和6年2月29日",
+      "2/29/24",
+      "2024年2月29日",
+      "14時30分",
+      "14時30分45秒",
+      "2024年2月",
+      "2月29日",
+      "R6.2.29",
+      "R6.2.29",
+      "令和6年2月29日",
+      "2024年2月",
+      "2月29日",
+      "令和6年2月29日",
+      "2024年2月",
+      "2月29日",
+      "R6.2.29",
+      "令和6年2月29日"
+    ],
+    "ko-KR": [
+      "2024年 02月 29日",
+      "02-29",
+      "02-29",
+      "02-29-24",
+      "2024년 02월 29일",
+      "14시 30분",
+      "14시 30분 45초",
+      "2024-02-29",
+      "2024-02-29",
+      "2024年 02月 29日",
+      "2024年 02月 29日",
+      "02-29",
+      "2024-02-29",
+      "2024-02-29",
+      "02-29",
+      "2024-02-29",
+      "2024-02-29",
+      "2024年 02月 29日",
+      "02-29"
+    ]
+  },
+  "verification": {
+    "packagedCases": 72,
+    "checkedCellsPerCase": 22,
+    "modes": [
+      "split",
+      "all-in-one",
+      "offline"
+    ],
+    "xlsxUnitTests": 3831,
+    "numberFormatBrowserTests": 183,
+    "finalCellDifferentialStyleBrowserTests": 12,
+    "offlineHttpRequests": 0,
+    "packagedContentEncodings": [
+      "gzip",
+      "br"
+    ]
+  },
+  "delivery": {
+    "gzip": 3998028,
+    "brotli": 3823642,
+    "limit": 4000000,
+    "exactRoundTrips": true
+  }
+}

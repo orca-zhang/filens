@@ -1,10 +1,10 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { openZipArchive } from '@filens/core';
 import { readXlsxWorkbook, resolveCellValue } from '../src/parser';
 import { resolveFormulaLinkTarget } from '../src/cell-value';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { formulaWorksheetLink, worksheetLinkAt, worksheetLinkDestination } from '../src/worksheet-links';
-import { createWorksheetLinksWorkbook } from './fixtures/worksheet-links.mjs';
+import { createLargeWorksheetLinksWorkbook, createWorksheetLinksWorkbook } from './fixtures/worksheet-links.mjs';
 
 it('resolves scoped relationships, maintains range links and preserves the cached workbook model', async () => {
   const source = await createWorksheetLinksWorkbook();
@@ -27,6 +27,36 @@ it('resolves scoped relationships, maintains range links and preserves the cache
   expect(worksheetLinkAt(links, 4, 1)).toBeUndefined();
   expect(worksheetLinkDestination(clone, 0, 'destination')).toEqual({ index: 1, row: 1048576, column: 16384 });
   expect(worksheetLinkDestination(clone, 0, "'O''Brien'!$XFD$1048576")).toEqual({ index: 1, row: 1048576, column: 16384 });
+});
+
+it.each([{ prefixed: true, duplicate: true }, { prefixed: false, duplicate: false }])('streams scoped relationship parts (%o)', async options => {
+  const source = await createLargeWorksheetLinksWorkbook({ records: 4500, largeWorkbookRels: true, ...options });
+  const zipEntries = await openZipArchive(source);
+  const parts = ['xl/_rels/workbook.xml.rels', 'xl/worksheets/_rels/sheet1.xml.rels'].map(path => zipEntries.get(path)!);
+  const reads = parts.map(part => vi.spyOn(part, 'bytes'));
+  const context = { descriptor: { source }, zipEntries };
+  const streamed = await readXlsxWorkbook(source, context, {});
+  for (const read of reads) expect(read).not.toHaveBeenCalled();
+  for (const part of parts) part.chunks = undefined;
+  expect(await readXlsxWorkbook(source, context, {})).toEqual(streamed);
+  for (const read of reads) expect(read).toHaveBeenCalledOnce();
+
+  const [sheet, destination] = streamed.sheets;
+  expect(destination.name).toBe("O'Brien");
+  expect(worksheetLinkAt(sheet.hyperlinks!, 1, 1)?.href).toBe(options.duplicate ? undefined
+    : 'https://example.invalid/search?q=one&b=two#chapter2');
+  expect(worksheetLinkAt(sheet.hyperlinks!, 7, 4)?.href).toBe('https://example.invalid/%E6%9D%B1%E4%BA%AC?q=1&r=2');
+  expect(resolveCellValue(sheet, sheet.rows.at(-1)!.cells[0])).toBe('7');
+});
+
+it('retries the complete relationship part when a later batch declares a namespace', async () => {
+  const source = await createLargeWorksheetLinksWorkbook({ records: 4500, prefixed: false, localNamespace: true });
+  const zipEntries = await openZipArchive(source);
+  const read = vi.spyOn(zipEntries.get('xl/worksheets/_rels/sheet1.xml.rels')!, 'bytes');
+  const { sheets: [sheet] } = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, {});
+  expect(read).toHaveBeenCalledOnce();
+  expect(worksheetLinkAt(sheet.hyperlinks!, 1, 1)?.href).toBe('https://example.invalid/search?q=one&b=two#chapter2');
+  expect(worksheetLinkAt(sheet.hyperlinks!, 7, 4)?.href).toBe('https://example.invalid/%E6%9D%B1%E4%BA%AC?q=1&r=2');
 });
 
 it('recalculates typed labels and resolves formula links with or without saved results', async () => {

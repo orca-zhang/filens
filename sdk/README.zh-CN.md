@@ -54,7 +54,18 @@ Brotli 文件。首次准备可能需要几分钟。
 
 要求 iOS 15+、Swift 5.9+、Xcode。在 Xcode 中通过 **Add Local Package** 添加
 本仓库的 `sdk/ios`，将 `FilensPreview` 链接到应用。先生成上述资源再构建应用。
-当前提供本地 Swift Package，尚未发布远程 SPM 包或 XCFramework。
+准备好运行时资源后，也可以在选定 Xcode 的开发机上，从仓库根目录构建预编译框架。
+
+```sh
+npm run package:sdk:ios
+# dist/mobile-sdk/filens-ios-xcframework-0.1.9.zip
+```
+
+ZIP 内的 `FilensPreview.xcframework` 包含 arm64 真机、arm64 和 x86_64 模拟器切片，
+以及完整离线资源。在 Xcode 中加入解压后的框架，并在 **Frameworks, Libraries,
+and Embedded Content** 中选择 **Embed & Sign**。应用使用下文相同的 Swift API 和本地网络设置。
+如需从已准备的源码 SDK 构建，可向 `scripts/package-ios-xcframework.mjs` 传入解压目录中的
+`sdk/ios` 路径和输出目录。
 
 ```swift
 import FilensPreview
@@ -116,7 +127,24 @@ gradle -p sdk/android :filens-preview:assembleRelease
 
 直接使用 AAR 时，宿主还需声明 `implementation("androidx.webkit:webkit:1.12.1")`
 和 `implementation("org.brotli:dec:0.1.2")`；
-普通 AAR 不会内嵌其 Maven 依赖。目前未发布 Maven 坐标。
+普通 AAR 不会内嵌其 Maven 依赖。
+
+如需同时解析 AAR 和传递依赖，可在准备好运行时后将发布版构建到本地 Maven 仓库。
+
+```sh
+gradle -p sdk/android :filens-preview:publishReleasePublicationToSdkRepository
+# sdk/android/build/maven/
+```
+
+在宿主的 `google()` 和 `mavenCentral()` 之外加入该仓库，依赖版本以 SDK 清单为准。
+
+```kotlin
+// settings.gradle.kts 的 dependencyResolutionManagement.repositories 内
+maven { url = uri("../filens/sdk/android/build/maven") }
+
+// 应用 build.gradle.kts
+dependencies { implementation("app.filens:filens-preview:0.1.9") }
+```
 
 ```kotlin
 import app.filens.preview.FilensPreviewView
@@ -139,6 +167,33 @@ preview.open(documentUri, "report.pdf", FilensPreviewView.Options("zh_CN", true)
 Android 使用 `WebViewAssetLoader` 的本地 HTTPS 源，不开启 HTTP 明文流量或文件跨域访问。
 Manifest 合并 `INTERNET` 权限供 WebView 使用；预览资源全部来自应用 assets 与当前文件。
 
+## 固定修订的二进制 SDK
+
+0.1.9 快照使用 v0.6.8 已发布源码 SDK 中的离线资源。iOS 宿主可通过 Swift Package Manager
+加入以下依赖，并在应用目标中链接 `FilensPreview` 产品。
+
+```swift
+.package(url: "https://github.com/orca-zhang/filens.git",
+         revision: "dce2591e33cc602cd5dc901be665f7cfb74b2037")
+```
+
+SwiftPM 会下载 XCFramework 并校验清单中的校验和。应用仍需在 `Info.plist` 中设置上文的本地网络访问。
+
+Android 宿主可在 `google()` 和 `mavenCentral()` 之外加入以下 HTTPS Maven 仓库，再声明 SDK 依赖。
+
+```kotlin
+// settings.gradle.kts 的 dependencyResolutionManagement.repositories 内
+maven {
+    url = uri("https://raw.githubusercontent.com/orca-zhang/filens/b281539c3bfb80c39df28a18531647fef19bf6bd/maven")
+    content { includeGroup("app.filens") }
+}
+
+// 应用 build.gradle.kts
+dependencies { implementation("app.filens:filens-preview:0.1.9") }
+```
+
+[验证分支](https://github.com/orca-zhang/filens/tree/codex/mobile-binary-integration-20261205) · [验证记录](../benchmarks/frontend/2026-12-05/mobile-sdk-https.json)
+
 ## 能力与边界
 
 - 格式与保真度沿用[前端格式矩阵](../docs/support-matrix.zh-CN.md)，包括 Office、PDF、
@@ -151,8 +206,7 @@ Manifest 合并 `INTERNET` 权限供 WebView 使用；预览资源全部来自�
 - 默认禁止外部资源请求与离开预览页面的导航。多文件 sidecar 和多卷压缩包目前没有
   原生传入接口；使用受支持的自包含文件或 ZIP。
 - `close` / `destroy` 清理 SDK 自己的临时副本；应用崩溃后的缓存由系统或宿主清理。
-- 当前为源码 SDK。浏览器自动化、原生编译与模拟器验证不能替代 iPhone / Android
-  真机的大文件、编解码器和内存回归测试。
+- iPhone 和 Android 真机上的大文件、编解码器和内存回归仍待验证。
 
 ## 验证
 
@@ -183,6 +237,11 @@ SDK 0.1.9 验证（2026-11-25）：两个完整 ZIP 均小于 3 MiB，离线准�
 通过 328 个转换样例。16 项 Swift HTTP 请求自检覆盖 Brotli、gzip 兼容、HEAD、
 Range 和路径限制。Android 通过 API 35 / WebKit 1.12.1 编译，流读取测试覆盖
 单字节与批量混合读取、缺少 Brotli 依赖时安全回退。
-未运行完整 Gradle AAR / IPA 构建或真机测试。本机 `swift test` 受 SwiftPM manifest
-链接异常影响未完成，改用直接编译和 HTTP 自检。开发机准备流程已在 macOS 验证，
-Windows / Linux 编译器路径尚未实测。
+本次验证在 macOS 上准备宿主环境，遇到本机 SwiftPM manifest 链接异常后，采用直接
+编译和 HTTP 自检。
+
+二进制快照验证（2026-12-05）：独立 SwiftPM 客户端下载并校验 XCFramework，
+通过 iOS 设备及模拟器目标构建。使用同一二进制的模拟器应用打开了 PDF 和 XLSX。
+独立 Android 应用从 HTTPS Maven 仓库分别使用 Gradle 模块元数据和仅 POM 两种
+方式构建，签名 APK 包含全部 60 项离线资源和两项传递依赖。
+[验证记录](../benchmarks/frontend/2026-12-05/mobile-sdk-https.json)

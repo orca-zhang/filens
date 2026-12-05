@@ -1,0 +1,403 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "node": "v20.20.2",
+  "browser": "Chromium 159.0.8154.6",
+  "method": "Compare matched production split builds in fresh browser contexts over HTTP ranges. Wait for the first selection layer, search for an absent phrase, navigate to the last page and wait for the first page to unmount, then search for another absent phrase and finally a known query. Count dedicated PDF.js text streams and compare all match page indices and UTF-16 offsets. Alternate build order over three pairs for the synthetic register. The public MS-XLSX document is a one-pair correctness control.",
+  "cache": {
+    "budgetBytes": 2359296,
+    "maximumPageUtf16Units": 32768,
+    "scope": "Session cache accounting includes estimated object overhead. Timings cover the search call. The measurements do not include process memory or rendering time."
+  },
+  "workloads": {
+    "register": {
+      "description": "Synthetic register with a dense first page and short later pages.",
+      "pages": 640,
+      "bytes": 523534,
+      "sha256": "ecdab3e15cbd768c2aecac4a4c20b2cd208c2af23298e7d8750c58f495905a91",
+      "firstLayer": {
+        "units": 18027,
+        "runs": 18001
+      },
+      "query": "VISIBLE SEARCH CACHE ANCHOR",
+      "matchCount": 1,
+      "matchOffsetSha256": "e37125604038cec2c2b8ea01f91aca189af0438f658313eadb461509c4055874",
+      "runs": [
+        {
+          "mode": "before",
+          "pair": 0,
+          "firstSearchMs": 43.8,
+          "repeatSearchMs": 34.2,
+          "repeatWorkerPageIndices": [
+            0
+          ],
+          "repeatHttpPayloadBytes": 0,
+          "firstSearchAccountedCacheBytes": 67522,
+          "repeatSearchAccountedCacheBytes": 85709
+        },
+        {
+          "mode": "after",
+          "pair": 0,
+          "firstSearchMs": 47.7,
+          "repeatSearchMs": 0.5,
+          "repeatWorkerPageIndices": [],
+          "repeatHttpPayloadBytes": 0,
+          "firstSearchAccountedCacheBytes": 85709,
+          "repeatSearchAccountedCacheBytes": 85709
+        },
+        {
+          "mode": "after",
+          "pair": 1,
+          "firstSearchMs": 47.5,
+          "repeatSearchMs": 0.5,
+          "repeatWorkerPageIndices": [],
+          "repeatHttpPayloadBytes": 0,
+          "firstSearchAccountedCacheBytes": 85709,
+          "repeatSearchAccountedCacheBytes": 85709
+        },
+        {
+          "mode": "before",
+          "pair": 1,
+          "firstSearchMs": 46,
+          "repeatSearchMs": 35.3,
+          "repeatWorkerPageIndices": [
+            0
+          ],
+          "repeatHttpPayloadBytes": 0,
+          "firstSearchAccountedCacheBytes": 67522,
+          "repeatSearchAccountedCacheBytes": 85709
+        },
+        {
+          "mode": "before",
+          "pair": 2,
+          "firstSearchMs": 51.6,
+          "repeatSearchMs": 38.4,
+          "repeatWorkerPageIndices": [
+            0
+          ],
+          "repeatHttpPayloadBytes": 0,
+          "firstSearchAccountedCacheBytes": 67522,
+          "repeatSearchAccountedCacheBytes": 85709
+        },
+        {
+          "mode": "after",
+          "pair": 2,
+          "firstSearchMs": 47.6,
+          "repeatSearchMs": 0.7,
+          "repeatWorkerPageIndices": [],
+          "repeatHttpPayloadBytes": 0,
+          "firstSearchAccountedCacheBytes": 85709,
+          "repeatSearchAccountedCacheBytes": 85709
+        }
+      ]
+    },
+    "ms-xlsx": {
+      "source": "https://officeprotocoldocs-f5hpbjgea6b8gneq.b02.azurefd.net/files/MS-XLSX/%5bMS-XLSX%5d-261118.pdf",
+      "pages": 437,
+      "bytes": 11269417,
+      "sha256": "aa6e1cfd0e621aa71b9ba63aa997e5e99439483a17f2f203358086d7065d6ac1",
+      "firstLayer": {
+        "units": 3702,
+        "runs": 105
+      },
+      "query": "conditional formatting",
+      "matchCount": 73,
+      "matchOffsetSha256": "fac895ae52146e403bac20528fbf2c624ccfeddaaf38f978660287b7efac58cd",
+      "runs": [
+        {
+          "mode": "before",
+          "pair": 0,
+          "firstSearchMs": 697.1,
+          "repeatSearchMs": 2.6,
+          "repeatWorkerPageIndices": [
+            0
+          ],
+          "repeatHttpPayloadBytes": 0,
+          "firstSearchAccountedCacheBytes": 1230038,
+          "repeatSearchAccountedCacheBytes": 1233919
+        },
+        {
+          "mode": "after",
+          "pair": 0,
+          "firstSearchMs": 695.1,
+          "repeatSearchMs": 1.8,
+          "repeatWorkerPageIndices": [],
+          "repeatHttpPayloadBytes": 0,
+          "firstSearchAccountedCacheBytes": 1233919,
+          "repeatSearchAccountedCacheBytes": 1233919
+        }
+      ]
+    }
+  },
+  "browserRegressions": {
+    "unitChecks": 158,
+    "rangeSearchSuiteChecks": 75,
+    "unmountedPageRangeChecks": 6,
+    "productionPackageChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "encrypted": false,
+        "initialReads": 63,
+        "repeatedReads": 0,
+        "repeatedFirstPageReads": 0,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "encrypted": true,
+        "initialReads": 63,
+        "repeatedReads": 63,
+        "repeatedFirstPageReads": 1,
+        "pageCount": 64,
+        "match": "VISIBLE SEARCH CACHE ANCHOR"
+      }
+    ]
+  }
+}

@@ -160,12 +160,14 @@ impl Pdf {
         Ok(i32::from_le_bytes(self.read(ptr, 4)?.try_into().unwrap()))
     }
     fn utf16(&self, ptr: i32, count: usize) -> Result<String> {
-        let bytes = self.read(ptr, count * 2)?;
-        let words: Vec<_> = bytes
-            .chunks_exact(2)
-            .map(|b| u16::from_le_bytes([b[0], b[1]]))
-            .take_while(|c| *c != 0)
-            .collect();
+        let bytes = Zeroizing::new(self.read(ptr, count * 2)?);
+        let words = Zeroizing::new(
+            bytes
+                .chunks_exact(2)
+                .map(|b| u16::from_le_bytes([b[0], b[1]]))
+                .take_while(|c| *c != 0)
+                .collect::<Vec<_>>(),
+        );
         Ok(String::from_utf16_lossy(&words))
     }
     pub fn call(
@@ -250,14 +252,14 @@ impl Pdf {
             let count = self.ints("FPDFText_CountChars", &[text_page])?;
             ensure!((0..=16_000_000).contains(&count), "PDF text exceeds limit");
             if op == "pdf_text" {
-                let mut text = String::new();
+                let mut text = Zeroizing::new(String::new());
                 for i in 0..count {
                     let c = self.ints("FPDFText_GetUnicode", &[text_page, i])? as u32;
                     if c != 0 {
                         text.push(char::from_u32(c).unwrap_or('\u{fffd}'));
                     }
                 }
-                return Ok(json!({"text":text}));
+                return Ok(json!({"text":*text}));
             }
             self.layout(page, text_page, count, width, height)
         })();
@@ -334,7 +336,7 @@ impl Pdf {
                     (0..=count + 1).contains(&written),
                     "invalid PDF text length"
                 );
-                let content = self.utf16(buffer, written as usize)?;
+                let content = Zeroizing::new(self.utf16(buffer, written as usize)?);
                 let char_index = self.call_raw(
                     "FPDFText_GetCharIndexAtPos",
                     &[
@@ -369,7 +371,7 @@ impl Pdf {
                     self.ints("free", &[name])?;
                     font_name = read?;
                 }
-                rects.push(json!({"Text":content,"PointPosition":{"Left":left,"Top":top,"Right":right,"Bottom":bottom},"FontInformation":{"Size":size,"Name":font_name,"Flags":self.i32_at(scratch+32)?}}));
+                rects.push(json!({"Text":*content,"PointPosition":{"Left":left,"Top":top,"Right":right,"Bottom":bottom},"FontInformation":{"Size":size,"Name":font_name,"Flags":self.i32_at(scratch+32)?}}));
             }
             Ok(
                 json!({"width":width,"height":height,"deviceBasis":basis,"structured":{"Rects":rects}}),

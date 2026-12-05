@@ -1,5 +1,5 @@
 /** Extract single-face SFNT or EOT data from an internal PowerPoint font part. */
-export async function decodeEmbeddedPptxFont(bytes: Uint8Array, signal: AbortSignal): Promise<Uint8Array | undefined> {
+export async function decodeEmbeddedPptxFont(bytes: Uint8Array, signal: AbortSignal, sensitive: boolean): Promise<Uint8Array | undefined> {
   if (bytes.length < 12 || signal.aborted) return undefined;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if ([0x00010000, 0x4f54544f, 0x74727565].includes(view.getUint32(0))) return bytes;
@@ -21,7 +21,7 @@ export async function decodeEmbeddedPptxFont(bytes: Uint8Array, signal: AbortSig
   const encrypted = !!(flags & 0x10000000);
   if (flags & 4) {
     const { decompressMtxFont } = await import('./embedded-font-worker');
-    return decompressMtxFont(payload, encrypted, signal);
+    return decompressMtxFont(payload, encrypted, signal, sensitive);
   }
   return encrypted ? payload.map(byte => byte ^ 0x50) : payload;
 }

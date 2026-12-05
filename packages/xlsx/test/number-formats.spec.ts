@@ -5,7 +5,7 @@ import { fitGeneralNumber, formatCellValue as format, formatFormulaText, formatW
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { createFormulaGeneralWorkbook, createNumberFormatWorkbook } from './fixtures/number-format-workbook.mjs';
 import { createSystemDateFormatWorkbook } from './fixtures/system-date-format-workbook.mjs';
-import { createExtendedLocaleWorkbook, createUmmAlQuraWorkbook } from './fixtures/extended-locale-workbook.mjs';
+import { createExtendedLocaleWorkbook, createUmmAlQuraWorkbook, eastAsianBuiltinIds, eastAsianBuiltinText } from './fixtures/extended-locale-workbook.mjs';
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
@@ -15,6 +15,30 @@ const select = (table: HTMLElement, row: number, column: number) =>
 const formatCellValue = (...args: Parameters<typeof format>) => format(...args).text;
 
 describe('XLSX number formats', () => {
+  it.each(Object.entries(eastAsianBuiltinText))('uses the %s table for East Asian date and time built-ins', (locale, expected) => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale);
+    for (const date1904 of [false, true]) {
+      const serial = String((date1904 ? 43889 : 45351) + 52245 / 86400);
+      for (const [index, id] of eastAsianBuiltinIds.entries()) {
+        expect(formatCellValue(serial, undefined, id, date1904), `built-in ${id}, 1904: ${date1904}`).toBe(expected[index]);
+      }
+    }
+  });
+
+  it('keeps the neutral built-in fallback and handles explicit Chinese script tags', () => {
+    const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+    expect(formatCellValue('45351', undefined, 27)).toBe('2/29/24');
+    expect(formatCellValue('0.125', undefined, 32)).toBe('0.125');
+    language.mockReturnValue('zh-Hant-HK');
+    expect(formatCellValue('45351', undefined, 27)).toBe('113/2/29');
+    expect(formatCellValue('0.125', undefined, 35)).toBe('上午03時00分00秒');
+    language.mockReturnValue('zh-Hans-TW');
+    expect(formatCellValue('45351', undefined, 27)).toBe('2024年2月');
+    expect(formatCellValue('0.125', undefined, 35)).toBe('上午3时00分00秒');
+    expect(format('-0.5', undefined, 32)).toEqual({ text: '#', overflow: true, spacing: [{ kind: 'fill', glyph: '#', offset: 0 }] });
+    expect(formatCellValue('-0.5', undefined, 32, true)).toBe('-12时00分');
+  });
+
   it('uses the Thai locale table for built-in number and date formats', () => {
     const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('th-TH');
     const date = String(45351 + 52245 / 86400);
@@ -928,9 +952,9 @@ describe('XLSX number formats', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-GB');
     const sheet = (await loadXlsxWorkbook(await createSystemDateFormatWorkbook(date1904))).sheets[0];
     const table = createSheetTable(sheet, 1);
-    expect(Array.from({ length: 4 }, (_, i) => select(table, 1, i + 1)?.textContent)).toEqual([
+    expect(Array.from({ length: 7 }, (_, i) => select(table, 1, i + 1)?.textContent)).toEqual([
       date1904 ? 'Tuesday, 1 March 1904' : 'Wednesday, 29 February 1900', '14:30:45',
-      'Thursday, 29 February 2024', '02:30:45'
+      'Thursday, 29 February 2024', '02:30:45', '29/02/2024', '2/29/24', date1904 ? '43890' : '45352'
     ]);
     expect(select(table, 1, 4)?.style.color).toBe('rgb(0, 0, 255)');
     expect(resolveCellValue(sheet, sheet.rows[0].cells[2])).toBe(date1904 ? '43889' : '45351');
@@ -951,6 +975,25 @@ describe('XLSX number formats', () => {
     expect(formatCellValue('2958465.999999', undefined, date)).toBe('Friday, 31 December 9999');
     expect(formatCellValue('2958465.999999', undefined, time)).toBe('00:00:00');
     expect(formatCellValue('2958466', undefined, date)).toBe('2958466');
+  });
+
+  it('localizes the built-in short date and keeps an explicit date mask fixed', () => {
+    const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-GB');
+    expect(formatCellValue('45351.75', undefined, 14)).toBe('29/02/2024');
+    expect(formatCellValue('43889', undefined, 14, true)).toBe('29/02/2024');
+    expect(formatCellValue('2024-02-29', 'date', 14)).toBe('29/02/2024');
+    expect(formatCellValue('45351', undefined, 'm/d/yy')).toBe('2/29/24');
+    expect(formatFormulaText(45351, 'm/d/yy')).toBe('2/29/24');
+    expect(formatCellValue('60.5', undefined, 14)).toBe('29/02/1900');
+    expect(formatCellValue('0', undefined, 14)).toBe('00/01/1900');
+    expect(formatCellValue('0', undefined, 14, true)).toBe('01/01/1904');
+    expect(formatCellValue('2958465.9', undefined, 14)).toBe('31/12/9999');
+    expect(formatCellValue('-1', undefined, 14)).toBe('#');
+    expect(formatCellValue('not a date', 'text', 14)).toBe('not a date');
+    language.mockReturnValue('ja-JP');
+    expect(formatCellValue('45351', undefined, 14)).toBe('2024/02/29');
+    language.mockReturnValue('en-US');
+    expect(formatCellValue('45351', undefined, 14)).toBe('2/29/24');
   });
 
   it('keeps literal brackets and scientific notation intact when selecting colors', () => {

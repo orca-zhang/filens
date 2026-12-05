@@ -17,9 +17,9 @@ import { normalSpaceWidth, sheetColumnWidths } from './xlsx-column-widths';
 import { createBestFitMeasurer, type FitColumn } from './best-fit-columns';
 import { columnIndexToName } from './columns';
 import { sheetMerges } from './merged-cells';
-import { paintMergeBorders } from './merge-borders';
+import { paintCellBorderPatterns, paintMergeBorders } from './merge-borders';
 import { suppressFilledGridlines } from './fill-gridlines';
-import { cellBorders } from './cell-borders';
+import { borderPatternImage, cellBorders, hasSpreadsheetBorderPattern } from './cell-borders';
 import { XLSX_PATTERN_TILE_SIZE, xlsxPatternImage } from './cell-patterns';
 import { clipPathGradient, pathGradientImage } from './path-gradient';
 import { clipLinearGradient } from './merge-gradient';
@@ -27,13 +27,36 @@ import { sheetColumnStyle } from './column-styles';
 import { conditionalFormattingWindow } from './conditional-formatting';
 import { inheritTableStyle, tableStyleWindow } from './table-styles';
 import { createConditionalIcon } from './conditional-icons';
-import { sheetTracks, VisibleTracks } from './visible-tracks';
+import { sheetHeadingOffset, sheetTracks, VisibleTracks } from './visible-tracks';
 import { csvPreviewData } from './csv-preview-data';
 import { formulaWorksheetLink, worksheetLinkAt } from './worksheet-links';
 import type { DataBarAppearance } from './conditional-visuals';
 import type { ParsedAutoFilter, ParsedCell, ParsedCellStyle, ParsedConditionalIcon, ParsedConditionalStyle, ParsedRichText, ParsedRichTextRun, ParsedRow, ParsedSheet } from './types';
 export type { ParsedSheet } from './types';
 export { addHiddenTrack, sheetTracks } from './visible-tracks';
+
+export function rememberWorksheetFocus(root: HTMLElement): (() => void) | undefined {
+  const document = root.ownerDocument;
+  const active = document.activeElement;
+  if (!active || !root.contains(active)) return;
+  const cell = active.closest('td[aria-colindex]');
+  const row = Number(cell?.parentElement?.getAttribute('aria-rowindex'));
+  const column = Number(cell?.getAttribute('aria-colindex'));
+  const href = active.matches('a.xlsxv-worksheet-link') ? active.getAttribute('href') : null;
+  if (!row || !column || (active !== cell && href === null)) return;
+  return () => {
+    if (active.isConnected || document.activeElement !== document.body) return;
+    const replacement = root.querySelector<HTMLTableCellElement>(
+      `tr[aria-rowindex="${row}"] td[aria-colindex="${column}"]:not([aria-hidden="true"])`);
+    if (!replacement) return;
+    const link = href === null ? null : replacement.querySelector<HTMLAnchorElement>('a.xlsxv-worksheet-link');
+    if (link && link.getAttribute('href') === href) link.focus({ preventScroll: true });
+    else {
+      replacement.tabIndex = -1;
+      replacement.focus({ preventScroll: true });
+    }
+  };
+}
 
 export type SheetCellRenderer = (element: HTMLTableCellElement, cell: ParsedCell) => void;
 export type SheetBlankCellRenderer = (element: HTMLTableCellElement, row: number, column: number) => void;
@@ -85,10 +108,12 @@ interface RowHeightMeasurement {
   first: number;
   last: number;
   height: number;
+  mergeRef?: string;
 }
 
 const scrollHeightLimits = new WeakMap<Document, number>();
 const frozenHeightCell = 'td:is(.xlsxv-frozen-column, .xlsxv-frozen-height-source)';
+const cellPaintOverlay = '.xlsxv-data-bar-clip, .xlsxv-diagonal-clip, .xlsxv-filter-indicator, .xlsxv-merge-border-segment';
 
 function scrollHeightLimit(document: Document): number {
   const known = scrollHeightLimits.get(document);
@@ -294,9 +319,10 @@ export function createSheetTable(sheet: ParsedSheet, rowCount = Math.max(sheet.r
   const table = document.createElement('table');
   table.className = 'xlsxv-table';
   sizeTable(table, sheet, widths);
-  if (sheet.hiddenRows?.length || sheet.hiddenColumns?.length) {
-    table.setAttribute('aria-rowcount', String(Math.max(sheet.rowCount, 1) + 1));
-    table.setAttribute('aria-colcount', String(widths.count + 1));
+  const heading = sheetHeadingOffset(sheet);
+  if (sheet.hiddenRows?.length || sheet.hiddenColumns?.length || !heading) {
+    table.setAttribute('aria-rowcount', String(Math.max(sheet.rowCount, 1) + heading));
+    table.setAttribute('aria-colcount', String(widths.count + heading));
   }
 
   table.append(createSheetHeader(sheet, widths));
@@ -315,7 +341,7 @@ function columnWidthsFor(sheet: ParsedSheet, document: Document, count?: number,
 }
 
 function sizeTable(table: HTMLTableElement, sheet: ParsedSheet, widths: ColumnWidths, wide = false, limit = Infinity): void {
-  table.style.minWidth = `${Math.min(widths.before(widths.count + 1), limit) + ROW_HEADER_WIDTH}px`;
+  table.style.minWidth = `${Math.min(widths.before(widths.count + 1), limit) + sheetHeadingOffset(sheet) * ROW_HEADER_WIDTH}px`;
   if (sheet.columnWidthSource || sheet.rightToLeft) table.dir = sheet.rightToLeft ? 'rtl' : 'ltr';
   if (sheet.columnWidthSource) table.style.setProperty('--xlsxv-max-row-height', `${XLSX_MAX_ROW_HEIGHT}px`);
   if (sheet.showGridLines === false) table.classList.add('xlsxv-no-gridlines');
@@ -332,10 +358,17 @@ function createSheetHeader(sheet: ParsedSheet, widths: ColumnWidths, columns?: P
   frozenEnd = 1): HTMLTableSectionElement {
   const thead = document.createElement('thead');
   const headerRow = document.createElement('tr');
-  const corner = document.createElement('th');
-  corner.className = 'xlsxv-corner';
-  corner.style.width = `${ROW_HEADER_WIDTH}px`;
-  headerRow.appendChild(corner);
+  const heading = sheetHeadingOffset(sheet);
+  if (heading) {
+    const corner = document.createElement('th');
+    corner.className = 'xlsxv-corner';
+    corner.style.width = `${ROW_HEADER_WIDTH}px`;
+    headerRow.appendChild(corner);
+  } else {
+    // The first row sets widths for fixed table layout, including columns covered by merges.
+    thead.className = 'xlsxv-hidden-headings';
+    thead.setAttribute('aria-hidden', 'true');
+  }
   const { tracks } = widths;
   const first = tracks.before(columns?.first ?? 1), last = tracks.before((columns?.last ?? widths.count) + 1);
   const frozen = tracks.before(frozenEnd);
@@ -349,12 +382,14 @@ function createSheetHeader(sheet: ParsedSheet, widths: ColumnWidths, columns?: P
     }
     const column = tracks.source(ordinal);
     const header = document.createElement('th');
-    header.className = 'xlsxv-col-header';
-    header.textContent = columnIndexToName(column);
-    header.setAttribute('aria-colindex', String(column + 1));
-    header.scope = 'col';
+    if (heading) {
+      header.className = 'xlsxv-col-header';
+      header.textContent = columnIndexToName(column);
+      header.setAttribute('aria-colindex', String(column + heading));
+      header.scope = 'col';
+      if (ordinal <= frozen) pinColumn(header, widths, column, ordinal === frozen, heading);
+    }
     if (columns || sheet.columnWidths) header.style.width = `${widths.width(column)}px`;
-    if (ordinal <= frozen) pinColumn(header, widths, column, ordinal === frozen);
     headerRow.appendChild(header);
   }
   if (right) headerRow.append(columnSpacer(right, 'th', columns?.compressed ? 'after' : undefined));
@@ -362,10 +397,10 @@ function createSheetHeader(sheet: ParsedSheet, widths: ColumnWidths, columns?: P
   return thead;
 }
 
-function pinColumn(cell: HTMLTableCellElement, widths: ColumnWidths, column: number, edge: boolean): void {
+function pinColumn(cell: HTMLTableCellElement, widths: ColumnWidths, column: number, edge: boolean, heading: number): void {
   cell.classList.add('xlsxv-frozen-column');
   if (edge) cell.classList.add('xlsxv-frozen-column-edge');
-  cell.style.setProperty('--xlsxv-frozen-inset', `${ROW_HEADER_WIDTH + widths.before(column)}px`);
+  cell.style.setProperty('--xlsxv-frozen-inset', `${heading * ROW_HEADER_WIDTH + widths.before(column)}px`);
 }
 
 function columnSpacer(pixels: number, tag: 'td' | 'th', compressed?: 'before' | 'after'): HTMLTableCellElement {
@@ -397,6 +432,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
   options: AppendRowsOptions): void {
   const { columns, renderCell, renderBlankCell, widths } = options;
   const rtl = Boolean(sheet.rightToLeft);
+  const heading = sheetHeadingOffset(sheet);
   const gridLineColor = sheet.showGridLines === false ? undefined : sheet.gridLineColor ?? '#d8dee8';
   if (firstRow > lastRow) return;
   const { rows: rowTracks } = sheetTracks(sheet), columnTracks = widths.tracks;
@@ -445,21 +481,23 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
     const row = rowMap.get(rowIndex);
     const csvStart = csv?.rowOffset(rowIndex - 1) ?? 0, csvEnd = csv?.rowOffset(rowIndex) ?? 0;
     const tr = document.createElement('tr');
-    tr.setAttribute('aria-rowindex', String(rowIndex + 1));
+    tr.setAttribute('aria-rowindex', String(rowIndex + heading));
     const height = options.rowHeight?.(rowIndex) ?? sourceRowHeight(rowHeightSource, rowIndex)
       ?? sheet.rowHeights?.[rowIndex - 1] ?? (fixed ? 26 : undefined);
     if (height !== undefined && Number.isFinite(height)) tr.style.height = `${rowHeightSource ? height : Math.max(1, height > 0 ? height : 26)}px`;
     if (rowHeightSource) tr.classList.add('xlsxv-source-row');
     if (fixed) tr.classList.add('xlsxv-fixed-row');
-    const rowHeader = document.createElement('th');
-    rowHeader.className = 'xlsxv-row-header';
-    rowHeader.scope = 'row';
-    rowHeader.setAttribute('aria-colindex', '1');
-    rowHeader.style.width = `${ROW_HEADER_WIDTH}px`;
-    const label = rowHeightSource ? document.createElement('span') : rowHeader;
-    label.textContent = String(rowIndex);
-    if (rowHeightSource) rowHeader.append(label);
-    tr.appendChild(rowHeader);
+    if (heading) {
+      const rowHeader = document.createElement('th');
+      rowHeader.className = 'xlsxv-row-header';
+      rowHeader.scope = 'row';
+      rowHeader.setAttribute('aria-colindex', '1');
+      rowHeader.style.width = `${ROW_HEADER_WIDTH}px`;
+      const label = rowHeightSource ? document.createElement('span') : rowHeader;
+      label.textContent = String(rowIndex);
+      if (rowHeightSource) rowHeader.append(label);
+      tr.appendChild(rowHeader);
+    }
     // A Center Across or Fill range can carry paint into the scrolling side of the split.
     const compressed = columns?.compressed && !pane?.pinnedColumns;
     const beforeSpacer = beforeWidth || (paneStartWidth && left < right)
@@ -499,10 +537,10 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
       const td = document.createElement('td');
       td.className = 'xlsxv-cell';
       if (!outside && pane?.pinnedColumns) {
-        pinColumn(td, widths, column, columnTracks.before((merge?.lastColumn ?? column) + 1) === right);
+        pinColumn(td, widths, column, columnTracks.before((merge?.lastColumn ?? column) + 1) === right, heading);
       }
       if (rtl) td.dir = 'ltr';
-      td.setAttribute('aria-colindex', String(column + 1));
+      td.setAttribute('aria-colindex', String(column + heading));
       if (columns || sheet.columnWidths) td.style.width = `${widths.before((merge?.lastColumn ?? column) + 1) - widths.before(column)}px`;
       if (csv) {
         const index = csvStart + column - 1;
@@ -522,15 +560,18 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
       const filterState = filter && (filter.columns?.get(column) ?? 'available');
       const filterInset = filterState && filterState !== 'hidden' ? 16 : 0;
       const formula = sheet.showFormulas && cell ? cell.formula ?? resolveSharedFormula(sheet, cell) : undefined;
-      const value = cell && (!formula || conditionalStyle) && (!cell.missingValue || hasSourceValue(cell))
+      const sourceValue = cell && (!formula || conditionalStyle) && (!cell.missingValue || hasSourceValue(cell))
         ? options.calculationPending ? cell.value : resolveCellValue(sheet, cell) : '';
+      const hideZero = sheet.showZeros === false && !formula && cell?.valueType === undefined
+        && sourceValue.trim() && Number(sourceValue) === 0;
+      const value = hideZero ? '' : sourceValue;
       const conditional = conditionalStyle?.(merge?.source.firstRow ?? rowIndex, merge?.source.firstColumn ?? column, cell, merge?.source);
       const style = conditional ? { ...baseStyle, ...conditional } : baseStyle;
       const distributed = style?.horizontal === 'distributed';
       const indentSpaces = 3 * (style?.indent ?? 0) + (conditional?.relativeIndent ?? 0);
       const indent = indentSpaces > 0 && (distributed || style?.horizontal === 'left' || style?.horizontal === 'right')
         ? Math.min(indentSpaces, 255 * 3) * (spaceWidth ??= normalSpaceWidth(sheet, td.ownerDocument)) : 0;
-      const rich = !formula && cell?.richText?.value === value ? cell.richText : undefined;
+      const rich = !formula && cell?.richText?.runs.length && cell.richText.value === value ? cell.richText : undefined;
       const rounded = cell && !formula ? roundedGeneralValue(cell, value, style?.numberFormat) : undefined;
       const display = rounded ?? value;
       // SpreadsheetML cannot contain a literal NUL in a format code; use it to locate @ substitutions.
@@ -670,7 +711,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
       }
       if (cell) renderCell?.(td, cell);
       else renderBlankCell?.(td, merge?.source.firstRow ?? rowIndex, merge?.source.firstColumn ?? column);
-      const link = !sheet.showFormulas && !td.hasAttribute('aria-busy') && dataBar?.showValue !== false && iconSet?.showValue !== false
+      const link = !sheet.showFormulas && !hideZero && !td.hasAttribute('aria-busy') && dataBar?.showValue !== false && iconSet?.showValue !== false
         ? (sheet.hyperlinks?.length ? worksheetLinkAt(sheet.hyperlinks, merge?.source.firstRow ?? rowIndex,
           merge?.source.firstColumn ?? column) : undefined)
           ?? (cell && !options.calculationPending ? formulaWorksheetLink(resolveFormulaLinkTarget(sheet, cell)) : undefined)
@@ -866,7 +907,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
           });
         } else if (fixed && !across && td.hasChildNodes()) clipFixedCell(td, vertical);
         else if (sheet.columnWidthSource && !across && !rotation && td.hasChildNodes() && (style?.wrap
-          || ((formula || formatted) && /[\r\n]/.test(formatted?.text ?? formula ?? value))
+          || (rich ? /[\r\n]/.test(td.textContent ?? '') : (formula || formatted) && /[\r\n]/.test(formatted?.text ?? formula ?? value))
           || (style?.fontSize ?? 0) > XLSX_MAX_ROW_HEIGHT / 2
           || rich?.runs.some(run => (run.fontSize ?? 0) > XLSX_MAX_ROW_HEIGHT / 2))) {
           const clip = td.ownerDocument.createElement('div');
@@ -876,6 +917,7 @@ function appendRows(tbody: HTMLTableSectionElement, sheet: ParsedSheet, firstRow
         }
         if (dataBar) appendDataBar(td, dataBar);
         if (style?.diagonal) appendDiagonal(td, style.diagonal);
+        paintCellBorderPatterns(td, borders, rtl);
       }
       if (filterInset) appendFilterIndicator(td, filterState === 'active', options.translate);
       tr.appendChild(td);
@@ -933,7 +975,7 @@ function appendDiagonal(cell: HTMLTableCellElement, { line, up, down }: NonNulla
   for (const direction of ['up', 'down'] as const) if (direction === 'up' ? up : down) {
     const stroke = doc.createElement('span');
     stroke.className = `is-${direction}`;
-    stroke.style.borderTop = border;
+    let phase = 0;
     if (fragment) {
       const { left, top, width, height, sourceWidth, sourceHeight } = fragment;
       const upward = direction === 'up';
@@ -945,11 +987,17 @@ function appendDiagonal(cell: HTMLTableCellElement, { line, up, down }: NonNulla
       if (start >= end) continue;
       const middle = (start + end) / 2;
       const dy = upward ? -sourceHeight : sourceHeight;
+      const sourceLength = Math.hypot(sourceWidth, sourceHeight);
       stroke.style.left = `${middle * sourceWidth - left}px`;
       stroke.style.top = `${(upward ? 1 - middle : middle) * sourceHeight - top}px`;
-      stroke.style.width = `${(end - start) * Math.hypot(sourceWidth, sourceHeight)}px`;
+      stroke.style.width = `${(end - start) * sourceLength}px`;
       stroke.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(dy, sourceWidth)}rad)`;
+      phase = start * sourceLength;
     }
+    if (hasSpreadsheetBorderPattern(line)) {
+      stroke.style.height = `${line.width}px`;
+      stroke.style.backgroundImage = borderPatternImage(line, 'right', phase);
+    } else stroke.style.borderTop = border;
     source.append(stroke);
   }
   clip.append(source);
@@ -988,6 +1036,7 @@ export class SheetRowWindow {
   private overflowWidths?: ColumnWidths;
   private readonly bestFitWidths?: Map<number, number>;
   private readonly numberWidths?: ReturnType<typeof createNumberWidthMeasurer>;
+  private readonly heading: number;
   private measureBestFit?: FitColumn;
   private readonly cellRows = new WeakMap<ParsedRow, ParsedCell[]>();
   private heights?: RowHeights;
@@ -998,6 +1047,7 @@ export class SheetRowWindow {
   private destroyed = false;
 
   constructor(private readonly sheet: ParsedSheet, private readonly grid: HTMLElement, private readonly mount: HTMLElement = grid, private readonly options: SheetRowWindowOptions = {}) {
+    this.heading = sheetHeadingOffset(sheet);
     this.measurements = options.measurements ?? { heights: new Map() };
     this.rowTracks = sheetTracks(sheet).rows;
     if (sheet.rowHeights || sheet.rowHeightSource || sheet.cellStyles?.variableHeight) {
@@ -1019,8 +1069,8 @@ export class SheetRowWindow {
       this.table.append(document.createElement('thead'), document.createElement('tbody'));
     } else this.table = createSheetTable(sheet, 0);
     if (sheet.frozenPane) this.table.classList.add('xlsxv-has-panes', 'xlsxv-custom-borders');
-    this.table.setAttribute('aria-rowcount', String(Math.max(sheet.rowCount, 1) + 1));
-    this.table.setAttribute('aria-colcount', String(Math.max(sheet.columnCount, 1) + 1));
+    this.table.setAttribute('aria-rowcount', String(Math.max(sheet.rowCount, 1) + this.heading));
+    this.table.setAttribute('aria-colcount', String(Math.max(sheet.columnCount, 1) + this.heading));
     this.table.style.overflowAnchor = 'none';
     if (mount === grid) grid.replaceChildren(this.table);
     else mount.appendChild(this.table);
@@ -1028,7 +1078,7 @@ export class SheetRowWindow {
     if (position && this.heights && sheet.columnWidthSource && mount === grid) {
       // Establish the native scroll range before resolving or measuring any cells.
       if (this.wide) this.table.tHead!.replaceWith(createSheetHeader(sheet, this.widths, { first: 1, last: 1 }));
-      const headerHeight = this.table.tHead!.getBoundingClientRect().height || 26;
+      const headerHeight = this.headerHeight;
       this.table.tBodies[0].append(this.spacer(this.scrollTrack(headerHeight).height));
       this.frozenRowEnd = this.firstScrollingRow(headerHeight);
       this.frozenColumnEnd = this.firstScrollingColumn();
@@ -1078,7 +1128,7 @@ export class SheetRowWindow {
     if (this.destroyed) return;
     const tracks = sheetTracks(this.sheet);
     if (tracks.rows === this.rowTracks && tracks.columns === this.widths.tracks) return;
-    const headerHeight = this.table.tHead!.getBoundingClientRect().height || 26;
+    const headerHeight = this.headerHeight;
     const topInRows = this.grid.scrollTop * this.scrollTrack(headerHeight).scale / this.rowHeight;
     this.rowTracks = tracks.rows;
     if (tracks.columns !== this.widths.tracks) {
@@ -1088,13 +1138,13 @@ export class SheetRowWindow {
       if (!this.wide) this.table.tHead!.replaceWith(createSheetHeader(this.sheet, this.widths));
       this.columnFirst = this.columnLast = 0;
     }
-    this.table.setAttribute('aria-rowcount', String(tracks.rows.sourceCount + 1));
-    this.table.setAttribute('aria-colcount', String(tracks.columns.sourceCount + 1));
+    this.table.setAttribute('aria-rowcount', String(tracks.rows.sourceCount + this.heading));
+    this.table.setAttribute('aria-colcount', String(tracks.columns.sourceCount + this.heading));
     this.update(topInRows);
   }
 
   scrollPosition(): SheetScrollPosition {
-    const headerHeight = this.table.tHead!.getBoundingClientRect().height || 26;
+    const headerHeight = this.headerHeight;
     const { scale } = this.scrollTrack(headerHeight);
     // Read the scrolling content directly below and beside the pinned tracks.
     const y = Math.max(0, this.grid.scrollTop * scale) + this.rowOffset(this.frozenRowEnd);
@@ -1114,7 +1164,7 @@ export class SheetRowWindow {
     }
     const rowInset = () => Math.min(rowOffset, Math.max(0, this.rowOffset(row + 1) - this.rowOffset(row) - 1));
     const scrollTop = (inset: number) => {
-      const headerHeight = this.table.tHead!.getBoundingClientRect().height || 26;
+      const headerHeight = this.headerHeight;
       return Math.max(0, this.rowOffset(row) + inset - this.rowOffset(this.frozenRowEnd)) / this.scrollTrack(headerHeight).scale;
     };
     const inset = rowInset();
@@ -1187,17 +1237,27 @@ export class SheetRowWindow {
       for (const row of rows) {
         const natural = this.naturalRowHeights.get(row);
         if (natural === undefined) continue;
-        reset.push([row, Number(row.getAttribute('aria-rowindex')) - 1]);
+        reset.push([row, Number(row.getAttribute('aria-rowindex')) - this.heading]);
         row.style.height = natural;
       }
     }
     let changed = false;
     const split = xlsx && this.wide && this.frozenColumnEnd > 1
       ? [] as { row: HTMLTableRowElement; index: number; height: number }[] : undefined;
-    // A spanning cell can change the height of a neighboring row.
-    const measureCells = xlsx && this.wide && this.sheet.rowHeightSource && !this.options.renderCell && !this.options.renderBlankCell
-      && !this.table.querySelector('tbody td[rowspan]:not([rowspan="1"])');
-    const cellPadding = this.table.classList.contains('xlsxv-custom-borders') ? 2 : 3;
+    const measureCells = xlsx && this.wide && this.sheet.rowHeightSource && !this.options.renderCell && !this.options.renderBlankCell;
+    // Only rows covered by the same spanning cell share its height constraints.
+    let spanningRows: Set<Element> | undefined;
+    if (measureCells) for (const cell of this.table.querySelectorAll<HTMLTableCellElement>('tbody td[rowspan]:not([rowspan="1"])')) {
+      let row: Element | null = cell.parentElement;
+      for (let remaining = cell.rowSpan; row && remaining > 0; remaining--) {
+        (spanningRows ??= new Set()).add(row);
+        row = row.nextElementSibling;
+      }
+    }
+    const customBorders = this.table.classList.contains('xlsxv-custom-borders');
+    const borderedRows = measureCells && customBorders
+      ? [] as { row: HTMLTableRowElement; index: number; height: number }[] : undefined;
+    const cellPadding = customBorders ? 2 : 3;
     const readHeight = (row: HTMLTableRowElement) => {
       if (!xlsxLayout) return row.getBoundingClientRect().height;
       // The used height retains subpixels without depending on the row's distant Y coordinate.
@@ -1213,14 +1273,11 @@ export class SheetRowWindow {
       else this.measurements.heights.set(index, updated);
       changed = true;
     };
-    for (const row of rows) {
-      const index = Number(row.getAttribute('aria-rowindex')) - 1;
-      if (fixedRowHeight(this.sheet.rowHeightSource, index)) continue;
-      const height = readHeight(row);
-      if (height <= 0 || (xlsx && !measureNatural && height <= heights.height(index))) continue;
+    const measureRow = (row: HTMLTableRowElement, index: number, height: number, measureBorders = false) => {
       const minimum = heights.minimum(index);
       const grows = height - minimum >= .25;
-      const scrolling = grows && measureCells && view ? this.readScrollingCellHeights(row, view, cellPadding, minimum) : undefined;
+      const scrolling = grows && measureCells && view && !spanningRows?.has(row)
+        ? this.readScrollingCellHeights(row, view, cellPadding, minimum, measureBorders) : undefined;
       if (split && grows && row.querySelector(`:scope > ${frozenHeightCell}`)) {
         if (!scrolling || scrolling.height > height + .25) split.push({ row, index, height });
         else save(row, index, height, Math.min(height, scrolling.height), scrolling.cells);
@@ -1229,10 +1286,26 @@ export class SheetRowWindow {
         const cells = scrolling && Math.abs(height - scrolling.height) < .25 ? scrolling.cells : undefined;
         save(row, index, height, height, cells);
       }
+    };
+    for (const row of rows) {
+      const index = Number(row.getAttribute('aria-rowindex')) - this.heading;
+      if (fixedRowHeight(this.sheet.rowHeightSource, index)) continue;
+      const height = readHeight(row);
+      if (height <= 0 || (xlsx && !measureNatural && height <= heights.height(index))) continue;
+      if (borderedRows && height - heights.minimum(index) >= .25 && !spanningRows?.has(row)) borderedRows.push({ row, index, height });
+      else measureRow(row, index, height);
+    }
+    if (borderedRows?.length) {
+      // Attach the padding-box probes together to avoid alternating layout writes and reads.
+      for (const { row } of borderedRows) row.classList.add('xlsxv-measure-cell-borders');
+      try {
+        for (const { row, index, height } of borderedRows) measureRow(row, index, height, true);
+      } finally { for (const { row } of borderedRows) row.classList.remove('xlsxv-measure-cell-borders'); }
     }
     if (split?.length) {
       // Frozen cells always reflow in the live row. Cache only the scrolling cells' independent height.
-      const probes = measureCells && split.length < rows.length ? split.map(({ row }) => row) : [this.table];
+      const probes = measureCells && split.length < rows.length && !split.some(({ row }) => spanningRows?.has(row))
+        ? split.map(({ row }) => row) : [this.table];
       for (const probe of probes) probe.classList.add('xlsxv-measure-scrolling-rows');
       try {
         if (!measureNatural) for (const { row, index } of split) {
@@ -1248,30 +1321,43 @@ export class SheetRowWindow {
     return changed;
   }
 
-  private readScrollingCellHeights(row: HTMLTableRowElement, view: Window, padding: number, minimum: number) {
+  private readScrollingCellHeights(row: HTMLTableRowElement, view: Window, padding: number, minimum: number, measureBorders: boolean) {
     let height = parseFloat(this.naturalRowHeights.get(row) ?? row.style.height) || 1;
     const cells = row.cells;
     const measurements: RowHeightMeasurement[] = [];
     for (let i = 1; i < cells.length; i++) {
       const cell = cells[i], classes = cell.classList;
-      if (classes.contains('xlsxv-merged-cell')) return;
-      if (classes.contains('xlsxv-frozen-column')) continue;
+      if (cell.matches(frozenHeightCell)) continue;
       if (classes.contains('xlsxv-column-spacer') && !cell.hasChildNodes()) continue;
-      if (!classes.contains('xlsxv-cell') || cell.style.borderTop || cell.style.borderBottom) return;
-      if (!cell.hasChildNodes()) {
+      if (!classes.contains('xlsxv-cell') || (!measureBorders && (cell.style.borderTop || cell.style.borderBottom))) return;
+      if (!cell.hasChildNodes() && !measureBorders) {
         height = Math.max(height, padding);
         continue;
       }
-      if (cell.childNodes.length !== 1) return;
-      const clip = cell.firstElementChild;
-      const content = clip?.classList.contains('xlsxv-auto-row-clip') ? view.getComputedStyle(clip).height
-        : cell.firstChild?.nodeType === 3 ? view.getComputedStyle(cell).lineHeight : '';
-      const cellHeight = padding + parseFloat(content);
+      let contentNode: ChildNode | undefined;
+      for (let child = cell.firstChild; child; child = child.nextSibling) {
+        // These elements paint inside the cell without contributing to its natural height.
+        if (child.nodeType === 1 && (child as Element).matches(cellPaintOverlay)) continue;
+        if (contentNode) return;
+        contentNode = child;
+      }
+      const clip = contentNode?.nodeType === 1 ? contentNode as Element : undefined;
+      const mergeRef = clip?.classList.contains('is-single-row') ? cell.dataset.mergeRef : undefined;
+      const style = measureBorders ? view.getComputedStyle(cell) : undefined;
+      const content = clip && (mergeRef || clip.classList.contains('xlsxv-auto-row-clip')) ? parseFloat(view.getComputedStyle(clip).height)
+        : contentNode?.nodeType === 3 ? parseFloat((style ?? view.getComputedStyle(cell)).lineHeight) : contentNode ? NaN : 0;
+      // The inset probe uses the padding box, after the browser resolves collapsed borders.
+      const space = style ? parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+        + Math.max(0, parseFloat(style.height) - parseFloat(view.getComputedStyle(cell, '::before').height))
+        : padding - (mergeRef ? 2 : 0);
+      const cellHeight = space + content;
       if (!Number.isFinite(cellHeight)) return;
       height = Math.max(height, cellHeight);
       if (cellHeight - minimum >= .25) {
-        const column = Number(cell.getAttribute('aria-colindex')) - 1;
-        measurements.push({ first: column, last: column, height: cellHeight });
+        const column = Number(cell.getAttribute('aria-colindex')) - this.heading;
+        const measurement: RowHeightMeasurement = { first: column, last: column, height: cellHeight };
+        if (mergeRef) measurement.mergeRef = mergeRef;
+        measurements.push(measurement);
       }
     }
     return { height, cells: measurements };
@@ -1284,9 +1370,11 @@ export class SheetRowWindow {
     const previous = ranges?.get(index);
     const grows = scrollingHeight - minimum >= .25;
     if (!previous && !grows) return height;
+    // A clipped horizontal merge still measures the content at its source width.
+    const visibleMerges = previous?.some(entry => entry.mergeRef) && new Set(Array.from(row.cells, cell => cell.dataset.mergeRef));
     // A resized host can pin columns that previously contributed to a scrolling window.
     const measurements = (previous ?? []).filter(entry => entry.first >= frozenColumnEnd
-      && (entry.first < columnFirst || entry.last > columnLast));
+      && (entry.mergeRef && visibleMerges ? !visibleMerges.has(entry.mergeRef) : entry.first < columnFirst || entry.last > columnLast));
     if (cells) measurements.push(...cells);
     else if (grows) {
       let first = columnLast, last = columnFirst;
@@ -1294,7 +1382,7 @@ export class SheetRowWindow {
         if (cell.tagName !== 'TD' || (!cell.hasChildNodes() && !cell.style.borderTop && !cell.style.borderBottom)) continue;
         if (cell.matches(frozenHeightCell)) continue;
         if (cell.classList.contains('xlsxv-column-spacer') && !cell.hasChildNodes()) continue;
-        const col = Number(cell.getAttribute('aria-colindex')) - 1;
+        const col = Number(cell.getAttribute('aria-colindex')) - this.heading;
         if (col < columnFirst || cell.rowSpan > 1 || cell.colSpan > 1) {
           first = columnFirst; last = columnLast;
           break;
@@ -1313,6 +1401,10 @@ export class SheetRowWindow {
     return this.heights?.before(row) ?? this.rowTracks.before(row) * this.rowHeight;
   }
 
+  private get headerHeight(): number {
+    return this.heading ? this.table.tHead!.getBoundingClientRect().height || 26 : 0;
+  }
+
   private firstScrollingRow(headerHeight: number): number {
     const count = this.sheet.frozenPane?.rows;
     if (!count) return 1;
@@ -1325,7 +1417,7 @@ export class SheetRowWindow {
   private firstScrollingColumn(): number {
     const count = this.sheet.frozenPane?.columns;
     if (!count) return 1;
-    const available = Math.max(0, this.grid.clientWidth - 96);
+    const available = Math.max(0, this.grid.clientWidth - this.heading * ROW_HEADER_WIDTH - 48);
     const column = this.widths.at(available);
     return Math.min(count + 1, this.widths.count + 1, column + Number(this.widths.before(column + 1) <= available));
   }
@@ -1341,7 +1433,7 @@ export class SheetRowWindow {
   private mapColumnOffset(offset: number, toPhysical: boolean): number {
     const logical = this.widths.before(this.widths.count + 1), physical = this.columnWidthLimit;
     if (logical <= physical) return offset;
-    const viewport = Math.max(0, this.grid.clientWidth - ROW_HEADER_WIDTH);
+    const viewport = Math.max(0, this.grid.clientWidth - this.heading * ROW_HEADER_WIDTH);
     const physicalEnd = Math.max(1, physical - viewport), logicalEnd = logical - viewport;
     const from = toPhysical ? logicalEnd : physicalEnd, to = toPhysical ? physicalEnd : logicalEnd;
     // Keep the visible window and its overscan at full size near each end.
@@ -1366,7 +1458,7 @@ export class SheetRowWindow {
     this.wide = this.widths.tracks.count > COLUMN_BATCH_SIZE;
     this.columnFirst = this.columnLast = 0;
     sizeTable(this.table, this.sheet, this.widths, this.wide, this.columnWidthLimit);
-    this.table.setAttribute('aria-colcount', String(count + 1));
+    this.table.setAttribute('aria-colcount', String(count + this.heading));
   }
 
   private extendTextColumns(right: number): boolean {
@@ -1406,7 +1498,7 @@ export class SheetRowWindow {
     const rowTracks = this.rowTracks;
     const { columnWidths, columnCount: sourceColumnCount } = this.sheet;
     const total = rowTracks.count, end = rowTracks.sourceCount + 1;
-    const headerHeight = this.table.tHead!.getBoundingClientRect().height || 26;
+    const headerHeight = this.headerHeight;
     const frozen = Boolean(this.sheet.frozenPane);
     const savedView = frozen || Boolean(this.sheet.topLeft);
     let track = this.scrollTrack(headerHeight);
@@ -1427,7 +1519,7 @@ export class SheetRowWindow {
           this.measurements.heights.clear();
           this.heights = new RowHeights(rowTracks.sourceCount, this.sheet.rowHeights, undefined, rowTracks, this.sheet.rowHeightSource);
           for (const row of this.table.querySelectorAll<HTMLTableRowElement>('tbody tr[aria-rowindex]')) {
-            row.style.height = `${this.heights.height(Number(row.getAttribute('aria-rowindex')) - 1)}px`;
+            row.style.height = `${this.heights.height(Number(row.getAttribute('aria-rowindex')) - this.heading)}px`;
           }
           changed = true;
         }
@@ -1494,11 +1586,12 @@ export class SheetRowWindow {
       before = Math.max(0, Math.min(empty, before + physicalTop - (rowTop - pinnedHeight)));
       after = empty - before;
     }
+    let restoreFocus: (() => void) | undefined;
     for (;;) {
       const columnTracks = this.widths.tracks;
       const columnEnd = this.firstScrollingColumn(), pinnedColumns = columnTracks.before(columnEnd);
       const visibleFirst = columnTracks.before(this.widths.at(left + this.widths.before(columnEnd))) + 1;
-      const visibleLast = columnTracks.before(this.widths.at(left + Math.max(0, this.grid.clientWidth - ROW_HEADER_WIDTH))) + 1;
+      const visibleLast = columnTracks.before(this.widths.at(left + Math.max(0, this.grid.clientWidth - this.heading * ROW_HEADER_WIDTH))) + 1;
       const columnCount = Math.max(COLUMN_BATCH_SIZE, visibleLast - visibleFirst + 1 + 8);
       const firstColumnOrdinal = this.wide ? Math.min(Math.max(pinnedColumns + 1, visibleFirst - 4),
         Math.max(pinnedColumns + 1, columnTracks.count - columnCount + 1)) : pinnedColumns + 1;
@@ -1554,7 +1647,8 @@ export class SheetRowWindow {
           for (const [index, row] of Array.from(start.rows).entries()) {
             const target = body.rows[index];
             if (parseFloat(row.style.height) > (parseFloat(target.style.height) || 0)) target.style.height = row.style.height;
-            target.cells[0].after(...Array.from(row.cells).slice(1));
+            if (this.heading) target.cells[0].after(...Array.from(row.cells).slice(1));
+            else target.prepend(...Array.from(row.cells));
           }
         }
       };
@@ -1569,7 +1663,7 @@ export class SheetRowWindow {
         this.overflowWidths = undefined;
         this.columnFirst = this.columnLast = 0;
         sizeTable(this.table, this.sheet, this.widths, this.wide, this.columnWidthLimit);
-        left = Math.max(0, atRight ? ROW_HEADER_WIDTH + this.widths.before(this.widths.count + 1) - this.grid.clientWidth
+        left = Math.max(0, atRight ? this.heading * ROW_HEADER_WIDTH + this.widths.before(this.widths.count + 1) - this.grid.clientWidth
           : this.widths.before(column) + inset - this.widths.before(this.firstScrollingColumn()));
         restoreLeft = true;
         continue;
@@ -1582,7 +1676,7 @@ export class SheetRowWindow {
       suppressFilledGridlines(this.sheet, this.widths, pinned ? [pinned, body] : [body], row => this.rowOffset(row));
       if (xlsxHeights) {
         for (const row of pinned ? [...pinned.rows, ...body.rows] : body.rows) {
-          const index = Number(row.getAttribute('aria-rowindex')) - 1;
+          const index = Number(row.getAttribute('aria-rowindex')) - this.heading;
           const previous = this.measurements.heights.get(index);
           if (previous === undefined || previous <= (Number.parseFloat(row.style.height) || 0)) continue;
           // Offscreen labels can set a row minimum during rendering.
@@ -1600,9 +1694,10 @@ export class SheetRowWindow {
       body.append(this.spacer(after));
       if (pinned) {
         pinned.classList.add('xlsxv-frozen-rows');
-        pinned.style.top = `${this.table.tHead!.getBoundingClientRect().height || headerHeight}px`;
+        pinned.style.top = `${this.heading ? this.table.tHead!.getBoundingClientRect().height || headerHeight : 0}px`;
       }
       const bodies = this.table.tBodies;
+      restoreFocus = rememberWorksheetFocus(this.table);
       // Measure above so layout cannot clamp scrolling while the frozen rows are detached.
       if (bodies.length > 1) bodies[0].remove();
       if (pinned) bodies[0].replaceWith(pinned, body);
@@ -1618,6 +1713,7 @@ export class SheetRowWindow {
     }
     if (restoreLeft) this.columnOffset = atRight ? this.widths.before(this.widths.count + 1) : left;
     this.previousScrollHeight = this.grid.scrollHeight;
+    restoreFocus?.();
   }
 
   private spacer(height: number): HTMLTableRowElement {

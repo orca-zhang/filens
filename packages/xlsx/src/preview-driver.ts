@@ -18,12 +18,12 @@ import { loadPreviewWorkbook } from './workbook-cache';
 import { formulaClock, type FormulaClock } from './formula-clock';
 import { workbookFontReferences } from './font-usage';
 import { createNumberWidthMeasurer } from './number-format-layout';
-import { createSheetTable, ROW_BATCH_SIZE, COLUMN_BATCH_SIZE, SheetRowWindow, type SheetRowMeasurements } from './table';
+import { createSheetTable, rememberWorksheetFocus, ROW_BATCH_SIZE, COLUMN_BATCH_SIZE, SheetRowWindow, type SheetRowMeasurements } from './table';
 export { appendSheetRows, createSheetTable, ROW_BATCH_SIZE } from './table';
 import type { ParsedSheet, ParsedWorkbook } from './types';
 import { worksheetLinkDestination } from './worksheet-links';
 import { sheetMerges } from './merged-cells';
-import { sheetTracks } from './visible-tracks';
+import { sheetHeadingOffset, sheetTracks } from './visible-tracks';
 
 type PreviewListenerMap = {
   [K in PreviewEventName]: Set<(payload: PreviewEventMap[K]) => void>;
@@ -294,8 +294,9 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     const sourceCell = anchor.closest('td');
     const sourceRow = sourceCell?.parentElement;
     if (!sourceCell || !sourceRow) return;
-    const source = { row: Number(sourceRow.getAttribute('aria-rowindex')) - 1,
-      column: Number(sourceCell.getAttribute('aria-colindex')) - 1 };
+    const sourceHeading = sheetHeadingOffset(workbook.sheets[current]);
+    const source = { row: Number(sourceRow.getAttribute('aria-rowindex')) - sourceHeading,
+      column: Number(sourceCell.getAttribute('aria-colindex')) - sourceHeading };
     sheetMerges(workbook.sheets[current])?.forEachAtRow(source.row, [source.column, source.column], merge => {
       source.row = merge.firstRow;
       source.column = merge.firstColumn;
@@ -321,7 +322,8 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     column = tracks.columns.source(Math.min(tracks.columns.count, tracks.columns.before(column) + 1));
     if (!row || !column) return;
     this.rowWindow?.restoreScrollPosition({ row, column, rowOffset: 0, columnOffset: 0 });
-    const cell = this.grid.querySelector<HTMLTableCellElement>(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    const heading = sheetHeadingOffset(sheet);
+    const cell = this.grid.querySelector<HTMLTableCellElement>(`tr[aria-rowindex="${row + heading}"] td[aria-colindex="${column + heading}"]`);
     if (cell) {
       cell.tabIndex = -1;
       cell.focus({ preventScroll: true });
@@ -401,7 +403,9 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     workbook.sheets[index] = sheet;
     if (position) this.sheetPositions.set(sheet, position);
     if (index !== this.state.activeSheetIndex) return;
+    const restoreFocus = rememberWorksheetFocus(this.grid);
     this.renderActiveSheet(this.rowWindow?.scrollPosition());
+    restoreFocus?.();
   }
 
   private cancelWorksheetUpdate(): void {
@@ -482,10 +486,12 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     if (this.rowWindow) this.rowWindow.refresh(reason);
     else if (sheet) {
       if (reason === 'fonts') this.numberWidths?.reset();
+      const restoreFocus = rememberWorksheetFocus(this.grid);
       const top = this.grid.scrollTop, left = this.grid.scrollLeft;
       this.grid.replaceChildren(createSheetTable(sheet));
       this.grid.scrollTop = top;
       this.grid.scrollLeft = left;
+      restoreFocus?.();
     }
   }
 

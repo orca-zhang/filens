@@ -89,18 +89,25 @@ function readCustomIcon(entry: unknown): ParsedConditionalIcon | null | undefine
   return isConditionalIconSet(set) && index < conditionalIcons[set].length ? { set, index } : undefined;
 }
 
-export function readDataBar(node: unknown, color: ReadColor, rightToLeft: boolean,
-  extension = false, base?: ParsedDataBar): ParsedDataBar | undefined {
+type DataBarSettings = Omit<ParsedDataBar, 'color' | 'showValue'> & {
+  color?: string;
+  showValue?: boolean;
+  border?: boolean;
+  separateNegativeBorder?: boolean;
+};
+
+export function readDataBarSettings(node: unknown, color: ReadColor, rightToLeft: boolean,
+  extension: boolean): DataBarSettings | undefined {
   const child = (key: string) => (extension ? readLocalPath : readPath)(node, [key]);
   const thresholds = toArray(child('cfvo')).map(entry => readThreshold(entry, extension));
-  const fill = color(child(extension ? 'fillColor' : 'color')) ?? base?.color;
+  const fill = color(child(extension ? 'fillColor' : 'color'));
   const minLength = Number(readPath(node, ['minLength']) ?? 10), maxLength = Number(readPath(node, ['maxLength']) ?? 90);
-  if (!fill || thresholds.length !== 2 || !thresholds[0] || !thresholds[1]
+  if (thresholds.length !== 2 || !thresholds[0] || !thresholds[1]
     || !Number.isInteger(minLength) || !Number.isInteger(maxLength) || minLength < 0 || minLength > maxLength || maxLength > 100) return undefined;
   const show = readPath(node, ['showValue']);
-  const result: ParsedDataBar = {
+  const result: DataBarSettings = {
     type: 'dataBar', thresholds: [thresholds[0], thresholds[1]], color: fill, axis: 'none',
-    minLength, maxLength, gradient: true, rightToLeft, showValue: show === undefined ? base?.showValue ?? true : !isFalse(show)
+    minLength, maxLength, gradient: true, rightToLeft, showValue: show === undefined ? undefined : !isFalse(show)
   };
   if (!extension) return result;
 
@@ -111,11 +118,31 @@ export function readDataBar(node: unknown, color: ReadColor, rightToLeft: boolea
   result.gradient = !isFalse(readPath(node, ['gradient']));
   if (!isTrue(readPath(node, ['negativeBarColorSameAsPositive']))) result.negativeColor = color(child('negativeFillColor')) ?? '#FF0000';
   if (isTrue(readPath(node, ['border']))) {
-    result.borderColor = color(child('borderColor')) ?? fill;
+    result.border = true;
+    result.borderColor = color(child('borderColor'));
     if (isFalse(readPath(node, ['negativeBarBorderColorSameAsPositive']))) {
-      result.negativeBorderColor = color(child('negativeBorderColor')) ?? result.negativeColor ?? fill;
+      result.separateNegativeBorder = true;
+      result.negativeBorderColor = color(child('negativeBorderColor'));
     }
   }
   if (result.axis !== 'none') result.axisColor = color(child('axisColor')) ?? '#000000';
   return result;
+}
+
+export function resolveDataBar(settings: DataBarSettings | undefined, base?: ParsedDataBar): ParsedDataBar | undefined {
+  const fill = settings?.color ?? base?.color;
+  if (!settings || !fill) return undefined;
+  const { type, thresholds, axis, minLength, maxLength, gradient, rightToLeft, showValue,
+    negativeColor, border, borderColor, separateNegativeBorder, negativeBorderColor, axisColor } = settings;
+  return {
+    type, thresholds, color: fill, axis, minLength, maxLength, gradient, rightToLeft, showValue: showValue ?? base?.showValue ?? true,
+    ...(negativeColor ? { negativeColor } : {}),
+    ...(border ? { borderColor: borderColor ?? fill } : {}),
+    ...(separateNegativeBorder ? { negativeBorderColor: negativeBorderColor ?? negativeColor ?? fill } : {}),
+    ...(axisColor ? { axisColor } : {})
+  };
+}
+
+export function readDataBar(node: unknown, color: ReadColor, rightToLeft: boolean, extension: boolean): ParsedDataBar | undefined {
+  return resolveDataBar(readDataBarSettings(node, color, rightToLeft, extension));
 }

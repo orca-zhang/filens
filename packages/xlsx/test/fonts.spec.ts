@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { createWebFontPacks, splitPreviewFontFamilies } from '@filens/core';
 import { createXlsxPreviewDriver, loadXlsxWorkbook } from '../src';
 import { workbookFontReferences } from '../src/font-usage';
+import * as numberFormats from '../src/number-formats';
 import type { ParsedWorkbook } from '../src/types';
 import { createFontSubsetWorkbook } from './fixtures/font-subset-workbook';
 
@@ -70,6 +71,37 @@ describe('XLSX font styles', () => {
     expect(workbook.sheets[1].rows[0].cells[0]).toMatchObject({ value: '', needsCalculation: true });
     expect(workbook.fonts?.every(font => font.text === undefined)).toBe(true);
     expect(workbookFontReferences(workbook, false).loading.every(font => font.text === undefined)).toBe(true);
+  });
+
+  it('formats repeated inputs once while distinguishing types, faces and sheet date systems', () => {
+    const normal = { fontFamily: 'Noto Sans JP' };
+    const bold = { ...normal, traits: { weight: 700 } };
+    const formats = [{ numberFormat: '0"件";0"件";"零";"文字"@', font: normal },
+      { numberFormat: 'yyyy"年"', font: normal }];
+    const cellStyles = { formats, columns: [], variableHeight: false };
+    const rows = Array.from({ length: 128 }, (_, index) => {
+      const row = index + 1;
+      return { index: row, cells: [
+        { ref: `A${row}`, row, column: 1, value: '0' },
+        { ref: `B${row}`, row, column: 2, value: '1', styleIndex: 1 }
+      ] };
+    });
+    const model: ParsedWorkbook = { fonts: [normal, bold], warnings: [], sheets: [
+      { id: '1', name: '1900', columnCount: 2, rowCount: 129, cellStyles, rows: [...rows, { index: 129, cells: [
+        { ref: 'A129', row: 129, column: 1, value: '0', valueType: 'text' },
+        { ref: 'B129', row: 129, column: 2, value: '0', valueType: 'text', font: bold }
+      ] }] },
+      { id: '2', name: '1904', columnCount: 1, rowCount: 1, date1904: true, cellStyles, rows: [
+        { index: 1, cells: [{ ref: 'A1', row: 1, column: 1, value: '1', styleIndex: 1 }] }
+      ] }
+    ] };
+    const format = vi.spyOn(numberFormats, 'formatCellValue');
+    const { loading } = workbookFontReferences(model, true);
+    expect(loading).toMatchObject([
+      { text: '零1900年文字01904年', textComplete: true },
+      { text: '文字0', textComplete: true }
+    ]);
+    expect(format).toHaveBeenCalledTimes(5);
   });
 
   it('loads subsets for complete faces and full fonts for cells with dynamic display', async () => {

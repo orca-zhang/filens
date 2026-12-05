@@ -24,8 +24,12 @@ const test = base.extend<{ adapter: { origin: string; forms: FormData[] } }>({
             'x-preview-format': 'docx'
           }).end(converted);
         } else {
+          const base64 = Buffer.from(converted).toString('base64');
+          const source = request.url === '/data-url'
+            ? { dataUrl: `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${base64}` }
+            : { base64 };
           response.writeHead(200, { 'Content-Type': 'application/json' })
-            .end(JSON.stringify({ format: 'docx', base64: Buffer.from(converted).toString('base64') }));
+            .end(JSON.stringify({ format: 'docx', ...source }));
         }
       } catch (error) {
         response.writeHead(500).end(String(error));
@@ -128,16 +132,16 @@ test('retries a real WASM URL after a temporary failure and converts a source wh
   expect(new TextDecoder().decode(entries['word/document.xml'])).toContain('Real URL source / alpha');
 });
 
-test('previews a protected HTTP conversion and clears the decoded bytes on close', async ({ page, adapter }) => {
+for (const mode of ['json', 'data-url', 'binary'] as const) test(`clears the protected ${mode} conversion after preview closes`, async ({ page, adapter }) => {
   await page.route('**/adapter-source.rtf', route => route.fulfill({ contentType: 'application/rtf', body: input }));
   await prepare(page);
   const coreUrl = new URL(`@fs${resolve('packages/core/src/preview/index.ts')}`, page.url()).href;
   const docxUrl = new URL(`@fs${resolve('packages/docx/src/index.ts')}`, page.url()).href;
-  await page.evaluate(async ({ coreUrl, docxUrl, endpoint }) => {
+  await page.evaluate(async ({ coreUrl, docxUrl, endpoint, responseType }) => {
     const core = await import(/* @vite-ignore */ coreUrl), docx = await import(/* @vite-ignore */ docxUrl);
     const state = (window as any).converterSource, host = document.createElement('div'); document.body.replaceChildren(host);
     state.host = host;
-    const client = state.lib.createHttpConverterClient({ endpoint });
+    const client = state.lib.createHttpConverterClient({ endpoint, responseType });
     state.previewer = core.createPreviewer(host, {
       drivers: [docx.createDocxPreviewDriver()],
       converter: {
@@ -149,7 +153,7 @@ test('previews a protected HTTP conversion and clears the decoded bytes on close
       }
     });
     await state.previewer.preview(new URL('adapter-source.rtf', location.href).href, { sensitive: true });
-  }, { coreUrl, docxUrl, endpoint: `${adapter.origin}/json` });
+  }, { coreUrl, docxUrl, endpoint: `${adapter.origin}/${mode}`, responseType: mode === 'binary' ? 'blob' : 'json' });
   expect(adapter.forms).toHaveLength(1);
   expect(Buffer.from(await (adapter.forms[0].get('file') as File).arrayBuffer())).toEqual(input);
   await expect(page.locator('section.docx').filter({ hasText: 'Image 1' })).toBeVisible();

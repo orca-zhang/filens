@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { WorksheetCellIndex } from '../src/cell-index';
 import { displaySpillCell, evaluateWorksheetFormula, registerWorkbookFormulas } from '../src/cell-value';
 import { formulaClock, withFormulaTime } from '../src/formula-clock';
-import { loadXlsxWorkbook, resolveCellValue } from '../src/parser';
+import { loadXlsxWorkbook, readXlsxWorkbook, resolveCellValue } from '../src/parser';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import type { ParsedCell, ParsedSheet } from '../src/types';
 import { createFormulaWorkbook } from './fixtures/formula-workbook.mjs';
@@ -11,12 +11,13 @@ import { createCriteriaFormulaWorkbook } from './fixtures/criteria-formula-workb
 import { createDatabaseFormulaWorkbook } from './fixtures/database-formula-workbook.mjs';
 import { createFinanceFormulaWorkbook } from './fixtures/finance-formula-workbook.mjs';
 import { createLookupFormulaWorkbook } from './fixtures/lookup-formula-workbook.mjs';
-import { createCellFormatWorkbook, createCellValueInformationWorkbook } from './fixtures/sheet-info-workbook.mjs';
+import { createExternalReferenceWorkbook } from './fixtures/external-reference-workbook.mjs';
+import { createCellFormatWorkbook, createCellStyleInformationWorkbook, createCellValueInformationWorkbook } from './fixtures/sheet-info-workbook.mjs';
 import { createDateFormulaWorkbook } from './fixtures/date-formula-workbook.mjs';
-import { createByteTextWorkbook, createLegacyCharacterWorkbook, createNumberToTextWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
+import { createByteTextWorkbook, createFilterXmlWorkbook, createLegacyCharacterWorkbook, createNumberToTextWorkbook, createPhoneticWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from './fixtures/text-formula-workbook.mjs';
 import { createStructuredReferenceWorkbook } from './fixtures/structured-reference-workbook.mjs';
 import { createSumProductWorkbook } from './fixtures/sum-product-workbook.mjs';
-import { createAggregateWorkbook, createModeWorkbook, createPercentileWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from './fixtures/aggregate-workbook.mjs';
+import { createAggregateWorkbook, createForecastTimelineWorkbook, createModeWorkbook, createPercentileWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from './fixtures/aggregate-workbook.mjs';
 import { createLetWorkbook } from './fixtures/let-workbook.mjs';
 import { createArraySelectionWorkbook } from './fixtures/array-selection-workbook.mjs';
 
@@ -29,6 +30,126 @@ function sheet(values: string[], formula: string) {
   model.rows[0].cells.push(result);
   return { model, result };
 }
+
+describe('ETS timeline formulas', () => {
+  it('reads a shared history once per render and refreshes each forecast with the clock', () => {
+    const { model: history } = sheet(['', '', '', ''], '');
+    history.name = 'History';
+    history.rows[0].cells.pop();
+    for (const { index, cells } of history.rows) {
+      Object.assign(cells[0], { formula: `DAY(TODAY())*${index * 2}`, needsCalculation: true });
+      cells.push({ ref: `B${index}`, row: index, column: 2, value: String(index) });
+    }
+    const args = 'History!A1:A4,History!B1:B4,0';
+    const { model: summary, result } = sheet(['', ''], `FORECAST.ETS(6,${args})`);
+    const second = { ...result, ref: 'B2', row: 2, formula: `FORECAST.ETS(7,${args})` };
+    summary.rows[1].cells.push(second);
+    registerWorkbookFormulas({ sheets: [summary, history] });
+    const get = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    const historyReads = () => get.mock.calls.filter(([row, column]) => row === 4 && column === 2).length;
+    const forecasts = () => withFormulaTime(summary, () => [result, second].map(cell => resolveCellValue(summary, cell)));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2025, 0, 1, 12));
+      expect(forecasts()).toEqual(['12', '14']);
+      expect(historyReads()).toBe(1);
+      vi.setSystemTime(new Date(2025, 0, 2, 12));
+      expect(forecasts()).toEqual(['24', '28']);
+      expect(historyReads()).toBe(2);
+      formulaClock(summary).time = Date.now();
+      for (const { index, cells } of history.rows) {
+        Object.assign(cells[0], { formula: `DAY(TODAY())*${index * 3}`, needsCalculation: true });
+      }
+      result.needsCalculation = second.needsCalculation = true;
+      expect(forecasts()).toEqual(['36', '42']);
+      expect(historyReads()).toBe(3);
+    } finally { vi.useRealTimers(); get.mockRestore(); }
+  });
+
+  it('recalculates sorted cross-sheet history and preserves saved values', async () => {
+    const [summary] = (await loadXlsxWorkbook(await createForecastTimelineWorkbook())).sheets;
+    expect(summary.rows[0].cells.map(cell => [resolveCellValue(summary, cell), cell.valueType])).toEqual([
+      ['3', undefined], ['2', undefined], ['#N/A', 'error'], ['#NUM!', 'error'], ['#N/A', 'error'], ['997', undefined]
+    ]);
+    const index = new WorksheetCellIndex(summary);
+    const read = (row: number, column: number) => {
+      const source = index.get(row, column);
+      if (source) resolveCellValue(summary, source);
+      const cell = displaySpillCell(summary, row, column, source)!;
+      return [cell.value, cell.valueType];
+    };
+    expect([1, 2, 3, 4].map(column => read(2, column)))
+      .toEqual([['3', undefined], ['3', undefined], ['#NUM!', 'error'], ['#REF!', 'error']]);
+    expect([1, 2, 3, 4, 5].map(column => read(3, column)))
+      .toEqual([['15', undefined], ['12', undefined], ['#REF!', 'error'], ['0', undefined], ['0', undefined]]);
+    expect(read(1048576, 16383)).toEqual(['12', undefined]);
+    expect(read(1048576, 16384)).toEqual(['3', undefined]);
+  });
+
+  it.each([
+    ['FORECAST.ETS.SEASONALITY({1,3,2,1,3,2},{1,2,3,4,5,6})', '3'],
+    ['FORECAST.ETS.SEASONALITY({10,11,12,10,12,10,11,12,10,11,12,10},{1,2,3,4,6,7,8,9,10,11,12,13})', '3'],
+    ['FORECAST.ETS.SEASONALITY({10,11,12,10,12,10,11,12,10,11,12,10},{1,2,3,4,6,7,8,9,10,11,12,13},0)', '0'],
+    ['FORECAST.ETS.SEASONALITY({3,3,1,2,3,2,1,3,2,1},{3,7,5,6,7,8,1,3,4,9},1)', '0'],
+    ['FORECAST.ETS.SEASONALITY({2,5,3,1,5,3,1},{1,2,3,1,5,6,4},1,6)', '3'],
+    ['FORECAST.ETS.SEASONALITY({6,8,5,6,8,5},DATE(2024,{1,2,3,4,5,6},1))', '3'],
+    ['FORECAST.ETS.SEASONALITY({1,2,3,4},{1,2,3,4})', '0'],
+    ['FORECAST.ETS.SEASONALITY({0,0.1,0.2,0.3,0.4,0.5},{1,2,3,4,5,6})', '0'],
+    ['FORECAST.ETS.SEASONALITY({1,2,3},{1,1,1})', '#NUM!'],
+    ['FORECAST.ETS.SEASONALITY({1,2,3},{0.1,0.2,0.35})', '#NUM!'],
+    ['FORECAST.ETS.SEASONALITY({1,2,3},{1,2,3},2)', '#NUM!'],
+    ['FORECAST.ETS.SEASONALITY({1,2,3},{1,2,3},1,8)', '#NUM!'],
+    ['ROUND(FORECAST.ETS.STAT({2,4,6},{0.1,0.2,0.3},8),12)', '0.1'],
+    ['ROUND(FORECAST.ETS.STAT(SEQUENCE(250),SEQUENCE(250,1,44700,1/24),8)*24,12)', '1'],
+    ['FORECAST.ETS.STAT({2,4,6},{10,20,30},0)', '#NUM!'],
+    ['FORECAST.ETS.STAT({2,4,6},{10,20,30},8,8761)', '#NUM!']
+  ])('evaluates %s as %s', (formula, expected) => {
+    const { model, result } = sheet([''], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it.each([
+    ['FORECAST.ETS(10,{3,3,1,2,3,2,1,3,2,1},{3,7,5,6,7,8,1,3,4,9},4)', '2'],
+    ['FORECAST.ETS(100,{3,3,1,2,3,2,1,3,2,1},{3,7,5,6,7,8,1,3,4,9},4)', '2'],
+    ['ROUND(FORECAST.ETS(0.7,{3,3,1,2,3,2,1,3,2,1},{3,7,5,6,7,8,1,3,4,9},4),12)', '0.7'],
+    ['FORECAST.ETS(0,{3,3,1,2,3,2,1,3,2,1},{3,7,5,6,7,8,1,3,4,9},4)', '#NUM!'],
+    ['FORECAST.ETS(6.5,{4,7,10,13},{1,2,3,4},0)', '20.5'],
+    ['FORECAST.ETS(8,{4,1,7,7,4,10},{1,2,3,4,5,6},3)', '7'],
+    ['FORECAST.ETS(DATE(2024,8,31),{4,1,7,7,4,10},EOMONTH(DATE(2024,1,1),{0,1,2,3,4,5}),3)', '7'],
+    ['FORECAST.ETS.CONFINT(50,{3,3,1,2,3,2,1,3,2,1},{3,7,5,6,7,8,1,3,4,9},0.95,4)', '0'],
+    ['FORECAST.ETS.CONFINT(50,{3,3,1,2,3,2,1,3,2,1},{3,7,5,6,7,8,1,3,4,9},1,4)', '#NUM!'],
+    ['FORECAST.ETS.CONFINT(5,{3,3,1,2,3,2,1,3,2,1},{3,7,5,6,7,8,1,3,4,9},0.95,4)', '#NUM!'],
+    ['FORECAST.ETS.STAT({4,1,7,7,4,10},{1,2,3,4,5,6},4,3)', '0'],
+    ['FORECAST.ETS.STAT({4,1,7,7,4,10},{1,2,3,4,5,6},7,3)', '0'],
+    ['FORECAST.ETS(NA(),{2,4,6},{1,2,3},0)', '#N/A']
+  ])('projects exact series with %s as %s', (formula, expected) => {
+    const { model, result } = sheet([''], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+});
+
+it('recalculates from saved external values without exposing linked sheets as tabs', async () => {
+  const workbook = await loadXlsxWorkbook(await createExternalReferenceWorkbook());
+  for (const model of [workbook, clonePreviewWorkbook(workbook)]) {
+    expect(model.sheets.map(sheet => sheet.name)).toEqual(['Summary', 'Data']);
+    const [summary] = model.sheets;
+    const index = new WorksheetCellIndex(summary);
+    const read = (row: number, column: number) => {
+      const cell = index.get(row, column)!;
+      return [resolveCellValue(summary, cell), cell.valueType];
+    };
+    expect(summary.rows[0].cells.map(cell => read(1, cell.column))).toEqual([
+      ['22', undefined], ['TRUE', 'boolean'], ['Saved & 中', 'text'], ['7', undefined],
+      ['#N/A', 'error'], ['#REF!', 'error'], ['999', undefined], ['2', undefined]
+    ]);
+    expect([2, 3, 4].map(row => read(row, 1))).toEqual([['2', undefined], ['0', undefined], ['5', undefined]]);
+    expect(read(2, 2)).toEqual(['#SPILL!', 'error']);
+    expect(summary.rows[4].cells.map(cell => read(5, cell.column))).toEqual([
+      ['7', undefined], ['TRUE', 'boolean'], ['#NAME?', 'error'], ['#VALUE!', 'error'], ['#VALUE!', 'error'], ['#REF!', 'error'], ['#VALUE!', 'error']
+    ]);
+    expect(read(1048576, 16384)).toEqual(['84', undefined]);
+  }
+});
 
 it('reads CELL number-format properties from the reference without calculating its value', async () => {
   const workbook = await loadXlsxWorkbook(await createCellFormatWorkbook());
@@ -65,6 +186,28 @@ it('uses the upper-left reference for CELL coordinates, contents and source type
     ]);
     expect(results(4, 4)).toEqual([['v', 'text'], ['Beta', 'text'], ['b', 'text'], ['v', 'text']]);
     expect(resolveCellValue(summary, index.get(1048576, 16384)!)).toBe('42');
+  }
+});
+
+it('recalculates CELL label prefixes and lock flags from saved styles without evaluating the target formula', async () => {
+  const workbook = await loadXlsxWorkbook(await createCellStyleInformationWorkbook());
+  for (const model of [workbook, clonePreviewWorkbook(workbook)]) {
+    const [summary, source] = model.sheets;
+    const index = new WorksheetCellIndex(summary);
+    const read = (row: number, column: number) => {
+      const cell = index.get(row, column)!;
+      return [resolveCellValue(summary, cell), cell.valueType];
+    };
+    expect(summary.rows[0].cells.map(cell => read(1, cell.column)))
+      .toEqual(['^', '"', '\\', '', "'", '', '', ''].map(value => [value, 'text']));
+    expect(summary.rows[1].cells.map(cell => read(2, cell.column)))
+      .toEqual(['1', '0', '0', '1', '1', '0', '1', '0', '0', '1'].map(value => [value, undefined]));
+    expect(summary.rows[2].cells.map(cell => read(3, cell.column)))
+      .toEqual([['"', 'text'], ['#VALUE!', 'error'], ['#REF!', 'error'], ['99', undefined], ['0', undefined]]);
+    expect(read(1048576, 16383)).toEqual(["'", 'text']);
+    expect(read(1048576, 16384)).toEqual(['0', undefined]);
+    const sourceIndex = new WorksheetCellIndex(source);
+    for (const [row, column] of [[1, 6], [1, 7], [2, 5]]) expect(sourceIndex.get(row, column)?.needsCalculation).toBe(true);
   }
 });
 
@@ -211,8 +354,10 @@ describe('legacy character code pages', () => {
     ['Microsoft Excel', '€', '‚', '128', undefined],
     [undefined, '€', '‚', '128', undefined]
   ] as const)('uses the application marker %s for shared, declared and cross-sheet formulas', async (application, upper, lower, euro, mac) => {
-    const workbook = await loadXlsxWorkbook(await createLegacyCharacterWorkbook(application));
-    for (const { sheets: [model] } of [workbook, clonePreviewWorkbook(workbook)]) {
+    const bytes = await createLegacyCharacterWorkbook(application);
+    const workbook = await loadXlsxWorkbook(bytes);
+    const preview = await readXlsxWorkbook(bytes, { descriptor: { source: bytes } }, { onSheet() {} });
+    for (const { sheets: [model] } of [workbook, clonePreviewWorkbook(workbook), preview]) {
       expect(model.macRomanText).toBe(mac);
       const [base, shared, follower, last] = model.rows;
       expect(base.cells.map(cell => resolveCellValue(model, cell))).toEqual([upper, euro, '157']);
@@ -309,6 +454,40 @@ describe('byte-oriented text formulas', () => {
 });
 
 describe('number-to-text formulas', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['DOLLAR(1234.567,2)', '$1,234.57'],
+    ['DOLLAR(-1234.567,-2)', '($1,200)'],
+    ['DOLLAR(-0.123,4)', '($0.1230)'],
+    ['DOLLAR(99.888)', '$99.89'],
+    ['DOLLAR(-0.004)', '$0.00'],
+    ['DOLLAR(1234.567,)', '$1,234.57'],
+    ['DOLLAR(1.005)', '$1.01'],
+    ['DOLLAR("123456789076754345682.2121234567832131341",3)', '$123,456,789,076,754,000,000.000'],
+    ['DOLLAR(1.2E-126,127)', '$0.' + '0'.repeat(125) + '12'],
+    ['DOLLAR(1,128)', '#VALUE!'],
+    ['DOLLAR(1,2,0)', '#VALUE!'],
+    ['DOLLAR(#REF!)', '#REF!']
+  ])('formats %s as currency text in US English', (expression, expected) => {
+    vi.stubGlobal('navigator', { language: 'en-US' });
+    const { model, result } = sheet(['1'], expression);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : 'text');
+  });
+
+  it.each([
+    ['en-GB', '1234.567,2', '£1,234.57'], ['de-DE', '1234.567,2', '1.234,57\u00a0€'],
+    ['de-DE', '-1234.567,-2', '(1.200\u00a0€)'], ['de-DE', '-0.123,4', '(0,1230\u00a0€)'],
+    ['de-DE', '99.888', '99,89\u00a0€'], ['zh-CN', '1234.567,2', '¥1,234.57'],
+    ['en-IN', '123456.789,2', '₹1,23,456.79'], ['en-ZA', '1234.567,2', 'R\u00a01\u00a0234,57']
+  ])('uses the currency and separators for %s with %s', (locale, argumentsText, expected) => {
+    vi.stubGlobal('navigator', { language: locale });
+    const { model, result } = sheet(['1'], `DOLLAR(${argumentsText})`);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe('text');
+  });
+
   it.each([
     ['FIXED(1234.567,1)', '1,234.6'],
     ['FIXED(1234.567,-1)', '1,230'],
@@ -341,14 +520,19 @@ describe('number-to-text formulas', () => {
     try {
       const { sheets: [model] } = await loadXlsxWorkbook(await createNumberToTextWorkbook());
       const [first, shared, array, last] = model.rows;
-      expect(first.cells.map(cell => resolveCellValue(model, cell))).toEqual(['1.230', 'ยี่สิบเอ็ดล้านเอ็ดบาทถ้วน', '#VALUE!', '1234,57']);
+      expect(first.cells.map(cell => resolveCellValue(model, cell))).toEqual([
+        '1.230', 'ยี่สิบเอ็ดล้านเอ็ดบาทถ้วน', '#VALUE!', '1234,57', '1.234,57\u00a0€', 'CA$7.00'
+      ]);
       expect(resolveCellValue(model, shared.cells[0])).toBe('0,25');
+      expect(resolveCellValue(model, shared.cells[1])).toBe('0,25\u00a0€');
       expect(resolveCellValue(model, array.cells[0])).toBe('1.234,57');
+      expect(resolveCellValue(model, array.cells[2])).toBe('1.234,57\u00a0€');
       expect(displaySpillCell(model, 4, 1)?.value).toBe('0,25');
       expect(displaySpillCell(model, 4, 2)?.value).toBe('ยี่สิบห้าสตางค์');
       expect(displaySpillCell(model, 5, 1)?.valueType).toBe('error');
       expect(displaySpillCell(model, 5, 2)?.value).toBe('#N/A');
-      expect(last.cells.map(cell => resolveCellValue(model, cell))).toEqual(['1,01', 'หนึ่งบาทหนึ่งสตางค์']);
+      expect(displaySpillCell(model, 5, 3)?.value).toBe('#N/A');
+      expect(last.cells.map(cell => resolveCellValue(model, cell))).toEqual(['1,01\u00a0€', '1,01', 'หนึ่งบาทหนึ่งสตางค์']);
       const local = sheet(['1'], 'FIXED("1.234,567",2)');
       expect(resolveCellValue(local.model, local.result)).toBe('1.234,57');
     } finally { vi.unstubAllGlobals(); }
@@ -1562,6 +1746,13 @@ describe('logical and text-aware aggregates', () => {
     ['AVERAGEA("")', '#VALUE!', 'error'],
     ['AVERAGEA(D:D)', '#DIV/0!', 'error'],
     ['MINA({1;#N/A})', '#N/A', 'error'],
+    ['AND(TRUE,"0")', 'TRUE', 'boolean'],
+    ['AND(TRUE,"ciao",#REF!,"0")', '#REF!', 'error'],
+    ['OR(TRUE,"0",#REF!)', '#REF!', 'error'],
+    ['OR("text")', '#VALUE!', 'error'],
+    ['AND({TRUE;"FALSE";FALSE},"0")', 'FALSE', 'boolean'],
+    ['OR({FALSE;"TRUE";2})', 'TRUE', 'boolean'],
+    ['AND({TRUE;FALSE;#N/A},"0")', '#N/A', 'error'],
     ['_xlfn.XOR(TRUE,TRUE,TRUE)', 'TRUE', 'boolean'],
     ['_xlfn.XOR({TRUE;"TRUE";FALSE;2},FALSE)', 'FALSE', 'boolean'],
     ['_xlfn.XOR({"FALSE";"TRUE"})', '#VALUE!', 'error'],
@@ -1585,9 +1776,11 @@ describe('logical and text-aware aggregates', () => {
     const even = sheet(['1'], '_xlfn.XOR(_xlfn.SEQUENCE(1048576,16384,1,0))');
     const odd = sheet(['1'], '_xlfn.XOR(_xlfn.SEQUENCE(1048575,16383,1,0))');
     const average = sheet(['1'], 'AVERAGEA(_xlfn.SEQUENCE(1048576,16384,1E300,0))');
+    const any = sheet(['1'], 'OR(_xlfn.SEQUENCE(1048576,16384,0,0),"text")');
     expect(resolveCellValue(even.model, even.result)).toBe('FALSE');
     expect(resolveCellValue(odd.model, odd.result)).toBe('TRUE');
     expect(resolveCellValue(average.model, average.result)).toBe('1e+300');
+    expect(resolveCellValue(any.model, any.result)).toBe('FALSE');
   });
 
   it('recalculates shared, declared array and full-column formulas with typed cells', async () => {
@@ -1844,6 +2037,7 @@ describe('probability, Fisher and sample shape formulas', () => {
     ['PROB({1,2},{0.2,0.8},1,)', 0.2],
     ['PROB({1,2},{0,1},2)', '#NUM!'], ['PROB({1,2},{0.3,0.6},2)', '#NUM!'],
     ['PROB({1,2},{1},1)', '#N/A'], ['PROB({"a","b"},{0.2,0.8},1)', '#N/A'],
+    ['PROB({1,#REF!},{#NUM!,0.8},1)', '#REF!'],
     ['PROB(SEQUENCE(1048576,16384,2,0),SEQUENCE(1048576,16384,2^-34,0),2)', 1],
     ['SKEW({1,2,3,8})', 1.5970779829307837],
     ['_xlfn.SKEW.P({1,2,3,8})', 0.9220734033619126],
@@ -2047,7 +2241,7 @@ describe('combinations and permutations with replacement', () => {
     ['COMBINA(D1,D2)', '0'], ['COMBINA(12.5,2.9)', '78'], ['COMBINA(12,)', '1'],
     ['COMBINA(2,3)', '#NUM!'], ['COMBINA(0,1)', '#NUM!'], ['COMBINA("bad",1)', '#VALUE!'],
     ['PERMUTATIONA(2,3)', '8'], ['_xlfn.PERMUTATIONA(6.9,3.8)', '216'],
-    ['PERMUTATIONA(0,0)', '1'], ['PERMUTATIONA(0,3)', '#NUM!'], ['PERMUTATIONA(-1,3)', '#NUM!'],
+    ['PERMUTATIONA(0,0)', '1'], ['PERMUTATIONA(0,3)', '0'], ['PERMUTATIONA(-1,3)', '#NUM!'],
     ['PERMUTATIONA(2,1024)', '#NUM!'], ['PERMUTATIONA(1,1000000000)', '1'],
     ['TEXTJOIN("|",FALSE,COMBIN({4;5},{1,2}))', '4|6|5|10'],
     ['TEXTJOIN("|",FALSE,COMBINA(4,{0,1,2}))', '1|4|10'],
@@ -2073,6 +2267,7 @@ describe('reference and value information', () => {
     ['TYPE(A1)', '1'], ['TYPE(D1)', '1'], ['TYPE(A1:A3)', '64'],
     ['TYPE("3")', '2'], ['TYPE(TRUE)', '4'], ['TYPE(1/0)', '16'], ['TYPE({1})', '64'],
     ['TYPE({#N/A,2})', '64'], ['TYPE(Missing!A1)', '16'],
+    ['TYPE(_xleta.SUM)', '128'], ['TYPE(LAMBDA(v,v+1))', '128'],
     ['ERROR.TYPE(#NULL!)', '1'], ['ERROR.TYPE(1/0)', '2'], ['ERROR.TYPE(#VALUE!)', '3'],
     ['ERROR.TYPE(#REF!)', '4'], ['ERROR.TYPE(#NAME?)', '5'], ['ERROR.TYPE(#NUM!)', '6'],
     ['ERROR.TYPE(NA())', '7'], ['ERROR.TYPE(#GETTING_DATA)', '8'], ['ERROR.TYPE(4)', '#N/A'],
@@ -2354,6 +2549,8 @@ describe('MAKEARRAY and array statistics', () => {
     ['MAKEARRAY(,1,LAMBDA(rr,cc,rr+cc))', '#VALUE!'],
     ['MAKEARRAY(0,1,LAMBDA(rr,cc,rr+cc))', '#VALUE!'],
     ['MAKEARRAY(-1,1,LAMBDA(rr,cc,rr+cc))', '#VALUE!'],
+    ['MAKEARRAY(2,"1",LAMBDA(rr,cc,rr+cc))', '#VALUE!'],
+    ['MAKEARRAY(TRUE,1,LAMBDA(rr,cc,rr+cc))', '2'],
     ['MAKEARRAY(A1:A2,1,LAMBDA(rr,cc,rr+cc))', '#VALUE!'],
     ['MAKEARRAY(1048577,1,LAMBDA(rr,cc,rr+cc))', '#SPILL!'],
     ['MAKEARRAY(1,16385,LAMBDA(rr,cc,rr+cc))', '#SPILL!'],
@@ -2386,6 +2583,11 @@ describe('paired statistics and linear regression', () => {
     ['_xlfn.COVARIANCE.P(C1:C2,D1:D2)', '#DIV/0!'],
     ['_xlfn.COVARIANCE.S({1,2},{3,4,#REF!})', '#N/A'],
     ['_xlfn.COVARIANCE.S({#REF!,2},{3,4})', '#REF!'],
+    ['COVAR({#NULL!,#NUM!,#REF!},{#REF!,1,2})', '#NUM!'],
+    ['_xlfn.COVARIANCE.S({#NULL!,#NUM!,#REF!},{1,2,3})', '#NUM!'],
+    ['PEARSON({#NULL!,#NUM!},{#REF!,4})', '#NUM!'],
+    ['SLOPE({#NULL!,2,3},{1,2,3})', '#NULL!'],
+    ['STEYX({#NULL!,#NUM!},{#NULL!,2})', '#NUM!'],
     ['ROUND(SLOPE({4,6,10},{100000000000000,100000000000001,100000000000003}),12)', '2'],
     ['INTERCEPT({10,20,30},{2,4,6})', '0'],
     ['SLOPE({4,4,4},{0,1,2})', '0'],
@@ -2398,6 +2600,20 @@ describe('paired statistics and linear regression', () => {
     const { model, result } = sheet(['1', '2', '3'], formula);
     expect(resolveCellValue(model, result)).toBe(expected);
   });
+});
+
+it.each([
+  ['+"ciao"', 'ciao', 'text'],
+  ['+"001"', '001', 'text'],
+  ['+TRUE', 'TRUE', 'boolean'],
+  ['++FALSE', 'FALSE', 'boolean'],
+  ['+"1"+2', '3', undefined],
+  ['+NA()', '#N/A', 'error'],
+  ['TEXTJOIN("|",FALSE,+{"ciao",TRUE,2})', 'ciao|TRUE|2', 'text']
+] as const)('preserves the type through unary plus in %s', (formula, value, type) => {
+  const { model, result } = sheet(['1'], formula);
+  expect(resolveCellValue(model, result)).toBe(value);
+  expect(result.valueType).toBe(type);
 });
 
 describe('paired squares and regression error', () => {
@@ -2917,7 +3133,7 @@ describe('standard deviation, variance and median', () => {
   });
 });
 
-describe('percentile and quartile formulas', () => {
+describe('percentile, quartile and order statistic formulas', () => {
   it.each([
     ['PERCENTILE(A:A,30%)', '1.9'], ['_xlfn.PERCENTILE.INC({1;3;2;4},0.3)', '1.9'],
     ['_xlfn.PERCENTILE.EXC(A:A,0.3)', '1.5'], ['PERCENTILE.INC(A:A,0)', '1'], ['PERCENTILE.INC(A:A,1)', '4'],
@@ -2933,6 +3149,8 @@ describe('percentile and quartile formulas', () => {
     ['PERCENTILE.INC(A:A,-0.1)', '#NUM!'], ['PERCENTILE.INC(D:D,0.5)', '#NUM!'],
     ['PERCENTILE.INC({1,#DIV/0!,3},0.5)', '#DIV/0!'], ['PERCENTILE.INC(A:A,"invalid")', '#VALUE!'],
     ['LARGE({1,#REF!},#N/A)', '#N/A'], ['SMALL({1,#REF!},#DIV/0!)', '#DIV/0!'],
+    ['LARGE(A:A,2.2)', '2'], ['LARGE(A:A,0.9)', '#NUM!'], ['LARGE(A:A,4.1)', '#NUM!'],
+    ['SMALL(A:A,2.2)', '2'],
     ['PERCENTILE.INC({1,#REF!},#N/A)', '#N/A'], ['QUARTILE.EXC({1,#REF!},#DIV/0!)', '#DIV/0!'],
     ['PERCENTILE.INC(A:A,"1900-01-01")', '4'], ['QUARTILE.INC(A:A,"1900-01-02")', '2.5'],
     ['QUARTILE.INC(A:A,)', '#VALUE!'], ['QUARTILE.INC(A:A,1,2)', '#VALUE!'],
@@ -3157,7 +3375,8 @@ describe('AGGREGATE', () => {
       expect(resolveCellValue(summary, summary.rows[1].cells[0])).toBe(String(16_380 * 1_048_576));
       expect(get).toHaveBeenCalledExactlyOnceWith(1048576, 16384);
     } finally { get.mockRestore(); }
-    expect(resolveCellValue(summary, summary.rows.at(-1)!.cells[0])).toBe('20');
+    expect(summary.rows.at(-1)!.cells.map(cell => [resolveCellValue(summary, cell), cell.valueType]))
+      .toEqual([['TRUE', 'boolean'], ['20', undefined]]);
   });
 });
 
@@ -3175,6 +3394,10 @@ describe('SUMPRODUCT', () => {
     ['SUMPRODUCT(SUMPRODUCT(A1:A2,{2;3})+1)', '9'],
     ['SUMPRODUCT({1;2},2)', '#VALUE!'],
     ['SUMPRODUCT({1,2},{1;2})', '#VALUE!'],
+    ['SUMPRODUCT({#NUM!,#REF!},{1,2},{3,4,5})', '#NUM!'],
+    ['SUMPRODUCT({#REF!,1},{2,3,4},{#VALUE!,#N/A})', '#REF!'],
+    ['SUMPRODUCT({1;#N/A},{2;3;4})', '#N/A'],
+    ['SUMPRODUCT(SEQUENCE(1048576),{2;3})', '#VALUE!'],
     ['SUMPRODUCT({1;2}/{1;0})', '#DIV/0!'],
     ['SUMPRODUCT(0,{#N/A})', '#N/A'],
     ['SUMPRODUCT(1E308,2)', '#NUM!']
@@ -3187,8 +3410,13 @@ describe('SUMPRODUCT', () => {
     const [totals, orders] = (await loadXlsxWorkbook(await createSumProductWorkbook())).sheets;
     const price = orders.rows.at(-1)!.cells[1];
     expect(price.needsCalculation).toBe(true);
+    const readError = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    try {
+      expect(resolveCellValue(totals, totals.rows[0].cells.at(-1)!)).toBe('#REF!');
+      expect(readError.mock.calls.length).toBeLessThan(10);
+    } finally { readError.mockRestore(); }
     expect(totals.rows[0].cells.map(cell => resolveCellValue(totals, cell))).toEqual([
-      '60', '10', '13', '#VALUE!', '#N/A', '777', '#REF!'
+      '60', '10', '13', '#VALUE!', '#N/A', '777', '#REF!', '#REF!'
     ]);
     expect(price.value).toBe('2');
     const get = WorksheetCellIndex.prototype.get;
@@ -3273,6 +3501,62 @@ describe('structured table references', () => {
 });
 
 describe('workbook text formulas', () => {
+  it.each([false, true])('recalculates PHONETIC from saved shared and inline readings (buffered: %s)', async buffered => {
+    const source = await createPhoneticWorkbook();
+    const zipEntries = await openZipArchive(source);
+    if (buffered) for (const part of zipEntries.values()) part.chunks = undefined;
+    const workbook = await loadXlsxWorkbook(source, { descriptor: { source }, zipEntries });
+    for (const [results, input] of [workbook.sheets, clonePreviewWorkbook(workbook).sheets]) {
+      const cells = new WorksheetCellIndex(results);
+      const read = (row: number, column: number) => resolveCellValue(results, cells.get(row, column)!);
+      expect(results.rows[0].cells.map(cell => read(1, cell.column))).toEqual([
+        'トウキョウト', 'トウキョウト', '#N/A', 'とうきょう 2026', 'Saved reading', 'Plain label', '#REF!', 'ハケンノマドグチ'
+      ]);
+      expect(results.rows[1].cells.map(cell => read(2, cell.column))).toEqual(['オオサカフ', 'オオサカフ', '仮名', 'ﾄｳｷｮｳ 2026', 'トウきょう 2026']);
+      expect(read(1048576, 16384)).toBe('😀フクオカ');
+      expect(input.rows[0].cells[0].value).toBe('東京都');
+      expect(input.rows[1].cells[0].richText?.runs.map(run => run.text)).toEqual(['大', '阪府']);
+      expect(cells.get(1, 1)?.valueType).toBe('text');
+      expect(cells.get(1, 3)?.valueType).toBe('error');
+    }
+  });
+
+  it('extracts typed XPath matches in FILTERXML results, shared formulas and declared arrays', async () => {
+    const [results] = (await loadXlsxWorkbook(await createFilterXmlWorkbook())).sheets;
+    const index = new WorksheetCellIndex(results);
+    const read = (row: number, column: number) => resolveCellValue(results, index.get(row, column)!);
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map(column => read(1, column))).toEqual([
+      '12', 'North & West', '22', '#VALUE!', 'Saved XML value', '#REF!', '#VALUE!', 'North & West'
+    ]);
+    expect(index.get(1, 1)?.valueType).toBeUndefined();
+    expect(displaySpillCell(results, 2, 1)?.valueType).toBeUndefined();
+    expect(displaySpillCell(results, 2, 1)?.value).toBe('4');
+    expect(displaySpillCell(results, 3, 1)).toMatchObject({ value: '6' });
+    expect(displaySpillCell(results, 4, 1)).toMatchObject({ value: '#N/A', valueType: 'error' });
+    expect(results.arrayFormulas?.find(range => range.firstColumn === 8)?.dynamic).toBe(true);
+    expect(displaySpillCell(results, 2, 8)?.value).toBe('東京');
+    expect(displaySpillCell(results, 3, 8)?.value).toBe('South');
+    expect(read(2, 2)).toBe('Prepared');
+    expect(read(1048576, 16383)).toBe('Far & Final');
+    expect(read(1048576, 16384)).toBe('55');
+  });
+
+  it.each([
+    ['FILTERXML("<r><n>café</n></r>","string(/r/n)")', 'café', 'text'],
+    ['FILTERXML("<r><n>2</n><n>3</n></r>","sum(/r/n)")', '5', undefined],
+    ['FILTERXML("<parsererror>ordinary</parsererror>","/parsererror")', 'ordinary', 'text'],
+    ['FILTERXML("<r><![CDATA[<!DOCTYPE is text]]></r>","/r")', '<!DOCTYPE is text', 'text'],
+    ['FILTERXML("<r><n>partial</r>","//n")', '#VALUE!', 'error'],
+    ['FILTERXML("<r><n>missing entity &bogus;</n></r>","//n")', '#VALUE!', 'error'],
+    ['FILTERXML("<r><n>text</n></r>","//n[")', '#VALUE!', 'error'],
+    ['FILTERXML("<!DOCTYPE r [<!ENTITY v ""value"">]><r>&v;</r>","/r")', '#VALUE!', 'error'],
+    ['FILTERXML("<r/>",#N/A)', '#N/A', 'error']
+  ] as const)('calculates %s', (formula, expected, type) => {
+    const { model, result } = sheet(['0'], formula);
+    expect(resolveCellValue(model, result)).toBe(expected);
+    expect(result.valueType).toBe(type);
+  });
+
   it.each([
     ['de-DE', 'TEXT(1234.567,"#.##0,00 €")', '1.234,57 €'],
     ['de-DE', 'TEXT(1234.567,"#.##0")', '1.235'],
@@ -3808,6 +4092,11 @@ describe('workbook lookup formulas', () => {
     ['TEXTJOIN("|",FALSE,LOOKUP({1;3;4},{1;2;4},{"a","b","c"}))', 'a|b|c'],
     ['MATCH(2,A:A,0)', '2'], ['MATCH(2,A1:A4)', '3'], ['MATCH(3,A1:A4,1)', '3'],
     ['MATCH(3,A5:A8,-1)', '3'],
+    ['MATCH(1.1,{-1.1,2.1,3.1,4.1},-1)', '#N/A'],
+    ['MATCH(-2,{-1.1,2.1,3.1,4.1},-1)', '4'],
+    ['MATCH(TRUE,{FALSE,2.1,TRUE,4.1},-1)', '#N/A'],
+    ['MATCH("*b?u*",{"",4.1,"a",1.1},-1)', '#N/A'],
+    ['MATCH("A?",{1,"as",2.1,"c bau c",4.1},5)', '#N/A'],
     ['MATCH(2,{1;2;2;4},0)', '2'], ['MATCH(3,{1,2,2,4})', '3'], ['MATCH(3,{5;4;4;2},-1)', '3'],
     ['MATCH("ab~*",{"Ab1","AB*","ab4"},0)', '2'], ['MATCH(TRUE,{"TRUE",1,TRUE},0)', '3'],
     ['MATCH("STRaße",{"strasse","straße"},0)', '2'], ['XMATCH("?x",{"ssx","ßx"},2)', '2'],
@@ -3826,6 +4115,8 @@ describe('workbook lookup formulas', () => {
     ['ROW(INDEX(A:A,1048576))', '1048576'], ['COLUMN(INDEX(1:1,1,16384))', '16384'],
     ['OFFSET(INDEX(A1:A8,4),1,0)', '5'], ['INDEX(INDEX(A1:A4,0),3)', '2'],
     ['INDEX({1,2;3,4},2,1)', '3'], ['INDEX(A1:A4,1e309)', '#REF!'],
+    ['INDEX(C1:E2,2)', '#REF!'], ['INDEX(C1:E2,-1)', '#VALUE!'],
+    ['INDEX(A2:B3,1)', '0'], ['TEXTJOIN("|",FALSE,INDEX(A1:C3,2))', '2||'],
     ['SUM(A1:INDEX({1;2},2))', '#VALUE!'],
     ['SUM(XLOOKUP(2,A1:A4,A1:A4):XLOOKUP(4,A1:A4,A1:A4))', '8'],
     ['SUM((XLOOKUP(4,A1:A4,A1:C4)):XLOOKUP(2,A1:A4,A1:C4))', '8'],
@@ -3974,7 +4265,8 @@ describe('workbook lookup formulas', () => {
     expect(row(1)).toEqual(['#DIV/0!', '1048576', 'Tier B', 'Tier C', 'Middle', '777', 'Tier B', '200']);
     expect(row(2)).toEqual(['TRUE', '=Rates!A1*2', '2', '75', '18', '=Rates!A1*2', '18']);
     expect(row(3)).toEqual(['#N/A']);
-    expect(row(4)).toEqual(['120', '20']);
+    expect(row(4)).toEqual(['#N/A', '4', '#REF!', '#VALUE!', 'Tier B', '#N/A']);
+    expect(row(5)).toEqual(['1048576', '120', '20']);
     expect(rates.rows[0].cells.find(cell => cell.ref === 'H1')?.needsCalculation).toBe(true);
     expect(summary.rows[0].cells[3].valueType).toBe('boolean');
     expect(stock.rows.at(-1)?.cells[1]).toMatchObject({ value: '20', needsCalculation: false });

@@ -24,6 +24,9 @@ import {
 
 type ArchiveVolumeBytes = { name: string; bytes: Uint8Array };
 
+const ARCHIVE_ROW_HEIGHT = 72;
+const ARCHIVE_ROW_OVERSCAN = 8;
+
 const COMPRESSED_STREAM_FORMATS = new Map<string, SevenZipRequest['format']>([
   ['bz2', 'bzip2'], ['bzip2', 'bzip2'], ['tbz', 'bzip2'], ['tbz2', 'bzip2'], ['xz', 'xz'], ['txz', 'xz'],
   ['lzma', 'lzma'], ['lzma86', 'lzma86'], ['tlz', 'lzma'], ['zst', 'zstd'], ['zstd', 'zstd'],
@@ -117,6 +120,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
   private entryBytes?: Set<Uint8Array>;
   private loadController: AbortController | null = null;
   private entryController: AbortController | null = null;
+  private listingObserver?: ResizeObserver;
   private renderVersion = 0;
   private searchQuery = '';
   private sortOrder: 'name' | 'size' | 'modified' = 'name';
@@ -223,6 +227,8 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
     this.searchQuery = '';
     this.sortOrder = 'name';
     this.listingPosition = null;
+    this.listingObserver?.disconnect();
+    this.listingObserver = undefined;
     this.renderVersion++;
     this.root.replaceChildren();
   }
@@ -245,6 +251,8 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
   }
 
   private render(): void {
+    this.listingObserver?.disconnect();
+    this.listingObserver = undefined;
     const version = ++this.renderVersion;
     const isCurrent = () => version === this.renderVersion && Boolean(this.loadController && !this.loadController.signal.aborted);
     const t = (message: string) => this.options.translate?.(message) ?? message;
@@ -356,12 +364,122 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
     table.appendChild(body);
     listing.append(table, empty);
 
-    let listingVersion = 0;
+    let entries = this.state.entries;
     let sortedEntries = this.state.entries;
     let sortedOrder = 'name';
+    let windowed = false;
+    const mounted = new Map<number, HTMLTableRowElement>();
+    const [before, after] = [0, 1].map(() => {
+      const row = body.insertRow();
+      row.className = 'archivev-spacer';
+      row.setAttribute('aria-hidden', 'true');
+      row.insertCell().colSpan = 4;
+      row.remove();
+      return row;
+    });
+    const rowTop = () => body.getBoundingClientRect().top - listing.getBoundingClientRect().top;
+    const createRow = (entry: ArchivePreviewState['entries'][number], index: number) => {
+      const row = document.createElement('tr');
+      row.className = 'archivev-row';
+      row.tabIndex = 0;
+      row.dataset.type = entry.type;
+      row.setAttribute('aria-rowindex', String(index + 2));
+
+      const name = document.createElement('td');
+      name.className = 'archivev-name';
+      name.dataset.type = entry.type;
+      const content = document.createElement('div');
+      content.className = 'archivev-name-content';
+      const kind = archiveEntryKind(entry);
+      const icon = document.createElement('span');
+      icon.className = 'archivev-file-icon';
+      icon.dataset.kind = kind;
+      icon.append(createArchiveIcon(kind));
+      const filename = document.createElement('span');
+      filename.className = 'archivev-filename';
+      filename.textContent = entry.name;
+      filename.title = entry.name;
+      content.append(icon, filename);
+      if (entry.type === 'directory' || kind === 'archive') {
+        const openIcon = createArchiveIcon('forward');
+        openIcon.classList.add('archivev-open-icon');
+        content.append(openIcon);
+      }
+      name.append(content);
+      row.appendChild(name);
+
+      const type = document.createElement('td');
+      type.className = 'archivev-type';
+      const extension = extensionFromName(entry.name);
+      type.textContent = entry.type === 'directory' ? t('Folder') : extension ? `${extension.toUpperCase()} ${t('file')}` : t('File');
+      type.title = type.textContent;
+      row.appendChild(type);
+
+      const size = document.createElement('td');
+      size.className = 'archivev-size';
+      size.textContent = entry.type === 'directory' ? '—' : entry.size === undefined ? '—' : formatBytes(entry.size);
+      row.appendChild(size);
+
+      const modified = document.createElement('td');
+      modified.className = 'archivev-modified';
+      modified.textContent = entry.modified ? new Date(entry.modified).toLocaleString() : '—';
+      modified.title = modified.textContent;
+      row.appendChild(modified);
+
+      const isMounted = () => isCurrent() && mounted.get(index) === row;
+      row.addEventListener('click', () => { if (isMounted()) this.activateEntry(entry); });
+      row.addEventListener('keydown', event => {
+        if (!isMounted()) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          this.activateEntry(entry);
+        } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+          event.preventDefault();
+          const last = entries.length - 1;
+          focusRow(event.key === 'Home' ? 0 : event.key === 'End' ? last
+            : Math.max(0, Math.min(last, index + (event.key === 'ArrowDown' ? 1 : -1))));
+        }
+      });
+      return row;
+    };
+    const paint = () => {
+      const top = windowed ? rowTop() : 0;
+      const scroll = listing.scrollTop;
+      const first = windowed ? Math.max(0, Math.min(entries.length - 1,
+        Math.floor(-top / ARCHIVE_ROW_HEIGHT) - ARCHIVE_ROW_OVERSCAN)) : 0;
+      const end = windowed ? Math.min(entries.length, Math.max(first + 1,
+        Math.ceil((listing.clientHeight - top) / ARCHIVE_ROW_HEIGHT) + ARCHIVE_ROW_OVERSCAN)) : entries.length;
+      let focus = false;
+      for (const [index, row] of mounted) if (index < first || index >= end) {
+        focus ||= row === document.activeElement;
+        row.remove();
+        mounted.delete(index);
+      }
+      after.cells[0].style.height = `${(entries.length - end) * ARCHIVE_ROW_HEIGHT}px`;
+      if (end < entries.length) body.append(after);
+      else after.remove();
+      let next = after.parentNode ? after : null;
+      for (let index = end - 1; index >= first; index--) {
+        const row = mounted.get(index) ?? createRow(entries[index], index);
+        if (row.parentNode !== body || row.nextSibling !== next) body.insertBefore(row, next);
+        mounted.set(index, row);
+        next = row;
+      }
+      before.cells[0].style.height = `${first * ARCHIVE_ROW_HEIGHT}px`;
+      if (first) body.prepend(before);
+      else before.remove();
+      // WebKit can clamp the scroll position while replacing a spacer.
+      if (windowed && listing.scrollTop !== scroll) listing.scrollTop = scroll;
+      if (focus) mounted.get(Math.max(first, Math.floor(-top / ARCHIVE_ROW_HEIGHT)))?.focus({ preventScroll: true });
+    };
+    const focusRow = (index: number) => {
+      if (windowed && !mounted.has(index)) {
+        listing.scrollTop += rowTop() + index * ARCHIVE_ROW_HEIGHT - table.tHead!.offsetHeight;
+        paint();
+      }
+      mounted.get(index)?.focus();
+    };
     const updateListing = () => {
-      const version = ++listingVersion;
-      const isCurrentListing = () => isCurrent() && version === listingVersion;
       const query = this.searchQuery.trim().toLocaleLowerCase();
       // Each route already has a canonical name order. Sort only when the
       // selected order changes; filtering that order preserves stable ties.
@@ -374,86 +492,27 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
           return difference || compareArchiveEntries(left, right);
         });
       }
-      const entries = query ? sortedEntries.filter(entry => entry.name.toLocaleLowerCase().includes(query)) : sortedEntries;
+      entries = query ? sortedEntries.filter(entry => entry.name.toLocaleLowerCase().includes(query)) : sortedEntries;
       itemCount.textContent = query
         ? `${entries.length} / ${this.state.entries.length} ${t('items')}`
         : `${entries.length} ${t(entries.length === 1 ? 'item' : 'items')}`;
       clear.hidden = !this.searchQuery;
       body.replaceChildren();
+      mounted.clear();
+      windowed = entries.length > 250 && this.options.virtual !== false;
+      listing.classList.toggle('archivev-windowed', windowed);
+      table.setAttribute('aria-rowcount', String(entries.length + 1));
       empty.hidden = entries.length > 0;
       table.hidden = entries.length === 0;
       emptyTitle.textContent = t(query ? 'No matching files' : 'This folder is empty');
       emptyHint.textContent = t(query ? 'Try another name or clear the search.' : 'Use the path above to return to another folder.');
-      const fragment = document.createDocumentFragment();
-      for (const entry of entries) {
-        const row = document.createElement('tr');
-        row.className = 'archivev-row';
-        row.tabIndex = 0;
-        row.dataset.type = entry.type;
-
-        const name = document.createElement('td');
-        name.className = 'archivev-name';
-        name.dataset.type = entry.type;
-        const content = document.createElement('div');
-        content.className = 'archivev-name-content';
-        const kind = archiveEntryKind(entry);
-        const icon = document.createElement('span');
-        icon.className = 'archivev-file-icon';
-        icon.dataset.kind = kind;
-        icon.append(createArchiveIcon(kind));
-        const filename = document.createElement('span');
-        filename.className = 'archivev-filename';
-        filename.textContent = entry.name;
-        filename.title = entry.name;
-        content.append(icon, filename);
-        if (entry.type === 'directory' || kind === 'archive') {
-          const openIcon = createArchiveIcon('forward');
-          openIcon.classList.add('archivev-open-icon');
-          content.append(openIcon);
-        }
-        name.append(content);
-        row.appendChild(name);
-
-        const type = document.createElement('td');
-        type.className = 'archivev-type';
-        const extension = extensionFromName(entry.name);
-        type.textContent = entry.type === 'directory' ? t('Folder') : extension ? `${extension.toUpperCase()} ${t('file')}` : t('File');
-        type.title = type.textContent;
-        row.appendChild(type);
-
-        const size = document.createElement('td');
-        size.className = 'archivev-size';
-        size.textContent = entry.type === 'directory' ? '—' : entry.size === undefined ? '—' : formatBytes(entry.size);
-        row.appendChild(size);
-
-        const modified = document.createElement('td');
-        modified.className = 'archivev-modified';
-        modified.textContent = entry.modified ? new Date(entry.modified).toLocaleString() : '—';
-        modified.title = modified.textContent;
-        row.appendChild(modified);
-
-        row.addEventListener('click', () => { if (isCurrentListing()) this.activateEntry(entry); });
-        row.addEventListener('keydown', (event) => {
-          if (isCurrentListing() && (event.key === 'Enter' || event.key === ' ')) {
-            event.preventDefault();
-            this.activateEntry(entry);
-          } else if (isCurrentListing() && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-            event.preventDefault();
-            const target = event.key === 'Home' ? body.firstElementChild : event.key === 'End' ? body.lastElementChild
-              : (event.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling) ?? row;
-            (target as HTMLElement | null)?.focus();
-          }
-        });
-
-        fragment.appendChild(row);
-      }
-      body.appendChild(fragment);
+      listing.scrollTop = 0;
+      paint();
     };
     const updateSearch = () => {
       if (!isCurrent()) return;
       this.searchQuery = input.value;
       updateListing();
-      listing.scrollTop = 0;
     };
     input.addEventListener('input', updateSearch);
     input.addEventListener('keydown', event => {
@@ -463,7 +522,7 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
         updateSearch();
       } else if (event.key === 'ArrowDown' && isCurrent()) {
         event.preventDefault();
-        body.rows[0]?.focus();
+        focusRow(0);
       }
     });
     clear.addEventListener('click', () => {
@@ -476,14 +535,22 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
       if (!isCurrent()) return;
       this.sortOrder = sort.value as typeof this.sortOrder;
       updateListing();
-      listing.scrollTop = 0;
     });
-    updateListing();
     this.root.replaceChildren(summary, toolbar, listing);
+    updateListing();
+    if (windowed) {
+      const refresh = () => { if (isCurrent() && windowed) paint(); };
+      listing.addEventListener('scroll', refresh, { passive: true });
+      if (typeof ResizeObserver !== 'undefined') {
+        this.listingObserver = new ResizeObserver(refresh);
+        this.listingObserver.observe(listing);
+      }
+    }
     if (this.listingPosition) {
-      const row = Array.from(body.rows).find(row => row.querySelector('.archivev-filename')?.textContent === this.listingPosition?.name);
-      row?.focus({ preventScroll: true });
       listing.scrollTop = this.listingPosition.scrollTop;
+      paint();
+      const index = entries.findIndex(entry => entry.name === this.listingPosition?.name);
+      mounted.get(index)?.focus({ preventScroll: true });
     }
   }
 

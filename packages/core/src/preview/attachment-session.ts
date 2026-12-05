@@ -1,6 +1,7 @@
-import { loadSourceBytes } from '../parser/load-source';
+import { isArrayBufferLike, loadSourceBytes } from '../parser/load-source';
 import { attachmentFilename, readOfficeAttachments } from '../parser/attachments';
-import { createPreviewContainerContext, descendPreviewContainer, waitForContainerTask } from './containers';
+import { openZipArchive, type ZipEntry } from '../parser/zip';
+import { createPreviewContainerContext, descendPreviewContainer, PREVIEW_CONTAINER_LIMITS, waitForContainerTask } from './containers';
 import { previewPasswordErrorCode } from './password';
 import { isArchiveVolumeName, selectArchiveVolumes } from '../parser/archive-volumes';
 import type { PreviewAttachment, PreviewAttachmentSource, PreviewEventMap, PreviewEventName, PreviewItemState, PreviewLoadContext, PreviewOptions, PreviewSession, PreviewSource, PreviewerInstance, SourceDescriptor } from './types';
@@ -91,14 +92,20 @@ export function createAttachmentPreviewSession(
   const download = async (descriptor: SourceDescriptor, signal?: AbortSignal) => {
     const source = descriptor.source;
     const view = ArrayBuffer.isView(source) && source.buffer instanceof ArrayBuffer
-      ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength) : undefined;
-    const bytes = view ?? new Uint8Array(await loadSourceBytes(source, { signal }));
+      ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
+      : source instanceof ArrayBuffer ? new Uint8Array(source) : undefined;
+    const loaded = view ?? await loadSourceBytes(source, { signal, sensitive: descriptor.sensitive });
+    const bytes = loaded.buffer instanceof ArrayBuffer
+      ? new Uint8Array(loaded.buffer, loaded.byteOffset, loaded.byteLength) : new Uint8Array(loaded);
     let url: string;
     try {
       signal?.throwIfAborted();
       url = URL.createObjectURL(new Blob([bytes], { type: descriptor.contentType ?? 'application/octet-stream' }));
     } finally {
-      if (!view && descriptor.sensitive) bytes.fill(0);
+      if (descriptor.sensitive) {
+        if (!view && !isArrayBufferLike(source)) loaded.fill(0);
+        if (bytes.buffer !== loaded.buffer) bytes.fill(0);
+      }
     }
     urls.add(url);
     const anchor = doc.createElement('a');
@@ -341,8 +348,16 @@ export function createAttachmentPreviewSession(
       signal.addEventListener('abort', () => parentSignal?.removeEventListener('abort', abort), { once: true });
       if (parentSignal?.aborted) controller.abort();
       parentName = loadContext.descriptor.name;
-      parentSensitive = Boolean(loadContext.descriptor.sensitive || loadContext.descriptor.password !== undefined);
-      const officeSource = async (activeSignal?: AbortSignal) => loadContext.zipEntries ?? await loadSourceBytes(source, { signal: activeSignal });
+      const sensitive = parentSensitive = Boolean(loadContext.descriptor.sensitive || loadContext.descriptor.password !== undefined);
+      let officeZip: Promise<ReadonlyMap<string, ZipEntry>> | undefined = loadContext.zipEntries && Promise.resolve(loadContext.zipEntries);
+      const officeIndex = () => {
+        signal.throwIfAborted();
+        if (!officeZip) {
+          const pending = officeZip = openOfficeAttachmentIndex(source, signal, sensitive);
+          void pending.catch(() => { if (officeZip === pending) officeZip = undefined; });
+        }
+        return officeZip;
+      };
       const openAttachment: PreviewLoadContext['openAttachment'] = format === 'pptx' || format === 'pdf' ? (id, trigger) => {
         if (signal.aborted || !documentHost.contains(trigger)) return;
         if (typeof id !== 'string') {
@@ -353,7 +368,9 @@ export function createAttachmentPreviewSession(
         const listed = availableAttachments.find(entry => entry.id === id);
         const resolveAttachment = async (readSignal?: AbortSignal) => {
           const activeSignal = readSignal ?? signal;
-          const [part] = await readOfficeAttachments(await officeSource(activeSignal), context, activeSignal, id, parentSensitive);
+          activeSignal.throwIfAborted();
+          const zip = await waitForContainerTask(officeIndex(), activeSignal);
+          const [part] = await readOfficeAttachments(zip, context, signal, id, sensitive);
           if (!part) throw new Error(t('Some document attachments could not be read.'));
           return part;
         };
@@ -374,7 +391,7 @@ export function createAttachmentPreviewSession(
       try {
         const attachments = await waitForContainerTask(inner.getAttachments ? inner.getAttachments()
           : ['docx', 'xlsx', 'pptx'].includes(format)
-            ? readOfficeAttachments(await officeSource(signal), context, signal, undefined, parentSensitive) : Promise.resolve([]), signal);
+            ? readOfficeAttachments(await waitForContainerTask(officeIndex(), signal), context, signal, undefined, sensitive) : Promise.resolve([]), signal);
         signal.throwIfAborted();
         availableAttachments = attachments;
         if (!attachments.length) return;
@@ -413,4 +430,23 @@ export function createAttachmentPreviewSession(
       return typeof value === 'function' ? value.bind(receiver) : value;
     }
   });
+}
+
+async function openOfficeAttachmentIndex(source: PreviewSource, signal: AbortSignal, sensitive: boolean): Promise<Map<string, ZipEntry>> {
+  const bytes = await loadSourceBytes(source, { signal, sensitive });
+  // A caller's ArrayBuffer is borrowed. Other source types returned an owned snapshot.
+  const release = sensitive && !isArrayBufferLike(source) ? () => {
+    bytes.fill(0);
+    signal.removeEventListener('abort', release!);
+  } : undefined;
+  try {
+    signal.throwIfAborted();
+    if (release) signal.addEventListener('abort', release, { once: true });
+    const zip = await openZipArchive(bytes, { signal, sensitive, maxEntryBytes: PREVIEW_CONTAINER_LIMITS.maxEntryBytes });
+    signal.throwIfAborted();
+    return zip;
+  } catch (error) {
+    release?.();
+    throw error;
+  }
 }

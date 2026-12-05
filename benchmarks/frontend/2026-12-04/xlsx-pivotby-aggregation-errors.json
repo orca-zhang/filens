@@ -1,0 +1,108 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "v20.20.2"
+  },
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "method": "Remove the anchor caches and follower cells for all 20 PIVOTBY formulas. Compare stored and recalculated types, exact text and error codes, and numbers within 1e-12 relative tolerance.",
+    "compared": 588,
+    "matchedBefore": 571,
+    "matchedAfter": 588,
+    "changedSpills": [
+      {
+        "sheet": "EXTRA",
+        "anchor": "L96",
+        "cells": 1,
+        "formula": "_xlfn.PIVOTBY({2;2;3},{1;2;2},{1;2;3},LOOKUP!L91)"
+      },
+      {
+        "sheet": "EXTRA",
+        "anchor": "H100",
+        "cells": 16,
+        "formula": "_xlfn.PIVOTBY({2;2;3},{1;2;2},{1;2;3},_xleta.IF)"
+      }
+    ]
+  },
+  "verification": {
+    "unitTests": 3776,
+    "arrayBrowserTests": 126,
+    "formulaBrowserTests": 93,
+    "previousWorkbookResults": 1729,
+    "browserChecks": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "publicCases": 588,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "publicCases": 588,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "publicCases": 588,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "publicCases": 588,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "publicCases": 588,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "publicCases": 588,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "publicCases": 588,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "publicCases": 588,
+        "syntheticCases": 10
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "publicCases": 588,
+        "syntheticCases": 10
+      }
+    ],
+    "packedTransport": true,
+    "browserRetry": "The initial combined run had one WebKit timeout finding a final-row cell in the Japanese byte-text workbook. Three isolated repetitions and the complete formula browser suite passed on rerun."
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3997828,
+    "brotli": 3820941,
+    "limit": 4000000
+  }
+}

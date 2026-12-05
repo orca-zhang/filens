@@ -115,3 +115,43 @@ export async function createCellValueInformationWorkbook() {
   ]));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createCellStyleInformationWorkbook() {
+  const zip = new JSZip();
+  const source = "'Source Data'!";
+  const info = (name, ref) => `CELL("${name}",${source}${ref})`;
+  const text = (ref, value, style = 0) => `<c r="${ref}" s="${style}" t="inlineStr"><is><t>${value}</t></is></c>`;
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Summary" sheetId="1" r:id="summary"/>'
+    + '<sheet name="Source Data" sheetId="2" r:id="source"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + [
+    relationship('summary', 'worksheet', 'worksheets/summary.xml'),
+    relationship('source', 'worksheet', 'worksheets/source.xml')
+  ].join('') + '</Relationships>');
+  zip.file('xl/styles.xml', '<styleSheet><cellStyleXfs><xf/><xf><protection locked="0"/></xf></cellStyleXfs><cellXfs>'
+    + '<xf xfId="0"/>' + ['center', 'right', 'fill'].map(alignment =>
+      `<xf xfId="0" applyAlignment="1"><alignment horizontal="${alignment}"/></xf>`).join('')
+    + '<xf xfId="0" applyProtection="1"><protection locked="0" hidden="1"/></xf>'
+    + '<xf xfId="1" applyProtection="0"><protection locked="1"/></xf>'
+    + '<xf xfId="1" applyProtection="1"><protection locked="1"/></xf>'
+    + '<xf xfId="0" applyProtection="0"><protection locked="0"/></xf>'
+    + '<xf xfId="0"><protection locked="false"/></xf>'
+    + '<xf xfId="0" applyProtection="1"><protection hidden="1"/></xf></cellXfs></styleSheet>');
+  zip.file('xl/worksheets/summary.xml', worksheet([
+    row(1, formula('A1', info('PREFIX', 'A1'), ' t="shared" si="0" ref="A1:H1"'),
+      ...[...'BCDEFGH'].map(col => `<c r="${col}1"><f t="shared" si="0"/></c>`)),
+    row(2, ...['A1', 'A2', 'B2', 'C2', 'D2', 'Z2', 'Z3', 'E2', 'F2', 'G2'].map((ref, i) =>
+      formula(`${String.fromCharCode(65 + i)}2`, info('protect', ref)))),
+    row(3, formula('A3', `CELL("prefix",INDEX(${source}A1:H1,1,2))`), formula('B3', 'CELL("prefix",17)'),
+      formula('C3', 'CELL("protect",Missing!A1)'), formula('D3', info('protect', 'A2'), '', '<v>99</v>'),
+      formula('E3', info('protect', 'A2:A1048576'))),
+    row(1048576, formula('XFC1048576', info('prefix', 'XFD1048576')), formula('XFD1048576', info('protect', 'XFD1048576')))
+  ]));
+  zip.file('xl/worksheets/source.xml', '<worksheet><cols><col min="26" max="26" style="4"/></cols><sheetData>'
+    + row(1, text('A1', 'Apple', 1), text('B1', 'Right', 2), text('C1', 'Repeat', 3), '<c r="D1" s="1"><v>12</v></c>',
+      text('E1', 'Plain'), '<c r="F1" s="2"><f>"Formula text"</f></c>', formula('G1', '1/0'))
+    + row(2, text('A2', 'Unlocked', 4), text('B2', 'Inherited', 5), text('C2', 'Relocked', 6), text('D2', 'Default', 7),
+      '<c r="E2" s="4"><f>1/0</f></c>', '<c r="F2" s="8"/>', '<c r="G2" s="9"/>')
+    + '<row r="3" s="6" customFormat="1"/>' + row(1048576, text('XFD1048576', 'Final label', 4))
+    + '</sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

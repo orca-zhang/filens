@@ -82,6 +82,31 @@ test('paints repeated base and Office 2010 conditional rules through the final E
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });
 
+test('applies a few conditional rules with many disjoint areas across distant windows', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'disjoint-rules.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createConditionalFormattingWorkbook(false, { disjointRules: true })) });
+  await page.getByRole('button', { name: 'Disjoint Rules', exact: true }).click();
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(1, 1)).toHaveCSS('background-color', 'rgb(255, 205, 210)');
+  await expect(cell(1, 1)).toHaveCSS('font-weight', '700');
+  await expect(cell(1, 2)).toHaveCSS('font-weight', '400');
+  await expect(cell(1, 3)).toHaveCSS('font-weight', '700');
+  await expect(cell(1, 3)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(cell(2, 1)).toHaveCSS('font-weight', '400');
+
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = cell(1048576, 16384);
+  await expect(final).toBeInViewport();
+  await expect(final).toHaveText('11');
+  await expect(final).toHaveCSS('background-color', 'rgb(255, 205, 210)');
+  await expect(final).toHaveCSS('font-weight', '700');
+  await expect(cell(1048576, 16383)).toHaveCSS('font-weight', '400');
+  await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
 test('applies XLSX conditional rules through both axes without expanding the grid', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

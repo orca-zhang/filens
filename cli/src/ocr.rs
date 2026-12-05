@@ -198,7 +198,7 @@ pub fn worker() -> Result<()> {
 struct Worker {
     child: Child,
     input: ChildStdin,
-    responses: mpsc::Receiver<Result<String>>,
+    responses: mpsc::Receiver<Result<Zeroizing<String>>>,
     pid: Arc<AtomicU32>,
 }
 impl Drop for Worker {
@@ -269,7 +269,7 @@ impl Provider {
             let (tx, responses) = mpsc::channel();
             std::thread::spawn(move || {
                 loop {
-                    let mut line = String::new();
+                    let mut line = Zeroizing::new(String::new());
                     let result = output
                         .by_ref()
                         .take((4 << 20) + 1)
@@ -299,7 +299,7 @@ impl Provider {
             writeln!(worker.input, "{request}")?;
             worker.input.write_all(image)?;
             worker.input.flush()?;
-            let line = Zeroizing::new(worker.responses.recv_timeout(Duration::from_secs(30))??);
+            let line = worker.responses.recv_timeout(Duration::from_secs(30))??;
             let value: Value = serde_json::from_str(&line)?;
             if let Some(error) = value["error"].as_str().filter(|s| !s.is_empty()) {
                 bail!("{error}");

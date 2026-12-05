@@ -17,6 +17,7 @@ describe('XLSX PCRE2 formulas', () => {
   it.each([
     [String.raw`REGEXTEST("αβ", "^\p{Greek}+$")`, true],
     [String.raw`REGEXTEST("Élise", "(?i)^é")`, true],
+    [String.raw`REGEXTEST("Élise", "^é", 1.9)`, true],
     [String.raw`REGEXTEST("😀", "^.$")`, true],
     [String.raw`REGEXTEST("invoice", "^receipt$")`, false],
     [String.raw`REGEXREPLACE("a1 b2 c3", "\d", "!", -2)`, 'a1 b! c3'],
@@ -26,7 +27,10 @@ describe('XLSX PCRE2 formulas', () => {
     [String.raw`REGEXREPLACE("error detected", "(error)", "\U$1")`, 'ERROR detected'],
     [String.raw`REGEXEXTRACT("text A17 B42", "\d+")`, '17'],
     [String.raw`INDEX(REGEXEXTRACT("A17 B42", "\d+", 1), 1, 2)`, '42'],
+    [String.raw`INDEX(REGEXEXTRACT({"A17 B42";"C73"}, "\d+", {1;0}), 1)`, '17'],
+    [String.raw`INDEX(REGEXEXTRACT({"A17 B42";"C73"}, "(\d)(\d)", {1;2}), 2)`, '7'],
     [String.raw`INDEX(REGEXEXTRACT("Smith, John", "^(\w+), (\w+)$", 2), 1, 2)`, 'John'],
+    [String.raw`LEN(REGEXEXTRACT("b", "(a*)b", 2))`, 0],
     [String.raw`COLUMNS(REGEXEXTRACT("😀x", "(?:)", 1))`, 3]
   ])('evaluates %s', (formula, expected) => {
     expect(read(formula)).toBe(expected);
@@ -37,6 +41,8 @@ describe('XLSX PCRE2 formulas', () => {
     expect(() => read('REGEXTEST("x", "x", 3)')).toThrow('#VALUE!');
     expect(() => read('REGEXEXTRACT("none", "digit")')).toThrow('#N/A');
     expect(() => read('REGEXEXTRACT("none", "digit", 3)')).toThrow('#VALUE!');
+    expect(() => read(String.raw`REGEXEXTRACT("A17", "\d+", 2)`)).toThrow('#VALUE!');
+    expect(() => read(String.raw`INDEX(REGEXEXTRACT("1a2b3c", "((\d)[bc]+|(3c))", 2), 1, 3)`)).toThrow('#N/A');
   });
 
   it('stops when PCRE2 reaches the work limit and can execute the next formula', () => {

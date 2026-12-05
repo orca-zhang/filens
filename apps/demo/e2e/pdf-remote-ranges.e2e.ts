@@ -3,13 +3,111 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
-import { createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfBulkRangeFixture, createPdfConcurrentBulkRangeFixture, createPdfDenseAnnotationRangeFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfFormRangeFixture, createPdfLongPageRangeFixture, createPdfPageTreeRangeFixture, createPdfResourcePrefetchFixture, createPdfSearchGStateRangeFixture, createPdfSearchRangeFixture, createPdfSharedColorSpaceRangeFixture, createPdfSharedFontRangeFixture, createPdfSharedFormRangeFixture, createPdfSharedGStateFontRangeFixture, createPdfSharedImageRangeFixture, createPdfSharedPatternRangeFixture, createPdfSharedShadingRangeFixture, createPdfWideAttachmentIndexFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfAnnotationGlobalsFixture, createPdfAnnotationRangeFixture, createPdfAttachmentIndexFixture, createPdfAttachmentRangeFixture, createPdfBulkRangeFixture, createPdfConcurrentBulkRangeFixture, createPdfContentArrayRangeFixture, createPdfDenseAnnotationRangeFixture, createPdfDisjointGraphicsStateRangeFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfFormRangeFixture, createPdfInheritedGlyphFontRangeFixture, createPdfLargeContentArrayFixture, createPdfLongPageRangeFixture, createPdfPageTreeRangeFixture, createPdfResourcePrefetchFixture, createPdfSearchGStateRangeFixture, createPdfSearchRangeFixture, createPdfSharedColorSpaceRangeFixture, createPdfSharedFontRangeFixture, createPdfSharedFormRangeFixture, createPdfSharedGStateFontRangeFixture, createPdfSharedImageRangeFixture, createPdfSharedPatternRangeFixture, createPdfSharedPropertiesRangeFixture, createPdfSharedShadingRangeFixture, createPdfWideAttachmentIndexFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 const bytes = Buffer.from(createPdfFixture(600, false, 0, undefined, 20));
 const canvas = (page: Page, index: number) => page.locator(`canvas.pdfv-page[data-page-index="${index}"][data-rendered="true"]`);
 const scrollToPage = (page: Page, index: number) => page.locator('.pdfv-preview').evaluate((viewport, index) => {
   viewport.scrollTop = viewport.scrollHeight * index / 600;
 }, index);
+
+for (const leave of [false, true]) test(`batches disjoint PDF content streams and retries after ${leave ? 'navigation' : 'a failed range'}`, async ({ page }) => {
+  const { bytes, offsets, text } = createPdfContentArrayRangeFixture();
+  const server = await servePdfFixture(bytes);
+  const go = (index: number) => page.locator('.pdfv-preview').evaluate((viewport, index) => {
+    viewport.scrollTop = viewport.scrollHeight * index / 12;
+  }, index);
+  const reads = () => server.requests.filter(({ partial, begin, end }) => partial && offsets.some(offset => begin <= offset && offset < end));
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  server.pauseRanges(offsets);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await go(5);
+    const slot = page.locator('.pdfv-page-slot[data-page-index="5"]');
+    await expect.poll(() => reads().length, { timeout: 4000 }).toBe(4);
+    expect(reads().every(read => read.bytesSent === 0)).toBe(true);
+    if (leave) {
+      await go(10);
+      await expect(canvas(page, 10)).toBeInViewport();
+    } else {
+      const failed = reads().at(-1)!;
+      server.disconnectRange(offsets.find(offset => failed.begin <= offset && offset < failed.end)!);
+      await expect(slot.getByRole('button', { name: 'Retry (Page 6)' })).toBeInViewport();
+    }
+    await expect.poll(() => reads().filter(read => read.cancelled).length).toBe(4);
+    expect(reads()).toHaveLength(4);
+    server.resumeRanges();
+    if (leave) await go(5);
+    else await slot.getByRole('button', { name: 'Retry (Page 6)' }).press('Enter');
+    await expect(canvas(page, 5)).toBeInViewport();
+    await expect(slot.locator('.pdfv-text-layer[data-rendered="true"] span[role="presentation"]')).toHaveText(text);
+    expect(await canvas(page, 5).evaluate((node: HTMLCanvasElement) => Array.from(node.getContext('2d')!
+      .getImageData(Math.floor(node.width * 0.15), Math.floor(node.height * 0.3), 1, 1).data))).toEqual([0, 0, 255, 255]);
+    expect(reads().filter(read => read.bytesSent > 0)).toHaveLength(offsets.length);
+    expect(errors).toEqual([]);
+  } finally { await server.close(); }
+});
+
+test('cancels an offscreen PDF content array read when search is cleared', async ({ page }) => {
+  const { bytes, offsets, text } = createPdfContentArrayRangeFixture();
+  const server = await servePdfFixture(bytes);
+  const reads = () => server.requests.filter(({ partial, begin, end }) => partial && offsets.some(offset => begin <= offset && offset < end));
+  server.pauseRanges(offsets);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    const controls = page.locator('.pdfv-search-controls');
+    await controls.locator('summary').click();
+    const search = controls.getByRole('searchbox', { name: 'Find in document', exact: true });
+    const match = text.at(-1)!;
+    await search.fill(match);
+    await search.press('Enter');
+    await expect.poll(() => reads().length).toBe(4);
+    await expect(canvas(page, 5)).toHaveCount(0);
+    await search.clear();
+    await expect.poll(() => reads().filter(read => read.cancelled).length).toBe(4);
+    expect(reads()).toHaveLength(4);
+    server.resumeRanges();
+    await search.fill(match);
+    await search.press('Enter');
+    await expect(controls.locator('output')).toHaveText('1 / 1');
+    await expect(page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-search-match.is-active')).toHaveText(match);
+    expect(reads().filter(read => read.bytesSent > 0)).toHaveLength(offsets.length);
+  } finally { await server.close(); }
+});
+
+test('searches text and paints inline image bytes split across large PDF content streams after cancellation', async ({ page }) => {
+  const { bytes, offset, target } = createPdfLargeContentArrayFixture();
+  const server = await servePdfFixture(bytes);
+  const reads = () => server.requests.filter(({ partial, begin, end }) => partial && begin <= offset && offset < end);
+  server.pauseRanges(offset);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    const controls = page.locator('.pdfv-search-controls');
+    await controls.locator('summary').click();
+    const search = controls.getByRole('searchbox', { name: 'Find in document', exact: true });
+    await search.fill(target);
+    await search.press('Enter');
+    await expect.poll(() => reads().length).toBe(1);
+    expect(reads()[0].bytesSent).toBe(0);
+    await search.clear();
+    await expect.poll(() => reads()[0].cancelled).toBe(true);
+    server.resumeRanges();
+    await search.fill(target);
+    await search.press('Enter');
+    await expect(controls.locator('output')).toHaveText('1 / 1');
+    const slot = page.locator('.pdfv-page-slot[data-page-index="5"]');
+    await expect(slot.locator('.pdfv-search-match.is-active')).toHaveText(target);
+    await expect(slot.locator('.pdfv-text-layer[data-rendered="true"] span[role="presentation"]')).toHaveText(target);
+    await expect(canvas(page, 5)).toBeInViewport();
+    expect(await canvas(page, 5).evaluate((node: HTMLCanvasElement) => Array.from(node.getContext('2d')!
+      .getImageData(Math.floor(node.width / 6), Math.floor(node.height * 0.3), 1, 1).data))).toEqual([17, 99, 55, 255]);
+    expect(reads().filter(read => read.bytesSent > 0)).toHaveLength(1);
+  } finally { await server.close(); }
+});
 
 test('paints and searches a ranged PDF with an unused broken font reference', async ({ page }) => {
   const { bytes, unusedOffset, fontOffset } = createPdfResourcePrefetchFixture();
@@ -92,6 +190,77 @@ for (const formFonts of [undefined, 'indirect'] as const) test(`retries a ranged
     await expect(canvas(page, 11)).toBeInViewport();
     await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Galactic Ω');
     expect(reads()).toHaveLength(2);
+  } finally { await server.close(); }
+});
+
+for (const action of ['leave', 'fail'] as const) test(`draws a Type 3 glyph using its inherited font and retries after ${action}`, async ({ page }) => {
+  const { bytes, offset, unusedOffset } = createPdfInheritedGlyphFontRangeFixture();
+  const server = await servePdfFixture(bytes);
+  const reads = (position: number) => server.requests.filter(request => request.partial && request.begin <= position && position < request.end);
+  const go = (index: number) => page.locator('.pdfv-preview').evaluate((viewport, index) => {
+    viewport.scrollTop = viewport.scrollHeight * index / 12;
+  }, index);
+  server.pauseRanges([offset, unusedOffset]);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await go(5);
+    await expect.poll(() => reads(offset).length).toBe(1);
+    expect(reads(offset)[0].bytesSent).toBe(0);
+    expect(reads(unusedOffset)).toHaveLength(0);
+    const slot = page.locator('.pdfv-page-slot[data-page-index="5"]');
+    const retry = slot.getByRole('button', { name: 'Retry (Page 6)' });
+    if (action === 'leave') {
+      await go(10);
+      await expect(canvas(page, 10)).toBeInViewport();
+    } else {
+      server.disconnectRange(offset);
+      await expect(retry).toBeInViewport();
+    }
+    await expect.poll(() => reads(offset)[0].cancelled).toBe(true);
+    server.resumeRanges();
+    if (action === 'leave') await go(5);
+    else await retry.press('Enter');
+    const pageCanvas = canvas(page, 5);
+    await expect(pageCanvas).toBeInViewport();
+    await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('A');
+    const green = await pageCanvas.evaluate((node: HTMLCanvasElement) => {
+      const { data } = node.getContext('2d')!.getImageData(0, 0, node.width, node.height);
+      return data.findIndex((red, index) => index % 4 === 0 && red === 0 && data[index + 1] === 255 && data[index + 2] === 0);
+    });
+    expect(green).toBeGreaterThanOrEqual(0);
+    expect(reads(offset)).toHaveLength(2);
+    expect(reads(unusedOffset)).toHaveLength(0);
+  } finally { await server.close(); }
+});
+
+test('keeps a Type 3 glyph font transfer when painting joins a cancelled search', async ({ page }) => {
+  const { bytes, offset, unusedOffset } = createPdfInheritedGlyphFontRangeFixture();
+  const server = await servePdfFixture(bytes);
+  const reads = (position: number) => server.requests.filter(request => request.partial && request.begin <= position && position < request.end);
+  server.pauseRanges([offset, unusedOffset]);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    const controls = page.locator('.pdfv-search-controls');
+    await controls.locator('summary').click();
+    const input = controls.getByRole('searchbox', { name: 'Find in document', exact: true });
+    await input.fill('A');
+    await input.press('Enter');
+    await expect.poll(() => reads(offset).length).toBe(1);
+    expect(reads(offset)[0].bytesSent).toBe(0);
+    await page.locator('.pdfv-preview').evaluate(viewport => { viewport.scrollTop = viewport.scrollHeight * 5 / 12; });
+    const slot = page.locator('.pdfv-page-slot[data-page-index="5"]');
+    await expect(slot.locator('canvas.pdfv-page')).toBeAttached();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await input.clear();
+    await expect(controls.locator('output')).toHaveText('0 / 0');
+    server.resumeRanges();
+    await expect(canvas(page, 5)).toBeInViewport();
+    await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('A');
+    expect(reads(offset)).toHaveLength(1);
+    expect(reads(offset)[0].cancelled).toBe(false);
+    expect(reads(unusedOffset)).toHaveLength(0);
   } finally { await server.close(); }
 });
 
@@ -178,10 +347,207 @@ for (const annotation of [false, true]) test(`reads a shared PDF image only when
   } finally { await server.close(); }
 });
 
-for (const resource of ['shading', 'shading pattern', 'tiling pattern'] as const) test(`loads only the shared PDF ${resource} selected by a drawing operator`, async ({ page }) => {
-  const fixture = resource === 'shading' ? createPdfSharedShadingRangeFixture() : createPdfSharedPatternRangeFixture();
+for (const source of ['page properties', 'nested properties', 'form membership'] as const) test(`defers PDF optional-content properties until painting uses them (${source})`, async ({ page }) => {
+  const { bytes, label, usedOffset, unusedOffset } = createPdfSharedPropertiesRangeFixture(source !== 'page properties', 0, source === 'form membership');
+  const server = await servePdfFixture(bytes);
+  const reads = (offset: number) => server.requests.filter(request => request.partial && request.begin <= offset && offset < request.end);
+  server.pauseRanges([usedOffset, unusedOffset]);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    const viewport = page.locator('.pdfv-preview');
+    const go = (last: boolean) => viewport.evaluate((element, end) => { element.scrollTop = end ? element.scrollHeight : 0; }, last);
+    await expect(canvas(page, 0)).toBeInViewport();
+    expect(reads(usedOffset)).toHaveLength(0);
+    expect(reads(unusedOffset)).toHaveLength(0);
+    await page.locator('.pdfv-search-controls summary').click();
+    const input = page.getByRole('searchbox', { name: 'Find in document', exact: true });
+    await input.fill('Properties page 2');
+    await input.press('Enter');
+    const output = page.locator('.pdfv-search-controls output');
+    await expect(output).toHaveText('1 / 1');
+    await expect(output).toHaveAttribute('aria-busy', 'false');
+    expect(reads(usedOffset)).toHaveLength(0);
+    await input.press('Escape');
+
+    await go(true);
+    await expect.poll(() => reads(usedOffset)[0]?.bytesSent).toBe(0);
+    await go(false);
+    await expect.poll(() => reads(usedOffset)[0]?.cancelled).toBe(true);
+    await go(true);
+    await expect.poll(() => reads(usedOffset)[1]?.bytesSent).toBe(0);
+    server.disconnectRange(usedOffset);
+    const slot = page.locator('.pdfv-page-slot[data-page-index="11"]');
+    const retry = slot.getByRole('button', { name: 'Retry (Page 12)' });
+    await expect(retry).toBeInViewport();
+    server.resumeRanges();
+    await retry.click();
+    const last = canvas(page, 11);
+    await expect(last).toBeInViewport();
+    await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText(label);
+    const pixels = await last.evaluate((canvas: HTMLCanvasElement) => [.24, .72].map(x =>
+      Array.from(canvas.getContext('2d')!.getImageData(canvas.width * x, canvas.height * .5, 1, 1).data)));
+    expect(pixels).toEqual([[255, 0, 0, 255], [255, 255, 255, 255]]);
+    expect(reads(usedOffset)).toHaveLength(3);
+    expect(reads(unusedOffset)).toHaveLength(0);
+  } finally { await server.close(); }
+});
+
+test('loads optional-content configuration only for layered pages and retries failed reads', async ({ page }) => {
+  const { bytes, groupOffsets, label } = createPdfSharedPropertiesRangeFixture(true, 12);
+  const server = await servePdfFixture(bytes);
+  const reads = () => server.requests.filter(({ partial, begin, end }) =>
+    partial && groupOffsets.some(offset => begin <= offset && offset < end));
+  const go = (index: number) => page.locator('.pdfv-preview').evaluate((viewport, index) => {
+    viewport.scrollTop = viewport.scrollHeight * index / 12;
+  }, index);
+  const open = async () => {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+  };
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  server.pauseRanges(groupOffsets);
+  try {
+    await open();
+    expect(reads()).toHaveLength(0);
+    await go(11);
+    await expect.poll(() => reads().length, { timeout: 3000 }).toBe(4);
+    expect(reads().every(request => request.bytesSent === 0)).toBe(true);
+    await go(0);
+    await expect.poll(() => reads().filter(request => request.cancelled).length).toBe(4);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await go(11);
+    await expect.poll(() => reads().length).toBe(8);
+    server.resumeRanges(groupOffsets[0]);
+    await expect.poll(() => reads().length).toBe(9);
+
+    await page.locator('.wb-upload input[type=file]').setInputFiles({
+      name: 'other.pdf', mimeType: 'application/pdf', buffer: Buffer.from(createPdfFixture(1))
+    });
+    await expect.poll(() => reads().filter(request => request.cancelled).length).toBe(8);
+    await expect(canvas(page, 0)).toBeInViewport();
+    expect(reads()).toHaveLength(9);
+
+    server.pauseRanges(groupOffsets);
+    await open();
+    expect(reads()).toHaveLength(9);
+    await go(11);
+    await expect.poll(() => reads().length).toBe(13);
+    server.disconnectRange(groupOffsets[0]);
+    await expect.poll(() => reads().slice(9).filter(request => request.cancelled).length).toBe(4);
+    const retry = page.locator('.pdfv-page-slot[data-page-index="11"]').getByRole('button', { name: 'Retry (Page 12)' });
+    await expect(retry).toBeInViewport();
+    server.resumeRanges();
+    await retry.press('Enter');
+    const last = canvas(page, 11);
+    await expect(last).toBeInViewport();
+    await expect(page.locator('.pdfv-page-slot[data-page-index="11"] .pdfv-text-layer[data-rendered="true"]')).toHaveText(label);
+    const pixels = await last.evaluate((image: HTMLCanvasElement) => [.24, .72].map(x =>
+      Array.from(image.getContext('2d')!.getImageData(image.width * x, image.height * .5, 1, 1).data)));
+    expect(pixels).toEqual([[255, 0, 0, 255], [255, 255, 255, 255]]);
+    expect(reads().slice(13)).toHaveLength(groupOffsets.length);
+    expect(errors).toEqual([]);
+  } finally { await server.close(); }
+});
+
+test('retries a failed first-page PDF geometry range without reopening', async ({ page }) => {
+  const { bytes, offset } = createPdfPageTreeRangeFixture(true, 1);
+  const server = await servePdfFixture(bytes);
+  const reads = () => server.requests.filter(({ partial, begin, end }) => partial && begin <= offset && offset < end);
+  const grid = page.locator('.pdfv-preview');
+  const slot = grid.locator('.pdfv-page-slot[data-page-index="0"]');
+  const retry = slot.getByRole('button', { name: 'Retry (Page 1)' });
+  const go = (index: number) => grid.evaluate((viewport, index) => {
+    viewport.scrollTop = viewport.scrollHeight * index / 12;
+  }, index);
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  server.pauseRanges(offset);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect.poll(() => reads()[0]?.bytesSent).toBe(0);
+    server.disconnectRange(offset);
+    await expect(retry).toBeInViewport();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(canvas(page, 0)).toHaveCount(0);
+
+    server.resumeRanges();
+    await retry.press('Enter');
+    await expect(canvas(page, 0)).toBeInViewport();
+    await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Page 1');
+    expect(await canvas(page, 0).evaluate((node: HTMLCanvasElement) => node.height / node.width)).toBeCloseTo(630 / 420, 2);
+    expect(reads()).toHaveLength(2);
+    expect(server.requests.filter(request => !request.partial)).toHaveLength(1);
+
+    await go(10);
+    await expect(canvas(page, 10)).toBeInViewport();
+    expect(errors).toEqual([]);
+  } finally { await server.close(); }
+});
+
+test('retries a failed PDF layer range during the first paint without reopening', async ({ page }) => {
+  const { bytes, groupOffsets, label } = createPdfSharedPropertiesRangeFixture(true, 12, false, { layeredPage: 1 });
+  const server = await servePdfFixture(bytes);
+  const reads = () => server.requests.filter(({ partial, begin, end }) =>
+    partial && groupOffsets.some(offset => begin <= offset && offset < end));
+  const slot = page.locator('.pdfv-page-slot[data-page-index="0"]');
+  const retry = slot.getByRole('button', { name: 'Retry (Page 1)' });
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  server.pauseRanges(groupOffsets);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect.poll(() => reads().length).toBe(4);
+    server.disconnectRange(groupOffsets[0]);
+    await expect(retry).toBeInViewport();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect.poll(() => reads().filter(request => request.cancelled).length).toBe(4);
+    await expect(canvas(page, 0)).toHaveCount(0);
+
+    server.resumeRanges();
+    await retry.press('Enter');
+    const first = canvas(page, 0);
+    await expect(first).toBeInViewport();
+    await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText(label);
+    const pixels = await first.evaluate((image: HTMLCanvasElement) => [.24, .72].map(x =>
+      Array.from(image.getContext('2d')!.getImageData(image.width * x, image.height * .5, 1, 1).data)));
+    expect(pixels).toEqual([[255, 0, 0, 255], [255, 255, 255, 255]]);
+    expect(server.requests.filter(request => !request.partial)).toHaveLength(1);
+    expect(reads()).toHaveLength(4 + groupOffsets.length);
+    expect(errors).toEqual([]);
+  } finally { await server.close(); }
+});
+
+for (const program of ['tiling pattern', 'Type 3 glyph']) test(`loads PDF optional content inside a ${program}`, async ({ page }) => {
+  const { bytes, groupOffsets, label } = createPdfSharedPropertiesRangeFixture(false, 1, false, { nestedProgram: program });
+  const server = await servePdfFixture(bytes);
+  const [offset] = groupOffsets;
+  const reads = () => server.requests.filter(({ partial, begin, end }) => partial && begin <= offset && offset < end);
+  server.pauseRanges(offset);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    expect(reads()).toHaveLength(0);
+    await page.locator('.pdfv-preview').evaluate(viewport => { viewport.scrollTop = viewport.scrollHeight; });
+    await expect.poll(() => reads()[0]?.bytesSent).toBe(0);
+    await expect(canvas(page, 11)).toHaveCount(0);
+    server.resumeRanges();
+    const last = canvas(page, 11);
+    await expect(last).toBeInViewport();
+    const pixels = await last.evaluate((image: HTMLCanvasElement) => [.24, .72].map(x =>
+      Array.from(image.getContext('2d')!.getImageData(image.width * x, image.height * .5, 1, 1).data)));
+    expect(pixels).toEqual([[255, 0, 0, 255], [255, 255, 255, 255]]);
+    await expect(page.locator('.pdfv-page-slot[data-page-index="11"] .pdfv-text-layer[data-rendered="true"]')).toContainText(label);
+    expect(reads()).toHaveLength(1);
+  } finally { await server.close(); }
+});
+
+for (const resource of ['shading', 'shading pattern', 'tiling pattern', 'tiling pattern image'] as const) test(`loads only the shared PDF ${resource} selected by a drawing operator`, async ({ page }) => {
+  const fixture = resource === 'shading' ? createPdfSharedShadingRangeFixture() : createPdfSharedPatternRangeFixture(resource === 'tiling pattern image');
   const { bytes, unusedOffset, label } = fixture;
-  const offset = resource === 'tiling pattern' && 'tilingOffset' in fixture ? fixture.tilingOffset : fixture.shadingOffset;
+  const offset = 'tilingOffset' in fixture
+    ? fixture.tileImageOffset ?? (resource === 'tiling pattern' ? fixture.tilingOffset : fixture.shadingOffset)
+    : fixture.shadingOffset;
   const server = await servePdfFixture(bytes);
   const reads = (offset: number) => server.requests.filter(request => request.partial && request.begin <= offset && offset < request.end);
   server.pauseRanges(offset);
@@ -218,6 +584,7 @@ for (const resource of ['shading', 'shading pattern', 'tiling pattern'] as const
     expect(pixels).toEqual(resource === 'shading' ? [red, blue, red, blue] : [red, blue, green, green]);
     expect(reads(offset)).toHaveLength(3);
     expect(reads(unusedOffset)).toHaveLength(0);
+    if ('tileUnusedOffset' in fixture && fixture.tileUnusedOffset !== undefined) expect(reads(fixture.tileUnusedOffset)).toHaveLength(0);
   } finally { await server.close(); }
 });
 
@@ -488,10 +855,14 @@ for (const { part, shared } of [
   } finally { await server.close(); }
 });
 
-for (const part of ['dictionary', 'resources']) test(`bounds concurrent PDF annotation ${part} ranges and retries on return`, async ({ page }) => {
+for (const [part, interruption] of [
+  ['dictionary', 'navigation'], ['dictionary', 'paint failure'], ['dictionary', 'query failure'],
+  ['resources', 'navigation'], ['resources', 'paint failure']
+]) test(`bounds concurrent PDF annotation ${part} ranges after ${interruption}`, async ({ page }) => {
   const { bytes, offsets } = createPdfDenseAnnotationRangeFixture(part);
   const server = await servePdfFixture(bytes);
-  server.pauseRanges(offsets);
+  const prefix = interruption === 'navigation' ? 0 : 1;
+  server.pauseRanges(offsets, prefix);
   const errors: Error[] = [];
   page.on('pageerror', error => errors.push(error));
   await page.addInitScript(({ url, offsets }) => {
@@ -518,25 +889,38 @@ for (const part of ['dictionary', 'resources']) test(`bounds concurrent PDF anno
       await session.load(source, { descriptor: { source, name: 'dense-annotations.pdf' } });
     }, { moduleUrl, source: server.url });
     const go = (index: number) => page.evaluate(index => (window as any).annotationPdf.goToPage(index), index);
+    const labels = () => page.evaluate(async () => (await (await (window as any).annotationPdf.document.getPage(6))
+      .getAnnotations({ intent: 'display' })).map((annotation: { contentsObj: { str: string } }) => annotation.contentsObj.str));
     const started = () => page.evaluate(() => (window as any).annotationRangeProbe.started);
     const ranges = () => server.requests.filter(request => request.partial && offsets.some(offset => request.begin <= offset && offset < request.end));
     expect(await started()).toBe(0);
-    await go(5);
+    const pendingQuery = interruption === 'query failure' ? labels().then(() => 'resolved', () => 'rejected') : undefined;
+    if (!pendingQuery) await go(5);
     await expect.poll(started).toBeGreaterThanOrEqual(8);
-    await expect.poll(() => ranges()[0]?.bytesSent).toBe(0);
-    await go(10);
-    await expect(canvas(page, 10)).toBeInViewport();
+    await expect.poll(() => ranges()[0]?.bytesSent).toBe(prefix);
+    const retry = page.locator('.pdfv-page-slot[data-page-index="5"]').getByRole('button', { name: 'Retry (Page 6)' });
+    if (interruption !== 'navigation') {
+      const failed = ranges()[0];
+      const offset = offsets.find(offset => failed.begin <= offset && offset < failed.end)!;
+      server.disconnectRange(offset);
+      if (pendingQuery) expect(await pendingQuery).toBe('rejected');
+      else await expect(retry).toBeInViewport();
+    } else {
+      await go(10);
+      await expect(canvas(page, 10)).toBeInViewport();
+    }
     await expect.poll(() => ranges().every(request => request.cancelled)).toBe(true);
     expect(await started()).toBe(8);
     server.resumeRanges();
-    await go(5);
+    const expected = Array.from({ length: 20 }, (_, index) => `Mark ${index}`);
+    if (pendingQuery) expect(await labels()).toEqual(expected);
+    if (interruption === 'paint failure') await retry.press('Enter');
+    else await go(5);
     await expect(canvas(page, 5)).toBeInViewport();
     expect(await canvas(page, 5).evaluate((canvas: HTMLCanvasElement) =>
       Array.from(canvas.getContext('2d')!.getImageData(canvas.width * .15, canvas.height * .25, 1, 1).data))).toEqual([0, 0, 255, 255]);
-    const labels = await page.evaluate(async () => (await (await (window as any).annotationPdf.document.getPage(6))
-      .getAnnotations({ intent: 'display' })).map((annotation: { contentsObj: { str: string } }) => annotation.contentsObj.str));
-    expect(labels).toEqual(Array.from({ length: 20 }, (_, index) => `Mark ${index}`));
-    expect(ranges().filter(request => request.bytesSent > 0)).toHaveLength(20);
+    expect(await labels()).toEqual(expected);
+    expect(ranges().filter(request => !request.cancelled && request.bytesSent > prefix)).toHaveLength(20);
     await page.evaluate(() => (window as any).annotationPdf.destroy());
     expect(errors).toEqual([]);
   } finally { await server.close(); }
@@ -862,6 +1246,37 @@ test('bounds a large PDF page stream and cancels its held ranges on navigation',
   } finally { await server.close(); }
 });
 
+test('queues disjoint PDF graphics-state ranges and skips unread work on navigation', async ({ page }) => {
+  const { bytes, offsets } = createPdfDisjointGraphicsStateRangeFixture();
+  const server = await servePdfFixture(bytes);
+  const go = (index: number) => page.locator('.pdfv-preview').evaluate((viewport, position) => {
+    viewport.scrollTop = viewport.scrollHeight * position / 12;
+  }, index);
+  const reads = () => server.requests.filter(({ partial, begin, end }) =>
+    partial && offsets.some(offset => begin <= offset && offset < end));
+  server.pauseRanges(offsets);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await go(5);
+    await expect.poll(() => reads().length, { timeout: 2500 }).toBe(4);
+    expect(reads().every(request => request.bytesSent === 0)).toBe(true);
+    server.resumeRanges(offsets[0]);
+    await expect.poll(() => reads().length).toBe(5);
+    await go(10);
+    await expect(canvas(page, 10)).toBeInViewport();
+    await expect.poll(() => reads().filter(request => request.cancelled).length).toBe(4);
+    expect(reads()).toHaveLength(5);
+
+    server.resumeRanges();
+    await go(5);
+    await expect(canvas(page, 5)).toBeInViewport();
+    await expect(page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-text-layer[data-rendered="true"]'))
+      .toHaveText('Graphics states page 6');
+    expect(reads().filter(request => request.bytesSent > 0)).toHaveLength(8);
+  } finally { await server.close(); }
+});
+
 for (const searchFirst of [true, false]) test(`keeps PDF navigation responsive while search and an attachment read are stalled (search first=${searchFirst})`, async ({ page }) => {
   const { bytes, payload, hit, target, targetOffset, searchOffsets, attachmentOffsets } = createPdfConcurrentBulkRangeFixture();
   const server = await servePdfFixture(bytes);
@@ -1174,6 +1589,79 @@ test('paints PDF links and local widgets while an unrelated form field is unread
     expect(await page.evaluate(async () => Object.keys(await (window as any).formPdf.document.getFieldObjects()).sort()))
       .toEqual(['Distant field', 'Orphan parent', 'Parent field', 'Root field']);
     await page.evaluate(() => (window as any).formPdf.destroy());
+  } finally { await server.close(); }
+});
+
+for (const interruption of ['navigation', 'paint failure', 'annotation query failure']) test(`loads and retries deferred PDF form data and tags after ${interruption}`, async ({ page }) => {
+  const { bytes, offsets } = createPdfAnnotationGlobalsFixture();
+  const server = await servePdfFixture(bytes);
+  const reads = (offset: number) => server.requests.filter(request => request.partial && request.begin <= offset && offset < request.end);
+  server.pauseRanges(Object.values(offsets));
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      Object.assign(window, { annotationPdf: session });
+      void session.load(source, { descriptor: { source, name: 'annotation-globals.pdf' } });
+    }, { moduleUrl, source: server.url });
+    const go = (index: number) => page.evaluate(index => (window as any).annotationPdf.goToPage(index), index);
+    const annotations = (index: number) => page.evaluate(async index => {
+      const pdf = (window as any).annotationPdf.document;
+      return (await (await pdf.getPage(index + 1)).getAnnotations()).map(({ fieldValue, structParent }: any) => ({ fieldValue, structParent }));
+    }, index);
+    await expect(canvas(page, 0)).toBeInViewport();
+    await expect(page.locator('.pdfv-page-links a[href="https://example.com/plain"]')).toHaveCount(1);
+    for (const offset of Object.values(offsets)) expect(reads(offset)).toHaveLength(0);
+
+    server.resumeRanges(offsets.form);
+    await go(3);
+    await expect(canvas(page, 3)).toBeInViewport();
+    expect(await annotations(3)).toEqual([{ fieldValue: 'Saved form value', structParent: -1 }]);
+    expect(reads(offsets.data)).toHaveLength(0);
+    expect(reads(offsets.structure)).toHaveLength(0);
+
+    for (const [index, offset] of [[6, offsets.data], [9, offsets.structure]]) {
+      const pendingQuery = interruption === 'annotation query failure'
+        ? annotations(index).then(() => 'resolved', () => 'rejected') : undefined;
+      if (!pendingQuery) await go(index);
+      await expect.poll(() => reads(offset)[0]?.bytesSent).toBe(0);
+      if (pendingQuery) {
+        server.disconnectRange(offset);
+        expect(await pendingQuery).toBe('rejected');
+        server.resumeRanges(offset);
+        await annotations(index);
+      } else if (interruption === 'paint failure') {
+        server.disconnectRange(offset);
+        const retry = page.locator(`.pdfv-page-slot[data-page-index="${index}"]`).getByRole('button', { name: `Retry (Page ${index + 1})` });
+        await expect(retry).toBeInViewport();
+        await expect(canvas(page, index)).toHaveCount(0);
+        server.resumeRanges(offset);
+        await retry.press('Enter');
+        await expect(retry).toHaveCount(0);
+      } else {
+        await go(0);
+        await expect(canvas(page, 0)).toBeInViewport();
+        await expect.poll(() => reads(offset)[0]?.cancelled).toBe(true);
+        server.resumeRanges(offset);
+        await go(index);
+      }
+      if (!pendingQuery) await expect(canvas(page, index)).toBeInViewport();
+      expect(reads(offset).map(request => request.bytesSent > 0)).toEqual([false, true]);
+    }
+    expect(await annotations(6)).toEqual([{ fieldValue: 'Value from XFA', structParent: -1 }]);
+    expect(await annotations(9)).toEqual([{ structParent: 7 }]);
+    if (interruption === 'annotation query failure') await go(9);
+    await expect(page.locator('.pdfv-page-links a[href="https://example.com/tagged"]')).toHaveCount(1);
+    const structure = await page.evaluate(async () => {
+      const pdf = (window as any).annotationPdf.document;
+      return (await pdf.getPage(10)).getStructTree();
+    });
+    expect(structure.children).toEqual([expect.objectContaining({ role: 'Link' })]);
   } finally { await server.close(); }
 });
 
@@ -1568,19 +2056,28 @@ test('opens a PDF from an HTTP server without range support', async ({ page }) =
 });
 
 for (const transfer of ['identity', 'chunked', 'gzip']) test(`preserves a large PDF downloaded without ranges (${transfer})`, async ({ page }) => {
-  const { bytes, target } = createPdfBulkRangeFixture();
-  const body = transfer === 'gzip' ? gzipSync(bytes) : bytes;
+  const gzip = transfer === 'gzip';
+  const { bytes, target } = gzip ? createPdfLargeContentArrayFixture() : createPdfBulkRangeFixture();
+  const body = gzip ? gzipSync(bytes) : bytes;
   const server = await servePdfFixture(bytes, { ranges: false, fullResponse: { body, headers: {
     'Content-Length': transfer === 'chunked' ? undefined : body.length,
-    'Content-Encoding': transfer === 'gzip' ? 'gzip' : undefined
+    'Content-Encoding': gzip ? 'gzip' : undefined
   } } });
   try {
     await page.route('**/filens-pdf.worker.mjs', async route => {
       const response = await route.fetch();
       const source = await response.text();
       const hook = 'this._loadedStreamPromise = Promise.resolve(stream);';
+      const received = 'cachedChunks.push(value);';
       expect(source).toContain(hook);
-      const body = source.replace(hook, `${hook}\nglobalThis.pdfFullBodyWasChunked = stream.bytes instanceof PdfRangeBytes;`);
+      expect(source).toContain(received);
+      const body = source.replace(received, `${received}\n(globalThis.pdfBodyBuffers ??= new WeakSet()).add(value);`)
+        .replace(hook, `${hook}
+          globalThis.pdfBodyAdopted = 0;
+          const parts = stream.bytes instanceof Uint8Array ? [stream.bytes] : stream.bytes.views(0, stream.end);
+          for (const part of parts) {
+            if (globalThis.pdfBodyBuffers.has(part.buffer)) globalThis.pdfBodyAdopted += part.byteLength;
+          }`);
       await route.fulfill({ response, body });
     });
     await page.goto('./');
@@ -1627,10 +2124,15 @@ for (const transfer of ['identity', 'chunked', 'gzip']) test(`preserves a large 
         matches: fullPdf.getState().search.total
       };
     }, target);
-    expect(output).toEqual({ hash: createHash('sha256').update(bytes).digest('hex'), pages: 8, matches: 1 });
-    await expect(canvas(page, 3)).toBeInViewport();
+    expect(output).toEqual({ hash: createHash('sha256').update(bytes).digest('hex'), pages: gzip ? 12 : 8, matches: 1 });
+    const activeCanvas = canvas(page, gzip ? 5 : 3);
+    await expect(activeCanvas).toBeInViewport();
+    if (gzip) {
+      expect(await activeCanvas.evaluate((node: HTMLCanvasElement) => Array.from(node.getContext('2d')!
+        .getImageData(Math.floor(node.width / 6), Math.floor(node.height * 0.3), 1, 1).data))).toEqual([17, 99, 55, 255]);
+    }
     const worker = page.workers().find(worker => worker.url().endsWith('/filens-pdf.worker.mjs'));
-    expect(await worker?.evaluate(() => (globalThis as any).pdfFullBodyWasChunked)).toBe(true);
+    expect(await worker?.evaluate(() => (globalThis as any).pdfBodyAdopted)).toBe(bytes.length);
     expect(server.requests.at(-1)).toMatchObject({ partial: false, cancelled: false, bytesSent: body.length });
   } finally { await server.close(); }
 });

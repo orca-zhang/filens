@@ -172,24 +172,37 @@ export class WorksheetCellIndex {
       yield [first, end];
       return;
     }
-    const bounds = this.blockColumns ??= new Float64Array(Math.ceil(this.rows.length / BLOCK_ROWS) * 2);
+    const bounds = this.blockColumns ??= new Float64Array(Math.ceil(this.rows.length / BLOCK_ROWS) * 3);
+    const groupWidth = Math.max(1, Math.ceil(this.columnCount / 32));
+    const groups = groupMask(columnGroup(firstColumn, groupWidth), columnGroup(lastColumn, groupWidth));
     const firstBlock = Math.floor(first / BLOCK_ROWS), lastBlock = Math.floor((end - 1) / BLOCK_ROWS);
     const step = reverse ? -1 : 1;
     for (let block = reverse ? lastBlock : firstBlock; block >= firstBlock && block <= lastBlock; block += step) {
       const start = block * BLOCK_ROWS, stop = start + BLOCK_ROWS;
-      const offset = 2 * block;
+      const offset = 3 * block;
       if (!bounds[offset]) {
-        let min = Infinity, max = 0;
+        let min = Infinity, max = 0, occupied = 0;
         const limit = Math.min(stop, this.rows.length);
         for (let row = start; row < limit; row++) {
           const { cells } = this.rows[row];
-          min = Math.min(min, cells[0].column);
-          max = Math.max(max, cells[cells.length - 1].column);
+          const left = cells[0].column, right = cells[cells.length - 1].column;
+          min = Math.min(min, left);
+          max = Math.max(max, right);
+          if (occupied === -1) continue;
+          const first = columnGroup(left, groupWidth), last = columnGroup(right, groupWidth);
+          const span = groupMask(first, last);
+          if (!(span & ~occupied)) continue;
+          if (first === last || right - left === cells.length - 1) occupied |= span;
+          else for (const cell of cells) occupied |= 1 << columnGroup(cell.column, groupWidth);
         }
         bounds[offset] = min;
         bounds[offset + 1] = max;
+        // One bit per column group identifies interior gaps without expanding a row.
+        bounds[offset + 2] = occupied;
       }
-      if (firstColumn <= bounds[offset + 1] && lastColumn >= bounds[offset]) yield [Math.max(first, start), Math.min(end, stop)];
+      if ((groups & bounds[offset + 2]) && firstColumn <= bounds[offset + 1] && lastColumn >= bounds[offset]) {
+        yield [Math.max(first, start), Math.min(end, stop)];
+      }
     }
   }
 
@@ -228,6 +241,14 @@ export class WorksheetCellIndex {
     const mask = ranks[word], bit = 1 << (row % 32);
     return mask & bit ? ranks[word + 1] + popcount(mask & (bit - 1)) : -1;
   }
+}
+
+function columnGroup(column: number, width: number): number {
+  return Math.min(31, Math.max(0, Math.floor((column - 1) / width)));
+}
+
+function groupMask(first: number, last: number): number {
+  return (-1 << first) & (-1 >>> (31 - last));
 }
 
 function orderedCells(cells: ParsedCell[]): ParsedCell[] {

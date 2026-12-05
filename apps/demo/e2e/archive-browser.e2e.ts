@@ -106,3 +106,48 @@ test('fits long Unicode names in narrow embedded previews without horizontal scr
   await page.locator('.archivev-row').click();
   await expect(page.locator('.archivev-empty')).toContainText('This folder is empty');
 });
+
+test('keeps a large archive folder scrollable and keyboard accessible with bounded rows', async ({ page }) => {
+  const zip = new JSZip();
+  for (let i = 0; i < 8000; i++) {
+    const name = `record-${String(i).padStart(4, '0')}.txt`;
+    zip.file(name, i === 7500 ? 'Largest archive record '.repeat(20) : `Archive record ${i}`);
+  }
+  await upload(page, zip);
+  const listing = page.locator('.archivev-listing');
+  const rows = listing.locator('.archivev-row');
+  const record = (number: string) => rows.filter({ hasText: `record-${number}.txt` });
+  await expect(page.locator('.archivev-item-count')).toHaveText('8000 items');
+  expect(await rows.count()).toBeLessThan(50);
+  await expect(listing.getByRole('table')).toHaveAttribute('aria-rowcount', '8001');
+
+  await listing.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  await expect(record('7999')).toBeInViewport();
+  await expect(record('7999')).toHaveAttribute('aria-rowindex', '8001');
+  expect(await rows.count()).toBeLessThan(50);
+  await record('7999').focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(record('7998')).toBeFocused();
+  const scroll = await listing.evaluate(node => node.scrollTop);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.archivev-entry-preview')).toContainText('Archive record 7998');
+  await page.getByRole('button', { name: 'Back to archive', exact: true }).press('Enter');
+  await expect(record('7998')).toBeFocused();
+  expect(await listing.evaluate(node => node.scrollTop)).toBe(scroll);
+
+  await page.keyboard.press('Home');
+  await expect(record('0000')).toBeFocused();
+  await expect(record('0000')).toBeInViewport();
+  await page.keyboard.press('End');
+  await expect(record('7999')).toBeFocused();
+  await expect(record('7999')).toBeInViewport();
+  await page.getByRole('combobox', { name: 'Sort files' }).selectOption('size');
+  await expect(rows.first()).toContainText('record-7500.txt');
+
+  const search = page.getByRole('searchbox', { name: 'Search this folder' });
+  await search.fill('record-4321');
+  await expect(rows).toHaveCount(1);
+  await expect(page.locator('.archivev-item-count')).toHaveText('1 / 8000 items');
+  await search.press('ArrowDown');
+  await expect(record('4321')).toBeFocused();
+});

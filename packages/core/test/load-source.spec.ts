@@ -46,6 +46,21 @@ describe('PPTX source cancellation', () => {
     await expect(loaded).rejects.toMatchObject({ name: 'AbortError' });
   });
 
+  it.each(['fetch', 'blob'])('clears a protected %s body that finishes after cancellation', async kind => {
+    const pending = deferred<ArrayBuffer>();
+    const controller = new AbortController();
+    const arrayBuffer = vi.fn(() => pending.promise);
+    const body = { size: 4, arrayBuffer } as Blob;
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, arrayBuffer })));
+    const loaded = loadSourceBytes(kind === 'fetch' ? '/late-body.pptx' : body, { signal: controller.signal, sensitive: true });
+    await vi.waitFor(() => expect(arrayBuffer).toHaveBeenCalledOnce());
+    controller.abort();
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    pending.resolve(bytes.buffer);
+    await expect(loaded).rejects.toMatchObject({ name: 'AbortError' });
+    expect(bytes).toEqual(new Uint8Array(4));
+  });
+
   it('rejects an already cancelled file without starting a read', async () => {
     const controller = new AbortController();
     controller.abort();

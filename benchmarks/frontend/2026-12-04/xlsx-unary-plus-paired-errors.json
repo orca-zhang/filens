@@ -1,0 +1,205 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64",
+  "locale": "it-IT",
+  "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+  "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+  "targetedUncachedSha256": "f4575edfa12e58768b82454aab8df744b8fb4abab641150b2a7706bdff4c5f44",
+  "method": "Remove the target formula result and cached cell type, then compare the recalculated type and value with the saved type and value. Numeric comparisons use a relative tolerance of 1e-12. The whole-workbook check repeats this for every formula with a saved result. Each packaged browser run verifies the ten repaired public cells and five generated cells. The generated workbook uses a sparse full-column SLOPE input with a deferred error at row 1 and a later error on row 1048576.",
+  "targetedComparison": {
+    "formulaCells": 204,
+    "matchedBefore": 194,
+    "matchedAfter": 204
+  },
+  "wholeWorkbookComparison": {
+    "formulaCells": 14974,
+    "matchedBefore": 14737,
+    "matchedAfter": 14747,
+    "newlyUnmatched": 0
+  },
+  "repaired": [
+    {
+      "sheet": "OPERATORS",
+      "ref": "X6",
+      "formula": "+I6",
+      "savedValue": "ciao",
+      "savedType": "text",
+      "baselineValue": "#VALUE!",
+      "baselineType": "error"
+    },
+    {
+      "sheet": "OPERATORS",
+      "ref": "Y6",
+      "formula": "+J6",
+      "savedValue": "TRUE",
+      "savedType": "boolean",
+      "baselineValue": "1"
+    },
+    {
+      "sheet": "COMPATIBILITY",
+      "ref": "AD11",
+      "formula": "COVAR(O11:Q11,Q11:S11)",
+      "savedValue": "#NUM!",
+      "savedType": "error",
+      "baselineValue": "#NULL!",
+      "baselineType": "error"
+    },
+    {
+      "sheet": "STATISTICAL",
+      "ref": "AD26",
+      "formula": "_xlfn.COVARIANCE.P(O26:Q26,Q26:S26)",
+      "savedValue": "#NUM!",
+      "savedType": "error",
+      "baselineValue": "#NULL!",
+      "baselineType": "error"
+    },
+    {
+      "sheet": "STATISTICAL",
+      "ref": "AD27",
+      "formula": "_xlfn.COVARIANCE.S(O27:Q27,Q27:S27)",
+      "savedValue": "#NUM!",
+      "savedType": "error",
+      "baselineValue": "#NULL!",
+      "baselineType": "error"
+    },
+    {
+      "sheet": "STATISTICAL",
+      "ref": "AD55",
+      "formula": "INTERCEPT(O55:S55,K55:O55)",
+      "savedValue": "#NUM!",
+      "savedType": "error",
+      "baselineValue": "#NULL!",
+      "baselineType": "error"
+    },
+    {
+      "sheet": "STATISTICAL",
+      "ref": "AD77",
+      "formula": "PEARSON(O77:P77,Q77:R77)",
+      "savedValue": "#NUM!",
+      "savedType": "error",
+      "baselineValue": "#NULL!",
+      "baselineType": "error"
+    },
+    {
+      "sheet": "STATISTICAL",
+      "ref": "AD91",
+      "formula": "RSQ(O91:P91,Q91:R91)",
+      "savedValue": "#NUM!",
+      "savedType": "error",
+      "baselineValue": "#NULL!",
+      "baselineType": "error"
+    },
+    {
+      "sheet": "STATISTICAL",
+      "ref": "AD94",
+      "formula": "SLOPE(O94:Q94,Q94:S94)",
+      "savedValue": "#NUM!",
+      "savedType": "error",
+      "baselineValue": "#NULL!",
+      "baselineType": "error"
+    },
+    {
+      "sheet": "STATISTICAL",
+      "ref": "AD101",
+      "formula": "STEYX(O101:P101,Q101:R101)",
+      "savedValue": "#NUM!",
+      "savedType": "error",
+      "baselineValue": "#NULL!",
+      "baselineType": "error"
+    }
+  ],
+  "baseline": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "baseline",
+      "publicCells": 10,
+      "matchedSavedValues": 0,
+      "fixtureCells": 0
+    }
+  ],
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 5
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 5
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 5
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 5
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 5
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 5
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 5
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 5
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "publicCells": 10,
+      "matchedSavedValues": 10,
+      "fixtureCells": 5
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 3802,
+    "browserTests": 249,
+    "packedTransportExactEncodings": true,
+    "allInOneDeliveryBytes": {
+      "gzip": 3999296,
+      "brotli": 3824852,
+      "limit": 4000000
+    }
+  }
+}

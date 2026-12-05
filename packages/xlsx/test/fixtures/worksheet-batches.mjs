@@ -5,12 +5,56 @@ export function prefixXmlElements(xml, namespace = 'http://schemas.openxmlformat
     .replace(/(<main:[\w.-]+)(?: xmlns="[^"]+")?/, `$1 xmlns:main="${namespace}"`);
 }
 
-export async function createRichErrorWorkbook({ prefixed = false, large = false, storedMetadata = false } = {}) {
+export async function createEmptyTemplateWorkbook({ prefixed = false, stored = false, validationCount = 12_000 } = {}) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Template" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/template.xml"/></Relationships>');
+  const message = 'Enter a whole number between 1 and 1000. '.repeat(5).trimEnd();
+  const validations = Array.from({ length: validationCount }, (_, index) =>
+    `<dataValidation type="whole" sqref="D${index + 1}" prompt="${message}"><formula1>1</formula1><formula2>1000</formula2></dataValidation>`);
+  let worksheet = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    + ' xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">'
+    + '<sheetViews><sheetView showGridLines="0"/></sheetViews><sheetFormatPr defaultColWidth="15"/><sheetData />'
+    + '<mergeCells count="2"><mergeCell ref="A1:B1"/><mergeCell ref="XFB1048576:XFD1048576"/></mergeCells>'
+    + `<dataValidations count="${validationCount}">${validations.join('')}</dataValidations>`
+    + '<extLst><ext uri="{78C0D931-6437-407D-A8EE-F0AAD7539E65}"><x14:conditionalFormattings>'
+    + '<x14:conditionalFormatting><x14:cfRule type="expression" priority="1"><xm:f>TRUE</xm:f>'
+    + '<x14:dxf><fill><patternFill patternType="solid"><bgColor rgb="FFDCFCE7"/></patternFill></fill></x14:dxf></x14:cfRule>'
+    + '<xm:sqref>A1 XFB1048576</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst></worksheet>';
+  if (prefixed) worksheet = prefixXmlElements(worksheet, 'http://purl.oclc.org/ooxml/spreadsheetml/main');
+  zip.file('xl/worksheets/template.xml', worksheet, { compression: stored ? 'STORE' : 'DEFLATE' });
+  zip.file('xl/sharedStrings.xml', '<sst><si><t>Unused label</t></si></sst>', { compression: 'STORE' });
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createUtf8BlockWorkbook() {
+  const zip = new JSZip();
+  const encoder = new TextEncoder();
+  const boundary = 128 * 1024;
+  const straddlingText = (root, opening, content) =>
+    root + ' '.repeat(boundary - 1 - root.length - opening.length) + opening + content;
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Unicode" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/rows.xml"/></Relationships>');
+  const strings = straddlingText('<sst>', '<si><t>', '𠮷 &amp; 星</t></si>')
+    + '<si><t>padding</t></si>'.repeat(24_000) + '<si><t>最後</t></si></sst>';
+  zip.file('xl/sharedStrings.xml', encoder.encode(strings));
+  const first = straddlingText('<worksheet><sheetData><row r="1">', '<c r="A1" t="inlineStr"><is><t>', '中文 🧭</t></is></c>')
+    + '<c r="B1" t="s"><v>0</v></c></row>';
+  const rows = Array.from({ length: 10_000 }, (_, offset) => {
+    const row = offset + 2;
+    return `<row r="${row}"><c r="A${row}"><v>${row}</v></c><c r="B${row}" t="s"><v>1</v></c></row>`;
+  }).join('');
+  zip.file('xl/worksheets/rows.xml', encoder.encode(first + rows
+    + '<row r="1048576"><c r="XFD1048576" t="s"><v>24001</v></c></row></sheetData></worksheet>'));
+  return zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
+}
+
+export async function createRichErrorWorkbook({ prefixed = false, large = false, storedMetadata = false,
+  padding = large ? 16_000 : 0, storedValues = false } = {}) {
   const zip = new JSZip();
   const richNamespace = 'http://schemas.microsoft.com/office/spreadsheetml/2017/richdata';
   const richRelationship = 'http://schemas.microsoft.com/office/2017/06/relationships';
   const sheetRelationship = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-  const padding = large ? 16000 : 0;
   const relationship = (type, target) => `<Relationship Id="${type}" Type="${richRelationship}/${type}" Target="${target}"/>`;
   const value = (ref, vm, content = '<v>#VALUE!</v>', type = 'e') => `<c r="${ref}" vm="${vm}" t="${type}">${content}</c>`;
   const future = index => '<bk><extLst><ext uri="{3e2802c4-a4d2-4d8b-9148-e3be6c30e623}">'
@@ -38,7 +82,7 @@ export async function createRichErrorWorkbook({ prefixed = false, large = false,
   add('xl/custom/error-values.xml', `<rvData xmlns="${richNamespace}">`
     + '<rv s="0"><v>4</v><v>13</v></rv><rv s="0"><v>4</v><v>8</v></rv><rv s="1"><v>9</v></rv>'
     + '<rv s="0"><v>0000000000000000000000000000000000000</v><v>999</v></rv>'.repeat(padding)
-    + '<rv s="0"><v/><v>9</v></rv></rvData>', richNamespace);
+    + '<rv s="0"><v/><v>9</v></rv></rvData>', richNamespace, storedValues ? 'STORE' : undefined);
   const filler = large ? Array.from({ length: 6000 }, (_, i) =>
     `<row r="${i + 10}"><c r="A${i + 10}"><v>${i}</v></c>${' '.repeat(60)}</row>`).join('') : '';
   add('xl/worksheets/rows.xml', '<worksheet><sheetFormatPr defaultColWidth="16"/><sheetData><row r="1">'
@@ -47,6 +91,28 @@ export async function createRichErrorWorkbook({ prefixed = false, large = false,
     + value('F1', 1, '<f>1+1</f>') + value('G1', 1, '<v>kept</v>', 'str') + value('H1', 999999)
     + '</row><row r="2"><c r="A2" cm="1"><f t="array" ref="A2:A3">{1;2}</f></c></row>'
     + filler + '<row r="1048576">' + value('XFD1048576', padding + 5) + '</row></sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createDeferredRichValueWorkbook({ withErrors = true, padding = 36_000, prefixed = false,
+  storedValues = false } = {}) {
+  const zip = await JSZip.loadAsync(await createRichErrorWorkbook({ prefixed, large: true, padding, storedValues }));
+  const dynamic = '<sheet name="Dynamic" sheetId="2" r:id="dynamic"/>';
+  const workbook = `<workbook><sheets>${dynamic}${withErrors ? '<sheet name="Errors" sheetId="1" r:id="sheet"/>' : ''}</sheets></workbook>`;
+  zip.file('xl/workbook.xml', workbook);
+  const path = 'xl/_rels/workbook.xml.rels';
+  const relationships = await zip.file(path).async('string');
+  zip.file(path, relationships.replace('</Relationships>', '<Relationship Id="dynamic" Target="worksheets/dynamic.xml"/></Relationships>'));
+  if (!withErrors) zip.remove('xl/worksheets/rows.xml');
+  zip.file('xl/worksheets/dynamic.xml', '<worksheet><sheetFormatPr defaultColWidth="18"/><sheetData>'
+    + '<row r="1"><c r="A1" cm="1"><f t="array" ref="A1:A2">_xlfn.SEQUENCE(2,1,17)</f><v>17</v></c></row>'
+    + '<row r="1048576"><c r="XFD1048576"><f>SUM(A1#)</f></c></row></sheetData></worksheet>');
+  if (storedValues) {
+    const values = 'xl/custom/error-values.xml';
+    zip.file(values, await zip.file(values).async('uint8array'), { compression: 'STORE' });
+    // Keep the initial ZIP directory read from overlapping the rich-value payload.
+    zip.comment = ' '.repeat(65_535);
+  }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

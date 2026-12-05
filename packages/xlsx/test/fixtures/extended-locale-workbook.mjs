@@ -191,3 +191,38 @@ export async function createThaiFormatWorkbook(date1904 = false) {
     </conditionalFormatting></worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export const eastAsianBuiltinIds = [27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 50, 51, 52, 53, 54, 55, 56, 57, 58];
+export const eastAsianBuiltinText = {
+  'zh-CN': ['2024年2月', '2月29日', '2月29日', '2-29-24', '2024年2月29日', '14时30分', '14时30分45秒', '下午2时30分', '下午2时30分45秒',
+    '2024年2月', '2024年2月', '2月29日', '2024年2月', '2月29日', '2月29日', '下午2时30分', '下午2时30分45秒', '2024年2月', '2月29日'],
+  'zh-TW': ['113/2/29', '113年2月29日', '113年2月29日', '2/29/24', '2024年2月29日', '14時30分', '14時30分45秒', '下午02時30分', '下午02時30分45秒',
+    '113/2/29', '113/2/29', '113年2月29日', '下午02時30分', '下午02時30分45秒', '113年2月29日', '下午02時30分', '下午02時30分45秒', '113/2/29', '113年2月29日'],
+  'ja-JP': ['R6.2.29', '令和6年2月29日', '令和6年2月29日', '2/29/24', '2024年2月29日', '14時30分', '14時30分45秒', '2024年2月', '2月29日',
+    'R6.2.29', 'R6.2.29', '令和6年2月29日', '2024年2月', '2月29日', '令和6年2月29日', '2024年2月', '2月29日', 'R6.2.29', '令和6年2月29日'],
+  'ko-KR': ['2024年 02月 29日', '02-29', '02-29', '02-29-24', '2024년 02월 29일', '14시 30분', '14시 30분 45초', '2024-02-29', '2024-02-29',
+    '2024年 02月 29日', '2024年 02月 29日', '02-29', '2024-02-29', '2024-02-29', '02-29', '2024-02-29', '2024-02-29', '2024年 02月 29日', '02-29']
+};
+
+export async function createEastAsianBuiltinWorkbook(date1904 = false) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', `<workbook><workbookPr date1904="${Number(date1904)}"/>
+    <sheets><sheet name="Formats" sheetId="1" r:id="sheet"/></sheets></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  const formats = [0, ...eastAsianBuiltinIds, 164];
+  zip.file('xl/styles.xml', `<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy-mm-dd hh:mm:ss"/></numFmts>
+    <cellXfs>${formats.map(id => `<xf numFmtId="${id}"/>`).join('')}</cellXfs>
+    <dxfs><dxf><numFmt numFmtId="35"/><fill><patternFill patternType="solid"><bgColor rgb="FFDCFCE7"/></patternFill></fill></dxf></dxfs></styleSheet>`);
+  const rows = eastAsianBuiltinIds.map((id, index) => {
+    const row = index + 1;
+    const value = id === 31 ? ' t="d"><v>2024-02-29T14:30:45</v>' : '><f>DATE(2024,2,29)+TIME(14,30,45)</f>';
+    const check = row === 1 ? `<c r="B1"><f>INT(A1)</f></c><c r="C1" s="${formats.length - 1}"><f>A1</f></c>` : '';
+    return `<row r="${row}"><c r="A${row}" s="${row}"${value}</c>${check}</row>`;
+  });
+  zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetFormatPr defaultColWidth="28"/><sheetData>${rows.join('')}
+    <row r="1048576"><c r="XFD1048576"><f>A1</f></c></row></sheetData>
+    <conditionalFormatting sqref="XFD1048576">
+      <cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="0"><formula>0</formula></cfRule>
+    </conditionalFormatting></worksheet>`);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

@@ -1,0 +1,177 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "browser": "Chromium 159.0.8154.6",
+  "fixture": {
+    "bytes": 11033069,
+    "pages": 48,
+    "bookmarkDestinationPage": 32,
+    "sha256": "468880ef38b35a3979c881471cc3a385a6f48d03b9de27a3b700dc78f66ecaf4"
+  },
+  "method": "Use five fresh paired browser pages per split build with alternating trial order. Hold each suffix dictionary HTTP range for 30 ms on the test server. Measure from bookmark activation through the target canvas and selectable text. Compare the first-page and target-page rasters.",
+  "rangeReads": {
+    "requests": 16,
+    "bytes": 1048576,
+    "peakBefore": 1,
+    "peakAfter": 4
+  },
+  "bookmarkToRasterAndTextMs": {
+    "before": [
+      808.749,
+      814.086,
+      800.95,
+      800.77,
+      792.159
+    ],
+    "after": [
+      200.189,
+      212.065,
+      198.602,
+      200.204,
+      197.942
+    ],
+    "medianBefore": 800.95,
+    "medianAfter": 200.189
+  },
+  "raster": {
+    "firstSha256": "827315626c91c4b976133afea4f084e89be95100140239ed3d3937e38d72ad7d",
+    "targetSha256": "2e671d840e12a432a856bc7dddf405cab93e52d3e45932809ba04981b9368c55"
+  },
+  "verification": {
+    "pdfUnitTests": 149,
+    "navigationAndRangeBrowserTests": 339,
+    "packagedBrowsers": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "cancelled": 8,
+        "replayFromCachedRanges": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "cancelled": 8,
+        "replayFromCachedRanges": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "driver",
+        "cancelled": 8,
+        "replayFromCachedRanges": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline-worker",
+        "firstBatchSlices": 1,
+        "heldSliceCancelled": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline-fallback",
+        "firstBatchSlices": 1,
+        "heldSliceCancelled": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "cancelled": 8,
+        "replayFromCachedRanges": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "cancelled": 8,
+        "replayFromCachedRanges": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "driver",
+        "cancelled": 8,
+        "replayFromCachedRanges": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline-worker",
+        "firstBatchSlices": 1,
+        "heldSliceCancelled": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline-fallback",
+        "firstBatchSlices": 1,
+        "heldSliceCancelled": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "cancelled": 8,
+        "replayFromCachedRanges": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "cancelled": 8,
+        "replayFromCachedRanges": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "driver",
+        "cancelled": 8,
+        "replayFromCachedRanges": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline-worker",
+        "firstBatchSlices": 1,
+        "heldSliceCancelled": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline-fallback",
+        "firstBatchSlices": 1,
+        "heldSliceCancelled": true
+      }
+    ],
+    "allInOneDeliveryBytes": {
+      "gzip": 3997610,
+      "brotli": 3822835,
+      "limit": 4000000
+    }
+  },
+  "adobeReference": {
+    "source": "Adobe PDF 32000-1:2008",
+    "fileBytes": 22491828,
+    "sourceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "comparedPages": [
+      1,
+      548,
+      597,
+      745,
+      746,
+      747,
+      748,
+      752,
+      756
+    ],
+    "searchHits": 4,
+    "rangeBytes": 9597620,
+    "matchingRasterAndTextByBrowser": true
+  },
+  "scope": "The measured timings apply to the 48-page fixture and its added HTTP range delay. The Adobe check covers the listed page rasters, selectable text, and four search hits."
+}

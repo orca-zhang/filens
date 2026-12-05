@@ -119,13 +119,15 @@ Its interpreter's bundled text WASM remains the portable variant.
 
 ## Sensitive conversion results
 
-Protected WASM output and protected HTTP JSON responses decoded into byte
-arrays include `releaseSensitiveSource`. `createPreviewer()` calls it when
+Protected WASM output and protected HTTP binary and inline JSON output use
+byte arrays with `releaseSensitiveSource`. `createPreviewer()` calls it when
 the preview closes, is replaced, or discards the result. Direct callers of
 `convert()` should call it after their final read, including on failure after
 the result has been returned. Release clears the adapter-owned output array.
-Browser-managed Blob and URL responses, immutable strings, and copies made
-by downstream consumers have their own lifetimes.
+Protected source downloads and conversion requests use `cache: 'no-store'`,
+and their conversion results omit the service's cache key. Remote result URLs,
+browser-managed request bodies, immutable strings, and downstream copies have
+their own lifetimes.
 
 ## Content detection with optional SIMD128
 

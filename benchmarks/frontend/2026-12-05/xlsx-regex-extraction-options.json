@@ -1,0 +1,219 @@
+{
+  "date": "2026-12-05",
+  "platform": "darwin arm64",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5"
+  },
+  "method": "Load the shipped PCRE2 WASM and clear saved result values and types for REGEXEXTRACT, REGEXTEST and REGEXREPLACE, including shared formulas and declared spill cells. Compare displayed spill and formula values and types against the Excel saves in it-IT. The whole-workbook control clears cached formula cells in both locales. Previously checked workbooks are verified with both cleared caches and removed spill followers.",
+  "regexFormulaAndSpillCells": {
+    "checked": 117,
+    "spillFollowers": 56,
+    "matchedBefore": 112,
+    "matchedAfter": 117
+  },
+  "repaired": [
+    {
+      "sheet": "TEXT",
+      "cell": "U33",
+      "formula": "_xlfn.REGEXTEST(F33,\"^\\d+$\",1.9)",
+      "follower": false,
+      "savedValue": "TRUE",
+      "savedType": "boolean",
+      "baselineValue": "#VALUE!",
+      "baselineType": "error"
+    },
+    {
+      "sheet": "EXTRA",
+      "cell": "J3",
+      "formula": "_xlfn.REGEXEXTRACT(H2:H3,\"[0-9()]+ [0-9-]+\", G2:G3)",
+      "follower": false,
+      "savedValue": "(378) 555-4195",
+      "savedType": "text",
+      "baselineValue": "#CALC!",
+      "baselineType": "error"
+    },
+    {
+      "sheet": "EXTRA",
+      "cell": "K3",
+      "formula": "_xlfn.REGEXEXTRACT(\"Sonia Rees    (378) 555-4197\",\"[0-9()]+ [0-9-]+\", 2)",
+      "follower": false,
+      "savedValue": "#VALUE!",
+      "savedType": "error",
+      "baselineValue": "(378) 555-4197",
+      "baselineType": "text"
+    },
+    {
+      "sheet": "EXTRA",
+      "cell": "O3",
+      "formula": "_xlfn.REGEXEXTRACT(\"1a2b3c\",\"((\\d)[bc]+|(3c))\", 2)",
+      "follower": true,
+      "savedValue": "#N/A",
+      "savedType": "error",
+      "baselineValue": "",
+      "baselineType": "text"
+    },
+    {
+      "sheet": "EXTRA",
+      "cell": "J4",
+      "formula": "_xlfn.REGEXEXTRACT(H2:H3,\"[0-9()]+ [0-9-]+\", G2:G3)",
+      "follower": true,
+      "savedValue": "#VALUE!",
+      "savedType": "error",
+      "baselineValue": "(378) 555-4197",
+      "baselineType": "text"
+    }
+  ],
+  "wholeWorkbookFormulaCells": [
+    {
+      "locale": "it-IT",
+      "checked": 14974,
+      "matchedBefore": 14790,
+      "matchedAfter": 14793,
+      "newlyUnmatched": 0
+    },
+    {
+      "locale": "en-US",
+      "checked": 14974,
+      "matchedBefore": 14438,
+      "matchedAfter": 14441,
+      "newlyUnmatched": 0
+    }
+  ],
+  "previousCorpus": [
+    {
+      "sample": "regextest",
+      "variant": "uncached",
+      "matched": 175
+    },
+    {
+      "sample": "regextest",
+      "variant": "no-followers",
+      "matched": 175
+    },
+    {
+      "sample": "regexextract",
+      "variant": "uncached",
+      "matched": 353
+    },
+    {
+      "sample": "regexextract",
+      "variant": "no-followers",
+      "matched": 353
+    },
+    {
+      "sample": "regexreplace",
+      "variant": "uncached",
+      "matched": 248
+    },
+    {
+      "sample": "regexreplace",
+      "variant": "no-followers",
+      "matched": 248
+    },
+    {
+      "sample": "groupby",
+      "variant": "uncached",
+      "matched": 24
+    },
+    {
+      "sample": "groupby",
+      "variant": "no-followers",
+      "matched": 24
+    },
+    {
+      "sample": "reduce",
+      "variant": "uncached",
+      "matched": 12
+    },
+    {
+      "sample": "reduce",
+      "variant": "no-followers",
+      "matched": 12
+    }
+  ],
+  "browserChecks": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "publicCells": 5,
+      "matchedSavedValues": 5,
+      "fixtureCells": 8
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "publicCells": 5,
+      "matchedSavedValues": 5,
+      "fixtureCells": 8
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "publicCells": 5,
+      "matchedSavedValues": 5,
+      "fixtureCells": 8
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "publicCells": 5,
+      "matchedSavedValues": 5,
+      "fixtureCells": 8
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "publicCells": 5,
+      "matchedSavedValues": 5,
+      "fixtureCells": 8
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "publicCells": 5,
+      "matchedSavedValues": 5,
+      "fixtureCells": 8
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "publicCells": 5,
+      "matchedSavedValues": 5,
+      "fixtureCells": 8
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "publicCells": 5,
+      "matchedSavedValues": 5,
+      "fixtureCells": 8
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "publicCells": 5,
+      "matchedSavedValues": 5,
+      "fixtureCells": 8
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 3815,
+    "browserTests": 126,
+    "packedTransportExactEncodings": true,
+    "allInOneDeliveryBytes": {
+      "gzip": 3999427,
+      "brotli": 3824913,
+      "limit": 4000000
+    }
+  }
+}

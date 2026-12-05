@@ -44,7 +44,7 @@ async function stagePackage(platform) {
   const target = path.join(directory, 'sdk', platform);
   await mkdir(target, { recursive: true });
   const paths = platform === 'ios' ? ['Package.swift', 'Sources', 'Tests']
-    : ['settings.gradle.kts', 'build.gradle.kts', 'filens-preview/build.gradle.kts',
+    : ['settings.gradle.kts', 'build.gradle.kts', 'gradle.properties', 'filens-preview/build.gradle.kts',
       'filens-preview/consumer-rules.pro', 'filens-preview/src'];
   for (const file of paths) {
     await mkdir(path.dirname(path.join(target, file)), { recursive: true });

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createFontRefreshRowHeightWorkbook, createOverlappingRowHeightWorkbook, createRowHeightWorkbook, createTallMergeWorkbook } from '../../../packages/xlsx/test/fixtures/row-height-workbook.mjs';
+import { createFontRefreshRowHeightWorkbook, createOverlappingRowHeightWorkbook, createRichRowHeightWorkbook, createRowHeightWorkbook, createTallMergeWorkbook } from '../../../packages/xlsx/test/fixtures/row-height-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
 test.use({ timezoneId: 'UTC' });
@@ -117,32 +117,59 @@ test('retains fractional row minima and measured wrapping across horizontal scro
   await expect.poll(() => height(2)).toBeLessThan(30);
 });
 
-test('shrinks a row when a tall formula remains visible in an overlapping column window', async ({ page }) => {
+const overlappingRows = [['none', false], ['vertical', false], ['horizontal', false], ['none', true], ['horizontal', true],
+  ['none', false, 'diagonal'], ['horizontal', false, 'diagonal'], ['none', false, 'data-bar'], ['none', false, 'filter']] as const;
+for (const [merge, borders, overlay] of overlappingRows) test(`shrinks a row when a tall formula returns in an overlapping column window (merge: ${merge}, borders: ${borders}, overlay: ${overlay ?? 'none'})`, async ({ page }) => {
   await page.clock.setFixedTime(new Date('2024-01-01T12:00:00Z'));
   await page.setViewportSize({ width: 1040, height: 830 });
   await page.goto('./?view=preview&lang=en');
   await page.getByLabel('Import files', { exact: true }).setInputFiles({
     name: 'overlapping-row-heights.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    buffer: Buffer.from(await createOverlappingRowHeightWorkbook())
+    buffer: Buffer.from(await createOverlappingRowHeightWorkbook(merge, { borders, overlay }))
   });
   const grid = page.locator('.xlsxv-grid');
   const row = (index: number) => grid.locator(`tbody tr[aria-rowindex="${index + 1}"]`);
   const cell = (index: number, column: number) => row(index).locator(`td[aria-colindex="${column + 1}"]`);
   const height = (index: number) => row(index).evaluate(element => parseFloat(element.style.height));
   await expect(cell(2, 16)).toContainText('Line 12');
+  if (borders) await expect(cell(2, 16)).toHaveCSS('border-bottom-style', 'solid');
   await expect.poll(() => height(2)).toBeGreaterThan(180);
   await expect.poll(() => height(3)).toBeGreaterThan(180);
+  if (merge === 'vertical') await expect(grid.locator('[data-merge-ref="P5"]')).toHaveAttribute('rowspan', '2');
+  const formula = (index: number) => merge === 'horizontal' ? row(index).locator(`[data-merge-ref="P${index}"]`) : cell(index, 16);
+  const left = (left: number) => grid.evaluate((element, left) => { element.scrollLeft = left; }, left);
+  if (borders && merge === 'horizontal') await expect(formula(2).locator('.xlsxv-merge-border-segment').first()).toBeVisible();
+  const overlayNode = overlay === 'diagonal' ? formula(2).locator('.xlsxv-diagonal-clip')
+    : overlay === 'data-bar' ? cell(2, 17).locator('.xlsxv-data-bar-fill')
+    : overlay === 'filter' ? formula(2).locator('.xlsxv-filter-indicator') : undefined;
+  if (overlayNode) await expect(overlayNode).toBeVisible();
 
-  await grid.evaluate(element => { element.scrollLeft = 1200; });
+  await left(merge === 'horizontal' ? 5500 : 1200);
   await expect(cell(2, 5)).toHaveCount(0);
-  await expect(cell(2, 16)).toBeInViewport();
+  if (merge === 'horizontal') {
+    await expect(formula(2)).toHaveCount(0);
+    await expect.poll(() => height(2)).toBeGreaterThan(180);
+  } else await expect(formula(2)).toBeInViewport();
   await page.clock.setFixedTime(new Date('2024-01-02T12:00:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(cell(2, 16)).toHaveText('short');
-  await expect(cell(3, 16)).toHaveText('short');
+  if (merge === 'horizontal') {
+    await left(2700);
+    await expect(cell(2, 16)).toHaveCount(0);
+    await expect(formula(2)).toBeInViewport();
+  }
+  await expect(formula(2)).toHaveText('short');
+  await expect(formula(3)).toHaveText('short');
   await expect.poll(() => height(2)).toBeLessThan(130);
   await expect.poll(() => height(2)).toBeGreaterThan(80);
   await expect.poll(() => height(3)).toBeLessThan(30);
+  if (overlayNode) await expect(overlayNode).toBeVisible();
+  if (borders) {
+    if (merge === 'horizontal') await expect(formula(2).locator('.xlsxv-merge-border-segment').first()).toBeVisible();
+    const retained = await height(2);
+    await left(0);
+    await expect(cell(2, 5)).toBeInViewport();
+    await expect.poll(() => height(2)).toBeCloseTo(retained, 1);
+  }
 
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   await expect(cell(1048576, 16384)).toHaveText('71');
@@ -297,6 +324,38 @@ test('preserves XLSX row heights, fixed cell clipping and sparse navigation', as
   await expect(cell(1048576, 16384)).toHaveText('=IF(A1,A1+1,0)');
   await expect(cell(1048576, 16384)).toBeInViewport();
   expect(errors).toEqual([]);
+});
+
+test('bounds automatic XLSX rows with multiline rich text and no wrap setting', async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 940 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'multiline-rich-text.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createRichRowHeightWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const row = (index: number) => grid.locator(`tbody tr[aria-rowindex="${index + 1}"]`);
+  const height = (index: number) => row(index).evaluate(element => element.getBoundingClientRect().height);
+  const cell = (index: number, column = 1) => row(index).locator(`td[aria-colindex="${column + 1}"]`);
+  const fullText = ['Heading', ...Array.from({ length: 200 }, (_, i) => `Line ${i + 1}`)].join('\n');
+  const checkTallRow = async (index: number, column = 1) => {
+    await expect.poll(() => cell(index, column).textContent()).toBe(fullText);
+    await expect.poll(() => height(index)).toBeGreaterThan(540);
+    await expect.poll(() => height(index)).toBeLessThan(547);
+    const clip = cell(index, column).locator('.xlsxv-auto-row-clip');
+    expect(await clip.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+    await expect(clip.locator('span span').first()).toHaveCSS('font-weight', '700');
+    await expect(clip.locator('span span').last()).toHaveCSS('color', 'rgb(156, 0, 6)');
+  };
+  await checkTallRow(1);
+  await checkTallRow(2);
+  await expect(cell(3)).toContainText('Heading text');
+  await expect.poll(() => height(3)).toBeCloseTo(20, 0);
+  await expect(row(3).locator('.xlsxv-auto-row-clip')).toHaveCount(0);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await checkTallRow(1048575, 16384);
+  const final = cell(1048576, 16384);
+  await expect(final).toHaveText('71');
+  await expect(final).toBeInViewport();
 });
 
 for (const savedOrigin of [false, true]) test(`bounds long wrapped XLSX rows and keeps the final row reachable (saved origin=${savedOrigin})`, async ({ page }) => {

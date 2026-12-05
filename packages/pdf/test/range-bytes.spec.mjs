@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PdfRangeBytes } from '../src/range-bytes.mjs';
+import { PdfContentBytes, PdfRangeBytes } from '../src/range-bytes.mjs';
 
 it('allocates only written PDF chunks and reads across a split progressive write', () => {
   const size = 64 * 1024, length = 60 * 1024 * 1024 + 3;
@@ -12,6 +12,31 @@ it('allocates only written PDF chunks and reads across a split progressive write
   expect([...bytes.subarray(size - 2, size + 4)]).toEqual([1, 2, 3, 4, 5, 6]);
   expect([...bytes.subarray(length - 3, length)]).toEqual([7, 8, 9]);
   expect(bytes.byteAt(length - 1)).toBe(9);
+});
+
+it('reads page content across raw chunks and decoded parts without copying their backing storage', () => {
+  const raw = new PdfRangeBytes(8, 4);
+  raw.set(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8), 0);
+  const decoded = Uint8Array.of(9, 10, 11);
+  const content = new PdfContentBytes();
+  for (const view of raw.views(1, 7)) content.append(view);
+  content.append(new Uint8Array(0));
+  content.append(decoded);
+  expect(content.byteLength).toBe(9);
+  const views = [...content.views(2, 8)];
+  expect(views).toEqual([Uint8Array.of(4), Uint8Array.of(5, 6, 7), Uint8Array.of(9, 10)]);
+  expect(views[0].buffer).toBe(raw.chunks.get(0).buffer);
+  expect(views[2].buffer).toBe(decoded.buffer);
+  for (const [begin, end] of [[7, 9], [2, 8]]) {
+    const payload = content.slice(begin, end);
+    const transferred = structuredClone(payload, { transfer: [payload.buffer] });
+    expect(payload.byteLength).toBe(0);
+    expect([...transferred]).toEqual([...content.subarray(begin, end)]);
+  }
+  expect(content.subarray(1, 3).buffer).toBe(raw.chunks.get(0).buffer);
+  expect(content.subarray(7, 10).buffer).toBe(decoded.buffer);
+  expect(content.subarray(2, 8)).toEqual(Uint8Array.of(4, 5, 6, 7, 9, 10));
+  expect([0, 2, 3, 6, 8, 1, 5].map(position => content.byteAt(position))).toEqual([2, 4, 5, 9, 11, 3, 7]);
 });
 
 it('stages a fragmented range and transfers complete chunk storage after validation', async () => {

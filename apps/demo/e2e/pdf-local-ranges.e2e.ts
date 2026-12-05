@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
-import { createPdfAnnotationRangeFixture, createPdfAttachmentRangeFixture, createPdfPageTreeRangeFixture, createPdfSearchRangeFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfAnnotationGlobalsFixture, createPdfAnnotationRangeFixture, createPdfAttachmentRangeFixture, createPdfContentArrayRangeFixture, createPdfDisjointGraphicsStateRangeFixture, createPdfPageTreeRangeFixture, createPdfResourcePrefetchFixture, createPdfSearchRangeFixture, createPdfSharedPropertiesRangeFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 interface SliceRead { begin: number; end: number; held: boolean; aborted: boolean }
 interface ReadProbe { whole: number; pauseAt: number; failAt: number; failures: number; reads: SliceRead[] }
@@ -11,9 +13,14 @@ async function trackPdfReads(page: Page, name: string) {
     const probe: ReadProbe = { whole: 0, pauseAt: -1, failAt: -1, failures: 0, reads: [] };
     Object.assign(window, { pdfReadProbe: probe });
     const spans = new WeakMap<Blob, { begin: number; end: number }>();
-    const held = new WeakMap<FileReader, SliceRead>();
+    const held = new Map<FileReader, { read: SliceRead; blob: Blob }>();
     const { arrayBuffer, slice } = Blob.prototype;
     const { readAsArrayBuffer, abort } = FileReader.prototype;
+    Object.assign(window, { resumePdfReads() {
+      probe.pauseAt = -1;
+      for (const [reader, { blob }] of held) readAsArrayBuffer.call(reader, blob);
+      held.clear();
+    } });
     Blob.prototype.arrayBuffer = function () {
       if (this instanceof File && this.name === name) probe.whole++;
       return arrayBuffer.call(this);
@@ -28,7 +35,7 @@ async function trackPdfReads(page: Page, name: string) {
       if (span) {
         const read = { ...span, held: span.begin <= probe.pauseAt && probe.pauseAt < span.end, aborted: false };
         probe.reads.push(read);
-        if (read.held) { held.set(this, read); return; }
+        if (read.held) { held.set(this, { read, blob }); return; }
         if (span.begin <= probe.failAt && probe.failAt < span.end) {
           probe.failAt = -1;
           probe.failures++;
@@ -39,8 +46,11 @@ async function trackPdfReads(page: Page, name: string) {
       return readAsArrayBuffer.call(this, blob);
     };
     FileReader.prototype.abort = function () {
-      const read = held.get(this);
-      if (read) read.aborted = true;
+      const pending = held.get(this);
+      if (pending) {
+        pending.read.aborted = true;
+        held.delete(this);
+      }
       return abort.call(this);
     };
   }, name);
@@ -66,6 +76,78 @@ test('reports a local PDF slice failure during document initialization', async (
   expect((await probe()).failures).toBe(1);
 });
 
+test('keeps distant pages available after a first-page PDF geometry slice fails', async ({ page }) => {
+  const { bytes, offset } = createPdfPageTreeRangeFixture(true, 1);
+  const name = 'first-page-geometry.pdf', probe = await trackPdfReads(page, name);
+  const grid = page.locator('.pdfv-preview');
+  const slot = grid.locator('.pdfv-page-slot[data-page-index="0"]');
+  const retry = slot.getByRole('button', { name: 'Retry (Page 1)' });
+  await page.goto('./?view=preview&lang=en');
+  await failSliceAt(page, offset);
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await expect(retry).toBeInViewport();
+  await grid.evaluate(viewport => { viewport.scrollTop = viewport.scrollHeight * 10 / 12; });
+  await expect(canvas(page, 10)).toBeInViewport();
+  expect((await probe()).failures).toBe(1);
+
+  await failSliceAt(page, offset);
+  await grid.evaluate(viewport => { viewport.scrollTop = 0; });
+  await expect(retry).toBeInViewport();
+  await retry.press('Enter');
+  await expect(canvas(page, 0)).toBeInViewport();
+  await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Page 1');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const { failures, reads, whole } = await probe();
+  expect(failures).toBe(2);
+  expect(reads.filter(read => read.begin <= offset && offset < read.end)).toHaveLength(3);
+  expect(whole).toBe(0);
+});
+
+test('retries a failed local PDF layer slice during the first paint', async ({ page }) => {
+  const { bytes, groupOffsets: [offset], label } = createPdfSharedPropertiesRangeFixture(false, 1, false, { layeredPage: 1 });
+  const name = 'first-page-layer.pdf', probe = await trackPdfReads(page, name);
+  const slot = page.locator('.pdfv-page-slot[data-page-index="0"]');
+  const retry = slot.getByRole('button', { name: 'Retry (Page 1)' });
+  await page.goto('./?view=preview&lang=en');
+  await failSliceAt(page, offset);
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await expect(retry).toBeInViewport();
+  const firstRetry = await retry.elementHandle();
+  await failSliceAt(page, offset);
+  await retry.press('Enter');
+  await expect.poll(async () => (await probe()).failures).toBe(2);
+  expect(await firstRetry!.evaluate(button => button.isConnected)).toBe(false);
+  await expect(retry).toBeInViewport();
+  await retry.press('Enter');
+  await expect(canvas(page, 0)).toBeInViewport();
+  await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText(label);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const { reads, whole } = await probe();
+  expect(reads.filter(read => read.begin <= offset && offset < read.end)).toHaveLength(3);
+  expect(whole).toBe(0);
+});
+
+test('retries a failed local PDF structure slice while painting a tagged link', async ({ page }) => {
+  const { bytes, offsets } = createPdfAnnotationGlobalsFixture();
+  const name = 'annotation-structure-failure.pdf', probe = await trackPdfReads(page, name);
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await expect(canvas(page, 0)).toBeInViewport();
+  await failSliceAt(page, offsets.structure);
+  await page.locator('.pdfv-preview').evaluate(viewport => { viewport.scrollTop = viewport.scrollHeight * 9 / 12; });
+  const slot = page.locator('.pdfv-page-slot[data-page-index="9"]');
+  const retry = slot.getByRole('button', { name: 'Retry (Page 10)' });
+  await expect(retry).toBeInViewport();
+  await expect(canvas(page, 9)).toHaveCount(0);
+  await retry.press('Enter');
+  await expect(canvas(page, 9)).toBeInViewport();
+  await expect(slot.locator('.pdfv-page-links a[href="https://example.com/tagged"]')).toBeVisible();
+  const { failures, reads, whole } = await probe();
+  expect(failures).toBe(1);
+  expect(reads.filter(read => read.begin <= offsets.structure && offsets.structure < read.end)).toHaveLength(2);
+  expect(whole).toBe(0);
+});
+
 test('retries a failed PDF page dictionary slice without closing the document', async ({ page }) => {
   const { bytes, offset } = createPdfPageTreeRangeFixture();
   const name = 'page-read-failure.pdf', probe = await trackPdfReads(page, name);
@@ -89,8 +171,8 @@ test('retries a failed PDF page dictionary slice without closing the document', 
   expect(errors).toEqual([]);
 });
 
-test('keeps other PDF search hits when a local content slice fails and retries the missing page', async ({ page }) => {
-  const { bytes, offset, match } = createPdfSearchRangeFixture();
+test('keeps other PDF search hits when a local content slice fails and retries the same query', async ({ page }) => {
+  const { bytes, offset } = createPdfSearchRangeFixture();
   const name = 'search-read-failure.pdf', probe = await trackPdfReads(page, name);
   const errors: Error[] = [];
   page.on('pageerror', error => errors.push(error));
@@ -106,11 +188,20 @@ test('keeps other PDF search hits when a local content slice fails and retries t
   await expect(controls.locator('output')).toHaveAttribute('title', /Search incomplete: PDF page 6:/, { timeout: 5000 });
   await expect(controls.locator('output')).toHaveText('1 / 11 · Search incomplete');
   await expect(canvas(page, 0)).toBeVisible();
-  await search.fill(match);
+  const retry = controls.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
   await search.press('Enter');
+  await expect(controls.locator('output')).toHaveText('2 / 11 · Search incomplete');
+  await retry.focus();
+  await retry.press('Enter');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('Document page');
   await expect(controls.locator('output')).toHaveAttribute('title', '');
-  await expect(controls.locator('output')).toHaveText('1 / 1');
-  await expect(page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-search-match.is-active')).toHaveText(match);
+  await expect(controls.locator('output')).toHaveText('1 / 12');
+  await expect(retry).toBeHidden();
+  for (let i = 0; i < 5; i++) await search.press('Enter');
+  await expect(controls.locator('output')).toHaveText('6 / 12');
+  await expect(page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-search-match.is-active')).toHaveText('Document page');
   const { failures, reads } = await probe();
   expect(failures).toBe(1);
   expect(reads.filter(read => read.begin <= offset && offset < read.end)).toHaveLength(2);
@@ -172,6 +263,60 @@ test('releases a displaced PDF annotation appearance resource Blob slice', async
   expect(await reads()).toHaveLength(2);
 });
 
+test('reads disjoint PDF graphics-state slices in order and retries after navigation', async ({ page }) => {
+  const { bytes, offsets } = createPdfDisjointGraphicsStateRangeFixture();
+  const name = 'disjoint-graphics-states.pdf', probe = await trackPdfReads(page, name);
+  const go = (index: number) => page.locator('.pdfv-preview').evaluate((viewport, position) => {
+    viewport.scrollTop = viewport.scrollHeight * position / 12;
+  }, index);
+  const pause = (at: number) => page.evaluate(at => {
+    (window as Window & { pdfReadProbe: ReadProbe }).pdfReadProbe.pauseAt = at;
+  }, at);
+  const reads = async () => (await probe()).reads.filter(read =>
+    offsets.some(offset => read.begin <= offset && offset < read.end));
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await expect(canvas(page, 0)).toBeInViewport();
+  await pause(offsets[0]);
+  await go(5);
+  await expect.poll(async () => (await reads())[0]).toMatchObject({ held: true, aborted: false });
+  await go(10);
+  await expect(canvas(page, 10)).toBeInViewport();
+  await expect.poll(reads).toMatchObject([{ held: true, aborted: true }]);
+  await pause(-1);
+  await go(5);
+  await expect(canvas(page, 5)).toBeInViewport();
+  await expect(page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-text-layer[data-rendered="true"]'))
+    .toHaveText('Graphics states page 6');
+  expect((await reads()).filter(read => !read.held)).toHaveLength(offsets.length);
+});
+
+test('reads the PDF content array in source order from local slices', async ({ page }) => {
+  const { bytes, offsets, text } = createPdfContentArrayRangeFixture();
+  const name = 'content-array.pdf', probe = await trackPdfReads(page, name);
+  const go = (index: number) => page.locator('.pdfv-preview').evaluate((viewport, index) => {
+    viewport.scrollTop = viewport.scrollHeight * index / 12;
+  }, index);
+  const pause = (offset: number) => page.evaluate(at => { (window as Window & { pdfReadProbe: ReadProbe }).pdfReadProbe.pauseAt = at; }, offset);
+  const reads = async () => (await probe()).reads.filter(({ begin, end }) => offsets.some(offset => begin <= offset && offset < end));
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await expect(canvas(page, 0)).toBeInViewport();
+  await pause(offsets.at(-1)!);
+  await go(5);
+  await expect.poll(reads).toMatchObject([{ held: true, aborted: false }]);
+  await go(10);
+  await expect(canvas(page, 10)).toBeInViewport();
+  await expect.poll(reads).toMatchObject([{ held: true, aborted: true }]);
+  await pause(-1);
+  await go(5);
+  await expect(canvas(page, 5)).toBeInViewport();
+  const textLayer = page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-text-layer[data-rendered="true"]');
+  await expect(textLayer.locator('span[role="presentation"]')).toHaveText(text);
+  expect((await reads()).slice(1).map(({ begin, end }) => offsets.find(offset => begin <= offset && offset < end)))
+    .toEqual(offsets.toReversed());
+});
+
 test('cancels a displaced PDF page Blob slice and reads the same page on return', async ({ page }) => {
   const { bytes, offset, match } = createPdfSearchRangeFixture();
   const name = 'displaced-page.pdf';
@@ -225,6 +370,68 @@ test('cancels a held PDF search Blob slice and can search the same page again', 
   expect(reads.whole).toBe(0);
   expect(reads.reads.filter(read => read.begin <= offset && offset < read.end)).toHaveLength(2);
   expect(errors).toEqual([]);
+});
+
+test('shares a sequential local PDF full read and returns independent copies', async ({ page }) => {
+  const { bytes } = createPdfResourcePrefetchFixture(false);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const name = 'sliced-full-read.pdf';
+  const probe = await trackPdfReads(page, name);
+  await page.route('**/sliced-full-read-fixture.pdf', route => route.fulfill({ body: bytes, contentType: 'application/pdf' }));
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  try {
+    await page.evaluate(async ({ moduleUrl, name }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const response = await fetch('./sliced-full-read-fixture.pdf');
+      const file = new File([await response.blob()], name, { type: 'application/pdf' });
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none' });
+      Object.assign(window, { localPdfRead: { session } });
+      await session.load(file, { descriptor: { source: file, name } });
+    }, { moduleUrl, name });
+    await expect(canvas(page, 0)).toBeInViewport();
+    const startup = (await probe()).reads;
+    const firstMissing = Math.max(...startup.filter(read => read.begin === 0).map(read => read.end));
+    expect(firstMissing).toBeGreaterThan(0);
+    await page.evaluate(offset => {
+      const { localPdfRead, pdfReadProbe } = window as any;
+      pdfReadProbe.pauseAt = offset;
+      const pdf = localPdfRead.session.document;
+      const hash = async (data: Uint8Array<ArrayBuffer>) =>
+        Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), byte => byte.toString(16).padStart(2, '0')).join('');
+      localPdfRead.copies = Promise.all([pdf.getData(), pdf.getData()]).then(async ([first, second]) => {
+        const firstHash = await hash(first);
+        first.fill(0);
+        return [firstHash, await hash(second), await hash(await pdf.getData())];
+      });
+      void localPdfRead.copies.catch(() => {});
+    }, firstMissing);
+    await expect.poll(async () => (await probe()).reads.find(read => read.held)?.begin).toBe(firstMissing);
+    // Round-trip to the worker while the first slice is still held.
+    await page.evaluate(() => (window as any).localPdfRead.session.document.getOpenAction());
+    expect((await probe()).reads.slice(startup.length)).toEqual([
+      { begin: firstMissing, end: firstMissing + 1024 * 1024, held: true, aborted: false }
+    ]);
+    const copies = await page.evaluate(async () => {
+      const { resumePdfReads, localPdfRead } = window as any;
+      resumePdfReads();
+      const copies = await localPdfRead.copies;
+      localPdfRead.session.goToPage(1);
+      return copies;
+    });
+    expect(copies).toEqual([sha256, sha256, sha256]);
+    await expect(canvas(page, 1)).toBeInViewport();
+    await expect(page.locator('.pdfv-page-slot[data-page-index="1"] .pdfv-text-layer[data-rendered="true"]')).toHaveText('Healthy last page');
+    const { whole, reads } = await probe();
+    expect(whole).toBe(0);
+    expect(reads.slice(startup.length).reduce((total, read) => total + read.end - read.begin, 0))
+      .toBe(bytes.length - startup.reduce((total, read) => total + read.end - read.begin, 0));
+  } finally {
+    await page.evaluate(() => (window as any).localPdfRead?.session.destroy());
+  }
 });
 
 test('reads a large PDF upload by slices and aborts a held distant page read on replacement', async ({ page }, testInfo) => {

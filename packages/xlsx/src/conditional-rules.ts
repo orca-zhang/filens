@@ -1,5 +1,5 @@
 import { parseSheetRange } from './columns';
-import { readColorScale, readDataBar, readIconSet } from './conditional-visual-rules';
+import { readColorScale, readDataBar, readDataBarSettings, readIconSet, resolveDataBar } from './conditional-visual-rules';
 import { MAX_FORMULA_LENGTH } from './formula-reader';
 import { readTextValue } from './rich-text';
 import { readDifferentialStyle, type colorReader } from './style-appearance';
@@ -90,6 +90,11 @@ function readActiveFormula(rule: unknown): string | false | undefined {
   return formula.length > 0 && formula.length <= MAX_FORMULA_LENGTH ? formula : false;
 }
 
+interface LinkedDataBar {
+  settings: ReturnType<typeof readDataBarSettings>;
+  formula: ReturnType<typeof readActiveFormula>;
+}
+
 function linkedDataBarId(rule: unknown): string | undefined {
   for (const extension of toArray(readPath(rule, ['extLst', 'ext']))) {
     if (String(readPath(extension, ['uri'])).toLowerCase() !== ruleExtensionUri) continue;
@@ -158,11 +163,11 @@ export function createBaseConditionalRules(styles: readonly ParsedConditionalSty
   const deferred: { rule: ParsedConditionalRule; id: string; order: number }[] = [];
   let invalid = 0, unsupported = 0, nextOrder = 0;
 
-  function addLinked(rule: ParsedConditionalRule, id: string, order: number, linkedBars: Map<string, unknown>) {
+  function addLinked(rule: ParsedConditionalRule, id: string, order: number, linkedBars: Map<string, LinkedDataBar>) {
     const extension = linkedBars.get(id);
     if (extension && rule.condition.type === 'dataBar') {
-      const condition = readDataBar(readLocalPath(extension, ['dataBar']), color, rightToLeft, true, rule.condition);
-      const formula = readActiveFormula(extension);
+      const { settings, formula } = extension;
+      const condition = resolveDataBar(settings, rule.condition);
       if (condition && formula !== false) {
         rule.condition = condition;
         if (formula) rule.activeFormula = formula;
@@ -172,7 +177,7 @@ export function createBaseConditionalRules(styles: readonly ParsedConditionalSty
     result.add(rule, order);
   }
 
-  function group(node: unknown, linkedBars?: Map<string, unknown>) {
+  function group(node: unknown, linkedBars?: Map<string, LinkedDataBar>) {
     const ranges = readRanges(String(readPath(node, ['sqref']) ?? ''));
     return (entries: unknown[]) => {
       if (!ranges) { invalid += entries.length; return; }
@@ -198,7 +203,7 @@ export function createBaseConditionalRules(styles: readonly ParsedConditionalSty
 
   return {
     group, rightToLeft,
-    resolveBars(linkedBars: Map<string, unknown>) {
+    resolveBars(linkedBars: Map<string, LinkedDataBar>) {
       for (const { rule, id, order } of deferred) addLinked(rule, id, order, linkedBars);
       deferred.length = 0;
     },
@@ -224,7 +229,7 @@ async function* ruleGroups(groups: unknown[], extended: boolean, batches?: Condi
 }
 
 export function createExtendedConditionalRules(color: ReadColor, rightToLeft: boolean, preview: boolean) {
-  const linkedBars = new Map<string, unknown>();
+  const linkedBars = new Map<string, LinkedDataBar>();
   let standalone: ReturnType<typeof collectRules> | undefined;
   let invalid = 0, unsupported = 0;
 
@@ -237,7 +242,12 @@ export function createExtendedConditionalRules(color: ReadColor, rightToLeft: bo
       const savedPriority = readPath(entry, ['priority']);
       if (savedPriority === undefined) {
         const id = readPath(entry, ['id']);
-        if (readPath(entry, ['type']) === 'dataBar' && typeof id === 'string' && id) linkedBars.set(id.toLowerCase(), entry);
+        if (readPath(entry, ['type']) === 'dataBar' && typeof id === 'string' && id) {
+          linkedBars.set(id.toLowerCase(), {
+            settings: readDataBarSettings(readLocalPath(entry, ['dataBar']), color, rightToLeft, true),
+            formula: readActiveFormula(entry)
+          });
+        }
         continue;
       }
       const priority = Number(savedPriority);

@@ -43,6 +43,7 @@ describe('PDF range cancellation', () => {
 
     ranges.removeWaiter(2, reason);
     expect(second).toHaveBeenCalledWith(reason);
+    expect(PdfRangeRequests.isTransferFailure(reason)).toBe(false);
     expect(requests[0].reader.cancel).toHaveBeenCalledOnce();
     expect(requests[0].signal.aborted).toBe(true);
     expect(manager._requestsByChunk.size).toBe(0);
@@ -70,6 +71,7 @@ describe('PDF range cancellation', () => {
     await sending;
     expect(first).toHaveBeenCalledWith(error);
     expect(second).toHaveBeenCalledWith(error);
+    expect(PdfRangeRequests.isTransferFailure(error)).toBe(true);
     expect(requests[1].reader.cancel).toHaveBeenCalledWith(error);
     expect(manager._requestsByChunk.size).toBe(0);
     expect(manager._promisesByRequest.size).toBe(0);
@@ -111,6 +113,21 @@ describe('PDF range cancellation', () => {
   });
 });
 
+it('queues small reads split into too many transfers by cached and shared chunks', () => {
+  const { manager, ranges } = rangeManager();
+  manager.chunkSize = 64 * 1024;
+  const cached = new Set([1, 3, 5, 7]);
+  manager.stream = { hasChunk: chunk => cached.has(chunk) };
+  const chunks = Array.from({ length: 9 }, (_, chunk) => chunk);
+
+  expect(ranges.shouldQueue(chunks)).toBe(true);
+  manager._requestsByChunk.set(8, [1]);
+  expect(ranges.shouldQueue(chunks)).toBe(false);
+  manager.pdfStream.filensBlobRanges = true;
+  expect(ranges.shouldQueue(chunks)).toBe(true);
+  expect(ranges.shouldQueue([9, 10])).toBe(false);
+});
+
 it('shares a bounded full read, skips chunks read by pages and cancels siblings on failure', async () => {
   const mebibyte = 1024 * 1024;
   const indices = Array.from({ length: 16 }, (_, i) => i);
@@ -118,6 +135,7 @@ it('shares a bounded full read, skips chunks read by pages and cancels siblings 
   const requests = [];
   const manager = {
     chunkSize: mebibyte,
+    pdfStream: {},
     stream: { getMissingChunks: () => indices.filter(index => !loaded.has(index)), hasChunk: index => loaded.has(index) },
     requestRange(begin, end, signal) {
       return new Promise((resolve, reject) => {
@@ -162,17 +180,18 @@ it('shares background slots across reads and drops cancelled work before dispatc
   const pending = new Map();
   const manager = {
     chunkSize: 2 * 1024 * 1024,
+    pdfStream: {},
     stream: { hasChunk: () => false },
     requestRange(begin) {
       return new Promise(resolve => pending.set(begin / this.chunkSize, resolve));
     }
   };
   const ranges = new PdfRangeRequests(manager);
-  const first = ranges.readChunks([0], undefined, 4, true);
-  const concurrent = ranges.readChunks([1, 2, 3, 9], undefined, 4, true);
+  const first = ranges.readChunks([0], undefined, true);
+  const concurrent = ranges.readChunks([1, 2, 3, 9], undefined, true);
   const controller = new AbortController();
-  const cancelled = ranges.readChunks([4, 5], controller.signal, 4, true);
-  const later = ranges.readChunks([6, 7], undefined, 4, true);
+  const cancelled = ranges.readChunks([4, 5], controller.signal, true);
+  const later = ranges.readChunks([6, 7], undefined, true);
   const page = ranges.readChunks([8]);
   expect([...pending.keys()]).toEqual([0, 1, 2, 3, 8]);
 
@@ -200,9 +219,9 @@ it.each([false, true])('joins a foreground transfer with all background slots oc
     if (!transfers.has(begin)) transfers.set(begin, ranges.send(begin, end, true));
     return transfers.get(begin);
   };
-  const holds = ranges.readChunks([0, 2, 4, 6], undefined, 4, true);
+  const holds = ranges.readChunks([0, 2, 4, 6], undefined, true);
   const page = foregroundFirst ? ranges.readChunks([9]) : undefined;
-  const queued = ranges.readChunks([9], undefined, 1, true);
+  const queued = ranges.readChunks([9], undefined, true);
   const foreground = page ?? ranges.readChunks([9]);
 
   await vi.waitFor(() => expect(joined).toEqual([0, 2, 4, 6, 9, 9]), { timeout: 300 });
@@ -227,10 +246,10 @@ it('retains the background slot when a cancelled reader leaves a shared transfer
     });
   };
   const controller = new AbortController();
-  const owner = ranges.readChunks([0], controller.signal, 1, true);
-  const shared = ranges.readChunks([0], undefined, 1, true);
-  const others = ranges.readChunks([1, 3, 5], undefined, 3, true);
-  const queued = ranges.readChunks([7], undefined, 1, true);
+  const owner = ranges.readChunks([0], controller.signal, true);
+  const shared = ranges.readChunks([0], undefined, true);
+  const others = ranges.readChunks([1, 3, 5], undefined, true);
+  const queued = ranges.readChunks([7], undefined, true);
   expect(requests.map(request => request.begin)).toEqual([0, 1, 3, 5]);
 
   controller.abort();

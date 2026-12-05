@@ -1,10 +1,11 @@
 import type { ParsedArrayFormula, ParsedCell, ParsedDefinedName, ParsedMerge, ParsedSheet, ParsedTableRange, ParsedWorkbook } from './types';
 import { WorksheetCellIndex } from './cell-index';
 import { sheetColumnStyle } from './column-styles';
-import { captureError, expandFormulaArray, FormulaCalculationLimit, legacyArrayPadding, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, sliceArray, stackArrays, type FormulaArray } from './formula-array';
-import { containsNestedAggregate, FormulaError, FormulaReader, isLambda, type FormulaLambda, type FormulaOperand, type RankSample, type Reference, type Scalar } from './formula-reader';
+import { captureError, expandFormulaArray, FormulaCalculationLimit, legacyArrayPadding, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, sliceArray, stackArrays, type FormulaArray, type OccupiedPositions } from './formula-array';
+import { containsNestedAggregate, FormulaError, FormulaReader, isLambda, type FormulaLambda, type FormulaOperand, type RankSample, type Reference, type ReferenceValue, type Scalar } from './formula-reader';
 import { excelDateSerial, excelLocalDateSerial } from './excel-calendar';
 import { formulaClock, shareFormulaClock, type FormulaClock } from './formula-clock';
+import type { Observation } from './formula-forecast';
 import { generalNumberDigits } from './number-formats';
 import { RowRangeIndex } from './row-range-index';
 import { resolveSharedFormula } from './shared-formulas';
@@ -16,6 +17,7 @@ const MAX_DEPENDENCY_DEPTH = 64;
 const MAX_NAME_EXPANSIONS = 1024;
 const MAX_RANK_SAMPLE_RANGES = 16;
 const MAX_RANK_SAMPLE_VALUES = 1_048_576;
+const MAX_FORECAST_HISTORIES = 16;
 const cellIndexes = new WeakMap<ParsedSheet, WorksheetCellIndex>();
 const formulaWorkbooks = new WeakMap<ParsedSheet, FormulaWorkbook>();
 const calculatedAt = new WeakMap<ParsedCell, number>();
@@ -38,8 +40,14 @@ interface SpillPlan {
   volatile: boolean;
 }
 
+export interface ExternalWorkbookCache {
+  sheets: ReadonlyMap<string, ParsedSheet>;
+  names: ReadonlyMap<string, ReferenceValue | string>;
+}
+
 interface FormulaWorkbook {
   sheets: Map<string, ParsedSheet>;
+  external?: ExternalWorkbookCache;
   sourceSheetNames?: readonly string[];
   sheetNumbers?: ReadonlyMap<string, number>;
   names: Map<string | undefined, Map<string, ParsedDefinedName | null>>;
@@ -58,11 +66,12 @@ interface Calculation {
 type CellPosition = Pick<ParsedCell, 'row' | 'column'>;
 
 /** Associate sibling sheets and name scopes without adding graph edges to the public model. */
-export function registerWorkbookFormulas({ sheets, sourceSheetNames, definedNames }: ParsedWorkbook): void {
+export function registerWorkbookFormulas({ sheets, sourceSheetNames, definedNames }: ParsedWorkbook,
+  external?: ExternalWorkbookCache): void {
   shareFormulaClock(sheets);
-  if (sheets.length < 2 && !sourceSheetNames && !definedNames?.length && !sheets.some(sheet => sheet.tables?.length)) return;
+  if (sheets.length < 2 && !sourceSheetNames && !definedNames?.length && !external && !sheets.some(sheet => sheet.tables?.length)) return;
   const workbook: FormulaWorkbook = {
-    sheets: new Map(sheets.map(sheet => [sheet.name.toLowerCase(), sheet])), sourceSheetNames, names: new Map(), tables: new Map()
+    sheets: new Map(sheets.map(sheet => [sheet.name.toLowerCase(), sheet])), external, sourceSheetNames, names: new Map(), tables: new Map()
   };
   for (const name of definedNames ?? []) {
     const scope = name.sheet?.toLowerCase(), key = name.name.toLowerCase();
@@ -77,6 +86,10 @@ export function registerWorkbookFormulas({ sheets, sourceSheetNames, definedName
       workbook.tables.set(name, workbook.tables.has(name) ? null : { sheet, table });
     }
   }
+}
+
+export function externalWorkbookCache({ sheets }: ParsedWorkbook): ExternalWorkbookCache | undefined {
+  return sheets[0] && formulaWorkbooks.get(sheets[0])?.external;
 }
 
 export function resolveCellValue(sheet: ParsedSheet, cell: ParsedCell, resolving?: Set<string>): string {
@@ -314,24 +327,84 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
     const index = formulaIndex(target);
     const { firstRow: row, firstColumn: column } = ref;
     const source = index.get(row, column);
-    if (information === 'type') {
+    if (information === 'phonetic') {
+      const rich = source?.richText;
+      return rich && rich.value === source?.value ? rich.phonetic : undefined;
+    }
+    if (information === 'type' || information === 'prefix') {
       const stored = hasSourceValue(source);
-      if (stored && (source?.valueType !== 'text' || source.formula !== undefined || source.sharedFormulaId !== undefined)) return 'v';
-      const spill = spillAt(target, row, column);
-      if (stored) return spill ? 'v' : 'l';
-      if (!spill) return 'b';
-      if (!spill.dynamic) return 'v';
-      // A dynamic output with a saved extent may still fail to spill on recalculation.
-      const value = captureError(() => readSpill(target, spill, row, column, current()));
-      return value === undefined ? 'b' : 'v';
+      const label = stored && source?.valueType === 'text' && source.formula === undefined && source.sharedFormulaId === undefined;
+      if (information === 'prefix') {
+        if (!label || spillAt(target, row, column)) return '';
+      } else {
+        if (stored && !label) return 'v';
+        const spill = spillAt(target, row, column);
+        if (stored) return spill ? 'v' : 'l';
+        if (!spill) return 'b';
+        if (!spill.dynamic) return 'v';
+        // A dynamic output with a saved extent may still fail to spill on recalculation.
+        const value = captureError(() => readSpill(target, spill, row, column, current()));
+        return value === undefined ? 'b' : 'v';
+      }
     }
     const style = source ? source.styleIndex ?? 0
       : index.rowStyle(row) ?? sheetColumnStyle(target)?.(column) ?? 0;
-    return formats?.[style]?.numberFormat;
+    const appearance = formats?.[style];
+    if (information === 'protect') return appearance?.locked === false ? 0 : 1;
+    if (information === 'prefix') {
+      if (appearance?.fillAlignment) return '\\';
+      return appearance?.horizontal === 'center' ? '^' : appearance?.horizontal === 'right' ? '"' : "'";
+    }
+    return appearance?.numberFormat;
   }, () => {
     current().clock.reads++;
     return Math.random();
-  });
+  }, scan => {
+    const calculation = current();
+    const { remainingDenseSpillCells, remainingNames } = calculation;
+    try {
+      return scan();
+    } catch (error) {
+      // The result-driven scan can skip dependencies that an aligned scan needs.
+      if (!(error instanceof FormulaCalculationLimit || error instanceof CircularReference)) throw error;
+      calculation.remainingDenseSpillCells = remainingDenseSpillCells;
+      calculation.remainingNames = remainingNames;
+      return false;
+    }
+  }, (values, timeline, build) => reuseForecastHistory(sheet, cell, values, timeline, current(), build));
+}
+
+function rangeReadsOutput(sheet: ParsedSheet, cell: CellPosition, range: Reference, target: ParsedSheet): boolean {
+  if (target !== sheet) return false;
+  const spill = spillAt(sheet, cell.row, cell.column);
+  return range.firstRow <= (spill?.lastRow ?? cell.row) && range.lastRow >= (spill?.firstRow ?? cell.row)
+    && range.firstColumn <= (spill?.lastColumn ?? cell.column) && range.lastColumn >= (spill?.firstColumn ?? cell.column);
+}
+
+function reuseForecastHistory(sheet: ParsedSheet, cell: CellPosition, values: Reference, timeline: Reference,
+  { clock, time, active }: Calculation, build: () => Observation[]): Observation[] {
+  const cache = clock.forecastHistories;
+  if (!cache || clock.time !== time || active.size !== 1) return build();
+  const inputs = [values, timeline];
+  if (inputs.some(range => rangeReadsOutput(sheet, cell, range, referenceSheet(sheet, range.sheet)))) return build();
+  const key = JSON.stringify(inputs.map(({ sheet: qualifier, firstRow, lastRow, firstColumn, lastColumn }) =>
+    [(qualifier ?? sheet.name).toLowerCase(), firstRow, lastRow, firstColumn, lastColumn]));
+  const histories = cache.sheets.get(sheet);
+  const entry = histories?.get(key);
+  if (entry) {
+    if (entry.volatile) clock.reads++;
+    return entry.observations;
+  }
+  const { reads } = clock;
+  const observations = build();
+  if (cache.ranges < MAX_FORECAST_HISTORIES && cache.points + observations.length <= MAX_DENSE_ARRAY_SCAN) {
+    const entries = histories ?? new Map();
+    if (!histories) cache.sheets.set(sheet, entries);
+    entries.set(key, { observations, volatile: clock.reads !== reads });
+    cache.points += observations.length;
+    cache.ranges++;
+  }
+  return observations;
 }
 
 function reuseRankSample(sheet: ParsedSheet, cell: CellPosition, range: Reference, calculation: Calculation,
@@ -342,11 +415,7 @@ function reuseRankSample(sheet: ParsedSheet, cell: CellPosition, range: Referenc
   if (!cache || clock.time !== time || active.size !== 1) return build();
   const target = referenceSheet(sheet, range.sheet);
   const { firstRow, lastRow, firstColumn, lastColumn } = range;
-  if (target === sheet) {
-    const spill = spillAt(sheet, cell.row, cell.column);
-    if (firstRow <= (spill?.lastRow ?? cell.row) && lastRow >= (spill?.firstRow ?? cell.row)
-      && firstColumn <= (spill?.lastColumn ?? cell.column) && lastColumn >= (spill?.firstColumn ?? cell.column)) return build();
-  }
+  if (rangeReadsOutput(sheet, cell, range, target)) return build();
   const key = `${firstRow}:${lastRow}:${firstColumn}:${lastColumn}`;
   const ranges = cache.sheets.get(target);
   const entry = ranges?.get(key);
@@ -402,6 +471,11 @@ function readTableSource(sheet: ParsedSheet, caller: ParsedSheet, cell: CellPosi
 function readDefinedName(sheet: ParsedSheet, name: string, qualifier: string | null | undefined, current: () => Calculation,
   caller: ParsedSheet, cell: CellPosition): FormulaOperand | undefined {
   const workbook = formulaWorkbooks.get(sheet);
+  if (qualifier?.startsWith('[')) {
+    const value = workbook?.external?.names.get(`${qualifier}!${name}`.toLowerCase());
+    if (typeof value === 'string') throw new FormulaError(value);
+    return value;
+  }
   if (!workbook?.names.size) return undefined;
   const key = name.toLowerCase();
   const scope = qualifier?.toLowerCase() ?? sheet.name.toLowerCase();
@@ -432,13 +506,15 @@ function readDefinedName(sheet: ParsedSheet, name: string, qualifier: string | n
       try { return run(); }
       finally { calculation.active.delete(definition!); }
     };
+    function* scopedPositions(positions: OccupiedPositions): Iterable<number> {
+      const iterator = read(() => positions()[Symbol.iterator]());
+      for (let next = read(() => iterator.next()); !next.done; next = read(() => iterator.next())) yield next.value;
+    }
     return {
       ...array,
       read: position => read(() => array.read(position)),
-      occupied: array.occupied.map(positions => function* () {
-        const iterator = read(() => positions()[Symbol.iterator]());
-        for (let next = read(() => iterator.next()); !next.done; next = read(() => iterator.next())) yield next.value;
-      }),
+      occupied: array.occupied.map(positions => () => scopedPositions(positions)),
+      occupiedInWindow: array.occupiedInWindow && ((...args) => scopedPositions(() => array.occupiedInWindow!(...args))),
       slice: array.slice && ((row, column, rows, columns) =>
         scopedNameArray(read(() => array.slice!(row, column, rows, columns))))
     };
@@ -458,8 +534,10 @@ function scopedLambda(lambda: FormulaLambda, current: () => Calculation): Formul
 }
 
 function referenceSheet(sheet: ParsedSheet, name?: string): ParsedSheet {
-  if (!name || name.toLowerCase() === sheet.name.toLowerCase()) return sheet;
-  const target = formulaWorkbooks.get(sheet)?.sheets.get(name.toLowerCase());
+  const key = name?.toLowerCase();
+  if (!key || key === sheet.name.toLowerCase()) return sheet;
+  const workbook = formulaWorkbooks.get(sheet);
+  const target = workbook?.sheets.get(key) ?? workbook?.external?.sheets.get(key);
   if (!target) throw new FormulaError('#REF!');
   return target;
 }
@@ -547,7 +625,9 @@ function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calcul
         const value = formulaReader(sheet, spill.anchor.formula!, () => plan.current!, sheet, spill.anchor)
           .readResult(spill.dynamic ? true : 'legacy');
         if (value !== null && typeof value === 'object') {
-          if (value.rows === rows && value.columns === columns) plan.array = value;
+          if (spill.dynamic && (spill.firstRow + value.rows - 1 > 1_048_576 || spill.firstColumn + value.columns - 1 > 16_384)) {
+            plan.error = new FormulaError('#SPILL!');
+          } else if (value.rows === rows && value.columns === columns) plan.array = value;
           else if (!spill.dynamic) {
             const padding = legacyArrayPadding.get(value);
             const clipped = sliceArray(value, 0, 0, Math.min(rows, value.rows), Math.min(columns, value.columns));
@@ -649,7 +729,12 @@ function formulaRangeArray(sheet: ParsedSheet, range: ParsedMerge, current: () =
   // A single spill covering the range supplies one default for every unstored position.
   const compactSpill = start && start.lastRow >= lastRow && start.lastColumn >= lastColumn ? start : undefined;
   if (compactOnly && !compactSpill) return undefined;
+  const compact = Boolean(compactSpill);
   const columns = lastColumn - firstColumn + 1;
+  const window = (rowOffset: number, columnOffset: number, rows: number, columns: number): ParsedMerge => {
+    const row = firstRow + rowOffset, column = firstColumn + columnOffset;
+    return { firstRow: row, lastRow: row + rows - 1, firstColumn: column, lastColumn: column + columns - 1 };
+  };
   return {
     rows: lastRow - firstRow + 1,
     columns,
@@ -660,10 +745,12 @@ function formulaRangeArray(sheet: ParsedSheet, range: ParsedMerge, current: () =
       if (!compactSpill) return null;
       return readSpillDefault(sheet, compactSpill, current());
     },
-    occupied: [() => rangePositions(sheet, range, current(), { compact: Boolean(compactSpill) })],
+    occupied: [() => rangePositions(sheet, range, current(), { compact })],
+    occupiedInWindow(row, column, rows, columns, reverse) {
+      return rangePositions(sheet, window(row, column, rows, columns), current(), { reverse, compact });
+    },
     slice(rowOffset, columnOffset, rows, columns) {
-      const row = firstRow + rowOffset, column = firstColumn + columnOffset;
-      return formulaRangeArray(sheet, { firstRow: row, lastRow: row + rows - 1, firstColumn: column, lastColumn: column + columns - 1 }, current)!;
+      return formulaRangeArray(sheet, window(rowOffset, columnOffset, rows, columns), current)!;
     }
   };
 }
@@ -694,6 +781,7 @@ function rangePositions(sheet: ParsedSheet, range: ParsedMerge, calculation: Cal
 function* spillPositions(sheet: ParsedSheet, spill: SpillRange, range: ParsedMerge, calculation: Calculation,
   reverse: boolean, index: WorksheetCellIndex, compact: boolean): Iterable<number> {
   const { firstRow, lastRow, firstColumn, lastColumn } = clipToSpill(range, spill);
+  const rows = lastRow - firstRow + 1, columns = lastColumn - firstColumn + 1;
   const width = range.lastColumn - range.firstColumn + 1;
   const offset = (row: number, column: number) => (row - range.firstRow) * width + column - range.firstColumn;
   const source = withSpill(sheet, spill, calculation, ({ array }) => {
@@ -701,13 +789,16 @@ function* spillPositions(sheet: ParsedSheet, spill: SpillRange, range: ParsedMer
     let dense: boolean;
     // A short clipped range is cheaper to read directly than scanning the source from its first occupied cell.
     try {
-      dense = Boolean(array.dense) || (lastRow - firstRow + 1) * (lastColumn - firstColumn + 1) <= 256 || (!compact && array.read() !== null);
+      dense = Boolean(array.dense) || rows * columns <= 256 || (!compact && array.read() !== null);
     }
     catch (error) {
       if (!(error instanceof FormulaError)) throw error;
       dense = true;
     }
-    return { dense, columns: array.columns, positions: mergeOccupiedPositions(array.occupied)[Symbol.iterator]() };
+    if (dense) return { dense };
+    const positions = array.occupiedInWindow?.(firstRow - spill.firstRow, firstColumn - spill.firstColumn, rows, columns, reverse);
+    if (positions) return { dense, windowed: true, columns, positions: positions[Symbol.iterator]() };
+    return { dense, windowed: false, columns: array.columns, positions: mergeOccupiedPositions(array.occupied)[Symbol.iterator]() };
   });
   if (!source) return;
   if (source.dense) {
@@ -728,6 +819,10 @@ function* spillPositions(sheet: ParsedSheet, spill: SpillRange, range: ParsedMer
   for (;;) {
     const next = withSpill(sheet, spill, calculation, () => source.positions.next());
     if (next.done) break;
+    if (source.windowed) {
+      yield offset(firstRow + Math.floor(next.value / columns), firstColumn + next.value % columns);
+      continue;
+    }
     const row = spill.firstRow + Math.floor(next.value / source.columns);
     if (row > lastRow) break;
     const column = spill.firstColumn + next.value % source.columns;

@@ -1,0 +1,140 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "xlsxWriter": "3.2.9",
+  "method": "Five paired fresh Node processes per workbook with alternating build order. Load the identical XlsxWriter workbook before timing. Sample every position in three 100-row by 20-column windows at A1, A201 and XEK1048477. The first sample includes index construction. For the warm measurement in each process, warm all three windows three times and take the median of 12 passes through all three. Time includes selection, conditional rules and the style result array.",
+  "styleSamplesPerWorkbook": 6000,
+  "workloads": [
+    {
+      "name": "many",
+      "description": "Three rules share 3,000 one-cell targets, every other cell in each sampled window, alternating columns between rows.",
+      "workbookBytes": 11568,
+      "workbookSha256": "be275685f23e670295925dacc42503a51c7468638ab5bc4e57583ef427c5e715",
+      "rules": 3,
+      "areasPerRule": 3000,
+      "styleSha256ByWindow": [
+        "6e264cce7fde5211eec15a937d87391458df46297e236869e88fef0fa328d6a3",
+        "6e264cce7fde5211eec15a937d87391458df46297e236869e88fef0fa328d6a3",
+        "6e264cce7fde5211eec15a937d87391458df46297e236869e88fef0fa328d6a3"
+      ],
+      "before": {
+        "medianFirstWindowMs": 70.06604200000004,
+        "medianWarmThreeWindowsMs": 129.53597949999994,
+        "samples": [
+          {
+            "firstMs": 68.46891700000003,
+            "warmThreeWindowsMs": 118.4575420000001
+          },
+          {
+            "firstMs": 74.04066699999998,
+            "warmThreeWindowsMs": 130.43395799999996
+          },
+          {
+            "firstMs": 75.55025000000012,
+            "warmThreeWindowsMs": 127.34999999999991
+          },
+          {
+            "firstMs": 70.06604200000004,
+            "warmThreeWindowsMs": 133.20806249999998
+          },
+          {
+            "firstMs": 67.93954199999996,
+            "warmThreeWindowsMs": 129.53597949999994
+          }
+        ]
+      },
+      "after": {
+        "medianFirstWindowMs": 16.625167000000033,
+        "medianWarmThreeWindowsMs": 7.323374999999942,
+        "samples": [
+          {
+            "firstMs": 16.381999999999948,
+            "warmThreeWindowsMs": 7.31552099999999
+          },
+          {
+            "firstMs": 15.953874999999925,
+            "warmThreeWindowsMs": 7.368479500000035
+          },
+          {
+            "firstMs": 17.486417000000074,
+            "warmThreeWindowsMs": 7.262583999999947
+          },
+          {
+            "firstMs": 16.625167000000033,
+            "warmThreeWindowsMs": 7.360708499999987
+          },
+          {
+            "firstMs": 17.48808299999996,
+            "warmThreeWindowsMs": 7.323374999999942
+          }
+        ]
+      }
+    },
+    {
+      "name": "control",
+      "description": "The same three rules share three rectangular targets, one per window.",
+      "workbookBytes": 5277,
+      "workbookSha256": "ba68ecb9a5c38a5d23f76b53f698f00770116ee39298af961b4e27ab34159f4c",
+      "rules": 3,
+      "areasPerRule": 3,
+      "styleSha256ByWindow": [
+        "0a866f8549f2aebeb3f985b3df18eecbc556f6fe3af3efe5fa463746b06ba7f2",
+        "0a866f8549f2aebeb3f985b3df18eecbc556f6fe3af3efe5fa463746b06ba7f2",
+        "0a866f8549f2aebeb3f985b3df18eecbc556f6fe3af3efe5fa463746b06ba7f2"
+      ],
+      "before": {
+        "medianFirstWindowMs": 17.643957999999998,
+        "medianWarmThreeWindowsMs": 7.383416499999839,
+        "samples": [
+          {
+            "firstMs": 17.77779099999998,
+            "warmThreeWindowsMs": 7.447854000000007
+          },
+          {
+            "firstMs": 18.057207999999946,
+            "warmThreeWindowsMs": 7.393125000000055
+          },
+          {
+            "firstMs": 17.260042,
+            "warmThreeWindowsMs": 7.383416499999839
+          },
+          {
+            "firstMs": 17.643957999999998,
+            "warmThreeWindowsMs": 7.253624999999829
+          },
+          {
+            "firstMs": 17.507667000000083,
+            "warmThreeWindowsMs": 7.352000000000089
+          }
+        ]
+      },
+      "after": {
+        "medianFirstWindowMs": 17.318624999999997,
+        "medianWarmThreeWindowsMs": 7.288854499999957,
+        "samples": [
+          {
+            "firstMs": 17.058665999999903,
+            "warmThreeWindowsMs": 7.288854499999957
+          },
+          {
+            "firstMs": 17.419624999999996,
+            "warmThreeWindowsMs": 7.285770500000012
+          },
+          {
+            "firstMs": 17.811417000000006,
+            "warmThreeWindowsMs": 7.199167000000102
+          },
+          {
+            "firstMs": 17.318624999999997,
+            "warmThreeWindowsMs": 7.4200625000000855
+          },
+          {
+            "firstMs": 16.689750000000004,
+            "warmThreeWindowsMs": 7.362062500000093
+          }
+        ]
+      }
+    }
+  ]
+}

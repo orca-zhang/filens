@@ -1,0 +1,176 @@
+{
+  "date": "2026-12-04",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "method": "Remove the selected worksheet formula results and their cached types while preserving the external book links, defined names and cell caches. Compare recalculated results and types with the original saved values. The preceding CLI offline preview renders both remaining errors and the six named range lookups incorrectly. Check all 31 public results and 18 fixture results in each new packaged run, including the sparse result at XFD1048576 and zero external network requests.",
+  "formulaCases": 31,
+  "matchedBefore": 23,
+  "matchedAfter": 31,
+  "workbooks": [
+    {
+      "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+      "originalSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+      "uncachedSha256": "af6121b143a71057b03d1a2f328719ccaa6e0465c27431fc97007866588275e0",
+      "formulaCases": 6,
+      "matchedBefore": 4,
+      "matchedAfter": 6
+    },
+    {
+      "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/external-refs.xlsx",
+      "originalSha256": "80cd967dad7b889a5b6d0f07ed38961a19aafe8f6c4442fae3277cae264c6c26",
+      "uncachedSha256": "3185331f9892b40173c11e096501f42da37147d6614843cda6b6d565ab5a7856",
+      "formulaCases": 4,
+      "matchedBefore": 4,
+      "matchedAfter": 4
+    },
+    {
+      "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/external-ref-wholecol-xlookup.xlsx",
+      "originalSha256": "4ef073b06fd06a7751a0b22d767dde4af3cab9ac454b770708193fba57e54a41",
+      "uncachedSha256": "24ad5dc8dfb5bafb63eefc5bc16fa092bbf783d44c9ff329b1bfef72a1876239",
+      "formulaCases": 12,
+      "matchedBefore": 12,
+      "matchedAfter": 12
+    },
+    {
+      "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/tdf118990.xlsx",
+      "originalSha256": "8c25486c81216acfde9a32485991d3f723eaaa3c3d43ed5fc70748c8ad3dcf01",
+      "uncachedSha256": "8466ed49c588b07d41f57e74b15ae8ee8e5993266ad9ed8b50b39aef4b110e24",
+      "formulaCases": 3,
+      "matchedBefore": 3,
+      "matchedAfter": 3
+    },
+    {
+      "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/tdf144397.xlsx",
+      "originalSha256": "748d25cb1c39fa4583e16bedaacd8db261acb4f10dc5b2eb22e77e5160ab4268",
+      "uncachedSha256": "964dfbaad8254e9f7d7a5bbfb7dacafc8d58258430b968a5b52b04d379dd6c63",
+      "formulaCases": 6,
+      "matchedBefore": 0,
+      "matchedAfter": 6
+    }
+  ],
+  "repaired": [
+    {
+      "sheet": "CORE",
+      "ref": "P16",
+      "formula": "[2]!A",
+      "before": "=[2]!A",
+      "after": "#NAME?",
+      "valueType": "error"
+    },
+    {
+      "sheet": "CORE",
+      "ref": "P18",
+      "formula": "A2:'[2]MISSING'!A2",
+      "before": "#REF!",
+      "after": "#VALUE!",
+      "valueType": "error"
+    },
+    {
+      "sheet": "Munka1",
+      "ref": "B2:B7",
+      "formula": "VLOOKUP(A2,rangenameinotherfile,1,0)",
+      "externalName": "[1]!MonthNames",
+      "refersTo": "='Munka1'!$A$2:$A$13",
+      "before": "Formula text",
+      "after": [
+        "January",
+        "February",
+        "March",
+        "April",
+        "#N/A",
+        "June"
+      ]
+    }
+  ],
+  "baselineBrowser": {
+    "browser": "159.0.8154.6",
+    "mode": "offline",
+    "externalNameLookupMatches": 0,
+    "externalErrorMatches": 0,
+    "checked": 8
+  },
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "publicCells": 31,
+      "fixtureCells": 18,
+      "externalRequests": 0
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "all-in-one",
+      "publicCells": 31,
+      "fixtureCells": 18,
+      "externalRequests": 0
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "publicCells": 31,
+      "fixtureCells": 18,
+      "externalRequests": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "publicCells": 31,
+      "fixtureCells": 18,
+      "externalRequests": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "all-in-one",
+      "publicCells": 31,
+      "fixtureCells": 18,
+      "externalRequests": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "publicCells": 31,
+      "fixtureCells": 18,
+      "externalRequests": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "publicCells": 31,
+      "fixtureCells": 18,
+      "externalRequests": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "all-in-one",
+      "publicCells": 31,
+      "fixtureCells": 18,
+      "externalRequests": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "publicCells": 31,
+      "fixtureCells": 18,
+      "externalRequests": 0
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 3786,
+    "formulaArrayAndLinkBrowserTests": 231,
+    "packedTransportExactEncodings": true,
+    "allInOneDeliveryBytes": {
+      "gzip": 3998896,
+      "brotli": 3824337,
+      "limit": 4000000
+    }
+  }
+}

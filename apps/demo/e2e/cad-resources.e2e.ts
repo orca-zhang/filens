@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { createPngFixture, createRasterDxfFixture, lineDxfFixture } from '../../../packages/cad/test/fixtures/resources.mjs';
-import { createShxDxf, testShxFont } from '../../../packages/cad/test/fixtures/shx.mjs';
+import { createShxDxf, testOemShxFont, testShxFont, testVerticalShxFont } from '../../../packages/cad/test/fixtures/shx.mjs';
 
 async function prepare(page: Page) {
   await page.goto('./');
@@ -152,6 +152,36 @@ test('fits rotated SHX paths and aborts a later unresolved font request', async 
     return { inside, label, settled, urls: urls.size, loading: state.loading, fonts: state.fonts.length };
   }, { dxf: createShxDxf({ labels: ['AAAAAAAA'] }), font: [...testShxFont] });
   expect(result).toEqual({ inside: true, label: 'AAAAAAAA', settled: 'AbortError', urls: 0, loading: false, fonts: 0 });
+});
+
+test('draws vertical SHX strokes from the uploaded style and preserves the rotated extent', async ({ page }) => {
+  await page.goto('./?view=preview');
+  await page.locator('.wb-upload input[type=file]').setInputFiles([
+    { name: 'vertical.dxf', mimeType: 'application/octet-stream', buffer: Buffer.from(createShxDxf({ vertical: true })) },
+    { name: 'stroke.shx', mimeType: 'application/octet-stream', buffer: Buffer.from(testVerticalShxFont) }
+  ]);
+  const path = page.locator('svg.cadv-canvas path[data-shx-text][aria-label="AA"]');
+  await expect(path).toHaveAttribute('d', 'M-2 4L-2 0L2 0L2 4M-2 8L-2 4L2 4L2 8');
+  expect(await path.evaluate((node: SVGPathElement) => {
+    const svg = node.ownerSVGElement!, view = svg.viewBox.baseVal, box = node.getBBox();
+    const transform = svg.getScreenCTM()!.inverse().multiply(node.getScreenCTM()!);
+    return [box.x, box.x + box.width].every(x => [box.y, box.y + box.height].every(y => {
+      const point = new DOMPoint(x, y).matrixTransform(transform);
+      return point.x >= view.x && point.x <= view.x + view.width && point.y >= view.y && point.y <= view.y + view.height;
+    }));
+  })).toBe(true);
+});
+
+test('decodes legacy DXF text and draws its OEM SHX glyphs', async ({ page }) => {
+  await page.goto('./?view=preview');
+  await page.locator('.wb-upload input[type=file]').setInputFiles([
+    { name: 'oem.dxf', mimeType: 'application/octet-stream', buffer: Buffer.from(createShxDxf({
+      codepage: 'DOS437', legacy: true, labels: ['\xe9\xea']
+    }), 'latin1') },
+    { name: 'stroke.shx', mimeType: 'application/octet-stream', buffer: Buffer.from(testOemShxFont) }
+  ]);
+  const path = page.locator('svg.cadv-canvas path[data-shx-text][aria-label="ΘΩ"]');
+  await expect(path).toHaveAttribute('d', 'M0 0L0 -4M0 0L4 0');
 });
 
 for (const extension of ['dxf', 'dwg']) {

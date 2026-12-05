@@ -8,6 +8,7 @@ export class PreviewFindControls {
   private readonly output = document.createElement('output');
   private readonly previous = document.createElement('button');
   private readonly next = document.createElement('button');
+  private readonly retry = document.createElement('button');
   private readonly clear = document.createElement('button');
   private readonly controller = new AbortController();
   private timer?: ReturnType<typeof setTimeout>;
@@ -27,13 +28,14 @@ export class PreviewFindControls {
     this.output.setAttribute('aria-live', 'polite');
     for (const [button, label, action] of [
       [this.previous, '↑', () => options.next(true)], [this.next, '↓', () => options.next()],
+      [this.retry, '↻', () => { this.input.focus(); void options.find(this.input.value); }],
       [this.clear, '×', () => { void options.find(''); this.input.focus(); }]
     ] as const) {
       button.type = 'button'; button.textContent = label;
       button.addEventListener('click', action, { signal });
     }
     const form = document.createElement('form'); form.setAttribute('role', 'search');
-    form.append(this.input, this.output, this.previous, this.next, this.clear);
+    form.append(this.input, this.output, this.previous, this.next, this.retry, this.clear);
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (this.input.value === options.state()?.query && options.state()?.total) options.next();
@@ -73,7 +75,7 @@ export class PreviewFindControls {
     const t = this.options.translate ?? ((message: string) => message);
     for (const [element, key] of [
       [this.summary, 'Find in document'], [this.input, 'Find in document'],
-      [this.previous, 'Previous match'], [this.next, 'Next match'], [this.clear, 'Clear']
+      [this.previous, 'Previous match'], [this.next, 'Next match'], [this.retry, 'Retry'], [this.clear, 'Clear']
     ] as const) { element.setAttribute('aria-label', t(key)); element.title = t(key); }
     this.input.placeholder = t('Find in document'); this.update();
   }
@@ -88,5 +90,6 @@ export class PreviewFindControls {
     this.output.classList.toggle('is-incomplete', Boolean(incomplete));
     this.output.title = incomplete ? incompleteLabel + (search?.error ? `: ${search.error}` : '') : '';
     this.previous.disabled = this.next.disabled = !search?.total;
+    this.retry.hidden = !search?.error || search.searching;
   }
 }

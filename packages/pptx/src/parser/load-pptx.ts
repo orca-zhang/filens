@@ -5,6 +5,7 @@ import { createSlideCommentReader } from './slide-comments';
 import { readSlideTransition } from './slide-transition';
 import { readSlideAnimations } from './slide-animations';
 import { commentAnchors, matchSlideReference } from '../comment-references';
+import { clearSensitiveMedia, sensitiveMedia } from '../sensitive-media';
 import type {
   BorderBox,
   ChartAxisTitle,
@@ -47,7 +48,7 @@ import type {
 } from '@filens/core/presentation-support';
 import {
   angleToDegrees, applyLinearTint, applyLumMod, applyLumOff, applyShade, asArray, clamp, createMetafileDecoder, deepClone,
-  emuToPx, resolvePartPath, resolveThemeColor, throwIfAborted, toNumber, waitForContainerTask, type LoadSourceOptions
+  emuToPx, resolvePartPath, resolveThemeColor, throwIfAborted, toNumber, waitForContainerTask
 } from '@filens/core/presentation-support';
 import { parseXmlFile, parseXmlFileOrdered, parseXmlFileViews, type OrderedXmlNode, type XmlNode } from './xml';
 import type { EmbeddedPptxFont } from '../embedded-fonts';
@@ -347,8 +348,10 @@ function createEmptyThemeFormatScheme(): ThemeFormatScheme {
   };
 }
 
-export async function loadPptx(source: PptxSource, options: LoadSourceOptions = {}): Promise<ParsedPresentation> {
-  return (await readPptxPresentation(source, options)).presentation;
+export async function loadPptx(source: PptxSource, options: PptxArchiveOptions = {}): Promise<ParsedPresentation> {
+  const { presentation, releaseSource } = await readPptxPresentation(source, options);
+  releaseSource?.();
+  return presentation;
 }
 
 type PresentationReadOptions = PptxArchiveOptions & { deferSlideMedia?: boolean };
@@ -357,6 +360,16 @@ export type SlideMediaReader = (slide: SlideModel, reader?: AbortSignal) => Prom
 
 export async function readPptxPresentation(source: PptxSource, options: PresentationReadOptions = {}) {
   const zip = await loadPptxArchive(source, options);
+  const media: ParseCaches['media'] = {};
+  try { return await parsePresentation(zip, media, options); }
+  catch (error) {
+    zip.releaseSource?.();
+    for (const asset of Object.values(media)) clearSensitiveMedia(asset);
+    throw error;
+  }
+}
+
+async function parsePresentation(zip: PptxArchive, media: ParseCaches['media'], options: PresentationReadOptions) {
   const warnings: string[] = [];
   const contentTypes = await parseContentTypes(zip);
   const presentationXml = await parseXmlFile(zip, 'ppt/presentation.xml');
@@ -372,7 +385,7 @@ export async function readPptxPresentation(source: PptxSource, options: Presenta
     notesBodies: new Map(),
     readComments: createSlideCommentReader(zip, Object.values(presentationRels).filter(isLocalRelationship), options.signal),
     tableStylesPath: findLocalRelationship(presentationRels, 'tableStyles')?.target,
-    media: {}
+    media
   };
   const presentationNode = presentationXml['p:presentation'] as XmlRecord;
   caches.presentationDefaultTextStyle = asXmlRecordNode(presentationNode['p:defaultTextStyle']);
@@ -440,7 +453,7 @@ export async function readPptxPresentation(source: PptxSource, options: Presenta
   const embeddedFonts = readEmbeddedFonts(zip, presentationNode, presentationRels);
   const readSlideMedia = options.deferSlideMedia ? createSlideMediaReader(zip, contentTypes, caches.media, options.signal) : undefined;
   if (readSlideMedia) zip.clearCache();
-  return { presentation, embeddedFonts, readSlideMedia };
+  return { presentation, embeddedFonts, readSlideMedia, releaseSource: zip.releaseSource };
 }
 
 function readEmbeddedFonts(zip: PptxArchive, presentation: XmlRecord, relationships: Record<string, RelationshipEntry>): EmbeddedPptxFont[] {
@@ -6739,16 +6752,29 @@ async function loadMediaAsset(
   const contentType = getContentTypeForPart(mediaPath, contentTypes);
   const metafile = /\.(?:emf|wmf)$/i.test(mediaPath) || /^(?:image\/(?:x-)?(?:emf|wmf)|application\/x-msmetafile)$/i.test(contentType);
   const data = await file.async('uint8array', reader);
-  const svg = metafile ? await (caches.metafileDecoder ??= createMetafileDecoder(reader ?? signal)).render(data) : undefined;
-  throwIfAborted(signal);
-  throwIfAborted(reader);
-  caches.media[mediaPath] = {
+  let svg: Uint8Array | undefined;
+  try {
+    throwIfAborted(signal);
+    throwIfAborted(reader);
+    if (metafile) svg = await (caches.metafileDecoder ??= createMetafileDecoder(reader ?? signal)).render(data, file.sensitive);
+    throwIfAborted(signal);
+    throwIfAborted(reader);
+  } catch (error) {
+    if (file.sensitive) {
+      data.fill(0);
+      svg?.fill(0);
+    }
+    throw error;
+  }
+  const asset: MediaAsset = {
     id: mediaPath,
     path: mediaPath,
     contentType,
     data,
     ...(svg ? { preview: { contentType: 'image/svg+xml', data: svg } } : {})
   };
+  if (file.sensitive) sensitiveMedia.add(asset);
+  caches.media[mediaPath] = asset;
 }
 
 function extractItemText(item: SlideItem | undefined): string | undefined {

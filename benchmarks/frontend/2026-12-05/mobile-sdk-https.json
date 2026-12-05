@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-05",
+  "scope": "Revision-pinned HTTPS mobile SDK snapshot using the published v0.6.8 offline runtime. Independent client builds verify network resolution and the packaged binaries.",
+  "repository": "https://github.com/orca-zhang/filens.git",
+  "verificationBranch": "codex/mobile-binary-integration-20261205",
+  "artifactRevision": "b281539c3bfb80c39df28a18531647fef19bf6bd",
+  "sourceRelease": "https://github.com/orca-zhang/filens/releases/tag/v0.6.8",
+  "ios": {
+    "packageRevision": "dce2591e33cc602cd5dc901be665f7cfb74b2037",
+    "product": "FilensPreview",
+    "binaryUrl": "https://raw.githubusercontent.com/orca-zhang/filens/b281539c3bfb80c39df28a18531647fef19bf6bd/artifacts/filens-ios-xcframework-0.1.9.zip",
+    "bytes": 8126194,
+    "checksum": "09e5cbfc35f7fe370718671179a1cd864c79f34f930f46da66f51d35f9de2dde",
+    "workflow": "https://github.com/orca-zhang/filens/actions/runs/47489637144",
+    "targetsBuilt": [
+      "iOS Simulator",
+      "iOS device"
+    ],
+    "simulatorRenderEvidence": "https://github.com/orca-zhang/filens/actions/runs/47488533358",
+    "incorrectChecksumRejected": true
+  },
+  "android": {
+    "repositoryUrl": "https://raw.githubusercontent.com/orca-zhang/filens/b281539c3bfb80c39df28a18531647fef19bf6bd/maven",
+    "coordinates": "app.filens:filens-preview:0.1.9",
+    "aarBytes": 3945838,
+    "sha256": "47e0da57723c3553417d488f7b88deae606cb8d5e0430e624a5b94a67de3cb21",
+    "metadataPathsBuilt": [
+      "Gradle module and POM",
+      "POM only"
+    ],
+    "packagedTransitiveDependencies": [
+      "androidx.webkit:webkit:1.12.1",
+      "org.brotli:dec:0.1.2"
+    ],
+    "exactOfflineAssetsInAarAndApk": 60
+  },
+  "pending": [
+    "Execution on physical iOS and Android devices"
+  ]
+}

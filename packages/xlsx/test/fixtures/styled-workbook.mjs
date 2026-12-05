@@ -1,16 +1,91 @@
 import JSZip from 'jszip';
 import { prefixXmlElements } from './worksheet-batches.mjs';
 
-export async function createLargeStyleWorkbook({ prefixed = false, buffered = false, storedStyles = false } = {}) {
+export async function createSavedWorksheetViewWorkbook() {
+  const zip = new JSZip();
+  const sheets = [
+    ['Visible', ''],
+    ['Hidden', ' showZeros="0" showRowColHeaders="0"'],
+    ['Hidden RTL', ' showZeros="false" showRowColHeaders="false" rightToLeft="true"'],
+    ['Formulas', ' showZeros="0" showRowColHeaders="0" showFormulas="1"']
+  ];
+  const workbook = sheets.map(([name], index) => `<sheet name="${name}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`);
+  const relationships = sheets.map((_, index) => `<Relationship Id="rId${index + 1}" Target="worksheets/view${index + 1}.xml"/>`);
+  zip.file('xl/workbook.xml', `<workbook><sheets>${workbook.join('')}</sheets></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', `<Relationships>${relationships.join('')}</Relationships>`);
+  zip.file('xl/styles.xml', [
+    '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="0;0;&quot;zero&quot;"/></numFmts>',
+    '<cellXfs><xf/><xf numFmtId="1"/><xf numFmtId="164"/><xf numFmtId="14"/></cellXfs>',
+    '<dxfs><dxf><fill><patternFill patternType="solid"><fgColor rgb="FFBBEEDD"/></patternFill></fill></dxf></dxfs>',
+    '</styleSheet>'
+  ].join(''));
+  for (const [index, [, view]] of sheets.entries()) {
+    zip.file(`xl/worksheets/view${index + 1}.xml`, [
+      `<worksheet><sheetViews><sheetView workbookViewId="0"${view}>`,
+      '<pane xSplit="1" ySplit="1" topLeftCell="B2" state="frozen"/></sheetView></sheetViews>',
+      '<sheetFormatPr defaultColWidth="14" defaultRowHeight="20"/>',
+      '<sheetData><row r="1">',
+      '<c r="A1"><v>0</v></c><c r="B1" t="inlineStr"><is><t>0</t></is></c>',
+      '<c r="C1" t="b"><v>0</v></c><c r="D1" t="e"><v>#DIV/0!</v></c>',
+      '<c r="E1" s="1"><v>0.125</v></c><c r="F1"><v>-0.0E+0</v></c>',
+      '<c r="G1"><f>A1</f></c><c r="H1" s="2"><v>0</v></c>',
+      '<c r="I1" s="3"><v>0</v></c><c r="J1" t="inlineStr"><is><t>Jump</t></is></c>',
+      '</row><row r="2"><c r="A2"><v>5</v></c><c r="D2"><v>0</v></c></row>',
+      '<row r="1048576"><c r="XFC1048576"><v>0</v></c><c r="XFD1048576"><f>COUNT(A1)</f></c></row></sheetData>',
+      '<mergeCells><mergeCell ref="D2:F2"/></mergeCells>',
+      '<conditionalFormatting sqref="A1"><cfRule type="cellIs" operator="equal" dxfId="0" priority="1">',
+      '<formula>0</formula></cfRule></conditionalFormatting>',
+      '<hyperlinks><hyperlink ref="J1" location="XFD1048576"/></hyperlinks></worksheet>'
+    ].join(''));
+  }
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+export async function createStyleResourceWorkbook(prefixed = false, buffered = false) {
   const zip = new JSZip(), count = 8000;
-  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Large Styles" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Resources" sheetId="1" r:id="sheet"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  const fill = '<fill><patternFill patternType="solid"><fgColor indexed="0"/></patternFill></fill>';
+  const border = '<border><left style="thin"><color indexed="0"/></left><right style="thick"/></border>';
+  const base = '<xf fontId="0" fillId="0" borderId="0" numFmtId="164"><alignment horizontal="left"/></xf>';
+  const normal = `<cellStyle name="Normal" builtinId="0" xfId="${count}"/>`;
+  const xml = '<styleSheet><numFmts>' + '<numFmt numFmtId="164" formatCode="&quot;Batch resource number &quot;0.00"/>'.repeat(count)
+    + '<numFmt numFmtId="164" formatCode="&quot;Tail &quot;0.000"/></numFmts>'
+    + '<fonts>' + '<font><name val="Calibri"/><sz val="10"/><color indexed="0"/><family val="2"/></font>'.repeat(count)
+    + '<font><name val="尾行字体"/><sz val="16"/><b/><color indexed="2"/></font></fonts>'
+    + '<fills>' + fill.repeat(count) + fill.replace('indexed="0"', 'indexed="1"') + '</fills>'
+    + '<borders>' + border.repeat(count) + border.replace('indexed="0"', 'indexed="2"') + '</borders>'
+    + '<cellStyleXfs>' + base.repeat(count) + `<xf fontId="${count}" fillId="${count}" borderId="${count}" numFmtId="164"><alignment horizontal="right"/></xf></cellStyleXfs>`
+    + '<cellXfs><xf/>' + `<xf xfId="${count}" fontId="0" applyFont="0"/></cellXfs>`
+    + '<cellStyles>' + Array.from({ length: count }, (_, index) => `<cellStyle name="Source style resources ${index}" xfId="${index}" builtinId="3"/>`).join('')
+    + normal + '</cellStyles>'
+    + '<colors><indexedColors><rgbColor rgb="FFEEDDCC"/><rgbColor rgb="FF3678B2"/><rgbColor rgb="FF172E48"/></indexedColors></colors></styleSheet>';
+  let styles = prefixed ? prefixXmlElements(xml, 'http://purl.oclc.org/ooxml/spreadsheetml/main') : xml;
+  if (prefixed) styles = styles.replace('</main:fonts>', '<ext:font xmlns:ext="urn:ignored"/></main:fonts>');
+  if (buffered) styles = styles.replace(/<\/(?:main:)?styleSheet>$/, '<!-- buffered -->$&');
+  zip.file('xl/styles.xml', styles);
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><cols><col min="16384" max="16384" width="22" customWidth="1"/></cols>'
+    + '<sheetData><row r="1"><c r="A1" s="0"><v>7</v></c></row>'
+    + '<row r="1048576"><c r="XFD1048576" s="1"><v>42</v></c></row></sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createLargeStyleWorkbook({ prefixed = false, buffered = false, storedStyles = false, startupTheme = false } = {}) {
+  const zip = new JSZip(), count = 8000;
+  if (startupTheme) zip.comment = ' '.repeat(65_535);
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Large Styles" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/>'
+    + (startupTheme ? '<Relationship Id="theme" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/startup.xml"/>' : '')
+    + '</Relationships>');
+  if (startupTheme) zip.file('xl/theme/startup.xml', '<a:theme><a:themeElements><a:clrScheme>'
+    + '<a:accent1><a:srgbClr val="3678B2"/></a:accent1></a:clrScheme></a:themeElements></a:theme>');
   const xml = '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="0.000"/></numFmts>'
     + '<fonts><font/><font><b/><name val="Calibri"/></font></fonts>'
-    + '<fills><fill/><fill><patternFill patternType="solid"><fgColor indexed="2"/></patternFill></fill></fills>'
+    + '<fills><fill/><fill><patternFill patternType="solid"><fgColor indexed="2"/></patternFill></fill>'
+    + (startupTheme ? '<fill><patternFill patternType="solid"><fgColor theme="4"/></patternFill></fill>' : '') + '</fills>'
     + '<cellStyleXfs><xf fontId="1" numFmtId="164"/></cellStyleXfs><cellXfs><xf/>'
     + '<xf numFmtId="1" xfId="0"><alignment vertical="center" wrapText="0"/></xf>'.repeat(count)
-    + '<xf fontId="0" applyFont="0" fillId="1" xfId="0"><alignment horizontal="right"/></xf></cellXfs>'
+    + '<xf fontId="0" applyFont="0" fillId="1" xfId="0"><alignment horizontal="right"/></xf>'
+    + (startupTheme ? '<xf fillId="2"/>' : '') + '</cellXfs>'
     + '<dxfs><dxf><font><i/></font></dxf>'
     + '<dxf><fill><patternFill><bgColor rgb="FFFDE68A"/></patternFill></fill></dxf>'.repeat(count)
     + '<dxf><fill><patternFill><bgColor indexed="3"/></patternFill></fill><numFmt numFmtId="165" formatCode="0.0"/></dxf></dxfs>'
@@ -21,25 +96,27 @@ export async function createLargeStyleWorkbook({ prefixed = false, buffered = fa
   zip.file('xl/styles.xml', buffered ? styles.replace(/<\/(?:main:)?styleSheet>$/, '<!-- whole stylesheet -->$&') : styles,
     storedStyles ? { compression: 'STORE' } : undefined);
   zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetData>'
-    + `<row r="1"><c r="A1" s="${count + 1}"><v>7</v></c></row>`
+    + `<row r="1"><c r="A1" s="${count + 1}"><v>7</v></c>`
+    + (startupTheme ? `<c r="B1" s="${count + 2}"><v>29</v></c>` : '') + '</row>'
     + `<row r="1048576"><c r="XFD1048576" s="${count + 1}"><v>42</v></c></row></sheetData>`
     + `<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="${count + 1}">`
     + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export async function createMergeBorderWorkbook({ includeTail = true } = {}) {
+export async function createMergeBorderWorkbook({ includeTail = true, patterned = false } = {}) {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Merge borders" sheetId="1" r:id="sheet"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
   const edge = (side, style, rgb) => `<${side} style="${style}"><color rgb="FF${rgb}"/></${side}>`;
   const blue = '1847C7', green = '127E22', red = 'CF1A1A';
-  const borders = ['', edge('top', 'thick', red) + edge('left', 'thick', red),
-    edge('bottom', 'double', blue) + edge('right', 'medium', green), edge('top', 'thick', blue),
-    edge('left', 'thick', green), edge('bottom', 'thick', red), edge('right', 'thick', red), edge('top', 'thick', 'E78B12')];
+  const borders = ['', edge('top', patterned ? 'dashDot' : 'thick', red) + edge('left', 'thick', red),
+    edge('bottom', patterned ? 'dashDotDot' : 'double', blue) + edge('right', 'medium', green),
+    edge('top', patterned ? 'mediumDashDotDot' : 'thick', blue), edge('left', patterned ? 'slantDashDot' : 'thick', green),
+    edge('bottom', 'thick', red), edge('right', 'thick', red), edge('top', patterned ? 'slantDashDot' : 'thick', 'E78B12')];
   zip.file('xl/styles.xml', '<styleSheet><borders>' + borders.map(border => `<border>${border}</border>`).join('')
     + '</borders><cellXfs>' + borders.map((_, index) => `<xf borderId="${index}"/>`).join('') + '</cellXfs>'
-    + `<dxfs><dxf><border><bottom style="none"/>${edge('right', 'thick', '8139BB')}</border></dxf></dxfs></styleSheet>`);
+    + `<dxfs><dxf><border><bottom style="none"/>${edge('right', patterned ? 'mediumDashDot' : 'thick', '8139BB')}</border></dxf></dxfs></styleSheet>`);
   const cell = (ref, style, text) => `<c r="${ref}" s="${style}"${text ? ` t="str"><v>${text}</v></c>` : '/>'}`;
   const row = (index, ...cells) => `<row r="${index}">${cells.join('')}</row>`;
   zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="12" defaultRowHeight="22.5" customHeight="1"/>'
@@ -57,12 +134,12 @@ export async function createMergeBorderWorkbook({ includeTail = true } = {}) {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export async function createDiagonalBorderWorkbook() {
+export async function createDiagonalBorderWorkbook({ patterned = false } = {}) {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Diagonal borders" sheetId="1" r:id="sheet"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
   const red = '<diagonal style="thick"><color rgb="FFB91C1C"/></diagonal>';
-  const green = '<diagonal style="mediumDashed"><color indexed="17"/></diagonal>';
+  const green = `<diagonal style="${patterned ? 'mediumDashDot' : 'mediumDashed'}"><color indexed="17"/></diagonal>`;
   zip.file('xl/styles.xml', '<styleSheet><fills><fill/><fill><patternFill patternType="solid">'
     + '<fgColor rgb="FFFFF7DE"/></patternFill></fill></fills><borders><border/>'
     + `<border diagonalDown="true"><right style="thin"/>${red}</border>`

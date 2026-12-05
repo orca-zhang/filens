@@ -2,7 +2,7 @@ import type { ColumnWidths } from './column-widths';
 import { appendBorderSegment } from './merge-borders';
 import { sheetMerges } from './merged-cells';
 import type { ParsedSheet } from './types';
-import { sheetTracks } from './visible-tracks';
+import { sheetHeadingOffset, sheetTracks } from './visible-tracks';
 
 type Span = [first: number, end: number];
 
@@ -12,10 +12,11 @@ export function suppressFilledGridlines(sheet: ParsedSheet, widths: ColumnWidths
   const filled = bodies.flatMap(body => Array.from(body.querySelectorAll<HTMLTableCellElement>('.xlsxv-filled')));
   if (!filled.length) return;
   const { rows } = sheetTracks(sheet), columns = widths.tracks, rtl = Boolean(sheet.rightToLeft);
+  const heading = sheetHeadingOffset(sheet);
   const horizontal = new Map<number, Span[]>(), vertical = new Map<number, Span[]>();
   const position = (cell: HTMLTableCellElement) => ({
-    row: rows.before(Number(cell.parentElement!.getAttribute('aria-rowindex')) - 1),
-    column: columns.before(Number(cell.getAttribute('aria-colindex')) - 1)
+    row: rows.before(Number(cell.parentElement!.getAttribute('aria-rowindex')) - heading),
+    column: columns.before(Number(cell.getAttribute('aria-colindex')) - heading)
   });
   const add = (edges: Map<number, Span[]>, edge: number, first: number, end: number) => {
     let spans = edges.get(edge);

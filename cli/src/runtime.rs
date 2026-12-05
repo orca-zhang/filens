@@ -248,25 +248,33 @@ impl Runtime {
         self.run_with_directory(args, None)
     }
     pub fn run_with_directory(&mut self, args: &[String], input: Option<&Path>) -> Result<Value> {
-        self.run_with_mounts(args, input, None)
+        Ok(self.run_with_mounts(args, input, None, false)?.0)
     }
-    pub fn run_with_conversion_options(
+    pub fn extract_batch(&mut self, args: &[String], input: &Path) -> Result<(Value, bool)> {
+        self.run_with_mounts(args, Some(input), None, false)
+    }
+    pub fn rank_search(&mut self, args: &[String], sensitive: bool) -> Result<Value> {
+        Ok(self.run_with_mounts(args, None, None, sensitive)?.0)
+    }
+    pub fn run_conversion(
         &mut self,
         args: &[String],
-        options: &Workspace,
+        scratch: &Workspace,
+        sensitive: bool,
     ) -> Result<Value> {
-        self.run_with_mounts(args, None, Some(options))
+        Ok(self.run_with_mounts(args, None, Some(scratch), sensitive)?.0)
     }
     fn run_with_mounts(
         &mut self,
         args: &[String],
         input: Option<&Path>,
-        options: Option<&Workspace>,
-    ) -> Result<Value> {
+        scratch: Option<&Workspace>,
+        sensitive: bool,
+    ) -> Result<(Value, bool)> {
         self.ensure_loaded()?;
         let engine = self.engine.as_ref().unwrap();
         let work = self.state.as_ref().unwrap().work.clone();
-        let scratch = work.memory_scratch();
+        let scratch = scratch.cloned().unwrap_or_else(|| work.memory_scratch());
         let mut builder = WasiCtxBuilder::new();
         builder.args(args)?.inherit_stderr();
         if let Some(root) = input {
@@ -278,9 +286,6 @@ impl Runtime {
         let wasi = builder.build();
         wasi.push_preopened_dir(work.directory()?, "/work")?;
         wasi.push_preopened_dir(scratch.directory()?, "/scratch")?;
-        if let Some(options) = options {
-            wasi.push_preopened_dir(options.directory()?, "/convert-options")?;
-        }
         let mut linker = Linker::<State>::new(engine);
         wasmi_wasi::add_to_linker(&mut linker, |s| &mut s.wasi)?;
         linker.func_wrap(
@@ -300,7 +305,7 @@ impl Runtime {
                 {
                     return 0;
                 }
-                let result = serde_json::from_slice(&data)
+                let mut result = serde_json::from_slice(&data)
                     .map_err(anyhow::Error::from)
                     .and_then(|request| caller.data_mut().call(request))
                     .unwrap_or_else(|e| {
@@ -313,7 +318,11 @@ impl Runtime {
                         };
                         json!({"error":e.to_string(),"errorCode":code})
                     });
-                let Ok(bytes) = serde_json::to_vec(&result).map(Zeroizing::new) else {
+                let bytes = serde_json::to_vec(&result).map(Zeroizing::new);
+                if caller.data().sensitive {
+                    clear_json_strings(&mut result);
+                }
+                let Ok(bytes) = bytes else {
                     return 0;
                 };
                 if bytes.len() > cap as usize
@@ -329,6 +338,7 @@ impl Runtime {
         let mut state = self.state.take().unwrap();
         state.wasi = wasi;
         state.scratch = Some(scratch.clone());
+        state.sensitive = sensitive;
         let mut store = Store::new(engine, state);
         store.limiter(|s| &mut s.limits);
         let mut status = 0;
@@ -347,7 +357,8 @@ impl Runtime {
             }
             Ok(())
         })();
-        if store.data().sensitive {
+        let sensitive = store.data().sensitive;
+        if sensitive {
             if let Some(memory) = instance_memory {
                 memory.data_mut(&mut store).zeroize();
             }
@@ -375,6 +386,15 @@ impl Runtime {
             status == 0 || value["ok"] != true,
             "WASM exited with {status} after reporting success"
         );
-        Ok(value)
+        Ok((value, sensitive))
+    }
+}
+
+pub(crate) fn clear_json_strings(value: &mut Value) {
+    match value {
+        Value::String(text) => text.zeroize(),
+        Value::Array(values) => values.iter_mut().for_each(clear_json_strings),
+        Value::Object(map) => map.values_mut().for_each(clear_json_strings),
+        _ => {}
     }
 }

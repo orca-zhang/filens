@@ -12,6 +12,10 @@ size in KiB, and a reserved zero byte. Both paths verify input consumption,
 output length, completion status and CRC-32 before exposing the assets.
 The build uses `7z-wasm@1.2.0` and tries PPMd only on individually deferred
 text resources of 100 KB or more. It chooses the smaller encoding for each.
+For WASM resources, it also tries encoding the data section with each byte
+XORed against the original byte four positions earlier. If this makes the
+stream smaller, the JavaScript reader reverses the filter before checking the
+CRC-32 and publishing the WASM URL.
 
 To rebuild the pinned decoder, install the workspace dependencies and use Clang
 and LLD 21.1.8 with `wasm-ld` on `PATH`. Pass the compiler path as the optional

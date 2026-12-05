@@ -293,9 +293,10 @@ and exposes the value to the shell and process arguments. Use a single password
 input method per request. `--locale` and JSON conversion options continue to
 flow to WASM.
 
-The CLI passes conversion options to WASM through request-local memory even
-with `--workspace disk`. Disk mode can still hold input data and converted
-output while the operation runs.
+The CLI keeps conversion options and engine status in request-local memory in
+either workspace mode. When a password is supplied, including an explicitly empty
+password, the converted file stays in memory until the atomic destination write.
+Disk mode can hold the original input and can stage password-free conversions on disk.
 
 The [FiLens skill](../skills/filens/SKILL.md) ships with both npm entry packages
 under `skills/filens/`, and with source bundles under `dist/skills/filens/`

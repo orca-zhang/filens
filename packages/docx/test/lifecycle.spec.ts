@@ -1,7 +1,10 @@
+import { Blob as NodeBlob } from 'node:buffer';
+import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDocxPreviewDriver } from '../src';
 import { manageDocumentResources } from '../src/image-resources';
 import type { PreviewLoadContext, PreviewSource } from '@filens/core';
+import * as zipReader from '@filens/core/zip';
 import type { ZipEntry } from '@filens/core/zip';
 
 const mocks = vi.hoisted(() => ({ parse: vi.fn(), render: vi.fn(), legacyRender: vi.fn() }));
@@ -95,6 +98,65 @@ describe('DOCX asynchronous loading and resource lifetime', () => {
     expect(mocks.parse).not.toHaveBeenCalled(); expect(session.getState()).toMatchObject({ loading: false, error: null });
   });
 
+  it('clears protected document XML, image bytes and the package snapshot at their respective release points', async () => {
+    vi.stubGlobal('Blob', NodeBlob);
+    const { session } = setup();
+    const zip = new JSZip().file('word/document.xml', '<document>Private content</document>').file('word/media/picture.svg', '<svg/>');
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
+    const original = source.slice(), observed: Uint8Array[] = [];
+    const open = zipReader.openUnencryptedZipArchive;
+    let snapshot: Uint8Array | undefined;
+    vi.spyOn(zipReader, 'openUnencryptedZipArchive').mockImplementationOnce(async (input, options) => {
+      expect(options?.sensitive).toBe(true);
+      expect(input).toBeInstanceOf(Uint8Array);
+      snapshot = input as Uint8Array;
+      const entries = await open(input, options);
+      for (const entry of entries.values()) {
+        const read = entry.bytes;
+        entry.bytes = async (...args) => {
+          const bytes = await read(...args);
+          observed.push(bytes);
+          return bytes;
+        };
+      }
+      return entries;
+    });
+    mocks.parse.mockImplementationOnce(async (input, options) => {
+      expect(input).toBeUndefined();
+      const files = options.filensZip.files;
+      expect(await files['word/document.xml'].async('string')).toBe('<document>Private content</document>');
+      const image = await files['word/media/picture.svg'].async('blob');
+      expect(await image.text()).toBe('<svg/>');
+      expect(observed).toHaveLength(2);
+      for (const bytes of observed) expect(bytes.every(byte => byte === 0)).toBe(true);
+      return { text: 'Private content' };
+    });
+    const load = context(source, 'protected.docx'); load.descriptor.sensitive = true;
+    await session.load(source, load);
+    expect(snapshot?.some(byte => byte !== 0)).toBe(true);
+    session.destroy();
+    expect(snapshot?.every(byte => byte === 0)).toBe(true);
+    expect(source).toEqual(original);
+  });
+
+  it('clears a protected image that finishes reading after cancellation', async () => {
+    const { session } = setup(), controller = new AbortController();
+    const source = await new JSZip().file('word/media/picture.svg', '<svg/>').generateAsync({ type: 'uint8array' });
+    const zipEntries = await zipReader.openUnencryptedZipArchive(source, { sensitive: true });
+    const image = zipEntries.get('word/media/picture.svg')!;
+    const read = image.bytes;
+    let held: Uint8Array | undefined;
+    image.bytes = async (...args) => {
+      held = await read(...args);
+      controller.abort();
+      return held;
+    };
+    mocks.parse.mockImplementationOnce((_input, options) => options.filensZip.files[image.name].async('blob'));
+    await expect(session.load(source, { ...context(source, 'protected.docx', controller.signal), zipEntries }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    expect(held?.every(byte => byte === 0)).toBe(true);
+  });
+
   it('releases embedded image and numbering URLs when a load is replaced', async () => {
     const { session } = setup();
     const doc = { loadDocumentImage: vi.fn(async () => 'blob:image'), loadNumberingImage: vi.fn(async () => 'blob:bullet') };
@@ -106,27 +168,35 @@ describe('DOCX asynchronous loading and resource lifetime', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:image'); expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:bullet');
   });
 
-  it('does not register an embedded face that finishes decoding after replacement', async () => {
+  it.each([false, true])('discards an embedded font that finishes decoding after replacement (sensitive: %s)', async sensitive => {
     const { session } = setup(), decode = pending<void>(), loadFace = vi.fn(() => decode.promise);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const add = vi.fn(), descriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
     Object.defineProperty(document, 'fonts', { configurable: true, value: { add, delete: vi.fn() } });
     vi.stubGlobal('FontFace', class { async load() { await loadFace(); return this; } });
-    const bytes = new Uint8Array(38), view = new DataView(bytes.buffer);
+    const bytes = Buffer.alloc(38), view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     view.setUint32(0, 0x00010000); view.setUint16(4, 1); view.setUint32(12, 0x4f532f32);
     view.setUint32(20, 28); view.setUint32(24, 10);
     const fontTablePart = {
-      fonts: [{ name: 'Late Embedded Face', embedFontRefs: [{ id: 'font', type: 'regular' }] }],
+      fonts: [{ name: 'Late Embedded Face', embedFontRefs: [{ id: 'font', type: 'regular', key: '00000000-0000-0000-0000-000000000000' }] }],
       rels: [{ id: 'font', type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/font' }]
     };
-    mocks.parse.mockResolvedValueOnce({ text: 'Old', fontTablePart, loadResource: async () => bytes });
+    const source = sensitive ? await new JSZip().file('word/font.bin', bytes).generateAsync({ type: 'uint8array' }) : new Blob();
+    const zipEntries = source instanceof Blob ? undefined : await zipReader.openUnencryptedZipArchive(source, { sensitive });
+    let held: Uint8Array | undefined;
+    mocks.parse.mockImplementationOnce((_input, options) => ({
+      text: 'Old', fontTablePart, async loadResource() {
+        held = sensitive ? await options.filensZip.files['word/font.bin'].async('uint8array') : bytes;
+        return held;
+      }
+    }));
     try {
-      await session.load(new Blob(), context(new Blob(), 'old.docx'));
+      await session.load(source, { ...context(source, 'old.docx'), zipEntries });
       await vi.waitFor(() => expect(loadFace).toHaveBeenCalledTimes(1));
       await session.load(new Blob(), context(new Blob(), 'current.docx'));
       decode.resolve();
       await decode.promise;
-      await Promise.resolve();
+      await vi.waitFor(() => expect(held?.every(byte => byte === 0)).toBe(sensitive));
       expect(add).not.toHaveBeenCalled();
       expect(session.getState()).toMatchObject({ title: 'current.docx', fonts: [] });
     } finally {

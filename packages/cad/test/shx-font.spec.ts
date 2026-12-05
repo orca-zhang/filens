@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createCadPreviewDriver } from '../src';
 import { layoutShxText, parseShxFont, type ShxFont } from '../src/shx-font';
-import { createShxDxf, createShxFixture, testShxFont } from './fixtures/shx.mjs';
+import { createShxDxf, createShxFixture, testOemShxFont, testShxFont, testVerticalBigFont, testVerticalShxFont } from './fixtures/shx.mjs';
 
 const budget = () => ({ instructions: 20_000, strokes: 10_000 });
 const layout = (font: ShxFont, labels: string[], big?: ShxFont) =>
@@ -27,6 +27,33 @@ describe('SHX strokes', () => {
     expect(layout(font, ['A€'])?.path).toBe('M0 0L4 -4M0 0L2 0M2 0L6 -4');
   });
 
+  it('uses vertical instructions and pen advances without changing the horizontal glyph cache', () => {
+    const font = parseShxFont(testVerticalShxFont);
+    const horizontal = 'M0 0L0 -4L4 -4L4 0M4 0L4 -4L8 -4L8 0';
+    expect(layout(font, ['AA'])?.path).toBe(horizontal);
+    const result = layoutShxText(['AA', 'A'], font, undefined, 4, 'left', 'baseline', budget(), true);
+    expect(result?.path).toBe('M-2 4L-2 0L2 0L2 4M-2 8L-2 4L2 4L2 8M-10 4L-10 0L-6 0L-6 4');
+    expect(result?.bounds).toEqual({ minX: -10, maxX: 2, minY: 0, maxY: 8 });
+    expect(layout(font, ['AA'])?.path).toBe(horizontal);
+  });
+
+  it('anchors vertical Unicode subshapes and falls back with a horizontal-only font', () => {
+    const font = parseShxFont(createShxFixture('unifont 1.0', [
+      [65, [7, 0, 66, 0]], [66, [2, 14, 8, 254, 252, 1, 0x44, 0x40, 0x4c, 2, 14, 8, 254, 0, 0]]
+    ], [4, 0, 2, 0, 0, 0]));
+    expect(layoutShxText(['AA'], font, undefined, 4, 'right', 'middle', budget(), true)?.path)
+      .toBe('M-4 0L-4 -4L0 -4L0 0M-4 4L-4 0L0 0L0 4');
+    const flat = parseShxFont(createShxFixture('shapes 1.1', [[65, [0x44, 0]]], [4, 0, 0, 0]));
+    expect(layoutShxText(['A'], flat, undefined, 4, 'left', 'top', budget(), true)).toBeUndefined();
+  });
+
+  it('uses a code-page Big Font glyph within a vertical text run', () => {
+    const font = parseShxFont(testVerticalShxFont), japanese = parseShxFont(testVerticalBigFont, 'shift_jis');
+    const result = layoutShxText(['A日'], font, japanese, 4, 'left', 'baseline', budget(), true);
+    expect(result?.path).toBe('M-2 4L-2 0L2 0L2 4M-2 8L-2 4L2 4L2 8');
+    expect(result?.fonts).toEqual(new Set([font, japanese]));
+  });
+
   it('emits circular, fractional and bulge arcs, with clockwise SVG sweep', () => {
     const font = parseShxFont(createShxFixture('shapes 1.0', [
       [65, [10, 2, 0, 10, 2, 0x82, 11, 0, 0, 0, 2, 2, 12, 2, 0, 129, 0]]
@@ -45,6 +72,16 @@ describe('SHX strokes', () => {
     expect(layout(font, ['日'], parseShxFont(big))).toBeUndefined();
   });
 
+  it('indexes legacy glyph IDs using the canonical DWG code page', () => {
+    const cp437 = parseShxFont(testOemShxFont, 'cp437');
+    const cp850 = parseShxFont(testOemShxFont, 'cp850');
+    expect(layout(cp437, ['ΘΩ'])?.path).toBe('M0 0L0 -4M0 0L4 0');
+    expect(layout(cp850, ['ÚÛ'])?.path).toBe('M0 0L0 -4M0 0L4 0');
+    expect(layout(cp437, ['Û'])).toBeUndefined();
+    expect(layout(cp850, ['Ω'])).toBeUndefined();
+    expect(layout(parseShxFont(testOemShxFont, 'cp864'), ['�'])).toBeUndefined();
+  });
+
   it('rejects truncated files and isolates recursive or truncated glyph programs', () => {
     expect(() => parseShxFont(testShxFont.subarray(0, -6))).toThrow();
     const font = parseShxFont(createShxFixture('shapes 1.0',
@@ -56,6 +93,47 @@ describe('SHX strokes', () => {
 });
 
 describe('CAD SHX sidecars', () => {
+  it.each([
+    ['DOS437', 'AC1015', '\xe9\xea', 'ΘΩ'],
+    ['iBm-850', 'AC1015', '\xe9\xea', 'ÚÛ'],
+    ['OEM_437', '', '\xe9\xea', 'ΘΩ'],
+    ['437', '', '\xce\x98\xce\xa9', 'ΘΩ'],
+    ['DOS437', 'AC1015', '\xce\x98\xce\xa9', 'ΘΩ', '\xef\xbb\xbf'],
+    ['DOS437', 'AC1032', '\xce\x98\xce\xa9', 'ΘΩ'],
+    ['DOS864', 'AC1015', '%\x9b\xa2', '%�ﺂ']
+  ])('uses the saved code page %s and version %s when decoding DXF bytes', async (codepage, version, bytes, label, bom = '') => {
+    const dxf = createShxDxf({ codepage, labels: [bytes] });
+    const source = Uint8Array.from(bom + dxf.replace('9\n$ACADVER\n1\nAC1032\n',
+      version ? `9\n$ACADVER\n1\n${version}\n` : ''), character => character.charCodeAt(0));
+    const host = document.createElement('div');
+    const session = createCadPreviewDriver().createSession(host, { resourceResolver: () => testOemShxFont });
+    try {
+      await session.load(source, { descriptor: { source, extension: 'dxf' } });
+      if (codepage === 'DOS864') {
+        expect(host.querySelector('text')?.textContent).toBe(label);
+      } else {
+        const outline = host.querySelector('[data-shx-text]');
+        expect(outline?.getAttribute('aria-label')).toBe(label);
+        expect(outline?.getAttribute('d')).toBe('M0 0L0 -4M0 0L4 0');
+      }
+    } finally { session.destroy(); }
+  });
+
+  it.each([
+    { vertical: true, direction: undefined, path: 'M-2 4L-2 0L2 0L2 4M-2 8L-2 4L2 4L2 8' },
+    { vertical: false, direction: 3, path: 'M0 4L0 0L4 0L4 4M0 8L0 4L4 4L4 8' },
+    { vertical: true, direction: 1, path: 'M0 4L0 0L4 0L4 4M4 4L4 0L8 0L8 4' }
+  ])('renders a saved SHX writing direction ($vertical, $direction)', async ({ vertical, direction, path }) => {
+    const source = new TextEncoder().encode(createShxDxf({ vertical, direction }));
+    const host = document.createElement('div');
+    const session = createCadPreviewDriver().createSession(host, { resourceResolver: () => testVerticalShxFont });
+    try {
+      await session.load(source, { descriptor: { source, extension: 'dxf' } });
+      expect(host.querySelector('[data-shx-text]')?.getAttribute('d')).toBe(path);
+      expect(host.querySelector('[data-shx-text]')?.getAttribute('aria-label')).toBe('AA');
+    } finally { session.destroy(); }
+  });
+
   it('decodes a legacy DXF, resolves each sidecar once, keeps missing text readable and preserves paths on refresh', async () => {
     const dxf = createShxDxf({ labels: ['A@@', 'AA', 'A?'], secondary: 'japanese', legacy: true, hidden: true });
     const source = Uint8Array.from(dxf, character => character.charCodeAt(0));

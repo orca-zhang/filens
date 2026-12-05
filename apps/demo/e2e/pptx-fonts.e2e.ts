@@ -5,7 +5,7 @@ import { embeddedFontDeck, eotFont } from '../../../packages/pptx/test/fixtures/
 
 test.use({ reducedMotion: 'reduce' });
 
-test('uses embedded PPTX fonts in the session and legacy Viewer and owns their lifetime', async ({ page }) => {
+test('uses embedded PPTX fonts in a protected session and legacy Viewer and owns their lifetime', async ({ page }) => {
   const family = 'FiLens Embedded Deck Face';
   const [compressed, regular, boldItalic] = await Promise.all([
     readFile('packages/pptx/test/fixtures/Boldonse.eot'),
@@ -42,7 +42,7 @@ test('uses embedded PPTX fonts in the session and legacy Viewer and owns their l
     });
     const viewer = createViewer(secondHost, { fit: 'none' });
     const controller = new AbortController();
-    await Promise.all([session.load(source, { descriptor: { source, extension: 'pptx' }, signal: controller.signal }), viewer.preview(raw)]);
+    await Promise.all([session.load(source, { descriptor: { source, extension: 'pptx', sensitive: true }, signal: controller.signal }), viewer.preview(raw)]);
     session.setScale(1.15);
     session.goToPage(1);
     const area = firstHost.querySelector('.pptxv-scroll-area')!;

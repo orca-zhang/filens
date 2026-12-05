@@ -1,0 +1,268 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "fixture": {
+    "generator": "packages/pdf/test/fixtures/range-source.mjs#createPdfLargeContentArrayFixture",
+    "bytes": 19402759,
+    "sha256": "829a6fc87b440b06aacef7a61b7d8fba4b2e583243643026ba0d9a72748a459c",
+    "pages": 12,
+    "targetPage": 6,
+    "content": "Two uncompressed streams with 9 MiB of padding each and one Flate stream stored as ASCII hex. A text string and a 2 × 2 inline RGB image cross member boundaries.",
+    "expectedText": "Text across content streams",
+    "expectedImagePixelRgba": [
+      17,
+      99,
+      55,
+      255
+    ]
+  },
+  "method": "Three paired Chromium runs per transport, alternating build order in fresh browser contexts. Serve the previous split preview with either instrumented PDF.js worker. Enable counters after the first page is ready, jump to page 6 and wait for its raster and selectable text. Count cumulative worker allocations for the sequence buffer, unbounded reads of multi-chunk raw streams and reads spanning retained parts. Source chunk storage, decoder buffers, process RSS and timing are outside this measurement.",
+  "measurement": {
+    "browser": "chromium",
+    "version": "159.0.8154.6",
+    "pairsPerTransport": 3,
+    "targetRaster": {
+      "width": 600,
+      "height": 800,
+      "sha256": "74e2cc1ac66e4e7160f29f124cb42527c67307245a683b5639a0be2b67639b64"
+    },
+    "before": {
+      "sequenceBufferAllocations": 2,
+      "sequenceBufferBytes": 67108864,
+      "sequenceGrowthCopyBytes": 0,
+      "rawRangeCopyBytes": 37748890,
+      "segmentedReadCopyBytes": 0,
+      "retainedPartBytes": 0
+    },
+    "after": {
+      "sequenceBufferAllocations": 0,
+      "sequenceBufferBytes": 0,
+      "sequenceGrowthCopyBytes": 0,
+      "rawRangeCopyBytes": 0,
+      "segmentedReadCopyBytes": 106,
+      "retainedPartBytes": 37749054
+    },
+    "transports": [
+      "HTTP byte ranges",
+      "Local Blob ranges"
+    ]
+  },
+  "verification": {
+    "pdfUnitTests": 150,
+    "pdfChromiumBrowserTests": 188,
+    "focusedBrowserTestsAcrossThreeEngines": 15,
+    "packagedCases": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "cases": [
+          "split / http",
+          "all-in-one / http",
+          "split / blob",
+          "all-in-one / blob",
+          "offline-worker / blob",
+          "offline-fallback / blob"
+        ],
+        "httpCancelledAndRetried": true,
+        "offlineWorkers": [
+          {
+            "mode": "offline-worker",
+            "attempts": 1,
+            "started": 1,
+            "networkRequests": 0
+          },
+          {
+            "mode": "offline-fallback",
+            "attempts": 1,
+            "started": 0,
+            "networkRequests": 0
+          }
+        ],
+        "rasterSha256": {
+          "web": "74e2cc1ac66e4e7160f29f124cb42527c67307245a683b5639a0be2b67639b64",
+          "offline": "8aacb468cf1f7b04a342b831ad01ea76e6264ed97d83d6d2833bb14df60a6a11"
+        },
+        "textAndRasterMatchPriorBuild": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "cases": [
+          "split / http",
+          "all-in-one / http",
+          "split / blob",
+          "all-in-one / blob",
+          "offline-worker / blob",
+          "offline-fallback / blob"
+        ],
+        "httpCancelledAndRetried": true,
+        "offlineWorkers": [
+          {
+            "mode": "offline-worker",
+            "attempts": 1,
+            "started": 1,
+            "networkRequests": 0
+          },
+          {
+            "mode": "offline-fallback",
+            "attempts": 1,
+            "started": 0,
+            "networkRequests": 0
+          }
+        ],
+        "rasterSha256": {
+          "web": "74e2cc1ac66e4e7160f29f124cb42527c67307245a683b5639a0be2b67639b64",
+          "offline": "8aacb468cf1f7b04a342b831ad01ea76e6264ed97d83d6d2833bb14df60a6a11"
+        },
+        "textAndRasterMatchPriorBuild": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "cases": [
+          "split / http",
+          "all-in-one / http",
+          "split / blob",
+          "all-in-one / blob",
+          "offline-worker / blob",
+          "offline-fallback / blob"
+        ],
+        "httpCancelledAndRetried": true,
+        "offlineWorkers": [
+          {
+            "mode": "offline-worker",
+            "attempts": 1,
+            "started": 1,
+            "networkRequests": 0
+          },
+          {
+            "mode": "offline-fallback",
+            "attempts": 1,
+            "started": 0,
+            "networkRequests": 0
+          }
+        ],
+        "rasterSha256": {
+          "web": "cb3dfb1b091df78d39a174bcb6effa0ea5752f891a1570950fafd27020bcfc8a",
+          "offline": "f98a567a82101e3ee70e51a21e29239e858ab72e37f9a0960f38530cade1e2ca"
+        },
+        "textAndRasterMatchPriorBuild": true
+      }
+    ],
+    "referenceCases": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "filename": "adobe.pdf",
+        "pages": 756,
+        "sourceBytes": 22491828,
+        "sourceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+        "firstRaster": "34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "lastRaster": "a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "bytesReadByMode": {
+          "baseline": 2912948,
+          "split": 2912948,
+          "all-in-one": 2912948
+        },
+        "textAndRasterMatchPriorBuild": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "filename": "pymupdf-nested-photo.pdf",
+        "pages": 12,
+        "sourceBytes": 19334249,
+        "sourceSha256": "f7323716127ce4f40a4ff8320110321451bce8b5df1d4e8cc3e0457a7e70e90b",
+        "firstRaster": "afcf7518cad1c966c57746b19d8aad5a05968b7e23351c260db0fa105dfb1914",
+        "firstText": "85bbb10a9e9502a823c923e34220f019668854878a529c5fe428d2e1202f5210",
+        "lastRaster": "77683f0849e5801e53ccc18c41fc97ee15eb2c538f2a7de68d7a514973710e43",
+        "lastText": "b3c8e83070762f2530ca5923f3c84e8c6dec56623e91e5ced6e472e3ee22a109",
+        "bytesReadByMode": {
+          "baseline": 19350633,
+          "split": 19350633,
+          "all-in-one": 19350633
+        },
+        "textAndRasterMatchPriorBuild": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "filename": "adobe.pdf",
+        "pages": 756,
+        "sourceBytes": 22491828,
+        "sourceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+        "firstRaster": "34c1c5fd48758341afc2cc4a163e698eeb4119c8d2a0780158fb304a141d8597",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "lastRaster": "a48d86bea72cd5de6b102df3b0025ba151d3ee6e341e113cc281a4870e244ada",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "bytesReadByMode": {
+          "baseline": 2912948,
+          "split": 2912948,
+          "all-in-one": 2912948
+        },
+        "textAndRasterMatchPriorBuild": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "filename": "pymupdf-nested-photo.pdf",
+        "pages": 12,
+        "sourceBytes": 19334249,
+        "sourceSha256": "f7323716127ce4f40a4ff8320110321451bce8b5df1d4e8cc3e0457a7e70e90b",
+        "firstRaster": "afcf7518cad1c966c57746b19d8aad5a05968b7e23351c260db0fa105dfb1914",
+        "firstText": "85bbb10a9e9502a823c923e34220f019668854878a529c5fe428d2e1202f5210",
+        "lastRaster": "77683f0849e5801e53ccc18c41fc97ee15eb2c538f2a7de68d7a514973710e43",
+        "lastText": "b3c8e83070762f2530ca5923f3c84e8c6dec56623e91e5ced6e472e3ee22a109",
+        "bytesReadByMode": {
+          "baseline": 19350633,
+          "split": 19350633,
+          "all-in-one": 19350633
+        },
+        "textAndRasterMatchPriorBuild": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "filename": "adobe.pdf",
+        "pages": 756,
+        "sourceBytes": 22491828,
+        "sourceSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+        "firstRaster": "2341f2f5de4d6048b75003d2a7610b1188f06476ff6c11aab3466d8429602ac7",
+        "firstText": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+        "lastRaster": "557775ff00c2b9ef44234ae9359456036ee483219b0c9a158db670a9bafcf81c",
+        "lastText": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b",
+        "bytesReadByMode": {
+          "baseline": 2912948,
+          "split": 2912948,
+          "all-in-one": 2912948
+        },
+        "textAndRasterMatchPriorBuild": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "filename": "pymupdf-nested-photo.pdf",
+        "pages": 12,
+        "sourceBytes": 19334249,
+        "sourceSha256": "f7323716127ce4f40a4ff8320110321451bce8b5df1d4e8cc3e0457a7e70e90b",
+        "firstRaster": "28e73209c65051f67a9e659b888270721e04b5ba7a42021937d9c8148927fe3f",
+        "firstText": "85bbb10a9e9502a823c923e34220f019668854878a529c5fe428d2e1202f5210",
+        "lastRaster": "36ada067822b55d1c6bd0034f40949dff237b85974d2c6e67b583dc4b7b30404",
+        "lastText": "b3c8e83070762f2530ca5923f3c84e8c6dec56623e91e5ced6e472e3ee22a109",
+        "bytesReadByMode": {
+          "baseline": 19350633,
+          "split": 19350633,
+          "all-in-one": 19350633
+        },
+        "textAndRasterMatchPriorBuild": true
+      }
+    ],
+    "allInOneDeliveryBytes": {
+      "gzip": 3999145,
+      "brotli": 3823617,
+      "limit": 4000000
+    }
+  }
+}

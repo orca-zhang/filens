@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "platform": "macOS arm64",
+    "browser": "Chromium",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "generator": "createPdfAnnotationGlobalsFixture",
+    "path": "packages/pdf/test/fixtures/range-source.mjs",
+    "pages": 12,
+    "bytes": 529752,
+    "sha256": "c0cf8ea6879a5fb598b60e47036e931ef8bcb0241459c5a0943ea49dae801ebc",
+    "offsets": {
+      "acroForm": 266182,
+      "xfaDatasets": 134837,
+      "structureTree": 397513
+    }
+  },
+  "method": "Use three alternating pairs of fresh Chromium launches with the preceding and current split builds. Sum HTTP partial response bytes when the first canvas and its untagged link are visible. Exclude the initial full-response range probe.",
+  "firstPage": {
+    "beforeRangeBytes": [267608, 267608, 267608],
+    "afterRangeBytes": [71000, 71000, 71000],
+    "beforeGlobalRanges": ["acroForm", "xfaDatasets", "structureTree"],
+    "afterGlobalRanges": [],
+    "savedRangeBytes": 196608
+  },
+  "verification": {
+    "firstPage": "Renders the ordinary link while all three global ranges are held.",
+    "savedWidget": "Page 4 reads AcroForm and keeps the saved value while the XFA and structure ranges are held.",
+    "xfaWidget": "Page 7 cancels a held XFA datasets read on navigation and shows its XFA value on retry.",
+    "taggedLink": "Page 10 cancels a held structure tree read on navigation and retains StructParent 7 and the Link structure role on retry.",
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "previewModes": ["split", "all-in-one", "CLI offline HTML"],
+    "allInOneGzipBytes": 3989355
+  }
+}

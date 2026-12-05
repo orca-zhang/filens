@@ -6,6 +6,29 @@ const formula = (ref, expression, cached) =>
   `<c r="${ref}"><f>${expression.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</f>${cached === undefined ? '' : `<v>${cached}</v>`}</c>`;
 const sheet = (...rows) => `<worksheet><sheetFormatPr defaultColWidth="24"/><sheetData>${rows.join('')}</sheetData></worksheet>`;
 
+export async function createForecastTimelineWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Summary" sheetId="1" r:id="s1"/><sheet name="History" sheetId="2" r:id="s2"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/summary.xml"/><Relationship Id="s2" Target="worksheets/history.xml"/></Relationships>');
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, formula('A1', '_xlfn.FORECAST.ETS.SEASONALITY(History!B1:G1,History!B2:G2)'),
+      formula('B1', '_xlfn.FORECAST.ETS.STAT(History!B1:G1,History!B2:G2,8)'),
+      formula('C1', '_xlfn.FORECAST.ETS.SEASONALITY({1,2,3},{1,2})'),
+      formula('D1', '_xlfn.FORECAST.ETS.SEASONALITY({1,2,3},{1,2,20})'),
+      formula('E1', '_xlfn.FORECAST.ETS.SEASONALITY({1,2,3},{1,2,3},NA())'),
+      formula('F1', '_xlfn.FORECAST.ETS.SEASONALITY({1,2,3},{1,2,3})', 997)),
+    row(2, '<c r="A2"><f t="array" ref="A2:D2">_xlfn.FORECAST.ETS.SEASONALITY(History!B1:G1,History!B2:G2,{1,0,2,#REF!})</f></c>'),
+    row(3, '<c r="A3"><f t="array" ref="A3:C3">_xlfn.FORECAST.ETS({14,15,#REF!},History!B1:G1,History!B2:G2)</f></c>',
+      formula('D3', '_xlfn.FORECAST.ETS.CONFINT(14,History!B1:G1,History!B2:G2)'),
+      formula('E3', '_xlfn.FORECAST.ETS.STAT(History!B1:G1,History!B2:G2,7)')),
+    row(1048576, formula('XFC1048576', '_xlfn.FORECAST.ETS(18,History!B1:G1,History!B2:G2)'),
+      formula('XFD1048576', '_xlfn.FORECAST.ETS.SEASONALITY(History!B1:G1,History!B2:G2)'))));
+  zip.file('xl/worksheets/history.xml', sheet(
+    row(1, ...[15, 15, 12, 9, 9, 12].map((value, index) => cell('BCDEFG'[index] + '1', value))),
+    row(2, ...[8, 2, 6, 4, 10, 12].map((value, index) => cell('BCDEFG'[index] + '2', value)))));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createAggregateWorkbook() {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', `<workbook><sheets><sheet name="Summary" sheetId="1" r:id="s1"/>
@@ -18,7 +41,10 @@ export async function createAggregateWorkbook() {
       formula('C1', '_xlfn.AGGREGATE(14,7,Revenue,2)'), formula('D1', '_xlfn.AGGREGATE(4,6,Revenue)'),
       formula('E1', '_xlfn.AGGREGATE(9,4,Revenue)'), formula('F1', '_xlfn.AGGREGATE(9,4,Missing!A1)', 997)),
     row(2, formula('B2', '_xlfn.AGGREGATE(2,6,Ledger!E:XFD+0)')),
-    row(1048576, formula('XFD1048576', '_xlfn.AGGREGATE(14,6,Ledger!XFD:XFD+0,1)'))));
+    row(3, formula('A3', 'AND(TRUE,"0")'), formula('B3', 'OR(TRUE,"0",#REF!)'),
+      formula('C3', 'AND({TRUE;FALSE},"0")')),
+    row(1048576, formula('XFC1048576', 'OR("0",Ledger!XFD:XFD)'),
+      formula('XFD1048576', '_xlfn.AGGREGATE(14,6,Ledger!XFD:XFD+0,1)'))));
   zip.file('xl/worksheets/ledger.xml', sheet(
     row(1, cell('A1', 10)),
     '<row r="2" hidden="1">' + cell('A2', 40) + '</row>',
@@ -92,6 +118,7 @@ export async function createPercentileWorkbook() {
       formula('C2', '_xlfn.PERCENTILE.EXC(Readings,0.1)'), formula('D2', '_xlfn.QUARTILE.INC(Readings,3)', 997)),
     row(3, formula('A3', 'PERCENTILE(Readings,"1900-01-01")'), formula('B3', '_xlfn.QUARTILE.EXC({#REF!,1},#DIV/0!)'),
       '<c r="C3"><f t="array" ref="C3:E3">_xlfn.PERCENTILE.INC({1,#REF!,3},{#N/A,0.5,#DIV/0!})</f></c>'),
+    row(4, '<c r="A4"><f t="array" ref="A4:D4">LARGE(Readings,{1,2.2,0.9,4.1})</f></c>'),
     row(1048576, '<c r="XFA1048576"><f t="array" ref="XFA1048576:XFD1048576">'
       + '_xlfn.PERCENTILE.INC(IF(ISNUMBER(Data!A:XFD),Data!A:XFD,2),{0,0.25,0.75,1})</f></c>')));
   zip.file('xl/worksheets/data.xml', sheet(row(1, cell('A1', 1)), row(2, cell('A2', 3)), row(3, cell('A3', 2)),
@@ -176,11 +203,11 @@ export async function createRankingWorkbook() {
 export async function createLinearRegressionWorkbook() {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', `<workbook><sheets><sheet name="Forecast" sheetId="1" r:id="s1"/>
-    <sheet name="Training" sheetId="2" r:id="s2"/></sheets><definedNames>
+    <sheet name="Training" sheetId="2" r:id="s2"/><sheet name="Operands" sheetId="3" r:id="s3"/></sheets><definedNames>
     <definedName name="TrainingX">Training!$A:$A</definedName>
     <definedName name="TrainingY">Training!$XFD:$XFD</definedName></definedNames></workbook>`);
   zip.file('xl/_rels/workbook.xml.rels', `<Relationships><Relationship Id="s1" Target="worksheets/forecast.xml"/>
-    <Relationship Id="s2" Target="worksheets/training.xml"/></Relationships>`);
+    <Relationship Id="s2" Target="worksheets/training.xml"/><Relationship Id="s3" Target="worksheets/operands.xml"/></Relationships>`);
   zip.file('xl/styles.xml', '<styleSheet><dxfs><dxf><fill><patternFill patternType="solid">'
     + '<fgColor rgb="FFDCFCE7"/></patternFill></fill></dxf></dxfs></styleSheet>');
   zip.file('xl/worksheets/forecast.xml', sheet(
@@ -192,7 +219,9 @@ export async function createLinearRegressionWorkbook() {
     row(3, formula('A3', 'SUMX2MY2(TrainingX,TrainingY)'), formula('B3', 'SUMX2PY2(TrainingX,TrainingY)'),
       formula('C3', 'SUMXMY2(TrainingX,TrainingY)'), formula('D3', 'STEYX(TrainingY,TrainingX)'),
       formula('E3', 'ROUND(STEYX({2,5,3},{1,2,3}),8)')),
-    row(1048576, formula('XFA1048576', 'SUMXMY2(Training!A:XFD+3,Training!A:XFD+2)'),
+    row(4, formula('A4', '+Operands!B1'), formula('B4', '+Operands!B2'), formula('C4', 'PEARSON({#NULL!,#NUM!},{#REF!,4})')),
+    row(1048576, formula('XEZ1048576', 'SLOPE(Operands!D:D,Operands!E:E)'),
+      formula('XFA1048576', 'SUMXMY2(Training!A:XFD+3,Training!A:XFD+2)'),
       '<c r="XFB1048576"><f t="array" ref="XFB1048576:XFD1048576">'
       + '_xlfn.FORECAST.LINEAR({0,9,50},TrainingY,TrainingX)</f></c>')).replace('</worksheet>',
     '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
@@ -203,5 +232,7 @@ export async function createLinearRegressionWorkbook() {
     row(3, cell('A3', 0), cell('XFD3', 2)),
     row(100000, cell('XFD100000', 3)),
     row(1048576, cell('A1048576', 5), cell('XFD1048576', 12))));
+  zip.file('xl/worksheets/operands.xml', sheet(row(1, cell('B1', '001', 'str'), cell('D1', '#NULL!', 'e')),
+    row(2, cell('B2', 1, 'b')), row(1048576, cell('D1048576', '#NUM!', 'e'))));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

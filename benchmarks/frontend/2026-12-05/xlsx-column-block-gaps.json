@@ -1,0 +1,322 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "node": "20.20.2",
+  "method": "Compare the prior and updated WorksheetCellIndex on identical models parsed from two XlsxWriter 3.2.9 workbooks. Time index construction, the first clipped query, and alternating forward and reverse queries with warm block metadata. Workbook parsing and result validation are outside the timed runs. Report seven paired samples after two warmup pairs.",
+  "profiles": [
+    {
+      "file": "wide-sparse.xlsx",
+      "sha256": "42feb077020a604c20faa8f23ed075e623bca2a2c6e5fd8137dc0bf6ec21c606",
+      "inputBytes": 1533895,
+      "worksheetRows": 200001,
+      "logicalRows": 1048576,
+      "columns": 16384,
+      "warmScans": 128,
+      "occupiedCells": 400002,
+      "medians": {
+        "before": {
+          "constructionMs": 3.6246659999999338,
+          "firstScanMs": 2.8626669999999876,
+          "warmScansMs": 252.93949999999995,
+          "retainedIndexBytes": 12512
+        },
+        "after": {
+          "constructionMs": 3.2557090000000244,
+          "firstScanMs": 1.771541999999954,
+          "warmScansMs": 0.2911669999998594,
+          "retainedIndexBytes": 18768
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "constructionMs": 3.9756660000000466,
+            "firstScanMs": 2.8626669999999876,
+            "warmScansMs": 259.47125000000005,
+            "retainedIndexBytes": 12512
+          },
+          {
+            "constructionMs": 3.6246659999999338,
+            "firstScanMs": 3.2292079999999714,
+            "warmScansMs": 261.3024169999999,
+            "retainedIndexBytes": 12512
+          },
+          {
+            "constructionMs": 2.876541999999972,
+            "firstScanMs": 2.8968340000001263,
+            "warmScansMs": 250.68383300000005,
+            "retainedIndexBytes": 12512
+          },
+          {
+            "constructionMs": 3.2376670000001013,
+            "firstScanMs": 2.8252090000000862,
+            "warmScansMs": 253.2002910000001,
+            "retainedIndexBytes": 12512
+          },
+          {
+            "constructionMs": 3.7205840000001444,
+            "firstScanMs": 2.849917000000005,
+            "warmScansMs": 247.60395900000003,
+            "retainedIndexBytes": 12512
+          },
+          {
+            "constructionMs": 3.8685840000002827,
+            "firstScanMs": 2.855207999999948,
+            "warmScansMs": 246.3411659999997,
+            "retainedIndexBytes": 12512
+          },
+          {
+            "constructionMs": 3.109542000000147,
+            "firstScanMs": 3.20575000000008,
+            "warmScansMs": 252.93949999999995,
+            "retainedIndexBytes": 12512
+          }
+        ],
+        "after": [
+          {
+            "constructionMs": 3.3238749999998163,
+            "firstScanMs": 1.8323749999999563,
+            "warmScansMs": 0.2901670000001104,
+            "retainedIndexBytes": 18768
+          },
+          {
+            "constructionMs": 3.092041999999992,
+            "firstScanMs": 1.70699999999988,
+            "warmScansMs": 0.2958340000000135,
+            "retainedIndexBytes": 18768
+          },
+          {
+            "constructionMs": 2.9347499999998945,
+            "firstScanMs": 1.771541999999954,
+            "warmScansMs": 0.3387079999999969,
+            "retainedIndexBytes": 18768
+          },
+          {
+            "constructionMs": 3.81899999999996,
+            "firstScanMs": 1.8147500000000036,
+            "warmScansMs": 0.27941600000008293,
+            "retainedIndexBytes": 18768
+          },
+          {
+            "constructionMs": 2.8482089999997697,
+            "firstScanMs": 1.6960000000003674,
+            "warmScansMs": 0.2911669999998594,
+            "retainedIndexBytes": 18768
+          },
+          {
+            "constructionMs": 3.2660829999999805,
+            "firstScanMs": 2.1361249999999927,
+            "warmScansMs": 0.2928750000000946,
+            "retainedIndexBytes": 18768
+          },
+          {
+            "constructionMs": 3.2557090000000244,
+            "firstScanMs": 1.699916999999914,
+            "warmScansMs": 0.28358299999990777,
+            "retainedIndexBytes": 18768
+          }
+        ]
+      },
+      "extraIndexBufferBytes": 6256,
+      "layout": "Ledger stores A and XFD in rows 1 through 200,000, plus LCJ100000 and the formula in XFD1048576. Summary totals CXX, LCJ, and the first 200,000 XFD values. Each measured scan intersects a 16-column empty interval starting at columns 2,049 through 4,065 in steps of 32, repeated twice."
+    },
+    {
+      "file": "dense-control.xlsx",
+      "sha256": "d5836a979cce365b64205be92deee8a68c8f971cbc19cd69cc882d867c16738e",
+      "inputBytes": 2008910,
+      "worksheetRows": 80000,
+      "logicalRows": 80000,
+      "columns": 8,
+      "warmScans": 16,
+      "occupiedCells": 640000,
+      "medians": {
+        "before": {
+          "constructionMs": 3.3720830000002024,
+          "firstScanMs": 4.03491699999995,
+          "warmScansMs": 66.58541700000023,
+          "retainedIndexBytes": 5008
+        },
+        "after": {
+          "constructionMs": 3.484707999999955,
+          "firstScanMs": 4.225333000000319,
+          "warmScansMs": 66.0169579999997,
+          "retainedIndexBytes": 7512
+        }
+      },
+      "samples": {
+        "before": [
+          {
+            "constructionMs": 4.4152500000000146,
+            "firstScanMs": 4.182083000000148,
+            "warmScansMs": 65.03712499999983,
+            "retainedIndexBytes": 5008
+          },
+          {
+            "constructionMs": 3.362833000000137,
+            "firstScanMs": 4.48541699999987,
+            "warmScansMs": 63.1857500000001,
+            "retainedIndexBytes": 5008
+          },
+          {
+            "constructionMs": 2.976749999999811,
+            "firstScanMs": 3.8866659999998774,
+            "warmScansMs": 66.72537499999999,
+            "retainedIndexBytes": 5008
+          },
+          {
+            "constructionMs": 3.402165999999852,
+            "firstScanMs": 3.9950409999996737,
+            "warmScansMs": 67.28375000000051,
+            "retainedIndexBytes": 5008
+          },
+          {
+            "constructionMs": 3.3720830000002024,
+            "firstScanMs": 3.6517910000002303,
+            "warmScansMs": 66.18766600000072,
+            "retainedIndexBytes": 5008
+          },
+          {
+            "constructionMs": 3.76233400000001,
+            "firstScanMs": 4.617291999999907,
+            "warmScansMs": 66.58541700000023,
+            "retainedIndexBytes": 5008
+          },
+          {
+            "constructionMs": 3.2688340000004246,
+            "firstScanMs": 4.03491699999995,
+            "warmScansMs": 66.89887499999986,
+            "retainedIndexBytes": 5008
+          }
+        ],
+        "after": [
+          {
+            "constructionMs": 3.034708000000137,
+            "firstScanMs": 3.8086669999997866,
+            "warmScansMs": 60.23112500000025,
+            "retainedIndexBytes": 7512
+          },
+          {
+            "constructionMs": 3.4158330000000205,
+            "firstScanMs": 4.12920800000029,
+            "warmScansMs": 66.63029099999994,
+            "retainedIndexBytes": 7512
+          },
+          {
+            "constructionMs": 3.0187080000000606,
+            "firstScanMs": 4.539541000000099,
+            "warmScansMs": 64.56508300000041,
+            "retainedIndexBytes": 7512
+          },
+          {
+            "constructionMs": 3.9909170000000813,
+            "firstScanMs": 4.481959000000188,
+            "warmScansMs": 66.0169579999997,
+            "retainedIndexBytes": 7512
+          },
+          {
+            "constructionMs": 3.644959000000199,
+            "firstScanMs": 4.038709000000381,
+            "warmScansMs": 66.31166699999994,
+            "retainedIndexBytes": 7512
+          },
+          {
+            "constructionMs": 3.484707999999955,
+            "firstScanMs": 4.225333000000319,
+            "warmScansMs": 62.827124999999796,
+            "retainedIndexBytes": 7512
+          },
+          {
+            "constructionMs": 3.7719170000000304,
+            "firstScanMs": 4.624832999999853,
+            "warmScansMs": 66.24716700000045,
+            "retainedIndexBytes": 7512
+          }
+        ]
+      },
+      "extraIndexBufferBytes": 2504,
+      "layout": "An 80,000-row sheet stores values 1 through 8 in every row. The clipped query reads the first four columns."
+    }
+  ],
+  "scope": "The workload measures range traversal over a wide sparse workbook and a dense control. A block can be skipped when a query misses all its occupied column groups. Queries through an empty interval within an occupied group still check that block.",
+  "formulas": {
+    "Summary!A1": "0",
+    "Summary!A2": "17",
+    "Summary!A3": "400000",
+    "Ledger!XFD1048576": "108"
+  },
+  "verification": {
+    "xlsxUnitTests": 3826,
+    "unitRun": "Two workers and a 15-second timeout. Two number-format cases that timed out under concurrent builds also passed a focused run at the default timeout.",
+    "conditionalFormulaAndRangeBrowserTests": 216,
+    "packagedBrowsers": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "summaryCells": 3,
+        "finalCell": "108"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "summaryCells": 3,
+        "finalCell": "108"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "summaryCells": 3,
+        "finalCell": "108"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "summaryCells": 3,
+        "finalCell": "108"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "summaryCells": 3,
+        "finalCell": "108"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "summaryCells": 3,
+        "finalCell": "108"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "summaryCells": 3,
+        "finalCell": "108"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "summaryCells": 3,
+        "finalCell": "108"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "summaryCells": 3,
+        "finalCell": "108"
+      }
+    ],
+    "allInOneDeliveryBytes": {
+      "gzip": 3997722,
+      "brotli": 3823149,
+      "limit": 4000000
+    }
+  }
+}

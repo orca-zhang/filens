@@ -3,8 +3,8 @@
 export function createGroupedPackedAssetReader(createReader, decoderBase64, groups, mapping) {
   let decoderModule;
   const getDecoderModule = create => decoderModule ??= create();
-  const readers = groups.map(([payload, layout, size, checksum]) =>
-    createReader(decoderBase64, payload, layout, size, checksum, getDecoderModule));
+  const readers = groups.map(([payload, layout, size, checksum, xorRange]) =>
+    createReader(decoderBase64, payload, layout, size, checksum, getDecoderModule, xorRange));
   return index => {
     if (!Number.isInteger(index) || index < 0 || index >= mapping.length) throw new Error('Invalid packed preview assets.');
     const [group, local] = mapping[index];
@@ -13,7 +13,7 @@ export function createGroupedPackedAssetReader(createReader, decoderBase64, grou
   };
 }
 
-export function createPackedAssetReader(decoderBase64, packedBase64, layout, outputSize, checksum, getDecoderModule) {
+export function createPackedAssetReader(decoderBase64, packedBase64, layout, outputSize, checksum, getDecoderModule, xorRange) {
   let values;
   const fromBase64 = value => {
     if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(value);
@@ -41,6 +41,9 @@ export function createPackedAssetReader(decoderBase64, packedBase64, layout, out
         total += size;
       }
       if (total !== outputSize) invalid();
+      if (xorRange !== undefined && (!Array.isArray(xorRange) || xorRange.length !== 2 || !xorRange.every(Number.isInteger) ||
+          layout.length !== 1 || layout[0][0] !== 2 || xorRange[0] < 8 || xorRange[1] > outputSize ||
+          xorRange[1] - xorRange[0] <= 4)) invalid();
       const inputLength = input.length - 13;
       const module = getDecoderModule
         ? getDecoderModule(() => new WebAssembly.Module(fromBase64(decoderBase64)))
@@ -65,6 +68,10 @@ export function createPackedAssetReader(decoderBase64, packedBase64, layout, out
         if (code !== 0 || summary.getUint32(0, true) !== inputLength || summary.getUint32(4, true) !== outputSize ||
             ![1, 4].includes(summary.getUint32(8, true))) invalid();
         const bytes = new Uint8Array(memory.buffer, output, outputSize);
+        if (xorRange) {
+          const [start, end] = xorRange;
+          for (let offset = start + 4; offset < end; offset++) bytes[offset] ^= bytes[offset - 4];
+        }
         const table = new Uint32Array(8 * 256);
         for (let value = 0; value < 256; value++) {
           let entry = value;

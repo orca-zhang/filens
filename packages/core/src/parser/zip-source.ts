@@ -7,27 +7,31 @@ export interface ZipBlobSource {
 }
 
 export async function openZipSource(source: string | ZipBlobSource, options: ZipArchiveOptions, bufferedFirstByte?: number): Promise<Uint8Array | Map<string, ZipEntry>> {
-  const { signal } = options;
+  const { signal, sensitive } = options;
   signal?.throwIfAborted();
   if (typeof source !== 'string') {
     const read = async (offset: number, size: number, requestSignal?: AbortSignal) => {
       signal?.throwIfAborted();
       requestSignal?.throwIfAborted();
       const bytes = new Uint8Array(await source.slice(offset, offset + size).arrayBuffer());
+      if (sensitive && (signal?.aborted || requestSignal?.aborted)) bytes.fill(0);
       signal?.throwIfAborted();
       requestSignal?.throwIfAborted();
       return bytes;
     };
     if (source.size > ZIP_TAIL_LENGTH) {
       const prefix = bufferedFirstByte === undefined ? undefined : await read(0, 1).catch(() => undefined);
+      const useRanges = bufferedFirstByte === undefined || (prefix?.length === 1 && prefix[0] !== bufferedFirstByte);
+      if (sensitive) prefix?.fill(0);
       signal?.throwIfAborted();
-      if (bufferedFirstByte === undefined || (prefix?.length === 1 && prefix[0] !== bufferedFirstByte)) {
+      if (useRanges) {
         const archive = await openRangedZipArchive(source.size, read, options, true).catch(() => undefined);
         signal?.throwIfAborted();
         if (archive) return archive;
       }
     }
     const bytes = new Uint8Array(await source.arrayBuffer());
+    if (sensitive && signal?.aborted) bytes.fill(0);
     signal?.throwIfAborted();
     return bytes;
   }
@@ -37,26 +41,27 @@ export async function openZipSource(source: string | ZipBlobSource, options: Zip
     // A single explicit range is CORS-safelisted. A suffix range requires preflight.
     const probe = await fetch(source, { headers: { Range: 'bytes=0-0' }, signal }).catch(() => undefined);
     signal?.throwIfAborted();
-    if (probe?.status === 200) return responseBytes(probe, signal);
+    if (probe?.status === 200) return responseBytes(probe, options);
     if (probe) {
       const range = contentRange(probe);
       let useRanges = probe.status === 206 && range?.first === 0 && range.last === 0;
       if (useRanges && bufferedFirstByte !== undefined) {
-        const prefix = await readRangeBody(probe, 1, signal).catch(() => undefined);
+        const prefix = await readRangeBody(probe, 1, signal, sensitive).catch(() => undefined);
         useRanges = prefix !== undefined && prefix[0] !== bufferedFirstByte;
+        if (sensitive) prefix?.fill(0);
       }
       await discardResponse(probe);
       signal?.throwIfAborted();
       if (useRanges && range) {
         const archive = await openRangedZipArchive(range.length, (offset, size, requestSignal) =>
-          readHttpRange(source, offset, size, range.length, probe, signal, requestSignal), options).catch(() => undefined);
+          readHttpRange(source, offset, size, range.length, probe, options, requestSignal), options).catch(() => undefined);
         signal?.throwIfAborted();
         if (archive) return archive;
       }
       if (!probe.ok && ![400, 405, 416].includes(probe.status)) throw responseError(probe);
     }
   }
-  return responseBytes(await fetch(source, { signal }), signal);
+  return responseBytes(await fetch(source, { signal }), options);
 }
 
 function contentRange(response: Response): { first: number; last: number; length: number } | undefined {
@@ -70,7 +75,7 @@ function contentRange(response: Response): { first: number; last: number; length
 }
 
 async function readHttpRange(source: string, offset: number, size: number, archiveLength: number, probe: Response,
-  archiveSignal?: AbortSignal, requestSignal?: AbortSignal): Promise<Uint8Array> {
+  { signal: archiveSignal, sensitive }: ZipArchiveOptions, requestSignal?: AbortSignal): Promise<Uint8Array> {
   archiveSignal?.throwIfAborted();
   requestSignal?.throwIfAborted();
   if (!size) return new Uint8Array();
@@ -95,7 +100,7 @@ async function readHttpRange(source: string, offset: number, size: number, archi
       await discardResponse(response);
       throw new Error('ZIP range response does not match the archive.');
     }
-    return await readRangeBody(response, size, signal);
+    return await readRangeBody(response, size, signal, sensitive);
   } finally {
     if (controller) {
       archiveSignal!.removeEventListener('abort', abort);
@@ -104,7 +109,7 @@ async function readHttpRange(source: string, offset: number, size: number, archi
   }
 }
 
-async function readRangeBody(response: Response, size: number, signal?: AbortSignal): Promise<Uint8Array> {
+async function readRangeBody(response: Response, size: number, signal?: AbortSignal, sensitive?: boolean): Promise<Uint8Array> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('Missing ZIP range response body.');
   const bytes = new Uint8Array(size);
@@ -113,13 +118,19 @@ async function readRangeBody(response: Response, size: number, signal?: AbortSig
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      if (length + value.byteLength > size) throw new Error('Invalid ZIP range response length.');
-      bytes.set(value, length);
-      length += value.byteLength;
+      try {
+        signal?.throwIfAborted();
+        if (length + value.byteLength > size) throw new Error('Invalid ZIP range response length.');
+        bytes.set(value, length);
+        length += value.byteLength;
+      } finally { if (sensitive) value.fill(0); }
     }
     if (length !== size) throw new Error('Invalid ZIP range response length.');
     signal?.throwIfAborted();
     return bytes;
+  } catch (error) {
+    if (sensitive) bytes.fill(0);
+    throw error;
   } finally { await reader.cancel().catch(() => {}); }
 }
 
@@ -133,9 +144,10 @@ function responseError(response: Response): Error {
   });
 }
 
-async function responseBytes(response: Response, signal?: AbortSignal): Promise<Uint8Array> {
+async function responseBytes(response: Response, { signal, sensitive }: ZipArchiveOptions): Promise<Uint8Array> {
   if (!response.ok) throw responseError(response);
   const bytes = new Uint8Array(await response.arrayBuffer());
+  if (sensitive && signal?.aborted) bytes.fill(0);
   signal?.throwIfAborted();
   return bytes;
 }

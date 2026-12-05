@@ -94,6 +94,28 @@ describe('worksheet cell index', () => {
     expect([...index.occupiedPositions(513, 1559, farColumn, farColumn)]).toEqual([]);
   });
 
+  it('skips empty interior columns after indexing and preserves mixed row traversal', () => {
+    const checked = new Set<number>();
+    const rows = Array.from({ length: 1280 }, (_, index) => {
+      const columns = index === 249 ? [1, 2, 3, 8000, 16384] : index === 779 ? [1, 8010, 16384] : [1, 16384];
+      const cells = columns.map(column => cell(column));
+      return { index: 2 * index + 1, get cells() { checked.add(index); return cells; } };
+    });
+    const index = new WorksheetCellIndex({ ...sheet(rows), columnCount: 16384 });
+    expect([...index.occupiedPositions(1, 2559, 6000, 7000)]).toEqual([]);
+    checked.clear();
+    expect([...index.occupiedPositions(101, 2500, 6000, 7000, true)]).toEqual([]);
+    index.forEachInRange(101, 2500, 6000, 7000, () => { throw new Error('Expected an empty range.'); });
+    expect(checked.size).toBe(0);
+
+    const found: Array<[number, number]> = [];
+    index.forEachInRange(101, 2500, 7900, 8200, (_, row, column) => found.push([row, column]), true);
+    expect(found).toEqual([[1559, 8010], [499, 8000]]);
+    expect(checked.size).toBeLessThanOrEqual(462);
+    expect([...index.occupiedPositions(101, 2500, 7900, 8200)]).toEqual([398 * 301 + 100, 1458 * 301 + 110]);
+    expect([...index.occupiedPositions(1, 2559, 16384, 16384)]).toHaveLength(1280);
+  });
+
   it.each([false, true])('clips consecutive columns beside sparse cells and row offsets (gap: %s)', gap => {
     const before = Array.from({ length: 40 }, (_, index) => cell(30 + index));
     const middle = [cell(2), cell(32), cell(65)];

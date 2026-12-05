@@ -66,7 +66,6 @@ const converters = [
   {
     name: 'converter-core',
     outputName: 'converter-core-full',
-    optimization: '-Oz',
     cargoArgs: ['--features', 'office-crypto,postscript,graphics-preview'],
     crateDir: path.join(rootDir, 'wasm', 'converter-core-rust'),
     outputDir: path.join(rootDir, 'wasm', 'converter-core', 'dist')

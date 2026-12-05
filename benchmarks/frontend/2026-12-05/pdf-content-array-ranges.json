@@ -1,0 +1,529 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "browser": "chromium",
+  "browserVersion": "159.0.8154.6",
+  "fixture": {
+    "bytes": 1184502,
+    "sha256": "4f5b10b5e1b4af1f5e0bb55168dc74b6dddc9ae618b87bf68d1d8959a466ce6b",
+    "pages": 12,
+    "targetPage": 6,
+    "disjointStreamOffsets": [
+      133940,
+      265162,
+      396354,
+      527546,
+      658738,
+      789930,
+      921122,
+      1052314
+    ],
+    "selectableText": [
+      "Part 1",
+      "Part 2",
+      "Part 3",
+      "Part 4",
+      "Part 5",
+      "Part 6",
+      "Part 7",
+      "Part 8"
+    ]
+  },
+  "method": "Five fresh Chromium contexts per all-in-one build, alternating order. The first page is ready before timing. Each range containing a target content stream waits 50 ms. Measure in the browser from setting the scroll position until both target canvas and selectable text are ready at an animation frame.",
+  "measurement": {
+    "delayPerContentRangeMs": 50,
+    "contentRangeRequests": 8,
+    "contentRangeBytes": 524288,
+    "firstPage": {
+      "rasterSha256": "d67cefc8df750d0360ea2c432d7bd6dbfabbfb90224a1d2bff5895ea327b369b",
+      "textSha256": "de48919bc03937dbf53529cf0472468823c68ddb86fca6e01b99fe1e58f71ae2",
+      "runs": 1
+    },
+    "targetPage": {
+      "rasterSha256": "9d797c9255d0d0f6a1cc3322b04c2b446524beff05f58861b4ca1424a4752d3e",
+      "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+      "runs": 8
+    },
+    "modes": [
+      {
+        "mode": "baseline",
+        "medianMs": 455.7,
+        "runs": [
+          {
+            "pair": 1,
+            "elapsedMs": 450.1,
+            "peakHeldRequests": 1
+          },
+          {
+            "pair": 2,
+            "elapsedMs": 455.7,
+            "peakHeldRequests": 1
+          },
+          {
+            "pair": 3,
+            "elapsedMs": 474.2,
+            "peakHeldRequests": 1
+          },
+          {
+            "pair": 4,
+            "elapsedMs": 474.4,
+            "peakHeldRequests": 1
+          },
+          {
+            "pair": 5,
+            "elapsedMs": 455.5,
+            "peakHeldRequests": 1
+          }
+        ]
+      },
+      {
+        "mode": "all-in-one",
+        "medianMs": 140.6,
+        "runs": [
+          {
+            "pair": 1,
+            "elapsedMs": 139.8,
+            "peakHeldRequests": 4
+          },
+          {
+            "pair": 2,
+            "elapsedMs": 138.7,
+            "peakHeldRequests": 4
+          },
+          {
+            "pair": 3,
+            "elapsedMs": 140.6,
+            "peakHeldRequests": 4
+          },
+          {
+            "pair": 4,
+            "elapsedMs": 142.2,
+            "peakHeldRequests": 4
+          },
+          {
+            "pair": 5,
+            "elapsedMs": 141.5,
+            "peakHeldRequests": 4
+          }
+        ]
+      }
+    ]
+  },
+  "verification": {
+    "pdfUnitTests": 149,
+    "browserTests": 306,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "recovery": "navigation",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "9d797c9255d0d0f6a1cc3322b04c2b446524beff05f58861b4ca1424a4752d3e",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "recovery": "failure",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "9d797c9255d0d0f6a1cc3322b04c2b446524beff05f58861b4ca1424a4752d3e",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "chromium",
+        "mode": "all-in-one",
+        "recovery": "navigation",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "9d797c9255d0d0f6a1cc3322b04c2b446524beff05f58861b4ca1424a4752d3e",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "chromium",
+        "mode": "all-in-one",
+        "recovery": "failure",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "9d797c9255d0d0f6a1cc3322b04c2b446524beff05f58861b4ca1424a4752d3e",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline-worker",
+        "cancelled": 1,
+        "completed": 8,
+        "workers": 1,
+        "httpRequests": 0,
+        "rasterSha256": "fa00c1511183c3af3e7e429cd4f970f04bd4168270aae1e3a3b385be8db7d020",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline-fallback",
+        "cancelled": 1,
+        "completed": 8,
+        "workers": 0,
+        "httpRequests": 0,
+        "rasterSha256": "fa00c1511183c3af3e7e429cd4f970f04bd4168270aae1e3a3b385be8db7d020",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "recovery": "navigation",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "c0a77008e3b223e42e524dc96e0a63f6f34498d603599eb3057d6c3cbbba6af2",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "recovery": "failure",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "daa6f7e567e9f0d170478c7e465564a1f53c14257c160db6e4c8e505077ad9b9",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "firefox",
+        "mode": "all-in-one",
+        "recovery": "navigation",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "710e262b5ec15475977e5f0025780a7d76da976266ca75a00a306cd7192b8545",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "firefox",
+        "mode": "all-in-one",
+        "recovery": "failure",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "88b229233b671b5e21920c7d05e84f5de2b66b919ebae5e9ae54b001739818ba",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline-worker",
+        "cancelled": 1,
+        "completed": 8,
+        "workers": 1,
+        "httpRequests": 0,
+        "rasterSha256": "d7d8abba4d61eaa9c7da61eccf19125f6c41ca3077d4cb81af3e30282c6fea4a",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline-fallback",
+        "cancelled": 1,
+        "completed": 8,
+        "workers": 0,
+        "httpRequests": 0,
+        "rasterSha256": "d7d8abba4d61eaa9c7da61eccf19125f6c41ca3077d4cb81af3e30282c6fea4a",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "recovery": "navigation",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "68dc5ed553dce6f052ee657f6814983993d515b5c45cdd60d1d0625a3263d110",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "recovery": "failure",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "68dc5ed553dce6f052ee657f6814983993d515b5c45cdd60d1d0625a3263d110",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "webkit",
+        "mode": "all-in-one",
+        "recovery": "navigation",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "68dc5ed553dce6f052ee657f6814983993d515b5c45cdd60d1d0625a3263d110",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "webkit",
+        "mode": "all-in-one",
+        "recovery": "failure",
+        "cancelled": 4,
+        "completed": 8,
+        "rasterSha256": "68dc5ed553dce6f052ee657f6814983993d515b5c45cdd60d1d0625a3263d110",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline-worker",
+        "cancelled": 1,
+        "completed": 8,
+        "workers": 1,
+        "httpRequests": 0,
+        "rasterSha256": "de42fbe4b9243195f0a3e0746d1b11d35710cf513b14195ee0923f9c479510dd",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline-fallback",
+        "cancelled": 1,
+        "completed": 8,
+        "workers": 0,
+        "httpRequests": 0,
+        "rasterSha256": "de42fbe4b9243195f0a3e0746d1b11d35710cf513b14195ee0923f9c479510dd",
+        "textSha256": "8b56e2652489baef134617201bfc5b8dbb62380326fc88e18ad6b203c7ff9675",
+        "runs": 8
+      }
+    ]
+  },
+  "publicSamples": [
+    {
+      "sample": "IRS Publication 17",
+      "url": "https://www.irs.gov/pub/irs-pdf/p17.pdf",
+      "page": 1,
+      "contentsStreams": 8,
+      "browser": "chromium",
+      "sourceSha256": "2d2381d62c7c77ed4b64b83ac23c28ed85b7c8304eb580c09bd9fd660be0840b",
+      "modes": [
+        {
+          "mode": "baseline",
+          "rasterSha256": "6c9b3a03196560d146f83b47373454224f4d33d5b74b310035e50791dc7227e7",
+          "textSha256": "73b75d08fa8eb72984536e99f37d4126ee85ed723d372ad3d8830dd543b546af",
+          "runs": 132,
+          "width": 612,
+          "height": 792,
+          "bytes": 352504
+        },
+        {
+          "mode": "split",
+          "rasterSha256": "6c9b3a03196560d146f83b47373454224f4d33d5b74b310035e50791dc7227e7",
+          "textSha256": "73b75d08fa8eb72984536e99f37d4126ee85ed723d372ad3d8830dd543b546af",
+          "runs": 132,
+          "width": 612,
+          "height": 792,
+          "bytes": 352504
+        },
+        {
+          "mode": "all-in-one",
+          "rasterSha256": "6c9b3a03196560d146f83b47373454224f4d33d5b74b310035e50791dc7227e7",
+          "textSha256": "73b75d08fa8eb72984536e99f37d4126ee85ed723d372ad3d8830dd543b546af",
+          "runs": 132,
+          "width": 612,
+          "height": 792,
+          "bytes": 352504
+        }
+      ]
+    },
+    {
+      "sample": "IRS Form 1040",
+      "url": "https://www.irs.gov/pub/irs-pdf/f1040.pdf",
+      "page": 1,
+      "contentsStreams": 8,
+      "browser": "chromium",
+      "sourceSha256": "b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef",
+      "modes": [
+        {
+          "mode": "baseline",
+          "rasterSha256": "da13f65561787e266357910225c55bba894159c177b87a1ea48c0c283942d66f",
+          "textSha256": "f5856dea8cee0638f75947e5dafec8339836dd30589715da8bf0841214143c88",
+          "runs": 971,
+          "width": 612,
+          "height": 792,
+          "bytes": 296157
+        },
+        {
+          "mode": "split",
+          "rasterSha256": "da13f65561787e266357910225c55bba894159c177b87a1ea48c0c283942d66f",
+          "textSha256": "f5856dea8cee0638f75947e5dafec8339836dd30589715da8bf0841214143c88",
+          "runs": 971,
+          "width": 612,
+          "height": 792,
+          "bytes": 296157
+        },
+        {
+          "mode": "all-in-one",
+          "rasterSha256": "da13f65561787e266357910225c55bba894159c177b87a1ea48c0c283942d66f",
+          "textSha256": "f5856dea8cee0638f75947e5dafec8339836dd30589715da8bf0841214143c88",
+          "runs": 971,
+          "width": 612,
+          "height": 792,
+          "bytes": 296157
+        }
+      ]
+    },
+    {
+      "sample": "IRS Publication 17",
+      "url": "https://www.irs.gov/pub/irs-pdf/p17.pdf",
+      "page": 1,
+      "contentsStreams": 8,
+      "browser": "firefox",
+      "sourceSha256": "2d2381d62c7c77ed4b64b83ac23c28ed85b7c8304eb580c09bd9fd660be0840b",
+      "modes": [
+        {
+          "mode": "baseline",
+          "rasterSha256": "9ac4c4543b51f1fc44a9ebd37adae61fbc2f1c171a5dbbde9284588816a692f3",
+          "textSha256": "73b75d08fa8eb72984536e99f37d4126ee85ed723d372ad3d8830dd543b546af",
+          "runs": 132,
+          "width": 612,
+          "height": 792,
+          "bytes": 352504
+        },
+        {
+          "mode": "split",
+          "rasterSha256": "9ac4c4543b51f1fc44a9ebd37adae61fbc2f1c171a5dbbde9284588816a692f3",
+          "textSha256": "73b75d08fa8eb72984536e99f37d4126ee85ed723d372ad3d8830dd543b546af",
+          "runs": 132,
+          "width": 612,
+          "height": 792,
+          "bytes": 352504
+        },
+        {
+          "mode": "all-in-one",
+          "rasterSha256": "9ac4c4543b51f1fc44a9ebd37adae61fbc2f1c171a5dbbde9284588816a692f3",
+          "textSha256": "73b75d08fa8eb72984536e99f37d4126ee85ed723d372ad3d8830dd543b546af",
+          "runs": 132,
+          "width": 612,
+          "height": 792,
+          "bytes": 352504
+        }
+      ]
+    },
+    {
+      "sample": "IRS Form 1040",
+      "url": "https://www.irs.gov/pub/irs-pdf/f1040.pdf",
+      "page": 1,
+      "contentsStreams": 8,
+      "browser": "firefox",
+      "sourceSha256": "b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef",
+      "modes": [
+        {
+          "mode": "baseline",
+          "rasterSha256": "b061b0e8ad3c5582920dd1695795dc66dba2886b1ceb9957a85d7ad961dccd08",
+          "textSha256": "f5856dea8cee0638f75947e5dafec8339836dd30589715da8bf0841214143c88",
+          "runs": 971,
+          "width": 612,
+          "height": 792,
+          "bytes": 296157
+        },
+        {
+          "mode": "split",
+          "rasterSha256": "b061b0e8ad3c5582920dd1695795dc66dba2886b1ceb9957a85d7ad961dccd08",
+          "textSha256": "f5856dea8cee0638f75947e5dafec8339836dd30589715da8bf0841214143c88",
+          "runs": 971,
+          "width": 612,
+          "height": 792,
+          "bytes": 296157
+        },
+        {
+          "mode": "all-in-one",
+          "rasterSha256": "b061b0e8ad3c5582920dd1695795dc66dba2886b1ceb9957a85d7ad961dccd08",
+          "textSha256": "f5856dea8cee0638f75947e5dafec8339836dd30589715da8bf0841214143c88",
+          "runs": 971,
+          "width": 612,
+          "height": 792,
+          "bytes": 296157
+        }
+      ]
+    },
+    {
+      "sample": "IRS Publication 17",
+      "url": "https://www.irs.gov/pub/irs-pdf/p17.pdf",
+      "page": 1,
+      "contentsStreams": 8,
+      "browser": "webkit",
+      "sourceSha256": "2d2381d62c7c77ed4b64b83ac23c28ed85b7c8304eb580c09bd9fd660be0840b",
+      "modes": [
+        {
+          "mode": "baseline",
+          "rasterSha256": "7a8fbb93d98a0d0f894dced355fd64c73d8acc17b04d869335ed82a64eb13f11",
+          "textSha256": "73b75d08fa8eb72984536e99f37d4126ee85ed723d372ad3d8830dd543b546af",
+          "runs": 132,
+          "width": 612,
+          "height": 792,
+          "bytes": 352504
+        },
+        {
+          "mode": "split",
+          "rasterSha256": "7a8fbb93d98a0d0f894dced355fd64c73d8acc17b04d869335ed82a64eb13f11",
+          "textSha256": "73b75d08fa8eb72984536e99f37d4126ee85ed723d372ad3d8830dd543b546af",
+          "runs": 132,
+          "width": 612,
+          "height": 792,
+          "bytes": 352504
+        },
+        {
+          "mode": "all-in-one",
+          "rasterSha256": "7a8fbb93d98a0d0f894dced355fd64c73d8acc17b04d869335ed82a64eb13f11",
+          "textSha256": "73b75d08fa8eb72984536e99f37d4126ee85ed723d372ad3d8830dd543b546af",
+          "runs": 132,
+          "width": 612,
+          "height": 792,
+          "bytes": 352504
+        }
+      ]
+    },
+    {
+      "sample": "IRS Form 1040",
+      "url": "https://www.irs.gov/pub/irs-pdf/f1040.pdf",
+      "page": 1,
+      "contentsStreams": 8,
+      "browser": "webkit",
+      "sourceSha256": "b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef",
+      "modes": [
+        {
+          "mode": "baseline",
+          "rasterSha256": "007b521cac9f7824e176a6117161b7dadd4baf00dc2c3b169ba7d27b3c4d2187",
+          "textSha256": "f5856dea8cee0638f75947e5dafec8339836dd30589715da8bf0841214143c88",
+          "runs": 971,
+          "width": 612,
+          "height": 792,
+          "bytes": 296157
+        },
+        {
+          "mode": "split",
+          "rasterSha256": "007b521cac9f7824e176a6117161b7dadd4baf00dc2c3b169ba7d27b3c4d2187",
+          "textSha256": "f5856dea8cee0638f75947e5dafec8339836dd30589715da8bf0841214143c88",
+          "runs": 971,
+          "width": 612,
+          "height": 792,
+          "bytes": 296157
+        },
+        {
+          "mode": "all-in-one",
+          "rasterSha256": "007b521cac9f7824e176a6117161b7dadd4baf00dc2c3b169ba7d27b3c4d2187",
+          "textSha256": "f5856dea8cee0638f75947e5dafec8339836dd30589715da8bf0841214143c88",
+          "runs": 971,
+          "width": 612,
+          "height": 792,
+          "bytes": 296157
+        }
+      ]
+    }
+  ],
+  "publicSampleComparison": "Hash uncompressed canvas RGBA bytes and the ordered selectable text spans. Compare each web build with the previous all-in-one build in the same browser."
+}

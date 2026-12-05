@@ -21,7 +21,8 @@ export async function createSumProductWorkbook() {
       formula('D1', `SUMPRODUCT(${orders}A1:B1,{10;20})`),
       formula('E1', `SUMPRODUCT(${orders}D:D,${orders}E:E)`),
       formula('F1', `SUMPRODUCT(Units,${orders}B:B)`, '777'),
-      formula('G1', 'SUMPRODUCT(Missing!B:B)')),
+      formula('G1', 'SUMPRODUCT(Missing!B:B)'),
+      formula('H1', `SUMPRODUCT(${orders}D10:D1048576,${orders}B1:B2)`)),
     row(2, cell('A2', 'east', 'str')),
     row(1048576, formula('XFD1048576', `SUMPRODUCT(--(${orders}E1:XFD1048576=0))`))));
   zip.file('xl/worksheets/s2.xml', worksheet(
@@ -30,6 +31,6 @@ export async function createSumProductWorkbook() {
     row(4, cell('A4', 8, 'str'), cell('B4', 5), cell('C4', 'East', 'str')),
     row(9, cell('D9', '#N/A', 'e')),
     row(1048576, cell('A1048576', 7), formula('B1048576', '1+1'),
-      cell('C1048576', 'East', 'str'), cell('XFD1048576', 11))));
+      cell('C1048576', 'East', 'str'), cell('D1048576', '#REF!', 'e'), cell('XFD1048576', 11))));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

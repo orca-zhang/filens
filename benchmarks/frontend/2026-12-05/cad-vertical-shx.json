@@ -1,0 +1,555 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "method": "Generate AutoCAD 2018 DXF files with ezdxf 1.4.5 and write the matching TEXT cases as DWG with acadrust 0.6.8. Compare ordered, integer stroke endpoints against ezdxf shapefile.render_shapes with stacked enabled for vertical text. DXF covers a saved STYLE vertical flag, horizontal text using the same font, and two columns in top-to-bottom MTEXT positioned with the SHX line-feed advance. DWG covers the saved STYLE flag and the same horizontal control. Offline HTML opens each drawing with its supplied sidecar inside a ZIP.",
+  "scope": "The comparison uses the independent SHX interpreter. Native CAD application screenshots and additional legacy code pages remain open.",
+  "files": [
+    {
+      "font": "iso3098",
+      "source": "https://github.com/mozman/ezdxf/blob/ed009cbf71f768ea02907aad580924c794699dfc/fonts/strokefonts/iso3098.shx",
+      "sourceSha256": "33bcdeba76c2187c0d79bbc4aecfc3b65da6a5d735cf89dc04503149f3b36939",
+      "label": "AA",
+      "glyphsPerText": 2,
+      "columnStep": -24,
+      "referenceSegmentCounts": [
+        6,
+        6,
+        12
+      ],
+      "drawings": [
+        {
+          "format": "dxf",
+          "sha256": "3caf3a0edc277a445edf55d806ca134205d603febf062f7dc886deed997347b3",
+          "segmentSha256": "5c3f706fc183381c6c39fdae4bffca6d0da788fede88ef5098ad320ea6cb0ff8"
+        },
+        {
+          "format": "dwg",
+          "sha256": "a964be2a8c7296fe65ecca19c8978c7b2be4169a99dce3fdc8f3dcc6045d6824",
+          "segmentSha256": "fae35e66cb9ce9a10ea3d826e9dd25342e0b1f8cf1f29c89515c755cb85f9bac"
+        }
+      ]
+    },
+    {
+      "font": "kst32b",
+      "source": "https://github.com/mozman/ezdxf/blob/ed009cbf71f768ea02907aad580924c794699dfc/fonts/strokefonts/kst32b.shx",
+      "sourceSha256": "291a84b67ff35acc6c0ba6752190fde9e7655eadf7686f9d50a6a74eb42958dc",
+      "label": "日山口",
+      "glyphsPerText": 3,
+      "columnStep": -64,
+      "referenceSegmentCounts": [
+        13,
+        13,
+        26
+      ],
+      "drawings": [
+        {
+          "format": "dxf",
+          "sha256": "ba9fda40d6826c71008c8edef6234dce4dbeeee55b39ce92a84ff74c7fa99ae7",
+          "segmentSha256": "9945f8fd61ac2f52122db4bab3c263027151548ad04a6ddfa2d2059e13f05464"
+        },
+        {
+          "format": "dwg",
+          "sha256": "cd824b12a94d4f44373248317ea8e8bf8da63dedb48cd68244f1da024acbc7d5",
+          "segmentSha256": "ae1a21f09792e33ebae33f053528c5b5073a22dda961d092dfb09174d665cc8c"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "cadUnitTests": 88,
+    "cadResourceBrowserTests": 39,
+    "builds": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "font": "iso3098",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          6,
+          6,
+          12
+        ],
+        "pathSha256": "5c3f706fc183381c6c39fdae4bffca6d0da788fede88ef5098ad320ea6cb0ff8"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "font": "iso3098",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          6,
+          6
+        ],
+        "pathSha256": "fae35e66cb9ce9a10ea3d826e9dd25342e0b1f8cf1f29c89515c755cb85f9bac"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "font": "kst32b",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          13,
+          13,
+          26
+        ],
+        "pathSha256": "9945f8fd61ac2f52122db4bab3c263027151548ad04a6ddfa2d2059e13f05464"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "font": "kst32b",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          13,
+          13
+        ],
+        "pathSha256": "ae1a21f09792e33ebae33f053528c5b5073a22dda961d092dfb09174d665cc8c"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "font": "iso3098",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          6,
+          6,
+          12
+        ],
+        "pathSha256": "5c3f706fc183381c6c39fdae4bffca6d0da788fede88ef5098ad320ea6cb0ff8"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "font": "iso3098",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          6,
+          6
+        ],
+        "pathSha256": "fae35e66cb9ce9a10ea3d826e9dd25342e0b1f8cf1f29c89515c755cb85f9bac"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "font": "kst32b",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          13,
+          13,
+          26
+        ],
+        "pathSha256": "9945f8fd61ac2f52122db4bab3c263027151548ad04a6ddfa2d2059e13f05464"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "font": "kst32b",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          13,
+          13
+        ],
+        "pathSha256": "ae1a21f09792e33ebae33f053528c5b5073a22dda961d092dfb09174d665cc8c"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "font": "iso3098",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          6,
+          6,
+          12
+        ],
+        "pathSha256": "5c3f706fc183381c6c39fdae4bffca6d0da788fede88ef5098ad320ea6cb0ff8"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "font": "iso3098",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          6,
+          6
+        ],
+        "pathSha256": "fae35e66cb9ce9a10ea3d826e9dd25342e0b1f8cf1f29c89515c755cb85f9bac"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "font": "kst32b",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          13,
+          13,
+          26
+        ],
+        "pathSha256": "9945f8fd61ac2f52122db4bab3c263027151548ad04a6ddfa2d2059e13f05464"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "font": "kst32b",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          13,
+          13
+        ],
+        "pathSha256": "ae1a21f09792e33ebae33f053528c5b5073a22dda961d092dfb09174d665cc8c"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "font": "iso3098",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          6,
+          6,
+          12
+        ],
+        "pathSha256": "5c3f706fc183381c6c39fdae4bffca6d0da788fede88ef5098ad320ea6cb0ff8"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "font": "iso3098",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          6,
+          6
+        ],
+        "pathSha256": "fae35e66cb9ce9a10ea3d826e9dd25342e0b1f8cf1f29c89515c755cb85f9bac"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "font": "kst32b",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          13,
+          13,
+          26
+        ],
+        "pathSha256": "9945f8fd61ac2f52122db4bab3c263027151548ad04a6ddfa2d2059e13f05464"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "font": "kst32b",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          13,
+          13
+        ],
+        "pathSha256": "ae1a21f09792e33ebae33f053528c5b5073a22dda961d092dfb09174d665cc8c"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "font": "iso3098",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          6,
+          6,
+          12
+        ],
+        "pathSha256": "5c3f706fc183381c6c39fdae4bffca6d0da788fede88ef5098ad320ea6cb0ff8"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "font": "iso3098",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          6,
+          6
+        ],
+        "pathSha256": "fae35e66cb9ce9a10ea3d826e9dd25342e0b1f8cf1f29c89515c755cb85f9bac"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "font": "kst32b",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          13,
+          13,
+          26
+        ],
+        "pathSha256": "9945f8fd61ac2f52122db4bab3c263027151548ad04a6ddfa2d2059e13f05464"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "font": "kst32b",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          13,
+          13
+        ],
+        "pathSha256": "ae1a21f09792e33ebae33f053528c5b5073a22dda961d092dfb09174d665cc8c"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "font": "iso3098",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          6,
+          6,
+          12
+        ],
+        "pathSha256": "5c3f706fc183381c6c39fdae4bffca6d0da788fede88ef5098ad320ea6cb0ff8"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "font": "iso3098",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          6,
+          6
+        ],
+        "pathSha256": "fae35e66cb9ce9a10ea3d826e9dd25342e0b1f8cf1f29c89515c755cb85f9bac"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "font": "kst32b",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          13,
+          13,
+          26
+        ],
+        "pathSha256": "9945f8fd61ac2f52122db4bab3c263027151548ad04a6ddfa2d2059e13f05464"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "font": "kst32b",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          13,
+          13
+        ],
+        "pathSha256": "ae1a21f09792e33ebae33f053528c5b5073a22dda961d092dfb09174d665cc8c"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "font": "iso3098",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          6,
+          6,
+          12
+        ],
+        "pathSha256": "5c3f706fc183381c6c39fdae4bffca6d0da788fede88ef5098ad320ea6cb0ff8"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "font": "iso3098",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          6,
+          6
+        ],
+        "pathSha256": "fae35e66cb9ce9a10ea3d826e9dd25342e0b1f8cf1f29c89515c755cb85f9bac"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "font": "kst32b",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          13,
+          13,
+          26
+        ],
+        "pathSha256": "9945f8fd61ac2f52122db4bab3c263027151548ad04a6ddfa2d2059e13f05464"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "font": "kst32b",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          13,
+          13
+        ],
+        "pathSha256": "ae1a21f09792e33ebae33f053528c5b5073a22dda961d092dfb09174d665cc8c"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "font": "iso3098",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          6,
+          6,
+          12
+        ],
+        "pathSha256": "5c3f706fc183381c6c39fdae4bffca6d0da788fede88ef5098ad320ea6cb0ff8"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "font": "iso3098",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          6,
+          6
+        ],
+        "pathSha256": "fae35e66cb9ce9a10ea3d826e9dd25342e0b1f8cf1f29c89515c755cb85f9bac"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "font": "kst32b",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          13,
+          13,
+          26
+        ],
+        "pathSha256": "9945f8fd61ac2f52122db4bab3c263027151548ad04a6ddfa2d2059e13f05464"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "font": "kst32b",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          13,
+          13
+        ],
+        "pathSha256": "ae1a21f09792e33ebae33f053528c5b5073a22dda961d092dfb09174d665cc8c"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "font": "iso3098",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          6,
+          6,
+          12
+        ],
+        "pathSha256": "5c3f706fc183381c6c39fdae4bffca6d0da788fede88ef5098ad320ea6cb0ff8"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "font": "iso3098",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          6,
+          6
+        ],
+        "pathSha256": "fae35e66cb9ce9a10ea3d826e9dd25342e0b1f8cf1f29c89515c755cb85f9bac"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "font": "kst32b",
+        "format": "dxf",
+        "glyphs": 3,
+        "segments": [
+          13,
+          13,
+          26
+        ],
+        "pathSha256": "9945f8fd61ac2f52122db4bab3c263027151548ad04a6ddfa2d2059e13f05464"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "font": "kst32b",
+        "format": "dwg",
+        "glyphs": 2,
+        "segments": [
+          13,
+          13
+        ],
+        "pathSha256": "ae1a21f09792e33ebae33f053528c5b5073a22dda961d092dfb09174d665cc8c"
+      }
+    ]
+  },
+  "packagedBytes": {
+    "gzip": 3999866,
+    "brotli": 3824793,
+    "limit": 4000000
+  }
+}

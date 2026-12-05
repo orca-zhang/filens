@@ -11,9 +11,9 @@ import type { ParsedCell, ParsedSheet } from '../src/types';
 import { sheetTracks } from '../src/visible-tracks';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { createFrequencyWorkbook } from './fixtures/aggregate-workbook.mjs';
-import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
+import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createConditionalSpillAggregateWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
   createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createIndexSelectorWorkbook, createIndirectArrayWorkbook, createLambdaWorkbook, createLegacyScalarWorkbook, createLegacyTableLookupWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
-  createRandomWorkbook, createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from './fixtures/array-selection-workbook.mjs';
+  createRandomWorkbook, createReverseSpillLookupWorkbook, createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createUniqueOptionWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from './fixtures/array-selection-workbook.mjs';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -21,6 +21,24 @@ afterEach(() => {
 });
 
 describe('declared worksheet array formulas', () => {
+  it('evaluates conditional aggregates over full-height spills with repeated defaults', async () => {
+    const { sheets: [summary, , large] } = await loadXlsxWorkbook(await createConditionalSpillAggregateWorkbook());
+    const values = summary.rows.map(row => row.cells.map(cell => resolveCellValue(summary, cell)));
+    expect(values).toEqual([
+      ['2097162', '2097153', '1048574'],
+      ['2.000011444', '2.000004768', '1048574'],
+      ['-3', '10', '#DIV/0!'],
+      ['2', '1048574|1', '1'],
+      ['954']
+    ]);
+    expect(resolveCellValue(large, large.rows.at(-1)!.cells[0])).toBe('2097153');
+  });
+
+  it('uses ordinary result-driven conditional scanning when dense criteria exhaust the sparse scan budget', async () => {
+    const { sheets: [, , large] } = await loadXlsxWorkbook(await createConditionalSpillAggregateWorkbook(160_000));
+    expect(evaluateWorksheetFormula(large, 'SUMIFS(A1#,B1#,"keep",D1#,"<>0",E1#,"<>0")', { row: 1, column: 7 })).toBe(320010);
+  });
+
   it.each([
     ['{2;4;6}*{3,5}', 3, 2, [6, 10, 12, 20, 18, 30]],
     ['{1,2,3;4,5,6}*{10,100}', 2, 3, [10, 200, '#N/A', 40, 500, '#N/A']],
@@ -42,6 +60,12 @@ describe('declared worksheet array formulas', () => {
     ['TOCOL({1,2;3,#N/A},,TRUE)', 4, 1, [1, 3, 2, '#N/A']],
     ['TOROW({1,2;3,#N/A},2,TRUE)', 1, 3, [1, 3, 2]],
     ['TOROW(IF({1,0,0;0,1,0},#N/A,42),2,TRUE)', 1, 4, [42, 42, 42, 42]],
+    ['UNIQUE({2,1,2,1},{1,1,1})', 1, 3, [2, 0, 0]],
+    ['UNIQUE({2,1,2,1},{1,1,1},{0,1,1})', 1, 3, [2, 0, 0]],
+    ['UNIQUE({1,2,2},{TRUE;FALSE},{0,"bad",#REF!})', 2, 3, [1, '#VALUE!', '#REF!', 0, '#VALUE!', '#REF!']],
+    ['UNIQUE({2,2},{TRUE,TRUE},{TRUE,FALSE})', 1, 2, ['#CALC!', 0]],
+    ['UNIQUE({2,1,2,1},{1;1},{FALSE,FALSE;FALSE,FALSE;TRUE,TRUE})', 3, 2, [2, 0, 0, 0, '#N/A', '#N/A']],
+    ['TAKE(UNIQUE({2,1,2,1},{1,1,1}),,-2)', 1, 2, [0, 0]],
     ['WRAPROWS({1;2;3;4;5},2)', 3, 2, [1, 2, 3, 4, 5, '#N/A']],
     ['WRAPCOLS({1,2,3,4,5},2,"tail")', 2, 3, [1, 3, 5, 2, 4, 'tail']],
     ['WRAPROWS({1;2},99999,1/0)', 1, 2, [1, 2]],
@@ -86,6 +110,7 @@ describe('declared worksheet array formulas', () => {
     ['GROUPBY({1;2},{3;9},LAMBDA(group,all,SUM(group)/SUM(all)),2,0)', 3, 2, ['Row Field 1', 'Value 1', 1, 0.25, 2, 0.75]],
     ['GROUPBY({1;2},{3;9},LAMBDA(group,all,PERCENTOF(group,all)),0,0)', 2, 2, [1, 0.25, 2, 0.75]],
     ['GROUPBY({1;2},{3;#N/A},PERCENTOF,0,0)', 2, 2, [1, '#NUM!', 2, '#NUM!']],
+    ['GROUPBY({1;2},{3;9},HSTACK(SUM,_xleta.IF),0,0)', 3, 3, ['', 'SUM', 'IF', 1, 3, '#VALUE!', 2, 9, '#VALUE!']],
     ['GROUPBY(SEQUENCE(1048576,1,7,0),SEQUENCE(1048576,1,2,0),COUNT,0,0)', 1, 2, [7, 1_048_576]],
     ['PIVOTBY({"North";"South";"South"},{"Red";"Blue";"Red"},{5;3;12},SUM,0)', 4, 4,
       ['', 'Blue', 'Red', 'Total', 'North', '', 5, 5, 'South', 3, 12, 15, 'Total', 3, 17, 20]],
@@ -106,6 +131,8 @@ describe('declared worksheet array formulas', () => {
       ['', 'N', 'N', 'S', '', 'Q2', 'Q1', 'Q2', 'A', 5, 9, 2]],
     ['PIVOTBY({"N","Q1";"N","Q2";"S","Q2"},{"A";"A";"A"},{9;5;2},SUM,0,0,3,0)', 4, 3,
       ['', '', 'A', 'N', 'Q2', 5, 'N', 'Q1', 9, 'S', 'Q2', 2]],
+    ['PIVOTBY({2;2;3},{1;2;2},{1;2;3},_xleta.IF)', 4, 4,
+      ['', 1, 2, 'Total', 2, '#VALUE!', '#VALUE!', '#VALUE!', 3, '', '#VALUE!', '#VALUE!', 'Total', '#VALUE!', '#VALUE!', '#VALUE!']],
     ['GROUPBY(INT({"2024-01-01 00:15";"2024-01-01 23:45";"2024-01-02 00:00"}+0),{2;4;7},SUM,0,0)', 2, 2,
       [45292, 6, 45293, 7]],
     ['TEXT({1;2.5},"0.00")', 2, 1, ['1.00', '2.50']],
@@ -257,7 +284,12 @@ describe('declared worksheet array formulas', () => {
     expect(cell(1010, 1001)?.value).toBe('7');
     expect(cell(1010, 1000)?.value).toBe('');
     expect(displaySpillCell(large, 1_048_576, 16_384)?.value).toBe('45');
-    expect(resolveCellValue(summary, summary.rows.find(row => row.index === 6)!.cells[0])).toBe('90');
+    const [total, error] = summary.rows.find(row => row.index === 6)!.cells;
+    expect(resolveCellValue(summary, total)).toBe('90');
+    expect(resolveCellValue(summary, error)).toBe('#N/A');
+    expect(error.valueType).toBe('error');
+    expect(cell(7, 7)).toMatchObject({ value: '#VALUE!', valueType: 'error' });
+    expect(cell(8, 7)).toMatchObject({ value: '', valueType: 'text' });
     expect(reads.mock.calls.length).toBeLessThan(180);
   });
 
@@ -304,7 +336,8 @@ describe('declared worksheet array formulas', () => {
     const { sheets: [summary, , large] } = await loadXlsxWorkbook(await createTrimRangeWorkbook());
     const reads = vi.spyOn(WorksheetCellIndex.prototype, 'get');
     expect(summary.rows.map(row => row.cells.map(cell => resolveCellValue(summary, cell)))).toEqual([
-      ['6', '5', '7', '9', '6'], ['4', 'TRUE', 'FALSE', '#N/A', ''], ['2', '15', '22', '6', '16384']
+      ['6', '5', '7', '9', '6'], ['4', 'TRUE', 'FALSE', '#N/A', ''], ['2', '15', '22', '6', '16384'],
+      ['300000', '5', '1500000', '300001', '6']
     ]);
     expect(summary.rows[1].cells.slice(2).map(cell => cell.valueType)).toEqual(['boolean', 'error', 'text']);
     expect(displaySpillCell(large, 1_048_575, 16_384)?.value).toBe('0');
@@ -326,6 +359,22 @@ describe('declared worksheet array formulas', () => {
     });
     expect(reader.read()).toBe(49_998);
     expect(visits).toBe(2);
+  });
+
+  it('finds the left and right trim boundaries in interior rows', () => {
+    const sheet: ParsedSheet = { id: 'edges', name: 'Edges', rowCount: 25, columnCount: 6, rows: [
+      { index: 20, cells: [{ ref: 'B20', row: 20, column: 2, value: '', missingValue: true }] },
+      { index: 21, cells: [{ ref: 'C21', row: 21, column: 3, value: '9' }] },
+      { index: 22, cells: [{ ref: 'B22', row: 22, column: 2, value: 'FALSE', valueType: 'boolean' }] },
+      { index: 23, cells: [{ ref: 'E23', row: 23, column: 5, value: '#N/A', valueType: 'error' }] },
+      { index: 24, cells: [{ ref: 'D24', row: 24, column: 4, value: '', valueType: 'text' }] }
+    ] };
+    const read = (formula: string) => evaluateWorksheetFormula(sheet, formula, { row: 1, column: 1 });
+    expect(read('COLUMN(INDEX(TRIMRANGE(A20:F25),1,1))')).toBe(2);
+    expect(read('COLUMNS(TRIMRANGE(A20:F25))')).toBe(4);
+    expect(read('ROWS(TRIMRANGE(A20:F25))')).toBe(4);
+    expect(read('COLUMNS(TRIMRANGE(A20:F25,2,1))')).toBe(5);
+    expect(read('COLUMNS(TRIMRANGE(A20:F25,1,2))')).toBe(5);
   });
 
   it('distinguishes omitted arguments from blanks, numbers and worksheet errors', () => {
@@ -516,11 +565,16 @@ describe('declared worksheet array formulas', () => {
     expect(reads.mock.calls.length).toBeLessThan(40);
   });
 
-  it('splits each source cell in fixed TEXTSPLIT arrays and keeps text, errors and padding', async () => {
+  it('splits fixed inputs and broadcasts TEXTSPLIT options with per-cell errors', async () => {
     const { sheets: [summary] } = await loadXlsxWorkbook(await createTextSplitWorkbook());
     const expected = [['Aurora', 'Bay', 'TRUE', '#DIV/0!', '#N/A'], ['Polar', '#VALUE!', '12.3', '#CALC!', '#N/A']];
     for (const [row, values] of expected.entries()) for (const [column, value] of values.entries()) {
       expect(displaySpillCell(summary, row + 5, column + 1)).toMatchObject({ value, valueType: value.startsWith('#') ? 'error' : 'text' });
+    }
+    for (const [row, values] of [['AB', '#VALUE!'], ['X', ''], ['X', 'End'], ['x-a', '#VALUE!', '#REF!']].entries()) {
+      for (const [column, value] of values.entries()) {
+        expect(displaySpillCell(summary, row + 7, column + 1)).toMatchObject({ value, valueType: value.startsWith('#') ? 'error' : 'text' });
+      }
     }
     const read = vi.spyOn(WorksheetCellIndex.prototype, 'get');
     expect(displaySpillCell(summary, 1_048_575, 16_380)).toMatchObject({ value: '#VALUE!', valueType: 'error' });
@@ -749,6 +803,24 @@ describe('declared worksheet array formulas', () => {
     expect(visits).toBe(size);
   });
 
+  it('starts reverse lookups at the end of a sparse worksheet spill and resumes within the remaining keys', async () => {
+    const last = 1_048_576;
+    const { sheets: [summary, , large] } = await loadXlsxWorkbook(await createReverseSpillLookupWorkbook());
+    const occupied = WorksheetCellIndex.prototype.occupiedPositions;
+    let sourcePositions = 0;
+    vi.spyOn(WorksheetCellIndex.prototype, 'occupiedPositions').mockImplementation(function* (this: WorksheetCellIndex, ...args) {
+      for (const position of occupied.call(this, ...args)) {
+        if (args[2] === 4 && args[3] === 4) sourcePositions++;
+        yield position;
+      }
+    });
+    expect(summary.rows.flatMap(row => row.cells.map(cell => resolveCellValue(summary, cell)))).toEqual([
+      String(last - 2), String(last - 2), [last, last - 2, last - 3, last - 4].join('|'), '16383|16381|16380'
+    ]);
+    expect(sourcePositions).toBeLessThan(30);
+    expect(resolveCellValue(large, large.rows.at(-1)!.cells[1])).toBe(String(last - 2));
+  });
+
   it.each([false, true])('resolves missing output cells and preserves saved cells (streamed=%s)', async streamed => {
     const bytes = await createArraySpillWorkbook();
     const entries = new Map(await openZipArchive(bytes));
@@ -927,6 +999,16 @@ describe('declared worksheet array formulas', () => {
     expect(displaySpillCell(large, 7, 16_384)).toMatchObject({ value: '14' });
     expect(large.rows.slice(1).map(row => resolveCellValue(large, row.cells[0]))).toEqual(['17', '19']);
     expect(get.mock.calls.length).toBeLessThan(65);
+  });
+
+  it('keeps a full-worksheet UNIQUE option range sparse', async () => {
+    const { sheets: [summary, , large] } = await loadXlsxWorkbook(await createUniqueOptionWorkbook());
+    const get = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    expect(displaySpillCell(large, 1, 1)).toMatchObject({ value: '2' });
+    expect(displaySpillCell(large, 1_048_576, 16_383)).toMatchObject({ value: '0' });
+    expect(displaySpillCell(large, 1_048_576, 16_384)).toMatchObject({ value: '#REF!', valueType: 'error' });
+    expect(resolveCellValue(summary, summary.rows.at(-1)!.cells[0])).toBe('2');
+    expect(get.mock.calls.length).toBeLessThan(50);
   });
 
   it('counts array criteria with one range traversal and chooses entire sparse columns', async () => {

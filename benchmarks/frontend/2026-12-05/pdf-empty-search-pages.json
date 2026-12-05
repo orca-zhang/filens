@@ -1,0 +1,889 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "cache": "A 256-page group uses a 32-byte bitmap and is charged 192 bytes including estimated metadata. Groups and nonempty page text share a 2.25 MiB budget. The protected document bypass is preserved.",
+  "method": "Use the production split preview with HTTP ranges in fresh Chromium contexts. Alternate baseline and candidate order. Start after first paint, run two absent-term searches, then verify every result of a matching query. Main-thread retained bytes include JS heap and backing storage after explicit garbage collection and exclude the PDF worker.",
+  "workloads": {
+    "mixed": "PyMuPDF 1.28.2 PDF with 4,959 pages containing only a shared raster and 161 searchable text pages. The first page has selectable text. The final page contains a unique matching phrase.",
+    "xlsb": {
+      "source": "https://officeprotocoldocs-f5hpbjgea6b8gneq.b02.azurefd.net/files/MS-XLSB/%5bMS-XLSB%5d-261118.pdf",
+      "scope": "1,131-page Microsoft XLSB specification with 217 matching offsets."
+    }
+  },
+  "comparisons": {
+    "mixed": {
+      "before": {
+        "pairs": 3,
+        "firstSearchMs": 816.7999997138977,
+        "repeatSearchMs": 27.09999990463257,
+        "repeatWorkerTextStreams": 139,
+        "repeatHttpRequests": 0,
+        "mainThreadRetainedBytesAboveFirstPaint": 2598822,
+        "textPagesCached": 149,
+        "emptyPagesCached": 4831,
+        "emptyGroups": 0,
+        "accountedCacheBytes": 2359275
+      },
+      "after": {
+        "pairs": 3,
+        "firstSearchMs": 824.5,
+        "repeatSearchMs": 2.1999998092651367,
+        "repeatWorkerTextStreams": 0,
+        "repeatHttpRequests": 0,
+        "mainThreadRetainedBytesAboveFirstPaint": 2714667,
+        "textPagesCached": 160,
+        "emptyPagesCached": 4959,
+        "emptyGroups": 20,
+        "accountedCacheBytes": 2205137
+      }
+    },
+    "xlsb": {
+      "before": {
+        "pairs": 1,
+        "firstSearchMs": 2317.2000002861023,
+        "repeatSearchMs": 293.2000002861023,
+        "repeatWorkerTextStreams": 158,
+        "repeatHttpRequests": 0,
+        "mainThreadRetainedBytesAboveFirstPaint": 2539974,
+        "textPagesCached": 972,
+        "emptyPagesCached": 0,
+        "emptyGroups": 0,
+        "accountedCacheBytes": 2359261
+      },
+      "after": {
+        "pairs": 1,
+        "firstSearchMs": 2309,
+        "repeatSearchMs": 289.90000009536743,
+        "repeatWorkerTextStreams": 158,
+        "repeatHttpRequests": 0,
+        "mainThreadRetainedBytesAboveFirstPaint": 2337418,
+        "textPagesCached": 972,
+        "emptyPagesCached": 0,
+        "emptyGroups": 0,
+        "accountedCacheBytes": 2359261
+      }
+    }
+  },
+  "samples": [
+    {
+      "workload": "mixed",
+      "pages": 5120,
+      "mode": "before",
+      "pair": 0,
+      "browser": "159.0.8154.6",
+      "sourceBytes": 1560353,
+      "sha256": "f53de599e4ca1210c92a4b1bf612a39bc6f0f7dc785ce77ab78e183662477a4f",
+      "heapBefore": 6086103,
+      "heapAfter": 8665789,
+      "first": {
+        "ms": 816.7999997138977,
+        "reads": 5119,
+        "search": {
+          "query": "impossible-xqz-2306",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 149,
+        "emptyPages": 4831,
+        "emptyGroups": 0,
+        "accountedBytes": 2359275,
+        "requests": 19,
+        "bytesSent": 1245184
+      },
+      "repeat": {
+        "ms": 27.59999990463257,
+        "reads": 139,
+        "search": {
+          "query": "impossible-xqz-2459",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 149,
+        "emptyPages": 4831,
+        "emptyGroups": 0,
+        "accountedBytes": 2359275,
+        "requests": 0,
+        "bytesSent": 0
+      },
+      "hit": {
+        "ms": 28.200000286102295,
+        "reads": 139,
+        "search": {
+          "query": "SEARCH CACHE TERMINAL 5120",
+          "searching": false,
+          "total": 1,
+          "activeIndex": 0,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "textPages": 149,
+        "emptyPages": 4831,
+        "emptyGroups": 0,
+        "accountedBytes": 2359275,
+        "requests": 0,
+        "bytesSent": 0,
+        "hitHash": "5265af3f46221ad9e07c87bf136b90c66402d7ce324e002a019b7c3de6b60a1c",
+        "first": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        },
+        "last": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        }
+      }
+    },
+    {
+      "workload": "mixed",
+      "pages": 5120,
+      "mode": "after",
+      "pair": 0,
+      "browser": "159.0.8154.6",
+      "sourceBytes": 1560353,
+      "sha256": "f53de599e4ca1210c92a4b1bf612a39bc6f0f7dc785ce77ab78e183662477a4f",
+      "heapBefore": 6067268,
+      "heapAfter": 8744879,
+      "first": {
+        "ms": 831.0999999046326,
+        "reads": 5119,
+        "search": {
+          "query": "impossible-xqz-2306",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 160,
+        "emptyPages": 4959,
+        "emptyGroups": 20,
+        "accountedBytes": 2205137,
+        "requests": 19,
+        "bytesSent": 1245184
+      },
+      "repeat": {
+        "ms": 2.1999998092651367,
+        "reads": 0,
+        "search": {
+          "query": "impossible-xqz-2459",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 160,
+        "emptyPages": 4959,
+        "emptyGroups": 20,
+        "accountedBytes": 2205137,
+        "requests": 0,
+        "bytesSent": 0
+      },
+      "hit": {
+        "ms": 2.5999999046325684,
+        "reads": 0,
+        "search": {
+          "query": "SEARCH CACHE TERMINAL 5120",
+          "searching": false,
+          "total": 1,
+          "activeIndex": 0,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "textPages": 160,
+        "emptyPages": 4959,
+        "emptyGroups": 20,
+        "accountedBytes": 2205137,
+        "requests": 0,
+        "bytesSent": 0,
+        "hitHash": "5265af3f46221ad9e07c87bf136b90c66402d7ce324e002a019b7c3de6b60a1c",
+        "first": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        },
+        "last": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        }
+      }
+    },
+    {
+      "workload": "mixed",
+      "pages": 5120,
+      "mode": "after",
+      "pair": 1,
+      "browser": "159.0.8154.6",
+      "sourceBytes": 1560353,
+      "sha256": "f53de599e4ca1210c92a4b1bf612a39bc6f0f7dc785ce77ab78e183662477a4f",
+      "heapBefore": 6067588,
+      "heapAfter": 8782255,
+      "first": {
+        "ms": 814.8999996185303,
+        "reads": 5119,
+        "search": {
+          "query": "impossible-xqz-2306",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 160,
+        "emptyPages": 4959,
+        "emptyGroups": 20,
+        "accountedBytes": 2205137,
+        "requests": 19,
+        "bytesSent": 1245184
+      },
+      "repeat": {
+        "ms": 1.8999996185302734,
+        "reads": 0,
+        "search": {
+          "query": "impossible-xqz-2459",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 160,
+        "emptyPages": 4959,
+        "emptyGroups": 20,
+        "accountedBytes": 2205137,
+        "requests": 0,
+        "bytesSent": 0
+      },
+      "hit": {
+        "ms": 2.8000001907348633,
+        "reads": 0,
+        "search": {
+          "query": "SEARCH CACHE TERMINAL 5120",
+          "searching": false,
+          "total": 1,
+          "activeIndex": 0,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "textPages": 160,
+        "emptyPages": 4959,
+        "emptyGroups": 20,
+        "accountedBytes": 2205137,
+        "requests": 0,
+        "bytesSent": 0,
+        "hitHash": "5265af3f46221ad9e07c87bf136b90c66402d7ce324e002a019b7c3de6b60a1c",
+        "first": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        },
+        "last": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        }
+      }
+    },
+    {
+      "workload": "mixed",
+      "pages": 5120,
+      "mode": "before",
+      "pair": 1,
+      "browser": "159.0.8154.6",
+      "sourceBytes": 1560353,
+      "sha256": "f53de599e4ca1210c92a4b1bf612a39bc6f0f7dc785ce77ab78e183662477a4f",
+      "heapBefore": 6066995,
+      "heapAfter": 8668625,
+      "first": {
+        "ms": 815.7999997138977,
+        "reads": 5119,
+        "search": {
+          "query": "impossible-xqz-2306",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 149,
+        "emptyPages": 4831,
+        "emptyGroups": 0,
+        "accountedBytes": 2359275,
+        "requests": 19,
+        "bytesSent": 1245184
+      },
+      "repeat": {
+        "ms": 27.09999990463257,
+        "reads": 139,
+        "search": {
+          "query": "impossible-xqz-2459",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 149,
+        "emptyPages": 4831,
+        "emptyGroups": 0,
+        "accountedBytes": 2359275,
+        "requests": 0,
+        "bytesSent": 0
+      },
+      "hit": {
+        "ms": 28.200000286102295,
+        "reads": 139,
+        "search": {
+          "query": "SEARCH CACHE TERMINAL 5120",
+          "searching": false,
+          "total": 1,
+          "activeIndex": 0,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "textPages": 149,
+        "emptyPages": 4831,
+        "emptyGroups": 0,
+        "accountedBytes": 2359275,
+        "requests": 0,
+        "bytesSent": 0,
+        "hitHash": "5265af3f46221ad9e07c87bf136b90c66402d7ce324e002a019b7c3de6b60a1c",
+        "first": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        },
+        "last": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        }
+      }
+    },
+    {
+      "workload": "mixed",
+      "pages": 5120,
+      "mode": "before",
+      "pair": 2,
+      "browser": "159.0.8154.6",
+      "sourceBytes": 1560353,
+      "sha256": "f53de599e4ca1210c92a4b1bf612a39bc6f0f7dc785ce77ab78e183662477a4f",
+      "heapBefore": 6066315,
+      "heapAfter": 8665137,
+      "first": {
+        "ms": 833,
+        "reads": 5119,
+        "search": {
+          "query": "impossible-xqz-2306",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 149,
+        "emptyPages": 4831,
+        "emptyGroups": 0,
+        "accountedBytes": 2359275,
+        "requests": 19,
+        "bytesSent": 1245184
+      },
+      "repeat": {
+        "ms": 27.09999990463257,
+        "reads": 139,
+        "search": {
+          "query": "impossible-xqz-2459",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 149,
+        "emptyPages": 4831,
+        "emptyGroups": 0,
+        "accountedBytes": 2359275,
+        "requests": 0,
+        "bytesSent": 0
+      },
+      "hit": {
+        "ms": 28.5,
+        "reads": 139,
+        "search": {
+          "query": "SEARCH CACHE TERMINAL 5120",
+          "searching": false,
+          "total": 1,
+          "activeIndex": 0,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "textPages": 149,
+        "emptyPages": 4831,
+        "emptyGroups": 0,
+        "accountedBytes": 2359275,
+        "requests": 0,
+        "bytesSent": 0,
+        "hitHash": "5265af3f46221ad9e07c87bf136b90c66402d7ce324e002a019b7c3de6b60a1c",
+        "first": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        },
+        "last": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        }
+      }
+    },
+    {
+      "workload": "mixed",
+      "pages": 5120,
+      "mode": "after",
+      "pair": 2,
+      "browser": "159.0.8154.6",
+      "sourceBytes": 1560353,
+      "sha256": "f53de599e4ca1210c92a4b1bf612a39bc6f0f7dc785ce77ab78e183662477a4f",
+      "heapBefore": 6067556,
+      "heapAfter": 8782223,
+      "first": {
+        "ms": 824.5,
+        "reads": 5119,
+        "search": {
+          "query": "impossible-xqz-2306",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 160,
+        "emptyPages": 4959,
+        "emptyGroups": 20,
+        "accountedBytes": 2205137,
+        "requests": 19,
+        "bytesSent": 1245184
+      },
+      "repeat": {
+        "ms": 2.1999998092651367,
+        "reads": 0,
+        "search": {
+          "query": "impossible-xqz-2459",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 160,
+        "emptyPages": 4959,
+        "emptyGroups": 20,
+        "accountedBytes": 2205137,
+        "requests": 0,
+        "bytesSent": 0
+      },
+      "hit": {
+        "ms": 2.5999999046325684,
+        "reads": 0,
+        "search": {
+          "query": "SEARCH CACHE TERMINAL 5120",
+          "searching": false,
+          "total": 1,
+          "activeIndex": 0,
+          "pagesScanned": 5120,
+          "pageCount": 5120,
+          "truncated": false
+        },
+        "textPages": 160,
+        "emptyPages": 4959,
+        "emptyGroups": 20,
+        "accountedBytes": 2205137,
+        "requests": 0,
+        "bytesSent": 0,
+        "hitHash": "5265af3f46221ad9e07c87bf136b90c66402d7ce324e002a019b7c3de6b60a1c",
+        "first": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        },
+        "last": {
+          "pageIndex": 5119,
+          "start": 13430,
+          "end": 13456
+        }
+      }
+    },
+    {
+      "workload": "xlsb",
+      "pages": 1131,
+      "mode": "before",
+      "pair": 0,
+      "browser": "159.0.8154.6",
+      "sourceBytes": 47591222,
+      "sha256": "82d0863e9ccf220d17bc830b898a46dc84b48c848a24328122f45113a00536aa",
+      "heapBefore": 7055128,
+      "heapAfter": 9595102,
+      "first": {
+        "ms": 2317.2000002861023,
+        "reads": 1130,
+        "search": {
+          "query": "impossible-xqz-2306",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 1131,
+          "pageCount": 1131,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 972,
+        "emptyPages": 0,
+        "emptyGroups": 0,
+        "accountedBytes": 2359261,
+        "requests": 209,
+        "bytesSent": 13697024
+      },
+      "repeat": {
+        "ms": 293.2000002861023,
+        "reads": 158,
+        "search": {
+          "query": "impossible-xqz-2459",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 1131,
+          "pageCount": 1131,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 972,
+        "emptyPages": 0,
+        "emptyGroups": 0,
+        "accountedBytes": 2359261,
+        "requests": 0,
+        "bytesSent": 0
+      },
+      "hit": {
+        "ms": 331.30000019073486,
+        "reads": 158,
+        "search": {
+          "query": "conditional formatting",
+          "searching": false,
+          "total": 217,
+          "activeIndex": 0,
+          "pagesScanned": 1131,
+          "pageCount": 1131,
+          "truncated": false
+        },
+        "textPages": 972,
+        "emptyPages": 0,
+        "emptyGroups": 0,
+        "accountedBytes": 2359261,
+        "requests": 0,
+        "bytesSent": 0,
+        "hitHash": "51287a36448f082a0e0589ce77d2e47ace9d3d6929a079538e93c8709e7a1534",
+        "first": {
+          "pageIndex": 7,
+          "start": 3024,
+          "end": 3046
+        },
+        "last": {
+          "pageIndex": 1111,
+          "start": 2141,
+          "end": 2163
+        }
+      }
+    },
+    {
+      "workload": "xlsb",
+      "pages": 1131,
+      "mode": "after",
+      "pair": 0,
+      "browser": "159.0.8154.6",
+      "sourceBytes": 47591222,
+      "sha256": "82d0863e9ccf220d17bc830b898a46dc84b48c848a24328122f45113a00536aa",
+      "heapBefore": 7263085,
+      "heapAfter": 9600503,
+      "first": {
+        "ms": 2309,
+        "reads": 1130,
+        "search": {
+          "query": "impossible-xqz-2306",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 1131,
+          "pageCount": 1131,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 972,
+        "emptyPages": 0,
+        "emptyGroups": 0,
+        "accountedBytes": 2359261,
+        "requests": 209,
+        "bytesSent": 13697024
+      },
+      "repeat": {
+        "ms": 289.90000009536743,
+        "reads": 158,
+        "search": {
+          "query": "impossible-xqz-2459",
+          "searching": false,
+          "total": 0,
+          "activeIndex": -1,
+          "pagesScanned": 1131,
+          "pageCount": 1131,
+          "truncated": false
+        },
+        "matches": [],
+        "textPages": 972,
+        "emptyPages": 0,
+        "emptyGroups": 0,
+        "accountedBytes": 2359261,
+        "requests": 0,
+        "bytesSent": 0
+      },
+      "hit": {
+        "ms": 329.80000019073486,
+        "reads": 158,
+        "search": {
+          "query": "conditional formatting",
+          "searching": false,
+          "total": 217,
+          "activeIndex": 0,
+          "pagesScanned": 1131,
+          "pageCount": 1131,
+          "truncated": false
+        },
+        "textPages": 972,
+        "emptyPages": 0,
+        "emptyGroups": 0,
+        "accountedBytes": 2359261,
+        "requests": 0,
+        "bytesSent": 0,
+        "hitHash": "51287a36448f082a0e0589ce77d2e47ace9d3d6929a079538e93c8709e7a1534",
+        "first": {
+          "pageIndex": 7,
+          "start": 3024,
+          "end": 3046
+        },
+        "last": {
+          "pageIndex": 1111,
+          "start": 2141,
+          "end": 2163
+        }
+      }
+    }
+  ],
+  "portableFixture": {
+    "pages": 512,
+    "bytes": 157859,
+    "sha256": "90cb7e5322259869a992dad7ee0cfe3630ffbe33509917d18bcd3252461de9e3"
+  },
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "brotli",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "brotli",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "brotli",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "initialReads": 511,
+      "repeatedReads": 0,
+      "hitReads": 0,
+      "pageCount": 512,
+      "finalPage": 512
+    }
+  ],
+  "encrypted": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "encrypted": true,
+      "initialReads": 511,
+      "repeatedReads": 511,
+      "hitReads": 511,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "encrypted": true,
+      "initialReads": 511,
+      "repeatedReads": 511,
+      "hitReads": 511,
+      "pageCount": 512,
+      "finalPage": 512
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "encrypted": true,
+      "initialReads": 511,
+      "repeatedReads": 511,
+      "hitReads": 511,
+      "pageCount": 512,
+      "finalPage": 512
+    }
+  ],
+  "allInOneDelivery": {
+    "gzip": 3996158,
+    "brotli": 3819099,
+    "limit": 4000000,
+    "exactRoundTrips": true
+  },
+  "tests": {
+    "pdfUnit": 152,
+    "pdfSearchBrowser": 75
+  }
+}

@@ -1,0 +1,229 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "method": "One fresh page per browser and delivery variant with a 1100 × 820 CSS-pixel viewport and a 1040 × 780 preview host. Serve the production split runtime and both compressed all-in-one representations over HTTP. Hold PCRE2 for a streamed XLSX until its saved values appear. Separately hold the workbook manifest and the second stylesheet range until the theme arrives. Check the final Excel cell and the 546-pixel rich-text row cap. Open the PDF as an HTTP range source, measure payload bytes through first raster and after reaching page 756, and compare canvas hashes within each browser. PDF totals sum server payload bytes and exclude response headers and the runtime download.",
+  "pdf": {
+    "name": "Adobe PDF Reference 1.7",
+    "pages": 756,
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff"
+  },
+  "allInOne": {
+    "runtimeSha256": "6e55d05363f3293ccaf961126e46f7f5e811bbdbd3a8f5cf025a99fd0f4e4ee1",
+    "assets": 163,
+    "gzip": {
+      "bytes": 3993200,
+      "sha256": "c983cb3cc579307f2e62ea210bdb348408daf7188d218150f72991952d48ac6c",
+      "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+    },
+    "brotli": {
+      "bytes": 3816608,
+      "sha256": "e74411c287424c2e7253881d8d0f33fbea7f7d839d8f44ff69bfb8bc6bd6301a",
+      "encoder": "Brotli quality 11"
+    },
+    "limit": 4000000
+  },
+  "offlineHtmlChecks": 96,
+  "cliHttpChecks": 90,
+  "cliHarness": "Use the existing dist/filens binary with the rebuilt assets from packages/preview/dist.",
+  "browserCases": [
+    {
+      "browser": "chromium",
+      "engine": "159.0.8154.6",
+      "encoding": "split",
+      "styleBytes": 1601205,
+      "richHeight": 546,
+      "pdfBytes": 22491828,
+      "pdfStartupBytes": 2978484,
+      "pdfBytesThroughLastPage": 3044020,
+      "rasters": [
+        [
+          380,
+          537,
+          "624fba1a93ee5512296c8fb3ff494f30fcefb335ab9d297d18763298c11c8f9a"
+        ],
+        [
+          380,
+          537,
+          "f698758002c9aebdc3858fbb113aca8dfaf83184e27b2df4e7b39f3ceaf6896a"
+        ]
+      ]
+    },
+    {
+      "browser": "chromium",
+      "engine": "159.0.8154.6",
+      "encoding": "gzip",
+      "styleBytes": 1601205,
+      "richHeight": 546,
+      "pdfBytes": 22491828,
+      "pdfStartupBytes": 2978484,
+      "pdfBytesThroughLastPage": 3044020,
+      "rasters": [
+        [
+          380,
+          537,
+          "624fba1a93ee5512296c8fb3ff494f30fcefb335ab9d297d18763298c11c8f9a"
+        ],
+        [
+          380,
+          537,
+          "f698758002c9aebdc3858fbb113aca8dfaf83184e27b2df4e7b39f3ceaf6896a"
+        ]
+      ]
+    },
+    {
+      "browser": "chromium",
+      "engine": "159.0.8154.6",
+      "encoding": "br",
+      "styleBytes": 1601205,
+      "richHeight": 546,
+      "pdfBytes": 22491828,
+      "pdfStartupBytes": 2978484,
+      "pdfBytesThroughLastPage": 3044020,
+      "rasters": [
+        [
+          380,
+          537,
+          "624fba1a93ee5512296c8fb3ff494f30fcefb335ab9d297d18763298c11c8f9a"
+        ],
+        [
+          380,
+          537,
+          "f698758002c9aebdc3858fbb113aca8dfaf83184e27b2df4e7b39f3ceaf6896a"
+        ]
+      ]
+    },
+    {
+      "browser": "firefox",
+      "engine": "159.0",
+      "encoding": "split",
+      "styleBytes": 1601205,
+      "richHeight": 546,
+      "pdfBytes": 22491828,
+      "pdfStartupBytes": 2978484,
+      "pdfBytesThroughLastPage": 3044020,
+      "rasters": [
+        [
+          408,
+          577,
+          "b29768e59c0d56b46dab3deada665e2e614b90bb5c6db2bdafd20a17c27ba8a0"
+        ],
+        [
+          408,
+          577,
+          "830a5ba8a5093993fb651e6db97f18e61323c6cf1679320d88d86e359eaef061"
+        ]
+      ]
+    },
+    {
+      "browser": "firefox",
+      "engine": "159.0",
+      "encoding": "gzip",
+      "styleBytes": 1601205,
+      "richHeight": 546,
+      "pdfBytes": 22491828,
+      "pdfStartupBytes": 2912948,
+      "pdfBytesThroughLastPage": 3044020,
+      "rasters": [
+        [
+          408,
+          577,
+          "b29768e59c0d56b46dab3deada665e2e614b90bb5c6db2bdafd20a17c27ba8a0"
+        ],
+        [
+          408,
+          577,
+          "830a5ba8a5093993fb651e6db97f18e61323c6cf1679320d88d86e359eaef061"
+        ]
+      ]
+    },
+    {
+      "browser": "firefox",
+      "engine": "159.0",
+      "encoding": "br",
+      "styleBytes": 1601205,
+      "richHeight": 546,
+      "pdfBytes": 22491828,
+      "pdfStartupBytes": 2912948,
+      "pdfBytesThroughLastPage": 3044020,
+      "rasters": [
+        [
+          408,
+          577,
+          "b29768e59c0d56b46dab3deada665e2e614b90bb5c6db2bdafd20a17c27ba8a0"
+        ],
+        [
+          408,
+          577,
+          "830a5ba8a5093993fb651e6db97f18e61323c6cf1679320d88d86e359eaef061"
+        ]
+      ]
+    },
+    {
+      "browser": "webkit",
+      "engine": "27.2",
+      "encoding": "split",
+      "styleBytes": 1601205,
+      "richHeight": 546,
+      "pdfBytes": 22491828,
+      "pdfStartupBytes": 2912948,
+      "pdfBytesThroughLastPage": 3044020,
+      "rasters": [
+        [
+          408,
+          577,
+          "7447acc64611e0ff055935214c699395f6406ac45ecb027b7f02debbb7dc2d0d"
+        ],
+        [
+          408,
+          577,
+          "498eed94f93cecbef5e50c8c741abbf4fc32242d340c13717c915963476079f3"
+        ]
+      ]
+    },
+    {
+      "browser": "webkit",
+      "engine": "27.2",
+      "encoding": "gzip",
+      "styleBytes": 1601205,
+      "richHeight": 546,
+      "pdfBytes": 22491828,
+      "pdfStartupBytes": 2978484,
+      "pdfBytesThroughLastPage": 3044020,
+      "rasters": [
+        [
+          408,
+          577,
+          "7447acc64611e0ff055935214c699395f6406ac45ecb027b7f02debbb7dc2d0d"
+        ],
+        [
+          408,
+          577,
+          "498eed94f93cecbef5e50c8c741abbf4fc32242d340c13717c915963476079f3"
+        ]
+      ]
+    },
+    {
+      "browser": "webkit",
+      "engine": "27.2",
+      "encoding": "br",
+      "styleBytes": 1601205,
+      "richHeight": 546,
+      "pdfBytes": 22491828,
+      "pdfStartupBytes": 2978484,
+      "pdfBytesThroughLastPage": 3044020,
+      "rasters": [
+        [
+          408,
+          577,
+          "7447acc64611e0ff055935214c699395f6406ac45ecb027b7f02debbb7dc2d0d"
+        ],
+        [
+          408,
+          577,
+          "498eed94f93cecbef5e50c8c741abbf4fc32242d340c13717c915963476079f3"
+        ]
+      ]
+    }
+  ]
+}

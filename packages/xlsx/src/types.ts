@@ -40,6 +40,10 @@ export interface ParsedSheet {
   showFormulas?: boolean;
   /** Saved XLSX worksheet view hides the default cell gridlines. */
   showGridLines?: false;
+  /** Saved XLSX worksheet view hides numeric zero values. */
+  showZeros?: false;
+  /** Saved XLSX worksheet view hides the row and column headings. */
+  showRowColHeaders?: false;
   /** Custom gridline color from the worksheet's indexed palette entry. */
   gridLineColor?: string;
   /** Saved XLSX worksheet view starts with column A on the right. */
@@ -236,6 +240,8 @@ export interface ParsedCell {
 export interface ParsedRichText {
   value: string;
   runs: readonly ParsedRichTextRun[];
+  /** The source text with its saved phonetic hints substituted. */
+  phonetic?: string;
 }
 
 export interface ParsedRichTextRun {
@@ -280,4 +286,6 @@ export interface ParsedCellStyle {
   indent?: number;
   /** Built-in format ID or workbook-local custom format code. */
   numberFormat?: number | string;
+  /** The effective cell lock flag defaults to true. */
+  locked?: boolean;
 }

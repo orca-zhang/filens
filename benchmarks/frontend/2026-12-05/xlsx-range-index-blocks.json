@@ -1,0 +1,204 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "jsdom": "25.0.1",
+  "method": {
+    "index": "Five pairs of fresh Node processes per workbook, alternating revision order. Parse the workbook, construct and warm the index, then record the index ArrayBuffer delta before querying. Each timed batch queries 8,192 row and column windows and provides the same match count and checksum. The first batch is excluded from each process timing median. Timing was collected while package and browser checks also ran.",
+    "preview": "Five pairs of fresh Node processes per workbook with jsdom and the standalone XLSX build. Load the preview, hash the starting viewport and jump to the final Excel row and column. Hash the second viewport and collect retained ArrayBuffers after two forced garbage collections. This stage includes worksheet parsing and DOM creation."
+  },
+  "workloads": {
+    "short": {
+      "title": "75,000 merges with ordered end rows",
+      "description": "The same worksheet with fewer C:D merges and no long vertical range. End rows are ordered, so this index needs only the column bounds.",
+      "archiveBytes": 386335,
+      "archiveSha256": "6ca64ad71c9b938a9118f7d2c2cb6776f0692c121306892d39c19eff3bad9a8d",
+      "mergeCount": 75000,
+      "index": {
+        "viewportsPerBatch": 8192,
+        "matches": 78830,
+        "checksum": 1727260626,
+        "before": {
+          "retainedBytes": 1048576,
+          "medianWallMs": 9.368040999999948,
+          "runs": [
+            {
+              "indexArrayBufferBytes": 1048576,
+              "medianWallMs": 9.368040999999948
+            },
+            {
+              "indexArrayBufferBytes": 1048576,
+              "medianWallMs": 22.532916999999998
+            },
+            {
+              "indexArrayBufferBytes": 1048576,
+              "medianWallMs": 14.587792000000036
+            },
+            {
+              "indexArrayBufferBytes": 1048576,
+              "medianWallMs": 5.258500000000026
+            },
+            {
+              "indexArrayBufferBytes": 1048576,
+              "medianWallMs": 8.046124999999961
+            }
+          ]
+        },
+        "after": {
+          "retainedBytes": 65536,
+          "medianWallMs": 11.055040999999846,
+          "runs": [
+            {
+              "indexArrayBufferBytes": 65536,
+              "medianWallMs": 6.5729160000000775
+            },
+            {
+              "indexArrayBufferBytes": 65536,
+              "medianWallMs": 11.055040999999846
+            },
+            {
+              "indexArrayBufferBytes": 65536,
+              "medianWallMs": 14.347667000000001
+            },
+            {
+              "indexArrayBufferBytes": 65536,
+              "medianWallMs": 13.669457999999963
+            },
+            {
+              "indexArrayBufferBytes": 65536,
+              "medianWallMs": 4.575959000000012
+            }
+          ]
+        }
+      },
+      "preview": {
+        "firstAndFinalViewportHtmlSha256": "4938698a2efc8f74ea4bbec54d94238077d9f3e5716035f55df5b0feccdb49ab",
+        "finalCell": {
+          "merge": "XFC1048575:XFD1048576",
+          "savedFormulaResult": "22"
+        },
+        "before": {
+          "openMs": 345.135042,
+          "heap": 48651232,
+          "buffers": 1243688,
+          "peakRss": 231358464
+        },
+        "after": {
+          "openMs": 346.4812079999999,
+          "heap": 48658648,
+          "buffers": 260648,
+          "peakRss": 232095744
+        }
+      }
+    },
+    "mixed": {
+      "title": "1,000,000 merges with one long range",
+      "description": "The XlsxWriter Layout worksheet contains short C:D merges, a J3:J1048574 range that disrupts ending-row order, and a 2 × 2 merge at XFC1048575:XFD1048576.",
+      "archiveBytes": 4664108,
+      "archiveSha256": "aa809cd4d63245c233f7543d03745840ba34889698aa8068378723c71114e4fe",
+      "mergeCount": 1000000,
+      "index": {
+        "viewportsPerBatch": 8192,
+        "matches": 82944,
+        "checksum": 2931271520,
+        "before": {
+          "retainedBytes": 25165824,
+          "medianWallMs": 17.710375000000568,
+          "runs": [
+            {
+              "indexArrayBufferBytes": 25165824,
+              "medianWallMs": 13.10620899999958
+            },
+            {
+              "indexArrayBufferBytes": 25165824,
+              "medianWallMs": 22.248625000000175
+            },
+            {
+              "indexArrayBufferBytes": 25165824,
+              "medianWallMs": 17.710375000000568
+            },
+            {
+              "indexArrayBufferBytes": 25165824,
+              "medianWallMs": 16.731583999999202
+            },
+            {
+              "indexArrayBufferBytes": 25165824,
+              "medianWallMs": 22.361374999999498
+            }
+          ]
+        },
+        "after": {
+          "retainedBytes": 1572864,
+          "medianWallMs": 10.442292000000634,
+          "runs": [
+            {
+              "indexArrayBufferBytes": 1572864,
+              "medianWallMs": 6.880959000000075
+            },
+            {
+              "indexArrayBufferBytes": 1572864,
+              "medianWallMs": 9.80054199999995
+            },
+            {
+              "indexArrayBufferBytes": 1572864,
+              "medianWallMs": 21.144207999999708
+            },
+            {
+              "indexArrayBufferBytes": 1572864,
+              "medianWallMs": 10.442292000000634
+            },
+            {
+              "indexArrayBufferBytes": 1572864,
+              "medianWallMs": 44.50420899999972
+            }
+          ]
+        }
+      },
+      "preview": {
+        "firstAndFinalViewportHtmlSha256": "65059dc3bfcea51c3c6e7eeb43a46edfa9def477c8bdbfd0b332733a4420b9d2",
+        "finalCell": {
+          "merge": "XFC1048575:XFD1048576",
+          "savedFormulaResult": "22"
+        },
+        "before": {
+          "openMs": 916.540917,
+          "heap": 114745416,
+          "buffers": 25360936,
+          "peakRss": 411320320
+        },
+        "after": {
+          "openMs": 920.546666,
+          "heap": 114749160,
+          "buffers": 1767976,
+          "peakRss": 394526720
+        }
+      }
+    }
+  },
+  "verification": {
+    "xlsxUnitCases": 3877,
+    "xlsxEndToEndCasesAcrossChromiumFirefoxWebKit": 210,
+    "numbersWindowCasesAcrossChromiumFirefoxWebKit": 33,
+    "packaged": [
+      "chromium/split",
+      "firefox/split",
+      "webkit/split",
+      "chromium/all-in-one",
+      "chromium/offline",
+      "firefox/all-in-one",
+      "firefox/offline",
+      "webkit/all-in-one",
+      "webkit/offline"
+    ],
+    "workbooksPerPackagedCase": 2,
+    "packagedAssertions": [
+      "Initial merge and array overflow boundaries",
+      "Final 2 × 2 merge, formula value and viewport size"
+    ],
+    "allInOneBytes": {
+      "gzip": 3999261,
+      "brotli": 3823892,
+      "limit": 4000000
+    }
+  }
+}

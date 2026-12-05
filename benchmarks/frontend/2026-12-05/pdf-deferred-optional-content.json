@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "fixture": {
+    "bytes": 6166581,
+    "sha256": "1c06ccee8dbe56f18f4c4a1d13f2bf1263eb79f2025487621a500d00570935ef",
+    "groupOffsets": [
+      131718,
+      262879,
+      394042,
+      525205,
+      656368,
+      787531,
+      918694,
+      1049857,
+      1181020,
+      1312183,
+      1443347,
+      1574511
+    ],
+    "pageCount": 12
+  },
+  "measurement": {
+    "method": "Three alternating pairs in fresh Chromium contexts comparing split builds, with no injected delay. Range response bytes exclude the initial non-range probe. Wait for canvas and selectable text on pages 1 and 12. Hash the PNG data URL for each canvas.",
+    "chromium": "159.0.8154.6",
+    "initialRangeBytes": {
+      "baseline": [
+        858165,
+        858165,
+        858165
+      ],
+      "split": [
+        71733,
+        71733,
+        71733
+      ]
+    },
+    "initialOptionalContentRanges": {
+      "baseline": 12,
+      "split": 0
+    },
+    "totalRangeBytesThroughPage12": {
+      "baseline": [
+        923701,
+        923701,
+        923701
+      ],
+      "split": [
+        923701,
+        923701,
+        923701
+      ]
+    },
+    "matchingRasterSha256": {
+      "page1": "d2ec3fd046a25f8d04a822d21bd2f30abc03ca5e99740fe16c89fd07720397ec",
+      "page12": "1bf5c05cb6fc823e4715f6e6bf66c57eaddb45a8c79f17e924a1c98bd2d0671e"
+    }
+  }
+}

@@ -11,7 +11,7 @@ import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js/lib/zip-
 import { transform } from 'esbuild';
 import { createTiffPresentation } from '../packages/core/test/fixtures/tiff-presentation.mjs';
 import { createPanoramaBitmap } from '../packages/panorama/test/fixtures/bitmap.mjs';
-import { createRegexWorkbook } from '../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
+import { createDeferredRegexWorkbook, createRegexWorkbook } from '../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
 
 const directoryIndex = process.argv.indexOf('--directory');
 const directory = directoryIndex < 0 ? 'packages/preview/dist/all-in-one' : process.argv[directoryIndex + 1];
@@ -32,6 +32,7 @@ if (baselineIndex >= 0) representations.baseline = gzipSync(await readFile(proce
 const step = [...await readFile('packages/model3d/test/fixtures/occt/cube.stp')];
 const panorama = { name: 'horizon.pano', base64: Buffer.from(createPanoramaBitmap(512)).toString('base64') };
 const regexWorkbook = Buffer.from(await createRegexWorkbook()).toString('base64');
+const deferredRegexWorkbook = Buffer.from(await createDeferredRegexWorkbook(true)).toString('base64');
 const regexEngine = await readFile(`${directory}/xlsx/pcre2.wasm`);
 const fixtures = await Promise.all([
   ['apps/demo/public/samples/filens-cosmic-atlas.pdf', 'atlas.pdf'],
@@ -134,6 +135,7 @@ try {
     const samples = [];
     for (let trial = 0; trial < 3; trial++) {
       const page = await browser.newPage(), errors = [], requests = [], violations = [];
+      let heldRegex;
       await page.addInitScript(() => {
         window.wasmBlobs = 0; window.workerBlobs = 0;
         window.Blob = new Proxy(Blob, {
@@ -148,10 +150,12 @@ try {
       });
       page.on('pageerror', error => errors.push(error.message));
       page.on('console', message => { if (/Content Security Policy|Refused to/.test(message.text())) violations.push(message.text()); });
-      await page.route('**/*', route => {
+      await page.route('**/*', async route => {
         const url = route.request().url();
         if (!url.startsWith(origin) && !/^(blob:|data:)/.test(url)) return route.abort();
-        requests.push(url); return route.continue();
+        requests.push(url);
+        if (url.endsWith('/xlsx/pcre2.wasm')) await heldRegex;
+        return route.continue();
       });
       try {
         await page.goto(`${origin}/?kind=${kind}`);
@@ -180,8 +184,22 @@ try {
           const regexRequests = () => requests.filter(url => url.endsWith('/xlsx/pcre2.wasm'));
           assert.equal(regexRequests().length, 0);
           if (kind !== 'baseline') {
+            let release;
+            heldRegex = new Promise(resolve => { release = resolve; });
+            const grid = page.locator('.xlsxv-grid');
+            const firstRow = grid.locator('tr[aria-rowindex="2"]');
+            try {
+              await page.evaluate(base64 => window.viewer.update({ src: Uint8Array.fromBase64(base64), name: 'deferred-regex.xlsx' }), deferredRegexWorkbook);
+              await expect.poll(() => regexRequests().length).toBe(1);
+              await expect(firstRow.locator('td[aria-colindex="2"]')).toHaveText('Report ID17');
+              await expect(firstRow.locator('td[aria-colindex="3"]')).toHaveText('99');
+              await expect(firstRow.locator('td[aria-colindex="4"]')).toHaveAttribute('aria-busy', 'true');
+            } finally { release(); }
+            await expect(firstRow.locator('td[aria-colindex="4"]')).toHaveText('17');
+            await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+            await expect(grid.locator('tr[aria-rowindex="1048577"] td[aria-colindex="16385"]')).toHaveText('17');
             await page.evaluate(base64 => window.viewer.update({ src: Uint8Array.fromBase64(base64), name: 'regex.xlsx' }), regexWorkbook);
-            await expect(page.locator('.xlsxv-grid tr[aria-rowindex="2"] td[aria-colindex="2"]')).toHaveText('TRUE');
+            await expect(firstRow.locator('td[aria-colindex="2"]')).toHaveText('TRUE');
             assert.equal(regexRequests().length, 1);
           }
           assert.equal(requests.filter(url => /\/filens\.js$/.test(url)).length, 1);

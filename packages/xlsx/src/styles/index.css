@@ -79,6 +79,8 @@
   pointer-events: none;
 }
 
+.xlsxv-has-border-pattern { position: relative; }
+
 .xlsxv-merged-clip {
   position: absolute;
   inset: 0;
@@ -171,6 +173,13 @@
 
 .xlsxv-corner {
   z-index: 3;
+}
+
+.xlsxv-table > thead.xlsxv-hidden-headings > tr > th {
+  height: 0;
+  padding: 0;
+  border: 0;
+  visibility: hidden;
 }
 
 .xlsxv-cell {
@@ -686,6 +695,17 @@
 }
 
 .xlsxv-frozen-column.xlsxv-cell { background-color: #fff; }
+.xlsxv-measure-cell-borders > .xlsxv-cell:not(.xlsxv-frozen-column, .xlsxv-frozen-height-source) { position: relative; }
+
+.xlsxv-measure-cell-borders > .xlsxv-cell:not(.xlsxv-frozen-column, .xlsxv-frozen-height-source)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .xlsxv-measure-scrolling-rows td:is(.xlsxv-frozen-column, .xlsxv-frozen-height-source) {
   font-size: 0 !important;
   line-height: 0 !important;

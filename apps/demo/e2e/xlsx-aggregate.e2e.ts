@@ -1,7 +1,34 @@
 import { expect, test } from '@playwright/test';
-import { createAggregateWorkbook, createFrequencyWorkbook, createLinearRegressionWorkbook, createModeWorkbook, createPercentileWorkbook, createPowerSeriesWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/aggregate-workbook.mjs';
+import { createAggregateWorkbook, createForecastTimelineWorkbook, createFrequencyWorkbook, createLinearRegressionWorkbook, createModeWorkbook, createPercentileWorkbook, createPowerSeriesWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/aggregate-workbook.mjs';
 
-test('evaluates uncached AGGREGATE on a sparse XLSX workbook through the final grid cell', async ({ page }) => {
+test('recalculates XLSX forecasts, periods and timeline steps through the final cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'forecast-timeline.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createForecastTimelineWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) =>
+    grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [index, value] of ['3', '2', '#N/A', '#NUM!', '#N/A', '997'].entries()) {
+    await expect(cell(1, index + 1)).toHaveText(value);
+  }
+  for (const [index, value] of ['3', '3', '#NUM!', '#REF!'].entries()) {
+    await expect(cell(2, index + 1)).toHaveText(value);
+  }
+  for (const [index, value] of ['15', '12', '#REF!', '0', '0'].entries()) {
+    await expect(cell(3, index + 1)).toHaveText(value);
+  }
+  await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(cell(1_048_576, 16_383)).toHaveText('12');
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toHaveText('3');
+  await expect(final).toBeInViewport();
+});
+
+test('evaluates uncached AGGREGATE and logical formulas through the final XLSX row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./?view=preview&lang=en');
   await page.locator('.wb-upload input[type=file]').setInputFiles({
@@ -16,8 +43,12 @@ test('evaluates uncached AGGREGATE on a sparse XLSX workbook through the final g
     await expect(cell(1, index + 1)).toHaveText(value);
   }
   await expect(cell(2, 2)).toHaveText(String(16_380 * 1_048_576));
+  for (const [index, value] of ['TRUE', '#REF!', 'FALSE'].entries()) {
+    await expect(cell(3, index + 1)).toHaveText(value);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
   const final = cell(1_048_576, 16_384);
+  await expect(cell(1_048_576, 16_383)).toHaveText('TRUE');
   await expect(final).toHaveText('20');
   await expect(final).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
@@ -99,7 +130,11 @@ test('recalculates paired statistics and a weighted sum of squares through the l
   for (const [index, expected] of ['-138', '190', '62', '0', '2.04124145'].entries()) {
     await expect(cell(3, index + 1)).toHaveText(expected);
   }
+  await expect(cell(4, 1)).toHaveText('001');
+  await expect(cell(4, 2)).toHaveText('TRUE');
+  await expect(cell(4, 3)).toHaveText('#NUM!');
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(cell(1_048_576, 16_380)).toHaveText('#NUM!');
   await expect(cell(1_048_576, 16_381)).toHaveText(String(16_384 * 1_048_576));
   await expect(cell(1_048_576, 16_382)).toHaveText('2');
   await expect(cell(1_048_576, 16_383)).toHaveText('20');
@@ -110,7 +145,7 @@ test('recalculates paired statistics and a weighted sum of squares through the l
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });
 
-test('displays XLSX percentile and quartile results through the final spill cell', async ({ page }) => {
+test('displays XLSX order statistics through the final spill cell', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./?view=preview&lang=en');
   await page.locator('.wb-upload input[type=file]').setInputFiles({
@@ -121,7 +156,8 @@ test('displays XLSX percentile and quartile results through the final spill cell
   const cell = (row: number, column: number) =>
     grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
   for (const [row, values] of [
-    ['1.9', '1.5', '3.25', '1.25'], ['4', '2.5', '#NUM!', '997'], ['4', '#DIV/0!', '#N/A', '#REF!', '#DIV/0!']
+    ['1.9', '1.5', '3.25', '1.25'], ['4', '2.5', '#NUM!', '997'],
+    ['4', '#DIV/0!', '#N/A', '#REF!', '#DIV/0!'], ['4', '2', '#NUM!', '#NUM!']
   ].entries()) {
     for (const [column, value] of values.entries()) await expect(cell(row + 1, column + 1)).toHaveText(value);
   }

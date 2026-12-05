@@ -21,6 +21,7 @@ import {
 } from '@filens/core';
 import type { CadModel, ModelEntity, ModelStyle, ModelGeometry, ModelHatchEdge, ModelPoint } from './cad-model';
 import { layoutShxText, MAX_SHX_BYTES, parseShxFont, type ShxFont, type ShxTextPath } from './shx-font';
+import { createCadTextDecoder, drawingTextEncoding } from './text-encoding';
 import { fabricationFiletype } from './routes';
 
 type PreviewListenerMap = {
@@ -1180,20 +1181,6 @@ function readHeaderMetadata(pairs: DxfPair[]): CadHeaderMetadata {
   };
 }
 
-function drawingTextEncoding(codepage: string | undefined): string | undefined {
-  const label = codepage?.trim().toLowerCase() ?? '';
-  const windows = /^(?:ansi_|windows-)(125[0-8]|874)$/.exec(label)?.[1];
-  if (windows) return `windows-${windows}`;
-  if (['ansi_932', 'dos932', 'shift_jis'].includes(label)) return 'shift_jis';
-  if (['ansi_936', 'gb2312', 'gbk'].includes(label)) return 'gbk';
-  if (['ansi_949', 'ksc5601', 'euc-kr'].includes(label)) return 'euc-kr';
-  if (['ansi_950', 'big5'].includes(label)) return 'big5';
-  if (label === 'dos866' || label === 'ibm866') return 'ibm866';
-  const iso = /^iso-?8859-([1-9])$/.exec(label)?.[1];
-  if (iso) return `iso-8859-${iso}`;
-  if (label === 'macintosh') return label;
-}
-
 function readHeaderNumber(pairs: DxfPair[], variableName: string): number | undefined {
   let inHeader = false;
   for (let index = 0; index < pairs.length; index += 1) {
@@ -1801,6 +1788,7 @@ function parseText(type: string | undefined, values: DxfPair[], textStyles: Map<
   const style = textStyles.get(normalizeTextStyleName(explicitStyle ?? 'STANDARD'));
   const styleName = explicitStyle ?? style?.name;
   const rotation = isMtext ? (readNumber(values, 50) ?? mtextDirectionRotation(values) ?? 0) : (readNumber(values, 50) ?? 0);
+  const drawingDirection = isMtext ? readNumber(values, 72) : undefined;
   return {
     ...entityStyle(values),
     type: 'text',
@@ -1812,7 +1800,7 @@ function parseText(type: string | undefined, values: DxfPair[], textStyles: Map<
     obliqueAngle: readNumber(values, 51) ?? 0,
     horizontalAlign,
     verticalAlign,
-    ...(isMtext && readNumber(values, 72) === 3 ? { verticalText: true } : {}),
+    ...(drawingDirection === 1 || drawingDirection === 3 ? { verticalText: drawingDirection === 3 } : {}),
     styleName,
     fontFamily: style?.fontFamily,
     fontFile: style?.fontFile
@@ -4172,12 +4160,13 @@ async function applyCadShxResources(
     const bigFont = secondary ? await readFont(secondary) : undefined;
     if (!font && !bigFont) continue;
     if (!Number.isFinite(entity.height) || entity.height <= 0) continue;
-    if (entity.verticalText || style?.vertical) {
+    const stacked = entity.verticalText ?? style?.vertical ?? false;
+    if (stacked && !font?.vertical && !bigFont?.vertical) {
       warnings.add('Vertical SHX text uses browser fallback.');
       continue;
     }
     const layout = budget.strokes > 0 && layoutShxText(textLines(entity.value), font, bigFont, entity.height,
-      entity.horizontalAlign, entity.verticalAlign, budget);
+      entity.horizontalAlign, entity.verticalAlign, budget, stacked);
     if (!layout) {
       const description = [primary, secondary].filter(Boolean).join(', ');
       const reason = budget.strokes <= 0 || budget.instructions <= 0 ? 'preview limit reached'
@@ -4447,7 +4436,7 @@ function decodeCadBytes(bytes: Uint8Array, format: string): string {
         try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
         catch { /* Older drawings may omit the version header. */ }
       }
-      try { return new TextDecoder(encoding).decode(bytes); }
+      try { return createCadTextDecoder(encoding).decode(bytes); }
       catch { /* Some runtimes only include UTF-8 support. */ }
     }
   }

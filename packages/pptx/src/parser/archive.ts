@@ -3,26 +3,32 @@ import { loadSourceBytes, throwIfAborted, type LoadSourceOptions, type PptxSourc
 
 const MAX_CACHED_XML_PARTS = 32;
 const MAX_CACHED_XML_BYTES = 4 * 1024 * 1024;
+const decoder = new TextDecoder();
 
 export class PptxArchiveEntry {
   private loaded?: Promise<Uint8Array>;
-  constructor(private readonly data: Uint8Array | ((signal?: AbortSignal) => Promise<Uint8Array>), private readonly signal?: AbortSignal) {}
+  constructor(private readonly data: Uint8Array | ((signal?: AbortSignal) => Promise<Uint8Array>),
+    private readonly signal?: AbortSignal, readonly sensitive = false) {}
 
   async(type: 'text', reader?: AbortSignal): Promise<string>;
   async(type: 'uint8array', reader?: AbortSignal): Promise<Uint8Array>;
   async async(type: 'text' | 'uint8array', reader?: AbortSignal): Promise<string | Uint8Array> {
     throwIfAborted(this.signal);
     throwIfAborted(reader);
-    let work = reader ? this.read(reader) : this.loaded;
+    let work = reader || this.sensitive ? this.read(reader ?? this.signal) : this.loaded;
     if (!work) {
       const load = this.loaded = this.read(this.signal);
       void load.catch(() => { if (this.loaded === load) this.loaded = undefined; });
       work = load;
     }
     const data = await work;
-    throwIfAborted(this.signal);
-    throwIfAborted(reader);
-    return type === 'text' ? new TextDecoder().decode(data) : data;
+    try {
+      throwIfAborted(this.signal);
+      throwIfAborted(reader);
+      return type === 'text' ? decoder.decode(data) : data;
+    } finally {
+      if (this.sensitive && (type === 'text' || this.signal?.aborted || reader?.aborted)) data.fill(0);
+    }
   }
 
   private read(signal?: AbortSignal): Promise<Uint8Array> {
@@ -34,25 +40,41 @@ export interface PptxArchive {
   file(name: string): PptxArchiveEntry | null;
   xml(name: string): PptxArchiveEntry | null;
   clearCache(): void;
+  releaseSource?: () => void;
 }
 
 export interface PptxArchiveOptions extends LoadSourceOptions {
   zipEntries?: ReadonlyMap<string, ZipEntry>;
+  sensitive?: boolean;
 }
 
-export async function loadPptxArchive(source: PptxSource, { signal, zipEntries }: PptxArchiveOptions = {}): Promise<PptxArchive> {
+export async function loadPptxArchive(source: PptxSource, { signal, zipEntries, sensitive }: PptxArchiveOptions = {}): Promise<PptxArchive> {
   throwIfAborted(signal);
   // Index once and inflate only parts requested by the parser. Most decks
   // carry unused layouts, thumbnails and other non-preview attachments.
-  const indexed = zipEntries ?? await openZipArchive(
-    typeof source === 'string' || (typeof Blob !== 'undefined' && source instanceof Blob)
-      ? source : await loadSourceBytes(source, { signal }), { signal });
-  throwIfAborted(signal);
+  const input = zipEntries ? undefined : typeof source === 'string' || (typeof Blob !== 'undefined' && source instanceof Blob)
+    ? source : await loadSourceBytes(source, { signal });
+  const snapshot = sensitive && ArrayBuffer.isView(source) && input instanceof Uint8Array ? input : undefined;
+  const releaseSource = snapshot && (() => {
+    snapshot.fill(0);
+    signal?.removeEventListener('abort', releaseSource!);
+  });
+  let indexed: ReadonlyMap<string, ZipEntry>;
+  try {
+    throwIfAborted(signal);
+    indexed = zipEntries ?? await openZipArchive(input!, { signal, sensitive });
+    throwIfAborted(signal);
+    if (releaseSource) signal?.addEventListener('abort', releaseSource, { once: true });
+  } catch (error) {
+    releaseSource?.();
+    throw error;
+  }
   const files = new Map<string, PptxArchiveEntry>();
   const xml = new Map<string, { file: PptxArchiveEntry; bytes: number }>();
   let xmlBytes = 0;
-  const wrap = (entry: ZipEntry) => new PptxArchiveEntry(reader => entry.bytes(undefined, reader), signal);
+  const wrap = (entry: ZipEntry) => new PptxArchiveEntry(reader => entry.bytes(undefined, reader), signal, entry.sensitive);
   return {
+    releaseSource,
     clearCache() {
       files.clear();
       xml.clear();

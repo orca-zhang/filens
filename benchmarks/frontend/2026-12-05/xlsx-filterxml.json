@@ -1,0 +1,124 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "reference": {
+    "source": "https://www.get-digital-help.com/wp-content/uploads/2021/07/FILTERXML-function.xlsx",
+    "sha256": "1b28abfc797fc6acc1016c467994409d1b4e8331491f033ca2290d1bb6e5cf62",
+    "method": "Remove the saved values from five array anchors and remove six saved array followers. Compare the recalculated cells in the rendered grid against the original saved results.",
+    "beforeMatches": 0,
+    "afterMatches": 11,
+    "tabs": [
+      {
+        "tab": "FILTERXML",
+        "expected": {
+          "B6": "The Dark Knight",
+          "B7": "Pulp fiction",
+          "B8": "Inception"
+        }
+      },
+      {
+        "tab": "specific tag",
+        "expected": {
+          "B6": "Vancouver",
+          "B7": "Seattle"
+        }
+      },
+      {
+        "tab": "columns",
+        "expected": {
+          "B6": "France",
+          "B7": "Spain",
+          "C6": "China",
+          "C7": "Japan",
+          "C8": "Thailand",
+          "D6": "Kenya"
+        }
+      }
+    ]
+  },
+  "additionalEvidence": {
+    "numericExtractionExample": "https://exceljet.net/formulas/parse-xml-with-formula",
+    "officialExamples": "https://support.microsoft.com/en-us/office/filterxml-function-4df72efc-11ec-4951-86f5-c1374812f5b7",
+    "generatedFixture": "packages/xlsx/test/fixtures/text-formula-workbook.mjs#createFilterXmlWorkbook",
+    "controlWorkbook": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "controlSha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "controlLocale": "it-IT",
+    "controlCells": 14974,
+    "controlBeforeMatches": 14805,
+    "controlAfterMatches": 14805
+  },
+  "validation": {
+    "xlsxUnitCases": 3887,
+    "formulaAndArrayEndToEndCasesAcrossThreeEngines": 228,
+    "packaged": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "modes": {
+          "split": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          },
+          "gzip": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          },
+          "brotli": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          },
+          "offline": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          }
+        }
+      },
+      "webkit": {
+        "version": "27.2",
+        "modes": {
+          "split": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          },
+          "gzip": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          },
+          "brotli": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          },
+          "offline": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          }
+        }
+      },
+      "firefox": {
+        "version": "159.0",
+        "modes": {
+          "split": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          },
+          "gzip": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          },
+          "brotli": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          },
+          "offline": {
+            "reference-uncached.xlsx": 11,
+            "filterxml.xlsx": 15
+          }
+        }
+      }
+    },
+    "allInOneBytes": {
+      "gzip": 3999785,
+      "brotli": 3824420,
+      "limit": 4000000
+    }
+  }
+}

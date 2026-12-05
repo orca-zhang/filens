@@ -1,5 +1,6 @@
 import type { MediaRegistry, ParsedPresentation, SlideModel } from '@filens/core/presentation-support';
 import { slideMediaIds } from './parser/load-pptx';
+import { clearSensitiveMedia } from './sensitive-media';
 
 const MAX_OFFSCREEN_PARTS = 24;
 const MAX_OFFSCREEN_BYTES = 8 * 1024 * 1024;
@@ -68,6 +69,7 @@ export class SlideMediaCache {
 
   private evict(id: string): void {
     this.registry.evict(id);
+    clearSensitiveMedia(this.presentation.media[id]);
     delete this.presentation.media[id];
   }
 }

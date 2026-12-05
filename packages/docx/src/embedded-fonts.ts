@@ -21,7 +21,8 @@ const descriptors = new Map<string, FontFaceDescriptors>([
 const fontRelationship = /^http:\/\/(?:schemas\.openxmlformats\.org\/officeDocument\/2006|purl\.oclc\.org\/ooxml\/officeDocument)\/relationships\/font$/;
 let nextAlias = 0;
 
-export function createDocxEmbeddedFonts(document: EmbeddedFontDocument, ownerDocument: Document, signal: AbortSignal) {
+export function createDocxEmbeddedFonts(document: EmbeddedFontDocument, ownerDocument: Document, signal: AbortSignal,
+  releaseBytes: (bytes: Uint8Array) => void) {
   const aliases = new Map<string, string>();
   const loaded = new Set<string>();
   const part = document.fontTablePart;
@@ -54,15 +55,20 @@ export function createDocxEmbeddedFonts(document: EmbeddedFontDocument, ownerDoc
       if (!part || !loadResource || !register) return false;
       for (const source of sources) {
         if (signal.aborted) break;
+        let input: Uint8Array<ArrayBuffer> | null | undefined, decoded: Uint8Array<ArrayBuffer> | undefined;
         try {
-          let bytes = await loadResource(part, source.id, 'uint8array');
-          if (!bytes || signal.aborted) continue;
+          input = await loadResource(part, source.id, 'uint8array');
+          if (!input || signal.aborted) continue;
           if (source.key) {
-            bytes = bytes.slice();
-            if (!deobfuscate(bytes, source.key)) continue;
+            decoded = new Uint8Array(input);
+            if (!deobfuscate(decoded, source.key)) continue;
           }
-          if (await register(source.alias, bytes, source.face)) loaded.add(source.name);
+          if (await register(source.alias, decoded ?? input, source.face)) loaded.add(source.name);
         } catch { /* A missing, malformed or rejected face leaves the CSS fallback active. */ }
+        finally {
+          decoded?.fill(0);
+          if (input) releaseBytes(input);
+        }
       }
       return loaded.size > 0;
     },

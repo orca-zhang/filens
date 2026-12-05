@@ -1,5 +1,5 @@
 import { openZipArchive, type ZipEntry } from './zip';
-import { PREVIEW_CONTAINER_LIMITS, readPreviewContainerEntry } from '../preview/containers';
+import { PREVIEW_CONTAINER_LIMITS, readPreviewContainerEntry, waitForContainerTask } from '../preview/containers';
 import { inferExtensionFromName } from '../preview/formats';
 import type { PreviewAttachment, PreviewAttachmentSource, PreviewContainerContext, SourceDescriptor } from '../preview/types';
 
@@ -7,32 +7,50 @@ import type { PreviewAttachment, PreviewAttachmentSource, PreviewContainerContex
  * handled by the document renderer, and are never treated as attachments. */
 export async function readOfficeAttachments(source: Uint8Array | ReadonlyMap<string, ZipEntry>, context: PreviewContainerContext, signal?: AbortSignal,
   referencedPart?: string, sensitive = false): Promise<PreviewAttachment[]> {
-  const ownsEntries = ArrayBuffer.isView(source);
-  const zip = ownsEntries ? await openZipArchive(source, { signal, maxEntryBytes: PREVIEW_CONTAINER_LIMITS.maxEntryBytes, sensitive }) : source;
+  const zip = ArrayBuffer.isView(source) ? await openZipArchive(source, { signal, maxEntryBytes: PREVIEW_CONTAINER_LIMITS.maxEntryBytes, sensitive }) : source;
   signal?.throwIfAborted();
   if (zip.size > PREVIEW_CONTAINER_LIMITS.maxEntries) throw new Error('Document contains too many package entries.');
   const entries = referencedPart ? [zip.get(referencedPart)] : [...zip.values()];
   return entries.filter((entry): entry is ZipEntry => !!entry && !entry.directory &&
     (!!referencedPart || /^(word|xl|ppt)\/embeddings\/[^/]+$/i.test(entry.name))).map(entry => {
-    const readRaw: NonNullable<PreviewAttachment['readRaw']> = async readSignal => {
+    const name = attachmentFilename(entry.name);
+    const protectedEntry = Boolean(sensitive || entry.sensitive || entry.encrypted);
+    const read = async (readSignal?: AbortSignal, raw = false): Promise<PreviewAttachmentSource> => {
       signal?.throwIfAborted();
-      const activeSignal = readSignal ?? signal;
-      const data = await readPreviewContainerEntry(async () => {
-        const bytes = await entry.bytes(undefined, activeSignal);
-        // A shared index can return a cached buffer or a view into the package.
-        return sensitive && !ownsEntries ? new Uint8Array(bytes) : bytes;
-      }, entry.size, context, activeSignal, sensitive ? clearAttachmentBytes : undefined);
-      return describeAttachmentSource(data, { name: attachmentFilename(entry.name), size: data.byteLength }, sensitive);
+      readSignal?.throwIfAborted();
+      const combined = signal && readSignal && signal !== readSignal ? new AbortController() : undefined;
+      const abort = () => combined?.abort(signal?.aborted ? signal.reason : readSignal?.reason);
+      if (combined) {
+        signal!.addEventListener('abort', abort, { once: true });
+        readSignal!.addEventListener('abort', abort, { once: true });
+      }
+      const activeSignal = combined?.signal ?? readSignal ?? signal;
+      try {
+        const data = await readPreviewContainerEntry(async () => {
+          const bytes = await entry.bytes(undefined, activeSignal);
+          // Only a borrowed result needs a copy before a protected open can clear it.
+          return protectedEntry && !entry.sensitive ? new Uint8Array(bytes) : bytes;
+        }, entry.size, context, activeSignal, protectedEntry ? clearAttachmentBytes : undefined);
+        if (activeSignal?.aborted) {
+          if (protectedEntry) clearAttachmentBytes(data);
+          activeSignal.throwIfAborted();
+        }
+        if (raw) return describeAttachmentSource(data, { name, size: data.byteLength }, protectedEntry);
+        return await waitForContainerTask(unwrapOfficeAttachment(data, name, protectedEntry, activeSignal),
+          activeSignal, result => result.releaseSensitiveSource?.());
+      } finally {
+        if (combined) {
+          signal!.removeEventListener('abort', abort);
+          readSignal!.removeEventListener('abort', abort);
+        }
+      }
     };
     return {
       id: entry.name,
-      name: attachmentFilename(entry.name),
+      name,
       size: entry.size,
-      readRaw,
-      read: async readSignal => {
-        const raw = await readRaw(readSignal);
-        return unwrapOfficeAttachment(raw.source as Uint8Array, raw.name!, sensitive);
-      }
+      read: readSignal => read(readSignal),
+      readRaw: readSignal => read(readSignal, true)
     };
   });
 }
@@ -51,28 +69,41 @@ function clearAttachmentBytes(bytes: Uint8Array): void {
 
 /** OLE Package objects wrap the payload, while native Office OLE objects remain compound files.
  * A sensitive input transfers ownership of its bytes to this call. */
-export async function unwrapOfficeAttachment(bytes: Uint8Array, name: string, sensitive = false): Promise<PreviewAttachmentSource> {
+export async function unwrapOfficeAttachment(bytes: Uint8Array, name: string, sensitive = false, signal?: AbortSignal): Promise<PreviewAttachmentSource> {
   let payload = bytes;
   try {
+    signal?.throwIfAborted();
     if ([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((byte, index) => bytes[index] === byte)) {
       const cfb = await import('cfb');
+      signal?.throwIfAborted();
       const file = cfb.read(bytes, { type: 'array' });
-      const native = cfb.find(file, '\u0001Ole10Native');
-      const packaged = native ? undefined : cfb.find(file, 'Package');
-      if (native) {
-        const stream = new Uint8Array(native.content);
-        try { ({ payload, name } = readOle10Native(stream, name)); }
-        finally { if (sensitive) clearAttachmentBytes(stream); }
-      } else if (packaged) {
-        payload = new Uint8Array(packaged.content);
-      } else {
-        const extension = cfb.find(file, 'WordDocument') ? 'doc'
-          : cfb.find(file, 'Workbook') || cfb.find(file, 'Book') ? 'xls'
-          : cfb.find(file, 'PowerPoint Document') ? 'ppt' : undefined;
-        if (extension) return describeAttachmentSource(bytes, { name: replaceExtension(name, extension), extension }, sensitive);
+      try {
+        const native = cfb.find(file, '\u0001Ole10Native');
+        const packaged = native ? undefined : cfb.find(file, 'Package');
+        if (native) {
+          const content = native.content;
+          const stream = content instanceof Uint8Array ? content : new Uint8Array(content);
+          try { ({ payload, name } = readOle10Native(stream, name)); }
+          finally { if (sensitive && stream !== content) clearAttachmentBytes(stream); }
+        } else if (packaged) {
+          payload = new Uint8Array(packaged.content);
+        } else {
+          const extension = cfb.find(file, 'WordDocument') ? 'doc'
+            : cfb.find(file, 'Workbook') || cfb.find(file, 'Book') ? 'xls'
+            : cfb.find(file, 'PowerPoint Document') ? 'ppt' : undefined;
+          if (extension) return describeAttachmentSource(bytes, { name: replaceExtension(name, extension), extension }, sensitive);
+        }
+      } finally {
+        if (sensitive) for (const { content } of file.FileIndex) {
+          // A native Office attachment can still use the original compound file.
+          if (content instanceof Uint8Array && content.buffer === bytes.buffer) continue;
+          content?.fill(0);
+        }
       }
     }
-    return describeAttachmentSource(payload, await attachmentMetadata(payload, name), sensitive);
+    const metadata = await attachmentMetadata(payload, name, signal);
+    signal?.throwIfAborted();
+    return describeAttachmentSource(payload, metadata, sensitive);
   } catch (error) {
     if (sensitive) clearAttachmentBytes(payload);
     throw error;
@@ -103,20 +134,20 @@ function readOle10Native(bytes: Uint8Array, fallbackName: string): { payload: Ui
   const size = view.getUint32(offset, true);
   offset += 4;
   if (size > end - offset) throw new Error('The embedded OLE attachment is truncated.');
-  return { payload: bytes.slice(offset, offset + size), name: attachmentFilename(label || fallbackName) };
+  return { payload: new Uint8Array(bytes.subarray(offset, offset + size)), name: attachmentFilename(label || fallbackName) };
 }
 
 function replaceExtension(name: string, extension: string): string {
   return `${name.replace(/\.[^.]*$/, '')}.${extension}`;
 }
 
-async function attachmentMetadata(bytes: Uint8Array, name: string): Promise<Omit<SourceDescriptor, 'source'>> {
+async function attachmentMetadata(bytes: Uint8Array, name: string, signal?: AbortSignal): Promise<Omit<SourceDescriptor, 'source'>> {
   let extension = inferExtensionFromName(name);
   if (extension === 'bin' || !name.includes('.')) {
     const signature = new TextDecoder().decode(bytes.subarray(0, 5));
     if (signature === '%PDF-') extension = 'pdf';
     else if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
-      const zip = await openZipArchive(bytes);
+      const zip = await openZipArchive(bytes, { signal });
       extension = zip.has('word/document.xml') ? 'docx' : zip.has('xl/workbook.xml') ? 'xlsx'
         : zip.has('ppt/presentation.xml') ? 'pptx' : 'zip';
     } else if ([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07].every((byte, index) => bytes[index] === byte)) extension = 'rar';

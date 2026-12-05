@@ -144,13 +144,16 @@ export function copyCellText(raw: string, units: number[]): string {
 }
 
 export function createWorksheetTextStore(): (text: string, column: number) => string {
-  // Keep one detached string per Excel column when values repeat.
+  // Two slots per column cover alternating values with bounded storage.
   const last: (string | undefined)[] = [];
+  const previous: (string | undefined)[] = [];
   const units: number[] = [];
   return (text, column) => {
     if (column < 1 || column > 16_384) return copyCellText(text, units);
-    const previous = last[column];
-    if (previous === text) return previous;
-    return last[column] = copyCellText(text, units);
+    const recent = last[column];
+    if (recent === text) return recent;
+    const older = previous[column];
+    previous[column] = recent;
+    return last[column] = older === text ? older : copyCellText(text, units);
   };
 }

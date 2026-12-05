@@ -56,7 +56,7 @@ async function loadEngine(): Promise<RegexEngine> {
 }
 
 export function runFormulaRegex(operation: RegexFunction, input: string, pattern: string, insensitive: boolean,
-  mode: number, replacement = ''): boolean | string | string[] {
+  mode: number, replacement = ''): boolean | string | (string | undefined)[] {
   if (Math.max(input.length, replacement.length) > maxText) throw new FormulaError('#VALUE!');
   return withPattern(pattern, insensitive, (runtime, code, match, allocate, put) => {
     const subject = put(input);
@@ -68,24 +68,24 @@ export function runFormulaRegex(operation: RegexFunction, input: string, pattern
     const offsets = () => new Uint32Array(runtime.memory.buffer, runtime.pcre2_get_ovector_pointer_16(match),
       runtime.pcre2_get_ovector_count_16(match) * 2);
     const extract = (index: number, count: number) => {
-      if (index >= count) return '';
+      if (index >= count) return;
       const loc = offsets();
-      return loc[index * 2] === 0xffffffff ? '' : input.slice(loc[index * 2], loc[index * 2 + 1]);
+      if (loc[index * 2] !== 0xffffffff) return input.slice(loc[index * 2], loc[index * 2 + 1]);
     };
     if (operation === 'REGEXTEST') return find(false) >= 0;
     if (operation === 'REGEXEXTRACT') {
       let count = find(false);
       if (count < 0) throw new FormulaError('#N/A');
-      if (mode === 0) return extract(0, count);
+      if (mode === 0) return extract(0, count)!;
       if (mode === 2) {
         const groups = runtime.pcre2_get_ovector_count_16(match) - 1;
-        if (!groups) return extract(0, count);
+        if (!groups) throw new FormulaError('#VALUE!');
         return Array.from({ length: groups }, (_, index) => extract(index + 1, count));
       }
       const matches: string[] = [];
       while (count >= 0) {
         if (matches.length >= 16_384) throw new FormulaError('#SPILL!');
-        matches.push(extract(0, count));
+        matches.push(extract(0, count)!);
         count = find(true);
       }
       return matches;

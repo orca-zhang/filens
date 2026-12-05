@@ -13,7 +13,7 @@ const valuePattern = /^\s*(?:<v\s*>([\s\S]*?)<\/v\s*>|<v\s*\/>)?\s*$/;
 const formulaPattern = /^\s*<f(?:\s+t\s*=\s*(?:"normal"|'normal'))?\s*>([^<\r]*)<\/f\s*>/;
 const specialFormulaPattern = /^\s*<f(?=\s)([^<>]*?)(?:\/>|>([^<\r]*)<\/f\s*>)/;
 const inlineTextPattern = /^\s*(?:<is\s*\/>|<is\s*>\s*(?:<t(?:\s+xml:space\s*=\s*(?:"(?:preserve|default)"|'(?:preserve|default)'))?\s*(?:\/>|>([^<\r]*)<\/t\s*>))?\s*<\/is\s*>)?\s*$/;
-const richInlinePattern = /^\s*<is\s*>\s*<r(?=[\s/>])[\s\S]*<\/is\s*>\s*$/;
+const richInlinePattern = /^\s*<is\s*>\s*<(?:r|t)(?=[\s/>])[\s\S]*<\/is\s*>\s*$/;
 const numberPattern = /^[\s]*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*$/;
 const booleanPattern = /^\s*(?:true|false)\s*$/;
 const referencePattern = /^([A-Z]+)([1-9]\d*)$/i;

@@ -1,0 +1,157 @@
+{
+  "date": "2026-12-05",
+  "platform": "macOS arm64",
+  "runtime": "Node.js 20.20.2",
+  "method": "Five alternating pairs of fresh Node processes per XlsxWriter 3.2.9 archive. Load an on-disk Blob through the XLSX preview reader. The worksheet entry is consumed in blocks and a whole-entry retry fails the check. Record complete read time, peak RSS and maximum event-loop delay at 5 ms resolution.",
+  "workloads": "Each row has a positive and negative value. The linked example defines 60,001 Office 2010 solid data bars with signed colors, borders, an automatic axis, alternating directions and alternating value visibility. The control saves 12,001 base gradient data bars without Office 2010 overrides. Both have a rule through XFD1048576.",
+  "cases": [
+    {
+      "file": "linked-databars.xlsx",
+      "sha256": "85b1c46a9f082254f878a123aff79c100effb7da58502b7a9fffa454ae055f1c",
+      "archiveBytes": 2166169,
+      "worksheetXmlBytes": 64973487,
+      "rows": 60001,
+      "rules": 60001,
+      "modelSha256": "c9707caf689b5a863dbaa91504704fa738bb25ba3f9386c063ce0ebe1ae35805",
+      "before": {
+        "medianCompleteParseMs": 3247.08,
+        "medianPeakRssMiB": 445.67,
+        "peakRssRangeMiB": [
+          440.41,
+          457.89
+        ],
+        "medianMaximumEventLoopDelayMs": 331.35
+      },
+      "after": {
+        "medianCompleteParseMs": 3248.01,
+        "medianPeakRssMiB": 419.36,
+        "peakRssRangeMiB": [
+          360.8,
+          430.11
+        ],
+        "medianMaximumEventLoopDelayMs": 169.08
+      }
+    },
+    {
+      "file": "legacy-databars.xlsx",
+      "sha256": "b3ef91594e72585840e01606d4513cf96b0fe940f6ba5aac9b2af8d0bf62bb6c",
+      "archiveBytes": 260745,
+      "worksheetXmlBytes": 3502324,
+      "rows": 12001,
+      "rules": 12001,
+      "modelSha256": "18599c008e20a0587789bb9248a6410d11283c15cb637545ae2bb618a1a40728",
+      "before": {
+        "medianCompleteParseMs": 296.97,
+        "medianPeakRssMiB": 147.95,
+        "peakRssRangeMiB": [
+          147.86,
+          153.12
+        ],
+        "medianMaximumEventLoopDelayMs": 63.67
+      },
+      "after": {
+        "medianCompleteParseMs": 298.27,
+        "medianPeakRssMiB": 145.75,
+        "peakRssRangeMiB": [
+          144.08,
+          147.39
+        ],
+        "medianMaximumEventLoopDelayMs": 67.24
+      }
+    }
+  ],
+  "midStreamHeap": {
+    "method": "Three additional fresh process pairs. Force garbage collection at the same worksheet block after 90% of XML has been delivered. This measurement is separate from the peak RSS and complete-read timings.",
+    "worksheetBytesRead": 58492924,
+    "worksheetXmlBytes": 64973487,
+    "beforeMiB": 136.03,
+    "afterMiB": 87.55
+  },
+  "publicComparison": {
+    "workbooks": 46,
+    "storedCells": 18512,
+    "conditionalRules": 222,
+    "allModelHashesMatch": true,
+    "files": [
+      "ablebits-conditional-formatting.xlsx",
+      "microsoft-conditional-formatting.xlsx",
+      "colorscale.xlsx",
+      "colorscale_num_with_ref.xlsx",
+      "complex_icon_set.xlsx",
+      "condFormat_cellis.xlsx",
+      "cond_format_formula_listener.xlsx",
+      "cond_format_theme_color2.xlsx",
+      "cond_format_theme_color3.xlsx",
+      "cond_parent.xlsx",
+      "condformat_databar.xlsx",
+      "condformat_theme_color.xlsx",
+      "conditional_fmt_checkpriority.xlsx",
+      "conditional_fmt_origin.xlsx",
+      "databar.xlsx",
+      "formats.xlsx",
+      "invalid_ext_data_validation.xlsx",
+      "new_cond_format_test.xlsx",
+      "new_cond_format_test_export.xlsx",
+      "tdf105272.xlsx",
+      "tdf113013.xlsx",
+      "tdf113271.xlsx",
+      "tdf113621.xlsx",
+      "tdf120749.xlsx",
+      "tdf122102.xlsx",
+      "tdf130959.xlsx",
+      "tdf134392.xlsx",
+      "tdf134769.xlsx",
+      "tdf138601.xlsx",
+      "tdf139021.xlsx",
+      "tdf139167.xlsx",
+      "tdf139394.xlsx",
+      "tdf139928.xlsx",
+      "tdf148820.xlsx",
+      "tdf152581_bordercolorNotExportedToXLSX.xlsx",
+      "tdf153767.xlsx",
+      "tdf155321.xlsx",
+      "tdf156028.xlsx",
+      "tdf162948.xlsx",
+      "tdf166413.xlsx",
+      "tdf167019.xlsx",
+      "tdf169379.xlsx",
+      "tdf170298.xlsx",
+      "tdf171828_fail_to_import_file.xlsx",
+      "tdf41722.xlsx",
+      "tdf66377.xlsx"
+    ]
+  },
+  "verification": {
+    "xlsxUnitTests": 3935,
+    "conditionalBrowserE2e": 33,
+    "conversionPolicyChecks": 2081,
+    "httpRangeBrowserE2e": 12,
+    "packagedPreview": {
+      "browsers": {
+        "chromium": "159.0.8154.6",
+        "webkit": "27.2",
+        "firefox": "159.0"
+      },
+      "modes": [
+        "split",
+        "gzip",
+        "br",
+        "offline"
+      ],
+      "workbooksPerCombination": 2,
+      "combinations": 12,
+      "lastCell": "XFD1048576",
+      "workbooks": [
+        "60,001 linked XlsxWriter data bars",
+        "LibreOffice databar.xlsx with older threshold attributes"
+      ]
+    },
+    "allInOneDelivery": {
+      "gzipBytes": 3995574,
+      "brotliBytes": 3818580,
+      "limitBytes": 4000000,
+      "verifiedAssets": 163,
+      "exactEncodings": true
+    }
+  }
+}

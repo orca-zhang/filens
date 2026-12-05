@@ -4,6 +4,7 @@ const backgroundPdfRanges = new WeakSet();
 
 // The PDF.js chunk manager coalesces readers of the same source range.
 export class PdfRangeRequests {
+  static #failedTransfers = new WeakSet();
   flights = new Map();
   #fullRead;
   #backgroundReads = 0;
@@ -13,12 +14,35 @@ export class PdfRangeRequests {
     this.manager = manager;
   }
 
+  static isTransferFailure(error) {
+    return this.#failedTransfers.has(error);
+  }
+
   get maxChunks() {
     return Math.max(1, Math.floor(MAX_RANGE_BYTES / this.manager.chunkSize));
   }
 
+  get #parallel() {
+    // Each local range pulls one Blob slice at a time. Preserve that order across ranges.
+    return this.manager.pdfStream.filensBlobRanges ? 1 : MAX_PARALLEL_RANGES;
+  }
+
+  shouldQueue(chunks) {
+    if (chunks.length > this.maxChunks) return true;
+    const parallel = this.#parallel;
+    if (chunks.length <= parallel) return false;
+    const { stream, _requestsByChunk } = this.manager;
+    let groups = 0, next = -1;
+    for (const chunk of chunks) {
+      if (stream.hasChunk(chunk) || _requestsByChunk.has(chunk)) continue;
+      if (chunk !== next && ++groups > parallel) return true;
+      next = chunk + 1;
+    }
+    return false;
+  }
+
   readAll() {
-    return this.#fullRead ??= this.readChunks(this.manager.stream.getMissingChunks(), undefined, undefined, true)
+    return this.#fullRead ??= this.readChunks(this.manager.stream.getMissingChunks(), undefined, true)
       .finally(() => { this.#fullRead = undefined; });
   }
 
@@ -53,7 +77,7 @@ export class PdfRangeRequests {
     else this.#backgroundReads--;
   }
 
-  async readChunks(chunks, parentSignal, parallel = MAX_PARALLEL_RANGES, background = backgroundPdfRanges.has(parentSignal)) {
+  async readChunks(chunks, parentSignal, background = backgroundPdfRanges.has(parentSignal)) {
     parentSignal?.throwIfAborted();
     const { manager, flights } = this;
     const { stream, chunkSize } = manager;
@@ -105,7 +129,7 @@ export class PdfRangeRequests {
       }
     };
     try {
-      await Promise.all(Array.from({ length: Math.min(parallel, chunks.length) }, readNext));
+      await Promise.all(Array.from({ length: Math.min(this.#parallel, chunks.length) }, readNext));
       signal.throwIfAborted();
     } catch (error) {
       controller.abort(error);
@@ -127,6 +151,8 @@ export class PdfRangeRequests {
       await manager.sendRequest(begin, end, flight.reader, controller.signal);
     } catch (error) {
       if (manager.aborted || controller.signal.aborted) return;
+      // Parser recovery must distinguish missing source bytes from malformed PDF objects.
+      if (error instanceof Error) PdfRangeRequests.#failedTransfers.add(error);
       const waiters = new Set();
       for (let chunk = first; chunk < last; chunk++) {
         for (const id of manager._requestsByChunk.get(chunk) ?? []) waiters.add(id);

@@ -42,10 +42,18 @@ export function preparePptxEmbeddedFonts(presentation: ParsedPresentation, fonts
     for (const { family, faces } of fonts) {
       for (const { entry, descriptors } of faces) {
         if (signal.aborted) return false;
+        let input: Uint8Array | undefined, data: Uint8Array | undefined;
         try {
-          const data = await decodeEmbeddedPptxFont(await entry.async('uint8array'), signal);
+          input = await entry.async('uint8array');
+          data = await decodeEmbeddedPptxFont(input, signal, entry.sensitive);
           if (data && await register(aliases.get(family)!, data, descriptors) && !signal.aborted) loaded.add(family);
         } catch { /* Optional font parts must leave the rest of the slide readable. */ }
+        finally {
+          if (entry.sensitive) {
+            input?.fill(0);
+            if (data?.buffer !== input?.buffer) data?.fill(0);
+          }
+        }
       }
     }
     state.loading = false;

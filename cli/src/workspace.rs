@@ -144,6 +144,20 @@ impl Workspace {
             }
         }
     }
+    pub fn copy_to(&self, name: &str, output: &mut impl Write) -> Result<()> {
+        match &self.0 {
+            Backend::Memory(fs) => fs.copy_to(name, output),
+            Backend::Disk(work) => {
+                let mut file =
+                    std::fs::File::open(Self::disk_path(work, name)?)?.take((LIMIT + 1) as u64);
+                ensure!(
+                    std::io::copy(&mut file, output)? <= LIMIT as u64,
+                    "scratch file exceeds {LIMIT} byte limit"
+                );
+                Ok(())
+            }
+        }
+    }
     pub fn len(&self, name: impl AsRef<str>) -> Result<usize> {
         match &self.0 {
             Backend::Memory(fs) => fs.len(name),

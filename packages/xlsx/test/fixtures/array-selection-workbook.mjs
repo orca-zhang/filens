@@ -304,13 +304,21 @@ export async function createXmatchWorkbook() {
 export async function createTextSplitWorkbook() {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Summary" sheetId="1" r:id="s1"/><sheet name="Source" sheetId="2" r:id="s2"/></sheets></workbook>');
-  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/summary.xml"/><Relationship Id="s2" Target="worksheets/source.xml"/></Relationships>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/summary.xml"/><Relationship Id="s2" Target="worksheets/source.xml"/>'
+    + '<Relationship Id="metadata" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata" Target="metadata.xml"/></Relationships>');
+  zip.file('xl/metadata.xml', '<metadata xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray">'
+    + '<metadataTypes><metadataType name="XLDAPR"/></metadataTypes><futureMetadata name="XLDAPR">'
+    + '<bk><extLst><ext><xda:dynamicArrayProperties fDynamic="1"/></ext></extLst></bk></futureMetadata>'
+    + '<cellMetadata><bk><rc t="1" v="0"/></bk></cellMetadata></metadata>');
   zip.file('xl/styles.xml', '<styleSheet><dxfs><dxf><fill><patternFill><bgColor rgb="FFDCFCE7"/></patternFill></fill></dxf></dxfs></styleSheet>');
   zip.file('xl/worksheets/summary.xml', sheet(
     row(2, spill('B2', 'B2:D4', '_xlfn.TEXTSPLIT(Source!A1,{":",": "},"|",,,"pad")', '', 'str'),
       value('C2', 'saved', 'str'), formula('E2', 'TEXTJOIN("/",FALSE,B2:D4)')),
     row(3, formula('E3', 'COUNTIF(B2:D4,"pad")')),
     row(5, spill('A5', 'A5:E6', '_xlfn.TEXTSPLIT(Source!A3:D4,",",";",TRUE)', '', 'str')),
+    row(7, spill('A7', 'A7:B7', '_xlfn.TEXTSPLIT("ABxCD","x",,{1,2},{1,2})', '', 'str', 1)),
+    row(8, spill('A8', 'A8:B9', '_xlfn.TEXTSPLIT("X,End","x",",",{FALSE;TRUE},{0,1})', '', 'str', 1)),
+    row(10, spill('A10', 'A10:C10', 'SUBSTITUTE("a-a","a","x",{1,TRUE,#REF!})', '', 'str')),
     row(1048574, spill('XFB1048574', 'XFB1048574:XFD1048576', '_xlfn.TEXTSPLIT(Source!XFD1048576,",",";",,,"End")', '', 'str')),
     row(1048575, spill('A1048575', 'A1048575:XFA1048575', '_xlfn.TEXTSPLIT(Source!A1048575:XFA1048575,",")', '', 'str')))
     .replace('</worksheet>', '<conditionalFormatting sqref="XFD1048576"><cfRule type="cellIs" operator="equal" dxfId="0" priority="1"><formula>"End"</formula></cfRule></conditionalFormatting></worksheet>'));
@@ -508,6 +516,58 @@ export async function createChoiceCriteriaWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createConditionalSpillAggregateWorkbook(rows = 1_048_576) {
+  const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
+  const values = "'Large Spill'!A1#", status = "'Large Spill'!B1#", flagged = "'Large Spill'!C1#";
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, formula('A1', `SUMIF(${status},"keep",${values})`),
+      formula('B1', `SUMIFS(${values},${status},"keep",${flagged},FALSE)`),
+      formula('C1', `COUNTIFS(${status},"keep",${flagged},FALSE)`)),
+    row(2, formula('A2', `ROUND(AVERAGEIF(${status},"keep",${values}),9)`),
+      formula('B2', `ROUND(AVERAGEIFS(${values},${status},"keep",${flagged},FALSE),9)`),
+      formula('C2', `COUNTIFS(${status},"&lt;&gt;skip",${flagged},"&lt;&gt;TRUE")`)),
+    row(3, formula('A3', `_xlfn.MINIFS(${values},${status},"keep")`),
+      formula('B3', `_xlfn.MAXIFS(${values},${status},"keep")`),
+      formula('C3', `SUMIFS(${values},${status},"skip")`)),
+    row(4, formula('A4', `SUMIFS(${values},Ledger!D1:D${rows},1,'Large Spill'!D1#,${rows - 1})`),
+      formula('B4', `TEXTJOIN("|",TRUE,COUNTIFS(${status},{"keep","skip"},${flagged},FALSE))`),
+      formula('C4', `SUMIFS(${flagged},${status},"keep")`)),
+    row(5, formula('A5', `ROUND(AVERAGEIFS(${flagged},${status},"keep")*1E9,0)`))));
+  zip.file('xl/worksheets/ledger.xml', sheet(
+    row(1, value('A1', 2)),
+    row(3, value('B3', 'skip', 'str')),
+    row(4, value('A4', -5)),
+    row(rows - 1, value('D' + (rows - 1), 1)),
+    row(rows, value('A' + rows, 7), value('C' + rows, 1))));
+  zip.file('xl/worksheets/large.xml', sheet(
+    row(1, spill('A1', 'A1:A' + rows, `Ledger!A1:A${rows}+2`, '', 'n', 2),
+      spill('B1', 'B1:B' + rows, `IF(Ledger!B1:B${rows}="","keep",Ledger!B1:B${rows})`, '', 'str', 2),
+      spill('C1', 'C1:C' + rows, `LEN(Ledger!C1:C${rows})>0`, '', 'b', 2),
+      spill('D1', 'D1:D' + rows, `_xlfn.SEQUENCE(${rows})`, '', 'n', 2),
+      spill('E1', 'E1:E' + rows, `_xlfn.SEQUENCE(${rows},1,2)`, '', 'n', 2)),
+    row(2, value('A2', 10)),
+    row(3, value('A3', '#DIV/0!', 'e')),
+    row(rows, formula('XFD' + rows, 'SUMIFS(A1#,B1#,"keep",C1#,FALSE)'))));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createUniqueOptionWorkbook() {
+  const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, spill('A1', 'A1:D2', '_xlfn.UNIQUE(Ledger!A1:D3,Ledger!E1:H2)', '', 'n', 2)),
+    row(4, spill('A4', 'A4:C4', '_xlfn.UNIQUE({2,1,2,1},{1,1,1})', '', 'n', 2)),
+    row(5, spill('A5', 'A5:C5', '_xlfn.UNIQUE({2,1,2,1},{1,1,1},{0,1,1})', '', 'n', 2)),
+    row(6, formula('A6', "SUM(IFERROR('Large Spill'!A1#,0))"))));
+  zip.file('xl/worksheets/ledger.xml', sheet(
+    row(1, value('A1', 1), value('B1', 2), value('C1', 2), value('D1', 1),
+      value('F1', 'b', 'str'), value('G1', 1, 'b'), value('H1', '#VALUE!', 'e')),
+    row(2, value('C2', 0)), row(3, value('C3', 0)),
+    row(1048576, value('XFD1048576', '#REF!', 'e'))));
+  zip.file('xl/worksheets/large.xml', sheet(row(1,
+    spill('A1', 'A1:XFD1048576', '_xlfn.UNIQUE({2,1,2,1},Ledger!A:XFD)', '', 'n', 2))));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createXlookupSpillWorkbook() {
   const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
   zip.file('xl/worksheets/summary.xml', sheet(
@@ -537,6 +597,36 @@ export async function createXlookupSpillWorkbook() {
     row(2, formula('A2', 'INDEX(B1#,1048576,16383)')),
     row(3, formula('A3', '_xlfn.XLOOKUP(1048576,SEQUENCE(1048576),Ledger!B:B,,0,2)')),
     row(4, formula('A4', 'SUM(IFERROR(B1#,0))'))));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createReverseSpillLookupWorkbook({ sourceRows = 4096 } = {}) {
+  const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
+  const last = 1_048_576;
+  const manifest = await zip.file('xl/workbook.xml').async('string');
+  zip.file('xl/workbook.xml', manifest.replace('</definedNames>',
+    `<definedName name="ReverseKeys">'Large Spill'!$A$1#&amp;""</definedName></definedNames>`));
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, formula('A1', `_xlfn.XMATCH("last",'Large Spill'!A1#,0,-1)`),
+      formula('B1', '_xlfn.XMATCH("last",ReverseKeys,0,-1)')),
+    row(2, formula('A2', `TEXTJOIN("|",TRUE,_xlfn.XLOOKUP({"saved","last","next",""},ReverseKeys,ROW('Large Spill'!A:A),"miss",0,-1))`),
+      formula('B2', `TEXTJOIN("|",TRUE,_xlfn.XMATCH({"edge","left",""},'Large Spill'!B1#&amp;"",0,-1))`))));
+  zip.file('xl/worksheets/ledger.xml', sheet(
+    row(1, value('D1', 'last', 'str')),
+    row(2, value('B2', 'edge', 'str'), value('XFB2', 'left', 'str'), value('XFC2', '#N/A', 'e'), value('XFD2', 'edge', 'str')),
+    ...Array.from({ length: sourceRows }, (_, index) => {
+      const position = 2 * index + 3;
+      return row(position, value('D' + position, 'earlier', 'str'));
+    }),
+    row(last - 3, value('D' + (last - 3), 'next', 'str')),
+    row(last - 2, value('D' + (last - 2), 'last', 'str')),
+    row(last - 1, value('D' + (last - 1), '#N/A', 'e')),
+    row(last, value('D' + last, 'computed', 'str'))));
+  zip.file('xl/worksheets/large.xml', sheet(
+    row(1, spill('A1', 'A1:A1048576', 'Ledger!D:D', '', 'str', 2),
+      spill('B1', 'B1:XFD1', 'Ledger!B2:XFD2', '', 'str', 2)),
+    row(last, value('A1048576', 'saved', 'str'),
+      formula('XFD1048576', '_xlfn.XLOOKUP("last",A1#,ROW(A:A),,0,-1)'))));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
@@ -799,12 +889,29 @@ export async function createRegexWorkbook() {
   zip.file('xl/worksheets/summary.xml', sheet(
     row(1, formula('A1', '_xlfn.REGEXTEST("Élise","(?i)^é")'),
       formula('B1', String.raw`_xlfn.REGEXREPLACE("a1 b2 c3","\d","!",-2)`)),
-    row(2, spill('A2', 'A2:B2', String.raw`_xlfn.REGEXEXTRACT("A17 B42","\d+",1)`, '', 'str', 2))));
+    row(2, spill('A2', 'A2:B2', String.raw`_xlfn.REGEXEXTRACT("A17 B42","\d+",1)`, '', 'str', 2)),
+    row(3, formula('A3', '_xlfn.REGEXTEST("Élise","^é",1.9)'),
+      formula('B3', String.raw`_xlfn.REGEXEXTRACT("A17","\d+",2)`),
+      spill('C3', 'C3:C4', String.raw`_xlfn.REGEXEXTRACT({"A17 B42";"C73"},"\d+",{1;2})`, '', 'str', 2),
+      spill('D3', 'D3:F3', String.raw`_xlfn.REGEXEXTRACT("1a2b3c","((\d)[bc]+|(3c))",2)`, '', 'str', 2))));
   zip.file('xl/worksheets/ledger.xml', sheet(row(1, value('A1', 'ID01', 'str')),
     row(1048576, value('A1048576', 'ID123', 'str'))));
   zip.file('xl/worksheets/large.xml', sheet(row(1,
     spill('XFD1', 'XFD1:XFD1048576', String.raw`_xlfn.REGEXREPLACE(Ledger!A:A,"\d+","")`, '', 'str', 2)))
     .replace('</worksheet>', '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" dxfId="0" priority="1"><formula>_xlfn.REGEXTEST(XFD1048576,"^ID$")</formula></cfRule></conditionalFormatting></worksheet>'));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createDeferredRegexWorkbook(streamed = false) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Report" sheetId="1" r:id="r1"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="r1" Target="worksheets/report.xml"/></Relationships>');
+  const filler = streamed ? Array.from({ length: 12_000 }, (_, index) => row(index + 2,
+    value(`A${index + 2}`, `Saved report detail for row ${index + 2}`, 'str'))) : [];
+  zip.file('xl/worksheets/report.xml', sheet(
+    row(1, value('A1', 'Report ID17', 'str'), '<c r="B1"><f>ABS(-1)</f><v>99</v></c>',
+      formula('C1', '_xlfn.REGEXEXTRACT(A1,"[0-9]+")')),
+    ...filler, row(1048576, formula('XFD1048576', '_xlfn.REGEXREPLACE(A1,"[^0-9]","")'))));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
@@ -848,10 +955,14 @@ export async function createMakeArrayWorkbook() {
 
 export async function createPivotByWorkbook() {
   const zip = await JSZip.loadAsync(await createGroupByWorkbook());
+  const ledger = await zip.file('xl/worksheets/ledger.xml').async('string');
+  zip.file('xl/worksheets/ledger.xml', ledger.replace('</row></sheetData>', value('D1048576', '#N/A', 'e') + '</row></sheetData>'));
   zip.file('xl/worksheets/summary.xml', sheet(
     row(1, spill('A1', 'A1:D4', '_xlfn.PIVOTBY(Ledger!A:A,Ledger!B:B,Ledger!C:C,_xleta.SUM,0,,,,,Ledger!A:A&lt;&gt;"")', '', 'str', 2),
       spill('F1', 'F1:I5', '_xlfn.PIVOTBY({"Seller";"A";"A";"A"},{"Region","Quarter";"N","Q1";"N","Q2";"S","Q2"},{"Sales";9;5;2},_xleta.SUM,3,0,,0,3)', '', 'str', 2)),
-    row(6, formula('A6', "SUM('Large Spill'!XFC1048576:XFD1048576)")),
+    row(6, formula('A6', "SUM('Large Spill'!XFC1048576:XFD1048576)"),
+      formula('B6', '_xlfn.PIVOTBY({2;2;3},{1;2;2},{1;2;3},Ledger!D1048576)'),
+      spill('F6', 'F6:I9', '_xlfn.PIVOTBY({2;2;3},{1;2;2},{1;2;3},_xleta.IF)', '', 'str', 2)),
     row(10, spill('A10', 'A10:ALM1010', '_xlfn.PIVOTBY(_xlfn.SEQUENCE(1000),_xlfn.SEQUENCE(1000),_xlfn.SEQUENCE(1000,1,7,0),_xleta.SUM,0,0,,0)', '', 'str', 2))));
   zip.file('xl/worksheets/large.xml', sheet(row(1048575,
     spill('XFC1048575', 'XFC1048575:XFD1048576', '_xlfn.PIVOTBY(,Ledger!B:B,Ledger!C:C,_xleta.SUM,0,,,,,_xlfn.HSTACK(Ledger!A:A="South",Ledger!D:D))', '', 'str', 2)))
@@ -881,6 +992,7 @@ export async function createAccumulationWorkbook() {
 
 export async function createTrimRangeWorkbook() {
   const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
+  const paddedSpill = 'Ledger!L748576:R1048576';
   const manifest = await zip.file('xl/workbook.xml').async('string');
   zip.file('xl/workbook.xml', manifest.replace('</definedNames>',
     '<definedName name="TailData">_xlfn.DROP(_xlfn.TRIMRANGE(Ledger!$XFC:$XFD),1)</definedName></definedNames>'));
@@ -894,9 +1006,13 @@ export async function createTrimRangeWorkbook() {
       formula('D2', 'INDEX(_xlfn.TRIMRANGE(Ledger!A1:E10),5,5)'), formula('E2', 'INDEX(_xlfn.TRIMRANGE(Ledger!A1:E10),6,5)')),
     row(3, formula('A3', 'ROWS(TailData)'), formula('B3', 'SUM(TailData)'),
       formula('C3', "SUM('Large Spill'!XFC1048574#)"), formula('D3', 'ROWS(Ledger!1.:.10)'),
-      formula('E3', 'COLUMNS(Ledger!A.:XFD)'))));
+      formula('E3', 'COLUMNS(Ledger!A.:XFD)')),
+    row(4, formula('A4', `ROWS(_xlfn.TRIMRANGE(${paddedSpill}))`), formula('B4', `COLUMNS(_xlfn.TRIMRANGE(${paddedSpill}))`),
+      formula('C4', `INDEX(_xlfn.TRIMRANGE(${paddedSpill}),300000,5)`),
+      formula('D4', `ROWS(_xlfn.TRIMRANGE(${paddedSpill},0,3))`), formula('E4', `COLUMNS(_xlfn.TRIMRANGE(${paddedSpill},1,2))`))));
   zip.file('xl/worksheets/ledger.xml', sheet(row(1, '<c r="A1" t="str"/>'), row(4, value('A4', 0)),
     row(6, value('C6', 0, 'b')), row(8, value('E8', '#N/A', 'e')), row(9, formula('E9', '""')),
+    row(748577, spill('M748577', 'M748577:Q1048576', '_xlfn.SEQUENCE(300000,5)', '', 'n', 2)),
     row(1048574, value('XFC1048574', 7)), row(1048576, value('XFD1048576', 15))));
   zip.file('xl/worksheets/large.xml', sheet(row(1048574,
     spill('XFC1048574', 'XFC1048574:XFD1048576', '_xlfn._TRO_ALL(Ledger!XFC:XFD)', '', 'n', 2)))

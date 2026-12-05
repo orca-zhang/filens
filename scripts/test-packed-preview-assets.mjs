@@ -10,7 +10,17 @@ import { createPackedAssetReader } from '../packages/preview/src/packed-assets.m
 const directory = await mkdtemp(path.join(os.tmpdir(), 'filens-packed-assets-test-'));
 const wasm = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
 const wasmUrl = `data:application/wasm+gzip;base64,${gzipSync(wasm).toString('base64')}`;
-const wasmTwo = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 0, 2, 1, 120]);
+const data = Buffer.alloc(8192);
+let value = 0, seed = 12345;
+for (let offset = 0; offset < data.length; offset += 4) {
+  seed ^= seed << 13;
+  seed ^= seed >>> 17;
+  seed ^= seed << 5;
+  value ^= 1 << (seed & 31);
+  data.writeUInt32LE(value >>> 0, offset);
+}
+// One passive data segment and a trailing custom section.
+const wasmTwo = Buffer.concat([wasm, Buffer.from([11, 0x84, 0x40, 1, 1, 0x80, 0x40]), data, Buffer.from([0, 2, 1, 120])]);
 const wasmTwoUrl = `data:application/wasm+gzip;base64,${gzipSync(wasmTwo).toString('base64')}`;
 const inlineWasm = `data:application/wasm;base64,${wasm.toString('base64')}`;
 const text = '中文、é、\n"\\及🙂'.repeat(300), lone = '\ud800'.repeat(2000);
@@ -73,24 +83,32 @@ try {
   assert.deepEqual(Buffer.from(await (await fetch(result.wasm())).arrayBuffer()), wasm);
   assert(new WebAssembly.Module(await (await fetch(result.wasm())).arrayBuffer()));
   assert(new WebAssembly.Module(await (await fetch(result.wasmTwo())).arrayBuffer()));
+  assert.deepEqual(Buffer.from(await (await fetch(result.wasmTwo())).arrayBuffer()), wasmTwo);
   URL.revokeObjectURL(result.wasm());
+  URL.revokeObjectURL(result.wasmTwo());
 
   const decoder = (await readFile('packages/preview/vendor/lzma/decoder.wasm')).toString('base64');
   const report = packed.report;
   assert(report.assets.some(asset => asset.kind === 'base64' && asset.bytes === wasm.length));
   assert.equal(report.groups.length, 4);
+  assert.deepEqual(report.groups.find(group => group.decoded.bytes === wasmTwo.length)?.xorRange, [11, wasmTwo.length - 4]);
   const reader = (bytes, ...rest) => createPackedAssetReader(decoder, bytes.toString('base64'), ...rest);
   for (const group of report.groups) {
     assert.equal(group.codec, 'lzma');
     const compressed = await readFile(path.join(directory, `${group.decoded.sha256}-${group.encoder}.bin`));
     assert.equal(compressed[0], 3, 'The LZMA header must encode lc=3, lp=0 and pb=0.');
     const layout = group.assets.map(index => [['text', 'base64', 'wasm'].indexOf(report.assets[index].kind), report.assets[index].bytes]);
-    const options = [layout, group.decoded.bytes, group.decoded.crc32];
+    const options = [layout, group.decoded.bytes, group.decoded.crc32, undefined, group.xorRange];
     assert.throws(() => reader(compressed.subarray(0, 12), ...options)(0), /Invalid packed/);
     assert.throws(() => reader(compressed.subarray(0, -3), ...options)(0), /Invalid packed/);
     const damaged = Buffer.from(compressed); damaged[0] = 255;
     assert.throws(() => reader(damaged, ...options)(0), /Invalid packed/);
-    assert.throws(() => reader(compressed, layout, group.decoded.bytes, group.decoded.crc32 ^ 1)(0), /Invalid packed/);
+    assert.throws(() => reader(compressed, layout, group.decoded.bytes, group.decoded.crc32 ^ 1, undefined, group.xorRange)(0), /Invalid packed/);
+    if (group.xorRange) {
+      const [start, end] = group.xorRange;
+      assert.throws(() => reader(compressed, layout, group.decoded.bytes, group.decoded.crc32, undefined, [start, end - 1])(0), /Invalid packed/);
+      assert.throws(() => reader(compressed, layout, group.decoded.bytes, group.decoded.crc32, undefined, [start, wasmTwo.length + 1])(0), /Invalid packed/);
+    }
     assert.throws(() => reader(compressed, ...options)(-1), /Invalid packed/);
     const invalidLayout = layout.map(entry => [...entry]); invalidLayout[0][1]++;
     assert.throws(() => reader(compressed, invalidLayout, group.decoded.bytes, group.decoded.crc32)(0), /Invalid packed/);
@@ -98,5 +116,5 @@ try {
   }
   console.log(JSON.stringify({ exactStringsAndWorkers: true, exactWasm: true, syntaxAndSurrogates: true,
     deterministicCache: true, deferredWasm: true, deferredWorkers: true,
-    invalidInputsRejected: report.groups.length * 7, isolatedWasmGroups: true, assets: report.assets.length }));
+    invalidInputsRejected: report.groups.length * 7 + 2, isolatedWasmGroups: true, assets: report.assets.length }));
 } finally { await rm(directory, { recursive: true }); }

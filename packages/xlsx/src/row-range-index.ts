@@ -1,5 +1,7 @@
 import type { ParsedMerge } from './types';
 
+const rangesPerLeaf = 16;
+
 /** Visit intersecting ranges without allocating entries for covered cells. */
 export class RowRangeIndex<T extends ParsedMerge> {
   private readonly ranges: T[];
@@ -10,12 +12,15 @@ export class RowRangeIndex<T extends ParsedMerge> {
   constructor(ranges: T[]) {
     this.ranges = ranges.sort((a, b) => a.firstRow - b.firstRow || a.firstColumn - b.firstColumn);
     let size = 1;
-    while (size < ranges.length) size *= 2;
+    while (size * rangesPerLeaf < ranges.length) size *= 2;
     this.size = size;
     // When end rows are ordered, the final range already gives each subtree's maximum.
     if (ranges.every((range, i) => !i || range.lastRow >= ranges[i - 1].lastRow)) return;
     const ends = this.ends = new Float64Array(size * 2);
-    for (let i = 0; i < ranges.length; i++) ends[size + i] = ranges[i].lastRow;
+    for (let i = 0; i < ranges.length; i++) {
+      const leaf = size + Math.floor(i / rangesPerLeaf);
+      ends[leaf] = Math.max(ends[leaf], ranges[i].lastRow);
+    }
     for (let node = size - 1; node; node--) ends[node] = Math.max(ends[node * 2], ends[node * 2 + 1]);
   }
 
@@ -30,16 +35,21 @@ export class RowRangeIndex<T extends ParsedMerge> {
       if (begin >= count || ranges[begin].firstRow > lastRow
         || (ends ? ends[node] : ranges[Math.min(end, count) - 1].lastRow) < firstRow
         || (bounds && (bounds.first[node] > lastColumn || bounds.last[node] < firstColumn))) return;
-      if (end - begin === 1) {
-        const range = ranges[begin];
-        if (!columns || columnIndex || !(range.firstColumn > lastColumn || range.lastColumn < firstColumn)) callback(range);
+      if (end - begin === rangesPerLeaf) {
+        for (let index = begin, stop = Math.min(end, count); index < stop; index++) {
+          const range = ranges[index];
+          if (range.firstRow > lastRow) break;
+          if (range.lastRow < firstRow || (columns && columnIndex !== 'shared' &&
+              (range.firstColumn > lastColumn || range.lastColumn < firstColumn))) continue;
+          callback(range);
+        }
       } else {
         const middle = (begin + end) >>> 1;
         visit(node * 2, begin, middle);
         visit(node * 2 + 1, middle, end);
       }
     };
-    visit(1, 0, this.size);
+    visit(1, 0, this.size * rangesPerLeaf);
   }
 
   private columnBounds() {
@@ -54,8 +64,9 @@ export class RowRangeIndex<T extends ParsedMerge> {
       const { firstColumn, lastColumn } = this.ranges[i];
       if (!Number.isSafeInteger(firstColumn) || !Number.isSafeInteger(lastColumn)
         || firstColumn < 1 || firstColumn > lastColumn || lastColumn > 0xffff) return false as const;
-      first[this.size + i] = firstColumn;
-      last[this.size + i] = lastColumn;
+      const leaf = this.size + Math.floor(i / rangesPerLeaf);
+      first[leaf] = Math.min(first[leaf], firstColumn);
+      last[leaf] = Math.max(last[leaf], lastColumn);
     }
     for (let node = this.size - 1; node > 0; node--) {
       first[node] = Math.min(first[node * 2], first[node * 2 + 1]);

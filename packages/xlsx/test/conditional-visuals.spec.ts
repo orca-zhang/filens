@@ -135,6 +135,28 @@ describe('conditional visual rules', () => {
     expect(bar(1_048_576, 16_383)).toEqual(merged);
   });
 
+  it('inherits a linked bar’s fill and value visibility and applies its last saved extension', async () => {
+    const zip = await JSZip.loadAsync(await createConditionalVisualWorkbook());
+    const path = 'xl/worksheets/s1.xml';
+    const xml = await zip.file(path)!.async('string');
+    const start = '<v:cfRule type="dataBar" id="{11111111-1111-4111-8111-111111111111}">';
+    const prior = start + '<v:dataBar minLength="0" maxLength="100" axisPosition="none">'
+      + '<v:cfvo type="min"/><v:cfvo type="max"/></v:dataBar></v:cfRule>';
+    zip.file(path, xml.replace(start, prior + start + '<m:f>MOD(ROW(),2)=0</m:f>')
+      .replace('sqref="C1:C5"><cfRule type="dataBar" priority="3"><dataBar>',
+        'sqref="C1:C5"><cfRule type="dataBar" priority="3"><dataBar showValue="0">')
+      .replace('<v:borderColor theme="4" rgb="FFFFFFFF"/>', '')
+      .replace('<v:negativeBorderColor rgb="FF660011"/>', ''));
+    const { sheets: [sheet], warnings } = await loadXlsxWorkbook(await zip.generateAsync({ type: 'uint8array' }));
+    expect(warnings).toEqual(['Ignored 1 invalid conditional formatting rules in sheet Visual Rules.']);
+    const view = conditionalFormattingWindow(sheet, 1, 5, 3, 3)!;
+    const bar = (row: number) => view(row, 3, cellAt(sheet, row, 3))?.dataBar;
+    expect(bar(1)).toBeUndefined();
+    expect(bar(2)).toMatchObject({ width: 12.5, color: '#AA1122', borderColor: '#AA1122', showValue: false,
+      axis: { position: 25, color: '#334455' } });
+    expect(bar(4)).toMatchObject({ color: '#008866', borderColor: '#008866', showValue: false });
+  });
+
   it.each([
     '<v:cfvo type="invalid"/>', '<v:cfvo type="num" val=""/>', '<v:cfvo type="num"><m:f/></v:cfvo>'
   ])('keeps the legacy bar if its linked extension has a damaged threshold (%s)', async threshold => {

@@ -3,7 +3,7 @@ import { dbNumberProfile, formatDbDateField, formatDbGeneral, type DbNumberProfi
 import { dayMilliseconds, excelDateParts, excelDateSerial, excelWeekday, isExcelDateSerial } from './excel-calendar';
 import { indexedColor } from './indexed-colors';
 import { koreanLunarDateParts } from './korean-lunar-calendar';
-import { numberFormatLocales } from './number-format-locales';
+import { currencyForLocale, numberFormatLocales } from './number-format-locales';
 import { formatLayoutNumber, roundedDecimal, roundedScientific, signedExponent } from './question-number-formats';
 import type { ParsedCell, ParsedSheet } from './types';
 import { ummAlQuraDateParts } from './umm-al-qura-calendar';
@@ -41,6 +41,39 @@ const thaiBuiltins: Readonly<Partial<Record<number, string>>> = {
   71: 'ว/ด/ปปปป', 72: 'ว-ดดด-ปป', 73: 'ว-ดดด', 74: 'ดดด-ปป', 75: 'ช:นน', 76: 'ช:นน:ทท',
   77: 'ว/ด/ปปปป ช:นน', 78: 'นน:ทท', 79: '[ช]:นน:ทท', 80: 'นน:ทท.0', 81: 'd/m/bb'
 };
+// The zh-CN, zh-TW, ja-JP and ko-KR tables in ISO/IEC 29500-1 §18.8.30.
+const eastAsianBuiltins: Partial<Record<string, Partial<Record<number, string>>>> = {
+  'zh-CN': {
+    27: 'yyyy"年"m"月"', 28: 'm"月"d"日"', 30: 'm-d-yy', 31: 'yyyy"年"m"月"d"日"',
+    32: 'h"时"mm"分"', 33: 'h"时"mm"分"ss"秒"', 34: '[$-804]AM/PMh"时"mm"分"', 35: '[$-804]AM/PMh"时"mm"分"ss"秒"'
+  },
+  'zh-TW': {
+    27: '[$-404]e/m/d', 28: '[$-404]e"年"m"月"d"日"', 30: 'm/d/yy', 31: 'yyyy"年"m"月"d"日"',
+    32: 'hh"時"mm"分"', 33: 'hh"時"mm"分"ss"秒"', 34: '[$-404]AM/PMhh"時"mm"分"', 35: '[$-404]AM/PMhh"時"mm"分"ss"秒"'
+  },
+  ja: {
+    27: '[$-411]ge.m.d', 28: '[$-411]ggge"年"m"月"d"日"', 30: 'm/d/yy', 31: 'yyyy"年"m"月"d"日"',
+    32: 'h"時"mm"分"', 33: 'h"時"mm"分"ss"秒"', 34: 'yyyy"年"m"月"', 35: 'm"月"d"日"'
+  },
+  ko: {
+    27: 'yyyy"年" mm"月" dd"日"', 28: 'mm-dd', 30: 'mm-dd-yy', 31: 'yyyy"년" mm"월" dd"일"',
+    32: 'h"시" mm"분"', 33: 'h"시" mm"분" ss"초"', 34: 'yyyy-mm-dd', 35: 'yyyy-mm-dd'
+  }
+};
+const eastAsianAliases: Readonly<Partial<Record<number, number>>> = {
+  29: 28, 36: 27, 50: 27, 51: 28, 52: 34, 53: 35, 54: 28, 55: 34, 56: 35, 57: 27, 58: 28
+};
+const simplifiedChineseAliases: Partial<Record<number, number>> = { 52: 27, 53: 28 };
+
+function eastAsianBuiltinFormat(id: number): string | undefined {
+  if (!(id >= 27 && id <= 36 || id >= 50 && id <= 58)) return;
+  const locale = globalThis.navigator?.language.toLowerCase() ?? '';
+  const language = locale.split('-', 1)[0];
+  const key = /^zh-(?:hant|tw|hk|mo)(?:-|$)/.test(locale) ? 'zh-TW' : language === 'zh' ? 'zh-CN' : language;
+  const alias = (key === 'zh-CN' ? simplifiedChineseAliases[id] : undefined) ?? eastAsianAliases[id] ?? id;
+  return eastAsianBuiltins[key]?.[alias];
+}
+
 const dbDateTokens = new RegExp(String.raw`\[ss?\]\.0{1,3}(?!0)|\.0{1,3}(?!0)|y+|h+|s+|g+|e+|上午/下午|a/p|${formatTokens.source}`, 'giu');
 const localCurrency = /r\$|zł|kč|ft|kr\.?|₺/.source;
 const textCurrency = new RegExp(`^(?:${localCurrency})$`, 'i');
@@ -115,7 +148,7 @@ export function builtinNumberFormat(id: number): number | string | undefined {
   if (!Number.isInteger(id)) return undefined;
   if (id >= 5 && id <= 8) return dollarFormats[id - 5];
   if (id === 64 || id === 66) return dollarFormats[id - 63];
-  if ((id >= 1 && id <= 22) || (id >= 27 && id <= 31) || (id >= 37 && id <= 81)) return id;
+  if ((id >= 1 && id <= 22) || (id >= 27 && id <= 81)) return id;
   return undefined;
 }
 
@@ -184,6 +217,8 @@ const convertedDateLocales: Record<ConvertedDateCalendar, string> = {
 // An empty string denotes General with the default digits. Undefined denotes a different mask.
 export function generalNumberDigits(code?: string | number): string | undefined {
   if (code === undefined || code === 0) return '';
+  // These five locale-dependent indices have no neutral mask in SSF.
+  if (typeof code === 'number' && code >= 32 && code <= 36 && !eastAsianBuiltinFormat(code)) return '';
   if (typeof code !== 'string' || code.length > 255) return;
   if (/^[tT]/.test(code) && code.toLowerCase() === 'tgeneral') return decimalNumerals.get(thaiNumeral);
   const match = /^(\[\$-[^\]]+\])?general(\[\$-[^\]]+\])?$/i.exec(code);
@@ -451,6 +486,32 @@ export function formatFormulaFixed(value: number, places: number, grouping: bool
   return (negative ? '-' : '') + integer + (fraction ? decimal + fraction : '');
 }
 
+let formulaCurrency: { locale: string; formatter: Intl.NumberFormat; digits: string[] } | undefined;
+
+export function formatFormulaDollar(value: number, places: number): string {
+  const locale = globalThis.navigator?.language ?? 'en-US';
+  if (formulaCurrency?.locale !== locale) {
+    let language = locale, currency: string;
+    try { currency = currencyForLocale(locale); }
+    catch { language = 'en-US'; currency = 'USD'; }
+    const formatter = new Intl.NumberFormat(language, { style: 'currency', currency,
+      currencyDisplay: 'narrowSymbol', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const digits = Array.from(new Intl.NumberFormat(language, { useGrouping: false }).format(9876543210)).reverse();
+    formulaCurrency = { locale, formatter, digits };
+  }
+
+  const { formatter, digits } = formulaCurrency;
+  const { whole, fraction, negative } = fixedFormulaParts(value, places);
+  // Give Intl the integral digits for the currency pattern. Substitute the
+  // exact decimal fraction to retain Excel precision and widths above Intl's limit.
+  const formatted = formatter.formatToParts(BigInt(whole)).map(({ type, value }) => {
+    if (type === 'decimal' && !fraction) return '';
+    if (type === 'fraction') return fraction.replace(/\d/g, digit => digits[Number(digit)]);
+    return value;
+  }).join('');
+  return negative ? `(${formatted})` : formatted;
+}
+
 const thaiDigits = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
 const thaiPlaces = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน'];
 
@@ -480,13 +541,18 @@ export function formatWorkbookValue(value: string | number, code: string | numbe
   palette?: ParsedSheet['numberFormatPalette'], cellFallback?: string, textLocale?: string): FormattedCellValue | undefined {
   if ((typeof code === 'string' && code.length > 255) || (typeof value === 'number' && !Number.isFinite(value))) return undefined;
   try {
+    // Excel localizes built-in 14. A workbook's explicit date masks keep their authored tokens.
+    if (code === 14 && typeof value === 'number' && isExcelDateSerial(value, date1904)) {
+      return { text: formatSystemDateTime('shortDate', value, date1904) };
+    }
     const separators = typeof value === 'number' ? numberSeparators() : undefined;
     const profile = textLocale && textFormatLocales.get(textLocale.split('-')[0].toLowerCase());
     if (textLocale && profile && code && typeof code === 'string') {
       code = normalizeTextFormat(code, textLocale, profile, separators);
     }
     const thai = typeof code === 'number' && /^th(?:-|$)/i.test(globalThis.navigator?.language ?? '') ? thaiBuiltins[code] : undefined;
-    const resolved = typeof code === 'number' ? thai ?? SSF.get_table()[code] ?? accountingFormats[code - 41] ?? code : code;
+    const resolved = typeof code === 'number'
+      ? thai ?? eastAsianBuiltinFormat(code) ?? SSF.get_table()[code] ?? accountingFormats[code - 41] ?? code : code;
     const saved = typeof resolved === 'string' ? normalizeThaiFormat(resolved) : resolved;
     const mask = typeof saved === 'string' && sectionLiteral.test(saved) && !sectionLiteralMarkers.test(saved)
       && !(typeof value === 'string' && sectionLiteralMarkers.test(value)) ? protectSectionLiterals(saved) : saved;
@@ -908,13 +974,15 @@ function selectNumberFormat(code: string, value: string | number, palette?: Pars
   return { code: sections.map(tokens => tokens.join('')).join(';'), color: colors[index], systemFormat: systemFormats[index] };
 }
 
-function formatSystemDateTime(kind: 'date' | 'time', value: number, date1904: boolean): string {
+function formatSystemDateTime(kind: 'date' | 'shortDate' | 'time', value: number, date1904: boolean): string {
   const locale = globalThis.navigator?.language;
   const key = `${locale}/${kind}`;
   let formatter = systemDateTimeFormatters.get(key);
   if (!formatter) {
     formatter = new Intl.DateTimeFormat(locale || undefined, {
-      timeZone: 'UTC', calendar: 'gregory', ...(kind === 'date' ? { dateStyle: 'full' } : { timeStyle: 'medium' })
+      timeZone: 'UTC', calendar: 'gregory',
+      dateStyle: kind === 'time' ? undefined : kind === 'shortDate' ? 'short' : 'full',
+      timeStyle: kind === 'time' ? 'medium' : undefined
     });
     systemDateTimeFormatters.set(key, formatter);
   }
@@ -927,7 +995,7 @@ function formatSystemDateTime(kind: 'date' | 'time', value: number, date1904: bo
   const synthetic = !date1904 && (serial === 0 || serial === 60);
   const sampleDay = synthetic && serial === 60 ? 28 : day || 1;
   const date = new Date(Date.UTC(year, month - 1, sampleDay));
-  const weekdayOffset = excelWeekday(serial, date1904) - date.getUTCDay();
+  const weekdayOffset = kind === 'date' ? excelWeekday(serial, date1904) - date.getUTCDay() : 0;
   if (!synthetic && !weekdayOffset) return formatter.format(date);
   // Intl uses the Gregorian calendar, so restore Excel's early weekdays and synthetic days.
   const weekday = weekdayOffset && formatter.formatToParts(+date + weekdayOffset * dayMilliseconds)

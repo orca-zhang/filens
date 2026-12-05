@@ -25,10 +25,11 @@ import { groupFormulaRows } from './formula-groupby';
 import type { GroupAggregate } from './formula-grouping';
 import { pivotFormulaRows } from './formula-pivotby';
 import { regressionArray } from './formula-regression';
+import { forecastObservations, forecastTimeline, maxForecastPeriod, type Observation } from './formula-forecast';
 import { regexFormula, runFormulaRegex, type RegexFunction } from './formula-regex';
 import { formulaByteLength, formulaDoubleByteCharacters, sliceFormulaBytes } from './formula-byte-text';
 import { convertJapaneseTextWidth } from './formula-text-width';
-import { cellNumberFormatInformation, formatFormulaBaht, formatFormulaFixed, formatFormulaGeneral, formatFormulaText } from './number-formats';
+import { cellNumberFormatInformation, formatFormulaBaht, formatFormulaDollar, formatFormulaFixed, formatFormulaGeneral, formatFormulaText } from './number-formats';
 import { createFormulaTranslator } from './shared-formulas';
 import { structuredBracketEnd, tableReference, type TableReferenceSource } from './structured-references';
 import { wildcardMatcher, wildcardSearch } from './wildcard-matcher';
@@ -43,11 +44,11 @@ const cellRef = /^(\$?)[A-Z]{1,3}(\$?)[1-9]\d*$/i;
 const columnRef = /^\$?[A-Z]{1,3}$/i;
 const rowRef = /^\$?[1-9]\d*$/;
 const numberToken = /^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
-export const formulaName = /^[\p{L}_\\][\p{L}\p{M}\p{N}_.]*$/u;
+export const formulaName = /^[\p{L}_\\][\p{L}\p{M}\p{N}_.\\]*$/u;
 const anchorArrayName = /^(?:_xlfn\.)?ANCHORARRAY$/i;
 const savedFunctionPrefix = /^_(?:xlfn\.(?:_xlws\.)?|xlws\.)/i;
 const savedParameterPrefix = /^_xlpm\./i;
-const displayArrayFunctions = new Set(['FILTER', 'RANDARRAY', 'SEQUENCE', 'SORT', 'SORTBY', 'TRANSPOSE', 'UNIQUE']);
+const displayArrayFunctions = new Set(['FILTER', 'FILTERXML', 'RANDARRAY', 'SEQUENCE', 'SORT', 'SORTBY', 'TRANSPOSE', 'UNIQUE']);
 const lookupReferenceNames = new Set(['INDEX', 'XLOOKUP']);
 const referenceFunctionName = /^(?:_xlfn\.(?:_xlws\.)?)?(OFFSET|INDIRECT|INDEX|XLOOKUP|CHOOSE|IF|IFS|SWITCH|TRIMRANGE|_TRO_(?:ALL|LEADING|TRAILING))$/i;
 const trimOperators = new Map([['.:', 1], [':.', 2], ['.:.', 3]]);
@@ -81,7 +82,7 @@ const pairedSquareTerms = new Map<string, (x: number, y: number) => number>([
 const aggregateNames = new Set(['SUM', 'SUMSQ', 'PRODUCT', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA', 'AND', 'OR', 'XOR', 'CONCAT',
   ...statisticalAggregateModes.keys()]);
 const scalarNames = new Set(['TRUE', 'FALSE', 'NA']);
-const cellInformationNames = new Set(['address', 'row', 'col', 'contents', 'type', 'format', 'color', 'parentheses']);
+const cellInformationNames = new Set(['address', 'row', 'col', 'contents', 'type', 'format', 'color', 'parentheses', 'prefix', 'protect']);
 const multipleRoundingNames = new Set(['CEILING', 'FLOOR', 'CEILING.MATH', 'FLOOR.MATH', 'CEILING.PRECISE', 'FLOOR.PRECISE', 'ISO.CEILING', 'MROUND']);
 const unaryMathFunctions = new Map<string, (value: number) => number>([
   ['EXP', Math.exp], ['LN', Math.log], ['LOG10', Math.log10], ['SIGN', Math.sign],
@@ -228,8 +229,10 @@ export class FormulaReader {
     private readonly evaluateDatabaseCriterion?: EvaluateDatabaseCriterion,
     private readonly macRomanText = false, private readonly sheetCount = 1,
     private readonly sheetNumber: (name?: string) => number | undefined = name => name === undefined ? 1 : undefined,
-    private readonly readCellMetadata?: (reference: Reference, information: 'format' | 'type') => string | number | undefined,
-    private readonly readRandom: () => number = Math.random) {
+    private readonly readCellMetadata?: (reference: Reference, information: 'format' | 'type' | 'phonetic' | 'prefix' | 'protect') => string | number | undefined,
+    private readonly readRandom: () => number = Math.random,
+    private readonly tryConditionalSpillScan?: (scan: () => boolean) => boolean,
+    private readonly reuseForecastHistory?: (values: Reference, timeline: Reference, build: () => Observation[]) => Observation[]) {
     this.tokens = typeof formula === 'string' ? tokenizeFormula(formula) : formula;
     this.end = this.tokens.length;
   }
@@ -240,6 +243,14 @@ export class FormulaReader {
       throw new Error('Unsupported formula.');
     }
     return value;
+  }
+
+  static plainReference(formula: string): ReferenceValue | undefined {
+    const reader = new FormulaReader(formula, () => null, () => {});
+    const ref = reader.referenceTargetAt(0);
+    if (ref && ref.end === reader.end && ref.lastSheet === undefined && ref.trimMode === undefined && 'areas' in ref.target) {
+      return ref.target;
+    }
   }
 
   readHyperlinkTarget(): string | undefined {
@@ -412,7 +423,7 @@ export class FormulaReader {
     if (this.peek() !== '+' && this.peek() !== '-') return this.primary();
     const sign = this.take();
     const value = this.nested(() => this.unary());
-    return elementwise([value], read => (sign === '-' ? -1 : 1) * this.arithmeticNumber(read(0)));
+    return sign === '+' ? value : elementwise([value], read => -this.arithmeticNumber(read(0)));
   }
 
   private primary(): Value {
@@ -425,7 +436,10 @@ export class FormulaReader {
   }
 
   private atom(): Value {
-    if (this.arrayContext && this.peek() === '{') return this.arrayConstant();
+    if (this.peek() === '{') {
+      const array = this.arrayConstant();
+      return this.arrayContext ? array : array.read(0);
+    }
     const start = this.index;
     const token = this.take();
     if (formulaName.test(token) && this.peek() === '(' && !anchorArrayName.test(token) && !referenceFunctionName.test(token)
@@ -443,6 +457,9 @@ export class FormulaReader {
       const operand = this.referenceValue(ref);
       if (!isReference(operand)) return operand;
       if (!ref.spill && (operand.zeroForBlanks || ('call' in ref.target && lookupReferenceNames.has(ref.target.call)))) {
+        if (operand.isRange && !this.arrayContext && 'call' in ref.target && ref.target.call === 'INDEX') {
+          return this.intersectReference(operand, '#REF!');
+        }
         return this.lookupValue(operand);
       }
       const calculated = ref.trimMode !== undefined || ('call' in ref.target && ref.target.call !== 'IF') ||
@@ -499,6 +516,8 @@ export class FormulaReader {
     const percentRank = percentRankNames.has(name);
     if (percentRank || rankNames.has(name)) return this.rankOfValue(name, percentRank);
     if (pairedStatisticNames.has(name)) return this.pairedStatistic(name);
+    if (name === 'FORECAST.ETS' || name === 'FORECAST.ETS.CONFINT' ||
+      name === 'FORECAST.ETS.SEASONALITY' || name === 'FORECAST.ETS.STAT') return this.exponentialForecast(name);
     if (name === 'LINEST' || name === 'LOGEST' || name === 'TREND' || name === 'GROWTH') return this.regression(name);
     const squareTerm = pairedSquareTerms.get(name);
     if (squareTerm) return this.pairedSquares(squareTerm);
@@ -779,8 +798,10 @@ export class FormulaReader {
       return elementwise(args.map(arg => this.arrayArgument(arg)), read => text(read(0)) === text(read(1)));
     }
     if (name === 'NUMBERVALUE' || name === 'VALUE') return this.textNumber(name === 'NUMBERVALUE');
+    if (name === 'FILTERXML') return this.filterXml();
+    if (name === 'PHONETIC') return this.phonetic();
     if (name === 'TEXT') return this.formatText();
-    if (name === 'FIXED' || name === 'BAHTTEXT') return this.numberToText(name === 'BAHTTEXT');
+    if (name === 'FIXED' || name === 'BAHTTEXT' || name === 'DOLLAR') return this.numberToText(name);
     if (name === 'VALUETOTEXT' || name === 'ARRAYTOTEXT') return this.convertToText(name === 'ARRAYTOTEXT');
     if (lookupNames.has(name)) return this.lookup(name);
     if (name === 'TEXTJOIN') return this.textJoin();
@@ -1057,7 +1078,9 @@ export class FormulaReader {
     const dimension = (span: Argument) => {
       const value = this.arrayArgument(span);
       if (isArray(value) && value.rows * value.columns !== 1) throw new FormulaError('#VALUE!');
-      return Math.trunc(number(value));
+      const size = scalar(value);
+      if (typeof size === 'string') throw new FormulaError('#VALUE!');
+      return Math.trunc(number(size));
     };
     const rows = dimension(args[0]), columns = dimension(args[1]);
     if (!Number.isFinite(rows) || !Number.isFinite(columns)) throw new FormulaError('#NUM!');
@@ -1824,31 +1847,52 @@ export class FormulaReader {
     this.resolveSheetName?.(area.sheet);
     if (!rowMode && !columnMode) return input;
     const { rows, columns } = lookupShape(area);
+    const edge = (range: Reference, reverse = false) => {
+      let position: { row: number; column: number } | undefined;
+      this.visitCells(range, (value, row, column) => {
+        if (value === null) return;
+        position = { row, column };
+        return false;
+      }, undefined, reverse);
+      return position;
+    };
     if (rows === 1 || columns === 1 || !columnMode) {
       const byRow = rows !== 1, mode = byRow ? rowMode : columnMode;
       const start = byRow ? 'firstRow' : 'firstColumn', end = byRow ? 'lastRow' : 'lastColumn';
-      const edge = (reverse: boolean) => {
-        let location: number | undefined;
-        this.visitCells(area, (value, row, column) => {
-          if (value === null) return;
-          location = byRow ? row : column;
-          return false;
-        }, undefined, reverse);
-        return location;
-      };
+      const axis = byRow ? 'row' : 'column';
       // The worksheet index visits either end directly for row-only or single-row trim.
       const leading = mode & 1, trailing = mode & 2;
-      const first = edge(!leading && Boolean(trailing));
+      const first = edge(area, !leading && Boolean(trailing))?.[axis];
       if (first === undefined) throw new FormulaError('#REF!');
       if (leading) area[start] = first;
-      if (trailing) area[end] = leading ? edge(true) ?? first : first;
+      if (trailing) area[end] = leading ? edge(area, true)?.[axis] ?? first : first;
     } else {
-      const source = this.arrayReference({ ...input, zeroForBlanks: undefined });
-      const bounds = trimArrayBounds(source, rowMode, columnMode);
-      area.firstRow += bounds.firstRow;
-      area.firstColumn += bounds.firstColumn;
-      area.lastRow = area.firstRow + bounds.rows - 1;
-      area.lastColumn = area.firstColumn + bounds.columns - 1;
+      const top = edge(area);
+      if (!top) throw new FormulaError('#REF!');
+      if (rowMode & 1) area.firstRow = top.row;
+      const bottom = rowMode & 2 ? edge(area, true) ?? top : top;
+      if (rowMode & 2) area.lastRow = bottom.row;
+      // Each probe stops at its first populated cell. Empty halves skip entire column ranges.
+      if (columnMode & 1) {
+        let first = area.firstColumn, last = Math.min(top.column, bottom.column);
+        while (first < last) {
+          const middle = Math.floor((first + last) / 2);
+          const hit = edge({ ...area, firstColumn: first, lastColumn: middle });
+          if (hit) last = hit.column;
+          else first = middle + 1;
+        }
+        area.firstColumn = first;
+      }
+      if (columnMode & 2) {
+        let first = Math.max(top.column, bottom.column), last = area.lastColumn;
+        while (first < last) {
+          const middle = Math.ceil((first + last) / 2);
+          const hit = edge({ ...area, firstColumn: middle, lastColumn: last });
+          if (hit) first = hit.column;
+          else last = middle - 1;
+        }
+        area.lastColumn = last;
+      }
     }
     return { areas: [area], isRange: area.firstRow !== area.lastRow || area.firstColumn !== area.lastColumn };
   }
@@ -1969,13 +2013,29 @@ export class FormulaReader {
     const args = this.arguments();
     if (args.length > 3) throw new FormulaError('#VALUE!');
     const source = asArray(this.arrayArgument(args[0]));
-    const enabled = (span?: Argument) => {
+    const option = (span?: Argument) => {
       if (!span || span[0] === span[1]) return false;
-      const value = this.arrayArgument(span);
-      if (isArray(value) && (value.rows !== 1 || value.columns !== 1)) throw new FormulaError('#VALUE!');
-      return logical(scalar(value));
+      const value = captureError(() => this.arrayArgument(span));
+      return value instanceof FormulaError ? asArray(value) : value;
     };
-    return uniqueArray(source, !enabled(args[1]), enabled(args[2]));
+    const values = [option(args[1]), option(args[2])];
+    if (!values.some(value => isArray(value) && value.rows * value.columns > 1)) {
+      return uniqueArray(source, !logical(scalar(values[0])), logical(scalar(values[1])));
+    }
+    if (!this.arrayContext) throw new FormulaError('#VALUE!');
+    const flags = elementwise(values, read => Number(logical(read(0))) * 2 + Number(logical(read(1)))) as FormulaArray;
+    let first: RangeValue | undefined;
+    // Only the first option contributes a distinct value. Other positions still validate their own flags.
+    return {
+      ...flags, slice: undefined, occupied: [() => [0], ...flags.occupied], occupiedInWindow: undefined,
+      read(position) {
+        const mode = Number(flags.read(position));
+        if (position !== 0) return 0;
+        first ??= captureError(() => uniqueArray(source, mode < 2, Boolean(mode & 1)).read(0) ?? 0);
+        if (first instanceof FormulaError) throw first;
+        return first;
+      }
+    };
   }
 
   private substitute(): Value {
@@ -1987,7 +2047,9 @@ export class FormulaReader {
     if (specified) values.push(this.arrayArgument(instance));
     return elementwise(values, read => {
       const input = text(read(0)), old = text(read(1)), replacement = text(read(2));
-      const occurrence = specified ? Math.trunc(number(read(3))) : undefined;
+      const requested = specified ? read(3) : undefined;
+      if (typeof requested === 'boolean') throw new FormulaError('#VALUE!');
+      const occurrence = requested === undefined ? undefined : Math.trunc(number(requested));
       if (occurrence !== undefined && (!Number.isFinite(occurrence) || occurrence < 1)) throw new FormulaError('#VALUE!');
       if (!old) return input;
       if (occurrence === undefined) {
@@ -2019,21 +2081,26 @@ export class FormulaReader {
     const multiple = values.some(value => isArray(value) && value.rows * value.columns > 1);
     const evaluate = (read: (index: number) => Scalar) => {
       const mode = operation === 'REGEXTEST' ? 0 : Math.trunc(number(read(limit - 2)));
-      const sensitivity = number(read(limit - 1));
+      const sensitivity = Math.trunc(number(read(limit - 1)));
       if ((sensitivity !== 0 && sensitivity !== 1) || !Number.isSafeInteger(mode)
         || (operation === 'REGEXEXTRACT' && (mode < 0 || mode > 2))) throw new FormulaError('#VALUE!');
-      return runFormulaRegex(operation, text(read(0)), text(read(1)), sensitivity === 1, mode, replace ? text(read(2)) : '');
+      // An array input has one output per position even in all-matches mode.
+      const matchMode = operation === 'REGEXEXTRACT' && multiple && mode === 1 ? 0 : mode;
+      return runFormulaRegex(operation, text(read(0)), text(read(1)), sensitivity === 1, matchMode, replace ? text(read(2)) : '');
+    };
+    const capture = (value: string | undefined) => {
+      if (value === undefined) throw new FormulaError('#N/A');
+      return value;
     };
     const readValue = (index: number) => index < values.length ? scalar(values[index]) : 0;
     if (multiple) return elementwise(values, read => {
       const result = evaluate(index => index < values.length ? read(index) : 0);
-      if (!Array.isArray(result)) return result;
-      if (result.length > 1) throw new FormulaError('#CALC!');
-      return result[0];
+      return Array.isArray(result) ? capture(result[0]) : result;
     });
     const result = evaluate(readValue);
     if (!Array.isArray(result)) return result;
-    return { rows: 1, columns: result.length, dense: true, occupied: [], read: position => position === undefined ? null : result[position] };
+    return { rows: 1, columns: result.length, dense: true, occupied: [],
+      read: position => position === undefined ? null : capture(result[position]) };
   }
 
   private textAroundDelimiter(after: boolean): Value {
@@ -2076,20 +2143,28 @@ export class FormulaReader {
     const input = this.arrayArgument(args[0]);
     const legacyInput = this.legacyArrayContext && isArray(input) && input.rows * input.columns > 1 ? input : undefined;
     const source = legacyInput ? '' : text(isArray(input) ? input.read(0) : input);
-    const ignoreEmpty = provided(3) && logical(scalar(this.arrayArgument(args[3])));
-    const mode = provided(4) ? number(this.arrayArgument(args[4])) : 0;
-    if ((!source && !legacyInput) || (mode !== 0 && mode !== 1)) throw new FormulaError('#VALUE!');
-    checkTextLength(source.length);
-
-    const pattern = (index: number) => {
+    const options = [false, 0].map((fallback, index) => {
+      if (!provided(index + 3)) return fallback;
+      const option = captureError(() => this.arrayArgument(args[index + 3]));
+      return option instanceof FormulaError ? asArray(option) : option;
+    });
+    const matchMode = (input: Value) => {
+      const mode = number(input);
+      if (mode !== 0 && mode !== 1) throw new FormulaError('#VALUE!');
+      return mode;
+    };
+    const pattern = (index: number, mode: number) => {
       if (!provided(index)) return;
       const delimiters = readTextDelimiters(this.arrayArgument(args[index]));
       if (delimiters.has('')) throw new FormulaError('#VALUE!');
       return textDelimiterPattern(delimiters, Boolean(mode));
     };
-    const colDelimiter = pattern(1), rowDelimiter = pattern(2);
+    const patterns: [RegExp | undefined, RegExp | undefined][] = [];
     const split = (value: string, delimiter?: RegExp) => delimiter ? value.split(delimiter) : [value];
-    const splitText = (source: string) => {
+    const splitText = (source: string, ignoreEmpty: boolean, mode: number) => {
+      if (!source) throw new FormulaError('#VALUE!');
+      checkTextLength(source.length);
+      const [colDelimiter, rowDelimiter] = patterns[mode] ??= [pattern(1, mode), pattern(2, mode)];
       const rows: string[][] = [];
       let columns = 0, padded = false;
       for (const row of split(source, rowDelimiter)) {
@@ -2104,16 +2179,17 @@ export class FormulaReader {
       if (rows.length > MAX_ROW || columns > MAX_COLUMN) throw new FormulaError('#SPILL!');
       return { rows, columns, padded };
     };
-    if (legacyInput) {
-      // A fixed legacy array uses the first fragment from each source position.
-      return mapFormulaArray(legacyInput, (array, position) => {
-        const value = text(array.read(position));
-        if (!value) throw new FormulaError('#VALUE!');
-        checkTextLength(value.length);
-        return splitText(value).rows[0][0];
-      });
+    if (legacyInput || options.some(option => isArray(option) && option.rows * option.columns > 1)) {
+      // Each option pair contributes one fragment. Repeated options can reuse the last source's fragments.
+      let previous: string | undefined;
+      const fields: string[] = [];
+      return elementwise([legacyInput ?? source, ...options], read => {
+        const value = text(read(0)), ignoreEmpty = logical(read(1)), mode = matchMode(read(2));
+        if (value !== previous) { fields.length = 0; previous = value; }
+        return fields[mode * 2 + Number(ignoreEmpty)] ??= splitText(value, ignoreEmpty, mode).rows[0][0];
+      }) as FormulaArray;
     }
-    const { rows, columns, padded } = splitText(source);
+    const { rows, columns, padded } = splitText(source, logical(scalar(options[0])), matchMode(options[1]));
     const pad = padded && provided(5) ? captureError(() => scalar(this.arrayArgument(args[5])) ?? 0) : new FormulaError('#N/A');
     // The source bounds the real fields, even when one wide row pads thousands of short rows.
     return { rows: rows.length, columns, occupied: [function* () {
@@ -2150,6 +2226,60 @@ export class FormulaReader {
     });
   }
 
+  private filterXml(): Value {
+    const args = this.arguments();
+    if (args.length !== 2 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
+    const [xml, xpath] = args.map(span => {
+      const value = this.arrayArgument(span);
+      if (isArray(value) && value.rows * value.columns !== 1) throw new FormulaError('#VALUE!');
+      const source = text(scalar(value));
+      checkTextLength(source.length);
+      return source;
+    });
+    // XML supplied by a cell cannot declare entities. Preserve the same text inside CDATA or comments.
+    if (xml.includes('<!DOCTYPE') &&
+        xml.replace(/<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>/g, '').includes('<!DOCTYPE')) {
+      throw new FormulaError('#VALUE!');
+    }
+    try {
+      const doc = new DOMParser().parseFromString(xml, 'application/xml'), root = doc.documentElement;
+      if (Array.from(doc.getElementsByTagName('parsererror')).some(node => node.namespaceURI === 'http://www.w3.org/1999/xhtml'
+          || node.namespaceURI === 'http://www.mozilla.org/newlayout/xml/parsererror.xml')) throw new FormulaError('#VALUE!');
+      const evaluate = (type: number) => doc.evaluate(xpath, doc, prefix => root.lookupNamespaceURI(prefix), type, null);
+      let matches: XPathResult;
+      try { matches = evaluate(XPathResult.ORDERED_NODE_SNAPSHOT_TYPE); }
+      catch { matches = evaluate(XPathResult.ANY_TYPE); }
+      if (matches.resultType === XPathResult.NUMBER_TYPE) return finiteMath(matches.numberValue);
+      if (matches.resultType === XPathResult.BOOLEAN_TYPE) return matches.booleanValue;
+      if (matches.resultType === XPathResult.STRING_TYPE) {
+        checkTextLength(matches.stringValue.length);
+        return matches.stringValue;
+      }
+      if (!matches.snapshotLength) throw new FormulaError('#VALUE!');
+      const values = Array.from({ length: matches.snapshotLength }, (_, index) => {
+        const node = matches.snapshotItem(index)!;
+        const value = (node === doc ? root : node).textContent ?? '';
+        return readNumberText(value, false) ?? value;
+      });
+      return { rows: values.length, columns: 1, dense: true, implicitFirst: true, occupied: [], read: position => values[position ?? 0] };
+    } catch (error) {
+      if (error instanceof FormulaError) throw error;
+      throw new FormulaError('#VALUE!');
+    }
+  }
+
+  private phonetic(): Scalar {
+    const args = this.arguments();
+    if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    const value = this.arrayOperand(args[0]);
+    if (!isReference(value)) return text(scalar(value));
+    if (value.areas.length !== 1 || value.threeDimensional) throw new FormulaError('#N/A');
+    const start = atOffset(value.areas[0], 0, 0);
+    const reading = text(this.readCellMetadata?.(start, 'phonetic') ?? this.readCell(start));
+    checkTextLength(reading.length);
+    return reading;
+  }
+
   private formatText(): Value {
     const args = this.arguments();
     if (args.length !== 2 || args.some(([start, end]) => start === end)) throw new FormulaError('#VALUE!');
@@ -2172,17 +2302,18 @@ export class FormulaReader {
     });
   }
 
-  private numberToText(baht: boolean): Value {
+  private numberToText(name: 'FIXED' | 'BAHTTEXT' | 'DOLLAR'): Value {
     const args = this.arguments();
-    if (args.length > (baht ? 1 : 3) || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    if (args.length > (name === 'BAHTTEXT' ? 1 : name === 'DOLLAR' ? 2 : 3) || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
     const numeric = (value: Scalar) => finiteMath(typeof value === 'string'
       ? readNumberText(value, false) ?? this.arithmeticNumber(value) : Number(value));
     const [start, end] = args[1] ?? [];
     return this.liftScalar(args, read => {
       const value = numeric(read(0));
-      if (baht) return formatFormulaBaht(value);
+      if (name === 'BAHTTEXT') return formatFormulaBaht(value);
       const places = start === end ? 2 : Math.trunc(excelTruncationInput(numeric(read(1))));
       if (places > 127) throw new FormulaError('#VALUE!');
+      if (name === 'DOLLAR') return formatFormulaDollar(value, places);
       return formatFormulaFixed(value, places, args.length < 3 || !logical(read(2)));
     });
   }
@@ -2291,7 +2422,14 @@ export class FormulaReader {
       } };
     }
     if (builtIn && label === 'ARRAYTOTEXT') return { label, run: group => formulaArrayText(group, false) };
+    if (builtIn && label === 'IF') {
+      // The single group argument leaves IF without a value for its true branch.
+      const error = new FormulaError('#VALUE!');
+      return { label, run: () => { throw error; } };
+    }
     const fn = this.arrayOperand(span);
+    // A worksheet error takes precedence when the aggregation argument refers to one cell.
+    if (isReference(fn) && !fn.isRange) this.readCell(fn.areas[0]);
     if (!isLambda(fn) || (fn.parameterCount !== 1 && fn.parameterCount !== 2)) throw new FormulaError('#VALUE!');
     return { label: token || 'Lambda', run: (group, total) => {
       const result = fn.invoke(fn.parameterCount === 1 ? [group] : [group, total]);
@@ -2342,10 +2480,13 @@ export class FormulaReader {
   private referenceInfo(name: string): number | boolean {
     const args = this.arguments();
     if (args.length !== 1 || args[0][0] === args[0][1]) throw new FormulaError('#VALUE!');
+    const [first, last] = args[0];
+    const token = this.tokens[first].toUpperCase();
+    if (name === 'TYPE' && first + 1 === last && token.startsWith('_XLETA.') && excelFunctionNames.has(token.slice(7))) return 128;
     const operand = captureError(() => {
       const value = this.arrayOperand(args[0]);
       if (isReference(value)) for (const area of value.areas) this.resolveSheetName?.(area.sheet);
-      return name === 'TYPE' ? this.lookupValue(value) : value;
+      return name === 'TYPE' && !isLambda(value) ? this.lookupValue(value) : value;
     });
     if (name === 'ISREF') return !(operand instanceof FormulaError) && isReference(operand);
     if (name === 'AREAS') {
@@ -2354,6 +2495,7 @@ export class FormulaReader {
       return operand.areas.length;
     }
     if (operand instanceof FormulaError) return 16;
+    if (isLambda(operand)) return 128;
     if (isArray(operand)) return 64;
     if (typeof operand === 'string') return 2;
     return typeof operand === 'boolean' ? 4 : 1;
@@ -2635,7 +2777,7 @@ export class FormulaReader {
     return this.liftScalar(hasUpper ? [lower, upper] : [lower], read => {
       const minimum = finiteMath(this.arithmeticNumber(read(0)));
       const maximum = hasUpper ? finiteMath(this.arithmeticNumber(read(1))) : minimum;
-      visit ??= this.pairedSamples(values, probabilities, true);
+      visit ??= this.pairedSamples(values, probabilities, { firstArgumentErrors: true });
       const total = compensatedSum(), selected = compensatedSum();
       let count = 0, invalid = false;
       visit((value, weight, repeats) => {
@@ -2991,10 +3133,7 @@ export class FormulaReader {
       const population = Math.trunc(finiteMath(number(read(0))));
       const count = Math.trunc(finiteMath(number(read(1))));
       if (population < 0 || count < 0) throw new FormulaError('#NUM!');
-      if (name === 'PERMUTATIONA') {
-        if (!population && count) throw new FormulaError('#NUM!');
-        return finiteMath(population ** count);
-      }
+      if (name === 'PERMUTATIONA') return finiteMath(population ** count);
       if (count > population || (name === 'PERMUT' && !population)) throw new FormulaError('#NUM!');
       if (name === 'PERMUT') return fallingProduct(population, count);
       const repeated = name === 'COMBINA';
@@ -3256,6 +3395,13 @@ export class FormulaReader {
     const arrays = values.filter(isArray);
     const rows = arrays[0]?.rows ?? 1, columns = arrays[0]?.columns ?? 1;
     if (values.some(value => (isArray(value) ? value.rows !== rows || value.columns !== columns : rows * columns !== 1))) {
+      // Excel can report an input error before the dimension error.
+      for (const array of arrays) {
+        if (array.dense && array.rows * array.columns > MAX_DENSE_ARRAY_SCAN) array.read(0);
+        else visitFormulaArray(array, value => {
+          if (value instanceof FormulaError) throw value;
+        });
+      }
       throw new FormulaError('#VALUE!');
     }
     const product = (position?: number) => {
@@ -3298,6 +3444,8 @@ export class FormulaReader {
     if (information === 'col') return firstColumn;
     if (information === 'contents') return this.readCell(atOffset(reference, 0, 0)) ?? 0;
     if (information === 'type') return this.readCellMetadata?.(reference, 'type') ?? 'b';
+    if (information === 'prefix') return this.readCellMetadata?.(reference, 'prefix') ?? '';
+    if (information === 'protect') return this.readCellMetadata?.(reference, 'protect') ?? 1;
     if (information === 'format' || information === 'color' || information === 'parentheses') {
       return cellNumberFormatInformation(this.readCellMetadata?.(reference, 'format'), information);
     }
@@ -3414,17 +3562,17 @@ export class FormulaReader {
     return isArray(value) ? value.read(0) : value;
   }
 
-  private intersectReference(operand: ReferenceValue): Scalar {
+  private intersectReference(operand: ReferenceValue, error = '#VALUE!'): Scalar {
     if (operand.areas.length !== 1) throw new FormulaError('#VALUE!');
-    const value = this.readCell(operand.implicitCell ?? this.implicitReferenceCell(operand.areas[0]));
+    const value = this.readCell(operand.implicitCell ?? this.implicitReferenceCell(operand.areas[0], error));
     return operand.zeroForBlanks ? value ?? 0 : value;
   }
 
-  private implicitReferenceCell(area: Reference): Reference {
+  private implicitReferenceCell(area: Reference, error = '#VALUE!'): Reference {
     const row = area.firstRow === area.lastRow ? area.firstRow : this.position?.row;
     const column = area.firstColumn === area.lastColumn ? area.firstColumn : this.position?.column;
     if (row === undefined || column === undefined || row < area.firstRow || row > area.lastRow
-      || column < area.firstColumn || column > area.lastColumn) throw new FormulaError('#VALUE!');
+      || column < area.firstColumn || column > area.lastColumn) throw new FormulaError(error);
     return atOffset(area, row - area.firstRow, column - area.firstColumn);
   }
 
@@ -3515,7 +3663,8 @@ export class FormulaReader {
         return stats;
       });
       if (sample instanceof FormulaError) throw sample;
-      return sample.result(parameter);
+      // LARGE rounds fractional positions up once they reach the first valid rank.
+      return sample.result(mode === 14 && parameter >= 1 ? Math.ceil(parameter) : parameter);
     });
   }
 
@@ -3655,16 +3804,81 @@ export class FormulaReader {
     }, percentRank ? 3 : 0);
   }
 
+  private exponentialForecast(name: string): Value {
+    const args = this.arguments();
+    const seasonal = name === 'FORECAST.ETS.SEASONALITY', statistic = name === 'FORECAST.ETS.STAT';
+    const interval = name === 'FORECAST.ETS.CONFINT', target = !seasonal && !statistic;
+    const required = seasonal ? 2 : 3;
+    const maxArgs = seasonal ? 4 : interval ? 7 : 6;
+    if (args.length < required || args.length > maxArgs
+      || args.slice(0, required).some(([first, last]) => first === last)) throw new FormulaError('#VALUE!');
+    const input = target ? 1 : 0;
+    const options = target ? [args[0], ...args.slice(3)] : args.slice(2);
+    const option = (read: (index: number) => Scalar, index: number, fallback: number) =>
+      options[index] && options[index][0] !== options[index][1] ? this.arithmeticNumber(read(index)) : fallback;
+    const settings = seasonal ? 0 : interval ? 2 : 1;
+    let observations: ReturnType<typeof forecastObservations> | FormulaError | undefined;
+    const history = new Map<number, ReturnType<typeof forecastTimeline> | FormulaError>();
+    return this.liftScalar(options, read => {
+      const time = target ? this.arithmeticNumber(read(0)) : 0;
+      // Excel uses the default confidence level for both an omitted argument and a blank reference.
+      const level = interval && options[1] ? this.arithmeticNumber(read(1) ?? 0.95) : 0.95;
+      const type = statistic ? option(read, 0, 8) : 8;
+      const seasonality = seasonal ? 1 : option(read, settings, 1);
+      const completion = option(read, seasonal ? 0 : settings + 1, 1);
+      const aggregation = option(read, seasonal ? 1 : settings + 2, 1);
+      if (!Number.isInteger(type) || type < 1 || type > 8 || !(level > 0 && level < 1)
+        || !Number.isInteger(seasonality) || seasonality < 0 || seasonality > maxForecastPeriod
+        || (completion !== 0 && completion !== 1)
+        || !Number.isInteger(aggregation) || aggregation < 1 || aggregation > 7) throw new FormulaError('#NUM!');
+      if (statistic && type < 4) throw new Error('Unsupported ETS smoothing coefficient.');
+      observations ??= captureError(() => {
+        const build = () => forecastObservations(
+          asArray(this.arrayArgument(args[input])), asArray(this.arrayArgument(args[input + 1])));
+        const reuse = this.reuseForecastHistory;
+        if (!reuse) return build();
+        const values = this.directForecastRange(args[input]);
+        const timeline = values && this.directForecastRange(args[input + 1]);
+        return values && timeline ? reuse(values, timeline, build) : build();
+      });
+      if (observations instanceof FormulaError) throw observations;
+      const key = completion * 8 + aggregation;
+      let timeline = history.get(key);
+      if (timeline === undefined) {
+        const sorted = observations;
+        timeline = captureError(() => forecastTimeline(sorted, completion, aggregation, this.date1904));
+        history.set(key, timeline);
+      }
+      if (timeline instanceof FormulaError) throw timeline;
+      if (seasonal) return timeline.seasonality();
+      if (statistic && type === 8) return timeline.step;
+      const position = target ? timeline.position(time) : 0;
+      if (!Number.isSafeInteger(Math.ceil(position)) || (interval ? position < timeline.last : position <= -1)) {
+        throw new FormulaError('#NUM!');
+      }
+      const project = timeline.fit(seasonality);
+      return target && !interval ? finiteMath(project(position)) : 0;
+    });
+  }
+
+  private directForecastRange([first, last]: Argument): Reference | undefined {
+    const ref = this.referenceAt(first);
+    if (ref?.end === last && !ref.spill && ref.lastSheet === undefined && ref.trimMode === undefined && 'areas' in ref.target) {
+      return ref.target.areas[0];
+    }
+  }
+
   private pairedStatistic(name: string): Value {
     const args = this.arguments();
     const forecast = name === 'FORECAST' || name === 'FORECAST.LINEAR';
     if (args.length !== (forecast ? 3 : 2) || args.some(([first, last]) => first === last)) throw new FormulaError('#VALUE!');
     const regression = forecast || name === 'SLOPE' || name === 'INTERCEPT';
     const [first, second] = forecast ? args.slice(1) : args;
-    if (name === 'STEYX') return this.regressionError(this.pairedSamples(first, second));
+    if (name === 'STEYX') return this.regressionError(this.pairedSamples(first, second, { deferNull: true }));
     let moments: ReturnType<FormulaReader['pairedMoments']> | FormulaError | undefined;
     const calculate = (target = 0) => {
-      moments ??= captureError(() => this.pairedMoments(this.pairedSamples(first, second, { rejectBlankScalar: forecast }), regression));
+      moments ??= captureError(() => this.pairedMoments(
+        this.pairedSamples(first, second, { rejectBlankScalar: forecast, deferNull: true }), regression));
       if (moments instanceof FormulaError) throw moments;
       const { count, originX, originY, meanX, meanY, spreadX, spreadY, covariance } = moments;
       let result: number;
@@ -3741,14 +3955,14 @@ export class FormulaReader {
   }
 
   private pairedSamples(first: Argument, second: Argument,
-    { firstArgumentErrors = false, rejectBlankScalar = false } = {}): VisitNumericPairs {
+    { firstArgumentErrors = false, rejectBlankScalar = false, deferNull = false } = {}): VisitNumericPairs {
     const left = asArray(this.arrayArgument(first)), right = asArray(this.arrayArgument(second));
     if (rejectBlankScalar && left.rows * left.columns === 1 && right.rows * right.columns === 1) {
       const y = left.read(0), x = right.read(0);
       if (y === null || x === null) throw new FormulaError('#VALUE!');
       throw new FormulaError('#DIV/0!');
     }
-    return this.pairedArraySamples(left, right, { firstArgumentErrors });
+    return this.pairedArraySamples(left, right, { firstArgumentErrors, deferNull });
   }
 
   private pairedArraySamples(left: FormulaArray, right: FormulaArray,
@@ -4129,7 +4343,7 @@ export class FormulaReader {
     const { rows, columns } = lookupShape(source);
     if (rows !== 1 && columns !== 1) throw new FormulaError('#VALUE!');
     const type = args[2] && args[2][0] !== args[2][1] ? number(value(2)) : 1;
-    if (![0, -1, 1].includes(type)) throw new FormulaError('#VALUE!');
+    if (![0, -1, 1].includes(type)) throw new FormulaError('#N/A');
     const length = Math.max(rows, columns);
     const keys = 'occupied' in source ? arrayLookupKeys(source) : this.lookupKeys(source, columns === 1);
     const match = type === 0 ? findLookupIndex(key, length, keys, 2, 1)
@@ -4224,7 +4438,8 @@ export class FormulaReader {
       const { rows, columns } = lookupShape(source);
       let row = Math.trunc(number(r)), column = Math.trunc(number(c));
       if (rows === 1 && columns > 1 && oneColumnArg) { column = row; row = 1; }
-      if (!(row >= 0 && row <= rows && column >= 0 && column <= columns)) throw new FormulaError('#REF!');
+      if (row < 0 || column < 0) throw new FormulaError('#VALUE!');
+      if (!(row <= rows && column <= columns)) throw new FormulaError('#REF!');
       if (!row && (single || rows === 1)) row = 1;
       if (!column && (single || columns === 1)) column = 1;
       const result = this.lookupSlice(source, row, column);
@@ -4275,7 +4490,7 @@ export class FormulaReader {
     if (args.length < 3 || args.length > 6) throw new FormulaError('#VALUE!');
     const present = (index: number) => args[index] && args[index][0] !== args[index][1];
     const hasKey = present(0);
-    const values = hasKey ? this.arrayArgument(args[0]) : null;
+    const values = hasKey ? this.arrayArgument(args[0], this.arrayContext ? undefined : 'intersect') : null;
     const keys = this.lookupArea(args[1], true), returns = this.lookupArea(args[2]);
     const keyShape = lookupShape(keys), returnShape = lookupShape(returns);
     const vertical = keyShape.columns === 1 && returnShape.rows === keyShape.rows;
@@ -4523,6 +4738,8 @@ export class FormulaReader {
 
   private conditionalAggregateResult(name: string, criteria: FormulaCriterion[], results?: Reference): number {
     const first = criteria[0].range;
+    const rows = first.lastRow - first.firstRow + 1, columns = first.lastColumn - first.firstColumn + 1;
+    const size = rows * columns;
     const matches = (r: number, c: number, before = criteria.length, skip = -1) => {
       for (let i = 0; i < before; i++) {
         if (i === skip) continue;
@@ -4538,6 +4755,52 @@ export class FormulaReader {
       }
       return true;
     };
+    const visitSpillMatches = (driver: FormulaArray, skip: number, qualifies: (value: RangeValue) => boolean,
+      visit: (value: RangeValue, count: number) => void) => this.tryConditionalSpillScan?.(() => {
+      const otherCriteria = criteria.filter((_, index) => index !== skip);
+      const others = otherCriteria.map(clause => this.arrayFromRange?.(clause.range));
+      if (!others.every((array): array is FormulaArray => array !== undefined)) return false;
+      const test = (position: number) => matches(Math.floor(position / columns), position % columns, criteria.length, skip);
+      const read = (position?: number) => captureError(() => driver.read(position));
+      const scanOthers = () => {
+        // A default that fails one criterion restricts matches to that criterion's occupied positions.
+        const pivot = others.findIndex((array, index) => !otherCriteria[index].matches(captureError(() => array.read())));
+        const candidates = pivot < 0 ? others : [others[pivot]];
+        const iterator = mergeOccupiedPositions(candidates.flatMap(array =>
+          array.dense ? [() => generatedArrayPositions(size)] : array.occupied))[Symbol.iterator]();
+        return { iterator, next: iterator.next(), defaultsMatch: pivot < 0 };
+      };
+      let start = 0, defaultValue: RangeValue | undefined;
+      let remaining: ReturnType<typeof scanOthers> | undefined;
+      const addGap = (end: number) => {
+        if (start >= end) return;
+        if (defaultValue === undefined) defaultValue = read();
+        const value = defaultValue;
+        if (!qualifies(value)) return;
+        const scan = remaining ??= scanOthers();
+        let at = start;
+        for (; !scan.next.done && scan.next.value < end; scan.next = scan.iterator.next()) {
+          const position = scan.next.value;
+          if (position < at) continue;
+          if (scan.defaultsMatch && position > at) visit(value, position - at);
+          if (test(position)) visit(value, 1);
+          at = position + 1;
+        }
+        if (scan.defaultsMatch && end > at) visit(value, end - at);
+      };
+      // Test other criteria before reading the result at an explicitly occupied position.
+      const positions = driver.dense ? generatedArrayPositions(size) : mergeOccupiedPositions(driver.occupied);
+      for (const position of positions) {
+        addGap(position);
+        if (skip >= 0 || test(position)) {
+          const value = read(position);
+          if (qualifies(value) && (skip < 0 || test(position))) visit(value, 1);
+        }
+        start = position + 1;
+      }
+      addGap(size);
+      return true;
+    }) ?? false;
     if (!results) {
       let count = 0;
       const compact = criteria.length === 1 && this.arrayFromRange?.(first, true);
@@ -4546,6 +4809,16 @@ export class FormulaReader {
         return count;
       }
       const pivot = criteria.findIndex(criterion => !criterion.matches(null));
+      if (size > 256) {
+        // A criterion on ordinary stored cells can still drive the existing sparse scan.
+        for (const index of pivot < 0 ? criteria.keys() : [pivot]) {
+          const clause = criteria[index], spill = this.arrayFromRange?.(clause.range, true);
+          if (!spill) continue;
+          if (visitSpillMatches(spill, index, clause.matches, (_value, weight) => { count += weight; })) return count;
+          count = 0;
+          break;
+        }
+      }
       if (pivot >= 0) {
         const clause = criteria[pivot];
         this.visitCells(clause.range, (value, row, column) => {
@@ -4564,15 +4837,24 @@ export class FormulaReader {
     const target = results, average = name.startsWith('AVERAGE');
     const logicalValues = name === 'SUMIFS' || name === 'AVERAGEIFS';
     let count = 0, sum = 0, extreme: number | undefined;
-    this.visitCells(target, value => {
+    const add = (value: RangeValue, weight: number) => {
       if (value instanceof FormulaError) throw value;
       if (typeof value === 'boolean' && logicalValues) value = Number(value);
       if (typeof value !== 'number') return;
-      count++;
+      count += weight;
       if (name === 'MINIFS') extreme = extreme === undefined ? value : Math.min(extreme, value);
       else if (name === 'MAXIFS') extreme = extreme === undefined ? value : Math.max(extreme, value);
-      else sum += value;
-    }, (row, column) => matches(row - target.firstRow, column - target.firstColumn));
+      else sum += value * weight;
+    };
+    const spill = size > 256 && target.lastRow - target.firstRow + 1 === rows && target.lastColumn - target.firstColumn + 1 === columns
+      && this.arrayFromRange?.(target, true);
+    const visited = spill && visitSpillMatches(spill, -1, value => typeof value === 'number' || value instanceof FormulaError
+      || logicalValues && typeof value === 'boolean', add);
+    if (!visited) {
+      count = sum = 0;
+      extreme = undefined;
+      this.visitCells(target, value => add(value, 1), (row, column) => matches(row - target.firstRow, column - target.firstColumn));
+    }
     if (!average) return extreme ?? sum;
     if (!count) throw new FormulaError('#DIV/0!');
     return sum / count;
@@ -4841,9 +5123,10 @@ export class FormulaReader {
     if (squares && this.peek() === ')') throw new FormulaError('#VALUE!');
     const statistical = statisticalAggregateModes.has(name);
     const includeTextAndLogicals = statistical && name.endsWith('A');
-    const numeric = name !== 'COUNTA' && name !== 'AND' && name !== 'OR' && name !== 'XOR' && name !== 'CONCAT';
+    const logicalAggregate = name === 'AND' || name === 'OR' || name === 'XOR';
+    const numeric = !logicalAggregate && name !== 'COUNTA' && name !== 'CONCAT';
     const previous = this.arrayContext;
-    this.arrayContext ||= squares || statistical || name === 'XOR';
+    this.arrayContext ||= squares || statistical || logicalAggregate;
     try {
       return aggregateValues(name, add => {
         const visit = (operand: FormulaOperand | undefined) => {
@@ -5067,7 +5350,10 @@ export class FormulaReader {
     if ('endpoints' in target) {
       const [left, right] = target.endpoints.map(ref => this.referenceValue(ref));
       if (!isReference(left) || !isReference(right) || left.threeDimensional || right.threeDimensional) throw new FormulaError('#VALUE!');
-      const area = { ...left.areas[0] }, sheet = this.resolveSheetName?.(area.sheet) ?? area.sheet;
+      const area = { ...left.areas[0] }, book = externalWorkbookId(area.sheet);
+      if (left.areas.some(other => externalWorkbookId(other.sheet) !== book) ||
+        right.areas.some(other => externalWorkbookId(other.sheet) !== book)) throw new FormulaError('#VALUE!');
+      const sheet = this.resolveSheetName?.(area.sheet) ?? area.sheet;
       for (const source of [left, right]) for (const other of source.areas) {
         if ((this.resolveSheetName?.(other.sheet) ?? other.sheet) !== sheet) throw new FormulaError('#REF!');
         area.firstRow = Math.min(area.firstRow, other.firstRow);
@@ -5090,7 +5376,7 @@ export class FormulaReader {
     }
     const value = this.lookupName?.(target.name, target.sheet);
     if (value !== undefined) return value;
-    const source = this.lookupTable?.(target.name, target.sheet ?? undefined);
+    const source = externalWorkbookIndex.test(target.sheet ?? '') ? undefined : this.lookupTable?.(target.name, target.sheet ?? undefined);
     if (source) return this.readTableReference(source, '[]');
     if (target.invalidAddress || indirect) throw new FormulaError('#REF!');
     if (this.letBindings) throw new FormulaError('#NAME?');
@@ -5197,9 +5483,10 @@ export class FormulaReader {
   }
 
   private referenceTargetAt(at: number, calculated = false): ParsedReference | undefined {
-    if (this.tokens[at] === '[0]' && this.tokens[at + 1] === '!') {
+    const book = this.tokens[at];
+    if ((book === '[0]' || externalWorkbookIndex.test(book)) && this.tokens[at + 1] === '!') {
       const name = this.tokens[at + 2] ?? '';
-      if (at + 3 <= this.end && formulaName.test(name)) return { target: { name, sheet: null }, end: at + 3 };
+      if (at + 3 <= this.end && formulaName.test(name)) return { target: { name, sheet: book === '[0]' ? null : book }, end: at + 3 };
       return undefined;
     }
     let sheet: string | undefined, lastSheet: string | undefined;
@@ -5218,6 +5505,7 @@ export class FormulaReader {
       } else sheet = sheetName(qualifier);
       at += 2;
     }
+    if (lastSheet !== undefined && externalWorkbookId(sheet) !== externalWorkbookId(lastSheet)) throw new FormulaError('#VALUE!');
     const first = this.tokens[at] ?? '';
     if (first.startsWith('[') && lastSheet === undefined) return { target: { specifier: first, sheet }, end: at + 1 };
     const next = this.tokens[at + 1];
@@ -5237,6 +5525,7 @@ export class FormulaReader {
       end++;
       if (this.tokens[end + 1] === '!') {
         const secondSheet = sheetName(this.tokens[end]);
+        if (externalWorkbookId(sheet) !== externalWorkbookId(secondSheet)) throw new FormulaError('#VALUE!');
         if (lastSheet !== undefined || !sheet || sheet.toLowerCase() !== secondSheet.toLowerCase()) throw new Error('Unsupported range sheets.');
         end += 2;
       }
@@ -5355,9 +5644,13 @@ function arrayLookupKeys(array: FormulaArray): VisitLookupKeys {
       }
       return;
     }
-    const occupied = mergeOccupiedPositions(array.occupied);
-    const positions = reverse ? [...occupied].reverse() : occupied;
-    for (const position of positions) {
+    const vertical = array.columns === 1, size = last - first + 1;
+    const window = array.occupiedInWindow?.(vertical ? first : 0, vertical ? 0 : first,
+      vertical ? size : 1, vertical ? 1 : size, reverse);
+    const occupied = window ?? mergeOccupiedPositions(array.occupied);
+    const positions = reverse && !window ? [...occupied].reverse() : occupied;
+    for (const offset of positions) {
+      const position = window ? first + offset : offset;
       if (reverse ? position > last : position < first) continue;
       if (reverse ? position < first : position > last) break;
       // Equal unstored values cannot improve a match after the first position in their gap.
@@ -5381,10 +5674,19 @@ function findArrayLookup(array: FormulaArray, key: Scalar, match: number, search
   return findLookupIndex(key, length, visitKeys, match, search);
 }
 
+const externalWorkbookPrefix = /^\[[1-9]\d*\]/;
+const externalWorkbookIndex = /^\[[1-9]\d*\]$/;
+
+function externalWorkbookId(name: string | undefined): string | undefined {
+  return name?.startsWith('[') ? externalWorkbookPrefix.exec(name)?.[0] : undefined;
+}
+
 function sheetName(token: string): string {
-  if (token.startsWith("'")) {
-    const name = token.slice(1, -1).replace(/''/g, "'");
-    if (name && !/[:[\]]/.test(name)) return name;
+  const quoted = token.startsWith("'");
+  if (quoted || externalWorkbookPrefix.test(token)) {
+    const name = quoted ? token.slice(1, -1).replace(/''/g, "'") : token;
+    const label = name.replace(externalWorkbookPrefix, '');
+    if (label && !/[:[\]]/.test(label)) return name;
   } else if (formulaName.test(token)) return token;
   throw new Error('Unsupported sheet reference.');
 }
@@ -5578,6 +5880,8 @@ function elementwise(values: Value[], evaluate: (read: (index: number) => Scalar
     ? values.map(value => isArray(value) ? expandFormulaArray(value, rows, columns) : value) : values;
   const expanded = inputs === values ? arrays : inputs.filter(isArray);
   const dense = expanded.some(array => array.dense);
+  const occupied = dense ? [] : [...new Set(expanded.flatMap(array => array.occupied))];
+  const windowed = occupied.length && expanded.every(array => array.occupiedInWindow || !array.occupied.length);
   return {
     rows, columns, dense,
     zeroForBlanks: arrays.some(array => array.zeroForBlanks && (rows * columns === 1 || array.rows * array.columns > 1)),
@@ -5586,7 +5890,9 @@ function elementwise(values: Value[], evaluate: (read: (index: number) => Scalar
       const value = inputs[index];
       return isArray(value) ? value.read(position) : scalar(value);
     }),
-    occupied: dense ? [] : [...new Set(expanded.flatMap(array => array.occupied))],
+    occupied,
+    occupiedInWindow: windowed ? (row, column, rows, columns, reverse) => mergeOccupiedPositions(expanded.flatMap(array =>
+      array.occupiedInWindow ? [() => array.occupiedInWindow!(row, column, rows, columns, reverse)] : []), reverse) : undefined,
     slice: expanded.some(array => array.slice) ? (row, column, rows, columns) => elementwise(inputs.map(value =>
       isArray(value) ? sliceArray(value, row, column, rows, columns) : value), evaluate) as FormulaArray : undefined
   };
@@ -5644,10 +5950,11 @@ function aggregateValues(name: string, feed: (add: (value: RangeValue, fromRefer
     }
     if (logicalAggregate) {
       if (fromReference && typeof value === 'string') return;
-      const truth = exclusive && typeof value === 'string' ? captureError(() => logical(value)) : logical(value);
-      // Formula errors take precedence over text that cannot be converted to a logical value.
-      if (truth instanceof FormulaError) invalidLogical = truth;
-      else if (truth) trueCount += weight;
+      const truth = typeof value === 'string' ? captureError(() => logical(value)) : Boolean(value);
+      // XOR reports invalid scalar text after checking for worksheet errors.
+      if (truth instanceof FormulaError) {
+        if (exclusive) invalidLogical = truth;
+      } else if (truth) trueCount += weight;
       else anyFalse = true;
       return;
     }
@@ -6267,7 +6574,7 @@ function tokenizeFormula(source: string, positions?: number[]): FormulaTokens {
   const formula = source.trim().replace(/^=/, '').trim();
   const offset = positions ? source.indexOf(formula) : 0;
   const tokens: FormulaTokens = [];
-  const pattern = /\s*("(?:[^"]|"")*"|'(?:[^']|'')*'|\[|#(?:DIV\/0!|N\/A|NAME\?|NULL!|NUM!|REF!|VALUE!|SPILL!|CALC!|GETTING_DATA)|(?:\d+(?:\.(?!:)\d*)?|\.\d+)(?:E[+-]?\d+)?|\$?[A-Z]+\$?\d+(?![\p{L}\p{M}\p{N}_]|\.(?!:))|\$[A-Z]+|\$\d+|[\p{L}_\\](?:[\p{L}\p{M}\p{N}_]|\.(?!:))*|\.:\.?|:\.|<>|<=|>=|[(){};+\-*/^,:!&%=<>#@])/iyu;
+  const pattern = /\s*("(?:[^"]|"")*"|'(?:[^']|'')*'|\[[1-9]\d*\][\p{L}_\\][\p{L}\p{M}\p{N}_.\\]*(?=\s*!)|\[|#(?:DIV\/0!|N\/A|NAME\?|NULL!|NUM!|REF!|VALUE!|SPILL!|CALC!|GETTING_DATA)|(?:\d+(?:\.(?!:)\d*)?|\.\d+)(?:E[+-]?\d+)?|\$?[A-Z]+\$?\d+(?![\p{L}\p{M}\p{N}_\\]|\.(?!:))|\$[A-Z]+|\$\d+|[\p{L}_\\](?:[\p{L}\p{M}\p{N}_\\]|\.(?!:))*|\.:\.?|:\.|<>|<=|>=|[(){};+\-*/^,:!&%=<>#@])/iyu;
   while (pattern.lastIndex < formula.length) {
     const match = pattern.exec(formula);
     if (!match) throw new Error('Unsupported formula token.');
@@ -6295,6 +6602,25 @@ export function containsNestedAggregate(formula: string, includeAggregate: boole
       const name = token.toUpperCase().replace(/^_XLFN\./, '');
       return name === 'SUBTOTAL' || (includeAggregate && name === 'AGGREGATE');
     });
+  } catch {
+    return false;
+  }
+}
+
+export function collectExternalWorkbookReferences(formula: string, books: Set<string>): boolean {
+  if (!formula.includes('[') && !/\bINDIRECT\s*\(/i.test(formula)) return true;
+  try {
+    const tokens = tokenizeFormula(formula);
+    for (let index = 0; index + 1 < tokens.length; index++) {
+      const token = tokens[index], next = tokens[index + 1];
+      // INDIRECT can construct a reference without a workbook number in the formula text.
+      if (next === '(' && token.replace(savedFunctionPrefix, '').toUpperCase() === 'INDIRECT') return false;
+      if (next === '!' || next === ':') {
+        const book = externalWorkbookId(token.startsWith("'") ? token.slice(1) : token);
+        if (book) books.add(book);
+      }
+    }
+    return true;
   } catch {
     return false;
   }

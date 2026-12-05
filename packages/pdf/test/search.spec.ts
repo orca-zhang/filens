@@ -472,8 +472,8 @@ describe('PDF full-document search', () => {
   });
 
   it.each([[false, false], [true, false], [false, true], [false, null]] as const)(
-    'reuses offscreen text only when the PDF is known to be ordinary (sensitive=%s, encrypted=%s)', async (sensitive, encrypted) => {
-    const { session, pages, getPage, pdf } = await open(['Opening page', [[{ str: 'Prefix', hasEOL: true }], [{ str: '世界 😀' }]]],
+    'reuses offscreen text and empty pages only for ordinary PDFs (sensitive=%s, encrypted=%s)', async (sensitive, encrypted) => {
+    const { session, pages, getPage, pdf } = await open(['Opening page', [[{ str: 'Prefix', hasEOL: true }], [{ str: '世界 😀' }]], ''],
       sensitive, encrypted, 'https://example.test/find.pdf');
     try {
       await session.find('missing');
@@ -481,20 +481,24 @@ describe('PDF full-document search', () => {
       await session.find('other absent');
       const cache = !sensitive && encrypted === false;
       expect(pages[1].streamTextContent).toHaveBeenCalledTimes(cache ? 1 : 2);
+      expect(pages[2].streamTextContent).toHaveBeenCalledTimes(cache ? 1 : 2);
       expect(getPage.mock.calls.filter(([page]) => page === 2)).toHaveLength(cache ? 0 : 1);
       expect(pdf.getMetadata).not.toHaveBeenCalled();
       await session.find('FIX 世界 😀');
-      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 2, activeIndex: 0 });
+      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 3, activeIndex: 0 });
 
       pages[1].streamTextContent.mockImplementation(() => textStream([{ str: 'Replacement text' }]));
+      pages[2].streamTextContent.mockImplementation(() => textStream([{ str: 'Recovered from a blank page' }]));
       const destroy = vi.fn(async () => undefined);
-      vi.mocked(getDocument).mockReturnValueOnce({ destroy, promise: Promise.resolve({ numPages: 2, destroy, getPage }) } as never);
+      vi.mocked(getDocument).mockReturnValueOnce({ destroy, promise: Promise.resolve({ numPages: 3, destroy, getPage }) } as never);
       const source = new Uint8Array([1]);
       await session.load(source, { descriptor: { source } });
       await session.find('FIX 世界 😀');
-      expect(session.getState().search).toMatchObject({ total: 0, pagesScanned: 2 });
+      expect(session.getState().search).toMatchObject({ total: 0, pagesScanned: 3 });
       await session.find('Replacement');
-      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 2 });
+      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 3 });
+      await session.find('Recovered from a blank page');
+      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 3 });
     } finally { session.destroy(); }
   });
 
@@ -547,24 +551,46 @@ describe('PDF full-document search', () => {
     } finally { session.destroy(); }
   });
 
-  it('charges each empty page against the same budget', async () => {
-    const budget = 1152 * 1024, entryCost = 32;
+  it('uses one cache allocation for textless pages in a group and respects the shared budget', async () => {
+    const budget = 1152 * 1024, entryCost = 32, emptyGroupCost = 96;
     const fullPage = '漢'.repeat(32_768);
     const pagesBeforeEmpty = 35;
-    const lastPage = '界'.repeat(budget - pagesBeforeEmpty * (fullPage.length + entryCost) - 2 * entryCost);
-    const { session, pages } = await open(['Opening page', ...Array<string>(pagesBeforeEmpty).fill(fullPage), lastPage, '', '']);
+    const opening = 'Opening page';
+    const nonemptyCost = opening.length + entryCost + pagesBeforeEmpty * (fullPage.length + entryCost);
+    const lastPage = '界'.repeat(budget - nonemptyCost - entryCost - emptyGroupCost);
+    const firstEmpty = pagesBeforeEmpty + 2;
+    const { host, session, pages } = await open([opening, ...Array<string>(pagesBeforeEmpty).fill(fullPage), lastPage,
+      ...Array<string>(258 - firstEmpty).fill('')]);
     try {
+      await vi.waitFor(() => expect(host.querySelector('.pdfv-text-layer[data-rendered="true"]')).not.toBeNull());
       const first = heldText(), second = heldText();
-      pages.at(-2)!.streamTextContent.mockReturnValueOnce(first.stream);
-      pages.at(-1)!.streamTextContent.mockReturnValueOnce(second.stream);
+      pages[firstEmpty].streamTextContent.mockReturnValueOnce(first.stream);
+      pages[firstEmpty + 1].streamTextContent.mockReturnValueOnce(second.stream);
       const scan = session.find('missing');
-      await vi.waitFor(() => expect(session.getState().search?.pagesScanned).toBe(pages.length - 2));
+      await vi.waitFor(() => expect(session.getState().search?.pagesScanned).toBe(firstEmpty));
       first.finish();
       second.finish();
       await scan;
       await session.find('still absent');
       expect(session.getState().search).toMatchObject({ total: 0, pagesScanned: pages.length });
-      expect(pages.slice(-2).map(page => page.streamTextContent.mock.calls.length).sort()).toEqual([1, 2]);
+      expect(pages.slice(firstEmpty, 256).every(page => page.streamTextContent.mock.calls.length === 1)).toBe(true);
+      expect(pages.slice(256).map(page => page.streamTextContent.mock.calls.length)).toEqual([2, 2]);
+    } finally { session.destroy(); }
+  });
+
+  it.each(['cancel', 'error'])('reopens a page with an empty prefix after %s', async interruption => {
+    const { session, pages } = await open(['Opening page', 'recovered text']);
+    const held = heldText();
+    pages[1].streamTextContent.mockReturnValueOnce(held.stream);
+    try {
+      const scan = session.find('absent');
+      await vi.waitFor(() => expect(held.stream.locked).toBe(true));
+      if (interruption === 'cancel') await session.find('');
+      else held.fail(new Error('Range interrupted'));
+      await scan;
+      await session.find('recovered text');
+      expect(pages[1].streamTextContent).toHaveBeenCalledTimes(2);
+      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 2 });
     } finally { session.destroy(); }
   });
 
@@ -592,6 +618,62 @@ describe('PDF full-document search', () => {
       expect(host.querySelector('mark.is-active')?.textContent).toBe('tail');
       expect(pages[0].streamTextContent).toHaveBeenCalledOnce();
       expect(getPage).not.toHaveBeenCalled();
+    } finally { session.destroy(); }
+  });
+
+  it.each([[false, false], [true, false], [false, true], [false, null]] as const)(
+    'reuses selection text after a distant jump only for an ordinary PDF (sensitive=%s, encrypted=%s)', async (sensitive, encrypted) => {
+      const { host, session, pages } = await open([[[{ str: '\ufeffPrefix', hasEOL: true }, { str: '', hasEOL: true }],
+        [{ str: '世界 😀 tail', hasEOL: true }]], ...Array<string>(8).fill('Other page')], sensitive, encrypted,
+        'https://example.test/selection.pdf');
+      try {
+        await vi.waitFor(() => expect(host.querySelector('.pdfv-text-layer[data-rendered="true"]')).not.toBeNull());
+        await session.find('absent');
+        session.goToPage(8);
+        await vi.waitFor(() => expect(host.querySelector('.pdfv-page-slot[data-page-index="0"]')).toBeNull());
+        await session.find('still absent');
+        expect(pages[0].streamTextContent).toHaveBeenCalledTimes(!sensitive && encrypted === false ? 1 : 2);
+        await session.find('Prefix  世界 😀');
+        expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 9, activeIndex: 0 });
+        await vi.waitFor(() => expect([...host.querySelectorAll('mark.is-active')].map(mark => mark.textContent))
+          .toEqual(['Prefix', '世界 😀']));
+      } finally { session.destroy(); }
+    });
+
+  it('reuses text from a selection stream that completes during a search', async () => {
+    const { host, session, pages } = await open(['Other page', 'Hello world', ...Array<string>(7).fill('Other page')]);
+    const held = heldText({ str: 'Hello', hasEOL: true });
+    try {
+      pages[1].streamTextContent.mockReturnValueOnce(held.stream);
+      session.goToPage(1);
+      await vi.waitFor(() => expect(host.querySelector('.pdfv-page-slot[data-page-index="1"] .pdfv-text-layer')?.textContent)
+        .toBe('Hello'));
+      const first = session.find('absent');
+      await vi.waitFor(() => expect(session.getState().search).toMatchObject({ searching: true, pagesScanned: 8 }));
+      held.finish({ str: 'world' });
+      await first;
+      session.goToPage(8);
+      await vi.waitFor(() => expect(host.querySelector('.pdfv-page-slot[data-page-index="1"]')).toBeNull());
+      await session.find('still absent');
+      expect(pages[1].streamTextContent).toHaveBeenCalledOnce();
+      await session.find('lo world');
+      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 9, activeIndex: 0 });
+    } finally { session.destroy(); }
+  });
+
+  it('reopens an evicted selection page when a previous search stopped in its prefix', async () => {
+    const { host, session, pages } = await open([[[{ str: 'x '.repeat(PDF_SEARCH_MATCH_LIMIT + 1) }], [{ str: 'late anchor' }]],
+      ...Array<string>(8).fill('Other page')]);
+    try {
+      await vi.waitFor(() => expect(host.querySelector('.pdfv-text-layer[data-rendered="true"]')).not.toBeNull());
+      await session.find('x');
+      expect(session.getState().search).toMatchObject({ total: PDF_SEARCH_MATCH_LIMIT, truncated: true });
+      session.goToPage(8);
+      await vi.waitFor(() => expect(host.querySelector('.pdfv-page-slot[data-page-index="0"]')).toBeNull());
+      await session.find('still absent');
+      expect(pages[0].streamTextContent).toHaveBeenCalledTimes(2);
+      await session.find('late anchor');
+      expect(session.getState().search).toMatchObject({ total: 1, pagesScanned: 9, truncated: false });
     } finally { session.destroy(); }
   });
 

@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "platform": "macOS arm64",
+    "node": "v20.20.2"
+  },
+  "fixture": {
+    "generator": "createConditionalSpillAggregateWorkbook",
+    "path": "packages/xlsx/test/fixtures/array-selection-workbook.mjs",
+    "rows": 60000,
+    "bytes": 2628,
+    "sha256": "3c49345349de654a12a054f991636430fea8919b0ff8e01c91f91d88c0bf01a2",
+    "layout": "Three sparse column spills use numeric, text and logical defaults. Two other columns generate SEQUENCE values. The summary checks conditional sums, counts, averages, extrema, saved follower values, errors and an array of criteria."
+  },
+  "method": "Time the 13 uncached summary cells after parsing the workbook and running GC. Compare five pairs of fresh Node processes with alternating before/after order. Index work triggered by formula calculation is included.",
+  "milliseconds": {
+    "before": [400.953084, 409.008125, 395.937625, 407.556041, 402.834333],
+    "after": [9.262500, 9.398291, 9.353916, 9.389250, 9.252333]
+  },
+  "medianMilliseconds": {
+    "before": 402.834333,
+    "after": 9.353916
+  },
+  "matchingDisplayValues": ["120010", "120001", "59998", "2.000200003", "2.000083336", "59998", "-3", "10", "#DIV/0!", "2", "59998|1", "1", "16667"],
+  "matrixVerification": {
+    "rows": 31,
+    "columns": 37,
+    "scenarios": 4,
+    "equalValuesAndTypes": 64,
+    "method": "Compare equivalent materialized worksheet ranges with sparse spills starting at different row and column offsets. Defaults include numeric, logical and error values."
+  },
+  "fullHeightVerification": {
+    "rows": 1048576,
+    "bytes": 2635,
+    "sha256": "36f6621568f68a4c1a9eb4a2ca99091b4cb62659af30ba50aaf6c3791b6aad49",
+    "summaryCells": 13,
+    "summaryCellsDisplayingFormulaText": { "before": 12, "after": 0 },
+    "displayValues": ["2097162", "2097153", "1048574", "2.000011444", "2.000004768", "1048574", "-3", "10", "#DIV/0!", "2", "1048574|1", "1", "954"],
+    "browsers": ["Chromium", "Firefox", "WebKit"],
+    "modes": ["split", "all-in-one", "CLI offline HTML"],
+    "lastCell": "XFD1048576",
+    "lastValue": "2097153"
+  }
+}

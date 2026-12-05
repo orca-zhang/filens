@@ -15,9 +15,10 @@ const f = (ref, formula, style = 0, type = '') => `<c r="${ref}"${style ? ` s="$
 const worksheet = (rows, metadata = '', general = false) => `<worksheet><sheetFormatPr defaultColWidth="13"/><sheetData>${general ? '<!-- general -->' : ''}`
   + rows.join('') + `</sheetData>${metadata}</worksheet>`;
 
-export async function createConditionalFormattingWorkbook(forceGeneral = false, { localRules = false, columnRules = false } = {}) {
+export async function createConditionalFormattingWorkbook(forceGeneral = false, { localRules = false, columnRules = false, disjointRules = false } = {}) {
   const zip = new JSZip();
-  const sheets = ['Formats', 'Numeric', 'Input', ...(localRules ? ['Local Rules'] : []), ...(columnRules ? ['Column Rules'] : [])];
+  const sheets = ['Formats', 'Numeric', 'Input', ...(localRules ? ['Local Rules'] : []), ...(columnRules ? ['Column Rules'] : []),
+    ...(disjointRules ? ['Disjoint Rules'] : [])];
   zip.file('xl/workbook.xml', '<workbook><sheets>' + sheets.map((name, i) => `<sheet name="${name}" sheetId="${i + 1}" r:id="s${i + 1}"/>`).join('')
     + '</sheets><definedNames><definedName name="Limit">10</definedName></definedNames></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships>' + sheets.map((_, i) => `<Relationship Id="s${i + 1}" Target="worksheets/s${i + 1}.xml"/>`).join('') + '</Relationships>');
@@ -103,7 +104,21 @@ export async function createConditionalFormattingWorkbook(forceGeneral = false, 
     }
     const rows = [[1, -5], [2, 5], [3, 75], [1048575, -5], [1048576, 63]].map(([index, value]) =>
       row(index, ...columns.map(column => n(`${column}${index}`, value))));
-    zip.file(`xl/worksheets/s${sheets.length}.xml`, worksheet(rows, rules.join('')));
+    zip.file(`xl/worksheets/s${sheets.indexOf('Column Rules') + 1}.xml`, worksheet(rows, rules.join('')));
+  }
+  if (disjointRules) {
+    const ranges = [];
+    for (const [start, columns] of [[1, ['A', 'C', 'E', 'G', 'I', 'K', 'M', 'O', 'Q', 'S']],
+      [1048477, ['XFA', 'XFB', 'XFD']]]) {
+      for (let index = start; index < start + 100; index++) {
+        for (const column of columns) ranges.push(column + index);
+      }
+    }
+    const rows = [row(1, n('A1', 7), n('B1', 7), n('C1', 1)), row(2, n('A2', -5)),
+      row(1048576, n('XFC1048576', 11), n('XFD1048576', 11))];
+    const rules = area(ranges.join(' '), compare('lessThan', 1, undefined, [0], ' stopIfTrue="1"'),
+      rule('expression', 2, 0, ['A1>2']), rule('expression', 3, 2, ['TRUE']));
+    zip.file(`xl/worksheets/s${sheets.length}.xml`, worksheet(rows, rules));
   }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
