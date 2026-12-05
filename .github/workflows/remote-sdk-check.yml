@@ -1,0 +1,70 @@
+name: Remote Swift Package integration
+
+on:
+  push:
+    branches: ['codex/mobile-binary-integration-20261205']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build an independent client from the remote Swift Package
+        env:
+          PACKAGE_REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          client="$RUNNER_TEMP/consumer"
+          mkdir -p "$client/Sources/RemoteMobileCheck"
+          cat > "$client/Package.swift" <<SWIFT
+          // swift-tools-version: 5.9
+          import PackageDescription
+          let package = Package(
+              name: "RemoteMobileCheck",
+              platforms: [.iOS(.v15)],
+              products: [.library(name: "RemoteMobileCheck", targets: ["RemoteMobileCheck"])],
+              dependencies: [
+                  .package(url: "https://github.com/orca-zhang/filens.git", revision: "$PACKAGE_REVISION")
+              ],
+              targets: [.target(name: "RemoteMobileCheck", dependencies: [
+                  .product(name: "FilensPreview", package: "filens")
+              ])]
+          )
+          SWIFT
+          cat > "$client/Sources/RemoteMobileCheck/Consumer.swift" <<'SWIFT'
+          import UIKit
+          import FilensPreview
+
+          @MainActor
+          public func makePreview(for file: URL) -> UIView {
+              let view = FilensPreviewView(frame: .zero)
+              view.open(fileURL: file, options: .init(locale: "en_US"))
+              return view
+          }
+          SWIFT
+          cd "$client"
+          for platform in "iOS Simulator" "iOS"; do
+            xcodebuild -scheme RemoteMobileCheck -destination "generic/platform=$platform" \
+              -clonedSourcePackagesDirPath "$RUNNER_TEMP/remote-packages" \
+              -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build
+          done
+          git -C "$RUNNER_TEMP/remote-packages/checkouts/filens" rev-parse HEAD | grep -x "$PACKAGE_REVISION"
+          binary=$(find "$RUNNER_TEMP/remote-packages/artifacts" -name FilensPreview.xcframework -print -quit)
+          test -f "$binary/ios-arm64/FilensPreview.framework/filens/mobile.html"
+          test -f "$binary/ios-arm64_x86_64-simulator/FilensPreview.framework/filens/mobile.html"
+      - name: Confirm SwiftPM rejects an incorrect archive checksum
+        run: |
+          set -euo pipefail
+          tampered="$RUNNER_TEMP/tampered"
+          mkdir -p "$tampered"
+          sed -E 's/checksum: "[0-9a-f]{64}"/checksum: "0000000000000000000000000000000000000000000000000000000000000000"/' Package.swift > "$tampered/Package.swift"
+          if swift package --package-path "$tampered" --scratch-path "$RUNNER_TEMP/tampered-cache" resolve > "$RUNNER_TEMP/checksum.log" 2>&1; then
+            cat "$RUNNER_TEMP/checksum.log"
+            exit 1
+          fi
+          grep -Ei 'checksum.*does not match' "$RUNNER_TEMP/checksum.log"
