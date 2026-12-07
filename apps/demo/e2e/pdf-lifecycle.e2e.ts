@@ -1,12 +1,13 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createPdfFixture, createPdfImagePageFixture, createPdfJpeg2000Fixture } from '../../../packages/pdf/test/fixtures/document.mjs';
+import { createPdfFixture, createPdfImagePageFixture, createPdfJbig2Fixture, createPdfJpeg2000Fixture, samplePdfJbig2Canvas } from '../../../packages/pdf/test/fixtures/document.mjs';
 import { createPdfPageTreeRangeFixture, createWidePdfRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
-test('loads OpenJPEG on demand and renders an embedded JPEG 2000 image', async ({ page }) => {
+test('loads and renders the PDF image decoder needed by each document', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', request => {
-    if (new URL(request.url()).pathname.endsWith('/openjpeg.wasm')) requests.push(request.url());
+    const filename = new URL(request.url()).pathname.split('/').at(-1);
+    if (filename === 'openjpeg.wasm' || filename === 'jbig2.wasm') requests.push(filename);
   });
   await page.goto('./?view=preview&lang=en');
   const upload = page.getByLabel('Import files', { exact: true });
@@ -20,7 +21,11 @@ test('loads OpenJPEG on demand and renders an embedded JPEG 2000 image', async (
     const pixels = element.getContext('2d')!.getImageData(element.width >> 1, element.height >> 1, 1, 1).data;
     return Math.max(...pixels.map((value, index) => Math.abs(value - [25, 75, 211, 255][index])));
   })).toBeLessThanOrEqual(10);
-  expect(requests).toHaveLength(1);
+  expect(requests).toEqual(['openjpeg.wasm']);
+
+  await upload.setInputFiles({ name: 'jbig2.pdf', mimeType: 'application/pdf', buffer: Buffer.from(createPdfJbig2Fixture()) });
+  await expect.poll(() => canvas.evaluate(samplePdfJbig2Canvas)).toEqual([0, 255, 255, 0]);
+  expect(requests).toEqual(['openjpeg.wasm', 'jbig2.wasm']);
 });
 
 test('keeps PDF fit controls reachable in a narrow host on a desktop viewport', async ({ page }) => {

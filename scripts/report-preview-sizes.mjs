@@ -25,6 +25,7 @@ const table = [
     ...(split.motionPhoto ? [['On-demand Motion Photo runtime (either build)', split.motionPhoto]] : []),
     ...(split.cadWorker ? [['On-demand shared CAD worker (either build)', split.cadWorker]] : []),
     ...(split.openJpeg ? [['On-demand PDF OpenJPEG WASM (either build)', split.openJpeg]] : []),
+    ...(split.jbig2 ? [['On-demand PDF JBIG2 WASM (either build)', split.jbig2]] : []),
     ['On-demand XLSX regex WASM (either build)', split.xlsxRegex],
     ['Split with on-demand assets', split.total], ['All-in-one with on-demand assets', single.total]]
     .map(([label, sizes]) => `| ${label} | ${mb(sizes.raw)} | ${mb(sizes.gzip)} | ${mb(sizes.brotli)} |`)

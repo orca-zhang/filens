@@ -60,6 +60,30 @@ export function createPdfJpeg2000Fixture() {
   ]);
 }
 
+export function createPdfJbig2Fixture() {
+  // Page information, then two 64 × 64 MMR regions with OR and XNOR composition.
+  const codestream = '000000003000010000001300000040000000400000004800000048400000'
+    + '000000012700010000003a00000040000000400000000000000000000126a29a81b3'
+    + 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc0040040'
+    + '000000022700010000002e00000040000000400000000000000000030126a0786'
+    + 'ffffffffffff9d9a86ffffc9a81e1bfffffffffffe0020020>';
+  const content = 'q 64 0 0 64 0 0 cm /Tile Do Q\n';
+  return encodePdfObjects([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 64 64] /Resources << /XObject << /Tile 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${content.length} >>\nstream\n${content}endstream`,
+    `<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray /BitsPerComponent 1` +
+      ` /Filter [/ASCIIHexDecode /JBIG2Decode] /Length ${codestream.length} >>\nstream\n${codestream}\nendstream`
+  ]);
+}
+
+export function samplePdfJbig2Canvas(canvas) {
+  const context = canvas.getContext('2d');
+  return [[4, 12], [16, 12], [4, 32], [16, 32]].map(([x, y]) =>
+    context.getImageData(Math.floor(canvas.width * x / 64), Math.floor(canvas.height * y / 64), 1, 1).data[0]);
+}
+
 export function createWrappedPdfSearchFixture() {
   const pages = 150;
   const bytes = createPdfFixture(pages, false, 0, (index, height) =>

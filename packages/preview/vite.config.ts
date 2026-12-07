@@ -10,7 +10,7 @@ import { xmlParserOnly } from '../../scripts/xml-parser-plugin';
 import { archiveEngineAssets } from '../../scripts/archive-engine-assets';
 import { optionalEngineChunk } from '../../scripts/optional-engine-chunks';
 import { deferredPreviewWorkers, packedPreviewAssets } from '../../scripts/preview-asset-packing.mjs';
-import { isPdfWorker, pdfDocumentPages, pdfImageWasmAsset, readPdfOpenJpegNotices, readPdfWorker } from '../../scripts/pdf-worker-asset';
+import { isPdfWorker, pdfDocumentPages, pdfImageWasmAsset, readPdfImageWasmNotices, readPdfWorker } from '../../scripts/pdf-worker-asset';
 import { xlsxRegexAsset } from '../../scripts/xlsx-regex-asset';
 import { ifcEngineAssets, readIfcEngineNotices } from '../../scripts/ifc-engine-assets';
 import { cadEngineAssets } from '../../scripts/cad-engine-assets';
@@ -160,7 +160,7 @@ function embeddedAssets() {
         'packages/converter-client/vendor/libheif/NOTICE.txt', 'packages/converter-client/vendor/libheif/COPYING.libheif',
         'packages/converter-client/vendor/libheif/COPYING.libde265'];
       const texts = await Promise.all(notices.map(file => readFile(path.join(root, file), 'utf8')));
-      texts.push(await readPdfOpenJpegNotices());
+      texts.push(await readPdfImageWasmNotices());
       if (!mobile) texts.push(await readIfcEngineNotices());
       if (single) {
         const decoderNotices = ['THIRD_PARTY_NOTICES.md', 'LZMA-SDK.txt'];

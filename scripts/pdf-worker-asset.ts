@@ -42,7 +42,7 @@ export async function readPdfWorker(minified: boolean, { readOnly = false } = {}
   source = patchEncryptionScratch(source);
   source = patchDecodedStorage(source);
   source = patchProtectedWorkerInput(source);
-  source = patchOpenJpegLoading(source);
+  source = patchImageCodecLoading(source);
   source = replace(source, '        fingerprints,\n        htmlForXfa\n',
     '        fingerprints,\n        filensEncrypted: Boolean(pdfManager.pdfDocument.xref.encrypt),\n        filensOpenAction: pdfManager.pdfDocument.catalog.hasFilensOpenAction,\n        filensPageLabels: pdfManager.pdfDocument.catalog.hasFilensPageLabels,\n        htmlForXfa\n');
   if (readOnly) {
@@ -397,8 +397,8 @@ export function pdfWorkerAsset(): Plugin {
   };
 }
 
-export async function readPdfOpenJpegNotices(): Promise<string> {
-  const files = ['LICENSE_OPENJPEG', 'LICENSE_PDFJS_OPENJPEG'];
+export async function readPdfImageWasmNotices(): Promise<string> {
+  const files = ['LICENSE_OPENJPEG', 'LICENSE_PDFJS_OPENJPEG', 'LICENSE_JBIG2', 'LICENSE_PDFJS_JBIG2'];
   const notices = await Promise.all(files.map(name => readFile(require.resolve(`pdfjs-dist/wasm/${name}`), 'utf8')));
   return notices.join('\n\n');
 }
@@ -408,11 +408,14 @@ export function pdfImageWasmAsset(): Plugin {
     name: 'filens-pdf-image-wasm', enforce: 'pre', apply: 'build',
     async transform(code, id) {
       if (!id.replaceAll('\\', '/').endsWith('/pdf/src/pdf-display.ts')) return;
-      const bytes = await readFile(require.resolve('pdfjs-dist/wasm/openjpeg.wasm'));
-      const reference = this.emitFile({ type: 'asset', fileName: 'pdf/openjpeg.wasm', source: bytes });
-      this.emitFile({ type: 'asset', fileName: 'pdf/THIRD-PARTY-NOTICES.txt', source: await readPdfOpenJpegNotices() });
-      return { code: replace(code, "new URL('pdfjs-dist/wasm/openjpeg.wasm', import.meta.url).href",
-        `import.meta.ROLLUP_FILE_URL_${reference}`), map: null };
+      for (const file of ['openjpeg.wasm', 'jbig2.wasm']) {
+        const resource = `pdfjs-dist/wasm/${file}`;
+        const bytes = await readFile(require.resolve(resource));
+        const reference = this.emitFile({ type: 'asset', fileName: `pdf/${file}`, source: bytes });
+        code = replace(code, `new URL('${resource}', import.meta.url).href`, `import.meta.ROLLUP_FILE_URL_${reference}`);
+      }
+      this.emitFile({ type: 'asset', fileName: 'pdf/THIRD-PARTY-NOTICES.txt', source: await readPdfImageWasmNotices() });
+      return { code, map: null };
     }
   };
 }
@@ -1021,17 +1024,34 @@ function patchDecodedStorage(source: string): string {
   buffer.push("\\nendobj\\n");`);
 }
 
-function patchOpenJpegLoading(source: string): string {
-  const start = source.indexOf('class JpxImage {');
-  const end = source.indexOf('  static parseImageProperties(stream) {', start);
-  if (start < 0 || end < 0) throw new Error('PDF.js changed its JPEG 2000 decoder.');
-  const upstream = source.slice(start, end);
-  let jpx = replace(upstream, '  static #buffer = null;\n  static #handler = null;\n  static #modulePromise = null;',
+function patchImageCodecLoading(source: string): string {
+  for (const { name, filename, signature, decode, wasmExport } of [
+    { name: 'JpxImage', filename: 'openjpeg.wasm', signature: '  } = {})',
+      decode: 'bytes, decoderOptions', wasmExport: '_jp2_decode' },
+    { name: 'JBig2WasmImage', filename: 'jbig2.wasm', signature: '  static async decode(bytes, width, height, globals)',
+      decode: 'bytes, this.dict.get("Width"), this.dict.get("Height"), globals', wasmExport: '_jbig2_decode' }
+  ]) {
+    source = patchImageCodec(source, name, filename, signature, decode, wasmExport);
+  }
+  source = replace(source, 'globalsStream.getBytes()', 'globalsStream.peekBytes()', 2);
+  source = replace(source, '    this.filensSensitive = filensSensitive;',
+    '    this.filensSensitive = filensSensitive;\n    this.filensImageHandler = handler;');
+  return replace(source, '    return this.pdfDocument.cleanup(manuallyTriggered);', `    JpxImage.cleanup(this.filensImageHandler);
+    JBig2WasmImage.cleanup(this.filensImageHandler);
+    return this.pdfDocument.cleanup(manuallyTriggered);`);
+}
+
+function patchImageCodec(source: string, name: string, filename: string, signature: string, decode: string,
+  wasmExport: string): string {
+  const start = source.indexOf(`class ${name} {`);
+  const end = source.indexOf('\n}', start);
+  if (start < 0 || end < 0) throw new Error(`PDF.js changed its ${name} decoder.`);
+  let codec = replace(source.slice(start, end), '  static #buffer = null;\n  static #handler = null;\n  static #modulePromise = null;',
     '  static #modulePromises = new WeakMap();');
-  jpx = replace(jpx, '    handler,\n    useWasm,', '    useWasm,');
-  jpx = replace(jpx, '    if (!useWorkerFetch) {\n      this.#handler = handler;\n    }\n', '');
-  jpx = replace(jpx, `  static async #instantiateWasm(fallbackCallback, imports, successCallback) {
-    const filename = "openjpeg.wasm";
+  codec = replace(codec, '    handler,\n    useWasm,', '    useWasm,');
+  codec = replace(codec, '    if (!useWorkerFetch) {\n      this.#handler = handler;\n    }\n', '');
+  codec = replace(codec, `  static async #instantiateWasm(fallbackCallback, imports, successCallback) {
+    const filename = "${filename}";
     try {
       if (!this.#buffer) {
         if (this.#useWorkerFetch) {
@@ -1044,20 +1064,20 @@ function patchOpenJpegLoading(source: string): string {
         }
       }
       const results = await WebAssembly.instantiate(this.#buffer, imports);`, `  static async #instantiateWasm(handler, fallbackCallback, imports, successCallback) {
-    const filename = "openjpeg.wasm";
+    const filename = "${filename}";
     try {
       const bytes = await (this.#useWorkerFetch ? fetchBinaryData(\`\${this.#wasmUrl}\${filename}\`)
         : handler.sendWithPromise("FetchBinaryData", { type: "wasmFactory", filename }));
       const results = await WebAssembly.instantiate(bytes, imports);`);
-  jpx = replace(jpx, '    } finally {\n      this.#handler = null;\n    }', '    }');
-  jpx = replace(jpx, '  } = {}) {\n    if (!this.#modulePromise) {', `  } = {}, handler) {
+  codec = replace(codec, '    } finally {\n      this.#handler = null;\n    }', '    }');
+  codec = replace(codec, `${signature} {\n    if (!this.#modulePromise) {`, `${signature.slice(0, -1)}, handler) {
     // PDF.js's main-thread fallback shares this class across documents.
     const key = handler ?? this;
     let modulePromise = this.#modulePromises.get(key);
     if (!modulePromise) {`);
-  jpx = replace(jpx, 'instantiateWasm: this.#instantiateWasm.bind(this, resolve)',
+  codec = replace(codec, 'instantiateWasm: this.#instantiateWasm.bind(this, resolve)',
     'instantiateWasm: this.#instantiateWasm.bind(this, handler, resolve)');
-  jpx = replace(jpx, `      this.#modulePromise = Promise.race(promises);
+  codec = replace(codec, `      this.#modulePromise = Promise.race(promises);
     }
     const module = await this.#modulePromise;
     if (!module) {`, `      modulePromise = Promise.race(promises);
@@ -1066,19 +1086,19 @@ function patchOpenJpegLoading(source: string): string {
     const module = await modulePromise;
     if (!module) {
       if (this.#modulePromises.get(key) === modulePromise) this.#modulePromises.delete(key);`);
-  jpx = replace(jpx, '      if (ptr) {\n        module._free(ptr);',
+  codec = replace(codec, '      if (ptr) {\n        module._free(ptr);',
     '      if (ptr) {\n        module.clearInputBytes?.(ptr, bytes.length);\n        module._free(ptr);');
-  jpx = replace(jpx, '  static cleanup() {\n    this.#modulePromise = null;',
+  codec = replace(codec, '  static cleanup() {\n    this.#modulePromise = null;',
     '  static cleanup(handler) {\n    this.#modulePromises.delete(handler ?? this);');
-  source = source.slice(0, start) + jpx + source.slice(end);
-  source = replace(source, '  var _malloc, _free, _jp2_decode,', `  Module["clearInputBytes"] = (pointer, length) => HEAPU8.fill(0, pointer, pointer + length);
-  var _malloc, _free, _jp2_decode,`);
-  source = replace(source, '    this.filensSensitive = filensSensitive;',
-    '    this.filensSensitive = filensSensitive;\n    this.filensJpxHandler = handler;');
-  source = replace(source, '    return this.pdfDocument.cleanup(manuallyTriggered);',
-    '    JpxImage.cleanup(this.filensJpxHandler);\n    return this.pdfDocument.cleanup(manuallyTriggered);');
-  return replace(source, 'JpxImage.decode(bytes, decoderOptions)',
-    'JpxImage.decode(bytes, decoderOptions, this.dict?.xref?.pdfManager?.filensJpxHandler)');
+  if (name === 'JBig2WasmImage') {
+    codec = replace(codec, '      if (globalsPtr) {\n        module._free(globalsPtr);',
+      '      if (globalsPtr) {\n        module.clearInputBytes(globalsPtr, globals.length);\n        module._free(globalsPtr);');
+  }
+  source = source.slice(0, start) + codec + source.slice(end);
+  source = replace(source, `  var _malloc, _free, ${wasmExport},`, `  Module["clearInputBytes"] = (pointer, length) => HEAPU8.fill(0, pointer, pointer + length);
+  var _malloc, _free, ${wasmExport},`);
+  return replace(source, `${name}.decode(${decode})`,
+    `${name}.decode(${decode}, this.dict?.xref?.pdfManager?.filensImageHandler)`);
 }
 
 function patchProtectedWorkerInput(source: string): string {

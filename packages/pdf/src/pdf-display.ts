@@ -8,12 +8,13 @@ export {
 
 class PdfImageWasmFactory {
   async fetch({ filename }: { filename: string }): Promise<Uint8Array> {
-    if (filename !== 'openjpeg.wasm') throw new Error('Unsupported PDF decoder asset.');
-    const embedded = globalThis.document?.getElementById('filens-pdf-openjpeg');
+    if (filename !== 'openjpeg.wasm' && filename !== 'jbig2.wasm') throw new Error('Unsupported PDF decoder asset.');
+    const embedded = globalThis.document?.getElementById('filens-pdf-' + filename.slice(0, -5));
     const url = embedded ? 'data:application/wasm;base64,' + embedded.textContent
-      : new URL('pdfjs-dist/wasm/openjpeg.wasm', import.meta.url).href;
+      : filename === 'openjpeg.wasm' ? new URL('pdfjs-dist/wasm/openjpeg.wasm', import.meta.url).href
+      : new URL('pdfjs-dist/wasm/jbig2.wasm', import.meta.url).href;
     const response = await fetch(url);
-    if (!response.ok) throw new Error('OpenJPEG decoder asset is unavailable.');
+    if (!response.ok) throw new Error(`PDF decoder asset ${filename} is unavailable.`);
     return new Uint8Array(await response.arrayBuffer());
   }
 }

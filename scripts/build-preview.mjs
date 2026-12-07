@@ -35,7 +35,8 @@ for (const mode of ['split', 'all-in-one']) {
   const regexAssets = runtime.filter(file => file.file === 'xlsx/pcre2.wasm');
   if (regexAssets.length !== 1) throw new Error('XLSX regex WASM must remain an on-demand asset.');
   const openJpeg = runtime.filter(file => file.file === 'pdf/openjpeg.wasm');
-  if (openJpeg.length !== 1) throw new Error('OpenJPEG WASM must remain an on-demand asset.');
+  const jbig2 = runtime.filter(file => file.file === 'pdf/jbig2.wasm');
+  if (openJpeg.length !== 1 || jbig2.length !== 1) throw new Error('PDF image decoders must remain on-demand assets.');
   const motionPhoto = runtime.filter(file => file.file === 'media/motion-photo.js');
   if (motionPhoto.length !== 1) throw new Error('The Motion Photo runtime must remain an on-demand asset.');
   const archiveMagic = (await readFile(path.join(dist, 'archive/7zz.wasm'))).subarray(0, 96).toString('base64');
@@ -51,7 +52,8 @@ for (const mode of ['split', 'all-in-one']) {
   }
   const mainRuntime = runtime.filter(file => !archiveAssets.includes(file) && !regexAssets.includes(file)
     && !fabricationAssets.includes(file) && !ifcAssets.includes(file) && !dgnAssets.includes(file)
-    && !revitAssets.includes(file) && !cadWorker.includes(file) && !motionPhoto.includes(file) && !openJpeg.includes(file));
+    && !revitAssets.includes(file) && !cadWorker.includes(file) && !motionPhoto.includes(file)
+    && !openJpeg.includes(file) && !jbig2.includes(file));
   if (mode === 'all-in-one' && (mainRuntime.length !== 1 || mainRuntime[0].file !== 'filens.js')) {
     throw new Error('All-in-one build contains unexpected external runtime files');
   }
@@ -59,7 +61,7 @@ for (const mode of ['split', 'all-in-one']) {
   measurements[mode] = { files, main: sum(mainRuntime), archive: sum(archiveAssets),
     fabrication: sum(fabricationAssets), ifc: sum(ifcAssets), dgn: sum(dgnAssets), revit: sum(revitAssets),
     cadWorker: sum(cadWorker), motionPhoto: sum(motionPhoto), xlsxRegex: sum(regexAssets),
-    openJpeg: sum(openJpeg), total: sum(runtime) };
+    openJpeg: sum(openJpeg), jbig2: sum(jbig2), total: sum(runtime) };
   if (mode === 'all-in-one') {
     const packing = JSON.parse(await readFile(path.join(dist, 'asset-packing.json'), 'utf8'));
     measurements[mode].delivery = { raw: measurements[mode].main.raw,
