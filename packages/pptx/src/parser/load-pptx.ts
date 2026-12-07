@@ -1,17 +1,24 @@
 import { loadPptxArchive, type PptxArchive, type PptxArchiveOptions } from './archive';
 import { customArcAsCubics } from '../drawingml-arc';
 import { formatChartDate, isChartDateSerial } from '../chart-dates';
+import { formatChartDataValue, formatChartPercent, formatXYLabelValue } from '../chart-number-format';
+import { chartSliceFractions, largestSlicePercent } from '../chart-slices';
 import { createSlideCommentReader } from './slide-comments';
 import { readSlideTransition } from './slide-transition';
-import { readSlideAnimations } from './slide-animations';
+import { readSlideAnimations, type AnimationGroup } from './slide-animations';
+import { animationColorModifiers, applyColorTransform } from './animation-color';
 import { commentAnchors, matchSlideReference } from '../comment-references';
 import { clearSensitiveMedia, sensitiveMedia } from '../sensitive-media';
 import type {
   BorderBox,
   ChartAxisTitle,
+  ChartDataLabel,
+  ChartDataLabelLayout,
   ChartDateAxis,
+  ChartErrorBar,
   ChartItem,
   ChartLabelStyle,
+  ChartPointDataLabel,
   ChartSeries,
   ChartTextRun,
   ChartTitleLayout,
@@ -37,6 +44,7 @@ import type {
   SlideItem,
   SlideModel,
   SlideObjectReference,
+  SlideTransition,
   TableCell,
   TableItem,
   TextFrame,
@@ -47,10 +55,10 @@ import type {
   UnsupportedItem
 } from '@filens/core/presentation-support';
 import {
-  angleToDegrees, applyLinearTint, applyLumMod, applyLumOff, applyShade, asArray, clamp, createMetafileDecoder, deepClone,
+  angleToDegrees, asArray, clamp, createMetafileDecoder, deepClone,
   emuToPx, resolvePartPath, resolveThemeColor, throwIfAborted, toNumber, waitForContainerTask
 } from '@filens/core/presentation-support';
-import { parseXmlFile, parseXmlFileOrdered, parseXmlFileViews, type OrderedXmlNode, type XmlNode } from './xml';
+import { children, parseXmlFile, parseXmlFileOrdered, parseXmlFileViews, presentationRoot, type OrderedXmlNode, type XmlNode } from './xml';
 import type { EmbeddedPptxFont } from '../embedded-fonts';
 
 type XmlRecord = Record<string, any>;
@@ -113,6 +121,7 @@ interface MasterBundle {
   fixedItems: SlideItemDraft[];
   placeholders: Map<string, SlideItemDraft>;
   background: SlideBackground;
+  transition?: SlideTransition;
   theme: ThemeModel;
   themeFormatScheme: ThemeFormatScheme;
   textStyles: TextStyleRegistry;
@@ -245,6 +254,7 @@ interface ParseContext {
   chartSpaces: Record<string, { node: XmlRecord; orderedChart?: OrderedXmlNode } | null>;
   inDiagram?: boolean;
   retainSourceDrawing?: boolean;
+  animationGroups?: Map<string, AnimationGroup>;
   caches: ParseCaches;
   zip: PptxArchive;
 }
@@ -262,6 +272,7 @@ interface FillParseContext {
 }
 
 const REL_TYPES = {
+  presProps: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/presProps',
   slideMaster: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster',
   slideLayout: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout',
   notesSlide: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide',
@@ -378,6 +389,18 @@ async function parsePresentation(zip: PptxArchive, media: ParseCaches['media'], 
   }
 
   const presentationRels = await parseRelationships(zip, 'ppt/_rels/presentation.xml.rels');
+  const properties = findLocalRelationship(presentationRels, 'presProps');
+  const propertiesXml = properties && presentationRoot(await parseXmlFileOrdered(zip, properties.target), 'presentationPr');
+  const showNode = propertiesXml && children(propertiesXml, 'showPr')[0];
+  const show = showNode?.attributes;
+  const range = showNode && children(showNode, 'sldRg')[0]?.attributes;
+  const start = Number(sourceNumericId(range?.st)), end = Number(sourceNumericId(range?.end));
+  const slideShow = show && {
+    useTimings: show.useTimings !== '0' && show.useTimings !== 'false',
+    loop: show.loop === '1' || show.loop === 'true',
+    showAnimation: show.showAnimation !== '0' && show.showAnimation !== 'false',
+    ...(start && end && start <= end ? { range: { start, end } } : {})
+  };
   const caches: ParseCaches = {
     masters: new Map(),
     layouts: new Map(),
@@ -448,7 +471,8 @@ async function parsePresentation(zip: PptxArchive, media: ParseCaches['media'], 
 
   throwIfAborted(options.signal);
   const presentation: ParsedPresentation = {
-    size, theme: activeTheme, slides, media: caches.media, warnings, ...(commentSources?.length ? { commentSources } : {})
+    size, theme: activeTheme, slides, media: caches.media, warnings,
+    ...(slideShow && { slideShow }), ...(commentSources?.length ? { commentSources } : {})
   };
   const embeddedFonts = readEmbeddedFonts(zip, presentationNode, presentationRels);
   const readSlideMedia = options.deferSlideMedia ? createSlideMediaReader(zip, contentTypes, caches.media, options.signal) : undefined;
@@ -730,6 +754,7 @@ async function parseMaster(zip: PptxArchive, masterPath: string, contentTypes: C
       fixedItems,
       placeholders,
       background,
+      transition: readSlideTransition(presentationRoot(orderedXml, 'sldMaster'), slideSoundResolver(context)),
       theme,
       themeFormatScheme,
       textStyles,
@@ -753,7 +778,7 @@ async function parseLayout(zip: PptxArchive, layoutPath: string, contentTypes: C
     const relationships = await parseRelationships(zip, relsPath);
     const tableStyles = await parseTableStyles(zip, caches);
     const node = xml?.['p:sldLayout'] as XmlRecord | undefined;
-    const masterRel = Object.values(relationships).find((entry) => entry.type === REL_TYPES.slideMaster);
+    const masterRel = findLocalRelationship(relationships, 'slideMaster');
     const master = masterRel ? await parseMaster(zip, masterRel.target, contentTypes, caches) : null;
     const theme = master?.theme ?? DEFAULT_THEME;
     const themeFormatScheme = master?.themeFormatScheme ?? createEmptyThemeFormatScheme();
@@ -766,6 +791,7 @@ async function parseLayout(zip: PptxArchive, layoutPath: string, contentTypes: C
         fixedItems: master?.fixedItems ?? [],
         placeholders: master?.placeholders ?? new Map(),
         background: master?.background ?? { type: 'solid' as const, color: theme.colors.lt1 },
+        transition: master?.transition,
         theme,
         themeFormatScheme,
         textStyles: master?.textStyles ?? createTextStyleRegistry(),
@@ -832,6 +858,7 @@ async function parseLayout(zip: PptxArchive, layoutPath: string, contentTypes: C
       fixedItems,
       placeholders: placeholderMap,
       background,
+      transition: readSlideTransition(presentationRoot(orderedXml, 'sldLayout'), slideSoundResolver(context)) ?? master?.transition,
       theme,
       themeFormatScheme,
       textStyles: master?.textStyles ?? createTextStyleRegistry(),
@@ -893,7 +920,7 @@ async function readCommentSources(
       const items = (layoutBundle?.inheritedItems ?? []).map(({ item }) => cloneInheritedItem(item));
       items.push(...bundle.sourceItems.map(({ item }) => deepClone(item)));
       applyThemeScriptFontFallbacksToItems(items, bundle.theme);
-      await loadSlideMedia(zip, items, bundle.background, contentTypes, caches, signal);
+      await loadSlideMedia(zip, { items, background: bundle.background }, contentTypes, caches, signal);
       const name = part.node['p:cSld']?.name;
       sources.set(part.path, {
         master: master.reference, ...(layout ? { layout: layout.reference } : {}),
@@ -940,7 +967,7 @@ async function parseSlide(
     };
   }
 
-  const layoutRel = Object.values(relationships).find((entry) => entry.type === REL_TYPES.slideLayout);
+  const layoutRel = findLocalRelationship(relationships, 'slideLayout');
   const [layout, speakerNotes, comments] = await Promise.all([
     layoutRel ? parseLayout(zip, layoutRel.target, contentTypes, caches) : null,
     readSpeakerNotes(zip, relationships, caches, warnings, slidePath, signal),
@@ -973,6 +1000,7 @@ async function parseSlide(
     diagramDrawings: diagramParts.drawings,
     chartSpaces,
     retainSourceDrawing: true,
+    animationGroups: node['p:timing'] ? new Map() : undefined,
     caches,
     zip
   };
@@ -1016,21 +1044,32 @@ async function parseSlide(
   resolveRuntimePlaceholderFields(visibleItems, runtimeSlideIndex);
   applyThemeScriptFontFallbacksToItems(visibleItems, theme);
 
-  if (!deferMedia) await loadSlideMedia(zip, visibleItems, background, contentTypes, caches, signal);
-
   const title =
     extractItemText(visibleItems.find((item) => item.placeholder?.type === 'title' && hasRenderableText(item))) ??
     extractFirstText(visibleItems) ??
     'Untitled slide';
 
   const creationId = slideCreationId(node);
-  const transition = readSlideTransition(orderedXml);
-  const animations = readSlideAnimations(orderedXml, visibleItems);
+  const resolveSound = slideSoundResolver(context);
+  const transition = readSlideTransition(presentationRoot(orderedXml), resolveSound) ??
+    (layout?.transition && deepClone(layout.transition));
+  const animations = readSlideAnimations(orderedXml, visibleItems, size, context.animationGroups, {
+    sound: resolveSound,
+    color: (source, schemeBase) => {
+      const { val, lastClr } = source.attributes;
+      if (!(source.name === 'schemeClr' && typeof val === 'string' && val !== 'phClr') &&
+        !(source.name === 'srgbClr' && typeof val === 'string' && /^[0-9a-f]{6}$/i.test(val)) &&
+        !(source.name === 'sysClr' && typeof lastClr === 'string' && /^[0-9a-f]{6}$/i.test(lastClr))) return undefined;
+      return animationColorModifiers(parseColorValue({ [`a:${source.name}`]: source.attributes }, theme, colorMap), source, schemeBase);
+    }
+  });
+  if (!deferMedia) await loadSlideMedia(zip, { items: visibleItems, background, transition, animations }, contentTypes, caches, signal);
   return {
     slide: {
       id: createId('slide'),
       index: 0,
       title,
+      ...(node.show === '0' || node.show === 'false' ? { hiddenInSlideShow: true } : {}),
       ...(creationId !== undefined ? { sourceSlide: { creationId } } : {}),
       ...(speakerNotes ? { speakerNotes } : {}),
       ...(comments.length ? { comments } : {}),
@@ -1048,7 +1087,7 @@ async function parseSlide(
 
 function findLocalRelationship(
   relationships: Record<string, RelationshipEntry>,
-  part: 'notesSlide' | 'notesMaster' | 'tableStyles'
+  part: 'notesSlide' | 'notesMaster' | 'tableStyles' | 'slideLayout' | 'slideMaster' | 'presProps'
 ) {
   return Object.values(relationships).find(entry =>
     (entry.type === REL_TYPES[part] || entry.type === `http://purl.oclc.org/ooxml/officeDocument/relationships/${part}`)
@@ -1202,6 +1241,17 @@ function parseSpTree(treeNode: XmlRecord | undefined, context: ParseContext, app
     if (scopedContext.retainSourceDrawing && !scopedContext.inDiagram && items.length > start) {
       const source = drawingReference(entry.node);
       if (!source) continue;
+      const groupTransform = entry.type === 'p:grpSp' ? entry.node['p:grpSpPr']?.['a:xfrm'] : undefined;
+      if (groupTransform && source.id && scopedContext.animationGroups) {
+        const { group } = scopedContext;
+        const { transform } = parseTransform(groupTransform, group);
+        const rotation = angleToDegrees(toNumber(groupTransform.rot, 0));
+        const { a, b, c, d } = multiplyAffineMatrices(group.matrix, rotateMatrix(rotation));
+        scopedContext.animationGroups.set(source.id, {
+          center: { x: transform.x + transform.width / 2, y: transform.y + transform.height / 2 },
+          axes: [a, b, c, d]
+        });
+      }
       for (let index = start; index < items.length; index++) {
         const item = items[index].item;
         if (entry.type === 'p:grpSp') item.sourceGroups = [source, ...(item.sourceGroups ?? [])];
@@ -2273,19 +2323,23 @@ function parseChartGraphicFrameDraft(
   const areaCharts = asArray<XmlRecord>(plotArea?.['c:areaChart']);
   const scatterCharts = asArray<XmlRecord>(plotArea?.['c:scatterChart']);
   const bubbleCharts = asArray<XmlRecord>(plotArea?.['c:bubbleChart']);
-  const chart = barChart ?? pieChart ?? doughnutChart ?? lineChart ?? areaCharts[0] ?? scatterCharts[0] ?? bubbleCharts[0];
+  const radarCharts = asArray<XmlRecord>(plotArea?.['c:radarChart']);
+  const stockCharts = asArray<XmlRecord>(plotArea?.['c:stockChart']);
+  const stockChart = stockCharts[0];
+  const chart = stockChart ?? barChart ?? pieChart ?? doughnutChart ?? lineChart ?? areaCharts[0] ?? scatterCharts[0] ?? bubbleCharts[0] ?? radarCharts[0];
   const barDirection = String(barChart?.['c:barDir']?.val ?? 'col');
   if (!chartNode || !plotArea || !chart || (barChart && !['col', 'bar'].includes(barDirection))) {
     return undefined;
   }
 
-  const chartType = barChart ? barDirection === 'bar' ? 'bar' : 'column'
+  const chartType = stockChart ? 'stock' : barChart ? barDirection === 'bar' ? 'bar' : 'column'
     : pieChart ? 'pie' : doughnutChart ? 'doughnut' : lineChart ? 'line' : areaCharts.length ? 'area'
-      : scatterCharts.length ? 'scatter' : 'bubble';
+      : scatterCharts.length ? 'scatter' : bubbleCharts.length ? 'bubble' : 'radar';
   const xy = chartType === 'scatter' || chartType === 'bubble';
-  const xyTag = bubbleCharts.length ? 'c:bubbleChart' : chartType === 'scatter' ? 'c:scatterChart' : undefined;
-  if (xyTag && (scatterCharts.length + bubbleCharts.length !== 1
-    || Object.keys(plotArea).some(key => key.endsWith('Chart') && key !== xyTag))) {
+  const radar = chartType === 'radar';
+  const standaloneTag = bubbleCharts.length ? 'c:bubbleChart' : chartType === 'scatter' ? 'c:scatterChart' : radar ? 'c:radarChart' : undefined;
+  if (standaloneTag && (asArray(plotArea[standaloneTag]).length !== 1
+    || Object.keys(plotArea).some(key => key.endsWith('Chart') && key !== standaloneTag))) {
     return undefined;
   }
   const bubbleScale = String(chart['c:bubbleScale']?.val ?? '').trim();
@@ -2303,30 +2357,49 @@ function parseChartGraphicFrameDraft(
     return undefined;
   }
   const circular = chartType === 'pie' || chartType === 'doughnut';
-  const barCharts = asArray(plotArea['c:barChart']);
+  const barCharts = asArray<XmlRecord>(plotArea['c:barChart']);
   const allLineCharts = asArray(plotArea['c:lineChart']);
   const columnCharts = barCharts.filter(plot => (plot['c:barDir']?.val ?? 'col') === 'col');
+  if (stockChart && (stockCharts.length !== 1 || ![3, 4].includes(asArray(stockChart['c:ser']).length)
+    || Object.keys(plotArea).some(key => key.endsWith('Chart') && key !== 'c:stockChart' && key !== 'c:barChart')
+    || barCharts.length > 1 || barChart && (barDirection !== 'col' || asArray(barChart['c:ser']).length !== 1
+      || barChart['c:grouping']?.val && barChart['c:grouping'].val !== 'clustered'))) return undefined;
   const categoryPlots = [
     ...areaCharts.filter(supportsCategoryGrouping).map(node => ({ node, type: 'area' as const })),
     ...columnCharts.map(node => ({ node, type: 'column' as const })),
-    ...allLineCharts.filter(supportsCategoryGrouping).map(node => ({ node, type: 'line' as const }))
+    ...allLineCharts.filter(supportsCategoryGrouping).map(node => ({ node, type: 'line' as const })),
+    ...stockCharts.map(node => ({ node, type: 'stock' as const }))
   ];
-  const validCategoryPlots = categoryPlots.length === areaCharts.length + barCharts.length + allLineCharts.length
+  const validCategoryPlots = Boolean(stockChart) || categoryPlots.length === areaCharts.length + barCharts.length + allLineCharts.length
     && Object.keys(plotArea).every(key => !key.endsWith('Chart') || ['c:areaChart', 'c:barChart', 'c:lineChart'].includes(key));
   const combination = validCategoryPlots && categoryPlots.length > 1
-    && (chartType === 'column' || chartType === 'line' || chartType === 'area');
+    && (chartType === 'column' || chartType === 'line' || chartType === 'area' || chartType === 'stock');
   if (chartType === 'area' && !validCategoryPlots) return undefined;
   const plots: { node: XmlRecord; type: typeof chartType }[] = combination ? categoryPlots : [{ node: chart, type: chartType }];
   const area = plots.some(plot => plot.type === 'area');
+  const orderedChart = chartPart?.orderedChart;
+  const orderedPlot = orderedChart ? getOrderedChild(orderedChart, 'c:plotArea') : undefined;
+  const orderedBars = orderedPlot ? getOrderedChildren(orderedPlot, 'c:barChart') : [];
+  const orderedLines = orderedPlot ? getOrderedChildren(orderedPlot, 'c:lineChart') : [];
+  const orderedAreas = orderedPlot ? getOrderedChildren(orderedPlot, 'c:areaChart') : [];
   const entries = plots.flatMap(({ node, type }, plot) => {
-    const nodes = asArray(node['c:ser']).slice(0, type === 'pie' ? 1 : undefined);
-    if (type === 'doughnut' || type === 'line' || type === 'area' || xy) nodes.sort((a, b) => chartSeriesOrder(a) - chartSeriesOrder(b));
-    return nodes.map(seriesNode => ({ seriesNode, plot }));
+    const orderedGroup = type === 'stock' && orderedPlot ? getOrderedChild(orderedPlot, 'c:stockChart')
+      : circular && orderedPlot ? getOrderedChild(orderedPlot, type === 'pie' ? 'c:pieChart' : 'c:doughnutChart')
+      : standaloneTag && orderedPlot ? getOrderedChild(orderedPlot, standaloneTag)
+        : type === 'area' ? orderedAreas[areaCharts.indexOf(node)]
+          : type === 'line' ? orderedLines[allLineCharts.indexOf(node)] : orderedBars[barCharts.indexOf(node)];
+    const orderedSeries = orderedGroup ? getOrderedChildren(orderedGroup, 'c:ser') : [];
+    const nodes = asArray(node['c:ser']).slice(0, type === 'pie' ? 1 : undefined)
+      .map((seriesNode, index) => ({ seriesNode, plot, orderedGroup, orderedSeries: orderedSeries[index] }));
+    if (type === 'doughnut' || type === 'line' || type === 'area' || type === 'stock' || xy || radar) {
+      nodes.sort((a, b) => chartSeriesOrder(a.seriesNode) - chartSeriesOrder(b.seriesNode));
+    }
+    return nodes;
   });
   if (combination) entries.sort((a, b) => chartSeriesOrder(a.seriesNode) - chartSeriesOrder(b.seriesNode));
   const textStyle = parseChartLabelStyle(chartSpace?.['c:txPr'], context);
-  const series = entries.map(({ seriesNode, plot }, index) =>
-    parseChartSeries(seriesNode, plots[plot].node, plots[plot].type, index, context, textStyle));
+  const series = entries.map(({ seriesNode, plot, orderedGroup, orderedSeries }, index) =>
+    parseChartSeries(seriesNode, plots[plot].node, plots[plot].type, index, context, textStyle, orderedGroup, orderedSeries));
   const blanks = chartNode['c:dispBlanksAs']?.val ?? (area ? 'zero' : undefined);
   const hasValues = series.some(entry => {
     const hasCoordinates = (index: number) => (entry.values[index] != null || blanks === 'zero')
@@ -2340,7 +2413,7 @@ function parseChartGraphicFrameDraft(
 
   const valueAxes = asArray<XmlRecord>(plotArea['c:valAx']);
   const categoryAxes = asArray<XmlRecord>(plotArea['c:catAx']);
-  const dateAxes = xy || circular ? [] : asArray<XmlRecord>(plotArea['c:dateAx']);
+  const dateAxes = xy || circular || radar ? [] : asArray<XmlRecord>(plotArea['c:dateAx']);
   const categoricalAxes = dateAxes.length ? [...categoryAxes, ...dateAxes] : categoryAxes;
   const plotAxes = plots.map(({ node }) => findChartPlotAxis(node, valueAxes));
   const linked = xy ? chartPlotAxes(chart, valueAxes) : [];
@@ -2364,9 +2437,8 @@ function parseChartGraphicFrameDraft(
   const categoryData = categoryEntry?.seriesNode['c:cat'] as XmlRecord | undefined;
   const transformInfo = parseTransform(node['p:xfrm'], context.group);
   const hyperlink = parseHyperlink(node['p:nvGraphicFramePr']?.['p:cNvPr']?.['a:hlinkClick'] as XmlRecord | undefined, context);
-  const orderedChart = chartPart?.orderedChart;
-  const orderedPlot = orderedChart ? getOrderedChild(orderedChart, 'c:plotArea') : undefined;
-  const title = parseChartTitle(chartNode['c:title'], orderedChart, context, textStyle);
+  const defaultTitle = radar && series.length === 1 && !chartLabelSwitch(chartNode['c:autoTitleDeleted'], false) ? series[0].name : undefined;
+  const title = parseChartTitle(chartNode['c:title'], orderedChart, context, textStyle, defaultTitle);
   const { rotation, verticalText, overlay, position } = title ?? {};
   const orderedValueAxes = orderedPlot ? getOrderedChildren(orderedPlot, 'c:valAx') : [];
   const orderedDateAxes = orderedPlot ? getOrderedChildren(orderedPlot, 'c:dateAx') : [];
@@ -2379,6 +2451,7 @@ function parseChartGraphicFrameDraft(
   const categories = dateAxis
     ? dateAxis.serials.map(serial => serial == null ? '' : formatChartDate(serial, dateAxis))
     : readChartStrings(categoryData);
+  const circularLayout = circular ? parseChartManualLayout(plotArea['c:layout']?.['c:manualLayout']) : undefined;
   const plotGroups: ChartItem['plotGroups'] = combination ? categoryPlots.map(({ node, type }, plot) => {
     const axis = findChartPlotAxis(node, categoricalAxes);
     const distinct = axis && axis !== categoryAxisNode;
@@ -2392,23 +2465,28 @@ function parseChartGraphicFrameDraft(
       chartType: type,
       grouping: normalizeChartGrouping(node['c:grouping']?.val),
       seriesIndices: entries.flatMap((entry, index) => entry.plot === plot ? [index] : []),
-      gapWidth: type === 'column' ? readFiniteNumber(node['c:gapWidth']?.val) : undefined,
+      gapWidth: type === 'column' ? readFiniteNumber(node['c:gapWidth']?.val) ?? (stockChart ? 150 : undefined) : undefined,
       secondaryAxis: secondaryAxisNode !== undefined && plotAxes[plot] === secondaryAxisNode,
       reversedCategories: axis ? axis['c:scaling']?.['c:orientation']?.val === 'maxMin' : undefined,
       ...(distinct && (ownDate || dateAxis) ? { dateAxis: ownDate ?? null } : {})
     };
   }) : undefined;
   const legend = chartNode['c:legend'];
+  const radarStyle = chart['c:radarStyle']?.val;
   const item: ChartItem = {
     id: createId('chart'),
     name: getName(node, ['p:nvGraphicFramePr', 'p:cNvPr']) ?? 'chart',
     kind: 'chart',
-    chartType: combination ? 'combo' : chartType,
+    chartType: combination && !stockChart ? 'combo' : chartType,
     grouping: normalizeChartGrouping(grouping),
+    ...(circularLayout ? { circularPlotLayout: circularLayout } : {}),
     firstSliceAngle: circular ? readFiniteNumber(chart['c:firstSliceAng']?.val) ?? 0 : undefined,
     ...(chartType === 'doughnut' ? { holeSize: clamp(readFiniteNumber(chart['c:holeSize']?.val) ?? 50, 1, 90) } : {}),
     ...(bubble ? { bubble } : {}),
-    ...(combination || chartType === 'line' || area || xy ? { displayBlanksAs: blanks === 'span' || blanks === 'zero' ? blanks : 'gap' } : {}),
+    ...(radar ? { radarStyle: radarStyle === 'marker' || radarStyle === 'filled' ? radarStyle : 'standard' } : {}),
+    ...(stockChart ? { stock: parseStockChartStyle(stockChart, context) } : {}),
+    ...(combination || stockChart || chartType === 'line' || area || xy || radar
+      ? { displayBlanksAs: blanks === 'span' || blanks === 'zero' ? blanks : 'gap' } : {}),
     title: title?.text,
     titleStyle: title?.textStyle,
     titleLines: title?.lines,
@@ -2423,6 +2501,12 @@ function parseChartGraphicFrameDraft(
       title: dateAxis?.title ?? parseChartTitle(categoryAxisNode['c:title'], orderedCategoryAxis, context, textStyle),
       textStyle: dateAxis?.textStyle ?? parseChartLabelStyle(categoryAxisNode['c:txPr'], context, textStyle),
       line: dateAxis ? dateAxis.line : parseChartLine(categoryAxisNode['c:spPr']?.['a:ln'], context),
+      ...(radar ? {
+        tickLabelPosition: categoryAxisNode['c:tickLblPos']?.val === 'none' ? 'none' : undefined,
+        showMajorGridlines: categoryAxisNode['c:majorGridlines'] !== undefined,
+        majorGridline: parseChartLine(categoryAxisNode['c:majorGridlines']?.['c:spPr']?.['a:ln'], context)
+      } : {}),
+      ...(stockChart && categoryAxisNode['c:tickLblPos']?.val === 'none' ? { tickLabelPosition: 'none' } : {}),
       ...(dateAxis ? { date: dateAxis } : {})
     } : undefined,
     legendPosition: resolveChartLegendPosition(legend),
@@ -2481,6 +2565,7 @@ function parseChartValueAxis(
     min: readFiniteNumber(node['c:scaling']?.['c:min']?.val),
     max: readFiniteNumber(node['c:scaling']?.['c:max']?.val),
     majorUnit: readFiniteNumber(node['c:majorUnit']?.val),
+    ...(node['c:minorUnit'] !== undefined ? { minorUnit: readFiniteNumber(node['c:minorUnit']?.val) } : {}),
     ...(logBase !== undefined ? { logBase } : {}),
     ...(crossBetween === 'between' || crossBetween === 'midCat' ? { crossBetween } : {}),
     ...(crossesAt !== undefined ? { crossesAt } : {}),
@@ -2534,25 +2619,72 @@ function chartSeriesOrder(series: XmlRecord): number {
   return readFiniteNumber(series['c:order']?.val) ?? Number.MAX_SAFE_INTEGER;
 }
 
+function parseStockChartStyle(chart: XmlRecord, context: ParseContext): NonNullable<ChartItem['stock']> {
+  const hiLow = chart['c:hiLowLines'];
+  const line = parseChartLine(hiLow?.['c:spPr']?.['a:ln'], context);
+  const bars = chart['c:upDownBars'];
+  const bar = (node: XmlRecord | undefined) => {
+    const props = node?.['c:spPr'];
+    const { fill, hasFill } = parseFillInfo(props, context.theme, context.colorMap);
+    return { fill: hasFill ? fill : undefined, line: parseChartLine(props?.['a:ln'], context) };
+  };
+  return {
+    ...(hiLow !== undefined ? { highLowLine: line === undefined ? { color: '#000000', width: 1 } : line } : {}),
+    ...(bars !== undefined ? { bars: {
+      gapWidth: clamp(readFiniteNumber(String(bars?.['c:gapWidth']?.val).replace(/%$/, '')) ?? 150, 0, 500),
+      up: bar(bars?.['c:upBars']), down: bar(bars?.['c:downBars'])
+    } } : {})
+  };
+}
+
+function parseChartErrorBars(nodes: XmlRecord[], xy: boolean, context: ParseContext): ChartErrorBar[] {
+  const bars = new Map<ChartErrorBar['axis'], ChartErrorBar>();
+  for (const node of nodes) {
+    const axis = node['c:errDir']?.val ?? 'y';
+    const direction = node['c:errBarType']?.val ?? 'both';
+    if ((axis !== 'y' && !(xy && axis === 'x')) || !['both', 'plus', 'minus'].includes(direction)) continue;
+    const common = {
+      axis, direction,
+      capped: !chartLabelSwitch(node['c:noEndCap'], false),
+      line: parseChartLine(node['c:spPr']?.['a:ln'], context)
+    };
+    const type = node['c:errValType']?.val;
+    if (type === 'cust') {
+      bars.set(axis, { ...common, type, plus: readChartNumbers(node['c:plus']), minus: readChartNumbers(node['c:minus']) });
+    } else if (type === 'stdErr') {
+      bars.set(axis, { ...common, type });
+    } else if (type === 'fixedVal' || type === 'percentage' || type === 'stdDev') {
+      const value = readFiniteNumber(node['c:val']?.val) ?? (type === 'stdDev' ? 1 : 0);
+      if (value > 0) bars.set(axis, { ...common, type, value });
+    }
+  }
+  return [...bars.values()];
+}
+
 function parseChartSeries(
   seriesNode: XmlRecord, chart: XmlRecord, chartType: Exclude<ChartItem['chartType'], 'combo'>, index: number,
-  context: ParseContext, defaults: ChartLabelStyle
+  context: ParseContext, defaults: ChartLabelStyle, orderedGroup?: OrderedXmlNode, orderedSeries?: OrderedXmlNode
 ): ChartSeries {
   const circular = chartType === 'pie' || chartType === 'doughnut';
   const scatter = chartType === 'scatter';
   const bubble = chartType === 'bubble';
   const area = chartType === 'area';
+  const radar = chartType === 'radar';
+  const stock = chartType === 'stock';
+  const filledRadar = radar && chart['c:radarStyle']?.val === 'filled';
   const xy = scatter || bubble;
   const scatterStyle = chart['c:scatterStyle']?.val ?? 'marker';
   const smoothDefault = scatter && (scatterStyle === 'smooth' || scatterStyle === 'smoothMarker');
   const showLineMarkers = scatter ? ['marker', 'lineMarker', 'smoothMarker'].includes(scatterStyle)
+    : radar ? chart['c:radarStyle']?.val === 'marker'
     : chart['c:marker'] !== undefined && !['0', 'false'].includes(String(chart['c:marker']?.val));
   const { fill, hasFill } = parseFillInfo(seriesNode['c:spPr'], context.theme, context.colorMap);
-  const values = readChartNumbers(seriesNode[xy ? 'c:yVal' : 'c:val']);
+  const valueNode = seriesNode[xy ? 'c:yVal' : 'c:val'];
+  const values = readChartNumbers(valueNode);
   const bubbleSizes = bubble ? readChartNumbers(seriesNode['c:bubbleSize']) : undefined;
-  const stroke = chartType === 'line' || area || xy ? seriesNode['c:spPr']?.['a:ln'] as XmlRecord | undefined : undefined;
+  const stroke = chartType === 'line' || area || xy || radar || stock ? seriesNode['c:spPr']?.['a:ln'] as XmlRecord | undefined : undefined;
   const line = parseChartLine(stroke, context);
-  const strokeColor = bubble || area ? undefined : line?.color;
+  const strokeColor = bubble || area || filledRadar ? undefined : line?.color;
   const accent = (index: number) => resolveThemeColor(`accent${(index % 6) + 1}`, context.theme.colors, context.colorMap);
   const color = strokeColor ?? primaryFillColor(fill) ?? accent(index);
   const alpha = strokeColor ? line?.alpha : bubble && hasFill && fill.type === 'none' ? 0 : primaryFillAlpha(fill);
@@ -2562,6 +2694,7 @@ function parseChartSeries(
   const varyPointFill = varyColors && (circular || !hasFill);
   const styledValues = circular ? values : bubble && (varyPointFill || points.length) ? bubbleSizes : undefined;
   const pointStyles: ChartSeries['pointStyles'] = styledValues?.map((_, index) => ({ color: varyPointFill ? accent(index) : color, alpha }));
+  const explosion = circular ? readChartExplosion(seriesNode) : undefined;
   for (const point of points) {
     const pointIndex = readFiniteNumber(point['c:idx']?.val);
     if (pointIndex == null || !Number.isInteger(pointIndex) || !pointStyles?.[pointIndex]) {
@@ -2569,40 +2702,223 @@ function parseChartSeries(
     }
     const pointFill = parseFillInfo(point['c:spPr'] as XmlRecord | undefined, context.theme, context.colorMap);
     const pointLine = bubble ? parseChartLine(point['c:spPr']?.['a:ln'], context) : undefined;
-    if (pointFill.hasFill || pointLine !== undefined) {
+    const pointExplosion = circular ? readChartExplosion(point) : undefined;
+    if (pointFill.hasFill || pointLine !== undefined || pointExplosion !== undefined) {
       const base = pointStyles[pointIndex];
       pointStyles[pointIndex] = {
         color: primaryFillColor(pointFill.fill) ?? base.color,
         alpha: pointFill.hasFill ? pointFill.fill.type === 'none' ? 0 : primaryFillAlpha(pointFill.fill) : base.alpha,
-        ...(pointLine !== undefined ? { line: pointLine } : base.line !== undefined ? { line: base.line } : {})
+        ...(pointLine !== undefined ? { line: pointLine } : base.line !== undefined ? { line: base.line } : {}),
+        ...(pointExplosion !== undefined ? { explosion: pointExplosion } : {})
       };
     }
   }
-  const labels = seriesNode['c:dLbls'] as XmlRecord | undefined;
-  const defaultLabels = chart['c:dLbls'] as XmlRecord | undefined;
   const sourceIndex = readFiniteNumber(seriesNode['c:idx']?.val);
-  return {
+  const errorBars = !circular && !radar && !stock && seriesNode['c:errBars'] !== undefined
+    ? parseChartErrorBars(asArray<XmlRecord>(seriesNode['c:errBars']), xy, context) : [];
+  const series: ChartSeries = {
     name: readChartText(seriesNode['c:tx']) ?? `Series ${index + 1}`,
     ...(sourceIndex !== undefined ? { sourceIndex } : {}),
     values,
     ...(xy && seriesNode['c:xVal'] !== undefined ? { xValues: readChartNumbers(seriesNode['c:xVal']) } : {}),
     ...(bubble ? { bubbleSizes, line } : {}),
     ...(area ? { line, ...(hasFill ? { fill } : {}) } : {}),
+    ...(radar ? {
+      line, marker: parseLineChartMarker(seriesNode['c:marker'], showLineMarkers, context),
+      ...(filledRadar && hasFill ? { fill } : {})
+    } : {}),
     color,
     alpha,
-    ...(chartType === 'line' || scatter ? {
-      line: line === undefined && scatter && !['line', 'lineMarker', 'smooth', 'smoothMarker'].includes(scatterStyle) ? null : line,
+    ...(explosion !== undefined ? { explosion } : {}),
+    ...(chartType === 'line' || scatter || stock ? {
+      line: line === undefined && (stock || scatter && !['line', 'lineMarker', 'smooth', 'smoothMarker'].includes(scatterStyle)) ? null : line,
       smooth: seriesNode['c:smooth'] === undefined ? smoothDefault : !['0', 'false'].includes(String(seriesNode['c:smooth']?.val)),
       marker: parseLineChartMarker(seriesNode['c:marker'], showLineMarkers, context)
     } : {}),
     pointStyles,
-    dataLabels: labels || defaultLabels ? {
-      showValue: ['1', 'true'].includes(String(labels?.['c:showVal']?.val ?? defaultLabels?.['c:showVal']?.val ?? '0')),
-      position: labels?.['c:dLblPos']?.val ?? defaultLabels?.['c:dLblPos']?.val,
-      formatCode: labels?.['c:numFmt']?.formatCode ?? defaultLabels?.['c:numFmt']?.formatCode,
-      textStyle: parseChartLabelStyle(labels?.['c:txPr'], context, parseChartLabelStyle(defaultLabels?.['c:txPr'], context, defaults))
-    } : undefined
+    ...(errorBars.length ? { errorBars } : {})
   };
+  const plotLabels = chart['c:dLbls'] as XmlRecord | undefined;
+  const seriesLabels = seriesNode['c:dLbls'] as XmlRecord | undefined;
+  if (stock || plotLabels || seriesLabels) {
+    const cachedFormat = readDrawingText(resolveChartCache(valueNode)?.['c:formatCode']);
+    if (cachedFormat && (xy || cachedFormat !== 'General')) series.valueFormatCode = cachedFormat;
+  }
+  if (plotLabels || seriesLabels) {
+    if (xy) series.xValueFormatCode = readDrawingText(resolveChartCache(seriesNode['c:xVal'])?.['c:formatCode']);
+    if (bubble) series.bubbleSizeFormatCode = readDrawingText(resolveChartCache(seriesNode['c:bubbleSize'])?.['c:formatCode']);
+    const plotDefaults = parseChartDataLabel(plotLabels, {
+      showValue: false, formatCode: xy ? undefined : series.valueFormatCode, textStyle: defaults
+    }, context);
+    const settings = parseChartDataLabel(seriesLabels, plotDefaults, context);
+    const deleted = seriesLabels?.['c:delete'] ?? plotLabels?.['c:delete'];
+    const points = parseChartLabelPoints(series, seriesNode, { settings, deleted, circular, xy }, context, [
+      [plotLabels, orderedGroup], [seriesLabels, orderedSeries]
+    ]);
+    const hidden = chartLabelSwitch(deleted, false)
+      ? { showValue: false, showCategory: false, showSeries: false, showPercent: false, showBubbleSize: false } : {};
+    series.dataLabels = { ...settings, ...hidden, ...(points ? { points } : {}) };
+  }
+  return series;
+}
+
+function readChartExplosion(node: XmlRecord): number | undefined {
+  const value = readFiniteNumber(node['c:explosion']?.val);
+  return value !== undefined && value >= 0 && value <= 400 ? value : undefined;
+}
+
+function chartLabelSwitch(node: XmlRecord | undefined, fallback: boolean): boolean {
+  return node === undefined ? fallback : !['0', 'false'].includes(String(node.val));
+}
+
+function parseChartDataLabel(node: XmlRecord | undefined, base: ChartDataLabel, context: ParseContext): ChartDataLabel {
+  if (!node) return base;
+  const box = parseChartLabelBox(node, base.box, context);
+  const extension = chartLabelExtension(node);
+  const leaderSwitch = node['c:showLeaderLines'] ?? extension?.[chartExtensionTag(extension, 'showLeaderLines') ?? ''];
+  const leader = node['c:leaderLines'] ?? extension?.[chartExtensionTag(extension, 'leaderLines') ?? ''];
+  const leaderLine = parseChartLine(leader?.['c:spPr']?.['a:ln'], context);
+  const numberFormat = node['c:numFmt'];
+  return {
+    showValue: chartLabelSwitch(node['c:showVal'], base.showValue),
+    showCategory: chartLabelSwitch(node['c:showCatName'], base.showCategory ?? false) || undefined,
+    showSeries: chartLabelSwitch(node['c:showSerName'], base.showSeries ?? false) || undefined,
+    showPercent: chartLabelSwitch(node['c:showPercent'], base.showPercent ?? false) || undefined,
+    showBubbleSize: chartLabelSwitch(node['c:showBubbleSize'], base.showBubbleSize ?? false) || undefined,
+    separator: readDrawingText(node['c:separator']) ?? base.separator,
+    position: node['c:dLblPos']?.val ?? base.position,
+    formatCode: numberFormat?.formatCode ?? base.formatCode,
+    sourceLinked: numberFormat ? ['1', 'true'].includes(String(numberFormat.sourceLinked)) : base.sourceLinked,
+    textStyle: node['c:txPr'] ? parseChartLabelStyle(node['c:txPr'], context, base.textStyle) : base.textStyle,
+    showLeaderLines: chartLabelSwitch(leaderSwitch, base.showLeaderLines ?? false) || undefined,
+    leaderLine: leaderLine === undefined ? base.leaderLine : leaderLine,
+    ...(box ? { box } : {})
+  };
+}
+
+function parseChartLabelBox(node: XmlRecord, base: ChartDataLabel['box'], context: ParseContext): ChartDataLabel['box'] {
+  const extension = chartLabelExtension(node);
+  const props = node['c:spPr'] ?? extension?.[chartExtensionTag(extension, 'spPr') ?? ''];
+  const fill = parseFillInfo(props, context.theme, context.colorMap);
+  const line = parseChartLine(props?.['a:ln'], context);
+  const body = { ...node['c:txPr']?.['a:bodyPr'], ...node['c:tx']?.['c:rich']?.['a:bodyPr'] };
+  const wrap = body.wrap === 'square' ? true : body.wrap === 'none' ? false : base?.wrap;
+  const padding = { ...base?.padding };
+  for (const [edge, attribute] of [['top', 'tIns'], ['right', 'rIns'], ['bottom', 'bIns'], ['left', 'lIns']] as const) {
+    const inset = readFiniteNumber(body[attribute]);
+    if (inset != null && Math.abs(inset) <= 2147483647) padding[edge] = emuToPx(inset);
+  }
+  return base || fill.hasFill || line !== undefined || Object.keys(padding).length || wrap !== undefined ? {
+    ...base, ...(fill.hasFill ? { fill: fill.fill } : {}), ...(line !== undefined ? { line } : {}),
+    ...(Object.keys(padding).length ? { padding } : {}), ...(wrap !== undefined ? { wrap } : {})
+  } : undefined;
+}
+
+function parseChartLabelPoints(
+  series: ChartSeries, seriesNode: XmlRecord,
+  defaults: { settings: ChartDataLabel; deleted?: XmlRecord; circular: boolean; xy: boolean },
+  context: ParseContext, scopes: [XmlRecord | undefined, OrderedXmlNode | undefined][]
+): Record<number, ChartPointDataLabel> | undefined {
+  const byIndex = new Map<number, { layers: XmlRecord[]; source?: XmlRecord; ordered?: OrderedXmlNode }>();
+  for (const [labels, orderedScope] of scopes) {
+    const orderedLabels = orderedScope && getOrderedChild(orderedScope, 'c:dLbls');
+    const orderedPoints = orderedLabels ? getOrderedChildren(orderedLabels, 'c:dLbl') : [];
+    asArray<XmlRecord>(labels?.['c:dLbl']).forEach((point, order) => {
+      const index = readFiniteNumber(point['c:idx']?.val);
+      if (index === undefined || !Number.isInteger(index) || series.values[index] == null) return;
+      const entry = byIndex.get(index) ?? { layers: [] as XmlRecord[] };
+      entry.layers.push(point);
+      if (point['c:tx']) {
+        entry.source = point;
+        entry.ordered = orderedPoints[order];
+      }
+      byIndex.set(index, entry);
+    });
+  }
+  if (!byIndex.size) return undefined;
+  const points: Record<number, ChartPointDataLabel> = {};
+  let categories: string[] | undefined;
+  let fractions: number[] | undefined;
+  let wholePercent: ReturnType<typeof largestSlicePercent> | undefined;
+  for (const [index, { layers, source, ordered }] of byIndex) {
+    const deleted = layers.reduce((value, layer) => chartLabelSwitch(layer['c:delete'], value), chartLabelSwitch(defaults.deleted, false));
+    if (deleted) {
+      points[index] = { hidden: true };
+      continue;
+    }
+    const settings = layers.reduce<ChartDataLabel>((base, layer) => parseChartDataLabel(layer, base, context), defaults.settings);
+    const tx = source?.['c:tx'];
+    const orderedTx = ordered && getOrderedChild(ordered, 'c:tx');
+    const orderedRich = orderedTx && getOrderedChild(orderedTx, 'c:rich');
+    const { scriptFonts: _faces, ...textDefaults } = settings.textStyle ?? {};
+    const lines = source && (parseChartTitleLines(tx['c:rich'], orderedRich ? getOrderedChildren(orderedRich, 'a:p') : [],
+      context, textDefaults, field => {
+        switch (field.type) {
+          case 'VALUE': return defaults.xy ? formatXYLabelValue(series.values[index]!, settings, series.valueFormatCode)
+            : formatChartDataValue(series.values[index]!, settings.formatCode);
+          case 'CATEGORYNAME':
+            if (defaults.xy) {
+              const x = series.xValues === undefined ? index + 1 : series.xValues[index];
+              return x == null ? undefined : formatXYLabelValue(x, settings, series.xValueFormatCode);
+            }
+            categories ??= readChartStrings(seriesNode['c:cat']);
+            return categories[index] ?? String(index + 1);
+          case 'SERIESNAME': return series.name;
+          case 'CELLREF': return readChartLabelCell(source, field.id);
+          case 'PERCENTAGE':
+            if (defaults.circular) {
+              fractions ??= chartSliceFractions(series.values);
+              wholePercent ??= largestSlicePercent(fractions);
+              return formatChartPercent(fractions[index], settings.formatCode,
+                wholePercent.index === index ? wholePercent.fraction : fractions[index]);
+            }
+        }
+      }) ?? readChartText(tx)?.split(/\r\n?|\n/).map(text => text ? [{ text }] : []));
+    const layout = parseChartLabelLayout(layers);
+    points[index] = { ...settings, ...(lines ? { lines } : {}), ...(layout ? { layout } : {}) };
+  }
+  return points;
+}
+
+function chartLabelExtension(label: XmlRecord): XmlRecord | undefined {
+  return asArray<XmlRecord>(label['c:extLst']?.['c:ext']).find(node =>
+    node.uri?.toUpperCase() === '{CE6537A1-D6FC-4F65-9D91-7224C49458BB}');
+}
+
+function chartExtensionTag(extension: XmlRecord | undefined, localName: string): string | undefined {
+  return extension && Object.keys(extension).find(key => key === localName || key.endsWith(':' + localName));
+}
+
+function parseChartLabelLayout(layers: XmlRecord[]): ChartDataLabelLayout | undefined {
+  const result: ChartDataLabelLayout = {};
+  for (const layer of layers) {
+    const extension = chartLabelExtension(layer);
+    const extended = extension?.[chartExtensionTag(extension, 'layout') ?? '']?.['c:manualLayout'];
+    Object.assign(result, parseChartManualLayout({ ...extended, ...layer['c:layout']?.['c:manualLayout'] }));
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
+function parseChartManualLayout(manual: XmlRecord | undefined): ChartDataLabelLayout | undefined {
+  if (!manual) return undefined;
+  const result: ChartDataLabelLayout = {};
+  for (const [key, tag] of [['x', 'x'], ['y', 'y'], ['width', 'w'], ['height', 'h']] as const) {
+    const coordinate = parseChartLayoutCoordinate(manual['c:' + tag]?.val, manual['c:' + tag + 'Mode']?.val);
+    if (coordinate && ((key === 'x' || key === 'y') || coordinate.value > 0)) result[key] = coordinate;
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
+function readChartLabelCell(label: XmlRecord, fieldId: unknown): string | undefined {
+  if (typeof fieldId !== 'string') return undefined;
+  const extension = chartLabelExtension(label);
+  const tableTag = chartExtensionTag(extension, 'dlblFieldTable');
+  if (!extension || !tableTag) return undefined;
+  const prefix = tableTag.slice(0, -'dlblFieldTable'.length);
+  const entry = asArray<XmlRecord>(extension[tableTag]?.[prefix + 'dlblFTEntry']).find(node =>
+    readDrawingText(node[prefix + 'txfldGUID'])?.toUpperCase() === fieldId.toUpperCase());
+  const point = asArray<XmlRecord>(entry?.[prefix + 'dlblFieldTableCache']?.['c:pt']).find(node => String(node.idx) === '0');
+  return readDrawingText(point?.['c:v']);
 }
 
 function parseLineChartMarker(
@@ -2615,7 +2931,7 @@ function parseLineChartMarker(
   const { fill, hasFill } = parseFillInfo(node?.['c:spPr'], context.theme, context.colorMap);
   return {
     // shortcut: other marker symbols use a circle until their outlines are supported.
-    symbol: symbol === 'diamond' || symbol === 'square' || symbol === 'triangle' ? symbol : 'circle',
+    symbol: symbol === 'diamond' || symbol === 'square' || symbol === 'triangle' || symbol === 'dash' ? symbol : 'circle',
     size: pointsToPx(clamp(readFiniteNumber(node?.['c:size']?.val) ?? 5, 2, 72)),
     fill: hasFill ? fill.type === 'none' ? 'none' : primaryFillColor(fill) : undefined,
     alpha: primaryFillAlpha(fill),
@@ -2685,7 +3001,8 @@ function resolveChartFontFamily(typeface: string, theme: ThemeModel, language: s
 }
 
 function parseChartTitle(
-  node: XmlRecord | undefined, orderedParent: OrderedXmlNode | undefined, context: ParseContext, defaults: ChartLabelStyle
+  node: XmlRecord | undefined, orderedParent: OrderedXmlNode | undefined, context: ParseContext, defaults: ChartLabelStyle,
+  defaultText?: string
 ): ChartAxisTitle | undefined {
   if (!node) return undefined;
   const xml = node['c:tx'];
@@ -2698,7 +3015,7 @@ function parseChartTitle(
   const { scriptFonts: _labelFaces, ...titleDefaults } = defaults;
   const textStyle = parseChartTextStyle(node['c:txPr'], context, titleDefaults);
   const richLines = parseChartTitleLines(rich, ordered ? getOrderedChildren(ordered, 'a:p') : [], context, textStyle);
-  const text = richLines?.map(line => line.map(run => run.text).join('')).join('\n').trim() || readChartText(xml);
+  const text = richLines?.map(line => line.map(run => run.text).join('')).join('\n').trim() || readChartText(xml) || defaultText;
   if (!text) return undefined;
   const lines = richLines ?? (/[\r\n]/.test(text) ? text.split(/\r\n?|\n/).map(line => line ? [{ text: line }] : []) : undefined);
   const body = { ...node['c:txPr']?.['a:bodyPr'], ...rich?.['a:bodyPr'] };
@@ -2707,8 +3024,8 @@ function parseChartTitle(
   const verticalRotation = vert === 'vert' ? 90 : vert === 'vert270' ? -90 : vert === 'horz' ? 0 : undefined;
   const verticalText = vert === 'eaVert' || vert === 'mongolianVert' || vert === 'wordArtVert' || vert === 'wordArtVertRtl' ? vert : undefined;
   const manual = node['c:layout']?.['c:manualLayout'];
-  const x = parseChartTitleCoordinate(manual?.['c:x']?.val, manual?.['c:xMode']?.val);
-  const y = parseChartTitleCoordinate(manual?.['c:y']?.val, manual?.['c:yMode']?.val);
+  const x = parseChartLayoutCoordinate(manual?.['c:x']?.val, manual?.['c:xMode']?.val);
+  const y = parseChartLayoutCoordinate(manual?.['c:y']?.val, manual?.['c:yMode']?.val);
   return {
     text, lines, textStyle,
     ...(x || y ? { position: { x, y } } : {}),
@@ -2719,7 +3036,7 @@ function parseChartTitle(
   };
 }
 
-function parseChartTitleCoordinate(value: unknown, mode: unknown): NonNullable<ChartTitleLayout['position']>['x'] {
+function parseChartLayoutCoordinate(value: unknown, mode: unknown): NonNullable<ChartTitleLayout['position']>['x'] {
   if (value == null || (typeof value === 'string' && !value.trim())) return undefined;
   const fraction = readFiniteNumber(value);
   const layoutMode = mode ?? 'factor';
@@ -2729,11 +3046,17 @@ function parseChartTitleCoordinate(value: unknown, mode: unknown): NonNullable<C
 }
 
 function parseChartTitleLines(
-  rich: XmlRecord | undefined, ordered: OrderedXmlNode[], context: ParseContext, defaults: TextRunStyle
+  rich: XmlRecord | undefined, ordered: OrderedXmlNode[], context: ParseContext, defaults: TextRunStyle,
+  fieldText?: (field: XmlRecord) => string | undefined
 ): ChartTextRun[][] | undefined {
   const lines: ChartTextRun[][] = [];
   asArray<XmlRecord>(rich?.['a:p']).forEach((paragraph, index) => {
     const style = parseChartTextStyle(rich, context, defaults, paragraph['a:pPr']?.['a:defRPr'] ?? null);
+    if (fieldText && paragraph['a:fld']) {
+      paragraph = { ...paragraph, 'a:fld': asArray<XmlRecord>(paragraph['a:fld']).map(field => ({
+        ...field, 'a:t': fieldText(field) ?? field['a:t']
+      })) };
+    }
     const runs = ordered[index]
       ? parseOrderedParagraphRuns(paragraph, ordered[index], context, style, false)
       : parseUnorderedParagraphRuns(paragraph, context, style, false);
@@ -3069,7 +3392,7 @@ async function preloadChartParts(
   const chartRelationships = Object.values(relationships).filter((entry) => entry.type === REL_TYPES.chart);
 
   for (const relationship of chartRelationships) {
-    const { xml, ordered } = await parseXmlFileViews(zip, relationship.target);
+    const { xml, ordered } = await parseXmlFileViews(zip, relationship.target, true);
     const node = xml?.['c:chartSpace'] as XmlRecord | undefined;
     if (!node) {
       chartSpaces[relationship.target] = null;
@@ -3638,23 +3961,12 @@ function parseColorValue(
     modifierNode = sys;
   }
 
-  if (modifierNode?.['a:shade']?.val) {
-    color = applyShade(color, toNumber(modifierNode['a:shade'].val, 100000) / 100000);
+  let result: { color: string; alpha?: number } = { color, alpha };
+  for (const [name, entries] of Object.entries(modifierNode ?? {})) {
+    if (!name.startsWith('a:')) continue;
+    for (const entry of asArray(entries as XmlRecord | XmlRecord[])) result = applyColorTransform(result, name.slice(2), entry?.val);
   }
-  if (modifierNode?.['a:lumMod']?.val) {
-    color = applyLumMod(color, toNumber(modifierNode['a:lumMod'].val, 100000) / 100000);
-  }
-  if (modifierNode?.['a:lumOff']?.val) {
-    color = applyLumOff(color, toNumber(modifierNode['a:lumOff'].val, 0) / 100000);
-  }
-  if (modifierNode?.['a:tint']?.val != null) {
-    color = applyLinearTint(color, toNumber(modifierNode['a:tint'].val, 100000) / 100000);
-  }
-
-  return {
-    color,
-    alpha: modifierNode?.['a:alpha']?.val ? toNumber(modifierNode['a:alpha'].val, 100000) / 100000 : alpha
-  };
+  return result;
 }
 
 function parseGradientFill(
@@ -6618,6 +6930,16 @@ function resolveInternalRelationshipTarget(
   return relationship.target;
 }
 
+function slideSoundResolver(context: ParseContext) {
+  return (id: string) => {
+    const target = resolveInternalRelationshipTarget(id, [REL_TYPES.audio, REL_TYPES.media,
+      'http://purl.oclc.org/ooxml/officeDocument/relationships/audio'], context, 'slide sound');
+    if (!target || isExternalTarget(target) || !context.zip.file(target)) return undefined;
+    const type = getContentTypeForPart(target, context.contentTypes);
+    return type.startsWith('audio/') || inferMediaTypeFromPath(target) === 'audio' ? target : undefined;
+  };
+}
+
 function inferMediaTypeFromPath(mediaPath: string): MediaItem['mediaType'] {
   const extension = (mediaPath.split('.').pop() ?? '').toLowerCase();
   switch (extension) {
@@ -6671,16 +6993,21 @@ function collectPictureFillMediaIds(fill: FillStyle | undefined, target: Set<str
   }
 }
 
-export function slideMediaIds(items: SlideItem[], background: SlideBackground): Set<string> {
+type SlideMediaUsage = Pick<SlideModel, 'items' | 'background' | 'transition' | 'animations'>;
+
+export function slideMediaIds(slide: SlideMediaUsage): Set<string> {
   const mediaIds = new Set<string>();
-  collectPictureFillMediaIds(background, mediaIds);
-  for (const item of items) collectItemMediaIds(item, mediaIds);
+  collectPictureFillMediaIds(slide.background, mediaIds);
+  for (const item of slide.items) collectItemMediaIds(item, mediaIds);
+  for (const step of slide.animations ?? []) for (const sound of step.sounds ?? []) mediaIds.add(sound.mediaId);
+  const sound = slide.transition?.sound;
+  if (sound && 'mediaId' in sound) mediaIds.add(sound.mediaId);
   return mediaIds;
 }
 
-async function loadSlideMedia(zip: PptxArchive, items: SlideItem[], background: SlideBackground,
+async function loadSlideMedia(zip: PptxArchive, slide: SlideMediaUsage,
   contentTypes: ContentTypes, caches: ParseCaches, signal?: AbortSignal): Promise<void> {
-  for (const id of slideMediaIds(items, background)) await loadMediaAsset(zip, id, contentTypes, caches, signal);
+  for (const id of slideMediaIds(slide)) await loadMediaAsset(zip, id, contentTypes, caches, signal);
 }
 
 function createSlideMediaReader(zip: PptxArchive, contentTypes: ContentTypes, media: ParseCaches['media'],
@@ -6692,7 +7019,7 @@ function createSlideMediaReader(zip: PptxArchive, contentTypes: ContentTypes, me
   }, { once: true });
   return (slide, reader) => {
     if (signal?.aborted || reader?.aborted) return;
-    const pending = [...slideMediaIds(slide.items, slide.background)].filter(id => !media[id] && zip.file(id));
+    const pending = [...slideMediaIds(slide)].filter(id => !media[id] && zip.file(id));
     if (!pending.length) return;
 
     // Reserve the complete list before unmounting neighboring slides. Their read

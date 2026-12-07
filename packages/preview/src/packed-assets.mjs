@@ -3,8 +3,8 @@
 export function createGroupedPackedAssetReader(createReader, decoderBase64, groups, mapping) {
   let decoderModule;
   const getDecoderModule = create => decoderModule ??= create();
-  const readers = groups.map(([payload, layout, size, checksum, xorRange]) =>
-    createReader(decoderBase64, payload, layout, size, checksum, getDecoderModule, xorRange));
+  const readers = groups.map(([payload, layout, size, checksum, xorRange, shuffleRange]) =>
+    createReader(decoderBase64, payload, layout, size, checksum, getDecoderModule, xorRange, shuffleRange));
   return index => {
     if (!Number.isInteger(index) || index < 0 || index >= mapping.length) throw new Error('Invalid packed preview assets.');
     const [group, local] = mapping[index];
@@ -13,7 +13,7 @@ export function createGroupedPackedAssetReader(createReader, decoderBase64, grou
   };
 }
 
-export function createPackedAssetReader(decoderBase64, packedBase64, layout, outputSize, checksum, getDecoderModule, xorRange) {
+export function createPackedAssetReader(decoderBase64, packedBase64, layout, outputSize, checksum, getDecoderModule, xorRange, shuffleRange) {
   let values;
   const fromBase64 = value => {
     if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(value);
@@ -41,9 +41,16 @@ export function createPackedAssetReader(decoderBase64, packedBase64, layout, out
         total += size;
       }
       if (total !== outputSize) invalid();
-      if (xorRange !== undefined && (!Array.isArray(xorRange) || xorRange.length !== 2 || !xorRange.every(Number.isInteger) ||
-          layout.length !== 1 || layout[0][0] !== 2 || xorRange[0] < 8 || xorRange[1] > outputSize ||
-          xorRange[1] - xorRange[0] <= 4)) invalid();
+      for (const ranges of [xorRange, shuffleRange]) {
+        if (ranges === undefined) continue;
+        if (!Array.isArray(ranges) || !ranges.length || ranges.length % 2 || layout.length !== 1 || layout[0][0] !== 2) invalid();
+        let last = 8;
+        for (let index = 0; index < ranges.length; index += 2) {
+          const start = ranges[index], end = ranges[index + 1];
+          if (!Number.isInteger(start) || !Number.isInteger(end) || start < last || end > outputSize || end - start <= 4) invalid();
+          last = end;
+        }
+      }
       const inputLength = input.length - 13;
       const module = getDecoderModule
         ? getDecoderModule(() => new WebAssembly.Module(fromBase64(decoderBase64)))
@@ -68,8 +75,14 @@ export function createPackedAssetReader(decoderBase64, packedBase64, layout, out
         if (code !== 0 || summary.getUint32(0, true) !== inputLength || summary.getUint32(4, true) !== outputSize ||
             ![1, 4].includes(summary.getUint32(8, true))) invalid();
         const bytes = new Uint8Array(memory.buffer, output, outputSize);
-        if (xorRange) {
-          const [start, end] = xorRange;
+        for (let index = 0; index < (shuffleRange?.length ?? 0); index += 2) {
+          const start = shuffleRange[index], end = shuffleRange[index + 1];
+          const part = bytes.slice(start, end);
+          let even = 0, odd = Math.ceil(part.length / 2);
+          for (let offset = start; offset < end; offset++) bytes[offset] = (offset - start) % 2 ? part[odd++] : part[even++];
+        }
+        for (let index = 0; index < (xorRange?.length ?? 0); index += 2) {
+          const start = xorRange[index], end = xorRange[index + 1];
           for (let offset = start + 4; offset < end; offset++) bytes[offset] ^= bytes[offset - 4];
         }
         const table = new Uint32Array(8 * 256);

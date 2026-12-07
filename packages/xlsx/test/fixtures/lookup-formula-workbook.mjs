@@ -47,7 +47,10 @@ export async function createLookupFormulaWorkbook() {
     row(5, formula('A5', 'MATCH(1.1,{-1.1,2.1,3.1,4.1},-1)'), formula('B5', 'MATCH(-2,{-1.1,2.1,3.1,4.1},-1)'),
       formula('C5', 'INDEX(Rates!D2:F3,2)'), formula('D5', 'INDEX(Rates!D2:F3,-1)'),
       formula('E5', 'INDEX(Rates!D2:F3,2)'), formula('F5', 'MATCH("A?",{1,"as",2.1,"c bau c",4.1},5)')),
-    row(1048576, formula('XFB1048576', 'MATCH(1,Rates!XFD:XFD,-1)'),
+    row(6, '<c r="A6"><f t="array" ref="A6:E6">MATCH({"ID-1","?fixed","~*fixed","missing",#REF!},StockKeys,0)</f></c>',
+      '<c r="F6"><f t="array" ref="F6:H6">MATCH({3,9,13},Rates!D2:F2)</f></c>'),
+    row(1048576, '<c r="XEZ1048576"><f t="array" ref="XEZ1048576:XFA1048576">MATCH({1,256},Rates!XFD:XFD,0)</f></c>',
+      formula('XFB1048576', 'MATCH(1,Rates!XFD:XFD,-1)'),
       formula('XFC1048576', 'LOOKUP(11,RateKeys,RateValues)', ' s="1"'),
       formula('XFD1048576', 'INDEX(StockValues,_xlfn.XMATCH("ID-1",StockKeys,0,-1))', ' s="1"'))
   ], '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'

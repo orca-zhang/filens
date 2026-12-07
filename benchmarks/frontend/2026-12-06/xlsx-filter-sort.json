@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "baseline": "In the physical XLSX package before this change, all nine filter ranges in the three workbooks exposed the saved filter and none exposed the saved sort key.",
+  "method": "Read the workbook’s AutoFilter sort state and saved row visibility. Compare the arrow glyph, accessible name and visible row coordinates with the XML. The two-key fixture also compares the arrows before and after scrolling to XFD1048576, right-to-left placement and displayed subtotals.",
+  "workbooks": [
+    {
+      "url": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/Examples/AutoFilter/RegularAutoFilter.xlsx",
+      "bytes": 11332,
+      "sha256": "964f7fed55eda680c26da831c6b4bbb7f08ea74012e5efc853ba50cb6498e8c5",
+      "observations": [
+        {
+          "sheet": "Single Column Numbers",
+          "header": "A1",
+          "direction": "descending",
+          "visibleRows": [
+            3,
+            5,
+            8
+          ]
+        },
+        {
+          "sheet": "Single Column Strings",
+          "header": "A1",
+          "direction": "descending",
+          "visibleRows": [
+            2,
+            4,
+            5,
+            7
+          ]
+        },
+        {
+          "sheet": "Single Column Mixed",
+          "header": "A1",
+          "direction": "descending",
+          "visibleRows": [
+            2,
+            3,
+            6,
+            7
+          ]
+        },
+        {
+          "sheet": "Multi Column",
+          "header": "C1",
+          "direction": "descending",
+          "visibleRows": [
+            4,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/Examples/AutoFilter/CustomAutoFilter.xlsx",
+      "bytes": 9419,
+      "sha256": "a06520fa605b018765a503927206099461fd6d0caf5e30f206dd7a13313dec88",
+      "observations": [
+        {
+          "sheet": "Multi Column",
+          "header": "C1",
+          "direction": "descending",
+          "visibleRows": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/Examples/AutoFilter/DateTimeGroupAutoFilter.xlsx",
+      "bytes": 6601,
+      "sha256": "540d19a9ac273b539ea6234415e92be9f21f59e55a9f022bb90aae5d0cfb671c",
+      "observations": [
+        {
+          "sheet": "Single Column Dates",
+          "header": "A1",
+          "direction": "ascending",
+          "visibleRows": [
+            4,
+            5
+          ]
+        }
+      ]
+    }
+  ],
+  "frozenFixture": {
+    "generator": "packages/xlsx/test/fixtures/styled-table-workbook.mjs#createFilterHeaderWorkbook",
+    "observations": [
+      "B2 descending",
+      "C2 ascending",
+      "XFD2 ascending",
+      "XFD1048576 visible",
+      "RTL B1 descending"
+    ]
+  },
+  "verification": {
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "deliveries": [
+      "split",
+      "gzip",
+      "brotli",
+      "offline"
+    ],
+    "browserDeliveries": 48,
+    "xlsxUnit": 4011,
+    "rangeAndFrozenBrowserTests": 33
+  },
+  "allInOneDeliveryBytes": {
+    "gzipBefore": 3999477,
+    "gzip": 3999705,
+    "brotli": 3821168,
+    "limit": 4000000
+  }
+}

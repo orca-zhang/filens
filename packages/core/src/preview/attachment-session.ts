@@ -26,7 +26,7 @@ export function createAttachmentPreviewSession(
   const unsubscribes: Array<() => void> = [];
   const urls = new Set<string>();
   let controller: AbortController | undefined;
-  let operation: { controller: AbortController; releases: Set<() => void> } | undefined;
+  let operation: { controller: AbortController; releases: Set<() => void>; resumeIndex?: () => void } | undefined;
   let child: PreviewerInstance | undefined;
   let childPanel: HTMLDivElement | undefined;
   let toolbar: HTMLDetailsElement | undefined;
@@ -36,6 +36,7 @@ export function createAttachmentPreviewSession(
   let returnFocus: HTMLElement | undefined;
   let metadataWarnings: string[] = [];
   let availableAttachments: PreviewAttachment[] = [];
+  let pauseIndex: (() => (() => void) | undefined) | undefined;
 
   const state = (): PreviewItemState => child
     ? { ...child.getState(), loading: false, error: null }
@@ -80,6 +81,7 @@ export function createAttachmentPreviewSession(
     } else if (focus?.isConnected) {
       focus.focus({ preventScroll: true });
     }
+    previous?.resumeIndex?.();
     emit('statechange', state());
   };
   const button = (text: string, action: () => void): HTMLButtonElement => {
@@ -115,7 +117,8 @@ export function createAttachmentPreviewSession(
     // Allow the browser to consume the URL before releasing it.
     setTimeout(() => { if (urls.delete(url)) URL.revokeObjectURL(url); }, 1000);
   };
-  const open = async (attachment: PreviewAttachment, downloadOnly = false, trigger?: HTMLElement) => {
+  const open = async (attachment: PreviewAttachment, downloadOnly = false, trigger?: HTMLElement,
+    waitForList?: () => Promise<void>) => {
     const parent = controller;
     if (!parent || parent.signal.aborted) return;
     const sensitive = parentSensitive;
@@ -124,7 +127,7 @@ export function createAttachmentPreviewSession(
     if (controller !== parent || parent.signal.aborted || operation) return;
     returnFocus = focus;
     const current = new AbortController();
-    const active = operation = { controller: current, releases: new Set<() => void>() };
+    const active = operation = { controller: current, releases: new Set<() => void>(), resumeIndex: pauseIndex?.() };
     const abort = () => { if (operation === active) back(); };
     const parentSignal = parent.signal;
     parentSignal.addEventListener('abort', abort, { once: true });
@@ -197,12 +200,17 @@ export function createAttachmentPreviewSession(
         finally { if (value !== descriptor && isCurrent()) releaseRead(value); }
       }).catch(showError);
     }));
-    navigation.append(button(t('Retry'), () => { void open(attachment, false, trigger); }));
+    navigation.append(button(t('Retry'), () => { void open(attachment, false, trigger, waitForList); }));
     backButton.focus({ preventScroll: true });
     try {
       const childContext = downloadOnly ? context : descendPreviewContainer(context);
       descriptor = downloadOnly ? await readDownload() : await read(signal => attachment.read(signal));
       if (!isCurrent()) return;
+      if (!downloadOnly && waitForList && descriptor.name && (isArchiveVolumeName(descriptor.name) || /\.(rar|zip)$/i.test(descriptor.name))) {
+        // The complete list determines which sibling files form the archive.
+        await waitForContainerTask(waitForList(), current.signal);
+        if (!isCurrent()) return;
+      }
       if (!downloadOnly && descriptor.name && (isArchiveVolumeName(descriptor.name) ||
           (/\.(rar|zip)$/i.test(descriptor.name) && availableAttachments.some(part => part !== attachment &&
             (isArchiveVolumeName(part.name) || /\.bin$/i.test(part.name)))))) {
@@ -273,13 +281,15 @@ export function createAttachmentPreviewSession(
   function showAttachmentList(details: HTMLDetailsElement, summary: HTMLElement, attachments: PreviewAttachment[]) {
     summary.textContent = `${t('Attachments')} (${attachments.length})`;
     const list = doc.createElement('ul');
-    for (const attachment of attachments) {
-      const row = doc.createElement('li');
-      row.append(button(attachment.name, () => { void open(attachment); }),
-        button(t('Download attachment'), () => { void open(attachment, true); }));
-      list.append(row);
-    }
+    for (const attachment of attachments) appendAttachment(list, attachment);
     details.append(list);
+  }
+
+  function appendAttachment(list: HTMLUListElement, attachment: PreviewAttachment, waitForList?: () => Promise<void>) {
+    const row = doc.createElement('li');
+    row.append(button(attachment.name, () => { void open(attachment, false, undefined, waitForList); }),
+      button(t('Download attachment'), () => { void open(attachment, true); }));
+    list.append(row);
   }
 
   function setMetadataWarning(failed: boolean) {
@@ -294,38 +304,61 @@ export function createAttachmentPreviewSession(
     const status = doc.createElement('div');
     status.setAttribute('role', 'status');
     details.append(status);
-    let inFlight: AbortController | undefined;
+    const list = doc.createElement('ul');
+    const seen = new Set<string>();
+    let inFlight: { controller: AbortController; promise: Promise<void> } | undefined;
     let loaded = false;
-    const read = async () => {
-      if (!details.open || signal.aborted || loaded || inFlight) return;
-      const current = inFlight = new AbortController();
+    const read = (fromAttachment = false): Promise<void> => {
+      if (inFlight) return inFlight.promise;
+      if ((!details.open && !fromAttachment) || signal.aborted || loaded) return Promise.resolve();
+      const current = new AbortController();
       signal.addEventListener('abort', () => current.abort(), { once: true, signal: current.signal });
       status.textContent = t('Loading preview...');
-      try {
-        const attachments = await waitForContainerTask(inner.getAttachments!(current.signal), current.signal);
-        current.signal.throwIfAborted();
-        loaded = true;
-        availableAttachments = attachments;
-        status.remove();
-        if (attachments.length) showAttachmentList(details, summary, attachments);
-        else details.remove();
-        setMetadataWarning(false);
-      } catch {
-        if (current.signal.aborted) return;
-        const message = t('Some document attachments could not be read.');
-        status.replaceChildren(message, button(t('Retry'), () => { void read(); }));
-        setMetadataWarning(true);
-      } finally {
-        if (inFlight === current) inFlight = undefined;
-        current.abort();
-      }
+      const append = (attachment: PreviewAttachment) => {
+        if (current.signal.aborted || seen.has(attachment.id)) return;
+        seen.add(attachment.id);
+        availableAttachments.push(attachment);
+        if (!list.parentNode) details.append(list);
+        appendAttachment(list, attachment, () => read(true));
+        summary.textContent = `${t('Attachments')} (${availableAttachments.length})`;
+      };
+      const promise = Promise.resolve().then(async () => {
+        try {
+          current.signal.throwIfAborted();
+          const attachments = await waitForContainerTask(inner.getAttachments!(current.signal, append), current.signal);
+          current.signal.throwIfAborted();
+          for (const attachment of attachments) append(attachment);
+          loaded = true;
+          status.remove();
+          if (!availableAttachments.length) details.remove();
+          setMetadataWarning(false);
+        } catch (error) {
+          if (!current.signal.aborted) {
+            const message = t('Some document attachments could not be read.');
+            status.replaceChildren(message, button(t('Retry'), () => { void read().catch(() => {}); }));
+            setMetadataWarning(true);
+          }
+          throw error;
+        } finally {
+          if (inFlight?.controller === current) inFlight = undefined;
+          current.abort();
+        }
+      });
+      inFlight = { controller: current, promise };
+      return promise;
     };
+    const stop = () => {
+      const active = inFlight;
+      inFlight = undefined;
+      active?.controller.abort();
+      return Boolean(active);
+    };
+    const resume = () => { void read().catch(() => {}); };
+    // The attachment payload shares the listing's background range slots.
+    pauseIndex = () => stop() ? resume : undefined;
     details.addEventListener('toggle', () => {
-      if (details.open) void read();
-      else {
-        inFlight?.abort();
-        inFlight = undefined;
-      }
+      if (details.open) resume();
+      else stop();
     }, { signal });
   }
 
@@ -337,6 +370,7 @@ export function createAttachmentPreviewSession(
       controller?.abort();
       toolbar?.remove();
       toolbar = undefined;
+      pauseIndex = undefined;
       metadataWarnings = [];
       availableAttachments = [];
       const loadController = new AbortController();

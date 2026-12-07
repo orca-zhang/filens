@@ -1,0 +1,497 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "20.20.2",
+  "method": "Build both variants with the same application source, asset decoder and gzip/Brotli settings. Compare the application body and all packed asset records by SHA-256. Read the 28 actual Vite dictionary transforms and check exact translations, keys and order. Compare the original stylesheet and mixed group with the smaller stylesheet model and the two separated groups. Each paired Node trial uses a fresh shared decoder module and records the time to restore the first string from each group.",
+  "exactApplicationSourceSha256": "64daadcb7ca45df87ac85d7554ece8fe5790667b2fa8ae0defcc991761bbb1ed",
+  "exactApplicationBodySha256": "9c2d25fda78dcbf0cc91982c9e46648151a178a7878948b5b140a6e5afb8befc",
+  "exactAssetRecords": 163,
+  "dictionaries": {
+    "locales": 28,
+    "entries": 4776,
+    "markerCount": 519,
+    "assetsInBuiltPreview": 28
+  },
+  "startupGroups": {
+    "before": [
+      {
+        "assets": 1,
+        "codec": "ppmd",
+        "encoder": "7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128-or-ppmd-o7-m1m_o10-m1536k",
+        "raw": 90990,
+        "packed": 13055
+      },
+      {
+        "assets": 154,
+        "codec": "lzma",
+        "encoder": "7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128",
+        "raw": 331509,
+        "packed": 74499
+      }
+    ],
+    "after": [
+      {
+        "assets": 1,
+        "codec": "ppmd",
+        "encoder": "7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128-or-ppmd-o7-m1m",
+        "raw": 90990,
+        "packed": 13251
+      },
+      {
+        "assets": 28,
+        "codec": "ppmd",
+        "encoder": "7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128-or-ppmd-o7-m640k",
+        "raw": 95197,
+        "packed": 26780
+      },
+      {
+        "assets": 126,
+        "codec": "lzma",
+        "encoder": "7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128",
+        "raw": 236312,
+        "packed": 46019
+      }
+    ]
+  },
+  "startupRestore": {
+    "before": {
+      "medianRestoreMs": 8.711229000000117,
+      "largestInstanceBytes": 1703936,
+      "maxSumOfInstanceBytes": 2162688,
+      "samples": [
+        {
+          "ms": 8.365958999999975,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 9.101791999999932,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.487750000000005,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.694125000000213,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.72870799999987,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 9.421583000000055,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 10.28141699999992,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.225625000000036,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 10.148666000000048,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 68.53475000000003,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.21699999999987,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 9.08354200000008,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.358790999999883,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.316833000000088,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.634000000000015,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 42.499917000000096,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.72833300000002,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 9.931499999999915,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.565166999999974,
+          "linear": [
+            1703936,
+            458752
+          ]
+        },
+        {
+          "ms": 8.530708999999888,
+          "linear": [
+            1703936,
+            458752
+          ]
+        }
+      ]
+    },
+    "after": {
+      "medianRestoreMs": 14.089479500000039,
+      "largestInstanceBytes": 1179648,
+      "maxSumOfInstanceBytes": 2359296,
+      "samples": [
+        {
+          "ms": 13.157999999999902,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 14.858625000000075,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 35.806249999999864,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 13.54537500000015,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 16.055791,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 14.535125000000107,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 14.471625000000131,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 13.066667000000052,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 13.562625000000025,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 13.653375000000096,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 13.275457999999844,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 13.172415999999885,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 13.448417000000063,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 14.06616699999995,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 17.89491699999985,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 17.632500000000164,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 14.525959000000057,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 14.155166999999892,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 13.326792000000069,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        },
+        {
+          "ms": 14.112792000000127,
+          "linear": [
+            1179648,
+            851968,
+            327680
+          ]
+        }
+      ]
+    }
+  },
+  "delivery": {
+    "before": {
+      "gzip": {
+        "bytes": 3999942,
+        "sha256": "807d95121bee6947b675f524284cbe79c5b75fd74e67ace2449446c80c53f527",
+        "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3821455,
+        "sha256": "c190c3f02c603638c69aaf96ccada0870efdaf309ec43c77c3c1504ff2f3d99b",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "after": {
+      "gzip": {
+        "bytes": 3998297,
+        "sha256": "dff2caafe40b50d48290dba4271554d72df9e0df3cbdbdee7771a772879e51f9",
+        "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3819749,
+        "sha256": "2531132b2f917b73ae2a64c35ab7d8d4372814bd83b50377e93232620b273a11",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    }
+  },
+  "gzipHeadroomBytes": 1703,
+  "verification": {
+    "browserObservations": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "locale": "zh_CN",
+        "translatedControlsAndFallbacks": 3
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "locale": "ml_IN",
+        "translatedControlsAndFallbacks": 3
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "locale": "zh_CN",
+        "translatedControlsAndFallbacks": 3
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "locale": "ml_IN",
+        "translatedControlsAndFallbacks": 3
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "locale": "zh_CN",
+        "translatedControlsAndFallbacks": 3
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "locale": "ml_IN",
+        "translatedControlsAndFallbacks": 3
+      }
+    ],
+    "transportBrowser": "159.0.8154.6",
+    "transportExactEncodings": true
+  }
+}

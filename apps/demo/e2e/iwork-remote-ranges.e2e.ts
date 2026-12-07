@@ -20,6 +20,7 @@ async function padArchive(file: string): Promise<Buffer> {
 const samples = { numbers: 'a.numbers', pages: 'a.pages', key: 'filens-weekend.key' } as const;
 const fixture = (format: keyof typeof samples) => padArchive(`apps/demo/public/samples/${samples[format]}`);
 const numbersGrid = (page: Page) => page.locator('.xlsxv-grid');
+const googleTilePath = 'Index/Tables/Tile-16153.iwa';
 const openRemote = (page: Page, url: string, lang = 'en') => page.goto(`./?url=${encodeURIComponent(url)}&lang=${lang}`);
 const selectSheet = (page: Page, name: string) =>
   page.locator('.xlsxv-sheet-tabs').getByRole('button', { name, exact: true }).click();
@@ -45,7 +46,10 @@ function entryStart(bytes: Buffer, name: string): number {
 for (const format of ['numbers', 'pages', 'key'] as const) {
   test(`opens ${format} entries in the worker over HTTP ranges`, async ({ page }, testInfo) => {
     const bytes = await fixture(format), server = await serveZipFixture(bytes, format);
-    if (format === 'numbers') await page.addInitScript(() => {
+    const googleTile = format === 'numbers' ? entryStart(bytes, googleTilePath) + 512 : -1;
+    const googleReads = () => server.requests.filter(({ begin, end }) => begin <= googleTile && googleTile < end);
+    if (googleTile >= 0) server.pause(googleTile);
+    await page.addInitScript(() => {
       const received: number[] = [];
       Object.assign(window, { iworkArchiveRecordCounts: received });
       const WorkerConstructor = window.Worker;
@@ -53,7 +57,7 @@ for (const format of ['numbers', 'pages', 'key'] as const) {
         construct(target, args) {
           const worker = Reflect.construct(target, args) as Worker;
           worker.addEventListener('message', ({ data }) => {
-            if (data.document?.kind === 'numbers') received.push(Object.keys(data.document.archive.records).length);
+            if (data.document?.archive) received.push(Object.keys(data.document.archive.records).length);
           });
           return worker;
         }
@@ -68,17 +72,68 @@ for (const format of ['numbers', 'pages', 'key'] as const) {
       const startupBytes = server.requests.reduce((total, request) => total + request.sent, 0);
       expect(startupBytes).toBeLessThan(bytes.length / 2);
       await testInfo.attach('iWork startup transfer', { body: JSON.stringify({ format, startupBytes, fileBytes: bytes.length }), contentType: 'application/json' });
+      expect(await page.evaluate(() => (window as any).iworkArchiveRecordCounts)).toEqual([0]);
       if (format === 'numbers') {
-        expect(await page.evaluate(() => (window as any).iworkArchiveRecordCounts)).toEqual([0]);
+        expect(googleReads()).toHaveLength(0);
+        await selectSheet(page, 'Google');
+        await expect.poll(() => googleReads()[0]?.sent).toBe(0);
+        server.resume();
+        await expect(numbersGrid(page).getByText('useQueue', { exact: true }).first()).toBeVisible();
+        expect(googleReads()).toHaveLength(1);
         const requests = server.requests.length;
-        const tab = page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Google', exact: true });
-        await tab.click();
+        await selectSheet(page, 'Combined');
+        await selectSheet(page, 'Google');
         await expect(numbersGrid(page).getByText('useQueue', { exact: true }).first()).toBeVisible();
         expect(server.requests).toHaveLength(requests);
+      } else {
+        const moduleUrl = new URL(`@fs${resolve('packages/iwork/src/index.ts')}`, page.url()).href;
+        const opened = await page.evaluate(async ({ moduleUrl, source, format }) => {
+          const { createIworkViewer } = await import(/* @vite-ignore */ moduleUrl);
+          const host = document.body.appendChild(document.createElement('div'));
+          const viewer = createIworkViewer(host, { type: format });
+          try {
+            await viewer.preview(source);
+            const document = viewer.getState().document;
+            return document && { kind: document.kind, records: Object.keys(document.archive.records).length };
+          } finally { viewer.destroy(); host.remove(); }
+        }, { moduleUrl, source: server.url, format });
+        expect(opened).toEqual({ kind: format, records: expect.any(Number) });
+        expect(opened?.records).toBeGreaterThan(1000);
       }
     } finally { await server.close(); }
   });
 }
+
+test('passes a Numbers Blob URL to the worker and opens a later sheet', async ({ page }) => {
+  const bytes = await fixture('numbers');
+  const server = await serveZipFixture(bytes, 'numbers');
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/iwork/src/viewer/create-iwork-viewer.ts')}`, page.url()).href;
+    const forwarded = await page.evaluate(async ({ moduleUrl, fixtureUrl }) => {
+      const { createIworkPreviewViewer } = await import(/* @vite-ignore */ moduleUrl);
+      const blobUrl = URL.createObjectURL(await (await fetch(fixtureUrl)).blob());
+      const host = document.createElement('div');
+      host.style.cssText = 'width:1000px;height:700px';
+      document.body.replaceChildren(host);
+      const viewer = createIworkPreviewViewer(host, { type: 'numbers' }, true);
+      window.addEventListener('pagehide', () => { viewer.destroy(); URL.revokeObjectURL(blobUrl); }, { once: true });
+      const postMessage = Worker.prototype.postMessage;
+      let forwardedUrl = false;
+      Worker.prototype.postMessage = function (message, options) {
+        if (message.kind === 'document') forwardedUrl = message.source === blobUrl;
+        Reflect.apply(postMessage, this, [message, options]);
+      };
+      try { await viewer.preview(blobUrl); }
+      finally { Worker.prototype.postMessage = postMessage; }
+      return forwardedUrl;
+    }, { moduleUrl, fixtureUrl: server.url });
+    expect(forwarded).toBe(true);
+    await expect(numbersGrid(page)).toBeVisible();
+    await selectSheet(page, 'Google');
+    await expect(numbersGrid(page).getByText('useQueue', { exact: true }).first()).toBeVisible();
+  } finally { await server.close(); }
+});
 
 for (const format of ['pages', 'key'] as const) test(`leaves declared unused ${format} media unread while rendering authored images`, async ({ page }) => {
   const bytes = await fixture(format), server = await serveZipFixture(bytes, format);
@@ -154,9 +209,19 @@ test('cancels a wrapped Numbers index range and loads outer media by sheet on re
   } finally { await server.close(); }
 });
 
-test('loads Numbers media by sheet and shares an in-flight image across sheet requests', async ({ page }, testInfo) => {
+test('loads Numbers media by sheet and releases the archive after sharing an in-flight image', async ({ page }, testInfo) => {
   const { bytes, server, offsets: [first, later, blank, unused], readsAt } = await numbersMediaFixture();
   const pictureWidth = () => page.locator('.iworkv-numbers-objects img').first().evaluate((image: HTMLImageElement) => image.naturalWidth);
+  await page.addInitScript(() => {
+    const count = { clears: 0 };
+    Object.assign(window, { numbersWorkerCommands: count });
+    const postMessage = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, options) {
+      if (message.kind === 'clear') count.clears++;
+      Reflect.apply(postMessage, this, [message, options]);
+    };
+  });
+  const clearCount = () => page.evaluate(() => (window as Window & { numbersWorkerCommands: { clears: number } }).numbersWorkerCommands.clears);
   server.pause(later);
   try {
     await openRemote(page, server.url);
@@ -168,8 +233,10 @@ test('loads Numbers media by sheet and shares an in-flight image across sheet re
     expect(startupBytes).toBeLessThan(100 * 1024);
     await testInfo.attach('Numbers media transfer', { body: JSON.stringify({ startupBytes, fileBytes: bytes.length }), contentType: 'application/json' });
 
+    const initialClears = await clearCount();
     await selectSheet(page, 'Pictures');
     await expect.poll(() => readsAt(later)[0]?.sent).toBe(0);
+    expect(await clearCount()).toBe(initialClears);
     await selectSheet(page, 'Shared picture');
     server.resume();
     await expect.poll(pictureWidth).toBe(96);
@@ -178,6 +245,7 @@ test('loads Numbers media by sheet and shares an in-flight image across sheet re
     expect(readsAt(later)).toHaveLength(1);
     expect(readsAt(blank)).toHaveLength(1);
     expect(readsAt(unused)).toHaveLength(0);
+    await expect.poll(clearCount).toBe(initialClears + 1);
 
     const completed = server.requests.length;
     await selectSheet(page, 'Start');
@@ -285,18 +353,48 @@ test('reuses the full response when an iWork server ignores the range probe', as
   } finally { await server.close(); }
 });
 
-test('cancels a pending worker range when replacing a remote iWork source', async ({ page }) => {
+for (const { part, entry } of [
+  { part: 'document', entry: 'Index/Document.iwa' },
+  { part: 'Numbers sheet tile', entry: googleTilePath }
+]) test(`cancels a pending ${part} range when replacing a remote iWork source`, async ({ page }) => {
   const bytes = await fixture('numbers'), server = await serveZipFixture(bytes, 'numbers');
   try {
-    const start = entryStart(bytes, 'Index/Document.iwa');
+    const start = entryStart(bytes, entry);
     server.pause(start);
     const pending = () => server.requests.find(request => request.begin <= start && request.end > start);
     await openRemote(page, server.url);
+    if (part === 'Numbers sheet tile') {
+      await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+      expect(pending()).toBeUndefined();
+      await selectSheet(page, 'Google');
+    }
     await expect.poll(() => pending()?.sent).toBe(0);
     await page.getByRole('button', { name: 'CSV', exact: true }).click();
     await expect(page.locator('.xlsxv-table')).toBeVisible();
     await expect.poll(() => pending()?.cancelled).toBe(true);
     await expect(page.locator('.iworkv-numbers-stage')).toHaveCount(0);
+  } finally { await server.close(); }
+});
+
+test('retries an interrupted Numbers tile read when reopening its sheet', async ({ page }) => {
+  const bytes = await fixture('numbers'), server = await serveZipFixture(bytes, 'numbers');
+  const start = entryStart(bytes, googleTilePath) + 512;
+  const reads = () => server.requests.filter(({ begin, end }) => begin <= start && start < end);
+  server.pause(start);
+  try {
+    await openRemote(page, server.url);
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+    await selectSheet(page, 'Google');
+    await expect.poll(() => reads().length).toBe(1);
+    await expect(numbersGrid(page).getByText('useQueue', { exact: true })).toHaveCount(0);
+    server.disconnect();
+    await expect(page.locator('.iworkv-root')).toHaveClass(/is-error/);
+    await expect(page.locator('.wb-status')).toHaveText('Preview failed');
+    server.resume();
+    await selectSheet(page, 'Google');
+    await expect(numbersGrid(page).getByText('useQueue', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+    expect(reads()).toMatchObject([{ sent: 0, cancelled: true }, { cancelled: false }]);
   } finally { await server.close(); }
 });
 

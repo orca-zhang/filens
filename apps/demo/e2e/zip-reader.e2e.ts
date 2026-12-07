@@ -41,7 +41,7 @@ test('reads large ZIP entries with native inflate, preserves cancellation and re
     errors: ['Invalid ZIP entry size.', 'Invalid ZIP entry size.'], length: data.length, matches: true });
 });
 
-test('reads a protected entry near the tail over HTTP and through Blob slices', async ({ page }) => {
+test('reads a protected entry near the tail over HTTP and through Blob slices and URLs', async ({ page }) => {
   const text = 'Stored document attachment near the ZIP tail';
   const bytes = zipSync({ 'unused.bin': new Uint8Array(1024 * 1024), 'late.txt': strToU8(text) }, { level: 0 });
   const server = await serveZipFixture(Buffer.from(bytes), 'zip');
@@ -66,9 +66,25 @@ test('reads a protected entry near the tail over HTTP and through Blob slices', 
       const tailCleared = reads[0].every(byte => byte === 0);
       const localText = await local.get('late.txt')!.text();
       const remoteText = await (await openUnencryptedZipArchive(url, options)).get('late.txt')!.text();
-      return { localText, remoteText, tailCleared, localCleared: reads.every(range => range.every(byte => byte === 0)) };
+      const blobUrl = URL.createObjectURL(original);
+      const blobUrlRanges: (string | null)[] = [];
+      const nativeFetch = window.fetch;
+      window.fetch = (source, init) => {
+        if (source === blobUrl) blobUrlRanges.push(new Headers(init?.headers).get('Range'));
+        return nativeFetch.call(window, source, init);
+      };
+      try {
+        const urlText = await (await openUnencryptedZipArchive(blobUrl, options)).get('late.txt')!.text();
+        return { localText, remoteText, urlText, blobUrlRanges, tailCleared, localCleared: reads.every(range => range.every(byte => byte === 0)) };
+      } finally {
+        window.fetch = nativeFetch;
+        URL.revokeObjectURL(blobUrl);
+      }
     }, { moduleUrl, bytes: Buffer.from(bytes).toString('base64'), url: server.url });
-    expect(result).toEqual({ localText: text, remoteText: text, tailCleared: true, localCleared: true });
+    expect(result).toMatchObject({ localText: text, remoteText: text, urlText: text, tailCleared: true, localCleared: true });
+    expect(result.blobUrlRanges[0]).toBe('bytes=0-0');
+    expect(result.blobUrlRanges.length).toBeGreaterThan(1);
+    expect(result.blobUrlRanges.every(range => /^bytes=\d+-\d+$/.test(range ?? ''))).toBe(true);
     expect(server.requests.every(request => request.range)).toBe(true);
     expect(server.requests.reduce((sum, request) => sum + request.sent, 0)).toBeLessThan(bytes.length / 8);
   } finally { await server.close(); }

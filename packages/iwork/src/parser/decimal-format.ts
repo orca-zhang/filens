@@ -158,6 +158,10 @@ export function createDecimalFormatter(formatting?: NumbersFormatting) {
     }
     const red = negative && nonzero && (format.negativeStyle === 1 || format.negativeStyle === 3);
     const accounting = !!currency && format.useAccountingStyle === true;
+    // Rounded zero drops its fractional digits in parentheses-only and accounting formats.
+    if (!nonzero && (accounting || format.negativeStyle === 2)) {
+      number = accounting && negative ? '' : zero;
+    }
     const parentheses = negative && (accounting || format.negativeStyle === 2 || format.negativeStyle === 3);
     let sign = '';
     if (nonzero && !parentheses && !red && (negative || format.usesPlusSign)) {

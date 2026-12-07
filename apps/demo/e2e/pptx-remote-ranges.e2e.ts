@@ -115,6 +115,41 @@ test('opens a local PPTX through Blob slices', async ({ page }) => {
   expect(reads.slicedBytes).toBeLessThan(bytes.length / 8);
 });
 
+test('starts a remote PPTX slide hold after its delayed artwork is ready', async ({ page }) => {
+  const entries = unzipSync(await rangedMediaDeck());
+  for (const index of [1, 2]) {
+    const part = `ppt/slides/slide${index}.xml`;
+    entries[part] = new TextEncoder().encode(new TextDecoder().decode(entries[part]).replace('</p:sld>',
+      '<p:transition advTm="250"/></p:sld>'));
+  }
+  const bytes = Buffer.from(zipSync(entries, { level: 0 }));
+  const server = await serveZipFixture(bytes, 'pptx');
+  const secondImage = localOffset(bytes, 'ppt/media/image1.png');
+  server.pause(secondImage);
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(firstSlide(page)).toBeVisible();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500));
+    await page.getByRole('button', { name: 'Timed playback' }).press('Enter');
+    await page.clock.runFor(250);
+    const second = page.locator('[data-slide-index="1"] .pptxv-slide-stage');
+    const third = page.locator('[data-slide-index="2"] .pptxv-slide-stage');
+    await expect(second).toHaveAttribute('aria-busy', 'true');
+    await page.clock.runFor(1500);
+    await expect(second).toBeInViewport({ ratio: 0.8 });
+    await expect(second).toHaveAttribute('aria-busy', 'true');
+    server.resume(secondImage);
+    await expect(second.locator('.pptxv-slide')).toBeVisible();
+    await page.clock.runFor(249);
+    await expect(second).toBeInViewport({ ratio: 0.8 });
+    await page.clock.runFor(1);
+    await expect(third).toBeInViewport({ ratio: 0.8 });
+    expect(server.requests.filter(request => request.begin === secondImage && request.sent > 0)).toHaveLength(1);
+  } finally { await server.close(); }
+});
+
 test('cancels a pending PPTX slide range on source replacement', async ({ page }) => {
   const bytes = await rangedDeck(), server = await serveZipFixture(bytes, 'pptx');
   try {

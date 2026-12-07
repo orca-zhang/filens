@@ -1,0 +1,228 @@
+{
+  "date": "2026-12-06",
+  "source": "https://cdn.ablebits.com/excel-tutorials-examples/excel-data-table.xlsx",
+  "application": "Microsoft Excel",
+  "sourceSha256": "39504fd153352db127ab4c86535cb3a71932838cc5db7f7d164d65c967dfcbe6",
+  "method": "Remove only the value elements inside the four saved data-table result ranges. Preserve the formula headers, inputs, styles, formula types and all other worksheet contents. Compare projected types and numeric values with the source caches. In browsers compare the formatted results of the original and cache-cleared copies.",
+  "ranges": [
+    {
+      "sheet": "One-variable data table",
+      "ref": "I2:M2"
+    },
+    {
+      "sheet": "One-variable data table",
+      "ref": "E3:E8"
+    },
+    {
+      "sheet": "Two-variable data table",
+      "ref": "F3:H8"
+    },
+    {
+      "sheet": "Multi-formula data table",
+      "ref": "E3:F8"
+    }
+  ],
+  "referenceValues": {
+    "One-variable data table": {
+      "I2": [
+        null,
+        "1283.3586785035141"
+      ],
+      "J2": [
+        null,
+        "2566.7173570070281"
+      ],
+      "K2": [
+        null,
+        "3850.0760355105422"
+      ],
+      "L2": [
+        null,
+        "5133.4347140140562"
+      ],
+      "M2": [
+        null,
+        "6416.7933925175703"
+      ],
+      "E3": [
+        null,
+        "1283.3586785035141"
+      ],
+      "E4": [
+        null,
+        "2566.7173570070281"
+      ],
+      "E5": [
+        null,
+        "3850.0760355105422"
+      ],
+      "E6": [
+        null,
+        "5133.4347140140562"
+      ],
+      "E7": [
+        null,
+        "6416.7933925175703"
+      ],
+      "E8": [
+        null,
+        "7700.1520710210843"
+      ]
+    },
+    "Two-variable data table": {
+      "F3": [
+        null,
+        "1161.4722313334689"
+      ],
+      "G3": [
+        null,
+        "1220.8953550254209"
+      ],
+      "H3": [
+        null,
+        "1283.3586785035141"
+      ],
+      "F4": [
+        null,
+        "2322.9444626669379"
+      ],
+      "G4": [
+        null,
+        "2441.7907100508419"
+      ],
+      "H4": [
+        null,
+        "2566.7173570070281"
+      ],
+      "F5": [
+        null,
+        "3484.4166940004066"
+      ],
+      "G5": [
+        null,
+        "3662.6860650762628"
+      ],
+      "H5": [
+        null,
+        "3850.0760355105422"
+      ],
+      "F6": [
+        null,
+        "4645.8889253338757"
+      ],
+      "G6": [
+        null,
+        "4883.5814201016838"
+      ],
+      "H6": [
+        null,
+        "5133.4347140140562"
+      ],
+      "F7": [
+        null,
+        "5807.3611566673444"
+      ],
+      "G7": [
+        null,
+        "6104.4767751271047"
+      ],
+      "H7": [
+        null,
+        "6416.7933925175703"
+      ],
+      "F8": [
+        null,
+        "6968.8333880008131"
+      ],
+      "G8": [
+        null,
+        "7325.3721301525256"
+      ],
+      "H8": [
+        null,
+        "7700.1520710210843"
+      ]
+    },
+    "Multi-formula data table": {
+      "E3": [
+        null,
+        "1283.3586785035141"
+      ],
+      "F3": [
+        null,
+        "283.35867850351406"
+      ],
+      "E4": [
+        null,
+        "2566.7173570070281"
+      ],
+      "F4": [
+        null,
+        "566.71735700702811"
+      ],
+      "E5": [
+        null,
+        "3850.0760355105422"
+      ],
+      "F5": [
+        null,
+        "850.07603551054217"
+      ],
+      "E6": [
+        null,
+        "5133.4347140140562"
+      ],
+      "F6": [
+        null,
+        "1133.4347140140562"
+      ],
+      "E7": [
+        null,
+        "6416.7933925175703"
+      ],
+      "F7": [
+        null,
+        "1416.7933925175703"
+      ],
+      "E8": [
+        null,
+        "7700.1520710210843"
+      ],
+      "F8": [
+        null,
+        "1700.1520710210843"
+      ]
+    }
+  },
+  "matchesBefore": 0,
+  "matchesAfter": 41,
+  "maxRelativeError": 3.9968028886505635e-15,
+  "regressionControl": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "locale": "en-GB",
+    "formulaResultsChecked": 14703,
+    "matchedBefore": 14630,
+    "matchedAfter": 14630,
+    "comparisonDiffsChanged": 0
+  },
+  "verification": {
+    "xlsxUnitTests": 4037,
+    "browserRegressions": 444,
+    "conversionPolicyChecks": 2081,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "deliveries": [
+      "split",
+      "all-in-one",
+      "all-in-one gzip",
+      "all-in-one Brotli",
+      "CLI offline HTML"
+    ],
+    "combinations": 45,
+    "fixture": "packages/xlsx/test/fixtures/data-table-workbook.mjs#createDataTableWorkbook",
+    "fixtureCases": "Partially saved two-input results, cross-sheet SUM with an unstored model input, typed text and errors, and a data table spanning XFD5:XFD1048576 with no stored result at the final cell."
+  }
+}

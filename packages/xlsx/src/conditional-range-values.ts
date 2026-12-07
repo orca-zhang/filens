@@ -1,4 +1,4 @@
-import { evaluateWorksheetFormula, forEachWorksheetRangeValue, resolvedCellScalar } from './cell-value';
+import { evaluateSavedWorksheetFormula, evaluateWorksheetFormula, forEachWorksheetRangeValue, pendingWorksheetFormula, resolvedCellScalar } from './cell-value';
 import { deviationMatcher, exactDeviationMatcher, type DeviationMatcher } from './conditional-deviation';
 import { selectNumericRanks } from './formula-array';
 import { memoizeWithFormulaTime } from './formula-clock';
@@ -14,6 +14,7 @@ export interface ConditionalRangeValues {
   max: number;
   percentiles: ReadonlyMap<number, number>;
   percentileParameters?: ReadonlyMap<string, number>;
+  pendingPercentileParameters?: ReadonlySet<string>;
   ranks: ReadonlyMap<RankCondition, number>;
   average: { center: number; scale: number; mean: number; deviation: number };
   matchesDeviation?: DeviationMatcher;
@@ -25,7 +26,8 @@ export function numericCellValue(sheet: ParsedSheet, cell?: ParsedCell): number 
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-export function createRangeValueReader(sheet: ParsedSheet, ranges: readonly ParsedMerge[], conditions: readonly ParsedCondition[]) {
+export function createRangeValueReader(sheet: ParsedSheet, ranges: readonly ParsedMerge[], conditions: readonly ParsedCondition[],
+  savedValuesOnly = false, evaluate = savedValuesOnly ? evaluateSavedWorksheetFormula : evaluateWorksheetFormula) {
   const percentiles = new Set<number>();
   const rankRules: RankCondition[] = [];
   let percentileFormulas: Set<string> | undefined;
@@ -54,7 +56,7 @@ export function createRangeValueReader(sheet: ParsedSheet, ranges: readonly Pars
   }
   const scan = (visit: (value: Scalar, weight: number) => void) => {
     let complete = true;
-    visitDisjointAreas(ranges, range => { if (complete) complete = forEachWorksheetRangeValue(sheet, range, visit); });
+    visitDisjointAreas(ranges, range => { if (complete) complete = forEachWorksheetRangeValue(sheet, range, visit, savedValuesOnly); });
     return complete;
   };
   const exact = needsDeviation ? memoizeWithFormulaTime(sheet, () => exactDeviationMatcher(add =>
@@ -62,6 +64,7 @@ export function createRangeValueReader(sheet: ParsedSheet, ranges: readonly Pars
   return memoizeWithFormulaTime(sheet, (): ConditionalRangeValues | undefined => {
     let requested = percentiles;
     let percentileParameters: Map<string, number> | undefined;
+    let pendingPercentileParameters: Set<string> | undefined;
     if (percentileFormulas) {
       const position = { row: Infinity, column: Infinity };
       for (const range of ranges) {
@@ -69,8 +72,13 @@ export function createRangeValueReader(sheet: ParsedSheet, ranges: readonly Pars
         position.column = Math.min(position.column, range.firstColumn);
       }
       for (const formula of percentileFormulas) {
-        const value = evaluateWorksheetFormula(sheet, formula, position);
-        if (typeof value === 'number' && value >= 0 && value <= 100) (percentileParameters ??= new Map()).set(formula, value);
+        try {
+          const value = evaluate(sheet, formula, position);
+          if (typeof value === 'number' && value >= 0 && value <= 100) (percentileParameters ??= new Map()).set(formula, value);
+        } catch (error) {
+          if (error !== pendingWorksheetFormula) throw error;
+          (pendingPercentileParameters ??= new Set()).add(formula);
+        }
       }
       if (percentileParameters) requested = new Set([...percentiles, ...percentileParameters.values()]);
     }
@@ -164,7 +172,7 @@ export function createRangeValueReader(sheet: ParsedSheet, ranges: readonly Pars
       deviation: needsDeviation && count ? Math.sqrt(Math.max(0, squaredDistance / count)) : 0 };
     const matchesDeviation = exact && deviationMatcher(stats, count ? max / stats.scale - min / stats.scale : 0, count, exact);
     // Keep the requested order statistics and release the numeric buffer.
-    return { min, max, percentiles: percentileValues, percentileParameters, ranks, frequency: frequencyReader(sheet, counts),
+    return { min, max, percentiles: percentileValues, percentileParameters, pendingPercentileParameters, ranks, frequency: frequencyReader(sheet, counts),
       average: stats, matchesDeviation };
   });
 }

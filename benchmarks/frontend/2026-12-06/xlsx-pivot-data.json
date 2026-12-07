@@ -1,0 +1,340 @@
+{
+  "date": "2026-12-06",
+  "platform": {
+    "os": "macOS",
+    "arch": "arm64",
+    "node": "20.20.2"
+  },
+  "method": "Keep the public workbook’s PivotTable definitions, cache definitions, and saved results. Insert uncached GETPIVOTDATA formulas in unused rows. Compare each returned number with the saved target cell at a tolerance of 1e-12 relative to its magnitude with an absolute floor of 1e-12. Check missing and filtered items for typed #REF! results and one visible blank intersection for numeric zero.",
+  "matched": 32,
+  "compared": 32,
+  "workbooks": [
+    {
+      "name": "ExcelPivotTableSample.xlsx",
+      "source": "https://github.com/apache/poi/blob/dfa08541f18c3d11c0202d6f5887060329b55330/test-data/spreadsheet/ExcelPivotTableSample.xlsx",
+      "sha256": "f0ef1d61c9f3d8b27b18a876b8e24676314c6450ed64a725a7bfaa603fdd67e3",
+      "queries": [
+        {
+          "tableSheet": "Tabelle2",
+          "tableRef": "A3",
+          "measure": "Field2",
+          "saved": "D7",
+          "expected": "4",
+          "actual": "4"
+        },
+        {
+          "tableSheet": "Tabelle2",
+          "tableRef": "B4",
+          "measure": "Summe von Field2",
+          "filters": ",\"Field1\",\"a\"",
+          "saved": "D5",
+          "expected": "1",
+          "actual": "1"
+        },
+        {
+          "tableSheet": "Tabelle2",
+          "tableRef": "A3",
+          "measure": "Field2",
+          "filters": ",\"Field3\",DATE(2022,1,3),\"Field1\",\"c\"",
+          "saved": "C6",
+          "expected": "3",
+          "actual": "3"
+        },
+        {
+          "tableSheet": "Tabelle2",
+          "tableRef": "A3",
+          "measure": "Field2",
+          "filters": ",\"Field1\",\"a\",\"Field3\",44564",
+          "saved": "C5",
+          "expected": 0,
+          "actual": "0"
+        },
+        {
+          "tableSheet": "Tabelle2",
+          "tableRef": "A3",
+          "measure": "Field2",
+          "filters": ",\"Field1\",\"b\"",
+          "expected": "#REF!",
+          "actual": "#REF!"
+        },
+        {
+          "tableSheet": "Tabelle2",
+          "tableRef": "A3",
+          "measure": "Field2",
+          "filters": ",\"Field3\",DATE(2022,1,2)",
+          "expected": "#REF!",
+          "actual": "#REF!"
+        },
+        {
+          "tableSheet": "Tabelle3",
+          "tableRef": "A3",
+          "measure": "Field2",
+          "saved": "B6",
+          "expected": "44",
+          "actual": "44"
+        },
+        {
+          "tableSheet": "Tabelle3",
+          "tableRef": "A5",
+          "measure": "Field2",
+          "filters": ",\"Field1\",\"z\"",
+          "saved": "B5",
+          "expected": "33",
+          "actual": "33"
+        },
+        {
+          "tableSheet": "Tabelle3",
+          "tableRef": "A3",
+          "measure": "Field2",
+          "filters": ",\"Field1\",\"y\"",
+          "expected": "#REF!",
+          "actual": "#REF!"
+        }
+      ]
+    },
+    {
+      "name": "Pivot2_Row_Grand_Subtotals.xlsx",
+      "source": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/pivot/Pivot2_Row_Grand_Subtotals.xlsx",
+      "sha256": "25e8f5ab83fe4b0b01a783421232647c1f2f9aaba09cc627ab0ac9748fa13c8a",
+      "queries": [
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A3:C12",
+          "measure": "Price",
+          "saved": "C12",
+          "expected": "600",
+          "actual": "600"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A3",
+          "measure": "Price",
+          "filters": ",\"Type\",\"A\"",
+          "saved": "C6",
+          "expected": "150",
+          "actual": "150"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A3",
+          "measure": "Sum of Price",
+          "filters": ",\"Type\",\"B\"",
+          "saved": "C9",
+          "expected": "350",
+          "actual": "350"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "C4",
+          "measure": "Price",
+          "filters": ",\"Name\",\"X3\",\"Type\",\"B\"",
+          "saved": "C8",
+          "expected": "150",
+          "actual": "150"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A3",
+          "measure": "Price",
+          "filters": ",\"Name\",\"X3\"",
+          "expected": "#REF!",
+          "actual": "#REF!"
+        }
+      ]
+    },
+    {
+      "name": "Pivot4_Column_Grand_Subtotals_SortDescending.xlsx",
+      "source": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/pivot/Pivot4_Column_Grand_Subtotals_SortDescending.xlsx",
+      "sha256": "70bc07b95094138b97ff41b6e39ba2b349d9473a2d4c8a4c9f70c7f5a30b0eab",
+      "queries": [
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A3",
+          "measure": "Price",
+          "saved": "J6",
+          "expected": "600",
+          "actual": "600"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A3",
+          "measure": "Price",
+          "filters": ",\"Type\",\"B\"",
+          "saved": "F6",
+          "expected": "350",
+          "actual": "350"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A3",
+          "measure": "Price",
+          "filters": ",\"Type\",\"B\",\"Name\",\"X3\"",
+          "saved": "E6",
+          "expected": "150",
+          "actual": "150"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A3",
+          "measure": "Sum of Price",
+          "filters": ",\"Name\",\"X5\",\"Type\",\"A\"",
+          "saved": "H6",
+          "expected": "50",
+          "actual": "50"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A3",
+          "measure": "Price",
+          "filters": ",\"Type\",\"C\"",
+          "saved": "C6",
+          "expected": "100",
+          "actual": "100"
+        }
+      ]
+    },
+    {
+      "name": "two-data-fields.xlsx",
+      "source": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/pivot-table/two-data-fields.xlsx",
+      "sha256": "34b7c97c0339d941456750f73cce1bca14ddb02f555941b585c9d6effecef41b",
+      "queries": [
+        {
+          "tableSheet": "Pivot",
+          "tableRef": "A3",
+          "measure": "Count of Value2",
+          "saved": "C12",
+          "expected": "7",
+          "actual": "7"
+        },
+        {
+          "tableSheet": "Pivot",
+          "tableRef": "A3",
+          "measure": "Count of Value2",
+          "filters": ",\"Name\",\"F\"",
+          "saved": "C10",
+          "expected": "1",
+          "actual": "1"
+        },
+        {
+          "tableSheet": "Pivot",
+          "tableRef": "C9",
+          "measure": "Value",
+          "filters": ",\"Name\",\"C\"",
+          "saved": "B7",
+          "expected": "0.27487957390896056",
+          "actual": "0.27487957390896056"
+        },
+        {
+          "tableSheet": "Pivot",
+          "tableRef": "A3",
+          "measure": "Sum of Value",
+          "saved": "B12",
+          "expected": "3.6512482151539434",
+          "actual": "3.6512482151539434"
+        },
+        {
+          "tableSheet": "Pivot",
+          "tableRef": "A3",
+          "measure": "Value",
+          "filters": ",\"Name\",\"Z\"",
+          "expected": "#REF!",
+          "actual": "#REF!"
+        }
+      ]
+    },
+    {
+      "name": "pivottable_rowcolpage_field_filter.xlsx",
+      "source": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/pivottable_rowcolpage_field_filter.xlsx",
+      "sha256": "e0b8ef511ddaf991571cac5ef95322f7e96b4928f0cd88c377675a4c27b6cccb",
+      "queries": [
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A4",
+          "measure": "Amount",
+          "filters": ",\"Order ID\",1,\"Double2 field\",2",
+          "saved": "B6",
+          "expected": "4270",
+          "actual": "4270"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A4",
+          "measure": "Amount",
+          "filters": ",\"Order ID\",2,\"Double2 field\",2",
+          "expected": "#REF!",
+          "actual": "#REF!"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A4",
+          "measure": "Amount",
+          "filters": ",\"Order ID\",1,\"Double2 field\",3",
+          "expected": "#REF!",
+          "actual": "#REF!"
+        },
+        {
+          "tableSheet": "Sheet2",
+          "tableRef": "A4",
+          "measure": "Amount",
+          "expected": "#REF!",
+          "actual": "#REF!"
+        }
+      ]
+    },
+    {
+      "name": "shared-dategroup.xlsx",
+      "source": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/pivot-table/shared-dategroup.xlsx",
+      "sha256": "b7b599ec54db3068df556a12eb11b642e7b9961fa3cd188c2dc00bbeaec5ae71",
+      "queries": [
+        {
+          "tableSheet": "Munka3",
+          "tableRef": "A3",
+          "measure": "c",
+          "filters": ",\"a\",\"1965\"",
+          "saved": "B4",
+          "expected": "163877",
+          "actual": "163877"
+        },
+        {
+          "tableSheet": "Munka3",
+          "tableRef": "F3",
+          "measure": "Összeg / d",
+          "filters": ",\"a\",\"2004\"",
+          "saved": "H7",
+          "expected": "385406",
+          "actual": "385406"
+        },
+        {
+          "tableSheet": "Munka3",
+          "tableRef": "F3",
+          "measure": "e",
+          "saved": "I9",
+          "expected": "2042856",
+          "actual": "2042856"
+        },
+        {
+          "tableSheet": "Munka3",
+          "tableRef": "A3",
+          "measure": "c",
+          "filters": ",\"a\",\"1958\"",
+          "expected": "#REF!",
+          "actual": "#REF!"
+        }
+      ]
+    }
+  ],
+  "rangedFixture": {
+    "savedValueWhilePending": "997",
+    "recalculatedGrandTotal": "63",
+    "cacheRecordBytesRead": 0,
+    "replacementCancelledDefinitionRead": true
+  },
+  "verification": {
+    "xlsxUnitTests": 4011,
+    "focusedBrowserTests": 9,
+    "packagedBrowserChecks": 12,
+    "browsers": { "chromium": "159.0.8154.6", "firefox": "159.0", "webkit": "27.2" },
+    "packages": ["split", "HTTP gzip", "HTTP Brotli", "CLI offline HTML"]
+  },
+  "allInOneDeliveryBytes": { "gzip": 3999477, "brotli": 3821103, "limit": 4000000 }
+}

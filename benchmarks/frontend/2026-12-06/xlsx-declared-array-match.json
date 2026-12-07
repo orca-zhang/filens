@@ -1,0 +1,341 @@
+{
+  "date": "2026-12-06",
+  "platform": {
+    "platform": "darwin",
+    "release": "25.6.0",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "source": {
+    "workbook": "forum-mso-en4-134670.xlsx",
+    "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/forum-mso-en4-134670.xlsx",
+    "application": "Microsoft Excel",
+    "sourceSha256": "e54cd64b614c9b4edddf09eaaadebb02b85c323afaad02097ef98ee64d841b2e",
+    "uncachedSha256": "e8b4fb15fc5118f444d4fa4769d0fc90dae93fcfb450ac05a04e0ee7be005a6d",
+    "method": "Remove cached values from formulas combining FREQUENCY and MATCH. Compare values and types against the original workbook. Keep dependency caches outside those formulas. Test the declared array and ordinary formulas separately.",
+    "declared": {
+      "compared": 106,
+      "matchedBefore": 0,
+      "matchedAfter": 105,
+      "valuesBySheet": {
+        "Visual": {
+          "B4": "45",
+          "B5": "66",
+          "B6": "81",
+          "B7": "54",
+          "B8": "95",
+          "B9": "47",
+          "B10": "7",
+          "B11": "99",
+          "B14": "3",
+          "B15": "87",
+          "B16": "134",
+          "B17": "72",
+          "B18": "17",
+          "B19": "107",
+          "B20": "58",
+          "B21": "25",
+          "B24": "45",
+          "B25": "66",
+          "B26": "81",
+          "B27": "54",
+          "B28": "95",
+          "B29": "47",
+          "B30": "7",
+          "B31": "99"
+        },
+        "Sheet1": {
+          "F17": "4"
+        },
+        "Sheet3": {
+          "B3": "45",
+          "C3": "34",
+          "E3": "17",
+          "G3": "6",
+          "I3": "6",
+          "B4": "66",
+          "C4": "48",
+          "E4": "16",
+          "G4": "5",
+          "I4": "3",
+          "B5": "81",
+          "C5": "67",
+          "E5": "18",
+          "G5": "2",
+          "I5": "1",
+          "B6": "54",
+          "C6": "39",
+          "E6": "26",
+          "G6": "4",
+          "I6": "0",
+          "B7": "95",
+          "C7": "60",
+          "E7": "46",
+          "G7": "1",
+          "I7": "6",
+          "B8": "47",
+          "C8": "35",
+          "E8": "21",
+          "G8": "1",
+          "I8": "2",
+          "B9": "7",
+          "C9": "4",
+          "E9": "4",
+          "G9": "0",
+          "I9": "0",
+          "B10": "99",
+          "C10": "64",
+          "E10": "45",
+          "G10": "8",
+          "I10": "2",
+          "B14": "17",
+          "C14": "8",
+          "E14": "11",
+          "G14": "1",
+          "I14": "2",
+          "B15": "72",
+          "C15": "52",
+          "E15": "22",
+          "G15": "8",
+          "I15": "11",
+          "B16": "87",
+          "C16": "79",
+          "E16": "9",
+          "G16": "6",
+          "I16": "0",
+          "B17": "107",
+          "C17": "96",
+          "E17": "26",
+          "G17": "1",
+          "I17": "2",
+          "B18": "58",
+          "C18": "29",
+          "E18": "39",
+          "G18": "1",
+          "I18": "2",
+          "B19": "134",
+          "C19": "86",
+          "E19": "70",
+          "G19": "11",
+          "I19": "3",
+          "B20": "25",
+          "C20": "3",
+          "E20": "22",
+          "G20": "0",
+          "I20": "0",
+          "B21": "3",
+          "C21": "3",
+          "E21": "0",
+          "G21": "0",
+          "I21": "0"
+        }
+      },
+      "remaining": [
+        {
+          "file": "xl/worksheets/sheet3.xml",
+          "sheet": "Sheet1",
+          "ref": "E17",
+          "array": true,
+          "saved": "#N/A",
+          "type": "error",
+          "formula": "SUM(SIGN(FREQUENCY(IFERROR(IF(A1:A1000=K2,MATCH(B1:B1000,B1:B1000,0)),\"\"),ROW(A1:A1000)-ROW(A)+1)))",
+          "before": "=SUM(SIGN(FREQUENCY(IFERROR(IF(A1:A1000=K2,MATCH(B1:B1000,B1:B1000,0)),\"\"),ROW(A1:A1000)-ROW(A)+1)))",
+          "after": "=SUM(SIGN(FREQUENCY(IFERROR(IF(A1:A1000=K2,MATCH(B1:B1000,B1:B1000,0)),\"\"),ROW(A1:A1000)-ROW(A)+1)))"
+        }
+      ]
+    },
+    "ordinary": {
+      "compared": 19,
+      "changed": 0
+    }
+  },
+  "controls": {
+    "fullWorkbook": {
+      "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+      "cleared": 14974,
+      "matchedBefore": 14480,
+      "matchedAfter": 14480,
+      "newMismatches": 0
+    },
+    "audit": {
+      "method": "Recalculate saved results in XLSX files up to 1 MB, with up to 50 attempted formulas per worksheet and volatile formulas excluded.",
+      "compared": 1640,
+      "readableWorkbooks": 372,
+      "changed": 0
+    }
+  },
+  "sparseScan": {
+    "sourceKeys": 8192,
+    "lookupKeys": 128,
+    "lookupVector": "A:A",
+    "indexedRangeScans": 1,
+    "formula": "SUM(MATCH(SEQUENCE(128,1,8192,-1),A:A,0))",
+    "result": 1040448,
+    "types": [
+      "legacy array",
+      "dynamic array"
+    ]
+  },
+  "verification": {
+    "unitTests": 4075,
+    "browserTests": 294,
+    "suites": [
+      "xlsx-formulas.e2e.ts",
+      "xlsx-aggregate.e2e.ts",
+      "xlsx-array-selection.e2e.ts"
+    ],
+    "packaged": {
+      "method": "Open the cache-cleared workbook in each browser and delivery mode. Read all 105 displayed results after switching worksheets and verify a dependent cross-sheet formula at XFD1048576. Block and count HTTP requests when opening the local HTML.",
+      "workbook": {
+        "sha256": "7ec8d5bd1d6bdc7deed5c06f13875144bfed4fe8907d57f268d56cf4e8f942a9",
+        "bytes": 91122,
+        "tailRef": "XFD1048576",
+        "tailValue": "45|99|66"
+      },
+      "offlineHttpRequests": 0,
+      "browsers": [
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "split",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "split",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "split",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "gzip",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "brotli",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "offline",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "gzip",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "brotli",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "offline",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "gzip",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "brotli",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "offline",
+          "outcome": {
+            "Visual": 24,
+            "Sheet1": 1,
+            "Sheet3": 80
+          },
+          "tailValue": "45|99|66"
+        }
+      ],
+      "gzip": {
+        "bytes": 3973862,
+        "sha256": "5c9254e4234e9eff16c6654f0490086b966f31174125da86579777c884c42355"
+      },
+      "brotli": {
+        "bytes": 3790766,
+        "sha256": "606399a5d568b7bbcfee1716178dd80405edf84fbfff688a69f7cab3583ae686"
+      }
+    }
+  },
+  "scope": "Multiple MATCH lookup values are evaluated in declared arrays. The exact literal index is local to the calculation and shares work across lookup values. Wildcard lookups continue to use the ordered sparse scan."
+}

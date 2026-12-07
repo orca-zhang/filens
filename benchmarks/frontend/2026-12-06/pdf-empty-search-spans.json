@@ -1,0 +1,498 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro",
+  "browser": "Chromium 159.0.8154.6",
+  "method": "Use the Vite-served PDF driver and unchanged PDF.js worker with HTTP range requests. Alternate variants in five paired fresh browser contexts per fixture. Fill one document cache with an absent query, run ten additional warm-up queries, then record seven batches of twenty absent queries. Time find() and verify final page and match counts in each batch. The reported median is the median of the five context batch medians. This measures cached repeat search including state updates. File opening, cache population and browser paint are outside the timing. After each context check five hit offsets.",
+  "workloads": {
+    "image-only-with-markers": {
+      "scope": "Each image-only page paints a shared 2×2 raster. Six pages have selectable text, including the opening page.",
+      "pages": 25000,
+      "pdfBytes": 4846634,
+      "cachedTextPages": 6,
+      "emptyPageBitmapGroups": 98,
+      "repeatWorkerTextStreams": 0,
+      "repeatHttpResponseBytes": 0,
+      "matchOffsets": [
+        {
+          "pageIndex": 31,
+          "start": 0,
+          "end": 15
+        },
+        {
+          "pageIndex": 32,
+          "start": 0,
+          "end": 15
+        },
+        {
+          "pageIndex": 255,
+          "start": 0,
+          "end": 15
+        },
+        {
+          "pageIndex": 256,
+          "start": 0,
+          "end": 15
+        },
+        {
+          "pageIndex": 24999,
+          "start": 0,
+          "end": 15
+        }
+      ],
+      "medianMsPerSearch": {
+        "before": 3.84,
+        "after": 0.045
+      },
+      "samples": [
+        {
+          "pair": 1,
+          "variant": "before",
+          "batchMsPerSearch": [
+            3.945,
+            3.885,
+            3.835,
+            3.84,
+            3.82,
+            3.84,
+            3.835
+          ]
+        },
+        {
+          "pair": 1,
+          "variant": "after",
+          "batchMsPerSearch": [
+            0.045,
+            0.04,
+            0.045,
+            0.05,
+            0.045,
+            0.045,
+            0.05
+          ]
+        },
+        {
+          "pair": 2,
+          "variant": "after",
+          "batchMsPerSearch": [
+            0.055,
+            0.045,
+            0.045,
+            0.045,
+            0.04,
+            0.045,
+            0.045
+          ]
+        },
+        {
+          "pair": 2,
+          "variant": "before",
+          "batchMsPerSearch": [
+            3.95,
+            3.79,
+            3.81,
+            3.795,
+            3.79,
+            3.79,
+            3.785
+          ]
+        },
+        {
+          "pair": 3,
+          "variant": "before",
+          "batchMsPerSearch": [
+            4.09,
+            3.91,
+            3.88,
+            3.88,
+            3.885,
+            3.885,
+            3.89
+          ]
+        },
+        {
+          "pair": 3,
+          "variant": "after",
+          "batchMsPerSearch": [
+            0.05,
+            0.05,
+            0.05,
+            0.045,
+            0.045,
+            0.045,
+            0.045
+          ]
+        },
+        {
+          "pair": 4,
+          "variant": "after",
+          "batchMsPerSearch": [
+            0.05,
+            0.045,
+            0.05,
+            0.045,
+            0.045,
+            0.04,
+            0.05
+          ]
+        },
+        {
+          "pair": 4,
+          "variant": "before",
+          "batchMsPerSearch": [
+            4.02,
+            3.91,
+            3.88,
+            3.855,
+            3.84,
+            3.885,
+            3.87
+          ]
+        },
+        {
+          "pair": 5,
+          "variant": "before",
+          "batchMsPerSearch": [
+            4.02,
+            3.83,
+            3.845,
+            3.83,
+            3.845,
+            3.83,
+            3.84
+          ]
+        },
+        {
+          "pair": 5,
+          "variant": "after",
+          "batchMsPerSearch": [
+            0.045,
+            0.05,
+            0.045,
+            0.045,
+            0.045,
+            0.045,
+            0.05
+          ]
+        }
+      ]
+    },
+    "all-text-control": {
+      "scope": "One short line of selectable text on every page.",
+      "pages": 4352,
+      "pdfBytes": 1425859,
+      "cachedTextPages": 4352,
+      "emptyPageBitmapGroups": 0,
+      "repeatWorkerTextStreams": 0,
+      "repeatHttpResponseBytes": 0,
+      "matchOffsets": [
+        {
+          "pageIndex": 31,
+          "start": 0,
+          "end": 15
+        },
+        {
+          "pageIndex": 32,
+          "start": 0,
+          "end": 15
+        },
+        {
+          "pageIndex": 255,
+          "start": 0,
+          "end": 15
+        },
+        {
+          "pageIndex": 256,
+          "start": 0,
+          "end": 15
+        },
+        {
+          "pageIndex": 4351,
+          "start": 0,
+          "end": 15
+        }
+      ],
+      "medianMsPerSearch": {
+        "before": 0.885,
+        "after": 0.89
+      },
+      "samples": [
+        {
+          "pair": 1,
+          "variant": "before",
+          "batchMsPerSearch": [
+            0.935,
+            0.91,
+            0.89,
+            0.875,
+            0.875,
+            0.885,
+            0.87
+          ]
+        },
+        {
+          "pair": 1,
+          "variant": "after",
+          "batchMsPerSearch": [
+            0.955,
+            0.91,
+            0.9,
+            0.885,
+            0.89,
+            0.885,
+            0.875
+          ]
+        },
+        {
+          "pair": 2,
+          "variant": "after",
+          "batchMsPerSearch": [
+            0.935,
+            0.89,
+            0.885,
+            0.865,
+            0.87,
+            0.87,
+            0.855
+          ]
+        },
+        {
+          "pair": 2,
+          "variant": "before",
+          "batchMsPerSearch": [
+            0.945,
+            0.92,
+            0.9,
+            0.89,
+            0.885,
+            0.9,
+            0.885
+          ]
+        },
+        {
+          "pair": 3,
+          "variant": "before",
+          "batchMsPerSearch": [
+            0.95,
+            0.895,
+            0.89,
+            0.87,
+            0.87,
+            0.865,
+            0.87
+          ]
+        },
+        {
+          "pair": 3,
+          "variant": "after",
+          "batchMsPerSearch": [
+            0.95,
+            0.915,
+            0.905,
+            0.865,
+            0.89,
+            0.88,
+            0.88
+          ]
+        },
+        {
+          "pair": 4,
+          "variant": "after",
+          "batchMsPerSearch": [
+            0.96,
+            0.915,
+            0.905,
+            0.88,
+            0.88,
+            0.89,
+            0.875
+          ]
+        },
+        {
+          "pair": 4,
+          "variant": "before",
+          "batchMsPerSearch": [
+            0.96,
+            0.905,
+            0.9,
+            0.89,
+            0.88,
+            0.88,
+            0.875
+          ]
+        },
+        {
+          "pair": 5,
+          "variant": "before",
+          "batchMsPerSearch": [
+            0.93,
+            0.9,
+            0.875,
+            0.875,
+            0.865,
+            0.87,
+            0.88
+          ]
+        },
+        {
+          "pair": 5,
+          "variant": "after",
+          "batchMsPerSearch": [
+            0.935,
+            0.9,
+            0.89,
+            0.865,
+            0.88,
+            0.885,
+            0.88
+          ]
+        }
+      ]
+    }
+  },
+  "verification": {
+    "pdfUnitTests": 198,
+    "pdfSearchBrowserTests": 81,
+    "productionFixture": "1,027 pages with nine searchable markers across bitmap boundaries, including the final page. The remaining pages have only an image, apart from one opening text page.",
+    "compressedRuntimeBytes": {
+      "gz": 3978828,
+      "br": 3794599
+    },
+    "productionRuns": [
+      {
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "offline-fallback",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "warmReads": 0,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "offline-fallback",
+        "browser": "firefox",
+        "version": "159.0",
+        "warmReads": 0,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "warmReads": 1026,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      },
+      {
+        "mode": "offline-fallback",
+        "browser": "webkit",
+        "version": "27.2",
+        "warmReads": 0,
+        "repeatReads": 0,
+        "repeatHttpBytes": 0,
+        "matches": 9
+      }
+    ]
+  }
+}

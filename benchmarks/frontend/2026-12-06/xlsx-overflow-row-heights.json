@@ -1,0 +1,278 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "workbook": {
+    "writer": "XlsxWriter 3.2.9",
+    "sha256": "4ee0dca6c889e6cfcc659ca2aee91a716cbd3ba73eb7c95de9a00dffc2fccddf",
+    "bytes": 6896,
+    "lastCell": "XFD1048576",
+    "sheets": {
+      "Plain": "Wrapped formulas at P2:P3 with unwrapped overflow at S2:S3",
+      "Borders": "The same sources with authored top and bottom borders around wrapped content",
+      "Rotated": "Angle of 30 degrees at P2:P3, with 160 W characters, 60 W characters and an empty result on successive dates"
+    }
+  },
+  "method": "Remove formula caches, change the clock, and measure rows 2 and 3 in CSS pixels. Column E is unmounted after the horizontal jump but contributes six wrapped lines to row 2. The rotated source is unmounted before its shorter fragment appears and before the formula clears. Check the final Excel cell after recalculation.",
+  "packagedChecks": {
+    "previousSplit": 9,
+    "current": 36,
+    "currentDeliveries": [
+      "split",
+      "all-in-one gzip",
+      "all-in-one Brotli",
+      "CLI offline HTML"
+    ],
+    "offlineHttpRequests": 0
+  },
+  "measurements": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "sheet": "Plain",
+      "previousSplit": {
+        "initial": [
+          204.312,
+          204.312
+        ],
+        "short": [
+          204.312,
+          204.312
+        ]
+      },
+      "current": {
+        "initial": [
+          204.312,
+          204.312
+        ],
+        "short": [
+          103.156,
+          20
+        ]
+      }
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "sheet": "Borders",
+      "previousSplit": {
+        "initial": [
+          205.812,
+          206.312
+        ],
+        "short": [
+          205.812,
+          206.312
+        ]
+      },
+      "current": {
+        "initial": [
+          205.812,
+          206.312
+        ],
+        "short": [
+          104.656,
+          20.8594
+        ]
+      }
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "sheet": "Rotated",
+      "previousSplit": {
+        "initial": [
+          546,
+          546
+        ],
+        "short": [
+          546,
+          546
+        ],
+        "cleared": [
+          546,
+          546
+        ]
+      },
+      "current": {
+        "initial": [
+          546,
+          546
+        ],
+        "short": [
+          431.71,
+          431.71
+        ],
+        "cleared": [
+          103.156,
+          20
+        ]
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "sheet": "Plain",
+      "previousSplit": {
+        "initial": [
+          204.4,
+          204.4
+        ],
+        "short": [
+          204.4,
+          204.4
+        ]
+      },
+      "current": {
+        "initial": [
+          204.4,
+          204.4
+        ],
+        "short": [
+          103.2,
+          20
+        ]
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "sheet": "Borders",
+      "previousSplit": {
+        "initial": [
+          205.9,
+          206.4
+        ],
+        "short": [
+          205.9,
+          206.4
+        ]
+      },
+      "current": {
+        "initial": [
+          205.9,
+          206.4
+        ],
+        "short": [
+          104.7,
+          20.8667
+        ]
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "sheet": "Rotated",
+      "previousSplit": {
+        "initial": [
+          546,
+          546
+        ],
+        "short": [
+          546,
+          546
+        ],
+        "cleared": [
+          546,
+          546
+        ]
+      },
+      "current": {
+        "initial": [
+          546,
+          546
+        ],
+        "short": [
+          432.107,
+          432.107
+        ],
+        "cleared": [
+          103.2,
+          20
+        ]
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "sheet": "Plain",
+      "previousSplit": {
+        "initial": [
+          204.125,
+          204.125
+        ],
+        "short": [
+          204.125,
+          204.125
+        ]
+      },
+      "current": {
+        "initial": [
+          204.125,
+          204.125
+        ],
+        "short": [
+          103.0625,
+          20
+        ]
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "sheet": "Borders",
+      "previousSplit": {
+        "initial": [
+          206.125,
+          206.125
+        ],
+        "short": [
+          206.125,
+          206.125
+        ]
+      },
+      "current": {
+        "initial": [
+          206.125,
+          206.125
+        ],
+        "short": [
+          105.0625,
+          20.84375
+        ]
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "sheet": "Rotated",
+      "previousSplit": {
+        "initial": [
+          546,
+          546
+        ],
+        "short": [
+          546,
+          546
+        ],
+        "cleared": [
+          546,
+          546
+        ]
+      },
+      "current": {
+        "initial": [
+          546,
+          546
+        ],
+        "short": [
+          431.88399,
+          431.88399
+        ],
+        "cleared": [
+          103.0625,
+          20
+        ]
+      }
+    }
+  ]
+}

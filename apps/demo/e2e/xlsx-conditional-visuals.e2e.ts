@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createConditionalBorderWorkbook, createConditionalExtensionWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-extension-workbook.mjs';
-import { createConditionalVisualWorkbook, createFormulaThresholdWorkbook, createShortDataBarWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-visual-workbook.mjs';
+import { createAttributeConditionalExtensionWorkbook, createConditionalBorderWorkbook, createConditionalExtensionWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-extension-workbook.mjs';
+import { createConditionalVisualWorkbook, createFormulaThresholdWorkbook, createLinkedDataBarFallbackWorkbook, createShortDataBarWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-visual-workbook.mjs';
 
 test('renders standalone Office 2010 rules with inline styles through the final Excel cell', async ({ page }) => {
   await page.setViewportSize({ width: 1150, height: 730 });
@@ -48,6 +48,28 @@ test('renders standalone Office 2010 rules with inline styles through the final 
   await expect(at(1048576, 16383)).toHaveCSS('background-color', 'rgb(204, 255, 238)');
   await expect(at(1048576, 16382)).toHaveText('#DIV/0!');
   await expect(at(1048576, 16382)).toHaveCSS('font-weight', '700');
+});
+
+test('uses Office 2010 condition attributes without a saved predicate', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'conditional-attributes.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createAttributeConditionalExtensionWorkbook({ streamed: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const highlight = 'rgb(204, 238, 221)';
+  for (const column of [1, 3, 4, 5, 6, 7, 8]) await expect(at(1, column)).toHaveCSS('background-color', highlight);
+  await expect(at(2, 1)).toHaveCSS('background-color', 'rgb(255, 204, 204)');
+  await expect(at(2, 2)).toHaveCSS('background-color', highlight);
+  await expect(at(3, 5)).toHaveCSS('background-color', highlight);
+  await expect(at(1, 7)).toHaveText('#N/A');
+  await expect(at(1, 9)).not.toHaveCSS('background-color', highlight);
+  await expect(at(2, 9)).not.toHaveCSS('background-color', highlight);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = at(1048576, 16384);
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveCSS('background-color', highlight);
 });
 
 for (const rtl of [false, true]) {
@@ -155,6 +177,27 @@ test('renders formula-valued conditional thresholds in XLSX previews', async ({ 
   const last = at(1048576, 16384);
   await expect(last).toBeInViewport();
   await expect(last.getByRole('img')).toHaveAccessibleName('Up arrow');
+});
+
+test('renders linked data bars with broken legacy bounds in the streamed preview', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'linked-data-bar-fallback.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createLinkedDataBarFallbackWorkbook({ streamed: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  const fill = (row: number, col: number) => at(row, col).locator('.xlsxv-data-bar-fill');
+  await expect(fill(2, 3)).toHaveCSS('background-color', 'rgb(170, 17, 34)');
+  await expect(fill(2, 3)).toHaveCSS('border-left-color', 'rgb(102, 0, 17)');
+  await expect(at(2, 3).locator('.xlsxv-data-bar-hidden-value')).toHaveCSS('opacity', '0');
+  await expect(at(2, 3)).toHaveAccessibleName('-10');
+  await expect(fill(1, 3)).toHaveCount(0);
+  await expect(fill(4, 3)).toHaveCSS('background-color', 'rgb(0, 136, 102)');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16383)).toBeInViewport();
+  await expect(fill(1048576, 16383)).toHaveCSS('background-image', /linear-gradient.*34, 170, 102/);
+  await expect(at(1048576, 16384)).toBeInViewport();
+  await expect(fill(1048576, 16384)).toHaveCSS('background-image', /linear-gradient.*0, 102, 204/);
 });
 
 test('keeps one-pixel data bars on their authored side of the origin', async ({ page }) => {

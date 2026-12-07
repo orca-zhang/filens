@@ -37,14 +37,15 @@ export async function openZipSource(source: string | ZipBlobSource, options: Zip
   }
 
   const url = new URL(source, typeof location === 'undefined' ? undefined : location.href);
-  if (/^https?:$/.test(url.protocol)) {
+  const blobUrl = url.protocol === 'blob:';
+  if (blobUrl || /^https?:$/.test(url.protocol)) {
     // A single explicit range is CORS-safelisted. A suffix range requires preflight.
     const probe = await fetch(source, { headers: { Range: 'bytes=0-0' }, signal }).catch(() => undefined);
     signal?.throwIfAborted();
     if (probe?.status === 200) return responseBytes(probe, options);
     if (probe) {
       const range = contentRange(probe);
-      let useRanges = probe.status === 206 && range?.first === 0 && range.last === 0;
+      let useRanges = probe.status === 206 && range?.first === 0 && range.last === 0 && (!blobUrl || range.length > ZIP_TAIL_LENGTH);
       if (useRanges && bufferedFirstByte !== undefined) {
         const prefix = await readRangeBody(probe, 1, signal, sensitive).catch(() => undefined);
         useRanges = prefix !== undefined && prefix[0] !== bufferedFirstByte;
@@ -54,7 +55,7 @@ export async function openZipSource(source: string | ZipBlobSource, options: Zip
       signal?.throwIfAborted();
       if (useRanges && range) {
         const archive = await openRangedZipArchive(range.length, (offset, size, requestSignal) =>
-          readHttpRange(source, offset, size, range.length, probe, options, requestSignal), options).catch(() => undefined);
+          readUrlRange(source, offset, size, range.length, probe, options, requestSignal), options, blobUrl).catch(() => undefined);
         signal?.throwIfAborted();
         if (archive) return archive;
       }
@@ -74,7 +75,7 @@ function contentRange(response: Response): { first: number; last: number; length
   return { first, last, length };
 }
 
-async function readHttpRange(source: string, offset: number, size: number, archiveLength: number, probe: Response,
+async function readUrlRange(source: string, offset: number, size: number, archiveLength: number, probe: Response,
   { signal: archiveSignal, sensitive }: ZipArchiveOptions, requestSignal?: AbortSignal): Promise<Uint8Array> {
   archiveSignal?.throwIfAborted();
   requestSignal?.throwIfAborted();

@@ -1,0 +1,476 @@
+{
+  "date": "2026-12-06",
+  "environment": {
+    "os": "macOS 26.6.2",
+    "architecture": "arm64",
+    "cpu": "Apple M4 Pro",
+    "node": "20.20.2"
+  },
+  "method": "Run seven fresh Node processes per version and worksheet, alternating order. Read the same workbook through the public XLSX reader before timing. Measure construction of one RowHeights index and the retained typed-array bytes after garbage collection. After two warm-up replays, time one batch of 65,536 pseudorandom row-to-offset and offset-to-row pairs spanning the sheet. Query a point 0.125 CSS pixels inside each row and compare all row coordinates and exact fixture offsets. The construction and lookup timings cover only the in-memory index. Check grow and shrink transitions in the unit regression and in the real workbook verify an automatic row can grow, a fixed row keeps its height and hidden rows consume no space.",
+  "workbook": {
+    "writer": "XlsxWriter 3.2.9",
+    "bytes": 1351561,
+    "sha256": "5fd590d442dd0139a3308fd830937618432de1536050624f1ea409fbd5122fa0",
+    "rowsPerSheet": 1048576,
+    "defaultRowHeightPixels": 20,
+    "hiddenRows": [
+      200000,
+      200001,
+      200002
+    ],
+    "savedOrigin": "A199996",
+    "finalCell": "XFD1048576"
+  },
+  "workloads": {
+    "dense": {
+      "savedHeights": 524288,
+      "totalHeightAfterUpdatePixels": 24838165.5,
+      "lookupResultSha256": "385975405c690fcf1d06408b65724cfd83915e866a4ca694313af99dbf62f241",
+      "sampleFields": [
+        "buildMs",
+        "navigateMs",
+        "retainedBuffers",
+        "retainedHeap"
+      ],
+      "before": {
+        "median": {
+          "buildMs": 50.671,
+          "navigateMs": 15.839,
+          "retainedBuffers": 16777176,
+          "retainedHeap": -15224
+        },
+        "samples": [
+          [
+            50.671,
+            15.752,
+            16777176,
+            -117424
+          ],
+          [
+            50.423,
+            15.6,
+            16777176,
+            17888
+          ],
+          [
+            50.693,
+            15.866,
+            16777176,
+            -82008
+          ],
+          [
+            50.436,
+            15.906,
+            16777176,
+            -15224
+          ],
+          [
+            50.73,
+            15.839,
+            16777176,
+            10696
+          ],
+          [
+            50.562,
+            16.029,
+            16777176,
+            -219144
+          ],
+          [
+            50.777,
+            15.776,
+            16777176,
+            48776
+          ]
+        ]
+      },
+      "after": {
+        "median": {
+          "buildMs": 50.95,
+          "navigateMs": 15.796,
+          "retainedBuffers": 8912880,
+          "retainedHeap": 28168
+        },
+        "samples": [
+          [
+            50.595,
+            15.655,
+            8912880,
+            40248
+          ],
+          [
+            51.097,
+            15.655,
+            8912880,
+            49576
+          ],
+          [
+            51.092,
+            15.755,
+            8912880,
+            -42400
+          ],
+          [
+            51.018,
+            15.796,
+            8912880,
+            40256
+          ],
+          [
+            50.844,
+            15.85,
+            8912880,
+            18328
+          ],
+          [
+            50.95,
+            15.963,
+            8912880,
+            18008
+          ],
+          [
+            50.722,
+            16.068,
+            8912880,
+            28168
+          ]
+        ]
+      }
+    },
+    "sparse": {
+      "savedHeights": 1028,
+      "totalHeightAfterUpdatePixels": 20969797.25,
+      "lookupResultSha256": "c9357bc8dd77a273977d163a4e92a49a41e416589ed2422c3d5651dca0ee04c5",
+      "sampleFields": [
+        "buildMs",
+        "navigateMs",
+        "retainedBuffers",
+        "retainedHeap"
+      ],
+      "before": {
+        "median": {
+          "buildMs": 1.192,
+          "navigateMs": 22.77,
+          "retainedBuffers": 0,
+          "retainedHeap": 428832
+        },
+        "samples": [
+          [
+            1.311,
+            22.508,
+            0,
+            299032
+          ],
+          [
+            1.158,
+            22.897,
+            0,
+            438232
+          ],
+          [
+            1.192,
+            22.77,
+            0,
+            514104
+          ],
+          [
+            1.336,
+            22.659,
+            0,
+            418784
+          ],
+          [
+            1.192,
+            22.971,
+            0,
+            428832
+          ],
+          [
+            1.321,
+            22.688,
+            0,
+            399920
+          ],
+          [
+            1.11,
+            22.82,
+            0,
+            439544
+          ]
+        ]
+      },
+      "after": {
+        "median": {
+          "buildMs": 1.183,
+          "navigateMs": 22.635,
+          "retainedBuffers": 0,
+          "retainedHeap": 457152
+        },
+        "samples": [
+          [
+            1.152,
+            22.635,
+            0,
+            510512
+          ],
+          [
+            1.144,
+            22.623,
+            0,
+            544344
+          ],
+          [
+            1.185,
+            22.547,
+            0,
+            457152
+          ],
+          [
+            1.277,
+            22.331,
+            0,
+            571456
+          ],
+          [
+            1.183,
+            23.026,
+            0,
+            379736
+          ],
+          [
+            1.278,
+            23.353,
+            0,
+            432320
+          ],
+          [
+            1.177,
+            22.654,
+            0,
+            349816
+          ]
+        ]
+      }
+    }
+  },
+  "verification": {
+    "xlsxUnitCases": 4085,
+    "browserRegressionCases": 144,
+    "fractionalHeightControl": {
+      "rows": 1048576,
+      "maxDifferenceInRowOffsetsPixels": 9.313225746154785e-10,
+      "lookupPointInsideRowPixels": 0.01,
+      "incorrectInsideRowLookups": 0
+    },
+    "productionRuns": [
+      {
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 121.015625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 121.015625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 121.015625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 121.015625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 121.015625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 121.015625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 121.015625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 121.015625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 121.06666564941406,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 121.06668090820312,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 121.06666564941406,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 121.06668090820312,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 121.06666564941406,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 121.06668090820312,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 121.06666564941406,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 121.06668090820312,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 120.90625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 120.90625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 120.90625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 120.90625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 120.90625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 120.90625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      },
+      {
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "sheets": {
+          "Dense": {
+            "autoHeight": 120.90625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          },
+          "Sparse": {
+            "autoHeight": 120.90625,
+            "lastHeight": 44,
+            "mountedRows": 100
+          }
+        }
+      }
+    ],
+    "compressedRuntimeBytes": {
+      "gz": 3978931,
+      "br": 3794423
+    }
+  }
+}

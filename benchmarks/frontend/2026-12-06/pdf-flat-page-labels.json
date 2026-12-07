@@ -1,0 +1,292 @@
+{
+  "date": "2026-12-06",
+  "platform": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "method": "Five paired fresh Node processes run the generated PDF.js worker code with the previous or updated flat lookup. The catalog starts with the same parsed root Nums array in each run. Measure the first lookup and the difference between garbage-collected JavaScript heap before and after it. PDF parsing, HTTP transfer and rasterization are outside this measurement. Each run verifies the first, an intermediate and the last label.",
+  "rootRules": 150000,
+  "pagesCoveredByRules": 300000,
+  "medians": {
+    "before": {
+      "elapsedMs": 13.980625000000003,
+      "retainedBytes": 10835320,
+      "copiedRules": 150000
+    },
+    "after": {
+      "elapsedMs": 2.8837919999999997,
+      "retainedBytes": 18264,
+      "copiedRules": 0
+    }
+  },
+  "observations": [
+    {
+      "variant": "before",
+      "elapsedMs": 13.735249999999994,
+      "retainedBytes": 10835320,
+      "copiedRules": 150000,
+      "reusesEntries": false
+    },
+    {
+      "variant": "after",
+      "elapsedMs": 2.8837919999999997,
+      "retainedBytes": 17752,
+      "copiedRules": 0,
+      "reusesEntries": true
+    },
+    {
+      "variant": "before",
+      "elapsedMs": 13.980625000000003,
+      "retainedBytes": 10835320,
+      "copiedRules": 150000,
+      "reusesEntries": false
+    },
+    {
+      "variant": "after",
+      "elapsedMs": 2.8763330000000025,
+      "retainedBytes": 17480,
+      "copiedRules": 0,
+      "reusesEntries": true
+    },
+    {
+      "variant": "before",
+      "elapsedMs": 13.629208000000006,
+      "retainedBytes": 10836584,
+      "copiedRules": 150000,
+      "reusesEntries": false
+    },
+    {
+      "variant": "after",
+      "elapsedMs": 2.8198330000000027,
+      "retainedBytes": 18304,
+      "copiedRules": 0,
+      "reusesEntries": true
+    },
+    {
+      "variant": "before",
+      "elapsedMs": 14.281500000000008,
+      "retainedBytes": 10835320,
+      "copiedRules": 150000,
+      "reusesEntries": false
+    },
+    {
+      "variant": "after",
+      "elapsedMs": 2.9315830000000034,
+      "retainedBytes": 18264,
+      "copiedRules": 0,
+      "reusesEntries": true
+    },
+    {
+      "variant": "before",
+      "elapsedMs": 14.018458999999993,
+      "retainedBytes": 10836584,
+      "copiedRules": 150000,
+      "reusesEntries": false
+    },
+    {
+      "variant": "after",
+      "elapsedMs": 2.913584,
+      "retainedBytes": 18304,
+      "copiedRules": 0,
+      "reusesEntries": true
+    }
+  ],
+  "verification": {
+    "pdfUnitTests": 192,
+    "browserLabelRegressions": 21,
+    "synthetic": {
+      "pages": 15000,
+      "rootRules": 7500,
+      "sourceBytes": 4678091,
+      "labels": [
+        "R0-1",
+        "R14998-2"
+      ]
+    },
+    "adobe": {
+      "pages": 756,
+      "rootRules": 2,
+      "sourceBytes": 22491828,
+      "labels": [
+        "i",
+        "748"
+      ],
+      "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf"
+    },
+    "deliveredAllInOneBytes": {
+      "gzip": 3978331,
+      "brotli": 3794002
+    },
+    "releaseCases": [
+      {
+        "fixture": "synthetic",
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 1089995
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 1089995
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 1089995
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 0
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 1089995
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 1089995
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 1089995
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 0
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 1089995
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 1089995
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 1089995
+      },
+      {
+        "fixture": "synthetic",
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 0
+      },
+      {
+        "fixture": "adobe",
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 3044020
+      },
+      {
+        "fixture": "adobe",
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 3044020
+      },
+      {
+        "fixture": "adobe",
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 3044020
+      },
+      {
+        "fixture": "adobe",
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 0
+      },
+      {
+        "fixture": "adobe",
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 3044020
+      },
+      {
+        "fixture": "adobe",
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 3044020
+      },
+      {
+        "fixture": "adobe",
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 3044020
+      },
+      {
+        "fixture": "adobe",
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 0
+      },
+      {
+        "fixture": "adobe",
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 3044020
+      },
+      {
+        "fixture": "adobe",
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 3044020
+      },
+      {
+        "fixture": "adobe",
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 3044020
+      },
+      {
+        "fixture": "adobe",
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 0
+      }
+    ]
+  }
+}

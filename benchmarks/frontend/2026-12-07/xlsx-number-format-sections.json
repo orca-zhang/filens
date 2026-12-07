@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-07",
+  "environment": {
+    "platform": "macOS",
+    "arch": "arm64",
+    "node": "v20.20.2",
+    "locale": "fr-FR"
+  },
+  "method": "Six paired runs per workload with alternating implementation order in fresh processes. Warm up with 4,000 values, then time formatting in eight 20,000-call batches. The timed stage includes display formatting, uncached TEXT formatting and CELL format queries. It excludes workbook parsing, DOM work and result hashing. Hash returned text, colors and layout controls together.",
+  "formatInputs": {
+    "perRun": 160000,
+    "repeatedFormats": 13,
+    "distinctFormats": 160000,
+    "coverage": "1900 and 1904 date systems, indexed colors, scientific thresholds and notation, accounting glyphs, fractions, conditional text sections, and French, Thai and DBNum dates. The distinct workload prefixes each input format with a unique quoted literal."
+  },
+  "results": {
+    "repeatedFormats": {
+      "renderedResultSha256": "204398ed03d892c99292c496be84f9c63b3c894ddbf637c8e5296101bfd9d286",
+      "before": {
+        "medianFormatMs": 979.948,
+        "formatMs": [
+          993.718,
+          977.994,
+          979.589,
+          970.288,
+          980.307,
+          989.683
+        ]
+      },
+      "after": {
+        "medianFormatMs": 878.308,
+        "formatMs": [
+          883.247,
+          869.131,
+          884.465,
+          890.546,
+          871.718,
+          873.369
+        ]
+      }
+    },
+    "distinctFormats": {
+      "renderedResultSha256": "c17c5e400ea255a56fecf1ca29237f91c8bfc1083ed3a2e179b50c17b9ae2db8",
+      "before": {
+        "medianFormatMs": 1229.483,
+        "formatMs": [
+          1229.294,
+          1229.672,
+          1226.109,
+          1226.561,
+          1231.101,
+          1236.224
+        ]
+      },
+      "after": {
+        "medianFormatMs": 1215.09,
+        "formatMs": [
+          1229.669,
+          1230.564,
+          1216.883,
+          1213.0,
+          1213.297,
+          1212.417
+        ]
+      }
+    }
+  },
+  "browserWorkbook": {
+    "generator": "XlsxWriter 3.2.9",
+    "bytes": 1368070,
+    "sha256": "e48d152dfe9376911ff116b5666a733f2a74be8d87f3609ce7eb8d97de10c0b2",
+    "populatedCells": 160001,
+    "sampleRows": [
+      1,
+      1200,
+      7400,
+      18000,
+      20000,
+      1
+    ],
+    "sampleColumns": "A:H",
+    "finalCell": "XFD1048576",
+    "checksPerEngineAndDelivery": 49,
+    "checks": [
+      "displayed text",
+      "text direction",
+      "color",
+      "alignment",
+      "number pad and fill styles"
+    ],
+    "browserVersions": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "deliveries": [
+      "split",
+      "all-in-one gzip",
+      "all-in-one Brotli",
+      "CLI offline HTML"
+    ],
+    "displaySha256": "4594b0b24a6f29642b57154d8179fcce99a86495544b60451cd404888eb9644e"
+  },
+  "xlsxUnitTests": 4120,
+  "numberFormatBrowserRegressions": 279,
+  "allInOneDelivery": {
+    "gzip": {
+      "bytes": 3999902,
+      "sha256": "42f99edcc8e0442ab6a76781d2f62ffde6281e4bceac1c906d5792571b2f43ae",
+      "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+    },
+    "brotli": {
+      "bytes": 3811381,
+      "sha256": "a1a3c11da0497072b9755d5a3dfd2f210aee1746018fd0d1f3199795f2dcd146",
+      "encoder": "Brotli quality 11"
+    },
+    "limit": 4000000
+  }
+}

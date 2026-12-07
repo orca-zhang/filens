@@ -141,6 +141,8 @@ export interface Reference {
   lastColumn: number;
 }
 
+export type PivotAnchors = Map<string, Map<string, Reference> | null>;
+
 export interface ReferenceValue {
   areas: readonly Reference[];
   isRange: boolean;
@@ -213,6 +215,7 @@ export class FormulaReader {
   private end: number;
   private depth = 0;
   private arrayContext = false;
+  private declaredArrayContext = false;
   private legacyArrayContext = false;
   private spillArrayContext = false;
   private letBindings?: Map<string, FormulaOperand | FormulaError>;
@@ -240,9 +243,44 @@ export class FormulaReader {
     private readonly tryConditionalSpillScan?: (scan: () => boolean) => boolean,
     private readonly reuseForecastHistory?: (values: Reference, timeline: Reference, build: () => Observation[]) => Observation[],
     private readonly readColumnWidth?: (reference: Reference) => readonly [number, boolean],
-    private readonly euroToolBooks?: ReadonlySet<string>) {
+    private readonly euroToolBooks?: ReadonlySet<string>,
+    private readonly readPivotResult?: (ref: Reference, measure: string, filters: readonly (readonly [string, Scalar])[]) => Reference | undefined) {
     this.tokens = typeof formula === 'string' ? tokenizeFormula(formula) : formula;
     this.end = this.tokens.length;
+  }
+
+  static collectPivotAnchors(formula: string, sheets: PivotAnchors, current?: string, translated?: boolean): boolean {
+    try {
+      const reader = new FormulaReader(formula, () => null, () => {});
+      const { tokens } = reader;
+      for (let index = 0; index + 1 < tokens.length; index++) {
+        if (tokens[index + 1] !== '(' || tokens[index].replace(savedFunctionPrefix, '').toUpperCase() !== 'GETPIVOTDATA') continue;
+        reader.index = index + 2;
+        const anchor = reader.arguments()[1];
+        if (!anchor) continue;
+        const [start, end] = anchor;
+        reader.end = end;
+        const ref = reader.referenceAt(start);
+        reader.end = tokens.length;
+        // Names, spill references and calculated addresses can depend on other sheets.
+        if (!ref || ref.end !== end || ref.lastSheet || ref.spill || !('areas' in ref.target)) return false;
+        const area = ref.target.areas[0];
+        const sheet = (area?.sheet ?? current)?.toLowerCase();
+        if (!area || !sheet) return false;
+        if (translated) {
+          sheets.set(sheet, null);
+          continue;
+        }
+        let anchors = sheets.get(sheet);
+        if (anchors === null) continue;
+        if (!anchors) sheets.set(sheet, anchors = new Map());
+        const { firstRow, lastRow, firstColumn, lastColumn } = area;
+        anchors.set(`${firstRow},${lastRow},${firstColumn},${lastColumn}`, area);
+        // shortcut: above 128 distinct anchors read all PivotTables on that sheet, revisit if large anchor sets are common.
+        if (anchors.size > 128) sheets.set(sheet, null);
+      }
+      return true;
+    } catch { return false; }
   }
 
   read(): Scalar {
@@ -277,8 +315,9 @@ export class FormulaReader {
   }
 
   readResult(array: boolean | 'legacy' = false): Scalar | FormulaArray {
-    const previous = this.arrayContext, previousLegacy = this.legacyArrayContext;
+    const previous = this.arrayContext, previousDeclared = this.declaredArrayContext, previousLegacy = this.legacyArrayContext;
     this.arrayContext ||= !!array;
+    this.declaredArrayContext ||= !!array;
     this.legacyArrayContext ||= array === 'legacy';
     try {
       const result = this.expression();
@@ -287,6 +326,7 @@ export class FormulaReader {
       return result;
     } finally {
       this.arrayContext = previous;
+      this.declaredArrayContext = previousDeclared;
       this.legacyArrayContext = previousLegacy;
     }
   }
@@ -831,6 +871,7 @@ export class FormulaReader {
     }
     if (name === 'FORMULATEXT') return this.formulaText();
     if (name === 'ISFORMULA') return this.isFormula();
+    if (name === 'GETPIVOTDATA') return this.pivotData();
     if (name === 'SUBTOTAL') return this.subtotal();
     if (name === 'AGGREGATE') return this.aggregateByNumber();
     if (name === 'LET') return this.let();
@@ -914,6 +955,29 @@ export class FormulaReader {
       case 'NA': if (!args.length) throw new FormulaError('#N/A'); break;
     }
     throw new Error('Unsupported formula function or arguments.');
+  }
+
+  private pivotData(): Value {
+    const args = this.arguments();
+    if (args.length < 2 || args.length > 254 || args.length % 2 || args.some(([first, last]) => first === last)) {
+      throw new FormulaError('#VALUE!');
+    }
+    const [measure, table, ...pairs] = args;
+    const source = this.argument(table, () => this.referenceArgument(true));
+    if (source === undefined || !isReference(source) || source.threeDimensional || source.areas.length !== 1) throw new FormulaError('#REF!');
+    return this.liftScalar([measure, ...pairs], read => {
+      const name = read(0);
+      if (typeof name !== 'string') throw new FormulaError('#REF!');
+      const filters: [string, Scalar][] = [];
+      for (let i = 1; i <= pairs.length; i += 2) {
+        const field = read(i);
+        if (typeof field !== 'string') throw new FormulaError('#REF!');
+        filters.push([field, read(i + 1)]);
+      }
+      const target = this.readPivotResult?.(source.areas[0], name, filters);
+      if (!target) throw new FormulaError('#REF!');
+      return this.readCell(target) ?? 0;
+    });
   }
 
   private let(): Value {
@@ -3742,15 +3806,11 @@ export class FormulaReader {
   private mode(multiple: boolean): number | FormulaArray {
     const args = this.arguments();
     if (!args.length || args.length > 255 || args.some(([first, last]) => first === last)) throw new FormulaError('#VALUE!');
-    const counts = new Map<number, number>();
-    let maximum = 0;
+    const sample = modeFrequencies();
     const add = (value: RangeValue, weight: number) => {
       if (value instanceof FormulaError) throw value;
       if (typeof value !== 'number') return;
-      finiteMath(value);
-      const count = (counts.get(value) ?? 0) + weight;
-      counts.set(value, count);
-      maximum = Math.max(maximum, count);
+      sample.add(finiteMath(value), weight);
     };
     const visitArray = (input: FormulaArray) =>
       visitFormulaArray(input.rows > 1 && input.columns > 1 ? transposeArray(input, false) : input, add);
@@ -3768,12 +3828,8 @@ export class FormulaReader {
         add(value, 1);
       }
     }
-    if (maximum < 2) throw new FormulaError('#N/A');
-
-    // Ties follow the order in which the values first appeared.
     const modes: number[] = [];
-    for (const [value, count] of counts) {
-      if (count !== maximum) continue;
+    for (const value of sample.results()) {
       if (!multiple) return value;
       modes.push(value);
       if (modes.length > MAX_ROW) throw new FormulaError('#SPILL!');
@@ -4387,7 +4443,7 @@ export class FormulaReader {
     if (name !== 'MATCH') return this.tableLookup(args, name === 'VLOOKUP');
     if (args.length < 2 || args.length > 3) throw new FormulaError('#VALUE!');
     const value = (index: number) => this.argument(args[index], () => scalar(this.expression()));
-    const key = value(0) ?? 0;
+    const values = this.declaredArrayContext ? this.arrayArgument(args[0]) : value(0);
     const source = this.lookupArea(args[1], true);
     const { rows, columns } = lookupShape(source);
     if (rows !== 1 && columns !== 1) throw new FormulaError('#VALUE!');
@@ -4395,10 +4451,15 @@ export class FormulaReader {
     if (![0, -1, 1].includes(type)) throw new FormulaError('#N/A');
     const length = Math.max(rows, columns);
     const keys = 'occupied' in source ? arrayLookupKeys(source) : this.lookupKeys(source, columns === 1);
-    const match = type === 0 ? findLookupIndex(key, length, keys, 2, 1)
-      : findLegacyLookupIndex(key, length, keys, type === 1);
-    if (match === undefined) throw new FormulaError('#N/A');
-    return match + 1;
+    const multiple = isArray(values) && values.rows * values.columns > 1;
+    const exact = tableLookup(length, () => keys, multiple);
+    const find = (value: Scalar) => {
+      const key = value ?? 0;
+      const match = type === 0 ? exact(key, false) : findLegacyLookupIndex(key, length, keys, type === 1);
+      if (match === undefined) throw new FormulaError('#N/A');
+      return match + 1;
+    };
+    return multiple ? mapFormulaArray(values, (array, position) => find(array.read(position))) : find(scalar(values));
   }
 
   private tableLookup(args: Argument[], vertical: boolean): Value {
@@ -6070,11 +6131,29 @@ function compensatedSum() {
   };
 }
 
+function modeFrequencies() {
+  const counts = new Map<number, number>();
+  let maximum = 0;
+  return {
+    add(value: number, weight: number) {
+      const count = (counts.get(value) ?? 0) + weight;
+      counts.set(value, count);
+      maximum = Math.max(maximum, count);
+    },
+    *results() {
+      if (maximum < 2) throw new FormulaError('#N/A');
+      // Ties follow the order in which values first appeared.
+      for (const [value, count] of counts) if (count === maximum) yield value;
+    }
+  };
+}
+
 function numericSummary(mode: number, ignoreErrors = false) {
   let count = 0, sum = 0, product = 1, min = Infinity, max = -Infinity;
   let averageOverflow = false;
   let scale = 0, center = 0, mean = 0, squaredDistance = 0;
-  const values = mode >= 12 ? [] as number[] : undefined;
+  const frequencies = mode === 13 ? modeFrequencies() : undefined;
+  const values = mode >= 12 && !frequencies ? [] as number[] : undefined;
   const gaps = values ? new Map<number, number>() : undefined;
   let readRank: ((rank: number) => number) | undefined;
   const rankValue = (rank: number) => {
@@ -6140,7 +6219,8 @@ function numericSummary(mode: number, ignoreErrors = false) {
       if (mode === 3) { count += weight; return; }
       if (typeof value !== 'number') return;
       count += weight;
-      if (values) {
+      if (frequencies) frequencies.add(value, weight);
+      else if (values) {
         readRank = undefined;
         if (weight === 1) values.push(value);
         else gaps!.set(value, (gaps!.get(value) ?? 0) + weight);
@@ -6178,7 +6258,8 @@ function numericSummary(mode: number, ignoreErrors = false) {
       }
     },
     result(parameter = 0) {
-      if (values) return orderedSummary(mode, values, gaps!, count, parameter, rankValue);
+      if (frequencies) return frequencies.results().next().value!;
+      if (values) return orderedSummary(mode, count, parameter, rankValue);
       if (mode === 2 || mode === 3) return count;
       if (mode === 4) return count ? max : 0;
       if (mode === 5) return count ? min : 0;
@@ -6208,30 +6289,8 @@ function percentageRank(count: number, at: (rank: number) => number, first: numb
   return round('ROUNDDOWN', exclusive ? (rank + 1) / (count + 1) : rank / (count - 1), digits);
 }
 
-function orderedSummary(mode: number, values: number[], gaps: Map<number, number>, count: number, parameter: number,
+function orderedSummary(mode: number, count: number, parameter: number,
   at: (rank: number) => number): number {
-  if (mode === 13) {
-    values.sort((a, b) => a - b);
-    let best = Infinity, frequency = 1;
-    const consider = (value: number, repeats: number) => {
-      if (repeats > 1 && (repeats > frequency || (repeats === frequency && value < best))) {
-        best = value;
-        frequency = repeats;
-      }
-    };
-    for (let first = 0; first < values.length;) {
-      const value = values[first];
-      let end = first + 1;
-      while (end < values.length && values[end] === value) end++;
-      consider(value, end - first + (gaps.get(value) ?? 0));
-      gaps.delete(value);
-      first = end;
-    }
-    for (const [value, repeats] of gaps) consider(value, repeats);
-    if (frequency === 1) throw new FormulaError('#N/A');
-    return best;
-  }
-
   let rank: number;
   if (mode === 14 || mode === 15) {
     const k = Math.floor(parameter);
@@ -6610,10 +6669,19 @@ function round(name: string, value: number, places: number): number {
   if (!Number.isFinite(value) || !Number.isFinite(digits)) throw new FormulaError('#NUM!');
   if (!value || digits > 308) return value;
   if (digits < -308) return 0;
-  const [mantissa, exponent] = Math.abs(value).toExponential().split('e');
+  const absolute = Math.abs(value);
+  const [mantissa, exponent] = absolute.toExponential().split('e');
   const scaled = Number(mantissa + 'e' + (Number(exponent) + digits));
   if (!Number.isFinite(scaled)) return value;
-  const magnitude = name === 'ROUNDUP' ? Math.ceil(scaled) : name === 'ROUNDDOWN' ? Math.floor(scaled) : Math.round(scaled);
+  let magnitude = name === 'ROUNDUP' ? Math.ceil(scaled) : name === 'ROUNDDOWN' ? Math.floor(scaled) : Math.round(scaled);
+  if (name === 'ROUND') {
+    const midpoint = Math.floor(scaled) + 0.5;
+    if (scaled < midpoint && midpoint - scaled <= scaled * (4 * Number.EPSILON)) {
+      // Recover a decimal halfway value after a small binary arithmetic error.
+      const [decimal, order] = absolute.toExponential(14).split('e');
+      if (Number(decimal + 'e' + (Number(order) + digits)) === midpoint) magnitude = Math.ceil(midpoint);
+    }
+  }
   const [rounded, shift] = magnitude.toExponential().split('e');
   return Math.sign(value) * Number(rounded + 'e' + (Number(shift) - digits));
 }
@@ -6654,6 +6722,23 @@ export function containsNestedAggregate(formula: string, includeAggregate: boole
   } catch {
     return false;
   }
+}
+
+const savedConditionalFunctions = new Set([
+  'IF', 'IFERROR', 'IFNA', 'NOT', 'ROW', 'COLUMN', 'ISFORMULA', 'FORMULATEXT', 'LEN', 'TRIM',
+  'MID', 'EXACT', 'LOWER', 'UPPER', 'ABS', 'MOD', 'COUNTIF', 'COUNTBLANK', 'ANCHORARRAY'
+]);
+
+export function canReadSavedConditionalFormula(formula: string): boolean {
+  try {
+    return tokenizeFormula(formula).every((token, index, tokens) => {
+      if (token.startsWith('[') && (!token.endsWith(']') || (tokens[index + 1] === '!' && token !== '[0]'))) return false;
+      if (tokens[index + 1] !== '(' || !formulaName.test(token)) return true;
+      const name = token.replace(savedFunctionPrefix, '').toUpperCase();
+      return savedConditionalFunctions.has(name) || scalarNames.has(name) || aggregateNames.has(name)
+        || conditionalAggregateNames.has(name) || typeCheckNames.has(name) || textPositionNames.has(name);
+    });
+  } catch { return false; }
 }
 
 export function collectExternalWorkbookReferences(formula: string, books: Set<string> | undefined, euroToolBooks: Set<string>): boolean {

@@ -1,11 +1,11 @@
-import type { ParsedCell, ParsedCellStyle, ParsedRichText, ParsedRow, ParsedRowHeight, ParsedSheet, ParsedTrackRange } from './types';
+import type { ParsedCell, ParsedCellImage, ParsedCellStyle, ParsedRichText, ParsedRow, ParsedRowHeight, ParsedSheet, ParsedTrackRange } from './types';
 import { orderedWorksheetRows } from './cell-index';
 import { columnNameToIndex } from './columns';
 import { readSharedFormulaId } from './shared-formulas';
 import { addHiddenTrack } from './visible-tracks';
 import { copyCellText, createWorksheetCell, emptyPreviewCells } from './worksheet-cell';
 import { xlsxRowHeight } from './xlsx-row-heights';
-import { decodePlainSpreadsheetXmlText, decodePlainXmlText, decodeSpreadsheetText } from './xml-values';
+import { decodePlainSpreadsheetXmlText, decodePlainXmlText, decodeSpreadsheetText, readXmlBoolean } from './xml-values';
 
 // Reuse patterns across cells. Every stateful attribute match sets its cursor
 // before execution, including after a previous worksheet rejected the input.
@@ -29,7 +29,7 @@ interface SimpleWorksheetOptions {
   storeFormula?: (formula: string, column: number) => string;
   storeCellText?: (text: string, column: number) => string;
   rowHeightRecords?: Map<number, ParsedRowHeight>;
-  richErrors?: { get(index: unknown): string | undefined };
+  richValues?: { get(index: unknown): string | ParsedCellImage | undefined };
 }
 
 interface WorksheetFormulaEntry {
@@ -64,7 +64,7 @@ export function readSimpleWorksheet(xml: string, options: SimpleWorksheetOptions
 }
 
 export function readSimpleRows(data: string, { id, name, sharedStrings, styles, columnStyle, forPreview, storeFormula, storeCellText,
-  rowHeightRecords, richErrors }: SimpleWorksheetOptions,
+  rowHeightRecords, richValues }: SimpleWorksheetOptions,
   previousRow = 0, batch?: WorksheetBatchState, continuation?: { column: number }): ParsedSheet | undefined {
   if (!batch && /<(?:f|is)\b/.test(data)) return undefined;
   const formulaEntries = batch?.formulaEntries;
@@ -156,7 +156,8 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       column = next;
       const sharedIndex = kind === 's' && trimmed ? Number(raw) : -1;
       const compactNumeric = forPreview && (!kind || kind === 'n');
-      const richError = kind === 'e' && raw.trim() && attrs.vm !== undefined ? richErrors?.get(attrs.vm) : undefined;
+      const richValue = kind === 'e' && raw.trim() && attrs.vm !== undefined ? richValues?.get(attrs.vm) : undefined;
+      const richError = typeof richValue === 'string' ? richValue : undefined;
       const plainText = kind === 'str' ? decodeSpreadsheetText(raw) : raw;
       const value = compactNumeric ? raw : richError ?? (kind === 's' ? sharedStrings[sharedIndex] ?? '' :
         kind === 'b' ? (trimmed === '1' || trimmed === 'true' ? 'TRUE' : 'FALSE') :
@@ -178,6 +179,11 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       const parsed = createWorksheetCell(attrs.r, ref ? Number(ref[2]) : index, column,
         waiting ? '' : typeof value === 'string' ? value : value.value, type, forPreview,
         forPreview && styleIndex !== 0 ? styleIndex : undefined, expression, uncached, compactNumeric ? valueUnits : undefined, richText);
+      if (richValue && typeof richValue !== 'string') parsed.image = richValue;
+      if (attrs.ph !== undefined) {
+        const showPhonetic = readXmlBoolean(attrs.ph);
+        if (showPhonetic !== undefined) parsed.showPhonetic = showPhonetic;
+      }
       if (batch?.sharedStrings && sharedIndex >= 0 && Number.isSafeInteger(sharedIndex)) {
         batch.sharedStrings.through = Math.max(batch.sharedStrings.through, sharedIndex);
         if (sharedIndex >= sharedStrings.length && !waiting) {
@@ -200,8 +206,10 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
       maxColumn = Math.max(maxColumn, column);
     }
     // Keep only the populated prefix so stored rows have no spare push capacity.
+    const showPhonetic = readXmlBoolean(rowAttrs.ph);
     rows.push({ index, cells: forPreview && !cellCount ? emptyPreviewCells : cells.slice(0, cellCount),
-      ...(styles?.length && rowStyleIndex !== undefined ? { styleIndex: rowStyleIndex } : {}) });
+      ...(styles?.length && rowStyleIndex !== undefined ? { styleIndex: rowStyleIndex } : {}),
+      ...(showPhonetic !== undefined ? { showPhonetic } : {}) });
     maxRow = Math.max(maxRow, index);
     if (continuation) continuation.column = column;
   }
@@ -217,7 +225,7 @@ function attributes(source: string) {
     t: undefined as string | undefined, customFormat: undefined as string | undefined, hidden: undefined as string | undefined,
     ht: undefined as string | undefined, customHeight: undefined as string | undefined,
     si: undefined as string | undefined, ref: undefined as string | undefined, cm: undefined as string | undefined,
-    vm: undefined as string | undefined };
+    vm: undefined as string | undefined, ph: undefined as string | undefined };
   let offset = 0;
   while (offset < source.length) {
     attributePattern.lastIndex = offset;
@@ -225,7 +233,7 @@ function attributes(source: string) {
     if (!match) return source.slice(offset).trim() ? undefined : values;
     const key = match[1];
     if (key === 'r' || key === 's' || key === 't' || key === 'customFormat' || key === 'hidden' || key === 'ht' || key === 'customHeight'
-      || key === 'si' || key === 'ref' || key === 'cm' || key === 'vm') {
+      || key === 'si' || key === 'ref' || key === 'cm' || key === 'vm' || key === 'ph') {
       values[key] = match[2] ?? match[3];
     }
     offset = attributePattern.lastIndex;

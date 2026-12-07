@@ -60,31 +60,121 @@ export interface PreviewSlideComment extends PreviewCommentMessage {
 export interface PreviewSlideTransition {
   effect?: string;
   direction?: string;
+  orientation?: 'horz' | 'vert';
   speed?: 'fast' | 'med' | 'slow';
   durationMs?: number;
   throughBlack?: boolean;
   advanceOnClick: boolean;
   advanceAfterMs?: number;
+  sound?: { mediaId: string; loop?: boolean } | { stop: true };
   fallback?: Omit<PreviewSlideTransition, 'fallback'>;
 }
 export interface PreviewSlideAnimationStep {
   onClick: boolean;
+  sounds?: { mediaId: string; delayMs: number; durationMs?: number; volume?: number }[];
+  trigger?: {
+    /** Zero-based index of the interactive sequence on the slide. */
+    sequence: number;
+    targetId: string;
+    itemIndexes: number[];
+    restart: 'always' | 'whenNotActive' | 'never';
+  };
   effects: Array<{
-    effect: 'appear' | 'fade' | 'wipe';
+    effect: 'appear' | 'fade' | 'wipe' | 'motion' | 'rotate' | 'scale' | 'opacity' | 'color';
     targetId: string;
     itemIndexes: number[];
     /** Inclusive zero-based paragraph indexes for a text-only target. */
     paragraphs?: { start: number; end: number };
+    text?: {
+      unit?: 'word' | 'character';
+      /** Half-open UTF-16 ranges in playback order, with one return between paragraphs. */
+      ranges: { start: number; end: number }[];
+      intervalMs: number;
+    };
     chart?: {
       step: 'series' | 'category' | 'ptInSeries' | 'ptInCategory' | 'allPts' | 'gridLegend';
       /** Zero-based index into the rendered chart's series. */
       seriesIndex?: number;
       categoryIndex?: number;
     };
+    motion?: {
+      /** Path offsets in fractions of the slide width and height. */
+      commands: Array<
+        { type: 'M' | 'L'; x: number; y: number } |
+        { type: 'C'; x1: number; y1: number; x2: number; y2: number; x: number; y: number } |
+        { type: 'Z' }
+      >;
+      hold: boolean;
+      autoReverse?: boolean;
+      acceleration: number;
+      deceleration: number;
+    };
+    rotation?: {
+      /** Clockwise angles in degrees relative to the authored drawing rotation. */
+      from?: number;
+      to?: number;
+      by?: number;
+      /** Source group center in slide pixels for a flattened group target. */
+      pivot?: { x: number; y: number };
+      hold: boolean;
+      autoReverse?: boolean;
+      acceleration: number;
+      deceleration: number;
+    };
+    scale?: {
+      /** Size factors, with 1 representing the authored size on each axis. */
+      from?: { x?: number; y?: number };
+      to?: { x?: number; y?: number };
+      by?: { x?: number; y?: number };
+      /** Source group center and the CSS matrix coefficients for its axes in slide space. */
+      group?: { center: { x: number; y: number }; axes: [number, number, number, number] };
+      hold: boolean;
+      autoReverse?: boolean;
+      acceleration: number;
+      deceleration: number;
+    };
+    opacity?: {
+      from?: number;
+      to?: number;
+      by?: number;
+      /** Explicit values at fractions of the authored duration. */
+      values?: { offset: number; value: number }[];
+      discrete?: boolean;
+      background?: boolean;
+      hold: boolean;
+      autoReverse?: boolean;
+      acceleration: number;
+      deceleration: number;
+    };
     enter: boolean;
+    color?: {
+      part: 'fill' | 'line' | 'text';
+      from?: { color: string; alpha?: number };
+      to?: { color: string; alpha?: number };
+      by?: { space: 'rgb' | 'hsl'; channels: [number, number, number] };
+      space?: 'rgb' | 'hsl';
+      direction?: 'cw' | 'ccw';
+      solid?: boolean;
+      visible?: boolean;
+      background?: boolean;
+      hold: boolean;
+      autoReverse?: boolean;
+      acceleration: number;
+      deceleration: number;
+    };
     direction?: 'up' | 'down' | 'left' | 'right';
     delayMs: number;
     durationMs: number;
+    repeat?: { repeatCount?: number; repeatDurationMs?: number; autoReverse?: boolean };
+    timingGroup?: {
+      delayMs: number;
+      durationMs: number;
+      acceleration: number;
+      deceleration: number;
+      repeatCount?: number;
+      repeatDurationMs?: number;
+      autoReverse?: boolean;
+    };
   }>;
 }
 export interface SourceDescriptor {
@@ -146,6 +236,9 @@ export interface BrowserPreview {
     scale?: number;
     search?: PreviewSearchState;
     chapterLoading?: boolean;
+    /** Authored label for the active PDF page, when available. */
+    pageLabel?: string;
+    pageLabels?: boolean;
     /** Plain-text speaker notes on the current slide, when available. */
     speakerNotes?: string;
     /** Review threads on the current slide, when available. */

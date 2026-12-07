@@ -15,10 +15,13 @@ import type { IworkArchiveSource } from './load-source';
 import { DOCUMENT_IWA_PATH, readIwaMessages, type IwaMessage } from './iwa';
 import { clearIworkBytes, clearIworkMedia } from '../media-bytes';
 
+export type NumbersTileScope = <T>(ids: Iterable<number>, build: () => T) => Promise<T>;
+
 interface IndexedArchivePackage {
   type: IworkType;
   archive: IworkArchiveIndex;
   zip: Map<string, ZipEntry>;
+  withNumbersTiles?: NumbersTileScope;
 }
 
 export interface LoadedArchivePackage extends IndexedArchivePackage {
@@ -36,6 +39,7 @@ export interface LoadArchivePackageOptions {
   signal?: AbortSignal;
   sensitive?: boolean;
   reuseNumbersTileBytes?: boolean;
+  deferNumbersTiles?: boolean;
 }
 
 export async function loadArchivePackage(
@@ -43,7 +47,7 @@ export async function loadArchivePackage(
   hint: IworkTypeHint = 'auto',
   options: LoadArchivePackageOptions = {}
 ): Promise<LoadedArchivePackage> {
-  const indexed = await indexArchivePackage(source, hint, options);
+  const indexed = await indexArchivePackage(source, hint, { ...options, deferNumbersTiles: false });
   const sensitive = Boolean(options.sensitive || options.password !== undefined);
   const media = await readArchiveMedia(indexArchiveMedia(indexed.zip, indexed.archive), options.signal, sensitive);
   return { ...indexed, media };
@@ -63,8 +67,11 @@ export async function indexArchivePackage(
         documentMessages.push(sensitive ? { ...message, payload: new Uint8Array(message.payload) } : message);
       }, sensitive)
       : hint;
-    const archive = await decodeArchiveZip(zip, type, { ...options, sensitive }, hint === 'auto' ? documentMessages : undefined);
-    return { type, archive, zip };
+    const deferNumbersTiles = options.deferNumbersTiles && type === 'numbers' && !sensitive
+      && !(source instanceof Uint8Array) && !zip.has('Index.zip');
+    const indexed = await decodeArchiveZip(zip, type, { ...options, sensitive, deferNumbersTiles },
+      hint === 'auto' ? documentMessages : undefined);
+    return { type, ...indexed, zip };
   } finally {
     if (sensitive) for (const message of documentMessages) clearIworkBytes(message.payload);
   }
@@ -75,10 +82,13 @@ async function decodeArchiveZip(
   type: IworkType,
   options: LoadArchivePackageOptions,
   documentMessages?: IwaMessage[]
-): Promise<IworkArchiveIndex> {
-  const records: Record<string, IworkArchiveRecord> = {};
+): Promise<Pick<IndexedArchivePackage, 'archive' | 'withNumbersTiles'>> {
+  let records: Record<string, IworkArchiveRecord> = {};
   const warnings: string[] = [];
   const unsupportedRecordTypes = new Map<number, { count: number; examples: number[] }>();
+  let metadataCount = 0;
+  let tileEntries: Map<number, ZipEntry> | undefined;
+  const tilePaths = new Set<string>();
 
   const iwaEntries = [...zip.keys()]
     .filter((name) => name.endsWith('.iwa'))
@@ -89,6 +99,7 @@ async function decodeArchiveZip(
   const visit = ({ archiveId, index, info, payload }: IwaMessage) => {
     const typeId = Number(info.type ?? 0);
     const typeName = getTypeName(type, typeId);
+    if (typeName === 'TSP.PackageMetadata') metadataCount++;
     if (!typeName) noteUnsupportedRecordType(unsupportedRecordTypes, typeId, archiveId);
 
     const nextRecord: IworkArchiveRecord = {
@@ -124,6 +135,10 @@ async function decodeArchiveZip(
     if (!existing || nextRecord.value != null) records[String(archiveId)] = nextRecord;
   };
 
+  const readEntry = (file: ZipEntry, receive = visit) => readIwaMessages(file, receive, {
+    signal: options.signal, sensitive: options.sensitive, readPayload: typeId => Boolean(getTypeName(type, typeId))
+  });
+  const readCompleteIndex = () => decodeArchiveZip(zip, type, { ...options, deferNumbersTiles: false });
   for (const entryName of iwaEntries) {
     options.signal?.throwIfAborted();
     if (entryName === DOCUMENT_IWA_PATH && documentMessages) {
@@ -135,10 +150,17 @@ async function decodeArchiveZip(
       documentMessages.length = 0;
       continue;
     }
+    if (tilePaths.has(entryName)) continue;
     const file = zip.get(entryName);
-    if (file) await readIwaMessages(file, visit, {
-      signal: options.signal, sensitive: options.sensitive, readPayload: typeId => Boolean(getTypeName(type, typeId))
-    });
+    const isTileMetadata = options.deferNumbersTiles && entryName === 'Index/Metadata.iwa' && metadataCount === 0;
+    if (file) await readEntry(file);
+    if (isTileMetadata && metadataCount === 1) {
+      tileEntries = numbersTileEntries(zip, Object.values(records).find(record => record.typeName === 'TSP.PackageMetadata')?.value);
+      for (const entry of tileEntries?.values() ?? []) tilePaths.add(entry.name);
+    }
+  }
+  if (tileEntries?.size && (metadataCount !== 1 || [...tileEntries.keys()].some(id => records[id]))) {
+    return readCompleteIndex();
   }
 
   const references = buildReferenceMaps(records);
@@ -150,7 +172,7 @@ async function decodeArchiveZip(
     warnings.push(`Unsupported iWork record type ${typeId} encountered ${summary.count} time${summary.count === 1 ? '' : 's'}.${hint}`.trim());
   }
 
-  return {
+  const archive: IworkArchiveIndex = {
     type,
     records,
     references,
@@ -159,6 +181,123 @@ async function decodeArchiveZip(
     sourceName: options.sourceName,
     warnings
   };
+  if (!tileEntries?.size) return { archive };
+  const deferred = tileEntries;
+
+  const compressedTiles = new Map<number, Uint8Array[]>();
+  const pending = new Map<number, Promise<IwaMessage | undefined>>();
+  let reload: Promise<void> | undefined;
+  const loadAll = () => reload ??= readCompleteIndex().then(({ archive: complete }) => {
+    records = complete.records;
+    Object.assign(archive, complete);
+    deferred.clear();
+    compressedTiles.clear();
+  }).catch(error => {
+    reload = undefined;
+    throw error;
+  });
+  const readTile = async (id: number, file: ZipEntry) => {
+    const cached = compressedTiles.get(id);
+    const chunks: Uint8Array[] = cached ?? [];
+    let tile: IwaMessage | undefined;
+    let count = 0;
+    await readEntry({
+      ...file,
+      async *chunks(signal) {
+        if (cached) {
+          yield* cached;
+          return;
+        }
+        const source = file.chunks?.(signal) ?? [await file.bytes(undefined, signal)];
+        for await (const chunk of source) {
+          chunks.push(chunk);
+          yield chunk;
+        }
+      }
+    }, message => {
+      count++;
+      if (count === 1) tile = message;
+    });
+    if (reload) {
+      await reload;
+      return;
+    }
+    if (count !== 1 || tile?.archiveId !== id || getTypeName(type, tile.info.type ?? 0) !== 'TST.Tile'
+      || tile.info.objectReferences?.length || tile.info.dataReferences?.length) {
+      await loadAll();
+      return;
+    }
+    // A later sheet can use the same tile without another range request.
+    compressedTiles.set(id, chunks);
+    return tile;
+  };
+  const withNumbersTiles = async <T>(ids: Iterable<number>, build: () => T): Promise<T> => {
+    if (reload) await reload;
+    if (!deferred.size) return build();
+    const tiles = new Map<number, IwaMessage>();
+    for (const id of ids) {
+      options.signal?.throwIfAborted();
+      if (reload) break;
+      if (tiles.has(id) || archive.records[id]?.typeName === 'TST.Tile') continue;
+      const entry = deferred.get(id);
+      if (!entry) {
+        await loadAll();
+        return build();
+      }
+      let read = pending.get(id);
+      if (!read) {
+        read = readTile(id, entry).finally(() => pending.delete(id));
+        pending.set(id, read);
+      }
+      const tile = await read;
+      if (!tile) break;
+      tiles.set(id, tile);
+    }
+    if (reload) {
+      await reload;
+      return build();
+    }
+    // Semantic builds are synchronous, so inflated records only live in the archive during this build.
+    try {
+      for (const tile of tiles.values()) visit(tile);
+      return build();
+    } finally {
+      for (const id of tiles.keys()) delete archive.records[id];
+    }
+  };
+  return { archive, withNumbersTiles };
+}
+
+function numbersTileEntries(zip: ReadonlyMap<string, ZipEntry>, metadata: unknown): Map<number, ZipEntry> | undefined {
+  const value = asObject(metadata);
+  if (asArray(value?.versionedComponents).length) return undefined;
+  const components = asArray<Record<string, unknown>>(value?.components);
+  const tiles = new Map<number, ZipEntry>();
+  const paths = new Set<string>(), identifiers = new Set<unknown>();
+  for (const component of components) {
+    const { identifier, preferredLocator, locator } = component;
+    const path = `Index/${locator ?? preferredLocator}.iwa`;
+    if (paths.has(path) || identifiers.has(identifier)) return undefined;
+    paths.add(path);
+    identifiers.add(identifier);
+    // Older unsuffixed tile entries can contain several records.
+    if (typeof identifier !== 'number' || !Number.isSafeInteger(identifier) || identifier <= 0
+      || preferredLocator !== 'Tables/Tile' || locator !== `Tables/Tile-${identifier}`
+      || component.isStoredOutsideObjectArchive || asArray(component.ambiguousObjectIdentifiers).length
+      || asArray(component.objectUuidMapEntries).length || asArray(component.externalReferences).length
+      || asArray(component.versionedExternalReferences).length || asArray(component.dataReferences).length) continue;
+    const entry = zip.get(path);
+    if (entry && !entry.directory && !entry.encrypted) tiles.set(identifier, entry);
+  }
+  for (const component of components) {
+    for (const id of asArray<number>(component.ambiguousObjectIdentifiers)) tiles.delete(id);
+    for (const refs of [component.externalReferences, component.versionedExternalReferences]) {
+      for (const { componentIdentifier, objectIdentifier } of asArray<{ componentIdentifier: number; objectIdentifier?: number }>(refs)) {
+        if (objectIdentifier !== undefined && objectIdentifier !== componentIdentifier) tiles.delete(componentIdentifier);
+      }
+    }
+  }
+  return tiles;
 }
 
 function noteUnsupportedRecordType(

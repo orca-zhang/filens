@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 import { createClockFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/clock-formula-workbook.mjs';
 import { createDatabaseFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/database-formula-workbook.mjs';
+import { createDataTableWorkbook } from '../../../packages/xlsx/test/fixtures/data-table-workbook.mjs';
 import { createDefinedNameWorkbook } from '../../../packages/xlsx/test/fixtures/defined-name-workbook.mjs';
 import { createDateFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/date-formula-workbook.mjs';
 import { createExternalReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/external-reference-workbook.mjs';
@@ -11,6 +12,7 @@ import { createFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/form
 import { createLookupFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/lookup-formula-workbook.mjs';
 import { createLocaleDateWorkbook } from '../../../packages/xlsx/test/fixtures/locale-date-workbook.mjs';
 import { createNumericTextWorkbook } from '../../../packages/xlsx/test/fixtures/numeric-text-workbook.mjs';
+import { createPivotQueryWorkbook } from '../../../packages/xlsx/test/fixtures/pivot-query-workbook.mjs';
 import { createSharedFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/shared-formula-workbook.mjs';
 import { createCellFormatWorkbook, createCellStyleInformationWorkbook, createCellValueInformationWorkbook, createCellWidthWorkbook, createSheetInfoWorkbook } from '../../../packages/xlsx/test/fixtures/sheet-info-workbook.mjs';
 import { createStructuredReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/structured-reference-workbook.mjs';
@@ -18,6 +20,46 @@ import { createSumProductWorkbook } from '../../../packages/xlsx/test/fixtures/s
 import { createByteTextWorkbook, createFilterXmlWorkbook, createLegacyCharacterWorkbook, createNumberToTextWorkbook, createPhoneticWorkbook, createTextFormulaWorkbook, createTextWidthWorkbook, createUnicodeFormulaWorkbook, createUrlFormulaWorkbook } from '../../../packages/xlsx/test/fixtures/text-formula-workbook.mjs';
 
 const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+test('recalculates saved what-if tables without replacing workbook inputs', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'what-if.xlsx', mimeType,
+    buffer: Buffer.from(await createDataTableWorkbook({ streamed: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(2, 1)).toHaveText('136');
+  await expect(cell(3, 1)).toHaveText('5');
+  await expect(cell(5, 6)).toHaveText('11');
+  await expect(cell(5, 7)).toHaveText('99');
+  await expect(cell(9, 5)).toHaveText('#N/A');
+  await expect(cell(10, 5)).toHaveText('OK');
+  await expect(cell(12, 5)).toHaveText('#REF!');
+  await grid.evaluate(el => { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; });
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toHaveText('13');
+  await expect(final).toBeInViewport();
+  await page.getByRole('button', { name: 'Model', exact: true }).click();
+  await expect(cell(1, 1)).toHaveText('2');
+});
+
+test('recalculates GETPIVOTDATA from saved PivotTable results through the last Excel cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'saved-pivot.xlsx', mimeType, buffer: Buffer.from(await createPivotQueryWorkbook({ groupedItems: 40_000 }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [index, value] of ['63', '33', '10', '#N/A', '63', '#REF!', '#REF!', '5', '60', '#REF!', '997'].entries()) {
+    await expect(at(1, index + 1)).toHaveText(value);
+  }
+  await expect(at(2, 1)).toHaveText('10');
+  await expect(at(2, 2)).toHaveText('20');
+  await expect(at(4, 1)).toHaveText('30');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16384)).toHaveText('7');
+  await expect(at(1048576, 16384)).toBeInViewport();
+});
 
 test('recalculates PHONETIC from saved Japanese readings through the last Excel cell', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
@@ -35,6 +77,44 @@ test('recalculates PHONETIC from saved Japanese readings through the last Excel 
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Inputs', exact: true }).click();
   await expect(at(1, 1)).toHaveText('東京都');
   await expect(at(2, 1)).toHaveText('大阪府');
+  await expect(at(1, 2).locator('ruby > span')).toHaveText(['東京', '都']);
+  await expect(at(1, 2).locator('rt')).toHaveText(['トウキョウ', 'ト']);
+  const inline = at(2, 2).locator('ruby').first();
+  await expect(inline).toHaveAttribute('data-alignment', 'distributed');
+  await expect(inline.locator('span')).toHaveText(['大', '阪']);
+  await expect(inline.locator('span').first()).toHaveCSS('font-weight', '700');
+  await expect(inline.locator('span').last()).toHaveCSS('font-weight', '400');
+  await expect(inline.locator('rt')).toHaveText('オオサカ');
+  await expect(inline.locator('rt')).toHaveCSS('font-size', '8px');
+  await expect(inline.locator('rt')).toHaveCSS('color', 'rgb(18, 86, 135)');
+  await expect.poll(() => inline.evaluate(ruby => {
+    const base = ruby.querySelector('span')!.getBoundingClientRect();
+    const reading = ruby.querySelector('rt')!.getBoundingClientRect();
+    const cell = ruby.closest('td')!.getBoundingClientRect();
+    return reading.top >= cell.top && reading.top < base.top && reading.bottom < (base.top + base.bottom) / 2;
+  })).toBe(true);
+  await expect(at(3, 2).locator('ruby')).toHaveAttribute('data-alignment', 'center');
+  await expect(at(3, 2).locator('rt')).toHaveText('とうきょう');
+  expect(await at(3, 2).evaluate(cell => {
+    const copy = cell.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('rt').forEach(reading => reading.remove());
+    return copy.textContent;
+  })).toBe('[東京 2026]');
+  await expect(at(4, 3).locator('rt')).toHaveText(['トウキョウ', 'ト']);
+  await expect(at(4, 4)).toHaveText('東京都');
+  await expect(at(4, 5)).toHaveText('東京都');
+  await expect(at(5, 4).locator('rt')).toHaveText(['トウキョウ', 'ト']);
+  await expect(at(5, 5)).toHaveText('東京都');
+  await expect(at(6, 3)).toHaveText('東京都');
+  await expect(at(6, 4).locator('rt')).toHaveText(['トウキョウ', 'ト']);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight * 1000 / 1048576; });
+  const merged = grid.locator('[data-merge-ref="D500"]');
+  await expect(merged.locator('rt')).toHaveText(['トウキョウ', 'ト']);
+  await expect(at(500, 4)).toHaveCount(0);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(at(1048576, 16384).locator('ruby > span')).toHaveText('福岡');
+  await expect(at(1048576, 16384).locator('rt')).toHaveText('フクオカ');
+  await expect(at(1048576, 16384)).toBeInViewport();
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Results', exact: true }).click();
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   await expect(at(1048576, 16384)).toHaveText('😀フクオカ');
@@ -738,7 +818,12 @@ test('evaluates uncached lookup formulas across named ranges and the final cell'
   for (const [index, value] of ['#N/A', '4', '#REF!', '#VALUE!', 'Tier B', '#N/A'].entries()) {
     await expect(at(5, index + 1)).toHaveText(value);
   }
+  for (const [index, value] of ['1', '3', '3', '#N/A', '#REF!', '1', '2', '3'].entries()) {
+    await expect(at(6, index + 1)).toHaveText(value);
+  }
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+  await expect(at(1048576, 16380)).toHaveText('1048576');
+  await expect(at(1048576, 16381)).toHaveText('1');
   await expect(at(1048576, 16382)).toHaveText('1048576');
   await expect(at(1048576, 16383)).toHaveText('120.00');
   await expect(at(1048576, 16384)).toHaveText('20.00');
@@ -771,7 +856,7 @@ test('evaluates uncached cross-sheet formulas through Excel’s final cell', asy
   await expect(at(2, 7)).toHaveText('3.4');
   await expect(at(2, 8)).toHaveText('-3.2');
   await expect(at(2, 9)).toHaveText('#DIV/0!');
-  for (const [column, value] of ['9', '6', '7.1', '-4', '-5', '-3.33', '#NUM!', '-3'].entries()) {
+  for (const [column, value] of ['9', '6', '7.1', '-4', '-5', '-3.33', '#NUM!', '-3', '0.76428'].entries()) {
     await expect(at(3, column + 1)).toHaveText(value);
   }
   await expect(at(4, 1)).toHaveText('#VALUE!');

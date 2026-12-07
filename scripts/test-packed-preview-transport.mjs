@@ -11,6 +11,7 @@ import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js/lib/zip-
 import { transform } from 'esbuild';
 import { createTiffPresentation } from '../packages/core/test/fixtures/tiff-presentation.mjs';
 import { createPanoramaBitmap } from '../packages/panorama/test/fixtures/bitmap.mjs';
+import { createPdfJpeg2000Fixture } from '../packages/pdf/test/fixtures/document.mjs';
 import { createDeferredRegexWorkbook, createRegexWorkbook } from '../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
 
 const directoryIndex = process.argv.indexOf('--directory');
@@ -34,6 +35,7 @@ const panorama = { name: 'horizon.pano', base64: Buffer.from(createPanoramaBitma
 const regexWorkbook = Buffer.from(await createRegexWorkbook()).toString('base64');
 const deferredRegexWorkbook = Buffer.from(await createDeferredRegexWorkbook(true)).toString('base64');
 const regexEngine = await readFile(`${directory}/xlsx/pcre2.wasm`);
+const openJpeg = await readFile(`${directory}/pdf/openjpeg.wasm`);
 const fixtures = await Promise.all([
   ['apps/demo/public/samples/filens-cosmic-atlas.pdf', 'atlas.pdf'],
   ['apps/demo/public/samples/legacy-project-workflow.doc', 'legacy.doc'],
@@ -49,6 +51,16 @@ const tiff = await createTiffPresentation(true);
 const tiffName = 'embedded-tiff.pptx';
 // Keep the second PDF open at the end to check worker teardown on destroy.
 fixtures.splice(fixtures.length - 1, 0, { name: tiffName, title: 'Master Title', base64: Buffer.from(tiff.bytes).toString('base64') });
+const jpxName = 'jpeg2000.pdf';
+const jpxFixture = { name: jpxName, base64: Buffer.from(createPdfJpeg2000Fixture()).toString('base64') };
+const fixturesWithJpx = [...fixtures.slice(0, -1), jpxFixture, fixtures.at(-1)];
+async function checkJpxPixels(page) {
+  const canvas = page.locator('canvas.pdfv-page[data-rendered=true]').first();
+  await expect.poll(() => canvas.evaluate(element => {
+    const pixel = element.getContext('2d').getImageData(element.width >> 1, element.height >> 1, 1, 1).data;
+    return Math.max(...pixel.map((value, index) => Math.abs(value - [25, 75, 211, 255][index])));
+  })).toBeLessThanOrEqual(10);
+}
 async function checkTiffPixels(page) {
   const image = page.locator('.pptxv-slide img[src^="data:image/png"]').first();
   await expect(image).toBeVisible();
@@ -105,9 +117,10 @@ const encryptedZips = await Promise.all([true, false].map(async zipCrypto => {
 const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'self' blob: data:; worker-src 'self' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:";
 const server = createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost');
-  if (/^\/(gzip|br)\/xlsx\/pcre2\.wasm$/.test(url.pathname)) {
+  if (/^\/(gzip|br)\/(xlsx\/pcre2|pdf\/openjpeg)\.wasm$/.test(url.pathname)) {
     response.writeHead(200, { 'content-type': 'application/wasm' });
-    response.end(regexEngine); return;
+    response.end(url.pathname.endsWith('/pdf/openjpeg.wasm') ? openJpeg : regexEngine);
+    return;
   }
   if (url.pathname.endsWith('/filens.js')) {
     const kind = url.pathname.split('/')[1], bytes = representations[kind];
@@ -133,6 +146,7 @@ const origin = `http://127.0.0.1:${server.address().port}`, browser = await chro
 try {
   for (const kind of process.argv.includes('--offline-only') ? [] : Object.keys(representations)) {
     const samples = [];
+    const samplesForMode = kind === 'baseline' ? fixtures : fixturesWithJpx;
     for (let trial = 0; trial < 3; trial++) {
       const page = await browser.newPage(), errors = [], requests = [], violations = [];
       let heldRegex;
@@ -168,7 +182,9 @@ try {
           await expect.poll(() => page.evaluate(() => window.lastRendered?.title), { timeout: 30000 }).toBe('cube.stp');
           assert.equal(await page.evaluate(() => window.lastRendered.metadata.triangleCount), 12);
           await checkPanorama(page);
-          for (const fixture of fixtures) {
+          const jpxRequests = () => requests.filter(url => url.endsWith('/pdf/openjpeg.wasm'));
+          for (const fixture of samplesForMode) {
+            if (fixture.name === jpxName) assert.equal(jpxRequests().length, 0);
             await page.evaluate(({ base64, name }) => {
               window.lastRendered = null; window.viewer.update({ src: Uint8Array.fromBase64(base64), name });
             }, fixture);
@@ -180,6 +196,10 @@ try {
               await expect.poll(() => page.evaluate(() => window.lastRendered?.title), { timeout: 60_000 }).toBe(fixture.title ?? fixture.name);
             }
             if (fixture.name === tiffName) await checkTiffPixels(page);
+            if (fixture.name === jpxName) {
+              await checkJpxPixels(page);
+              assert.equal(jpxRequests().length, 1);
+            }
           }
           const regexRequests = () => requests.filter(url => url.endsWith('/xlsx/pcre2.wasm'));
           assert.equal(regexRequests().length, 0);
@@ -234,14 +254,15 @@ try {
     }
     cases.push({ encoding: kind, bytes: representations[kind].length, samplesMs: samples,
       medianImportMs: [...samples].sort((a, b) => a - b)[1], cspWithoutJsEval: true,
-      formats: ['text', 'step', panorama.name, ...fixtures.map(fixture => fixture.name)],
+      formats: ['text', 'step', panorama.name, ...samplesForMode.map(fixture => fixture.name)],
       encryptedZipWithoutNativeDecompression: kind !== 'baseline', deferredWasm: Boolean(report.groups) });
   }
   const offlineDirectory = await mkdtemp(path.join(tmpdir(), 'filens-packed-offline-'));
   const context = await browser.newContext({ offline: true });
   try {
     const html = path.join(offlineDirectory, 'preview.html');
-    await writeFile(html, `<!doctype html><div id="host" style="width:800px;height:600px"></div><script type="module">
+    await writeFile(html, `<!doctype html><div id="host" style="width:800px;height:600px"></div>
+      <script id="filens-pdf-openjpeg" type="application/octet-stream">${openJpeg.toString('base64')}</script><script type="module">
       const bytes=Uint8Array.from(atob('${code.toString('base64')}'),character=>character.charCodeAt(0));
       window.runtimeUrl=URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}));
       const {createPreview}=await import(window.runtimeUrl);
@@ -268,7 +289,7 @@ try {
     await page.goto(pathToFileURL(html).href);
     await expect(page.locator('#host')).toContainText('Offline grouped assets');
     await checkPanorama(page);
-    for (const fixture of [{ name: 'cube.stp', base64: Buffer.from(step).toString('base64') }, ...fixtures]) {
+    for (const fixture of [{ name: 'cube.stp', base64: Buffer.from(step).toString('base64') }, ...fixturesWithJpx]) {
       await page.evaluate(({ base64, name }) => {
         window.lastRendered = null; window.viewer.update({ src: Uint8Array.fromBase64(base64), name });
       }, fixture);
@@ -277,14 +298,15 @@ try {
       if (!isIwork(fixture)) assert.equal(await page.evaluate(() => window.lastRendered.title), fixture.title ?? fixture.name);
       if (fixture.name === 'cube.stp') assert.equal(await page.evaluate(() => window.lastRendered.metadata.triangleCount), 12);
       if (fixture.name === tiffName) await checkTiffPixels(page);
+      if (fixture.name === jpxName) await checkJpxPixels(page);
     }
     assert.deepEqual(network, []);
     assert.deepEqual(errors, []);
     assert.deepEqual(await page.evaluate(() => window.previewErrors), []);
-    await expect.poll(() => page.evaluate(() => window.localPdfWorkers)).toEqual({ started: 2, stopped: 1 });
+    await expect.poll(() => page.evaluate(() => window.localPdfWorkers)).toEqual({ started: 3, stopped: 2 });
     await page.evaluate(() => { window.viewer.destroy(); URL.revokeObjectURL(window.runtimeUrl); });
     await expect(page.locator('#host')).toBeEmpty();
-    await expect.poll(() => page.evaluate(() => window.localPdfWorkers)).toEqual({ started: 2, stopped: 2 });
+    await expect.poll(() => page.evaluate(() => window.localPdfWorkers)).toEqual({ started: 3, stopped: 3 });
   } finally { await context.close(); await rm(offlineDirectory, { recursive: true }); }
   console.log(JSON.stringify({ browser: browser.version(), limit: 4_000_000, exactEncodings: true, es2020: true,
     offlineFileHtml: true, exactEmbeddedTiffPixels: true,

@@ -3,6 +3,7 @@ import {
   classifyPreviewFont,
   analyzeLoadedPreviewFonts,
   bindPreviewFontLoading,
+  openZipArchive,
   type PreviewFontReference,
   type PreviewFontRefresh,
   type PreviewDriver,
@@ -12,9 +13,14 @@ import {
   type PreviewOptions,
   type PreviewSession,
   type PreviewSource,
-  type WorkbookPreviewState
+  type WorkbookPreviewState,
+  type ZipEntry
 } from '@filens/core';
 import { loadPreviewWorkbook } from './workbook-cache';
+import { worksheetPivotStyles } from './parser';
+import { setPivotStyles } from './table-styles';
+import { watchCellImages } from './cell-images';
+import { registerSavedWorksheet, type SavedWorksheetValues, type WorkbookNameIndex } from './cell-value';
 import { formulaClock, type FormulaClock } from './formula-clock';
 import { workbookFontReferences } from './font-usage';
 import { createNumberWidthMeasurer } from './number-format-layout';
@@ -43,6 +49,8 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
   private readonly tabs: HTMLDivElement;
   private readonly grid: HTMLDivElement;
   private workbook: ParsedWorkbook | null = null;
+  private releaseCellImages?: () => void;
+  private pivotStyleLoad?: { sheet: ParsedSheet; controller: AbortController };
   private loadGeneration = 0;
   private loadController?: AbortController;
   private removeAbortListener?: () => void;
@@ -59,6 +67,8 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
   private csvUpdateFrame: number | null = null;
   private pendingCsvSheet?: ParsedSheet;
   private readonly worksheetSourceIndices: number[] = [];
+  private readonly completedSheets = new WeakSet<ParsedSheet>();
+  private savedWorksheetValues?: SavedWorksheetValues;
   private worksheetUpdateFrame: number | null = null;
   private pendingWorksheetRows?: ParsedSheet;
   private clock?: FormulaClock;
@@ -126,13 +136,21 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     try {
       if (signal?.aborted) abort();
       const canPublish = () => generation === this.loadGeneration && !controller.signal.aborted;
+      const imageEntries = (entries?: ReadonlyMap<string, ZipEntry>) => {
+        if (!canPublish() || this.releaseCellImages) return;
+        const sensitive = Boolean(context.descriptor.sensitive || context.descriptor.password !== undefined);
+        this.releaseCellImages = watchCellImages(this.grid, async () => entries ?? context.zipEntries ?? openZipArchive(
+          source instanceof ArrayBuffer ? new Uint8Array(source) : source, { signal: controller.signal, sensitive }), sensitive);
+      };
       const workbook = await loadPreviewWorkbook(source, { ...context, signal: controller.signal }, {
         csvRows: sheet => { if (canPublish()) this.previewCsvRows(sheet); },
-        worksheet: (sheet, index) => { if (canPublish()) this.previewWorksheet(sheet, index); },
-        worksheetRows: (sheet, index) => { if (canPublish()) this.previewWorksheet(sheet, index, true); }
+        worksheet: (sheet, index, names) => { if (canPublish()) this.previewWorksheet(sheet, index, false, names); },
+        worksheetRows: (sheet, index) => { if (canPublish()) this.previewWorksheet(sheet, index, true); },
+        imageEntries
       });
       if (generation !== this.loadGeneration) return;
       if (controller.signal.aborted) throw new DOMException('Workbook preview aborted.', 'AbortError');
+      if (workbook.hasCellImages) imageEntries();
       const partialWorkbook = this.workbook;
       const isCsv = normalizeFormat(context.route?.sourceFormat ?? context.descriptor.extension ?? '') === 'csv';
       const csvSheet = isCsv ? partialWorkbook?.sheets[0] : undefined;
@@ -172,12 +190,14 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
           name: sheet.name
         }))
       };
+      this.clearSavedWorksheetValues();
       if (currentIndex < 0 || partialWorkbook?.sheets.length !== workbook.sheets.length) {
         this.numberWidths?.reset();
         this.rowMeasurements = new WeakMap();
         this.bestFitWidths.clear();
         this.render();
       } else if (!csvSheet) this.refreshActiveSheet('fonts');
+      this.loadActivePivotStyles();
       this.revealActiveTab();
       if (this.state.warnings.length) {
         this.emit('warnings', this.state.warnings);
@@ -279,6 +299,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
       this.scheduleMidnight();
     }
     this.renderActiveSheet(this.sheetPositions.get(this.workbook.sheets[nextIndex]));
+    this.loadActivePivotStyles();
     this.revealActiveTab();
     this.emit('statechange', this.state);
   }
@@ -363,8 +384,14 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     });
   }
 
-  private previewWorksheet(sheet: ParsedSheet, sourceIndex: number, pending = false): void {
+  private previewWorksheet(sheet: ParsedSheet, sourceIndex: number, pending = false, names?: WorkbookNameIndex): void {
     const workbook = this.workbook ??= { sheets: [], warnings: [] };
+    let dependencyReady = false;
+    if (!pending) {
+      this.completedSheets.add(sheet);
+      const saved = this.savedWorksheetValues ??= { sheets: new Map(), waiting: new Set(), revision: 0, names };
+      dependencyReady = registerSavedWorksheet(saved, sheet);
+    }
     const indices = this.worksheetSourceIndices;
     // Usually the next parsed tab appends. Opening a saved late tab first can shift its index.
     let index = indices.length;
@@ -383,6 +410,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
       } else {
         this.cancelWorksheetUpdate();
         this.replaceWorksheet(workbook, index, sheet);
+        if (dependencyReady && index !== this.state.activeSheetIndex) this.rowWindow?.refresh('values');
       }
       return;
     }
@@ -393,14 +421,18 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     const tabs = [...this.state.sheets];
     tabs.splice(index, 0, { id: sheet.id || String(index + 1), name: sheet.name });
     this.state.sheets = tabs;
-    this.insertSheetTab(sheet.name, index);
+    this.insertSheetTab(sheet, index);
     if (first) this.renderActiveSheet();
+    else if (dependencyReady) this.rowWindow?.refresh('values');
     this.emit('statechange', this.state);
   }
 
   private replaceWorksheet(workbook: ParsedWorkbook, index: number, sheet: ParsedSheet): void {
-    const position = this.sheetPositions.get(workbook.sheets[index]);
+    const previous = workbook.sheets[index];
+    const position = this.sheetPositions.get(previous);
     workbook.sheets[index] = sheet;
+    const tab = this.tabs.children[index];
+    if (tab instanceof HTMLElement && previous.tabColor !== sheet.tabColor) applySheetTabColor(tab, sheet.tabColor);
     if (position) this.sheetPositions.set(sheet, position);
     if (index !== this.state.activeSheetIndex) return;
     const restoreFocus = rememberWorksheetFocus(this.grid);
@@ -428,17 +460,18 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
 
   private renderTabs(): void {
     this.tabs.replaceChildren();
-    for (const [index, sheet] of this.state.sheets.entries()) {
-      this.insertSheetTab(sheet.name, index);
+    for (const [index, sheet] of (this.workbook?.sheets ?? []).entries()) {
+      this.insertSheetTab(sheet, index);
     }
   }
 
-  private insertSheetTab(name: string, index: number): void {
+  private insertSheetTab(sheet: ParsedSheet, index: number): void {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'xlsxv-sheet-tab';
     button.classList.toggle('is-active', index === this.state.activeSheetIndex);
-    button.textContent = name;
+    button.textContent = sheet.name;
+    if (sheet.tabColor) applySheetTabColor(button, sheet.tabColor);
     button.addEventListener('click', () => this.goToSheet(Array.from(this.tabs.children).indexOf(button)));
     this.tabs.insertBefore(button, this.tabs.children[index] ?? null);
   }
@@ -450,6 +483,9 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     this.grid.replaceChildren();
     this.grid.removeAttribute('dir');
     this.grid.scrollTop = this.grid.scrollLeft = 0;
+    const zoom = (sheet?.zoomScale ?? 100) / 100;
+    this.grid.style.zoom = zoom === 1 ? '' : String(zoom);
+    this.state.scale = sheet?.zoomScale === undefined ? this.options.initialScale ?? 1 : zoom;
     if (!sheet) {
       return;
     }
@@ -472,7 +508,9 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
       const origin = sheet.frozenPane?.topLeft ?? sheet.topLeft;
       this.rowWindow = new SheetRowWindow(sheet, this.grid, this.grid, {
         calculationPending: () => this.state.loading, bestFitWidths, measurements, numberWidths: this.numberWidths, translate: this.options.translate,
-        initialPosition: position ?? (origin && { ...origin, rowOffset: 0, columnOffset: 0 })
+        partialWorksheet: this.state.loading && !this.completedSheets.has(sheet),
+        savedConditionalValues: this.completedSheets.has(sheet) ? this.savedWorksheetValues : undefined,
+        zoom, initialPosition: position ?? (origin && { ...origin, rowOffset: 0, columnOffset: 0 })
       });
     } else this.grid.appendChild(createSheetTable(sheet));
   }
@@ -493,6 +531,35 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
       this.grid.scrollLeft = left;
       restoreFocus?.();
     }
+  }
+
+  private loadActivePivotStyles(): void {
+    const sheet = this.workbook?.sheets[this.state.activeSheetIndex];
+    if (this.pivotStyleLoad?.sheet === sheet) return;
+    this.pivotStyleLoad?.controller.abort();
+    this.pivotStyleLoad = undefined;
+    if (!sheet || this.state.loading) return;
+    const load = worksheetPivotStyles.get(sheet);
+    if (!load) return;
+    const controller = new AbortController();
+    this.pivotStyleLoad = { sheet, controller };
+    void load(controller.signal).then(styles => {
+      if (controller.signal.aborted) return;
+      worksheetPivotStyles.delete(sheet);
+      if (!styles.length) return;
+      const position = this.rowWindow?.scrollPosition(), restoreFocus = rememberWorksheetFocus(this.grid);
+      for (const range of styles) {
+        sheet.rowCount = Math.max(sheet.rowCount, range.lastRow);
+        sheet.columnCount = Math.max(sheet.columnCount, range.lastColumn);
+      }
+      setPivotStyles(sheet, styles);
+      this.rowMeasurements.delete(sheet);
+      this.bestFitWidths.delete(sheet.id || sheet.name);
+      this.renderActiveSheet(position);
+      restoreFocus?.();
+    }).catch(() => {}).finally(() => {
+      if (this.pivotStyleLoad?.controller === controller) this.pivotStyleLoad = undefined;
+    });
   }
 
   private scheduleMidnight(): void {
@@ -516,7 +583,19 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     if (this.host.ownerDocument.visibilityState === 'visible') this.refreshClock();
   };
 
+  private clearSavedWorksheetValues(): void {
+    this.savedWorksheetValues?.sheets.clear();
+    this.savedWorksheetValues?.waiting.clear();
+    this.savedWorksheetValues?.tables?.clear();
+    this.savedWorksheetValues?.waitingTables?.clear();
+    this.savedWorksheetValues = undefined;
+  }
+
   private releaseWorkbook(): void {
+    this.releaseCellImages?.();
+    this.releaseCellImages = undefined;
+    this.pivotStyleLoad?.controller.abort();
+    this.pivotStyleLoad = undefined;
     clearTimeout(this.midnightTimer);
     this.midnightTimer = undefined;
     if (this.clock) this.host.ownerDocument.removeEventListener('visibilitychange', this.resumeClock);
@@ -524,6 +603,7 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     this.cancelCsvUpdate();
     this.cancelWorksheetUpdate();
     this.worksheetSourceIndices.length = 0;
+    this.clearSavedWorksheetValues();
     this.bestFitWidths.clear();
     this.numberWidths = undefined;
     this.sheetPositions = new WeakMap();
@@ -536,7 +616,9 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     this.tabs.replaceChildren();
     this.grid.replaceChildren();
     this.grid.removeAttribute('dir');
+    this.grid.style.zoom = '';
     this.grid.scrollTop = this.grid.scrollLeft = 0;
+    this.state.scale = this.options.initialScale ?? 1;
     this.state.activeSheetIndex = 0;
     this.state.sheets = [];
     this.state.fonts = [];
@@ -556,6 +638,22 @@ export function createXlsxPreviewDriver(): PreviewDriver<WorkbookPreviewState> {
     supports: (format) => ['xlsx', 'csv'].includes(normalizeFormat(format)),
     createSession: (host, options) => new XlsxPreviewSession(host, options)
   };
+}
+
+function applySheetTabColor(tab: HTMLElement, color?: string): void {
+  if (!color) {
+    tab.style.removeProperty('--xlsxv-tab-color');
+    tab.style.removeProperty('--xlsxv-tab-text');
+    return;
+  }
+  const rgb = Number.parseInt(color.slice(1), 16);
+  const [red, green, blue] = [16, 8, 0].map(shift => {
+    const channel = ((rgb >> shift) & 255) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  tab.style.setProperty('--xlsxv-tab-color', color);
+  tab.style.setProperty('--xlsxv-tab-text', luminance > 0.179 ? '#000' : '#fff');
 }
 
 function normalizeFormat(format: string): string {

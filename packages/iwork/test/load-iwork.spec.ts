@@ -8,7 +8,7 @@ import {
   loadIwork
 } from '../src/index';
 import { blankCellPaint } from '../src/table-paint';
-import { createNumbersConditionalHighlightArchive, createNumbersTrackHeadersArchive } from './fixtures/numbers-archive.mjs';
+import { createNumbersConditionalHighlightArchive, createNumbersRichTextLinksArchive, createNumbersTrackHeadersArchive } from './fixtures/numbers-archive.mjs';
 import {
   createPagesAggregateColumnsArchive, createPagesLongBodyArchive, createPagesLongTableArchive, createPagesNumberingArchive,
   createPagesParagraphBreakArchive, createPagesRightIndentArchive, createPagesSavedColumnsArchive, pagesAggregateColumnText, pagesEstimatedColumnOverflowText, pagesLongBodyText,
@@ -36,6 +36,18 @@ describe('iWork parsing', () => {
     expect(rich.borders).toEqual(matched.borders);
     expect(legacy).toMatchObject({ row: 4095, column: 127 });
     expect(runs(legacy)).toMatchObject([{ text: 'Legacy at the end', color: '#9c0006', fontSize: 17 }]);
+  });
+
+  it('resolves saved Numbers text backgrounds across paragraph and character styles', async () => {
+    const document = await loadIwork(await createNumbersRichTextLinksArchive());
+    if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const cell = document.sheets[0].tables[0].item.cells.at(-1)!;
+    const runs = cell.textFrame.paragraphs.flatMap(paragraph => paragraph.runs);
+    expect(runs.map(run => [run.text, run.highlightColor, run.highlightAlpha])).toEqual([
+      ['🙂 Summary', '#bfbfbf', 1],
+      ['Open report', 'color(display-p3 0 0.5 1)', 0.5],
+      [' today', undefined, undefined]
+    ]);
   });
 
   it('applies sparse indexed Numbers headers only to their saved tracks', async () => {

@@ -191,6 +191,15 @@ const passwordInput = ref('');
 const passwordField = ref<HTMLInputElement | null>(null);
 const passwordRequest = shallowRef<PreviewPasswordRequest | null>(null);
 const passwordCancelled = ref(false);
+const pageJumpId = `pptxv-page-jump-${useId()}`;
+const pageJumpButton = ref<HTMLButtonElement | null>(null);
+const pageJumpField = ref<HTMLInputElement | null>(null);
+const pageJumpOpen = ref(false);
+const pageJumpMode = ref<'number' | 'label'>('number');
+const pageJumpValue = ref('');
+const pageJumpMessage = ref('');
+const pageJumpPending = ref(false);
+let pageJumpRequest: AbortController | undefined;
 let settlePassword: ((password: string | null) => void) | undefined;
 
 function requestDocumentPassword(request: PreviewPasswordRequest): Promise<string | null> {
@@ -429,6 +438,10 @@ const warningLabel = computed(() =>
   previewState.value.warnings.length ? t('Warnings: {count}', { count: previewState.value.warnings.length }) : ''
 );
 const familyLabel = computed(() => previewState.value.family === 'unsupported' ? 'Preview' : previewState.value.family);
+const pageLabel = computed(() => {
+  const label = pagedState.value?.pageLabel;
+  return label === String(activeIndex.value + 1) ? undefined : label;
+});
 const positionLabel = computed(() => {
   if (isPaged.value) {
     return `${activeIndex.value + 1} / ${activeCount.value || 1}`;
@@ -617,6 +630,7 @@ async function recreatePreviewer(): Promise<void> {
 }
 
 async function loadSource(): Promise<void> {
+  closePageJump();
   surfaceScale.value = props.initialScale;
   if (!previewer.value || props.src == null) {
     return;
@@ -689,6 +703,62 @@ function nextPage(): void {
 function goToIndex(index: number): void {
   previewer.value?.goToPage(index);
   syncState();
+}
+
+function resetPageJumpRequest(): void {
+  pageJumpRequest?.abort();
+  pageJumpRequest = undefined;
+  pageJumpPending.value = false;
+  pageJumpMessage.value = '';
+}
+
+function closePageJump(restoreFocus = false): void {
+  resetPageJumpRequest();
+  pageJumpOpen.value = false;
+  if (restoreFocus) pageJumpButton.value?.focus();
+}
+
+function togglePageJump(): void {
+  if (pageJumpOpen.value) { closePageJump(); return; }
+  pageJumpMode.value = 'number';
+  pageJumpValue.value = String(activeIndex.value + 1);
+  pageJumpOpen.value = true;
+  void nextTick(() => {
+    pageJumpField.value?.focus();
+    pageJumpField.value?.select();
+  });
+}
+
+function onPageJumpFocusOut(event: FocusEvent): void {
+  if (event.relatedTarget && !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) closePageJump();
+}
+
+async function submitPageJump(): Promise<void> {
+  const value = pageJumpValue.value;
+  if (pageJumpMode.value === 'number') {
+    const number = /^\d+$/.test(value.trim()) ? Number(value) : 0;
+    if (number >= 1 && number <= activeCount.value) {
+      goToIndex(number - 1);
+      closePageJump(true);
+    } else pageJumpMessage.value = 'Page not found';
+    return;
+  }
+  resetPageJumpRequest();
+  const request = pageJumpRequest = new AbortController();
+  pageJumpPending.value = true;
+  try {
+    const found = await previewer.value?.goToPageLabel?.(value, request.signal);
+    if (pageJumpRequest !== request) return;
+    if (found) closePageJump(true);
+    else pageJumpMessage.value = 'Page not found';
+  } catch (error) {
+    if (pageJumpRequest === request && (error as Error)?.name !== 'AbortError') pageJumpMessage.value = 'Page lookup unavailable';
+  } finally {
+    if (pageJumpRequest === request) {
+      pageJumpRequest = undefined;
+      pageJumpPending.value = false;
+    }
+  }
 }
 
 function toggleLayer(layerId: string, event: Event): void {
@@ -1291,6 +1361,7 @@ watch(
 );
 
 onUnmounted(() => {
+  closePageJump();
   document.removeEventListener('fullscreenchange', syncFullscreenControls);
   restoreDriverControls?.();
   settlePassword?.(null);
@@ -1316,7 +1387,29 @@ onUnmounted(() => {
       <div v-if="toolbar !== 'minimal'" class="pptxv-toolbar-group">
         <button v-if="!controlsTarget || canNavigate" type="button" class="pptxv-button" :disabled="!canGoPrev" @click="previousPage">{{ t('Prev') }}</button>
         <button v-if="!controlsTarget || canNavigate" type="button" class="pptxv-button" :disabled="!canGoNext" @click="nextPage">{{ t('Next') }}</button>
-        <span v-if="!controlsTarget || canNavigate" class="pptxv-status">{{ positionLabel }}</span>
+        <div v-if="isPaged && activeCount > 1" class="pptxv-page-jump" @focusout="onPageJumpFocusOut" @keydown.esc.stop.prevent="closePageJump(true)">
+          <button ref="pageJumpButton" type="button" class="pptxv-status pptxv-page-jump-trigger"
+            :class="{ 'pptxv-status--labeled': pageLabel }" :aria-label="t('Go to page')"
+            :aria-description="pageLabel ? pageLabel + ' · ' + positionLabel : positionLabel"
+            :aria-expanded="pageJumpOpen" :aria-controls="pageJumpOpen ? pageJumpId : undefined" :disabled="isLoading" @click="togglePageJump">
+            <bdi v-if="pageLabel" :title="pageLabel">{{ pageLabel }}</bdi>{{ pageLabel ? ' · ' + positionLabel : positionLabel }}
+          </button>
+          <form v-if="pageJumpOpen" :id="pageJumpId" class="pptxv-page-jump-panel" :aria-label="t('Go to page')"
+            @submit.prevent="submitPageJump">
+            <select v-if="pagedState?.pageLabels" v-model="pageJumpMode" :aria-label="t('Go to page by')"
+              @change="resetPageJumpRequest(); pageJumpValue = ''; pageJumpField?.focus()">
+              <option value="number">{{ t('Page number') }}</option>
+              <option value="label">{{ t('Page label') }}</option>
+            </select>
+            <input ref="pageJumpField" v-model="pageJumpValue" type="text" dir="auto" maxlength="1024"
+              :inputmode="pageJumpMode === 'number' ? 'numeric' : 'text'" :aria-label="t(pageJumpMode === 'number' ? 'Page number' : 'Page label')"
+              :aria-invalid="pageJumpMessage === 'Page not found' || undefined"
+              @input="resetPageJumpRequest">
+            <button type="submit" class="pptxv-button" :disabled="pageJumpPending || !pageJumpValue">{{ t('Go') }}</button>
+            <output role="status">{{ pageJumpPending ? t('Finding page…') : pageJumpMessage ? t(pageJumpMessage) : '' }}</output>
+          </form>
+        </div>
+        <span v-else-if="!controlsTarget || canNavigate" class="pptxv-status" :class="{ 'pptxv-status--labeled': pageLabel }"><bdi v-if="pageLabel" :title="pageLabel">{{ pageLabel }}</bdi>{{ pageLabel ? ' · ' + positionLabel : positionLabel }}</span>
         <span class="pptxv-pill" :class="{ 'pptxv-pill--hidden': !warningLabel }" :title="previewState.warnings.join('\n')">{{ warningLabel || t('Warnings: {count}', { count: 0 }) }}</span>
         <details class="pptxv-layer-menu" :class="{ 'pptxv-layer-menu--hidden': !canControlLayers }">
           <summary class="pptxv-button pptxv-layer-summary">{{ t('Layers') }} {{ layerLabel }}</summary>
@@ -1654,7 +1747,8 @@ onUnmounted(() => {
             </form>
           </div>
           <div v-else-if="isLoading" class="pptxv-overlay" :class="{ 'is-progress': hasPreviewContent }" :role="hasPreviewContent ? 'status' : undefined">{{ t('Loading preview...') }}</div>
-          <div v-else-if="errorMessage" class="pptxv-overlay is-error">
+          <div v-else-if="errorMessage" class="pptxv-overlay is-error"
+            :class="{ 'is-progress': workbookState?.sheets.length }" :role="workbookState?.sheets.length ? 'alert' : undefined">
             <div v-if="passwordCancelled" class="pptxv-password-form"><p>{{ t('Opening cancelled.') }}</p><button type="button" class="pptxv-button" @click="loadSource">{{ t('Enter password again') }}</button></div>
             <template v-else>{{ errorMessage }}</template>
           </div>

@@ -1,8 +1,12 @@
 import type { BorderBox, FillStyle, LineStyle, PreviewFontReference } from '@filens/core';
 import type { ConditionalIconSetName } from './conditional-icons';
-import type { TableStyle } from './table-styles';
+import type { ParsedPivotTable } from './pivot-tables';
+import type { ParsedSparklineGroup } from './sparkline-data';
+import type { PivotStyleRange, TableDifferentialStyles, TableStyle } from './table-styles';
 
 export interface ParsedWorkbook {
+  /** The workbook has embedded pictures referenced by rich-value metadata. */
+  hasCellImages?: true;
   sheets: ParsedSheet[];
   warnings: string[];
   /** Source tab order when some declared sheets have no parsed grid. */
@@ -23,11 +27,15 @@ export interface ParsedDefinedName {
 export interface ParsedSheet {
   id: string;
   name: string;
+  /** Saved worksheet tab color resolved through the workbook palette and theme. */
+  tabColor?: string;
   rows: ParsedRow[];
   columnCount: number;
   rowCount: number;
   hiddenRows?: readonly ParsedTrackRange[];
   hiddenColumns?: readonly ParsedTrackRange[];
+  /** The worksheet hides rows without source records by default. */
+  hideUnusedRows?: true;
   /** Source row minimum heights in CSS pixels, indexed from zero. */
   rowHeights?: readonly number[];
   /** XLSX row height metadata in CSS pixels, with sparse one-based overrides. */
@@ -36,8 +44,14 @@ export interface ParsedSheet {
   columnWidths?: readonly number[];
   /** XLSX character units retained for remeasurement when the Normal font becomes available. */
   columnWidthSource?: ParsedColumnWidthSource;
+  /** Saved zoom percentage for the current XLSX worksheet view. */
+  zoomScale?: number;
   /** Saved XLSX worksheet view displays expressions at twice the normal column widths. */
   showFormulas?: boolean;
+  /** Worksheet defaults for phonetic guides without string-level properties. */
+  phoneticStyle?: ParsedPhoneticStyle;
+  /** Source column intervals with phonetic guides enabled by default. */
+  phoneticColumns?: readonly Pick<ParsedColumnStyle, 'firstColumn' | 'lastColumn'>[];
   /** Saved XLSX worksheet view hides the default cell gridlines. */
   showGridLines?: false;
   /** Saved XLSX worksheet view hides numeric zero values. */
@@ -52,6 +66,8 @@ export interface ParsedSheet {
   topLeft?: { row: number; column: number };
   /** Saved XLSX freeze counts and the origin of the scrolling pane, in source coordinates. */
   frozenPane?: { rows: number; columns: number; topLeft?: { row: number; column: number } };
+  /** Active pane's saved selection in one-based worksheet coordinates. */
+  selection?: ParsedWorksheetSelection;
   /** Whether numeric dates are measured from 1904-01-01. */
   date1904?: boolean;
   /** Excel Compatibility Version 2 counts a surrogate pair as one character in text formulas. */
@@ -63,6 +79,7 @@ export interface ParsedSheet {
   /** Workbook formats and sheet-local column defaults. Indices refer to cellXfs. */
   cellStyles?: { formats: readonly ParsedCellStyle[]; columns: readonly ParsedColumnStyle[]; variableHeight: boolean };
   merges?: ParsedMerge[];
+  sparklines?: readonly ParsedSparklineGroup[];
   /** Optional authored border runs on a merged edge, in one-based inclusive source tracks. */
   mergeBorderRuns?: (merge: ParsedMerge, side: keyof BorderBox, first: number, last: number) =>
     readonly (readonly [first: number, last: number, line: LineStyle])[];
@@ -72,6 +89,9 @@ export interface ParsedSheet {
   arrayFormulas?: readonly ParsedArrayFormula[];
   /** Excel table definitions used by structured references and grid styling. */
   tables?: readonly ParsedTableRange[];
+  /** Saved PivotTable coordinates and item indexes used by GETPIVOTDATA. */
+  pivotTables?: readonly ParsedPivotTable[];
+  pivotStyles?: readonly PivotStyleRange[];
   autoFilter?: ParsedAutoFilter;
   autoFilterRows?: ParsedTrackRange;
   hyperlinks?: readonly ParsedWorksheetHyperlink[];
@@ -86,6 +106,11 @@ export type ParsedWorksheetHyperlink = ParsedMerge & WorksheetHyperlink;
 export interface ParsedArrayFormula extends ParsedMerge {
   /** The anchor's cell metadata identifies an Excel dynamic array. */
   dynamic?: true;
+  dataTable?: {
+    readonly rowInput?: Readonly<Pick<ParsedCell, 'row' | 'column'>>;
+    readonly columnInput?: Readonly<Pick<ParsedCell, 'row' | 'column'>>;
+    readonly deleted?: true;
+  };
 }
 
 export interface ParsedTableRange extends ParsedMerge {
@@ -96,11 +121,14 @@ export interface ParsedTableRange extends ParsedMerge {
   autoFilter?: ParsedAutoFilter;
   autoFilterRows?: ParsedTrackRange;
   style?: TableStyle;
+  differentialStyles?: TableDifferentialStyles;
 }
 
 export interface ParsedAutoFilter extends ParsedMerge {
   /** Absolute column numbers with a saved filter or an explicitly hidden indicator. */
   columns?: ReadonlyMap<number, 'active' | 'hidden'>;
+  /** Absolute columns sorted by value, with true for descending and false for ascending. */
+  sortDescending?: ReadonlyMap<number, boolean>;
 }
 
 export interface ParsedRowHeight {
@@ -131,6 +159,11 @@ export interface ParsedMerge {
   lastRow: number;
   firstColumn: number;
   lastColumn: number;
+}
+
+export interface ParsedWorksheetSelection {
+  active: Readonly<{ row: number; column: number }>;
+  ranges: readonly ParsedMerge[];
 }
 
 export interface ParsedSharedFormula extends ParsedMerge {
@@ -216,6 +249,13 @@ export interface ParsedRow {
   index: number;
   cells: ParsedCell[];
   styleIndex?: number;
+  /** An explicit phonetic display default for this row. */
+  showPhonetic?: boolean;
+}
+
+export interface ParsedCellImage {
+  readonly part: string;
+  readonly alt?: string;
 }
 
 export interface ParsedCell {
@@ -226,6 +266,9 @@ export interface ParsedCell {
   /** Omitted for numeric XLSX cells and grids without typed values. */
   valueType?: 'text' | 'boolean' | 'error' | 'date';
   richText?: ParsedRichText;
+  image?: ParsedCellImage;
+  /** An explicit override for display of this cell's phonetic guides. */
+  showPhonetic?: boolean;
   formula?: string;
   /** The source formula declared an array, even if its result range was invalid. */
   arrayFormula?: true;
@@ -242,6 +285,17 @@ export interface ParsedRichText {
   runs: readonly ParsedRichTextRun[];
   /** The source text with its saved phonetic hints substituted. */
   phonetic?: string;
+  phoneticGuide?: { runs: readonly ParsedPhoneticRun[]; style?: ParsedPhoneticStyle };
+}
+
+export interface ParsedPhoneticRun {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface ParsedPhoneticStyle extends Pick<ParsedCellStyle, 'font' | 'fontSize' | 'color' | 'underline' | 'strike'> {
+  alignment?: 'left' | 'center' | 'distributed' | 'noControl';
 }
 
 export interface ParsedRichTextRun {

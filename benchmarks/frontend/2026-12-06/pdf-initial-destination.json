@@ -1,0 +1,266 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "fixture": {
+    "generator": "packages/pdf/test/fixtures/range-source.mjs#createPdfPageTreeRangeFixture(true, 1)",
+    "pages": 12,
+    "bytes": 200597,
+    "sha256": "4eb4c6e62a0cd4dbd74f7dd1f00de7ae18d2295bd10172cb4aa5ecaac2ab3e29",
+    "heldOffset": 98897,
+    "destination": [
+      11,
+      {
+        "name": "XYZ"
+      },
+      0,
+      700,
+      null
+    ],
+    "baselineChromium": {
+      "heldHttpRange": [
+        65536,
+        131071
+      ],
+      "renderedTargetBy5Seconds": false
+    },
+    "fixed": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "transport": "http",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "transport": "blob",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "transport": "http",
+        "valid": false,
+        "firstRenderedPage": 1,
+        "firstPageGeometryReadsAtRender": 1
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "transport": "http",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "transport": "blob",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "transport": "http",
+        "valid": false,
+        "firstRenderedPage": 1,
+        "firstPageGeometryReadsAtRender": 1
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "transport": "http",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "transport": "blob",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "transport": "http",
+        "valid": false,
+        "firstRenderedPage": 1,
+        "firstPageGeometryReadsAtRender": 1
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "transport": "http",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "transport": "blob",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "transport": "http",
+        "valid": false,
+        "firstRenderedPage": 1,
+        "firstPageGeometryReadsAtRender": 1
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "transport": "http",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "transport": "blob",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "transport": "http",
+        "valid": false,
+        "firstRenderedPage": 1,
+        "firstPageGeometryReadsAtRender": 1
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "transport": "http",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "transport": "blob",
+        "valid": true,
+        "firstRenderedPage": 12,
+        "firstPageGeometryReadsAtRender": 0,
+        "destinationOffsetPx": 100
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "transport": "http",
+        "valid": false,
+        "firstRenderedPage": 1,
+        "firstPageGeometryReadsAtRender": 1
+      }
+    ]
+  },
+  "reference": {
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "bytes": 22491828,
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "sourceLinkPage": 4,
+    "namedDestination": "G9.1682902",
+    "targetPage": 304,
+    "pdfPoint": [
+      36,
+      732
+    ],
+    "pageHeightPt": 842,
+    "fixed": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "firstRenderedPage": 304,
+        "destinationOffsetPx": 110
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "firstRenderedPage": 304,
+        "destinationOffsetPx": 110
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "firstRenderedPage": 304,
+        "destinationOffsetPx": 110
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "firstRenderedPage": 304,
+        "destinationOffsetPx": 110
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "firstRenderedPage": 304,
+        "destinationOffsetPx": 110
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "firstRenderedPage": 304,
+        "destinationOffsetPx": 110
+      }
+    ]
+  },
+  "allInOneGzipBytes": {
+    "before": 3999622,
+    "after": 3999616,
+    "limit": 4000000
+  }
+}

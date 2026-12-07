@@ -8,6 +8,30 @@ const row = (index, ...cells) => `<row r="${index}">${cells.join('')}</row>`;
 const sheet = (rows, metadata, general = false) => '<worksheet><sheetFormatPr defaultColWidth="13"/>'
   + `<sheetData>${general ? '<!-- general XML path -->' : ''}${rows.join('')}</sheetData>${metadata}</worksheet>`;
 
+export async function createTallConditionalIconWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Tall merges" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  const alignment = (rotation, vertical = 'distributed') =>
+    `<xf><alignment textRotation="${rotation}" vertical="${vertical}"/></xf>`;
+  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="0&quot;&#10;units&quot;"/></numFmts>'
+    + '<cellXfs><xf/>' + alignment(0) + alignment(180) + alignment(90) + alignment(255) + alignment(180, 'justify')
+    + '<xf numFmtId="164"><alignment vertical="distributed"/></xf></cellXfs></styleSheet>');
+  const thresholds = [cfvo('num', 0), cfvo('num', 10), cfvo('num', 20)];
+  const extension = '<extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}"'
+    + ' xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">'
+    + '<x14:conditionalFormattings><x14:conditionalFormatting><x14:cfRule type="iconSet" priority="3">'
+    + '<x14:iconSet iconSet="3Triangles" showValue="0">'
+    + '<x14:cfvo type="min"/><x14:cfvo type="num"><xm:f>10</xm:f></x14:cfvo><x14:cfvo type="num"><xm:f>20</xm:f></x14:cfvo>'
+    + '</x14:iconSet></x14:cfRule><xm:sqref>C1</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>';
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="13" defaultRowHeight="75"/>'
+    + '<sheetData>' + row(1, ...[...'ABCDEF'].map((column, index) => n(column + '1', 42, ` s="${index + 1}"`)))
+    + '</sheetData><mergeCells>' + [...'ABCDEF'].map(column => `<mergeCell ref="${column}1:${column}1048576"/>`).join('')
+    + '</mergeCells>' + rule('A1 B1 D1 F1', 1, thresholds, ' iconSet="3Flags"')
+    + rule('E1', 2, thresholds, ' iconSet="3Flags" showValue="0"') + extension + '</worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createConditionalIconWorkbook(forceGeneral = false) {
   const zip = new JSZip();
   const names = ['Icon Rules', 'Plain Values', 'Input'];

@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getDocument, PagesMapper, type TextLayer } from 'pdfjs-dist';
 import { PdfPreviewSession } from '../src';
-import { PDF_SEARCH_MATCH_LIMIT, compilePdfTextMatcher, highlightPdfRanges, highlightPdfText, matchPdfTextRuns, readPdfText, type PdfTextProgress } from '../src/search';
+import { PDF_SEARCH_MATCH_LIMIT, PDF_SEARCH_TEXT_BATCH_UNITS, compilePdfTextMatcher, highlightPdfRanges, highlightPdfText, matchPdfTextRuns,
+  pdfTextRuns, readPdfText, scanPdfText, type PdfTextProgress } from '../src/search';
 
 const selectionLimit = vi.hoisted(() => ({ runs: Infinity }));
 
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'pdf-worker.mjs' }));
 vi.mock('pdfjs-dist', () => ({
-  GlobalWorkerOptions: {}, getDocument: vi.fn(),
+  GlobalWorkerOptions: {}, getDocument: vi.fn(), normalizeUnicode: (query: string) => query,
   PagesMapper: { instance: { getPageId: (pageNumber: number) => pageNumber } },
   AbortException: class extends Error { name = 'AbortException'; },
   TextLayer: vi.fn(function ({ container, textContentSource }: { container: HTMLElement; textContentSource: ReadableStream<{ items: Array<{ str: string }> }> }) {
@@ -110,7 +111,7 @@ describe('PDF full-document search', () => {
     const progress: PdfTextProgress = { offsets: [], length: 0 };
     for (const items of chunks) readPdfText(items, progress);
     const text = chunks.map(items => readPdfText(items)).join('');
-    expect(text).toBe('Hello [世界] 😀 HELLO');
+    expect(text).toBe('Hello\n[世界] 😀 HELLO');
     expect(progress).toEqual({ length: text.length, offsets: [0, 5, 6] });
     expect(findPdfText(text, 'hello', 3, 10)).toEqual([{ pageIndex: 3, start: 0, end: 5 }, { pageIndex: 3, start: 14, end: 19 }]);
     expect(findPdfText(text, '[世界] 😀', 3, 10)).toEqual([{ pageIndex: 3, start: 6, end: 13 }]);
@@ -578,6 +579,51 @@ describe('PDF full-document search', () => {
     } finally { session.destroy(); }
   });
 
+  it('counts cached runs of textless pages while preserving matches across bitmap boundaries', async () => {
+    const hits = [31, 32, 63, 64, 255, 256, 511, 512, 1026];
+    const texts = Array<string | TextRun[][]>(1027).fill('');
+    for (const page of hits) texts[page] = 'needle';
+    texts[448] = [[{ str: '' }]];
+    const { host, session, pages } = await open(texts);
+    try {
+      await session.find('missing');
+      session.goToPage(448);
+      const displayed = '.pdfv-page-slot[data-page-index="448"] .pdfv-text-layer[data-rendered="true"]';
+      await vi.waitFor(() => expect(host.querySelector(displayed)).not.toBeNull());
+      const reads = pages.map(page => page.streamTextContent.mock.calls.length);
+      const offsets = vi.spyOn(session as unknown as { searchMatchOffset(page: number): number }, 'searchMatchOffset');
+
+      await session.find('needle');
+      expect(session.getState().search).toMatchObject({ total: hits.length, pagesScanned: pages.length });
+      expect(pages.map(page => page.streamTextContent.mock.calls.length)).toEqual(reads);
+      expect(offsets).toHaveBeenCalledWith(448);
+      expect(offsets.mock.calls.length).toBeLessThan(40);
+      for (const page of hits) {
+        expect(session.getState().pageIndex).toBe(page);
+        session.findNext();
+      }
+      expect(session.getState().pageIndex).toBe(hits[0]);
+    } finally { session.destroy(); }
+  });
+
+  it('counts cached textless runs before a visible page reaches the search limit', async () => {
+    const cutoff = 257;
+    const { host, session, pages } = await open([...Array<string>(cutoff).fill(''),
+      'x '.repeat(PDF_SEARCH_MATCH_LIMIT + 1), 'later x']);
+    try {
+      await session.find('missing');
+      session.goToPage(cutoff);
+      const displayed = `.pdfv-page-slot[data-page-index="${cutoff}"] .pdfv-text-layer[data-rendered="true"]`;
+      await vi.waitFor(() => expect(host.querySelector(displayed)).not.toBeNull());
+      const reads = pages.map(page => page.streamTextContent.mock.calls.length);
+
+      await session.find('x');
+      expect(session.getState().search).toMatchObject({ total: PDF_SEARCH_MATCH_LIMIT, pagesScanned: cutoff + 1,
+        truncated: true, searching: false });
+      expect(pages.map(page => page.streamTextContent.mock.calls.length)).toEqual(reads);
+    } finally { session.destroy(); }
+  });
+
   it.each(['cancel', 'error'])('reopens a page with an empty prefix after %s', async interruption => {
     const { session, pages } = await open(['Opening page', 'recovered text']);
     const held = heldText();
@@ -746,21 +792,43 @@ describe('PDF full-document search', () => {
     } finally { session.destroy(); }
   });
 
-  it('yields while scanning rendered runs and respects cancellation', async () => {
+  it('yields and cancels inside a single large rendered run', async () => {
     let now = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => now += 20);
     const controller = new AbortController();
-    const scan = matchPdfTextRuns(['x'.repeat(8192), 'needle'], [0, 8192], 8198,
-      compilePdfTextMatcher('needle')(0, 10), 10, controller.signal);
+    const text = 'x'.repeat(180_000) + 'needle';
+    const matcher = vi.fn(compilePdfTextMatcher('needle')(0, 10));
+    const scan = matchPdfTextRuns([text], [0], text.length, matcher, 10, controller.signal);
+    expect(matcher.mock.calls.map(([block]) => block.length)).toEqual([PDF_SEARCH_TEXT_BATCH_UNITS]);
     controller.abort();
     await expect(scan).rejects.toMatchObject({ name: 'AbortError' });
+    expect(matcher).toHaveBeenCalledOnce();
+  });
+
+  it('bounds worker text batches and matches across split surrogate and line boundaries', async () => {
+    const prefix = 'x'.repeat(PDF_SEARCH_TEXT_BATCH_UNITS - 1);
+    const items = [{ str: prefix + '😀Non-', hasEOL: true }, { str: 'negative' }];
+    expect(readPdfText(items, PDF_SEARCH_TEXT_BATCH_UNITS)).toBeUndefined();
+    expect(readPdfText([{ str: 'a', hasEOL: true }, { str: 'b' }], 3)).toBe('a\nb');
+    const matcher = vi.fn(compilePdfTextMatcher('😀nonnegative')(3, 10));
+    const matches = await scanPdfText(pdfTextRuns(items), matcher, 10, new AbortController().signal);
+    expect(matcher.mock.calls.map(([block]) => block.length)).toEqual([PDF_SEARCH_TEXT_BATCH_UNITS, 14]);
+    expect(matches).toEqual([{ pageIndex: 3, start: prefix.length, end: prefix.length + 15 }]);
   });
 
   it.each([
     { query: 'aa', chunks: ['xA', 'aa', 'aAA', 'aA'], offsets: [[1, 3], [3, 5], [5, 7], [7, 9]] },
     { query: 'ab', chunks: ['😀', 'a', '😀ab'], offsets: [[5, 7]] },
     { query: '😀a', chunks: ['x\uD83D', '\uDE00A\uD83D', '\uDE00a'], offsets: [[1, 4], [4, 7]] },
-    { query: '\uD83D', chunks: ['x\uD83D', '\uDE00\uD83D'], offsets: [[3, 4]] }
+    { query: '\uD83D', chunks: ['x\uD83D', '\uDE00\uD83D'], offsets: [[3, 4]] },
+    { query: 'nonnegative', chunks: ['😀Non-', '\n', 'Neg', 'ative non-negative non\nnegative'], offsets: [[2, 15]] },
+    { query: 'word', chunks: ['pre-', '\nwor', 'd-\nwo', 'rd'], offsets: [[5, 9], [11, 15]] },
+    { query: 'kite', chunks: ['Ki-', '\n', 'Te'], offsets: [[0, 6]] },
+    { query: ' bcd', chunks: ['a-', '\nbcd'], offsets: [[2, 6]] },
+    { query: 'cross-platform', chunks: ['cross-', '\nplatform cross-platform'], offsets: [[0, 15], [16, 30]] },
+    { query: 'typeset', chunks: ['ty\u00ad', 'pe\u2010', '\nset'], offsets: [[0, 10]] },
+    { query: 'non- negative', chunks: ['non-', '\n', 'negative'], offsets: [[0, 13]] },
+    { query: 'PDF 2', chunks: ['PD-', '\nF 2 PDF-', '\n2'], offsets: [[0, 7]] }
   ])('preserves non-overlapping UTF-16 offsets across split chunks ($chunks)', ({ query, chunks, offsets }) => {
     const match = compilePdfTextMatcher(query)(2, 100);
     for (const chunk of chunks) match(chunk);
@@ -792,6 +860,44 @@ describe('PDF full-document search', () => {
     expect(find('', true)).toEqual([{ pageIndex: 7, start: padding, end: source.length }]);
     expect(find(source)).toEqual([{ pageIndex: 7, start: padding, end: source.length },
       { pageIndex: 7, start: source.length + padding, end: source.length * 2 }]);
+  });
+
+  it('keeps ordinary line separators in a long literal query', () => {
+    const prefix = 'x'.repeat(3_000);
+    expect(findPdfText(prefix + '\nend', prefix + ' end', 0, 10)).toEqual([{ pageIndex: 0, start: 0, end: 3004 }]);
+    expect(findPdfText('top-\n' + prefix, ' ' + prefix, 0, 10)).toEqual([{ pageIndex: 0, start: 4, end: 3005 }]);
+  });
+
+  it.each([2044, 2045, 4096])('finds a phrase with %s repeated letters across typeset wraps', count => {
+    const head = 'a'.repeat(count), query = head + 'kite';
+    const before = '😀near ', first = head + '\u00adKi-\nTe', second = head + '\u2010\nki\u00ad\nte';
+    const between = ' / ' + head + '-kite / near-\n';
+    const match = compilePdfTextMatcher(query)(4, 10);
+    for (const chunk of [before, head, '\u00ad', 'Ki-', '\n', 'Te', between, head + '\u2010', '\n', 'ki\u00ad', '\n', 'te-', '\nnext']) {
+      match(chunk);
+    }
+    const start = before.length + first.length + between.length;
+    expect(match('', true)).toEqual([
+      { pageIndex: 4, start: before.length, end: before.length + first.length },
+      { pageIndex: 4, start, end: start + second.length }
+    ]);
+  });
+
+  it.each([1, 2, 31])('preserves UTF-16 offsets across Unicode wraps in %s-unit chunks', size => {
+    const letters = '𐐨'.repeat(1200), tail = 'Étoile';
+    const query = '[' + letters.toUpperCase() + tail + ']';
+    const near = '[' + letters + '-étoile]';
+    const first = '[' + letters.slice(0, 600) + '-\n' + letters.slice(600, 1200)
+      + '\u2010\n' + letters.slice(1200) + 'é\u00adtoile]';
+    const second = '[' + letters + '\u00ad\nétoile]';
+    const before = '😀 ' + near + ' ';
+    const source = before + first + ' / ' + second;
+    const match = compilePdfTextMatcher(query)(3, 10);
+    for (let start = 0; start < source.length; start += size) match(source.slice(start, start + size));
+    expect(match('', true)).toEqual([
+      { pageIndex: 3, start: before.length, end: before.length + first.length },
+      { pageIndex: 3, start: source.length - second.length, end: source.length }
+    ]);
   });
 
   it('does not match overlapping long phrases or lone surrogates inside a pair', () => {

@@ -1,0 +1,102 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "workbooks": [
+    {
+      "name": "excel",
+      "address": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+      "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+      "workbookSheets": 20,
+      "savedSelections": 18,
+      "bytes": 405334,
+      "observations": [
+        {
+          "cell": "COVERAGE!E18",
+          "baseline": null,
+          "revised": "active"
+        },
+        {
+          "cell": "STATISTICAL!B103",
+          "baseline": null,
+          "revised": "active"
+        },
+        {
+          "cell": "STATISTICAL!C103",
+          "baseline": null,
+          "revised": "range"
+        },
+        {
+          "cell": "STATISTICAL!AW103",
+          "baseline": null,
+          "revised": "range"
+        },
+        {
+          "cell": "ENGINEERING!B1",
+          "baseline": null,
+          "revised": "active"
+        }
+      ]
+    },
+    {
+      "name": "calendars",
+      "address": "https://bugs.documentfoundation.org/attachment.cgi?id=127253",
+      "sha256": "6f58723c9ce388e723d627da30bfd2ccbf8d10562d6666ec0e31374be08170b6",
+      "workbookSheets": 3,
+      "savedSelections": 3,
+      "bytes": 47011,
+      "observations": [
+        {
+          "cell": "Numerals!A2",
+          "baseline": null,
+          "revised": "active"
+        },
+        {
+          "cell": "Calendars!C1",
+          "baseline": null,
+          "revised": "active"
+        },
+        {
+          "cell": "TestsNumerals!I43",
+          "baseline": null,
+          "revised": "active"
+        }
+      ]
+    }
+  ],
+  "browserVersions": {
+    "chromium": "159.0.8154.6",
+    "firefox": "159.0",
+    "webkit": "27.2"
+  },
+  "baseline": {
+    "browser": "chromium",
+    "version": "159.0.8154.6",
+    "delivery": "split"
+  },
+  "revised": {
+    "deliveries": [
+      "split",
+      "gzip",
+      "brotli",
+      "offline"
+    ],
+    "workbookDeliveries": 24,
+    "offlineHttpRequests": 0
+  },
+  "fixtures": {
+    "packages/xlsx/test/fixtures/frozen-panes-workbook.mjs#createFrozenPanesWorkbook": "Check the active pane, disjoint fills, a blank active cell, a split merge in an RTL sheet, and the final Excel cell after switching tabs.",
+    "packages/xlsx/test/fixtures/range-workbook.mjs#createLargeFirstWorksheetFixture": "The same active cell appears while later HTTP ranges are held and after they finish. The viewport and keyboard focus stay on the reading row.",
+    "packages/xlsx/test/worksheet-batches.spec.ts": "An A1:XFD1048576 selection occupies one rectangle in a preview with one stored cell."
+  },
+  "verification": {
+    "xlsxUnitTests": 4038,
+    "browserFirstPass": 1146,
+    "browserFirstFailures": 12,
+    "browserRetested": 12
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3966801,
+    "brotli": 3784844,
+    "limit": 4000000
+  }
+}

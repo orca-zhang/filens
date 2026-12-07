@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createAccountingWorkbook } from '../../../packages/xlsx/test/fixtures/accounting-workbook.mjs';
 import { createDbNumberWorkbook } from '../../../packages/xlsx/test/fixtures/db-number-workbook.mjs';
-import { createEastAsianBuiltinWorkbook, createEastAsianCalendarWorkbook, createExtendedLocaleWorkbook, createThaiFormatWorkbook, createUmmAlQuraWorkbook, eastAsianBuiltinIds, eastAsianBuiltinText } from '../../../packages/xlsx/test/fixtures/extended-locale-workbook.mjs';
+import { createEastAsianBuiltinWorkbook, createEastAsianCalendarWorkbook, createExtendedLocaleWorkbook, createPersianCalendarWorkbook, createSavedNumeralWorkbook, createThaiFormatWorkbook, createUmmAlQuraWorkbook, eastAsianBuiltinIds, eastAsianBuiltinText, savedNumeralFormats } from '../../../packages/xlsx/test/fixtures/extended-locale-workbook.mjs';
 import { createLocalizedTextWorkbook } from '../../../packages/xlsx/test/fixtures/localized-text-workbook.mjs';
 import { createDecimalAndClockFormatWorkbook, createFormattedWidthWorkbook, createFormulaGeneralWorkbook, createGeneralWidthWorkbook, createLargeGeneralWorkbook, createLastDayWorkbook, createNegativeTimeWorkbook, createNumberConditionsWorkbook, createNumberFormatWorkbook, createNumberSectionLiteralWorkbook, createTaggedGeneralWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { createRegionalNumberWorkbook } from '../../../packages/xlsx/test/fixtures/regional-number-workbook.mjs';
@@ -236,10 +236,15 @@ test.describe('XLSX General format in narrow columns', () => {
     await expect(at(2, 8)).toHaveText('0,3');
     await expect(at(3, 1)).toHaveText('12,3456789');
     await expect(at(3, 1)).toHaveAttribute('colspan', '3');
+    await expect(at(4, 1)).toHaveText(await at(1, 3).textContent() ?? '');
+    await expect(at(4, 1)).toHaveCSS('color', 'rgb(0, 0, 255)');
+    await expect(at(4, 2)).toHaveText('1,25');
+    await expect(at(4, 3)).toHaveText('TRUE');
     await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
     const last = at(1048576, 16384);
     await expect(last).toBeInViewport();
     await expect(last).toHaveText(/^-١(?:,[٠-٩]{1,4})?E\+١١$/);
+    await expect(last).toHaveCSS('color', 'rgb(255, 0, 0)');
     await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
   });
 });
@@ -279,6 +284,9 @@ test('fills narrow XLSX dates and amounts without changing formulas or best-fit 
 
 for (const [locale, amount, currency, date, percent, scientific, clock, bothEpochs] of [
   ['en-US', '1,234.57', '1,234.57 €', 'Thursday, 29/02/2024', '28.5 %', '1.22E+07'],
+  ['ja-JP', '1,234.57', '1,234.57 €', '木曜日, 2月 29, 2024', '28.5 %', '1.22E+07', undefined, true],
+  ['zh-CN', '1,234.57', '1,234.57 €', '星期四, 二月 29, 2024', '28.5 %', '1.22E+07', undefined, true],
+  ['ko-KR', '1,234.57', '1,234.57 €', '목요일, 2월 29, 2024', '28.5 %', '1.22E+07', undefined, true],
   ['de-DE', '1.234,57', '1.234,57 €', 'Donnerstag, 29.02.2024', '28,5\u00a0%', '1,22E+07'],
   ['fr-FR', '1\u202f234,57', '1\u202f234,57\u00a0€', 'jeudi, 29/02/2024', '28,5\u00a0%', '1,22E+07'],
   ['es-ES', '1.234,57', '1.234,57 €', 'jueves, 29/02/2024', '28,5 %', '1,22E+07'],
@@ -395,7 +403,7 @@ for (const [locale, decimal, group, month] of [['en-US', '.', ',', 'May'], ['de-
         await expect(at(index + 1, 1)).toHaveText(value);
         await expect(at(index + 1, 2)).toHaveText(value);
       }
-      await expect(at(5, 1)).toHaveText('759 759 7May 7May');
+      await expect(at(5, 1)).toHaveText(`759 759 7${month} 7${month}`);
       await expect(at(5, 2)).toHaveText(`759 759 7${month} 7${month}`);
       const compound = `1.2${decimal}3/0`;
       await expect(at(6, 1)).toHaveText(compound);
@@ -677,6 +685,25 @@ test.describe('East Asian XLSX number formats', () => {
 test.describe('XLSX extended locale formats', () => {
   test.use({ locale: 'en-GB', timezoneId: 'Pacific/Apia', viewport: { width: 1340, height: 780 } });
 
+  test('uses saved numeral glyphs in cell formats, TEXT and differential formats', async ({ page }) => {
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'saved-numerals.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(await createSavedNumeralWorkbook()) });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    for (const [index, [, , expected]] of savedNumeralFormats.entries()) {
+      await expect(at(index + 1, 1)).toHaveText(expected);
+      await expect(at(index + 1, 2)).toHaveText(expected);
+      await expect(at(index + 1, 3)).toHaveText('1234567891');
+    }
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    const final = at(1048576, 16384);
+    await expect(final).toHaveText('壹貳參四伍六七八九零');
+    await expect(final).toHaveCSS('color', 'rgb(0, 0, 255)');
+    await expect(final).toBeInViewport();
+  });
+
   for (const date1904 of [false, true]) {
     test(`uses Japanese era and East Asian lunar formats through the final cell (1904: ${date1904})`, async ({ page }) => {
       await page.goto('./?view=preview&lang=en');
@@ -693,6 +720,9 @@ test.describe('XLSX extended locale formats', () => {
       await expect(at(2, 1)).toHaveText('元-05-01');
       await expect(at(2, 2)).toHaveText('2017 閏五月 01 14:30:45');
       await expect(at(2, 3)).toHaveText('2017-05-01');
+      await expect(at(3, 1)).toHaveText('1987 闰六月 07 14:30:45');
+      await expect(at(3, 2)).toHaveText('1987-06-07');
+      await expect(at(3, 3)).toHaveText('801');
       await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
       const final = at(1048576, 16384);
       await expect(final).toHaveText(date);
@@ -702,6 +732,27 @@ test.describe('XLSX extended locale formats', () => {
       await expect(at(1048576, 16383)).toHaveCSS('color', 'rgb(255, 0, 0)');
       await expect(at(1048576, 16382)).toHaveText('٢٠١٧ 閏五月 ٠١ ١٤:٣٠:٤٥');
       await expect(at(1048576, 16382)).toHaveCSS('color', 'rgb(255, 0, 0)');
+      await expect(at(1048576, 16381)).toHaveText('٢٠١٨-١٠-٢٤ ٠٠:٠٠:٠٠');
+      await expect(at(1048576, 16381)).toHaveCSS('color', 'rgb(0, 0, 255)');
+    });
+
+    test(`uses Persian calendar dates in styles and TEXT (1904: ${date1904})`, async ({ page }) => {
+      await page.goto('./?view=preview&lang=en');
+      await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'persian-calendar.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        buffer: Buffer.from(await createPersianCalendarWorkbook(date1904)) });
+      const grid = page.locator('.xlsxv-grid');
+      const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+      for (const [index, expected] of [
+        '1403/01/01', '1403/01/01', '۰۱ فروردین ۱۴۰۴ ۱۴:۳۰:۴۵', date1904 ? '43910' : '45372'
+      ].entries()) {
+        await expect(at(1, index + 1)).toHaveText(expected);
+      }
+      await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+      const final = at(1048576, 16384);
+      await expect(final).toHaveText('۳۰ اسفند ۱۴۰۳ ۱۴:۳۰:۴۵');
+      await expect(final).toHaveCSS('color', 'rgb(0, 0, 255)');
+      await expect(final).toBeInViewport();
     });
 
     test(`uses Umm al-Qura dates in styles and TEXT (1904: ${date1904})`, async ({ page }) => {
@@ -780,6 +831,27 @@ test.describe('XLSX extended locale formats', () => {
       await expect(at(1048576, 16384)).toBeInViewport();
     });
   }
+});
+
+test.describe('saved date labels in a Japanese locale', () => {
+  test.use({ locale: 'ja-JP', viewport: { width: 1280, height: 740 } });
+
+  for (const date1904 of [false, true]) test(`localizes saved styles and differential formats in the ${date1904 ? 1904 : 1900} date system`, async ({ page }) => {
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'date-labels.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(await createSystemDateFormatWorkbook(date1904)) });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    await expect(at(2, 1)).toHaveText('木曜日 2月 29');
+    await expect(at(2, 2)).toHaveText('29-2月');
+    await expect(at(2, 3)).toHaveText('Thursday February 29');
+    await expect(at(2, 4)).toHaveText(date1904 ? '43890' : '45352');
+    await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
+    const formatted = at(1048576, 16382);
+    await expect(formatted).toHaveText('木');
+    await expect(formatted).toHaveCSS('color', 'rgb(0, 0, 255)');
+  });
 });
 
 for (const [locale, leapDay, shortDate, clock, daylightClock, finalDate] of [

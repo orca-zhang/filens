@@ -49,13 +49,22 @@ export class SharedFormulaReader {
     this.masters.add(id);
   }
 
-  finish(rows: readonly ParsedRow[], warnings: string[], name: string): ParsedSheet['sharedFormulas'] {
+  finish(rows: readonly ParsedRow[], warnings: string[], name: string,
+    noteUncachedGroup?: (formula: string) => void): ParsedSheet['sharedFormulas'] {
+    let noted: Set<number> | undefined;
     if (this.hasFollowers) {
       for (const row of rows) for (const cell of row.cells) {
-        if (cell.sharedFormulaId === undefined) continue;
-        const group = this.groups.get(cell.sharedFormulaId);
+        const id = cell.sharedFormulaId;
+        if (id === undefined) continue;
+        const group = this.groups.get(id);
         if (group && cell.row >= group.firstRow && cell.row <= group.lastRow
-          && cell.column >= group.firstColumn && cell.column <= group.lastColumn) continue;
+          && cell.column >= group.firstColumn && cell.column <= group.lastColumn) {
+          if (noteUncachedGroup && cell.needsCalculation && !noted?.has(id)) {
+            (noted ??= new Set()).add(id);
+            noteUncachedGroup(group.formula);
+          }
+          continue;
+        }
         if (cell.needsCalculation) delete cell.valueType;
         delete cell.sharedFormulaId;
         delete cell.needsCalculation;

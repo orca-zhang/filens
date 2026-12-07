@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createColumnWidthWorkbookFixture } from '../../../packages/xlsx/test/fixtures/workbook.mjs';
+import { createColumnWidthWorkbookFixture, createSavedColumnWidthWorkbookFixture } from '../../../packages/xlsx/test/fixtures/workbook.mjs';
 
 for (const general of [false, true]) {
   test(`preserves XLSX source column widths and merged coordinates through distant windows (general: ${general})`, async ({ page }) => {
@@ -59,6 +59,38 @@ test('reaches the final Excel cell with source column widths and offscreen formu
   await expect(table.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollLeft = 0; });
   await expect(table.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]')).toHaveText('7');
+});
+
+test('keeps saved Excel pixel widths with substituted Normal font metrics', async ({ page }) => {
+  await page.addInitScript(() => {
+    const measureText = CanvasRenderingContext2D.prototype.measureText;
+    CanvasRenderingContext2D.prototype.measureText = function (text) {
+      return /^\d$/.test(text) && this.font.includes('Calibri') ? { width: 7 } as TextMetrics : measureText.call(this, text);
+    };
+  });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'saved-widths.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createSavedColumnWidthWorkbookFixture()) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  const first = cell(1, 1), lastFrozen = cell(65, 3), origin = cell(65, 30);
+  await expect(first).toHaveText('9');
+  await expect(first).toHaveCSS('width', '130px');
+  await expect(lastFrozen).toHaveCSS('width', '82px');
+  await expect(origin).toHaveText('6');
+  await expect(origin).toHaveCSS('width', '32px');
+  await expect.poll(async () => {
+    const frozen = await lastFrozen.boundingBox(), start = await origin.boundingBox();
+    return frozen && start ? Math.abs(frozen.x + frozen.width - start.x) : Infinity;
+  }).toBeLessThan(3);
+  const pinned = (await first.boundingBox())!.x;
+  await grid.evaluate(el => { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; });
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toHaveText('4');
+  await expect(final).toHaveCSS('width', '32px');
+  await expect(final).toBeInViewport();
+  expect((await first.boundingBox())!.x).toBeCloseTo(pinned, 0);
 });
 
 test('refreshes XLSX column metrics after font readiness without changing the logical reading column', async ({ page }) => {

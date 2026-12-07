@@ -3,13 +3,15 @@ import { XMLParser } from 'fast-xml-parser';
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as formulaRegex from '../src/formula-regex';
-import { displaySpillCell } from '../src/cell-value';
+import { displaySpillCell, resolveFormulaLinkTarget } from '../src/cell-value';
 import { conditionalFormattingWindow } from '../src/conditional-formatting';
 import { loadXlsxWorkbook, readXlsxWorkbook, resolveCellValue } from '../src/parser';
 import { createDeferredRichValueWorkbook, createEmptyTemplateWorkbook, createImplicitCoordinateWorkbook, createRichErrorWorkbook, createUtf8BlockWorkbook, createWorksheetBatchWorkbook, prefixXmlElements } from './fixtures/worksheet-batches.mjs';
+import { createCellImageWorkbook } from './fixtures/cell-image-workbook.mjs';
 import { createColumnStyledWorkbookFixture, createManySheetWorkbook, createWorkbookFixture } from './fixtures/workbook.mjs';
 import { createArraySpillWorkbook } from './fixtures/array-selection-workbook.mjs';
-import { createExternalReferenceWorkbook } from './fixtures/external-reference-workbook.mjs';
+import { createExternalReferenceWorkbook, createSavedFormulaDependencyWorkbook, createSharedFormulaDependencyWorkbook } from './fixtures/external-reference-workbook.mjs';
+import { createPivotQueryWorkbook } from './fixtures/pivot-query-workbook.mjs';
 import { createSavedWorksheetViewWorkbook } from './fixtures/styled-workbook.mjs';
 import { createLargeFirstWorksheetFixture } from './fixtures/range-workbook.mjs';
 
@@ -81,15 +83,20 @@ describe('large worksheet XML parsing', () => {
     expect(sheet.hyperlinks).toHaveLength(1);
   });
 
-  it('publishes saved visibility settings before a prefixed worksheet finishes streaming', async () => {
+  it('publishes saved view settings before a prefixed worksheet finishes streaming', async () => {
     const zip = await JSZip.loadAsync(await createSavedWorksheetViewWorkbook());
     const path = 'xl/worksheets/view2.xml';
-    const worksheet = (await zip.file(path)!.async('string')).replace('<row r="1048576">', Array.from({ length: 12_000 }, (_, index) => {
-      const row = index + 3;
-      return `<row r="${row}"><c r="A${row}"><v>0</v></c></row>`;
-    }).join('') + '<row r="1048576">');
+    const worksheet = (await zip.file(path)!.async('string')).replace('<sheetView ', '<sheetView zoomScale="175" ')
+      .replace('</sheetView>', '<selection pane="bottomRight" activeCell="B2" sqref="B2"/>'
+        + '<selection activeCellId="2" sqref="A1 XFE1 D2:F2 XFD1048576"/></sheetView>')
+      .replace('<row r="1048576">', Array.from({ length: 12_000 }, (_, index) => {
+        const row = index + 3;
+        return `<row r="${row}"><c r="A${row}"><v>0</v></c></row>`;
+      }).join('') + '<row r="1048576">');
     const xml = prefixXmlElements(worksheet);
     zip.file(path, xml);
+    const outOfRange = 'xl/worksheets/view3.xml';
+    zip.file(outOfRange, (await zip.file(outOfRange)!.async('string')).replace('<sheetView ', '<sheetView zoomScale="401" '));
     const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     const zipEntries = await openZipArchive(source);
     const entry = zipEntries.get(path)!;
@@ -99,8 +106,9 @@ describe('large worksheet XML parsing', () => {
     entry.chunks = async function* () {
       for (let offset = 0; offset < bytes.length; offset += 32_768) {
         if (offset > 600_000) {
-          expect(onRows.mock.calls.some(([sheet, index]) => index === 1 && sheet.showRowColHeaders === false
-            && sheet.showZeros === false && sheet.rows[0]?.cells[0]?.value === '0')).toBe(true);
+          expect(onRows.mock.calls.some(([sheet, index]) => index === 1 && sheet.tabColor === '#285AAB' && sheet.showRowColHeaders === false
+            && sheet.showZeros === false && sheet.zoomScale === 175 && sheet.selection?.active.column === 4
+            && sheet.rows[0]?.cells[0]?.value === '0')).toBe(true);
         }
         yield bytes.subarray(offset, offset + 32_768);
       }
@@ -109,10 +117,34 @@ describe('large worksheet XML parsing', () => {
     expect(read).not.toHaveBeenCalled();
     expect(streamed.sheets[0].showZeros).toBeUndefined();
     expect(streamed.sheets[0].showRowColHeaders).toBeUndefined();
+    expect(streamed.sheets[1].selection).toEqual({
+      active: { row: 2, column: 4 },
+      ranges: [{ firstRow: 1, lastRow: 1, firstColumn: 1, lastColumn: 1 },
+        { firstRow: 2, lastRow: 2, firstColumn: 4, lastColumn: 6 },
+        { firstRow: 1048576, lastRow: 1048576, firstColumn: 16384, lastColumn: 16384 }]
+    });
+    expect(streamed.sheets.map(sheet => sheet.tabColor)).toEqual([undefined, '#285AAB', '#33FF33', '#F5CB5C']);
+    expect(streamed.sheets.map(sheet => sheet.zoomScale)).toEqual([undefined, 175, undefined, undefined]);
     for (const sheet of streamed.sheets.slice(1)) {
       expect(sheet).toMatchObject({ showZeros: false, showRowColHeaders: false });
       expect(resolveCellValue(sheet, sheet.rows.at(-1)!.cells.at(-1)!)).toBe('1');
     }
+  });
+
+  it('keeps a worksheet-sized saved selection sparse in the preview', async () => {
+    const zip = await JSZip.loadAsync(await createWorkbookFixture());
+    zip.file('xl/worksheets/sheet1.xml', '<worksheet><sheetViews><sheetView><selection activeCell="A1" sqref="A1:XFD1048576"/>'
+      + '</sheetView></sheetViews><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>');
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const buffered = (await loadXlsxWorkbook(source)).sheets[0];
+    const preview = (await readXlsxWorkbook(source, { descriptor: { source } }, {})).sheets[0];
+    expect(buffered).toMatchObject({ rowCount: 1, columnCount: 1, selection: preview.selection });
+    expect(preview).toMatchObject({ rowCount: 1048576, columnCount: 16384,
+      selection: { active: { row: 1, column: 1 },
+        ranges: [{ firstRow: 1, firstColumn: 1, lastRow: 1048576, lastColumn: 16384 }] }
+    });
+    expect(preview.rows).toHaveLength(1);
+    expect(preview.rows[0].cells).toHaveLength(1);
   });
 
   it.each(['success', 'invalid XML', 'abort'])('clears protected buffered XML after a workbook read (%s)', async outcome => {
@@ -174,14 +206,20 @@ describe('large worksheet XML parsing', () => {
   });
 
   it.each([false, true])('streams large cached external sheets (stored: %s)', async storedCache => {
-    const cacheRows = 2400;
+    const cacheRows = 6200;
     const source = await createExternalReferenceWorkbook({ cacheRows, storedCache });
     const zipEntries = await openZipArchive(source);
     const entry = zipEntries.get('xl/externalLinks/data.xml')!;
     const bytes = vi.spyOn(entry, 'bytes');
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
     const context = { descriptor: { source }, zipEntries };
     const streamed = await loadXlsxWorkbook(source, context);
     expect(bytes).not.toHaveBeenCalled();
+    expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('<x:row r="3000">'))).toBe(false);
+    // Boolean/error records and the escaped text at the end still use the namespace-aware parser.
+    expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('<x:cell r="B1" t="b">'))).toBe(true);
+    expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('東京 &amp; 🧭'))).toBe(true);
+    parse.mockRestore();
 
     entry.chunks = undefined;
     const buffered = await loadXlsxWorkbook(source, context);
@@ -201,6 +239,94 @@ describe('large worksheet XML parsing', () => {
       + '</row></sheetData></worksheet>';
     const { sheets: [sheet] } = await readXlsxWorkbook(await createExternalReferenceWorkbook({ summaryXml }), undefined, {});
     expect(resolveCellValue(sheet, sheet.rows[0].cells[0])).toBe('2');
+  });
+
+  it.each([false, true])('uses saved scalar results without preparing unused dependencies (streamed: %s)', async streamedWorksheet => {
+    const source = await createSavedFormulaDependencyWorkbook({ streamedWorksheet });
+    const zipEntries = await openZipArchive(source);
+    const cache = zipEntries.get('xl/externalLinks/data.xml')!;
+    const chunks = vi.spyOn(cache, 'chunks');
+    const bytes = vi.spyOn(cache, 'bytes');
+    const regex = vi.spyOn(formulaRegex, 'prepareFormulaRegex').mockResolvedValue(true);
+    const context = { descriptor: { source }, zipEntries };
+    const { sheets: [sheet] } = await readXlsxWorkbook(source, context, {});
+    expect(chunks).not.toHaveBeenCalled();
+    expect(bytes).not.toHaveBeenCalled();
+    expect(regex).not.toHaveBeenCalled();
+    expect(sheet.rows[0].cells.map(cell => resolveCellValue(sheet, cell))).toEqual(['87', 'Saved text', '88', 'Saved & 中']);
+    expect(sheet.rows.at(-1)?.cells[0]).toMatchObject({ ref: 'XFD1048576', value: '901', formula: 'SUM([1]Data!C:C)' });
+
+    const { sheets: [complete] } = await loadXlsxWorkbook(source, context);
+    expect(chunks).toHaveBeenCalled();
+    expect(regex).toHaveBeenCalled();
+    expect(complete.rows[0].cells.map(cell => resolveCellValue(complete, cell))).toEqual(['87', 'Saved text', '88', 'Saved & 中']);
+  });
+
+  it.each([false, true])('prepares shared formula dependencies only for groups with missing values (streamed: %s)', async streamedWorksheet => {
+    const regex = vi.spyOn(formulaRegex, 'prepareFormulaRegex').mockResolvedValue(true);
+    for (const uncachedFollower of [false, true]) {
+      const source = await createSharedFormulaDependencyWorkbook({ streamedWorksheet, uncachedFollower });
+      const zipEntries = await openZipArchive(source);
+      const cache = vi.spyOn(zipEntries.get('xl/externalLinks/data.xml')!, 'chunks');
+      const context = { descriptor: { source }, zipEntries };
+      const { sheets: [sheet] } = await readXlsxWorkbook(source, context, {});
+      expect(cache).toHaveBeenCalledTimes(uncachedFollower ? 1 : 0);
+      expect(regex).not.toHaveBeenCalled();
+      expect(sheet.rows[1].cells[0]).toMatchObject({ value: '', valueType: 'text', needsCalculation: false });
+      expect(sheet.rows[0].cells.map(cell => resolveCellValue(sheet, cell))).toEqual(['87', 'Saved text', '88', 'Saved & 中']);
+      expect(sheet.rows.at(-1)?.cells.map(cell => resolveCellValue(sheet, cell)))
+        .toEqual(uncachedFollower ? ['1048578', '1048579'] : ['901', '902']);
+      expect(sheet.sharedFormulas?.[0]?.formula).toBe('[1]Data!$A$1+ROW()');
+      if (!uncachedFollower) {
+        await loadXlsxWorkbook(source, context);
+        expect(cache).toHaveBeenCalledOnce();
+        expect(regex).toHaveBeenCalled();
+        regex.mockClear();
+      }
+    }
+  });
+
+  it('prepares destinations for shared hyperlinks whose labels are all saved', async () => {
+    const summaryXml = '<worksheet><sheetData><row r="1">'
+      + '<c r="A1" t="str"><f t="shared" si="0" ref="A1:A2">HYPERLINK("https://example.invalid/item/"&amp;[1]Data!$A$1&amp;ROW(),"Label")</f>'
+      + '<v>First</v></c></row><row r="2"><c r="A2" t="str"><f t="shared" si="0"/><v>Second</v></c></row>'
+      + '</sheetData></worksheet>';
+    const source = await createExternalReferenceWorkbook({ summaryXml });
+    const { sheets: [sheet] } = await readXlsxWorkbook(source, { descriptor: { source } }, {});
+    expect(sheet.rows.map(row => resolveFormulaLinkTarget(sheet, row.cells[0])))
+      .toEqual(['https://example.invalid/item/21', 'https://example.invalid/item/22']);
+  });
+
+  it('loads a translated PivotTable anchor when only the shared master has a saved result', async () => {
+    const zip = await JSZip.loadAsync(await createPivotQueryWorkbook());
+    for (const uncachedFollower of [false, true]) {
+      zip.file('xl/worksheets/sheet1.xml', '<worksheet><sheetData><row r="1"><c r="A1">'
+        + '<f t="shared" si="0" ref="A1:A10">GETPIVOTDATA("Sales",\'Saved Pivot\'!$A3)</f><v>997</v></c></row>'
+        + '<row r="10"><c r="A10"><f t="shared" si="0"/>' + (uncachedFollower ? '' : '<v>60</v>')
+        + '</c></row></sheetData></worksheet>');
+      const source = await zip.generateAsync({ type: 'uint8array' });
+      const zipEntries = await openZipArchive(source);
+      const pivot = vi.spyOn(zipEntries.get('xl/pivotTables/pivotTable2.xml')!, 'bytes');
+      const { sheets: [sheet] } = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, {});
+      expect(pivot).toHaveBeenCalledTimes(uncachedFollower ? 1 : 0);
+      expect(sheet.rows.map(row => resolveCellValue(sheet, row.cells[0]))).toEqual(['997', '60']);
+    }
+  });
+
+  it.each(['shared', 'array', 'hyperlink'] as const)('prepares the dependencies of a saved %s formula when its expression is still used', async type => {
+    const rows = {
+      shared: '<row r="1"><c r="A1"><f t="shared" si="0" ref="A1:A2">[1]Data!$A$1</f><v>2</v></c></row>'
+        + '<row r="2"><c r="A2"><f t="shared" si="0"/></c></row>',
+      array: '<row r="1"><c r="A1"><f t="array" ref="A1:C1">TRANSPOSE([1]Data!A1:A3)</f><v>2</v></c></row>',
+      hyperlink: '<row r="1"><c r="A1" t="str"><f>HYPERLINK("https://example.invalid/item/"&amp;[1]Data!A1,"Label")</f>'
+        + '<v>Label</v></c></row>'
+    };
+    const summaryXml = '<worksheet><sheetData>' + rows[type] + '</sheetData></worksheet>';
+    const source = await createExternalReferenceWorkbook({ summaryXml });
+    const { sheets: [sheet] } = await readXlsxWorkbook(source, { descriptor: { source } }, {});
+    if (type === 'shared') expect(resolveCellValue(sheet, sheet.rows[1].cells[0])).toBe('2');
+    else if (type === 'array') expect(displaySpillCell(sheet, 1, 3)?.value).toBe('5');
+    else expect(resolveFormulaLinkTarget(sheet, sheet.rows[0].cells[0])).toBe('https://example.invalid/item/2');
   });
 
   it('loads the external cache referenced only by a conditional-formatting percentage formula', async () => {
@@ -263,6 +389,27 @@ describe('large worksheet XML parsing', () => {
     expect(onRows.mock.calls[0][0].rows[0].cells.map(cell => cell.value)).toEqual(['中文 🧭', '𠮷 & 星']);
     expect(sheet.rows[0].cells.map(cell => cell.value)).toEqual(['中文 🧭', '𠮷 & 星']);
     expect(sheet.rows.at(-1)?.cells[0]).toMatchObject({ ref: 'XFD1048576', value: '最後' });
+  });
+
+  it.each([false, true])('resolves saved cell image relationships without reading media (prefixed=%s)', async prefixed => {
+    const source = await createCellImageWorkbook({ large: true, prefixed });
+    const zipEntries = await openZipArchive(source);
+    const context = { descriptor: { source }, zipEntries };
+    const onRows = vi.fn(), onImageEntries = vi.fn();
+    const mediaReads = [...zipEntries.entries()].filter(([name]) => name.endsWith('.png'))
+      .map(([, entry]) => vi.spyOn(entry, 'bytes'));
+    const streamed = await readXlsxWorkbook(source, context, { onRows, onImageEntries });
+    expect(streamed.hasCellImages).toBe(true);
+    expect(onImageEntries).toHaveBeenCalledExactlyOnceWith(zipEntries);
+    expect(onRows.mock.calls[0][0].rows[0].cells.map(cell => cell.image)).toEqual([
+      { part: 'xl/media/red.png', alt: 'Red & warm' }, { part: 'xl/media/red.png', alt: '' }, undefined
+    ]);
+    const [sheet] = streamed.sheets;
+    expect(sheet.rows.at(-1)?.cells[0]).toMatchObject({ ref: 'XFD1048576', image: { part: 'xl/media/blue.png', alt: 'Far blue' } });
+    expect(sheet.rows[0].cells[2].value).toBe('#VALUE!');
+    zipEntries.get('xl/worksheets/pictures.xml')!.chunks = undefined;
+    expect(await readXlsxWorkbook(source, context, {})).toEqual(streamed);
+    for (const read of mediaReads) expect(read).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -346,8 +493,8 @@ describe('large worksheet XML parsing', () => {
     expect(bytes).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])('streams past workbook rich-value metadata before classifying spills (prefixed: %s)', async prefixedMetadata => {
-    const source = await createArraySpillWorkbook({ richMetadata: 22000, prefixedMetadata });
+  it.each([false, true])('streams workbook metadata before classifying spills (prefixed: %s)', async prefixedMetadata => {
+    const source = await createArraySpillWorkbook({ richMetadata: 22000, dynamicMetadata: 24000, prefixedMetadata });
     const zipEntries = await openZipArchive(source);
     const entry = zipEntries.get('xl/metadata/arrays.xml')!;
     const read = vi.spyOn(entry, 'bytes');
@@ -355,6 +502,12 @@ describe('large worksheet XML parsing', () => {
     const context = { descriptor: { source }, zipEntries };
     const workbook = await readXlsxWorkbook(source, context, {});
     expect(read).not.toHaveBeenCalled();
+    const xml = parse.mock.calls.flatMap(([source]) => typeof source === 'string' ? [source] : []);
+    for (const batches of [xml.filter(part => part.includes('<xda:dynamicArrayProperties')),
+      xml.filter(part => /<(?:s:)?cellMetadata[\s>]/.test(part) && /<(?:s:)?rc\s/.test(part))]) {
+      expect(batches).toHaveLength(1);
+      expect(Math.max(...batches.map(part => part.length))).toBeLessThanOrEqual(512 * 1024 + 1024);
+    }
     expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('xlrd:rvb'))).toBe(false);
     expect(workbook.sheets[0].arrayFormulas?.[0]).toMatchObject({ firstRow: 1, firstColumn: 1, dynamic: true });
     expect(workbook.sheets[0].arrayFormulas?.find(range => range.firstRow === 4 && range.firstColumn === 7)?.dynamic).toBeUndefined();
@@ -364,11 +517,13 @@ describe('large worksheet XML parsing', () => {
     expect(read).toHaveBeenCalledOnce();
   });
 
-  it('retries workbook metadata with document-wide XML syntax in the buffered parser', async () => {
-    const zip = await JSZip.loadAsync(await createArraySpillWorkbook({ richMetadata: 22000 }));
+  it.each([false, true])('retries workbook metadata in the buffered parser (late types: %s)', async lateTypes => {
+    const zip = await JSZip.loadAsync(await createArraySpillWorkbook({ richMetadata: 22000, dynamicMetadata: 24000 }));
     const path = 'xl/metadata/arrays.xml';
     const metadata = await zip.file(path)!.async('string');
-    zip.file(path, metadata.replace('</valueMetadata>', '<!-- Preserve the original XML scope. --></valueMetadata>'));
+    const types = metadata.match(/<metadataTypes>.*?<\/metadataTypes>/)![0];
+    zip.file(path, lateTypes ? metadata.replace(types, '').replace('</cellMetadata>', '</cellMetadata>' + types)
+      : metadata.replace('</cellMetadata>', '<!-- Preserve the original XML scope. --></cellMetadata>'));
     const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     const zipEntries = await openZipArchive(source);
     const read = vi.spyOn(zipEntries.get(path)!, 'bytes');
@@ -377,8 +532,8 @@ describe('large worksheet XML parsing', () => {
     expect(workbook.sheets[2].arrayFormulas?.[0]).toMatchObject({ lastRow: 1048576, lastColumn: 16384, dynamic: true });
   });
 
-  it('clears protected metadata chunks on cancellation without starting a buffered retry', async () => {
-    const source = await createArraySpillWorkbook({ richMetadata: 22000 });
+  it.each([false, true])('clears protected metadata chunks on cancellation (dynamic: %s)', async dynamic => {
+    const source = await createArraySpillWorkbook(dynamic ? { dynamicMetadata: 24000 } : { richMetadata: 22000 });
     const zipEntries = await openZipArchive(source, { sensitive: true });
     const entry = zipEntries.get('xl/metadata/arrays.xml')!;
     const read = vi.spyOn(entry, 'bytes');
@@ -517,29 +672,61 @@ describe('large worksheet XML parsing', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it('continues the streamed XLSX row after a single oversized rich cell', async () => {
+  it.each([false, true])('streams an oversized inline rich cell in run batches (prefixed: %s)', async prefixed => {
     const zip = await JSZip.loadAsync(await createColumnStyledWorkbookFixture(1, 4));
     const path = 'xl/worksheets/sheet.xml';
     const source = await zip.file(path)!.async('string');
-    const rich = '<r><rPr><rFont val="Courier New"/><sz val="11"/><color rgb="FF123456"/></rPr><t>字</t></r>'.repeat(7000);
-    const worksheet = source.replace(/<sheetData>[\s\S]*?<\/sheetData>/,
-      `<sheetData><row><c><v>2</v></c><c t="inlineStr"><is>${rich}</is></c \n><c><v>5</v></c></row></sheetData>`);
+    const rich = '<r><rPr><rFont val="Courier New"/><sz val="11"/><color rgb="FF123456"/></rPr><t>字</t></r>'.repeat(12_000);
+    const rows = '<row><c><v>2</v></c></row><row ph="1"><c><v>3</v></c>'
+      + `<c t="inlineStr"><is>${rich}<r><t>&amp;尾</t></r><rPh sb="0" eb="1"><t>じ</t></rPh>`
+      + '<phoneticPr type="Hiragana"/></is></c \n><c><f>LEN(B2)</f></c></row>'
+      + '<row r="1048576"><c r="XFD1048576"><v>5</v></c></row>';
+    const xml = source.replace(/<sheetData>[\s\S]*?<\/sheetData>/, `<sheetData>${rows}</sheetData>`);
+    const worksheet = prefixed ? prefixXmlElements(xml) : xml;
     zip.file(path, worksheet);
     const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     const zipEntries = await openZipArchive(bytes), entry = zipEntries.get(path)!;
-    const raw = Buffer.from(worksheet), split = raw.indexOf('</c \n>') + 5;
+    const raw = Buffer.from(worksheet), split = raw.indexOf(prefixed ? '</main:c \n>' : '</c \n>') + 4;
+    const published: number[][] = [];
+    let publishedPhonetics: boolean | undefined;
     entry.chunks = async function* () {
       for (let offset = 0; offset < split; offset += 64 * 1024) {
         yield raw.subarray(offset, Math.min(split, offset + 64 * 1024));
       }
+      expect(published).toEqual([[1]]);
       yield raw.subarray(split);
     };
     const read = vi.spyOn(entry, 'bytes');
-    const { sheets: [sheet] } = await loadXlsxWorkbook(bytes, { descriptor: { source: bytes }, zipEntries });
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const context = { descriptor: { source: bytes }, zipEntries };
+    const workbook = await readXlsxWorkbook(bytes, context, {
+      onRows: sheet => {
+        published.push(sheet.rows.map(row => row.index));
+        publishedPhonetics = sheet.rows.find(row => row.index === 2)?.showPhonetic;
+      }
+    });
     expect(read).not.toHaveBeenCalled();
-    expect(sheet.rows[0].cells.map(cell => [cell.ref, cell.value]))
-      .toEqual([['A1', '2'], ['B1', '字'.repeat(7000)], ['C1', '5']]);
-    expect(sheet.rows[0].cells[1].richText?.runs[0]).toMatchObject({ color: '#123456', fontSize: 11 * 4 / 3 });
+    const runBatches = parse.mock.calls.flatMap(([text]) => typeof text === 'string' && text.includes('<rPr>') ? [text.length] : []);
+    expect(runBatches.length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...runBatches)).toBeLessThanOrEqual(512 * 1024 + '<is></is>'.length);
+    const [sheet] = workbook.sheets, [first, notes, result] = sheet.rows[1].cells;
+    expect([first.ref, notes.ref, result.ref]).toEqual(['A2', 'B2', 'C2']);
+    expect(notes.value).toBe('字'.repeat(12_000) + '&尾');
+    expect(notes.richText?.runs).toHaveLength(12_001);
+    expect(notes.richText?.runs[0]).toMatchObject({ color: '#123456', fontSize: 11 * 4 / 3 });
+    expect(notes.richText?.runs.at(-1)).toEqual({ text: '&尾' });
+    expect(notes.richText?.phonetic).toBe('じ' + notes.value.slice(1));
+    expect(notes.richText?.phoneticGuide?.runs).toEqual([{ start: 0, end: 1, text: 'じ' }]);
+    expect(sheet.rows[1].showPhonetic).toBe(true);
+    expect(publishedPhonetics).toBe(true);
+    expect(sheet.rows.at(-1)?.cells[0]).toMatchObject({ ref: 'XFD1048576', value: '5' });
+    entry.chunks = async function* () {
+      yield raw;
+      yield Buffer.from(prefixed ? '</main:worksheet>' : '</worksheet>');
+    };
+    expect(await readXlsxWorkbook(bytes, context, {})).toEqual(workbook);
+    expect(read).toHaveBeenCalledOnce();
+    expect(resolveCellValue(sheet, result)).toBe('12002');
   });
 
   it('registers followers and ordinary regex formulas from separate oversized rows', async () => {

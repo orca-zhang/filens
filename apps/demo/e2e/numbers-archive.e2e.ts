@@ -4,7 +4,7 @@ import {
   createLargeMergedNumbersArchive, createModernNumbersArchive, createNumbersCategoriesArchive,
   createNumbersConditionalHighlightArchive, createNumbersPictureFillArchive, createNumbersPivotArchive, createNumbersRichTextLinksArchive,
   createNumbersTableTitlesArchive, createNumbersTrackHeadersArchive,
-  createWideSparseNumbersArchive, numbersEnglishGreece, numbersEnglishTurkey, numbersPersian
+  createWideSparseNumbersArchive, numbersEnglishGreece, numbersEnglishTurkey, numbersFrenchCalendar, numbersPersian
 } from '../../../packages/iwork/test/fixtures/numbers-archive.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
@@ -12,7 +12,7 @@ test('opens saved Numbers rich-text links from the last virtual row', async ({ p
   await page.goto('./?view=preview&lang=en');
   await page.getByLabel('Import files', { exact: true }).setInputFiles({
     name: 'rich-text-links.numbers', mimeType: 'application/vnd.apple.numbers',
-    buffer: Buffer.from(await createNumbersRichTextLinksArchive())
+    buffer: Buffer.from(await createNumbersRichTextLinksArchive({ capitalization: true }))
   });
   const grid = page.locator('.xlsxv-grid');
   const first = grid.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]');
@@ -23,12 +23,22 @@ test('opens saved Numbers rich-text links from the last virtual row', async ({ p
 
   await grid.evaluate(el => { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; });
   const last = grid.locator('tr[aria-rowindex="100001"] td[aria-colindex="129"]');
-  const report = last.getByRole('link', { name: 'Open report', exact: true });
+  const report = last.getByRole('link', { name: /^Open report$/i });
   const target = 'https://links.example.invalid/report?q=1#summary';
   await expect(report).toBeInViewport();
   await expect(report).toHaveAttribute('href', target);
   await expect(report).toHaveCSS('font-weight', '700');
-  await expect(last.getByText('today', { exact: true })).toBeVisible();
+  await expect(report).toHaveCSS('font-variant-caps', 'small-caps');
+  await expect(report).toHaveCSS('background-color', 'color(display-p3 0 0.5 1 / 0.5)');
+  const summary = last.getByText('🙂 Summary', { exact: true });
+  await expect(summary).toHaveCSS('background-color', 'rgb(191, 191, 191)');
+  await expect(summary).toHaveCSS('text-transform', 'uppercase');
+  const today = last.getByText('today', { exact: true });
+  await expect(today).toBeVisible();
+  await expect(today).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(today).toHaveCSS('font-variant-caps', 'normal');
+  await expect(today).toHaveCSS('text-transform', 'none');
+  await expect(last).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 
   await page.context().route('https://links.example.invalid/**', route => {
@@ -125,10 +135,12 @@ for (const virtual of [true, false]) test(`renders saved Numbers table titles an
   await expect(below.locator('.pptxv-run').first()).toHaveCSS('font-weight', '700');
   await expect(below.locator('.pptxv-run').first()).toHaveCSS('font-size', '14px');
   await expect(below).toHaveCSS('width', '270px');
-  const belowBounds = (await below.boundingBox())!;
   await expect(table.locator('tr[aria-rowindex="1001"]')).toBeInViewport();
-  const physicalTable = (await table.locator('table').boundingBox())!;
-  expect(belowBounds.y - physicalTable.y - physicalTable.height).toBeCloseTo(10, 0);
+  await expect.poll(() => below.evaluate(element => {
+    const physicalTable = element.closest('.iworkv-numbers-table')?.querySelector('table');
+    return physicalTable ? element.getBoundingClientRect().top - physicalTable.getBoundingClientRect().bottom : NaN;
+  })).toBeCloseTo(10, 0);
+  const belowBounds = (await below.boundingBox())!;
   expect(Math.abs(belowBounds.x - header.x)).toBeLessThanOrEqual(1);
   await page.getByRole('button', { name: 'Inventory', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Warehouse stock' })).toBeVisible();
@@ -383,12 +395,32 @@ test('preserves exact Numbers decimals in numeric formats and distant grid cells
     '20000000000001', '-0001', '1 1/4', '1E-400'];
   for (const [index, text] of otherFormats.entries()) await expect(cell(9, index + 1)).toHaveText(text);
   await expect(cell(8, 3).locator('.iworkv-accounting')).toHaveText('$ (1.00)');
+  for (const [index, text] of ['(0)', '$ ()', '$ ()', '0'].entries()) await expect(cell(11, index + 1)).toHaveText(text);
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   const last = cell(100_000, 2048);
+  await expect(cell(100_000, 2046).locator('.iworkv-accounting')).toHaveText('$ ()');
   await expect(cell(100_000, 2047)).toHaveText('5FFFFFFFFFFFFF');
   await expect(last).toHaveText('€9007199254740994.00');
   await expect(last).toBeInViewport();
   await expect(last.locator('.pptxv-run')).toHaveCSS('color', 'rgb(204, 0, 102)');
+});
+
+test('renders saved Numbers quarter labels and week-years through the final cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'saved-calendar-formats.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createModernNumbersArchive({ ...numbersFrenchCalendar, calendarTokens: true }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const first = '2021-01-01 week 2020-W53-5';
+  const expected = [first, '2020-12-31 week 2020-W53-4', '2021-01-04 week 2021-W01-1',
+    '2020 20 2021 day 5 05 5 5 ven. vendredi V ven. vendredi V', '2 02 T2 2e trimestre 2 2 02 T2 2e trimestre 2', first];
+  for (const [index, value] of expected.entries()) await expect(cell(10, index + 1)).toHaveText(value);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = cell(100_000, 2048);
+  await expect(last).toHaveText(first);
+  await expect(last).toBeInViewport();
 });
 
 test('honors the saved Numbers currency and percent symbol positions', async ({ page }) => {
@@ -518,6 +550,27 @@ test('keeps fitted and explicit Numbers heights, visibility and styles on their 
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 });
 
+test('applies saved Numbers header capitalization with cell overrides in the virtual grid', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'capitalization.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createNumbersTrackHeadersArchive({ capitalization: true }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const run = (row: number, column: number) => grid.locator(
+    `tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"] .pptxv-run`);
+  await expect(run(1, 1)).toHaveText('Row wins');
+  await expect(run(1, 1)).toHaveText('ROW WINS', { useInnerText: true });
+  await expect(run(2, 1)).toHaveCSS('font-variant-caps', 'small-caps');
+  await expect(run(1, 3)).toHaveText('Cell wins', { useInnerText: true });
+  await expect(run(1, 3)).toHaveCSS('text-transform', 'none');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = run(4096, 128);
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveText('Last cell');
+  await expect(last).toHaveText('Last Cell', { useInnerText: true });
+});
+
 test('honors saved Numbers right indents for wrapping and distant right-aligned text', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
   await page.getByLabel('Import files', { exact: true }).setInputFiles({
@@ -600,6 +653,40 @@ test('hides descendants under a saved collapsed Numbers category', async ({ page
     await expect(grid.getByText('Footer', { exact: true })).toBeVisible();
     for (const name of ['Fruit', 'First in view', 'Hidden in view']) await expect(grid.getByText(name, { exact: true })).toHaveCount(0);
   }
+});
+
+test('renders contiguous vertical merges within a saved Numbers category', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'vertical-category-merge.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createNumbersCategoriesArchive({ verticalMerge: true }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const merged = grid.getByRole('cell', { name: 'First in view', exact: true });
+  await expect(grid.getByRole('cell', { name: 'Fruit', exact: true })).toBeVisible();
+  await expect(merged).toHaveAttribute('rowspan', '2');
+  await expect(merged).toHaveAttribute('colspan', '2');
+  await expect(merged).toHaveAttribute('aria-colindex', '3');
+  expect(await merged.locator('.xlsxv-merge-border-segment').evaluateAll(edges => edges
+    .map(edge => getComputedStyle(edge).borderLeftColor).filter(color => color === 'rgb(85, 34, 153)' || color === 'rgb(221, 119, 68)')))
+    .toEqual(['rgb(85, 34, 153)', 'rgb(221, 119, 68)']);
+  await expect(grid.getByText('Hidden in view', { exact: true })).toHaveCount(0);
+  await expect(grid.getByText('Footer', { exact: true })).toBeVisible();
+});
+
+test('renders the footer after thousands of rows omitted from a saved Numbers category view', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'large-collapsed-category.numbers', mimeType: 'application/vnd.apple.numbers',
+    buffer: Buffer.from(await createNumbersCategoriesArchive({ collapse: 'clipped', omittedRows: 4096 }))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  await expect(grid.getByRole('cell', { name: 'FALSE', exact: true })).toHaveAttribute('aria-description', 'Collapsed category');
+  await expect(grid.getByRole('cell', { name: 'Other', exact: true })).toHaveAttribute('aria-description', 'Expanded category');
+  await expect(grid.getByText('Last in view', { exact: true })).toBeVisible();
+  await expect(grid.getByText('Footer', { exact: true })).toBeVisible();
+  await expect(grid.locator('tbody tr')).toHaveCount(5);
+  await expect(grid.getByText('Hidden in view', { exact: true })).toHaveCount(0);
 });
 
 test('renders saved gutter paint, category borders and restarted banding in a wide Numbers table', async ({ page }) => {

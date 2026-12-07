@@ -1,4 +1,4 @@
-import { evaluateWorksheetFormula } from './cell-value';
+import { pendingWorksheetFormula, type evaluateWorksheetFormula } from './cell-value';
 import { memoizeWithFormulaTime } from './formula-clock';
 import { interpolate, numericCellValue, type ConditionalRangeValues } from './conditional-range-values';
 import type { ConditionalThreshold, ParsedCell, ParsedConditionalIcon, ParsedConditionalStyle, ParsedConditionalVisual, ParsedDataBar, ParsedMerge, ParsedSheet } from './types';
@@ -20,10 +20,10 @@ export interface DataBarAppearance {
 }
 
 export function compileVisualRule(sheet: ParsedSheet, condition: ParsedConditionalVisual, anchor: Pick<ParsedMerge, 'firstRow' | 'firstColumn'>,
-  readRange: () => ConditionalRangeValues | undefined): (row: number, column: number, cell?: ParsedCell) => ConditionalAppearance | false {
+  readRange: () => ConditionalRangeValues | undefined, evaluate: typeof evaluateWorksheetFormula): (row: number, column: number, cell?: ParsedCell) => ConditionalAppearance | false {
   const colors = condition.type === 'colorScale' ? condition.colors.map(readChannels) : undefined;
   const readStops = memoizeWithFormulaTime(sheet, () => {
-    const values = condition.thresholds.map(threshold => resolveThreshold(sheet, threshold, anchor, readRange));
+    const values = condition.thresholds.map(threshold => resolveThreshold(sheet, threshold, anchor, readRange, evaluate));
     return values.every((stop, index) => stop !== undefined && Number.isFinite(stop) && (!index || stop >= values[index - 1]!))
       ? values as number[] : null;
   });
@@ -47,10 +47,10 @@ export function compileVisualRule(sheet: ParsedSheet, condition: ParsedCondition
 }
 
 function resolveThreshold(sheet: ParsedSheet, threshold: ConditionalThreshold, anchor: Pick<ParsedMerge, 'firstRow' | 'firstColumn'>,
-  readRange: () => ConditionalRangeValues | undefined): number | undefined {
+  readRange: () => ConditionalRangeValues | undefined, evaluate: typeof evaluateWorksheetFormula): number | undefined {
   if (threshold.type === 'num') return threshold.value;
   if (threshold.type === 'formula') {
-    const value = evaluateWorksheetFormula(sheet, threshold.formula, { row: anchor.firstRow, column: anchor.firstColumn });
+    const value = evaluate(sheet, threshold.formula, { row: anchor.firstRow, column: anchor.firstColumn });
     return typeof value === 'number' ? value : undefined;
   }
   const values = readRange();
@@ -63,12 +63,13 @@ function resolveThreshold(sheet: ParsedSheet, threshold: ConditionalThreshold, a
     case 'autoMin': return Math.min(0, min);
     case 'autoMax': return Math.max(0, max);
     case 'percent': {
-      const parameter = 'value' in threshold ? threshold.value : evaluateWorksheetFormula(sheet, threshold.formula,
+      const parameter = 'value' in threshold ? threshold.value : evaluate(sheet, threshold.formula,
         { row: anchor.firstRow, column: anchor.firstColumn });
       return typeof parameter === 'number' && parameter >= 0 && parameter <= 100
         ? interpolate(min, max, parameter / 100) : undefined;
     }
     case 'percentile': {
+      if ('formula' in threshold && values.pendingPercentileParameters?.has(threshold.formula)) throw pendingWorksheetFormula;
       const parameter = 'value' in threshold ? threshold.value : values.percentileParameters?.get(threshold.formula);
       return parameter === undefined ? undefined : values.percentiles.get(parameter);
     }

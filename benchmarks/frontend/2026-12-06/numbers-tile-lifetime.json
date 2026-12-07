@@ -1,0 +1,441 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "scope": "Retained memory after a large range-backed Numbers sheet is built, before the third tab opens.",
+  "method": "Five paired fresh Node processes with forced GC and alternating variant order per ZIP encoding. Each uses positional file reads through the ZIP Blob source interface. The archive and display model remain live during retention measurement. Retained ArrayBuffers and V8 heap are measured after two GC cycles relative to each process before opening the archive. Peak process RSS is sampled before those post-build GC cycles.",
+  "fixture": {
+    "sheets": 3,
+    "largeSheetRows": 32768,
+    "largeSheetColumns": 2048,
+    "largeSheetStoredCells": 65536,
+    "largeSheetTiles": 128,
+    "sharedThirdSheetTile": 1100,
+    "additionalReadsForThirdSheet": 0,
+    "displayModelsSha256": "3e49955e848ce26fbbc7a8a8812bb7ce78a5ac7d3ca6ab69a4ea30285a04338c"
+  },
+  "measurements": {
+    "STORE": {
+      "archiveBytes": 6929280,
+      "sha256": "073f1cc48a8d8b2c943ca9c9ead67b34fd9579f16a759368f8fe276b2e0ffd43",
+      "before": {
+        "medians": {
+          "firstSheetMs": 7.336,
+          "firstSheetReadBytes": 131113,
+          "largeSheetMs": 328.618,
+          "readBytesThroughLargeSheet": 6913399,
+          "archiveTileRecordsAfterLargeSheet": 129,
+          "processPeakRssMiBThroughLargeSheet": 328.578,
+          "retainedArrayBuffersMiBAboveStartup": 129.769,
+          "retainedHeapMiBAboveStartup": 73.731
+        },
+        "runs": [
+          {
+            "firstSheetMs": 7.733,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 336.041,
+            "readBytesThroughLargeSheet": 6913399,
+            "archiveTileRecordsAfterLargeSheet": 129,
+            "processPeakRssMiBThroughLargeSheet": 328.578,
+            "retainedArrayBuffersMiBAboveStartup": 129.769,
+            "retainedHeapMiBAboveStartup": 73.726
+          },
+          {
+            "firstSheetMs": 7.347,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 327.993,
+            "readBytesThroughLargeSheet": 6913399,
+            "archiveTileRecordsAfterLargeSheet": 129,
+            "processPeakRssMiBThroughLargeSheet": 327.469,
+            "retainedArrayBuffersMiBAboveStartup": 129.769,
+            "retainedHeapMiBAboveStartup": 73.739
+          },
+          {
+            "firstSheetMs": 6.997,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 336.964,
+            "readBytesThroughLargeSheet": 6913399,
+            "archiveTileRecordsAfterLargeSheet": 129,
+            "processPeakRssMiBThroughLargeSheet": 329.703,
+            "retainedArrayBuffersMiBAboveStartup": 129.769,
+            "retainedHeapMiBAboveStartup": 73.731
+          },
+          {
+            "firstSheetMs": 6.957,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 325.805,
+            "readBytesThroughLargeSheet": 6913399,
+            "archiveTileRecordsAfterLargeSheet": 129,
+            "processPeakRssMiBThroughLargeSheet": 328.188,
+            "retainedArrayBuffersMiBAboveStartup": 129.769,
+            "retainedHeapMiBAboveStartup": 73.731
+          },
+          {
+            "firstSheetMs": 7.336,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 328.618,
+            "readBytesThroughLargeSheet": 6913399,
+            "archiveTileRecordsAfterLargeSheet": 129,
+            "processPeakRssMiBThroughLargeSheet": 328.891,
+            "retainedArrayBuffersMiBAboveStartup": 129.769,
+            "retainedHeapMiBAboveStartup": 73.733
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "firstSheetMs": 7.232,
+          "firstSheetReadBytes": 131113,
+          "largeSheetMs": 331.891,
+          "readBytesThroughLargeSheet": 6913399,
+          "archiveTileRecordsAfterLargeSheet": 0,
+          "processPeakRssMiBThroughLargeSheet": 330.203,
+          "retainedArrayBuffersMiBAboveStartup": 6.591,
+          "retainedHeapMiBAboveStartup": 52.073
+        },
+        "runs": [
+          {
+            "firstSheetMs": 7.178,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 326.836,
+            "readBytesThroughLargeSheet": 6913399,
+            "archiveTileRecordsAfterLargeSheet": 0,
+            "processPeakRssMiBThroughLargeSheet": 329.859,
+            "retainedArrayBuffersMiBAboveStartup": 6.591,
+            "retainedHeapMiBAboveStartup": 52.063
+          },
+          {
+            "firstSheetMs": 7.625,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 331.891,
+            "readBytesThroughLargeSheet": 6913399,
+            "archiveTileRecordsAfterLargeSheet": 0,
+            "processPeakRssMiBThroughLargeSheet": 330.203,
+            "retainedArrayBuffersMiBAboveStartup": 6.591,
+            "retainedHeapMiBAboveStartup": 52.073
+          },
+          {
+            "firstSheetMs": 7.35,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 334.076,
+            "readBytesThroughLargeSheet": 6913399,
+            "archiveTileRecordsAfterLargeSheet": 0,
+            "processPeakRssMiBThroughLargeSheet": 329.297,
+            "retainedArrayBuffersMiBAboveStartup": 6.591,
+            "retainedHeapMiBAboveStartup": 52.067
+          },
+          {
+            "firstSheetMs": 7.124,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 328.028,
+            "readBytesThroughLargeSheet": 6913399,
+            "archiveTileRecordsAfterLargeSheet": 0,
+            "processPeakRssMiBThroughLargeSheet": 332.625,
+            "retainedArrayBuffersMiBAboveStartup": 6.591,
+            "retainedHeapMiBAboveStartup": 52.083
+          },
+          {
+            "firstSheetMs": 7.232,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 332.932,
+            "readBytesThroughLargeSheet": 6913399,
+            "archiveTileRecordsAfterLargeSheet": 0,
+            "processPeakRssMiBThroughLargeSheet": 330.922,
+            "retainedArrayBuffersMiBAboveStartup": 6.591,
+            "retainedHeapMiBAboveStartup": 52.073
+          }
+        ]
+      }
+    },
+    "DEFLATE": {
+      "archiveBytes": 420402,
+      "sha256": "1807389780ec57c0776f81c29425acfa976e3d5f8985e4536a3b659ec9889afe",
+      "before": {
+        "medians": {
+          "firstSheetMs": 8.06,
+          "firstSheetReadBytes": 131113,
+          "largeSheetMs": 345.302,
+          "readBytesThroughLargeSheet": 482902,
+          "archiveTileRecordsAfterLargeSheet": 129,
+          "processPeakRssMiBThroughLargeSheet": 330.203,
+          "retainedArrayBuffersMiBAboveStartup": 129.769,
+          "retainedHeapMiBAboveStartup": 73.808
+        },
+        "runs": [
+          {
+            "firstSheetMs": 8.269,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 343.753,
+            "readBytesThroughLargeSheet": 482902,
+            "archiveTileRecordsAfterLargeSheet": 129,
+            "processPeakRssMiBThroughLargeSheet": 330.516,
+            "retainedArrayBuffersMiBAboveStartup": 129.769,
+            "retainedHeapMiBAboveStartup": 73.808
+          },
+          {
+            "firstSheetMs": 7.642,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 345.302,
+            "readBytesThroughLargeSheet": 482902,
+            "archiveTileRecordsAfterLargeSheet": 129,
+            "processPeakRssMiBThroughLargeSheet": 329.922,
+            "retainedArrayBuffersMiBAboveStartup": 129.769,
+            "retainedHeapMiBAboveStartup": 73.812
+          },
+          {
+            "firstSheetMs": 8.06,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 347.531,
+            "readBytesThroughLargeSheet": 482902,
+            "archiveTileRecordsAfterLargeSheet": 129,
+            "processPeakRssMiBThroughLargeSheet": 330.203,
+            "retainedArrayBuffersMiBAboveStartup": 129.769,
+            "retainedHeapMiBAboveStartup": 73.808
+          },
+          {
+            "firstSheetMs": 8.689,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 349.181,
+            "readBytesThroughLargeSheet": 482902,
+            "archiveTileRecordsAfterLargeSheet": 129,
+            "processPeakRssMiBThroughLargeSheet": 336.547,
+            "retainedArrayBuffersMiBAboveStartup": 129.769,
+            "retainedHeapMiBAboveStartup": 73.808
+          },
+          {
+            "firstSheetMs": 8.057,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 340.012,
+            "readBytesThroughLargeSheet": 482902,
+            "archiveTileRecordsAfterLargeSheet": 129,
+            "processPeakRssMiBThroughLargeSheet": 327.031,
+            "retainedArrayBuffersMiBAboveStartup": 129.769,
+            "retainedHeapMiBAboveStartup": 73.809
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "firstSheetMs": 7.944,
+          "firstSheetReadBytes": 131113,
+          "largeSheetMs": 343.831,
+          "readBytesThroughLargeSheet": 482902,
+          "archiveTileRecordsAfterLargeSheet": 0,
+          "processPeakRssMiBThroughLargeSheet": 327.656,
+          "retainedArrayBuffersMiBAboveStartup": 6.592,
+          "retainedHeapMiBAboveStartup": 52.15
+        },
+        "runs": [
+          {
+            "firstSheetMs": 7.756,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 341.023,
+            "readBytesThroughLargeSheet": 482902,
+            "archiveTileRecordsAfterLargeSheet": 0,
+            "processPeakRssMiBThroughLargeSheet": 327.75,
+            "retainedArrayBuffersMiBAboveStartup": 6.592,
+            "retainedHeapMiBAboveStartup": 52.15
+          },
+          {
+            "firstSheetMs": 7.944,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 343.357,
+            "readBytesThroughLargeSheet": 482902,
+            "archiveTileRecordsAfterLargeSheet": 0,
+            "processPeakRssMiBThroughLargeSheet": 327.609,
+            "retainedArrayBuffersMiBAboveStartup": 6.592,
+            "retainedHeapMiBAboveStartup": 52.161
+          },
+          {
+            "firstSheetMs": 8.274,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 345.612,
+            "readBytesThroughLargeSheet": 482902,
+            "archiveTileRecordsAfterLargeSheet": 0,
+            "processPeakRssMiBThroughLargeSheet": 327.656,
+            "retainedArrayBuffersMiBAboveStartup": 6.592,
+            "retainedHeapMiBAboveStartup": 52.144
+          },
+          {
+            "firstSheetMs": 7.873,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 343.831,
+            "readBytesThroughLargeSheet": 482902,
+            "archiveTileRecordsAfterLargeSheet": 0,
+            "processPeakRssMiBThroughLargeSheet": 328.062,
+            "retainedArrayBuffersMiBAboveStartup": 6.592,
+            "retainedHeapMiBAboveStartup": 52.158
+          },
+          {
+            "firstSheetMs": 8.188,
+            "firstSheetReadBytes": 131113,
+            "largeSheetMs": 348.0,
+            "readBytesThroughLargeSheet": 482902,
+            "archiveTileRecordsAfterLargeSheet": 0,
+            "processPeakRssMiBThroughLargeSheet": 324.797,
+            "retainedArrayBuffersMiBAboveStartup": 6.592,
+            "retainedHeapMiBAboveStartup": 52.144
+          }
+        ]
+      }
+    }
+  },
+  "corpusComparison": {
+    "sources": [
+      "apps/demo/public/samples/a.numbers",
+      "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data"
+    ],
+    "total": 99,
+    "readable": 92,
+    "withDeferredTiles": 46,
+    "skipped": [
+      {
+        "name": "badindexzip.numbers",
+        "error": "Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html"
+      },
+      {
+        "name": "badzipfile.numbers",
+        "error": "Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html"
+      },
+      {
+        "name": "corrupted-zip.numbers",
+        "error": "Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html"
+      },
+      {
+        "name": "corrupted.numbers",
+        "error": "Unsupported iWork snappy chunk header 16."
+      },
+      {
+        "name": "encrypted-broken.numbers",
+        "error": "The iWork encryption verifier is missing."
+      },
+      {
+        "name": "encrypted-non-latin.numbers",
+        "error": "This document requires a password."
+      },
+      {
+        "name": "encrypted.numbers",
+        "error": "This document requires a password."
+      }
+    ],
+    "sheets": 164,
+    "tables": 216,
+    "cells": 153714,
+    "modelSha256": "7ee35fb73a18faaf415a04a5e45d9e4a8214b8d1be570ff1dae18d0e6d8fa549"
+  },
+  "regressions": {
+    "iworkUnit": 500,
+    "focusedBrowser": 54,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "coverage": [
+      "temporary tiles released after success and semantic failure",
+      "same tile reused across concurrent and later builds",
+      "mixed-record fallback preserves complete index",
+      "worker archive clears after all sheets publish",
+      "rendered tabs and images remain available after archive release"
+    ],
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "firstBytes": 68566,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "firstBytes": 68566,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "firstBytes": 68566,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "firstBytes": 131113,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "firstBytes": 68566,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "firstBytes": 68566,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "firstBytes": 68566,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "firstBytes": 131113,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "firstBytes": 68566,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "firstBytes": 68566,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "firstBytes": 68566,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "firstBytes": 131113,
+        "readsForSharedSheet": 0,
+        "clearedAfterLastSheet": true
+      }
+    ],
+    "combinedBrowser": 339
+  }
+}

@@ -1,5 +1,63 @@
 import { expect, test } from '@playwright/test';
-import { createConditionalIconWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-icon-workbook.mjs';
+import { createConditionalIconWorkbook, createTallConditionalIconWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-icon-workbook.mjs';
+import { countNearbyPixels } from './screenshot-pixels';
+
+test('keeps conditional icons with their values and alignment in oversized merges', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 780 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'tall-conditional-icons.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createTallConditionalIconWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const merge = (column: string) => grid.locator(`[data-merge-ref="${column}1"]`);
+  const icon = (column: string) => merge(column).getByRole('img');
+  const scroll = (position: number) => grid.evaluate((element, position) => {
+    element.scrollTop = (element.scrollHeight - element.clientHeight) * position;
+  }, position);
+  await expect(icon('E')).toBeInViewport();
+  await expect(icon('E')).toHaveCSS('opacity', '1');
+  await expect(merge('F')).toHaveText('42 units');
+  await expect(icon('F')).toBeInViewport();
+  await expect(icon('F')).toHaveCSS('opacity', '1');
+  for (const column of 'ABCD') await expect(icon(column)).toHaveCSS('opacity', '0');
+  await scroll(.5);
+  for (const column of 'ABCD') {
+    await expect(icon(column)).toHaveCSS('opacity', '1');
+    await expect(icon(column)).toBeInViewport();
+    const [box, viewport, header] = await Promise.all([
+      icon(column).boundingBox(), grid.boundingBox(), grid.locator('.xlsxv-col-header').first().boundingBox()
+    ]);
+    expect(Math.abs(box!.y + box!.height / 2 - (viewport!.y + viewport!.height + header!.y + header!.height) / 2)).toBeLessThan(30);
+    await expect(merge(column)).toHaveAccessibleName(column === 'C' ? /Up triangle.*42/ : /Green flag.*42/);
+  }
+  for (const column of 'ABD') {
+    const distance = await merge(column).evaluate(cell => {
+      const icon = cell.querySelector('[role="img"]')!.getBoundingClientRect();
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.textContent !== '42') continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const value = range.getBoundingClientRect();
+        return Math.hypot(icon.x + icon.width / 2 - value.x - value.width / 2,
+          icon.y + icon.height / 2 - value.y - value.height / 2);
+      }
+      return Infinity;
+    });
+    expect(distance).toBeLessThan(28);
+  }
+  await expect(merge('C').locator('.xlsxv-icon-hidden-value')).toHaveCSS('clip-path', 'inset(50%)');
+  const green = await icon('B').boundingBox();
+  expect(await countNearbyPixels(page, green!.x + green!.width / 2, green!.y + green!.height / 2, [43, 131, 78], 26, true)).toBeGreaterThan(2);
+  await expect(icon('E')).toHaveCSS('opacity', '0');
+  await expect(icon('F')).toHaveCSS('opacity', '0');
+  await scroll(1);
+  await expect(merge('F').getByText('units', { exact: true })).toBeInViewport();
+  await expect(icon('F')).toHaveCSS('opacity', '0');
+  await scroll(0);
+  await expect(icon('E')).toHaveCSS('opacity', '1');
+  await expect(icon('F')).toHaveCSS('opacity', '1');
+});
 
 test('renders conditional icon sets and accessible values through both XLSX window axes', async ({ page }) => {
   const errors: string[] = [];

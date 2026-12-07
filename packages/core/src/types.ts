@@ -194,6 +194,7 @@ export interface TextRun {
   highlightAlpha?: number;
   fontSize?: number;
   fontFamily?: string;
+  capitalization?: 'uppercase' | 'small-caps' | 'capitalize';
   baselineShift?: number;
   href?: string;
   slideIndex?: number;
@@ -477,46 +478,80 @@ export interface TableItem extends BaseSlideItem {
 }
 
 export type ChartTextStyle = Pick<TextRun, 'fontFamily' | 'fontSize' | 'color' | 'colorAlpha' | 'bold' | 'italic'>;
-export type ChartTextRun = ChartTextStyle & { text: string };
+export type ChartTextRun = ChartTextStyle & Pick<TextRun, 'underline' | 'strike'> & { text: string };
 export type ChartFontFace = Pick<ChartTextStyle, 'bold' | 'italic'> & { fontFamily: string };
 
 export interface ChartLabelStyle extends ChartTextStyle {
   scriptFonts?: Partial<Record<'latin' | 'eastAsia' | 'complex', ChartFontFace>>;
 }
 
+export interface ChartDataLabel {
+  showValue: boolean;
+  showCategory?: boolean;
+  showSeries?: boolean;
+  showPercent?: boolean;
+  showBubbleSize?: boolean;
+  separator?: string;
+  position?: string;
+  formatCode?: string;
+  sourceLinked?: boolean;
+  textStyle?: ChartLabelStyle;
+  box?: { fill?: FillStyle; line?: LineStyle | null; padding?: Partial<PaddingBox>; wrap?: boolean };
+  showLeaderLines?: boolean;
+  leaderLine?: LineStyle | null;
+}
+
+export type ChartLayoutCoordinate = { mode: 'edge' | 'factor'; value: number };
+export type ChartDataLabelLayout = Partial<Record<'x' | 'y' | 'width' | 'height', ChartLayoutCoordinate>>;
+export type ChartPointDataLabel = { hidden: true } | (ChartDataLabel & {
+  lines?: ChartTextRun[][];
+  layout?: ChartDataLabelLayout;
+});
+
+export type ChartErrorBar = {
+  axis: 'x' | 'y';
+  direction: 'both' | 'plus' | 'minus';
+  capped: boolean;
+  line?: LineStyle | null;
+} & (
+  | { type: 'cust'; plus: Array<number | null>; minus: Array<number | null> }
+  | { type: 'fixedVal' | 'percentage' | 'stdDev'; value: number }
+  | { type: 'stdErr' }
+);
+
 export interface ChartSeries {
   name: string;
   /** Authored ChartML series index, independent of drawing and legend order. */
   sourceIndex?: number;
   values: Array<number | null>;
+  valueFormatCode?: string;
   xValues?: Array<number | null>;
+  xValueFormatCode?: string;
   bubbleSizes?: Array<number | null>;
+  bubbleSizeFormatCode?: string;
   color: string;
   alpha?: number;
   fill?: FillStyle;
   line?: LineStyle | null;
   smooth?: boolean;
   marker?: {
-    symbol: 'circle' | 'square' | 'diamond' | 'triangle';
+    symbol: 'circle' | 'square' | 'diamond' | 'triangle' | 'dash';
     size: number;
     fill?: string;
     alpha?: number;
     line?: LineStyle | null;
   };
-  pointStyles?: Array<{ color: string; alpha?: number; line?: LineStyle | null }>;
-  dataLabels?: {
-    showValue: boolean;
-    position?: string;
-    formatCode?: string;
-    textStyle?: ChartLabelStyle;
-  };
+  explosion?: number;
+  pointStyles?: Array<{ color: string; alpha?: number; line?: LineStyle | null; explosion?: number }>;
+  dataLabels?: ChartDataLabel & { points?: Record<number, ChartPointDataLabel> };
+  errorBars?: ChartErrorBar[];
 }
 
 export interface ChartTitleLayout {
   rotation?: number;
   verticalText?: 'eaVert' | 'mongolianVert' | 'wordArtVert' | 'wordArtVertRtl';
   overlay?: boolean;
-  position?: Partial<Record<'x' | 'y', { mode: 'edge' | 'factor'; value: number }>>;
+  position?: Partial<Record<'x' | 'y', ChartLayoutCoordinate>>;
 }
 
 export interface ChartAxisTitle extends ChartTitleLayout {
@@ -529,6 +564,7 @@ export interface ChartValueAxis {
   min?: number;
   max?: number;
   majorUnit?: number;
+  minorUnit?: number;
   logBase?: number;
   hidden?: boolean;
   reversed?: boolean;
@@ -554,12 +590,11 @@ export interface ChartDateAxis extends ChartValueAxis {
   date1904: boolean;
   baseTimeUnit?: ChartTimeUnit;
   majorTimeUnit?: ChartTimeUnit;
-  minorUnit?: number;
   minorTimeUnit?: ChartTimeUnit;
 }
 
 export interface ChartPlotGroup {
-  chartType: 'column' | 'line' | 'area';
+  chartType: 'column' | 'line' | 'area' | 'stock';
   grouping: ChartItem['grouping'];
   seriesIndices: number[];
   gapWidth?: number;
@@ -570,11 +605,17 @@ export interface ChartPlotGroup {
 
 export interface ChartItem extends BaseSlideItem {
   kind: 'chart';
-  chartType: 'column' | 'bar' | 'pie' | 'doughnut' | 'line' | 'area' | 'combo' | 'scatter' | 'bubble';
+  chartType: 'column' | 'bar' | 'pie' | 'doughnut' | 'line' | 'area' | 'combo' | 'scatter' | 'bubble' | 'radar' | 'stock';
   grouping: 'clustered' | 'stacked' | 'percentStacked';
   firstSliceAngle?: number;
   holeSize?: number;
+  circularPlotLayout?: ChartDataLabelLayout;
   bubble?: { scale: number; sizeRepresents: 'area' | 'width'; showNegative: boolean };
+  radarStyle?: 'standard' | 'marker' | 'filled';
+  stock?: {
+    highLowLine?: LineStyle | null;
+    bars?: { gapWidth: number; up: Pick<ChartSeries, 'fill' | 'line'>; down: Pick<ChartSeries, 'fill' | 'line'> };
+  };
   displayBlanksAs?: 'gap' | 'zero' | 'span';
   title?: string;
   titleStyle?: ChartTextStyle;
@@ -592,6 +633,9 @@ export interface ChartItem extends BaseSlideItem {
     title?: ChartAxisTitle;
     textStyle?: ChartLabelStyle;
     line?: LineStyle | null;
+    tickLabelPosition?: ChartValueAxis['tickLabelPosition'];
+    showMajorGridlines?: boolean;
+    majorGridline?: LineStyle | null;
     date?: ChartDateAxis;
   };
   valueAxis?: ChartValueAxis;
@@ -689,26 +733,122 @@ export interface SlideTransition {
   /** The authored PresentationML effect name, when present. */
   effect?: string;
   direction?: string;
+  orientation?: 'horz' | 'vert';
   speed?: 'fast' | 'med' | 'slow';
   durationMs?: number;
   throughBlack?: boolean;
   advanceOnClick: boolean;
   advanceAfterMs?: number;
+  sound?: SlideTransitionSound;
   /** Compatibility transition supplied alongside an extended effect. */
   fallback?: Omit<SlideTransition, 'fallback'>;
 }
 
+export type SlideTransitionSound = { mediaId: string; loop?: boolean } | { stop: true };
+
+export interface SlideAnimationSound {
+  /** Embedded package media, identified by the same ID used in presentation.media. */
+  mediaId: string;
+  delayMs: number;
+  durationMs?: number;
+  volume?: number;
+}
+
 export interface SlideObjectAnimation {
-  effect: 'appear' | 'fade' | 'wipe';
+  effect: 'appear' | 'fade' | 'wipe' | 'motion' | 'rotate' | 'scale' | 'opacity' | 'color';
   targetId: string;
   itemIndexes: number[];
   /** Inclusive zero-based paragraph indexes for a text-only target. */
   paragraphs?: { start: number; end: number };
+  text?: {
+    unit?: 'word' | 'character';
+    /** Half-open UTF-16 ranges in playback order, with one return between paragraphs. */
+    ranges: { start: number; end: number }[];
+    intervalMs: number;
+  };
   chart?: SlideChartAnimationTarget;
+  motion?: SlideMotionPath;
+  rotation?: SlideRotation;
+  scale?: SlideScale;
+  opacity?: SlideOpacity;
+  color?: SlideColorAnimation;
   enter: boolean;
   direction?: 'up' | 'down' | 'left' | 'right';
   delayMs: number;
   durationMs: number;
+  repeat?: SlideAnimationRepeat;
+  timingGroup?: SlideAnimationTimingGroup;
+}
+
+export interface SlideAnimationRepeat {
+  /** Number of full cycles, including the return leg when auto-reversing. */
+  repeatCount?: number;
+  repeatDurationMs?: number;
+  autoReverse?: boolean;
+}
+
+export interface SlideAnimationTimingGroup extends SlideAnimationRepeat {
+  /** Slide-step delay and simple duration before repeating or reversing. */
+  delayMs: number;
+  durationMs: number;
+  acceleration: number;
+  deceleration: number;
+}
+
+export interface SlideTransformTiming {
+  hold: boolean;
+  autoReverse?: boolean;
+  /** Fractions of the simple duration spent accelerating and decelerating. */
+  acceleration: number;
+  deceleration: number;
+}
+
+export interface SlideOpacity extends SlideTransformTiming {
+  /** An absolute opacity, or a change from the current opacity when only `by` is supplied. */
+  from?: number;
+  to?: number;
+  by?: number;
+  /** Explicit values at fractions of the authored duration. */
+  values?: { offset: number; value: number }[];
+  discrete?: boolean;
+  /** The shape surface targeted by an explicit `p:bg`. */
+  background?: boolean;
+}
+
+export interface SlideColorAnimation extends SlideTransformTiming {
+  part: 'fill' | 'line' | 'text';
+  from?: { color: string; alpha?: number };
+  to?: { color: string; alpha?: number };
+  /** RGB fractions, or HSL turns and saturation/lightness fractions. */
+  by?: { space: 'rgb' | 'hsl'; channels: [number, number, number] };
+  space?: 'rgb' | 'hsl';
+  direction?: 'cw' | 'ccw';
+  solid?: boolean;
+  visible?: boolean;
+  background?: boolean;
+}
+
+export interface SlideMotionPath extends SlideTransformTiming {
+  /** Path offsets in fractions of the slide width and height. */
+  commands: Exclude<CustomShapeCommand, CustomShapeQuadraticCommand>[];
+}
+
+export interface SlideRotation extends SlideTransformTiming {
+  /** Clockwise angles in degrees relative to the authored drawing rotation. */
+  from?: number;
+  to?: number;
+  by?: number;
+  /** Source group center in slide pixels for a flattened group target. */
+  pivot?: { x: number; y: number };
+}
+
+export interface SlideScale extends SlideTransformTiming {
+  /** Size factors, with 1 representing the authored size on each axis. */
+  from?: { x?: number; y?: number };
+  to?: { x?: number; y?: number };
+  by?: { x?: number; y?: number };
+  /** Source group center and the CSS matrix coefficients for its axes in slide space. */
+  group?: { center: { x: number; y: number }; axes: [number, number, number, number] };
 }
 
 export interface SlideChartAnimationTarget {
@@ -721,13 +861,22 @@ export interface SlideChartAnimationTarget {
 export interface SlideAnimationStep {
   /** Whether the source sequence starts this step on click. */
   onClick: boolean;
+  trigger?: {
+    /** Zero-based index of the interactive sequence on the slide. */
+    sequence: number;
+    targetId: string;
+    itemIndexes: number[];
+    restart: 'always' | 'whenNotActive' | 'never';
+  };
   effects: SlideObjectAnimation[];
+  sounds?: SlideAnimationSound[];
 }
 
 export interface SlideModel {
   id: string;
   index: number;
   title: string;
+  hiddenInSlideShow?: boolean;
   sourceSlide?: SlideObjectReference;
   /** Plain text from this slide's speaker notes placeholder. */
   speakerNotes?: string;
@@ -745,6 +894,13 @@ export interface ParsedPresentation {
   size: PresentationSize;
   theme: ThemeModel;
   slides: SlideModel[];
+  slideShow?: {
+    useTimings: boolean;
+    loop: boolean;
+    showAnimation: boolean;
+    /** One-based inclusive positions from the authored slide list. */
+    range?: { start: number; end: number };
+  };
   /** Master and layout views referenced by modern comment anchors. */
   commentSources?: Array<{ master: SlideObjectReference; layout?: SlideObjectReference; slide: SlideModel }>;
   media: Record<string, MediaAsset>;

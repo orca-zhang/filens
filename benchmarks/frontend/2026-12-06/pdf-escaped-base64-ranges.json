@@ -1,0 +1,133 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "method": "Base64-encode both files, percent-escape +, / and =, and add CRLF followed by %09 to every 77-character line. Preload the source string and preview entry before timing createPreview through onRendered. Compare fresh Chromium pages in five alternating pairs with the preceding split runtime. Count source bytes exposed to PDF.js via the binary XHR response or through FileReader slice requests. FileReader counts exclude the extra Base64 bytes for quartet alignment.",
+  "reference": {
+    "title": "PDF 32000-1:2008",
+    "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "pdfBytes": 22491828,
+    "pdfSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "dataUrlCodeUnits": 32693295,
+    "sourceBytesBefore": {
+      "firstPaint": 22491828,
+      "finalPage": 22491828
+    },
+    "sourceBytesAfter": {
+      "firstPaint": 2831028,
+      "finalPage": 3027636
+    },
+    "firstRenderMs": {
+      "before": [
+        357.7,
+        345.1,
+        347.1,
+        346.4,
+        347.2
+      ],
+      "after": [
+        394.1,
+        397.9,
+        393.3,
+        398.6,
+        394.9
+      ],
+      "medianBefore": 347.1,
+      "medianAfter": 394.9
+    }
+  },
+  "attachment": {
+    "fixture": "packages/pdf/test/fixtures/range-source.mjs#createPdfAttachmentRangeFixture(false, true, 20 * 1024 * 1024)",
+    "pdfBytes": 20972652,
+    "pdfSha256": "7fac0eea8d3832f4620b1da81540fd3efb80059f990ed0621d80b075f6c24d3c",
+    "dataUrlCodeUnits": 29779403,
+    "payloadBytes": 20971520,
+    "sourceBytesBeforeDownload": {
+      "before": 20972652,
+      "after": 66668
+    },
+    "maxSliceBytes": 1048576,
+    "payloadSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47"
+  },
+  "verification": {
+    "pdfUnitTests": 182,
+    "pdfBrowserRegressions": 642,
+    "nativeDataUrlRangeComparisons": 240,
+    "referencesAndAttachmentsInWebBuilds": 18,
+    "cliOfflineAttachmentChecks": 3,
+    "baselineChecks": 6,
+    "browsers": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "firstPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "447ffe32e86c9d1bc034c6edd5af93b675c45af370b52e7bb738d38a4dbeaa0d",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "lastPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "c081dc8e9df577b93f4242a1fabeda41e09e2d1569796f43e8a196325266f234",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "attachmentPage": {
+          "width": 300,
+          "height": 300,
+          "pixels": "39b076692ada7b467d0355af0733dc8fdcb640fa646025d53136f10352fe142f"
+        },
+        "attachmentSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47"
+      },
+      "firefox": {
+        "version": "159.0",
+        "firstPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "447ffe32e86c9d1bc034c6edd5af93b675c45af370b52e7bb738d38a4dbeaa0d",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "lastPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "c081dc8e9df577b93f4242a1fabeda41e09e2d1569796f43e8a196325266f234",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "attachmentPage": {
+          "width": 300,
+          "height": 300,
+          "pixels": "39b076692ada7b467d0355af0733dc8fdcb640fa646025d53136f10352fe142f"
+        },
+        "attachmentSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47"
+      },
+      "webkit": {
+        "version": "27.2",
+        "firstPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "9469d42c124443cb250ede81807edeb3c327b785883316fcbcca851dab8538b6",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "lastPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "5a716320861baaf81ba82c04843cea0f2073ada1cc4c6181e1e7cb55b57a02fd",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "attachmentPage": {
+          "width": 300,
+          "height": 300,
+          "pixels": "39b076692ada7b467d0355af0733dc8fdcb640fa646025d53136f10352fe142f"
+        },
+        "attachmentSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47"
+      }
+    },
+    "delivery": {
+      "gzipBytes": 3973297,
+      "brotliBytes": 3790046,
+      "limitBytes": 4000000,
+      "cliOfflineHtmlBytes": 45896134
+    }
+  },
+  "scope": "The caller already holds the encoded URL. Indexing escaped or folded data scans that string before the PDF worker starts. The measurement covers decoded PDF bytes and first-render timing for this fixture."
+}

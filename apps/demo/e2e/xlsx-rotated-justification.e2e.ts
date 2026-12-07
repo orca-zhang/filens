@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { createRotatedJustificationWorkbook } from '../../../packages/xlsx/test/fixtures/rotated-workbook.mjs';
+import { countNearbyPixels } from './screenshot-pixels';
 
 function wordBounds(locator: Locator, word: string) {
   return locator.evaluate((element, word) => {
@@ -16,6 +17,39 @@ function wordBounds(locator: Locator, word: string) {
     throw new Error(`Missing word ${word}`);
   }, word);
 }
+
+test('paints distributed vertical writing at the ends and midpoint of oversized merges', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 780 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'tall-vertical-writing.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createRotatedJustificationWorkbook({ tall: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const merge = (column: string) => grid.locator(`[data-merge-ref="${column}1"]`);
+  const scroll = (position: number) => grid.evaluate((element, position) => {
+    element.scrollTop = (element.scrollHeight - element.clientHeight) * position;
+  }, position);
+  for (const [column, word] of [['A', 'First'], ['B', 'Last'], ['D', 'UP'], ['E', 'Start'], ['H', 'בוקר']]) {
+    await expect.poll(async () => Math.abs((await wordBounds(merge(column), word)).top - 4), { message: `${column}: ${word} at top` }).toBeLessThan(6);
+  }
+  await scroll(.5);
+  for (const [column, word] of [['A', 'Middle'], ['B', 'Middle'], ['C', 'Solo'], ['D', 'MID'], ['F', 'Solo'], ['G', 'Marker'], ['H', 'אמצע']]) {
+    await expect.poll(async () => {
+      const [position, viewport, header] = await Promise.all([
+        wordBounds(merge(column), word), grid.boundingBox(), grid.locator('.xlsxv-col-header').first().boundingBox()
+      ]);
+      return Math.abs(position.y - (viewport!.y + viewport!.height + header!.y + header!.height) / 2);
+    }, { message: `${column}: ${word} at midpoint` }).toBeLessThan(48);
+  }
+  await expect(merge('D').locator('..')).not.toHaveAttribute('aria-rowindex', '2');
+  await expect(merge('D').getByText('MID', { exact: true })).toHaveCSS('color', 'rgb(185, 28, 28)');
+  const middle = await wordBounds(merge('D'), 'MID');
+  expect(await countNearbyPixels(page, middle.x + 6, middle.y + 7, [185, 28, 28], 25, true)).toBeGreaterThan(2);
+  await scroll(1);
+  for (const [column, word] of [['A', 'Last'], ['B', 'First'], ['D', 'END'], ['H', 'ערב']]) {
+    await expect.poll(async () => Math.abs((await wordBounds(merge(column), word)).bottom - 4), { message: `${column}: ${word} at bottom` }).toBeLessThan(6);
+  }
+});
 
 test('justifies upright and right-angle text along the source row height', async ({ page }) => {
   await page.setViewportSize({ width: 1330, height: 970 });

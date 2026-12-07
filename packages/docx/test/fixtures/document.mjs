@@ -71,7 +71,7 @@ export function createSharedDocxImagesFixture() {
   return zipSync(files, { level: 0 });
 }
 
-export function createPagedDocxImagesFixture(saved = true, { grouped = false, shared = false, count = 8, size = 256 } = {}) {
+export function createPagedDocxImagesFixture(saved = true, { grouped = false, shared = false, count = 8, size = 256, vml = false } = {}) {
   const files = unzipSync(createDistinctDocxImagesFixture(count, size));
   const path = 'word/document.xml';
   const pageBreak = saved ? '<w:lastRenderedPageBreak/>' : '<w:br w:type="page"/>';
@@ -79,6 +79,10 @@ export function createPagedDocxImagesFixture(saved = true, { grouped = false, sh
   if (shared) {
     const picture = body.match(/<w:p><w:r><w:t>Image 2<\/w:t>.*?<\/w:p>/)[0].replace('Image 2', 'Shared page image');
     body = body.replace(/<w:p><w:r><w:t>Image 7<\/w:t>.*?<\/w:p>/, part => part + picture);
+  }
+  if (vml) {
+    body = body.replace(/<w:drawing>.*?r:embed="([^"]+)".*?<\/w:drawing>/g, (_, id) =>
+      `<w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:shape style="width:48pt;height:48pt"><v:imagedata r:id="${id}"/></v:shape></w:pict>`);
   }
   files[path] = strToU8(body.replace(/<w:r><w:t>Image (\d+)<\/w:t>/g,
     (part, number) => number !== '1' && (!grouped || number === '2' || Number(number) >= 7)

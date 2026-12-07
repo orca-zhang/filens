@@ -1,0 +1,844 @@
+{
+  "date": "2026-12-06",
+  "platform": {
+    "platform": "darwin",
+    "release": "25.6.0",
+    "architecture": "arm64",
+    "node": "v20.20.2"
+  },
+  "scope": "Read batched cellXfs and cellStyleXfs records with their list prefix. Each direct record supports ordinary attributes and empty alignment or protection children. Batches with XML entities, namespace changes or other markup use the existing parser. The reader resolves inherited resources and the trailing indexed palette before consuming the retained batches.",
+  "measurements": {
+    "generator": "XlsxWriter 3.2.9",
+    "method": "Five alternating pairs of fresh Node processes per workload. Read a file-backed Blob through loadXlsxWorkbook with an AbortSignal. Measure model load time and peak process RSS through load completion, sample maximum event-loop delay at 5 ms resolution, and measure retained JavaScript heap plus ArrayBuffer storage above startup after GC. Instrument XMLParser.parse to count and size inputs containing stylesheet xf records. Compare complete public workbook model hashes across before and after.",
+    "units": {
+      "elapsed": "milliseconds",
+      "peak": "KiB of process RSS",
+      "delayMs": "milliseconds",
+      "retained": "bytes",
+      "xmlWithXfsChars": "UTF-16 code units"
+    },
+    "workloads": [
+      {
+        "id": "manyDeflate",
+        "path": "tmp/xlsx-style-batches/many-styles.xlsx",
+        "archiveBytes": 892192,
+        "stylesheetBytes": 13356822,
+        "stylesheetCompression": "DEFLATE",
+        "sha256": "8d9b27534e2d49652bdb2bae0bed83e6754befc9a463702a9c965a4351d7c3eb",
+        "styles": 65489,
+        "rows": 65489,
+        "last": "XFD1048576",
+        "styleIndex": 65488,
+        "value": "42",
+        "modelSha256": "e6d69d8def36d45aa681d06da0517568b7e549e69538f820b4a2af7f10acad56",
+        "before": {
+          "medians": {
+            "elapsed": 606.892625,
+            "peak": 186800,
+            "delayMs": 49.053695,
+            "retained": 32041760,
+            "fullXmlBatchesWithXfs": 27,
+            "xmlWithXfsChars": 13357038,
+            "largestXmlWithXfs": 524404
+          },
+          "runs": [
+            {
+              "run": 1,
+              "elapsed": 592.290291,
+              "peak": 186800,
+              "delayMs": 43.384831,
+              "retained": 32045224,
+              "fullXmlBatchesWithXfs": 27,
+              "xmlWithXfsChars": 13357038,
+              "largestXmlWithXfs": 524404
+            },
+            {
+              "run": 2,
+              "elapsed": 606.892625,
+              "peak": 200976,
+              "delayMs": 49.053695,
+              "retained": 32041760,
+              "fullXmlBatchesWithXfs": 27,
+              "xmlWithXfsChars": 13357038,
+              "largestXmlWithXfs": 524404
+            },
+            {
+              "run": 3,
+              "elapsed": 598.197292,
+              "peak": 208080,
+              "delayMs": 48.791551,
+              "retained": 32043232,
+              "fullXmlBatchesWithXfs": 27,
+              "xmlWithXfsChars": 13357038,
+              "largestXmlWithXfs": 524404
+            },
+            {
+              "run": 4,
+              "elapsed": 609.731792,
+              "peak": 182240,
+              "delayMs": 54.525951,
+              "retained": 31980600,
+              "fullXmlBatchesWithXfs": 27,
+              "xmlWithXfsChars": 13357038,
+              "largestXmlWithXfs": 524404
+            },
+            {
+              "run": 5,
+              "elapsed": 610.865041,
+              "peak": 185376,
+              "delayMs": 56.295423,
+              "retained": 31867216,
+              "fullXmlBatchesWithXfs": 27,
+              "xmlWithXfsChars": 13357038,
+              "largestXmlWithXfs": 524404
+            }
+          ]
+        },
+        "after": {
+          "medians": {
+            "elapsed": 369.272041,
+            "peak": 179568,
+            "delayMs": 33.980415,
+            "retained": 31915928,
+            "fullXmlBatchesWithXfs": 0,
+            "xmlWithXfsChars": 0,
+            "largestXmlWithXfs": 0
+          },
+          "runs": [
+            {
+              "run": 1,
+              "elapsed": 369.272041,
+              "peak": 179568,
+              "delayMs": 34.177023,
+              "retained": 31916080,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 2,
+              "elapsed": 364.652292,
+              "peak": 179200,
+              "delayMs": 37.519359,
+              "retained": 31915752,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 3,
+              "elapsed": 370.188458,
+              "peak": 180240,
+              "delayMs": 33.816575,
+              "retained": 31916080,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 4,
+              "elapsed": 363.28087500000004,
+              "peak": 177008,
+              "delayMs": 32.112639,
+              "retained": 31915912,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 5,
+              "elapsed": 369.641167,
+              "peak": 181216,
+              "delayMs": 33.980415,
+              "retained": 31915928,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "manyStored",
+        "path": "tmp/xlsx-style-entry/stored-styles.xlsx",
+        "archiveBytes": 14001222,
+        "stylesheetBytes": 13356822,
+        "stylesheetCompression": "STORE",
+        "sha256": "bf70223bc4e274338ced5c28fc966d88b10ca347eeb9a7090663ae71c204d987",
+        "styles": 65489,
+        "rows": 65489,
+        "last": "XFD1048576",
+        "styleIndex": 65488,
+        "value": "42",
+        "modelSha256": "e6d69d8def36d45aa681d06da0517568b7e549e69538f820b4a2af7f10acad56",
+        "before": {
+          "medians": {
+            "elapsed": 562.369917,
+            "peak": 212736,
+            "delayMs": 32.899071,
+            "retained": 31997592,
+            "fullXmlBatchesWithXfs": 27,
+            "xmlWithXfsChars": 13357038,
+            "largestXmlWithXfs": 524404
+          },
+          "runs": [
+            {
+              "run": 1,
+              "elapsed": 572.531667,
+              "peak": 230032,
+              "delayMs": 33.095679,
+              "retained": 31996216,
+              "fullXmlBatchesWithXfs": 27,
+              "xmlWithXfsChars": 13357038,
+              "largestXmlWithXfs": 524404
+            },
+            {
+              "run": 2,
+              "elapsed": 571.054833,
+              "peak": 186896,
+              "delayMs": 32.899071,
+              "retained": 31999568,
+              "fullXmlBatchesWithXfs": 27,
+              "xmlWithXfsChars": 13357038,
+              "largestXmlWithXfs": 524404
+            },
+            {
+              "run": 3,
+              "elapsed": 550.5037500000001,
+              "peak": 233360,
+              "delayMs": 36.012031,
+              "retained": 31998240,
+              "fullXmlBatchesWithXfs": 27,
+              "xmlWithXfsChars": 13357038,
+              "largestXmlWithXfs": 524404
+            },
+            {
+              "run": 4,
+              "elapsed": 562.369917,
+              "peak": 212736,
+              "delayMs": 32.112639,
+              "retained": 31996328,
+              "fullXmlBatchesWithXfs": 27,
+              "xmlWithXfsChars": 13357038,
+              "largestXmlWithXfs": 524404
+            },
+            {
+              "run": 5,
+              "elapsed": 559.310875,
+              "peak": 204512,
+              "delayMs": 32.325631,
+              "retained": 31997592,
+              "fullXmlBatchesWithXfs": 27,
+              "xmlWithXfsChars": 13357038,
+              "largestXmlWithXfs": 524404
+            }
+          ]
+        },
+        "after": {
+          "medians": {
+            "elapsed": 335.335875,
+            "peak": 174960,
+            "delayMs": 25.935871,
+            "retained": 31921168,
+            "fullXmlBatchesWithXfs": 0,
+            "xmlWithXfsChars": 0,
+            "largestXmlWithXfs": 0
+          },
+          "runs": [
+            {
+              "run": 1,
+              "elapsed": 328.580125,
+              "peak": 174960,
+              "delayMs": 27.688959,
+              "retained": 31921744,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 2,
+              "elapsed": 335.826666,
+              "peak": 170896,
+              "delayMs": 25.329663,
+              "retained": 31920880,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 3,
+              "elapsed": 344.413875,
+              "peak": 175424,
+              "delayMs": 25.935871,
+              "retained": 31920384,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 4,
+              "elapsed": 326.69625,
+              "peak": 175504,
+              "delayMs": 30.392319,
+              "retained": 31921168,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 5,
+              "elapsed": 335.335875,
+              "peak": 169696,
+              "delayMs": 24.248319,
+              "retained": 31921456,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "resourceDeflate",
+        "path": "tmp/xlsx-style-resource-batches/report.xlsx",
+        "archiveBytes": 1028173,
+        "stylesheetBytes": 16150045,
+        "stylesheetCompression": "DEFLATE",
+        "sha256": "040374c13d217ba4b5ebc932b3931a28fe7dc8317f6e5ee43e6c69a03fae6708",
+        "styles": 36001,
+        "rows": 36001,
+        "last": "XFD1048576",
+        "styleIndex": 36000,
+        "value": "42",
+        "modelSha256": "6116611d6951c8dbd0ac3a7e0289baef9d0d5a838dd371ac2786c3ddc5e9709a",
+        "before": {
+          "medians": {
+            "elapsed": 926.3362500000001,
+            "peak": 264400,
+            "delayMs": 55.181311,
+            "retained": 27886808,
+            "fullXmlBatchesWithXfs": 15,
+            "xmlWithXfsChars": 6948545,
+            "largestXmlWithXfs": 524403
+          },
+          "runs": [
+            {
+              "run": 1,
+              "elapsed": 931.2947909999999,
+              "peak": 264400,
+              "delayMs": 56.328191,
+              "retained": 27883800,
+              "fullXmlBatchesWithXfs": 15,
+              "xmlWithXfsChars": 6948545,
+              "largestXmlWithXfs": 524403
+            },
+            {
+              "run": 2,
+              "elapsed": 912.8139590000001,
+              "peak": 246656,
+              "delayMs": 55.181311,
+              "retained": 28096552,
+              "fullXmlBatchesWithXfs": 15,
+              "xmlWithXfsChars": 6948545,
+              "largestXmlWithXfs": 524403
+            },
+            {
+              "run": 3,
+              "elapsed": 929.312084,
+              "peak": 267504,
+              "delayMs": 57.442303,
+              "retained": 27886808,
+              "fullXmlBatchesWithXfs": 15,
+              "xmlWithXfsChars": 6948545,
+              "largestXmlWithXfs": 524403
+            },
+            {
+              "run": 4,
+              "elapsed": 918.8855,
+              "peak": 263008,
+              "delayMs": 41.123839,
+              "retained": 27872504,
+              "fullXmlBatchesWithXfs": 15,
+              "xmlWithXfsChars": 6948545,
+              "largestXmlWithXfs": 524403
+            },
+            {
+              "run": 5,
+              "elapsed": 926.3362500000001,
+              "peak": 265616,
+              "delayMs": 41.582591,
+              "retained": 27926464,
+              "fullXmlBatchesWithXfs": 15,
+              "xmlWithXfsChars": 6948545,
+              "largestXmlWithXfs": 524403
+            }
+          ]
+        },
+        "after": {
+          "medians": {
+            "elapsed": 811.237,
+            "peak": 242768,
+            "delayMs": 55.771135,
+            "retained": 28140088,
+            "fullXmlBatchesWithXfs": 0,
+            "xmlWithXfsChars": 0,
+            "largestXmlWithXfs": 0
+          },
+          "runs": [
+            {
+              "run": 1,
+              "elapsed": 817.258583,
+              "peak": 241392,
+              "delayMs": 55.771135,
+              "retained": 28150200,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 2,
+              "elapsed": 806.530208,
+              "peak": 242768,
+              "delayMs": 55.705599,
+              "retained": 28139720,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 3,
+              "elapsed": 811.237,
+              "peak": 234448,
+              "delayMs": 57.245695,
+              "retained": 28140088,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 4,
+              "elapsed": 815.9203749999999,
+              "peak": 270976,
+              "delayMs": 44.007423,
+              "retained": 28139568,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 5,
+              "elapsed": 807.5925420000001,
+              "peak": 243104,
+              "delayMs": 58.195967,
+              "retained": 28142176,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "resourceStored",
+        "path": "tmp/xlsx-style-resource-batches/report-stored.xlsx",
+        "archiveBytes": 16507203,
+        "stylesheetBytes": 16150045,
+        "stylesheetCompression": "STORE",
+        "sha256": "5a3fb8eac0ae76b7cc827dcce52ecebf6cb4ea5afc5c297c7785f7bc5c14c204",
+        "styles": 36001,
+        "rows": 36001,
+        "last": "XFD1048576",
+        "styleIndex": 36000,
+        "value": "42",
+        "modelSha256": "6116611d6951c8dbd0ac3a7e0289baef9d0d5a838dd371ac2786c3ddc5e9709a",
+        "before": {
+          "medians": {
+            "elapsed": 905.848834,
+            "peak": 250672,
+            "delayMs": 55.541759,
+            "retained": 28093832,
+            "fullXmlBatchesWithXfs": 15,
+            "xmlWithXfsChars": 6948545,
+            "largestXmlWithXfs": 524403
+          },
+          "runs": [
+            {
+              "run": 1,
+              "elapsed": 905.848834,
+              "peak": 225456,
+              "delayMs": 40.959999,
+              "retained": 27878904,
+              "fullXmlBatchesWithXfs": 15,
+              "xmlWithXfsChars": 6948545,
+              "largestXmlWithXfs": 524403
+            },
+            {
+              "run": 2,
+              "elapsed": 917.722375,
+              "peak": 227072,
+              "delayMs": 66.551807,
+              "retained": 27938736,
+              "fullXmlBatchesWithXfs": 15,
+              "xmlWithXfsChars": 6948545,
+              "largestXmlWithXfs": 524403
+            },
+            {
+              "run": 3,
+              "elapsed": 908.8819579999999,
+              "peak": 261184,
+              "delayMs": 55.541759,
+              "retained": 28114640,
+              "fullXmlBatchesWithXfs": 15,
+              "xmlWithXfsChars": 6948545,
+              "largestXmlWithXfs": 524403
+            },
+            {
+              "run": 4,
+              "elapsed": 900.2729999999999,
+              "peak": 251360,
+              "delayMs": 55.967743,
+              "retained": 28117008,
+              "fullXmlBatchesWithXfs": 15,
+              "xmlWithXfsChars": 6948545,
+              "largestXmlWithXfs": 524403
+            },
+            {
+              "run": 5,
+              "elapsed": 895.987833,
+              "peak": 250672,
+              "delayMs": 55.541759,
+              "retained": 28093832,
+              "fullXmlBatchesWithXfs": 15,
+              "xmlWithXfsChars": 6948545,
+              "largestXmlWithXfs": 524403
+            }
+          ]
+        },
+        "after": {
+          "medians": {
+            "elapsed": 781.30925,
+            "peak": 242304,
+            "delayMs": 56.459263,
+            "retained": 28134200,
+            "fullXmlBatchesWithXfs": 0,
+            "xmlWithXfsChars": 0,
+            "largestXmlWithXfs": 0
+          },
+          "runs": [
+            {
+              "run": 1,
+              "elapsed": 778.793417,
+              "peak": 240064,
+              "delayMs": 56.459263,
+              "retained": 28134120,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 2,
+              "elapsed": 783.107208,
+              "peak": 242688,
+              "delayMs": 56.557567,
+              "retained": 28142208,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 3,
+              "elapsed": 793.1085410000001,
+              "peak": 242304,
+              "delayMs": 56.131583,
+              "retained": 28145952,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 4,
+              "elapsed": 781.30925,
+              "peak": 219984,
+              "delayMs": 48.594943,
+              "retained": 27980216,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 5,
+              "elapsed": 780.041375,
+              "peak": 245216,
+              "delayMs": 57.049087,
+              "retained": 28134200,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "manyPrefixed",
+        "path": "tmp/xlsx-simple-style-xfs/prefixed.xlsx",
+        "archiveBytes": 890244,
+        "stylesheetBytes": 13748076,
+        "stylesheetCompression": "DEFLATE",
+        "sha256": "dc7ec62471c30df6da3df544b8bca4d1b45a49e02becb559b81c85834a97ab4c",
+        "styles": 65489,
+        "rows": 65489,
+        "last": "XFD1048576",
+        "styleIndex": 65488,
+        "value": "42",
+        "modelSha256": "e6d69d8def36d45aa681d06da0517568b7e549e69538f820b4a2af7f10acad56",
+        "before": {
+          "medians": {
+            "elapsed": 583.7797919999999,
+            "peak": 181456,
+            "delayMs": 32.833535,
+            "retained": 31976760,
+            "fullXmlBatchesWithXfs": 28,
+            "xmlWithXfsChars": 13748326,
+            "largestXmlWithXfs": 524382
+          },
+          "runs": [
+            {
+              "run": 1,
+              "elapsed": 603.0875,
+              "peak": 196144,
+              "delayMs": 47.644671,
+              "retained": 32060376,
+              "fullXmlBatchesWithXfs": 28,
+              "xmlWithXfsChars": 13748326,
+              "largestXmlWithXfs": 524382
+            },
+            {
+              "run": 2,
+              "elapsed": 581.247708,
+              "peak": 179312,
+              "delayMs": 35.258367,
+              "retained": 31976760,
+              "fullXmlBatchesWithXfs": 28,
+              "xmlWithXfsChars": 13748326,
+              "largestXmlWithXfs": 524382
+            },
+            {
+              "run": 3,
+              "elapsed": 577.761625,
+              "peak": 227280,
+              "delayMs": 32.833535,
+              "retained": 31985000,
+              "fullXmlBatchesWithXfs": 28,
+              "xmlWithXfsChars": 13748326,
+              "largestXmlWithXfs": 524382
+            },
+            {
+              "run": 4,
+              "elapsed": 583.7797919999999,
+              "peak": 177232,
+              "delayMs": 32.292863,
+              "retained": 31793880,
+              "fullXmlBatchesWithXfs": 28,
+              "xmlWithXfsChars": 13748326,
+              "largestXmlWithXfs": 524382
+            },
+            {
+              "run": 5,
+              "elapsed": 593.177958,
+              "peak": 181456,
+              "delayMs": 31.195135,
+              "retained": 31810880,
+              "fullXmlBatchesWithXfs": 28,
+              "xmlWithXfsChars": 13748326,
+              "largestXmlWithXfs": 524382
+            }
+          ]
+        },
+        "after": {
+          "medians": {
+            "elapsed": 354.537958,
+            "peak": 185744,
+            "delayMs": 33.652735,
+            "retained": 31926248,
+            "fullXmlBatchesWithXfs": 0,
+            "xmlWithXfsChars": 0,
+            "largestXmlWithXfs": 0
+          },
+          "runs": [
+            {
+              "run": 1,
+              "elapsed": 354.537958,
+              "peak": 201312,
+              "delayMs": 34.045951,
+              "retained": 31918640,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 2,
+              "elapsed": 350.006083,
+              "peak": 179952,
+              "delayMs": 31.064063,
+              "retained": 31926248,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 3,
+              "elapsed": 350.159917,
+              "peak": 185744,
+              "delayMs": 27.164671,
+              "retained": 31926560,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 4,
+              "elapsed": 354.728833,
+              "peak": 199328,
+              "delayMs": 34.177023,
+              "retained": 31926880,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            },
+            {
+              "run": 5,
+              "elapsed": 364.398375,
+              "peak": 167792,
+              "delayMs": 33.652735,
+              "retained": 31923240,
+              "fullXmlBatchesWithXfs": 0,
+              "xmlWithXfsChars": 0,
+              "largestXmlWithXfs": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "publicCorpus": {
+    "files": 372,
+    "sheets": 564,
+    "sheetFormats": 4857,
+    "method": "Deep compare the complete public reader models for reusable XLSX samples up to 1 MB in the repository and reference corpus."
+  },
+  "browserVerification": {
+    "suites": [
+      "xlsx-styles.e2e.ts",
+      "xlsx-remote-ranges.e2e.ts",
+      "xlsx-number-formats.e2e.ts"
+    ],
+    "cases": 615,
+    "passedInFullRun": 614,
+    "initialFailure": "Chromium finished the worksheet checks but could not write the Playwright attachment because the filesystem reported ENOSPC.",
+    "focusedRerunPasses": 3,
+    "packaged": {
+      "workbooks": [
+        "many-styles.xlsx",
+        "prefixed.xlsx",
+        "style-resources.xlsx"
+      ],
+      "checks": [
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "split",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "split",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "split",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "gzip",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "gzip",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "gzip",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "br",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "br",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "offline",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "br",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "offline",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "offline",
+          "workbooks": 3,
+          "lastCell": "XFD1048576"
+        }
+      ],
+      "method": "Verify first and last displayed numbers and final-cell formatting in three browsers and four deliveries. Local CLI HTML runs with all network requests blocked and counted.",
+      "offlineHttpRequests": 0,
+      "gzip": {
+        "bytes": 3974130,
+        "sha256": "6f2177bbd335f15812c01e3adb550ceef154c73fd006c55d0e0ec062a29dd374"
+      },
+      "brotli": {
+        "bytes": 3791044,
+        "sha256": "fc9400eed36a4a2c4aaee996048132e2d67de109c07b8d82fa847f50165d26a6"
+      }
+    }
+  },
+  "xlsxUnitTests": 4077
+}

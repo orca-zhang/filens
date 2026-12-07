@@ -1,0 +1,199 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "reference": {
+    "originalUrl": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "originalSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "fixtureChange": "Use PyMuPDF 1.28.2 to update the catalog OpenAction incrementally to << /S /GoTo /D [1606 0 R /XYZ 36 732 1.75] >>.",
+    "fixtureSha256": "ae689e195021dc278a0b9d400bf131bd4cad0e1164b88ad9f31da6db6739d6b1",
+    "fixtureBytes": 22492392,
+    "pages": 756,
+    "targetPage": 304,
+    "targetSizePt": [
+      595,
+      842
+    ],
+    "authoredPointPt": [
+      36,
+      732
+    ],
+    "authoredScale": 1.75,
+    "baseline": {
+      "mode": "baseline",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "scale": 1,
+      "physicalPage": 304,
+      "pageHeightPx": 842,
+      "pageWidthPx": 595,
+      "offsetTopPx": 110,
+      "horizontalScrollPx": 0,
+      "pdfResponseBytes": 3241192
+    },
+    "revised": [
+      {
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 193.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 3241192
+      },
+      {
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 192.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 3241192
+      },
+      {
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 191.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 3241192
+      },
+      {
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 193.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 3241192
+      },
+      {
+        "mode": "brotli",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 193.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 3241192
+      },
+      {
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 192.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 3241192
+      },
+      {
+        "mode": "brotli",
+        "browser": "firefox",
+        "version": "159.0",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 192.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 3241192
+      },
+      {
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 191.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 3241192
+      },
+      {
+        "mode": "brotli",
+        "browser": "webkit",
+        "version": "27.2",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 191.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 3241192
+      },
+      {
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 193.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 0,
+        "httpRequests": 0
+      },
+      {
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 192.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 0,
+        "httpRequests": 0
+      },
+      {
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "scale": 1.75,
+        "physicalPage": 304,
+        "pageHeightPx": 1473.5,
+        "pageWidthPx": 1041.25,
+        "offsetTopPx": 191.5,
+        "horizontalScrollPx": 63,
+        "pdfResponseBytes": 0,
+        "httpRequests": 0
+      }
+    ]
+  },
+  "rangeFixture": {
+    "generator": "packages/pdf/test/fixtures/range-source.mjs#createPdfPageTreeRangeFixture",
+    "targetPage": 12,
+    "sourceOffsetPt": 100,
+    "checks": "A host destination and a direct OpenAction apply 175%. A named GoTo destination requests 250% and opens at the host maximum of 200%. All first paints occur while the separate range containing the first-page geometry remains unread. Null zoom keeps the initial 100% in all three cases."
+  },
+  "verification": {
+    "pdfUnitTests": 177,
+    "focusedBrowserTests": 18,
+    "pdfBrowserTests": 684
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3966512,
+    "brotli": 3784111,
+    "limit": 4000000
+  }
+}

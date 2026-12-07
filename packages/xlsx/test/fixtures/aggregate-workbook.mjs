@@ -43,6 +43,7 @@ export async function createAggregateWorkbook() {
     row(2, formula('B2', '_xlfn.AGGREGATE(2,6,Ledger!E:XFD+0)')),
     row(3, formula('A3', 'AND(TRUE,"0")'), formula('B3', 'OR(TRUE,"0",#REF!)'),
       formula('C3', 'AND({TRUE;FALSE},"0")')),
+    row(4, formula('A4', '_xlfn.AGGREGATE(13,4,Ledger!E:E*0+77,Ledger!F:F*0+28)')),
     row(1048576, formula('XFC1048576', 'OR("0",Ledger!XFD:XFD)'),
       formula('XFD1048576', '_xlfn.AGGREGATE(14,6,Ledger!XFD:XFD+0,1)'))));
   zip.file('xl/worksheets/ledger.xml', sheet(

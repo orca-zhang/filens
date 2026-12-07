@@ -1,12 +1,11 @@
 export const wildcardSyntax = /[*?]|~[~*?]/;
 
-export function wildcardMatcher(pattern: string, substring = false): (input: string) => boolean {
-  if (!wildcardSyntax.test(pattern)) return substring ? input => input.includes(pattern) : input => input === pattern;
-  const { initial, accept, advance } = wildcardStates(pattern.match(/~[~*?]|./gsu) ?? [], substring);
+export function wildcardMatcher(pattern: string): (input: string) => boolean {
+  if (!wildcardSyntax.test(pattern)) return input => input === pattern;
+  const { initial, accept, advance } = wildcardStates(pattern.match(/~[~*?]|./gsu) ?? [], false);
   return input => {
     let active = initial;
     for (const char of input) {
-      if (substring && (active & accept)) return true;
       active = advance(active, char);
       if (!active) return false;
     }
@@ -14,13 +13,30 @@ export function wildcardMatcher(pattern: string, substring = false): (input: str
   };
 }
 
+const ascii = /^[\x00-\x7f]*$/;
+const searchSyntax = /[*?~]/;
+
+export function searchMatcher(pattern: string, codePoints = false): (input: string) => boolean {
+  const literal = !searchSyntax.test(pattern) && ascii.test(pattern) ? pattern.toLowerCase() : undefined;
+  const { initial, accept, advance } = wildcardStates(searchTokens(pattern, codePoints), true, foldSearchUnit);
+  return input => {
+    if (literal !== undefined && ascii.test(input)) return input.toLowerCase().includes(literal);
+    let active = initial;
+    for (let index = 0; index < input.length;) {
+      if (active & accept) return true;
+      const end = index + (codePoints && input.codePointAt(index)! > 0xffff ? 2 : 1);
+      active = advance(active, foldSearchUnit(input.slice(index, end)));
+      index = end;
+    }
+    return (active & accept) !== 0n;
+  };
+}
+
 export function wildcardSearch(pattern: string, input: string, codePoints = false): number {
-  if (!/[*?~]/.test(pattern) && /^[\x00-\x7f]*$/.test(pattern) && /^[\x00-\x7f]*$/.test(input)) {
+  if (!searchSyntax.test(pattern) && ascii.test(pattern) && ascii.test(input)) {
     return input.toLowerCase().indexOf(pattern.toLowerCase());
   }
-  // SEARCH escapes the following character and ignores a trailing escape.
-  const tokens = pattern.match(codePoints ? /~.|[^~]/gsu : /~.|[^~]/gs) ?? [];
-  const { initial, accept, advance } = wildcardStates(tokens.reverse(), true, foldSearchUnit);
+  const { initial, accept, advance } = wildcardStates(searchTokens(pattern, codePoints).reverse(), true, foldSearchUnit);
   if (initial & accept) return 0;
   // Reverse the scan so an accepting state gives the start of a match.
   let active = initial, first = -1;
@@ -32,6 +48,11 @@ export function wildcardSearch(pattern: string, input: string, codePoints = fals
     if (active & accept) first = index;
   }
   return first;
+}
+
+function searchTokens(pattern: string, codePoints: boolean): string[] {
+  // SEARCH escapes the following character and ignores a trailing escape.
+  return pattern.match(codePoints ? /~.|[^~]/gsu : /~.|[^~]/gs) ?? [];
 }
 
 function foldSearchUnit(unit: string): string {

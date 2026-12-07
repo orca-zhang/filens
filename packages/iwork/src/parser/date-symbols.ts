@@ -9,6 +9,10 @@ const capitalize = (value: string) => value ? value[0].toUpperCase() + value.sli
 // CLDR territories with a four-day minimum. Intl.Locale.getWeekInfo omits this field in current browsers.
 const fourDayWeekRegions = new Set(('AD AN AT AX BE BG CH CZ DE DK EE ES FI FJ FO FR GB GF GG GI GP GR HU IE IM '
   + 'IS IT JE LI LT LU MC MQ NL NO PL PT RE RU SE SJ SK SM VA').split(' '));
+// CLDR weekData first-day exceptions to the Monday default.
+const saturdayWeekRegions = new Set('AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY'.split(' '));
+const sundayWeekRegions = new Set(('AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN IS JM JP KE KH KR LA MH MM '
+  + 'MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW').split(' '));
 
 export function createDateSymbols(formatting?: NumbersFormatting) {
   let locale: string | undefined;
@@ -27,8 +31,9 @@ export function createDateSymbols(formatting?: NumbersFormatting) {
     return formatter.formatToParts(date).find(value => value.type === part)?.value;
   };
 
-  const namedField = (date: Date, field: 'month' | 'weekday', width: Width, standalone = false) => {
-    const index = field === 'month' ? date.getUTCMonth() : date.getUTCDay();
+  const namedField = (date: Date, field: 'month' | 'weekday' | 'quarter', width: Width, standalone = false) => {
+    const index = field === 'weekday' ? date.getUTCDay()
+      : field === 'quarter' ? Math.floor(date.getUTCMonth() / 3) : date.getUTCMonth();
     const base = field + 's';
     const label = widths[width];
     const standaloneKey = standalone ? `standalone${capitalize(label)}${capitalize(base)}` : '';
@@ -38,7 +43,7 @@ export function createDateSymbols(formatting?: NumbersFormatting) {
     if (cached) return cached;
     const entries = standaloneKey && readField<unknown[]>(symbols, [standaloneKey]);
     const archived = (Array.isArray(entries) && entries[index]) || readField<unknown[]>(symbols, [formatKey])?.[index];
-    const value = typeof archived === 'string' && archived ? archived
+    const value = typeof archived === 'string' && archived ? archived : field === 'quarter' ? undefined
       : localPart(date, standaloneKey || formatKey, field, field === 'weekday' ? { weekday: width }
         : standalone ? { month: width } : { month: width, day: 'numeric' });
     if (value) names.set(key, value);
@@ -52,15 +57,36 @@ export function createDateSymbols(formatting?: NumbersFormatting) {
         weekInfo?: { firstDay: number; minimalDays: number };
       };
       const runtime = info.getWeekInfo?.() ?? info.weekInfo;
-      const minimum = fourDayWeekRegions.has(info.maximize().region ?? '') ? 4 : 1;
-      weekRules = { firstDay: runtime?.firstDay ?? (minimum === 4 ? 1 : 7), minimalDays: runtime?.minimalDays ?? minimum };
+      const region = info.maximize().region ?? '';
+      const firstDay = sundayWeekRegions.has(region) ? 7 : saturdayWeekRegions.has(region) ? 6 : region === 'MV' ? 5 : 1;
+      const minimalDays = fourDayWeekRegions.has(region) ? 4 : 1;
+      weekRules = { firstDay: runtime?.firstDay ?? firstDay, minimalDays: runtime?.minimalDays ?? minimalDays };
     }
     return weekRules;
   };
 
+  const weekStart = (year: number, month: number) => {
+    const { firstDay, minimalDays } = getWeekRules();
+    const first = new Date(0);
+    first.setUTCFullYear(year, month, 1);
+    const offset = (first.getUTCDay() - firstDay + 7) % 7;
+    return first.getTime() + (7 - offset < minimalDays ? 7 - offset : -offset) * dayMilliseconds;
+  };
+  let weekYearRange: { year: number; start: number; end: number } | undefined;
+  const yearOfWeek = (date: Date) => {
+    const time = date.getTime();
+    if (weekYearRange && time >= weekYearRange.start && time < weekYearRange.end) return weekYearRange;
+    const year = date.getUTCFullYear(), start = weekStart(year, 0), end = weekStart(year + 1, 0);
+    return weekYearRange = time < start ? { year: year - 1, start: weekStart(year - 1, 0), end: start }
+      : time >= end ? { year: year + 1, start: end, end: weekStart(year + 2, 0) } : { year, start, end };
+  };
+
   return {
     month: (date: Date, width: Width, standalone: boolean) => namedField(date, 'month', width, standalone),
-    weekday: (date: Date, width: Width) => namedField(date, 'weekday', width),
+    weekday: (date: Date, width: Width, standalone = false) => namedField(date, 'weekday', width, standalone),
+    quarter: (date: Date, width: 'short' | 'long', standalone: boolean) => namedField(date, 'quarter', width, standalone),
+    localWeekday: (date: Date) => (date.getUTCDay() - getWeekRules().firstDay + 7) % 7 + 1,
+    weekYear: (date: Date) => yearOfWeek(date).year,
     era(date: Date, width: Width) {
       const index = Number(date.getUTCFullYear() > 0);
       const key = `era/${width}/${index}`;
@@ -94,20 +120,8 @@ export function createDateSymbols(formatting?: NumbersFormatting) {
       return digitLabels.length ? text.replace(/[0-9]/g, digit => digitLabels![Number(digit)]) : text;
     },
     week(date: Date, month: boolean) {
-      const { firstDay, minimalDays } = getWeekRules();
-      const start = (year: number, month: number) => {
-        const first = new Date(0);
-        first.setUTCFullYear(year, month, 1);
-        const offset = (first.getUTCDay() - firstDay + 7) % 7;
-        const delta = 7 - offset < minimalDays ? 7 - offset : -offset;
-        return first.getTime() + delta * dayMilliseconds;
-      };
-      const year = date.getUTCFullYear();
-      const beginning = start(year, month ? date.getUTCMonth() : 0);
-      if (month) return Math.max(0, Math.floor((date.getTime() - beginning) / (7 * dayMilliseconds)) + 1);
-      if (date.getTime() >= start(year + 1, 0)) return 1;
-      const weekStart = date.getTime() < beginning ? start(year - 1, 0) : beginning;
-      return Math.floor((date.getTime() - weekStart) / (7 * dayMilliseconds)) + 1;
+      const beginning = month ? weekStart(date.getUTCFullYear(), date.getUTCMonth()) : yearOfWeek(date).start;
+      return Math.max(0, Math.floor((date.getTime() - beginning) / (7 * dayMilliseconds)) + 1);
     }
   };
 }

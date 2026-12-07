@@ -1,0 +1,99 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "20.20.2",
+  "method": "Build each variant with the same runtime source, decoder and delivery encoders. Compare all 163 asset records and decode the actual Vite locale transform outputs against the ordered source dictionary entries. In each browser, switch the mounted PDF preview through every locale and check the zoom control, bookmark label, empty bookmark message and host translation override.",
+  "dictionaryEquality": {
+    "locales": 28,
+    "entries": 4776,
+    "markerCount": 519,
+    "assetsInBuiltPreview": 28
+  },
+  "packedAssets": {
+    "total": 163,
+    "changedLocaleAssets": 25,
+    "matchingOtherAssets": 138,
+    "matchingSplitSizeRecords": true,
+    "mixedGroupDecodedBytes": {
+      "before": 339764,
+      "after": 331509
+    },
+    "mixedGroupPackedBytes": {
+      "before": 75475,
+      "after": 74499
+    }
+  },
+  "delivery": {
+    "limitBytes": 4000000,
+    "gzip": {
+      "before": 3999796,
+      "after": 3998762,
+      "saved": 1034
+    },
+    "brotli": {
+      "before": 3821323,
+      "after": 3820586,
+      "saved": 737
+    },
+    "gzipHeadroomBytes": 1238
+  },
+  "verification": {
+    "vueUnitTestsPassed": 71,
+    "browserObservations": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "mobile",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "mobile",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "mobile",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "all-in-one",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "all-in-one",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "all-in-one",
+        "locales": 28,
+        "translatedControlsAndFallbacks": 84,
+        "hostOverride": true
+      }
+    ],
+    "chromeVerifiedEncodings": [
+      "gzip",
+      "br"
+    ],
+    "exactTransportRoundTrip": true,
+    "offlineHtml": true
+  }
+}

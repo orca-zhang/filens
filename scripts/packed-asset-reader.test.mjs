@@ -116,3 +116,23 @@ test('restores a PPMd group and verifies its framing, output length and checksum
   oversizedModel.writeUInt16LE(4097, 2);
   assert.throws(() => read(oversizedModel)(0), /Invalid packed/);
 });
+
+test('reverses byte shuffling before XOR on an odd-length WASM data range', async () => {
+  const decoder = (await readFile(new URL('../packages/preview/vendor/lzma/decoder.wasm', import.meta.url))).toString('base64');
+  const bytes = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 0, 10, 0, 1, 3, 9, 11, 16, 23, 31, 33, 43]);
+  const xor = Buffer.from([1, 3, 9, 11, 17, 20, 22, 42, 59]);
+  const shuffled = Buffer.from([xor[0], xor[2], xor[4], xor[6], xor[8], xor[1], xor[3], xor[5], xor[7]]);
+  const payload = Buffer.concat([bytes.subarray(0, 11), shuffled]);
+  const compressed = await new Promise((resolve, reject) => lzma.compress(payload, 1,
+    (result, error) => error ? reject(error) : resolve(Buffer.from(result).toString('base64'))));
+  const gzip = gzipSync(bytes);
+  const read = ranges => createPackedAssetReader(decoder, compressed, [[2, bytes.length]], bytes.length,
+    gzip.readUInt32LE(gzip.length - 8), undefined, [11, 20], ranges);
+  const url = read([11, 20])(0);
+  try {
+    assert.deepEqual(Buffer.from(await (await fetch(url)).arrayBuffer()), bytes);
+  } finally { URL.revokeObjectURL(url); }
+  assert.throws(() => read([11, 21])(0), /Invalid packed/);
+  assert.throws(() => read([11, 20, 13, 20])(0), /Invalid packed/);
+  assert.throws(() => read(undefined)(0), /Invalid packed/);
+});

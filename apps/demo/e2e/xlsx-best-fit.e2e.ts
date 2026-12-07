@@ -298,6 +298,7 @@ for (const rtl of [false, true]) test(`grows XLSX best-fit numeric columns on de
   expect(await width(2)).toBe(42);
   expect(await width(4)).toBe(42);
   expect(await width(5)).toBe(42);
+  await expect(cell(2, 7)).toHaveAttribute('colspan', '1');
   expect(await width(7)).toBe(42);
   await expect(cell(2, 9).locator('.xlsxv-data-bar-hidden-value')).toBeAttached();
   expect(await width(9)).toBe(42);
@@ -313,7 +314,8 @@ for (const rtl of [false, true]) test(`grows XLSX best-fit numeric columns on de
   await expect(cell(1, 3)).toHaveText('€2.00');
   expect(await width(3)).toBe(grown);
 
-  const offsets = await grid.locator('.xlsxv-col-header').evaluateAll(headings => headings.slice(0, 10)
+  const offsets = await grid.locator('.xlsxv-col-header').evaluateAll(headings => headings
+    .filter(heading => Number(heading.getAttribute('aria-colindex')) <= 11)
     .reduce((sum, heading) => sum + Number.parseFloat((heading as HTMLElement).style.width), 0));
   await grid.evaluate((el, { rtl, left }) => {
     el.scrollLeft = (rtl ? -1 : 1) * left;
@@ -343,6 +345,16 @@ for (const rtl of [false, true]) test(`grows XLSX best-fit numeric columns on de
   await expect(cell(1048576, 16384)).toHaveText('9876543210123.5');
   await expect(cell(1048576, 16384)).toBeInViewport();
   await expect.poll(() => width(16384)).toBeGreaterThan(100);
+  const merged = grid.locator('[data-merge-ref="XFC1048200"]');
+  await expect(cell(1048200, 16383)).toHaveCount(0);
+  await expect(merged).toHaveText('€9,876,543,210,123.50 ');
+  await expect(merged).toHaveCSS('color', 'rgb(0, 0, 255)');
+  await expect.poll(() => width(16383)).toBeGreaterThan(165);
+  expect(await merged.locator('.xlsxv-merged-content').evaluate(content => {
+    const range = document.createRange();
+    range.selectNodeContents(content);
+    return range.getBoundingClientRect().width <= content.clientWidth + 1;
+  })).toBe(true);
   await expect.poll(() => grid.evaluate(el => el.scrollWidth - el.clientWidth - Math.abs(el.scrollLeft))).toBeLessThan(1.1);
 
   await page.getByRole('button', { name: 'Formula View', exact: true }).click();

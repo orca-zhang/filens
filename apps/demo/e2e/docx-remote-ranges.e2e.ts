@@ -299,25 +299,34 @@ test('bounds offscreen DOCX image blobs and reloads images after eviction', asyn
   } finally { await server.close(); }
 });
 
-for (const saved of [true, false]) test(`reads DOCX page images as pages enter view (${saved ? 'saved breaks' : 'measured layout'})`, async ({ page }) => {
-  const bytes = Buffer.from(createPagedDocxImagesFixture(saved));
+for (const [saved, vml] of [[true, false], [false, false], [true, true], [false, true]]) test(
+  `reads DOCX ${vml ? 'VML ' : ''}page images as pages enter view (${saved ? 'saved breaks' : 'measured layout'})`, async ({ page }) => {
+  const bytes = Buffer.from(createPagedDocxImagesFixture(saved, { vml }));
   const offsets = Array.from({ length: 8 }, (_, i) => zipPayloadStart(bytes, `word/media/image-${i}.png`));
   const server = await serveZipFixture(bytes, 'docx');
   const reads = () => server.requests.filter(request => offsets.includes(request.begin));
   const pages = page.locator('section.docx');
-  const image = (index: number) => pages.nth(index).locator('img');
+  const image = (index: number) => pages.nth(index).locator(vml ? 'svg image' : 'img');
+  const source = vml ? 'href' : 'src';
   const reveal = (index: number) => pages.nth(index).evaluate(element => element.scrollIntoView({ block: 'start' }));
-  const width = (index: number) => image(index).evaluate((element: HTMLImageElement) => element.naturalWidth);
+  const width = (index: number) => image(index).evaluate(async element => {
+    if (element instanceof HTMLImageElement) return element.naturalWidth;
+    const src = element.getAttribute('href');
+    if (!src) return 0;
+    const decoded = new Image();
+    decoded.src = src;
+    return decoded.decode().then(() => decoded.naturalWidth, () => 0);
+  });
   server.pause(offsets[3]);
   try {
     await page.setViewportSize({ width: 1160, height: 680 });
     await openRemote(page, server.url);
     await expect(pages).toHaveCount(9);
     await expect.poll(() => width(0)).toBe(256);
-    const firstUrl = await image(0).getAttribute('src');
+    const firstUrl = await image(0).getAttribute(source);
     await expect(page.locator('.pptxv-overlay')).toHaveCount(0);
     expect(reads().map(request => request.begin)).toEqual([offsets[0]]);
-    await expect(image(6)).toHaveCSS('width', '64px');
+    await expect(vml ? pages.nth(6).locator('svg') : image(6)).toHaveCSS('width', '64px');
     const pageHeight = await pages.nth(6).evaluate(element => element.getBoundingClientRect().height);
 
     await reveal(3);
@@ -333,7 +342,12 @@ for (const saved of [true, false]) test(`reads DOCX page images as pages enter v
 
     await reveal(8);
     await expect.poll(() => width(8)).toBe(256);
-    expect(await image(8).getAttribute('src')).toBe(firstUrl);
+    expect(await image(8).getAttribute(source)).toBe(firstUrl);
+    await expect.poll(() => image(6).getAttribute(source)).toBeNull();
+    server.resume();
+    await reveal(3);
+    await expect.poll(() => width(3)).toBe(256);
+    expect(reads().filter(request => request.begin === offsets[3])).toHaveLength(2);
     await page.getByRole('button', { name: 'CSV', exact: true }).click();
     await expect(page.locator('.xlsxv-grid')).toBeVisible();
     await expect(pages).toHaveCount(0);

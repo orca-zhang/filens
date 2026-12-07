@@ -7,7 +7,7 @@ import { createPreviewContainerContext, descendPreviewContainer, PREVIEW_CONTAIN
 import { PreviewPasswordError } from '../src/preview/password';
 import { createPreviewer, createDefaultPreviewRoutes, createTextPreviewDriver } from '../src/preview';
 import { createAttachmentPreviewSession } from '../src/preview/attachment-session';
-import type { PreviewAttachmentSource, PreviewDriver, PreviewerInstance, PreviewItemState, PreviewLoadContext } from '../src/preview';
+import type { PreviewAttachment, PreviewAttachmentSource, PreviewDriver, PreviewerInstance, PreviewItemState, PreviewLoadContext } from '../src/preview';
 
 vi.mock('cfb', async importOriginal => {
   const actual = await importOriginal<typeof import('cfb')>();
@@ -412,6 +412,51 @@ describe('document attachment navigation', () => {
       expect(session.getState().error).toBeNull();
       expect(session.getState().warnings).toEqual(['Renderer warning', 'Some document attachments could not be read.']);
     } finally { session.destroy(); }
+  });
+
+  it('waits for sibling names before opening an archive from a partial attachment list', async () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const parent: PreviewItemState = { family: 'paged', loading: false, error: null, warnings: [], capabilities: {} };
+    const preview = vi.fn(async (_descriptor: unknown) => {});
+    const child = { preview, destroy: vi.fn(), getState: () => parent, on: () => () => {} } as unknown as PreviewerInstance;
+    const tail = encode('last ZIP disk'), first = encode('first ZIP disk');
+    const readArchive = vi.fn(async () => ({ name: 'split.zip', source: tail }));
+    const archive = { id: 'archive', name: 'split.zip', read: readArchive };
+    const volume = { id: 'volume', name: 'split.z01', read: async () => ({ name: 'split.z01', source: first }) };
+    let finish!: () => void;
+    const held = new Promise<void>(resolve => { finish = resolve; });
+    const getAttachments = vi.fn(async (signal?: AbortSignal, onAttachment?: (attachment: PreviewAttachment) => void) => {
+      onAttachment?.(archive);
+      await held;
+      signal?.throwIfAborted();
+      return [archive, volume];
+    });
+    const session = createAttachmentPreviewSession(host, { previewerFactory: () => child }, 'pdf', () => ({
+      load: async () => {}, destroy: vi.fn(), getState: () => parent, on: () => () => {},
+      hasAttachments: async () => true, getAttachments
+    }));
+    try {
+      const source = new Uint8Array();
+      await session.load(source, { descriptor: { source, name: 'parent.pdf' } });
+      await vi.waitFor(() => expect(host.querySelector('details')).not.toBeNull());
+      const details = host.querySelector('details')!;
+      details.open = true;
+      await vi.waitFor(() => expect(details.querySelector('li button')?.textContent).toBe(archive.name));
+      click(host, archive.name);
+      await vi.waitFor(() => expect(readArchive).toHaveBeenCalledOnce());
+      expect(getAttachments.mock.calls[0][0]?.aborted).toBe(true);
+      await vi.waitFor(() => expect(getAttachments).toHaveBeenCalledTimes(2));
+      expect(preview).not.toHaveBeenCalled();
+      finish();
+      await vi.waitFor(() => expect(preview).toHaveBeenCalledOnce());
+      expect(preview.mock.calls[0][0]).toMatchObject({ source: tail, name: 'split.zip',
+        archiveVolumes: [{ name: 'split.z01', source: first }] });
+      expect([...details.querySelectorAll('li button:first-child')].map(button => button.textContent)).toEqual([archive.name, volume.name]);
+    } finally {
+      finish();
+      session.destroy();
+      host.remove();
+    }
   });
 
   it.each(['return', 'abort'])('collects an anonymous RAR continuation and releases volumes on %s', async action => {

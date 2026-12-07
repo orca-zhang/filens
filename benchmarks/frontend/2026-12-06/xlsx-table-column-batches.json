@@ -1,0 +1,193 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "writer": "XlsxWriter 3.2.9",
+  "method": "Generate an A1:XFD2 table with 16,384 columns and 16,382 calculated column formulas. The report contains three uncached structured references, including one at XFD1048576. Repack the same workbook with ZIP STORE. The narrow DEFLATE control has two columns and 104,002 injected saved filter values to check the existing AutoFilter path. Use the workbook preview parser with an abort signal in five pairs of fresh processes per fixture, alternating build order. Include load and query resolution in elapsed time and record process-wide peak RSS. Time each synchronous XML parser invocation for the table part. Compare serialized workbook models including Map entries and the uncached formula results.",
+  "cases": {
+    "wide-store": {
+      "sha256": "563f944c12ad6d2d1e4d24c06953dce160981e75c2ea99f6975b3c9292a36426",
+      "archiveBytes": 7572124,
+      "tableXmlBytes": 3909979,
+      "formulaResults": [
+        "4.5",
+        "Last & Tax",
+        "4.5"
+      ],
+      "modelSha256": "8fd11bdf33380a0cb417fc330b4d900b68bd35fb0aba123d5e0cf1d03c353235",
+      "before": {
+        "medianParseAndQueryMs": 191.075,
+        "medianPeakRssMiB": 144.547,
+        "maxTableParserChars": 3909979,
+        "medianLongestTableParseMs": 114.509,
+        "tableParserCalls": 1,
+        "validatedFilterBatches": 0,
+        "samplesMs": [
+          185.734,
+          191.075,
+          194.585,
+          195.606,
+          190.998
+        ],
+        "peakRssKiB": [
+          148496,
+          148016,
+          146816,
+          147456,
+          149456
+        ]
+      },
+      "after": {
+        "medianParseAndQueryMs": 236.264,
+        "medianPeakRssMiB": 145.516,
+        "maxTableParserChars": 524405,
+        "medianLongestTableParseMs": 37.831,
+        "tableParserCalls": 9,
+        "validatedFilterBatches": 0,
+        "samplesMs": [
+          231.29,
+          234.273,
+          237.474,
+          238.471,
+          236.264
+        ],
+        "peakRssKiB": [
+          149520,
+          149008,
+          144960,
+          151760,
+          144960
+        ]
+      }
+    },
+    "wide-deflate": {
+      "sha256": "3dc6dc6d58f455e7594b7ce635a05bc8f32bac3da74df705a823731be417070a",
+      "archiveBytes": 268750,
+      "tableXmlBytes": 3909979,
+      "formulaResults": [
+        "4.5",
+        "Last & Tax",
+        "4.5"
+      ],
+      "modelSha256": "8fd11bdf33380a0cb417fc330b4d900b68bd35fb0aba123d5e0cf1d03c353235",
+      "before": {
+        "medianParseAndQueryMs": 227.129,
+        "medianPeakRssMiB": 148.484,
+        "maxTableParserChars": 3909979,
+        "medianLongestTableParseMs": 113.657,
+        "tableParserCalls": 1,
+        "validatedFilterBatches": 0,
+        "samplesMs": [
+          227.129,
+          225.534,
+          228.013,
+          230.087,
+          226.581
+        ],
+        "peakRssKiB": [
+          152048,
+          153680,
+          150080,
+          152048,
+          153088
+        ]
+      },
+      "after": {
+        "medianParseAndQueryMs": 263.253,
+        "medianPeakRssMiB": 139.859,
+        "maxTableParserChars": 524405,
+        "medianLongestTableParseMs": 31.737,
+        "tableParserCalls": 9,
+        "validatedFilterBatches": 0,
+        "samplesMs": [
+          263.52,
+          263.562,
+          262.381,
+          261.156,
+          263.253
+        ],
+        "peakRssKiB": [
+          140656,
+          142496,
+          143216,
+          144640,
+          144224
+        ]
+      }
+    },
+    "filter-control": {
+      "sha256": "03fc79146ed1a0728f3c0e989182a37e8e15020958bc7e1a95fc45afafce8a59",
+      "archiveBytes": 603645,
+      "tableXmlBytes": 11440770,
+      "formulaResults": [
+        "12"
+      ],
+      "modelSha256": "1ac12d08e1b771217c45d0d9b6e66172041998a85fe1dd6f22fc39af54f31dda",
+      "before": {
+        "medianParseAndQueryMs": 180.425,
+        "medianPeakRssMiB": 127.016,
+        "maxTableParserChars": 550,
+        "medianLongestTableParseMs": 0.307,
+        "tableParserCalls": 1,
+        "validatedFilterBatches": 22,
+        "samplesMs": [
+          181.876,
+          183.951,
+          180.425,
+          177.478,
+          177.919
+        ],
+        "peakRssKiB": [
+          130064,
+          129424,
+          129872,
+          135200,
+          130672
+        ]
+      },
+      "after": {
+        "medianParseAndQueryMs": 182.64,
+        "medianPeakRssMiB": 126.828,
+        "maxTableParserChars": 480,
+        "medianLongestTableParseMs": 0.238,
+        "tableParserCalls": 2,
+        "validatedFilterBatches": 22,
+        "samplesMs": [
+          182.873,
+          176.983,
+          180.654,
+          182.64,
+          185.026
+        ],
+        "peakRssKiB": [
+          127808,
+          134304,
+          129872,
+          129824,
+          130320
+        ]
+      }
+    }
+  },
+  "verification": {
+    "xlsxUnitTests": 4092,
+    "crossBrowserE2eTests": 30,
+    "packagedBrowserChecks": 24,
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "packages": [
+      "split",
+      "HTTP gzip",
+      "HTTP Brotli",
+      "CLI offline HTML"
+    ],
+    "allInOneDeliveryBytes": {
+      "gzip": 3979423,
+      "brotli": 3794944,
+      "limit": 4000000
+    }
+  }
+}

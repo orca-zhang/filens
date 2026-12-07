@@ -19,6 +19,42 @@ function dateCache(dates: Array<number | null>, code = 'yyyy-mm-dd'): string {
   </c:numLit></c:cat>`;
 }
 
+export function buildStockChartFixture(base: Uint8Array, kind: 'hlc' | 'ohlc' | 'vhlc' | 'vohlc'): Promise<Uint8Array> {
+  const volume = kind.startsWith('v');
+  const candles = kind.includes('o');
+  const dates = dateCache([37261, 37262, 37265, 37267], 'mmm d');
+  const hideLine = '<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>';
+  const markClose = '<c:marker><c:symbol val="dash"/><c:size val="8"/></c:marker>';
+  const priceCategories = volume ? 21 : 11;
+  const priceValues = volume ? 22 : 12;
+  const plot = `${volume ? `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>
+    ${series(0, 'Amount', [70, 120, 150, 135], '', '', dates)}
+    <c:axId val="11"/><c:axId val="12"/></c:barChart>` : ''}
+    <c:stockChart>
+      ${series(40, 'Last', [25, 38, 38, 35], hideLine + (candles ? '' : markClose), '', dates)}
+      ${candles ? series(10, 'First', [42, 25, 38, null], hideLine, '', dates) : ''}
+      ${series(30, 'Bottom', [11, null, 13, 11], hideLine, '', dates)}
+      ${series(20, 'Top', [55, 57, 57, 58], hideLine, '', dates)}
+      <c:hiLowLines><c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="3F4653"/></a:solidFill></a:ln></c:spPr></c:hiLowLines>
+      ${candles ? `<c:upDownBars><c:gapWidth val="150"/>
+        <c:upBars><c:spPr><a:solidFill><a:srgbClr val="DCEFE5"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:upBars>
+        <c:downBars><c:spPr><a:solidFill><a:srgbClr val="943835"/></a:solidFill>
+          <a:ln w="9525"><a:solidFill><a:srgbClr val="682626"/></a:solidFill></a:ln></c:spPr></c:downBars></c:upDownBars>` : ''}
+      <c:axId val="${priceCategories}"/><c:axId val="${priceValues}"/>
+    </c:stockChart>
+    ${volume ? `<c:dateAx><c:axId val="11"/><c:scaling/><c:axPos val="b"/>
+      <c:crossAx val="12"/><c:majorUnit val="1"/></c:dateAx>
+    <c:valAx><c:axId val="12"/><c:scaling><c:max val="200"/><c:min val="0"/></c:scaling><c:axPos val="l"/>
+      <c:majorGridlines/><c:crossAx val="11"/><c:crossBetween val="between"/><c:majorUnit val="50"/></c:valAx>` : ''}
+    <c:dateAx><c:axId val="${priceCategories}"/><c:scaling/>${volume ? '<c:delete val="1"/>' : ''}<c:axPos val="b"/>
+      <c:crossAx val="${priceValues}"/><c:majorUnit val="1"/></c:dateAx>
+    <c:valAx><c:axId val="${priceValues}"/><c:scaling>
+      ${kind === 'ohlc' ? '<c:orientation val="maxMin"/>' : ''}<c:max val="${volume ? 50 : 60}"/><c:min val="0"/>
+      </c:scaling><c:axPos val="${volume ? 'r' : 'l'}"/><c:crossAx val="${priceCategories}"/>
+      <c:crossBetween val="between"/><c:majorUnit val="10"/></c:valAx>`;
+  return replaceCachedChart(base, plot, 'gap');
+}
+
 export function buildDateChartFixture(
   base: Uint8Array, kind: 'line' | 'area' | 'column' | 'bar', unit: 'days' | 'months' | 'years' = 'days'
 ): Promise<Uint8Array> {
@@ -31,6 +67,7 @@ export function buildDateChartFixture(
   const plot = `<c:${tag}Chart>${bars ? `<c:barDir val="${kind === 'column' ? 'col' : 'bar'}"/>` : ''}
     <c:grouping val="${bars ? 'clustered' : 'standard'}"/>
     ${series(0, 'Schedule', data, kind === 'line' ? marker : '', '', dateCache(calendar))}
+    ${kind === 'area' ? '<c:dLbls><c:showVal val="1"/><c:showCatName val="1"/></c:dLbls>' : ''}
     <c:axId val="11"/><c:axId val="12"/></c:${tag}Chart>
     <c:dateAx><c:axId val="11"/>
       <c:scaling>${kind === 'line' ? '<c:orientation val="maxMin"/><c:max val="10"/><c:min val="0"/>' : ''}</c:scaling>
@@ -153,15 +190,74 @@ export function buildAreaCombinationFixture(base: Uint8Array): Promise<Uint8Arra
   return replaceCachedChart(base, plot, 'span', 'b');
 }
 
+export async function buildAreaLabelsFixture(
+  base: Uint8Array, kind: 'standard' | 'stacked' | 'percentStacked' | 'combo'
+): Promise<Uint8Array> {
+  const fixture = kind === 'combo' ? await buildAreaCombinationFixture(base) : await buildAreaChartFixture(base, kind, 'span');
+  const zip = await JSZip.loadAsync(fixture);
+  const path = 'ppt/charts/chart1.xml';
+  const xml = await zip.file(path)!.async('text');
+  const points = `<c:dLbls><c:dLbl><c:idx val="0"/><c:layout><c:manualLayout>
+    <c:xMode val="edge"/><c:yMode val="edge"/><c:x val="0.25"/><c:y val="0.18"/>
+    </c:manualLayout></c:layout><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p>
+      <a:r><a:t>Changes</a:t></a:r><a:br/>
+      <a:fld id="{8232E92C-444A-4F84-B5C7-BE678F20BB6A}" type="VALUE">
+        <a:rPr><a:latin typeface="Filens Area Label"/></a:rPr><a:t>stale</a:t>
+      </a:fld>
+    </a:p></c:rich></c:tx><c:spPr><a:solidFill><a:srgbClr val="FFE2A0"/></a:solidFill></c:spPr></c:dLbl>
+    <c:dLbl><c:idx val="3"/><c:delete val="1"/></c:dLbl></c:dLbls>`;
+  const labels = '<c:dLbls><c:numFmt formatCode="0.0" sourceLinked="0"/><c:showVal val="1"/></c:dLbls>';
+  zip.file(path, xml.replace('</c:spPr>', `</c:spPr>${points}`).replace('<c:axId val="11"/>', `${labels}<c:axId val="11"/>`));
+  return zip.generateAsync({ type: 'uint8array' });
+}
+
 function xySeries(
-  index: number, name: string, x: Array<number | null>, y: Array<number | null>, properties = '', sizes?: Array<number | null>
+  index: number, name: string, x: Array<number | null>, y: Array<number | null>, properties = '', sizes?: Array<number | null>,
+  formats: { x?: string; y?: string; size?: string } = {}
 ): string {
-  const cache = (values: Array<number | null>) => `<c:formatCode>General</c:formatCode><c:ptCount val="${values.length}"/>
+  const cache = (values: Array<number | null>, format = 'General') => `<c:formatCode>${format}</c:formatCode><c:ptCount val="${values.length}"/>
     ${values.map((value, index) => value == null ? '' : `<c:pt idx="${index}"><c:v>${value}</c:v></c:pt>`).join('')}`;
   return `<c:ser><c:idx val="${index}"/><c:order val="${index}"/><c:tx><c:v>${name}</c:v></c:tx>${properties}
-      <c:xVal><c:numRef><c:f>Sheet1!A1:A${x.length}</c:f><c:numCache>${cache(x)}</c:numCache></c:numRef></c:xVal>
-      <c:yVal><c:numLit>${cache(y)}</c:numLit></c:yVal>${sizes ? `<c:bubbleSize><c:numRef>
-        <c:f>Sheet1!C1:C${sizes.length}</c:f><c:numCache>${cache(sizes)}</c:numCache></c:numRef></c:bubbleSize>` : ''}</c:ser>`;
+      <c:xVal><c:numRef><c:f>Sheet1!A1:A${x.length}</c:f><c:numCache>${cache(x, formats.x)}</c:numCache></c:numRef></c:xVal>
+      <c:yVal><c:numLit>${cache(y, formats.y)}</c:numLit></c:yVal>${sizes ? `<c:bubbleSize><c:numRef>
+        <c:f>Sheet1!C1:C${sizes.length}</c:f><c:numCache>${cache(sizes, formats.size)}</c:numCache></c:numRef></c:bubbleSize>` : ''}</c:ser>`;
+}
+
+export function buildChartErrorBarsFixture(
+  base: Uint8Array, kind: 'scatter' | 'bubble' | 'bar' | 'column' | 'line' | 'area'
+): Promise<Uint8Array> {
+  const bar = (type: string, properties: string, axis = '', direction = 'both') =>
+    `<c:errBars>${axis ? `<c:errDir val="${axis}"/>` : ''}<c:errBarType val="${direction}"/>
+      <c:errValType val="${type}"/>${properties}</c:errBars>`;
+  const axes = '<c:axId val="11"/><c:axId val="12"/>';
+  if (kind === 'scatter' || kind === 'bubble') {
+    const cache = (side: 'plus' | 'minus', points: Array<[number, number]>) =>
+      `<c:${side}><c:numLit><c:ptCount val="4"/>${points.map(([index, value]) =>
+        `<c:pt idx="${index}"><c:v>${value}</c:v></c:pt>`).join('')}</c:numLit></c:${side}>`;
+    const fixed = bar('fixedVal', '<c:val val="4"/>', 'x');
+    const custom = bar('cust', `${cache('plus', [[0, 1.5], [2, 4]])}${cache('minus', [[1, 3], [2, 2]])}
+      <c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="CC2244"/></a:solidFill><a:prstDash val="dash"/></a:ln></c:spPr>`, 'y');
+    const series = xySeries(0, 'Measured', [2, 10, 100, 50], [-4, 6, 8, null], fixed + custom,
+      kind === 'bubble' ? [4, 9, -25, 16] : undefined);
+    return replaceCachedChart(base, `<c:${kind}Chart>
+      ${kind === 'scatter' ? '<c:scatterStyle val="marker"/>' : ''}${series}${axes}</c:${kind}Chart>
+      <c:valAx><c:axId val="11"/><c:scaling><c:logBase val="10"/><c:orientation val="maxMin"/><c:min val="1"/><c:max val="100"/></c:scaling>
+        <c:axPos val="b"/><c:crossAx val="12"/></c:valAx>
+      <c:valAx><c:axId val="12"/><c:scaling><c:min val="-5"/><c:max val="10"/></c:scaling>
+        <c:axPos val="l"/><c:crossAx val="11"/><c:majorUnit val="5"/></c:valAx>`, 'gap');
+  }
+  const bars = kind === 'column' || kind === 'bar';
+  const tag = bars ? 'bar' : kind;
+  const grouping = kind === 'area' ? 'stacked' : bars ? 'clustered' : 'standard';
+  const first = series(0, 'Observed', [4, -2, null, 8], bars
+    ? bar('fixedVal', '<c:val val="12"/>', '', 'plus') : bar('stdDev', '<c:val val="2"/>'));
+  const second = series(1, 'Reference', [5, 8, 11, 14], bars
+    ? bar('percentage', '<c:noEndCap/><c:val val="50"/>', '', 'minus') : bar('stdErr', ''));
+  return replaceCachedChart(base, `<c:${tag}Chart>${bars ? `<c:barDir val="${kind === 'bar' ? 'bar' : 'col'}"/>` : ''}
+    <c:grouping val="${grouping}"/>${first}${second}${kind === 'line' ? '<c:marker val="1"/>' : ''}${axes}</c:${tag}Chart>
+    <c:catAx><c:axId val="11"/><c:scaling/><c:axPos val="${kind === 'bar' ? 'l' : 'b'}"/><c:crossAx val="12"/></c:catAx>
+    <c:valAx><c:axId val="12"/><c:scaling/><c:axPos val="${kind === 'bar' ? 'b' : 'l'}"/><c:crossAx val="11"/>
+      <c:majorUnit val="5"/></c:valAx>`, 'gap');
 }
 
 export function buildScatterChartFixture(
@@ -211,6 +307,31 @@ export function buildLogScatterFixture(base: Uint8Array, logY = true, automatic 
   return replaceCachedChart(base, plot, 'zero');
 }
 
+export function buildRadarChartFixture(
+  base: Uint8Array, style: 'standard' | 'marker' | 'filled', blanks: 'gap' | 'span' | 'zero' = 'gap'
+): Promise<Uint8Array> {
+  const reversed = style === 'standard' ? 'maxMin' : 'minMax';
+  const marker = '<c:marker><c:symbol val="diamond"/><c:size val="9"/></c:marker>';
+  const hideMarker = '<c:marker><c:symbol val="none"/></c:marker>';
+  const measuredFill = `<c:spPr><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="4472C4"/></a:gs>
+    <a:gs pos="100000"><a:srgbClr val="79ACFF"/></a:gs></a:gsLst><a:lin ang="0" scaled="1"/></a:gradFill>
+    <a:ln w="25400"><a:solidFill><a:srgbClr val="17365D"/></a:solidFill><a:prstDash val="dash"/></a:ln></c:spPr>`;
+  const hiddenLabels = '<c:dLbls><c:delete val="1"/></c:dLbls>';
+  const labels = '<c:dLbls><c:numFmt formatCode="0.0" sourceLinked="0"/><c:showVal val="1"/></c:dLbls>';
+  const plot = `<c:radarChart><c:radarStyle val="${style}"/>
+    ${series(2, 'Reference', [2, 1, 3, 4, 5], hideMarker + hiddenLabels).replace('c:order val="2"', 'c:order val="1"')}
+    ${series(7, 'Measured', [6, null, 4, -2, 0], measuredFill + marker).replace('c:order val="7"', 'c:order val="0"')}
+    ${labels}<c:axId val="11"/><c:axId val="12"/>
+    </c:radarChart>
+    <c:catAx><c:axId val="11"/><c:scaling><c:orientation val="${reversed}"/></c:scaling><c:axPos val="b"/>
+      <c:majorGridlines><c:spPr><a:ln><a:solidFill><a:srgbClr val="6688AA"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>
+      <c:crossAx val="12"/></c:catAx>
+    <c:valAx><c:axId val="12"/><c:scaling><c:orientation val="${reversed}"/><c:max val="6"/><c:min val="-2"/></c:scaling>
+      <c:axPos val="l"/><c:majorGridlines/><c:minorGridlines/><c:majorTickMark val="out"/>
+      <c:crossAx val="11"/><c:majorUnit val="2"/><c:minorUnit val="1"/></c:valAx>`;
+  return replaceCachedChart(base, plot, blanks);
+}
+
 export function buildBubbleChartFixture(base: Uint8Array, options = '', automatic = false): Promise<Uint8Array> {
   const measured = `<c:spPr><a:solidFill><a:srgbClr val="2855AA"><a:alpha val="60000"/></a:srgbClr></a:solidFill>
     <a:ln w="19050"><a:solidFill><a:srgbClr val="123456"/></a:solidFill><a:prstDash val="dash"/></a:ln></c:spPr>
@@ -231,6 +352,39 @@ export function buildBubbleChartFixture(base: Uint8Array, options = '', automati
         <a:t>Distance</a:t></a:r></a:p></c:rich></c:tx></c:title>
       <c:tickLblPos val="low"/><c:crossAx val="12"/><c:crossesAt val="10"/></c:valAx>`;
   return replaceCachedChart(base, plot, 'gap', 'b');
+}
+
+export function buildXYChartLabelsFixture(base: Uint8Array, kind: 'scatter' | 'bubble'): Promise<Uint8Array> {
+  const bubble = kind === 'bubble';
+  const size = bubble ? '<c:showBubbleSize val="1"/>' : '';
+  const points = `<c:dLbls>
+    <c:dLbl><c:idx val="1"/><c:layout><c:manualLayout><c:xMode val="edge"/><c:yMode val="edge"/>
+      <c:x val="0.25"/><c:y val="0.22"/></c:manualLayout></c:layout>
+      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p>
+        <a:r><a:t xml:space="preserve">X: </a:t></a:r>
+        <a:fld id="{12345678-1111-1111-1111-111111111111}" type="CATEGORYNAME"><a:t>stale X</a:t></a:fld><a:br/>
+        <a:r><a:t xml:space="preserve">Y: </a:t></a:r>
+        <a:fld id="{12345678-2222-2222-2222-222222222222}" type="VALUE">
+          <a:rPr><a:latin typeface="Filens XY Label"/></a:rPr><a:t>stale Y</a:t></a:fld>
+      </a:p></c:rich></c:tx><c:numFmt formatCode="0.000" sourceLinked="0"/>
+      <c:spPr><a:solidFill><a:srgbClr val="FFE2A0"/></a:solidFill></c:spPr></c:dLbl>
+    <c:dLbl><c:idx val="2"/><c:dLblPos val="t"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/></c:dLbl>
+    <c:dLbl><c:idx val="7"/><c:delete val="1"/></c:dLbl>
+  </c:dLbls>`;
+  const hidden = '<c:dLbls><c:delete val="1"/></c:dLbls>';
+  const plot = `<c:${kind}Chart>${bubble ? '' : '<c:scatterStyle val="marker"/>'}
+    ${xySeries(1, 'Hidden', [15], [0.875], hidden, bubble ? [25] : undefined)}
+    ${xySeries(0, 'Measured', [10, 20, 30, null, 80, 40, 50, 60, 70], [0.125, 0.5, 0.75, 0.9, 0.8, null, 0.25, 0.375, 0.625],
+      points, bubble ? [4, 16, -9, 64, 144, 25, 0, 9, null] : undefined, { x: '0.0', y: '0.0%', size: '0.00' })}
+    <c:dLbls><c:numFmt formatCode="0.0000" sourceLinked="1"/><c:showVal val="1"/>
+      <c:showCatName val="1"/><c:showSerName val="1"/>${size}<c:separator> | </c:separator></c:dLbls>
+    ${bubble ? '<c:showNegBubbles val="1"/>' : ''}<c:axId val="11"/><c:axId val="12"/>
+    </c:${kind}Chart>
+    <c:valAx><c:axId val="11"/><c:scaling><c:max val="70"/><c:min val="1"/></c:scaling>
+      <c:axPos val="b"/><c:crossAx val="12"/></c:valAx>
+    <c:valAx><c:axId val="12"/><c:scaling><c:max val="1"/><c:min val="0"/></c:scaling>
+      <c:axPos val="l"/><c:crossAx val="11"/></c:valAx>`;
+  return replaceCachedChart(base, plot, 'gap');
 }
 
 export function buildCombinedChartFixture(base: Uint8Array, secondary: boolean): Promise<Uint8Array> {
@@ -290,6 +444,123 @@ export function buildChartFontFixture(base: Uint8Array): Promise<Uint8Array> {
   const chartStyle = `<c:txPr><a:bodyPr/><a:lstStyle><a:defPPr><a:defRPr sz="900">
     <a:latin typeface="Filens Chart Base"/></a:defRPr></a:defPPr></a:lstStyle><a:p/></c:txPr>`;
   return writeChartPart(base, `<c:chart>${title}<c:plotArea>${bar}${axes}</c:plotArea>${legend}</c:chart>${chartStyle}`);
+}
+
+export function buildChartPointLabelsFixture(base: Uint8Array, direction: 'col' | 'bar' = 'col'): Promise<Uint8Array> {
+  const cell = '{EB500C02-BC86-434A-853C-94F9F77E4DA7}';
+  const rich = (text: string) => `<c:tx><c:rich><a:bodyPr/><a:lstStyle/>${text}</c:rich></c:tx>`;
+  const field = (type: string, id = cell) => `<a:fld id="${id}" type="${type}"><a:t>[PLACEHOLDER]</a:t></a:fld>`;
+  const points = `<c:dLbls>
+    <c:dLbl><c:idx val="2"/>${rich(`<a:p>${field('CATEGORYNAME')}<a:r><a:t xml:space="preserve"> / </a:t></a:r>
+      ${field('SERIESNAME')}<a:br/>${field('CELLREF')}</a:p><a:p><a:r><a:t>Final line</a:t></a:r></a:p>`)}
+      <c:dLblPos val="ctr"/><c:showVal val="0"/>
+      <c:extLst><c:ext uri="{CE6537A1-D6FC-4f65-9D91-7224C49458BB}">
+        <ext:dlblFieldTable xmlns:ext="http://schemas.microsoft.com/office/drawing/2012/chart">
+          <ext:dlblFTEntry><ext:txfldGUID>${cell.toLowerCase()}</ext:txfldGUID>
+            <ext:dlblFieldTableCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Cached cell</c:v></c:pt></ext:dlblFieldTableCache>
+          </ext:dlblFTEntry>
+        </ext:dlblFieldTable>
+      </c:ext></c:extLst>
+    </c:dLbl>
+    <c:dLbl><c:idx val="1"/><c:delete/></c:dLbl>
+    <c:dLbl><c:idx val="0"/>${rich(`<a:p><a:r><a:rPr sz="1500" b="1" u="sng"><a:solidFill><a:srgbClr val="BD310D"/></a:solidFill>
+      <a:latin typeface="Filens Point Label"/></a:rPr><a:t xml:space="preserve">Value </a:t></a:r>${field('VALUE')}
+      <a:r><a:t>!</a:t></a:r></a:p>`)}<c:showVal val="1"/></c:dLbl>
+    <c:dLbl><c:idx val="2147483647"/><c:showVal val="1"/></c:dLbl>
+  </c:dLbls>`;
+  const bar = `<c:barChart><c:barDir val="${direction}"/><c:grouping val="clustered"/>
+    ${series(0, 'Products', [9.5, 7, 4, 10], '', points)}
+    <c:dLbls><c:dLbl><c:idx val="3"/><c:dLblPos val="inBase"/></c:dLbl>
+      <c:numFmt formatCode="0.0" sourceLinked="0"/><c:dLblPos val="outEnd"/><c:showVal/>
+    </c:dLbls><c:axId val="11"/><c:axId val="12"/>
+  </c:barChart>`;
+  const axes = `<c:catAx><c:axId val="11"/><c:scaling/><c:axPos val="${direction === 'bar' ? 'l' : 'b'}"/><c:crossAx val="12"/></c:catAx>
+    <c:valAx><c:axId val="12"/><c:scaling><c:max val="12"/></c:scaling>
+      <c:axPos val="${direction === 'bar' ? 'b' : 'l'}"/><c:crossAx val="11"/></c:valAx>`;
+  return writeChartPart(base, `<c:chart><c:plotArea>${bar}${axes}</c:plotArea></c:chart>`);
+}
+
+export function buildChartLabelLayoutFixture(base: Uint8Array, kind: 'line' | 'column', shifted: boolean): Promise<Uint8Array> {
+  const labels = `<c:dLbls>
+    <c:dLbl><c:idx val="0"/>${shifted ? '<c:layout><c:manualLayout><c:x val="-0.06"/><c:y val="0.05"/></c:manualLayout></c:layout>' : ''}
+      <c:spPr><a:solidFill><a:srgbClr val="123456"><a:alpha val="60000"/></a:srgbClr></a:solidFill>
+        <a:ln w="22860"><a:solidFill><a:srgbClr val="FFFF00"/></a:solidFill></a:ln></c:spPr>
+      <c:txPr><a:bodyPr lIns="57150" rIns="19050"/><a:lstStyle/><a:p/></c:txPr>
+      <c:extLst><c:ext uri="{CE6537A1-D6FC-4f65-9D91-7224C49458BB}">
+        <ext:layout xmlns:ext="http://schemas.microsoft.com/office/drawing/2012/chart">
+          <c:manualLayout><c:w val="0.2"/><c:h val="0.13"/></c:manualLayout>
+        </ext:layout>
+      </c:ext></c:extLst>
+    </c:dLbl>
+    <c:dLbl><c:idx val="1"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:dLbl>
+    <c:dLbl><c:idx val="2"/><c:layout><c:manualLayout><c:xMode val="edge"/><c:yMode val="edge"/>
+      <c:wMode val="edge"/><c:hMode val="edge"/><c:x val="0.44"/><c:y val="0.12"/><c:w val="0.64"/><c:h val="0.26"/>
+    </c:manualLayout></c:layout></c:dLbl>
+    <c:spPr><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="A90B26"/></a:gs>
+      <a:gs pos="100000"><a:srgbClr val="FFEA7D"/></a:gs></a:gsLst><a:lin ang="0"/></a:gradFill>
+      <a:ln><a:solidFill><a:srgbClr val="911E2D"/></a:solidFill></a:ln></c:spPr>
+    <c:showVal val="1"/>
+  </c:dLbls>`;
+  const tag = kind === 'line' ? 'lineChart' : 'barChart';
+  const direction = kind === 'line' ? '' : '<c:barDir val="col"/>';
+  const grouping = kind === 'line' ? 'standard' : 'clustered';
+  const marker = kind === 'line' ? '<c:marker><c:symbol val="circle"/><c:size val="9"/></c:marker>' : '';
+  return replaceCachedChart(base, `<c:${tag}>${direction}<c:grouping val="${grouping}"/>
+    ${series(0, 'Products', [6, 3, 4, null], marker, labels)}
+    <c:axId val="11"/><c:axId val="12"/></c:${tag}>
+    <c:catAx><c:axId val="11"/><c:scaling/><c:axPos val="b"/><c:crossAx val="12"/></c:catAx>
+    <c:valAx><c:axId val="12"/><c:scaling><c:max val="8"/></c:scaling>
+      <c:axPos val="l"/><c:crossAx val="11"/></c:valAx>`, 'gap', 'b');
+}
+
+export function buildCircularChartLabelsFixture(base: Uint8Array, kind: 'pie' | 'doughnut'): Promise<Uint8Array> {
+  const labelFont = `<c:txPr><a:bodyPr wrap="square"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900">
+    <a:latin typeface="Filens Slice Label"/></a:defRPr></a:pPr></a:p></c:txPr>`;
+  const labels = `<c:dLbls>
+    <c:dLbl><c:idx val="0"/><c:layout><c:manualLayout><c:xMode val="edge"/><c:yMode val="edge"/>
+      <c:x val="0.79"/><c:y val="0.69"/><c:w val="0.2"/>
+    </c:manualLayout></c:layout><c:tx><c:rich><a:bodyPr wrap="square"/><a:lstStyle/><a:p>
+      <a:r><a:rPr b="1"/><a:t>Revenue</a:t></a:r><a:r><a:t xml:space="preserve"> total </a:t></a:r>
+      <a:fld id="{AD3F724D-D207-4799-9D0B-642BF11C44F1}" type="VALUE"><a:t>[VALUE]</a:t></a:fld>
+    </a:p></c:rich></c:tx><c:numFmt formatCode="$#,##0" sourceLinked="0"/>
+      <c:spPr><a:solidFill><a:srgbClr val="FFF6D2"/></a:solidFill></c:spPr></c:dLbl>
+    <c:dLbl><c:idx val="1"/><c:layout><c:manualLayout><c:w val="0.3"/></c:manualLayout></c:layout>
+      <c:numFmt formatCode="0.00%" sourceLinked="0"/><c:dLblPos val="bestFit"/>
+      <c:showVal val="1"/><c:showPercent val="1"/><c:separator>&#10;</c:separator></c:dLbl>
+    <c:dLbl><c:idx val="2"/><c:delete val="1"/></c:dLbl>
+    ${labelFont}<c:dLblPos val="ctr"/><c:showVal val="0"/><c:showPercent val="1"/>
+    <c:showLeaderLines val="1"/><c:leaderLines><c:spPr><a:ln w="19050">
+      <a:solidFill><a:srgbClr val="582287"/></a:solidFill><a:prstDash val="dash"/>
+    </a:ln></c:spPr></c:leaderLines>
+  </c:dLbls>`;
+  const inner = series(0, 'Revenue', [7000, -2000, 1000, 0], labels);
+  const outer = kind === 'doughnut' ? series(1, 'Costs', [1, 3, 0, null],
+    `<c:dLbls>${labelFont}<c:dLblPos val="inEnd"/><c:showVal val="0"/><c:showPercent val="1"/></c:dLbls>`) : '';
+  const layout = `<c:layout><c:manualLayout><c:layoutTarget val="inner"/>
+    <c:xMode val="edge"/><c:yMode val="edge"/><c:x val="0.10"/><c:y val="0.12"/><c:w val="0.68"/><c:h val="0.78"/>
+  </c:manualLayout></c:layout>`;
+  return writeChartPart(base, `<c:chart><c:plotArea>${layout}<c:${kind}Chart><c:varyColors val="1"/>
+    ${inner}${outer}${kind === 'doughnut' ? '<c:holeSize val="50"/>' : ''}</c:${kind}Chart></c:plotArea></c:chart>`);
+}
+
+export function buildDensePieLabelsFixture(base: Uint8Array, manualOnly: boolean): Promise<Uint8Array> {
+  const names = ['Product sales', 'East support', 'West support', 'Field service', 'Team advice',
+    'Staff training', 'Office support', 'Online sales'];
+  const values = [48, 4, 4, 4, 4, 4, 4, 28];
+  const cache = `<c:cat><c:strLit><c:ptCount val="${names.length}"/>${names.map((name, index) =>
+    `<c:pt idx="${index}"><c:v>${name}</c:v></c:pt>`).join('')}</c:strLit></c:cat>`;
+  const labels = `<c:dLbls>
+    <c:dLbl><c:idx val="3"/><c:layout><c:manualLayout><c:xMode val="edge"/><c:yMode val="edge"/>
+      <c:x val="0.02"/><c:y val="0.48"/><c:w val="0.23"/><c:h val="0.12"/>
+    </c:manualLayout></c:layout><c:spPr><a:solidFill><a:srgbClr val="FFE2A0"/></a:solidFill></c:spPr></c:dLbl>
+    ${manualOnly ? names.map((_, index) => index === 3 ? '' :
+      `<c:dLbl><c:idx val="${index}"/><c:delete val="1"/></c:dLbl>`).join('') : ''}
+    <c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900"/></a:pPr></a:p></c:txPr>
+    <c:showCatName val="1"/><c:showLeaderLines val="1"/>
+  </c:dLbls>`;
+  return writeChartPart(base, `<c:chart><c:plotArea><c:layout><c:manualLayout><c:layoutTarget val="inner"/>
+    <c:xMode val="edge"/><c:yMode val="edge"/><c:x val="0.28"/><c:y val="0.11"/><c:w val="0.46"/><c:h val="0.72"/>
+    </c:manualLayout></c:layout><c:pieChart>${series(0, 'Sales', values, labels, '', cache)}</c:pieChart></c:plotArea></c:chart>`);
 }
 
 export async function buildChartAxisTitleFixture(
@@ -389,14 +660,21 @@ async function writeChartPart(base: Uint8Array, content: string): Promise<Uint8A
   return zip.generateAsync({ type: 'uint8array' });
 }
 
-export function buildChartAnimationDataFixture(base: Uint8Array, kind: 'column' | 'line'): Promise<Uint8Array> {
-  const first = series(40, 'Observed', [3, 5, 7, 8]).replace('<c:order val="40"/>', '<c:order val="0"/>');
-  const second = series(17, 'Target', [2, 6, 4, 1]).replace('<c:order val="17"/>', '<c:order val="1"/>');
+export function buildChartAnimationDataFixture(base: Uint8Array, kind: 'column' | 'line' | 'area'): Promise<Uint8Array> {
+  const paint = (color: string) => kind === 'column' ? '' : `<c:spPr>
+    <a:solidFill><a:srgbClr val="${color}"/></a:solidFill>
+    <a:ln w="57150"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill></a:ln></c:spPr>`;
+  const first = series(40, 'Observed', [3, 5, 7, 8], paint('147935'), kind === 'line' ? '<c:smooth val="1"/>' : '')
+    .replace('<c:order val="40"/>', '<c:order val="0"/>');
+  const boxedLabel = kind === 'column' ? `<c:dLbls><c:dLbl><c:idx val="0"/><c:spPr>
+    <a:solidFill><a:srgbClr val="F4CC55"/></a:solidFill></c:spPr></c:dLbl></c:dLbls>` : '';
+  const second = series(17, 'Target', [2, 6, 4, 1], paint('CB5319'), boxedLabel).replace('<c:order val="17"/>', '<c:order val="1"/>');
   const plot = kind === 'column'
     ? `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>${first}${second}
        <c:dLbls><c:showVal val="1"/></c:dLbls><c:axId val="11"/><c:axId val="12"/></c:barChart>`
-    : `<c:lineChart><c:grouping val="standard"/>${second}${first}
-       <c:marker val="1"/><c:axId val="11"/><c:axId val="12"/></c:lineChart>`;
+    : `<c:${kind}Chart><c:grouping val="standard"/>${second}${first}
+       ${kind === 'line' ? '<c:marker val="1"/>' : '<c:dLbls><c:showVal val="1"/></c:dLbls>'}
+       <c:axId val="11"/><c:axId val="12"/></c:${kind}Chart>`;
   return replaceCachedChart(base, `${plot}
     <c:catAx><c:axId val="11"/><c:scaling><c:orientation val="maxMin"/></c:scaling><c:axPos val="b"/><c:crossAx val="12"/></c:catAx>
     <c:valAx><c:axId val="12"/><c:scaling/><c:axPos val="l"/><c:majorGridlines/><c:crossAx val="11"/></c:valAx>`,

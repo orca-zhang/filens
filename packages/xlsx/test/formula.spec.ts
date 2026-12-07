@@ -1,4 +1,5 @@
 import { openZipArchive } from '@filens/core';
+import { XMLParser } from 'fast-xml-parser';
 import { describe, expect, it, vi } from 'vitest';
 import { WorksheetCellIndex } from '../src/cell-index';
 import { displaySpillCell, evaluateWorksheetFormula, registerWorkbookFormulas } from '../src/cell-value';
@@ -20,6 +21,7 @@ import { createSumProductWorkbook } from './fixtures/sum-product-workbook.mjs';
 import { createAggregateWorkbook, createForecastTimelineWorkbook, createModeWorkbook, createPercentileWorkbook, createRankingWorkbook, createStatisticalFormulaWorkbook } from './fixtures/aggregate-workbook.mjs';
 import { createLetWorkbook } from './fixtures/let-workbook.mjs';
 import { createArraySelectionWorkbook } from './fixtures/array-selection-workbook.mjs';
+import { createPivotQueryWorkbook, createPivotSheetSelectionWorkbook } from './fixtures/pivot-query-workbook.mjs';
 
 function sheet(values: string[], formula: string) {
   const result: ParsedCell = { ref: 'B1', row: 1, column: 2, value: '', formula, needsCalculation: true };
@@ -30,6 +32,108 @@ function sheet(values: string[], formula: string) {
   model.rows[0].cells.push(result);
   return { model, result };
 }
+
+it.each([[0, 0], [40_000, 0], [0, 40_000], [40_000, 40_000]])('batches GETPIVOTDATA cache dictionaries (%s shared, %s grouped)', async (cacheItems, groupedItems) => {
+  const source = await createPivotQueryWorkbook({ cacheItems, groupedItems });
+  const zipEntries = await openZipArchive(source);
+  const records = vi.spyOn(zipEntries.get('xl/pivotCache/pivotCacheRecords1.xml')!, 'text');
+  const entry = zipEntries.get('xl/pivotCache/pivotCacheDefinition1.xml')!;
+  const cache = vi.spyOn(entry, 'text');
+  const chunks = cacheItems || groupedItems ? vi.spyOn(entry, 'chunks') : undefined;
+  const parser = vi.spyOn(XMLParser.prototype, 'parse');
+  let largest = 0;
+  const workbook = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, {}).finally(() => {
+    for (const [xml] of parser.mock.calls) {
+      if (typeof xml === 'string' && xml.includes('<p:pivotCacheDefinition')) largest = Math.max(largest, xml.length);
+    }
+    parser.mockRestore();
+  });
+  expect(cache).toHaveBeenCalledTimes(chunks ? 0 : 1);
+  if (chunks) expect(chunks).toHaveBeenCalledTimes(1);
+  expect(largest).toBeGreaterThan(0);
+  expect(largest).toBeLessThanOrEqual(512 * 1024 + 1024);
+  expect(records).not.toHaveBeenCalled();
+  for (const { sheets: [report] } of [clonePreviewWorkbook(workbook), workbook]) {
+    const index = new WorksheetCellIndex(report);
+    const read = (row: number, column: number) => {
+      const cell = index.get(row, column);
+      if (cell) return resolveCellValue(report, cell);
+      return displaySpillCell(report, row, column, cell)?.value;
+    };
+    expect(Array.from({ length: 11 }, (_, i) => read(1, i + 1))).toEqual([
+      '63', '33', '10', '#N/A', '63', '#REF!', '#REF!', '5', '60', '#REF!', '997'
+    ]);
+    expect([read(2, 1), read(2, 2), read(3, 1), read(4, 1), read(1048576, 16384)]).toEqual(['10', '20', '30', '30', '7']);
+    expect(index.get(1, 4)?.valueType).toBe('error');
+  }
+});
+
+it.each([false, true])('reads large PivotTable field and axis items with buffered fallback: %s', async pivotComment => {
+  const source = await createPivotQueryWorkbook({ pivotRows: 40_000, pivotComment });
+  const zipEntries = await openZipArchive(source);
+  const entry = zipEntries.get('xl/pivotTables/pivotTable2.xml')!;
+  const text = vi.spyOn(entry, 'text');
+  const chunks = vi.spyOn(entry, 'chunks');
+  const parser = vi.spyOn(XMLParser.prototype, 'parse');
+  let largest = 0, groupParses = 0;
+  const workbook = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, {}).finally(() => {
+    for (const [xml] of parser.mock.calls) {
+      if (typeof xml === 'string' && xml.includes('<pivotTableDefinition')) {
+        largest = Math.max(largest, xml.length);
+        groupParses++;
+      }
+    }
+    parser.mockRestore();
+  });
+  expect(chunks).toHaveBeenCalledTimes(1);
+  expect(text).toHaveBeenCalledTimes(pivotComment ? 1 : 0);
+  if (!pivotComment) {
+    expect(groupParses).toBeGreaterThan(3);
+    expect(largest).toBeLessThanOrEqual(512 * 1024 + 1024);
+  }
+  const [report] = workbook.sheets;
+  const index = new WorksheetCellIndex(report);
+  expect([8, 9, 12].map(column => resolveCellValue(report, index.get(1, column)!))).toEqual(['5', '60', '81']);
+  expect(resolveCellValue(report, index.get(1048576, 16384)!)).toBe('7');
+});
+
+it.each([
+  ['direct', true], ['direct', false], ['name', true], ['dynamic', true]
+] as const)('selects PivotTable sheets for a %s anchor with preview %s', async (anchor, preview) => {
+  const source = await createPivotSheetSelectionWorkbook({ anchor });
+  const zipEntries = await openZipArchive(source);
+  const archiveParts = [
+    'xl/worksheets/_rels/sheet3.xml.rels', 'xl/pivotTables/pivotTable3.xml', 'xl/pivotCache/pivotCacheDefinition2.xml'
+  ].map(path => vi.spyOn(zipEntries.get(path)!, 'text'));
+  const workbook = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, preview ? {} : undefined);
+  for (const read of archiveParts) expect(read).toHaveBeenCalledTimes(preview && anchor === 'direct' ? 0 : 1);
+  const [report, pivot] = workbook.sheets;
+  expect(resolveCellValue(report, report.rows[0].cells[0])).toBe(anchor === 'direct' ? '63' : '83');
+  expect(resolveCellValue(pivot, new WorksheetCellIndex(pivot).get(10, 1)!)).toBe('63');
+});
+
+it.each([
+  ['direct', false, '63'], ['direct', true, '63'], ['spanning', false, '#REF!'], ['shared', false, '63']
+] as const)('selects PivotTables by range for a %s anchor with a large definition %s', async (anchor, large, value) => {
+  const source = await createPivotSheetSelectionWorkbook({ anchor, sameSheet: true, archiveItems: large ? 40_000 : 0 });
+  const zipEntries = await openZipArchive(source);
+  const table = zipEntries.get('xl/pivotTables/pivotTable3.xml')!;
+  const text = vi.spyOn(table, 'text');
+  const chunks = large ? vi.spyOn(table, 'chunks') : undefined;
+  const cache = vi.spyOn(zipEntries.get('xl/pivotCache/pivotCacheDefinition2.xml')!, 'text');
+  const workbook = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, {});
+  expect(text).toHaveBeenCalledTimes(large ? 0 : 1);
+  if (chunks) expect(chunks).toHaveBeenCalledTimes(1);
+  expect(cache).toHaveBeenCalledTimes(anchor === 'direct' ? 0 : 1);
+  const [report, pivot] = workbook.sheets;
+  const index = new WorksheetCellIndex(report);
+  expect(resolveCellValue(report, index.get(1, 1)!)).toBe(value);
+  const tables = pivot.pivotTables?.map(({ firstRow, firstColumn }) => [firstRow, firstColumn]);
+  expect(tables).toEqual(anchor === 'direct' ? [[3, 1], [12, 1]]
+    : anchor === 'spanning' ? [[3, 1], [3, 7]] : [[3, 1], [12, 1], [3, 7]]);
+  if (anchor === 'direct') expect([3, 4].map(column => resolveCellValue(report, index.get(1, column)!))).toEqual(['60', '#REF!']);
+  if (anchor === 'shared') expect(resolveCellValue(report, index.get(10, 1)!)).toBe('60');
+});
 
 describe('ETS timeline formulas', () => {
   it('reads a shared history once per render and refreshes each forecast with the clock', () => {
@@ -1314,6 +1418,11 @@ describe('rounding to a multiple', () => {
 
 describe('nearest multiples and truncation', () => {
   it.each([
+    ['ROUND(305.71/400,5)', '0.76428'], ['ROUND(-305.71/400,5)', '-0.76428'],
+    ['ROUND(8.4454801128564974,12)', '8.445480112857'],
+    ['ROUND(2.67499999999999,2)', '2.67'], ['ROUND(-2.67499999999999,2)', '-2.67'],
+    ['ROUND(149.99999999999997,-2)', '200'], ['ROUND(149.999999999999,-2)', '100'],
+    ['TEXTJOIN("|",FALSE,ROUND({305.71;-305.71}/400,5))', '0.76428|-0.76428'],
     ['MROUND(10,3)', '9'], ['MROUND(-10,-3)', '-9'], ['MROUND(1.3,0.2)', '1.4'],
     ['MROUND(6.05,0.1)', '6'], ['MROUND(7.05,0.1)', '7.1'], ['MROUND(-4.5,-3)', '-6'],
     ['MROUND(5,-2)', '#NUM!'], ['MROUND(-2,5)', '#NUM!'], ['MROUND(12,0)', '0'],
@@ -3412,7 +3521,9 @@ describe('AGGREGATE', () => {
     ['AGGREGATE(9,,A:A)', '7'], ['AGGREGATE(9,8,A:A)', '#VALUE!'], ['AGGREGATE(20,0,A:A)', '#VALUE!'],
     ['AGGREGATE(15,6,A:A)', '#VALUE!'], ['AGGREGATE(14,4,A:A,0)', '#NUM!'],
     ['AGGREGATE(18,4,{1;2},0.1)', '#NUM!'], ['AGGREGATE(16,4,{1;2},1.1)', '#NUM!'],
-    ['AGGREGATE(19,4,{1,2,3},2)', '2'], ['AGGREGATE(13,4,{3,1;3,1})', '1'],
+    ['AGGREGATE(19,4,{1,2,3},2)', '2'], ['AGGREGATE(13,4,{3,1;3,1})', '3'],
+    ['AGGREGATE(13,4,{77;28;28;77})', '77'], ['AGGREGATE(13,6,{9;#DIV/0!;3;3;9})', '9'],
+    ['AGGREGATE(13,4,A:A*0+9,C:C*0+3)', '9'], ['AGGREGATE(13,4,{9;3;3;9;3})', '3'],
     ['AGGREGATE(14,7,A:A/(A:A>0),1)', '5'], ['AGGREGATE(14,5,A:A,1)', '2'],
     ['AGGREGATE(9,7,A:A+0)', '7'], ['AGGREGATE(12,4,A:A+0,C:C+3)', '3'],
     ['AGGREGATE(13,4,A:A+0)', '0'], ['AGGREGATE(1,6,{2;#DIV/0!;6})', '4'],
@@ -3421,6 +3532,13 @@ describe('AGGREGATE', () => {
   ])('handles %s', (formula, expected) => {
     const { model, result } = sheet(['2', '5'], formula);
     model.hiddenRows = [{ first: 2, last: 2 }];
+    expect(resolveCellValue(model, result)).toBe(expected);
+  });
+
+  it.each([[0, '77'], [1, '28']])('breaks a mode tie in visible source order for option %s', (option, expected) => {
+    const { model, result } = sheet(['77', '28', '28', '77', '77'], `AGGREGATE(13,${option},A:A)`);
+    model.hiddenRows = [{ first: 1, last: 1 }];
+    model.rows[4].cells[0].formula = 'SUBTOTAL(1,A1)';
     expect(resolveCellValue(model, result)).toBe(expected);
   });
 
@@ -3604,7 +3722,22 @@ describe('workbook text formulas', () => {
       expect(results.rows[1].cells.map(cell => read(2, cell.column))).toEqual(['オオサカフ', 'オオサカフ', '仮名', 'ﾄｳｷｮｳ 2026', 'トウきょう 2026']);
       expect(read(1048576, 16384)).toBe('😀フクオカ');
       expect(input.rows[0].cells[0].value).toBe('東京都');
+      expect(input.rows[0].cells[0].showPhonetic).toBeUndefined();
+      expect(input.rows[0].cells[1].showPhonetic).toBe(true);
+      expect(input.rows[0].cells[1].richText).toBe(input.rows[0].cells[0].richText);
       expect(input.rows[1].cells[0].richText?.runs.map(run => run.text)).toEqual(['大', '阪府']);
+      expect(input.rows[1].cells[1]).toMatchObject({ showPhonetic: true, richText: { phoneticGuide: { runs: [
+        { start: 0, end: 2, text: 'オオサカ' }, { start: 2, end: 3, text: 'フ' }
+      ] } } });
+      expect(input.rows[2].cells[1].richText?.phoneticGuide?.style).toMatchObject({ fontSize: 8, alignment: 'center' });
+      expect(input.rows[2].cells[1].richText?.phoneticGuide?.style?.font).toBe(input.phoneticStyle?.font);
+      expect(input.phoneticStyle).toMatchObject({ fontSize: 8, alignment: 'distributed', color: '#125687' });
+      expect(input.phoneticColumns).toEqual([3, 5, 16384].map(column => ({ firstColumn: column, lastColumn: column })));
+      expect(input.rows[3].cells.at(-1)?.showPhonetic).toBe(false);
+      expect(input.rows[4].showPhonetic).toBe(true);
+      expect(input.rows[4].cells.at(-1)?.showPhonetic).toBe(false);
+      expect(input.rows[5].showPhonetic).toBe(false);
+      expect(input.rows[5].cells.at(-1)?.showPhonetic).toBe(true);
       expect(cells.get(1, 1)?.valueType).toBe('text');
       expect(cells.get(1, 3)?.valueType).toBe('error');
     }
@@ -4179,7 +4312,7 @@ describe('workbook lookup formulas', () => {
     ['LOOKUP(2,{1;2},{10;#REF!})', '#REF!'], ['LOOKUP(NA(),{1;2})', '#N/A'],
     ['LOOKUP(C1,{-1;1})', '#N/A'], ['LOOKUP(2,{1,2;3,4},{10;20})', '#VALUE!'],
     ['TEXTJOIN("|",FALSE,LOOKUP({1;3;4},{1;2;4},{"a","b","c"}))', 'a|b|c'],
-    ['MATCH(2,A:A,0)', '2'], ['MATCH(2,A1:A4)', '3'], ['MATCH(3,A1:A4,1)', '3'],
+    ['MATCH(2,A:A,0)', '2'], ['MATCH(A1:A8,A:A,0)', '1'], ['MATCH(2,A1:A4)', '3'], ['MATCH(3,A1:A4,1)', '3'],
     ['MATCH(3,A5:A8,-1)', '3'],
     ['MATCH(1.1,{-1.1,2.1,3.1,4.1},-1)', '#N/A'],
     ['MATCH(-2,{-1.1,2.1,3.1,4.1},-1)', '4'],
@@ -4370,6 +4503,17 @@ describe('workbook lookup formulas', () => {
     expect(model.rows.filter(row => !row.cells[0].needsCalculation).length).toBeLessThan(32);
   });
 
+  it.each([false, true])('reuses one exact MATCH scan across declared array keys with dynamic metadata %s', dynamic => {
+    const { model, result } = sheet(Array.from({ length: 8192 }, (_, index) => String(index + 1)),
+      'SUM(MATCH(SEQUENCE(128,1,8192,-1),A:A,0))');
+    model.arrayFormulas = [{ firstRow: 1, lastRow: 1, firstColumn: 2, lastColumn: 2, dynamic: dynamic ? true : undefined }];
+    const visit = vi.spyOn(WorksheetCellIndex.prototype, 'forEachInRange');
+    try {
+      expect(resolveCellValue(model, result)).toBe('1040448');
+      expect(visit).toHaveBeenCalledTimes(1);
+    } finally { visit.mockRestore(); }
+  });
+
   it('resolves cross-sheet names and lazy return values through the real workbook loader', async () => {
     const { sheets: [summary, stock, rates] } = await loadXlsxWorkbook(await createLookupFormulaWorkbook());
     const row = (index: number) => summary.rows[index].cells.map(cell => resolveCellValue(summary, cell));
@@ -4378,7 +4522,12 @@ describe('workbook lookup formulas', () => {
     expect(row(2)).toEqual(['TRUE', '=Rates!A1*2', '2', '75', '18', '=Rates!A1*2', '18']);
     expect(row(3)).toEqual(['#N/A']);
     expect(row(4)).toEqual(['#N/A', '4', '#REF!', '#VALUE!', 'Tier B', '#N/A']);
-    expect(row(5)).toEqual(['1048576', '120', '20']);
+    expect(row(5)).toEqual(['1', '1']);
+    expect([2, 3, 4, 5, 7, 8].map(column => displaySpillCell(summary, 6, column)?.value))
+      .toEqual(['3', '3', '#N/A', '#REF!', '2', '3']);
+    expect(displaySpillCell(summary, 6, 5)?.valueType).toBe('error');
+    expect(row(6)).toEqual(['1048576', '1048576', '120', '20']);
+    expect(displaySpillCell(summary, 1048576, 16381)?.value).toBe('1');
     expect(rates.rows[0].cells.find(cell => cell.ref === 'H1')?.needsCalculation).toBe(true);
     expect(summary.rows[0].cells[3].valueType).toBe('boolean');
     expect(stock.rows.at(-1)?.cells[1]).toMatchObject({ value: '20', needsCalculation: false });
@@ -4597,7 +4746,7 @@ describe('typed workbook formulas', () => {
     expect(row(1)).toEqual(['10', '15', '7.5', 'total: 15', 'safe', '2.68', '1', '1', '6']);
     expect(input.rows[0].cells[0].value).toBe('10');
     expect(row(2)).toEqual(['=Input!B1', 'missing', '#N/A', '4:TRUE', '5', "='[remote.xlsx]Sheet1'!A1", '3.4', '-3.2', '#DIV/0!']);
-    expect(row(3)).toEqual(['9', '6', '7.1', '-4', '-5', '-3.33', '#NUM!', '-3']);
+    expect(row(3)).toEqual(['9', '6', '7.1', '-4', '-5', '-3.33', '#NUM!', '-3', '0.76428']);
     expect(row(5)).toEqual(['5', '3', '5', '10', '4', '-1', '5.605', '3.1416', 'domain']);
     expect(row(7)).toEqual(['120', '220', '100', '#NUM!', '0']);
     expect(displaySpillCell(summary, 7, 4)?.value).toBe('1000');

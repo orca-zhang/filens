@@ -1,11 +1,11 @@
 # Preview 0.3.8 runtime and package sizes
 
-Source runtimes measured 2026-12-06; these include current preview changes and can differ from the published package with the same base version. Runtime rows use **MB = 1,000,000 bytes**. All-in-one rows use the supplied Zopfli gzip and Brotli quality 11 files; other rows use gzip level 9 and Brotli quality 11. Serve the precompressed files with Content-Encoding to obtain these transfer sizes. Main runtimes include Vue, styles, workers and document/image/STEP WASM. Archive and IFC worker/WASM, DGN and Revit WASM and their shared CAD worker, fabrication worker, Motion Photo runtime and XLSX regex WASM load on demand. Runtime rows exclude HTML, types, README and notices.
+Source runtimes measured 2026-12-07; these include current preview changes and can differ from the published package with the same base version. Runtime rows use **MB = 1,000,000 bytes**. All-in-one rows use the supplied Zopfli gzip and Brotli quality 11 files; other rows use gzip level 9 and Brotli quality 11. Serve the precompressed files with Content-Encoding to obtain these transfer sizes. Main runtimes include Vue, styles, workers and document/image/STEP WASM. Archive and IFC worker/WASM, DGN and Revit WASM and their shared CAD worker, fabrication worker, Motion Photo runtime, PDF OpenJPEG WASM and XLSX regex WASM load on demand. Runtime rows exclude HTML, types, README and notices.
 
 | Runtime | Raw MB | gzip MB | Brotli MB |
 | --- | ---: | ---: | ---: |
-| Split main runtime | 17.05 | 5.89 | 4.64 |
-| All-in-one main JS (precompressed) | 7.67 | 4.00 | 3.82 |
+| Split main runtime | 17.30 | 5.97 | 4.71 |
+| All-in-one main JS (precompressed) | 7.77 | 4.00 | 3.81 |
 | Optional archive WASM + worker (either build) | 1.17 | 0.46 | 0.36 |
 | On-demand fabrication worker (either build) | 0.19 | 0.04 | 0.04 |
 | On-demand IFC WASM + worker (either build) | 5.44 | 1.07 | 0.71 |
@@ -13,9 +13,10 @@ Source runtimes measured 2026-12-06; these include current preview changes and c
 | On-demand Revit WASM (either build) | 6.47 | 2.44 | 1.56 |
 | On-demand Motion Photo runtime (either build) | 0.06 | 0.03 | 0.02 |
 | On-demand shared CAD worker (either build) | 0.02 | 0.01 | 0.01 |
+| On-demand PDF OpenJPEG WASM (either build) | 0.25 | 0.08 | 0.07 |
 | On-demand XLSX regex WASM (either build) | 0.28 | 0.08 | 0.07 |
-| Split with on-demand assets | 31.35 | 10.37 | 7.70 |
-| All-in-one with on-demand assets | 21.98 | 8.47 | 6.88 |
+| Split with on-demand assets | 31.85 | 10.52 | 7.83 |
+| All-in-one with on-demand assets | 22.33 | 8.56 | 6.94 |
 
 [Exact runtime bytes](preview-build-sizes.json).
 

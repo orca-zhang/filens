@@ -29,7 +29,17 @@ const korean: DbNumberProfile[] = [
   { digits: '영일이삼사오육칠팔구', places: ' 십백천', groups: ' 만억조' }
 ];
 
-export function dbNumberProfile(locale: string | undefined, kind: number): DbNumberProfile | undefined {
+// Extended locale IDs use these glyphs even where an explicit DBNum directive uses a different form.
+const extendedProfiles: Partial<Record<number, DbNumberProfile>> = {
+  0x1c: { ...japanese[1], digits: '〇壱弐参四伍六七八九' },
+  0x1e: { ...simplified[0], digits: '○一二三四五六七八九' },
+  0x21: { ...traditional[0], digits: '○一二三四五六七八九' },
+  0x24: { ...korean[0], digits: '０一二三四五六七八九' },
+  0x25: { ...korean[1], digits: '零壹貳參四伍六七八九' }
+};
+
+export function dbNumberProfile(locale: string | undefined, kind: number, numeral?: number): DbNumberProfile | undefined {
+  if (numeral !== undefined && extendedProfiles[numeral]) return extendedProfiles[numeral];
   const tag = locale?.toLowerCase() ?? '';
   const language = tag.split('-')[0];
   if (language === 'ja') return japanese[kind - 1];

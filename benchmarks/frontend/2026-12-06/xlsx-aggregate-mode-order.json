@@ -1,0 +1,587 @@
+{
+  "date": "2026-12-06",
+  "platform": {
+    "os": "darwin",
+    "release": "25.6.0",
+    "architecture": "arm64",
+    "node": "v20.20.2"
+  },
+  "reference": {
+    "workbook": "functions-excel-2010.xlsx",
+    "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/functions-excel-2010.xlsx",
+    "application": "Microsoft Excel 15.0300",
+    "sheet": "Sheet2",
+    "method": "Remove the nine saved results in O17:O25 and add a dependent text formula at XFD1048576. Compare the public XLSX reader and preview with the original saved results.",
+    "observations": "77 and 28 tie in frequency with all rows included. 77 appears first and 28 reaches its second occurrence first. Excel saves 77.",
+    "sourceSha256": "16a2f714110e538e505d566ff4fdf8267c49ac80b11f87b2b671bac894537b25",
+    "uncachedSha256": "383a51c8fb6b58bbef3ce637df5656c27a29a1408b932b4f66adc4410329840d",
+    "results": [
+      {
+        "ref": "O17",
+        "saved": "77",
+        "option": "",
+        "before": "28",
+        "after": "77"
+      },
+      {
+        "ref": "O18",
+        "saved": "77",
+        "option": "0",
+        "before": "28",
+        "after": "77"
+      },
+      {
+        "ref": "O19",
+        "saved": "77",
+        "option": "1",
+        "before": "77",
+        "after": "77"
+      },
+      {
+        "ref": "O20",
+        "saved": "77",
+        "option": "2",
+        "before": "28",
+        "after": "77"
+      },
+      {
+        "ref": "O21",
+        "saved": "77",
+        "option": "3",
+        "before": "77",
+        "after": "77"
+      },
+      {
+        "ref": "O22",
+        "saved": "77",
+        "option": "4",
+        "before": "28",
+        "after": "77"
+      },
+      {
+        "ref": "O23",
+        "saved": "77",
+        "option": "5",
+        "before": "77",
+        "after": "77"
+      },
+      {
+        "ref": "O24",
+        "saved": "77",
+        "option": "6",
+        "before": "28",
+        "after": "77"
+      },
+      {
+        "ref": "O25",
+        "saved": "77",
+        "option": "7",
+        "before": "77",
+        "after": "77"
+      }
+    ],
+    "finalRef": "XFD1048576",
+    "finalBefore": "28|28|77",
+    "finalAfter": "77|77|77"
+  },
+  "calculation": {
+    "generator": "XlsxWriter 3.2.9",
+    "formula": "AGGREGATE(13,4,Data!A:A)",
+    "method": "Five alternating before/after pairs of fresh Node processes per workbook. Load the workbook through a file-backed Blob, mark the formula for recalculation and request garbage collection before timing one resolveCellValue call. Both builds use the same worktree apart from the mode change. Peak RSS covers the process lifetime, including workbook loading. The difference between the two peak readings captures any new process peak during evaluation.",
+    "workloads": [
+      {
+        "kind": "repeated",
+        "numericRows": 320000,
+        "distinctValues": 2,
+        "values": "Alternating 77 and 28, in that order.",
+        "bytes": 1601784,
+        "sha256": "580aa733b50b4c348b30a67b477ecb277bccd6f3f2197b550abf06e4cd8bba5b",
+        "medians": {
+          "before": {
+            "calculationMs": 38.49516700000004,
+            "peakBeforeKiB": 211328,
+            "peakAfterKiB": 214592,
+            "additionalPeakKiB": 3456,
+            "result": "28"
+          },
+          "after": {
+            "calculationMs": 26.03804199999996,
+            "peakBeforeKiB": 211136,
+            "peakAfterKiB": 211136,
+            "additionalPeakKiB": 0,
+            "result": "77"
+          }
+        },
+        "observations": [
+          {
+            "version": "before",
+            "run": 1,
+            "ms": 38.48266699999999,
+            "peakBeforeKiB": 210576,
+            "peakAfterKiB": 213664,
+            "result": "28"
+          },
+          {
+            "version": "after",
+            "run": 1,
+            "ms": 26.387249999999995,
+            "peakBeforeKiB": 214384,
+            "peakAfterKiB": 214384,
+            "result": "77"
+          },
+          {
+            "version": "after",
+            "run": 2,
+            "ms": 27.38862499999999,
+            "peakBeforeKiB": 207920,
+            "peakAfterKiB": 207920,
+            "result": "77"
+          },
+          {
+            "version": "before",
+            "run": 2,
+            "ms": 39.16899999999998,
+            "peakBeforeKiB": 211328,
+            "peakAfterKiB": 215056,
+            "result": "28"
+          },
+          {
+            "version": "before",
+            "run": 3,
+            "ms": 37.865542000000005,
+            "peakBeforeKiB": 211472,
+            "peakAfterKiB": 214592,
+            "result": "28"
+          },
+          {
+            "version": "after",
+            "run": 3,
+            "ms": 26.009957999999983,
+            "peakBeforeKiB": 207312,
+            "peakAfterKiB": 207312,
+            "result": "77"
+          },
+          {
+            "version": "after",
+            "run": 4,
+            "ms": 25.95241599999997,
+            "peakBeforeKiB": 211408,
+            "peakAfterKiB": 211408,
+            "result": "77"
+          },
+          {
+            "version": "before",
+            "run": 4,
+            "ms": 38.49516700000004,
+            "peakBeforeKiB": 211392,
+            "peakAfterKiB": 214848,
+            "result": "28"
+          },
+          {
+            "version": "before",
+            "run": 5,
+            "ms": 40.193250000000035,
+            "peakBeforeKiB": 209424,
+            "peakAfterKiB": 213248,
+            "result": "28"
+          },
+          {
+            "version": "after",
+            "run": 5,
+            "ms": 26.03804199999996,
+            "peakBeforeKiB": 211136,
+            "peakAfterKiB": 211136,
+            "result": "77"
+          }
+        ]
+      },
+      {
+        "kind": "distinct",
+        "numericRows": 320000,
+        "distinctValues": 320000,
+        "values": "The value in zero-based position i is (i * 10007) % 320000 + 1.",
+        "bytes": 2937410,
+        "sha256": "4a0bd6ee8f4455bc2a1e0ef0065822c4584dcece66d694446e7162e401d38f6d",
+        "medians": {
+          "before": {
+            "calculationMs": 59.73900000000003,
+            "peakBeforeKiB": 225936,
+            "peakAfterKiB": 226960,
+            "additionalPeakKiB": 0,
+            "result": "#N/A"
+          },
+          "after": {
+            "calculationMs": 41.92874999999998,
+            "peakBeforeKiB": 233904,
+            "peakAfterKiB": 240432,
+            "additionalPeakKiB": 6848,
+            "result": "#N/A"
+          }
+        },
+        "observations": [
+          {
+            "version": "before",
+            "run": 1,
+            "ms": 59.73900000000003,
+            "peakBeforeKiB": 225936,
+            "peakAfterKiB": 225936,
+            "result": "#N/A"
+          },
+          {
+            "version": "after",
+            "run": 1,
+            "ms": 41.92874999999998,
+            "peakBeforeKiB": 239280,
+            "peakAfterKiB": 246576,
+            "result": "#N/A"
+          },
+          {
+            "version": "after",
+            "run": 2,
+            "ms": 41.617999999999995,
+            "peakBeforeKiB": 251808,
+            "peakAfterKiB": 261968,
+            "result": "#N/A"
+          },
+          {
+            "version": "before",
+            "run": 2,
+            "ms": 59.51520900000003,
+            "peakBeforeKiB": 224480,
+            "peakAfterKiB": 226960,
+            "result": "#N/A"
+          },
+          {
+            "version": "before",
+            "run": 3,
+            "ms": 60.041417000000024,
+            "peakBeforeKiB": 227120,
+            "peakAfterKiB": 227120,
+            "result": "#N/A"
+          },
+          {
+            "version": "after",
+            "run": 3,
+            "ms": 41.62316599999997,
+            "peakBeforeKiB": 233904,
+            "peakAfterKiB": 240432,
+            "result": "#N/A"
+          },
+          {
+            "version": "after",
+            "run": 4,
+            "ms": 42.396833000000015,
+            "peakBeforeKiB": 226064,
+            "peakAfterKiB": 232912,
+            "result": "#N/A"
+          },
+          {
+            "version": "before",
+            "run": 4,
+            "ms": 59.94983400000001,
+            "peakBeforeKiB": 224272,
+            "peakAfterKiB": 226848,
+            "result": "#N/A"
+          },
+          {
+            "version": "before",
+            "run": 5,
+            "ms": 58.56324999999998,
+            "peakBeforeKiB": 228880,
+            "peakAfterKiB": 228880,
+            "result": "#N/A"
+          },
+          {
+            "version": "after",
+            "run": 5,
+            "ms": 42.01891699999999,
+            "peakBeforeKiB": 225840,
+            "peakAfterKiB": 232592,
+            "result": "#N/A"
+          }
+        ]
+      }
+    ]
+  },
+  "packagedValidation": {
+    "method": "Serve the split build and both compressed all-in-one assets over HTTP. In the CLI offline HTML check, block and count any HTTP request. Select Sheet2, verify all nine displayed modes, scroll both axes, and verify the dependent formula is visible at XFD1048576.",
+    "offlineNetworkRequests": 0,
+    "gzip": {
+      "bytes": 3973479,
+      "sha256": "55d5faaa66d7be99f172b2370666ac3f859ee78e5ee46cea09d69317419d8d71"
+    },
+    "brotli": {
+      "bytes": 3790096,
+      "sha256": "32fd849b8ab1aee377d654f2da5a2c8be50eebace213ff785d8247775fb65acc"
+    },
+    "offlineHtml": {
+      "bytes": 17956133,
+      "sha256": "8451458c202fe4d35c09b3e78a78b36285c5c357db3a18acf3ad005231192672"
+    },
+    "browsers": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "ref": "O17:O25",
+        "value": [
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77",
+          "77"
+        ],
+        "finalRef": "XFD1048576",
+        "finalValue": "77|77|77"
+      }
+    ]
+  },
+  "regression": {
+    "xlsxUnitTests": 4072,
+    "demoBrowserTests": 156,
+    "demoBrowserSuites": [
+      "xlsx-aggregate.e2e.ts",
+      "xlsx-criteria-formulas.e2e.ts",
+      "xlsx-formulas.e2e.ts"
+    ],
+    "formulaAudit": {
+      "method": "Recalculate stored results from readable XLSX samples up to 1 MB, skipping volatile formulas and capping attempts at 50 formulas per sheet.",
+      "workbooks": 372,
+      "formulas": 1640,
+      "changes": [
+        {
+          "file": "functions-excel-2010.xlsx",
+          "sheet": "Sheet2",
+          "ref": "O17",
+          "formula": "_xlfn.AGGREGATE( O$14,$A17,$F$1:$F$11)",
+          "expected": "77",
+          "before": "28",
+          "after": "77"
+        },
+        {
+          "file": "functions-excel-2010.xlsx",
+          "sheet": "Sheet2",
+          "ref": "O18",
+          "formula": "_xlfn.AGGREGATE( O$14,$A17,$F$1:$F$11)",
+          "expected": "77",
+          "before": "28",
+          "after": "77"
+        }
+      ]
+    }
+  },
+  "scope": "Excel evidence covers a single-column reference. Rectangular inputs can produce different tied modes under row-first and column-first traversal, and those cases lack an Excel comparison."
+}

@@ -321,8 +321,9 @@ describe('large XLSX shared string tables', () => {
     expect(streamed).toEqual(general);
     const [catalog, summary] = streamed.sheets;
     expect(catalog.rows.map(row => row.cells[0].value)).toEqual(['Before wide', `Lead ${oversizedSharedStringValue} Tail`, 'After wide', 'Final string']);
-    const { runs, phonetic } = catalog.rows[1].cells[0].richText!;
+    const { runs, phonetic, phoneticGuide } = catalog.rows[1].cells[0].richText!;
     expect(phonetic).toBe('Lead Large & ほし Tail');
+    expect(phoneticGuide?.runs).toEqual([{ start: 13, end: 14, text: 'ほし' }]);
     expect(runs.map(run => run.text)).toEqual(['Lead ', oversizedSharedStringValue, ' Tail']);
     const run = runs[1];
     expect(run.color).toBe('#336699');

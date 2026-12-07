@@ -1,0 +1,168 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "fixture": {
+    "generator": "packages/xlsx/test/fixtures/pivot-query-workbook.mjs#createPivotSheetSelectionWorkbook",
+    "sheets": 3,
+    "archiveItems": 110000,
+    "workbookBytes": 6431360,
+    "sha256": "0a559eff0ade97a7598ba98423e7d75e3ebe08e8973db0cfe95bbee473a22c5c",
+    "tableBytes": 2529909,
+    "cacheBytes": 3629769,
+    "heldOffset": 1055720
+  },
+  "method": "With STORE ZIP entries and the second 1 MiB range of the unrelated PivotTable held, open a three-sheet workbook whose GETPIVOTDATA anchors name a different worksheet. Count workbook response-body bytes through the first formula result. The preceding split build stays busy until its held read resumes. The current split and both HTTP encodings finish with the range still held. Assets served separately are excluded.",
+  "baseline": {
+    "browser": "chromium",
+    "version": "159.0.8154.6",
+    "mode": "before",
+    "result": "63",
+    "tableRequests": 3,
+    "cacheRequests": 4,
+    "sourceResponseBytes": 6232118
+  },
+  "packaged": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 72097
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 72097
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "brotli",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 72097
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "offline",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 0
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 72097
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 72097
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "brotli",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 72097
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "offline",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 0
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 72097
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 72097
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "brotli",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 72097
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "offline",
+      "result": "63",
+      "tableRequests": 0,
+      "cacheRequests": 0,
+      "sourceResponseBytes": 0
+    }
+  ],
+  "verification": {
+    "unitTests": 4018,
+    "remoteAndFormulaBrowserCases": 387,
+    "computedAnchor": "The dynamic INDIRECT anchor still waits for the Archive PivotTable and returns 83 after the held range resumes in Chromium, Firefox and WebKit.",
+    "publicWorkbookQueries": "The first worksheet of each of the six previously staged public workbooks receives uncached GETPIVOTDATA queries. The standalone reader matches the saved results, and each browser displays all 32 query results identically in the preceding and current split builds.",
+    "publicPreview": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "workbooks": 6,
+        "matched": 32
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "workbooks": 6,
+        "matched": 32
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "workbooks": 6,
+        "matched": 32
+      }
+    ],
+    "publicSource": "xlsx-pivot-data.json"
+  },
+  "allInOneDeliveryBytes": {
+    "gzipBefore": 3999284,
+    "gzip": 3999466,
+    "brotliBefore": 3820850,
+    "brotli": 3820909,
+    "limit": 4000000
+  }
+}

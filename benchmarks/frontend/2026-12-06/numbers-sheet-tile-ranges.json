@@ -1,0 +1,452 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "scope": "First-sheet IWA indexing and semantic construction for unprotected, directly indexed Numbers previews.",
+  "method": "Five paired fresh Node processes per archive use positional file reads through the ZIP Blob source interface. Read totals include ZIP directory probing and overlapping reads. Time and maximum process RSS are sampled after building the first sheet and before hashing or opening later sheets.",
+  "fixtures": {
+    "publicSample": "apps/demo/public/samples/a.numbers, repacked with 4 MiB of unused leading padding and 128 KiB of trailing padding",
+    "wideSecondSheet": {
+      "sheets": 2,
+      "rows": 32768,
+      "columns": 2048,
+      "laterSheetTileEntries": 128,
+      "rowsPerTile": 256,
+      "storedLaterSheetCells": 65536,
+      "trailingPaddingBytes": 131072
+    }
+  },
+  "measurements": {
+    "publicSamplePaddedStore": {
+      "archiveBytes": 4868508,
+      "archiveSha256": "a1f591441e46cb99c42133b44f4c9315a49d1294fe739de92ceac540df1fe569",
+      "firstSheetAndTabsSha256": "597b2e3e3dfb1bd10355becc92e0fd0bfd0427680cad5123a841e1c6b192fbf9",
+      "laterSheets": [
+        {
+          "name": "Google",
+          "model": "fb7911d785c0ec3e120a9cca110030b55de7f4762c957d2380e5050aea7ca0e5",
+          "cells": 611
+        },
+        {
+          "name": "AWS",
+          "model": "b3e6dc60fab1d9441d1131fadd923f259bfdb00a41cd156f6dd23dab04752a5d",
+          "cells": 1692
+        },
+        {
+          "name": "Intersection",
+          "model": "2c08aeb14de38ae4330425b08d5d93ca2f22a8a71c88d71374eaa007d04c965d",
+          "cells": 816
+        },
+        {
+          "name": "Optimal",
+          "model": "d95ef8b0a5439ef51e48aeabbe2fdb71e22ecc93640471c564b796ea6f51c6b9",
+          "cells": 52
+        },
+        {
+          "name": "S3 Bandwidth",
+          "model": "2078e1102b4a63dc547c8662bd91edf6bf98c73b336f0305753ee37bd6186d58",
+          "cells": 611
+        }
+      ],
+      "before": {
+        "medianReadBytes": 1324386,
+        "medianRangeCount": 50,
+        "medianIndexedTileRecords": 39,
+        "medianFirstSheetBuildMs": 58.92,
+        "medianPeakRssMiB": 81.19,
+        "runs": [
+          {
+            "readBytes": 1324386,
+            "rangeCount": 50,
+            "firstSheetBuildMs": 59.27,
+            "peakRssKiB": 82448
+          },
+          {
+            "readBytes": 1324386,
+            "rangeCount": 50,
+            "firstSheetBuildMs": 58.04,
+            "peakRssKiB": 82768
+          },
+          {
+            "readBytes": 1324386,
+            "rangeCount": 50,
+            "firstSheetBuildMs": 58.33,
+            "peakRssKiB": 83296
+          },
+          {
+            "readBytes": 1324386,
+            "rangeCount": 50,
+            "firstSheetBuildMs": 58.92,
+            "peakRssKiB": 84112
+          },
+          {
+            "readBytes": 1324386,
+            "rangeCount": 50,
+            "firstSheetBuildMs": 59.49,
+            "peakRssKiB": 83136
+          }
+        ]
+      },
+      "after": {
+        "medianReadBytes": 1156368,
+        "medianRangeCount": 36,
+        "medianIndexedTileRecords": 13,
+        "medianFirstSheetBuildMs": 59.02,
+        "medianPeakRssMiB": 78.19,
+        "runs": [
+          {
+            "readBytes": 1156368,
+            "rangeCount": 36,
+            "firstSheetBuildMs": 59.02,
+            "peakRssKiB": 80032
+          },
+          {
+            "readBytes": 1156368,
+            "rangeCount": 36,
+            "firstSheetBuildMs": 58.9,
+            "peakRssKiB": 80288
+          },
+          {
+            "readBytes": 1156368,
+            "rangeCount": 36,
+            "firstSheetBuildMs": 58.82,
+            "peakRssKiB": 80064
+          },
+          {
+            "readBytes": 1156368,
+            "rangeCount": 36,
+            "firstSheetBuildMs": 59.13,
+            "peakRssKiB": 81280
+          },
+          {
+            "readBytes": 1156368,
+            "rangeCount": 36,
+            "firstSheetBuildMs": 59.62,
+            "peakRssKiB": 79792
+          }
+        ]
+      }
+    },
+    "wideSecondSheetStore": {
+      "archiveBytes": 6929188,
+      "archiveSha256": "0062bec2f708da840533c0bdc7aca6ec95f49a4b3c34a8838e6deeba2aa30628",
+      "firstSheetAndTabsSha256": "1b0067ec00b395f2f581b972d8f76dd1dfb966ebed1079313d84260d9b12d834",
+      "laterSheets": [
+        {
+          "name": "Large data",
+          "model": "025e614ecef15500ecb7e3de2ddd8a28d7f507c12bd5172921010f65b1a107bc",
+          "cells": 65536
+        }
+      ],
+      "before": {
+        "medianReadBytes": 6913399,
+        "medianRangeCount": 258,
+        "medianIndexedTileRecords": 129,
+        "medianFirstSheetBuildMs": 140.07,
+        "medianPeakRssMiB": 217.02,
+        "runs": [
+          {
+            "readBytes": 6913399,
+            "rangeCount": 258,
+            "firstSheetBuildMs": 142.6,
+            "peakRssKiB": 222224
+          },
+          {
+            "readBytes": 6913399,
+            "rangeCount": 258,
+            "firstSheetBuildMs": 139.93,
+            "peakRssKiB": 225648
+          },
+          {
+            "readBytes": 6913399,
+            "rangeCount": 258,
+            "firstSheetBuildMs": 140.75,
+            "peakRssKiB": 221344
+          },
+          {
+            "readBytes": 6913399,
+            "rangeCount": 258,
+            "firstSheetBuildMs": 140.07,
+            "peakRssKiB": 229360
+          },
+          {
+            "readBytes": 6913399,
+            "rangeCount": 258,
+            "firstSheetBuildMs": 139.27,
+            "peakRssKiB": 222016
+          }
+        ]
+      },
+      "after": {
+        "medianReadBytes": 131113,
+        "medianRangeCount": 2,
+        "medianIndexedTileRecords": 1,
+        "medianFirstSheetBuildMs": 7.35,
+        "medianPeakRssMiB": 51.56,
+        "runs": [
+          {
+            "readBytes": 131113,
+            "rangeCount": 2,
+            "firstSheetBuildMs": 7.3,
+            "peakRssKiB": 52816
+          },
+          {
+            "readBytes": 131113,
+            "rangeCount": 2,
+            "firstSheetBuildMs": 7.51,
+            "peakRssKiB": 52800
+          },
+          {
+            "readBytes": 131113,
+            "rangeCount": 2,
+            "firstSheetBuildMs": 7.21,
+            "peakRssKiB": 52768
+          },
+          {
+            "readBytes": 131113,
+            "rangeCount": 2,
+            "firstSheetBuildMs": 7.35,
+            "peakRssKiB": 52640
+          },
+          {
+            "readBytes": 131113,
+            "rangeCount": 2,
+            "firstSheetBuildMs": 7.42,
+            "peakRssKiB": 53184
+          }
+        ]
+      }
+    },
+    "wideSecondSheetDeflate": {
+      "archiveBytes": 420326,
+      "archiveSha256": "6b3b69131c3599a2a45cb4f93c512bf67ed83c5b841f0757954e72ec223d233a",
+      "firstSheetAndTabsSha256": "1b0067ec00b395f2f581b972d8f76dd1dfb966ebed1079313d84260d9b12d834",
+      "laterSheets": [
+        {
+          "name": "Large data",
+          "model": "025e614ecef15500ecb7e3de2ddd8a28d7f507c12bd5172921010f65b1a107bc",
+          "cells": 65536
+        }
+      ],
+      "before": {
+        "medianReadBytes": 482902,
+        "medianRangeCount": 224,
+        "medianIndexedTileRecords": 129,
+        "medianFirstSheetBuildMs": 154.5,
+        "medianPeakRssMiB": 222.08,
+        "runs": [
+          {
+            "readBytes": 482902,
+            "rangeCount": 224,
+            "firstSheetBuildMs": 154.5,
+            "peakRssKiB": 228864
+          },
+          {
+            "readBytes": 482902,
+            "rangeCount": 224,
+            "firstSheetBuildMs": 155.82,
+            "peakRssKiB": 225488
+          },
+          {
+            "readBytes": 482902,
+            "rangeCount": 224,
+            "firstSheetBuildMs": 154.67,
+            "peakRssKiB": 229168
+          },
+          {
+            "readBytes": 482902,
+            "rangeCount": 224,
+            "firstSheetBuildMs": 153.63,
+            "peakRssKiB": 227408
+          },
+          {
+            "readBytes": 482902,
+            "rangeCount": 224,
+            "firstSheetBuildMs": 152.13,
+            "peakRssKiB": 225456
+          }
+        ]
+      },
+      "after": {
+        "medianReadBytes": 131113,
+        "medianRangeCount": 2,
+        "medianIndexedTileRecords": 1,
+        "medianFirstSheetBuildMs": 8.09,
+        "medianPeakRssMiB": 52.05,
+        "runs": [
+          {
+            "readBytes": 131113,
+            "rangeCount": 2,
+            "firstSheetBuildMs": 8.09,
+            "peakRssKiB": 53296
+          },
+          {
+            "readBytes": 131113,
+            "rangeCount": 2,
+            "firstSheetBuildMs": 8.02,
+            "peakRssKiB": 53296
+          },
+          {
+            "readBytes": 131113,
+            "rangeCount": 2,
+            "firstSheetBuildMs": 8.86,
+            "peakRssKiB": 53408
+          },
+          {
+            "readBytes": 131113,
+            "rangeCount": 2,
+            "firstSheetBuildMs": 7.84,
+            "peakRssKiB": 53200
+          },
+          {
+            "readBytes": 131113,
+            "rangeCount": 2,
+            "firstSheetBuildMs": 8.2,
+            "peakRssKiB": 53216
+          }
+        ]
+      }
+    }
+  },
+  "corpusComparison": {
+    "inputs": [
+      "apps/demo/public/samples/a.numbers",
+      "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data"
+    ],
+    "total": 99,
+    "readable": 92,
+    "withDeferredTiles": 46,
+    "skipped": [
+      {
+        "name": "badindexzip.numbers",
+        "error": "Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html"
+      },
+      {
+        "name": "badzipfile.numbers",
+        "error": "Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html"
+      },
+      {
+        "name": "corrupted-zip.numbers",
+        "error": "Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html"
+      },
+      {
+        "name": "corrupted.numbers",
+        "error": "Unsupported iWork snappy chunk header 16."
+      },
+      {
+        "name": "encrypted-broken.numbers",
+        "error": "The iWork encryption verifier is missing."
+      },
+      {
+        "name": "encrypted-non-latin.numbers",
+        "error": "This document requires a password."
+      },
+      {
+        "name": "encrypted.numbers",
+        "error": "This document requires a password."
+      }
+    ],
+    "sheets": 164,
+    "tables": 216,
+    "cells": 153714,
+    "modelSha256": "7ee35fb73a18faaf415a04a5e45d9e4a8214b8d1be570ff1dae18d0e6d8fa549"
+  },
+  "regressions": {
+    "iworkUnit": 499,
+    "vueUnit": 71,
+    "browser": {
+      "engines": [
+        "Chromium",
+        "Firefox",
+        "WebKit"
+      ],
+      "cases": 339,
+      "passedWithoutRetry": 338,
+      "passedOnRetry": 1,
+      "additionalTitleAndCaptionPasses": 18,
+      "isolatedWebKitPassesAfterEarlierTransientFailures": 2,
+      "checks": [
+        "No request for the held later-sheet Tile-16153.iwa range at startup",
+        "Selected sheet renders saved content after releasing the range",
+        "Selected sheet reuses the model on revisit",
+        "Replacing the source cancels a pending tile read",
+        "Reopening the affected sheet retries a disconnected read and clears the workbench error",
+        "Protected and wrapped package paths continue to render"
+      ]
+    },
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "firstBytes": 68474
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "firstBytes": 68474
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "firstBytes": 68474
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "firstBytes": 131113
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "firstBytes": 68474
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "firstBytes": 68474
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "firstBytes": 68474
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "firstBytes": 131113
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "firstBytes": 68474
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "firstBytes": 68474
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "firstBytes": 68474
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "firstBytes": 131113
+      }
+    ]
+  }
+}

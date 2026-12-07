@@ -5,7 +5,7 @@ import { RowRangeIndex } from './row-range-index';
 import { sheetTracks } from './visible-tracks';
 import { cellBorders } from './cell-borders';
 
-export interface MergeFragment extends ParsedMerge { source: ParsedMerge; cell?: ParsedCell; rowStyle?: number }
+export interface MergeFragment extends ParsedMerge { source: ParsedMerge; cell?: ParsedCell; rowStyle?: number; rowPhonetic?: boolean }
 export type MergeBorderSide = keyof BorderBox;
 
 /** Index merge ranges without allocating their covered cells. */
@@ -57,13 +57,14 @@ export class SheetMerges {
       const anchor = this.rowAt(source.firstRow);
       const cell = anchor && this.cellAt(anchor, source.firstColumn);
       const rowStyle = anchor?.styleIndex;
+      const rowPhonetic = anchor?.showPhonetic;
       const sourceStart = rowTracks.before(source.firstRow) + 1, sourceEnd = rowTracks.before(source.lastRow + 1);
       for (let row = first; row <= last; row++) {
         const start = incremental ? sourceStart + Math.floor((row - sourceStart) / 65_534) * 65_534 : first;
         const rowIndex = rowTracks.source(row);
         const ranges = rows.get(rowIndex) ?? [];
         for (let column = left; column <= right; column += 1000) {
-          ranges.push({ source, cell, rowStyle, firstRow: rowTracks.source(start),
+          ranges.push({ source, cell, rowStyle, rowPhonetic, firstRow: rowTracks.source(start),
             lastRow: rowTracks.source(incremental ? Math.min(sourceEnd, start + 65_533) : last),
             firstColumn: columnTracks.source(column), lastColumn: columnTracks.source(Math.min(right, column + 999)) });
         }

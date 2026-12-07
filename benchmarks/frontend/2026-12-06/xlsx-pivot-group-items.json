@@ -1,0 +1,176 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "20.20.2",
+  "source": {
+    "name": "shared-dategroup.xlsx",
+    "url": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/pivot-table/shared-dategroup.xlsx",
+    "sha256": "b7b599ec54db3068df556a12eb11b642e7b9961fa3cd188c2dc00bbeaec5ae71"
+  },
+  "method": "Append 220,000 unused string labels to the first cache field’s existing groupItems, update its count, and keep the saved pivot table, source dates, and records. Add four uncached GETPIVOTDATA formulas referencing the two saved tables, including one absent year. The control adds the formulas without enlarging the cache. Measure complete public workbook load and resolution of the formulas in fresh Node processes across five pairs for each case, alternating build order. Peak RSS is process-wide. Compare serialized models and formula results across all runs.",
+  "expandedCacheXmlBytes": 16064129,
+  "expandedGroupedItems": 220054,
+  "formulaResults": [
+    "163877",
+    "385406",
+    "2042856",
+    "#REF!"
+  ],
+  "modelSha256": "496f2034153d6be6f1acad7b08b2a941d96d266642a388fd54747a38688d7843",
+  "cases": {
+    "store": {
+      "archiveBytes": 16107010,
+      "sha256": "f1dcb0d763d7aa4ca2bd2b4a6740634c644637280eec0429ac62cb1a59bc06e7",
+      "before": {
+        "medianParseMs": 437.838,
+        "medianPeakRssMiB": 229.641,
+        "maxPivotCacheParserChars": 16063457,
+        "pivotCacheParseCalls": 2,
+        "samplesMs": [
+          441.632,
+          437.838,
+          437.368,
+          445.291,
+          431.781
+        ],
+        "peakRssKiB": [
+          238960,
+          234128,
+          234736,
+          235152,
+          236496
+        ]
+      },
+      "after": {
+        "medianParseMs": 302.391,
+        "medianPeakRssMiB": 165.656,
+        "maxPivotCacheParserChars": 524782,
+        "pivotCacheParseCalls": 33,
+        "samplesMs": [
+          296.841,
+          302.391,
+          305.726,
+          309.0,
+          301.998
+        ],
+        "peakRssKiB": [
+          169440,
+          169632,
+          170688,
+          169264,
+          169936
+        ]
+      }
+    },
+    "deflate": {
+      "archiveBytes": 1171734,
+      "sha256": "330afded6d869144a55a0854012329f23e33e9f2fb421e99d55dbe5812fa2cab",
+      "before": {
+        "medianParseMs": 492.58,
+        "medianPeakRssMiB": 249.438,
+        "maxPivotCacheParserChars": 16063457,
+        "pivotCacheParseCalls": 2,
+        "samplesMs": [
+          492.58,
+          490.584,
+          489.054,
+          496.51,
+          496.185
+        ],
+        "peakRssKiB": [
+          262192,
+          255424,
+          255248,
+          260000,
+          252992
+        ]
+      },
+      "after": {
+        "medianParseMs": 335.549,
+        "medianPeakRssMiB": 161.75,
+        "maxPivotCacheParserChars": 524782,
+        "pivotCacheParseCalls": 33,
+        "samplesMs": [
+          332.485,
+          330.779,
+          335.549,
+          336.284,
+          339.418
+        ],
+        "peakRssKiB": [
+          165632,
+          164448,
+          169760,
+          167456,
+          161920
+        ]
+      }
+    },
+    "control": {
+      "archiveBytes": 14924,
+      "sha256": "4d6f52e909e5a7168e8ec68d7d8cd46df8a0ac6e935dcf04f285f94e9a59a4ab",
+      "before": {
+        "medianParseMs": 20.138,
+        "medianPeakRssMiB": 72.953,
+        "maxPivotCacheParserChars": 4125,
+        "pivotCacheParseCalls": 1,
+        "samplesMs": [
+          19.775,
+          20.138,
+          19.97,
+          20.474,
+          20.225
+        ],
+        "peakRssKiB": [
+          74704,
+          75632,
+          74736,
+          74624,
+          73552
+        ]
+      },
+      "after": {
+        "medianParseMs": 20.148,
+        "medianPeakRssMiB": 70.547,
+        "maxPivotCacheParserChars": 4125,
+        "pivotCacheParseCalls": 1,
+        "samplesMs": [
+          20.213,
+          20.24,
+          19.829,
+          20.148,
+          19.612
+        ],
+        "peakRssKiB": [
+          72240,
+          72304,
+          71552,
+          72272,
+          72144
+        ]
+      }
+    }
+  },
+  "verification": {
+    "xlsxUnitTests": 4089,
+    "chromiumE2eTests": 145,
+    "focusedCrossBrowserTests": 15,
+    "packagedBrowserChecks": 24,
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "packages": [
+      "split",
+      "HTTP gzip",
+      "HTTP Brotli",
+      "CLI offline HTML"
+    ],
+    "allInOneDeliveryBytes": {
+      "gzip": 3979072,
+      "brotli": 3795024,
+      "limit": 4000000
+    }
+  }
+}

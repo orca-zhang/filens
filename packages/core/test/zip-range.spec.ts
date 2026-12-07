@@ -5,8 +5,10 @@ import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openUnencryptedZipArchive, openZipArchive } from '../src/parser/zip';
 import { openRangedZipArchive } from '../src/parser/zip-reader';
+import { openZipSource } from '../src/parser/zip-source';
 
 const url = 'https://files.example.test/large.cbz';
+const blobUrl = 'blob:https://files.example.test/large.cbz';
 
 async function fixture() {
   const zip = new JSZip();
@@ -221,9 +223,9 @@ describe('ranged ZIP source', () => {
     await expect(archive.get('last.txt')!.text()).resolves.toBe('Last selected file.');
   });
 
-  it('reads a separate central directory and fetches only selected entries', async () => {
+  it.each([url, blobUrl])('reads a separate central directory and fetches only selected entries from %s', async input => {
     const bytes = await fixture(), source = mockSource(bytes);
-    const archive = await openZipArchive(url);
+    const archive = await openZipArchive(input);
     expect([...archive.keys()]).toEqual(['first.txt', 'middle.bin', 'last.txt', 'padding.bin']);
     expect(source.requests).toHaveLength(3);
     await expect(archive.get('first.txt')!.text()).resolves.toBe('First selected file.');
@@ -285,6 +287,18 @@ describe('ranged ZIP source', () => {
     expect(source.requests.map(request => request.range)).toEqual(mode === 'full' ? ['bytes=0-0'] : ['bytes=0-0', null]);
   });
 
+  it('keeps the whole response for a small ZIP or a protected Office envelope opened by Blob URL', async () => {
+    const small = await new JSZip().file('first.txt', 'Small ZIP').generateAsync({ type: 'uint8array' });
+    let source = mockSource(small);
+    await expect((await openZipArchive(blobUrl)).get('first.txt')!.text()).resolves.toBe('Small ZIP');
+    expect(source.requests.map(request => request.range)).toEqual(['bytes=0-0', null]);
+    const envelope = new Uint8Array(128 * 1024);
+    envelope[0] = 0xd0;
+    source = mockSource(envelope);
+    await expect(openZipSource(blobUrl, {}, 0xd0)).resolves.toEqual(envelope);
+    expect(source.requests.map(request => request.range)).toEqual(['bytes=0-0', null]);
+  });
+
   it('rejects a changed version after indexing the central directory', async () => {
     const source = mockSource(await fixture());
     const archive = await openZipArchive(url);
@@ -342,10 +356,12 @@ describe('ranged ZIP source', () => {
     expect(read.mock.calls).toHaveLength(3);
   });
 
-  it.each(['archive', 'entry'] as const)('cancels a pending fetch through the %s signal', async owner => {
+  it.each([
+    [url, 'archive'], [url, 'entry'], [blobUrl, 'archive'], [blobUrl, 'entry']
+  ] as const)('cancels a pending fetch from %s through the %s signal', async (input, owner) => {
     const source = mockSource(await fixture());
     const book = new AbortController(), entry = new AbortController();
-    const archive = await openZipArchive(url, { signal: book.signal });
+    const archive = await openZipArchive(input, { signal: book.signal });
     source.holdFirst();
     const pending = expect(archive.get('first.txt')!.bytes(undefined, entry.signal)).rejects.toMatchObject({ name: 'AbortError' });
     await vi.waitFor(() => expect(source.requests.at(-1)?.range).toBe('bytes=0-29'));

@@ -50,11 +50,51 @@ interface TableCellInfo {
   native?: boolean;
 }
 
-interface PlainTextTemplates {
+interface CellTextTemplate {
+  style: unknown;
+  key: unknown;
+  frame: TextFrame;
   automatic?: boolean;
-  empty?: TextFrame;
-  text?: TextFrame;
-  multiline?: Map<string, TextFrame>;
+}
+
+const MAX_CELL_TEXT_TEMPLATES = 128;
+const MAX_TEMPLATE_ELEMENTS = 128;
+const MAX_TEMPLATE_TEXT_UNITS = 8192;
+
+class CellTextTemplates {
+  private readonly styles = new Map<unknown, Map<unknown, CellTextTemplate>>();
+  private readonly recent = new Set<CellTextTemplate>();
+
+  get(style: unknown, key: unknown): CellTextTemplate | undefined {
+    const template = this.styles.get(style)?.get(key);
+    if (template) {
+      this.recent.delete(template);
+      this.recent.add(template);
+    }
+    return template;
+  }
+
+  add(style: unknown, key: unknown, frame: TextFrame, automatic?: boolean): void {
+    let elements = frame.paragraphs.length, units = 0;
+    for (const paragraph of frame.paragraphs) {
+      elements += paragraph.runs.length;
+      if (elements > MAX_TEMPLATE_ELEMENTS) return;
+      for (const { text } of paragraph.runs) units += text.length;
+      if (units > MAX_TEMPLATE_TEXT_UNITS) return;
+    }
+    if (this.recent.size >= MAX_CELL_TEXT_TEMPLATES) {
+      const oldest = this.recent.values().next().value!;
+      const entries = this.styles.get(oldest.style)!;
+      entries.delete(oldest.key);
+      if (!entries.size) this.styles.delete(oldest.style);
+      this.recent.delete(oldest);
+    }
+    let entries = this.styles.get(style);
+    if (!entries) this.styles.set(style, entries = new Map());
+    const template = { style, key, frame, automatic };
+    entries.set(key, template);
+    this.recent.add(template);
+  }
 }
 
 interface CellStorage {
@@ -131,6 +171,22 @@ interface TableStyleDefaults {
   paint: TableGridPaint;
 }
 
+function tableTileRefs(tileStorage: Record<string, unknown> | undefined): Record<string, unknown>[] {
+  return asArray(readField(tileStorage, ['tiles']));
+}
+
+export function* numbersTableTileIds(archive: IworkArchiveIndex, drawable: Record<string, unknown>): IterableIterator<number> {
+  const model = getRecordValue<Record<string, unknown>>(archive, readField(drawable, ['tableModel', 'table_model']));
+  if (!model) return;
+  const summary = drawable.isAPivotTable === true ? getRecordValue(archive, drawable.summaryModel) : undefined;
+  for (const store of [readField(model, ['baseDataStore', 'base_data_store']), summary?.dataStore]) {
+    for (const ref of tableTileRefs(asObject(asObject(store)?.tiles))) {
+      const id = getRefId(ref.tile);
+      if (id) yield id;
+    }
+  }
+}
+
 export function buildTableItem(
   archive: IworkArchiveIndex,
   tableDrawable: Record<string, unknown>,
@@ -146,7 +202,7 @@ export function buildTableItem(
 
   const baseDataStore = asObject(readField(tableModel, ['baseDataStore', 'base_data_store']));
   const tileStorage = asObject(readField(baseDataStore, ['tiles']));
-  const tileRefs = asArray<Record<string, unknown>>(readField(tileStorage, ['tiles']));
+  const tileRefs = tableTileRefs(tileStorage);
   const totalRows = Number(readField<number>(tableModel, ['numberOfRows', 'number_of_rows']) ?? 0);
   const totalColumns = Number(readField<number>(tableModel, ['numberOfColumns', 'number_of_columns']) ?? 0);
   // A completely empty Numbers table can carry its dimensions and styles without any tiles.
@@ -206,10 +262,15 @@ export function buildTableItem(
     ? savedPivot : undefined;
   let categoryView = archive.type === 'numbers' && !pivot
     ? readNumbersCategoryView(archive, tableDrawable, tableModel, totalRows, totalColumns) : undefined;
-  if (categoryView) for (const spans of mergeMap.starts.values()) {
-    // A vertical merge may cross a group heading after projection.
-    if (Array.from(spans.values()).some(span => span.rowSpan > 1)) { categoryView = undefined; break; }
+  let categoryIndexes = categoryView?.rows.reduce<number[]>((indexes, source, index) => {
+    if (typeof source === 'number') indexes[source] = index;
+    return indexes;
+  }, []);
+  if (categoryIndexes && !categoryMergesStayContiguous(mergeMap.starts, categoryIndexes)) {
+    categoryView = undefined;
+    categoryIndexes = undefined;
   }
+  const categoryColumnOffset = categoryView?.gutterWidth ? 1 : 0;
   if (categoryView && styleDefaults.paint.bandedFill) {
     const bands = styleDefaults.paint.categoryBands = new Uint8Array(totalRows);
     let band = 0;
@@ -227,8 +288,8 @@ export function buildTableItem(
   } : regions;
   const { rowCount: paintRowCount, columnCount: paintColumnCount, footerRowCount: paintFooterCount, grandTotalRow } = paintRegions;
   let cells: IworkTableCell[] = [];
-  const plainTextStyles = new Map<unknown, PlainTextTemplates>();
-  const richTextFrames = new Map<unknown, Map<unknown, TextFrame>>();
+  const plainTextStyles = new CellTextTemplates();
+  const richTextFrames = new CellTextTemplates();
   // Scope caches to one table build: public archive edits must be reflected
   // when the caller rebuilds the model.
   const cellStyles = new Map<number | undefined, {
@@ -270,6 +331,8 @@ export function buildTableItem(
   const columnHeaderTexts = resolveColumnHeaderTexts(archive, tableRows(), lookup, headerRowCount, columnWidths.length);
 
   for (const { row, rowInfo } of tableRows()) {
+    const displayRow = categoryIndexes ? categoryIndexes[row] : row;
+    if (displayRow === undefined) continue;
     const paintRow = pivot?.rows.baseToView[row] ?? row;
     if (paintRow < 0) continue;
     const cellCount = Number(readField<number>(rowInfo, ['cellCount', 'cell_count']) ?? columnWidths.length);
@@ -342,8 +405,8 @@ export function buildTableItem(
       const fill = cellStyle.clearsFill && cellStyleRefId !== defaultCellStyles[region] ? cellStyle.paint.fill
         : resolveTableCellFill(cellStyle.paint.fill, styleDefaults.paint, paintRow, headerRowCount, paintFooterCount, paintRowCount, grandTotalRow);
       cells.push({
-        row,
-        column,
+        row: displayRow,
+        column: column + categoryColumnOffset,
         rowSpan: mergeSpan?.rowSpan ?? 1,
         colSpan: mergeSpan?.colSpan ?? 1,
         isMergedContinuation,
@@ -436,7 +499,7 @@ export function buildTableItem(
 
     const summaryLookup = buildContentLookup(archive, store, formatting);
     const summaryTiles = asObject(store.tiles);
-    const summaryTableRows = readTableRows(archive, asArray(summaryTiles?.tiles), summaryTiles, asObject(store.rowTileTree), []);
+    const summaryTableRows = readTableRows(archive, tableTileRefs(summaryTiles), summaryTiles, asObject(store.rowTileTree), []);
     const summaryTextStyle = defaultTextStyles.headerRow;
     for (const { row: summaryRow, rowInfo } of summaryTableRows()) {
       const row = rowAxis.summaryToView[summaryRow];
@@ -475,7 +538,7 @@ export function buildTableItem(
       applyPivotAggregateHeaderSpan(cells, labelRow, headerColumnCount, columnAxis, Boolean(strokeEdges));
     }
   }
-  if (categoryView) {
+  if (categoryView && categoryIndexes) {
     const { rows: categories, gutterWidth } = categoryView;
     if (gutterWidth) {
       displayedColumns = [gutterWidth, ...columnWidths];
@@ -483,20 +546,15 @@ export function buildTableItem(
         fill: cloneCellFill(getCellStyle(defaultCellStyles.headerColumn).paint.fill) };
       hiddenColumns = hiddenColumns?.map(column => column + 1);
     }
-    const indexes: number[] = [];
-    const headings: IworkTableCell[] = [];
     const headingBorders = new Map<number, Pick<IworkTableCell, 'borders' | 'categoryEndBorder'>>();
     categorySourceRows = categories.map((source, index) => {
-      if (typeof source === 'number') {
-        indexes[source] = index;
-        return source;
-      }
+      if (typeof source === 'number') return source;
       const style = getCellStyle(getRefId(tableModel[`categoryLevel_${source.level}Style`]));
       const label = formatPopupMenuItem(source.value, lookup);
       if (categoryGutter && !headingBorders.has(source.level)) {
         headingBorders.set(source.level, resolveCategoryHeadingBorders(source.level, style.paint, styleDefaults));
       }
-      headings.push({ row: index, column: 0, rowSpan: 1, colSpan: categoryGutter ? 1 : displayedColumns.length,
+      cells.push({ row: index, column: 0, rowSpan: 1, colSpan: categoryGutter ? 1 : displayedColumns.length,
         categoryExpanded: !source.collapsed, ...headingBorders.get(source.level),
         isMergedContinuation: false, fill: cloneCellFill(style.paint.fill),
         textFrame: buildPlainTextFrame(archive, label, tableModel[`categoryLevel_${source.level}TextStyle`],
@@ -504,14 +562,8 @@ export function buildTableItem(
           style.verticalAlign, categoryGutter ? 'none' : style.wrap, plainTextStyles, false) });
       return -1;
     });
-    cells = cells.filter(cell => {
-      const row = indexes[cell.row];
-      if (row === undefined) return false;
-      cell.row = row;
-      if (categoryGutter) cell.column += 1;
-      return true;
-    }).concat(headings).sort((left, right) => left.row - right.row || left.column - right.column);
-    hiddenRows = mergeIndexes(categoryView.hiddenRows, hiddenRows?.flatMap(source => indexes[source] ?? []));
+    cells.sort((left, right) => left.row - right.row || left.column - right.column);
+    hiddenRows = mergeIndexes(categoryView.hiddenRows, hiddenRows?.flatMap(source => categoryIndexes[source] ?? []));
     displayedRows = categorySourceRows.map(source => rowHeights[source] ?? initialRowHeight);
   }
   if (numbersFit) {
@@ -576,7 +628,7 @@ function readNumbersCaptionBelow(archive: IworkArchiveIndex, drawable: Record<st
 }
 
 function readNumbersTableCaption(archive: IworkArchiveIndex, tableModel: Record<string, unknown>, defaults: TableStyleDefaults,
-  name: string, textStyles: Map<unknown, PlainTextTemplates>): NonNullable<TableItem['caption']> {
+  name: string, textStyles: CellTextTemplates): NonNullable<TableItem['caption']> {
   const style = resolveMergedStyle(archive, readField(tableModel, ['tableNameShapeStyle', 'table_name_shape_style']) ?? defaults.tableNameShapeStyle);
   const shape = asObject(readField(style, ['shapeProperties', 'shape_properties']));
   const paragraph = readField(tableModel, ['tableNameStyle', 'table_name_style'])
@@ -629,17 +681,33 @@ function applyPivotAggregateHeaderSpan(cells: IworkTableCell[], row: number, col
   if (heading?.textFrame.paragraphs.some(p => p.runs.some(run => run.text))) heading.colSpan = end - column;
 }
 
+function mappedTrackRuns(indexes: number[], countOmitted = false): Uint32Array {
+  const lengths = new Uint32Array(indexes.length);
+  for (let index = indexes.length - 1; index >= 0; index--) {
+    const position = indexes[index], next = indexes[index + 1];
+    if (position === undefined || position < 0) {
+      if (countOmitted) lengths[index] = 1 + (next === undefined || next < 0 ? lengths[index + 1] ?? 0 : 0);
+    } else lengths[index] = next === position + 1 ? lengths[index + 1] + 1 : 1;
+  }
+  return lengths;
+}
+
+function categoryMergesStayContiguous(starts: TableMergeMap['starts'], rows: number[]): boolean {
+  let runs: Uint32Array | undefined;
+  for (const [row, spans] of starts) {
+    for (const { rowSpan } of spans.values()) {
+      if (rowSpan <= 1 || row >= rows.length) continue;
+      // The saved collapsed view may omit every row of a merge, including a trailing run.
+      const span = rows[row] === undefined ? Math.min(rowSpan, rows.length - row) : rowSpan;
+      if ((runs ??= mappedTrackRuns(rows, true))[row] < span) return false;
+    }
+  }
+  return true;
+}
+
 function pivotMergesStayContiguous(starts: TableMergeMap['starts'], rows: number[], columns: number[]): boolean {
   if (!starts.size) return true;
-  const runs = (indexes: number[]) => {
-    const lengths = new Uint32Array(indexes.length);
-    for (let index = indexes.length - 1; index >= 0; index--) {
-      const position = indexes[index];
-      lengths[index] = position < 0 ? 0 : indexes[index + 1] === position + 1 ? lengths[index + 1] + 1 : 1;
-    }
-    return lengths;
-  };
-  const rowRuns = runs(rows), columnRuns = runs(columns);
+  const rowRuns = mappedTrackRuns(rows), columnRuns = mappedTrackRuns(columns);
   for (const [row, spans] of starts) {
     for (const [column, span] of spans) {
       if (rowRuns[row] < span.rowSpan || columnRuns[column] < span.colSpan) return false;
@@ -1623,8 +1691,8 @@ function resolveTableCellTextFrame(
   verticalAlign: TextFrame['verticalAlign'],
   wrap: TextFrame['wrap'],
   headerText: string,
-  plainTextStyles: Map<unknown, PlainTextTemplates>,
-  richTextFrames: Map<unknown, Map<unknown, TextFrame>>
+  plainTextStyles: CellTextTemplates,
+  richTextFrames: CellTextTemplates
 ): IworkTableCell['textFrame'] {
   // Pages uses a separate cell type for rich payloads. Plain text cells can
   // reuse the same numeric key as a rich-text entry, so consulting the rich
@@ -1637,25 +1705,25 @@ function resolveTableCellTextFrame(
     const storageRef = readField(payload, ['storage']);
     const styleKey = getRefId(defaultTextStyleRef) ?? defaultTextStyleRef;
     const storageKey = getRefId(storageRef) ?? storageRef;
-    let templates = richTextFrames.get(styleKey);
-    let template = templates?.get(storageKey);
+    const cached = richTextFrames.get(styleKey, storageKey)?.frame;
+    let template = cached;
     if (!template) {
       template = buildTextFrameFromStorage(archive, storageRef, {
         defaultParagraphStyleRef: defaultTextStyleRef,
         padding,
         verticalAlign
       });
-      if (template) {
-        if (!templates) richTextFrames.set(styleKey, templates = new Map());
-        templates.set(storageKey, template);
-      }
+      if (template) richTextFrames.add(styleKey, storageKey, template);
     }
     if (template) {
-      const frame = cloneCellTextFrame(template, padding, verticalAlign, wrap);
       const formats = cellInfo.usePreBnc ? lookup.formatsPreBnc : lookup.formats;
       const segments = formats.get(cellInfo.formatKey)?.nativeCustom?.text;
-      if (segments?.length === 2) {
-        const [prefix, suffix] = segments;
+      const [prefix, suffix] = segments?.length === 2 ? segments : [];
+      // A newly parsed frame can supply the first cell's runs. Later cells and
+      // custom-format edits take copies before they can modify those runs.
+      const frame = cached || prefix || suffix ? cloneCellTextFrame(template, padding, verticalAlign, wrap)
+        : { ...template, padding, verticalAlign, wrap };
+      if (prefix || suffix) {
         const first = frame.paragraphs[0], last = frame.paragraphs.at(-1);
         if (prefix && first) first.runs.unshift({ ...first.runs[0], text: prefix, href: undefined });
         if (suffix && last) last.runs.push({ ...last.runs.at(-1), text: suffix, href: undefined });
@@ -1712,29 +1780,26 @@ function buildPlainTextFrame(
   padding: TextFrame['padding'],
   verticalAlign: TextFrame['verticalAlign'],
   wrap: TextFrame['wrap'],
-  styles: Map<unknown, PlainTextTemplates>,
+  styles: CellTextTemplates,
   automaticRight: boolean
 ): TextFrame {
   const plainNumbers = archive.type === 'numbers' && !text.includes('\uFFFC');
   const multiline = plainNumbers && /[\r\n]/.test(text);
-  const cacheable = plainNumbers && !multiline;
   const styleKey = getRefId(defaultTextStyleRef) ?? defaultTextStyleRef;
-  const cachedStyle = plainNumbers ? styles.get(styleKey) : undefined;
-  const multilineTemplate = multiline ? cachedStyle?.multiline?.get(text) : undefined;
-  if (multilineTemplate) {
-    const frame = cloneCellTextFrame(multilineTemplate, padding, verticalAlign, wrap);
-    if (automaticRight && cachedStyle?.automatic) for (const paragraph of frame.paragraphs) paragraph.align = 'right';
+  const key = multiline ? text : text.length ? 'text' : 'empty';
+  const template = plainNumbers ? styles.get(styleKey, key) : undefined;
+  if (template && multiline) {
+    const frame = cloneCellTextFrame(template.frame, padding, verticalAlign, wrap);
+    if (automaticRight && template.automatic) for (const paragraph of frame.paragraphs) paragraph.align = 'right';
     return frame;
   }
-  const variant = text.length ? 'text' : 'empty';
-  const template = cacheable ? cachedStyle?.[variant] : undefined;
   if (template) {
-    const paragraph = template.paragraphs[0];
-    const align = automaticRight && cachedStyle?.automatic ? 'right' : paragraph.align;
+    const paragraph = template.frame.paragraphs[0];
+    const align = automaticRight && template.automatic ? 'right' : paragraph.align;
     const clonedParagraph = { ...paragraph, align, runs: [{ ...paragraph.runs[0], text }] };
     if (paragraph.tabStops) clonedParagraph.tabStops = [...paragraph.tabStops];
     return {
-      ...template, padding, verticalAlign, wrap,
+      ...template.frame, padding, verticalAlign, wrap,
       paragraphs: [clonedParagraph]
     };
   }
@@ -1763,16 +1828,9 @@ function buildPlainTextFrame(
 
   if (baseFrame) {
     baseFrame.wrap = wrap;
-    if (multiline) {
-      const templates = cachedStyle ?? { automatic };
-      if (!cachedStyle) styles.set(styleKey, templates);
-      if (!templates.multiline) templates.multiline = new Map();
-      templates.multiline.set(text, baseFrame);
-    }
-    if (cacheable && baseFrame.paragraphs.length === 1 && baseFrame.paragraphs[0].runs.length === 1 && !baseFrame.paragraphs[0].bullet) {
-      const templates = cachedStyle ?? { automatic };
-      if (!cachedStyle) styles.set(styleKey, templates);
-      templates[variant] = baseFrame;
+    if (plainNumbers && (multiline || (baseFrame.paragraphs.length === 1 && baseFrame.paragraphs[0].runs.length === 1
+      && !baseFrame.paragraphs[0].bullet))) {
+      styles.add(styleKey, key, baseFrame, automatic);
     }
     // Keep the shared template independent of the current cell's value type.
     return automaticRight && automatic ? { ...baseFrame, paragraphs: baseFrame.paragraphs.map(p => ({ ...p, align: 'right' })) } : baseFrame;
@@ -2424,6 +2482,13 @@ function renderDateTimeTokens(pattern: string, parts: NonNullable<ReturnType<typ
       index += quotedLiteral.length;
       continue;
     }
+    if (symbols && 'YQqec'.includes(char)) {
+      let end = index + 1;
+      while (pattern[end] === char) end++;
+      output += symbols.digits(renderNumbersCalendarToken(char, end - index, parts.time, symbols));
+      index = end;
+      continue;
+    }
     if (symbols && fraction && char === 'S') {
       const width = pattern.slice(index).match(/^S{1,9}/)![0].length;
       output += symbols.digits(fraction.slice(0, width).padEnd(width, '0'));
@@ -2456,6 +2521,25 @@ function renderDateTimeTokens(pattern: string, parts: NonNullable<ReturnType<typ
   }
 
   return output;
+}
+
+function renderNumbersCalendarToken(token: string, width: number, date: Date, symbols: ReturnType<typeof createDateSymbols>): string {
+  if (token === 'Y') {
+    const year = symbols.weekYear(date);
+    const digits = String(Math.abs(year));
+    if (width === 2) return digits.slice(-2).padStart(2, '0');
+    return (year < 0 ? '-' : '') + digits.padStart(width, '0');
+  }
+  if (width > 5) return token.repeat(width);
+  if (token === 'Q' || token === 'q') {
+    const quarter = String(Math.floor(date.getUTCMonth() / 3) + 1);
+    if (width === 3) return symbols.quarter(date, 'short', token === 'q') ?? 'Q' + quarter;
+    if (width === 4) return symbols.quarter(date, 'long', token === 'q') ?? 'Quarter ' + quarter;
+    return width === 2 ? quarter.padStart(2, '0') : quarter;
+  }
+  if (width < 3) return String(symbols.localWeekday(date)).padStart(token === 'e' ? width : 1, '0');
+  const size = width === 5 ? 'narrow' : width === 4 ? 'long' : 'short';
+  return symbols.weekday(date, size, token === 'c') ?? weekdayName(date.getUTCDay(), size);
 }
 
 function readEscapedBracketLiteral(pattern: string, offset: number): { text: string; length: number } | undefined {

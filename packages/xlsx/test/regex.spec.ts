@@ -1,14 +1,37 @@
 // @vitest-environment node
 import { readFile } from 'node:fs/promises';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withFormulaTime } from '../src/formula-clock';
 import { FormulaReader, formulaMayUseRegex } from '../src/formula-reader';
 import { prepareFormulaRegex, runFormulaRegex, withFormulaRegexMatcher } from '../src/formula-regex';
+import type { ParsedSheet } from '../src/types';
+
+const sheet: ParsedSheet = { id: 'regex', name: 'Regex', rows: [], rowCount: 0, columnCount: 0 };
+const compilePattern = vi.fn<(pointer: number, length: number, ignoreCase: number) => number>();
+const freeCode = vi.fn<(code: number) => void>();
 
 beforeAll(async () => {
   const bytes = await readFile(new URL('../vendor/pcre2/pcre2.wasm', import.meta.url));
+  const instantiate = WebAssembly.instantiate;
+  const spy = vi.spyOn(WebAssembly, 'instantiate').mockImplementation((async (source: BufferSource, imports?: WebAssembly.Imports) => {
+    const result = await instantiate(source, imports);
+    const wasm = result.instance?.exports;
+    if (!wasm?.compile_pattern) return result;
+    compilePattern.mockImplementation(wasm.compile_pattern as typeof compilePattern);
+    freeCode.mockImplementation(wasm.pcre2_code_free_16 as typeof freeCode);
+    return { ...result, instance: { exports: { ...wasm, compile_pattern: compilePattern, pcre2_code_free_16: freeCode } } };
+  }) as typeof WebAssembly.instantiate);
   vi.stubGlobal('fetch', async () => new Response(bytes));
   try { expect(await prepareFormulaRegex()).toBe(true); }
-  finally { vi.unstubAllGlobals(); }
+  finally {
+    spy.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+beforeEach(() => {
+  compilePattern.mockClear();
+  freeCode.mockClear();
 });
 
 describe('XLSX PCRE2 formulas', () => {
@@ -50,6 +73,54 @@ describe('XLSX PCRE2 formulas', () => {
     expect(read('REGEXTEST("after", "^after$")')).toBe(true);
   });
 
+  it('reuses compiled patterns across formulas and nested lookups until the render window closes', () => {
+    withFormulaTime(sheet, () => {
+      expect(read('REGEXTEST("Alpha","^a")')).toBe(false);
+      expect(read('REGEXTEST("Alpha","^a",1)')).toBe(true);
+      withFormulaTime(sheet, () => withFormulaRegexMatcher('^a', matches => {
+        expect(matches('alpha')).toBe(true);
+        expect(read('REGEXEXTRACT("Alpha","^a",0,1)')).toBe('A');
+        expect(read('REGEXTEST("beta","^a")')).toBe(false);
+        expect(matches('apple')).toBe(true);
+      }));
+      expect(compilePattern.mock.calls.map(([, , option]) => option)).toEqual([0, 1]);
+      expect(freeCode).not.toHaveBeenCalled();
+    });
+    expect(freeCode.mock.calls.flat()).toEqual(compilePattern.mock.results.map(result => result.value));
+    expect(read('REGEXTEST("alpha","^a")')).toBe(true);
+    expect(compilePattern).toHaveBeenCalledTimes(3);
+    expect(freeCode).toHaveBeenCalledTimes(3);
+  });
+
+  it('frees compiled patterns when a calculation window throws', () => {
+    expect(() => withFormulaTime(sheet, () => read('REGEXEXTRACT("none","^a")'))).toThrow('#N/A');
+    expect(freeCode.mock.calls.flat()).toEqual([compilePattern.mock.results[0].value]);
+    withFormulaTime(sheet, () => expect(read('REGEXTEST("alpha","^a")')).toBe(true));
+    expect(compilePattern).toHaveBeenCalledTimes(2);
+    expect(freeCode).toHaveBeenCalledTimes(2);
+  });
+
+  it('compiles overflow and long patterns per call while keeping active lookup code alive', () => {
+    const testPattern = (pattern: string) => runFormulaRegex('REGEXTEST', 'alpha', pattern, false, 0);
+    withFormulaTime(sheet, () => withFormulaRegexMatcher('^a', matches => {
+      const activeCode = compilePattern.mock.results[0].value;
+      const long = 'a'.repeat(1025);
+      expect(testPattern(long)).toBe(false);
+      expect(testPattern(long)).toBe(false);
+      expect(freeCode).toHaveBeenCalledTimes(2);
+      for (let index = 0; index < 31; index++) expect(testPattern(`^other${index}`)).toBe(false);
+      expect(compilePattern).toHaveBeenCalledTimes(34);
+      expect(testPattern('^overflow')).toBe(false);
+      expect(testPattern('^overflow')).toBe(false);
+      expect(testPattern('^a')).toBe(true);
+      expect(freeCode).toHaveBeenCalledTimes(4);
+      expect(freeCode).not.toHaveBeenCalledWith(activeCode);
+      expect(matches('alpha')).toBe(true);
+    }));
+    expect(compilePattern).toHaveBeenCalledTimes(36);
+    expect(freeCode).toHaveBeenCalledTimes(36);
+  });
+
   it.each([
     ['_xlfn.XMATCH("^ab",{"AB12";"ab30";"ab20"},3)', 2],
     ['XMATCH("(?i)^ab",{"AB12";"ax30";"ab20"},3,-1)', 3],
@@ -76,12 +147,12 @@ describe('XLSX PCRE2 formulas', () => {
   });
 
   it('shares a bounded regex budget across candidates, including nested regex reads', () => {
-    expect(() => withFormulaRegexMatcher('(*NO_START_OPT)^(a+)+$', matches => {
+    expect(() => withFormulaTime(sheet, () => withFormulaRegexMatcher('(*NO_START_OPT)^(a+)+$', matches => {
       for (let index = 0; index < 200; index++) {
         expect(read('REGEXTEST("candidate","^c")')).toBe(true);
         expect(matches('aaaaaaaaaa!')).toBe(false);
       }
-    })).toThrow('#VALUE!');
+    }))).toThrow('#VALUE!');
     expect(read('XMATCH("^b",{"a";"b"},3)')).toBe(2);
   });
 

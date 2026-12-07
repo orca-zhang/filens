@@ -1,0 +1,459 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "method": "Use five alternating pairs of fresh Node processes per fixture. Open a Blob with an AbortSignal and callbacks for worksheet rows and completed sheets. Record time to the first callback, complete model load time and peak process RSS at completion. A 5 ms interval samples the maximum event-loop delay through model load. The interval processes its last sample and stops before model serialization and hashing. Count conditional XML parser calls and the maximum input size, then compare complete models including Map contents.",
+  "cases": {
+    "dense": {
+      "source": "../../../packages/xlsx/test/fixtures/styled-table-workbook.mjs",
+      "description": "160,000 additional base rules that use distinct differential style IDs on the second worksheet.",
+      "archiveBytes": 2269002,
+      "archiveSha256": "68aad0e6a432fda3cf5d2fcea4f888937a9bc7fbb47d6bc7f00a0ae20cdcff23",
+      "stylesheetXmlBytes": 30565056,
+      "worksheetXmlBytes": 24308084,
+      "modelSha256": "7570ca1541aaf23f3bedd57a508bb0d9ff9730e5acad6a6c27bfc9be1c932b71",
+      "warnings": [
+        "Ignored 1 invalid conditional formatting rules in sheet Styled Tables."
+      ],
+      "before": {
+        "xmlBatches": {
+          "base": {
+            "maxChars": 524455,
+            "calls": [
+              47,
+              47,
+              47,
+              47,
+              47
+            ]
+          },
+          "extended": {
+            "maxChars": 0,
+            "calls": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "medianFirstSheetMs": 229.086,
+        "firstSheetMs": [
+          227.926,
+          229.086,
+          229.019,
+          231.376,
+          231.661
+        ],
+        "medianTotalMs": 3465.517,
+        "totalMs": [
+          3446.782,
+          3442.531,
+          3470.556,
+          3465.517,
+          3481.675
+        ],
+        "medianPeakRssKiB": 675680,
+        "peakRssKiB": [
+          675680,
+          695264,
+          687824,
+          647792,
+          674560
+        ],
+        "medianMaxDelayMs": 109.149,
+        "maxDelayMs": [
+          119.687,
+          107.612,
+          109.149,
+          100.714,
+          118.884
+        ],
+        "medianAfterPublicationDelayMs": 109.149,
+        "afterPublicationDelayMs": [
+          119.687,
+          107.612,
+          109.149,
+          100.714,
+          118.884
+        ],
+        "medianPeakRssMiB": 659.844
+      },
+      "after": {
+        "xmlBatches": {
+          "base": {
+            "maxChars": 131235,
+            "calls": [
+              186,
+              186,
+              186,
+              186,
+              186
+            ]
+          },
+          "extended": {
+            "maxChars": 0,
+            "calls": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "medianFirstSheetMs": 231.749,
+        "firstSheetMs": [
+          231.749,
+          232.46,
+          231.139,
+          230.754,
+          232.718
+        ],
+        "medianTotalMs": 3600.699,
+        "totalMs": [
+          3569.427,
+          3611.021,
+          3605.751,
+          3600.699,
+          3592.534
+        ],
+        "medianPeakRssKiB": 591856,
+        "peakRssKiB": [
+          590176,
+          591856,
+          648288,
+          599872,
+          493056
+        ],
+        "medianMaxDelayMs": 46.925,
+        "maxDelayMs": [
+          41.29,
+          60.003,
+          49.203,
+          46.925,
+          46.311
+        ],
+        "medianAfterPublicationDelayMs": 46.925,
+        "afterPublicationDelayMs": [
+          41.29,
+          60.003,
+          49.203,
+          46.925,
+          46.311
+        ],
+        "medianPeakRssMiB": 577.984
+      },
+      "fixtureArguments": [
+        {
+          "count": 160000,
+          "dense": true,
+          "prefixed": true
+        }
+      ]
+    },
+    "large-group": {
+      "source": "../../../packages/xlsx/test/fixtures/repeated-conditional-workbook.mjs",
+      "description": "160,000 repeated base and Office 2010 rules across a few large groups.",
+      "archiveBytes": 474834,
+      "archiveSha256": "cb092a4c6fa7c4140595d29b54bc4aa4a3215574d0fe44e535089838e055f163",
+      "stylesheetXmlBytes": 374,
+      "worksheetXmlBytes": 23012182,
+      "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68",
+      "warnings": [
+        "Ignored 1 invalid conditional formatting rules in sheet Repeated Rules.",
+        "Skipped 1 unsupported conditional formatting rules in sheet Repeated Rules."
+      ],
+      "before": {
+        "xmlBatches": {
+          "base": {
+            "maxChars": 524587,
+            "calls": [
+              18,
+              18,
+              18,
+              18,
+              18
+            ]
+          },
+          "extended": {
+            "maxChars": 524722,
+            "calls": [
+              29,
+              29,
+              29,
+              29,
+              29
+            ]
+          }
+        },
+        "medianFirstSheetMs": 9.216,
+        "firstSheetMs": [
+          9.296,
+          9.216,
+          9.291,
+          9.162,
+          9.106
+        ],
+        "medianTotalMs": 1545.178,
+        "totalMs": [
+          1542.532,
+          1555.944,
+          1545.178,
+          1533.443,
+          1548.916
+        ],
+        "medianPeakRssKiB": 206592,
+        "peakRssKiB": [
+          209504,
+          191536,
+          192736,
+          206592,
+          207856
+        ],
+        "medianMaxDelayMs": 52.687,
+        "maxDelayMs": [
+          52.687,
+          52.609,
+          52.401,
+          52.956,
+          53.267
+        ],
+        "medianAfterPublicationDelayMs": 52.687,
+        "afterPublicationDelayMs": [
+          52.687,
+          52.609,
+          52.401,
+          52.956,
+          53.267
+        ],
+        "medianPeakRssMiB": 201.75
+      },
+      "after": {
+        "xmlBatches": {
+          "base": {
+            "maxChars": 131353,
+            "calls": [
+              67,
+              67,
+              67,
+              67,
+              67
+            ]
+          },
+          "extended": {
+            "maxChars": 131475,
+            "calls": [
+              111,
+              111,
+              111,
+              111,
+              111
+            ]
+          }
+        },
+        "medianFirstSheetMs": 9.299,
+        "firstSheetMs": [
+          9.313,
+          9.07,
+          9.187,
+          9.299,
+          9.773
+        ],
+        "medianTotalMs": 1641.916,
+        "totalMs": [
+          1641.916,
+          1621.389,
+          1608.863,
+          1658.319,
+          1673.653
+        ],
+        "medianPeakRssKiB": 123056,
+        "peakRssKiB": [
+          124128,
+          122912,
+          123056,
+          122384,
+          123488
+        ],
+        "medianMaxDelayMs": 23.48,
+        "maxDelayMs": [
+          23.48,
+          23.46,
+          23.123,
+          23.495,
+          23.611
+        ],
+        "medianAfterPublicationDelayMs": 23.48,
+        "afterPublicationDelayMs": [
+          23.48,
+          23.46,
+          23.123,
+          23.495,
+          23.611
+        ],
+        "medianPeakRssMiB": 120.172
+      },
+      "fixtureArguments": [
+        160000,
+        {
+          "prefixed": true,
+          "linkedBar": true,
+          "separateGroups": false
+        }
+      ]
+    },
+    "many-groups": {
+      "source": "../../../packages/xlsx/test/fixtures/repeated-conditional-workbook.mjs",
+      "description": "160,000 repeated base and Office 2010 rules across many separate groups.",
+      "archiveBytes": 489099,
+      "archiveSha256": "36cd2d1b4141970431cb45036872d6f6b5de042284d9337f14e83a51ea2e2411",
+      "stylesheetXmlBytes": 374,
+      "worksheetXmlBytes": 35972182,
+      "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68",
+      "warnings": [
+        "Ignored 1 invalid conditional formatting rules in sheet Repeated Rules.",
+        "Skipped 1 unsupported conditional formatting rules in sheet Repeated Rules."
+      ],
+      "before": {
+        "xmlBatches": {
+          "base": {
+            "maxChars": 524435,
+            "calls": [
+              29,
+              29,
+              29,
+              29,
+              29
+            ]
+          },
+          "extended": {
+            "maxChars": 524646,
+            "calls": [
+              41,
+              41,
+              41,
+              41,
+              41
+            ]
+          }
+        },
+        "medianFirstSheetMs": 10.045,
+        "firstSheetMs": [
+          10.024,
+          10.095,
+          10.045,
+          9.741,
+          10.1
+        ],
+        "medianTotalMs": 2152.351,
+        "totalMs": [
+          2130.037,
+          2152.351,
+          2163.584,
+          2133.397,
+          2165.97
+        ],
+        "medianPeakRssKiB": 198944,
+        "peakRssKiB": [
+          205984,
+          198944,
+          195184,
+          203136,
+          181856
+        ],
+        "medianMaxDelayMs": 55.591,
+        "maxDelayMs": [
+          55.19,
+          55.975,
+          55.52,
+          55.9,
+          55.591
+        ],
+        "medianAfterPublicationDelayMs": 55.591,
+        "afterPublicationDelayMs": [
+          55.19,
+          55.975,
+          55.52,
+          55.9,
+          55.591
+        ],
+        "medianPeakRssMiB": 194.281
+      },
+      "after": {
+        "xmlBatches": {
+          "base": {
+            "maxChars": 131278,
+            "calls": [
+              115,
+              115,
+              115,
+              115,
+              115
+            ]
+          },
+          "extended": {
+            "maxChars": 131402,
+            "calls": [
+              161,
+              161,
+              161,
+              161,
+              161
+            ]
+          }
+        },
+        "medianFirstSheetMs": 10.02,
+        "firstSheetMs": [
+          10.097,
+          9.958,
+          10.068,
+          9.853,
+          10.02
+        ],
+        "medianTotalMs": 2240.81,
+        "totalMs": [
+          2262.249,
+          2240.81,
+          2230.413,
+          2284.589,
+          2178.039
+        ],
+        "medianPeakRssKiB": 124688,
+        "peakRssKiB": [
+          125952,
+          124672,
+          123024,
+          124688,
+          125984
+        ],
+        "medianMaxDelayMs": 22.683,
+        "maxDelayMs": [
+          22.378,
+          22.976,
+          22.683,
+          22.605,
+          23.169
+        ],
+        "medianAfterPublicationDelayMs": 22.683,
+        "afterPublicationDelayMs": [
+          22.378,
+          22.976,
+          22.683,
+          22.605,
+          23.169
+        ],
+        "medianPeakRssMiB": 121.766
+      },
+      "fixtureArguments": [
+        160000,
+        {
+          "prefixed": true,
+          "linkedBar": true,
+          "separateGroups": true
+        }
+      ]
+    }
+  }
+}

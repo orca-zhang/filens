@@ -1,0 +1,507 @@
+{
+  "date": "2026-12-07",
+  "platform": "macOS arm64",
+  "node": "20.20.2",
+  "locale": "zh-CN",
+  "viewport": {
+    "width": 980,
+    "height": 720
+  },
+  "source": {
+    "name": "PDF 32000-1:2008",
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "firstLabel": "i",
+    "lastLabel": "748"
+  },
+  "method": "Open fresh browser contexts with matching viewport and locale. Serve the PDF as an escaped Base64 data URL in the split and all-in-one builds and as an embedded File in CLI offline HTML. Compare toolbar, viewport and raster dimensions after the first-fit layout and the jump to the last page. Compare isolated canvas screenshots and selectable text hashes to the same browser’s split build.",
+  "before": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "split",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "all-in-one gzip",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "all-in-one Brotli",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "CLI offline HTML",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "split",
+      "first": {
+        "toolbarHeight": 63,
+        "navigationGroupWidth": 431.6000061035156,
+        "pdfViewportHeight": 499,
+        "canvasWidth": 353,
+        "canvasHeight": 499
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 467.816650390625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "all-in-one gzip",
+      "first": {
+        "toolbarHeight": 63,
+        "navigationGroupWidth": 431.6000061035156,
+        "pdfViewportHeight": 499,
+        "canvasWidth": 353,
+        "canvasHeight": 499
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 467.816650390625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "all-in-one Brotli",
+      "first": {
+        "toolbarHeight": 63,
+        "navigationGroupWidth": 431.6000061035156,
+        "pdfViewportHeight": 499,
+        "canvasWidth": 353,
+        "canvasHeight": 499
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 467.816650390625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "CLI offline HTML",
+      "first": {
+        "toolbarHeight": 63,
+        "navigationGroupWidth": 431.6000061035156,
+        "pdfViewportHeight": 499,
+        "canvasWidth": 353,
+        "canvasHeight": 499
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 467.816650390625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "split",
+      "first": {
+        "toolbarHeight": 63,
+        "navigationGroupWidth": 430.9375,
+        "pdfViewportHeight": 499,
+        "canvasWidth": 353,
+        "canvasHeight": 499
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 467.09375,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "all-in-one gzip",
+      "first": {
+        "toolbarHeight": 63,
+        "navigationGroupWidth": 430.9375,
+        "pdfViewportHeight": 499,
+        "canvasWidth": 353,
+        "canvasHeight": 499
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 467.09375,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "all-in-one Brotli",
+      "first": {
+        "toolbarHeight": 63,
+        "navigationGroupWidth": 430.9375,
+        "pdfViewportHeight": 499,
+        "canvasWidth": 353,
+        "canvasHeight": 499
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 467.09375,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "CLI offline HTML",
+      "first": {
+        "toolbarHeight": 63,
+        "navigationGroupWidth": 430.9375,
+        "pdfViewportHeight": 499,
+        "canvasWidth": 353,
+        "canvasHeight": 499
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 467.09375,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    }
+  ],
+  "after": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "split",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "all-in-one gzip",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "all-in-one Brotli",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "CLI offline HTML",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 524,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "split",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 472.29998779296875,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 472.29998779296875,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "all-in-one gzip",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 472.29998779296875,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 472.29998779296875,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "all-in-one Brotli",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 472.29998779296875,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 472.29998779296875,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "delivery": "CLI offline HTML",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 472.29998779296875,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 472.29998779296875,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "split",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 471.640625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 471.640625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "all-in-one gzip",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 471.640625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 471.640625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "all-in-one Brotli",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 471.640625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 471.640625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "delivery": "CLI offline HTML",
+      "first": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 471.640625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "last": {
+        "toolbarHeight": 103,
+        "navigationGroupWidth": 471.640625,
+        "pdfViewportHeight": 459,
+        "canvasWidth": 325,
+        "canvasHeight": 460
+      },
+      "matchesSameBrowserSplitCanvasesAndSelectableText": true
+    }
+  ],
+  "afterAllInOneBytes": {
+    "gzip": 3982256,
+    "brotli": 3798209
+  }
+}

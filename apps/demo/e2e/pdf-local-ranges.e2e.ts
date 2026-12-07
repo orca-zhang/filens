@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
+import { createPdfPageLabelsFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfObjectStreamRangeFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 import { createPdfAnnotationGlobalsFixture, createPdfAnnotationRangeFixture, createPdfAttachmentRangeFixture, createPdfContentArrayRangeFixture, createPdfDisjointGraphicsStateRangeFixture, createPdfPageTreeRangeFixture, createPdfResourcePrefetchFixture, createPdfSearchRangeFixture, createPdfSharedPropertiesRangeFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 interface SliceRead { begin: number; end: number; held: boolean; aborted: boolean }
@@ -65,6 +67,32 @@ const scrollToPage = (page: Page, index: number) => page.locator('.pdfv-preview'
 const failSliceAt = (page: Page, offset: number) =>
   page.evaluate(at => { (window as Window & { pdfReadProbe: ReadProbe }).pdfReadProbe.failAt = at; }, offset);
 
+test('resumes a cancelled Flate object stream in a local PDF', async ({ page }) => {
+  const { bytes, offset } = createPdfObjectStreamRangeFixture(true, 2, 12, true);
+  const name = 'flate-object-stream.pdf', probe = await trackPdfReads(page, name);
+  const affected = async () => (await probe()).reads.filter(read => read.begin <= offset && offset < read.end);
+  const go = (index: number) => page.locator('.pdfv-preview').evaluate((root, index) => {
+    root.scrollTop = root.scrollHeight * index / 12;
+  }, index);
+  await page.goto('./?view=preview&lang=en');
+  await page.evaluate(at => { (window as Window & { pdfReadProbe: ReadProbe }).pdfReadProbe.pauseAt = at; }, offset);
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await expect(canvas(page, 0)).toBeInViewport();
+  await go(11);
+  await expect(canvas(page, 11)).toBeInViewport();
+  expect(await affected()).toHaveLength(0);
+  await go(5);
+  await expect.poll(async () => (await affected())[0]?.held).toBe(true);
+  await go(11);
+  await expect(canvas(page, 11)).toBeInViewport();
+  await expect.poll(async () => (await affected())[0]?.aborted).toBe(true);
+  await page.evaluate(() => (window as Window & { resumePdfReads: () => void }).resumePdfReads());
+  await go(5);
+  await expect(canvas(page, 5)).toBeInViewport();
+  await expect(page.locator('.pdfv-page-slot[data-page-index="5"] .pdfv-text-layer')).toHaveText('Object stream page 6');
+  expect(await affected()).toHaveLength(2);
+});
+
 test('reports a local PDF slice failure during document initialization', async ({ page }) => {
   const { bytes } = createPdfSearchRangeFixture();
   const name = 'startup-failure.pdf', probe = await trackPdfReads(page, name);
@@ -74,6 +102,31 @@ test('reports a local PDF slice failure during document initialization', async (
   await expect(page.getByRole('alert')).toContainText('Could not read the selected PDF.');
   await expect(canvas(page, 0)).toHaveCount(0);
   expect((await probe()).failures).toBe(1);
+});
+
+test('retries a failed local PDF label slice on the same page', async ({ page }) => {
+  const { bytes, branchOffset, longLabel } = createPdfPageLabelsFixture(1);
+  const name = 'page-label-retry.pdf', probe = await trackPdfReads(page, name);
+  const shell = page.locator('.wb-preview-stage .pptxv-shell');
+  const status = shell.locator('.pptxv-status:not(.pptxv-zoom-status)');
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
+  await page.getByRole('button', { name: 'Show toolbar' }).click();
+  await expect(status).toHaveText('i · 1 / 12');
+  await failSliceAt(page, branchOffset);
+  await shell.press('End');
+  await expect(canvas(page, 11)).toBeInViewport();
+  await expect.poll(async () => (await probe()).failures).toBe(1);
+  await expect(status).toHaveText('12 / 12');
+
+  await expect(async () => {
+    await shell.press('End');
+    await expect(status).toHaveText(`${longLabel} · 12 / 12`, { timeout: 250 });
+  }).toPass({ timeout: 5000 });
+  await expect(canvas(page, 11)).toBeInViewport();
+  const { reads, whole } = await probe();
+  expect(reads.filter(({ begin, end }) => begin <= branchOffset && branchOffset < end)).toHaveLength(2);
+  expect(whole).toBe(0);
 });
 
 test('keeps distant pages available after a first-page PDF geometry slice fails', async ({ page }) => {
@@ -471,11 +524,151 @@ test('reads a large PDF upload by slices and aborts a held distant page read on 
   expect(errors).toEqual([]);
 });
 
+test('opens a large PDF Blob URL with bounded ranges and cancels a displaced page read', async ({ page }) => {
+  const bytes = Buffer.from(createPdfFixture(600, false, 0, undefined, 20));
+  const heldAt = bytes.indexOf('Document page 501');
+  expect(heldAt).toBeGreaterThan(0);
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  const coreUrl = new URL(`@fs${resolve('packages/core/src/preview-runtime.ts')}`, page.url()).href;
+  try {
+    await page.evaluate(async ({ moduleUrl, coreUrl, base64 }) => {
+      const { createPreviewer } = await import(/* @vite-ignore */ coreUrl);
+      const { createPdfPreviewDriver } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const preview = createPreviewer(host, { drivers: [createPdfPreviewDriver()] });
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(base64), ch => ch.charCodeAt(0))], { type: 'application/pdf' }));
+      const nativeFetch = window.fetch.bind(window);
+      const probe = { reads: [] as SliceRead[], whole: 0, pauseAt: -1, preview,
+        revoke() { URL.revokeObjectURL(url); },
+        dispose() { preview.destroy(); URL.revokeObjectURL(url); } };
+      (window as any).blobPdfProbe = probe;
+      window.fetch = async (input, init) => {
+        if (input !== url) return nativeFetch(input, init);
+        const bounds = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get('Range') ?? '');
+        if (!bounds) { probe.whole++; return nativeFetch(input, init); }
+        const begin = Number(bounds[1]), end = Number(bounds[2]) + 1;
+        const read = { begin, end, held: probe.pauseAt >= begin && probe.pauseAt < end, aborted: false };
+        probe.reads.push(read);
+        if (read.held) return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => {
+          read.aborted = true;
+          reject(init.signal!.reason);
+        }, { once: true }));
+        return nativeFetch(input, init);
+      };
+      await preview.preview(url, { name: 'object-url.pdf', extension: 'pdf' });
+    }, { moduleUrl, coreUrl, base64: bytes.toString('base64') });
+    const reads = () => page.evaluate(() => (window as any).blobPdfProbe.reads as SliceRead[]);
+    const go = (index: number) => page.evaluate(index => (window as any).blobPdfProbe.preview.goToPage(index), index);
+    const textAt = (index: number) => page.locator(`.pdfv-page-slot[data-page-index="${index}"] .pdfv-text-layer[data-rendered="true"]`);
+    await expect(canvas(page, 0)).toBeVisible();
+    expect((await reads())[0]).toMatchObject({ begin: 0, end: 1 });
+    const startupBytes = (await reads()).reduce((total, read) => total + read.end - read.begin, 0);
+    expect(startupBytes).toBeGreaterThan(1);
+    expect(startupBytes).toBeLessThan(bytes.length / 4);
+    await page.evaluate(offset => { (window as any).blobPdfProbe.pauseAt = offset; }, heldAt);
+    await go(500);
+    await expect.poll(async () => (await reads()).find(read => read.held)?.aborted).toBe(false);
+    await go(599);
+    await expect(textAt(599)).toHaveText('Document page 600');
+    await expect.poll(async () => (await reads()).find(read => read.held)?.aborted).toBe(true);
+    await page.evaluate(() => { (window as any).blobPdfProbe.pauseAt = -1; });
+    await go(500);
+    await expect(textAt(500)).toHaveText('Document page 501');
+    expect((await reads()).filter(read => read.begin <= heldAt && heldAt < read.end)).toHaveLength(2);
+    expect(Math.max(...(await reads()).map(({ begin, end }) => end - begin))).toBeLessThanOrEqual(1024 * 1024);
+    expect(await page.evaluate(() => (window as any).blobPdfProbe.whole)).toBe(0);
+    await page.evaluate(() => (window as any).blobPdfProbe.revoke());
+    await go(300);
+    await expect(page.getByRole('button', { name: 'Retry (Page 301)', exact: true })).toBeInViewport();
+    await go(0);
+    await expect(textAt(0)).toHaveText('Document page 1');
+  } finally { await page.evaluate(() => (window as any).blobPdfProbe?.dispose()); }
+});
+
+for (const [escaped, fallback] of [[false, false], [true, false], [true, true]]) test(`decodes only needed Base64 PDF ranges on distant page jumps (escaped: ${escaped}, fallback: ${fallback})`, async ({ page }) => {
+  const bytes = Buffer.from(createPdfFixture(600, false, 0, undefined, 20));
+  const base64 = bytes.toString('base64');
+  const encoded = escaped ? base64.replace(/.{1,77}/g, part => part.replace(/[+/=]/g, encodeURIComponent) + '\r\n%09') : base64;
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  const coreUrl = new URL(`@fs${resolve('packages/core/src/preview-runtime.ts')}`, page.url()).href;
+  const decoded = await page.evaluate(async ({ moduleUrl, coreUrl, source, fallback }) => {
+    const { createPreviewer } = await import(/* @vite-ignore */ coreUrl);
+    const { createPdfPreviewDriver } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.style.cssText = 'width:800px;height:600px';
+    document.body.replaceChildren(host);
+    const preview = createPreviewer(host, { drivers: [createPdfPreviewDriver()] });
+    const decode = window.atob.bind(window), blocks: number[] = [];
+    window.atob = value => {
+      const decoded = decode(value);
+      blocks.push(decoded.length);
+      return decoded;
+    };
+    const nativeDecode = Reflect.get(Uint8Array, 'fromBase64') as ((value: string) => Uint8Array) | undefined;
+    const nativeWrite = Reflect.get(Uint8Array.prototype, 'setFromBase64') as ((value: string) => { written: number }) | undefined;
+    const decodedBuffers = new WeakSet<ArrayBufferLike>();
+    let copiedDecodeBytes = 0, directWrites = 0;
+    if (nativeDecode) Object.defineProperty(Uint8Array, 'fromBase64', { configurable: true, value: fallback ? undefined : (value: string) => {
+      const decoded = nativeDecode.call(Uint8Array, value);
+      blocks.push(decoded.byteLength);
+      decodedBuffers.add(decoded.buffer);
+      return decoded;
+    } });
+    const slice = ArrayBuffer.prototype.slice;
+    ArrayBuffer.prototype.slice = function (start, end) {
+      const result = slice.call(this, start, end);
+      if (decodedBuffers.has(this)) copiedDecodeBytes += result.byteLength;
+      return result;
+    };
+    if (nativeWrite) Object.defineProperty(Uint8Array.prototype, 'setFromBase64', {
+      configurable: true, value(this: Uint8Array, value: string) {
+        const result = nativeWrite.call(this, value);
+        blocks.push(result.written);
+        directWrites++;
+        return result;
+      }
+    });
+    let fileReads = 0;
+    const read = FileReader.prototype.readAsArrayBuffer;
+    FileReader.prototype.readAsArrayBuffer = function (blob) { fileReads++; return read.call(this, blob); };
+    Object.assign(window, { base64Pdf: { preview, blocks, fileReads: () => fileReads,
+      decodeStats: () => ({ copiedDecodeBytes, directWrites, supported: Boolean(nativeDecode && nativeWrite) }) } });
+    await preview.preview(source, { name: 'base64.pdf', extension: 'pdf' });
+    return blocks.slice();
+  }, { moduleUrl, coreUrl, source: `data:application/pdf;base64,${encoded}`, fallback });
+  await expect(canvas(page, 0)).toBeVisible();
+  const startupBytes = decoded.reduce((total, size) => total + size, 0);
+  expect(startupBytes).toBeGreaterThan(0);
+  expect(startupBytes).toBeLessThan(bytes.length / 4);
+
+  for (const index of [300, 599]) {
+    await page.evaluate(index => (window as any).base64Pdf.preview.goToPage(index), index);
+    await expect(canvas(page, index)).toBeInViewport();
+    await expect(page.locator(`.pdfv-page-slot[data-page-index="${index}"] .pdfv-text-layer[data-rendered="true"]`))
+      .toHaveText(`Document page ${index + 1}`);
+  }
+  const blocks = await page.evaluate(() => (window as any).base64Pdf.blocks as number[]);
+  expect(blocks.length).toBeGreaterThan(decoded.length);
+  expect(Math.max(...blocks)).toBeLessThanOrEqual(1024 * 1024 + 4);
+  expect(blocks.reduce((total, size) => total + size, 0)).toBeLessThan(bytes.length / 2);
+  expect(await page.evaluate(() => (window as any).base64Pdf.fileReads())).toBe(0);
+  const stats = await page.evaluate(() => (window as any).base64Pdf.decodeStats());
+  if (stats.supported && !fallback) {
+    expect(stats.directWrites).toBeGreaterThan(0);
+    expect(stats.copiedDecodeBytes).toBe(0);
+  }
+});
+
 for (const sizeMiB of [4, 20]) {
   test(`bounds local PDF attachment slices and retries a cancelled ${sizeMiB} MiB attachment`, async ({ page }) => {
     const maxSliceBytes = 1024 * 1024;
     const payloadBytes = sizeMiB * maxSliceBytes;
-    const { bytes, payloadOffset } = createPdfAttachmentRangeFixture(false, true, payloadBytes);
+    const { bytes, payloadOffset } = createPdfAttachmentRangeFixture(false, true, payloadBytes, false, false,
+      sizeMiB === 4 ? 'only' : undefined);
     const name = 'sliced-attachment.pdf';
     const probe = await trackPdfReads(page, name);
     const errors: Error[] = [];

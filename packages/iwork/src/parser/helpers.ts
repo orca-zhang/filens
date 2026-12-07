@@ -168,14 +168,22 @@ export function deepMerge<T>(parent: T | undefined, child: T | undefined): T | u
     return child;
   }
 
+  const properties = child as AnyObject;
   const merged: AnyObject = { ...(parent as AnyObject) };
-  for (const [key, value] of Object.entries(child as AnyObject)) {
+  for (const [key, value] of Object.entries(properties)) {
     const existing = merged[key];
     if (existing && value && typeof existing === 'object' && typeof value === 'object' && !Array.isArray(existing) && !Array.isArray(value)) {
       merged[key] = deepMerge(existing as AnyObject, value as AnyObject);
     } else {
       merged[key] = value;
     }
+  }
+  const background = readField(properties, ['backgroundColor', 'background_color']);
+  const clearBackground = readField(properties, ['backgroundColorNull', 'background_color_null']) === true;
+  if (background !== undefined || clearBackground) {
+    // The source color and its reset flag replace the inherited pair together.
+    merged.backgroundColor = clearBackground ? undefined : background;
+    merged.backgroundColorNull = clearBackground;
   }
   return merged as T;
 }
@@ -454,7 +462,7 @@ function imageFillFromValue(image: AnyObject, usePictureFit: boolean): FillStyle
   const size = pictureFit === 'natural' || pictureFit === 'tile' ? asObject(readField(image, ['fillsize'])) : undefined;
   const width = readFinitePositiveNumber(readField<number>(size, ['width']));
   const height = readFinitePositiveNumber(readField<number>(size, ['height']));
-  const pictureTint = usePictureFit ? pictureTintFromValue(readField(image, ['tint'])) : undefined;
+  const pictureTint = usePictureFit ? paintColorFromValue(readField(image, ['tint'])) : undefined;
   return {
     type: 'picture',
     mediaId,
@@ -466,13 +474,13 @@ function imageFillFromValue(image: AnyObject, usePictureFit: boolean): FillStyle
   };
 }
 
-function pictureTintFromValue(value: unknown): FillStyle['pictureTint'] {
-  const tint = asObject(value);
-  if (!tint) return;
-  const alpha = readFiniteUnitFloat(readField<number>(tint, ['a']) ?? 1);
+function paintColorFromValue(value: unknown): { color: string; alpha: number } | undefined {
+  const paint = asObject(value);
+  if (!paint) return;
+  const alpha = readFiniteUnitFloat(readField<number>(paint, ['a']) ?? 1);
   if (!alpha) return;
-  const channel = (key: string) => readFiniteUnitFloat(readField<number>(tint, [key])) ?? 0;
-  const model = readField<number>(tint, ['model']);
+  const channel = (key: string) => readFiniteUnitFloat(readField<number>(paint, [key])) ?? 0;
+  const model = readField<number>(paint, ['model']);
   if (model === 3) {
     const white = channel('w');
     return { color: colorToHex({ r: white, g: white, b: white }), alpha };
@@ -483,7 +491,7 @@ function pictureTintFromValue(value: unknown): FillStyle['pictureTint'] {
   }
   if (model !== 1) return;
   const r = channel('r'), g = channel('g'), b = channel('b');
-  const color = readField<number>(tint, ['rgbspace']) === 2 ? `color(display-p3 ${r} ${g} ${b})` : colorToHex({ r, g, b });
+  const color = readField<number>(paint, ['rgbspace']) === 2 ? `color(display-p3 ${r} ${g} ${b})` : colorToHex({ r, g, b });
   return { color, alpha };
 }
 
@@ -2300,9 +2308,14 @@ function expandAttachmentText(text: string, absoluteStart: number, attachmentTex
   return output;
 }
 
+const characterCapitalizations = [undefined, 'uppercase', 'small-caps', 'capitalize'] as const;
+
 function buildTextRun(text: string, charProps: AnyObject | undefined): TextRun {
   const colorObject = asObject(readField(charProps, ['fontColor', 'font_color'])) ?? asObject(readField(charProps, ['tsdFill', 'tsd_fill']))?.color;
+  const highlight = readField(charProps, ['backgroundColorNull', 'background_color_null']) === true ? undefined
+    : paintColorFromValue(readField(charProps, ['backgroundColor', 'background_color']));
   const fontName = String(readField<string>(charProps, ['fontName', 'font_name']) ?? '');
+  const capitalization = characterCapitalizations[readField<number>(charProps, ['capitalization']) ?? 0];
   return {
     text,
     bold: Boolean(readField(charProps, ['bold'])) || /bold/i.test(fontName),
@@ -2311,10 +2324,12 @@ function buildTextRun(text: string, charProps: AnyObject | undefined): TextRun {
     strike: Number(readField<number>(charProps, ['strikethru']) ?? 0) > 0,
     color: colorToHex(colorObject, '#111827'),
     colorAlpha: colorAlpha(colorObject),
+    ...(highlight ? { highlightColor: highlight.color, highlightAlpha: highlight.alpha } : {}),
     fontSize: typeof readField<number>(charProps, ['fontSize', 'font_size']) === 'number'
       ? Number(readField<number>(charProps, ['fontSize', 'font_size']))
       : undefined,
     fontFamily: fontName || undefined,
+    ...(capitalization ? { capitalization } : {}),
     baselineShift: typeof readField<number>(charProps, ['baselineShift', 'baseline_shift']) === 'number'
       ? Number(readField<number>(charProps, ['baselineShift', 'baseline_shift']))
       : undefined

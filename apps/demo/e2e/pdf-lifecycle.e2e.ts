@@ -1,7 +1,27 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createPdfFixture, createPdfImagePageFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
+import { createPdfFixture, createPdfImagePageFixture, createPdfJpeg2000Fixture } from '../../../packages/pdf/test/fixtures/document.mjs';
 import { createPdfPageTreeRangeFixture, createWidePdfRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+
+test('loads OpenJPEG on demand and renders an embedded JPEG 2000 image', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/openjpeg.wasm')) requests.push(request.url());
+  });
+  await page.goto('./?view=preview&lang=en');
+  const upload = page.getByLabel('Import files', { exact: true });
+  await upload.setInputFiles({ name: 'plain.pdf', mimeType: 'application/pdf', buffer: Buffer.from(createPdfFixture(1)) });
+  await expect(page.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Document page 1');
+  expect(requests).toHaveLength(0);
+
+  await upload.setInputFiles({ name: 'jpeg2000.pdf', mimeType: 'application/pdf', buffer: Buffer.from(createPdfJpeg2000Fixture()) });
+  const canvas = page.locator('canvas.pdfv-page[data-rendered="true"]').first();
+  await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => {
+    const pixels = element.getContext('2d')!.getImageData(element.width >> 1, element.height >> 1, 1, 1).data;
+    return Math.max(...pixels.map((value, index) => Math.abs(value - [25, 75, 211, 255][index])));
+  })).toBeLessThanOrEqual(10);
+  expect(requests).toHaveLength(1);
+});
 
 test('keeps PDF fit controls reachable in a narrow host on a desktop viewport', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

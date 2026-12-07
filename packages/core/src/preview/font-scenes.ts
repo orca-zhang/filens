@@ -64,24 +64,29 @@ function visitChartFonts(item: ChartItem, callback: VisitFont): void {
   };
   visitTitle(item.title, item.titleLines, item.titleStyle);
   const circular = item.chartType === 'pie' || item.chartType === 'doughnut';
+  const radar = item.chartType === 'radar';
   const labelsForCategories = function* (count: number, legend: boolean) {
     for (let index = 0; index < count; index++) {
       const category = item.categories[index];
-      yield legend ? category || String(index + 1) : category ?? String(index + 1);
+      yield legend ? category || String(index + 1) : category ?? (radar && item.categories.length ? '' : String(index + 1));
     }
   };
   const legendLabels = function* () { for (const series of item.series) yield series.name; };
   if (item.legendPosition !== 'none' && item.series.length) {
     visitLabels(item.legendStyle, circular ? () => labelsForCategories(item.series[0].values.length, true) : legendLabels);
   }
-  if (circular) return;
-  const xy = item.chartType === 'scatter' || item.chartType === 'bubble';
-  if (!xy && !item.categoryAxis?.hidden && item.categoryAxis?.date?.tickLabelPosition !== 'none') {
+  const bubble = item.chartType === 'bubble';
+  const xy = bubble || item.chartType === 'scatter';
+  if (circular) {
+    visitDataLabels();
+    return;
+  }
+  if (!xy && !item.categoryAxis?.hidden && item.categoryAxis?.tickLabelPosition !== 'none' && item.categoryAxis?.date?.tickLabelPosition !== 'none') {
     visitLabels(item.categoryAxis?.textStyle, () => labelsForCategories(item.series.reduce(
       (count, series) => Math.max(count, series.values.length), Math.max(item.categories.length, 1)
     ), false));
   }
-  if (!item.valueAxis?.hidden && (!xy || item.valueAxis?.tickLabelPosition !== 'none')) {
+  if (!item.valueAxis?.hidden && (!(xy || radar) || item.valueAxis?.tickLabelPosition !== 'none')) {
     visitLabels(item.valueAxis?.textStyle, () => [numeric()]);
   }
   if (xy && !item.xValueAxis?.hidden && item.xValueAxis?.tickLabelPosition !== 'none') {
@@ -91,15 +96,44 @@ function visitChartFonts(item: ChartItem, callback: VisitFont): void {
   for (const axis of [xy ? item.xValueAxis : item.categoryAxis, item.valueAxis, item.secondaryValueAxis]) {
     if (axis?.title && !axis.hidden) visitTitle(axis.title.text, axis.title.lines, axis.title.textStyle);
   }
-  const barIndices = item.chartType === 'combo'
-    ? new Set(item.plotGroups?.flatMap(group => group.chartType === 'column' ? group.seriesIndices : []))
-    : undefined;
-  if (item.chartType === 'line' || item.chartType === 'area' || xy) return;
-  item.series.forEach((series, index) => {
-    if ((!barIndices || barIndices.has(index)) && series.dataLabels?.showValue && series.values.some(value => value != null)) {
-      visitLabels(series.dataLabels.textStyle, () => [numeric()]);
-    }
-  });
+  visitDataLabels();
+
+  function visitDataLabels() {
+    item.series.forEach((series, index) => {
+      const labels = series.dataLabels;
+      if (!labels || (item.chartType === 'pie' && index > 0)) return;
+      const visible = (category: number) => {
+        const value = series.values[category];
+        if (value == null || circular && value === 0) return false;
+        if (!xy) return true;
+        const x = series.xValues === undefined ? category + 1 : series.xValues[category];
+        if (x == null || item.xValueAxis?.logBase && x <= 0 || item.valueAxis?.logBase && value <= 0) return false;
+        const size = series.bubbleSizes?.[category];
+        return !bubble || (item.bubble?.scale !== 0 && size != null && (size > 0 || size < 0 && item.bubble?.showNegative));
+      };
+      const visit = (settings: NonNullable<typeof labels>, category?: number) => {
+        const isNumeric = settings.showValue || (circular && settings.showPercent) || (xy && settings.showCategory) ||
+          (bubble && settings.showBubbleSize);
+        if (!isNumeric && !settings.showSeries && !settings.showCategory) return;
+        visitLabels(settings.textStyle, function* () {
+          if (isNumeric) yield numeric();
+          if (settings.showSeries) yield series.name;
+          if (xy || !settings.showCategory) return;
+          if (category !== undefined) yield item.categories[category] ?? String(category + 1);
+          else for (let index = 0; index < series.values.length; index++) {
+            if (!labels.points?.[index] && visible(index)) yield item.categories[index] ?? String(index + 1);
+          }
+        });
+      };
+      if (series.values.some((_value, category) => visible(category) && !labels.points?.[category])) visit(labels);
+      for (const [key, point] of Object.entries(labels.points ?? {})) {
+        const category = Number(key);
+        if ('hidden' in point || !visible(category)) continue;
+        if (point.lines) visitTitle(undefined, point.lines, point.textStyle);
+        else visit(point, category);
+      }
+    });
+  }
 }
 
 const FONT_SAMPLE_LIMIT = 4096;

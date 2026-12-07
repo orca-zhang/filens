@@ -172,6 +172,8 @@ function readNumberFormatCode(entry: unknown): string | undefined {
   return typeof code === 'string' ? decodeSpreadsheetText(code) : undefined;
 }
 
+export type DifferentialStyleLookup = (id: number) => ParsedConditionalStyle | undefined;
+
 export function readDifferentialStyle(entry: unknown, color: ReturnType<typeof colorReader>, read = readPath): ParsedConditionalStyle {
   const font = read(entry, ['font']);
   const appearance = readFontAppearance(font, color, read);
@@ -280,5 +282,9 @@ export async function createCellStyleReader(readList: ReadStyleList, color: Retu
       ...readAlignment(property('alignment', 'applyAlignment'))
     };
   };
-  return { fonts, read, columnWidthFont: { font: fonts[normalFontId], fontSize: normalSize } };
+  return { fonts, read, columnWidthFont: { font: fonts[normalFontId], fontSize: normalSize },
+    fontStyle: (index: number) => {
+      const { font, typography } = fontStyles[index] ?? fontStyles[normalFontId] ?? {};
+      return { font, ...typography };
+    } };
 }

@@ -55,11 +55,11 @@ export function loneVerticalWords(text: HTMLElement, reverse: boolean): LoneWord
   return words.filter(word => !split.has(word.range));
 }
 
-export function centerLoneVerticalWords(words: LoneWord[]): void {
+export function centerLoneVerticalWords(words: LoneWord[], inlineSize = '100cqh'): void {
   for (const { range, start, end } of words.reverse()) {
     const word = range.startContainer.ownerDocument!.createElement('span');
     word.style.position = 'relative';
-    word.style.insetInlineStart = `calc((100cqh - ${end - start}px) / 2 - ${start}px)`;
+    word.style.insetInlineStart = `calc((${inlineSize} - ${end - start}px) / 2 - ${start}px)`;
     word.append(range.extractContents());
     range.insertNode(word);
   }

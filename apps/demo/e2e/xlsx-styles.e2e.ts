@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { createHairBorderWorkbook, createLargeStyleWorkbook, createMergeBorderWorkbook, createSavedWorksheetViewWorkbook, createSharedBorderWorkbook, createStyledWorkbookFixture, createStyleResourceWorkbook } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
 import { createGeneralAlignmentWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { createPatternFillWorkbook, patternFills } from '../../../packages/xlsx/test/fixtures/pattern-fill-workbook.mjs';
-import { createPresetTableWorkbook, createStyledTableWorkbook } from '../../../packages/xlsx/test/fixtures/styled-table-workbook.mjs';
+import { createPresetTableWorkbook, createStyledTableWorkbook, createWideTableWorkbook } from '../../../packages/xlsx/test/fixtures/styled-table-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
 test('paints saved XLSX patterns and keeps their phase in clipped merges', async ({ page }) => {
@@ -136,6 +136,38 @@ test('preserves XLSX custom table styles through the final worksheet cell', asyn
   await expect(final).toHaveCSS('background-color', 'rgb(138, 193, 204)');
   await expect(final).toHaveCSS('border-bottom-color', 'rgb(185, 28, 28)');
   await expect(final).toBeInViewport();
+});
+
+test('applies table and column differential formats to stored and sparse cells', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'table-differentials.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createWideTableWorkbook({ prefixed: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(2, 2)).toHaveCSS('background-color', 'rgb(253, 230, 138)');
+  await expect(cell(2, 3)).toHaveCSS('background-color', 'rgb(254, 215, 170)');
+  await expect(cell(2, 3)).toHaveCSS('border-bottom-color', 'rgb(8, 145, 178)');
+  await expect(cell(3, 2)).toHaveCSS('background-color', 'rgb(204, 251, 241)');
+  await expect(cell(3, 2)).toHaveCSS('border-left-color', 'rgb(180, 83, 9)');
+  await expect(cell(3, 3)).toHaveText('USD 7.00');
+  await expect(cell(3, 4)).toHaveText('local 12');
+  await expect(cell(4, 4)).toHaveCSS('background-color', 'rgb(232, 245, 233)');
+  await expect(cell(8, 3)).toHaveText('7.000');
+  await expect(cell(8, 3)).toHaveCSS('background-color', 'rgb(233, 213, 255)');
+  await expect(cell(8, 3)).toHaveCSS('border-bottom-color', 'rgb(162, 28, 175)');
+
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(cell(2, 16_384)).toHaveText('Value & Tax');
+  await expect(cell(2, 16_384).getByRole('img', { name: 'Filter applied, sorted descending' })).toBeVisible();
+  await expect(cell(3, 16_384)).toHaveText('USD 4.50');
+  await expect(cell(4, 16_384)).toBeEmpty();
+  await expect(cell(4, 16_384)).toHaveCSS('background-color', 'rgb(219, 234, 254)');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  const last = cell(1_048_576, 16_384);
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveText('4.500');
+  await expect(last).toHaveCSS('background-color', 'rgb(233, 213, 255)');
+  await expect(last).toHaveCSS('border-bottom-color', 'rgb(162, 28, 175)');
 });
 
 test('applies XLSX General alignment to typed values and calculated results', async ({ page }) => {
@@ -273,19 +305,28 @@ test('suppresses gridlines along filled XLSX cell and merge edges', async ({ pag
   expect(await pixels(last, 0, .5)).toBe(0);
 });
 
-test('honors saved XLSX zero and heading visibility in frozen worksheets', async ({ page }) => {
+test('honors saved XLSX tab colors, zero and heading visibility in frozen worksheets', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 770 });
   await page.goto('./?view=preview&lang=en');
   await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'sheet-views.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createSavedWorksheetViewWorkbook()) });
   const grid = page.locator('.xlsxv-grid');
   const tabs = page.locator('.xlsxv-sheet-tabs');
+  const tab = (name: string) => tabs.getByRole('button', { name, exact: true });
   const cell = (r: number, c: number) => grid.locator(`tr[aria-rowindex="${r}"] td[aria-colindex="${c}"]`);
   await expect(grid.locator('.xlsxv-col-header').first()).toHaveText('A');
+  await expect(tab('Visible')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(tab('Hidden')).toHaveCSS('background-color', 'rgb(40, 90, 171)');
+  await expect(tab('Hidden')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(tab('Hidden RTL')).toHaveCSS('background-color', 'rgb(51, 255, 51)');
+  await expect(tab('Formulas')).toHaveCSS('background-color', 'rgb(245, 203, 92)');
+  await expect(tab('Formulas')).toHaveCSS('color', 'rgb(0, 0, 0)');
   await expect(cell(2, 2)).toHaveText('0');
   await expect(cell(2, 9)).toHaveText('zero');
   for (const name of ['Hidden', 'Hidden RTL']) {
-    await tabs.getByRole('button', { name, exact: true }).click();
+    await tab(name).click();
+    await expect(tab(name)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(tab(name)).toHaveCSS('border-bottom-color', name === 'Hidden' ? 'rgb(40, 90, 171)' : 'rgb(51, 255, 51)');
     await expect(grid.locator('.xlsxv-row-header, .xlsxv-col-header, .xlsxv-corner')).toHaveCount(0);
     await expect(grid.locator('table')).toHaveAttribute('aria-rowcount', '1048576');
     await expect(grid.locator('table')).toHaveAttribute('aria-colcount', '16384');
@@ -313,7 +354,8 @@ test('honors saved XLSX zero and heading visibility in frozen worksheets', async
     await expect(cell(1048576, 16383)).toBeEmpty();
     await expect.poll(freezeIsAtEdge).toBe(true);
   }
-  await tabs.getByRole('button', { name: 'Formulas', exact: true }).click();
+  await tab('Formulas').click();
+  await expect(tab('Hidden')).toHaveCSS('background-color', 'rgb(40, 90, 171)');
   await expect(cell(1, 7)).toHaveText('=A1');
   await expect(cell(1, 1)).toBeEmpty();
 });

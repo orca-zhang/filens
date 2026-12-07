@@ -1,0 +1,322 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "20.20.2",
+  "method": "Five pairs of fresh Node processes per archive, alternating build order. Through loadXlsxWorkbook, measure process-wide peak RSS and combined user and system CPU time during parse and formula registration. Compare serialized workbook models and saved-cell formula outputs. Both readers already stream cache dictionaries.",
+  "generated": {
+    "generator": "packages/xlsx/test/fixtures/pivot-query-workbook.mjs#createPivotQueryWorkbook",
+    "pivotRows": 160000,
+    "definitionBytes": 6498607,
+    "itemRecords": 160002,
+    "rowAxisRecords": 160005,
+    "cases": {
+      "store": {
+        "bytes": 14075502,
+        "sha256": "8dd7eebae865feb18eb19c92f22eb75d15f6507a8de92de56203dfd81ebff7de",
+        "modelSha256": "6c06d9c4d3dfe0e149439ed2c30a6e59d121e71f9b32f777d398ffefcda16f3e",
+        "formulaResults": [
+          "63",
+          "33",
+          "10",
+          "#N/A",
+          "63",
+          "#REF!",
+          "#REF!",
+          "5",
+          "60",
+          "#REF!",
+          "997",
+          "81",
+          "30",
+          "30",
+          "7"
+        ],
+        "before": {
+          "medianParseCpuMs": 1839.076,
+          "medianPeakRssMiB": 285.796875,
+          "largestParsedDefinitionChars": 6498607,
+          "definitionParses": 2,
+          "runs": [
+            {
+              "parseCpuMs": 1751.244,
+              "peakRssKiB": 292512
+            },
+            {
+              "parseCpuMs": 1796.538,
+              "peakRssKiB": 293760
+            },
+            {
+              "parseCpuMs": 1855.113,
+              "peakRssKiB": 294368
+            },
+            {
+              "parseCpuMs": 1872.51,
+              "peakRssKiB": 292656
+            },
+            {
+              "parseCpuMs": 1839.076,
+              "peakRssKiB": 292384
+            }
+          ]
+        },
+        "after": {
+          "medianParseCpuMs": 2114.51,
+          "medianPeakRssMiB": 261.390625,
+          "largestParsedDefinitionChars": 524585,
+          "definitionParses": 16,
+          "runs": [
+            {
+              "parseCpuMs": 2028.784,
+              "peakRssKiB": 267664
+            },
+            {
+              "parseCpuMs": 2114.51,
+              "peakRssKiB": 232896
+            },
+            {
+              "parseCpuMs": 2101.565,
+              "peakRssKiB": 271280
+            },
+            {
+              "parseCpuMs": 2155.101,
+              "peakRssKiB": 271216
+            },
+            {
+              "parseCpuMs": 2129.273,
+              "peakRssKiB": 230800
+            }
+          ]
+        }
+      },
+      "deflate": {
+        "bytes": 1241942,
+        "sha256": "9ed825c01274ed4f00736a85c1abf4fa5e3ec5f96f52c6100f40297d575b4ae2",
+        "modelSha256": "6c06d9c4d3dfe0e149439ed2c30a6e59d121e71f9b32f777d398ffefcda16f3e",
+        "formulaResults": [
+          "63",
+          "33",
+          "10",
+          "#N/A",
+          "63",
+          "#REF!",
+          "#REF!",
+          "5",
+          "60",
+          "#REF!",
+          "997",
+          "81",
+          "30",
+          "30",
+          "7"
+        ],
+        "before": {
+          "medianParseCpuMs": 1939.215,
+          "medianPeakRssMiB": 303.703125,
+          "largestParsedDefinitionChars": 6498607,
+          "definitionParses": 2,
+          "runs": [
+            {
+              "parseCpuMs": 1939.215,
+              "peakRssKiB": 313568
+            },
+            {
+              "parseCpuMs": 1998.293,
+              "peakRssKiB": 311024
+            },
+            {
+              "parseCpuMs": 1979.918,
+              "peakRssKiB": 308864
+            },
+            {
+              "parseCpuMs": 1938.475,
+              "peakRssKiB": 310992
+            },
+            {
+              "parseCpuMs": 1862.324,
+              "peakRssKiB": 308352
+            }
+          ]
+        },
+        "after": {
+          "medianParseCpuMs": 2215.797,
+          "medianPeakRssMiB": 222.140625,
+          "largestParsedDefinitionChars": 524585,
+          "definitionParses": 16,
+          "runs": [
+            {
+              "parseCpuMs": 2229.188,
+              "peakRssKiB": 223440
+            },
+            {
+              "parseCpuMs": 2275.254,
+              "peakRssKiB": 227472
+            },
+            {
+              "parseCpuMs": 2215.797,
+              "peakRssKiB": 227600
+            },
+            {
+              "parseCpuMs": 2196.205,
+              "peakRssKiB": 227664
+            },
+            {
+              "parseCpuMs": 1970.357,
+              "peakRssKiB": 224096
+            }
+          ]
+        }
+      }
+    }
+  },
+  "adaptedWorkbook": {
+    "source": "https://github.com/apache/poi/blob/dfa08541f18c3d11c0202d6f5887060329b55330/test-data/spreadsheet/ExcelPivotTableSample.xlsx",
+    "sourceSha256": "f0ef1d61c9f3d8b27b18a876b8e24676314c6450ed64a725a7bfaa603fdd67e3",
+    "adaptation": "Starting from the existing cache benchmark, append 220,000 hidden field items referencing the added cache entries. Keep the saved worksheet values, queries and worksheet cache records.",
+    "xmlBytes": 5171034,
+    "fieldItems": 220004,
+    "bytes": 2068208,
+    "sha256": "3e6aab7b1922abd899a3ca435f549c94bd926fd8cc745ff535e64eaff24836b2",
+    "modelSha256": "10bc86ab05351da195a7df37ee053b66bcdfd6ab0a116857e4c6e6f7988f083c",
+    "formulaResults": [
+      "4",
+      "1",
+      "3",
+      "#REF!",
+      "33",
+      "#REF!"
+    ],
+    "before": {
+      "medianParseCpuMs": 1362.228,
+      "medianPeakRssMiB": 311.8125,
+      "largestParsedDefinitionChars": 5171034,
+      "definitionParses": 2,
+      "runs": [
+        {
+          "parseCpuMs": 1362.228,
+          "peakRssKiB": 319712
+        },
+        {
+          "parseCpuMs": 1366.964,
+          "peakRssKiB": 316736
+        },
+        {
+          "parseCpuMs": 1536.305,
+          "peakRssKiB": 295856
+        },
+        {
+          "parseCpuMs": 1299.19,
+          "peakRssKiB": 319744
+        },
+        {
+          "parseCpuMs": 1265.963,
+          "peakRssKiB": 319296
+        }
+      ]
+    },
+    "after": {
+      "medianParseCpuMs": 1405.448,
+      "medianPeakRssMiB": 180.34375,
+      "largestParsedDefinitionChars": 525093,
+      "definitionParses": 15,
+      "runs": [
+        {
+          "parseCpuMs": 1563.134,
+          "peakRssKiB": 210832
+        },
+        {
+          "parseCpuMs": 1405.448,
+          "peakRssKiB": 184672
+        },
+        {
+          "parseCpuMs": 1561.25,
+          "peakRssKiB": 216368
+        },
+        {
+          "parseCpuMs": 1369.212,
+          "peakRssKiB": 180192
+        },
+        {
+          "parseCpuMs": 1384.023,
+          "peakRssKiB": 183968
+        }
+      ]
+    }
+  },
+  "verification": {
+    "remoteFixture": "With 70,000 extra visible items, hold the second 1 MiB PivotTable definition range. A saved formula result stays visible, missing values remain pending, resuming yields the late item and replacing cancels the request.",
+    "fallback": "A comment after multiple completed batches causes the compatibility reader to retry the original XML and preserve formula results.",
+    "unitTests": 4014,
+    "pivotRangeBrowserCases": 12,
+    "publicWorkbookMatches": 32,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "delivery": "split"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "delivery": "gzip"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "delivery": "brotli"
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "delivery": "offline"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "delivery": "split"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "delivery": "gzip"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "delivery": "brotli"
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "delivery": "offline"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "delivery": "split"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "delivery": "gzip"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "delivery": "brotli"
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "delivery": "offline"
+      }
+    ],
+    "allInOneDeliveryBytes": {
+      "gzipBefore": 3998669,
+      "gzip": 3999284,
+      "brotliBefore": 3820169,
+      "brotli": 3820850,
+      "limit": 4000000
+    },
+    "xlsxBrowserCases": 1119
+  }
+}

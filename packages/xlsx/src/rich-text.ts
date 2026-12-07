@@ -1,7 +1,7 @@
 import type { PreviewFontReference } from '@filens/core';
 import { convertJapaneseTextWidth } from './formula-text-width';
 import { readFontAppearance, readFontReference, type colorReader } from './style-appearance';
-import type { ParsedRichText, ParsedRichTextRun } from './types';
+import type { ParsedPhoneticRun, ParsedPhoneticStyle, ParsedRichText, ParsedRichTextRun } from './types';
 import { decodeSpreadsheetText, readPath, toArray } from './xml-values';
 
 export function readTextValue(node: unknown): string {
@@ -13,23 +13,27 @@ export function readTextValue(node: unknown): string {
 interface RichTextReader {
   (item: unknown): string | ParsedRichText;
   appendRuns(item: unknown, runs: ParsedRichTextRun[]): boolean;
+  appendPhonetics(item: unknown, target?: PhoneticText): PhoneticText | undefined;
+  phoneticStyle(properties: unknown): ParsedPhoneticStyle | undefined;
   checkpoint(): () => void;
   fork(): RichTextReader;
   stage(): { reader: RichTextReader; hasFonts: boolean; commit(): void; discard(): void };
 }
 
 export interface PhoneticText {
-  runs: { start: number; end: number; text: string }[];
+  runs: ParsedPhoneticRun[];
   type?: string;
+  style?: ParsedPhoneticStyle;
 }
 
-export function appendPhonetics(item: unknown, target?: PhoneticText): PhoneticText | undefined {
+function appendPhonetics(item: unknown, readStyle: RichTextReader['phoneticStyle'], target?: PhoneticText): PhoneticText | undefined {
   const entries = readPath(item, ['rPh']);
   const properties = readPath(item, ['phoneticPr']);
   if (entries === undefined && properties === undefined) return target;
   target ??= { runs: [] };
   const type = readPath(properties, ['type']);
   if (typeof type === 'string') target.type = type;
+  if (properties !== undefined) target.style = readStyle(properties);
   for (const entry of toArray(entries)) {
     const start = Number(readPath(entry, ['sb'])), end = Number(readPath(entry, ['eb']));
     const node = readPath(entry, ['t']);
@@ -51,14 +55,18 @@ function formatPhonetics(value: string, type: string | undefined): string {
 function finishText(value: string, runs?: ParsedRichTextRun[], phonetics?: PhoneticText): string | ParsedRichText {
   if (phonetics) {
     const parts: string[] = [];
+    const guides: ParsedPhoneticRun[] = [];
     let offset = 0;
     for (const { start, end, text } of phonetics.runs.sort((a, b) => a.start - b.start)) {
       if (start < offset || end > value.length) continue;
       parts.push(value.slice(offset, start), text);
+      if (text) guides.push({ start, end, text: formatPhonetics(text, phonetics.type) });
       offset = end;
     }
     const reading = formatPhonetics(parts.join('') + value.slice(offset), phonetics.type);
-    if (reading !== value) return { value, runs: runs ?? [], phonetic: reading };
+    if (guides.length || reading !== value) return { value, runs: runs ?? [],
+      ...(reading !== value ? { phonetic: reading } : {}),
+      ...(guides.length ? { phoneticGuide: { runs: guides, ...(phonetics.style ? { style: phonetics.style } : {}) } } : {}) };
   }
   return runs ? { value, runs } : value;
 }
@@ -68,10 +76,18 @@ export function finishRichTextRuns(runs: ParsedRichTextRun[], styled: boolean, p
   return finishText(value, styled ? runs : undefined, phonetics);
 }
 
-export function createRichTextReader(theme: unknown, color: ReturnType<typeof colorReader>, fonts: PreviewFontReference[]): RichTextReader {
+export function createRichTextReader(theme: unknown, color: ReturnType<typeof colorReader>, fonts: PreviewFontReference[],
+  fontStyle?: (index: number) => ParsedPhoneticStyle): RichTextReader {
   const faces = new Map(fonts.filter(font => font.fontFamily).map(font => [JSON.stringify(font), font]));
   const registered = new Set(fonts);
   const stages = new Set<Set<PreviewFontReference>>();
+
+  function phoneticStyle(properties: unknown): ParsedPhoneticStyle | undefined {
+    if (properties === undefined) return undefined;
+    const alignment = readPath(properties, ['alignment']);
+    return { ...fontStyle?.(Number(readPath(properties, ['fontId']))),
+      alignment: alignment === 'center' || alignment === 'distributed' || alignment === 'noControl' ? alignment : 'left' };
+  }
 
   function intern(font: PreviewFontReference): PreviewFontReference {
     const key = JSON.stringify(font), known = faces.get(key);
@@ -120,12 +136,14 @@ export function createRichTextReader(theme: unknown, color: ReturnType<typeof co
     }
     const read = (item: unknown): string | ParsedRichText => {
       const text = readPath(item, ['t']);
-      const phonetics = appendPhonetics(item);
+      const phonetics = appendPhonetics(item, phoneticStyle);
       if (text != null) return finishText(decodeSpreadsheetText(readTextValue(text)), undefined, phonetics);
       const runs: ParsedRichTextRun[] = [];
       return finishRichTextRuns(runs, appendRuns(item, runs), phonetics);
     };
     read.appendRuns = appendRuns;
+    read.appendPhonetics = (item: unknown, target?: PhoneticText) => appendPhonetics(item, phoneticStyle, target);
+    read.phoneticStyle = phoneticStyle;
     read.checkpoint = () => {
       const before = fonts.length;
       return () => {
@@ -133,7 +151,7 @@ export function createRichTextReader(theme: unknown, color: ReturnType<typeof co
         discardUnreferencedFaces();
       };
     };
-    read.fork = () => createRichTextReader(theme, color, []);
+    read.fork = () => createRichTextReader(theme, color, [], fontStyle);
     read.stage = () => {
       // Share face identity immediately while keeping the registered order transactional.
       const stage = new Set<PreviewFontReference>();

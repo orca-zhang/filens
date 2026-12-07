@@ -691,6 +691,8 @@
 
 .pptxv-status {
   flex: 0 0 96px;
+  /* Keep the toolbar group's intrinsic width stable as the status text changes. */
+  width: 96px;
   max-width: 96px;
   text-align: center;
   font: 600 12px/1 system-ui, sans-serif;
@@ -700,6 +702,64 @@
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
+
+.pptxv-status--labeled {
+  display: flex;
+  justify-content: center;
+  gap: .25em;
+}
+
+.pptxv-status--labeled bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pptxv-page-jump { position: relative; }
+
+.pptxv-page-jump-trigger {
+  align-items: center;
+  padding: 0;
+  height: 30px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pptxv-page-jump-trigger:hover:not(:disabled) { background: #eef2f7; }
+
+.pptxv-page-jump-panel {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-start: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  width: min(216px, calc(100vw - 160px));
+  min-width: 128px;
+  padding: 10px;
+  border: 1px solid var(--pptxv-border);
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(31, 41, 55, 0.14);
+}
+
+.pptxv-page-jump-panel :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 6px;
+  border: 1px solid var(--pptxv-border-strong);
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+
+.pptxv-page-jump-panel :is(select, output) { grid-column: 1 / -1; }
+.pptxv-page-jump-panel output:empty { display: none; }
+.pptxv-page-jump-panel output { font-size: 12px; }
 
 .pptxv-pill {
   display: inline-flex;

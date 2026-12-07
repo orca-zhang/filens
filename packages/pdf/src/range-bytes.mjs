@@ -1,3 +1,41 @@
+export function clearPdfWorkerBytes(bytes) {
+  if (bytes instanceof Uint8Array) bytes.fill(0);
+  else bytes?.clear();
+}
+
+export class PdfDecodedBuffers {
+  #buffers = new WeakSet();
+  #refs = new Set();
+  #registry = typeof WeakRef === 'function' && typeof FinalizationRegistry === 'function'
+    ? new FinalizationRegistry(ref => this.#refs.delete(ref)) : undefined;
+  #closed;
+
+  constructor(closed = false) { this.#closed = closed; }
+
+  add(bytes) {
+    if (!bytes?.byteLength) return;
+    // A substream can still use this backing buffer after its original view is collected.
+    const buffer = bytes.buffer;
+    if (this.#closed) new Uint8Array(buffer).fill(0);
+    else if (this.#registry && !this.#buffers.has(buffer)) {
+      this.#buffers.add(buffer);
+      const ref = new WeakRef(buffer);
+      this.#refs.add(ref);
+      this.#registry.register(buffer, ref, ref);
+    }
+  }
+
+  close() {
+    this.#closed = true;
+    for (const ref of this.#refs) {
+      const buffer = ref.deref();
+      if (buffer?.byteLength) new Uint8Array(buffer).fill(0);
+      this.#registry.unregister(ref);
+    }
+    this.#refs.clear();
+  }
+}
+
 export class PdfRangeBytes {
   chunks = new Map();
   #byteChunk;
@@ -10,38 +48,57 @@ export class PdfRangeBytes {
 
   get byteLength() { return this.length; }
 
-  static async read(reader, length, chunkSize, signal) {
+  static async read(reader, length, chunkSize, signal, sensitive) {
     let staged = chunkSize ? new PdfRangeBytes(length, chunkSize) : undefined;
+    let bytes;
     let offset = 0;
-    for (;;) {
-      const { value, done } = await reader.read();
-      signal?.throwIfAborted();
-      if (done) break;
-      if (value.byteLength > length - offset) throw new Error('Invalid PDF byte range response length.');
-      if (!value.byteLength) continue;
-      const bytes = new Uint8Array(value);
-      // Small documents use contiguous storage and can adopt an entire transferred range.
-      if (!staged && bytes.length === length) staged = bytes;
-      else if (chunkSize && offset % chunkSize === 0 && (bytes.length % chunkSize === 0 || offset + bytes.length === length)) {
-        // Every byte of this transferred buffer belongs to a complete storage chunk.
-        for (let start = 0; start < bytes.length; start += chunkSize) {
-          staged.chunks.set((offset + start) / chunkSize, bytes.subarray(start, start + chunkSize));
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        bytes = value && new Uint8Array(value);
+        signal?.throwIfAborted();
+        if (done) break;
+        if (bytes.length > length - offset) throw new Error('Invalid PDF byte range response length.');
+        if (!bytes.length) continue;
+        // Small documents use contiguous storage and can adopt an entire transferred range.
+        if (!staged && bytes.length === length) staged = bytes;
+        else if (chunkSize && offset % chunkSize === 0 && (bytes.length % chunkSize === 0 || offset + bytes.length === length)) {
+          // Every byte of this transferred buffer belongs to a complete storage chunk.
+          for (let start = 0; start < bytes.length; start += chunkSize) {
+            staged.chunks.set((offset + start) / chunkSize, bytes.subarray(start, start + chunkSize));
+          }
+        } else {
+          (staged ??= new Uint8Array(length)).set(bytes, offset);
+          if (sensitive) bytes.fill(0);
         }
-      } else (staged ??= new Uint8Array(length)).set(bytes, offset);
-      offset += value.byteLength;
+        offset += bytes.length;
+        bytes = undefined;
+      }
+      if (offset !== length) throw new Error('Invalid PDF byte range response length.');
+      return staged ?? new Uint8Array(0);
+    } catch (error) {
+      if (sensitive) {
+        bytes?.fill(0);
+        clearPdfWorkerBytes(staged);
+      }
+      throw error;
     }
-    if (offset !== length) throw new Error('Invalid PDF byte range response length.');
-    return staged ?? new Uint8Array(0);
   }
 
-  commitRange(staged, begin) {
+  commitRange(staged, begin, sensitive) {
     const first = begin / this.chunkSize;
     for (const [index, bytes] of staged.chunks) {
       const chunk = this.chunks.get(first + index);
       // An earlier progressive read may already have exposed a view of this chunk.
-      if (chunk) chunk.set(bytes);
-      else this.chunks.set(first + index, bytes);
+      if (chunk) {
+        chunk.set(bytes);
+        if (sensitive) bytes.fill(0);
+      } else this.chunks.set(first + index, bytes);
     }
+  }
+
+  clear() {
+    for (const bytes of this.chunks.values()) bytes.fill(0);
   }
 
   set(source, start) {
@@ -114,6 +171,8 @@ export class PdfContentBytes {
   #parts = [];
   #current = { start: 0, end: 0 };
 
+  constructor(decodedBuffers) { this.decodedBuffers = decodedBuffers; }
+
   get byteLength() { return this.length; }
 
   append(bytes) {
@@ -121,6 +180,10 @@ export class PdfContentBytes {
     const start = this.length;
     this.length += bytes.length;
     this.#parts.push({ bytes, start, end: this.length });
+  }
+
+  clear() {
+    for (const { bytes } of this.#parts) bytes.fill(0);
   }
 
   #find(position) {
@@ -151,7 +214,10 @@ export class PdfContentBytes {
     const index = this.#find(start), part = this.#parts[index];
     if (end <= part.end) {
       const begin = start - part.start, limit = end - part.start;
-      return copy ? part.bytes.slice(begin, limit) : part.bytes.subarray(begin, limit);
+      if (!copy) return part.bytes.subarray(begin, limit);
+      const bytes = part.bytes.slice(begin, limit);
+      this.decodedBuffers?.add(bytes);
+      return bytes;
     }
     const bytes = new Uint8Array(end - start);
     let offset = 0;
@@ -159,6 +225,7 @@ export class PdfContentBytes {
       bytes.set(part, offset);
       offset += part.length;
     }
+    this.decodedBuffers?.add(bytes);
     return bytes;
   }
 

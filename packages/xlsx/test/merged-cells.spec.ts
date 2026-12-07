@@ -69,7 +69,10 @@ describe('merged workbook cells', () => {
     expect(sheet.autoFilterRows).toEqual(beforeMerges ? { first: 2, last: 3 } : undefined);
     expect(sheet.autoFilterRows).toEqual(full.sheets[0].autoFilterRows);
     expect(sheet.autoFilter).toEqual(full.sheets[0].autoFilter);
-    if (beforeMerges) expect(sheet.autoFilter?.columns).toEqual(new Map([[2, 'active']]));
+    if (beforeMerges) {
+      expect(sheet.autoFilter?.columns).toEqual(new Map([[2, 'active']]));
+      expect(sheet.autoFilter?.sortDescending).toEqual(new Map([[2, false]]));
+    }
     if (filterEntries > 1) {
       expect(parse.mock.calls.some(([source]) => typeof source === 'string' && source.includes(filterRecord))).toBe(false);
       expect(Math.max(...filterValidations().map(source => source.length))).toBeLessThanOrEqual(512 * 1024 + 32);

@@ -16,6 +16,10 @@ interface VerticalLayout {
 }
 
 const measureGap = 4;
+// Measure the change at a spacing browsers can represent exactly for common word counts.
+const writingProbeIncrement = 27_720;
+const writingSize = '--xlsxv-writing-size';
+const writingInlineSize = `var(${writingSize})`;
 
 interface LinePart {
   start: number;
@@ -24,13 +28,34 @@ interface LinePart {
   bottom: number;
 }
 
+function measureInlineIcons(text: HTMLElement, origin: number) {
+  return Array.from(text.querySelectorAll<HTMLElement>('.xlsxv-conditional-icon'), element => {
+    const rect = element.getBoundingClientRect();
+    return { element, top: rect.top - origin, bottom: rect.bottom - origin };
+  });
+}
+
+function positionInlineIcons(icons: ReturnType<typeof measureInlineIcons>, origin: number, height: number,
+  offsetFor: (movement: number) => number, rotation?: number): void {
+  const positions = icons.map(icon => ({ ...icon, offset: offsetFor(icon.element.getBoundingClientRect().top - origin - icon.top) }));
+  const axis = rotation === 90 || rotation === -90 ? 'left' : 'top';
+  for (const { element, top, bottom, offset } of positions) {
+    if (offset + bottom > 0 && offset + top < height) {
+      element.style[axis] = `${rotation === -90 ? -offset : offset}px`;
+    } else {
+      element.style.opacity = '0';
+      element.style.pointerEvents = 'none';
+    }
+  }
+}
+
 function characterRect(range: Range, node: Text, offset: number): DOMRect {
   range.setStart(node, offset);
   range.setEnd(node, offset + 1);
   return range.getBoundingClientRect();
 }
 
-function measureLineParts(text: HTMLElement, range: Range): Map<Text, LinePart[]> {
+function measureLineParts(text: HTMLElement, range: Range) {
   const origin = text.getBoundingClientRect().top;
   const walker = text.ownerDocument.createTreeWalker(text, NodeFilter.SHOW_TEXT);
   const runs = new Map<Text, LinePart[]>();
@@ -54,25 +79,24 @@ function measureLineParts(text: HTMLElement, range: Range): Map<Text, LinePart[]
     }
     runs.set(node, parts);
   }
-  return runs;
+  return { runs, icons: measureInlineIcons(text, origin) };
 }
 
 function positionFragment(text: HTMLElement, range: Range, layout: VerticalLayout,
-  runs: Map<Text, LinePart[]>, naturalHeight: number, gaps: number): void {
+  { runs, icons }: ReturnType<typeof measureLineParts>, naturalHeight: number, gaps: number): void {
   const fragment = layout.fragment!;
   const spare = Math.max(0, layout.height! - 2 * layout.padding - naturalHeight);
   const start = layout.padding - fragment.top + (gaps <= 0 && layout.centerSingle ? spare / 2 : 0);
   const gap = gaps > 0 ? spare / gaps : 0;
   const origin = text.getBoundingClientRect().top;
+  // Extra leading moves inline content by half the increment plus one increment per preceding line.
+  const offsetFor = (movement: number) => start + Math.max(0, Math.min(gaps, Math.round(movement / measureGap - .5))) * gap;
   const document = text.ownerDocument;
   const replacements = new Map<Text, DocumentFragment>();
   for (const [node, parts] of runs) {
     const contents = document.createDocumentFragment();
     for (const part of parts) {
-      // Extra leading moves a glyph by half the increment plus one increment per preceding line.
-      const shift = characterRect(range, node, part.start).top - origin - part.top;
-      const line = Math.max(0, Math.min(gaps, Math.round(shift / measureGap - .5)));
-      const offset = start + line * gap;
+      const offset = offsetFor(characterRect(range, node, part.start).top - origin - part.top);
       const visible = offset + part.bottom > 0 && offset + part.top < fragment.height;
       const last = contents.lastElementChild as HTMLSpanElement | null;
       if (!visible && last?.style.opacity === '0') {
@@ -92,6 +116,70 @@ function positionFragment(text: HTMLElement, range: Range, layout: VerticalLayou
     }
     replacements.set(node, contents);
   }
+  positionInlineIcons(icons, origin, fragment.height, offsetFor);
+  for (const [node, contents] of replacements) node.replaceWith(contents);
+}
+
+function positionWritingFragment(text: HTMLElement, range: Range, layout: VerticalLayout, sample: number): void {
+  const fragment = layout.fragment!;
+  const extent = layout.height! - 2 * layout.padding;
+  const increment = Math.min(writingProbeIncrement, extent - sample);
+  const origin = text.getBoundingClientRect().top;
+  const icons = measureInlineIcons(text, origin);
+  const document = text.ownerDocument;
+  const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+  const runs = new Map<Text, LinePart[]>();
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const parts: LinePart[] = [];
+    for (const match of node.data.matchAll(/\S+/gu)) {
+      const start = match.index, end = start + match[0].length;
+      range.setStart(node, start);
+      range.setEnd(node, end);
+      const rect = range.getBoundingClientRect();
+      parts.push({ start, end, top: rect.top - origin, bottom: rect.bottom - origin });
+    }
+    if (parts.length) runs.set(node, parts);
+  }
+
+  // Measure spacing at two browser-safe inline sizes, then place the words at their source offsets.
+  text.style.setProperty(writingSize, `${sample + increment}px`);
+  const expandedOrigin = text.getBoundingClientRect().top;
+  const projection = increment ? (extent - sample) / increment : 0;
+  const offsetFor = (movement: number) => movement * projection + layout.padding - fragment.top;
+  const replacements = new Map<Text, DocumentFragment>();
+  const axis = layout.inlineRotation === 255 ? 'top' : 'left';
+  const sign = layout.inlineRotation === -90 ? -1 : 1;
+  for (const [node, parts] of runs) {
+    const contents = document.createDocumentFragment();
+    let end = 0, hidden: HTMLSpanElement | undefined;
+    for (const part of parts) {
+      range.setStart(node, part.start);
+      range.setEnd(node, part.end);
+      const shift = offsetFor(range.getBoundingClientRect().top - expandedOrigin - part.top);
+      const visible = shift + part.bottom > 0 && shift + part.top < fragment.height;
+      const space = node.data.slice(end, part.start), word = node.data.slice(part.start, part.end);
+      end = part.end;
+      if (!visible && hidden) {
+        hidden.append(space + word);
+        continue;
+      }
+      const span = document.createElement('span');
+      span.textContent = word;
+      if (visible) {
+        span.style.position = 'relative';
+        span.style[axis] = `${sign * shift}px`;
+      } else {
+        span.style.opacity = '0';
+        span.style.pointerEvents = 'none';
+      }
+      contents.append(space, span);
+      hidden = visible ? undefined : span;
+    }
+    contents.append(node.data.slice(end));
+    replacements.set(node, contents);
+  }
+  positionInlineIcons(icons, expandedOrigin, fragment.height, offsetFor, layout.inlineRotation);
+  text.style.setProperty(writingSize, `${sample}px`);
   for (const [node, contents] of replacements) node.replaceWith(contents);
 }
 
@@ -104,6 +192,10 @@ function setVerticalWriting(text: HTMLDivElement, cell: HTMLTableCellElement, la
     text.style.textOrientation = 'upright';
   }
   text.style.inlineSize = layout.height === undefined ? 'max-content' : `${Math.max(1, layout.height - 2 * layout.padding)}px`;
+  if (layout.fragment) {
+    text.style.inlineSize = writingInlineSize;
+    text.style.setProperty(writingSize, 'max-content');
+  }
   text.style.maxInlineSize = layout.height === undefined ? `${XLSX_MAX_ROW_HEIGHT - 2 * layout.padding}px` : '';
   text.style.textAlign = 'justify';
   text.style.textAlignLast = layout.centerSingle || cell.style.textAlignLast === 'justify' ? 'justify' : 'start';
@@ -168,6 +260,12 @@ export function createVerticalCellSpacing(document: Document) {
         const length = (text: HTMLDivElement, axis: 'width' | 'height') =>
           (view && parseFloat(view.getComputedStyle(text)[axis])) || (axis === 'width' ? text.offsetWidth : text.offsetHeight);
         const natural = cells.map(({ text, layout }) => length(text, layout.inlineRotation && layout.inlineRotation !== 255 ? 'width' : 'height'));
+        const writingSamples = cells.map(({ text, layout }, index) => {
+          if (!layout.inlineRotation || !layout.fragment) return;
+          const sample = Math.min(layout.height! - 2 * layout.padding, Math.max(4_096, Math.ceil(natural[index]) + 1));
+          text.style.setProperty(writingSize, `${sample}px`);
+          return sample;
+        });
         const loneWords = cells.map(({ text, layout }) => {
           if (!layout.inlineRotation || !layout.centerSingle || text.style.textAlign !== 'justify') return;
           const rtl = text.dir === 'rtl' && layout.inlineRotation !== 255;
@@ -175,7 +273,7 @@ export function createVerticalCellSpacing(document: Document) {
         });
         // Measure an isolated leading change to count visual wraps without splitting text or styled runs.
         const range = document.createRange();
-        const lineParts = cells.map(({ text, layout }) => layout.fragment && typeof range.getBoundingClientRect === 'function'
+        const lineParts = cells.map(({ text, layout }) => layout.fragment && !layout.inlineRotation && typeof range.getBoundingClientRect === 'function'
           ? measureLineParts(text, range) : undefined);
         probe.style.setProperty('--xlsxv-vertical-gap', `${measureGap}px`);
         const lineCounts = cells.map(({ text, layout }, index) => layout.inlineRotation ? 0
@@ -184,9 +282,14 @@ export function createVerticalCellSpacing(document: Document) {
           const base = natural[index], gaps = lineCounts[index] - 1;
           if (flow) flow.style.height = `${base + (layout.extraHeight ?? 0)}px`;
           if (layout.inlineRotation) {
-            text.style.inlineSize = '100cqh';
             text.style.maxInlineSize = '';
-            if (loneWords[index]?.length) centerLoneVerticalWords(loneWords[index]!);
+            if (layout.fragment && typeof range.getBoundingClientRect === 'function') {
+              if (loneWords[index]?.length) centerLoneVerticalWords(loneWords[index]!, writingInlineSize);
+              positionWritingFragment(text, range, layout, writingSamples[index]!);
+            } else {
+              text.style.inlineSize = '100cqh';
+              if (loneWords[index]?.length) centerLoneVerticalWords(loneWords[index]!);
+            }
           } else if (lineParts[index]) {
             positionFragment(text, range, layout, lineParts[index]!, base, gaps);
           } else if (gaps > 0) {

@@ -1,0 +1,434 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "scope": "Complete XLSX preview parsing with numeric rows in a large embedded external workbook cache.",
+  "fixture": {
+    "generator": "packages/xlsx/test/fixtures/external-reference-workbook.mjs#createExternalReferenceWorkbook",
+    "options": {
+      "cacheRows": 100000
+    },
+    "externalCacheXmlBytes": 38099723,
+    "cachedRows": 100005,
+    "cachedCells": 800008,
+    "modelSha256": "21cac6faeb6e7f7c4f8b5c800aa73f20ef58f7d15fb636718c7c52c871e7e7c4",
+    "sample": [
+      [
+        "A6",
+        "5000550000"
+      ],
+      [
+        "B6",
+        "東京 & 🧭"
+      ],
+      [
+        "C6",
+        "8"
+      ],
+      [
+        "XFD1048576",
+        "84"
+      ]
+    ]
+  },
+  "method": "Five paired fresh Node processes per ZIP encoding use the same local Blob input and indexed ZIP. Pairs alternate order. Parse timing and peak process RSS end before model hashing and formula checks. Held memory is heapUsed plus ArrayBuffers after GC. The shared checksum covers every cached row, cell coordinate, value and type, external defined names, and worksheet formula results.",
+  "measurements": {
+    "DEFLATE": {
+      "archiveBytes": 4818279,
+      "sha256": "20a5fa121ba383ab2dd564e6636e76d2ec6793defbec5abbf81b92276c1af415",
+      "before": {
+        "runs": 5,
+        "medianParseMs": 2994.7865840000004,
+        "medianPeakRssMiB": 379.609375,
+        "medianHeldHeapAndArrayBuffersMiB": 80.46674919128418,
+        "medianFirstSheetMs": 19.969125000000005
+      },
+      "after": {
+        "runs": 5,
+        "medianParseMs": 644.864375,
+        "medianPeakRssMiB": 228.84375,
+        "medianHeldHeapAndArrayBuffersMiB": 73.96972465515137,
+        "medianFirstSheetMs": 19.682708000000005
+      },
+      "runs": [
+        {
+          "variant": "before",
+          "parseMs": 3009.1703340000004,
+          "peakRssKiB": 398304,
+          "heldBytes": 84368414,
+          "firstSheetMs": 19.969125000000005,
+          "maxEventLoopDelayMs": 66.224127,
+          "fullReads": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "after",
+          "parseMs": 652.690041,
+          "peakRssKiB": 227808,
+          "heldBytes": 77579406,
+          "firstSheetMs": 19.763875,
+          "maxEventLoopDelayMs": 65.798143,
+          "fullReads": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "after",
+          "parseMs": 644.864375,
+          "peakRssKiB": 241248,
+          "heldBytes": 77547678,
+          "firstSheetMs": 19.358709000000005,
+          "maxEventLoopDelayMs": 64.913407,
+          "fullReads": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "before",
+          "parseMs": 2984.548667,
+          "peakRssKiB": 368688,
+          "heldBytes": 84380550,
+          "firstSheetMs": 19.769958000000003,
+          "maxEventLoopDelayMs": 63.504383,
+          "fullReads": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "before",
+          "parseMs": 3012.651875,
+          "peakRssKiB": 399376,
+          "heldBytes": 84385454,
+          "firstSheetMs": 20.018124999999998,
+          "maxEventLoopDelayMs": 63.569919,
+          "fullReads": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "after",
+          "parseMs": 643.3715,
+          "peakRssKiB": 233552,
+          "heldBytes": 77562878,
+          "firstSheetMs": 19.682708000000005,
+          "maxEventLoopDelayMs": 64.552959,
+          "fullReads": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "after",
+          "parseMs": 647.055333,
+          "peakRssKiB": 251472,
+          "heldBytes": 77559702,
+          "firstSheetMs": 20.468125,
+          "maxEventLoopDelayMs": 64.880639,
+          "fullReads": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "before",
+          "parseMs": 2990.651917,
+          "peakRssKiB": 388720,
+          "heldBytes": 84375502,
+          "firstSheetMs": 20.039,
+          "maxEventLoopDelayMs": 64.389119,
+          "fullReads": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "before",
+          "parseMs": 2994.7865840000004,
+          "peakRssKiB": 381392,
+          "heldBytes": 84374166,
+          "firstSheetMs": 19.65275000000001,
+          "maxEventLoopDelayMs": 64.684031,
+          "fullReads": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "after",
+          "parseMs": 633.716542,
+          "peakRssKiB": 234336,
+          "heldBytes": 77607990,
+          "firstSheetMs": 19.643292000000002,
+          "maxEventLoopDelayMs": 63.995903,
+          "fullReads": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        }
+      ]
+    },
+    "STORE": {
+      "archiveBytes": 38168268,
+      "sha256": "dd0d59f4b792b4089fa65231df70b017ff0ca4d34aa6ed94a218a6468a7af17e",
+      "before": {
+        "runs": 5,
+        "medianParseMs": 2903.3614580000003,
+        "medianPeakRssMiB": 483.6875,
+        "medianHeldHeapAndArrayBuffersMiB": 143.82974243164062,
+        "medianFirstSheetMs": 18.951042
+      },
+      "after": {
+        "runs": 5,
+        "medianParseMs": 530.137083,
+        "medianPeakRssMiB": 301.296875,
+        "medianHeldHeapAndArrayBuffersMiB": 137.48409271240234,
+        "medianFirstSheetMs": 19.483499999999992
+      },
+      "runs": [
+        {
+          "variant": "after",
+          "parseMs": 532.9718330000001,
+          "peakRssKiB": 305776,
+          "heldBytes": 144162520,
+          "firstSheetMs": 20.12812500000001,
+          "maxEventLoopDelayMs": 72.548351,
+          "fullReads": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "before",
+          "parseMs": 2907.393959,
+          "peakRssKiB": 490416,
+          "heldBytes": 150816416,
+          "firstSheetMs": 19.405,
+          "maxEventLoopDelayMs": 70.909951,
+          "fullReads": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "before",
+          "parseMs": 2897.773583,
+          "peakRssKiB": 499840,
+          "heldBytes": 150820192,
+          "firstSheetMs": 18.951042,
+          "maxEventLoopDelayMs": 70.451199,
+          "fullReads": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "after",
+          "parseMs": 526.622833,
+          "peakRssKiB": 312992,
+          "heldBytes": 144180504,
+          "firstSheetMs": 18.925375000000003,
+          "maxEventLoopDelayMs": 71.499775,
+          "fullReads": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "after",
+          "parseMs": 530.137083,
+          "peakRssKiB": 319376,
+          "heldBytes": 144077112,
+          "firstSheetMs": 19.220249999999993,
+          "maxEventLoopDelayMs": 71.106559,
+          "fullReads": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "before",
+          "parseMs": 2903.3614580000003,
+          "peakRssKiB": 495296,
+          "heldBytes": 150812264,
+          "firstSheetMs": 19.022125000000003,
+          "maxEventLoopDelayMs": 71.499775,
+          "fullReads": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "before",
+          "parseMs": 2895.843875,
+          "peakRssKiB": 499584,
+          "heldBytes": 150866160,
+          "firstSheetMs": 18.810167000000007,
+          "maxEventLoopDelayMs": 72.089599,
+          "fullReads": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "after",
+          "parseMs": 534.1940000000001,
+          "peakRssKiB": 308528,
+          "heldBytes": 144103408,
+          "firstSheetMs": 20.039125,
+          "maxEventLoopDelayMs": 72.810495,
+          "fullReads": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "after",
+          "parseMs": 522.099917,
+          "peakRssKiB": 307088,
+          "heldBytes": 144169232,
+          "firstSheetMs": 19.483499999999992,
+          "maxEventLoopDelayMs": 71.368703,
+          "fullReads": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 38099723
+        },
+        {
+          "variant": "before",
+          "parseMs": 3010.026209,
+          "peakRssKiB": 489696,
+          "heldBytes": 150812672,
+          "firstSheetMs": 18.819209,
+          "maxEventLoopDelayMs": 71.696383,
+          "fullReads": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 38099723
+        }
+      ]
+    }
+  },
+  "publicWorkbookComparison": {
+    "sourceReport": "../2026-12-04/xlsx-external-reference-cache.json",
+    "fixtureCount": 5,
+    "matchingValuesAndTypes": 31
+  },
+  "regression": {
+    "unitTests": 4048,
+    "browserCases": 411,
+    "packagedPreviews": [
+      {
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "externalCacheRanges": 37,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "heldUntilResume": true
+      },
+      {
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "externalCacheRanges": 37,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "heldUntilResume": true
+      },
+      {
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "externalCacheRanges": 37,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "heldUntilResume": true
+      },
+      {
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "externalCacheRanges": 37,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "heldUntilResume": true
+      },
+      {
+        "mode": "brotli",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "externalCacheRanges": 37,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "heldUntilResume": true
+      },
+      {
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "externalCacheRanges": 37,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "heldUntilResume": true
+      },
+      {
+        "mode": "brotli",
+        "browser": "firefox",
+        "version": "159.0",
+        "externalCacheRanges": 37,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "heldUntilResume": true
+      },
+      {
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "externalCacheRanges": 37,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "heldUntilResume": true
+      },
+      {
+        "mode": "brotli",
+        "browser": "webkit",
+        "version": "27.2",
+        "externalCacheRanges": 37,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "heldUntilResume": true
+      },
+      {
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "externalCacheRanges": 0,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "networkRequests": 0
+      },
+      {
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "externalCacheRanges": 0,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "networkRequests": 0
+      },
+      {
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "externalCacheRanges": 0,
+        "fullDecodes": 0,
+        "visibleSum": "5.0006E+09",
+        "externalRequests": 0,
+        "networkRequests": 0
+      }
+    ],
+    "packagedScope": "HTTP ranges for the STORE fixture with the second cache range held, and CLI offline HTML for the DEFLATE fixture. Checks cover saved worksheet values before resume, typed text and recalculated values through XFD1048576."
+  },
+  "allInOne": {
+    "gzipBytes": 3968274,
+    "brotliBytes": 3785639,
+    "limitBytes": 4000000
+  }
+}

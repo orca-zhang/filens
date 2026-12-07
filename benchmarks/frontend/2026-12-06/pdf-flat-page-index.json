@@ -1,0 +1,386 @@
+{
+  "date": "2026-12-06",
+  "platform": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "25.6.0",
+    "node": "v20.20.2"
+  },
+  "method": "Five paired fresh Node processes with alternating build order run the generated PDF.js worker. An already parsed flat root has 250,000 children in ascending object order. Collect heap after GC at the last cross-reference check while validation is in progress. The startup timer covers that validation and the two endpoint dictionary reads and excludes the GC measurement pause. Then check the last 256 pages and time the reverse lookups for those same references. Every lookup returns its original page index and opens zero page dictionaries. PDF byte parsing, transfer and drawing are outside the timings.",
+  "children": 250000,
+  "lookups": 256,
+  "medians": {
+    "before": {
+      "startupMs": 11.561292000000002,
+      "lookupMs": 296.20058300000005,
+      "validationHeapBytes": 5261176
+    },
+    "after": {
+      "startupMs": 4.0520819999999915,
+      "lookupMs": 0.36412500000000136,
+      "validationHeapBytes": 21136
+    }
+  },
+  "observations": [
+    {
+      "variant": "before",
+      "startupMs": 11.512501000000007,
+      "lookupMs": 293.660833,
+      "validationHeapBytes": 5261176,
+      "readsDuringLookups": 0
+    },
+    {
+      "variant": "after",
+      "startupMs": 4.0250409999999945,
+      "lookupMs": 0.35233300000000156,
+      "validationHeapBytes": 21136,
+      "readsDuringLookups": 0
+    },
+    {
+      "variant": "after",
+      "startupMs": 3.9351250000000135,
+      "lookupMs": 0.35020799999999497,
+      "validationHeapBytes": 21096,
+      "readsDuringLookups": 0
+    },
+    {
+      "variant": "before",
+      "startupMs": 11.649540999999992,
+      "lookupMs": 295.805,
+      "validationHeapBytes": 5261176,
+      "readsDuringLookups": 0
+    },
+    {
+      "variant": "before",
+      "startupMs": 11.473248999999996,
+      "lookupMs": 296.20058300000005,
+      "validationHeapBytes": 5261176,
+      "readsDuringLookups": 0
+    },
+    {
+      "variant": "after",
+      "startupMs": 4.100291999999989,
+      "lookupMs": 0.40304100000000176,
+      "validationHeapBytes": 21136,
+      "readsDuringLookups": 0
+    },
+    {
+      "variant": "after",
+      "startupMs": 4.0520819999999915,
+      "lookupMs": 0.38491600000000403,
+      "validationHeapBytes": 19832,
+      "readsDuringLookups": 0
+    },
+    {
+      "variant": "before",
+      "startupMs": 11.561292000000002,
+      "lookupMs": 299.90175,
+      "validationHeapBytes": 5261176,
+      "readsDuringLookups": 0
+    },
+    {
+      "variant": "before",
+      "startupMs": 11.57079199999999,
+      "lookupMs": 296.90150000000006,
+      "validationHeapBytes": 5261136,
+      "readsDuringLookups": 0
+    },
+    {
+      "variant": "after",
+      "startupMs": 4.221957999999994,
+      "lookupMs": 0.36412500000000136,
+      "validationHeapBytes": 21136,
+      "readsDuringLookups": 0
+    }
+  ],
+  "verification": {
+    "pdfUnitTests": 196,
+    "browserRegressions": 114,
+    "files": {
+      "ordered": {
+        "generator": "PyMuPDF 1.28.2",
+        "bytes": 5828237,
+        "sha256": "0d1ebfac1d810521a4809c4455a3648fbdd07a1d61d6d340c9fa5d1fab7ea889",
+        "pages": 15000,
+        "firstPageObject": 4,
+        "lastPageObject": 45002,
+        "destinationPage": 14999,
+        "destinationText": "PyMuPDF page 14999"
+      },
+      "descending": {
+        "generator": "createPdfFlatPageRangeFixture",
+        "bytes": 4686673,
+        "sha256": "184b07319d935b173b3b2cab5ff342b51dc8f343802c783bfe90fb3f851cbbe2",
+        "pages": 15000,
+        "destinationPage": 14999,
+        "destinationText": "Flat page 2"
+      },
+      "unordered": {
+        "generator": "createPdfFlatPageRangeFixture",
+        "bytes": 4686673,
+        "sha256": "f287fbaa861de6614ab7f8ff4d8b25659c763b16725943a7a873946686765db2",
+        "pages": 15000,
+        "destinationPage": 14999,
+        "destinationText": "Flat page 15000"
+      }
+    },
+    "deliveredAllInOneBytes": {
+      "gzip": 3978662,
+      "brotli": 3794383
+    },
+    "releaseCases": [
+      {
+        "fixture": "ordered",
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 1126029
+      },
+      {
+        "fixture": "ordered",
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 1126029
+      },
+      {
+        "fixture": "ordered",
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 1126029
+      },
+      {
+        "fixture": "ordered",
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 0
+      },
+      {
+        "fixture": "ordered",
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 1126029
+      },
+      {
+        "fixture": "ordered",
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 1126029
+      },
+      {
+        "fixture": "ordered",
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 1126029
+      },
+      {
+        "fixture": "ordered",
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 0
+      },
+      {
+        "fixture": "ordered",
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 1126029
+      },
+      {
+        "fixture": "ordered",
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 1126029
+      },
+      {
+        "fixture": "ordered",
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 1126029
+      },
+      {
+        "fixture": "ordered",
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 0
+      },
+      {
+        "fixture": "descending",
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 967505
+      },
+      {
+        "fixture": "descending",
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 967505
+      },
+      {
+        "fixture": "descending",
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 967505
+      },
+      {
+        "fixture": "descending",
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 0
+      },
+      {
+        "fixture": "descending",
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 967505
+      },
+      {
+        "fixture": "descending",
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 967505
+      },
+      {
+        "fixture": "descending",
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 967505
+      },
+      {
+        "fixture": "descending",
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 0
+      },
+      {
+        "fixture": "descending",
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 967505
+      },
+      {
+        "fixture": "descending",
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 967505
+      },
+      {
+        "fixture": "descending",
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 967505
+      },
+      {
+        "fixture": "descending",
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 0
+      },
+      {
+        "fixture": "unordered",
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 967505
+      },
+      {
+        "fixture": "unordered",
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 967505
+      },
+      {
+        "fixture": "unordered",
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 967505
+      },
+      {
+        "fixture": "unordered",
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "bytes": 0
+      },
+      {
+        "fixture": "unordered",
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 967505
+      },
+      {
+        "fixture": "unordered",
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 967505
+      },
+      {
+        "fixture": "unordered",
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 967505
+      },
+      {
+        "fixture": "unordered",
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "bytes": 0
+      },
+      {
+        "fixture": "unordered",
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 967505
+      },
+      {
+        "fixture": "unordered",
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 967505
+      },
+      {
+        "fixture": "unordered",
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 967505
+      },
+      {
+        "fixture": "unordered",
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "bytes": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,307 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "zoom": 2,
+  "method": "Hold PDF.js stream completion for the final page after its matches are mounted. Count native scrollTop writes when stepping forward and back across the visible page boundary, then reveal the deeper hit on the final page.",
+  "baseline": {
+    "browser": "chromium",
+    "mode": "source",
+    "pages": 2,
+    "initialScrollOffset": [
+      1240,
+      120
+    ],
+    "afterSelectingAdjacentMatch": [
+      1616,
+      120
+    ]
+  },
+  "fixtures": [
+    {
+      "pages": 2,
+      "bytes": 1004,
+      "sha256": "d886add6dcff65c6ff01001a9f6ebce67deee97a6f5830b2720d642de5360d44",
+      "compressedScrollTrack": false,
+      "matchPages": [
+        1,
+        2
+      ]
+    },
+    {
+      "pages": 8000,
+      "bytes": 2234303,
+      "sha256": "f382ecfe25478f55577699bf26aa2e80025690ef605e3cc1764aeeba1030f684",
+      "compressedScrollTrack": true,
+      "matchPages": [
+        7999,
+        8000
+      ]
+    }
+  ],
+  "browserChecks": [
+    {
+      "browser": "chromium",
+      "mode": "brotli",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "brotli",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998680,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "gzip",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "gzip",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998680,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "offline",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "offline",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998680,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998680,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "brotli",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "brotli",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998679.5,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "gzip",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "gzip",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998679.5,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "offline",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "offline",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998679.5,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998679.5,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "brotli",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "brotli",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998679,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "gzip",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "gzip",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998679,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "offline",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "offline",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998679,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "pages": 2,
+      "initialScrollOffset": [
+        1369,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "pages": 8000,
+      "initialScrollOffset": [
+        7998679,
+        120
+      ],
+      "visibleMatchScrollWrites": 0,
+      "offscreenMatchScrollWrites": 1
+    }
+  ]
+}

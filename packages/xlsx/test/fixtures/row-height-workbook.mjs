@@ -80,10 +80,11 @@ export async function createFontRefreshRowHeightWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export async function createOverlappingRowHeightWorkbook(merge, { borders = false, overlay } = {}) {
+export async function createOverlappingRowHeightWorkbook(merge, { borders = false, overlay, headings = true } = {}) {
   const zip = await JSZip.loadAsync(await createRowHeightWorkbook());
   const diagonal = overlay === 'diagonal';
-  if (borders || diagonal) {
+  const centered = merge === 'center-across';
+  if (borders || diagonal || centered) {
     const path = 'xl/styles.xml';
     const styles = await zip.file(path).async('string');
     const edges = borders ? '<border><top style="thin"/><bottom style="medium"/></border><border><bottom style="thick"/></border>' : '';
@@ -91,21 +92,28 @@ export async function createOverlappingRowHeightWorkbook(merge, { borders = fals
     const edgeStyles = borders ? '<xf fontId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>'
       + '<xf fontId="0" borderId="2" applyBorder="1"/>' : '';
     const diagonalStyle = diagonal ? `<xf fontId="0" borderId="${borders ? 3 : 1}" applyBorder="1" applyAlignment="1"><alignment wrapText="1"/></xf>` : '';
+    const centeredStyle = centered ? `<xf fontId="0"${borders ? ' borderId="1" applyBorder="1"' : ''} applyAlignment="1">`
+      + '<alignment horizontal="centerContinuous" wrapText="1"/></xf>' : '';
     zip.file(path, styles.replace('<cellXfs>', `<borders><border/>${edges}${stroke}</borders><cellXfs>`)
-      .replace('</cellXfs>', `${edgeStyles}${diagonalStyle}</cellXfs>`));
+      .replace('</cellXfs>', `${edgeStyles}${diagonalStyle}${centeredStyle}</cellXfs>`));
   }
   const wrapStyle = borders ? 2 : 1;
-  const formulaStyle = diagonal ? borders ? 4 : 2 : wrapStyle;
+  const formulaStyle = diagonal || centered ? borders ? 4 : 2 : wrapStyle;
   const lines = count => Array.from({ length: count }, (_, index) => `Line ${index + 1}`).join('&#10;');
   const text = (ref, value, style = '') => `<c r="${ref}"${style} t="inlineStr"><is><t>${value}</t></is></c>`;
-  const value = ref => `<c r="${ref}" s="${formulaStyle}"><f>IF(DAY(TODAY())=1,"${lines(12)}","short")</f></c>`;
+  const value = ref => `<c r="${ref}" s="${formulaStyle}"><f>IF(DAY(TODAY())=1,"${lines(12)}","${!headings && ref === 'P3' ? '' : 'short'}")</f></c>`;
   const merges = merge === 'vertical' ? ['P5:P6'] : merge === 'horizontal' ? ['P2:AT2', 'P3:AT3'] : [];
   const mergeBorders = borders && merge === 'horizontal' ? '<c r="Q2" s="3"/><c r="AL2" s="3"/>' : '';
+  const centeredColumns = centered ? Array.from({ length: 30 }, (_, index) => index < 10
+    ? String.fromCharCode(81 + index) : `A${String.fromCharCode(55 + index)}`) : [];
+  const centeredBlanks = row => centeredColumns.map(column => `<c r="${column}${row}" s="${formulaStyle}"/>`).join('');
+  const headingView = headings ? '' : '<sheetViews><sheetView showRowColHeaders="0"/></sheetViews>';
   const bar = overlay === 'data-bar';
-  zip.file('xl/worksheets/s1.xml', '<worksheet><sheetFormatPr defaultRowHeight="15" defaultColWidth="14"/><sheetData>'
+  const overflow = row => overlay === 'plain-overflow' ? text(`S${row}`, `Overflow ${'W'.repeat(40)}`) : '';
+  zip.file('xl/worksheets/s1.xml', `<worksheet>${headingView}<sheetFormatPr defaultRowHeight="15" defaultColWidth="14"/><sheetData>`
     + (borders ? '<row r="1"><c r="P1" s="3"/></row>' : '')
-    + `<row r="2">${text('A2', 'ID')}${text('E2', lines(6), ` s="${wrapStyle}"`)}${value('P2')}${mergeBorders}${bar ? '<c r="Q2"><v>5</v></c>' : ''}</row>`
-    + `<row r="3">${text('A3', 'ID')}${value('P3')}</row>`
+    + `<row r="2">${headings ? text('A2', 'ID') : ''}${text(headings ? 'E2' : 'A2', lines(6), ` s="${wrapStyle}"`)}${value('P2')}${centeredBlanks(2)}${mergeBorders}${bar ? '<c r="Q2"><v>5</v></c>' : ''}${overflow(2)}</row>`
+    + `<row r="3">${text('A3', 'ID')}${value('P3')}${centeredBlanks(3)}${overflow(3)}</row>`
     + (merge === 'vertical' ? `<row r="5">${text('P5', 'Merged section')}</row>` : '')
     + '<row r="1048576"><c r="XFD1048576"><v>71</v></c></row>'
     + '</sheetData>' + (overlay === 'filter' ? '<autoFilter ref="P2:P3"/>' : '')
@@ -113,6 +121,18 @@ export async function createOverlappingRowHeightWorkbook(merge, { borders = fals
     + (bar ? '<conditionalFormatting sqref="Q2"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="num" val="0"/>'
       + '<cfvo type="num" val="10"/><color rgb="FF4477AA"/></dataBar></cfRule></conditionalFormatting>' : '')
     + '</worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createRotatedOverflowRowHeightWorkbook() {
+  const zip = await JSZip.loadAsync(await createOverlappingRowHeightWorkbook('none'));
+  const styles = await zip.file('xl/styles.xml').async('text');
+  zip.file('xl/styles.xml', styles.replace('</cellXfs>', '<xf fontId="0" applyAlignment="1">'
+    + '<alignment textRotation="30"/></xf></cellXfs>'));
+  const worksheet = 'xl/worksheets/s1.xml';
+  const xml = await zip.file(worksheet).async('text');
+  zip.file(worksheet, xml.replace(/<c r="(P[23])" s="1"><f>[^<]*<\/f><\/c>/g, (_, ref) =>
+    `<c r="${ref}" s="2"><f>CHOOSE(DAY(TODAY()),"${'W'.repeat(160)}","${'W'.repeat(60)}","")</f></c>`));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

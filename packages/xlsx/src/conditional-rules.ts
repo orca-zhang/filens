@@ -1,9 +1,9 @@
 import { parseSheetRange } from './columns';
-import { readColorScale, readDataBar, readDataBarSettings, readIconSet, resolveDataBar } from './conditional-visual-rules';
+import { readColorScale, readDataBar, readDataBarPresentation, readDataBarSettings, readIconSet, resolveDataBar } from './conditional-visual-rules';
 import { MAX_FORMULA_LENGTH } from './formula-reader';
 import { readTextValue } from './rich-text';
-import { readDifferentialStyle, type colorReader } from './style-appearance';
-import type { ConditionalComparison, ParsedCondition, ParsedConditionalRule, ParsedConditionalStyle } from './types';
+import { readDifferentialStyle, type colorReader, type DifferentialStyleLookup } from './style-appearance';
+import type { ConditionalComparison, ParsedCondition, ParsedConditionalRule, ParsedDataBar } from './types';
 import { readLocalPath, readPath, toArray } from './xml-values';
 
 const comparisons = new Map<string, ConditionalComparison>([
@@ -24,9 +24,10 @@ function readCondition(entry: unknown, color: ReadColor, rightToLeft: boolean,
   extension = false): ParsedCondition | 'unsupported' | undefined {
   const savedType = readPath(entry, ['type']);
   const usesSavedPredicate = typeof savedType === 'string' && predicateRuleTypes.has(savedType);
-  const type = extension && usesSavedPredicate ? 'expression' : savedType;
   const read = extension ? readLocalPath : readPath;
-  const baseFormula = !extension && usesSavedPredicate ? readTextValue(read(entry, ['formula'])).trim() : '';
+  const savedPredicate = usesSavedPredicate ? read(entry, [extension ? 'f' : 'formula']) : undefined;
+  const type = extension && savedPredicate !== undefined ? 'expression' : savedType;
+  const baseFormula = !extension && usesSavedPredicate ? readTextValue(savedPredicate).trim() : '';
   const predicate = baseFormula && baseFormula.length <= MAX_FORMULA_LENGTH ? { formula: baseFormula } : undefined;
   switch (type) {
     case 'cellIs': case 'expression': {
@@ -95,6 +96,13 @@ interface LinkedDataBar {
   formula: ReturnType<typeof readActiveFormula>;
 }
 
+interface LinkedBaseDataBar {
+  rule: Omit<ParsedConditionalRule, 'condition'>;
+  legacy: ParsedDataBar | ReturnType<typeof readDataBarPresentation>;
+  id: string;
+  order: number;
+}
+
 function linkedDataBarId(rule: unknown): string | undefined {
   for (const extension of toArray(readPath(rule, ['extLst', 'ext']))) {
     if (String(readPath(extension, ['uri'])).toLowerCase() !== ruleExtensionUri) continue;
@@ -108,31 +116,66 @@ function readRanges(ref: string) {
   return ranges.every(range => range !== undefined) ? ranges : undefined;
 }
 
+function geometryKey(ranges: ParsedConditionalRule['ranges']): number | string {
+  const first = ranges[0];
+  if (ranges.length === 1 && first.firstRow === first.lastRow && first.firstColumn === first.lastColumn) {
+    return (first.firstRow - 1) * 16_384 + first.firstColumn - 1;
+  }
+  let key = '';
+  // Each rectangle uses five code units, including the upper four bits of each zero-based row.
+  for (const { firstRow, lastRow, firstColumn, lastColumn } of ranges) {
+    const top = firstRow - 1, bottom = lastRow - 1;
+    key += String.fromCharCode(top & 0xffff, bottom & 0xffff, ((top >>> 16) << 4) | (bottom >>> 16), firstColumn, lastColumn);
+  }
+  return key;
+}
+
 function collectPreviewRules() {
-  type RuleGroup = { ranges: ParsedConditionalRule['ranges']; rules: Map<string, ParsedConditionalRule> };
-  const byGeometry = new Map<string, RuleGroup>();
+  type RuleKey = ParsedConditionalRule | string;
+  type RuleGroup = {
+    ranges: ParsedConditionalRule['ranges'];
+    firstKey?: RuleKey;
+    first?: ParsedConditionalRule;
+    additional?: Map<RuleKey, ParsedConditionalRule>;
+  };
+  const byGeometry = new Map<number | string, RuleGroup>();
   const byRange = new WeakMap<ParsedConditionalRule['ranges'], RuleGroup>();
+  const byAppearance = new Map<string, ParsedConditionalRule>();
   const rules = new Map<ParsedConditionalRule, number>();
   let next = 0;
   return {
     add(rule: ParsedConditionalRule, order = next++) {
       let group = byRange.get(rule.ranges);
       if (!group) {
-        const geometry = JSON.stringify(rule.ranges);
+        const geometry = geometryKey(rule.ranges);
         group = byGeometry.get(geometry);
         if (!group) {
-          group = { ranges: rule.ranges, rules: new Map() };
+          group = { ranges: rule.ranges };
           byGeometry.set(geometry, group);
         }
         byRange.set(rule.ranges, group);
       }
-      const key = JSON.stringify([rule.condition, rule.style, rule.activeFormula, rule.stopIfTrue]);
-      const existing = group.rules.get(key);
+      const signature = JSON.stringify([rule.condition, rule.style, rule.activeFormula, rule.stopIfTrue]);
+      let shared = byAppearance.get(signature);
+      if (shared) {
+        rule.condition = shared.condition;
+        if (shared.style) rule.style = shared.style;
+      } else if (byAppearance.size < 4096) {
+        // Reuse the contents across targets without keeping another full index of unique rules.
+        byAppearance.set(signature, rule);
+        shared = rule;
+      }
+      const key = shared ?? signature;
+      const first = group.firstKey === undefined || group.firstKey === key;
+      const existing = first ? group.first : group.additional?.get(key);
       if (existing && (existing.priority < rule.priority
         || (existing.priority === rule.priority && rules.get(existing)! <= order))) return;
       if (existing) rules.delete(existing);
       rule.ranges = group.ranges;
-      group.rules.set(key, rule);
+      if (first) {
+        group.firstKey = key;
+        group.first = rule;
+      } else (group.additional ??= new Map()).set(key, rule);
       rules.set(rule, order);
     },
     values: () => rules.keys(),
@@ -157,24 +200,26 @@ export function rightToLeftConditionalRules(worksheet: unknown): boolean {
   return isTrue(readPath(toArray(readPath(worksheet, ['sheetViews', 'sheetView']))[0], ['rightToLeft']));
 }
 
-export function createBaseConditionalRules(styles: readonly ParsedConditionalStyle[], color: ReadColor,
+export function createBaseConditionalRules(styles: DifferentialStyleLookup | undefined, color: ReadColor,
   rightToLeft: boolean, preview: boolean) {
   const result = collectRules(preview);
-  const deferred: { rule: ParsedConditionalRule; id: string; order: number }[] = [];
+  const deferred: LinkedBaseDataBar[] = [];
   let invalid = 0, unsupported = 0, nextOrder = 0;
 
-  function addLinked(rule: ParsedConditionalRule, id: string, order: number, linkedBars: Map<string, LinkedDataBar>) {
+  function addLinked({ rule, legacy, id, order }: LinkedBaseDataBar, linkedBars: Map<string, LinkedDataBar>) {
+    let condition = 'type' in legacy ? legacy : undefined;
     const extension = linkedBars.get(id);
-    if (extension && rule.condition.type === 'dataBar') {
+    if (extension) {
       const { settings, formula } = extension;
-      const condition = resolveDataBar(settings, rule.condition);
-      if (condition && formula !== false) {
-        rule.condition = condition;
+      const resolved = resolveDataBar(settings, legacy);
+      if (resolved && formula !== false) {
+        condition = resolved;
         if (formula) rule.activeFormula = formula;
-      } else invalid++;
-      linkedBars.delete(id);
+      } else if (condition) invalid++;
+      if (condition) linkedBars.delete(id);
     }
-    result.add(rule, order);
+    if (condition) result.add({ ...rule, condition }, order);
+    else invalid++;
   }
 
   function group(node: unknown, linkedBars?: Map<string, LinkedDataBar>) {
@@ -186,17 +231,24 @@ export function createBaseConditionalRules(styles: readonly ParsedConditionalSty
         if (condition === 'unsupported') { unsupported++; continue; }
         const priority = Number(readPath(entry, ['priority']));
         const dxf = readPath(entry, ['dxfId']);
-        const style = typeof dxf === 'string' && /^\d+$/.test(dxf) ? styles[Number(dxf)] : undefined;
-        if (!condition || !Number.isSafeInteger(priority) || priority < 1 || (dxf !== undefined && !style)) {
+        const style = typeof dxf === 'string' && /^\d+$/.test(dxf) ? styles?.(Number(dxf)) : undefined;
+        if (!Number.isSafeInteger(priority) || priority < 1 || (dxf !== undefined && !style)) {
           invalid++;
           continue;
         }
         const order = nextOrder++;
-        const rule = { ranges, priority, condition, stopIfTrue: isTrue(readPath(entry, ['stopIfTrue'])), ...(style ? { style } : {}) };
-        const id = condition.type === 'dataBar' && linkedBars?.size !== 0 ? linkedDataBarId(entry) : undefined;
-        if (!id) result.add(rule, order);
-        else if (linkedBars) addLinked(rule, id, order, linkedBars);
-        else deferred.push({ rule, id, order });
+        const rule = { ranges, priority, stopIfTrue: isTrue(readPath(entry, ['stopIfTrue'])), ...(style ? { style } : {}) };
+        const baseBar = condition?.type === 'dataBar' ? condition : undefined;
+        const id = linkedBars?.size !== 0 && (baseBar || (!condition && readPath(entry, ['type']) === 'dataBar'))
+          ? linkedDataBarId(entry) : undefined;
+        if (id) {
+          // A valid x14 bar supplies its own thresholds. Legacy color and visibility still apply.
+          const legacy = baseBar ?? readDataBarPresentation(readPath(entry, ['dataBar']), color);
+          const pending = { rule, legacy, id, order };
+          if (linkedBars) addLinked(pending, linkedBars);
+          else deferred.push(pending);
+        } else if (condition) result.add({ ...rule, condition }, order);
+        else invalid++;
       }
     };
   }
@@ -204,7 +256,7 @@ export function createBaseConditionalRules(styles: readonly ParsedConditionalSty
   return {
     group, rightToLeft,
     resolveBars(linkedBars: Map<string, LinkedDataBar>) {
-      for (const { rule, id, order } of deferred) addLinked(rule, id, order, linkedBars);
+      for (const pending of deferred) addLinked(pending, linkedBars);
       deferred.length = 0;
     },
     finish(standalone: Iterable<ParsedConditionalRule> | undefined, warnings: string[], sheet: string, extraInvalid: number, extraUnsupported: number) {
@@ -290,7 +342,7 @@ export function createExtendedConditionalRules(color: ReadColor, rightToLeft: bo
   };
 }
 
-export async function readConditionalRules(document: unknown, styles: readonly ParsedConditionalStyle[],
+export async function readConditionalRules(document: unknown, styles: DifferentialStyleLookup | undefined,
   color: ReadColor, warnings: string[], sheet: string, preview = false, batches?: ConditionalRuleBatches,
   streamed?: ReturnType<typeof createBaseConditionalRules>, streamedExtensions?: ReturnType<typeof createExtendedConditionalRules>): Promise<ParsedConditionalRule[]> {
   const worksheet = readPath(document, ['worksheet']);

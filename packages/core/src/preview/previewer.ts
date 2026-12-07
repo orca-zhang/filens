@@ -245,6 +245,10 @@ export class Previewer implements PreviewerInstance {
     this.activeSession?.goToPage?.(index);
   }
 
+  goToPageLabel(label: string, signal?: AbortSignal): Promise<boolean> {
+    return this.activeSession?.goToPageLabel?.(label, signal) ?? Promise.resolve(false);
+  }
+
   async find(query: string): Promise<void> { await this.activeSession?.find?.(query); }
 
   findNext(backward = false): void { this.activeSession?.findNext?.(backward); }

@@ -34,7 +34,7 @@ function defaultColumnPixels(source: ParsedColumnWidthSource, digitWidth: number
     : columnPixels(source.defaultWidth, digitWidth);
 }
 
-export function xlsxColumnWidths(count: number, source: ParsedColumnWidthSource, digitWidth = 7, showFormulas = false): number[] {
+export function xlsxColumnWidths(count: number, source: ParsedColumnWidthSource, digitWidth = columnDigitWidth(source), showFormulas = false): number[] {
   // Formula view doubles the final pixel size, including the grid padding.
   const scale = showFormulas ? 2 : 1;
   const widths = Array<number>(Math.min(Math.max(count, 1), 16_384)).fill(defaultColumnPixels(source, digitWidth) * scale);
@@ -48,24 +48,24 @@ export function xlsxColumnWidths(count: number, source: ParsedColumnWidthSource,
   return widths;
 }
 
-export function normalDigitWidth(source: ParsedColumnWidthSource, document: Document): number {
-  let digitWidth = 7;
-  if (source.font?.fontFamily) {
+export function columnDigitWidth(source: ParsedColumnWidthSource, document?: Document): number {
+  let measured = 7;
+  if (document && source.font?.fontFamily) {
     try {
       const context = normalFontContext(document, source);
       if (context) {
-        const measured = Math.round(Math.max(...Array.from('0123456789', digit => context.measureText(digit).width)));
-        if (Number.isFinite(measured) && measured > 0) digitWidth = measured;
+        const width = Math.round(Math.max(...Array.from('0123456789', digit => context.measureText(digit).width)));
+        if (Number.isFinite(width) && width > 0) measured = width;
       }
     } catch { /* Headless hosts without a canvas retain the 11pt Calibri baseline. */ }
   }
-  return digitWidth;
+  return savedDigitWidth(source, measured);
 }
 
 export function sheetColumnWidths(sheet: ParsedSheet, document: Document, count = sheet.columnCount): readonly number[] | undefined {
   const source = sheet.columnWidthSource;
   if (!source) return sheet.columnWidths;
-  const digitWidth = normalDigitWidth(source, document);
+  const digitWidth = columnDigitWidth(source, document);
   return xlsxColumnWidths(count, source, digitWidth, sheet.showFormulas);
 }
 
@@ -83,24 +83,21 @@ function savedDigitWidth(source: ParsedColumnWidthSource, measured: number): num
   const fits = (digit: number) => savedFractions.every(units =>
     Math.trunc(Math.ceil(units * digit / 256) * 256 / digit) === units);
   if (fits(measured)) return measured;
-  let closest = measured, distance = Infinity;
+  let recovered: number | undefined;
   const limit = Math.min(255, Math.ceil(source.fontSize * 96 / 72));
   for (let digit = 1; digit <= limit; digit++) {
-    const delta = Math.abs(measured - digit);
-    if (delta < distance && fits(digit)) {
-      closest = digit;
-      distance = delta;
-    }
+    if (!fits(digit)) continue;
+    if (recovered !== undefined) return measured;
+    recovered = digit;
   }
-  return closest;
+  return recovered ?? measured;
 }
 
 export function formulaColumnWidth(sheet: ParsedSheet, column: number): readonly [number, boolean] {
   let lookup = formulaWidthLookups.get(sheet);
   if (!lookup) {
     const source = sheet.columnWidthSource;
-    const measured = source && typeof document !== 'undefined' ? normalDigitWidth(source, document) : 7;
-    const digitWidth = source ? savedDigitWidth(source, measured) : measured;
+    const digitWidth = source ? columnDigitWidth(source, typeof document === 'undefined' ? undefined : document) : 7;
     const fallback = source ? defaultColumnPixels(source, digitWidth) : 8 * digitWidth + 5;
     const find = columnRangeLookup(source?.ranges ?? []);
     const visible = new VisibleTracks(16_384, sheet.hiddenColumns);

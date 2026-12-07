@@ -154,11 +154,25 @@ function textRects(element: HTMLElement, frame: TextFrame | undefined, range: Te
       cursor += length;
       if (!length || (caret ? range.offset < start || range.offset > cursor : end <= start || range.offset >= cursor)) continue;
       const node = nodes[index];
-      const text = node.firstChild;
-      if (text?.nodeType === 3 && text.textContent === runs[index].text) {
+      if (node.textContent === runs[index].text) {
         const selection = element.ownerDocument.createRange();
-        selection.setStart(text, Math.max(0, range.offset - start));
-        selection.setEnd(text, Math.min(length, end - start));
+        const text = element.ownerDocument.createTreeWalker(node, 4 /* SHOW_TEXT */);
+        const from = Math.max(0, range.offset - start);
+        const to = Math.min(length, end - start);
+        let offset = 0;
+        let started = false;
+        for (let fragment = text.nextNode(); fragment; fragment = text.nextNode()) {
+          const limit = offset + (fragment as Text).length;
+          if (!started && from <= limit) {
+            selection.setStart(fragment, from - offset);
+            started = true;
+          }
+          if (to <= limit) {
+            selection.setEnd(fragment, to - offset);
+            break;
+          }
+          offset = limit;
+        }
         if (typeof selection.getClientRects !== 'function') return [];
         rects.push(...[...selection.getClientRects()].filter(rect => rect.height > 0 && (caret || rect.width > 0)));
       } else if (!caret && node.getAttribute('data-resolved-label') === runs[index].text) {

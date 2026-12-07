@@ -36,7 +36,8 @@
   font: 14px/1.45 system-ui, sans-serif;
 }
 
-.pptxv-animation-controls {
+.pptxv-animation-controls,
+.pptxv-timing-controls {
   display: flex;
   flex: none;
   align-items: center;
@@ -49,8 +50,28 @@
   font: 14px/1.45 system-ui, sans-serif;
 }
 
-.pptxv-animation-controls[hidden] {
+.pptxv-animation-controls[hidden],
+.pptxv-timing-controls[hidden] {
   display: none;
+}
+
+.pptxv-item--animation-trigger {
+  cursor: pointer;
+}
+
+.pptxv-animation-trigger {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.pptxv-animation-trigger:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
 }
 
 .pptxv-slide-panel > summary {
@@ -149,7 +170,8 @@
 }
 
 .pptxv-comment-locate,
-.pptxv-animation-controls button {
+.pptxv-animation-controls button,
+.pptxv-timing-controls button {
   margin-block-start: 4px;
   border: 1px solid #93b4e5;
   border-radius: 4px;
@@ -160,11 +182,13 @@
   cursor: pointer;
 }
 
-.pptxv-animation-controls button {
+.pptxv-animation-controls button,
+.pptxv-timing-controls button {
   margin: 0;
 }
 
 .pptxv-comment-locate:hover,
+.pptxv-timing-controls button[aria-pressed="true"],
 .pptxv-comment-locate[aria-pressed="true"] {
   background: #dbeafe;
 }
@@ -174,6 +198,7 @@
 }
 
 .pptxv-comment-locate:focus-visible,
+.pptxv-timing-controls button:focus-visible,
 .pptxv-animation-controls button:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;

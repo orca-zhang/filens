@@ -4,17 +4,18 @@ import { defineComponent } from 'vue';
 import { previewLocales, previewMessages, resolvePreviewLocale, translatePreview, usePreviewI18n } from '../src/i18n';
 
 describe('preview localization', () => {
-  it('ships all 28 ZimaOS locales with matching placeholders and English fallbacks for PDF navigation', () => {
+  it('ships all 28 ZimaOS locales with matching placeholders and English fallbacks for document navigation', () => {
     expect(previewLocales).toHaveLength(28);
     const english = previewMessages.en_US;
-    const pdfFallbacks = new Set(['Bookmark unavailable', 'Collapse', 'Expand', 'Go to destination',
-      'Link destination unavailable', 'No table of contents', 'Show more', 'Table of contents unavailable']);
+    const navigationFallbacks = new Set(['Bookmark unavailable', 'Collapse', 'Expand', 'Go to destination',
+      'Link destination unavailable', 'No table of contents', 'Show more', 'Table of contents unavailable',
+      'Go to page', 'Go to page by', 'Page label', 'Go', 'Finding page…', 'Page not found', 'Page lookup unavailable']);
     const parameters = (text: string) => text.match(/\{\w+\}/g)?.sort() ?? [];
     for (const locale of previewLocales) {
       const dictionary: Record<string, string> = previewMessages[locale];
       const keys = Object.keys(dictionary);
       expect(keys.filter(key => !Object.hasOwn(english, key)), locale).toEqual([]);
-      expect(Object.keys(english).filter(key => !Object.hasOwn(dictionary, key) && !pdfFallbacks.has(key)), locale).toEqual([]);
+      expect(Object.keys(english).filter(key => !Object.hasOwn(dictionary, key) && !navigationFallbacks.has(key)), locale).toEqual([]);
       for (const [key, fallback] of Object.entries(english)) {
         const value = translatePreview(locale, key);
         expect(value, `${locale}: ${key}`).toBe(dictionary[key] ?? fallback);
@@ -42,6 +43,8 @@ describe('preview localization', () => {
     expect(translatePreview('de_DE', 'Host message')).toBe('Host message');
     expect(translatePreview('de_DE', 'constructor')).toBe('constructor');
     expect(translatePreview('zh_CN', 'Host {name}', { name: '<b>$&</b>' })).toBe('Host <b>$&</b>');
+    expect(translatePreview('zh_CN', 'Go to page')).toBe('跳转到页面');
+    expect(translatePreview('de_DE', 'Go to page')).toBe('Go to page');
   });
   it('updates an instance reactively without changing another preview', async () => {
     const Harness = defineComponent({

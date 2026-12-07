@@ -3,6 +3,9 @@ import { createRegionalNumberWorkbook } from './regional-number-workbook.mjs';
 
 const formats = {
   'en-US': ['#,##0.00 €', 'dddd, dd/mm/yyyy', '0.0 %', '0.00E+00'],
+  'ja-JP': ['#,##0.00 €', 'dddd, mmmm d, yyyy', '0.0 %', '0.00E+00'],
+  'zh-CN': ['#,##0.00 €', 'dddd, mmmm d, yyyy', '0.0 %', '0.00E+00'],
+  'ko-KR': ['#,##0.00 €', 'dddd, mmmm d, yyyy', '0.0 %', '0.00E+00'],
   'de-DE': ['#.##0,00 €', 'TTTT, TT.MM.JJJJ', '0,0\u00a0%', '0,00E+00'],
   'fr-FR': ['#\u00a0##0,00\u00a0€', 'JJJJ, JJ/MM/AAAA', '0,0\u00a0%', '0,00E+00'],
   'es-ES': ['#.##0,00 €', 'dddd, dd/mm/aaaa', '0,0 %', '0,00E+00'],

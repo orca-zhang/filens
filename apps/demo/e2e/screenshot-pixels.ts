@@ -1,5 +1,22 @@
 import type { Page } from '@playwright/test';
 
+export async function readViewportPixels(page: Page, points: { x: number; y: number }[]) {
+  const screenshot = await page.screenshot({ scale: 'css' });
+  return page.evaluate(async ({ png, points }) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), byte => byte.charCodeAt(0))], { type: 'image/png' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = points.length;
+    canvas.height = 1;
+    const context = canvas.getContext('2d')!;
+    for (const [index, { x, y }] of points.entries()) {
+      context.drawImage(bitmap, Math.round(x), Math.round(y), 1, 1, index, 0, 1, 1);
+    }
+    bitmap.close();
+    const pixels = context.getImageData(0, 0, points.length, 1).data;
+    return points.map((_, index) => [...pixels.slice(index * 4, index * 4 + 3)]);
+  }, { png: screenshot.toString('base64'), points });
+}
+
 export async function countNearbyPixels(page: Page, x: number, y: number, rgb: [number, number, number], tolerance = 25,
   viewport = false) {
   const clip = { x: Math.round(x) - 4, y: Math.round(y) - 4, width: 9, height: 9 };

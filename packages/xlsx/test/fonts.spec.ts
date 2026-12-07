@@ -104,6 +104,19 @@ describe('XLSX font styles', () => {
     expect(format).toHaveBeenCalledTimes(5);
   });
 
+  it('samples readings enabled by row and column defaults and omits overridden readings', () => {
+    const font = { fontFamily: 'Noto Sans JP' };
+    const annotated = (ref: string, row: number, column: number, text: string) => ({ ref, row, column, value: '字',
+      richText: { value: '字', runs: [], phoneticGuide: { style: { font }, runs: [{ start: 0, end: 1, text }] } } });
+    const model: ParsedWorkbook = { warnings: [], fonts: [font], sheets: [{ id: '1', name: 'Phonetics', rowCount: 3, columnCount: 2,
+      phoneticColumns: [{ firstColumn: 2, lastColumn: 2 }], rows: [
+        { index: 1, showPhonetic: true, cells: [annotated('A1', 1, 1, 'じ'), { ...annotated('B1', 1, 2, 'もじ'), showPhonetic: false }] },
+        { index: 2, cells: [annotated('B2', 2, 2, 'あざ')] },
+        { index: 3, showPhonetic: false, cells: [annotated('B3', 3, 2, 'ど')] }
+      ] }] };
+    expect(workbookFontReferences(model, true).loading).toMatchObject([{ fontFamily: 'Noto Sans JP', text: 'じあざ', textComplete: true }]);
+  });
+
   it('loads subsets for complete faces and full fonts for cells with dynamic display', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const faces = new Set<FontFace>();

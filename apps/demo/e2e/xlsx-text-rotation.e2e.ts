@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createRotatedGeneralWorkbook, createRotatedOverflowWorkbook, createRotatedWorkbook, createStackedGeneralWorkbook, createTrailingRotatedOverflowWorkbook } from '../../../packages/xlsx/test/fixtures/rotated-workbook.mjs';
+import { createRotatedFormattedWorkbook, createRotatedGeneralWorkbook, createRotatedOverflowWorkbook, createRotatedWorkbook, createStackedGeneralWorkbook, createTrailingRotatedOverflowWorkbook } from '../../../packages/xlsx/test/fixtures/rotated-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
 test('lays out XLSX angled and stacked text in source cells and clipped merges', async ({ page }) => {
@@ -168,6 +168,46 @@ test.describe('rotated XLSX General numbers', () => {
     await expect(last).toHaveText(/^-١(?:\.[٠-٩]{1,2})?E\+١١$/);
     await expect(cell(1048576, 16384)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
   });
+});
+
+test('shows number signs when rotated formatted values do not fit the source cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'rotated-formatted.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createRotatedFormattedWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const value = (row: number, column: number) => cell(row, column).locator('.xlsxv-rotated-value');
+  for (const column of [1, 2, 3, 5]) {
+    const amount = value(1, column);
+    await expect(amount).toHaveText(/^#+$/);
+    expect((await amount.boundingBox())!.height).toBeLessThan(37);
+    expect((await amount.boundingBox())!.width).toBeLessThan((await cell(1, column).boundingBox())!.width - 15);
+  }
+  await expect(value(1, 1).getByRole('link')).toHaveText(/^#+$/);
+  await expect(value(1, 2)).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await expect(value(1, 3).locator('.xlsxv-conditional-icon')).toBeVisible();
+  await expect(value(1, 4)).toHaveText('2024-02-29');
+  await expect(cell(1, 6)).toHaveText('123456.78');
+
+  await expect(value(2, 1)).toHaveText('2024-02-29');
+  await expect(value(2, 2)).toHaveText(/^#+$/);
+  await expect(value(2, 3)).toHaveText(/\$123,456\.78/);
+  await expect(value(3, 1)).toHaveText('2024-02-29');
+  expect((await cell(3, 1).boundingBox())!.height).toBeGreaterThan(50);
+
+  const merge = grid.locator('[data-merge-ref="H12"]');
+  await expect(merge).toHaveText(/^#+$/);
+  const signs = await merge.textContent();
+  await grid.evaluate(element => { element.scrollLeft = 2800; });
+  await expect(merge).not.toHaveAttribute('aria-colindex', '9');
+  await expect(merge).toHaveText(signs!);
+  await grid.evaluate(element => { element.scrollLeft = element.scrollWidth; element.scrollTop = element.scrollHeight; });
+  await expect(value(1048576, 16384)).toBeInViewport();
+  await expect(value(1048576, 16384)).toHaveText(/^#+$/);
+  await expect(cell(1048576, 16384)).toHaveCSS('background-color', 'rgb(220, 252, 231)');
 });
 
 test('paints rotated text across blank tracks and retains the source anchor outside both column windows', async ({ page }) => {

@@ -797,7 +797,7 @@ test('shows uncached XLSX array results in the visible grid and at the final coo
   await page.locator('.wb-upload input[type=file]').setInputFiles({
     name: 'array-spill.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    buffer: Buffer.from(await createArraySpillWorkbook({ richMetadata: 22000 }))
+    buffer: Buffer.from(await createArraySpillWorkbook({ richMetadata: 22000, dynamicMetadata: 24000, prefixedMetadata: true }))
   });
   const grid = page.locator('.xlsxv-grid');
   const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);

@@ -1,0 +1,193 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "20.20.2",
+  "method": "Compare production iWork package builds from before and after the change in five pairs of fresh Node processes, alternating order. Read the fixture and request GC before timing loadIwork(bytes, { hint: \"numbers\" }). It includes ZIP and IWA indexing and semantic model construction. Peak RSS is the whole process high-water mark. Hash the JSON document after removing its raw archive.",
+  "fixture": {
+    "factory": "packages/iwork/test/fixtures/numbers-archive.mjs#createNumbersCategoriesArchive",
+    "options": {
+      "collapse": "clipped",
+      "omittedRows": 120000
+    },
+    "archiveBytes": 198913,
+    "archiveSha256": "d9ce704569b7a3713e6c7fc44e9ab4a22691fb5dee65d40f01a98742aa86129e",
+    "sourceRows": 120005,
+    "sourceColumns": 3,
+    "sourceStoredCells": 360005,
+    "omittedRows": 120002,
+    "omittedStoredCells": 360002,
+    "displayedRows": [
+      "Name",
+      "FALSE",
+      "Other",
+      "Last in view",
+      "Footer"
+    ],
+    "categorySourceRows": [
+      0,
+      -1,
+      -1,
+      1,
+      120004
+    ],
+    "rowHeightsPx": [
+      26,
+      35,
+      37,
+      31,
+      34
+    ],
+    "modelSha256": "983650a17b394e2a9556e7c501f6f28ffe156663d34756fc377f49eac938a88c"
+  },
+  "medians": {
+    "before": {
+      "peakRssKiB": 667392,
+      "parseMs": 532.589166,
+      "parseCpuMs": 1097.748
+    },
+    "after": {
+      "peakRssKiB": 297184,
+      "parseMs": 234.44379199999997,
+      "parseCpuMs": 462.576
+    }
+  },
+  "samples": [
+    {
+      "variant": "before",
+      "peakRssKiB": 664576,
+      "parseMs": 550.172209,
+      "parseCpuMs": 1088.847
+    },
+    {
+      "variant": "after",
+      "peakRssKiB": 298896,
+      "parseMs": 243.47875,
+      "parseCpuMs": 477.341
+    },
+    {
+      "variant": "after",
+      "peakRssKiB": 297184,
+      "parseMs": 228.530125,
+      "parseCpuMs": 452.323
+    },
+    {
+      "variant": "before",
+      "peakRssKiB": 670192,
+      "parseMs": 524.966333,
+      "parseCpuMs": 1087.694
+    },
+    {
+      "variant": "before",
+      "peakRssKiB": 667392,
+      "parseMs": 532.589166,
+      "parseCpuMs": 1111.948
+    },
+    {
+      "variant": "after",
+      "peakRssKiB": 296688,
+      "parseMs": 234.92670799999996,
+      "parseCpuMs": 462.576
+    },
+    {
+      "variant": "after",
+      "peakRssKiB": 297904,
+      "parseMs": 234.44379199999997,
+      "parseCpuMs": 463.782
+    },
+    {
+      "variant": "before",
+      "peakRssKiB": 664384,
+      "parseMs": 540.597292,
+      "parseCpuMs": 1118.695
+    },
+    {
+      "variant": "before",
+      "peakRssKiB": 670416,
+      "parseMs": 531.1209590000001,
+      "parseCpuMs": 1097.748
+    },
+    {
+      "variant": "after",
+      "peakRssKiB": 295552,
+      "parseMs": 227.63691700000004,
+      "parseCpuMs": 454.362
+    }
+  ],
+  "corpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "inputs": 106,
+    "exactModels": {
+      "numbers": 93,
+      "key": 2,
+      "pages": 2
+    },
+    "matchingErrors": [
+      "badindexzip.numbers",
+      "badzipfile.numbers",
+      "corrupted-zip.numbers",
+      "corrupted.numbers",
+      "encrypted-broken.numbers",
+      "encrypted-non-latin.numbers",
+      "encrypted.numbers",
+      "fixture.key",
+      "fixture.pages"
+    ]
+  },
+  "delivery": {
+    "before": {
+      "splitWorker": {
+        "file": "assets/iwork-worker-DNsEVAd3.js",
+        "raw": 527330,
+        "gzip": 161002,
+        "brotli": 136304
+      },
+      "allInOne": {
+        "raw": 7609996,
+        "gzip": 3945463,
+        "brotli": 3766681,
+        "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+        "brotliEncoder": "Brotli quality 11",
+        "gzipFile": "filens.js.gz",
+        "brotliFile": "filens.js.br",
+        "limit": 4000000
+      }
+    },
+    "after": {
+      "splitWorker": {
+        "file": "assets/iwork-worker-OxMqYZBJ.js",
+        "raw": 527387,
+        "gzip": 161024,
+        "brotli": 136575
+      },
+      "allInOne": {
+        "raw": 7610052,
+        "gzip": 3945812,
+        "brotli": 3767235,
+        "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+        "brotliEncoder": "Brotli quality 11",
+        "gzipFile": "filens.js.gz",
+        "brotliFile": "filens.js.br",
+        "limit": 4000000
+      }
+    },
+    "gzipSha256": "45e2b248693bfb85d713afa5f344e25fedeaf763dd49a251be902e592a359226",
+    "brotliSha256": "891920ddee613e1b2fbef315a7de11fdc65fec8c72f44b33530a4312dcee5f5e",
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "modes": [
+      "split",
+      "all-in-one-gzip",
+      "all-in-one-brotli",
+      "cli-offline-html"
+    ],
+    "successfulChecks": 12,
+    "offlineHtmlBytes": 18108580,
+    "headingFill": "#d2d2d2",
+    "sourceGutterFill": "#dcdcdc",
+    "headingTopBorder": "#332266"
+  },
+  "limit": "The parser still indexes the IWA archive. Full saved category views still decode all their rows, including those marked hidden."
+}

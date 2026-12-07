@@ -12,6 +12,7 @@ export class WorksheetValueCell implements ParsedCell {
   declare sharedFormulaId?: number;
   declare needsCalculation?: boolean;
   declare richText?: ParsedRichText;
+  declare showPhonetic?: boolean;
 
   constructor(readonly row: number, readonly column: number, private stored: string | number) {}
 

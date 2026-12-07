@@ -10,7 +10,7 @@ import { xmlParserOnly } from '../../scripts/xml-parser-plugin';
 import { archiveEngineAssets } from '../../scripts/archive-engine-assets';
 import { optionalEngineChunk } from '../../scripts/optional-engine-chunks';
 import { deferredPreviewWorkers, packedPreviewAssets } from '../../scripts/preview-asset-packing.mjs';
-import { isPdfWorker, pdfDocumentPages, readPdfWorker } from '../../scripts/pdf-worker-asset';
+import { isPdfWorker, pdfDocumentPages, pdfImageWasmAsset, readPdfOpenJpegNotices, readPdfWorker } from '../../scripts/pdf-worker-asset';
 import { xlsxRegexAsset } from '../../scripts/xlsx-regex-asset';
 import { ifcEngineAssets, readIfcEngineNotices } from '../../scripts/ifc-engine-assets';
 import { cadEngineAssets } from '../../scripts/cad-engine-assets';
@@ -20,6 +20,7 @@ import { ssfLastDay } from '../../scripts/ssf-last-day';
 const root = path.resolve(__dirname, '../..');
 const single = process.env.FILENS_PREVIEW_BUILD === 'all-in-one';
 const mobile = process.env.FILENS_PREVIEW_BUILD === 'mobile';
+const packedLocales = new Set<string>();
 // Embedded application hosts share a DOM and may serve modules across origins.
 // Keep CSS separate for host-owned lifetime and use Blob workers in that case.
 const embeddedHost = process.env.FILENS_PREVIEW_BUILD === 'embedded';
@@ -107,6 +108,11 @@ function embeddedAssets() {
           // Preserve the decoder's baseline WebAssembly features.
           module.setFeatures(binaryen.Features.MutableGlobals | binaryen.Features.SignExt);
           module.runPasses(['remove-unused-module-elements', 'remove-unused-types', 'vacuum']);
+          if (single) {
+            // Improve compression of the HEIF group in the all-in-one bundle.
+            module.optimize();
+            module.runPasses(['reorder-functions', 'reorder-locals']);
+          }
           if (!module.validate()) throw new Error('Invalid mobile HEIF decoder');
           bytes = Buffer.from(module.emitBinary());
         } finally { module.dispose(); }
@@ -154,6 +160,7 @@ function embeddedAssets() {
         'packages/converter-client/vendor/libheif/NOTICE.txt', 'packages/converter-client/vendor/libheif/COPYING.libheif',
         'packages/converter-client/vendor/libheif/COPYING.libde265'];
       const texts = await Promise.all(notices.map(file => readFile(path.join(root, file), 'utf8')));
+      texts.push(await readPdfOpenJpegNotices());
       if (!mobile) texts.push(await readIfcEngineNotices());
       if (single) {
         const decoderNotices = ['THIRD_PARTY_NOTICES.md', 'LZMA-SDK.txt'];
@@ -219,7 +226,10 @@ function packedLocaleDictionaries() {
     resolveId(source: string) { if (source === id) return `\0${id}`; },
     async load(source: string) {
       if (source === `\0${id}`) return `const keys=${JSON.stringify(await keys())};
-        export default values => Object.fromEntries(keys.flatMap((key, index) => values[index] === null ? [] : [[key, values[index]]]));`;
+        export default values => Object.fromEntries(keys.flatMap((key, index) => {
+          const value = values[index];
+          return value === null ? [] : [[key, value === 0 ? key : value]];
+        }));`;
     },
     async transform(_code: string, source: string) {
       if (!source.endsWith('.json') || path.dirname(path.resolve(source)) !== directory) return;
@@ -227,9 +237,13 @@ function packedLocaleDictionaries() {
       const expected = await keys();
       const actual = Object.keys(dictionary);
       const aligned = expected.filter(key => Object.hasOwn(dictionary, key));
-      const sharedKeys = actual.length === aligned.length && actual.every((key, index) => key === aligned[index] && dictionary[key] !== null);
-      // A missing translation stays absent so the host can apply its usual fallback.
-      const data = JSON.stringify(JSON.stringify(sharedKeys ? expected.map(key => dictionary[key] ?? null) : dictionary));
+      const sharedKeys = actual.length === aligned.length
+        && actual.every((key, index) => key === aligned[index] && typeof dictionary[key] === 'string');
+      // Zero reuses the key as its translation. Null preserves the host fallback for an absent entry.
+      const payload = JSON.stringify(sharedKeys
+        ? expected.map(key => dictionary[key] === key ? 0 : dictionary[key] ?? null) : dictionary);
+      if (single) packedLocales.add(payload);
+      const data = JSON.stringify(payload);
       // Keep locale data as strings for lossless compression by the all-in-one asset packer.
       const code = sharedKeys
         ? `import dictionary from ${JSON.stringify(id)}; export default dictionary(JSON.parse(${data}));`
@@ -255,9 +269,9 @@ export default defineConfig({
   }] : [])], rollupOptions: { output: { inlineDynamicImports: true } } },
   plugins: [archiveEngineAssets(), ifcEngineAssets(!mobile), cadEngineAssets(!mobile), motionPhotoAsset(),
     sharedCompression({ readOnlyContainers: single }), docxPreviewZip(), xmlParserOnly(), ssfLastDay(), xlsxRegexAsset(),
-    pdfDocumentPages({ browserOnly: single }), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
+    pdfDocumentPages({ browserOnly: single }), pdfImageWasmAsset(), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
     ...(single || mobile ? [packedLocaleDictionaries()] : []),
-    ...(single ? [previewWebGlRenderer(), deferredPreviewWorkers(), packedPreviewAssets()] : [])],
+    ...(single ? [previewWebGlRenderer(), deferredPreviewWorkers(), packedPreviewAssets(packedLocales)] : [])],
   resolve: { alias, preserveSymlinks: true },
   // The standalone mount and bundled components use Vue's Composition API.
   define: { 'process.env.NODE_ENV': '"production"', __VUE_OPTIONS_API__: 'false', __FILENS_IFC_ENABLED__: JSON.stringify(!mobile),

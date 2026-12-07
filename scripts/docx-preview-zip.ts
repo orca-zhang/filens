@@ -18,6 +18,21 @@ export function docxPreviewZip({ notice = false } = {}): Plugin {
             if (!this.options.filensImage?.(result, load)) {
                 this.tasks.push(load().then(x => { result.src = x; }));
             }`],
+    [`        if (elem.imageHref?.id) {
+            this.tasks.push(this.document?.loadDocumentImage(elem.imageHref.id, this.currentPart)
+                .then(x => result.setAttribute("href", x)));
+        }
+        container.appendChild(result);
+        requestAnimationFrame(() => {`,
+      `        container.appendChild(result);
+        if (elem.imageHref?.id && this.document) {
+            const document = this.document, part = this.currentPart, id = elem.imageHref.id;
+            const load = signal => document.loadDocumentImage(id, part, signal);
+            // The SVG viewport already has authored dimensions for a deferred VML image.
+            if (this.options.filensImage?.(result, load, container)) return container;
+            this.tasks.push(load().then(x => result.setAttribute("href", x)));
+        }
+        requestAnimationFrame(() => {`],
     ['case "keepLines":\n            props.keepLines',
       `case "widowControl":
             props.widowControl = xml.boolAttr(elem, "val", true);

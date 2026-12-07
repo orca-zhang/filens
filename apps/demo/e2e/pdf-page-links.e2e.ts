@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createPdfAttachmentIndexFixture, createPdfCachedNameScanFixture, createPdfDestinationFallbackFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfNestedLinkRangeFixture, createPdfOutlineFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+import { createPdfAttachmentIndexFixture, createPdfCachedNameScanFixture, createPdfDestinationFallbackFixture, createPdfFileAnnotationFixture, createPdfFlatPageRangeFixture, createPdfNestedLinkRangeFixture, createPdfOutlineFixture, createPdfPageTreeRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 test('defers PDF file annotation payloads and opens them from pins, links and bookmarks', async ({ page }) => {
   const { bytes, specOffset, payloadOffset, unrelatedOffset } = createPdfFileAnnotationFixture();
@@ -314,6 +314,151 @@ test('follows links and bookmarks to wide rotated PDF pages in a right-to-left h
   } finally { await server.close(); }
 });
 
+for (const [view, mode, width, height, x, y] of [
+  ['/XYZ 200 350 3', 'absolute', 800, 600, 700, 400],
+  ['/Fit', 'page', 800, 600, 0, 0], ['/FitB', 'page', 800, 600, 0, 0],
+  ['/FitH 350', 'width', 800, 520, 700, 0], ['/FitBH 350', 'width', 800, 520, 700, 0],
+  ['/FitV 200', 'height', 550, 720, 1600, 400], ['/FitBV 200', 'height', 550, 720, 1600, 400],
+  ['/FitR 100 200 300 400', 'rectangle', 800, 600, 400, 200]
+] as const) test(`applies the saved ${view.split(' ')[0]} view from a page link and a mounted-page bookmark`, async ({ page }) => {
+  const { bytes } = createPdfOutlineFixture({ pageLinks: true, rotatedView: view });
+  const server = await servePdfFixture(bytes);
+  const root = page.locator('.pdfv-preview');
+  const outline = page.locator('.pdfv-outline');
+  const target = root.locator('canvas[data-page-index="22"][data-rendered="true"]');
+  const checkView = async () => {
+    await expect(target).toBeInViewport();
+    await expect.poll(() => target.evaluate((canvas, { mode, x, y }) => {
+      const view = canvas.closest('.pdfv-preview')!, bounds = view.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
+      // The target's Rotate 90 and UserUnit 2 produce an unscaled 1600 × 1200 viewport.
+      const widthScale = view.clientWidth / 1600, heightScale = view.clientHeight / 1200;
+      const scale = mode === 'absolute' ? 2 : mode === 'width' ? widthScale : mode === 'height' ? heightScale
+        : mode === 'rectangle' ? Math.min(view.clientWidth, view.clientHeight) / 400 : Math.min(widthScale, heightScale);
+      const left = Math.min(x * scale - (mode === 'rectangle' ? (view.clientWidth - 400 * scale) / 2 : 0),
+        view.scrollWidth - view.clientWidth);
+      const top = y * scale - (mode === 'rectangle' ? (view.clientHeight - 400 * scale) / 2 : 0);
+      return Math.max(Math.abs(rect.width - 1600 * scale), Math.abs(view.scrollLeft - left),
+        Math.abs(bounds.top + view.clientTop - rect.top - top));
+    }, { mode, x, y })).toBeLessThan(2);
+    await expect(root).toBeFocused();
+  };
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source, width, height }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:${height}px`;
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none', maxScale: 2 });
+      (window as any).linkedPdf = session;
+      await session.load(source, { descriptor: { source, name: 'saved-link-view.pdf' } });
+    }, { moduleUrl, source: server.url, width, height });
+    await root.getByRole('button', { name: 'Jump to rotated page' }).press('Enter');
+    await checkView();
+
+    await page.evaluate(() => (window as any).linkedPdf.setScale(.25));
+    await expect(target).toHaveCSS('width', '400px');
+    await outline.locator('summary').press('Enter');
+    await outline.getByRole('button', { name: 'Expand Main chapter' }).press('Enter');
+    await outline.getByRole('button', { name: 'Rotated subject' }).press('Enter');
+    await checkView();
+  } finally { await server.close(); }
+});
+
+for (const [view, mode, x, y] of [
+  ['/XYZ null 350 2.5', 'rotated', 700, 150],
+  ['/XYZ 200 null 2.5', 'rotated', 1370, 400],
+  ['/FitH null', 'width', 0, 37.5], ['/FitBH null', 'width', 0, 37.5],
+  ['/FitV null', 'height', 18, 0], ['/FitBV null', 'height', 18, 0]
+] as const) test(`retains the current PDF coordinate for ${view} in links and bookmarks`, async ({ page }) => {
+  const rotated = mode === 'rotated';
+  const { bytes } = createPdfOutlineFixture({ pageLinks: true, ...(rotated ? { rotatedView: view } : { chapterView: view }) });
+  const server = await servePdfFixture(bytes);
+  const root = page.locator('.pdfv-preview');
+  const outline = page.locator('.pdfv-outline');
+  const renderedPage = (index: number) => root.locator(`canvas[data-page-index="${index}"][data-rendered="true"]`);
+  const target = renderedPage(rotated ? 22 : 5);
+  const checkPosition = async () => {
+    await expect(target).toBeInViewport();
+    await expect.poll(() => target.evaluate((canvas, { x, y, mode }) => {
+      const view = canvas.closest('.pdfv-preview')!, bounds = view.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
+      const width = mode === 'rotated' ? 1600 : 600;
+      const scale = mode === 'rotated' ? 2.5 : mode === 'width' ? view.clientWidth / 600 : view.clientHeight / 800;
+      const left = Math.min(x * scale, view.scrollWidth - view.clientWidth);
+      return Math.max(Math.abs(rect.width - width * scale), Math.abs(view.scrollLeft - left),
+        Math.abs(bounds.top + view.clientTop - rect.top - y * scale));
+    }, { x, y, mode })).toBeLessThan(2);
+  };
+  const setReadingPosition = async () => {
+    await expect(renderedPage(0)).toHaveCSS('width', '1200px');
+    // At 2×, these offsets correspond to PDF points (75, 685) and (18, 762.5).
+    await root.evaluate((view, [left, top]) => view.scrollTo(left, top), rotated ? [150, 230] : [36, 75]);
+  };
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:0;top:0;width:440px;height:650px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none', initialScale: 2 });
+      (window as any).linkedPdf = session;
+      await session.load(source, { descriptor: { source, name: 'retained-link-coordinate.pdf' } });
+    }, { moduleUrl, source: server.url });
+    const link = root.getByRole('button', { name: rotated ? 'Jump to rotated page' : 'Jump to chapter' });
+    await expect(link).toBeVisible();
+    await setReadingPosition();
+    await link.press('Enter');
+    await checkPosition();
+
+    await page.evaluate(() => {
+      const session = (window as any).linkedPdf;
+      session.goToPage(0);
+      session.fit('none');
+      session.setScale(2);
+    });
+    await outline.locator('summary').press('Enter');
+    if (rotated) await outline.getByRole('button', { name: 'Expand Main chapter' }).press('Enter');
+    await setReadingPosition();
+    await outline.getByRole('button', { name: rotated ? 'Rotated subject' : 'Main chapter', exact: true }).press('Enter');
+    await checkPosition();
+  } finally { await server.close(); }
+});
+
+test('applies a link rectangle after retrying the target PDF page geometry', async ({ page }) => {
+  const { bytes, offset } = createPdfPageTreeRangeFixture(true, 12, 'link', '/FitR 50 150 250 350');
+  const server = await servePdfFixture(bytes);
+  server.pauseRanges(offset);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    const link = page.getByRole('button', { name: 'Jump to fitted page' });
+    await link.press('Enter');
+    const held = () => server.requests.find(({ partial, begin, end }) => partial && begin <= offset && offset < end);
+    await expect.poll(() => held()?.bytesSent).toBe(0);
+    server.disconnectRange(offset);
+    const retry = page.getByRole('button', { name: 'Retry (Page 12)' });
+    await expect(retry).toBeInViewport();
+    server.resumeRanges();
+    await retry.press('Enter');
+    const target = page.locator('canvas[data-page-index="11"][data-rendered="true"]');
+    await expect(target).toBeInViewport();
+    await expect.poll(() => target.evaluate(canvas => {
+      const view = canvas.closest('.pdfv-preview')!;
+      const scale = Math.min(view.clientWidth / 200, view.clientHeight / 200, 4);
+      const rect = canvas.getBoundingClientRect(), bounds = view.getBoundingClientRect();
+      const left = Math.max(0, 50 * scale - (view.clientWidth - 200 * scale) / 2);
+      const top = 280 * scale - (view.clientHeight - 200 * scale) / 2;
+      return Math.max(Math.abs(rect.height - 630 * scale), Math.abs(view.scrollLeft - left),
+        Math.abs(bounds.top + view.clientTop - rect.top - top));
+    })).toBeLessThan(1);
+    await expect(retry).toHaveCount(0);
+  } finally { await server.close(); }
+});
+
 test('follows encoded PDF destinations while an unrelated name-tree branch is unavailable', async ({ page }) => {
   const { bytes, destinationOffset, unrelatedOffset } = createPdfOutlineFixture({ pageLinks: true, encodedDestination: true });
   const server = await servePdfFixture(bytes);
@@ -523,6 +668,29 @@ test('resolves the linked page inside a branch of a mostly flat PDF tree', async
     const destination = page.locator('.pdfv-page-slot[data-page-index="10"]');
     await expect(destination.locator('canvas[data-rendered="true"]')).toBeInViewport();
     await expect(destination.locator('.pdfv-text-layer')).toHaveText('Flat page 11');
+  } finally { await server.close(); }
+});
+
+for (const pageOrder of ['descending', 'unordered']) test(`resolves links and bookmarks in a large ${pageOrder} flat PDF tree`, async ({ page }) => {
+  const pages = 15_000, destinationPage = pages - 1;
+  const { bytes } = createPdfFlatPageRangeFixture(pages, false, true, { pages, destinationPage, pageOrder });
+  const server = await servePdfFixture(bytes);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    const link = page.getByRole('button', { name: 'Jump near end' });
+    const destination = page.locator(`.pdfv-page-slot[data-page-index="${destinationPage - 1}"]`);
+    const reached = async () => {
+      await expect(destination.locator('canvas[data-rendered="true"]')).toBeInViewport();
+      await expect(destination.locator('.pdfv-text-layer')).toHaveText(`Flat page ${pageOrder === 'descending' ? 2 : pages}`);
+    };
+    await link.press('Enter');
+    await reached();
+    await page.locator('.pdfv-preview').evaluate(root => { root.scrollTop = 0; });
+    await expect(link).toBeVisible();
+    await page.locator('.pdfv-outline summary').press('Enter');
+    await page.getByRole('button', { name: 'Bookmark near end' }).press('Enter');
+    await reached();
+    expect(server.requests.some(request => request.partial)).toBe(true);
   } finally { await server.close(); }
 });
 

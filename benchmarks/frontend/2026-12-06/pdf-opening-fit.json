@@ -1,0 +1,258 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "reference": {
+    "originalUrl": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "originalSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "fixtureChange": "Use PyMuPDF 1.28.2 to set Rotate 90 and UserUnit 2 on page 304 and to set catalog OpenAction to << /S /GoTo /D [1606 0 R /FitR 100 250 300 500] >>. Save incrementally.",
+    "fixtureSha256": "86cec09a82e297e340df0aa22d3ce001d5ed5f056b1810ac022a77fb75541f98",
+    "fixtureBytes": 22492826,
+    "pages": 756,
+    "targetPage": 304,
+    "targetPageSizeAtScaleOne": [
+      1684,
+      1190
+    ],
+    "authoredRectanglePdfCoordinates": [
+      100,
+      250,
+      300,
+      500
+    ],
+    "rectangleViewportSizeAtScaleOne": [
+      500,
+      400
+    ],
+    "baseline": {
+      "mode": "baseline",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "scale": 1,
+      "physicalPage": 304,
+      "viewportWidthPx": 800,
+      "viewportHeightPx": 490,
+      "pageHeightPx": 1190,
+      "pageWidthPx": 1684,
+      "offsetTopPx": 200,
+      "horizontalScrollPx": 500,
+      "pdfResponseBytes": 3241626
+    },
+    "revised": [
+      {
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 800,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.89,
+        "offsetTopPx": 245.40625,
+        "horizontalScrollPx": 613,
+        "pdfResponseBytes": 3110554
+      },
+      {
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 800,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.9,
+        "offsetTopPx": 245,
+        "horizontalScrollPx": 612.5,
+        "pdfResponseBytes": 3110554
+      },
+      {
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 800,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.890625,
+        "offsetTopPx": 244.40625,
+        "horizontalScrollPx": 612,
+        "pdfResponseBytes": 3110554
+      },
+      {
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 800,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.89,
+        "offsetTopPx": 245.40625,
+        "horizontalScrollPx": 613,
+        "pdfResponseBytes": 3110554
+      },
+      {
+        "mode": "brotli",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 800,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.89,
+        "offsetTopPx": 245.40625,
+        "horizontalScrollPx": 613,
+        "pdfResponseBytes": 3110554
+      },
+      {
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 800,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.9,
+        "offsetTopPx": 245,
+        "horizontalScrollPx": 612.5,
+        "pdfResponseBytes": 3110554
+      },
+      {
+        "mode": "brotli",
+        "browser": "firefox",
+        "version": "159.0",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 800,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.9,
+        "offsetTopPx": 245,
+        "horizontalScrollPx": 612.5,
+        "pdfResponseBytes": 3110554
+      },
+      {
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 800,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.890625,
+        "offsetTopPx": 244.40625,
+        "horizontalScrollPx": 612,
+        "pdfResponseBytes": 3110554
+      },
+      {
+        "mode": "brotli",
+        "browser": "webkit",
+        "version": "27.2",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 800,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.890625,
+        "offsetTopPx": 244.40625,
+        "horizontalScrollPx": 612,
+        "pdfResponseBytes": 3110554
+      },
+      {
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 900,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.89,
+        "offsetTopPx": 245.40625,
+        "horizontalScrollPx": 613,
+        "pdfResponseBytes": 0,
+        "httpRequests": 0
+      },
+      {
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 900,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.9,
+        "offsetTopPx": 245,
+        "horizontalScrollPx": 612.5,
+        "pdfResponseBytes": 0,
+        "httpRequests": 0
+      },
+      {
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "scale": 1.225,
+        "physicalPage": 304,
+        "viewportWidthPx": 900,
+        "viewportHeightPx": 490,
+        "pageHeightPx": 1457.75,
+        "pageWidthPx": 2062.890625,
+        "offsetTopPx": 244.40625,
+        "horizontalScrollPx": 612,
+        "pdfResponseBytes": 0,
+        "httpRequests": 0
+      }
+    ]
+  },
+  "rangeFixture": {
+    "generator": "packages/pdf/test/fixtures/range-source.mjs#createPdfPageTreeRangeFixture",
+    "targetPage": 12,
+    "checkedModes": [
+      "Fit",
+      "FitB",
+      "FitH",
+      "FitBH",
+      "FitV",
+      "FitBV",
+      "FitR"
+    ],
+    "checks": "All modes apply the saved page or rectangle geometry while the separate first-page range has not started. A held target page geometry read surfaces a retry and the successful retry fits the saved rectangle. A preview started while hidden applies the saved view when shown.",
+    "scrollbarCheck": {
+      "browser": "chromium",
+      "scrollbarThicknessPx": 16,
+      "initialClientHeight": 600,
+      "clientWidth": 784,
+      "clientHeight": 584,
+      "scrollWidth": 876,
+      "scale": 1.46,
+      "canvasHeight": 1168,
+      "physicalPage": 12
+    },
+    "hiddenPreviewWithScrollbars": {
+      "initialClientHeight": 0,
+      "clientWidth": 784,
+      "clientHeight": 584,
+      "scrollWidth": 876,
+      "scale": 1.46,
+      "canvasHeight": 1168,
+      "physicalPage": 12
+    }
+  },
+  "verification": {
+    "pdfUnitTests": 177,
+    "pdfBrowserTests": 711,
+    "realDocumentDeliveryChecks": 12
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3966790,
+    "brotli": 3784144,
+    "limit": 4000000
+  }
+}

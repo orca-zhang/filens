@@ -46,7 +46,7 @@ export interface PdfOutlineBatch {
 }
 
 interface OutlineSource {
-  read(signal: AbortSignal, start?: string): Promise<PdfOutlineBatch | null>;
+  read(signal: AbortSignal, start: string | undefined, onItem: (item: PdfOutlineItem) => void): Promise<PdfOutlineBatch | null>;
   navigate(target: PdfNavigationTarget, signal: AbortSignal): Promise<boolean>;
   openAttachment?(attachment: PdfAttachmentLink, trigger: HTMLElement): void;
 }
@@ -60,6 +60,7 @@ export class PdfOutlineControls {
   private readonly seen = new Set<string>();
   private readonly listReads = new Map<HTMLUListElement, { controller: AbortController; load: () => Promise<void> }>();
   private source?: OutlineSource;
+  private rootList?: HTMLUListElement;
   private loading?: AbortController;
   private navigating?: AbortController;
   private loaded = false;
@@ -97,6 +98,7 @@ export class PdfOutlineControls {
     this.cancelReads();
     this.listReads.clear();
     this.source = source;
+    this.rootList = undefined;
     this.loaded = false;
     this.seen.clear();
     this.element.open = false;
@@ -154,15 +156,25 @@ export class PdfOutlineControls {
     const controller = this.loading = new AbortController();
     this.setMessage('Loading document...');
     this.panel.setAttribute('aria-busy', 'true');
+    const list = this.rootList ?? document.createElement('ul');
+    const showList = () => {
+      if (this.rootList) return;
+      this.rootList = list;
+      this.panel.append(list);
+      this.setMessage('');
+    };
     try {
-      const batch = await source.read(controller.signal);
+      const batch = await source.read(controller.signal, undefined, item => {
+        if (controller.signal.aborted) return;
+        showList();
+        this.appendItems(list, [item]);
+      });
       if (controller.signal.aborted) return;
-      if (!batch?.items.length) this.setMessage('No table of contents');
+      if (!this.rootList && !batch?.items.length) this.setMessage('No table of contents');
       else {
-        this.setMessage('');
-        const list = document.createElement('ul');
-        this.appendBatch(list, batch);
-        this.panel.append(list);
+        showList();
+        if (batch) this.appendBatch(list, batch);
+        if (!this.navigating && this.message === 'Loading document...') this.setMessage('');
       }
       this.loaded = true;
     } catch {
@@ -180,7 +192,7 @@ export class PdfOutlineControls {
     if (next && !this.seen.has(next)) this.appendRemoteItems(list, next);
   }
 
-  private appendItems(list: HTMLUListElement, items: PdfOutlineItem[], start = 0): void {
+  private appendItems(list: HTMLUListElement, items: PdfOutlineItem[], start = 0, before: HTMLLIElement | null = null): void {
     const end = Math.min(items.length, start + 100);
     for (const item of items.slice(start, end)) {
       if (item.ref) {
@@ -235,7 +247,7 @@ export class PdfOutlineControls {
         entry.append(row, children);
       } else entry.append(row);
       row.append(title);
-      list.append(entry);
+      list.insertBefore(entry, before);
     }
     if (end < items.length) {
       const { row, more } = this.appendMoreButton(list);
@@ -260,12 +272,13 @@ export class PdfOutlineControls {
 
   private appendRemoteItems(list: HTMLUListElement, start: string): () => Promise<void> {
     const { row, more } = this.appendMoreButton(list);
+    let started = false;
     const setLabel = (label: string) => { more.dataset.outlineLabel = label; more.textContent = this.translate(label); };
     const load = async () => {
       const source = this.source;
       if (!source || !this.element.open || row.parentElement !== list || !this.panel.contains(list) || list.closest('ul[hidden]')) return;
       if (this.listReads.get(list)?.controller.signal.aborted === false) return;
-      if (this.seen.has(start)) {
+      if (!started && this.seen.has(start)) {
         this.listReads.delete(list);
         list.removeAttribute('aria-busy');
         row.remove();
@@ -276,9 +289,13 @@ export class PdfOutlineControls {
       list.setAttribute('aria-busy', 'true');
       setLabel('Loading document...');
       try {
-        const batch = await source.read(controller.signal, start);
-        if (controller.signal.aborted) return;
         const previous = row.previousElementSibling;
+        const batch = await source.read(controller.signal, start, item => {
+          if (controller.signal.aborted) return;
+          started = true;
+          this.appendItems(list, [item], 0, row);
+        });
+        if (controller.signal.aborted) return;
         const focused = more === more.ownerDocument.activeElement;
         row.remove();
         if (batch) this.appendBatch(list, batch);

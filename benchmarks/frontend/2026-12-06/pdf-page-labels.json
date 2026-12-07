@@ -1,0 +1,245 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "rangeFixture": {
+    "generator": "packages/pdf/test/fixtures/range-source.mjs#createPdfPageLabelsFixture",
+    "bytes": 200625,
+    "sha256": "12f47510686dd37866a9ad3beba4ce604b26f60e46a82eea7ea629063f43e761",
+    "pages": 12,
+    "heldLabelDictionaryMarker": 98675,
+    "reproduced": [
+      "i on page 1",
+      "A-7 on page 3",
+      "IV on page 6",
+      "aa on page 8",
+      "Z on page 10",
+      "附件 on page 11"
+    ],
+    "observation": "The page 6 canvas is visible with zero bytes sent in its held label range. Moving to page 8 abandons the range. Returning after resuming displays IV. A long label fits beside the visible physical position, and a replacement PDF shows its own position."
+  },
+  "numberTreeLookup": {
+    "generator": "packages/pdf/test/fixtures/range-source.mjs#createPdfPageLabelsFixture",
+    "cases": [
+      {
+        "heldBranch": 0,
+        "branchMarker": 295444,
+        "bytes": 397499,
+        "sha256": "3dc91304e0e3861391452bf5db667aba09c45cb44e88a9d48cf6c47e80b36e9b",
+        "visiblePage": 12,
+        "label": "Appendix with a longer printed label"
+      },
+      {
+        "heldBranch": 1,
+        "branchMarker": 295515,
+        "bytes": 397477,
+        "sha256": "05f54428bfabaa00b2ec3b1027c54e14a79a9e40a6a67c36825439a5af8fd0ab",
+        "visiblePage": 1,
+        "label": "i"
+      }
+    ],
+    "baseline": "Both endpoint labels timed out in Chromium with the opposite branch held while the worker indexed the complete number tree.",
+    "current": "Each endpoint shows its label with zero requests covering the held marker. Navigating to the other endpoint starts that read while its page still renders. Returning cancels the read with zero response-body bytes sent and restores the label.",
+    "fallback": "A selected leaf with stale Limits does not yield a label until the compatibility scan can finish. Page 1 remains visible while the other branch is held and displays i after it resumes.",
+    "samePageRetry": {
+      "case": "Interrupt the range covering branchMarker 295515 after End selects page 12. Press End again on the same page.",
+      "baselineChromium": "The label stayed unavailable after the server resumed valid responses.",
+      "verified": "The last page keeps its canvas, selectable text and physical position. The second attempt restores the label. HTTP keeps one document request, and offline HTML reads the affected slice twice.",
+      "browsers": ["chromium", "firefox", "webkit"],
+      "deliveries": ["split", "all-in-one gzip", "all-in-one Brotli", "CLI offline HTML with worker", "CLI offline HTML with main-thread fallback"],
+      "packagedRuns": 15
+    },
+    "packagedFixtureChecks": {
+      "browsers": { "chromium": "159.0.8154.6", "firefox": "159.0", "webkit": "27.2" },
+      "heldRangeAndCancellationChecks": 18,
+      "offlineEndpointChecks": 6
+    },
+    "referenceRecheck": {
+      "cases": 12,
+      "labels": { "1": "i", "8": "viii", "9": "1", "304": "296" },
+      "httpSourcePayloadBytes": [3240628, 3306164],
+      "offlineHttpRequests": 0
+    },
+    "matchedBuildBytes": {
+      "splitWorkerRawBefore": 1059476,
+      "splitWorkerRaw": 1060471,
+      "allInOneGzipBefore": 3998297,
+      "allInOneGzip": 3998669,
+      "allInOneBrotliBefore": 3819749,
+      "allInOneBrotli": 3820169,
+      "deliveryLimit": 4000000
+    }
+  },
+  "reference": {
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "bytes": 22491828,
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "check": "Open the original PDF, advance to pages 8 and 9 with the keyboard, then scroll to page 304. Each listed page is visible with its label beside the physical position. The split and precompressed builds also expose it through getState(). The CLI offline HTML opens via file:// with networking disabled (Chromium and Firefox) or HTTP(S) routes blocked (WebKit).",
+    "transferredBytesScope": "PDF response-body bytes from open through page 304 in a fresh browser context. Runtime assets are separate.",
+    "observations": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 3240628
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 3240628
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 3240628
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 3240628
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 3240628
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 3240628
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 3240628
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 3240628
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 3240628
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "labels": {
+          "1": "i",
+          "8": "viii",
+          "9": "1",
+          "304": "296"
+        },
+        "sourcePayloadBytes": 0
+      }
+    ]
+  },
+  "searchRegression": {
+    "generator": "packages/pdf/test/fixtures/range-source.mjs#createPdfSearchImageRangeFixture",
+    "bytes": 19178616,
+    "sha256": "097b6f1e3636577544a1ff5515d742d1a5cc80701d6f52c1d26e96a5a7e4be2b",
+    "pages": 12,
+    "baselineSha": "9ce3170a4b180a985ba667186775e10203d29130",
+    "baseline": "The unmodified worker and driver in Chromium started a range covering the image pixels and stalled before requesting the nested form body.",
+    "fix": "Chromium, Firefox and WebKit read the nested form before any image range. Clearing the search cancels that form range, an interrupted read can be retried, and selecting the result reads the image for painting. The existing regression checks the red pixel."
+  },
+  "tests": {
+    "pdfUnit": 164,
+    "pdfBrowser": 669
+  },
+  "initialLabelDeliveryBytes": {
+    "gzipBefore": 3998895,
+    "gzip": 3999477,
+    "brotli": 3821091,
+    "limit": 4000000
+  }
+}

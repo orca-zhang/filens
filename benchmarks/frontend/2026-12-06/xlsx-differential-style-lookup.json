@@ -1,0 +1,349 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "source": {
+    "fixture": "../../../packages/xlsx/test/fixtures/styled-table-workbook.mjs",
+    "generator": "createDeferredDifferentialWorkbook"
+  },
+  "method": "Generate a two-sheet synthetic workbook with a plain overview and a second sheet using conditional formatting and custom table and column styles. Prepend either 1,000 or 160,000 unused DXFs to the stylesheet. The large spread case adds 59 references at IDs 1 + 2700*i for i = 0..58 to the same conditional rule group. Open the workbook as a Blob with an AbortSignal in five alternating pairs of fresh Node processes per case. Time the first onSheet callback and the completed workbook model, measure peak process RSS through load completion, and sample the maximum event-loop delay at 5 ms resolution. Count XML parser calls and source characters for inputs containing nonempty DXF records. Verify conditional color, custom table header color, column number format and identical complete workbook model hashes including Map contents.",
+  "scope": "All variants scan the complete stylesheet XML. The parser call and character counts exclude the ZIP read, the index scan and the empty-record probe. The workloads exercise sparse DXF references. First-sheet timing, total load timing and peak RSS end before hashing. The maximum event-loop delay sample also covers model serialization and hashing.",
+  "cases": {
+    "control": {
+      "archiveBytes": 4811,
+      "archiveSha256": "bb014f03ac771618a0cd6937f0ca3369a2d6bfd8014c17c366d61fb6097793f4",
+      "stylesheetMethod": "DEFLATE",
+      "stylesheetXmlBytes": 196032,
+      "differentialRecords": 1021,
+      "modelSha256": "3c528d38f119e73d26a7d14b9f34047671466d2b1e3a10fba2e234020ae09c4f",
+      "before": {
+        "firstSheetParserCalls": 1,
+        "parserCalls": 1,
+        "parserChars": 196032,
+        "medianFirstSheetMs": 26.622,
+        "firstSheetMs": [
+          26.582,
+          26.628,
+          26.622,
+          26.596,
+          26.674
+        ],
+        "medianTotalMs": 31.275,
+        "totalMs": [
+          31.123,
+          31.503,
+          31.178,
+          31.392,
+          31.275
+        ],
+        "medianPeakRssKiB": 84656,
+        "peakRssKiB": [
+          84832,
+          84656,
+          84112,
+          84384,
+          84864
+        ],
+        "medianMaxDelayMs": 22.66,
+        "maxDelayMs": [
+          22.623,
+          22.7,
+          22.629,
+          22.66,
+          22.735
+        ],
+        "medianPeakRssMiB": 82.672
+      },
+      "after": {
+        "firstSheetParserCalls": 1,
+        "parserCalls": 1,
+        "parserChars": 196032,
+        "medianFirstSheetMs": 26.702,
+        "firstSheetMs": [
+          26.714,
+          26.461,
+          26.819,
+          26.422,
+          26.702
+        ],
+        "medianTotalMs": 31.455,
+        "totalMs": [
+          31.455,
+          31.264,
+          31.773,
+          31.148,
+          31.474
+        ],
+        "medianPeakRssKiB": 84800,
+        "peakRssKiB": [
+          84704,
+          84800,
+          84032,
+          84864,
+          84976
+        ],
+        "medianMaxDelayMs": 22.757,
+        "maxDelayMs": [
+          22.757,
+          22.539,
+          23.027,
+          22.508,
+          22.803
+        ],
+        "medianPeakRssMiB": 82.812
+      }
+    },
+    "deflate": {
+      "archiveBytes": 122642,
+      "archiveSha256": "c7ce97c64873733ac224f216da3371d8177a26d5abf07e76f58392b529f231e8",
+      "stylesheetMethod": "DEFLATE",
+      "stylesheetXmlBytes": 30565056,
+      "differentialRecords": 160021,
+      "modelSha256": "3c528d38f119e73d26a7d14b9f34047671466d2b1e3a10fba2e234020ae09c4f",
+      "before": {
+        "firstSheetParserCalls": 59,
+        "parserCalls": 59,
+        "parserChars": 30570989,
+        "medianFirstSheetMs": 1590.001,
+        "firstSheetMs": [
+          1601.584,
+          1565.785,
+          1590.001,
+          1605.081,
+          1555.855
+        ],
+        "medianTotalMs": 1593.785,
+        "totalMs": [
+          1605.459,
+          1574.887,
+          1593.785,
+          1608.807,
+          1560.279
+        ],
+        "medianPeakRssKiB": 338768,
+        "peakRssKiB": [
+          338368,
+          363920,
+          335904,
+          338768,
+          343488
+        ],
+        "medianMaxDelayMs": 37.478,
+        "maxDelayMs": [
+          37.78,
+          37.563,
+          36.188,
+          37.478,
+          36.598
+        ],
+        "medianPeakRssMiB": 330.828
+      },
+      "after": {
+        "firstSheetParserCalls": 0,
+        "parserCalls": 21,
+        "parserChars": 6267,
+        "medianFirstSheetMs": 264.749,
+        "firstSheetMs": [
+          267.127,
+          268.303,
+          264.749,
+          263.832,
+          260.499
+        ],
+        "medianTotalMs": 270.09,
+        "totalMs": [
+          272.525,
+          273.627,
+          270.09,
+          269.183,
+          265.818
+        ],
+        "medianPeakRssKiB": 156640,
+        "peakRssKiB": [
+          156640,
+          157680,
+          155408,
+          156112,
+          158640
+        ],
+        "medianMaxDelayMs": 23.348,
+        "maxDelayMs": [
+          23.051,
+          23.784,
+          23.004,
+          24.275,
+          23.348
+        ],
+        "medianPeakRssMiB": 152.969
+      }
+    },
+    "store": {
+      "archiveBytes": 30830407,
+      "archiveSha256": "ea3a14f8633221a7669c93d3580e97c370e13043ad525fd5dc9bebc2be2c95b1",
+      "stylesheetMethod": "STORE",
+      "stylesheetXmlBytes": 30565056,
+      "differentialRecords": 160021,
+      "modelSha256": "3c528d38f119e73d26a7d14b9f34047671466d2b1e3a10fba2e234020ae09c4f",
+      "before": {
+        "firstSheetParserCalls": 59,
+        "parserCalls": 59,
+        "parserChars": 30570989,
+        "medianFirstSheetMs": 1496.982,
+        "firstSheetMs": [
+          1506.493,
+          1496.982,
+          1508.624,
+          1486.784,
+          1472.231
+        ],
+        "medianTotalMs": 1500.76,
+        "totalMs": [
+          1510.423,
+          1500.76,
+          1512.967,
+          1491.234,
+          1476.633
+        ],
+        "medianPeakRssKiB": 392976,
+        "peakRssKiB": [
+          395024,
+          392976,
+          391424,
+          367440,
+          401792
+        ],
+        "medianMaxDelayMs": 42.604,
+        "maxDelayMs": [
+          43.282,
+          42.604,
+          42.517,
+          43.137,
+          41.896
+        ],
+        "medianPeakRssMiB": 383.766
+      },
+      "after": {
+        "firstSheetParserCalls": 0,
+        "parserCalls": 21,
+        "parserChars": 6267,
+        "medianFirstSheetMs": 179.913,
+        "firstSheetMs": [
+          184.835,
+          179.129,
+          179.948,
+          179.913,
+          179.048
+        ],
+        "medianTotalMs": 185.353,
+        "totalMs": [
+          190.269,
+          184.661,
+          185.436,
+          185.353,
+          185.089
+        ],
+        "medianPeakRssKiB": 213664,
+        "peakRssKiB": [
+          207440,
+          209648,
+          215248,
+          216144,
+          213664
+        ],
+        "medianMaxDelayMs": 21.216,
+        "maxDelayMs": [
+          15.248,
+          22.469,
+          22.267,
+          21.216,
+          21.211
+        ],
+        "medianPeakRssMiB": 208.656
+      }
+    },
+    "spread": {
+      "archiveBytes": 123037,
+      "archiveSha256": "e6cc78db764155f116c4a8ffa9265c76c643f45941a4568a839d955634d1de93",
+      "stylesheetMethod": "DEFLATE",
+      "stylesheetXmlBytes": 30565056,
+      "differentialRecords": 160021,
+      "modelSha256": "6e02eacdec6a0f9283e1b1886deb91d3ad6d622ce1ebc2998d468f8fadc9035b",
+      "before": {
+        "firstSheetParserCalls": 59,
+        "parserCalls": 59,
+        "parserChars": 30570989,
+        "medianFirstSheetMs": 1578.028,
+        "firstSheetMs": [
+          1600.725,
+          1578.028,
+          1567.016,
+          1572.54,
+          1597.3
+        ],
+        "medianTotalMs": 1583.151,
+        "totalMs": [
+          1605.158,
+          1583.151,
+          1571.948,
+          1577.541,
+          1601.778
+        ],
+        "medianPeakRssKiB": 343968,
+        "peakRssKiB": [
+          311744,
+          343968,
+          350656,
+          344912,
+          343360
+        ],
+        "medianMaxDelayMs": 36.977,
+        "maxDelayMs": [
+          37.014,
+          36.355,
+          36.977,
+          31.885,
+          41.214
+        ],
+        "medianPeakRssMiB": 335.906
+      },
+      "after": {
+        "firstSheetParserCalls": 0,
+        "parserCalls": 80,
+        "parserChars": 25147,
+        "medianFirstSheetMs": 266.902,
+        "firstSheetMs": [
+          267.564,
+          268.871,
+          265.341,
+          265.842,
+          266.902
+        ],
+        "medianTotalMs": 275.654,
+        "totalMs": [
+          276.495,
+          277.601,
+          274.106,
+          274.577,
+          275.654
+        ],
+        "medianPeakRssKiB": 157680,
+        "peakRssKiB": [
+          157200,
+          160400,
+          162048,
+          154144,
+          157680
+        ],
+        "medianMaxDelayMs": 23.808,
+        "maxDelayMs": [
+          24.292,
+          23.081,
+          22.888,
+          24.598,
+          23.808
+        ],
+        "medianPeakRssMiB": 153.984
+      }
+    }
+  }
+}

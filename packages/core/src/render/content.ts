@@ -551,6 +551,11 @@ function renderTextRun(
   if (run.baselineShift) {
     span.style.verticalAlign = `${Number(run.baselineShift.toFixed(4))}em`;
   }
+  if (run.capitalization === 'small-caps') {
+    span.style.fontVariantCaps = 'small-caps';
+  } else if (run.capitalization) {
+    span.style.textTransform = run.capitalization;
+  }
   if (noWrap) {
     span.style.whiteSpace = 'pre';
   }
@@ -702,7 +707,8 @@ function defaultTabWidth(defaultFontSize: number): number {
 }
 
 function estimateRunAdvance(run: TextParagraph['runs'][number], defaultFontSize: number): number {
-  return estimateTextWidth(run.text, run.fontSize ?? defaultFontSize, run.fontFamily, run.bold, run.italic);
+  const text = run.capitalization === 'uppercase' ? run.text.toUpperCase() : run.text;
+  return estimateTextWidth(text, run.fontSize ?? defaultFontSize, run.fontFamily, run.bold, run.italic);
 }
 
 export function estimateTextWidth(
@@ -1286,6 +1292,9 @@ export function fillToCss(fill: FillStyle): string {
 export function colorWithAlpha(color: string, alpha?: number): string {
   if (alpha == null) {
     return color;
+  }
+  if (color.startsWith('color(display-p3 ')) {
+    return `${color.slice(0, -1)} / ${alpha})`;
   }
 
   const [r, g, b] = hexToRgb(color);

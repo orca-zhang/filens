@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFrozenPanesWorkbook, createFrozenRowHeightWorkbook } from '../../../packages/xlsx/test/fixtures/frozen-panes-workbook.mjs';
+import { createBlankOriginWorkbook, createFrozenPanesWorkbook, createFrozenRowHeightWorkbook } from '../../../packages/xlsx/test/fixtures/frozen-panes-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
 test.use({ timezoneId: 'UTC' });
@@ -74,6 +74,78 @@ test('pins saved XLSX rows and columns with bounded windows in LTR and RTL sheet
   await expect.poll(async () => (await geometry(1048576, 16384)).hit).toBe(true);
 });
 
+test('restores the saved active pane selection in virtual XLSX sheets', async ({ page }) => {
+  await page.setViewportSize({ width: 1080, height: 760 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'saved-selection.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createFrozenPanesWorkbook({ savedSelections: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const current = grid.locator('td[aria-current="true"]');
+  await expect(cell(65, 30)).toHaveText('Saved origin');
+  await expect(cell(65, 31)).toHaveAttribute('aria-current', 'true');
+  await expect(cell(65, 31)).toBeInViewport();
+  await expect(cell(65, 31)).toHaveCSS('box-shadow', /rgb\(33, 115, 70\)/);
+  await expect(cell(66, 32)).toHaveAttribute('data-xlsx-selection', 'range');
+  await expect(cell(1, 30)).not.toHaveAttribute('data-xlsx-selection');
+  await expect(current).toHaveCount(1);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(cell(1048576, 16383)).toHaveAttribute('data-xlsx-selection', 'range');
+  await expect(cell(1048576, 16384)).toHaveText('Final cell');
+  await expect(cell(1048576, 16384)).toHaveAttribute('data-xlsx-selection', 'range');
+  await expect(current).toHaveCount(0);
+
+  const rtl = page.getByRole('button', { name: 'RTL', exact: true });
+  await rtl.focus();
+  await rtl.press('Enter');
+  await expect(rtl).toBeFocused();
+  await expect(cell(65, 30)).toHaveText('Saved origin');
+  await expect(cell(65, 30)).not.toHaveAttribute('data-xlsx-selection');
+  await expect(current).toHaveCount(1);
+  await expect(current).toHaveAttribute('data-merge-ref', 'C3');
+  await expect(current).toBeInViewport();
+  await expect(current.getByRole('link', { name: 'Across panes' })).toHaveAttribute('href', '#xlsx-A4');
+  await page.getByRole('button', { name: 'LTR', exact: true }).click();
+  await expect(cell(1048576, 16384)).toBeInViewport();
+  await expect(cell(1048576, 16384)).toHaveAttribute('data-xlsx-selection', 'range');
+});
+
+test('uses saved XLSX zoom while preserving frozen panes and distant cells', async ({ page }) => {
+  await page.setViewportSize({ width: 1080, height: 760 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'worksheet-zoom.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createFrozenPanesWorkbook({ zoomScales: [150, 75] })) });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (r: number, c: number) => grid.locator(`tr[aria-rowindex="${r + 1}"] td[aria-colindex="${c + 1}"]`);
+  const final = cell(1_048_576, 16_384);
+  const widths: number[] = [];
+  for (const [direction, scale] of [['LTR', 1.5], ['RTL', 0.75]] as const) {
+    await page.getByRole('button', { name: direction, exact: true }).click();
+    await expect(grid).toHaveCSS('zoom', String(scale));
+    const origin = cell(65, 30);
+    await expect(origin).toHaveText('Saved origin');
+    await expect.poll(async () => {
+      const a = (await origin.boundingBox())!, b = (await cell(3, 3).boundingBox())!;
+      return Math.max(Math.abs(a.y - b.y - b.height), Math.abs(direction === 'RTL' ? a.x + a.width - b.x : a.x - b.x - b.width));
+    }).toBeLessThan(4);
+    widths.push((await cell(1, 1).boundingBox())!.width);
+    await grid.evaluate((el, rtl) => { el.scrollTop = el.scrollHeight; el.scrollLeft = (rtl ? -1 : 1) * el.scrollWidth; }, direction === 'RTL');
+    await expect(final).toHaveText('Final cell');
+    await expect(final).toBeInViewport();
+    await expect.poll(() => final.evaluate(el => {
+      const bounds = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+    })).toBe(true);
+    expect(await grid.locator('tbody tr[aria-rowindex]').count()).toBeLessThan(130);
+  }
+  expect(widths[0] / widths[1]).toBeCloseTo(2, 1);
+  await page.getByRole('button', { name: 'LTR', exact: true }).click();
+  await expect(grid).toHaveCSS('zoom', '1.5');
+  await expect(final).toBeInViewport();
+});
+
 test('restores the saved scrolling origin without frozen panes', async ({ page }) => {
   await page.setViewportSize({ width: 1080, height: 760 });
   await page.goto('./?view=preview&lang=en');
@@ -93,6 +165,34 @@ test('restores the saved scrolling origin without frozen panes', async ({ page }
     await expect(grid.locator('.xlsxv-frozen-rows, .xlsxv-frozen-column')).toHaveCount(0);
     expect(await grid.locator('tbody tr[aria-rowindex]').count()).toBeLessThan(130);
   }
+});
+
+test('opens at a saved blank worksheet origin beyond the used cells', async ({ page }) => {
+  await page.setViewportSize({ width: 1080, height: 760 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'blank-origins.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createBlankOriginWorkbook()) });
+  const grid = page.locator('.xlsxv-grid');
+  const select = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [sheet, row, column, rtl] of [['Sheet 1', 500_000, 30, false], ['Sheet 2', 900_000, 52, true], ['Sheet 1', 500_000, 30, false]] as const) {
+    await select(sheet);
+    const origin = cell(row, column);
+    await expect(origin).toBeInViewport();
+    await expect(origin).toBeEmpty();
+    if (rtl) await expect(cell(1, 1)).toHaveText('2');
+    await expect.poll(() => origin.evaluate((element, rtl) => {
+      const bounds = element.getBoundingClientRect();
+      const anchor = element.closest('table')!.querySelector(rtl ? '.xlsxv-frozen-rows td.xlsxv-frozen-column' : '.xlsxv-corner')!.getBoundingClientRect();
+      return Math.max(Math.abs(bounds.top - anchor.bottom), Math.abs(rtl ? bounds.right - anchor.left : bounds.left - anchor.right));
+    }, rtl)).toBeLessThanOrEqual(3);
+    expect(await grid.locator('tbody tr[aria-rowindex]').count()).toBeLessThan(130);
+  }
+  await grid.evaluate(element => { element.scrollTop = element.scrollLeft = 0; });
+  await expect(cell(1, 1)).toHaveText('1');
+  await select('Sheet 3');
+  await expect(grid.locator('table')).toHaveAttribute('aria-rowcount', '2');
+  await expect(cell(1, 1)).toHaveText('3');
 });
 
 test('restores each worksheet’s reading position after switching tabs', async ({ page }) => {

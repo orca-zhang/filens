@@ -1,0 +1,123 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "method": "Extract zoomScale from the original worksheet XML. Verify the displayed zoom and ratio between the measured and unscaled row heights, including a default sheet after switching from a zoomed sheet. At the minimum and maximum zoom, scroll a frozen worksheet to XFD1048576 and verify the final cell by hit-testing its center. CLI offline checks allow zero HTTP requests.",
+  "publicWorkbooks": [
+    {
+      "label": "Excel formula reference",
+      "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+      "bytes": 405334,
+      "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+      "cases": [
+        {
+          "name": "COMPATIBILITY",
+          "zoomScale": 255,
+          "topLeftCell": "O15"
+        },
+        {
+          "name": "DATABASE",
+          "zoomScale": 160
+        },
+        {
+          "name": "DATE & TIME",
+          "zoomScale": 258,
+          "topLeftCell": "A16"
+        },
+        {
+          "name": "ENGINEERING",
+          "zoomScale": 184,
+          "topLeftCell": "A33"
+        },
+        {
+          "name": "FINANCIAL",
+          "zoomScale": 193,
+          "topLeftCell": "A41"
+        },
+        {
+          "name": "INFORMATION",
+          "zoomScale": 116
+        },
+        {
+          "name": "LOGICAL",
+          "zoomScale": 200
+        },
+        {
+          "name": "LOOKUP",
+          "zoomScale": 173
+        },
+        {
+          "name": "MATH & TRIG",
+          "zoomScale": 150
+        },
+        {
+          "name": "STATISTICAL",
+          "zoomScale": 228,
+          "topLeftCell": "A98"
+        },
+        {
+          "name": "TEXT",
+          "zoomScale": 172
+        },
+        {
+          "name": "EXTRA",
+          "zoomScale": 75,
+          "topLeftCell": "AF1"
+        },
+        {
+          "name": "COVERAGE",
+          "zoomScale": 100
+        }
+      ],
+      "file": "office-formulas.xlsx"
+    },
+    {
+      "label": "Numerals and calendars",
+      "url": "https://bugs.documentfoundation.org/attachment.cgi?id=127253",
+      "bytes": 47011,
+      "sha256": "6f58723c9ce388e723d627da30bfd2ccbf8d10562d6666ec0e31374be08170b6",
+      "cases": [
+        {
+          "name": "Numerals",
+          "zoomScale": 130
+        },
+        {
+          "name": "Calendars",
+          "zoomScale": 100
+        }
+      ],
+      "file": "filens-public-calendars.xlsx"
+    }
+  ],
+  "frozenFixture": {
+    "generator": "packages/xlsx/test/fixtures/frozen-panes-workbook.mjs#createFrozenPanesWorkbook",
+    "rowCount": 1048576,
+    "columnCount": 16384,
+    "rightEdgeCell": "XFD1048576",
+    "zoomScales": [
+      400,
+      10
+    ]
+  },
+  "verification": {
+    "engineVersions": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "observationsByBuild": {
+      "split": 9,
+      "all-in-one": 9,
+      "offline": 9
+    },
+    "sheetChecks": 153,
+    "distantCellHitChecks": 18,
+    "bufferedAndProgressiveViewMetadata": "The prefixed reader publishes a 175% view with an earlier row batch. An out-of-range 401% view uses the default.",
+    "xlsxUnitTests": 4011,
+    "browserRegressions": 84
+  },
+  "allInOneGzipBytes": {
+    "before": 3998762,
+    "after": 3998895,
+    "limit": 4000000
+  }
+}

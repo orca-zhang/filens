@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { unzipSync } from 'fflate';
+import { unzipSync, zipSync } from 'fflate';
 import {
   createPagesAggregateColumnsArchive, createPagesLongBodyArchive, createPagesLongTableArchive, createPagesNumberingArchive,
   createPagesParagraphBreakArchive, createPagesRightIndentArchive, createPagesSavedColumnsArchive, createPagesSavedTextFitArchive,
@@ -615,12 +615,13 @@ for (const savedFlow of [true, 'leading', 'long', 'image']) {
 }
 
 for (const height of [58, 60, 85]) {
-  test(`repaginates saved Pages after browser table rows grow to ${height}px`, async ({ page }) => {
+  test(`repaginates saved Pages after browser table rows grow to ${height}px${height === 58 ? ' in a sliced local file' : ''}`, async ({ page }) => {
     await page.goto('./?view=preview&lang=zh');
     const input = page.getByLabel('导入文件', { exact: true });
+    const archive = await createPagesLongTableArchive({ dataRows: 3, rowHeight: 48, savedFlow: height === 58 ? 'single-growth' : true });
+    const bytes = height === 58 ? zipSync({ ...unzipSync(archive), 'Unused/padding.bin': new Uint8Array(256 * 1024) }, { level: 0 }) : archive;
     const file = {
-      name: 'browser-table-height.pages', mimeType: 'application/vnd.apple.pages',
-      buffer: Buffer.from(await createPagesLongTableArchive({ dataRows: 3, rowHeight: 48, savedFlow: height === 58 ? 'single-growth' : true }))
+      name: 'browser-table-height.pages', mimeType: 'application/vnd.apple.pages', buffer: Buffer.from(bytes)
     };
     await input.setInputFiles(file);
     const shells = page.locator('.iworkv-page-shell');

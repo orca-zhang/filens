@@ -65,6 +65,26 @@ export async function createConditionalVisualWorkbook(forceGeneral = false) {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createLinkedDataBarFallbackWorkbook({ streamed = false, invalidExtension = false } = {}) {
+  const zip = await JSZip.loadAsync(await createConditionalVisualWorkbook());
+  const path = 'xl/worksheets/s1.xml';
+  let xml = (await zip.file(path).async('string'))
+    .replace('sqref="C1:C5"><cfRule type="dataBar" priority="3"><dataBar><cfvo type="min"/>',
+      'sqref="C1:C5"><cfRule type="dataBar" priority="3"><dataBar showValue="0"><cfvo type="percent" val="101"/>')
+    .replace('sqref="H500 XFC1048576"><cfRule type="dataBar" priority="8"><dataBar>',
+      'sqref="H500 XFC1048576"><cfRule type="dataBar" priority="8"><dataBar minLength="120">')
+    .replace('id="{11111111-1111-4111-8111-111111111111}"><v:dataBar',
+      'id="{11111111-1111-4111-8111-111111111111}" activePresent="1"><m:f>ROW()&gt;1</m:f><v:dataBar');
+  if (invalidExtension) xml = xml.replace('<v:cfvo type="autoMin"/>', '<v:cfvo type="invalid"/>');
+  if (streamed) {
+    const fillers = Array.from({ length: 6_000 }, (_, index) =>
+      rule('M1', 'expression', 100 + index, '<formula>FALSE</formula>')).join('');
+    xml = xml.replace('<extLst><ext uri="{78C0D931', fillers + '<extLst><ext uri="{78C0D931');
+  }
+  zip.file(path, xml);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createFormulaThresholdWorkbook() {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Thresholds" r:id="s1"/><sheet name="Input" r:id="s2"/></sheets></workbook>');

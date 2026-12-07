@@ -5,7 +5,7 @@ import { createSheetTable, SheetRowWindow } from '../src/table';
 import { formulaColumnWidth, sheetColumnWidths, xlsxColumnWidths } from '../src/xlsx-column-widths';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { createXlsxPreviewDriver } from '../src/preview-driver';
-import { createColumnWidthWorkbookFixture } from './fixtures/workbook.mjs';
+import { createColumnWidthWorkbookFixture, createSavedColumnWidthWorkbookFixture } from './fixtures/workbook.mjs';
 
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
@@ -24,16 +24,28 @@ describe('XLSX column dimensions', () => {
     expect(xlsxColumnWidths(3, { baseWidth: 8, fontSize: 11, ranges: [] }, 10)).toEqual([85, 85, 85]);
   });
 
-  it('recovers the saved nine-pixel digit width independently of preview font metrics', async () => {
-    // Column widths saved by Excel in LibreOffice's tdf134769.xlsx fixture.
-    const { sheets: [sheet] } = await workbook('<sheetFormatPr defaultColWidth="3.5546875"/><cols>'
-      + '<col min="1" max="2" width="14.44140625" customWidth="1"/>'
-      + '<col min="3" max="3" width="9.109375" customWidth="1"/>'
-      + '<col min="13" max="13" width="10" hidden="1" customWidth="1"/>'
-      + '<col min="15" max="16384" width="3.5546875"/></cols>');
-    expect([1, 3, 13, 16384].map(column => formulaColumnWidth(sheet, column))).toEqual([
+  it.each([false, true])('recovers saved columns with substituted digit metrics (formula view: %s)', async showFormulas => {
+    const source = await createSavedColumnWidthWorkbookFixture({ showFormulas });
+    const { sheets: [sheet] } = await loadXlsxWorkbook(source);
+    const { sheets: [previewSheet] } = await readXlsxWorkbook(source, undefined, {});
+    const columns = [1, 2, 3, 4, 13, 16384];
+    const expected = [130, 130, 82, 32, 90, 32].map(width => width * (showFormulas ? 2 : 1));
+    expect(columns.map(column => sheet.columnWidths?.[column - 1])).toEqual(expected);
+    const context = { font: '', measureText: vi.fn(() => ({ width: 7 })) };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
+    const widths = sheetColumnWidths(previewSheet, document);
+    expect(columns.map(column => widths?.[column - 1])).toEqual(expected);
+    expect([1, 3, 13, 16384].map(column => formulaColumnWidth(previewSheet, column))).toEqual([
       [14, false], [9, false], [0, false], [3, true]
     ]);
+  });
+
+  it('uses measured digit widths when several pixel grids fit the saved fractions', () => {
+    const source = { baseWidth: 8, fontSize: 11, ranges: [
+      { firstColumn: 1, lastColumn: 1, width: 13.5, customWidth: true },
+      { firstColumn: 2, lastColumn: 2, width: 12.75, customWidth: true }
+    ] };
+    expect(xlsxColumnWidths(3, source)).toEqual([94, 89, 61]);
   });
 
   it('preserves source widths and the localized Normal style identically on both parsers', async () => {

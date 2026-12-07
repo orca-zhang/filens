@@ -356,7 +356,7 @@ export async function createArraySelectionWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export async function createArraySpillWorkbook({ richMetadata = 0, prefixedMetadata = false } = {}) {
+export async function createArraySpillWorkbook({ richMetadata = 0, dynamicMetadata = 0, prefixedMetadata = false, storedMetadata = false } = {}) {
   const zip = await JSZip.loadAsync(await createArraySelectionWorkbook());
   const workbook = await zip.file('xl/workbook.xml').async('string');
   const relations = await zip.file('xl/_rels/workbook.xml.rels').async('string');
@@ -371,18 +371,23 @@ export async function createArraySpillWorkbook({ richMetadata = 0, prefixedMetad
   const richValues = richMetadata ? Array.from({ length: richMetadata }, (_, index) => `<bk><rc t="1" v="${index}"/></bk>`).join('') : '';
   const namespace = richMetadata || prefixedMetadata
     ? ` xmlns${prefixedMetadata ? ':s' : ''}="http://schemas.openxmlformats.org/spreadsheetml/2006/main"` : '';
+  const dynamicRecord = '<bk><extLst><ext><xda:dynamicArrayProperties fDynamic="0"/></ext></extLst></bk>';
+  const legacyReference = '<bk><rc t="2" v="0"/></bk>';
+  const lastCellMetadata = dynamicMetadata + 2;
   const metadata = '<metadata xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray"'
     + namespace + (richMetadata ? ' xmlns:xlrd="http://schemas.microsoft.com/office/spreadsheetml/2017/richdata"' : '') + '>'
     + `<metadataTypes><metadataType name="${richMetadata ? 'XLRICHVALUE' : 'OTHER'}"/><metadataType name="XLDAPR"/></metadataTypes>`
     + (richMetadata ? `<futureMetadata name="XLRICHVALUE" count="${richMetadata}">${richBlocks}</futureMetadata>` : '')
-    + '<futureMetadata name="XLDAPR"><bk><extLst><ext><xda:dynamicArrayProperties fDynamic="0"/></ext></extLst></bk>'
-    + '<bk><extLst><ext><xda:dynamicArrayProperties fDynamic="1" fCollapsed="0"/></ext></extLst></bk></futureMetadata>'
-    + '<cellMetadata><bk><rc t="2" v="0"/></bk><bk><rc t="1" v="0"/><rc t="2" v="1"/></bk></cellMetadata>'
+    + '<futureMetadata name="XLDAPR">' + dynamicRecord.repeat(dynamicMetadata + 1)
+    + '<bk><extLst><ext><xda:dynamicArrayProperties fCollapsed="0" fDynamic="1"/></ext></extLst></bk></futureMetadata>'
+    + '<cellMetadata>' + legacyReference.repeat(dynamicMetadata + 1)
+    + `<bk><rc t="1" v="0"/><rc t="2" v="${dynamicMetadata + 1}"/></bk></cellMetadata>`
     + (richMetadata ? `<valueMetadata count="${richMetadata}">${richValues}</valueMetadata>` : '') + '</metadata>';
-  zip.file('xl/metadata/arrays.xml', prefixedMetadata ? metadata.replace(/<(\/?)(\w+)(?=[\s/>])/g, '<$1s:$2') : metadata);
+  zip.file('xl/metadata/arrays.xml', prefixedMetadata ? metadata.replace(/<(\/?)(\w+)(?=[\s/>])/g, '<$1s:$2') : metadata,
+    { compression: storedMetadata ? 'STORE' : 'DEFLATE' });
   zip.file('xl/styles.xml', '<styleSheet><cellXfs><xf/><xf numFmtId="2"/></cellXfs></styleSheet>');
   zip.file('xl/worksheets/summary.xml', '<worksheet><sheetFormatPr defaultColWidth="21"/><cols><col min="2" max="2" style="1"/></cols><sheetData>' + [
-    row(1, spill('A1', 'A1:C3', 'LET(data,FILTER(Ledger!A1:C5,Ledger!B1:B5="North"),IF(ISBLANK(data),"-",data))', '', 'n', 2),
+    row(1, spill('A1', 'A1:C3', 'LET(data,FILTER(Ledger!A1:C5,Ledger!B1:B5="North"),IF(ISBLANK(data),"-",data))', '', 'n', lastCellMetadata),
       value('B1', 'saved', 'str'), value('C1', 0), formula('D1', 'A2+1'), formula('E1', 'SUM(A1:A3)'),
       formula('F1', 'COUNTIF(B1:B3,"North")'), formula('G1', 'XMATCH("North",B1:B3,0,-1)'),
       formula('H1', 'IFERROR(E4,88)'), formula('I1', 'SUMPRODUCT(--(B1:B3="North"))'), formula('J1', 'ISBLANK(B5)'),
@@ -391,16 +396,17 @@ export async function createArraySpillWorkbook({ richMetadata = 0, prefixedMetad
     row(2, '<c r="B2" t="b"/>', formula('E2', 'AGGREGATE(9,6,A1#)'),
       formula('F2', 'INDEX(_xlfn.ANCHORARRAY($A$1),2,2)'), formula('G2', 'INDEX(SpillValues,1048576,16383)')),
     row(3, formula('A3', '30+1'), value('B3', 0, 'b'), value('C3', '#N/A', 'e')),
-    row(4, spill('A4', 'A4:B4', 'CHOOSECOLS({3,4},1,2)', '<v>999</v>', 'n', 2), spill('D4', 'D4:E4', 'FILTER({1,#N/A},TRUE)'),
-      spill('F4', 'F4', 'FILTER(7,TRUE)', '', 'n', 2), spill('G4', 'G4', 'FILTER(5,TRUE)', '', 'n', 1),
-      spill('H4', 'H4:H4', 'FILTER({1;2},TRUE)', '<v>#SPILL!</v>', 'e', 2)),
+    row(4, spill('A4', 'A4:B4', 'CHOOSECOLS({3,4},1,2)', '<v>999</v>', 'n', lastCellMetadata), spill('D4', 'D4:E4', 'FILTER({1,#N/A},TRUE)'),
+      spill('F4', 'F4', 'FILTER(7,TRUE)', '', 'n', lastCellMetadata), spill('G4', 'G4', 'FILTER(5,TRUE)', '', 'n', 1),
+      spill('H4', 'H4:H4', 'FILTER({1;2},TRUE)', '<v>#SPILL!</v>', 'e', lastCellMetadata)),
     row(5, spill('A5', 'A5:B5', '{"shown",8}', '', 'str'), '<c r="B5" t="str"><v/></c>')
   ].join('') + '</sheetData><conditionalFormatting sqref="A1:A3"><cfRule type="colorScale" priority="1">'
     + '<colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FF000000"/><color rgb="FFFFFFFF"/></colorScale>'
     + '</cfRule></conditionalFormatting></worksheet>');
   zip.file('xl/worksheets/large.xml', '<worksheet><sheetFormatPr defaultColWidth="21" zeroHeight="1"/><sheetData>' + row(1,
-    formula('A1', 'SUM(_xlfn.ANCHORARRAY(B1))'), spill('B1', 'B1:XFD1048576', 'FILTER(Ledger!B:XFD,Ledger!D:D>=0)', '', 'n', 2))
+    formula('A1', 'SUM(_xlfn.ANCHORARRAY(B1))'), spill('B1', 'B1:XFD1048576', 'FILTER(Ledger!B:XFD,Ledger!D:D>=0)', '', 'n', lastCellMetadata))
     + '</sheetData></worksheet>');
+  if (storedMetadata) zip.file('tail.txt', ' '.repeat(256 * 1024), { compression: 'STORE' });
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

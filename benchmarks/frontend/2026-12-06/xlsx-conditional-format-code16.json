@@ -1,0 +1,241 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "scope": "Inline differential formats in Office 2010 worksheet conditional rules with the Office extended number-format attribute.",
+  "references": {
+    "numberFormatPrecedence": "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/8c82391e-f128-499a-80a1-734b8504f60e",
+    "inlineDifferentialStyle": "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/025ea6e4-ad42-43ea-a016-16f4e4688ac8",
+    "excelWorkbook": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/condFormat_cellis.xlsx"
+  },
+  "excelReference": {
+    "sheet": "Sheet1",
+    "cell": "A1",
+    "adaptation": "Added a numFmt with standard code 0.00 and extended Thai numeral formatting to the existing priority 1 rule. The authored cross-sheet condition and fill are unchanged.",
+    "originalDisplay": "2",
+    "annotatedDisplay": "๒",
+    "sha256": "fba4a6b3e19e77be3fd85882f280994b38296a162f181809cc9e5c274aaa43d4",
+    "annotatedSha256": "3ccd27b69ec3bad58a410bf18e5482d0a0a23b7f3e06e767736ee29f5434ae50",
+    "original": {
+      "value": "2",
+      "appearance": {
+        "fill": {
+          "type": "solid",
+          "color": "#92D050"
+        }
+      },
+      "warnings": []
+    },
+    "previously": {
+      "value": "2",
+      "appearance": {
+        "fill": {
+          "type": "solid",
+          "color": "#92D050"
+        },
+        "numberFormat": "0.00"
+      },
+      "warnings": []
+    },
+    "now": {
+      "value": "2",
+      "appearance": {
+        "fill": {
+          "type": "solid",
+          "color": "#92D050"
+        },
+        "numberFormat": "[$-th-TH,0D00]0"
+      },
+      "warnings": []
+    }
+  },
+  "unchangedControls": [
+    {
+      "name": "colorscale.xlsx",
+      "sha256": "ce50c450bc80b85be700aa90344d327816eeeab6d9c7635e1b08595530a8924d",
+      "rules": 6
+    },
+    {
+      "name": "colorscale_num_with_ref.xlsx",
+      "sha256": "270a960ad209a997b1d2bb8640d45c1335e84107b1fcd5e8adda8e5e690cc86d",
+      "rules": 1
+    },
+    {
+      "name": "complex_icon_set.xlsx",
+      "sha256": "ffb217fc2bc772bd95f5651a684048bf741ce0511b32cd596fe498bc4d2b3164",
+      "rules": 5
+    },
+    {
+      "name": "condFormat_cellis.xlsx",
+      "sha256": "fba4a6b3e19e77be3fd85882f280994b38296a162f181809cc9e5c274aaa43d4",
+      "rules": 2
+    },
+    {
+      "name": "cond_format_formula_listener.xlsx",
+      "sha256": "035de984d14366f0d4e7cc37cbec589f3e2843b5180581714cf163492d388c18",
+      "rules": 1
+    },
+    {
+      "name": "cond_format_theme_color2.xlsx",
+      "sha256": "eb6c9c5fc2a62cb0da4555727eb983d17669bcd8131c81e730bbb10886eb2192",
+      "rules": 1
+    },
+    {
+      "name": "cond_format_theme_color3.xlsx",
+      "sha256": "321ad1afc41632105a36926db9719f5dc3bf7fc0c418b9777e79579b44d31842",
+      "rules": 5
+    },
+    {
+      "name": "condformat_databar.xlsx",
+      "sha256": "1fc73ba3547ddfde691bf7008c23d5c205107b0a44e173ce2e56f2c345ae87ec",
+      "rules": 1
+    },
+    {
+      "name": "condformat_theme_color.xlsx",
+      "sha256": "523f4157ea1103f5e24d10acb55fce729eb59da2d39aeba8f299ceb031436430",
+      "rules": 2
+    },
+    {
+      "name": "conditional_fmt_checkpriority.xlsx",
+      "sha256": "21e644459edc86e2d6c260d367a2cd42fca89b2f83da7a1b3a92115ff18368d7",
+      "rules": 4
+    },
+    {
+      "name": "conditional_fmt_origin.xlsx",
+      "sha256": "12a3a7241e225299181a7e3de9721015ee4adf319b144f5158dcef507d0af116",
+      "rules": 1
+    },
+    {
+      "name": "databar.xlsx",
+      "sha256": "59a5eb0735e1a234eeb3bb0d9c9a0b6955ec8db9648bfb47bd0e8a83cedce6f6",
+      "rules": 5
+    },
+    {
+      "name": "new_cond_format_test.xlsx",
+      "sha256": "2f53e5cbdc0d2326fbf1185c688fe06a27802a5a5fca54e16abc6049db52816e",
+      "rules": 10
+    },
+    {
+      "name": "new_cond_format_test_export.xlsx",
+      "sha256": "2f53e5cbdc0d2326fbf1185c688fe06a27802a5a5fca54e16abc6049db52816e",
+      "rules": 10
+    },
+    {
+      "name": "tdf166413.xlsx",
+      "sha256": "6e3eae0e9181dd091101ccdde25ed02162f7e190a6f3e24a3e2c32a84013c4d6",
+      "rules": 4
+    }
+  ],
+  "largeFixture": {
+    "source": "packages/xlsx/test/fixtures/conditional-extension-workbook.mjs#createConditionalExtendedNumberWorkbook",
+    "outerZipCompression": "STORE",
+    "fixtureEdit": "Repack the generated workbook and append 128 KiB of unused trailing padding.",
+    "display": {
+      "A1": "๓๙",
+      "B1": "42.00",
+      "C1": "๗๓",
+      "XFD1048576": "๑๑๒"
+    },
+    "sha256": "3202a3329b5ff55ad02a0f802a95002a263f6dd4a4e10e1db50123e08c1585ec",
+    "fileBytes": 3069495,
+    "sheetBytes": 2937488,
+    "fillerRules": 14500
+  },
+  "regressions": {
+    "unit": 4050,
+    "browser": 597,
+    "streaming": [
+      "default and explicit SpreadsheetML prefixes",
+      "buffered worksheet path",
+      "extended rules parsed before the ZIP stream ends",
+      "namespace inherited from the worksheet extension",
+      "namespace declared on numFmt",
+      "foreign rebinding preserves standard format"
+    ],
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "heldRangeResumed": true,
+        "excelReferenceChecked": true
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "heldRangeResumed": true,
+        "excelReferenceChecked": false
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "heldRangeResumed": true,
+        "excelReferenceChecked": false
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "heldRangeResumed": false,
+        "excelReferenceChecked": false
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "heldRangeResumed": true,
+        "excelReferenceChecked": true
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "heldRangeResumed": true,
+        "excelReferenceChecked": false
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "heldRangeResumed": true,
+        "excelReferenceChecked": false
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "heldRangeResumed": false,
+        "excelReferenceChecked": false
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "heldRangeResumed": true,
+        "excelReferenceChecked": true
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "heldRangeResumed": true,
+        "excelReferenceChecked": false
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "heldRangeResumed": true,
+        "excelReferenceChecked": false
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "heldRangeResumed": false,
+        "excelReferenceChecked": false
+      }
+    ]
+  }
+}

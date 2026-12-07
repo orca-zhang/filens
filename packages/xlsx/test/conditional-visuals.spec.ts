@@ -3,16 +3,70 @@ import JSZip from 'jszip';
 import { describe, expect, it, vi } from 'vitest';
 import { conditionalFormattingWindow } from '../src/conditional-formatting';
 import { createRangeValueReader } from '../src/conditional-range-values';
-import { loadXlsxWorkbook } from '../src/parser';
+import { loadXlsxWorkbook, readXlsxWorkbook } from '../src/parser';
 import type { ParsedSheet } from '../src/types';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
-import { createConditionalBorderWorkbook, createConditionalExtensionWorkbook } from './fixtures/conditional-extension-workbook.mjs';
-import { createConditionalVisualWorkbook, createFormulaThresholdWorkbook } from './fixtures/conditional-visual-workbook.mjs';
+import { createAttributeConditionalExtensionWorkbook, createConditionalBorderWorkbook, createConditionalExtensionWorkbook } from './fixtures/conditional-extension-workbook.mjs';
+import { createConditionalVisualWorkbook, createFormulaThresholdWorkbook, createLinkedDataBarFallbackWorkbook } from './fixtures/conditional-visual-workbook.mjs';
 
 const cellAt = (sheet: ParsedSheet, row: number, column: number) =>
   sheet.rows.find(entry => entry.index === row)?.cells.find(cell => cell.column === column);
 
 describe('conditional visual rules', () => {
+  it.each([false, true])('matches Office 2010 text, blank and error rules saved without formulas (streamed: %s)', async streamed => {
+    const source = await createAttributeConditionalExtensionWorkbook({ streamed });
+    const entries = new Map(await openZipArchive(source));
+    const entry = entries.get('xl/worksheets/s1.xml')!;
+    const read = vi.fn(entry.bytes.bind(entry));
+    entries.set(entry.name, { ...entry, bytes: read, chunks: streamed ? entry.chunks : undefined });
+    const workbook = await loadXlsxWorkbook(source, { descriptor: { source }, zipEntries: entries });
+    expect(read).toHaveBeenCalledTimes(streamed ? 0 : 1);
+    expect(workbook.warnings).toEqual(['Ignored 1 invalid conditional formatting rules in sheet Attribute Rules.']);
+    const [sheet] = workbook.sheets;
+    const saved = conditionalFormattingWindow(sheet, 1, 3, 1, 9, true)!;
+    expect(saved(1, 7, cellAt(sheet, 1, 7))).toBeUndefined();
+    const match = conditionalFormattingWindow(sheet, 1, 3, 1, 9)!;
+    const at = (row: number, column: number) => match(row, column, cellAt(sheet, row, column))?.fill?.color;
+    const highlighted = '#CCEEDD';
+    expect(Array.from({ length: 9 }, (_, index) => at(1, index + 1))).toEqual([
+      highlighted, undefined, highlighted, highlighted, highlighted, highlighted, highlighted, highlighted, undefined
+    ]);
+    expect(Array.from({ length: 9 }, (_, index) => at(2, index + 1))).toEqual([
+      '#FFCCCC', highlighted, undefined, undefined, undefined, undefined, undefined, undefined, undefined
+    ]);
+    expect(at(3, 5)).toBe(highlighted);
+    expect(at(1_048_576, 16_384)).toBe(highlighted);
+  });
+
+  it('evaluates saved local thresholds and keeps pending percentiles out of other range rules', () => {
+    const ranges = [{ firstRow: 1, lastRow: 3, firstColumn: 1, lastColumn: 1 }];
+    const parameter = { ref: 'B2', row: 2, column: 2, value: '=75', needsCalculation: true, formula: '75' };
+    const sheet: ParsedSheet = {
+      id: 'thresholds', name: 'Thresholds', rowCount: 3, columnCount: 2,
+      rows: [
+        { index: 1, cells: [{ ref: 'A1', row: 1, column: 1, value: '10' }, { ref: 'B1', row: 1, column: 2, value: '10' }] },
+        { index: 2, cells: [{ ref: 'A2', row: 2, column: 1, value: '20' }, parameter] },
+        { index: 3, cells: [{ ref: 'A3', row: 3, column: 1, value: '30' }, { ref: 'B3', row: 3, column: 2, value: '50' }] }
+      ],
+      conditionalRules: [
+        { ranges, priority: 1, stopIfTrue: false, condition: { type: 'top10', rank: 2, bottom: false, percent: false }, style: { bold: true } },
+        { ranges, priority: 2, stopIfTrue: false, condition: { type: 'colorScale', colors: ['#000000', '#FFFFFF'],
+          thresholds: [{ type: 'formula', formula: '$B$1' }, { type: 'formula', formula: '$B$3' }] } },
+        { ranges, priority: 3, stopIfTrue: false, condition: { type: 'iconSet',
+          thresholds: [{ type: 'percentile', formula: '$B$2' }], inclusive: [true], icons: [null, null], showValue: true } },
+        { ranges, priority: 4, stopIfTrue: false, condition: { type: 'expression', formula: 'TRUE' }, style: { italic: true } }
+      ]
+    };
+    const cell = cellAt(sheet, 2, 1);
+    const saved = conditionalFormattingWindow(sheet, 2, 2, 1, 1, true)!;
+    expect(saved(2, 1, cell)).toEqual({ bold: true, fill: { type: 'solid', color: '#404040' } });
+    expect(parameter.value).toBe('=75');
+
+    const complete = conditionalFormattingWindow(sheet, 2, 2, 1, 1)!;
+    expect(complete(2, 1, cell)).toMatchObject({ bold: true, italic: true, iconSet: { showValue: true } });
+    expect(parameter.value).toBe('75');
+  });
+
   it.each([
     { streamed: false, prefixed: false }, { streamed: true, prefixed: false },
     { streamed: false, prefixed: true }, { streamed: true, prefixed: true }
@@ -169,6 +223,36 @@ describe('conditional visual rules', () => {
     expect(bar(2)).toMatchObject({ width: 12.5, color: '#AA1122', borderColor: '#AA1122', showValue: false,
       axis: { position: 25, color: '#334455' } });
     expect(bar(4)).toMatchObject({ color: '#008866', borderColor: '#008866', showValue: false });
+  });
+
+  it.each([false, true])('applies valid linked bars with broken legacy bounds (streamed: %s)', async streamed => {
+    for (const invalidExtension of [false, true]) {
+      const source = await createLinkedDataBarFallbackWorkbook({ streamed, invalidExtension });
+      const zipEntries = new Map(await openZipArchive(source));
+      const entry = zipEntries.get('xl/worksheets/s1.xml')!;
+      const bytes = vi.spyOn(entry, 'bytes');
+      if (streamed) {
+        expect(entry.size).toBeGreaterThan(512 * 1024);
+        bytes.mockRejectedValue(new Error('Unexpected buffered worksheet fallback'));
+      } else entry.chunks = undefined;
+      const context = { descriptor: { source }, zipEntries };
+      const { sheets: [sheet], warnings } = await (streamed
+        ? readXlsxWorkbook(source, context, {}) : loadXlsxWorkbook(source, context));
+      expect(bytes).toHaveBeenCalledTimes(streamed ? 0 : 1);
+      expect(warnings).toEqual([`Ignored ${invalidExtension ? 2 : 1} invalid conditional formatting rules in sheet Visual Rules.`]);
+      const paint = conditionalFormattingWindow(sheet, 1, 1_048_576, 1, 16_384)!;
+      const bar = (row: number, col: number) => paint(row, col, cellAt(sheet, row, col))?.dataBar;
+      expect(bar(1, 3)).toBeUndefined();
+      if (invalidExtension) expect(bar(2, 3)).toBeUndefined();
+      else {
+        expect(bar(2, 3)).toMatchObject({ width: 12.5, color: '#AA1122', borderColor: '#660011', showValue: false,
+          axis: { position: 25, color: '#334455' } });
+        expect(bar(4, 3)).toMatchObject({ color: '#008866', showValue: false });
+      }
+      expect(bar(500, 8)).toMatchObject({ width: 80, color: '#22AA66' });
+      expect(bar(1_048_576, 16_383)).toEqual(bar(500, 8));
+      expect(bar(1_048_576, 16_384)).toMatchObject({ width: 80, color: '#0066CC' });
+    }
   });
 
   it.each([

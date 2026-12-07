@@ -1,0 +1,269 @@
+{
+  "date": "2026-12-07",
+  "environment": {
+    "platform": "macOS",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "method": "Five paired fresh processes per archive mode with alternating implementation order. Timing covers preview workbook parsing after reading the local archive into a byte buffer. Peak RSS includes Node and the input buffer. XML parser and validator instrumentation count calls containing an ignoredError record. Model digests are computed after timing.",
+  "reference": {
+    "url": "https://cdn.ablebits.com/excel-tutorials-examples/excel-cell-function.xlsx",
+    "sha256": "ed27bc70a939fe33d04f7dcf0f59c7e7535cbf76fa84c4dd135826e4cfa39eda",
+    "worksheet": "xl/worksheets/sheet2.xml",
+    "adaptation": "Append 320,000 numberStoredAsText records to the saved ignoredErrors group. Zero-based index i supplies the singleton cell G on row 2*i+1.",
+    "worksheetXmlBytes": 17232989,
+    "previewModelSha256": "c81eee7ef6f2f1f07cb01c47e0c8390de7a6bf2195f6ef48bd653238059dd037"
+  },
+  "workloads": {
+    "store": {
+      "workbookBytes": 17348661,
+      "sha256": "ecd5d124b9b0f2d9c4d82fc279569093d854907d45cfea763247141096e617be",
+      "before": {
+        "medianParseMs": 776.0,
+        "medianPeakRssMiB": 236.1,
+        "largestXmlTreeInputWithRecordChars": 17225789,
+        "largestValidationInputWithRecordChars": 0,
+        "samples": [
+          {
+            "ms": 767.891,
+            "peakMiB": 236.234,
+            "largestParsed": 17225789,
+            "largestValidated": 0,
+            "validationCalls": 0
+          },
+          {
+            "ms": 775.999,
+            "peakMiB": 236.219,
+            "largestParsed": 17225789,
+            "largestValidated": 0,
+            "validationCalls": 0
+          },
+          {
+            "ms": 773.643,
+            "peakMiB": 234.328,
+            "largestParsed": 17225789,
+            "largestValidated": 0,
+            "validationCalls": 0
+          },
+          {
+            "ms": 776.474,
+            "peakMiB": 234.406,
+            "largestParsed": 17225789,
+            "largestValidated": 0,
+            "validationCalls": 0
+          },
+          {
+            "ms": 779.315,
+            "peakMiB": 236.109,
+            "largestParsed": 17225789,
+            "largestValidated": 0,
+            "validationCalls": 0
+          }
+        ]
+      },
+      "after": {
+        "medianParseMs": 327.6,
+        "medianPeakRssMiB": 154.1,
+        "largestXmlTreeInputWithRecordChars": 0,
+        "largestValidationInputWithRecordChars": 524317,
+        "samples": [
+          {
+            "ms": 329.801,
+            "peakMiB": 154.094,
+            "largestParsed": 0,
+            "largestValidated": 524317,
+            "validationCalls": 33
+          },
+          {
+            "ms": 322.766,
+            "peakMiB": 149.609,
+            "largestParsed": 0,
+            "largestValidated": 524317,
+            "validationCalls": 33
+          },
+          {
+            "ms": 327.622,
+            "peakMiB": 155.703,
+            "largestParsed": 0,
+            "largestValidated": 524317,
+            "validationCalls": 33
+          },
+          {
+            "ms": 327.756,
+            "peakMiB": 153.781,
+            "largestParsed": 0,
+            "largestValidated": 524317,
+            "validationCalls": 33
+          },
+          {
+            "ms": 326.145,
+            "peakMiB": 154.312,
+            "largestParsed": 0,
+            "largestValidated": 524317,
+            "validationCalls": 33
+          }
+        ]
+      }
+    },
+    "deflate": {
+      "workbookBytes": 950526,
+      "sha256": "4268469f61845cf372ed9cbb7f8234aff73db6675ecf38cc88ff593fc19a1fb2",
+      "before": {
+        "medianParseMs": 836.3,
+        "medianPeakRssMiB": 267.0,
+        "largestXmlTreeInputWithRecordChars": 17225789,
+        "largestValidationInputWithRecordChars": 0,
+        "samples": [
+          {
+            "ms": 836.29,
+            "peakMiB": 266.969,
+            "largestParsed": 17225789,
+            "largestValidated": 0,
+            "validationCalls": 0
+          },
+          {
+            "ms": 829.429,
+            "peakMiB": 266.422,
+            "largestParsed": 17225789,
+            "largestValidated": 0,
+            "validationCalls": 0
+          },
+          {
+            "ms": 844.447,
+            "peakMiB": 250.297,
+            "largestParsed": 17225789,
+            "largestValidated": 0,
+            "validationCalls": 0
+          },
+          {
+            "ms": 832.149,
+            "peakMiB": 269.422,
+            "largestParsed": 17225789,
+            "largestValidated": 0,
+            "validationCalls": 0
+          },
+          {
+            "ms": 858.657,
+            "peakMiB": 268.156,
+            "largestParsed": 17225789,
+            "largestValidated": 0,
+            "validationCalls": 0
+          }
+        ]
+      },
+      "after": {
+        "medianParseMs": 371.0,
+        "medianPeakRssMiB": 135.5,
+        "largestXmlTreeInputWithRecordChars": 0,
+        "largestValidationInputWithRecordChars": 524317,
+        "samples": [
+          {
+            "ms": 370.969,
+            "peakMiB": 133.656,
+            "largestParsed": 0,
+            "largestValidated": 524317,
+            "validationCalls": 33
+          },
+          {
+            "ms": 371.013,
+            "peakMiB": 136.828,
+            "largestParsed": 0,
+            "largestValidated": 524317,
+            "validationCalls": 33
+          },
+          {
+            "ms": 368.599,
+            "peakMiB": 135.516,
+            "largestParsed": 0,
+            "largestValidated": 524317,
+            "validationCalls": 33
+          },
+          {
+            "ms": 372.499,
+            "peakMiB": 138.125,
+            "largestParsed": 0,
+            "largestValidated": 524317,
+            "validationCalls": 33
+          },
+          {
+            "ms": 379.028,
+            "peakMiB": 132.438,
+            "largestParsed": 0,
+            "largestValidated": 524317,
+            "validationCalls": 33
+          }
+        ]
+      }
+    }
+  },
+  "browserVerification": {
+    "httpFixture": "80,000 sheet-level records, with a held range inside the list and conditional styles at XFD1048576",
+    "offlineFixture": "32 Office 2010 records with 8,192 references each, and linked data bar formatting at XFD1048576",
+    "runs": [
+      {
+        "mode": "split",
+        "browser": "chromium",
+        "held": true
+      },
+      {
+        "mode": "split",
+        "browser": "webkit",
+        "held": true
+      },
+      {
+        "mode": "gzip",
+        "browser": "chromium",
+        "held": true
+      },
+      {
+        "mode": "split",
+        "browser": "firefox",
+        "held": true
+      },
+      {
+        "mode": "br",
+        "browser": "chromium",
+        "held": true
+      },
+      {
+        "mode": "gzip",
+        "browser": "webkit",
+        "held": true
+      },
+      {
+        "mode": "offline",
+        "browser": "chromium",
+        "held": false
+      },
+      {
+        "mode": "gzip",
+        "browser": "firefox",
+        "held": true
+      },
+      {
+        "mode": "br",
+        "browser": "webkit",
+        "held": true
+      },
+      {
+        "mode": "br",
+        "browser": "firefox",
+        "held": true
+      },
+      {
+        "mode": "offline",
+        "browser": "webkit",
+        "held": false
+      },
+      {
+        "mode": "offline",
+        "browser": "firefox",
+        "held": false
+      }
+    ],
+    "compressedDelivery": {
+      "gzip": 3983288,
+      "br": 3798327
+    }
+  }
+}

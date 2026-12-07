@@ -118,8 +118,12 @@ export async function createPhoneticWorkbook() {
     <Relationship Id="r1" Type="${rel}/worksheet" Target="worksheets/results.xml"/>
     <Relationship Id="r2" Type="${rel}/worksheet" Target="worksheets/inputs.xml"/>
     <Relationship Id="r3" Type="${rel}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`);
+  zip.file('xl/styles.xml', '<styleSheet><fonts><font><name val="Arial"/><sz val="12"/></font>'
+    + '<font><name val="MS Mincho"/><sz val="6"/><color rgb="FF125687"/></font></fonts>'
+    + '<numFmts><numFmt numFmtId="164" formatCode="0;0;0;&quot;[&quot;@&quot;]&quot;"/></numFmts>'
+    + '<cellXfs><xf fontId="0"/><xf fontId="0" numFmtId="164"/></cellXfs></styleSheet>');
   zip.file('xl/sharedStrings.xml', `<sst xmlns="${main}"><si><t>東京都</t>${hint(0, 2, 'トウキョウ')}${hint(2, 3, 'ト')}</si>
-    <si><t>東京 2026</t>${hint(0, 2, 'トウキョウ')}<phoneticPr fontId="0" type="Hiragana"/></si></sst>`);
+    <si><t>東京 2026</t>${hint(0, 2, 'トウキョウ')}<phoneticPr fontId="1" type="Hiragana" alignment="center"/></si></sst>`);
   zip.file('xl/worksheets/results.xml', worksheet([
     row(1, '<c r="A1"><f t="shared" si="1" ref="A1:A2">PHONETIC(Inputs!A1)</f></c>',
       formula('B1', 'PHONETIC(Towns)'), formula('C1', 'PHONETIC(Separate)'),
@@ -129,15 +133,24 @@ export async function createPhoneticWorkbook() {
       formula('C2', 'PHONETIC("仮名")'), formula('D2', 'PHONETIC(Inputs!A7)'), formula('E2', 'PHONETIC(Inputs!A8)')),
     row(1048576, formula('XFD1048576', 'PHONETIC(Inputs!XFD1048576)'))
   ]));
+  const osaka = `<is><r><rPr><b/></rPr><t>大</t></r><r><t>阪府</t></r>${hint(0, 2, 'オオサカ')}${hint(2, 3, 'フ')}</is>`;
+  const phoneticColumns = '<cols><col min="3" max="3" phonetic="true"/><col min="4" max="4" phonetic="0"/>'
+    + '<col min="5" max="5" phonetic="1"/><col min="16384" max="16384" phonetic="1"/></cols>';
   zip.file('xl/worksheets/inputs.xml', worksheet([
-    row(1, cell('A1', '0', 's')),
-    row(2, `<c r="A2" t="inlineStr"><is><r><rPr><b/></rPr><t>大</t></r><r><t>阪府</t></r>${hint(0, 2, 'オオサカ')}${hint(2, 3, 'フ')}</is></c>`),
-    row(3, cell('A3', '1', 's')), row(4, cell('A4', 'Plain label')), row(5, cell('A5', '#REF!', 'e')),
-    row(6, `<c r="A6" t="inlineStr"><is><t>はけんの窓口</t>${hint(4, 6, 'マドグチ')}<phoneticPr fontId="0"/></is></c>`),
+    row(1, cell('A1', '0', 's'), '<c r="B1" t="s" ph="1"><v>0</v></c>'),
+    row(2, `<c r="A2" t="inlineStr">${osaka}</c>`, `<c r="B2" t="inlineStr" ph="true">${osaka}</c>`),
+    row(3, cell('A3', '1', 's'), '<c r="B3" t="s" s="1" ph="1"><v>1</v></c>'),
+    row(4, cell('A4', 'Plain label'), cell('C4', '0', 's'), cell('D4', '0', 's'), '<c r="E4" t="s" ph="0"><v>0</v></c>'),
+    `<row r="5" ph="1">${cell('A5', '#REF!', 'e')}${cell('D5', '0', 's')}<c r="E5" t="s" ph="false"><v>0</v></c></row>`,
+    '<row r="6" ph="false">'
+      + `<c r="A6" t="inlineStr"><is><t>はけんの窓口</t>${hint(4, 6, 'マドグチ')}<phoneticPr fontId="0"/></is></c>`
+      + `${cell('C6', '0', 's')}<c r="D6" t="s" ph="true"><v>0</v></c></row>`,
     row(7, `<c r="A7" t="inlineStr"><is><t>東京 2026</t>${hint(0, 2, 'トウキョウ')}<phoneticPr fontId="0" type="halfwidthKatakana"/></is></c>`),
     row(8, `<c r="A8" t="inlineStr"><is><t>東京 2026</t>${hint(0, 2, 'トウきょう')}<phoneticPr fontId="0" type="noConversion"/></is></c>`),
+    `<row r="500" ph="true">${cell('D500', '0', 's')}</row>`,
     row(1048576, `<c r="XFD1048576" t="inlineStr"><is><t>😀福岡</t>${hint(2, 4, 'フクオカ')}</is></c>`)
-  ]));
+  ]).replace('<sheetData>', phoneticColumns + '<sheetData>')
+    .replace('</worksheet>', '<mergeCells><mergeCell ref="D500:D1800"/></mergeCells><phoneticPr fontId="1" alignment="distributed"/></worksheet>'));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

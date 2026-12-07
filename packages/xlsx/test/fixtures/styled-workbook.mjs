@@ -4,24 +4,28 @@ import { prefixXmlElements } from './worksheet-batches.mjs';
 export async function createSavedWorksheetViewWorkbook() {
   const zip = new JSZip();
   const sheets = [
-    ['Visible', ''],
-    ['Hidden', ' showZeros="0" showRowColHeaders="0"'],
-    ['Hidden RTL', ' showZeros="false" showRowColHeaders="false" rightToLeft="true"'],
-    ['Formulas', ' showZeros="0" showRowColHeaders="0" showFormulas="1"']
+    ['Visible', '', 'auto="1"'],
+    ['Hidden', ' showZeros="0" showRowColHeaders="0"', 'rgb="FF285AAB"'],
+    ['Hidden RTL', ' showZeros="false" showRowColHeaders="false" rightToLeft="true"', 'theme="4" tint="0.5" rgb="FF000000"'],
+    ['Formulas', ' showZeros="0" showRowColHeaders="0" showFormulas="1"', 'indexed="0"']
   ];
   const workbook = sheets.map(([name], index) => `<sheet name="${name}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`);
   const relationships = sheets.map((_, index) => `<Relationship Id="rId${index + 1}" Target="worksheets/view${index + 1}.xml"/>`);
   zip.file('xl/workbook.xml', `<workbook><sheets>${workbook.join('')}</sheets></workbook>`);
-  zip.file('xl/_rels/workbook.xml.rels', `<Relationships>${relationships.join('')}</Relationships>`);
+  zip.file('xl/_rels/workbook.xml.rels', `<Relationships>${relationships.join('')}`
+    + '<Relationship Id="theme" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/saved.xml"/></Relationships>');
+  zip.file('xl/theme/saved.xml', '<a:theme><a:themeElements><a:clrScheme>'
+    + '<a:accent1><a:srgbClr val="006600"/></a:accent1></a:clrScheme></a:themeElements></a:theme>');
   zip.file('xl/styles.xml', [
     '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="0;0;&quot;zero&quot;"/></numFmts>',
     '<cellXfs><xf/><xf numFmtId="1"/><xf numFmtId="164"/><xf numFmtId="14"/></cellXfs>',
     '<dxfs><dxf><fill><patternFill patternType="solid"><fgColor rgb="FFBBEEDD"/></patternFill></fill></dxf></dxfs>',
+    '<colors><indexedColors><rgbColor rgb="FFF5CB5C"/></indexedColors></colors>',
     '</styleSheet>'
   ].join(''));
-  for (const [index, [, view]] of sheets.entries()) {
+  for (const [index, [, view, color]] of sheets.entries()) {
     zip.file(`xl/worksheets/view${index + 1}.xml`, [
-      `<worksheet><sheetViews><sheetView workbookViewId="0"${view}>`,
+      `<worksheet><sheetPr><tabColor ${color}/></sheetPr><sheetViews><sheetView workbookViewId="0"${view}>`,
       '<pane xSplit="1" ySplit="1" topLeftCell="B2" state="frozen"/></sheetView></sheetViews>',
       '<sheetFormatPr defaultColWidth="14" defaultRowHeight="20"/>',
       '<sheetData><row r="1">',
@@ -69,11 +73,15 @@ export async function createStyleResourceWorkbook(prefixed = false, buffered = f
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export async function createLargeStyleWorkbook({ prefixed = false, buffered = false, storedStyles = false, startupTheme = false } = {}) {
+export async function createLargeStyleWorkbook({ prefixed = false, buffered = false, storedStyles = false,
+  startupTheme = false, largeActiveSheet = false } = {}) {
   const zip = new JSZip(), count = 8000;
-  if (startupTheme) zip.comment = ' '.repeat(65_535);
-  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Large Styles" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  if (startupTheme || largeActiveSheet) zip.comment = ' '.repeat(65_535);
+  zip.file('xl/workbook.xml', '<workbook>'
+    + (largeActiveSheet ? '<bookViews><workbookView activeTab="1"/></bookViews><sheets><sheet name="Cover" sheetId="2" r:id="cover"/>' : '<sheets>')
+    + '<sheet name="Large Styles" sheetId="1" r:id="sheet"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/>'
+    + (largeActiveSheet ? '<Relationship Id="cover" Target="worksheets/cover.xml"/>' : '')
     + (startupTheme ? '<Relationship Id="theme" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/startup.xml"/>' : '')
     + '</Relationships>');
   if (startupTheme) zip.file('xl/theme/startup.xml', '<a:theme><a:themeElements><a:clrScheme>'
@@ -95,12 +103,20 @@ export async function createLargeStyleWorkbook({ prefixed = false, buffered = fa
     .replace('</main:cellXfs>', '<ext:xf xmlns:ext="urn:ignored"/></main:cellXfs>') : xml;
   zip.file('xl/styles.xml', buffered ? styles.replace(/<\/(?:main:)?styleSheet>$/, '<!-- whole stylesheet -->$&') : styles,
     storedStyles ? { compression: 'STORE' } : undefined);
+  if (largeActiveSheet) zip.file('xl/worksheets/cover.xml',
+    '<worksheet><sheetData><row r="1"><c r="A1" t="str"><v>Cover</v></c></row></sheetData></worksheet>');
+  const rows = largeActiveSheet ? Array.from({ length: 24_000 }, (_, index) => {
+    const row = index + 2;
+    return `<row r="${row}"><c r="A${row}"><v>${row}</v></c></row>`;
+  }).join('') : '';
   zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetData>'
     + `<row r="1"><c r="A1" s="${count + 1}"><v>7</v></c>`
     + (startupTheme ? `<c r="B1" s="${count + 2}"><v>29</v></c>` : '') + '</row>'
+    + rows
     + `<row r="1048576"><c r="XFD1048576" s="${count + 1}"><v>42</v></c></row></sheetData>`
     + `<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="${count + 1}">`
-    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>',
+  largeActiveSheet ? { compression: 'STORE' } : undefined);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

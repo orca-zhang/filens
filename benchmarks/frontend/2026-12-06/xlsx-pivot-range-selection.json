@@ -1,0 +1,327 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "generator": "packages/xlsx/test/fixtures/pivot-query-workbook.mjs#createPivotSheetSelectionWorkbook",
+  "method": "Open a three-sheet workbook over HTTP. Two direct anchors select different PivotTables on one sheet, and an additional anchor at XFD1048576 is outside any table. A third PivotTable on that sheet has 110,000 added field items and its own cache. Hold its second range in the STORE fixture and the beginning of its cache in the DEFLATE fixture. Tail padding remains stored in both ZIPs to keep directory reads off the measured parts. Sum HTTP workbook response-body bytes through the formula results, including repeated byte ranges. Runtime assets are excluded.",
+  "comparison": "The preceding split build waits for the held read and calculates after it resumes. Current builds finish with the range held and repeat the same results in CLI offline HTML.",
+  "cases": {
+    "store": {
+      "fixture": {
+        "workbookBytes": 6431338,
+        "sha256": "7558d6410ad41084df59dc5a0537558bfcfe80ff96cb2ca5db5ef5423ac8f7b1",
+        "compression": "STORE",
+        "tableBytes": 2529979,
+        "cacheBytes": 3629769,
+        "heldOffset": 1055709
+      },
+      "baseline": {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "before",
+        "result": "63",
+        "tableRequests": 3,
+        "cacheRequests": 4,
+        "tableResponseBytes": 2529979,
+        "sourceResponseBytes": 6232212
+      },
+      "packaged": [
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "split",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 1048576,
+          "sourceResponseBytes": 1121010
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "gzip",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 1048576,
+          "sourceResponseBytes": 1121010
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "brotli",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 1048576,
+          "sourceResponseBytes": 1121010
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "offline",
+          "result": "63",
+          "tableRequests": 0,
+          "cacheRequests": 0,
+          "tableResponseBytes": 0,
+          "sourceResponseBytes": 0
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "split",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 1048576,
+          "sourceResponseBytes": 1121010
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "gzip",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 1048576,
+          "sourceResponseBytes": 1121010
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "brotli",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 1048576,
+          "sourceResponseBytes": 1121010
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "offline",
+          "result": "63",
+          "tableRequests": 0,
+          "cacheRequests": 0,
+          "tableResponseBytes": 0,
+          "sourceResponseBytes": 0
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "split",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 1048576,
+          "sourceResponseBytes": 1121010
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "gzip",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 1048576,
+          "sourceResponseBytes": 1121010
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "brotli",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 1048576,
+          "sourceResponseBytes": 1121010
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "offline",
+          "result": "63",
+          "tableRequests": 0,
+          "cacheRequests": 0,
+          "tableResponseBytes": 0,
+          "sourceResponseBytes": 0
+        }
+      ]
+    },
+    "deflate": {
+      "fixture": {
+        "workbookBytes": 816102,
+        "sha256": "af592949f66719561b62924dd0e2a75bc3cf1f54384cfca52cd998093b9df2da",
+        "compression": "DEFLATE",
+        "tableBytes": 289045,
+        "cacheBytes": 259720,
+        "heldOffset": 292434
+      },
+      "baseline": {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "before",
+        "result": "63",
+        "tableRequests": 1,
+        "cacheRequests": 1,
+        "tableResponseBytes": 289045,
+        "sourceResponseBytes": 617086
+      },
+      "packaged": [
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "split",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 289045,
+          "sourceResponseBytes": 357336
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "gzip",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 289045,
+          "sourceResponseBytes": 357336
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "brotli",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 289045,
+          "sourceResponseBytes": 357336
+        },
+        {
+          "browser": "chromium",
+          "version": "159.0.8154.6",
+          "mode": "offline",
+          "result": "63",
+          "tableRequests": 0,
+          "cacheRequests": 0,
+          "tableResponseBytes": 0,
+          "sourceResponseBytes": 0
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "split",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 289045,
+          "sourceResponseBytes": 357336
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "gzip",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 289045,
+          "sourceResponseBytes": 357336
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "brotli",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 289045,
+          "sourceResponseBytes": 357336
+        },
+        {
+          "browser": "firefox",
+          "version": "159.0",
+          "mode": "offline",
+          "result": "63",
+          "tableRequests": 0,
+          "cacheRequests": 0,
+          "tableResponseBytes": 0,
+          "sourceResponseBytes": 0
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "split",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 289045,
+          "sourceResponseBytes": 357336
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "gzip",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 289045,
+          "sourceResponseBytes": 357336
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "brotli",
+          "result": "63",
+          "tableRequests": 1,
+          "cacheRequests": 0,
+          "tableResponseBytes": 289045,
+          "sourceResponseBytes": 357336
+        },
+        {
+          "browser": "webkit",
+          "version": "27.2",
+          "mode": "offline",
+          "result": "63",
+          "tableRequests": 0,
+          "cacheRequests": 0,
+          "tableResponseBytes": 0,
+          "sourceResponseBytes": 0
+        }
+      ]
+    }
+  },
+  "verification": {
+    "unitTests": 4022,
+    "remoteAndFormulaBrowserCases": 390,
+    "focusedPivotBrowserCases": 21,
+    "sharedAndOverlappingAnchors": "A shared formula still resolves a translated anchor in a second table. A range intersecting two saved tables still returns #REF! after loading both.",
+    "publicPreview": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "workbooks": 6,
+        "matched": 32
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "workbooks": 6,
+        "matched": 32
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "workbooks": 6,
+        "matched": 32
+      }
+    ],
+    "publicSource": "xlsx-pivot-data.json"
+  },
+  "allInOneDeliveryBytes": {
+    "gzipBefore": 3999466,
+    "gzip": 3999645,
+    "brotliBefore": 3820909,
+    "brotli": 3821023,
+    "limit": 4000000
+  }
+}

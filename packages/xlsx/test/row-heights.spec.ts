@@ -25,6 +25,40 @@ describe('variable row heights', () => {
     expect(heights.height(2)).toBe(90);
   });
 
+  it('keeps dense height offsets and row lookups across blocks and hidden rows', () => {
+    const count = 70;
+    const hidden = [{ first: 2, last: 3 }, { first: 48, last: 50 }];
+    const rows = new Map(Array.from({ length: count }, (_, index) => [index + 1,
+      { height: index % 2 ? 21.5 : 18.25, fixed: index === 19 }]));
+    const measured = new Map([[19, 70.75]]);
+    const heights = new RowHeights(count, undefined, measured, new VisibleTracks(count, hidden), { height: 20, rows });
+    const check = () => {
+      let top = 0;
+      for (const [row, { height }] of rows) {
+        expect(heights.before(row)).toBe(top);
+        const visible = !hidden.some(({ first, last }) => first <= row && row <= last);
+        if (!visible) {
+          expect(heights.height(row)).toBe(0);
+          continue;
+        }
+        const expected = measured.get(row) ?? height;
+        expect(heights.height(row)).toBe(expected);
+        expect(heights.at(top)).toBe(row);
+        top += expected;
+        expect(heights.at(top - 0.125)).toBe(row);
+      }
+      expect(heights.before(count + 1)).toBe(top);
+      expect(heights.at(top + 1)).toBe(count);
+    };
+    check();
+    expect(heights.set(19, 1)).toBe(true);
+    expect(heights.set(20, 80)).toBe(false);
+    expect(heights.set(70, 86.125)).toBe(true);
+    measured.delete(19);
+    measured.set(70, 86.125);
+    check();
+  });
+
   it('updates a distant row without losing a million-row sheet’s cumulative position', () => {
     const heights = new RowHeights(1_048_576, [], new Map([[500_000, 200]]));
     expect(heights.before(1_048_577)).toBe(26 * 1_048_576 + 174);

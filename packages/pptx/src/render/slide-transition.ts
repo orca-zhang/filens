@@ -1,10 +1,19 @@
 import type { SlideTransition } from '@filens/core/presentation-support';
+import { registerAnimationProperty } from './animation-property';
 
 const clip = { l: '0 100% 0 0', r: '0 0 0 100%', u: '0 0 100% 0', d: '100% 0 0 0' };
+const wipeDirections = { l: 'left', r: 'right', u: 'top', d: 'bottom' };
+const supportedEffects = new Set(['fade', 'push', 'wipe', 'split', 'cut', 'cover', 'pull']);
+const maskEdge = '--pptxv-transition-mask-edge';
+// The gradient covers 98% of one wipe's travel, or 98% of each half in a split.
+const maskStops = Array.from({ length: 17 }, (_, index) => {
+  const fraction = index / 16;
+  const alpha = fraction * fraction * (3 - 2 * fraction);
+  return `rgba(0,0,0,${alpha}) calc(var(${maskEdge}) + ${98 * fraction}%)`;
+}).join(', ');
 
 export function playableSlideTransition(transition?: SlideTransition): SlideTransition | undefined {
-  return [transition, transition?.fallback].find(candidate => candidate?.effect === 'fade' ||
-    candidate?.effect === 'push' || candidate?.effect === 'wipe' || candidate?.effect === 'cut');
+  return [transition, transition?.fallback].find(candidate => candidate?.effect && supportedEffects.has(candidate.effect));
 }
 
 export function playSlideTransition(
@@ -12,6 +21,12 @@ export function playSlideTransition(
 ): () => void {
   const { effect, throughBlack } = transition;
   const duration = Math.min(60_000, transition.durationMs ?? (transition.speed === 'slow' ? 1000 : transition.speed === 'med' ? 750 : 500));
+  const split = effect === 'split';
+  const feathered = (effect === 'wipe' || split) && 'maskImage' in stage.style &&
+    registerAnimationProperty(stage.ownerDocument, maskEdge, '<percentage>', '-99%');
+  const splitIn = transition.direction === 'in';
+  const verticalSplit = transition.orientation === 'vert';
+  const revealCenter = split && !feathered && !splitIn;
 
   const backdrop = stage.ownerDocument.createElement('div');
   backdrop.className = 'pptxv-slide-transition';
@@ -19,21 +34,54 @@ export function playSlideTransition(
   backdrop.inert = true;
   backdrop.setAttribute('aria-hidden', 'true');
   backdrop.appendChild(outgoing);
-  stage.appendChild(backdrop);
+  stage.insertBefore(backdrop, effect === 'cover' || revealCenter ? incoming : null);
   const effects: Animation[] = [];
   const animate = (target: HTMLElement, frames: Keyframe[]) =>
     effects.push(target.animate(frames, { duration, fill: 'both' }));
 
   const dir = transition.direction;
   const direction = dir === 'r' || dir === 'u' || dir === 'd' ? dir : 'l';
-  if (effect === 'wipe') {
+  if (feathered) {
+    const gradient = (side: string) => `linear-gradient(to ${side}, ${maskStops})`;
+    backdrop.style.maskRepeat = 'no-repeat';
+    if (split) {
+      const first = verticalSplit ? 'left' : 'top';
+      const second = verticalSplit ? 'right' : 'bottom';
+      backdrop.style.maskImage = splitIn ? `${gradient(second)}, ${gradient(first)}` : `${gradient(first)}, ${gradient(second)}`;
+      backdrop.style.maskSize = verticalSplit ? '50% 100%' : '100% 50%';
+      backdrop.style.maskPosition = `${first}, ${second}`;
+    } else {
+      backdrop.style.maskImage = gradient(wipeDirections[direction]);
+    }
+    animate(backdrop, [{ [maskEdge]: '-99%' }, { [maskEdge]: '101%' }]);
+  } else if (effect === 'wipe') {
     animate(backdrop, [{ clipPath: 'inset(0)' }, { clipPath: `inset(${clip[direction]})` }]);
-  } else if (effect === 'push') {
+  } else if (split) {
+    const full = { clipPath: 'inset(0)' };
+    const center = { clipPath: verticalSplit ? 'inset(0 50%)' : 'inset(50% 0)' };
+    animate(splitIn ? backdrop : incoming, splitIn ? [full, center] : [center, full]);
+  } else if (effect === 'push' || effect === 'cover' || effect === 'pull') {
     const width = parseFloat(stage.style.width), height = parseFloat(stage.style.height);
-    const x = direction === 'r' ? width : direction === 'l' ? -width : 0;
-    const y = direction === 'd' ? height : direction === 'u' ? -height : 0;
-    animate(incoming, [{ translate: `${-x}px ${-y}px` }, { translate: '0px 0px' }]);
-    animate(backdrop, [{ translate: '0px 0px' }, { translate: `${x}px ${y}px` }]);
+    const travel = effect !== 'push' && dir && /^[lr][ud]$/.test(dir) ? dir : direction;
+    const x = travel.includes('r') ? width : travel.includes('l') ? -width : 0;
+    const y = travel.includes('d') ? height : travel.includes('u') ? -height : 0;
+    const enter = `${-x}px ${-y}px`, leave = `${x}px ${y}px`, rest = '0px 0px';
+    const movingSlide = 'brightness(0.977)';
+    if (effect === 'cover') {
+      animate(incoming, [
+        { translate: enter, filter: movingSlide },
+        { translate: enter, filter: movingSlide, offset: 0.12, easing: 'ease-in-out' },
+        { translate: rest, filter: movingSlide }
+      ]);
+    } else if (effect === 'pull') {
+      animate(backdrop, [
+        { translate: rest, filter: movingSlide, easing: 'ease-in-out' },
+        { translate: leave, filter: movingSlide }
+      ]);
+    } else {
+      animate(incoming, [{ translate: enter }, { translate: rest }]);
+      animate(backdrop, [{ translate: rest }, { translate: leave }]);
+    }
   } else if (throughBlack) {
     backdrop.style.background = 'black';
     const easing = effect === 'cut' ? 'steps(1, end)' : 'linear';

@@ -1,0 +1,150 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "fixture": "packages/iwork/test/fixtures/numbers-archive.mjs#createNumbersTextTemplatesArchive",
+  "method": "Generate both ZIP/Snappy/IWA fixtures with rowCount=24000. The repeated control sets repeated=true. Alternate baseline and changed parser bundles, with a fresh Node process for each of five pairs per workbook. Time loadIwork with a Numbers hint after reading the bytes, record process.resourceUsage().maxRSS in KiB before hashing, and hash each parsed table cell as JSON in source order.",
+  "dimensions": {
+    "rows": 24000,
+    "columns": 2,
+    "cells": 48000,
+    "paragraphsPerCell": 8
+  },
+  "cacheLimits": {
+    "plainTemplatesPerTable": 128,
+    "richTemplatesPerTable": 128,
+    "paragraphsAndRunsPerTemplate": 128,
+    "textCodeUnitsPerTemplate": 8192
+  },
+  "scenarios": {
+    "unique": {
+      "archiveBytes": 248764,
+      "archiveSha256": "33e3d402d7c3a00e32e3a854ee42a449dc9453b0404bdf6cd2961b85410a31da",
+      "textValuesPerColumn": 23998,
+      "cellModelSha256": "22bda45039c5af0654c7628669f7209a20c3e0448e0cab9fa8c518de1b9c97ba",
+      "before": {
+        "parseMs": [
+          826.787,
+          825.26,
+          819.707,
+          812.259,
+          811.661
+        ],
+        "peakRssKiB": [
+          567280,
+          567040,
+          566464,
+          562464,
+          565536
+        ],
+        "medianParseMs": 819.707,
+        "medianPeakRssKiB": 566464
+      },
+      "after": {
+        "parseMs": [
+          794.851,
+          794.973,
+          797.009,
+          791.569,
+          791.467
+        ],
+        "peakRssKiB": [
+          511088,
+          504272,
+          515280,
+          510608,
+          503824
+        ],
+        "medianParseMs": 794.851,
+        "medianPeakRssKiB": 510608
+      }
+    },
+    "repeated": {
+      "archiveBytes": 8745,
+      "archiveSha256": "7bd49a38253c0a5bc50a76883117de044038df147104f71fab34ec423f50b140",
+      "textValuesPerColumn": 16,
+      "cellModelSha256": "bcffbff234ff60f1fbd36e7305f4b065af81018d7a26a1d27232f82ae56255cd",
+      "before": {
+        "parseMs": [
+          147.856,
+          148.116,
+          146.518,
+          150.848,
+          141.292
+        ],
+        "peakRssKiB": [
+          254432,
+          252304,
+          256288,
+          256576,
+          249424
+        ],
+        "medianParseMs": 147.856,
+        "medianPeakRssKiB": 254432
+      },
+      "after": {
+        "parseMs": [
+          147.684,
+          148.048,
+          150.427,
+          150.746,
+          149.999
+        ],
+        "peakRssKiB": [
+          255536,
+          255504,
+          255232,
+          255440,
+          255456
+        ],
+        "medianParseMs": 149.999,
+        "medianPeakRssKiB": 255456
+      }
+    }
+  },
+  "corpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "unchangedNumbersWorkbooks": 91,
+    "sheets": 158,
+    "tables": 202,
+    "cells": 147443,
+    "matchingReadErrors": 7,
+    "excludedPackageDirectories": 8,
+    "additionalUnchangedSamples": {
+      "pages": 2,
+      "keynote": 2
+    }
+  },
+  "delivery": {
+    "modes": [
+      "split",
+      "gzip",
+      "brotli",
+      "offline"
+    ],
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "fixtures": 2,
+    "checks": 24,
+    "allInOne": {
+      "rawBytes": 7689803,
+      "gzipBytes": 3972525,
+      "brotliBytes": 3789758,
+      "limitBytes": 4000000
+    }
+  },
+  "regression": {
+    "iworkUnitTestsPassed": 501,
+    "browserSuite": {
+      "passed": 353,
+      "failed": 1,
+      "numbersAndIworkPassed": 204,
+      "isolatedRerunsPassed": 6,
+      "failedCheck": "Chromium timed out mounting a virtual Pages page after removing a style that repaginates the table. The fixture's parsed display model matched the baseline."
+    }
+  },
+  "scope": "RSS covers the Node process through archive indexing and sheet construction. The caches bound temporary text templates during table parsing. The archive and the resulting cell model continue to use memory in proportion to the input."
+}

@@ -1,0 +1,108 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "method": "Generate two sheets with XlsxWriter 3.2.9. The Cover sheet contains a label and a saved LEN formula. The Rich sheet contains a label, three 24,000-character rich strings at XFD2, XFD501 and XFD1501, and a final label at XFD1048576. Replace shared-string references with the same inline payloads and store the Rich worksheet without compression. For each of five pairs, open the same local Blob from a fresh Node process per production package build, time loadXlsxWorkbook after ZIP indexing, and read process.resourceUsage().maxRSS before hashing the model.",
+  "fixture": {
+    "archiveBytes": 7854074,
+    "sha256": "04ad6dffef1b8039ca8418f2c6f8a0961685e2a547f44e5b5bd1305c01d71e2d",
+    "worksheetBytes": 7848894,
+    "sheets": 2,
+    "richCells": 3,
+    "richRunsPerCell": 24000,
+    "richTextCodeUnitsPerCell": 24000,
+    "savedAndRecomputedFormula": "24000",
+    "lastCell": "XFD1048576",
+    "modelSha256": "c669f79c056077e3a85f177243e615344bbf9b1191c500b0a7ee880ac3e472da",
+    "worksheetStreams": 1,
+    "wholeWorksheetReads": 0
+  },
+  "before": {
+    "loadMs": [
+      895.124,
+      889.104,
+      876.626,
+      888.986,
+      875.801
+    ],
+    "peakRssKiB": [
+      299312,
+      298880,
+      302816,
+      298896,
+      299520
+    ],
+    "retainedHeapBytes": [
+      13246448,
+      13244104,
+      13246912,
+      13246608,
+      13246024
+    ],
+    "medianLoadMs": 888.986,
+    "medianPeakRssKiB": 299312,
+    "medianRetainedHeapBytes": 13246448,
+    "largestRichXmlParseCodeUnits": 2592036,
+    "richXmlParses": 3
+  },
+  "after": {
+    "loadMs": [
+      860.142,
+      869.744,
+      884.561,
+      867.445,
+      859.331
+    ],
+    "peakRssKiB": [
+      205872,
+      206416,
+      207264,
+      205264,
+      205168
+    ],
+    "retainedHeapBytes": [
+      13352704,
+      13351264,
+      13264496,
+      13354200,
+      13354736
+    ],
+    "medianLoadMs": 867.445,
+    "medianPeakRssKiB": 205872,
+    "medianRetainedHeapBytes": 13352704,
+    "largestRichXmlParseCodeUnits": 524241,
+    "richXmlParses": 15
+  },
+  "delivery": {
+    "modes": [
+      "split",
+      "gzip",
+      "brotli",
+      "offline"
+    ],
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "checks": 12,
+    "httpChecksWithHeldRange": 9,
+    "allInOne": {
+      "rawBytes": 7691329,
+      "gzipBytes": 3972974,
+      "brotliBytes": 3789814,
+      "limitBytes": 4000000
+    },
+    "offlineHtmlBytes": 28402246
+  },
+  "regression": {
+    "xlsxUnitTests": 4058,
+    "browserSuiteTests": 393,
+    "unchangedModels": {
+      "demoWorkbooks": 5,
+      "libreOfficeWorkbooks": 16,
+      "sheets": 28
+    }
+  },
+  "scope": "RSS covers the complete Node reader process. The preview retains the full workbook model. A single oversized run or plain inline cell can still use a separate buffer, and unsupported markup can use the original parser."
+}

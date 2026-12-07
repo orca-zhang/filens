@@ -6,9 +6,14 @@ import { createMergeBatchWorkbook } from '../../../packages/xlsx/test/fixtures/m
 import { createRepeatedConditionalWorkbook } from '../../../packages/xlsx/test/fixtures/repeated-conditional-workbook.mjs';
 import { createDeferredSharedStringsWorkbook, createUnusedSharedStringsWorkbook, deferredSharedString, laterWorksheetBatch, oversizedSharedStringValue } from '../../../packages/xlsx/test/fixtures/shared-strings.mjs';
 import { createLargeStyleWorkbook } from '../../../packages/xlsx/test/fixtures/styled-workbook.mjs';
-import { createExternalReferenceWorkbook } from '../../../packages/xlsx/test/fixtures/external-reference-workbook.mjs';
+import { createDeferredDifferentialWorkbook, createWideTableWorkbook } from '../../../packages/xlsx/test/fixtures/styled-table-workbook.mjs';
+import { createExternalReferenceWorkbook, createSavedFormulaDependencyWorkbook, createSharedFormulaDependencyWorkbook } from '../../../packages/xlsx/test/fixtures/external-reference-workbook.mjs';
+import { createPivotAreaStyleWorkbook, createPivotButtonStyleWorkbook, createPivotColumnStyleWorkbook, createPivotGroupStyleWorkbook, createPivotQueryWorkbook, createPivotSheetSelectionWorkbook,
+  createPivotStyleWorkbook } from '../../../packages/xlsx/test/fixtures/pivot-query-workbook.mjs';
+import { createArraySpillWorkbook } from '../../../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
 import { createDefinedNameWorkbook } from '../../../packages/xlsx/test/fixtures/defined-name-workbook.mjs';
 import { createDeferredRichValueWorkbook, createEmptyTemplateWorkbook } from '../../../packages/xlsx/test/fixtures/worksheet-batches.mjs';
+import { createCellImageWorkbook } from '../../../packages/xlsx/test/fixtures/cell-image-workbook.mjs';
 import { createLargeWorksheetLinksWorkbook } from '../../../packages/xlsx/test/fixtures/worksheet-links.mjs';
 import { serveZipFixture } from './zip-range-fixture';
 
@@ -61,13 +66,405 @@ function streamedWorksheetPayload(bytes: Buffer, sheet: number | string = 2) {
 }
 
 function streamedZipPayload(bytes: Buffer, path: string, minimumSize = 2 * entryRangeSize) {
-  const header = bytes.indexOf(path) - 30;
-  expect(bytes.readUInt32LE(header)).toBe(0x04034b50);
+  let name = bytes.indexOf(path);
+  while (name >= 0 && (name < 30 || bytes.readUInt32LE(name - 30) !== 0x04034b50)) {
+    name = bytes.indexOf(path, name + 1);
+  }
+  expect(name).toBeGreaterThanOrEqual(30);
+  const header = name - 30;
   const start = header + 30 + bytes.readUInt16LE(header + 26) + bytes.readUInt16LE(header + 28);
   const size = bytes.readUInt32LE(header + 18);
   expect(size).toBeGreaterThan(minimumSize);
   return { start, size };
 }
+
+test('loads XLSX cell images at the viewport and cancels an offscreen payload', async ({ page }) => {
+  const bytes = Buffer.from(await createCellImageWorkbook({ ranged: true }));
+  const { start } = streamedZipPayload(bytes, 'xl/media/blue.png');
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const marker = start + entryRangeSize;
+  const farReads = () => server.requests.filter(request => request.begin <= marker && request.end > marker);
+  server.pause(marker);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+    const grid = page.locator('.xlsxv-grid');
+    const near = grid.locator('[data-xlsx-cell-image="xl/media/red.png"] img');
+    await expect(near).toHaveCount(2);
+    await expect(near.first()).toBeVisible();
+    await expect(near.first()).toHaveAttribute('alt', 'Red & warm');
+    await expect(near.nth(1)).toHaveAttribute('alt', '');
+    const original = (await near.first().getAttribute('src'))!;
+    await expect(near.nth(1)).toHaveAttribute('src', original);
+    expect(await near.first().evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(31);
+    expect(farReads()).toHaveLength(0);
+
+    const end = () => grid.evaluate(element => { element.scrollLeft = element.scrollWidth; element.scrollTop = element.scrollHeight; });
+    await end();
+    const far = grid.locator('[data-xlsx-cell-image="xl/media/blue.png"] img');
+    await expect(far).toHaveCount(1);
+    await expect.poll(() => farReads()[0]?.sent).toBe(0);
+    await expect.poll(() => page.evaluate(async url => (await fetch(url).catch(() => null)) === null, original)).toBe(true);
+    await grid.evaluate(element => { element.scrollLeft = 0; element.scrollTop = 0; });
+    await expect.poll(() => farReads()[0]?.cancelled).toBe(true);
+    await expect(near.first()).toBeVisible();
+    server.resume();
+    await end();
+    await expect(far).toBeVisible();
+    await expect(far).toHaveAttribute('alt', 'Far blue');
+    expect(await far.evaluate((image: HTMLImageElement) => image.naturalHeight)).toBe(19);
+    expect(farReads()).toHaveLength(2);
+  } finally { await server.close(); }
+});
+
+for (const [table, replace] of [[false, false], [false, true], [true, false], [true, true]]) test(
+  `handles a pending XLSX PivotTable ${table ? 'table' : 'cache'} definition during ${replace ? 'replacement' : 'formula loading'}`, async ({ page }) => {
+  const bytes = Buffer.from(await createPivotQueryWorkbook({ ranged: true, groupedItems: table ? 0 : 70_000, pivotRows: table ? 70_000 : 0 }));
+  const { start } = streamedZipPayload(bytes, table ? 'xl/pivotTables/pivotTable2.xml' : 'xl/pivotCache/pivotCacheDefinition1.xml');
+  const records = streamedZipPayload(bytes, 'xl/pivotCache/pivotCacheRecords1.xml', 0);
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const pending = () => server.requests.find(request => request.begin === start + entryRangeSize);
+  server.pause(start + entryRangeSize);
+  try {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    const at = (column: number) => page.locator(`.xlsxv-grid tr[aria-rowindex="2"] td[aria-colindex="${column + 1}"]`);
+    const formula = at(1);
+    await expect(at(11)).toHaveText('997');
+    await expect(formula).toHaveAttribute('aria-busy', 'true');
+    await expect.poll(() => pending()?.sent).toBe(0);
+    if (replace) {
+      await page.getByLabel('Import files', { exact: true }).setInputFiles({
+        name: 'replacement.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement document')
+      });
+      await expect.poll(() => pending()?.cancelled).toBe(true);
+      await expect(page.locator('.wb-preview-stage')).toContainText('Replacement document');
+    } else {
+      server.resume();
+      await expect(formula).toHaveText('63');
+      await expect(at(2)).toHaveText('33');
+      await expect(at(3)).toHaveText('10');
+      await expect(at(4)).toHaveText('#N/A');
+      await expect(at(8)).toHaveText('5');
+      if (table) await expect(at(12)).toHaveText('81');
+    }
+    expect(server.requests.filter(request => request.begin < records.start + records.size && request.end > records.start)).toHaveLength(0);
+  } finally { await server.close(); }
+});
+
+for (const replace of [false, true]) test(`streams an XLSX wide table definition during ${replace ? 'replacement' : 'loading'}`, async ({ page }) => {
+  const bytes = Buffer.from(await createWideTableWorkbook({ ranged: true, prefixed: true }));
+  const { start, size } = streamedZipPayload(bytes, 'xl/tables/large.xml');
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const held = start + entryRangeSize;
+  const pending = () => server.requests.find(request => request.begin === held);
+  server.pause(held);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect.poll(() => pending()?.sent).toBe(0);
+    if (replace) {
+      await page.getByLabel('Import files', { exact: true }).setInputFiles({
+        name: 'replacement.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement document')
+      });
+      await expect.poll(() => pending()?.cancelled).toBe(true);
+      await expect(page.locator('.wb-preview-stage')).toContainText('Replacement document');
+    } else {
+      server.resume();
+      await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+      const grid = page.locator('.xlsxv-grid');
+      await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; el.scrollTop = el.scrollHeight; });
+      const cell = grid.locator('tr[aria-rowindex="1048577"] td[aria-colindex="16385"]');
+      await expect(cell).toHaveText('4.500');
+      await expect(cell).toHaveCSS('background-color', 'rgb(233, 213, 255)');
+      const tableReads = server.requests.filter(request => request.begin >= start && request.end <= start + size);
+      expect(tableReads.map(request => request.sent).reduce((sum, value) => sum + value, 0)).toBe(size);
+    }
+  } finally { await server.close(); }
+});
+
+for (const replace of [false, true]) test(`streams XLSX dynamic array metadata during ${replace ? 'replacement' : 'loading'}`, async ({ page }) => {
+  const bytes = Buffer.from(await createArraySpillWorkbook({ dynamicMetadata: 24000, prefixedMetadata: true, storedMetadata: true }));
+  const { start, size } = streamedZipPayload(bytes, 'xl/metadata/arrays.xml');
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const held = start + entryRangeSize;
+  const pending = () => server.requests.find(request => request.begin === held);
+  server.pause(held);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect.poll(() => pending()?.sent).toBe(0);
+    if (replace) {
+      await page.getByLabel('Import files', { exact: true }).setInputFiles({
+        name: 'replacement.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement document')
+      });
+      await expect.poll(() => pending()?.cancelled).toBe(true);
+      await expect(page.locator('.wb-preview-stage')).toContainText('Replacement document');
+    } else {
+      server.resume();
+      await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+      const grid = page.locator('.xlsxv-grid');
+      const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+      await expect(cell(2, 5)).toHaveText('42');
+      await page.getByRole('button', { name: 'Large Spill', exact: true }).click();
+      await expect(cell(1, 1)).toHaveText('35');
+      await grid.evaluate(el => { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; });
+      await expect(cell(1048576, 16384)).toHaveText('14');
+      const reads = server.requests.filter(request => request.begin >= start && request.end <= start + size);
+      expect(reads.reduce((sum, request) => sum + request.sent, 0)).toBe(size);
+    }
+  } finally { await server.close(); }
+});
+
+for (const anchor of ['direct', 'dynamic'] as const) test(`selects remote XLSX PivotTable sheets for a ${anchor} anchor`, async ({ page }) => {
+  const bytes = Buffer.from(await createPivotSheetSelectionWorkbook({ anchor, archiveItems: 110_000 }));
+  const table = streamedZipPayload(bytes, 'xl/pivotTables/pivotTable3.xml');
+  const cache = streamedZipPayload(bytes, 'xl/pivotCache/pivotCacheDefinition2.xml');
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const reads = ({ start, size }: typeof table) => server.requests.filter(request => request.begin < start + size && request.end > start);
+  const held = table.start + entryRangeSize;
+  server.pause(held);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    const grid = page.locator('.xlsxv-grid tr[aria-rowindex="2"]');
+    const formula = grid.locator('[aria-colindex="2"]');
+    await expect(grid.locator('[aria-colindex="3"]')).toHaveText('997');
+    if (anchor === 'dynamic') {
+      await expect(formula).toHaveAttribute('aria-busy', 'true');
+      await expect.poll(() => reads(table).find(request => request.begin === held)?.sent).toBe(0);
+      server.resume();
+      await expect(formula).toHaveText('83');
+      expect(reads(cache).length).toBeGreaterThan(0);
+    } else {
+      await expect(formula).toHaveText('63');
+      await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+      expect(reads(table)).toHaveLength(0);
+      expect(reads(cache)).toHaveLength(0);
+    }
+  } finally { await server.close(); }
+});
+
+test('reads only the location block of a disjoint XLSX PivotTable on the same sheet', async ({ page }) => {
+  const bytes = Buffer.from(await createPivotSheetSelectionWorkbook({ sameSheet: true, archiveItems: 110_000 }));
+  const table = streamedZipPayload(bytes, 'xl/pivotTables/pivotTable3.xml');
+  const cache = streamedZipPayload(bytes, 'xl/pivotCache/pivotCacheDefinition2.xml');
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const reads = ({ start, size }: typeof table) => server.requests.filter(request => request.begin < start + size && request.end > start);
+  server.pause(table.start + entryRangeSize);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    const row = page.locator('.xlsxv-grid tr[aria-rowindex="2"]');
+    for (const [index, value] of ['63', '997', '60', '#REF!'].entries()) {
+      await expect(row.locator(`[aria-colindex="${index + 2}"]`)).toHaveText(value);
+    }
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+    expect(reads(table)).toMatchObject([{ begin: table.start, end: table.start + entryRangeSize, sent: entryRangeSize }]);
+    expect(reads(cache)).toHaveLength(0);
+  } finally { await server.close(); }
+});
+
+test('loads only the selected worksheet’s PivotTable styles and retries a cancelled definition', async ({ page }) => {
+  const pivotRows = 70_000;
+  const bytes = Buffer.from(await createPivotStyleWorkbook(pivotRows));
+  const table = streamedZipPayload(bytes, 'xl/pivotTables/pivotTable2.xml');
+  const cache = streamedZipPayload(bytes, 'xl/pivotCache/pivotCacheDefinition1.xml');
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const reads = ({ start, size }: typeof table) => server.requests.filter(request => request.begin < start + size && request.end > start);
+  const marker = table.start + entryRangeSize;
+  server.pause(marker);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+    expect(reads(table)).toHaveLength(0);
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    const pivot = page.getByRole('button', { name: 'Saved Pivot', exact: true });
+    await pivot.click();
+    await expect(at(13, 2)).toHaveText('20');
+    await expect.poll(() => reads(table).find(request => request.begin === marker)?.sent).toBe(0);
+    await page.getByRole('button', { name: 'Report', exact: true }).click();
+    await expect.poll(() => reads(table).find(request => request.begin === marker)?.cancelled).toBe(true);
+
+    server.resume();
+    await pivot.click();
+    await expect(at(9, 1)).toHaveText('Channel');
+    await expect(at(9, 1)).toHaveCSS('background-color', 'rgb(254, 228, 195)');
+    await expect(at(10, 5)).toHaveCSS('background-color', 'rgb(215, 195, 243)');
+    await expect(at(9, 7)).toHaveText('Store');
+    await expect(at(9, 7)).toHaveCSS('background-color', 'rgb(254, 228, 195)');
+    for (const [row, column] of [[9, 3], [10, 7], [11, 1]]) {
+      await expect(at(row, column)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    }
+    await expect(at(12, 2)).toHaveCSS('background-color', 'rgb(52, 95, 163)');
+    await expect(at(13, 2)).toHaveCSS('background-color', 'rgb(224, 242, 254)');
+    await expect(at(14, 2)).toHaveCSS('background-color', 'rgb(224, 242, 254)');
+    await grid.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    const total = at(15 + pivotRows, 2);
+    await expect(total).toHaveText('60');
+    await expect(total).toHaveCSS('background-color', 'rgb(154, 212, 183)');
+    expect(reads(cache)).toHaveLength(0);
+  } finally { await server.close(); }
+});
+
+test('renders vertically wrapped XLSX PivotTable report filters with saved and built-in styles', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'report-filters.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createPivotStyleWorkbook(0, false))
+  });
+  await page.getByRole('button', { name: 'Saved Pivot', exact: true }).click();
+  const at = (row: number, column: number) =>
+    page.locator(`.xlsxv-grid tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(at(1, 1)).toHaveText('Channel');
+  await expect(at(1, 2)).toHaveText('Web');
+  await expect(at(1, 2)).toHaveCSS('background-color', 'rgb(220, 230, 242)');
+  await expect(at(10, 1)).toHaveText('Region');
+  await expect(at(10, 1)).toHaveCSS('background-color', 'rgb(254, 228, 195)');
+  await expect(at(10, 2)).toHaveCSS('background-color', 'rgb(184, 237, 180)');
+  await expect(at(9, 4)).toHaveText('Store');
+  await expect(at(9, 4)).toHaveCSS('background-color', 'rgb(224, 242, 254)');
+  await expect(at(9, 8)).toHaveCSS('background-color', 'rgb(215, 195, 243)');
+  for (const [row, column] of [[9, 3], [10, 8], [11, 2]]) {
+    await expect(at(row, column)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+});
+
+for (const pivotRows of [0, 70_000]) test(`renders saved PivotTable group rows (${pivotRows} extra rows)`, async ({ page }) => {
+  const bytes = Buffer.from(await createPivotGroupStyleWorkbook(pivotRows));
+  const server = await serveZipFixture(bytes, 'xlsx');
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await page.getByRole('button', { name: 'Saved Pivot', exact: true }).click();
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    for (const [index, text, fill] of [[13, 'North', 'rgb(254, 228, 195)'], [14, 'Retail', 'rgb(215, 195, 243)'],
+      [15, 'Spring', 'rgb(52, 95, 163)'], [16, 'Web', 'rgba(0, 0, 0, 0)']] as const) {
+      await expect(at(index, 1)).toHaveText(text);
+      await expect(at(index, 2)).toHaveCSS('background-color', fill);
+    }
+    if (pivotRows) await grid.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    await expect(at(17 + pivotRows, 1)).toHaveText('');
+    await expect(at(17 + pivotRows, 2)).toHaveCSS('background-color', 'rgb(224, 242, 254)');
+    await expect(at(18 + pivotRows, 2)).toHaveCSS('background-color', 'rgb(254, 228, 195)');
+    await expect(at(19 + pivotRows, 2)).toHaveText('42');
+    await expect(at(19 + pivotRows, 2)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(at(20 + pivotRows, 1)).toHaveText('South Total');
+    await expect(at(20 + pivotRows, 2)).toHaveCSS('background-color', 'rgb(154, 212, 183)');
+    await expect(at(21 + pivotRows, 1)).toHaveText('Grand Total');
+  } finally { await server.close(); }
+});
+
+for (const pivotRows of [0, 70_000]) test(`renders XLSX PivotTable column subheadings (${pivotRows} extra rows)`, async ({ page }) => {
+  const bytes = Buffer.from(await createPivotColumnStyleWorkbook(pivotRows));
+  const server = await serveZipFixture(bytes, 'xlsx');
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await page.getByRole('button', { name: 'Saved Pivot', exact: true }).click();
+    const grid = page.locator('.xlsxv-grid');
+    const cell = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    const header = 'rgb(52, 95, 163)', outer = 'rgb(254, 228, 195)', even = 'rgb(215, 195, 243)', odd = 'rgb(224, 242, 254)';
+    for (const [row, column, text, fill] of [
+      [12, 2, 'Month', header], [13, 1, '', header], [13, 2, 'North', outer], [13, 3, '', outer], [13, 4, '', outer],
+      [13, 5, 'Grand Total', header], [14, 2, 'Sum', header], [15, 2, 'Web', even], [15, 3, '', 'rgb(154, 212, 183)'],
+      [16, 2, 'Retail', odd], [17, 2, 'Products', 'rgb(184, 237, 180)'], [17, 3, '', even], [18, 2, 'Apples', odd], [19, 2, '42', 'rgba(0, 0, 0, 0)']
+    ] as const) {
+      await expect(cell(row, column)).toHaveText(text);
+      await expect(cell(row, column)).toHaveCSS('background-color', fill);
+    }
+    await expect(cell(4, 2)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    if (pivotRows) {
+      const cache = streamedZipPayload(bytes, 'xl/pivotCache/pivotCacheDefinition1.xml');
+      expect(server.requests.some(request => request.begin < cache.start + cache.size && request.end > cache.start)).toBe(false);
+    }
+  } finally { await server.close(); }
+});
+
+for (const mode of ['view', 'cache', 'position'] as const) for (const pivotRows of [0, 70_000]) {
+  test(`applies saved PivotTable area formats (${pivotRows} extra rows, ${mode} indexes)`, async ({ page }) => {
+    const bytes = Buffer.from(await createPivotAreaStyleWorkbook(pivotRows, mode));
+    const server = await serveZipFixture(bytes, 'xlsx');
+    try {
+      await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+      await page.getByRole('button', { name: 'Saved Pivot', exact: true }).click();
+      const grid = page.locator('.xlsxv-grid');
+      const cell = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+      await expect(cell(6, 3)).toHaveCSS('background-color', 'rgb(254, 228, 195)');
+      await expect(cell(6, 2)).not.toHaveCSS('background-color', 'rgb(254, 228, 195)');
+      await expect(cell(5, 3)).toHaveCSS('background-color', 'rgb(224, 242, 254)');
+      await expect(cell(3, 4)).not.toHaveCSS('background-color', 'rgb(154, 212, 183)');
+      await expect(cell(4, 4)).toHaveCSS('background-color', 'rgb(154, 212, 183)');
+      await expect(cell(5, 4)).toHaveCSS('background-color', 'rgb(224, 242, 254)');
+      await expect(cell(6, 4)).toHaveCSS('background-color', 'rgb(215, 195, 243)');
+      await expect(cell(7, 2)).toHaveCSS('background-color', 'rgb(52, 95, 163)');
+      await expect(cell(7, 4)).toHaveCSS('background-color', 'rgb(224, 242, 254)');
+      await expect(cell(8, 4)).toHaveCSS('background-color', 'rgb(215, 195, 243)');
+      await expect(cell(12, 1)).toHaveCSS('background-color', 'rgb(52, 95, 163)');
+      await expect(cell(13, 2)).toHaveText('20');
+      await expect(cell(13, 2)).toHaveCSS('background-color', 'rgb(224, 242, 254)');
+      await expect(cell(13, 3)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(cell(14, 3)).toHaveCSS('background-color', 'rgb(184, 237, 180)');
+      if (pivotRows) {
+        if (mode === 'position') await expect(cell(15, 3)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        if (mode !== 'view') await expect(cell(16, 3)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        const cache = streamedZipPayload(bytes, 'xl/pivotCache/pivotCacheDefinition1.xml');
+        await grid.evaluate(node => { node.scrollTop = node.scrollHeight; });
+        await expect(cell(14 + pivotRows, 3)).toHaveText('81');
+        await expect(cell(14 + pivotRows, 3)).toHaveCSS('background-color', 'rgb(215, 195, 243)');
+        await expect(cell(14 + pivotRows, 2)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        expect(server.requests.some(request => request.begin < cache.start + cache.size && request.end > cache.start)).toBe(false);
+      }
+      await expect(cell(15 + pivotRows, 1)).toHaveCSS('background-color', 'rgb(254, 228, 195)');
+      await expect(cell(15 + pivotRows, 2)).toHaveCSS('background-color', 'rgb(154, 212, 183)');
+      await expect(cell(15 + pivotRows, 3)).toHaveCSS('background-color', 'rgb(52, 95, 163)');
+    } finally { await server.close(); }
+  });
+}
+
+for (const pivotRows of [0, 70_000]) test(`styles saved PivotTable field buttons (${pivotRows} extra rows)`, async ({ page }) => {
+  const server = await serveZipFixture(Buffer.from(await createPivotButtonStyleWorkbook(pivotRows)), 'xlsx');
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await page.getByRole('button', { name: 'Saved Pivot', exact: true }).click();
+    const cell = (row: number, col: number) => page.locator(`.xlsxv-grid tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    await expect(cell(1, 1)).toHaveText('Channel');
+    await expect(cell(1, 1)).toHaveCSS('background-color', 'rgb(52, 95, 163)');
+    await expect(cell(1, 2)).toHaveCSS('background-color', 'rgb(220, 230, 242)');
+    await expect(cell(3, 2)).toHaveCSS('background-color', 'rgb(215, 195, 243)');
+    await expect(cell(4, 1)).toHaveCSS('background-color', 'rgb(254, 228, 195)');
+    await expect(cell(4, 2)).toHaveCSS('background-color', 'rgb(220, 230, 242)');
+    if (pivotRows) {
+      await expect(cell(9, 7)).toHaveText('Year');
+      await expect(cell(9, 7)).toHaveCSS('background-color', 'rgb(52, 95, 163)');
+      await expect(cell(9, 8)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(cell(12, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(cell(12, 2)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    } else {
+      await expect(cell(10, 4)).toHaveText('Year');
+      await expect(cell(10, 4)).toHaveCSS('background-color', 'rgb(52, 95, 163)');
+      await expect(cell(9, 4)).toHaveCSS('background-color', 'rgb(224, 242, 254)');
+      await expect(cell(12, 1)).toHaveCSS('background-color', 'rgb(254, 228, 195)');
+      await expect(cell(12, 2)).toHaveCSS('background-color', 'rgb(154, 212, 183)');
+    }
+  } finally { await server.close(); }
+});
+
+test('styles saved PivotTable field buttons in the classic layout', async ({ page }) => {
+  const server = await serveZipFixture(Buffer.from(await createPivotButtonStyleWorkbook(0, true)), 'xlsx');
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await page.getByRole('button', { name: 'Saved Pivot', exact: true }).click();
+    const cell = (row: number, col: number) => page.locator(`.xlsxv-grid tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    for (const [row, column, caption, fill] of [
+      [1, 1, 'Channel', 'rgb(52, 95, 163)'], [3, 1, 'Sum of Sales', 'rgb(254, 228, 195)'],
+      [3, 3, 'Month', 'rgb(215, 195, 243)'], [4, 1, 'Region', 'rgb(254, 228, 195)'],
+      [4, 2, 'Product', 'rgb(154, 212, 183)']
+    ] as const) {
+      await expect(cell(row, column)).toHaveText(caption);
+      await expect(cell(row, column)).toHaveCSS('background-color', fill);
+    }
+    await expect(cell(4, 3)).toHaveText('January');
+    await expect(cell(4, 3)).not.toHaveCSS('background-color', 'rgb(215, 195, 243)');
+    await expect(cell(5, 3)).toHaveText('10');
+  } finally { await server.close(); }
+});
 
 for (const scenario of ['unused', 'calculate', 'replace'] as const) test(`defers XLSX application properties (${scenario})`, async ({ page }) => {
   const bytes = Buffer.from(await createCharacterProfileRangeWorkbook(scenario !== 'unused'));
@@ -271,6 +668,64 @@ test('skips a large external cache when the XLSX preview references only a diffe
   } finally { await server.close(); }
 });
 
+for (const streamedWorksheet of [false, true]) test(`skips dependencies used only by saved scalar formulas (streamed: ${streamedWorksheet})`, async ({ page }) => {
+  const bytes = Buffer.from(await createSavedFormulaDependencyWorkbook({ streamedWorksheet }));
+  const { start, size } = streamedZipPayload(bytes, 'xl/externalLinks/data.xml');
+  const server = await serveZipFixture(bytes, 'xlsx');
+  server.pause(start);
+  const regexRequests: string[] = [];
+  page.on('request', request => { if (request.url().includes('pcre2.wasm')) regexRequests.push(request.url()); });
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+    const grid = page.locator('.xlsxv-grid');
+    const first = grid.locator('tr[aria-rowindex="2"]');
+    for (const [index, value] of ['87', 'Saved text', '88', 'Saved & 中'].entries()) {
+      await expect(first.locator(`td[aria-colindex="${index + 2}"]`)).toHaveText(value);
+    }
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    const last = grid.locator('tr[aria-rowindex="1048577"] td[aria-colindex="16385"]');
+    await expect(last).toHaveText('901');
+    await expect(last).toBeInViewport();
+    expect(server.requests.filter(read => read.begin < start + size && read.end > start)).toEqual([]);
+    expect(regexRequests).toEqual([]);
+  } finally { await server.close(); }
+});
+
+for (const [streamedWorksheet, uncachedFollower] of [[false, false], [true, false], [false, true], [true, true]]) {
+  test(`loads XLSX shared formula dependencies on demand (streamed: ${streamedWorksheet}, missing follower: ${uncachedFollower})`, async ({ page }) => {
+    const bytes = Buffer.from(await createSharedFormulaDependencyWorkbook({ streamedWorksheet, uncachedFollower }));
+    const { start, size } = streamedZipPayload(bytes, 'xl/externalLinks/data.xml');
+    const server = await serveZipFixture(bytes, 'xlsx');
+    server.pause(start);
+    const cacheReads = () => server.requests.filter(read => read.begin < start + size && read.end > start);
+    const regexRequests: string[] = [];
+    page.on('request', request => { if (request.url().includes('pcre2.wasm')) regexRequests.push(request.url()); });
+    try {
+      await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+      const status = page.locator('.wb-status'), grid = page.locator('.xlsxv-grid');
+      const anchor = grid.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]');
+      if (uncachedFollower) {
+        await expect.poll(() => cacheReads()[0]?.sent).toBe(0);
+        await expect(status).toHaveText('Opening file…');
+        await expect(anchor).toHaveText('87');
+        server.resume();
+      }
+      await expect(status).toHaveText('Preview ready');
+      await expect(anchor).toHaveText('87');
+      await expect(grid.locator('tr[aria-rowindex="2"] td[aria-colindex="3"]')).toHaveText('Saved text');
+      await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+      const last = grid.locator('tr[aria-rowindex="1048577"] td[aria-colindex="16385"]');
+      await expect(last).toHaveText(uncachedFollower ? '1048579' : '902');
+      await expect(last).toBeInViewport();
+      const reads = cacheReads();
+      expect(reads.length > 0).toBe(uncachedFollower);
+      expect(reads.reduce((total, read) => total + read.sent, 0)).toBe(uncachedFollower ? size : 0);
+      expect(regexRequests).toEqual([]);
+    } finally { await server.close(); }
+  });
+}
+
 for (const singleSheet of [false, true]) for (const replace of [false, true]) test((replace ? 'cancels a held XLSX external cache range on replacement'
   : 'reads XLSX external caches in batches and recalculates dependent cells') + ` (single sheet=${singleSheet})`, async ({ page }) => {
   const cacheRows = 6500;
@@ -373,6 +828,39 @@ for (const replace of [false, true]) test(replace ? 'cancels a held XLSX stylesh
   } finally { await server.close(); }
 });
 
+for (const scenario of ['sparse', 'dense', 'replace'] as const) test(`publishes the XLSX overview while a sheet using differential styles loads (${scenario})`, async ({ page }) => {
+  const dense = scenario === 'dense';
+  const bytes = Buffer.from(await createDeferredDifferentialWorkbook({ stored: true, prefixed: true, dense }));
+  const { start } = streamedZipPayload(bytes, 'xl/worksheets/sheet.xml', 0);
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const pending = () => server.requests.find(request => request.begin === start);
+  server.pause(start);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    const grid = page.locator('.xlsxv-grid');
+    await expect(grid.getByText('Overview ready')).toBeVisible();
+    await expect.poll(() => pending()?.sent).toBe(0);
+    if (scenario === 'replace') {
+      await page.getByLabel('Import files', { exact: true }).setInputFiles({
+        name: 'replacement.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement document')
+      });
+      await expect.poll(() => pending()?.cancelled).toBe(true);
+      await expect(page.locator('.wb-preview-stage')).toContainText('Replacement document');
+    } else {
+      server.resume();
+      await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+      await page.getByRole('button', { name: 'Styled Tables', exact: true }).click();
+      const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+      await expect(cell(3, 3)).toHaveText('USD 7.00');
+      await expect(cell(4, 4)).toHaveCSS('background-color', 'rgb(232, 245, 233)');
+      if (dense) {
+        await expect(cell(20, 10)).toHaveCSS('background-color', 'rgb(16, 46, 223)');
+        await expect(cell(21, 10)).toHaveCSS('background-color', 'rgb(16, 46, 222)');
+      }
+    }
+  } finally { await server.close(); }
+});
+
 for (const replace of [false, true]) test(`overlaps XLSX manifest, relationship, stylesheet and theme reads (replace=${replace})`, async ({ page }) => {
   const bytes = Buffer.from(await createLargeStyleWorkbook({ prefixed: true, storedStyles: true, startupTheme: true }));
   const manifest = streamedZipPayload(bytes, 'xl/workbook.xml', 0);
@@ -414,6 +902,44 @@ for (const replace of [false, true]) test(`overlaps XLSX manifest, relationship,
     await expect(last).toHaveText('42.0');
     await expect(last).toHaveCSS('background-color', 'rgb(193, 241, 191)');
     await expect(last).toBeInViewport();
+  } finally { await server.close(); }
+});
+
+for (const replace of [false, true]) test(`prefetches the saved XLSX sheet while styles load (replace=${replace})`, async ({ page }) => {
+  const bytes = Buffer.from(await createLargeStyleWorkbook({ storedStyles: true, largeActiveSheet: true }));
+  const styles = streamedZipPayload(bytes, 'xl/styles.xml', entryRangeSize);
+  const worksheet = streamedZipPayload(bytes, 'xl/worksheets/sheet.xml', entryRangeSize);
+  const cover = streamedZipPayload(bytes, 'xl/worksheets/cover.xml', 0);
+  const styleTail = styles.start + entryRangeSize, nextBlock = worksheet.start + entryRangeSize;
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const readAt = (offset: number) => server.requests.find(read => read.begin === offset);
+  server.pause(...(replace ? [styleTail, worksheet.start] : [styleTail]));
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect.poll(() => readAt(styleTail)?.sent).toBe(0);
+    await expect.poll(() => readAt(worksheet.start)?.sent).toBe(replace ? 0 : entryRangeSize);
+    expect(readAt(nextBlock)).toBeUndefined();
+    expect(readAt(cover.start)).toBeUndefined();
+    if (replace) {
+      await page.getByLabel('Import files', { exact: true }).setInputFiles({
+        name: 'replacement.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement document')
+      });
+      await expect.poll(() => [readAt(styleTail)?.cancelled, readAt(worksheet.start)?.cancelled]).toEqual([true, true]);
+      await expect(page.locator('.wb-preview-stage')).toContainText('Replacement document');
+      return;
+    }
+    server.resume(nextBlock);
+    const grid = page.locator('.xlsxv-grid');
+    const first = grid.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]');
+    await expect(first).toHaveText('7.000');
+    await expect(first).toHaveCSS('background-color', 'rgb(34, 102, 187)');
+    await expect.poll(() => readAt(nextBlock)?.sent).toBe(0);
+    expect(server.requests.filter(read => read.begin === worksheet.start)).toHaveLength(1);
+    server.resume();
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+    await expect(page.locator('.xlsxv-sheet-tab.is-active')).toHaveText('Large Styles');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    await expect(grid.locator('tr[aria-rowindex="1048577"] td[aria-colindex="16385"]')).toHaveText('42.0');
   } finally { await server.close(); }
 });
 
@@ -645,7 +1171,7 @@ for (const frozen of [false, true]) for (const userScrolled of [false, true]) te
 });
 
 for (const prefixed of [false, true]) test(`extends the first worksheet while its later ranges are still pending (prefixed=${prefixed})`, async ({ page }, testInfo) => {
-  const bytes = await createLargeFirstWorksheetFixture({ prefixed, hideGridLines: prefixed, gridColorId: 2 });
+  const bytes = await createLargeFirstWorksheetFixture({ prefixed, hideGridLines: prefixed, gridColorId: 2, savedSelection: true });
   const server = await serveZipFixture(bytes, 'xlsx');
   const { start, size } = streamedWorksheetPayload(bytes, 1);
   server.pause(start + entryRangeSize);
@@ -678,6 +1204,8 @@ for (const prefixed of [false, true]) test(`extends the first worksheet while it
       cell.focus({ preventScroll: true });
     });
     await expect(reading).toBeInViewport();
+    await expect(readingCell).toHaveAttribute('aria-current', 'true');
+    await expect(grid.locator('tr[aria-rowindex="55"] td[aria-colindex="3"]')).toHaveAttribute('data-xlsx-selection', 'range');
     await focusReadingCell();
     const originalOffset = await offset();
     const rowCount = async () => Number(await grid.locator('table').getAttribute('aria-rowcount')) - 1;
@@ -689,6 +1217,7 @@ for (const prefixed of [false, true]) test(`extends the first worksheet while it
     await expect(page.locator('.wb-status')).toHaveText('Opening file…');
     await expect.poll(rowCount).toBeGreaterThan(firstRows);
     await expect(readingCell).toBeFocused();
+    await expect(readingCell).toHaveAttribute('aria-current', 'true');
     expect(Math.abs(await offset() - originalOffset)).toBeLessThan(2);
     const laterRows = await rowCount();
     await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
@@ -711,6 +1240,7 @@ for (const prefixed of [false, true]) test(`extends the first worksheet while it
     await expect(page.locator('.xlsxv-sheet-tabs button')).toHaveCount(1);
     await expect(reading).toBeInViewport();
     await expect(readingCell).toBeFocused();
+    await expect(readingCell).toHaveAttribute('aria-current', 'true');
     // WebKit may compress the final Excel row track, so compare the row's position in the grid.
     expect(Math.abs(await offset() - originalOffset)).toBeLessThan(2);
     await grid.evaluate(element => { element.scrollTop = 0; });
@@ -805,24 +1335,31 @@ for (const wideColumns of [false, true]) test(wideColumns
   } finally { await server.close(); }
 });
 
-for (const [prefixed, separateGroups, trailingValidationExtension, hyperlinkCount] of [
+for (const [prefixed, separateGroups, trailingValidationExtension, hyperlinkCount, groupExtensionRecords = 0, ignoredErrorCount = 0] of [
   [false, false, false, 0], [false, true, false, 0], [true, true, false, 0], [false, true, true, 0],
-  [false, true, false, 24_000]
-] as const) test(hyperlinkCount ? 'resumes an XLSX range inside a large hyperlink table' :
+  [false, true, false, 24_000], [false, false, false, 0, 75_000], [true, false, false, 0, 75_000],
+  [false, false, false, 0, 0, 80_000], [true, false, false, 0, 0, 80_000]
+] as const) test(ignoredErrorCount ? `${prefixed ? 'cancels' : 'resumes'} an XLSX range inside an ignored-error table` :
+  groupExtensionRecords ? `${prefixed ? 'cancels' : 'resumes'} an XLSX range inside a conditional group extension` :
+  hyperlinkCount ? 'resumes an XLSX range inside a large hyperlink table' :
   trailingValidationExtension ? 'resumes an XLSX range inside trailing Office 2010 validations' : prefixed
   ? 'cancels pending large XLSX conditional metadata when replaced'
   : `shows sparse rows while ${separateGroups ? 'many small' : 'large'} XLSX conditional groups are pending without reading the sheet twice`, async ({ page }) => {
   const bytes = Buffer.from(await createRepeatedConditionalWorkbook(24_000,
     { storeWorksheet: true, prefixed, linkedBar: true, separateGroups, precedingExtensions: true, trailingValidationExtension,
       precedingValidationCount: trailingValidationExtension ? 30_000 : separateGroups ? 9_000 : 1,
-      phoneticProperties: separateGroups, dataValidationCount: separateGroups ? 12_000 : 0, hyperlinkCount }));
+      phoneticProperties: separateGroups, dataValidationCount: separateGroups ? 12_000 : 0, hyperlinkCount, groupExtensionRecords, ignoredErrorCount }));
   const { start, size } = streamedWorksheetPayload(bytes, 's1');
-  const heldList = hyperlinkCount ? '<hyperlinks>' : trailingValidationExtension ? '<e:dataValidations ' : undefined;
+  const heldList = ignoredErrorCount ? `${prefixed ? '<main:' : '<'}ignoredErrors>`
+    : groupExtensionRecords ? 'urn:fixture:rule-metadata' : hyperlinkCount ? '<hyperlinks>'
+    : trailingValidationExtension ? '<e:dataValidations ' : undefined;
   const held = start + (heldList
     ? Math.ceil((bytes.indexOf(heldList, start) - start) / entryRangeSize)
     : Math.floor((size - 1) / entryRangeSize)) * entryRangeSize;
   if (hyperlinkCount) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf('</hyperlinks>', start));
   if (trailingValidationExtension) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf('</e:dataValidations>', start));
+  if (groupExtensionRecords) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf('</extra:properties>', start));
+  if (ignoredErrorCount) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf(`${prefixed ? '</main:' : '</'}ignoredErrors>`, start));
   const server = await serveZipFixture(bytes, 'xlsx');
   const ranges = () => server.requests.filter(request => request.begin >= start && request.begin < start + size);
   const waiting = () => ranges().find(request => request.begin === held);
@@ -977,7 +1514,7 @@ for (const beforeMerges of [false, true]) for (const replace of [false, true]) t
     if (beforeMerges) {
       await grid.evaluate(element => { element.scrollTop = 0; element.scrollLeft = 0; });
       const header = grid.locator('tr[aria-rowindex="2"]');
-      await expect(header.locator('td[aria-colindex="2"]').getByRole('img', { name: 'Filter applied' })).toBeVisible();
+      await expect(header.locator('td[aria-colindex="2"]').getByRole('img', { name: 'Filter applied, sorted ascending', exact: true })).toBeVisible();
     }
   } finally { await server.close(); }
 });
@@ -1013,18 +1550,32 @@ for (const rtl of [false, true]) test(`retains the reading column in an extended
   } finally { await server.close(); }
 });
 
-test('shows parsed sheets while a later XLSX range is pending and calculates only after loading', async ({ page }) => {
-  const bytes = await createRangeWorkbookFixture({ progressive: true }), server = await serveZipFixture(bytes, 'xlsx');
-  const marker = bytes.indexOf(thirdWorksheetMarker);
-  expect(marker).toBeGreaterThan(0);
-  server.pause(marker);
-  const held = () => server.requests.find(request => request.begin <= marker && request.end > marker);
+for (const local of [false, true]) test(`shows saved values and independent formatting while a later XLSX ${local ? 'Blob slice' : 'HTTP range'} is pending`, async ({ page }) => {
+  const bytes = await createRangeWorkbookFixture({ progressive: true, progressiveStyles: true, firstSheetLink: true });
+  const server = local ? undefined : await serveZipFixture(bytes, 'xlsx');
+  const secondOffset = streamedZipPayload(bytes, 'xl/worksheets/sheet2.xml', 0).start;
+  const { start, size } = streamedZipPayload(bytes, 'xl/worksheets/sheet3.xml', 0);
+  const held = (offset: number) => server?.requests.find(request => request.begin === offset);
   try {
-    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
-    await expect.poll(() => held()?.sent).toBe(0);
+    if (server) {
+      server.pause(secondOffset);
+      await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+      await expect.poll(() => held(secondOffset)?.sent).toBe(0);
+    } else {
+      await pauseLocalZipSlice(page, bytes, start, size, start);
+      await page.goto('./?view=preview&lang=en');
+      await page.locator('.wb-upload input[type=file]').setInputFiles({ name: 'progressive-styles.xlsx', mimeType: workbookType, buffer: bytes });
+      await expect.poll(() => page.evaluate(() => (window as Window & { zipSourceRanges: [number, number][] }).zipSourceRanges))
+        .toEqual([[start, start + size]]);
+    }
     const tabs = page.locator('.xlsxv-sheet-tabs');
     const grid = page.locator('.xlsxv-grid');
-    const cached = grid.locator('tr[aria-rowindex="2"] .xlsxv-cell[aria-colindex="5"]');
+    const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    const cached = at(1, 4), readyBar = at(3, 2).locator('.xlsxv-data-bar-fill');
+    const pendingBar = at(6, 2).locator('.xlsxv-data-bar-fill');
+    const percentileBar = at(9, 2).locator('.xlsxv-data-bar-fill');
+    const spillBar = at(12, 2).locator('.xlsxv-data-bar-fill');
+    const namedBar = at(15, 2).locator('.xlsxv-data-bar-fill');
     await expect(grid.getByText('First 1', { exact: true })).toBeInViewport();
     await expect(page.locator('.wb-status')).toHaveText('Opening file…');
     await expect(page.locator('.pptxv-overlay.is-progress')).toBeVisible();
@@ -1032,22 +1583,66 @@ test('shows parsed sheets while a later XLSX range is pending and calculates onl
     await expect(formulaResult(page)).toHaveAttribute('aria-busy', 'true');
     await expect(formulaResult(page)).not.toHaveCSS('background-color', 'rgb(0, 255, 0)');
     await expect(cached).toHaveText('101');
+    await expect(cached).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(at(1, 1)).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(at(3, 1)).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(at(4, 1)).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(at(5, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(readyBar).toBeVisible();
+    await expect(pendingBar).toHaveCount(0);
+    await expect(at(2, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(at(7, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(at(11, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(at(12, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(at(13, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(at(14, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(at(2, 5)).toHaveText('7');
+    if (server) {
+      await expect(at(6, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(percentileBar).toHaveCount(0);
+      await expect(spillBar).toHaveCount(0);
+      await expect(namedBar).toHaveCount(0);
+      await expect(at(15, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      const link = grid.getByRole('link', { name: 'First 1', exact: true });
+      await link.focus();
+      const scrollTop = await grid.evaluate(element => { element.scrollTop = 16; return element.scrollTop; });
+      server.resume(start);
+      await expect.poll(() => held(start)?.sent).toBe(0);
+      await expect(at(6, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+      await expect(link).toBeFocused();
+      expect(await grid.evaluate(element => element.scrollTop)).toBe(scrollTop);
+    }
+    await expect(at(6, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(percentileBar).toBeVisible();
+    await expect(spillBar).toBeVisible();
+    expect(await spillBar.evaluate(node => (node as HTMLElement).style.width)).toBe('43.6%');
+    await expect(at(15, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(namedBar).toBeVisible();
+    expect(await namedBar.evaluate(node => (node as HTMLElement).style.width)).toBe('52%');
+    await expect(at(16, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(at(17, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(at(7, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(at(2, 1)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(tabs.getByRole('button', { name: 'Third', exact: true })).toHaveCount(0);
     await expect(page.locator('.filens-attachments')).toHaveCount(0);
 
     const second = tabs.getByRole('button', { name: 'Second', exact: true });
+    await expect(second).toHaveCSS('background-color', 'rgb(49, 88, 128)');
     await second.click();
+    await expect(second).toHaveCSS('border-bottom-color', 'rgb(49, 88, 128)');
     await expect(grid.getByText(secondWorksheetMarker, { exact: true })).toBeInViewport();
     await expect(formulaResult(page)).toHaveText('…');
     const scrollTop = await grid.evaluate(grid => { grid.scrollTop = 1300; return grid.scrollTop; });
     await expect(grid.getByText('Second 54', { exact: true })).toBeInViewport();
 
-    server.resume();
+    if (server) server.resume();
+    else await page.evaluate(() => (window as Window & { resumeZipRead: () => void }).resumeZipRead());
     await expect(page.locator('.wb-status')).toHaveText('Preview ready');
     await expect(second).toHaveClass(/is-active/);
+    await expect(second).toHaveCSS('border-bottom-color', 'rgb(49, 88, 128)');
     await expect(grid.getByText('Second 54', { exact: true })).toBeInViewport();
     expect(await grid.evaluate(grid => grid.scrollTop)).toBe(scrollTop);
-    await expect(tabs.getByRole('button', { name: 'Third', exact: true })).toBeVisible();
+    await expect(tabs.getByRole('button', { name: 'Third', exact: true })).toHaveCSS('background-color', 'rgb(237, 187, 114)');
     await grid.evaluate(grid => { grid.scrollTop = 0; });
     await expect(formulaResult(page)).toHaveText('21');
     await tabs.getByRole('button', { name: 'First', exact: true }).click();
@@ -1055,8 +1650,109 @@ test('shows parsed sheets while a later XLSX range is pending and calculates onl
     await expect(formulaResult(page)).not.toHaveAttribute('aria-busy', 'true');
     await expect(formulaResult(page)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
     await expect(cached).toHaveText('101');
+    await expect(cached).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(readyBar).toBeVisible();
+    await expect(pendingBar).toBeVisible();
+    await expect(at(2, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(at(5, 1)).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(at(7, 1)).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(at(11, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(at(12, 1)).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(at(13, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(at(14, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(at(15, 1)).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(at(16, 1)).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(at(17, 1)).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(at(2, 6)).toHaveText('22');
+    await expect(spillBar).toBeVisible();
+    expect(await namedBar.evaluate(node => (node as HTMLElement).style.width)).toBe('52%');
     await expect(page.locator('.filens-attachments')).toBeVisible();
+  } finally { await server?.close(); }
+});
+
+test('waits for a complete dependency sheet before applying XLSX cross-sheet conditions', async ({ page }) => {
+  const bytes = await createRangeWorkbookFixture({ progressive: true, progressiveStyles: true, streamed: true });
+  const secondBlock = streamedZipPayload(bytes, 'xl/worksheets/sheet2.xml').start + entryRangeSize;
+  const thirdStart = streamedZipPayload(bytes, 'xl/worksheets/sheet3.xml', 0).start;
+  const server = await serveZipFixture(bytes, 'xlsx');
+  const held = (offset: number) => server.requests.find(request => request.begin === offset);
+  const tabs = page.locator('.xlsxv-sheet-tabs');
+  const grid = page.locator('.xlsxv-grid');
+  const first = tabs.getByRole('button', { name: 'First', exact: true });
+  const second = tabs.getByRole('button', { name: 'Second', exact: true });
+  const condition = grid.getByText('First 10', { exact: true });
+  const namedCondition = grid.getByText('First 15', { exact: true });
+  server.pause(secondBlock);
+  try {
+    await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+    await expect.poll(() => held(secondBlock)?.sent).toBe(0);
+    await second.click();
+    await expect(grid.getByText(secondWorksheetMarker, { exact: true })).toBeInViewport();
+    await first.click();
+    await expect(condition).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(namedCondition).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+    server.resume(thirdStart);
+    await expect.poll(() => held(thirdStart)?.sent).toBe(0);
+    await expect(condition).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    await expect(namedCondition).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+    await expect(page.locator('.wb-status')).toHaveText('Opening file…');
+    server.resume();
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
   } finally { await server.close(); }
+});
+
+for (const local of [false, true]) test(`uses XLSX table references as dependency sheets finish (${local ? 'Blob slice' : 'HTTP range'})`, async ({ page }) => {
+  const bytes = await createRangeWorkbookFixture({ progressive: true, progressiveTables: true, streamed: !local });
+  const server = local ? undefined : await serveZipFixture(bytes, 'xlsx');
+  const { start, size } = streamedZipPayload(bytes, 'xl/worksheets/sheet3.xml', 0);
+  const grid = page.locator('.xlsxv-grid');
+  const first = page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'First', exact: true });
+  const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  const bar = at(19, 2).locator('.xlsxv-data-bar-fill');
+  const held = (offset: number) => server?.requests.find(request => request.begin === offset);
+  const green = 'rgb(0, 255, 0)', clear = 'rgba(0, 0, 0, 0)';
+  try {
+    if (server) {
+      const secondBlock = streamedZipPayload(bytes, 'xl/worksheets/sheet2.xml').start + entryRangeSize;
+      server.pause(secondBlock);
+      await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
+      await expect.poll(() => held(secondBlock)?.sent).toBe(0);
+      await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Second', exact: true }).click();
+      await expect(grid.getByText(secondWorksheetMarker, { exact: true })).toBeInViewport();
+      await first.click();
+    } else {
+      await pauseLocalZipSlice(page, bytes, start, size, start);
+      await page.goto('./?view=preview&lang=en');
+      await page.locator('.wb-upload input[type=file]').setInputFiles({ name: 'progressive-tables.xlsx', mimeType: workbookType, buffer: bytes });
+      await expect.poll(() => page.evaluate(() => (window as Window & { zipSourceRanges: [number, number][] }).zipSourceRanges))
+        .toEqual([[start, start + size]]);
+    }
+    await expect(at(18, 1)).toHaveCSS('background-color', green);
+    await expect(at(19, 8)).toHaveCSS('background-color', green);
+    await expect(at(20, 8)).toHaveCSS('background-color', green);
+    await expect(at(21, 8)).toHaveCSS('background-color', clear);
+    await expect(at(19, 8)).toHaveText('…');
+    await expect(at(20, 1)).toHaveCSS('background-color', clear);
+    if (server) {
+      await expect(at(19, 1)).toHaveCSS('background-color', clear);
+      await expect(bar).toHaveCount(0);
+      server.resume(start);
+      await expect.poll(() => held(start)?.sent).toBe(0);
+    }
+    await expect(at(19, 1)).toHaveCSS('background-color', green);
+    await expect(bar).toBeVisible();
+    expect(await bar.evaluate(node => (node as HTMLElement).style.width)).toBe('63.2%');
+    await expect(at(20, 1)).toHaveCSS('background-color', clear);
+    await expect(page.locator('.wb-status')).toHaveText('Opening file…');
+
+    if (server) server.resume();
+    else await page.evaluate(() => (window as Window & { resumeZipRead: () => void }).resumeZipRead());
+    await expect(page.locator('.wb-status')).toHaveText('Preview ready');
+    await expect(at(19, 8)).toHaveText('21');
+    await expect(at(20, 1)).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+    expect(await bar.evaluate(node => (node as HTMLElement).style.width)).toBe('63.2%');
+  } finally { await server?.close(); }
 });
 
 test('keeps focus on a worksheet link when a pending XLSX load completes', async ({ page }) => {

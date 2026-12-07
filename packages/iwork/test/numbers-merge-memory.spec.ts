@@ -10,8 +10,9 @@ import { buildTableItem } from '../src/parser/table';
 import { blankCellPaint } from '../src/table-paint';
 import { cellStrokeBorders } from '../src/table-strokes';
 import {
-  createLargeMergedNumbersArchive, createModernNumbersArchive, createNumbersMediaArchive, createNumbersTableTitlesArchive, createWideSparseNumbersArchive,
-  numbersEnglishGreece, numbersEnglishTurkey, numbersPersian
+  createLargeMergedNumbersArchive, createModernNumbersArchive, createNumbersMediaArchive, createNumbersTableTitlesArchive,
+  createNumbersTextTemplatesArchive, createWideSparseNumbersArchive,
+  numbersEnglishGreece, numbersEnglishTurkey, numbersFrenchCalendar, numbersPersian
 } from './fixtures/numbers-archive.mjs';
 
 it('reads Numbers table titles and rich captions with independent visibility and styling', async () => {
@@ -42,6 +43,23 @@ it('reads Numbers table titles and rich captions with independent visibility and
 });
 
 describe('Numbers merge parsing memory', () => {
+  it('keeps repeated rich and multiline cell models independent across template eviction', async () => {
+    const doc = await loadIwork(await createNumbersTextTemplatesArchive());
+    if (doc.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const { cells } = doc.sheets[0].tables[0].item;
+    const frameAt = (row: number, column: number) => cells.find(cell => cell.row === row && cell.column === column)!.textFrame;
+    for (const [column, label] of ['Plain', 'Rich'].entries()) {
+      const first = frameAt(0, column), nearby = frameAt(1, column), last = frameAt(299, column);
+      expect(nearby).toEqual(first);
+      expect(last).toEqual(first);
+      expect(first.paragraphs).toHaveLength(8);
+      first.paragraphs[0].runs[0].text = 'Edited first cell';
+      expect(nearby.paragraphs[0].runs[0].text).toContain(`${label} 1 – note 1.`);
+      nearby.paragraphs[0].runs[0].text = 'Edited nearby cell';
+      expect(last.paragraphs[0].runs[0].text).toContain(`${label} 1 – note 1.`);
+    }
+  });
+
   it('reads authored border layers and keeps full-axis stroke runs sparse', async () => {
     const document = await loadIwork(await createLargeMergedNumbersArchive({ customStrokes: true }));
     if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
@@ -166,7 +184,7 @@ describe('Numbers merge parsing memory', () => {
     ]);
     const decimals = table.cells.filter(cell => cell.row === 3);
     expect(decimals.map(text)).toEqual([
-      '3', '(123,456.79)', '12.35%', '12.35%', '£(9,876,543.22)', '$ (1,234.56)', '0.00', '3'
+      '3', '(123,456.79)', '12.35%', '12.35%', '£(9,876,543.22)', '$ (1,234.56)', '0', '3'
     ]);
     expect(decimals[2].textFrame.paragraphs[0].runs[0].color).toBe('#ff0000');
     expect(decimals[3].textFrame.paragraphs[0].runs[0].color).not.toBe('#ff0000');
@@ -203,6 +221,35 @@ describe('Numbers merge parsing memory', () => {
     expect(text(table.cells.at(-3)!)).toBe('1.00E+01');
     expect(text(table.cells.at(-5)!)).toBe('Epoch 2001/01/01 24:00 0');
     expect(text(table.cells.at(-6)!)).toBe('Zero or below 1,234.56');
+  });
+
+  it.each([
+    [numbersFrenchCalendar, ['2021-01-01 week 2020-W53-5', '2020-12-31 week 2020-W53-4', '2021-01-04 week 2021-W01-1']],
+    [{ locale: 'en_US' }, ['2021-01-01 week 2021-W01-6', '2020-12-31 week 2021-W01-5', '2021-01-04 week 2021-W02-2']]
+  ] as const)('uses locale week-years and Numbers weekday numbers ($locale)', async (formatting, expected) => {
+    const document = await loadIwork(await createModernNumbersArchive({ ...formatting, calendarTokens: true }));
+    if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const { cells } = document.sheets[0].tables[0].item;
+    const row = cells.filter(cell => cell.row === 9).map(cell => cell.textFrame.paragraphs[0].runs[0].text);
+    expect(row.slice(0, 3)).toEqual(expected);
+    expect(row[5]).toBe(expected[0]);
+    expect(cells.at(-1)?.textFrame.paragraphs[0].runs[0].text).toBe(expected[0]);
+  });
+
+  it('prefers archived contextual and standalone calendar labels', async () => {
+    const document = await loadIwork(await createModernNumbersArchive({ ...numbersFrenchCalendar, calendarTokens: true,
+      formattingSymbols: {
+        ...numbersFrenchCalendar.formattingSymbols,
+        standaloneShortWeekdays: ['', '', '', '', '', 'vend.'],
+        standaloneShortQuarters: ['', '2T'], standaloneQuarters: ['', 'Trimestre deux']
+      }
+    }));
+    if (document.kind !== 'numbers') throw new Error('Expected Numbers document');
+    const row = document.sheets[0].tables[0].item.cells.filter(cell => cell.row === 9);
+    expect(row.slice(3, 5).map(cell => cell.textFrame.paragraphs[0].runs[0].text)).toEqual([
+      '2020 20 2021 day 5 05 5 5 ven. vendredi V vend. vendredi V',
+      '2 02 T2 2e trimestre 2 2 02 2T Trimestre deux 2'
+    ]);
   });
 
   it('uses the saved locale and symbols for durations, percentages and currency', async () => {
@@ -270,6 +317,26 @@ describe('Numbers merge parsing memory', () => {
       percentPattern: '#,##0%;#,##0%-', minusSign: '−'
     } });
     expect(savedPercent(-0.125, percent)?.text).toBe('12.50%−');
+  });
+
+  it('formats rounded zero for saved parenthesis and accounting styles', () => {
+    const format = createDecimalFormatter({ locale: 'en_GB', symbols: {
+      currencyPattern: '¤#,##0.00', currencySymbols: [{ code: 'USD', symbol: 'US$' }]
+    } });
+    const number = { formatType: 256, decimalPlaces: 4, negativeStyle: 2 };
+    const percent = { formatType: 258, decimalPlaces: 2, negativeStyle: 2 };
+    const pounds = { formatType: 257, currencyCode: 'GBP', decimalPlaces: 2, negativeStyle: 2 };
+    const accounting = { ...pounds, currencyCode: 'USD', negativeStyle: 0, useAccountingStyle: true };
+    expect(format(0, number)?.text).toBe('0');
+    expect(format(-0.00001, percent, '-1e-5')?.text).toBe('(0%)');
+    expect(format(0.004, pounds, '4e-3')?.text).toBe('£0');
+    expect(format(-0.004, pounds, '-4e-3')?.text).toBe('£(0)');
+    expect(format(0.005, pounds, '5e-3')?.text).toBe('£0.01');
+    expect(format(0, { ...pounds, negativeStyle: 3 })?.text).toBe('£0.00');
+    expect(format(0.004, accounting)?.accounting).toEqual(['US$ ', '0']);
+    expect(format(-0.004, accounting)?.accounting).toEqual(['US$ ', '()']);
+    expect(format(-0.005, accounting)?.accounting).toEqual(['US$ ', '(0.01)']);
+    expect(createDecimalFormatter(numbersPersian)(0, number)?.text).toBe('۰');
   });
 
   it('resolves Numbers automatic alignment by saved result type without changing the shared style', async () => {

@@ -1,0 +1,407 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "workbook": {
+    "writer": "XlsxWriter 3.2.9",
+    "bytes": 6107,
+    "sha256": "521ccfa0e7109b9c4c2c8b8b819e662c7e2167cdbb5ffa84734876abd0940187",
+    "cases": {
+      "A1": "90-degree date in a fixed-height row with a local worksheet link",
+      "B1": "45-degree currency with reserved glyph width in a narrow column",
+      "C1": "Upright stacked currency with a conditional icon",
+      "D1": "90-degree date with Shrink to Fit",
+      "E1": "Negative elapsed time on the 1900 date system",
+      "F1": "Formula depending on the original A1 and C1 values",
+      "A2": "90-degree date with room to display the date",
+      "B2": "45-degree currency constrained by column width despite a tall row",
+      "C2": "Upright stacked currency with room to show the full amount",
+      "A3": "90-degree date in an automatic-height row",
+      "H12:AW13": "Rotated date in a fixed-height merge with an offscreen anchor after scrolling",
+      "XFD1048576": "Formula amount with conditional fill in the last cell"
+    }
+  },
+  "method": "Load the XlsxWriter workbook in the standalone driver with the preceding rotation module to record the full text height and fixed clip height in CSS pixels. Use the same workbook in the current production builds and in HTML written by the CLI. Check the text, projected height, accessible link, icon, formula dependency, tall rows, clipped merge and final conditional fill. Open the offline checks with network blocked.",
+  "before": {
+    "browser": "159.0.8154.6",
+    "results": {
+      "A1": {
+        "text": "2024-02-29",
+        "height": 75,
+        "clipHeight": 35
+      },
+      "B1": {
+        "text": "$123,456.78",
+        "height": 73.01983642578125,
+        "clipHeight": 35
+      },
+      "C1": {
+        "text": "$123,456.78",
+        "height": 211.046875,
+        "clipHeight": 35
+      },
+      "E1": {
+        "text": "#",
+        "height": 8.15625,
+        "clipHeight": 35
+      }
+    }
+  },
+  "verification": {
+    "xlsxUnitCases": 4085,
+    "browserRegressionCases": 321,
+    "compressedRuntimeBytes": {
+      "gz": 3978953,
+      "br": 3794822
+    },
+    "productionRuns": [
+      {
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.99072265625,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 35.046875,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.99072265625,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 35.046875,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.99072265625,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 35.046875,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.99072265625,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 35.046875,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.600006103515625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.98333740234375,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 34.06666564941406,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.600006103515625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.600006103515625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.98333740234375,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 34.06666564941406,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.600006103515625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.600006103515625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.98333740234375,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 34.06666564941406,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.600006103515625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.600006103515625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.98333740234375,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 34.06666564941406,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.600006103515625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.640625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.99073791503906,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 32.8125,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.640625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.640625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.99073791503906,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 32.8125,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.640625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.640625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.99073791503906,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 32.8125,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.640625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      },
+      {
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "results": {
+          "A1": {
+            "text": "####",
+            "height": 32.640625,
+            "clipHeight": 35
+          },
+          "B1": {
+            "text": "####",
+            "height": 34.99073791503906,
+            "clipHeight": 35
+          },
+          "C1": {
+            "text": "#",
+            "height": 32.8125,
+            "clipHeight": 35
+          },
+          "E1": {
+            "text": "####",
+            "height": 32.640625,
+            "clipHeight": 35
+          },
+          "merge": "####",
+          "finalCell": "####"
+        }
+      }
+    ]
+  }
+}

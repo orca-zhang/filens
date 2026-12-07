@@ -1,0 +1,193 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "scope": "Worksheet table-level and column-level differential format IDs in the native XLSX preview.",
+  "excelWorkbook": {
+    "source": "https://github.com/ClosedXML/ClosedXML/blob/057f5976c788d97e8eac86d1a528bd5411d9386e/ClosedXML.Tests/Resource/TryToLoad/TableWithCustomTheme.xlsx",
+    "sha256": "7f045bb413eda03ca9a119aa82d4e4247b180699bff93ba627f15fe0bfcf41a6",
+    "authoringApplication": "Microsoft Excel 15.0300",
+    "table": "Table1",
+    "range": "A1:E4",
+    "derivedSha256": "076745dd1a47f21973f510ceceb90a695f19856ccf33701aca3a15f21576289f",
+    "isolation": "Remove the six direct cell style indices on D2:E4 and the worksheet-level default format on column D. Keep the table-provided differential IDs for DOB and Income and the original numeric values.",
+    "comparisons": [
+      {
+        "ref": "D2",
+        "original": "1919/01/21",
+        "baselineTableOnly": "6961",
+        "revisedTableOnly": "1919/01/21"
+      },
+      {
+        "ref": "E2",
+        "original": "$2,000",
+        "baselineTableOnly": "2000",
+        "revisedTableOnly": "$2,000"
+      },
+      {
+        "ref": "D3",
+        "original": "1907/03/04",
+        "baselineTableOnly": "2620",
+        "revisedTableOnly": "1907/03/04"
+      },
+      {
+        "ref": "E3",
+        "original": "$40,000",
+        "baselineTableOnly": "40000",
+        "revisedTableOnly": "$40,000"
+      },
+      {
+        "ref": "D4",
+        "original": "1921/12/15",
+        "baselineTableOnly": "8020",
+        "revisedTableOnly": "1921/12/15"
+      },
+      {
+        "ref": "E4",
+        "original": "$10,000",
+        "baselineTableOnly": "10000",
+        "revisedTableOnly": "$10,000"
+      }
+    ]
+  },
+  "largeWorkbook": {
+    "authoringApplication": "XlsxWriter 3.2.9",
+    "sha256": "6411946b25f01186d39e4416dbec0fb27ee44cec031e5ec3f4fab7c1fdf13357",
+    "bytes": 981032,
+    "sheetXmlBytes": 9545118,
+    "dataRows": 100000,
+    "range": "A1:B100001",
+    "columnFormat": "[$$-409]#,##0.00",
+    "background": "#DBEAFE",
+    "method": "Create the table with a differential column format, then write the numeric values without direct style indices. B3 and B100000 are unstored. Apply the saved table format at both ends of the worksheet.",
+    "baseline": [
+      {
+        "ref": "B2",
+        "value": "1.25",
+        "fill": "rgb(185, 205, 229)"
+      },
+      {
+        "ref": "B3",
+        "value": "",
+        "fill": "rgb(220, 230, 242)"
+      },
+      {
+        "ref": "B100000",
+        "value": "",
+        "fill": "rgb(185, 205, 229)"
+      },
+      {
+        "ref": "B100001",
+        "value": "100000.25",
+        "fill": "rgb(220, 230, 242)"
+      }
+    ],
+    "revised": [
+      {
+        "ref": "B2",
+        "value": "$1.25",
+        "fill": "rgb(219, 234, 254)"
+      },
+      {
+        "ref": "B3",
+        "value": "",
+        "fill": "rgb(219, 234, 254)"
+      },
+      {
+        "ref": "B100000",
+        "value": "",
+        "fill": "rgb(219, 234, 254)"
+      },
+      {
+        "ref": "B100001",
+        "value": "$100,000.25",
+        "fill": "rgb(219, 234, 254)"
+      }
+    ]
+  },
+  "sparseWorkbook": {
+    "fixture": "packages/xlsx/test/fixtures/styled-table-workbook.mjs#createTableDifferentialWorkbook",
+    "sha256": "7c93f9f61338087865fd495b101b87ac2ef4905121a1b80e5e8ebe1b3d71b792",
+    "tableRange": "XFA2:XFD1048576",
+    "storedRows": 6,
+    "observations": [
+      {
+        "ref": "B2",
+        "value": "Description",
+        "fill": "rgb(253, 230, 138)",
+        "bottom": "rgb(8, 145, 178)"
+      },
+      {
+        "ref": "C2",
+        "value": "Amount",
+        "fill": "rgb(254, 215, 170)",
+        "bottom": "rgb(8, 145, 178)"
+      },
+      {
+        "ref": "C3",
+        "value": "USD 7.00",
+        "fill": "rgb(219, 234, 254)"
+      },
+      {
+        "ref": "D3",
+        "value": "local 12",
+        "fill": "rgb(185, 160, 221)"
+      },
+      {
+        "ref": "D4",
+        "value": "20.0",
+        "fill": "rgb(232, 245, 233)"
+      },
+      {
+        "ref": "C8",
+        "value": "7.000",
+        "fill": "rgb(233, 213, 255)",
+        "bottom": "rgb(162, 28, 175)"
+      },
+      {
+        "ref": "XFD3",
+        "value": "",
+        "fill": "rgb(219, 234, 254)"
+      },
+      {
+        "ref": "XFD1048576",
+        "value": "",
+        "fill": "rgb(233, 213, 255)",
+        "bottom": "rgb(162, 28, 175)"
+      }
+    ]
+  },
+  "regression": {
+    "unitTests": 4048,
+    "browserCases": 423,
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "deliveries": {
+      "split": {
+        "workbookRuns": 12,
+        "checkedCells": 72
+      },
+      "gzip": {
+        "workbookRuns": 12,
+        "checkedCells": 72
+      },
+      "brotli": {
+        "workbookRuns": 12,
+        "checkedCells": 72
+      },
+      "offline": {
+        "workbookRuns": 12,
+        "checkedCells": 72,
+        "httpRequests": 0
+      }
+    }
+  },
+  "allInOne": {
+    "gzipBytes": 3967953,
+    "brotliBytes": 3785209,
+    "limitBytes": 4000000
+  }
+}

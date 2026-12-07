@@ -90,3 +90,20 @@ export async function createColumnWidthWorkbookFixture({ general = false, extrem
     + '<cellStyles><cellStyle name="常规" builtinId="0" xfId="1"/></cellStyles></styleSheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function createSavedColumnWidthWorkbookFixture({ showFormulas = false } = {}) {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Saved widths" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  zip.file('xl/styles.xml', '<styleSheet><fonts><font><name val="Calibri"/><sz val="11"/></font></fonts><cellXfs><xf fontId="0"/></cellXfs></styleSheet>');
+  // Excel saved these widths in LibreOffice's tdf134769.xlsx with a nine-pixel maximum digit width.
+  zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetViews><sheetView showFormulas="${Number(showFormulas)}">`
+    + '<pane state="frozen" xSplit="3" ySplit="1" topLeftCell="AD65" activePane="bottomRight"/>'
+    + '</sheetView></sheetViews><sheetFormatPr defaultColWidth="3.5546875"/><cols>'
+    + '<col min="1" max="2" width="14.44140625" customWidth="1"/><col min="3" max="3" width="9.109375" customWidth="1"/>'
+    + '<col min="13" max="13" width="10" hidden="1" customWidth="1"/>'
+    + '<col min="15" max="16384" width="3.5546875"/></cols><sheetData>'
+    + '<row r="1"><c r="A1"><f>CELL("width",C1)</f></c></row><row r="65"><c r="AD65"><v>6</v></c></row>'
+    + '<row r="1048576"><c r="XFD1048576"><v>4</v></c></row></sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

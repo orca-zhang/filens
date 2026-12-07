@@ -1,0 +1,389 @@
+{
+  "date": "2026-12-06",
+  "platform": "darwin arm64",
+  "node": "v20.20.2",
+  "parallelism": 12,
+  "method": "Five alternating pairs of fresh Node processes per generated workbook. Read a local Blob through the preview reader. Peak RSS covers complete parsing and excludes cloning. Retained heap includes the parsed workbook above the baseline after two explicit collections. Clone heap is additional memory after two more collections with both copies reachable. Measurements exclude fixture generation, hashing and rule evaluation.",
+  "cases": [
+    {
+      "fixture": "repeated",
+      "archiveBytes": 434667,
+      "archiveSha256": "ba3b9167dcd10edd8e2e84fe93bac1bbe14ecdae10bfc507a65f9df92aa6e6ab",
+      "equivalence": {
+        "count": 64002,
+        "hash": "cfdd2d94bcca889a60c4090a047b126efdc60aafcfef8c5c7e43eb1c560fc7a4",
+        "first": {
+          "bold": true,
+          "color": "#006644",
+          "fill": {
+            "type": "solid",
+            "color": "#CCFFCC"
+          },
+          "borders": {
+            "bottom": {
+              "color": "#112233",
+              "width": 1
+            }
+          },
+          "numberFormat": "0.00",
+          "italic": true
+        },
+        "final": {
+          "bold": true,
+          "color": "#006644",
+          "fill": {
+            "type": "solid",
+            "color": "#CCFFCC"
+          },
+          "borders": {
+            "bottom": {
+              "color": "#112233",
+              "width": 1
+            }
+          },
+          "numberFormat": "0.00"
+        }
+      },
+      "before": {
+        "medians": {
+          "parseMs": 2111.96,
+          "peakRssMiB": 411.3,
+          "retainedMiB": 56.35,
+          "cloneMs": 185.99,
+          "clonedMiB": 59.98
+        },
+        "runs": [
+          {
+            "parseMs": 2111.961209,
+            "peakRssMiB": 409.078125,
+            "retainedMiB": 56.35029602050781,
+            "cloneMs": 184.02858300000025,
+            "clonedMiB": 59.98400115966797,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2109.516583,
+            "peakRssMiB": 413.6875,
+            "retainedMiB": 56.373191833496094,
+            "cloneMs": 186.2074590000002,
+            "clonedMiB": 59.98285675048828,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2099.26,
+            "peakRssMiB": 413.984375,
+            "retainedMiB": 56.23551940917969,
+            "cloneMs": 185.84104200000002,
+            "clonedMiB": 59.984230041503906,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2145.128166,
+            "peakRssMiB": 411.296875,
+            "retainedMiB": 56.158592224121094,
+            "cloneMs": 185.9875830000001,
+            "clonedMiB": 59.98297119140625,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2115.5539999999996,
+            "peakRssMiB": 402.359375,
+            "retainedMiB": 56.502479553222656,
+            "cloneMs": 191.51137500000004,
+            "clonedMiB": 59.983543395996094,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "parseMs": 2073.94,
+          "peakRssMiB": 270.61,
+          "retainedMiB": 13.89,
+          "cloneMs": 56.25,
+          "clonedMiB": 20.3
+        },
+        "runs": [
+          {
+            "parseMs": 2074.328791,
+            "peakRssMiB": 272.390625,
+            "retainedMiB": 13.760520935058594,
+            "cloneMs": 56.83675000000039,
+            "clonedMiB": 20.29619598388672,
+            "identities": {
+              "distinctConditions": 2,
+              "distinctStyles": 2
+            }
+          },
+          {
+            "parseMs": 2059.617208,
+            "peakRssMiB": 271.140625,
+            "retainedMiB": 13.746383666992188,
+            "cloneMs": 55.8020419999998,
+            "clonedMiB": 20.29528045654297,
+            "identities": {
+              "distinctConditions": 2,
+              "distinctStyles": 2
+            }
+          },
+          {
+            "parseMs": 2073.9418750000004,
+            "peakRssMiB": 267.203125,
+            "retainedMiB": 14.041450500488281,
+            "cloneMs": 57.171166000000085,
+            "clonedMiB": 20.295509338378906,
+            "identities": {
+              "distinctConditions": 2,
+              "distinctStyles": 2
+            }
+          },
+          {
+            "parseMs": 2036.534,
+            "peakRssMiB": 270.609375,
+            "retainedMiB": 13.892768859863281,
+            "cloneMs": 56.02766699999984,
+            "clonedMiB": 20.295852661132812,
+            "identities": {
+              "distinctConditions": 2,
+              "distinctStyles": 2
+            }
+          },
+          {
+            "parseMs": 2131.7965,
+            "peakRssMiB": 269.59375,
+            "retainedMiB": 13.885719299316406,
+            "cloneMs": 56.251332999999704,
+            "clonedMiB": 20.29669952392578,
+            "identities": {
+              "distinctConditions": 2,
+              "distinctStyles": 2
+            }
+          }
+        ]
+      },
+      "worksheetXmlBytes": 27371141
+    },
+    {
+      "fixture": "unique",
+      "archiveBytes": 614043,
+      "archiveSha256": "4acd82c332f36e024d8dc80594f8c7c44c8e530cc7dee1cc394a05b583568a94",
+      "equivalence": {
+        "count": 64002,
+        "hash": "5be6b031e0c4f04ee02559ac7820223b55acf6aae57a4a191870d5eda36f77d3",
+        "first": {
+          "bold": true,
+          "color": "#006644",
+          "fill": {
+            "type": "solid",
+            "color": "#CCFFCC"
+          },
+          "borders": {
+            "bottom": {
+              "color": "#112233",
+              "width": 1
+            }
+          },
+          "numberFormat": "0.00",
+          "italic": true
+        },
+        "final": {
+          "bold": true,
+          "color": "#006644",
+          "fill": {
+            "type": "solid",
+            "color": "#CCFFCC"
+          },
+          "borders": {
+            "bottom": {
+              "color": "#112233",
+              "width": 1
+            }
+          },
+          "numberFormat": "0.00"
+        }
+      },
+      "before": {
+        "medians": {
+          "parseMs": 2159.77,
+          "peakRssMiB": 423.78,
+          "retainedMiB": 56.74,
+          "cloneMs": 189.81,
+          "clonedMiB": 60.47
+        },
+        "runs": [
+          {
+            "parseMs": 2205.928875,
+            "peakRssMiB": 416.140625,
+            "retainedMiB": 56.778656005859375,
+            "cloneMs": 188.78337499999998,
+            "clonedMiB": 60.474098205566406,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2150.634,
+            "peakRssMiB": 429.75,
+            "retainedMiB": 56.71605682373047,
+            "cloneMs": 189.3027079999997,
+            "clonedMiB": 60.474761962890625,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2173.701375,
+            "peakRssMiB": 431.859375,
+            "retainedMiB": 56.97966003417969,
+            "cloneMs": 190.75404100000014,
+            "clonedMiB": 60.473411560058594,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2142.829459,
+            "peakRssMiB": 418.1875,
+            "retainedMiB": 56.640296936035156,
+            "cloneMs": 189.8100419999996,
+            "clonedMiB": 60.474761962890625,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2159.774625,
+            "peakRssMiB": 423.78125,
+            "retainedMiB": 56.74268341064453,
+            "cloneMs": 189.82100000000037,
+            "clonedMiB": 60.47352600097656,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          }
+        ]
+      },
+      "after": {
+        "medians": {
+          "parseMs": 2168.73,
+          "peakRssMiB": 428.88,
+          "retainedMiB": 56.75,
+          "cloneMs": 191.29,
+          "clonedMiB": 60.47
+        },
+        "runs": [
+          {
+            "parseMs": 2148.846959,
+            "peakRssMiB": 428.875,
+            "retainedMiB": 56.7496337890625,
+            "cloneMs": 191.29075000000012,
+            "clonedMiB": 60.36738586425781,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2185.9545420000004,
+            "peakRssMiB": 423.234375,
+            "retainedMiB": 56.81964111328125,
+            "cloneMs": 193.0197079999998,
+            "clonedMiB": 60.346160888671875,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2192.2750419999998,
+            "peakRssMiB": 428.859375,
+            "retainedMiB": 56.641265869140625,
+            "cloneMs": 188.62541699999974,
+            "clonedMiB": 60.4715576171875,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2158.997167,
+            "peakRssMiB": 433.875,
+            "retainedMiB": 56.820159912109375,
+            "cloneMs": 190.0975830000002,
+            "clonedMiB": 60.472381591796875,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          },
+          {
+            "parseMs": 2168.732208,
+            "peakRssMiB": 432.484375,
+            "retainedMiB": 56.646400451660156,
+            "cloneMs": 191.86116700000002,
+            "clonedMiB": 60.471900939941406,
+            "identities": {
+              "distinctConditions": 64002,
+              "distinctStyles": 64002
+            }
+          }
+        ]
+      },
+      "worksheetXmlBytes": 27744031
+    }
+  ],
+  "generator": "packages/xlsx/test/fixtures/conditional-extension-workbook.mjs#createConditionalExtensionTargets",
+  "workloads": "64,000 distinct A-column targets and the final Excel cell use standalone Office 2010 cellIs rules and inline differential styles. One base rule overlaps A1. The repeated workload uses the same threshold at every target. The control uses a separate expression for each A-column target.",
+  "bundleSha256": {
+    "before": "479a47371ab69c85574e5db56fd0cbb409eaacacc1d853f91974d57101ab282b",
+    "after": "57ba544c41586925bf3360fd47e0444e43dede9e2be580f2b643270323dc22a5"
+  },
+  "browserVerification": {
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "deliveries": [
+      "split",
+      "all-in-one",
+      "all-in-one gzip",
+      "all-in-one Brotli",
+      "CLI offline HTML"
+    ],
+    "checksPassed": 45,
+    "generatedWorkbook": "3,000 prefixed worksheet targets plus the final Excel cell. Checks matching and excluded cells, priority, fill, formatting, border and navigation.",
+    "publicWorkbooks": [
+      {
+        "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/condFormat_cellis.xlsx",
+        "sha256": "fba4a6b3e19e77be3fd85882f280994b38296a162f181809cc9e5c274aaa43d4",
+        "check": "The higher-priority cross-sheet comparison colors A1 green."
+      },
+      {
+        "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/conditional_fmt_checkpriority.xlsx",
+        "sha256": "21e644459edc86e2d6c260d367a2cd42fca89b2f83da7a1b3a92115ff18368d7",
+        "check": "The extended rule wins on A1 and the base rule wins on A3, making them green and red, respectively."
+      }
+    ]
+  }
+}

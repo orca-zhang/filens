@@ -3,11 +3,12 @@ import { WorksheetCellIndex } from './cell-index';
 import { sheetColumnStyle } from './column-styles';
 import { formulaColumnWidth } from './xlsx-column-widths';
 import { captureError, expandFormulaArray, FormulaCalculationLimit, legacyArrayPadding, MAX_DENSE_ARRAY_SCAN, mergeOccupiedPositions, sliceArray, stackArrays, type FormulaArray, type OccupiedPositions } from './formula-array';
-import { containsNestedAggregate, FormulaError, FormulaReader, isLambda, type FormulaLambda, type FormulaOperand, type RankSample, type Reference, type ReferenceValue, type Scalar } from './formula-reader';
+import { canReadSavedConditionalFormula, containsNestedAggregate, FormulaError, FormulaReader, isLambda, type FormulaLambda, type FormulaOperand, type RankSample, type Reference, type ReferenceValue, type Scalar } from './formula-reader';
 import { excelDateSerial, excelLocalDateSerial } from './excel-calendar';
 import { formulaClock, shareFormulaClock, type FormulaClock } from './formula-clock';
 import type { Observation } from './formula-forecast';
 import { generalNumberDigits } from './number-formats';
+import { findPivotResult } from './pivot-tables';
 import { RowRangeIndex } from './row-range-index';
 import { resolveSharedFormula } from './shared-formulas';
 import type { TableReferenceSource } from './structured-references';
@@ -27,6 +28,7 @@ const calculatedNumber = Symbol();
 type CalculatedCell = ParsedCell & { [calculatedNumber]?: string };
 const spillIndexes = new WeakMap<ParsedSheet, RowRangeIndex<SpillRange>>();
 class CircularReference extends Error {}
+export const pendingWorksheetFormula = Symbol();
 
 interface SpillRange extends ParsedArrayFormula {
   anchor: ParsedCell;
@@ -48,13 +50,25 @@ export interface ExternalWorkbookCache {
   euroToolBooks?: ReadonlySet<string>;
 }
 
+export interface SavedWorksheetValues {
+  sheets: Map<string, ParsedSheet>;
+  waiting: Set<string>;
+  revision: number;
+  names?: WorkbookNameIndex;
+  tables?: WorkbookTables;
+  waitingTables?: Set<string>;
+}
+
+export type WorkbookNameIndex = ReadonlyMap<string | undefined, ReadonlyMap<string, ParsedDefinedName | null>>;
+type WorkbookTables = Map<string, { sheet: ParsedSheet; table: ParsedTableRange } | null>;
+
 interface FormulaWorkbook {
   sheets: Map<string, ParsedSheet>;
   external?: ExternalWorkbookCache;
   sourceSheetNames?: readonly string[];
   sheetNumbers?: ReadonlyMap<string, number>;
-  names: Map<string | undefined, Map<string, ParsedDefinedName | null>>;
-  tables: Map<string, { sheet: ParsedSheet; table: ParsedTableRange } | null>;
+  names: WorkbookNameIndex;
+  tables: WorkbookTables;
 }
 
 interface Calculation {
@@ -64,31 +78,64 @@ interface Calculation {
   lambdaDepth: number;
   clock: FormulaClock;
   time: number;
+  scenario?: DataTableScenario;
+  savedValuesOnly?: true | SavedWorksheetValues;
 }
 
 type CellPosition = Pick<ParsedCell, 'row' | 'column'>;
 
+interface DataTableScenario {
+  sheet: ParsedSheet;
+  inputs: (CellPosition & { value: Scalar })[];
+  values: WeakMap<ParsedCell, Scalar>;
+  plans: WeakMap<SpillRange, SpillPlan>;
+  parent?: DataTableScenario;
+}
+
+export function indexWorkbookNames(definedNames?: readonly ParsedDefinedName[]): WorkbookNameIndex {
+  const scopes = new Map<string | undefined, Map<string, ParsedDefinedName | null>>();
+  for (const name of definedNames ?? []) {
+    const scope = name.sheet?.toLowerCase(), key = name.name.toLowerCase();
+    let names = scopes.get(scope);
+    if (!names) { names = new Map(); scopes.set(scope, names); }
+    names.set(key, names.has(key) ? null : name);
+  }
+  return scopes;
+}
+
 /** Associate sibling sheets and name scopes without adding graph edges to the public model. */
 export function registerWorkbookFormulas({ sheets, sourceSheetNames, definedNames }: ParsedWorkbook,
-  external?: ExternalWorkbookCache): void {
+  external?: ExternalWorkbookCache, names?: WorkbookNameIndex): void {
   shareFormulaClock(sheets);
   if (sheets.length < 2 && !sourceSheetNames && !definedNames?.length && !external && !sheets.some(sheet => sheet.tables?.length)) return;
   const workbook: FormulaWorkbook = {
-    sheets: new Map(sheets.map(sheet => [sheet.name.toLowerCase(), sheet])), external, sourceSheetNames, names: new Map(), tables: new Map()
+    sheets: new Map(sheets.map(sheet => [sheet.name.toLowerCase(), sheet])), external, sourceSheetNames,
+    names: names ?? indexWorkbookNames(definedNames), tables: new Map()
   };
-  for (const name of definedNames ?? []) {
-    const scope = name.sheet?.toLowerCase(), key = name.name.toLowerCase();
-    let names = workbook.names.get(scope);
-    if (!names) { names = new Map(); workbook.names.set(scope, names); }
-    names.set(key, names.has(key) ? null : name);
-  }
   for (const sheet of sheets) {
     formulaWorkbooks.set(sheet, workbook);
-    for (const table of sheet.tables ?? []) {
-      const name = table.name.toLowerCase();
-      workbook.tables.set(name, workbook.tables.has(name) ? null : { sheet, table });
-    }
+    registerSheetTables(sheet, workbook.tables);
   }
+}
+
+function registerSheetTables(sheet: ParsedSheet, tables: WorkbookTables, waiting?: Set<string>): boolean {
+  let changed = false;
+  for (const table of sheet.tables ?? []) {
+    const name = table.name.toLowerCase(), duplicate = tables.has(name);
+    tables.set(name, duplicate ? null : { sheet, table });
+    if (waiting?.delete(name) || duplicate) changed = true;
+  }
+  return changed;
+}
+
+export function registerSavedWorksheet(saved: SavedWorksheetValues, sheet: ParsedSheet): boolean {
+  const name = sheet.name.toLowerCase();
+  saved.sheets.set(name, sheet);
+  const sheetReady = saved.waiting.delete(name);
+  const tableReady = sheet.tables?.length && registerSheetTables(sheet, saved.tables ??= new Map(), saved.waitingTables);
+  if (!sheetReady && !tableReady) return false;
+  saved.revision++;
+  return true;
 }
 
 export function externalWorkbookCache({ sheets }: ParsedWorkbook): ExternalWorkbookCache | undefined {
@@ -119,6 +166,17 @@ export function evaluateWorksheetFormula(sheet: ParsedSheet, formula: string, po
   }
 }
 
+export function evaluateSavedWorksheetFormula(sheet: ParsedSheet, formula: string, position: CellPosition,
+  savedValues: true | SavedWorksheetValues = true): Scalar | undefined {
+  const calculation = newCalculation(sheet);
+  calculation.savedValuesOnly = savedValues;
+  try { return formulaReader(sheet, formula, () => calculation, sheet, position).read(); }
+  catch (error) {
+    if (error === pendingWorksheetFormula) throw error;
+    return undefined;
+  }
+}
+
 export function resolveDefinedNameCell(sheet: ParsedSheet, name: string, caller: ParsedSheet, position: CellPosition) {
   try {
     const calculation = newCalculation(sheet);
@@ -131,10 +189,12 @@ export function resolveDefinedNameCell(sheet: ParsedSheet, name: string, caller:
   }
 }
 
+export const hyperlinkFormula = /^\s*=?\s*(?:\(\s*)*(?:_xlfn\.)?HYPERLINK\s*\(/i;
+
 export function resolveFormulaLinkTarget(sheet: ParsedSheet, cell: ParsedCell): string | undefined {
   if (cell.valueType === 'error') return;
   const definition = cell.formula ?? (cell.sharedFormulaId === undefined ? undefined : sheet.sharedFormulas?.[cell.sharedFormulaId]?.formula);
-  if (!definition || !/^\s*=?\s*(?:\(\s*)*(?:_xlfn\.)?HYPERLINK\s*\(/i.test(definition)) return;
+  if (!definition || !hyperlinkFormula.test(definition)) return;
   try {
     const formula = cell.formula ?? resolveSharedFormula(sheet, cell);
     if (!formula) return;
@@ -149,7 +209,7 @@ export function resolveFormulaLinkTarget(sheet: ParsedSheet, cell: ParsedCell): 
 export function wasCalculatedWithClock(cell: ParsedCell): boolean { return calculatedAt.has(cell); }
 
 export function roundedGeneralValue(cell: ParsedCell, raw: string, format?: string | number): string | undefined {
-  if (raw.length <= 15 || cell.valueType || (cell as CalculatedCell)[calculatedNumber] !== raw || generalNumberDigits(format) === undefined) return;
+  if (raw.length <= 15 || cell.valueType || (cell as CalculatedCell)[calculatedNumber] !== raw || generalNumberDigits(format, raw) === undefined) return;
   const rounded = Number(Number(raw).toPrecision(15));
   if (Number.isFinite(rounded)) return String(rounded);
 }
@@ -175,7 +235,23 @@ export function displaySpillCell(sheet: ParsedSheet, row: number, column: number
   return output;
 }
 
-export function forEachWorksheetRangeValue(sheet: ParsedSheet, range: ParsedMerge, visit: (value: Scalar, weight: number) => void): boolean {
+export function worksheetValuePending(sheet: ParsedSheet, row: number, column: number, cell?: ParsedCell): boolean {
+  return Boolean(cell?.needsCalculation || (sheet.arrayFormulas?.length && !hasSourceValue(cell) && spillAt(sheet, row, column)));
+}
+
+export function forEachWorksheetRangeValue(sheet: ParsedSheet, range: ParsedMerge, visit: (value: Scalar, weight: number) => void,
+  savedValuesOnly = false): boolean {
+  if (savedValuesOnly) {
+    const index = formulaIndex(sheet);
+    if (sheet.arrayFormulas?.length && spillsInRange(sheet, range, index).length) return false;
+    let ready = true;
+    index.forEachInRange(range.firstRow, range.lastRow, range.firstColumn, range.lastColumn, cell => {
+      if (cell.needsCalculation) { ready = false; return false; }
+      const value = resolvedCellScalar(sheet, cell, true);
+      if (value != null) visit(value, 1);
+    });
+    return ready;
+  }
   const calculation = newCalculation(sheet);
   const gaps = sheet.arrayFormulas?.length ? new Map<SpillRange, number>() : undefined;
   try {
@@ -202,10 +278,37 @@ export function forEachWorksheetRangeValue(sheet: ParsedSheet, range: ParsedMerg
   }
 }
 
-export function resolvedCellScalar(sheet: ParsedSheet, cell: ParsedCell): Scalar | undefined {
-  resolveCellValue(sheet, cell);
+export function resolvedCellScalar(sheet: ParsedSheet, cell: ParsedCell, savedValuesOnly = false): Scalar | undefined {
+  if (!savedValuesOnly) resolveCellValue(sheet, cell);
   try { return readCellScalar(sheet, cell); }
   catch { return undefined; }
+}
+
+export function worksheetRangeSource(sheet: ParsedSheet, name?: string, saved?: true | SavedWorksheetValues): ParsedSheet | undefined {
+  try { return referenceSheet(sheet, name, saved); }
+  catch (error) {
+    if (error === pendingWorksheetFormula || error instanceof FormulaError) return undefined;
+    throw error;
+  }
+}
+
+export function visitWorksheetRangeNumbers(sheet: ParsedSheet, range: ParsedMerge,
+  visit: (row: number, column: number, value: number) => void, saved?: true | SavedWorksheetValues): boolean {
+  const calculation = newCalculation(sheet);
+  calculation.savedValuesOnly = saved;
+  try {
+    visitRangeCells(sheet, range, calculation, (cell, row, column, spill) => {
+      if (saved && cell?.needsCalculation) throw pendingWorksheetFormula;
+      const projected = spill && previewSpillValue(sheet, spill, row, column, calculation);
+      const value = projected === undefined && cell ? resolvedCellScalar(sheet, cell, Boolean(saved)) : projected;
+      if (typeof value === 'number' && Number.isFinite(value)) visit(row, column, value);
+      else if (value instanceof FormulaError || cell?.valueType === 'error') visit(row, column, NaN);
+    });
+    return true;
+  } catch (error) {
+    if (error === pendingWorksheetFormula || error instanceof FormulaCalculationLimit || error instanceof CircularReference) return false;
+    throw error;
+  }
 }
 
 function evaluateCell(sheet: ParsedSheet, cell: ParsedCell, formula: string, calculation: Calculation, root = false): void {
@@ -243,12 +346,14 @@ function evaluateCell(sheet: ParsedSheet, cell: ParsedCell, formula: string, cal
 
 function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calculation, caller: ParsedSheet,
   cell: CellPosition, definition = false, databaseField?: (name: string) => Reference | undefined): FormulaReader {
+  const savedValuesOnly = current().savedValuesOnly;
   const workbook = formulaWorkbooks.get(sheet);
+  const dependencySheet = (name?: string) => referenceSheet(sheet, name, savedValuesOnly);
   return new FormulaReader(formula, ref => {
-    const target = referenceSheet(sheet, ref.sheet);
+    const target = dependencySheet(ref.sheet);
     return readPosition(target, ref.firstRow, ref.firstColumn, current());
   }, (ref, visit, matches, reverse, filter) => {
-    const target = referenceSheet(sheet, ref.sheet);
+    const target = dependencySheet(ref.sheet);
     const calculation = current();
     const visibleRows = (filter?.skipHidden || filter?.skipFiltered) && target.hiddenRows?.length
       ? filter.skipHidden ? sheetTracks(target).rows : filteredRows(target)
@@ -262,7 +367,8 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
       }
       let value: Scalar | FormulaError;
       try {
-        const projected = spill && readSpill(target, spill, row, column, calculation);
+        const projected = scenarioInput(target, row, column, calculation)
+          ?? (spill && readSpill(target, spill, row, column, calculation));
         value = projected === undefined ? readValue(target, dependency, calculation) : projected;
       }
       catch (error) {
@@ -300,12 +406,12 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
     return field ? { areas: [field], isRange: false } : readDefinedName(sheet, name, qualifier, current, caller, cell);
   },
   definition ? { sheet: sheet.name, currentSheet: caller.name, row: cell.row, column: cell.column } : undefined,
-  name => referenceSheet(sheet, name).name.toLowerCase(), sheet.date1904, dayOnly => {
+  name => dependencySheet(name).name.toLowerCase(), sheet.date1904, dayOnly => {
     const calculation = current();
     calculation.clock.reads++;
     return excelLocalDateSerial(new Date(calculation.time), dayOnly, sheet.date1904);
   }, (ref, includeLegacyArray) => {
-    const target = referenceSheet(sheet, ref.sheet);
+    const target = dependencySheet(ref.sheet);
     const source = formulaIndex(target).get(ref.firstRow, ref.firstColumn);
     const formula = source ? source.formula ?? resolveSharedFormula(target, source) : undefined;
     if (formula !== undefined) {
@@ -317,17 +423,23 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
     if (!includeLegacyArray) return undefined;
     const spill = spillAt(target, ref.firstRow, ref.firstColumn);
     return spill && !spill.dynamic ? spill.anchor.formula : undefined;
-  }, (name, qualifier) => readTableSource(sheet, caller, cell, name, qualifier), cell, (ref, compactOnly) =>
-    formulaRangeArray(referenceSheet(sheet, ref.sheet), ref, current, compactOnly), ref => {
-    const target = referenceSheet(sheet, ref.sheet);
+  }, (name, qualifier) => readTableSource(sheet, caller, cell, name, qualifier, savedValuesOnly), cell, (ref, compactOnly) =>
+    formulaRangeArray(dependencySheet(ref.sheet), ref, current, compactOnly), ref => {
+    const target = dependencySheet(ref.sheet);
     const spill = spillAt(target, ref.firstRow, ref.firstColumn);
-    if (spill) return spill.dynamic && spill.firstRow === ref.firstRow && spill.firstColumn === ref.firstColumn
-      ? { ...ref, lastRow: spill.lastRow, lastColumn: spill.lastColumn } : undefined;
+    if (spill) {
+      if (!spill.dynamic || spill.firstRow !== ref.firstRow || spill.firstColumn !== ref.firstColumn) return;
+      if (savedValuesOnly && spill.anchor.needsCalculation) throw pendingWorksheetFormula;
+      return { ...ref, lastRow: spill.lastRow, lastColumn: spill.lastColumn };
+    }
+    if (savedValuesOnly) throw pendingWorksheetFormula;
     const source = formulaIndex(target).get(ref.firstRow, ref.firstColumn);
     if (!source || source.arrayFormula || (source.valueType === 'error' && source.value === '#SPILL!')) return undefined;
     if (source.formula || (source.sharedFormulaId !== undefined && target.sharedFormulas?.[source.sharedFormulaId])) return ref;
-  }, (first, last) => referenceSheetSpan(sheet, first, last), (ref, visit) =>
-    visitDisplayedRangeValues(referenceSheet(sheet, ref.sheet), ref, current(), visit),
+  }, (first, last) => {
+    if (savedValuesOnly) throw pendingWorksheetFormula;
+    return referenceSheetSpan(sheet, first, last);
+  }, (ref, visit) => visitDisplayedRangeValues(dependencySheet(ref.sheet), ref, current(), visit),
   (ref, build) => reuseRankSample(sheet, cell, ref, current(), build),
   'needsCalculation' in cell && cell.needsCalculation === true && 'valueType' in cell && cell.valueType === 'error',
   sheet.textCodePoints, (source, formula, field) => {
@@ -401,7 +513,8 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
       return false;
     }
   }, (values, timeline, build) => reuseForecastHistory(sheet, cell, values, timeline, current(), build),
-  ref => formulaColumnWidth(referenceSheet(sheet, ref.sheet), ref.firstColumn), workbook?.external?.euroToolBooks);
+  ref => formulaColumnWidth(referenceSheet(sheet, ref.sheet), ref.firstColumn), workbook?.external?.euroToolBooks,
+  (ref, measure, filters) => findPivotResult(referenceSheet(sheet, ref.sheet).pivotTables ?? [], ref, measure, filters));
 }
 
 function rangeReadsOutput(sheet: ParsedSheet, cell: CellPosition, range: Reference, target: ParsedSheet): boolean {
@@ -412,9 +525,9 @@ function rangeReadsOutput(sheet: ParsedSheet, cell: CellPosition, range: Referen
 }
 
 function reuseForecastHistory(sheet: ParsedSheet, cell: CellPosition, values: Reference, timeline: Reference,
-  { clock, time, active }: Calculation, build: () => Observation[]): Observation[] {
+  { clock, time, active, scenario }: Calculation, build: () => Observation[]): Observation[] {
   const cache = clock.forecastHistories;
-  if (!cache || clock.time !== time || active.size !== 1) return build();
+  if (scenario || !cache || clock.time !== time || active.size !== 1) return build();
   const inputs = [values, timeline];
   if (inputs.some(range => rangeReadsOutput(sheet, cell, range, referenceSheet(sheet, range.sheet)))) return build();
   const key = JSON.stringify(inputs.map(({ sheet: qualifier, firstRow, lastRow, firstColumn, lastColumn }) =>
@@ -439,10 +552,10 @@ function reuseForecastHistory(sheet: ParsedSheet, cell: CellPosition, values: Re
 
 function reuseRankSample(sheet: ParsedSheet, cell: CellPosition, range: Reference, calculation: Calculation,
   build: () => RankSample): RankSample {
-  const { clock, time, active } = calculation;
+  const { clock, time, active, scenario } = calculation;
   const cache = clock.rankSamples;
   // Nested evaluations still pass through the dependency and circular-reference checks.
-  if (!cache || clock.time !== time || active.size !== 1) return build();
+  if (scenario || !cache || clock.time !== time || active.size !== 1) return build();
   const target = referenceSheet(sheet, range.sheet);
   const { firstRow, lastRow, firstColumn, lastColumn } = range;
   if (rangeReadsOutput(sheet, cell, range, target)) return build();
@@ -482,8 +595,8 @@ function filteredRows(sheet: ParsedSheet): VisibleTracks | null {
 }
 
 function readTableSource(sheet: ParsedSheet, caller: ParsedSheet, cell: CellPosition,
-  name?: string, qualifier?: string): TableReferenceSource | undefined {
-  const qualifiedSheet = qualifier === undefined ? undefined : referenceSheet(sheet, qualifier);
+  name?: string, qualifier?: string, saved?: Calculation['savedValuesOnly']): TableReferenceSource | undefined {
+  const qualifiedSheet = qualifier === undefined ? undefined : referenceSheet(sheet, qualifier, saved);
   if (name === undefined) {
     const target = qualifiedSheet ?? caller;
     const { row, column } = cell;
@@ -495,41 +608,50 @@ function readTableSource(sheet: ParsedSheet, caller: ParsedSheet, cell: CellPosi
     }
     return found ? { table: found, sheet: target.name, row, column, sameSheet: target === caller } : undefined;
   }
-  const workbook = formulaWorkbooks.get(sheet);
+  const partial = typeof saved === 'object' ? saved : undefined;
+  const tables = partial ? partial.tables : saved ? undefined : formulaWorkbooks.get(sheet)?.tables;
   const key = name.toLowerCase();
-  const entry = workbook?.tables.get(key);
+  const entry = tables?.get(key);
   if (entry === null) throw new FormulaError('#REF!');
   if (entry) {
     return !qualifiedSheet || qualifiedSheet === entry.sheet
       ? { table: entry.table, sheet: entry.sheet.name, row: cell.row, column: cell.column, sameSheet: entry.sheet === caller } : undefined;
   }
-  if (workbook) return undefined;
+  if (partial) {
+    if (qualifiedSheet) return undefined;
+    (partial.waitingTables ??= new Set()).add(key);
+    throw pendingWorksheetFormula;
+  }
+  if (tables) return undefined;
   const target = qualifiedSheet ?? sheet;
   const table = target.tables?.find(table => table.name.toLowerCase() === key);
+  if (saved && !table) throw pendingWorksheetFormula;
   return table ? { table, sheet: target.name, row: cell.row, column: cell.column, sameSheet: target === caller } : undefined;
 }
 
 function readDefinedName(sheet: ParsedSheet, name: string, qualifier: string | null | undefined, current: () => Calculation,
   caller: ParsedSheet, cell: CellPosition): FormulaOperand | undefined {
   const workbook = formulaWorkbooks.get(sheet);
+  const calculation = current(), saved = calculation.savedValuesOnly;
   if (qualifier?.startsWith('[')) {
+    if (saved) throw pendingWorksheetFormula;
     const value = workbook?.external?.names.get(`${qualifier}!${name}`.toLowerCase());
     if (typeof value === 'string') throw new FormulaError(value);
     return value;
   }
-  if (!workbook?.names.size) return undefined;
+  const names = typeof saved === 'object' ? saved.names : workbook?.names;
   const key = name.toLowerCase();
   const scope = qualifier?.toLowerCase() ?? sheet.name.toLowerCase();
-  const local = workbook.names.get(scope)?.get(key);
-  const definition = qualifier === null || (local === undefined && qualifier === undefined) ? workbook.names.get(undefined)?.get(key) : local;
+  const local = names?.get(scope)?.get(key);
+  const definition = qualifier === null || (local === undefined && qualifier === undefined) ? names?.get(undefined)?.get(key) : local;
   if (definition === undefined) return undefined;
+  if (saved && (!definition || !canReadSavedConditionalFormula(definition.formula))) throw pendingWorksheetFormula;
   if (!definition) throw new Error('Ambiguous defined name.');
-  const calculation = current();
   if (calculation.active.has(definition)) throw new Error('Circular defined name.');
   if (calculation.active.size >= MAX_DEPENDENCY_DEPTH || calculation.remainingNames-- <= 0) {
     throw new FormulaCalculationLimit('Defined names exceed the preview calculation limit.');
   }
-  const target = referenceSheet(sheet, definition.sheet);
+  const target = referenceSheet(sheet, definition.sheet, saved);
   calculation.active.add(definition);
   try {
     const value = formulaReader(target, definition.formula, current, caller, cell, true).readDefinition();
@@ -574,9 +696,17 @@ function scopedLambda(lambda: FormulaLambda, current: () => Calculation): Formul
   } };
 }
 
-function referenceSheet(sheet: ParsedSheet, name?: string): ParsedSheet {
+function referenceSheet(sheet: ParsedSheet, name?: string, saved?: Calculation['savedValuesOnly']): ParsedSheet {
   const key = name?.toLowerCase();
   if (!key || key === sheet.name.toLowerCase()) return sheet;
+  if (saved) {
+    if (saved !== true) {
+      const target = saved.sheets.get(key);
+      if (target) return target;
+      saved.waiting.add(key);
+    }
+    throw pendingWorksheetFormula;
+  }
   const workbook = formulaWorkbooks.get(sheet);
   const target = workbook?.sheets.get(key) ?? workbook?.external?.sheets.get(key);
   if (!target) throw new FormulaError('#REF!');
@@ -611,7 +741,8 @@ function spillIndex(sheet: ParsedSheet): RowRangeIndex<SpillRange> | undefined {
       if (![firstRow, lastRow, firstColumn, lastColumn].every(Number.isSafeInteger) || firstRow < 1 || firstColumn < 1
         || lastRow < firstRow || lastRow > 1_048_576 || lastColumn < firstColumn || lastColumn > 16_384) continue;
       const anchor = index.get(firstRow, firstColumn);
-      if (!anchor?.formula || (!anchor.needsCalculation && anchor.valueType === 'error' && anchor.value === '#SPILL!')) continue;
+      if (!anchor || (!range.dataTable && (!anchor.formula
+        || (!anchor.needsCalculation && anchor.valueType === 'error' && anchor.value === '#SPILL!')))) continue;
       ranges.push({ ...range, anchor });
     }
     spills = new RowRangeIndex(ranges);
@@ -652,7 +783,8 @@ export function hasSourceValue(cell?: ParsedCell): boolean {
 
 function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calculation, read: (plan: SpillPlan) => T): T {
   requireInactive(spill.anchor, calculation);
-  const previous = spill.plan;
+  const plans = calculation.scenario?.plans;
+  const previous = plans ? plans.get(spill) : spill.plan;
   const fresh = !previous || (previous.volatile && previous.time !== calculation.time);
   const plan: SpillPlan = fresh ? { time: calculation.time, volatile: false } : previous;
   if (plan.volatile) calculation.clock.reads++;
@@ -663,8 +795,8 @@ function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calcul
     if (fresh) {
       const rows = spill.lastRow - spill.firstRow + 1, columns = spill.lastColumn - spill.firstColumn + 1;
       try {
-        const value = formulaReader(sheet, spill.anchor.formula!, () => plan.current!, sheet, spill.anchor)
-          .readResult(spill.dynamic ? true : 'legacy');
+        const value = spill.dataTable ? dataTableArray(sheet, spill, rows, columns, () => plan.current!)
+          : formulaReader(sheet, spill.anchor.formula!, () => plan.current!, sheet, spill.anchor).readResult(spill.dynamic ? true : 'legacy');
         if (value !== null && typeof value === 'object') {
           if (spill.dynamic && (spill.firstRow + value.rows - 1 > 1_048_576 || spill.firstColumn + value.columns - 1 > 16_384)) {
             plan.error = new FormulaError('#SPILL!');
@@ -686,7 +818,8 @@ function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calcul
           else plan.array = { rows, columns, occupied: [], read: () => { throw error; } };
         }
       }
-      spill.plan = plan;
+      if (plans) plans.set(spill, plan);
+      else spill.plan = plan;
     }
     return read(plan);
   } finally {
@@ -695,6 +828,31 @@ function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calcul
     plan.time = calculation.time;
     plan.current = undefined;
     calculation.active.delete(spill.anchor);
+  }
+}
+
+function dataTableArray(sheet: ParsedSheet, spill: SpillRange, rows: number, columns: number, current: () => Calculation): FormulaArray {
+  const { rowInput, columnInput, deleted } = spill.dataTable!;
+  const { firstRow, firstColumn } = spill;
+  return { rows, columns, dense: true, occupied: [], read(position) {
+    if (position === undefined) return null;
+    if (deleted) throw new FormulaError('#REF!');
+    const row = firstRow + Math.floor(position / columns), column = firstColumn + position % columns;
+    const calculation = current(), parent = calculation.scenario, inputs: DataTableScenario['inputs'] = [];
+    if (rowInput) inputs.push({ ...rowInput, value: readPosition(sheet, firstRow - 1, column, calculation) ?? 0 });
+    if (columnInput) inputs.push({ ...columnInput, value: readPosition(sheet, row, firstColumn - 1, calculation) ?? 0 });
+    calculation.scenario = { sheet, inputs, parent, values: new WeakMap(), plans: new WeakMap() };
+    try {
+      return readPosition(sheet, columnInput ? firstRow - 1 : row, rowInput ? firstColumn - 1 : column, calculation) ?? 0;
+    } finally { calculation.scenario = parent; }
+  } };
+}
+
+function scenarioInput(sheet: ParsedSheet, row: number, column: number, calculation: Calculation): Scalar | undefined {
+  for (let scenario = calculation.scenario; scenario; scenario = scenario.parent) {
+    if (scenario.sheet !== sheet) continue;
+    const input = scenario.inputs.find(input => input.row === row && input.column === column);
+    if (input) return input.value;
   }
 }
 
@@ -742,17 +900,25 @@ function previewSpillValue(sheet: ParsedSheet, spill: SpillRange, row: number, c
   }
 }
 
+function rangeHasSavedValues({ firstRow, lastRow, firstColumn, lastColumn }: ParsedMerge, index: WorksheetCellIndex): boolean {
+  const width = lastColumn - firstColumn + 1;
+  let saved = 0;
+  index.forEachInRange(firstRow, lastRow, firstColumn, lastColumn, (cell, row, column) => {
+    if ((row - firstRow) * width + column - firstColumn !== saved || !hasSourceValue(cell)) return false;
+    saved++;
+  });
+  return saved === (lastRow - firstRow + 1) * width;
+}
+
+export function hasUncachedDataTable(sheet: ParsedSheet): boolean {
+  return sheet.arrayFormulas?.some(range => range.dataTable && !range.dataTable.deleted
+    && !rangeHasSavedValues(range, formulaIndex(sheet))) ?? false;
+}
+
 function spillsInRange(sheet: ParsedSheet, range: ParsedMerge, index: WorksheetCellIndex): SpillRange[] {
   const spills: SpillRange[] = [];
   intersectSpills(sheet, range, spill => {
-    const { firstRow, lastRow, firstColumn, lastColumn } = clipToSpill(range, spill);
-    const width = lastColumn - firstColumn + 1;
-    let saved = 0;
-    index.forEachInRange(firstRow, lastRow, firstColumn, lastColumn, (cell, row, column) => {
-      if ((row - firstRow) * width + column - firstColumn !== saved || !hasSourceValue(cell)) return false;
-      saved++;
-    });
-    if (saved !== (lastRow - firstRow + 1) * width) spills.push(spill);
+    if (!rangeHasSavedValues(clipToSpill(range, spill), index)) spills.push(spill);
   });
   return spills;
 }
@@ -766,7 +932,7 @@ function clipToSpill(range: ParsedMerge, spill: SpillRange): ParsedMerge {
 
 function formulaRangeArray(sheet: ParsedSheet, range: ParsedMerge, current: () => Calculation, compactOnly = false): FormulaArray | undefined {
   const { firstRow, firstColumn, lastRow, lastColumn } = range;
-  const start = spillAt(sheet, firstRow, firstColumn);
+  const start = current().savedValuesOnly ? undefined : spillAt(sheet, firstRow, firstColumn);
   // A single spill covering the range supplies one default for every unstored position.
   const compactSpill = start && start.lastRow >= lastRow && start.lastColumn >= lastColumn ? start : undefined;
   if (compactOnly && !compactSpill) return undefined;
@@ -806,10 +972,22 @@ interface RangePositionOptions {
 function rangePositions(sheet: ParsedSheet, range: ParsedMerge, calculation: Calculation, {
   reverse = false, index = formulaIndex(sheet), spills = spillsInRange(sheet, range, index), compact = false
 }: RangePositionOptions = {}): Iterable<number> {
+  if (calculation.savedValuesOnly && spills.length) throw pendingWorksheetFormula;
   const { firstRow, lastRow, firstColumn, lastColumn } = range;
   const stored = () => index.occupiedPositions(firstRow, lastRow, firstColumn, lastColumn, reverse);
-  if (!spills.length) return stored();
+  if (!spills.length && !calculation.scenario) return stored();
   const sources = [stored, ...spills.map(spill => () => spillPositions(sheet, spill, range, calculation, reverse, index, compact))];
+  const inputs: number[] = [];
+  for (let scenario = calculation.scenario; scenario; scenario = scenario.parent) {
+    if (scenario.sheet !== sheet) continue;
+    for (const { row, column } of scenario.inputs) {
+      if (row >= firstRow && row <= lastRow && column >= firstColumn && column <= lastColumn) {
+        inputs.push((row - firstRow) * (lastColumn - firstColumn + 1) + column - firstColumn);
+      }
+    }
+  }
+  if (inputs.length) sources.push(() => [...new Set(inputs)].sort((a, b) => reverse ? b - a : a - b));
+  if (sources.length === 1) return stored();
   // Balance iterator merges so visiting many independent declarations stays proportional to their stored results.
   function merge(first: number, end: number): Iterable<number> {
     if (end - first === 1) return sources[first]();
@@ -878,8 +1056,9 @@ function visitRangeCells(sheet: ParsedSheet, range: ParsedMerge, calculation: Ca
   visit: (cell: ParsedCell | undefined, row: number, column: number, spill?: SpillRange) => unknown,
   reverse = false, index = formulaIndex(sheet), gaps?: Map<SpillRange, number>): void {
   const spills = spillsInRange(sheet, range, index);
+  if (calculation.savedValuesOnly && spills.length) throw pendingWorksheetFormula;
   const { firstRow, lastRow, firstColumn, lastColumn } = range;
-  if (!spills.length) {
+  if (!spills.length && !calculation.scenario) {
     index.forEachInRange(firstRow, lastRow, firstColumn, lastColumn, visit, reverse);
     return;
   }
@@ -906,7 +1085,8 @@ function visitDisplayedRangeValues(sheet: ParsedSheet, range: ParsedMerge, calcu
   const gaps = sheet.arrayFormulas?.length ? new Map<SpillRange, number>() : undefined;
   visitRangeCells(sheet, range, calculation, (cell, row, column, spill) => {
     const value = captureError(() => {
-      const projected = spill && readSpill(sheet, spill, row, column, calculation, true);
+      const projected = scenarioInput(sheet, row, column, calculation)
+        ?? (spill && readSpill(sheet, spill, row, column, calculation, true));
       return projected === undefined ? readValue(sheet, cell, calculation) : projected;
     });
     visit(value, 1);
@@ -917,7 +1097,13 @@ function visitDisplayedRangeValues(sheet: ParsedSheet, range: ParsedMerge, calcu
 }
 
 function readPosition(sheet: ParsedSheet, row: number, column: number, calculation: Calculation): Scalar {
+  const input = scenarioInput(sheet, row, column, calculation);
+  if (input !== undefined) return input;
   const cell = formulaIndex(sheet).get(row, column);
+  if (calculation.savedValuesOnly) {
+    if (worksheetValuePending(sheet, row, column, cell)) throw pendingWorksheetFormula;
+    return readCellScalar(sheet, cell);
+  }
   if (sheet.arrayFormulas?.length && !hasSourceValue(cell)) {
     const spill = spillAt(sheet, row, column);
     if (spill) {
@@ -937,6 +1123,28 @@ function requireInactive(cell: ParsedCell, calculation: Calculation): void {
 
 function readValue(sheet: ParsedSheet, cell: ParsedCell | undefined, calculation: Calculation): Scalar {
   if (!cell) return null;
+  if (calculation.savedValuesOnly) {
+    if (cell.needsCalculation) throw pendingWorksheetFormula;
+    return readCellScalar(sheet, cell);
+  }
+  if (calculation.scenario) {
+    const formula = cell.formula ?? resolveSharedFormula(sheet, cell);
+    if (formula) {
+      const { values } = calculation.scenario;
+      const cached = values.get(cell);
+      if (cached !== undefined) return cached;
+      requireInactive(cell, calculation);
+      const spill = spillAt(sheet, cell.row, cell.column);
+      let value = spill?.anchor === cell ? readSpill(sheet, spill, cell.row, cell.column, calculation) : undefined;
+      if (value === undefined) {
+        calculation.active.add(cell);
+        try { value = formulaReader(sheet, formula, () => calculation, sheet, cell).read(); }
+        finally { calculation.active.delete(cell); }
+      }
+      values.set(cell, value);
+      return value;
+    }
+  }
   const previous = calculatedAt.get(cell);
   if (previous !== undefined) calculation.clock.reads++;
   if (cell.needsCalculation || (previous !== undefined && previous !== calculation.time)) {

@@ -27,7 +27,7 @@ import type {
   ParsedPagesDocument,
   ParsedPagesPage
 } from '../types';
-import { buildTableItem, readPackedCellCoordinate } from './table';
+import { buildTableItem, numbersTableTileIds, readPackedCellCoordinate } from './table';
 import type { NumbersFormatting } from './decimal-format';
 import {
   asArray,
@@ -990,6 +990,15 @@ function buildNumbersDocument(context: SemanticBuildContext, sheetIndexes?: Set<
     sheets,
     media: context.media
   };
+}
+
+export function* numbersSheetTileIds(archive: IworkArchiveIndex, index: number): IterableIterator<number> {
+  const document = asObject(findRecordByType(archive, 'TN.DocumentArchive', ['sheets'])?.value);
+  const sheet = getRecordValue(archive, asArray(document?.sheets)[index]);
+  for (const ref of asArray(readField(sheet, ['drawableInfos', 'drawable_infos']))) {
+    const drawable = getRecordValue(archive, ref);
+    if (drawable) yield* numbersTableTileIds(archive, drawable);
+  }
 }
 
 export function buildNumbersSheetAt(context: SemanticBuildContext, index: number): ParsedNumbersSheet | undefined {

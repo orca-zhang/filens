@@ -4,7 +4,7 @@ import { prefixXmlElements } from './worksheet-batches.mjs';
 export async function createRepeatedConditionalWorkbook(duplicates = 2000,
   { storeWorksheet = false, prefixed = false, linkedBar = false, separateGroups = false, precedingExtensions = false,
     phoneticProperties = false, dataValidationCount = 0, precedingValidationCount = 1, trailingValidationExtension = false,
-    hyperlinkCount = 0 } = {}) {
+    hyperlinkCount = 0, groupExtensionRecords = 0, ignoredErrorCount = 0, ignoredErrorsExtension } = {}) {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Repeated Rules" sheetId="1" r:id="s1"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
@@ -30,8 +30,12 @@ export async function createRepeatedConditionalWorkbook(duplicates = 2000,
   const repetitions = Math.floor(duplicates / 2);
   const repeatedBase = Array.from({ length: repetitions }, (_, index) => baseRule(index + 20, 0, 'A1&gt;0'));
   const repeatedExtension = Array.from({ length: duplicates - repetitions }, (_, index) => red(index + repetitions + 20));
+  const groupExtension = groupExtensionRecords ? '<extLst><ext uri="urn:fixture:rule-metadata">'
+    + '<extra:properties xmlns:extra="urn:fixture:properties">'
+    + '<extra:property label="a > b"/>'.repeat(groupExtensionRecords)
+    + '</extra:properties></ext></extLst>' : '';
   const base = [group(whole, bar + baseRule(2, 1, 'A1&gt;0') + baseRule(3, 2, 'AND(A1&gt;0,COLUMN()=2)', true)
-    + baseRule(4, 3, 'A1&gt;0') + (separateGroups ? '' : repeatedBase.join(''))),
+    + baseRule(4, 3, 'A1&gt;0') + (separateGroups ? '' : repeatedBase.join('')) + groupExtension),
   ...(separateGroups ? repeatedBase.map(rule => group(whole, rule)) : []),
   group(values, '<cfRule type="top10" priority="5" rank="1" dxfId="4"/>'),
   group(smaller, baseRule(7, 5, '$C1&gt;0')), group('D4:D5 D1:D2', baseRule(8, 5, '$C1&gt;0')),
@@ -50,6 +54,14 @@ export async function createRepeatedConditionalWorkbook(duplicates = 2000,
     + Array.from({ length: hyperlinkCount }, (_, index) =>
       `<hyperlink ref="G${index + 1}" location="'Repeated Rules'!A1" tooltip="Check inventory &amp; shipping notes."${index ? '' : ' display="Inventory start"'}/>`).join('')
     + '</hyperlinks>' : '';
+  const ignoredErrors = ignoredErrorCount && !ignoredErrorsExtension ? '<ignoredErrors>'
+    + Array.from({ length: ignoredErrorCount }, (_, index) => `<ignoredError sqref="G${index + 1}" numberStoredAsText="1"/>`).join('')
+    + '</ignoredErrors>' : '';
+  const extendedIgnoredErrors = ignoredErrorsExtension ? '<ext uri="{01252117-D84E-4E92-8308-4BE1C098FCBB}"><e:ignoredErrors>'
+    + Array.from({ length: ignoredErrorCount }, (_, index) => '<e:ignoredError numberStoredAsText="1"><m:sqref>'
+      + Array.from({ length: 8192 }, (_, offset) => `G${(index * 8192 + offset) * 2 + 1}`).join(' ')
+      + '</m:sqref></e:ignoredError>').join('')
+    + '</e:ignoredErrors></ext>' : '';
   const worksheet = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
     + ' xmlns:e="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:m="http://schemas.microsoft.com/office/excel/2006/main">'
     + '<sheetData><row r="1"><c r="A1"><v>4</v></c><c r="B1"><v>5</v></c><c r="C1"><v>1</v></c><c r="F1"><v>0</v></c></row>'
@@ -61,9 +73,11 @@ export async function createRepeatedConditionalWorkbook(duplicates = 2000,
         `<dataValidation type="whole" operator="greaterThan" sqref="F${index + 1}"><formula1>0</formula1></dataValidation>`).join('')
       + '</dataValidations>' : '') + hyperlinks
     + (dataValidationCount ? '<pageMargins left="0.7" right="0.7"/>' : '')
-    + '<extLst>' + (trailingValidationExtension ? '' : validations) + siblings
+    + ignoredErrors
+    + '<extLst>' + (ignoredErrorsExtension === 'before' ? extendedIgnoredErrors : '') + (trailingValidationExtension ? '' : validations) + siblings
     + '<ext uri="{78C0D931-6437-407D-A8EE-F0AAD7539E65}"><e:conditionalFormattings>' + extension
-    + '</e:conditionalFormattings></ext>' + (trailingValidationExtension ? validations : '') + '</extLst></worksheet>';
+    + '</e:conditionalFormattings></ext>' + (trailingValidationExtension ? validations : '')
+    + (ignoredErrorsExtension === 'after' ? extendedIgnoredErrors : '') + '</extLst></worksheet>';
   zip.file('xl/worksheets/s1.xml', prefixed ? prefixXmlElements(worksheet) : worksheet,
     { compression: storeWorksheet ? 'STORE' : 'DEFLATE' });
   if (storeWorksheet) zip.file('xl/media/padding.bin', new Uint8Array(128 * 1024), { compression: 'STORE' });

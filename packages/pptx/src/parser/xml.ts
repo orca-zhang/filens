@@ -46,8 +46,10 @@ export function children(parent: XmlElement, name: string, namespaces = [parent.
   return childElements(parent).filter(child => child.name === name && namespaces.includes(child.namespace));
 }
 
-export function slideRoot(xml: OrderedXmlNode | null): XmlElement | undefined {
-  return xml?.map(entry => element(entry)).find(root => root?.name === 'sld' &&
+export function presentationRoot(
+  xml: OrderedXmlNode | null, name: 'sld' | 'sldLayout' | 'sldMaster' | 'presentationPr' = 'sld'
+): XmlElement | undefined {
+  return xml?.map(entry => element(entry)).find(root => root?.name === name &&
     (root.namespace === 'http://schemas.openxmlformats.org/presentationml/2006/main' ||
       root.namespace === 'http://purl.oclc.org/ooxml/presentationml/main'));
 }
@@ -57,6 +59,7 @@ export function slideRoot(xml: OrderedXmlNode | null): XmlElement | undefined {
 const orderedCache = new WeakMap<PptxArchiveEntry, Promise<OrderedXmlNode>>();
 const reviewCache = new WeakMap<PptxArchiveEntry, Promise<OrderedXmlNode>>();
 const lookupCache = new WeakMap<PptxArchiveEntry, Promise<XmlNode>>();
+const decodedLookupCache = new WeakMap<PptxArchiveEntry, Promise<XmlNode>>();
 
 function orderedXml(file: PptxArchiveEntry, decodeCharacterReferences = false): Promise<OrderedXmlNode> {
   const cache = decodeCharacterReferences ? reviewCache : orderedCache;
@@ -80,11 +83,12 @@ function orderedXml(file: PptxArchiveEntry, decodeCharacterReferences = false): 
   return ordered;
 }
 
-function lookupXml(file: PptxArchiveEntry): Promise<XmlNode> {
-  let lookup = lookupCache.get(file);
+function lookupXml(file: PptxArchiveEntry, decodeCharacterReferences = false): Promise<XmlNode> {
+  const cache = decodeCharacterReferences ? decodedLookupCache : lookupCache;
+  let lookup = cache.get(file);
   if (!lookup) {
-    lookup = orderedXml(file).then(groupXmlNodes);
-    lookupCache.set(file, lookup);
+    lookup = orderedXml(file, decodeCharacterReferences).then(groupXmlNodes);
+    cache.set(file, lookup);
   }
   return lookup;
 }
@@ -99,11 +103,11 @@ export async function parseXmlFileOrdered(zip: PptxArchive, path: string, decode
   return file ? orderedXml(file, decodeCharacterReferences) : null;
 }
 
-export async function parseXmlFileViews(zip: PptxArchive, path: string) {
+export async function parseXmlFileViews(zip: PptxArchive, path: string, decodeCharacterReferences = false) {
   const file = zip.xml(path);
   if (!file) return { xml: null, ordered: null };
-  const xml = await lookupXml(file);
-  return { xml, ordered: await orderedXml(file) };
+  const xml = await lookupXml(file, decodeCharacterReferences);
+  return { xml, ordered: await orderedXml(file, decodeCharacterReferences) };
 }
 
 function groupXmlNodes(nodes: OrderedXmlNode): XmlNode {

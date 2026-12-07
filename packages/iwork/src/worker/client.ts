@@ -25,6 +25,7 @@ interface WorkerResponse {
 }
 
 type WorkerResult = ParsedIworkDocument | NumbersSheetResult | PagesLayoutResult;
+export type IworkArchiveOmission = 'all' | 'keynote';
 
 export class IworkWorkerClient {
   private worker: Worker | null = null;
@@ -53,7 +54,7 @@ export class IworkWorkerClient {
   }
 
   parse(source: IworkPackageSource, hint?: IworkTypeHint, sourceName?: string, password?: string, sensitive = false,
-    omitNumbersArchive = false): Promise<ParsedIworkDocument> {
+    omitArchive?: IworkArchiveOmission): Promise<ParsedIworkDocument> {
     if (this.pending.size) this.cancel();
     this.releaseFileSource();
     const id = ++this.requestId;
@@ -85,7 +86,7 @@ export class IworkWorkerClient {
           hint,
           sourceName,
           password,
-          ...(omitNumbersArchive ? { omitNumbersArchive: true } : {}),
+          ...(omitArchive ? { omitArchive } : {}),
           ...(sensitive ? { sensitive: true } : {})
         },
         fileSource ? [fileSource.source.port] : payload instanceof ArrayBuffer ? [payload] : []

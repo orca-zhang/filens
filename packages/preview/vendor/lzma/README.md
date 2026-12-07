@@ -13,10 +13,13 @@ output length, completion status and CRC-32 before exposing the assets.
 The build uses `7z-wasm@1.2.0` and tries PPMd only on individually deferred
 text resources of 100 KB or more. It compares orders 6, 7 and 10 with a
 2 MiB model and order 7 with a 4 MiB model, and retains the smallest stream.
-For WASM resources, it also tries encoding the data section with each byte
-XORed against the original byte four positions earlier. If this makes the
-stream smaller, the JavaScript reader reverses the filter before checking the
-CRC-32 and publishing the WASM URL.
+For WASM resources, the build compares the original stream, a four-byte XOR
+filter over the data section, and the same filter over selected data segments.
+A fast DEFLATE probe selects segments when filtering saves at least 512 bytes.
+The build compares the actual LZMA streams with their range metadata and
+stores the smallest option. The JavaScript reader validates each ordered,
+nonoverlapping offset pair and reverses the filter in place before checking
+the CRC-32 and publishing the WASM URL.
 
 To rebuild the pinned decoder, install the workspace dependencies and use Clang
 and LLD 21.1.8 with `wasm-ld` on `PATH`. Pass the compiler path as the optional

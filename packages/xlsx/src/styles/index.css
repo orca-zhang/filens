@@ -27,14 +27,17 @@
   height: 24px;
   border: 1px solid #c9d2df;
   border-radius: 4px;
-  background: #ffffff;
-  color: #2f3b52;
+  background: var(--xlsxv-tab-color, #ffffff);
+  color: var(--xlsxv-tab-text, #2f3b52);
   font: 600 12px/1 system-ui, sans-serif;
   cursor: pointer;
 }
 
 .xlsxv-sheet-tab.is-active {
+  background: #ffffff;
   border-color: #2f6bff;
+  border-bottom-color: var(--xlsxv-tab-color, #2f6bff);
+  box-shadow: inset 0 -2px var(--xlsxv-tab-color, transparent);
   color: #1d4fd7;
 }
 
@@ -72,6 +75,34 @@
   padding: 0;
   max-width: none;
 }
+
+:is(.xlsxv-picture-cell, .xlsxv-sparkline-cell):not(.xlsxv-frozen-column) { position: relative; }
+
+.xlsxv-sparkline {
+  position: absolute;
+  inset: 2px;
+  width: calc(100% - 4px - var(--xlsxv-sparkline-inset, 0px));
+  height: calc(100% - 4px);
+  pointer-events: none;
+}
+
+.xlsxv-cell-picture {
+  position: absolute;
+  inset: 1px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.xlsxv-cell-picture > img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.xlsxv-cell-picture > img:not([hidden]) + span { display: none; }
 
 .xlsxv-merge-border-segment {
   position: absolute;
@@ -253,6 +284,10 @@
   clip-path: polygon(0 0, 100% 0, 63% 48%, 63% 85%, 39% 100%, 39% 48%);
 }
 
+.xlsxv-filter-indicator[data-sort] { grid-auto-flow: column; }
+.xlsxv-filter-indicator[data-sort]::before { width: 6px; }
+.xlsxv-filter-indicator[data-sort]::after { content: attr(data-sort); font: 700 9px/1 system-ui; }
+
 @media (forced-colors: active) {
   .xlsxv-filter-indicator { forced-color-adjust: none; background: Canvas; color: CanvasText; }
 }
@@ -272,6 +307,12 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.xlsxv-phonetic { ruby-align: start; ruby-position: over; }
+.xlsxv-phonetic[data-alignment='center'] { ruby-align: center; }
+.xlsxv-phonetic[data-alignment='distributed'] { ruby-align: space-between; }
+.xlsxv-phonetic[data-alignment='noControl'] { ruby-align: space-around; }
+.xlsxv-phonetic > rt { font-size: .55em; font-style: normal; font-weight: 400; line-height: 1.15; }
 
 .xlsxv-rotated-text {
   position: relative;
@@ -662,15 +703,25 @@
 }
 
 :is(.xlsxv-custom-borders, .xlsxv-fill-gridlines) .xlsxv-cell {
-  box-shadow: inset -1px 0 var(--xlsxv-grid-right, var(--xlsxv-grid-color)), inset 0 -1px var(--xlsxv-grid-bottom, var(--xlsxv-grid-color));
+  --xlsxv-cell-grid-shadow: inset -1px 0 var(--xlsxv-grid-right, var(--xlsxv-grid-color)), inset 0 -1px var(--xlsxv-grid-bottom, var(--xlsxv-grid-color));
+  box-shadow: var(--xlsxv-cell-grid-shadow);
 }
 
 .xlsxv-table[dir='rtl'] .xlsxv-fill-gridlines .xlsxv-cell,
 .xlsxv-custom-borders[dir='rtl'] .xlsxv-cell {
-  box-shadow: inset 1px 0 var(--xlsxv-grid-left, var(--xlsxv-grid-color)), inset 0 -1px var(--xlsxv-grid-bottom, var(--xlsxv-grid-color));
+  --xlsxv-cell-grid-shadow: inset 1px 0 var(--xlsxv-grid-left, var(--xlsxv-grid-color)), inset 0 -1px var(--xlsxv-grid-bottom, var(--xlsxv-grid-color));
 }
 
-.xlsxv-no-gridlines.xlsxv-custom-borders .xlsxv-cell { box-shadow: none; }
+.xlsxv-no-gridlines.xlsxv-custom-borders .xlsxv-cell {
+  --xlsxv-cell-grid-shadow: inset 0 0 transparent;
+  box-shadow: none;
+}
+
+.xlsxv-cell[data-xlsx-selection='active'] { --xlsxv-selection-shadow: inset 0 0 0 2px #217346; }
+.xlsxv-cell[data-xlsx-selection='range'] { --xlsxv-selection-shadow: inset 0 0 0 100vmax #21734624; }
+.xlsxv-table .xlsxv-cell[data-xlsx-selection] {
+  box-shadow: var(--xlsxv-selection-shadow), var(--xlsxv-cell-grid-shadow, inset 0 0 transparent);
+}
 
 .xlsxv-has-panes {
   border-collapse: separate;

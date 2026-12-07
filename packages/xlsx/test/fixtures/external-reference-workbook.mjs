@@ -69,3 +69,30 @@ export async function createExternalReferenceWorkbook({ cacheRows = 0, storedCac
   if (!singleSheet) zip.file('xl/worksheets/local.xml', '<worksheet><sheetData><row r="1"><c r="A1"><v>20</v></c></row></sheetData></worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+function additionalWorksheetRows(streamed, firstRow, column = 'A') {
+  return streamed ? Array.from({ length: 8_000 }, (_, index) => {
+    const row = index + firstRow;
+    return `<row r="${row}"><c r="${column}${row}" t="inlineStr"><is><t>Saved worksheet row ${row}</t></is></c></row>`;
+  }).join('') : '';
+}
+
+export function createSavedFormulaDependencyWorkbook({ cacheRows = 6500, streamedWorksheet = false } = {}) {
+  const summaryXml = '<worksheet><sheetFormatPr defaultColWidth="24"/><sheetData><row r="1">'
+    + '<c r="A1"><f>[1]Data!A1</f><v>87</v></c>'
+    + '<c r="B1" t="str"><f>_xlfn.REGEXEXTRACT("Example","[A-Z]")</f><v>Saved text</v></c>'
+    + '<c r="C1"><f>A1+1</f></c><c r="D1"><f>SavedLabel</f></c></row>' + additionalWorksheetRows(streamedWorksheet, 2)
+    + '<row r="1048576"><c r="XFD1048576"><f>SUM([1]Data!C:C)</f><v>901</v></c></row></sheetData></worksheet>';
+  return createExternalReferenceWorkbook({ cacheRows, storedCache: true, summaryXml, singleSheet: true });
+}
+
+export function createSharedFormulaDependencyWorkbook({ cacheRows = 6500, streamedWorksheet = false, uncachedFollower = false } = {}) {
+  const summaryXml = '<worksheet><sheetFormatPr defaultColWidth="24"/><sheetData><row r="1">'
+    + '<c r="A1"><f t="shared" si="0" ref="A1:A1048576">[1]Data!$A$1+ROW()</f><v>87</v></c>'
+    + '<c r="B1" t="str"><f t="shared" si="1" ref="B1:B2">_xlfn.REGEXEXTRACT("Example","[A-Z]")</f><v>Saved text</v></c>'
+    + '<c r="C1"><f>A1+1</f></c><c r="D1"><f>SavedLabel</f></c></row>'
+    + '<row r="2"><c r="B2" t="str"><f t="shared" si="1"/><v/></c></row>' + additionalWorksheetRows(streamedWorksheet, 3, 'E')
+    + '<row r="1048576"><c r="A1048576"><f t="shared" si="0"/>' + (uncachedFollower ? '' : '<v>901</v>')
+    + '</c><c r="XFD1048576"><f>A1048576+1</f></c></row></sheetData></worksheet>';
+  return createExternalReferenceWorkbook({ cacheRows, storedCache: true, summaryXml, singleSheet: true });
+}

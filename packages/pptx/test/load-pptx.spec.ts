@@ -5,19 +5,27 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadPptx, readPptxPresentation } from '../src/parser/load-pptx';
 import { renderSlideToElement } from '../src/render/dom';
 import { resolveCommentLocation } from '../src/render/comment-location';
+import { SlideAnimationPlayer } from '../src/render/slide-animations';
+import { SlideSoundPlayer } from '../src/render/slide-sound';
 import { applyLinearTint, applyShade } from '../../core/src/utils/colors';
 import { fixtureExists, readFixture } from '../../core/test/helpers';
-import { buildAreaChartFixture, buildAreaCombinationFixture, buildBubbleChartFixture, buildCachedChartFixture, buildChartAnimationDataFixture,
-  buildChartAxisTitleFixture, buildChartFontFixture, buildCombinedChartFixture, buildDateChartFixture, buildLogScatterFixture,
-  buildManualChartTitleFixture, buildMixedChartLabelFixture, buildScatterChartFixture, buildSecondaryDateChartFixture, buildStackedLineChartFixture,
-  buildVerticalChartTitleFixture } from './fixtures/cached-charts';
+import { buildAreaChartFixture, buildAreaCombinationFixture, buildAreaLabelsFixture, buildBubbleChartFixture, buildCachedChartFixture, buildChartAnimationDataFixture,
+  buildChartAxisTitleFixture, buildChartErrorBarsFixture, buildChartFontFixture, buildChartLabelLayoutFixture, buildChartPointLabelsFixture, buildCombinedChartFixture,
+  buildCircularChartLabelsFixture, buildDateChartFixture, buildLogScatterFixture,
+  buildManualChartTitleFixture, buildMixedChartLabelFixture, buildRadarChartFixture, buildScatterChartFixture, buildSecondaryDateChartFixture, buildStackedLineChartFixture, buildStockChartFixture,
+  buildVerticalChartTitleFixture, buildXYChartLabelsFixture } from './fixtures/cached-charts';
 import { buildCustomGeometryCommandOrderFixture, buildCustomGeometryTextRectangleFixture, buildGuidedCustomPathFixture } from './fixtures/custom-geometry';
 import { buildDirectionalTableFixture } from './fixtures/directional-table';
 import { lightTableStyleDefinition, rewriteTableStyle } from './fixtures/table-styles';
 import { buildSpeakerNotesFixture, firstSpeakerNotes, secondSpeakerNotes } from './fixtures/speaker-notes';
 import { buildCommentLocationsFixture, buildCommentReviewFixture, buildCommentSourcesFixture, buildSlideCommentsFixture, legacyComment, modernComment, modernReplyId, modernRootId } from './fixtures/slide-comments';
-import { buildSlideTransitionsFixture } from './fixtures/slide-transitions';
+import {
+  buildInheritedTransitionsFixture, buildMaskedTransitionsFixture, buildSlideTransitionsFixture, layoutTransitionAudio, masterTransitionAudio
+} from './fixtures/slide-transitions';
+import { buildTimedPlaybackFixture } from './fixtures/timed-playback';
 import { buildSlideAnimationsFixture } from './fixtures/slide-animations';
+import { buildSlideColorsFixture } from './fixtures/slide-colors';
+import { buildSlideSoundsFixture, cueAudioPart, transitionAudioPart } from './fixtures/slide-sounds';
 import { buildOleObjectsFixture, embeddedObjectName, embeddedObjectPart } from './fixtures/ole-objects';
 
 const BULLET = '\u2022';
@@ -272,6 +280,61 @@ describe('loadPptx', () => {
     ]);
   });
 
+  it('resolves the nearest authored transition and loads inherited sound from its declaring part', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const fixture = await buildInheritedTransitionsFixture(base);
+    const zipEntries = await openZipArchive(fixture);
+    const layoutRead = vi.spyOn(zipEntries.get(layoutTransitionAudio)!, 'bytes');
+    const masterRead = vi.spyOn(zipEntries.get(masterTransitionAudio)!, 'bytes');
+    const { presentation, readSlideMedia } = await readPptxPresentation(fixture, { zipEntries, deferSlideMedia: true });
+    const [first, second, third] = presentation.slides;
+    expect(first.transition).toMatchObject({ effect: undefined, sound: { stop: true } });
+    expect(second.transition).toMatchObject({
+      effect: 'ripple', durationMs: 1200, advanceOnClick: true, advanceAfterMs: undefined,
+      fallback: { effect: 'wipe', direction: 'r', speed: 'slow' }, sound: { mediaId: layoutTransitionAudio }
+    });
+    expect(third.transition).toMatchObject({
+      effect: 'fade', throughBlack: true, advanceOnClick: false, advanceAfterMs: 2200,
+      sound: { mediaId: masterTransitionAudio, loop: true }
+    });
+    expect(layoutRead).not.toHaveBeenCalled();
+    expect(masterRead).not.toHaveBeenCalled();
+    await Promise.all([readSlideMedia!(second), readSlideMedia!(second)]);
+    expect(layoutRead).toHaveBeenCalledTimes(1);
+    expect(masterRead).not.toHaveBeenCalled();
+    await readSlideMedia!(third);
+    expect(masterRead).toHaveBeenCalledTimes(1);
+    expect(presentation.media[masterTransitionAudio].data.byteLength).toBe(35244);
+    expect(presentation.media[layoutTransitionAudio].data.byteLength).toBe(22444);
+
+    const emptyOverride = await loadPptx(await buildInheritedTransitionsFixture(base, false));
+    expect(emptyOverride.slides[0].transition).toMatchObject({ effect: undefined, advanceOnClick: true });
+    expect(emptyOverride.slides[0].transition?.sound).toBeUndefined();
+  });
+
+  it('retains authored split orientations and directions, including omitted defaults', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const { slides } = await loadPptx(await buildMaskedTransitionsFixture(base));
+    expect(slides.slice(1, 5).map(({ transition }) =>
+      [transition?.effect, transition?.orientation, transition?.direction, transition?.speed])).toEqual([
+      ['split', 'horz', 'in', 'slow'], ['split', undefined, undefined, 'slow'],
+      ['split', 'vert', 'in', 'slow'], ['split', 'vert', undefined, 'slow']
+    ]);
+  });
+
+  it('reads show settings from the presentation relationship, preserving hidden slides and unsigned timings', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const model = await loadPptx(await buildTimedPlaybackFixture(base, {
+      useTimings: false, showAnimation: false, firstDelay: 0xffff_ffff
+    }));
+    expect(model.slideShow).toEqual({ useTimings: false, loop: true, showAnimation: false, range: { start: 1, end: 4 } });
+    expect(model.slides).toHaveLength(5);
+    expect(model.slides[0].animations?.map(step => step.onClick)).toEqual([false, true]);
+    expect(model.slides[0].transition).toMatchObject({ advanceOnClick: false, advanceAfterMs: 0xffff_ffff });
+    expect(model.slides[1].hiddenInSlideShow).toBe(true);
+    expect(model.slides[2].hiddenInSlideShow).toBeUndefined();
+  });
+
   it('binds playable main-sequence effects to the authored drawings and preserves click groups and delays', async () => {
     const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
     const model = await loadPptx(await buildSlideAnimationsFixture(base));
@@ -286,7 +349,183 @@ describe('loadPptx', () => {
     expect(slide.animations![0].effects[0].itemIndexes.map(index => slide.items[index].sourceDrawing?.id)).toEqual(['11', '12', '13']);
   });
 
-  it('preserves inclusive paragraph targets and skips reversed, stale and character ranges', async () => {
+  it('binds interactive click sequences to their source drawings and groups', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const slide = (await loadPptx(await buildSlideAnimationsFixture(base, 'interactive'))).slides[1];
+    expect(slide.animations?.map(({ trigger, effects }) => [
+      trigger?.sequence, trigger?.targetId, trigger?.restart,
+      effects.map(({ targetId, effect, enter, delayMs }) => [targetId, effect, enter, delayMs])
+    ])).toEqual([
+      [undefined, undefined, undefined, [['32', 'wipe', true, 0]]],
+      [undefined, undefined, undefined, [['32', 'appear', false, 0]]],
+      [0, '30', 'whenNotActive', [['31', 'fade', true, 100]]],
+      [0, '30', 'whenNotActive', [['31', 'wipe', false, 40]]],
+      [1, '33', 'never', [['34', 'fade', true, 50]]],
+      [2, '10', 'always', [['38', 'appear', true, 0]]]
+    ]);
+    expect(slide.animations![5].trigger!.itemIndexes.map(index => slide.items[index].sourceDrawing?.id)).toEqual(['11', '12', '13']);
+  });
+
+  it('reads authored motion paths, timing and group targets without converting invalid paths to movement', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const slide = (await loadPptx(await buildSlideAnimationsFixture(base, 'motion'))).slides[1];
+    expect(slide.animations?.map(step => step.effects.map(({ targetId, effect, delayMs }) => [targetId, effect, delayMs]))).toEqual([
+      [['30', 'motion', 80]], [['30', 'motion', 0]], [['30', 'motion', 0]], [['30', 'motion', 0]], [['10', 'motion', 0]],
+      [['30', 'motion', 0]], [['10', 'motion', 0]], [['30', 'motion', 0]], [['13', 'motion', 0]],
+      [['30', 'motion', 0], ['31', 'motion', 0]]
+    ]);
+    const [line, curve, reverse, removal, group] = slide.animations!.map(step => step.effects[0]);
+    expect(line.motion).toEqual({
+      commands: [{ type: 'M', x: 0, y: 0 }, { type: 'L', x: 0.2, y: 0.1 }],
+      acceleration: 0.5, deceleration: 0.5, hold: true
+    });
+    expect(curve.motion?.commands[1]).toEqual({ type: 'C', x1: 0, y1: 0.1, x2: 0.1, y2: 0.2, x: 0.1, y: 0.3 });
+    expect(reverse.motion?.autoReverse).toBe(true);
+    const relative = reverse.motion?.commands[1];
+    if (relative?.type !== 'L') throw new Error('Missing relative line');
+    expect(relative.x).toBeCloseTo(0.15);
+    expect(relative.y).toBeCloseTo(0.2);
+    expect(removal.motion?.hold).toBe(false);
+    expect(group.motion?.commands).toEqual([
+      { type: 'M', x: 0, y: 0 }, { type: 'L', x: 0.05, y: 0 }, { type: 'L', x: 0.05, y: 0.05 }, { type: 'Z' }
+    ]);
+    expect(group.itemIndexes.map(index => slide.items[index].sourceDrawing?.id)).toEqual(['11', '12', '13']);
+    const [parent, groupParent, coordinates, byOnly, fromBy] = slide.animations!.slice(5);
+    expect(parent.effects[0].motion?.commands[1]).toEqual({
+      type: 'C', x: expect.closeTo(0.1), y: expect.closeTo(0.2 - 76.8 / 540),
+      x1: expect.closeTo(0.02), y1: expect.closeTo(0.21 - 76.8 / 540),
+      x2: expect.closeTo(0.08), y2: expect.closeTo(0.19 - 76.8 / 540)
+    });
+    expect(groupParent.effects[0].motion?.commands).toEqual([
+      { type: 'M', x: expect.closeTo(-0.1), y: expect.closeTo(0.45 - 224 / 540) },
+      { type: 'L', x: expect.closeTo(-0.2), y: expect.closeTo(0.45 - 224 / 540) }
+    ]);
+    expect(coordinates.effects[0].motion?.commands).toEqual([
+      { type: 'M', x: -0.075, y: 0.05 }, { type: 'L', x: 0.1, y: 0 }
+    ]);
+    expect(byOnly.effects[0].motion?.commands).toEqual([
+      { type: 'M', x: 0, y: 0 }, { type: 'L', x: expect.closeTo(-0.1), y: expect.closeTo(0.05) }
+    ]);
+    expect(fromBy.effects.map(effect => effect.motion?.commands)).toEqual([
+      [{ type: 'M', x: 0.02, y: 0.04 }, { type: 'L', x: 0.18, y: expect.closeTo(-0.06) }],
+      [{ type: 'M', x: 0, y: 0 }, { type: 'L', x: 0.05, y: -0.04 }]
+    ]);
+  });
+
+  it('reads signed rotation angles, ordered turns and authored group centers', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const slide = (await loadPptx(await buildSlideAnimationsFixture(base, 'rotation'))).slides[1];
+    const [overlap, shake, reverse, removal, group] = slide.animations!;
+    expect(overlap.effects.map(({ effect, rotation }) => [effect, rotation?.by])).toEqual([
+      ['rotate', 60], ['rotate', 30], ['rotate', -360], ['motion', undefined]
+    ]);
+    expect(shake.effects.map(({ delayMs, durationMs, rotation }) => [delayMs, durationMs, rotation?.by])).toEqual([
+      [0, 100, 20], [200, 200, -40], [400, 100, 20]
+    ]);
+    expect(reverse.effects[0].rotation).toMatchObject({ from: -30, to: 150, autoReverse: true, hold: true });
+    expect(removal.effects[0].rotation?.hold).toBe(false);
+    expect(group.effects[0].rotation?.pivot).toEqual({ x: 648, y: 224 });
+    expect(group.effects[0].itemIndexes.map(index => slide.items[index].sourceDrawing?.id)).toEqual(['11', '12', '13']);
+  });
+
+  it('reads per-axis scale factors and the authored axes of a rotated group', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const slide = (await loadPptx(await buildSlideAnimationsFixture(base, 'scale'))).slides[1];
+    const [overlap, shrink, reverse, removal, group] = slide.animations!;
+    expect(overlap.effects.map(({ effect, scale, delayMs }) => [effect, scale?.by, delayMs])).toEqual([
+      ['scale', { x: 2 }, 0], ['rotate', undefined, 0], ['motion', undefined, 0], ['scale', { x: 1.5, y: 0.5 }, 200]
+    ]);
+    expect(shrink.effects[0].scale).toMatchObject({ to: { x: 0.5 }, by: { x: 9, y: 2 }, acceleration: 0.5, hold: true });
+    expect(reverse.effects[0].scale).toMatchObject({ from: { x: 0.5 }, autoReverse: true });
+    expect(removal.effects[0].scale?.hold).toBe(false);
+    const groupEffect = group.effects[0];
+    expect(groupEffect.itemIndexes.map(index => slide.items[index].sourceDrawing?.id)).toEqual(['11', '12', '13']);
+    expect(groupEffect.scale?.group?.center).toEqual({ x: 648, y: 224 });
+    expect(groupEffect.scale?.group?.axes.map(value => Math.round(value) || 0)).toEqual([0, 1, -1, 0]);
+  });
+
+  it('reads persistent transparency, numeric opacity keys, and separate body and paragraph targets', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const slide = (await loadPptx(await buildSlideAnimationsFixture(base, 'opacity'))).slides[1];
+    const [set, , , parallel, , discrete, parts, whole] = slide.animations!;
+    expect(set.effects).toHaveLength(1);
+    expect(set.effects[0]).toMatchObject({ effect: 'opacity', durationMs: 0, opacity: { to: 0.4, hold: true } });
+    expect(parallel.effects.map(({ effect }) => effect)).toEqual(['fade', 'opacity']);
+    expect(parallel.effects[1].opacity).toMatchObject({ acceleration: 0.5, values: [
+      { offset: 0, value: 0.4 }, { offset: 0.25, value: 0.6 }, { offset: 1, value: 0.8 }
+    ] });
+    expect(discrete.effects[0].opacity).toMatchObject({ discrete: true, hold: false });
+    expect(parts.effects[0].opacity?.background).toBe(true);
+    expect(parts.effects[1].paragraphs).toEqual({ start: 0, end: 0 });
+    expect(whole.effects[0].opacity?.background).toBeUndefined();
+  });
+
+  it('retains finite repeat counts and duration limits at the behavior and effect levels', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const slide = (await loadPptx(await buildSlideAnimationsFixture(base, 'repeat'))).slides[1];
+    expect(slide.animations).toHaveLength(5);
+    const [behavior, group, motion, nested, opacity] = slide.animations!;
+    expect(behavior.effects[0]).toMatchObject({ durationMs: 200, repeat: { repeatCount: 2.5 } });
+    expect(group.effects.map(effect => effect.delayMs)).toEqual([0, 200]);
+    expect(group.effects[0].timingGroup).toBe(group.effects[1].timingGroup);
+    expect(group.effects[0].timingGroup).toMatchObject({ durationMs: 400, repeatCount: 2.5 });
+    expect(motion.effects[0]).toMatchObject({ durationMs: 400, repeat: { repeatDurationMs: 600 } });
+    expect(nested.effects[0]).toMatchObject({ repeat: { repeatCount: 1.5 }, timingGroup: {
+      durationMs: 300, repeatCount: 1.75, autoReverse: true
+    } });
+    expect(nested.effects[0].rotation?.autoReverse).toBeUndefined();
+    expect(opacity.effects[0].repeat).toEqual({ repeatCount: 3, repeatDurationMs: 500 });
+  });
+
+  it('resolves embedded animation and transition sounds through the slide media reader', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const fixture = await buildSlideSoundsFixture(base);
+    const zipEntries = await openZipArchive(fixture);
+    const cueRead = vi.spyOn(zipEntries.get(cueAudioPart)!, 'bytes');
+    const transitionRead = vi.spyOn(zipEntries.get(transitionAudioPart)!, 'bytes');
+    const { presentation, readSlideMedia } = await readPptxPresentation(fixture, { zipEntries, deferSlideMedia: true });
+    const [first, second, third] = presentation.slides;
+    expect(first.animations).toHaveLength(3);
+    expect(first.animations?.map(step => step.effects)).toEqual([[], [], []]);
+    expect(first.animations?.map(step => step.sounds)).toEqual([
+      [{ mediaId: cueAudioPart, delayMs: 240, durationMs: 1400, volume: 0.35 }],
+      [{ mediaId: cueAudioPart, delayMs: 0 }],
+      [{ mediaId: cueAudioPart, delayMs: 0 }]
+    ]);
+    expect(first.animations?.[2].trigger).toMatchObject({ targetId: '5', restart: 'whenNotActive' });
+    expect(second.transition?.sound).toEqual({ mediaId: transitionAudioPart, loop: true });
+    expect(third.transition?.sound).toEqual({ stop: true });
+    expect(cueRead).toHaveBeenCalledTimes(1);
+    expect(presentation.media[cueAudioPart].contentType).toBe('audio/wav');
+    expect(transitionAudioPart in presentation.media).toBe(false);
+    expect(transitionRead).not.toHaveBeenCalled();
+    await Promise.all([readSlideMedia!(second), readSlideMedia!(second)]);
+    expect(transitionRead).toHaveBeenCalledTimes(1);
+    expect(new TextDecoder().decode(presentation.media[transitionAudioPart].data.subarray(0, 4))).toBe('RIFF');
+    const eager = await loadPptx(fixture);
+    expect(eager.media[cueAudioPart].data.byteLength).toBe(57644);
+    expect(eager.media[transitionAudioPart].data.byteLength).toBe(25644);
+  });
+
+  it('resolves color emphasis values, retains color offsets and reads paint switches', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const deck = await loadPptx(await buildSlideColorsFixture(base));
+    const [whole, first, second] = deck.slides[0].animations!;
+    expect(whole.effects[0]).toMatchObject({ effect: 'color', color: { part: 'text', to: { color: '#0000FF' } } });
+    expect(first.effects[0].paragraphs).toEqual({ start: 0, end: 0 });
+    expect(second.effects[0]).toMatchObject({ paragraphs: { start: 1, end: 1 }, color: { to: { color: '#007400' } } });
+    const [picture, line, , hue, rgb, hide, , show] = deck.slides[1].animations!;
+    expect(picture.effects.map(effect => effect.color)).toMatchObject([
+      { part: 'fill', to: { color: deck.theme.colors.accent2 }, hold: true }, { part: 'fill', solid: true }, { part: 'fill', visible: true }
+    ]);
+    expect(line.effects[0].color).toMatchObject({ part: 'line', from: { color: '#204060' }, to: { color: '#6080A0' } });
+    expect(hue.effects[0].color?.by).toEqual({ space: 'hsl', channels: [1 / 3, 0, 0] });
+    expect(rgb.effects[0].color?.by).toEqual({ space: 'rgb', channels: [0.33333, 0, 0.5] });
+    expect(hide.effects[0].color?.visible).toBe(false);
+    expect(show.effects[0].color?.visible).toBe(true);
+  });
+
+  it('preserves inclusive paragraph targets and skips reversed and stale ranges', async () => {
     const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
     const slide = (await loadPptx(await buildSlideAnimationsFixture(base, 'paragraphs'))).slides[0];
     expect(slide.animations?.map(step => step.effects.map(({ effect, paragraphs, enter }) =>
@@ -300,7 +539,23 @@ describe('loadPptx', () => {
     }
   });
 
-  it.each(['column', 'line'] as const)('binds explicit chart builds to %s chart data in source index order', async kind => {
+  it('preserves forward grapheme builds, backwards word builds and character ranges', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/sample-deck.pptx');
+    const slide = (await loadPptx(await buildSlideAnimationsFixture(base, 'text'))).slides[0];
+    const item = slide.items[slide.animations![0].effects[0].itemIndexes[0]];
+    expect(item.kind).toBe('shape');
+    if (item.kind !== 'shape') throw new Error('Missing animated shape');
+    const content = item.textFrame!.paragraphs.map(paragraph => paragraph.runs.map(run => run.text).join('')).join('\r');
+    expect(slide.animations?.map(step => step.effects.map(({ text, delayMs, durationMs }) => [
+      text?.unit, text?.intervalMs, text?.ranges.map(({ start, end }) => content.slice(start, end)), delayMs, durationMs
+    ]))).toEqual([
+      [['word', 200, ['documentation', 'preview', 'Open'], 0, 400], [undefined, 0, ['Theme'], 600, 0]],
+      [['character', 160, ['中', '👩‍💻', 'e\u0301', '字'], 0, 0],
+        ['word', 150, ['CO2', 'baseline', 'and', 'x2', 'notation.'], 200, 400]]
+    ]);
+  });
+
+  it.each(['column', 'line', 'area'] as const)('binds explicit chart builds to %s chart data in source index order', async kind => {
     const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
     const fixture = await buildSlideAnimationsFixture(await buildChartAnimationDataFixture(base, kind), 'chart');
     const deck = await loadPptx(fixture);
@@ -309,7 +564,7 @@ describe('loadPptx', () => {
     expect(item.series.map(series => series.sourceIndex)).toEqual([40, 17]);
     const effects = slide.animations!.flatMap(step => step.effects);
     const background = { step: 'gridLegend' }, series = { step: 'series', seriesIndex: 1 }, data = { step: 'allPts' };
-    expect(effects.map(effect => effect.chart)).toEqual(kind === 'line' ? [background, series, data] : [
+    expect(effects.map(effect => effect.chart)).toEqual([
       background, series, { step: 'category', seriesIndex: undefined, categoryIndex: 2 },
       { step: 'ptInCategory', seriesIndex: 0, categoryIndex: 3 },
       { step: 'ptInSeries', seriesIndex: 0, categoryIndex: 1 }, data
@@ -319,6 +574,119 @@ describe('loadPptx', () => {
       const rendered = renderSlideToElement(slide, deck);
       expect(rendered.querySelectorAll('.pptxv-chart-data-label[data-series-index="1"][data-category-index="0"]')).toHaveLength(1);
     }
+  });
+
+  it('places chart animation bands at date-axis midpoints in physical order', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const fixture = await buildSlideAnimationsFixture(await buildDateChartFixture(base, 'line'), 'path-chart');
+    const deck = await loadPptx(fixture);
+    const chart = renderSlideToElement(deck.slides[0], deck).querySelector('.pptxv-chart-svg')!;
+    const x = (index: number) => Number(chart.querySelector(`.pptxv-chart-marker[data-category-index="${index}"]`)!.getAttribute('cx'));
+    const mask = chart.querySelector('mask')!;
+    const band = mask.querySelector('[data-category-index="2"]')!;
+    expect(Number(band.getAttribute('x'))).toBeCloseTo(Number(mask.getAttribute('x')));
+    expect(Number(band.getAttribute('x')) + Number(band.getAttribute('width'))).toBeCloseTo((x(2) + x(4)) / 2);
+    expect(chart.querySelector('.pptxv-chart-line')!.getAttribute('mask')).toBeNull();
+  });
+
+  it('shares a continuous path band for categories at coincident dates', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const dated = await buildDateChartFixture(base, 'line');
+    const zip = await JSZip.loadAsync(dated);
+    const path = 'ppt/charts/chart1.xml';
+    zip.file(path, (await zip.file(path)!.async('text')).replace('<c:pt idx="4"><c:v>2</c:v></c:pt>',
+      '<c:pt idx="4"><c:v>7</c:v></c:pt>'));
+    const fixture = await buildSlideAnimationsFixture(await zip.generateAsync({ type: 'uint8array' }), 'path-chart');
+    const deck = await loadPptx(fixture);
+    const chart = renderSlideToElement(deck.slides[0], deck).querySelector('.pptxv-chart-svg')!;
+    expect(chart.querySelectorAll('mask rect[data-category-index~="2"][data-category-index~="4"]')).toHaveLength(1);
+    expect(chart.querySelectorAll('.pptxv-chart-marker[data-category-index="4"]')).toHaveLength(1);
+  });
+
+  it('binds category bands to the original series in a combined plot', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const fixture = await buildSlideAnimationsFixture(await buildAreaCombinationFixture(base), 'path-chart');
+    const deck = await loadPptx(fixture);
+    const chart = renderSlideToElement(deck.slides[0], deck).querySelector('.pptxv-chart-svg')!;
+    const bands = [...chart.querySelectorAll('mask rect[data-category-index="2"]')];
+    expect(bands.map(band => band.getAttribute('data-series-index')).sort()).toEqual(['0', '2', '3']);
+    expect(chart.querySelector('.pptxv-chart-bar[data-series-index="1"][data-category-index="2"]')).toBeTruthy();
+  });
+
+  it.each([
+    ['gap', [[0, 1, 2], [4, undefined]]],
+    ['span', [[0, 1, 2, 4, undefined]]]
+  ] as const)('binds connected scatter points to curve fragments by index with %s blanks', async (blanks, expected) => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const fixture = await buildSlideAnimationsFixture(await buildScatterChartFixture(base, blanks), 'scatter-chart');
+    const deck = await loadPptx(fixture);
+    const slide = deck.slides[0];
+    expect(slide.animations!.map(step => step.effects.map(({ chart }) => [chart?.step, chart?.seriesIndex, chart?.categoryIndex]))).toEqual([
+      [['gridLegend', undefined, undefined]], [['ptInSeries', 0, 2]], [['ptInCategory', 0, 1], ['category', undefined, 4]],
+      [['category', undefined, 0]], [['allPts', undefined, undefined]], [['category', undefined, 2]]
+    ]);
+    const chart = renderSlideToElement(slide, deck).querySelector('.pptxv-chart-svg')!;
+    const build = chart.querySelector('[data-chart-line-build]')!;
+    expect(build.getAttribute('display')).toBe('none');
+    expect([...build.children].map(run => [...run.children].map(path => {
+      expect(path.getAttribute('d')).not.toMatch(/NaN|Infinity/);
+      expect(path.getAttribute('stroke-dasharray')).toBe('6 4');
+      expect(path.getAttribute('data-series-index')).toBe('0');
+      const category = path.getAttribute('data-category-index');
+      return category === null ? undefined : Number(category);
+    }))).toEqual(expected);
+    expect(build.querySelector('[data-category-index="1"]')!.getAttribute('d')?.match(/C/g)).toHaveLength(2);
+    expect(chart.querySelectorAll('.pptxv-chart-marker[data-x-value="24"]')).toHaveLength(2);
+  });
+
+  it.each([
+    ['gap', ['2', '3', null, '0']], ['span', ['0', '2', '3', null, '0']]
+  ] as const)('keeps radar point targets across %s blanks and closing edges', async (blanks, expected) => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const fixture = await buildSlideAnimationsFixture(await buildRadarChartFixture(base, 'marker', blanks), 'radar-chart');
+    const deck = await loadPptx(fixture);
+    const slide = deck.slides[0];
+    expect(slide.animations!.map(step => step.effects.map(({ chart }) => [chart?.step, chart?.seriesIndex, chart?.categoryIndex]))).toEqual([
+      [['gridLegend', undefined, undefined]], [['ptInSeries', 0, 0]], [['ptInCategory', 0, 3], ['category', undefined, 2]],
+      [['allPts', undefined, undefined]], [['ptInSeries', 0, 0]]
+    ]);
+    const chart = renderSlideToElement(slide, deck).querySelector('.pptxv-chart-svg')!;
+    const measured = chart.querySelector('.pptxv-chart-radar[data-series-index="0"]')!;
+    const build = measured.nextElementSibling!;
+    expect(build.hasAttribute('data-chart-line-build')).toBe(true);
+    expect(build.getAttribute('display')).toBe('none');
+    expect([...build.querySelectorAll('path')].map(path => path.getAttribute('data-category-index'))).toEqual(expected);
+    expect([...build.querySelectorAll('path[data-category-index="3"]')].map(path => (path.getAttribute('d') ?? '').match(/L/g)?.length)).toEqual([2]);
+  });
+
+  it('starts the next chart effect on artwork replaced when the previous effect settles', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const fixture = await buildSlideAnimationsFixture(await buildChartAnimationDataFixture(base, 'line'), 'path-chart');
+    const deck = await loadPptx(fixture);
+    const slide = deck.slides[0];
+    const initial = renderSlideToElement(slide, deck);
+    const replacement = renderSlideToElement(slide, deck);
+    const fakeAnimation = () => ({ finished: new Promise(() => {}), cancel: () => {} }) as Animation;
+    const first = vi.fn(fakeAnimation);
+    const second = vi.fn(fakeAnimation);
+    for (const [root, animate] of [[initial, first], [replacement, second]] as const) {
+      root.animate = animate;
+      root.querySelectorAll<SVGElement>('.pptxv-chart-svg *').forEach(element => { element.animate = animate; });
+    }
+    let displayed = initial;
+    const player = new SlideAnimationPlayer(document, () => displayed, key => key, () => {}, () => {
+      displayed = replacement;
+      player.paint();
+    }, new SlideSoundPlayer(document, () => undefined));
+    player.select(slide);
+    const play = player.controls.querySelector('button')!;
+    play.click();
+    expect(first).toHaveBeenCalled();
+    first.mockClear();
+    play.click();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(4);
+    player.reset();
   });
 
   it('reads speaker notes by slide relationship and preserves mixed run and break order', async () => {
@@ -682,6 +1050,100 @@ describe('loadPptx', () => {
     expect(rendered.querySelector('.pptxv-item--unsupported')).toBeNull();
   });
 
+  it.each(['scatter', 'bubble'] as const)('places %s error bars by cache index on reversed and clipped axes', async kind => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await buildChartErrorBarsFixture(base, kind));
+    const slide = model.slides[0];
+    expect(slide.items.find(item => item.kind === 'chart')).toMatchObject({ series: [{ errorBars: [
+      { axis: 'x', direction: 'both', type: 'fixedVal', value: 4, capped: true },
+      { axis: 'y', direction: 'both', type: 'cust', plus: [1.5, null, 4, null], minus: [null, 3, 2, null],
+        line: { color: '#CC2244', width: 2, dash: 'dash' } }
+    ] }] });
+    const chart = renderSlideToElement(slide, model);
+    const bars = [...chart.querySelectorAll('.pptxv-chart-error-bar')];
+    expect(bars.map(node => [node.getAttribute('data-category-index'), node.getAttribute('data-error-axis')]))
+      .toEqual(kind === 'scatter' ? [['0', 'x'], ['0', 'y'], ['1', 'x'], ['1', 'y'], ['2', 'x'], ['2', 'y']]
+        : [['0', 'x'], ['0', 'y'], ['1', 'x'], ['1', 'y']]);
+    const tick = (axis: string, value: string) => Number([...chart.querySelectorAll(`.pptxv-chart-axis-label[data-axis="${axis}"]`)]
+      .find(label => label.textContent === value)!.getAttribute(axis));
+    const x1 = tick('x', '1'), x100 = tick('x', '100');
+    const y0 = tick('y', '0'), y5 = tick('y', '5');
+    const coordinates = (bar: Element) => bar.getAttribute('d')!.split(/[ ML]+/).filter(Boolean).map(Number);
+    const first = coordinates(bars[0]);
+    expect(first).toHaveLength(8);
+    expect(first[0]).toBeCloseTo(x1, 2);
+    expect(first[2]).toBeCloseTo(x1 + (x100 - x1) * Math.log10(6) / 2, 2);
+    expect(first[1]).toBeCloseTo(y0 - (y5 - y0) * 0.8, 2);
+    const second = coordinates(bars[3]);
+    expect(second[1]).toBeCloseTo(y0 + (y5 - y0) * 0.6, 2);
+    expect(second[3]).toBeCloseTo(y0 + (y5 - y0) * 1.2, 2);
+    if (kind === 'scatter') {
+      const clipped = coordinates(bars[5]);
+      expect(clipped).toHaveLength(8);
+      expect(clipped[3]).toBeCloseTo(tick('y', '10'), 2);
+    }
+  });
+
+  it.each(['column', 'bar', 'line', 'area'] as const)('uses %s plot positions and bounds for error bars', async kind => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await buildChartErrorBarsFixture(base, kind));
+    const chart = renderSlideToElement(model.slides[0], model);
+    const select = (series: number, category: number) => `[data-series-index="${series}"][data-category-index="${category}"]`;
+    const error = (series: number, category: number) => chart.querySelector(`.pptxv-chart-error-bar${select(series, category)}`);
+    expect(chart.querySelectorAll('.pptxv-chart-error-bar')).toHaveLength(7);
+    expect(error(0, 2)).toBeNull();
+    const horizontal = kind === 'bar';
+    const ticks = [...chart.querySelectorAll('.pptxv-chart-axis-label[data-axis="primary"]')];
+    const tick = (value: string) => Number(ticks.find(label => label.textContent === value)!.getAttribute(horizontal ? 'x' : 'y'));
+    const units = (tick('5') - tick('0')) / 5;
+    const geometry = (series: number, category: number) => {
+      const path = error(series, category)!.getAttribute('d')!;
+      const [x1, y1, x2, y2] = path.split(/[ ML]+/).filter(Boolean).map(Number);
+      return { center: horizontal ? y1 : x1, endpoints: (horizontal ? [x1, x2] : [y1, y2]).map(p => (p - tick('0')) / units) };
+    };
+    const sample = geometry(0, 0);
+    if (kind === 'column' || kind === 'bar') {
+      const mark = chart.querySelector(`.pptxv-chart-bar${select(0, 0)}`)!;
+      const center = Number(mark.getAttribute(horizontal ? 'y' : 'x')) + Number(mark.getAttribute(horizontal ? 'height' : 'width')) / 2;
+      expect(sample.center).toBeCloseTo(center, 2);
+      expect(sample.endpoints[0]).toBeCloseTo(4, 3);
+      expect(sample.endpoints[1]).toBeCloseTo(16, 3);
+      expect(ticks.at(-1)?.textContent).toBe('20');
+      expect(error(1, 1)?.getAttribute('d')?.match(/M/g)).toHaveLength(1);
+      const percent = geometry(1, 1);
+      expect(percent.endpoints[0]).toBeCloseTo(4, 3);
+      expect(percent.endpoints[1]).toBeCloseTo(8, 3);
+    } else {
+      const deviation = 2 * Math.sqrt(76 / 3);
+      expect(sample.endpoints[0]).toBeCloseTo(10 / 3 - deviation, 3);
+      expect(sample.endpoints[1]).toBeCloseTo(10 / 3 + deviation, 3);
+      const { endpoints } = geometry(1, 0);
+      const center = kind === 'area' ? 9 : 5;
+      expect(endpoints[0]).toBeCloseTo(center - Math.sqrt(15) / 2, 3);
+      expect(endpoints[1]).toBeCloseTo(center + Math.sqrt(15) / 2, 3);
+    }
+  });
+
+  it.each(['scatter', 'bubble'] as const)('resolves %s data labels by the original point index', async kind => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await buildXYChartLabelsFixture(base, kind));
+    const slide = model.slides[0];
+    const chart = slide.items.find(item => item.kind === 'chart');
+    expect(chart).toMatchObject({ chartType: kind, series: [{ name: 'Measured', xValueFormatCode: '0.0', valueFormatCode: '0.0%',
+      dataLabels: { sourceLinked: true, points: {
+        1: { sourceLinked: false, layout: { x: { mode: 'edge', value: 0.25 } }, lines: [
+          [{ text: 'X: ' }, { text: '20.000' }], [{ text: 'Y: ' }, { text: '0.500', fontFamily: 'Filens XY Label' }]
+        ] },
+        7: { hidden: true }
+      } } }, { name: 'Hidden', dataLabels: { showValue: false, showBubbleSize: false } }] });
+    expect(collectSlideFontReferences([slide]).map(reference => reference.fontFamily)).toContain('Filens XY Label');
+    const rendered = renderSlideToElement(slide, model);
+    expect([...rendered.querySelectorAll('.pptxv-chart-data-label')].map(label => [label.getAttribute('data-category-index'), label.textContent]))
+      .toEqual(kind === 'bubble' ? [['0', 'Measured | 10.0 | 12.5% | 4.00'], ['1', 'X: 20.000Y: 0.500'], ['2', '-9.00']]
+        : [['0', 'Measured | 10.0 | 12.5%'], ['1', 'X: 20.000Y: 0.500'], ['6', 'Measured | 50.0 | 25.0%'],
+          ['8', 'Measured | 70.0 | 62.5%']]);
+  });
+
   it.each([true, false])('retains independent scatter scales and skips invalid log coordinates (log Y=%s)', async logY => {
     const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
     const model = await loadPptx(await buildLogScatterFixture(source, logY));
@@ -723,6 +1185,74 @@ describe('loadPptx', () => {
     const rendered = renderSlideToElement(model.slides[0], model);
     expect(rendered.querySelectorAll('.pptxv-chart-line')).toHaveLength(0);
     expect(rendered.querySelectorAll('.pptxv-chart-marker')).toHaveLength(8);
+  });
+
+  it.each([
+    ['gap', 'MLLL', ['6.0', '4.0', '-2.0', '0.0'], ['6', '4', '-2', '0']],
+    ['span', 'MLLLZ', ['6.0', '4.0', '-2.0', '0.0'], ['6', '4', '-2', '0']],
+    ['zero', 'MLLLLZ', ['6.0', '4.0', '-2.0', '0.0'], ['6', '0', '4', '-2', '0']]
+  ] as const)('retains radar category slots and applies %s blanks', async (blanks, commands, text, markers) => {
+    const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await buildRadarChartFixture(source, 'marker', blanks));
+    const slide = model.slides[0];
+    expect(slide.items.find(item => item.kind === 'chart')).toMatchObject({
+      chartType: 'radar', radarStyle: 'marker', displayBlanksAs: blanks, categories: ['Jan', 'Feb', 'Mar', 'Apr'],
+      series: [{ name: 'Measured', sourceIndex: 7, values: [6, null, 4, -2, 0], marker: { symbol: 'diamond' } },
+        { name: 'Reference', sourceIndex: 2, values: [2, 1, 3, 4, 5] }],
+      valueAxis: { min: -2, max: 6, majorUnit: 2, minorUnit: 1 }
+    });
+    const chart = renderSlideToElement(slide, model).querySelector('.pptxv-chart-svg')!;
+    expect(chart.querySelector('.pptxv-chart-radar[data-series-index="0"]')?.getAttribute('d')?.match(/[MLZ]/g)?.join('')).toBe(commands);
+    expect(chart.querySelectorAll('.pptxv-chart-gridline[data-axis="radar-category"]')).toHaveLength(5);
+    expect(chart.querySelectorAll('.pptxv-chart-gridline--minor')).toHaveLength(4);
+    expect([...chart.querySelectorAll('.pptxv-chart-category-label')].map(label => label.textContent)).toEqual(['Jan', 'Feb', 'Mar', 'Apr']);
+    expect([...chart.querySelectorAll('.pptxv-chart-data-label')].map(label => label.textContent)).toEqual(text);
+    expect([...chart.querySelectorAll('.pptxv-chart-marker')].map(marker => marker.getAttribute('data-value'))).toEqual(markers);
+  });
+
+  it('places power ticks and excludes nonpositive points on a logarithmic radar axis', async () => {
+    const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const zip = await JSZip.loadAsync(await buildRadarChartFixture(source, 'marker'));
+    const part = 'ppt/charts/chart1.xml';
+    const xml = await zip.file(part)!.async('text');
+    zip.file(part, xml.replace('<c:max val="6"/><c:min val="-2"/>', '<c:logBase val="10"/><c:max val="100"/><c:min val="1"/>'));
+    const model = await loadPptx(await zip.generateAsync({ type: 'uint8array' }));
+    const chart = renderSlideToElement(model.slides[0], model).querySelector('.pptxv-chart-svg')!;
+    const labels = [...chart.querySelectorAll('.pptxv-chart-axis-label')];
+    expect(labels.map(label => label.textContent)).toEqual(['1', '10', '100']);
+    const y = (index: number) => Number(labels[index].getAttribute('y'));
+    expect(y(0) - y(1)).toBeCloseTo(y(1) - y(2), 2);
+    expect([...chart.querySelectorAll('.pptxv-chart-marker')].map(marker => marker.getAttribute('data-value'))).toEqual(['6', '4']);
+    expect(chart.querySelectorAll('.pptxv-chart-gridline--minor')).toHaveLength(16);
+  });
+
+  it.each(['hlc', 'ohlc', 'vhlc', 'vohlc'] as const)('binds %s stock series by saved order and cache index', async kind => {
+    const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await buildStockChartFixture(source, kind));
+    const slide = model.slides[0];
+    const stock = slide.items.find(item => item.kind === 'chart')!;
+    const volume = kind.startsWith('v');
+    const candles = kind.includes('o');
+    expect(stock).toMatchObject({ chartType: 'stock', categories: ['Jan 5', 'Jan 6', 'Jan 9', 'Jan 11'],
+      categoryAxis: { date: { serials: [37261, 37262, 37265, 37267] } } });
+    expect(stock.series.map(series => series.sourceIndex)).toEqual([...(volume ? [0] : []), ...(candles ? [10] : []), 20, 30, 40]);
+    if (volume) {
+      expect(stock).toMatchObject({ valueAxis: { max: 200 }, secondaryValueAxis: { max: 50 }, plotGroups: [
+        { chartType: 'column', seriesIndices: [0], gapWidth: 150, secondaryAxis: false },
+        { chartType: 'stock', seriesIndices: candles ? [1, 2, 3, 4] : [1, 2, 3], secondaryAxis: true }
+      ] });
+    }
+    const chart = renderSlideToElement(slide, model).querySelector('.pptxv-chart-svg')!;
+    const wicks = [...chart.querySelectorAll('.pptxv-chart-stock-wick')];
+    expect(wicks.map(wick => [wick.getAttribute('data-category-index'), wick.getAttribute('data-high'), wick.getAttribute('data-low')]))
+      .toEqual([['0', '55', '11'], ['2', '57', '13'], ['3', '58', '11']]);
+    expect(wicks[0].querySelector('title')?.textContent).toContain('Jan 5');
+    expect(wicks[0].querySelector('title')?.textContent).toContain('Last: 25');
+    expect(chart.querySelectorAll('.pptxv-chart-bar')).toHaveLength(volume ? 4 : 0);
+    const bodies = [...chart.querySelectorAll('.pptxv-chart-stock-candle')];
+    expect(bodies.map(body => body.getAttribute('data-direction'))).toEqual(candles ? ['down', 'up', 'up'] : []);
+    if (candles) expect(bodies[2].getAttribute('height')).toBe('1');
+    else expect(chart.querySelectorAll('rect.pptxv-chart-marker')).toHaveLength(4);
   });
 
   it('pairs bubble sizes by point and uses one area or width scale across series', async () => {
@@ -924,6 +1454,25 @@ describe('loadPptx', () => {
     }
   });
 
+  it('resolves area data labels for their source series and leaves interpolated points unlabeled', async () => {
+    const base = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await buildAreaLabelsFixture(base, 'combo'));
+    const slide = model.slides[0];
+    const item = slide.items.find(item => item.kind === 'chart')!;
+    expect(item.series[2]).toMatchObject({ name: 'Changes', dataLabels: { showValue: true, formatCode: '0.0', points: {
+      0: { lines: [[{ text: 'Changes' }], [{ text: '2.0', fontFamily: 'Filens Area Label' }]],
+        layout: { x: { mode: 'edge', value: 0.25 }, y: { mode: 'edge', value: 0.18 } } },
+      3: { hidden: true }
+    } } });
+    expect(collectSlideFontReferences([slide]).map(reference => reference.fontFamily)).toContain('Filens Area Label');
+    const chart = renderSlideToElement(slide, model).querySelector('.pptxv-chart-svg')!;
+    expect([...chart.querySelectorAll('.pptxv-chart-data-label')].map(label => [
+      label.getAttribute('data-series-index'), label.getAttribute('data-category-index'), label.textContent
+    ])).toEqual([
+      ['0', '0', '4.0'], ['0', '1', '2.0'], ['0', '3', '-4.0'], ['2', '0', 'Changes2.0'], ['2', '1', '6.0'], ['2', '2', '2.0']
+    ]);
+  });
+
   it('plots unsorted date caches by elapsed days while retaining original point indices', async () => {
     const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
     const model = await loadPptx(await buildDateChartFixture(source, 'line'));
@@ -983,6 +1532,10 @@ describe('loadPptx', () => {
     expect(top[1][0] - top[0][0]).toBeCloseTo((top[3][0] - top[0][0]) * 0.3, 2);
     expect(top[1][1] - top[0][1]).toBeCloseTo((top[3][1] - top[0][1]) * 0.3, 2);
     expect(top[2][0] - top[0][0]).toBeCloseTo((top[3][0] - top[0][0]) * 0.7, 2);
+    const labels = [...chart.querySelectorAll('.pptxv-chart-data-label')];
+    expect(labels.map(label => label.textContent)).toEqual(['1904-01-01, 0', '1904-01-08, 7', '1904-01-11, 10']);
+    const labelPositions = [top[0][0], top[2][0], top[3][0]];
+    labels.forEach((label, index) => expect(Number(label.getAttribute('x'))).toBeCloseTo(labelPositions[index], 2));
   });
 
   it('keeps a combination chart’s secondary date axis separate from primary text categories', async () => {
@@ -1125,6 +1678,79 @@ describe('loadPptx', () => {
     expect(labels.map(label => label.textContent)).toEqual(['2.0', '3.0', '4.0', '5.0']);
     expect(labels[0].style.fontFamily).toContain('Mapped Filens Chart Labels');
     expect(collectSlideFontReferences(chartOnly).map(ref => ref.fontFamily)).toEqual(refs.map(ref => ref.fontFamily));
+  });
+
+  it('preserves chart point overrides and resolves mixed rich text and cached field values', async () => {
+    const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await buildChartPointLabelsFixture(source));
+    const slide = model.slides[0];
+    const chart = slide.items.find(item => item.kind === 'chart')!;
+    const labels = chart.series[0].dataLabels!;
+    expect(Object.keys(labels.points!)).toEqual(['0', '1', '2', '3']);
+    expect(labels.points![0]).toMatchObject({ showValue: true, position: 'outEnd', lines: [[
+      { text: 'Value ', fontFamily: 'Filens Point Label', fontSize: 20, color: '#BD310D', bold: true, underline: true },
+      { text: '9.5' }, { text: '!' }
+    ]] });
+    expect(labels.points![1]).toEqual({ hidden: true });
+    expect(labels.points![2]).toMatchObject({ showValue: false, position: 'ctr', lines: [
+      [{ text: 'Mar' }, { text: ' / ' }, { text: 'Products' }], [{ text: 'Cached cell' }], [{ text: 'Final line' }]
+    ] });
+    expect(labels.points![3]).toMatchObject({ showValue: true, position: 'inBase', formatCode: '0.0' });
+    const chartOnly = [{ items: [chart] }];
+    const refs = collectSlideFontLoadingReferences(chartOnly);
+    expect(refs.find(ref => ref.fontFamily === 'Filens Point Label')).toMatchObject({ text: 'Value ', traits: { weight: 700 } });
+    applySlideFontMappings(chartOnly, [{ ...refs.find(ref => ref.fontFamily === 'Filens Point Label')!, resolvedFontFamily: 'Mapped Point Label' }]);
+    const rendered = renderSlideToElement(slide, model);
+    const nodes = [...rendered.querySelectorAll('.pptxv-chart-data-label')];
+    expect(nodes.map(node => node.getAttribute('data-category-index'))).toEqual(['0', '2', '3']);
+    expect(nodes[0].textContent).toBe('Value 9.5!');
+    expect([...nodes[1].children].map(row => row.textContent)).toEqual(['Mar / Products', 'Cached cell', 'Final line']);
+    expect(nodes[2].textContent).toBe('10.0');
+    expect(nodes[0].querySelector<SVGElement>('tspan tspan')?.style.fontFamily).toContain('Mapped Point Label');
+  });
+
+  it.each(['column', 'line'] as const)('reads saved %s label outlines, box overrides and manual layout', async kind => {
+    const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await buildChartLabelLayoutFixture(source, kind, true));
+    const chart = model.slides[0].items.find(item => item.kind === 'chart')!;
+    expect(chart.series[0].dataLabels?.points).toMatchObject({
+      0: {
+        box: { fill: { type: 'solid', color: '#123456', alpha: 0.6 }, line: { color: '#FFFF00', width: 2.4 }, padding: { left: 6, right: 2 } },
+        layout: { x: { mode: 'factor', value: -0.06 }, y: { mode: 'factor', value: 0.05 },
+          width: { mode: 'factor', value: 0.2 }, height: { mode: 'factor', value: 0.13 } }
+      },
+      1: { box: { fill: { type: 'none' }, line: null } },
+      2: { box: { fill: { type: 'gradient' }, line: { color: '#911E2D' } },
+        layout: { x: { mode: 'edge', value: 0.44 }, width: { mode: 'edge', value: 0.64 } }
+      }
+    });
+  });
+
+  it.each(['pie', 'doughnut'] as const)('retains %s chart label content flags, leader styles and visible fonts', async kind => {
+    const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const model = await loadPptx(await buildCircularChartLabelsFixture(source, kind));
+    const slide = model.slides[0];
+    const chart = slide.items.find(item => item.kind === 'chart')!;
+    expect(chart).toMatchObject({ circularPlotLayout: { x: { mode: 'edge', value: 0.1 }, height: { mode: 'factor', value: 0.78 } } });
+    expect(chart.series[0].dataLabels).toMatchObject({
+      showLeaderLines: true, showPercent: true, leaderLine: { color: '#582287', width: 2, dash: 'dash' },
+      points: {
+        0: {
+          box: { wrap: true }, lines: [[{ text: 'Revenue', bold: true }, { text: ' total ' }, { text: '$7,000' }]]
+        },
+        1: { showValue: true, showPercent: true, formatCode: '0.00%', separator: '\n' },
+        2: { hidden: true }
+      }
+    });
+    const refs = collectSlideFontLoadingReferences([{ items: [chart] }]);
+    expect(refs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fontFamily: 'Filens Slice Label', text: 'Revenue', traits: { weight: 700 } })
+    ]));
+    const rendered = renderSlideToElement(slide, model);
+    const labels = [...rendered.querySelectorAll('.pptxv-chart-data-label')];
+    expect([...labels[1].children].map(row => row.textContent)).toEqual(['-2000', '20.00%']);
+    expect(labels.map(label => label.getAttribute('data-category-index'))).toEqual(kind === 'pie' ? ['0', '1'] : ['0', '1', '0', '1']);
+    if (kind === 'doughnut') expect(labels.slice(-2).map(label => label.textContent)).toEqual(['25%', '75%']);
   });
 
   it.each(['combo', 'bar'] as const)('keeps source axis titles and resolves default axis direction for a %s chart', async type => {

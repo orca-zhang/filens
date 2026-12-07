@@ -15,6 +15,35 @@ const f = (ref, formula, style = 0, type = '') => `<c r="${ref}"${style ? ` s="$
 const worksheet = (rows, metadata = '', general = false) => `<worksheet><sheetFormatPr defaultColWidth="13"/><sheetData>${general ? '<!-- general -->' : ''}`
   + rows.join('') + `</sheetData>${metadata}</worksheet>`;
 
+export async function createConditionalTextWorkbook({ version = 1, streamed = false } = {}) {
+  const zip = new JSZip();
+  const compatibility = version === 2 ? '<extLst><ext uri="{D14903EA-33C4-47F7-8F05-3474C54BE107}">'
+    + '<compat:version xmlns:compat="http://schemas.microsoft.com/office/spreadsheetml/2024/workbookCompatibilityVersion" setVersion="2"/>'
+    + '</ext></extLst>' : '';
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Text Rules" sheetId="1" r:id="s1"/></sheets>' + compatibility + '</workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
+  zip.file('xl/styles.xml', '<styleSheet><dxfs><dxf><fill><patternFill><bgColor rgb="FFCCFFEE"/></patternFill></fill></dxf></dxfs></styleSheet>');
+  const cases = [
+    ['--AB', '~a~b~'], ['A😀B', 'A?B'], ['A😀B', 'A??B'], ['a~b', 'ab', true], ['--AB', '~a~b~', true],
+    ['_x005F_x0041_', '_x0041_', false, null], ['x\nZ', 'x\nZ'], ['AB', 'missing', false, 'A~B']
+  ];
+  const rows = [], rules = [];
+  for (const [index, [value, pattern, negative, savedPattern = pattern]] of cases.entries()) {
+    const first = `A${index + 1}`, second = `B${index + 1}`;
+    const type = negative ? 'notContainsText' : 'containsText';
+    const attrs = ` text="${escapeXml(pattern).replace(/\n/g, '&#xA;')}"`;
+    const search = `ISERROR(SEARCH("${savedPattern}",${second}))`;
+    const saved = savedPattern === null ? [] : [negative ? search : `NOT(${search})`];
+    rows.push(row(index + 1, t(first, value), t(second, value)));
+    rules.push(area(first, rule(type, index * 2 + 1, 0, [], attrs)), area(second, rule(type, index * 2 + 2, 0, saved, attrs)));
+  }
+  if (streamed) for (let index = 10; index < 15_010; index++) rows.push(row(index, n(`A${index}`, index)));
+  rows.push(row(1_048_576, t('XFD1048576', 'a~b')));
+  rules.push(area('XFD1048576', rule('containsText', rules.length + 1, 0, [], ' text="A~~B"')));
+  zip.file('xl/worksheets/s1.xml', worksheet(rows, rules.join('')));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createConditionalFormattingWorkbook(forceGeneral = false, { localRules = false, columnRules = false, disjointRules = false } = {}) {
   const zip = new JSZip();
   const sheets = ['Formats', 'Numeric', 'Input', ...(localRules ? ['Local Rules'] : []), ...(columnRules ? ['Column Rules'] : []),

@@ -44,6 +44,31 @@ export function encodePdfObjects(objects, version = '1.7') {
   return new TextEncoder().encode(text);
 }
 
+export function createPdfJpeg2000Fixture() {
+  // An 8 by 8 RGB tile encoded by macOS sips with format jp2 and best quality.
+  const codestream = 'ff4fff51002f000000000008000000080000000000000000000000080000000800000000000000000003070101070101070101'
+    + 'ff52000c00000001010504040001ff5c00132050585860585860585860585858505058ff64001100014b616b6164752d76352e322e31'
+    + 'ff90000a00000000002b0001ff93c3ea0107cfc0080481c3ea02087f808080808080808080808080808080ffd9>';
+  const content = 'q 120 0 0 120 40 40 cm /Tile Do Q\n';
+  return encodePdfObjects([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /XObject << /Tile 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${content.length} >>\nstream\n${content}endstream`,
+    `<< /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8` +
+      ` /Filter [/ASCIIHexDecode /JPXDecode] /Length ${codestream.length} >>\nstream\n${codestream}\nendstream`
+  ]);
+}
+
+export function createWrappedPdfSearchFixture() {
+  const pages = 150;
+  const bytes = createPdfFixture(pages, false, 0, (index, height) =>
+    `1 1 1 rg BT /F1 18 Tf 40 ${height - 60} Td ` + (index === pages - 1
+      ? '(non-) Tj 0 -25 Td (negative) Tj 0 -25 Td (cross-) Tj 0 -25 Td (platform) Tj ET\n'
+      : `(${index === 0 ? 'nonnegative' : 'non-negative'}) Tj ET\n`));
+  return { bytes, pages };
+}
+
 export function createPdfSoftMaskFixture(rotation = 0) {
   const stream = (body, entries = '') => `<< ${entries} /Length ${body.length} >>\nstream\n${body}\nendstream`;
   const group = (bbox, body, space = 'DeviceGray') => stream(body,
@@ -84,15 +109,35 @@ export function createDensePdfSelectionFixture() {
   }, 0, 0);
 }
 
-export function createLongPdfSearchFixture() {
+export function createLongPdfSearchFixture(wrapped = false) {
+  const unicode = wrapped === 'unicode';
+  const label = unicode ? 'Œuvre' : 'Entry';
+  const word = unicode ? 'cœur' : 'paragraph';
   const lines = Array.from({ length: 384 }, (_, line) =>
-    `Entry [${line + 1}] copies a long paragraph with literal brackets and punctuation for the search check.`);
+    `${label} [${line + 1}] copies a long ${word} with literal brackets and punctuation for the search check.`);
+  const phrase = lines.join(' ');
+  if (wrapped) {
+    const [before, after] = lines[191].split(word);
+    const split = unicode ? 2 : 4;
+    lines.splice(191, 1, before + word.slice(0, split) + '-', word.slice(split) + after);
+  }
   const pages = 18;
   const bytes = createPdfFixture(pages, false, 0, (index, height) => {
     if (index !== pages - 1) return `BT /F1 12 Tf 40 ${height - 50} Td (Unrelated page ${index + 1}) Tj ET\n`;
-    return lines.map((line, index) => `BT /F1 7 Tf 40 ${height - 55 - index % 40 * 15} Td (${line}) Tj ET\n`).join('');
+    return lines.map((line, index) => `BT /F1 7 Tf 40 ${height - 55 - index % 40 * 15} Td (${line.replaceAll('Œ', '\\352').replaceAll('œ', '\\372')}) Tj ET\n`).join('');
   });
-  return { bytes, pages, lines, phrase: lines.join(' ') };
+  return { bytes, pages, lines, phrase, label };
+}
+
+export function createOversizedPdfSearchRunFixture() {
+  const pages = 4, runUnits = 180_002, phrase = 'a'.repeat(1023) + 'b';
+  const letters = ('(' + 'A'.repeat(30_000) + ')').repeat(6);
+  const bytes = createPdfFixture(pages, false, 0, (index, height) => {
+    if (index !== pages - 1) return `BT /F1 12 Tf 40 ${height - 50} Td (Opening page ${index + 1}) Tj ET\n`;
+    return 'BT /F1 12 Tf 40 750 Td (A-) Tj 0 -18 Td 0.03 Tz [' + letters + '(B)] TJ ET\n'
+      + 'BT /F1 12 Tf 100 Tz 40 700 Td (Tail anchor) Tj ET\n';
+  }, 0, 0);
+  return { bytes, pages, runUnits, phrase };
 }
 
 export function createPdfImagePageFixture(imagePages = [4]) {

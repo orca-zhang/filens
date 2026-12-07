@@ -1,0 +1,286 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "rangeFixture": {
+    "generator": "packages/pdf/test/fixtures/range-source.mjs#createPdfPageTreeRangeFixture",
+    "pageCount": 12,
+    "authoredTargetPage": 12,
+    "baseline": "Chromium reached the held first-page geometry before either authored destination and displayed neither target within 5 seconds.",
+    "fixed": "Chromium, Firefox and WebKit render the target at 100 px down the page while its distinct first-page geometry range has not started. A replaced file releases a held indirect OpenAction range. A failed range opens the first page."
+  },
+  "reference": {
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "originalSha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "fixtureChange": "Use PyMuPDF 1.28.2 to update the catalog OpenAction incrementally to << /S /GoTo /D (G9.1682902) >>, using the existing contents link for section 10.1.",
+    "fixtureBytes": 22492388,
+    "fixtureSha256": "8c3e840d188ff8ac8674446e166322fadb0fd01c02cd06e1404f48c3c0c27556",
+    "pages": 756,
+    "targetPage": 304,
+    "pageHeightPt": 842,
+    "pdfDestinationPointPt": [
+      36,
+      732
+    ]
+  },
+  "browserChecks": {
+    "cases": {
+      "adobe": "Open the modified reference through the web builds and export it with the CLI for an offline check. The named destination determines the first visible page and position.",
+      "uri": "Open a 12-page fixture whose catalog action is URI. The first page renders without popup or external request.",
+      "override": "Supply the host destination for page 11 while the file\u2019s indirect GoTo action range is held. The file action starts no transfer.",
+      "ordinary": "Open a 12-page fixture without OpenAction. The first page renders with zero extra startup navigation messages."
+    },
+    "observations": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "name": "adobe",
+        "mode": "split",
+        "firstRenderedPage": 304,
+        "destinationOffsetPt": 110,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "name": "uri",
+        "mode": "split",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "name": "override",
+        "mode": "split",
+        "firstRenderedPage": 11,
+        "destinationOffsetPt": 120,
+        "openActionRequests": 0,
+        "authoredActionRangeReads": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "name": "ordinary",
+        "mode": "split",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "name": "adobe",
+        "mode": "split",
+        "firstRenderedPage": 304,
+        "destinationOffsetPt": 110,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "name": "uri",
+        "mode": "split",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "name": "override",
+        "mode": "split",
+        "firstRenderedPage": 11,
+        "destinationOffsetPt": 120,
+        "openActionRequests": 0,
+        "authoredActionRangeReads": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "name": "ordinary",
+        "mode": "split",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "name": "adobe",
+        "mode": "split",
+        "firstRenderedPage": 304,
+        "destinationOffsetPt": 110,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "name": "uri",
+        "mode": "split",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "name": "override",
+        "mode": "split",
+        "firstRenderedPage": 11,
+        "destinationOffsetPt": 120,
+        "openActionRequests": 0,
+        "authoredActionRangeReads": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "name": "ordinary",
+        "mode": "split",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "name": "adobe",
+        "mode": "all-in-one",
+        "firstRenderedPage": 304,
+        "destinationOffsetPt": 110,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "name": "uri",
+        "mode": "all-in-one",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "name": "override",
+        "mode": "all-in-one",
+        "firstRenderedPage": 11,
+        "destinationOffsetPt": 120,
+        "openActionRequests": 0,
+        "authoredActionRangeReads": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "name": "ordinary",
+        "mode": "all-in-one",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 0
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "name": "adobe",
+        "mode": "offline",
+        "firstRenderedPage": 304,
+        "destinationOffsetPt": 110
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "name": "adobe",
+        "mode": "all-in-one",
+        "firstRenderedPage": 304,
+        "destinationOffsetPt": 110,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "name": "uri",
+        "mode": "all-in-one",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "name": "override",
+        "mode": "all-in-one",
+        "firstRenderedPage": 11,
+        "destinationOffsetPt": 120,
+        "openActionRequests": 0,
+        "authoredActionRangeReads": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "name": "ordinary",
+        "mode": "all-in-one",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 0
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "name": "adobe",
+        "mode": "offline",
+        "firstRenderedPage": 304,
+        "destinationOffsetPt": 110
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "name": "adobe",
+        "mode": "all-in-one",
+        "firstRenderedPage": 304,
+        "destinationOffsetPt": 110,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "name": "uri",
+        "mode": "all-in-one",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 1
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "name": "override",
+        "mode": "all-in-one",
+        "firstRenderedPage": 11,
+        "destinationOffsetPt": 120,
+        "openActionRequests": 0,
+        "authoredActionRangeReads": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "name": "ordinary",
+        "mode": "all-in-one",
+        "firstRenderedPage": 1,
+        "destinationOffsetPt": 0,
+        "openActionRequests": 0
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "name": "adobe",
+        "mode": "offline",
+        "firstRenderedPage": 304,
+        "destinationOffsetPt": 110
+      }
+    ]
+  },
+  "allInOneGzipBytes": {
+    "before": 3999616,
+    "after": 3999796,
+    "limit": 4000000
+  }
+}

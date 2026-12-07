@@ -27,11 +27,12 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask
 import { pdfContentKey, pdfPageCache, pdfPageKey } from './page-cache';
 import { PDF_PAGE_GAP, PDF_SCROLL_HEIGHT, PdfPageLayout } from './page-layout';
 import { budgetPdfRasters, PDF_DETAIL_RASTER_PIXELS, PDF_MAX_RASTER_PIXELS, sizePdfRaster, sizeVirtualPdfRaster } from './page-raster';
-import { PDF_SEARCH_MATCH_LIMIT, compilePdfTextMatcher, highlightPdfRanges, highlightPdfText, matchPdfTextRuns, readPdfText, releasePdfTextHighlights,
+import { PDF_SEARCH_MATCH_LIMIT, PDF_SEARCH_TEXT_BATCH_UNITS, compilePdfTextMatcher, highlightPdfRanges, highlightPdfText, matchPdfTextRuns,
+  pdfTextRuns, readPdfText, releasePdfTextHighlights, scanPdfText,
   type PdfTextMatch, type PdfTextMatcher, type PdfTextProgress } from './search';
-import { createPdfBlobRange, PDF_RANGE_CHUNK_BYTES } from './blob-range';
+import { createPdfBlobRange, pdfUrlRangeSource, PDF_RANGE_CHUNK_BYTES } from './blob-range';
 import { createLocalPdfWorker, type LocalPdfWorker } from './local-worker';
-import { PdfOutlineControls, pdfPageAction, type PdfAnnotationAttachment, type PdfAttachmentLink, type PdfDestination, type PdfNavigationTarget, type PdfOutlineBatch } from './outline';
+import { PdfOutlineControls, pdfPageAction, type PdfAnnotationAttachment, type PdfAttachmentLink, type PdfDestination, type PdfNavigationTarget, type PdfOutlineBatch, type PdfOutlineItem } from './outline';
 import { createPdfPageLinks, type PdfPageLink } from './page-links';
 
 type PreviewListenerMap = {
@@ -43,10 +44,10 @@ type PdfOperators = Awaited<ReturnType<PDFPageProxy['getOperatorList']>>;
 type PdfDisplay = typeof import('./pdf-display');
 interface PdfAttachmentInfo { id: string; filename: string; content?: Uint8Array | null }
 type PdfAttachments = { entries: PdfAttachmentInfo[] } | PdfAttachmentInfo[] | Record<string, Omit<PdfAttachmentInfo, 'id'>> | null;
-interface PdfAttachmentList { filens: 'list'; limit: number }
+interface PdfAttachmentList { filens: 'list'; limit: number; progressive?: boolean }
 interface PdfAttachmentRead { filens: 'read'; id: string; key?: string; target?: PdfAnnotationAttachment; limit: number; cancelRanges?: boolean }
 interface PdfLinkedAttachmentData { bytes: Uint8Array; filename: string }
-type PdfAttachmentStreamData = Uint8Array | PdfAttachments | PdfLinkedAttachmentData;
+type PdfAttachmentStreamData = Uint8Array | PdfAttachments | PdfLinkedAttachmentData | PdfAttachmentInfo;
 interface PdfAttachmentMessages {
   sendWithPromise(action: 'GetAttachments', data: { filens: 'has' }): Promise<boolean | PdfAttachments>;
   sendWithPromise(action: 'GetAttachments', data: PdfAttachmentList): Promise<PdfAttachments>;
@@ -87,7 +88,17 @@ interface PdfRendererFont {
 
 interface PageArea { left: number; top: number; right: number; bottom: number }
 interface PageWindow { visible: ReadonlySet<number>; needed: ReadonlySet<number> }
-interface PdfBookmarkTarget { index: number; dest: readonly unknown[]; positioned?: boolean }
+type PdfDestinationFit = 'page' | 'width' | 'height' | 'rectangle';
+const pdfDestinationFits = new Map<string, PdfDestinationFit>([
+  ['Fit', 'page'], ['FitB', 'page'], ['FitH', 'width'], ['FitBH', 'width'],
+  ['FitV', 'height'], ['FitBV', 'height'], ['FitR', 'rectangle']
+]);
+interface PdfBookmarkTarget {
+  index: number;
+  dest: readonly unknown[];
+  positioned?: boolean;
+  fit?: { mode: PdfDestinationFit; applied?: boolean };
+}
 type PageViewport = ReturnType<PDFPageProxy['getViewport']>;
 
 interface PageSlot {
@@ -128,6 +139,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
   private readonly findControls: PreviewFindControls;
   private readonly outline?: PdfOutlineControls;
   private bookmarkTarget?: PdfBookmarkTarget;
+  private viewBeforeDestinationZoom?: Pick<PagedPreviewState, 'scale' | 'fit'>;
   private linkNavigation?: { slot: PageSlot; controller: AbortController };
   private searchGeneration = 0;
   private searchController?: AbortController;
@@ -164,7 +176,10 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
   private positionedScrollWidth = 0;
   private contentKey?: string;
   private sensitive = false;
+  private protectedInput?: Uint8Array;
   private cancelRangeReads = false;
+  private labelRead?: { index: number; controller: AbortController };
+  private labelNavigation?: AbortController;
   private attachmentIndexStreaming = false;
   private openAttachment?: PreviewLoadContext['openAttachment'];
   private pageLookup?: PdfPageLookup;
@@ -280,7 +295,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     search.searching = true;
     this.reportSearch();
     if (!current()) return;
-    const createMatcher = compilePdfTextMatcher(query);
+    // PDF.js normalizes extracted text before supplying it to search and selection.
+    const createMatcher = compilePdfTextMatcher(this.pdfjs?.normalizeUnicode(query) ?? query);
     const visibleScanned = new Set<number>(), pending = new Map<number, PdfSearchRead>();
     controller.signal.addEventListener('abort', () => {
       for (const request of pending.values()) request.controller.abort();
@@ -396,41 +412,64 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       while (active() && nextPage < pdf.numPages && nextPage < overflowPage) {
         const index = nextPage++;
         if (visibleScanned.delete(index)) continue;
-        const limit = PDF_SEARCH_MATCH_LIMIT - this.searchMatchOffset(index) + 1;
-        const cached = this.searchPageText.get(index);
-        let found: PdfTextMatch[] = [];
-        if (cached !== undefined) {
-          found = createMatcher(index, limit)(typeof cached === 'string' ? cached : searchTextDecoder.decode(cached), true);
-        } else if (!this.isEmptySearchPage(index)) {
-          const request: PdfSearchRead = { controller: new AbortController(), progressAt: performance.now() };
-          const signal = request.controller.signal;
-          pending.set(index, request);
-          if (stallTimer === undefined && canExtend()) stallTimer = setTimeout(checkStalls, PDF_SEARCH_STALL_MS);
-          try {
-            found = await this.readSearchMatches(pdf, createMatcher, index, limit, request, matches => {
-              request.progressAt = performance.now();
-              const reported = partialMatches.get(index)?.length ?? this.pageMatches.get(index)?.length ?? 0;
-              if (!active() || signal.aborted || matches.length <= reported) return;
-              partialMatches.set(index, matches);
-              progress();
-            });
-          } catch (error) {
-            if (active() && !signal.aborted && index > lastErrorPage) {
-              lastErrorPage = index;
-              search.error = `PDF page ${index + 1}: ${error instanceof Error ? error.message : String(error)}`;
+        const emptyEnd = this.searchEmptyPages.size
+          ? this.emptySearchPageEnd(index, Math.min(pdf.numPages, overflowPage)) : index;
+        if (emptyEnd > index) {
+          nextPage = emptyEnd;
+          let scanned = emptyEnd - index;
+          for (const page of visibleScanned) {
+            if (page >= index && page < emptyEnd) {
+              visibleScanned.delete(page);
+              scanned--;
             }
-          } finally {
-            pending.delete(index);
           }
-          if (signal.aborted) {
-            if (visibleScanned.delete(index)) continue;
-            return;
+          search.pagesScanned += scanned;
+          confirmLimit();
+          progress();
+        } else {
+          const limit = PDF_SEARCH_MATCH_LIMIT - this.searchMatchOffset(index) + 1;
+          const cached = this.searchPageText.get(index);
+          let found: PdfTextMatch[] = [];
+          if (cached !== undefined) {
+            const text = typeof cached === 'string' ? cached : searchTextDecoder.decode(cached);
+            const matchChunk = createMatcher(index, limit);
+            if (text.length <= PDF_SEARCH_TEXT_BATCH_UNITS) found = matchChunk(text, true);
+            else {
+              try { await scanPdfText([text], matchChunk, limit, controller.signal); }
+              catch (error) { if (!active()) return; throw error; }
+              found = matchChunk('', true);
+            }
+          } else {
+            const request: PdfSearchRead = { controller: new AbortController(), progressAt: performance.now() };
+            const signal = request.controller.signal;
+            pending.set(index, request);
+            if (stallTimer === undefined && canExtend()) stallTimer = setTimeout(checkStalls, PDF_SEARCH_STALL_MS);
+            try {
+              found = await this.readSearchMatches(pdf, createMatcher, index, limit, request, matches => {
+                request.progressAt = performance.now();
+                const reported = partialMatches.get(index)?.length ?? this.pageMatches.get(index)?.length ?? 0;
+                if (!active() || signal.aborted || matches.length <= reported) return;
+                partialMatches.set(index, matches);
+                progress();
+              });
+            } catch (error) {
+              if (active() && !signal.aborted && index > lastErrorPage) {
+                lastErrorPage = index;
+                search.error = `PDF page ${index + 1}: ${error instanceof Error ? error.message : String(error)}`;
+              }
+            } finally {
+              pending.delete(index);
+            }
+            if (signal.aborted) {
+              if (visibleScanned.delete(index)) continue;
+              return;
+            }
           }
+          if (!active()) return;
+          const partial = partialMatches.get(index);
+          partialMatches.delete(index);
+          publish(index, partial && partial.length > found.length ? partial : found);
         }
-        if (!active()) return;
-        const partial = partialMatches.get(index);
-        partialMatches.delete(index);
-        publish(index, partial && partial.length > found.length ? partial : found);
         // Cached pages can resolve in one task. Give the browser time to process cancellation and paint.
         if (performance.now() >= deadline) {
           deadline = performance.now() + 16;
@@ -542,7 +581,10 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         const { value, done } = await reader.read();
         signal.throwIfAborted();
         if (done) return matchChunk('', true);
-        const matches = matchChunk(readPdfText(value.items));
+        const text = readPdfText(value.items, PDF_SEARCH_TEXT_BATCH_UNITS);
+        const matches = text === undefined
+          ? await scanPdfText(pdfTextRuns(value.items), matchChunk, limit, signal, onMatches)
+          : matchChunk(text);
         if (matches.length === limit) {
           void reader.cancel(new AbortException('PDF search result limit reached.')).catch(() => {});
           return matches;
@@ -577,6 +619,25 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
   private isEmptySearchPage(index: number): boolean {
     const group = this.searchEmptyPages.get(Math.floor(index / PDF_SEARCH_EMPTY_GROUP_PAGES));
     return Boolean(group && (group[(index % PDF_SEARCH_EMPTY_GROUP_PAGES) >>> 5] & (1 << (index % 32))));
+  }
+
+  private emptySearchPageEnd(index: number, limit: number): number {
+    const group = this.searchEmptyPages.get(Math.floor(index / PDF_SEARCH_EMPTY_GROUP_PAGES));
+    if (!group) return index;
+    const start = index % PDF_SEARCH_EMPTY_GROUP_PAGES;
+    const end = Math.min(PDF_SEARCH_EMPTY_GROUP_PAGES, start + limit - index);
+    let offset = start;
+    while (offset < end) {
+      const shift = offset % 32;
+      const unset = ~group[offset >>> 5] >>> shift;
+      if (unset) {
+        // An unset bit ends the run, including when the page's text has not been read.
+        offset += 31 - Math.clz32(unset & -unset);
+        break;
+      }
+      offset += 32 - shift;
+    }
+    return index + Math.min(offset, end) - start;
   }
 
   private cacheSearchText(index: number, text: string): void {
@@ -621,14 +682,17 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
 
   private selectSearchMatch(index: number): void {
     this.state.search!.activeIndex = index;
-    const page = this.matches[index].pageIndex;
+    const match = this.matches[index], page = match.pageIndex;
+    const slot = this.pageSlots.get(page);
     this.outline?.cancelNavigation();
     this.cancelLinkNavigation();
-    if (this.pageSlots.get(page)?.textLength !== undefined
+    this.cancelLabelNavigation();
+    if (slot && match.end <= (slot.textLength ?? slot.textProgress?.length ?? 0) && mountedPdfTextOffsets(slot)
       && (this.virtual ? this.visibleTextPages?.has(page) : page === this.state.pageIndex)) {
       // The mounted text layer can reveal the match from the current scroll position.
       this.bookmarkTarget = undefined;
       this.state.pageIndex = page;
+      this.refreshPageLabel();
       this.pageTargetScrollTop = this.root.scrollTop;
     } else this.movePage(page);
     for (const slot of this.pageSlots.values()) this.highlightPage(slot);
@@ -637,8 +701,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
   private highlightPage(slot: PageSlot, reveal = true): void {
     if (!slot.textLayer) return;
     const progress = slot.textProgress;
-    const offsets = slot.textOffsets ?? (progress?.state !== 'unavailable'
-      && progress?.offsets.length === slot.textLayer.textDivs.length ? progress.offsets : undefined);
+    const offsets = mountedPdfTextOffsets(slot);
     if (!offsets) return;
     let matches = this.pageMatches.get(slot.index) ?? [];
     if (!slot.textOffsets && progress) {
@@ -688,26 +751,14 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     }, size, this.containerContext, signal, sensitive ? clearPdfAttachmentBytes : undefined);
   }
 
-  async getAttachments(signal?: AbortSignal): Promise<PreviewAttachment[]> {
+  async getAttachments(signal?: AbortSignal, onAttachment?: (attachment: PreviewAttachment) => void): Promise<PreviewAttachment[]> {
     const pdf = this.document;
     if (!pdf) return [];
     const loadSignal = this.loadController?.signal;
     const messages = pdf._transport?.messageHandler as PdfAttachmentMessages | undefined;
-    // The bundled worker accepts the list request. Stock PDF.js returns its usual object instead.
-    const request: PdfAttachmentList = { filens: 'list', limit: PREVIEW_CONTAINER_LIMITS.maxEntries };
-    const attachments = messages && signal && this.attachmentIndexStreaming
-      ? await readPdfAttachment<PdfAttachments>(messages, request, loadSignal, signal)
-      : await waitForContainerTask(messages ? messages.sendWithPromise('GetAttachments', request)
-        : pdf.getAttachments() as Promise<PdfAttachments>, signal ?? loadSignal);
-    if (pdf !== this.document || !attachments) return [];
-    const streamed = Array.isArray(attachments.entries);
-    const entries: PdfAttachmentInfo[] = streamed ? attachments.entries as PdfAttachmentInfo[]
-      : Array.isArray(attachments) ? attachments : Object.entries(attachments).map(([id, attachment]) => ({ ...attachment, id }));
-    if (!entries.length) return [];
-    if (entries.length > PREVIEW_CONTAINER_LIMITS.maxEntries) throw new Error('PDF contains too many attachments.');
     const sensitive = this.sensitive || !(await waitForContainerTask(isUnencryptedPdf(pdf), signal ?? loadSignal));
     if (pdf !== this.document) return [];
-    return entries.map(({ id, filename, content }) => {
+    const createAttachment = ({ id, filename, content }: PdfAttachmentInfo, streamed: boolean, legacyArray = false): PreviewAttachment => {
       const name = attachmentFilename(filename);
       const size = content?.byteLength;
       const readRaw: NonNullable<PreviewAttachment['readRaw']> = async signal => {
@@ -716,8 +767,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         const bytes = await this.readAttachmentBytes(async limit => {
           if (content) return sensitive ? new Uint8Array(content) : content;
           const request: PdfAttachmentRead = { filens: 'read', id, limit, cancelRanges: this.cancelRangeReads };
-          return streamed && messages ? await readPdfAttachment<Uint8Array>(messages, request, loadSignal, signal, discard)
-            : Array.isArray(attachments) && messages
+          return streamed && messages ? await readPdfAttachment<Uint8Array>(messages, request, loadSignal, signal, { discard })
+            : legacyArray && messages
               ? await waitForContainerTask(messages.sendWithPromise('GetAttachments', request), loadSignal, discard) : null;
         }, size, signal ?? loadSignal, sensitive);
         return describeAttachmentSource(bytes, { name, size: bytes.byteLength }, sensitive);
@@ -729,7 +780,27 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
           return unwrapOfficeAttachment(raw.source as Uint8Array, raw.name!, sensitive);
         }
       };
+    };
+    const found: PreviewAttachment[] = [];
+    const publish = onAttachment && ((entry: PdfAttachmentInfo) => {
+      if (found.length >= PREVIEW_CONTAINER_LIMITS.maxEntries) throw new Error('PDF contains too many attachments.');
+      const attachment = createAttachment(entry, true);
+      found.push(attachment);
+      onAttachment(attachment);
     });
+    // The bundled worker accepts the list request. Stock PDF.js returns its usual object instead.
+    const request: PdfAttachmentList = { filens: 'list', limit: PREVIEW_CONTAINER_LIMITS.maxEntries, progressive: Boolean(publish) };
+    const attachments = messages && signal && this.attachmentIndexStreaming
+      ? await readPdfAttachment<PdfAttachments>(messages, request, loadSignal, signal, { onEntry: publish })
+      : await waitForContainerTask(messages ? messages.sendWithPromise('GetAttachments', request)
+        : pdf.getAttachments() as Promise<PdfAttachments>, signal ?? loadSignal);
+    if (pdf !== this.document) return [];
+    if (!attachments) return found;
+    const streamed = Array.isArray(attachments.entries);
+    const entries: PdfAttachmentInfo[] = streamed ? attachments.entries as PdfAttachmentInfo[]
+      : Array.isArray(attachments) ? attachments : Object.entries(attachments).map(([id, attachment]) => ({ ...attachment, id }));
+    if (found.length + entries.length > PREVIEW_CONTAINER_LIMITS.maxEntries) throw new Error('PDF contains too many attachments.');
+    return found.concat(entries.map(entry => createAttachment(entry, streamed, Array.isArray(attachments))));
   }
 
   private openLinkedAttachment(link: PdfAttachmentLink, trigger: HTMLElement): void {
@@ -737,6 +808,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const messages = pdf?._transport?.messageHandler as PdfAttachmentMessages | undefined;
     if (!pdf || !messages?.sendWithStream || !this.openAttachment) return;
     this.cancelLinkNavigation();
+    this.cancelLabelNavigation();
     this.outline?.cancelNavigation();
     const loadSignal = this.loadController?.signal;
     const name = attachmentFilename(link.label);
@@ -747,7 +819,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       const bytes = await this.readAttachmentBytes(async limit => {
         const data = await readPdfAttachment<PdfLinkedAttachmentData>(messages,
           { filens: 'read', id: link.label, key: link.key, target: link.target, limit, cancelRanges: this.cancelRangeReads }, loadSignal, signal,
-          sensitive ? value => clearPdfAttachmentBytes(value?.bytes) : undefined);
+          { discard: sensitive ? value => clearPdfAttachmentBytes(value?.bytes) : undefined });
         if (data) filename = attachmentFilename(data.filename);
         return data?.bytes;
       }, undefined, signal ?? loadSignal, sensitive);
@@ -772,6 +844,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.loadController = controller;
     this.state = {
       ...this.state,
+      ...this.viewBeforeDestinationZoom,
       loading: true,
       error: null,
       title: context.descriptor.name,
@@ -779,6 +852,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       pageIndex: 0,
       pageCount: 0
     };
+    this.viewBeforeDestinationZoom = undefined;
     this.emit('loading', this.state);
     this.emit('statechange', this.state);
 
@@ -792,6 +866,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     signal?.addEventListener('abort', abort, { once: true });
     this.removeAbortListener = () => signal?.removeEventListener('abort', abort);
 
+    const sensitive = Boolean(context.descriptor.sensitive || context.descriptor.password !== undefined);
+    let protectedInput: Uint8Array | undefined;
     let loadError: Error | undefined;
     const handleReadError = (error: Error) => {
       if (generation !== this.loadGeneration) return;
@@ -804,17 +880,18 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       await waitForContainerTask(previous, controller.signal);
       if (signal?.aborted) throw abortError();
       if (generation !== this.loadGeneration) return;
-      const [input, pdfjs, { default: workerSource }] = await waitForContainerTask(Promise.all([
-        toPdfSource(source, this.virtual),
+      const [earlyInput, pdfjs, { default: workerSource }, urlRange] = await waitForContainerTask(Promise.all([
+        sensitive ? undefined : toPdfSource(source, this.virtual),
         import('./pdf-display'),
-        import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+        import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+        this.virtual && typeof source === 'string' ? pdfUrlRangeSource(source, controller.signal) : undefined
       ]), controller.signal);
       if (signal?.aborted) throw abortError();
       if (generation !== this.loadGeneration) return;
       // Hash before PDF.js transfers the owned input buffer to its worker.
-      this.sensitive = Boolean(context.descriptor.sensitive || context.descriptor.password !== undefined);
-      const contentKey = this.virtual && !this.sensitive && !(input instanceof Blob)
-        ? await waitForContainerTask(pdfContentKey(input), controller.signal) : undefined;
+      this.sensitive = sensitive;
+      const contentKey = this.virtual && earlyInput && !(earlyInput instanceof Blob)
+        ? await waitForContainerTask(pdfContentKey(earlyInput), controller.signal) : undefined;
       if (signal?.aborted) throw abortError();
       if (generation !== this.loadGeneration) return;
       const workerUrl = workerSource as string | (() => string);
@@ -834,22 +911,32 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         if (signal?.aborted) throw abortError();
         if (generation !== this.loadGeneration) return;
       }
-      const blobRange = input instanceof Blob ? createPdfBlobRange(pdfjs.PDFDataRangeTransport, input, controller.signal, handleReadError) : undefined;
-      const sourceOptions = typeof input === 'string' ? { url: input }
-        : blobRange ? { range: blobRange, rangeChunkSize: PDF_RANGE_CHUNK_BYTES } : { data: input as Uint8Array };
-      const httpRanges = this.virtual && typeof input === 'string'
+      // Acquire protected bytes after the worker is ready and clear a copy that arrives after cancellation.
+      const input = earlyInput ?? await waitForContainerTask(toPdfSource(source, this.virtual), controller.signal, clearProtectedPdfInput);
+      if (sensitive && input instanceof Uint8Array) protectedInput = input;
+      controller.signal.throwIfAborted();
+      const rangeSource = input instanceof Blob ? input : urlRange;
+      const blobRange = rangeSource
+        ? createPdfBlobRange(pdfjs.PDFDataRangeTransport, rangeSource, controller.signal, handleReadError, sensitive) : undefined;
+      const sourceOptions = blobRange ? { range: blobRange, rangeChunkSize: PDF_RANGE_CHUNK_BYTES }
+        : typeof input === 'string' ? { url: input } : { data: input as Uint8Array };
+      const httpRanges = this.virtual && !blobRange && typeof input === 'string'
         && /^https?:$/.test(new URL(input, window.location.href).protocol);
       const useRanges = blobRange || httpRanges;
-      const task = pdfjs.getDocument({
+      const taskOptions = {
         ...sourceOptions,
+        filensSensitive: sensitive,
         ...(this.localWorker ? { worker: this.localWorker.worker } : {}),
         // PDF.js only stops background downloads when both options are set.
         ...(useRanges ? { disableStream: true, disableAutoFetch: true } : {}),
         // Font provenance below depends on PDF.js having no standardFontDataUrl
         // or other external source of outline font bytes.
         password: context.descriptor.password
-      });
+      };
+      const task = pdfjs.getDocument(taskOptions);
       this.loadingTask = task;
+      this.protectedInput = protectedInput;
+      protectedInput = undefined;
       const pdf = await waitForContainerTask(task.promise, controller.signal);
       if (generation !== this.loadGeneration) return;
 
@@ -867,12 +954,24 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       this.pdfjs = pdfjs;
       this.openAttachment = context.openAttachment;
       this.state.pageCount = pdf.numPages;
+      this.state.pageLabels = this.virtual && pdf._pdfInfo?.filensPageLabels === true;
       this.root.setAttribute('role', 'document');
       this.root.setAttribute('aria-label', context.descriptor.name ?? 'PDF preview');
       this.root.replaceChildren();
-      const firstPage = pdf.getPage(1);
+      const initialDestination = context.descriptor.pdfDestination;
+      const openAction = this.virtual && pdf._pdfInfo?.filensOpenAction === true;
+      let target: PdfBookmarkTarget | undefined;
+      if (initialDestination || openAction) {
+        try { target = await this.resolveDestination(pdf, initialDestination?.destination, controller.signal, initialDestination?.destKey); }
+        catch { controller.signal.throwIfAborted(); }
+        if (generation !== this.loadGeneration) return;
+        if (initialDestination && !target) this.warn(this.options.translate?.('Link destination unavailable') ?? 'Link destination unavailable');
+      }
+      if (this.virtual && target) this.prepareDestinationView(target);
+      // An initial destination can be reached before page 1's geometry is available.
+      const firstPage = this.virtual && target && target.index !== 0 ? undefined : pdf.getPage(1);
       const [first, unencrypted] = await waitForContainerTask(Promise.all([
-        useRanges ? firstPage.catch(() => undefined) : firstPage,
+        useRanges ? firstPage?.catch(() => undefined) : firstPage,
         !this.sensitive && isUnencryptedPdf(pdf, Boolean(contentKey))
       ]), controller.signal);
       if (generation !== this.loadGeneration) return;
@@ -881,20 +980,15 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       // A ranged page lookup can fail after PDF.js has already opened the document.
       this.layout = new PdfPageLayout(pdf.numPages, first?.getViewport({ scale: 1 }) ?? { width: 612, height: 792 });
       if (this.virtual) this.root.append(this.pageTrack);
-      const firstSlot = this.mountPage(0);
-      if (first) firstSlot.page = first;
-      else this.showPageRetry(pdf, firstSlot, generation, this.renderGeneration);
+      if (firstPage) {
+        const firstSlot = this.mountPage(0);
+        if (first) firstSlot.page = first;
+        else this.showPageRetry(pdf, firstSlot, generation, this.renderGeneration);
+      }
       if (!this.virtual) for (let index = 1; index < pdf.numPages; index++) this.mountPage(index);
       this.scrollToTop(0, this.virtual);
       this.layoutPages();
-      const initialDestination = context.descriptor.pdfDestination;
-      if (initialDestination) {
-        let found = false;
-        try { found = await this.navigateDestination(pdf, initialDestination.destination, controller.signal, initialDestination.destKey); }
-        catch { controller.signal.throwIfAborted(); }
-        if (generation !== this.loadGeneration) return;
-        if (!found) this.warn(this.options.translate?.('Link destination unavailable') ?? 'Link destination unavailable');
-      }
+      if (target) this.movePage(target.index, target);
       // Reveal the first page or its retry control without waiting for the rest
       // of a tall viewport. Nearby pages continue through the normal rendering queue.
       // Non-virtual (print/export) previews still finish every page before ready.
@@ -903,8 +997,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
 
       this.state.loading = false;
       this.state.error = null;
+      this.refreshPageLabel();
       this.outline?.setSource({
-        read: (signal, outlineStart) => requestPdfNavigation<PdfOutlineBatch>(pdf, signal, { outlineStart })
+        read: (signal, outlineStart, onItem) => requestPdfNavigation<PdfOutlineBatch>(pdf, signal, { outlineStart }, onItem)
           ?? waitForContainerTask(pdf.getOutline(), signal).then(items => ({ items: items ?? [] })),
         navigate: (target, signal) => {
           this.cancelLinkNavigation();
@@ -934,6 +1029,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         : error instanceof Error ? error : new Error(String(error)));
       this.failLoad(normalizedError);
       throw normalizedError;
+    } finally {
+      clearProtectedPdfInput(protectedInput);
     }
   }
 
@@ -970,41 +1067,100 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.movePage(index);
   }
 
-  private movePage(index: number, target?: PdfBookmarkTarget): void {
+  async goToPageLabel(label: string, caller?: AbortSignal): Promise<boolean> {
+    const pdf = this.document;
+    if (!pdf || this.state.loading || !this.state.pageLabels || !label || label.length > 1024) return false;
+    caller?.throwIfAborted();
+    this.outline?.cancelNavigation();
+    this.cancelLinkNavigation();
+    this.cancelLabelNavigation();
+    const controller = this.labelNavigation = new AbortController(), signal = controller.signal;
+    const abort = () => controller.abort(caller?.reason);
+    caller?.addEventListener('abort', abort, { once: true });
+    try {
+      const index = await requestPdfNavigation<number>(pdf, signal, { pageLabel: label });
+      signal.throwIfAborted();
+      if (index == null || !Number.isInteger(index) || index < 0 || index >= pdf.numPages || this.document !== pdf) return false;
+      const target = (pdfPagesMapper(pdf, this.pdfjs)?.getPageNumber(index + 1) ?? index + 1) - 1;
+      this.labelNavigation = undefined;
+      this.movePage(target);
+      return true;
+    } finally {
+      caller?.removeEventListener('abort', abort);
+      if (this.labelNavigation === controller) this.labelNavigation = undefined;
+    }
+  }
+
+  private cancelLabelNavigation(): void {
+    this.labelNavigation?.abort();
+    this.labelNavigation = undefined;
+  }
+
+  private movePage(index: number, target?: PdfBookmarkTarget, scaleChanged = false): void {
     if (!Number.isFinite(index) || !this.layout?.count) return;
+    this.cancelLabelNavigation();
     const next = Math.max(0, Math.min(this.layout.count - 1, Math.trunc(index)));
     this.bookmarkTarget = target;
     this.state.pageIndex = next;
+    this.refreshPageLabel();
     if (this.virtual) {
       const ratio = this.scrollRatio();
       this.scrollToTop(this.layout.offset(next) / ratio, true);
       if (ratio > 1) this.positionPageWindow();
       const slot = this.pageSlots.get(next);
+      if (scaleChanged || (target?.fit && slot?.canvas && slot.page
+        && this.applyDestinationFit(next, slot.page.getViewport({ scale: 1 })))) {
+        this.relayout();
+        return;
+      }
       if (slot?.canvas) this.positionBookmark(slot);
     } else this.root.scrollTop = this.pageSlots.get(next)!.element.offsetTop;
     this.emit('statechange', this.getState());
     this.scheduleRender();
   }
 
-  private async navigateDestination(pdf: PDFDocumentProxy, destination: PdfDestination, signal: AbortSignal, destKey?: string): Promise<boolean> {
-    const request = requestPdfNavigation<PdfBookmarkTarget>(pdf, signal, { destination, destKey });
+  private async resolveDestination(pdf: PDFDocumentProxy, destination: PdfDestination | undefined, signal: AbortSignal, destKey?: string): Promise<PdfBookmarkTarget | undefined> {
+    const request = requestPdfNavigation<PdfBookmarkTarget>(pdf, signal, { destination, destKey, openAction: destination === undefined });
     let target: PdfBookmarkTarget | null;
     if (request) {
       target = await request;
       if (target) target.index = (pdfPagesMapper(pdf, this.pdfjs)?.getPageNumber(target.index + 1) ?? target.index + 1) - 1;
     } else {
       const dest = typeof destination === 'string' ? await waitForContainerTask(pdf.getDestination(destination), signal) : destination;
-      if (!dest) return false;
+      if (!dest) return;
       const page = dest[0] as Parameters<PDFDocumentProxy['getPageIndex']>[0] | number;
       target = { index: typeof page === 'number' ? page : await waitForContainerTask(pdf.getPageIndex(page), signal), dest };
     }
-    if (signal.aborted || pdf !== this.document || !target || !Number.isInteger(target.index) || target.index < 0 || target.index >= pdf.numPages) return false;
-    this.movePage(target.index, target);
-    return true;
+    if (signal.aborted || pdf !== this.document || !target || !Number.isInteger(target.index) || target.index < 0 || target.index >= pdf.numPages) return;
+    return target;
+  }
+
+  private refreshPageLabel(): void {
+    const pdf = this.document, index = this.state.pageIndex;
+    if (this.state.loading || !pdf?._pdfInfo?.filensPageLabels || this.labelRead?.index === index) return;
+    this.labelRead?.controller.abort();
+    delete this.state.pageLabel;
+    const controller = new AbortController(), signal = controller.signal;
+    const page = pdfPagesMapper(pdf, this.pdfjs)?.getPageId(index + 1) ?? index + 1;
+    const request = requestPdfNavigation<string>(pdf, signal, { labelPage: page - 1 });
+    this.labelRead = request ? { index, controller } : undefined;
+    void request?.then(label => {
+      if (signal.aborted || !label) return;
+      this.state.pageLabel = label;
+      this.emit('statechange', this.getState());
+    }, () => {
+      if (this.labelRead?.controller === controller) this.labelRead = undefined;
+    });
   }
 
   private async navigatePdfTarget(pdf: PDFDocumentProxy, { dest, destKey, action }: PdfNavigationTarget, signal: AbortSignal): Promise<boolean> {
-    if (typeof dest === 'string' || Array.isArray(dest)) return this.navigateDestination(pdf, dest, signal, destKey);
+    this.cancelLabelNavigation();
+    if (typeof dest === 'string' || Array.isArray(dest)) {
+      const target = await this.resolveDestination(pdf, dest, signal, destKey);
+      if (!target || signal.aborted || pdf !== this.document) return false;
+      this.movePage(target.index, target, this.virtual && this.prepareDestinationView(target));
+      return true;
+    }
     const pageAction = pdfPageAction(action);
     if (!pageAction || signal.aborted || pdf !== this.document) return false;
     const { pageIndex, pageCount } = this.state;
@@ -1040,12 +1196,14 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const target = this.bookmarkTarget, layout = this.layout!;
     if (!target || target.positioned || target.index !== slot.index || !slot.page || !this.hasPageTarget()) return;
     target.positioned = true;
-    const point = bookmarkPoint(slot.page, layout.scaleFor(slot.index), target.dest);
+    const kind = (target.dest[1] as { name?: string } | null)?.name;
+    const fitPage = kind === 'Fit' || kind === 'FitB';
+    const point = fitPage ? [0, 0] : bookmarkPoint(slot.page, layout.scaleFor(slot.index), target.dest, this.root);
     if (!point) return;
     const [x, y] = point;
     this.scrollToTop((layout.offset(slot.index) + y) / this.scrollRatio(), true);
     this.positionPageWindow();
-    const left = slot.element.offsetLeft + x;
+    const left = (fitPage ? 0 : slot.element.offsetLeft) + x;
     this.scrollToLeft(getComputedStyle(this.root).direction === 'rtl'
       ? left + this.root.clientWidth - this.root.scrollWidth : left);
   }
@@ -1054,12 +1212,79 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
   prev(): void { this.goToPage(this.state.pageIndex - 1); }
 
   setScale(scale: number): void {
-    if (!Number.isFinite(scale) || scale <= 0 || scale === this.state.scale) return;
+    if (!Number.isFinite(scale) || scale <= 0) return;
+    if (this.bookmarkTarget) this.bookmarkTarget.fit = undefined;
+    if (scale === this.state.scale) return;
     this.state.scale = scale;
     this.relayout('zoom');
   }
 
+  private prepareDestinationView(target: PdfBookmarkTarget): boolean {
+    const kind = (target.dest[1] as { name?: string } | null)?.name;
+    const mode = kind && pdfDestinationFits.get(kind);
+    const xyz = kind === 'XYZ';
+    const inheritsPoint = xyz ? target.dest[2] === null || target.dest[3] === null
+      : (mode === 'width' || mode === 'height') && target.dest[2] === null;
+    if (inheritsPoint) {
+      const slot = this.pageSlots.get(this.state.pageIndex);
+      if (slot?.page && this.layout) {
+        // Resolve nulls in PDF user space before changing the page or magnification.
+        const source = slot.page.getViewport({ scale: this.layout.scaleFor(slot.index) });
+        const root = this.root.getBoundingClientRect(), page = slot.element.getBoundingClientRect();
+        const x = Math.min(source.width, Math.max(0, root.left + this.root.clientLeft - page.left));
+        const y = Math.min(source.height, Math.max(0, root.top + this.root.clientTop - page.top));
+        const [left, top] = source.convertToPdfPoint(x, y);
+        const dest = target.dest.slice();
+        if (dest[2] === null) dest[2] = mode === 'width' ? top : left;
+        if (xyz && dest[3] === null) dest[3] = top;
+        target.dest = dest;
+      }
+    }
+    if (xyz) return this.applyDestinationScale(target.dest[4]);
+    if (mode) target.fit = { mode };
+    return false;
+  }
+
+  private applyDestinationScale(requested: unknown): boolean {
+    if (typeof requested !== 'number' || !Number.isFinite(requested) || requested <= 0) return false;
+    const scale = Math.max(this.options.minScale ?? 0.1, Math.min(this.options.maxScale ?? 8, requested));
+    if (!Number.isFinite(scale) || scale <= 0 || (scale === this.state.scale && this.state.fit === 'none')) return false;
+    this.viewBeforeDestinationZoom ??= { fit: this.state.fit, scale: this.state.scale };
+    this.state.fit = 'none';
+    this.state.scale = scale;
+    return true;
+  }
+
+  private applyDestinationFit(index: number, viewport: PageViewport): boolean {
+    const target = this.bookmarkTarget;
+    const fit = target?.fit;
+    if (!fit || target.index !== index || !this.hasPageTarget()) return false;
+    const { clientWidth, clientHeight } = this.root;
+    if (!clientWidth || !clientHeight) return false;
+    target.fit = undefined;
+    const { mode } = fit;
+    let { width, height } = viewport;
+    if (mode === 'rectangle') {
+      const rect = destinationRectangle(viewport, target.dest);
+      if (!rect) return false;
+      width = rect.right - rect.left;
+      height = rect.bottom - rect.top;
+    }
+    const scaleX = clientWidth / width, scaleY = clientHeight / height;
+    const scale = mode === 'width' ? scaleX : mode === 'height' ? scaleY : Math.min(scaleX, scaleY);
+    // A scrollbar can shrink the viewport after fitting. Keep the smaller scale through first paint.
+    if (!this.applyDestinationScale(fit.applied ? Math.min(scale, this.state.scale) : scale)) return false;
+    fit.applied = true;
+    target.fit = fit;
+    return true;
+  }
+
   fit(mode: PagedPreviewState['fit'] = 'contain'): void {
+    if (this.bookmarkTarget) this.bookmarkTarget.fit = undefined;
+    if (this.viewBeforeDestinationZoom) {
+      this.state.scale = this.viewBeforeDestinationZoom.scale;
+      this.viewBeforeDestinationZoom = undefined;
+    }
     this.state.fit = mode;
     this.relayout();
   }
@@ -1264,7 +1489,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     if (!layout) return;
     const atEnd = this.virtual && this.atScrollEnd();
     const keepTarget = this.hasPageTarget();
-    const top = this.root.scrollTop * this.positionedScrollRatio;
+    const top = keepTarget && !this.viewportHeight ? layout.offset(this.state.pageIndex)
+      : this.root.scrollTop * this.positionedScrollRatio;
     const index = this.virtual && !keepTarget ? Math.min(layout.count - 1, layout.firstAfter(top)) : this.state.pageIndex;
     const anchor = this.pageSlots.get(index)?.element;
     const offset = this.virtual ? top - layout.offset(index)
@@ -1338,6 +1564,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       const pages = new Set(this.virtual ? [this.state.pageIndex] : this.pageSlots.keys());
       return { needed: pages, visible: pages };
     }
+    // Native scrolling cannot restore a page target until a hidden viewport opens.
+    if (!this.viewportHeight && this.pageTargetScrollTop !== undefined) this.relayout();
     const top = this.root.scrollTop * this.scrollRatio(height), bottom = top + height;
     // Finish the visible preview first; nearby pages can be prepared after loading settles.
     const margin = this.state.loading ? 0 : height / 2;
@@ -1359,7 +1587,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.pageTargetScrollTop = undefined;
     if (visible.has(layout.count - 1) && this.atScrollEnd()) active = layout.count - 1;
     if (active !== this.state.pageIndex) {
+      this.cancelLabelNavigation();
       this.state.pageIndex = active;
+      this.refreshPageLabel();
       this.emit('statechange', this.getState());
     }
     return { needed, visible };
@@ -1511,7 +1741,12 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const anchor = this.pageSlots.get(anchorIndex)?.element;
     const anchorTop = this.virtual ? layout.offset(anchorIndex) : (anchor?.offsetTop ?? 0);
     const logicalTop = this.root.scrollTop * this.scrollRatio();
-    if (layout.measure(index, base.width, base.height)) {
+    const measured = layout.measure(index, base.width, base.height);
+    if (this.applyDestinationFit(index, base)) {
+      this.relayout();
+      return;
+    }
+    if (measured) {
       if (this.virtual) {
         const atEnd = this.atScrollEnd();
         const keepTarget = this.hasPageTarget();
@@ -1928,6 +2163,11 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const controller = this.loadController;
     this.loadController = undefined;
     controller?.abort();
+    this.labelRead?.controller.abort();
+    this.labelRead = undefined;
+    this.cancelLabelNavigation();
+    delete this.state.pageLabel;
+    delete this.state.pageLabels;
     this.unbindTouch();
     if (this.animationFrame !== null) cancelAnimationFrame(this.animationFrame);
     this.animationFrame = null;
@@ -1949,8 +2189,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.refreshPaintWindow = undefined;
     this.renderAgain = false;
     this.root.replaceChildren();
-    const task = this.loadingTask, pdf = this.document, worker = this.localWorker;
+    const task = this.loadingTask, pdf = this.document, worker = this.localWorker, input = this.protectedInput;
     this.loadingTask = null;
+    this.protectedInput = undefined;
     this.localWorker = undefined;
     this.document = null;
     this.cancelRangeReads = false;
@@ -1966,9 +2207,17 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.findControls.close();
     this.resetSearch('', false);
     this.pdfjs = undefined;
-    const destroying = task ? task.destroy() : pdf?.destroy() ?? Promise.resolve();
+    let destroying = task ? task.destroy() : pdf?.destroy() ?? Promise.resolve();
+    if (input) destroying = destroying.finally(() => clearProtectedPdfInput(input));
     return worker ? worker.close(destroying) : destroying;
   }
+}
+
+function mountedPdfTextOffsets(slot: PageSlot): number[] | undefined {
+  if (!slot.textLayer) return;
+  const progress = slot.textProgress;
+  return slot.textOffsets ?? (progress?.state !== 'unavailable'
+    && progress?.offsets.length === slot.textLayer.textDivs.length ? progress.offsets : undefined);
 }
 
 function canvasPixels(canvas?: HTMLCanvasElement): number { return canvas ? canvas.width * canvas.height : 0; }
@@ -1996,7 +2245,9 @@ function pdfPagesMapper(pdf: PDFDocumentProxy, pdfjs?: PdfDisplay) {
 }
 
 function requestPdfNavigation<T>(pdf: PDFDocumentProxy, signal: AbortSignal,
-  request: { destination?: PdfDestination; destKey?: string; pageIndex?: number; outlineStart?: string }): Promise<T | null> | undefined {
+  request: { destination?: PdfDestination; destKey?: string; pageIndex?: number; outlineStart?: string; openAction?: boolean;
+    labelPage?: number; pageLabel?: string },
+  onOutlineItem?: (item: PdfOutlineItem) => void): Promise<T | null> | undefined {
   const messages = pdf._transport?.messageHandler as PdfStreamMessages | undefined;
   if (!messages?.sendWithStream) return;
   return (async () => {
@@ -2005,9 +2256,15 @@ function requestPdfNavigation<T>(pdf: PDFDocumentProxy, signal: AbortSignal,
     const cancel = () => { void reader.cancel(new DOMException('PDF navigation cancelled.', 'AbortError')).catch(() => {}); };
     signal.addEventListener('abort', cancel, { once: true });
     try {
-      const { value } = await reader.read();
-      signal.throwIfAborted();
-      return value ?? null;
+      for (;;) {
+        const { value } = await reader.read();
+        signal.throwIfAborted();
+        if (onOutlineItem && value?.outlineItem) onOutlineItem(value.outlineItem);
+        else return value ?? null;
+      }
+    } catch (error) {
+      cancel();
+      throw error;
     } finally {
       signal.removeEventListener('abort', cancel);
       reader.releaseLock();
@@ -2015,22 +2272,32 @@ function requestPdfNavigation<T>(pdf: PDFDocumentProxy, signal: AbortSignal,
   })();
 }
 
-function bookmarkPoint(page: PDFPageProxy, scale: number, destination: readonly unknown[]): [number, number] | undefined {
-  const [, command, first, second, third, fourth] = destination;
+function destinationRectangle(viewport: PageViewport, destination: readonly unknown[]): PageArea | undefined {
+  const coordinates = destination.slice(2, 6);
+  if (coordinates.length !== 4 || !coordinates.every(value => typeof value === 'number' && Number.isFinite(value))) return;
+  const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(coordinates as number[]);
+  if (x1 === x2 || y1 === y2 || !Number.isFinite(x2 - x1) || !Number.isFinite(y2 - y1)) return;
+  return { left: Math.min(x1, x2), top: Math.min(y1, y2), right: Math.max(x1, x2), bottom: Math.max(y1, y2) };
+}
+
+function bookmarkPoint(page: PDFPageProxy, scale: number, destination: readonly unknown[],
+  { clientWidth, clientHeight }: HTMLElement): [number, number] | undefined {
+  const [, command, first, second] = destination;
   const kind = (command as { name?: string } | null)?.name;
   const viewport = page.getViewport({ scale });
-  const [left, bottom, right, top] = page.view;
-  const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-  let x: number, y: number;
   if (kind === 'FitR') {
-    const [x1, y1, x2, y2] = viewport.convertToViewportRectangle([
-      number(first, left), number(second, bottom), number(third, right), number(fourth, top)
-    ]);
-    x = Math.min(x1, x2); y = Math.min(y1, y2);
-  } else if (kind === 'XYZ' || kind === 'FitH' || kind === 'FitBH' || kind === 'FitV' || kind === 'FitBV') {
-    const horizontal = kind === 'FitH' || kind === 'FitBH';
-    [x, y] = viewport.convertToViewportPoint(horizontal ? left : number(first, left), number(horizontal ? first : second, top));
-  } else return;
+    const rect = destinationRectangle(viewport, destination);
+    if (!rect) return;
+    const x = rect.left - Math.max(0, clientWidth - (rect.right - rect.left)) / 2;
+    const y = rect.top - Math.max(0, clientHeight - (rect.bottom - rect.top)) / 2;
+    return [Math.max(1 - clientWidth, Math.min(x, viewport.width - 1)),
+      Math.max(1 - clientHeight, Math.min(y, viewport.height - 1))];
+  }
+  const horizontal = kind === 'FitH' || kind === 'FitBH';
+  if (!horizontal && kind !== 'XYZ' && kind !== 'FitV' && kind !== 'FitBV') return;
+  const [left, , , top] = page.view;
+  const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  const [x, y] = viewport.convertToViewportPoint(horizontal ? left : number(first, left), number(horizontal ? first : second, top));
   return [Math.max(0, Math.min(x, viewport.width - 1)), Math.max(0, Math.min(y, viewport.height - 1))];
 }
 
@@ -2087,19 +2354,30 @@ function bindPdfPageLookup(pdf: PDFDocumentProxy, pdfjs: PdfDisplay): PdfPageLoo
 
 async function readPdfAttachment<T extends PdfAttachmentStreamData>(messages: PdfAttachmentMessages,
   request: PdfAttachmentRead | PdfAttachmentList, loadSignal?: AbortSignal, readSignal?: AbortSignal,
-  discard?: (value: T) => void): Promise<T | undefined> {
+  { discard, onEntry }: { discard?: (value: T) => void; onEntry?: (entry: PdfAttachmentInfo) => void } = {}): Promise<T | undefined> {
   loadSignal?.throwIfAborted();
   readSignal?.throwIfAborted();
-  const reader = (messages.sendWithStream('GetAttachments', request) as ReadableStream<T>).getReader();
-  const abort = () => { void reader.cancel(new DOMException('PDF attachment read cancelled.', 'AbortError')).catch(() => {}); };
+  const reader = (messages.sendWithStream('GetAttachments', request) as ReadableStream<T | PdfAttachmentInfo>).getReader();
+  let cancelled = false;
+  const abort = () => {
+    if (cancelled) return;
+    cancelled = true;
+    void reader.cancel(new DOMException('PDF attachment read cancelled.', 'AbortError')).catch(() => {});
+  };
   loadSignal?.addEventListener('abort', abort, { once: true });
   readSignal?.addEventListener('abort', abort, { once: true });
   try {
-    const { value } = await reader.read();
-    if (value !== undefined && (loadSignal?.aborted || readSignal?.aborted)) discard?.(value);
-    loadSignal?.throwIfAborted();
-    readSignal?.throwIfAborted();
-    return value;
+    for (;;) {
+      const { value } = await reader.read();
+      if (value !== undefined && (loadSignal?.aborted || readSignal?.aborted)) discard?.(value as T);
+      loadSignal?.throwIfAborted();
+      readSignal?.throwIfAborted();
+      if (onEntry && value && 'id' in value && typeof value.id === 'string') onEntry(value as PdfAttachmentInfo);
+      else return value as T | undefined;
+    }
+  } catch (error) {
+    abort();
+    throw error;
   } finally {
     loadSignal?.removeEventListener('abort', abort);
     readSignal?.removeEventListener('abort', abort);
@@ -2109,6 +2387,10 @@ async function readPdfAttachment<T extends PdfAttachmentStreamData>(messages: Pd
 
 function clearPdfAttachmentBytes(bytes?: Uint8Array | null): void {
   if (bytes?.byteLength) bytes.fill(0);
+}
+
+function clearProtectedPdfInput(input?: string | Uint8Array | Blob): void {
+  if (input instanceof Uint8Array) clearPdfAttachmentBytes(input);
 }
 
 function setTextLayerScale(element: HTMLElement, scale: number, userUnit = 1): void {

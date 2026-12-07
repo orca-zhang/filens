@@ -13,11 +13,12 @@ export function isPdfWorker(file: string): boolean {
 }
 
 export async function readPdfWorker(minified: boolean, { readOnly = false } = {}): Promise<Buffer> {
-  const [upstream, storage, rangeRequests, pageRefs] = await Promise.all([
+  const [upstream, storage, rangeRequests, pageRefs, xrefEntries] = await Promise.all([
     readFile(require.resolve('pdfjs-dist/build/pdf.worker.mjs'), 'utf8'),
     readFile(new URL('../packages/pdf/src/range-bytes.mjs', import.meta.url), 'utf8'),
     readFile(new URL('../packages/pdf/src/range-requests.mjs', import.meta.url), 'utf8'),
-    readFile(new URL('../packages/pdf/src/page-refs.mjs', import.meta.url), 'utf8')
+    readFile(new URL('../packages/pdf/src/page-refs.mjs', import.meta.url), 'utf8'),
+    readFile(new URL('../packages/pdf/src/xref-entries.mjs', import.meta.url), 'utf8')
   ]);
   let source = patchRangeStorage(patchStreamCancellation(upstream), storage);
   source = patchContentStreams(source);
@@ -36,9 +37,14 @@ export async function readPdfWorker(minified: boolean, { readOnly = false } = {}
   source = patchAnnotationRanges(source);
   source = patchAttachments(source);
   source = patchObjectStreamRanges(source);
+  source = patchXRefEntries(source, xrefEntries);
   source = patchEncryptionDiagnostics(source);
+  source = patchEncryptionScratch(source);
+  source = patchDecodedStorage(source);
+  source = patchProtectedWorkerInput(source);
+  source = patchOpenJpegLoading(source);
   source = replace(source, '        fingerprints,\n        htmlForXfa\n',
-    '        fingerprints,\n        filensEncrypted: Boolean(pdfManager.pdfDocument.xref.encrypt),\n        htmlForXfa\n');
+    '        fingerprints,\n        filensEncrypted: Boolean(pdfManager.pdfDocument.xref.encrypt),\n        filensOpenAction: pdfManager.pdfDocument.catalog.hasFilensOpenAction,\n        filensPageLabels: pdfManager.pdfDocument.catalog.hasFilensPageLabels,\n        htmlForXfa\n');
   if (readOnly) {
     // The standalone preview reads PDFs and attachments without generating edited PDFs.
     const start = source.indexOf('    handler.on("ExtractPages",');
@@ -146,6 +152,225 @@ function patchEncryptionDiagnostics(source: string): string {
     const ownerBytes = stringToBytes(owner), userBytes = stringToBytes(user);`);
 }
 
+function patchEncryptionScratch(source: string): string {
+  source = patchSharedPdfCipherTables(source);
+  source = replace(source, 'class ARCFourCipher {', `function clearPdfCryptoBytes(bytes) {
+  if (bytes) new Uint8Array(bytes.buffer).fill(0);
+}
+function clearPdfCipher(cipher) {
+  cipher._key?.fill(0);
+  cipher.s?.fill(0);
+}
+class ARCFourCipher {`);
+  source = replace(source, '    chunk = decrypt(chunk, !hasMoreData);', `    const input = chunk;
+    chunk = decrypt(input, !hasMoreData);`);
+  source = replace(source, '    buffer.set(chunk, bufferLength);\n    this.bufferLength = newLength;\n  }\n  getOriginalStream()', `    buffer.set(chunk, bufferLength);
+    // Identity filters return the borrowed source view.
+    if (chunk !== input) chunk.fill(0);
+    this.bufferLength = newLength;
+  }
+  getOriginalStream()`);
+  source = replace(source, '      output.set(result[i], j);\n    }\n    return output;\n  }\n  decryptBlock(data, finalize, iv', `      output.set(result[i], j);
+      clearPdfCryptoBytes(result[i]);
+    }
+    return output;
+  }
+  decryptBlock(data, finalize, iv`);
+  source = replace(source, `      return cipher.decryptBlock(data, finalize);
+    });
+  }
+  decryptString(s) {
+    const cipher = new this.StringCipherConstructor();
+    let data = stringToBytes(s);
+    data = cipher.decryptBlock(data, true);
+    return bytesToString(data);`, `      try {
+        return cipher.decryptBlock(data, finalize);
+      } finally {
+        if (finalize) clearPdfCipher(cipher);
+      }
+    });
+  }
+  decryptString(s) {
+    const cipher = new this.StringCipherConstructor();
+    const input = stringToBytes(s);
+    let data;
+    try {
+      data = cipher.decryptBlock(input, true);
+      return bytesToString(data);
+    } finally {
+      input.fill(0);
+      data?.fill(0);
+      clearPdfCipher(cipher);
+    }`);
+
+  for (const [password, context] of [['owner', 'userBytes'], ['user', '[]']]) {
+    source = replace(source, `    const result = this._hash(password, hashData, ${context});
+    return isArrayEqual(result, ${password}Password);`, `    let result;
+    try {
+      result = this._hash(password, hashData, ${context});
+      return isArrayEqual(result, ${password}Password);
+    } finally {
+      hashData.fill(0);
+      clearPdfCryptoBytes(result);
+    }`);
+    source = replace(source, `    const key = this._hash(password, hashData, ${context});
+    const cipher = new AES256Cipher(key);
+    return cipher.decryptBlock(${password}Encryption, false, new Uint8Array(16));`, `    let key, cipher;
+    try {
+      key = this._hash(password, hashData, ${context});
+      cipher = new AES256Cipher(key);
+      return cipher.decryptBlock(${password}Encryption, false, new Uint8Array(16));
+    } finally {
+      hashData.fill(0);
+      clearPdfCryptoBytes(key);
+      if (cipher) clearPdfCipher(cipher);
+    }`);
+  }
+  source = replace(source, '    let e = [0];\n    let i = 0;', '    let e = new Uint8Array(1);\n    let i = 0;');
+  source = replace(source, `      const cipher = new AES128Cipher(k.subarray(0, 16));
+      e = cipher.encrypt(k1, k.subarray(16, 32));
+      const remainder = Math.sumPrecise(e.slice(0, 16)) % 3;`, `      combinedArray.fill(0);
+      const cipher = new AES128Cipher(k.subarray(0, 16));
+      e.fill(0);
+      try {
+        e = cipher.encrypt(k1, k.subarray(16, 32));
+      } finally {
+        k.fill(0);
+        k1.fill(0);
+        clearPdfCipher(cipher);
+      }
+      const remainder = Math.sumPrecise(e.subarray(0, 16)) % 3;`);
+  source = replace(source, '    return k.subarray(0, 32);', '    e.fill(0);\n    return k.subarray(0, 32);');
+  source = replace(source, '    let hash = calculateMD5(hashData, 0, i);',
+    '    let hash = calculateMD5(hashData, 0, i);\n    hashData.fill(0);', 2);
+  for (const length of ['keyLengthInBytes', 'hash.length']) {
+    source = replace(source, `        hash = calculateMD5(hash, 0, ${length});`, `        const next = calculateMD5(hash, 0, ${length});
+        hash.fill(0);
+        hash = next;`);
+  }
+  source = replace(source, '      checkData = cipher.encryptBlock(calculateMD5(hashData, 0, i));',
+    '      checkData = cipher.encryptBlock(calculateMD5(hashData, 0, i));\n      clearPdfCipher(cipher);');
+  source = replace(source, `        checkData = cipher.encryptBlock(checkData);
+      }`, `        const next = cipher.encryptBlock(checkData);
+        checkData.fill(0);
+        checkData = next;
+        clearPdfCipher(cipher);
+      }
+      derivedKey.fill(0);`);
+  source = replace(source, `      checkData = cipher.encryptBlock(CipherTransformFactory._defaultPasswordBytes);
+    }
+    return checkData.every((data, k) => userPassword[k] === data) ? encryptionKey : null;`, `      checkData = cipher.encryptBlock(CipherTransformFactory._defaultPasswordBytes);
+      clearPdfCipher(cipher);
+    }
+    const valid = checkData.every((data, k) => userPassword[k] === data);
+    checkData.fill(0);
+    if (!valid) hash.fill(0);
+    return valid ? encryptionKey : null;`);
+  source = replace(source, `        userPassword = cipher.encryptBlock(userPassword);
+      }
+    } else {
+      cipher = new ARCFourCipher(hash.subarray(0, keyLengthInBytes));
+      userPassword = cipher.encryptBlock(ownerPassword);
+    }
+    return userPassword;`, `        const next = cipher.encryptBlock(userPassword);
+        if (userPassword !== ownerPassword) userPassword.fill(0);
+        userPassword = next;
+        clearPdfCipher(cipher);
+      }
+      derivedKey.fill(0);
+    } else {
+      cipher = new ARCFourCipher(hash.subarray(0, keyLengthInBytes));
+      userPassword = cipher.encryptBlock(ownerPassword);
+      clearPdfCipher(cipher);
+    }
+    hash.fill(0);
+    return userPassword;`);
+  source = replace(source, '    const hash = calculateMD5(key, 0, i);',
+    '    const hash = calculateMD5(key, 0, i);\n    key.fill(0);');
+  source = replace(source, '      this.encryptionKey.set(encryptionKey);',
+    '      this.encryptionKey.set(encryptionKey);\n      clearPdfCryptoBytes(encryptionKey);');
+  source = replace(source, `      const decodedPassword = this.#decodeUserPassword(passwordBytes, ownerPassword, revision, keyLength);
+      encryptionKey = this.#prepareKeyData(fileIdBytes, decodedPassword, ownerPassword, userPassword, flags, revision, keyLength, encryptMetadata);`, `      const decodedPassword = this.#decodeUserPassword(passwordBytes, ownerPassword, revision, keyLength);
+      try {
+        encryptionKey = this.#prepareKeyData(fileIdBytes, decodedPassword, ownerPassword, userPassword, flags, revision, keyLength, encryptMetadata);
+      } finally {
+        decodedPassword.fill(0);
+      }`);
+  const derivation = /    let encryptionKey;\n(    if \(algorithm !== 5\) \{[\s\S]+?)\n    if \(algorithm === 4 && encryptionKey.length < 16\) \{/.exec(source);
+  if (!derivation) throw new Error('PDF.js changed its document key derivation.');
+  source = replace(source, derivation[1], `    try {
+${derivation[1].replace(/^/gm, '  ')}
+    } finally {
+      passwordBytes?.fill(0);
+    }`);
+  const key = /    if \(algorithm === 4 && encryptionKey.length < 16\) \{[\s\S]+?\n    \}/.exec(source)?.[0];
+  const filters = /    if \(algorithm >= 4\) \{\n      const cf = dict.get\("CF"\);[\s\S]+?\n    \}/.exec(source)?.[0];
+  if (!key || !filters) throw new Error('PDF.js changed its encryption key initialization.');
+  // The crypt filter dictionary can need another range even after the password validates.
+  source = replace(source, key + ' else {\n      this.encryptionKey = encryptionKey;\n    }\n' + filters, `    try {
+${filters.replace(/^/gm, '  ')}
+    } catch (error) {
+      clearPdfCryptoBytes(encryptionKey);
+      throw error;
+    }
+${key} else {
+      this.encryptionKey = encryptionKey;
+    }`);
+  source = patchPdfHashScratch(source);
+  return replace(source, '      this.encrypt = new CipherTransformFactory(encrypt, fileId, this.pdfManager.password);', `      const factory = new CipherTransformFactory(encrypt, fileId, this.pdfManager.password);
+      clearPdfCryptoBytes(this.encrypt?.encryptionKey);
+      this.encrypt = factory;`);
+}
+
+function patchPdfHashScratch(source: string): string {
+  source = replace(source, 'function calculateMD5(data, offset, length) {',
+    'function calculateMD5(data, offset, length, sensitive) {');
+  source = replace(source, '  return new Uint8Array([h0 & 0xFF, h0 >> 8', `  if (sensitive) {
+    padded.fill(0);
+    w.fill(0);
+  }
+  return new Uint8Array([h0 & 0xFF, h0 >> 8`);
+  const start = source.indexOf('class CipherTransformFactory {'), end = source.indexOf('class XRef {', start);
+  if (start < 0 || end < 0) throw new Error('PDF.js changed its MD5 password operations.');
+  const crypto = source.slice(start, end);
+  const sensitive = crypto.replaceAll(/\bcalculateMD5\([^()\n]+\)/g, call => call.slice(0, -1) + ', true)');
+  source = replace(source, crypto, sensitive);
+  source = replace(source, '  return new Uint8Array([h0 >> 24 & 0xFF, h0 >> 16', `  padded.fill(0);
+  w.fill(0);
+  return new Uint8Array([h0 >> 24 & 0xFF, h0 >> 16`);
+  return replace(source, '  return result;\n}\nfunction calculateSHA384(', `  padded.fill(0);
+  for (const word of w) word.high = word.low = 0;
+  return result;
+}
+function calculateSHA384(`);
+}
+
+function patchSharedPdfCipherTables(source: string): string {
+  const start = source.indexOf('class AESBaseCipher {'), end = source.indexOf('class PDFBase {', start);
+  if (start < 0 || end < 0) throw new Error('PDF.js changed its AES classes.');
+  const classes = source.slice(start, end);
+  const inverse = /^  _inv_s = new Uint8Array\(.+\);$/m.exec(classes)?.[0];
+  const mix = /^  _mix = new Uint32Array\(.+\);$/m.exec(classes)?.[0];
+  const rounds = /^  _rcon = new Uint8Array\(\[([^\]]+)\]\);$/m.exec(classes);
+  if (!inverse || !mix || !rounds) throw new Error('PDF.js changed its AES tables.');
+  let shared = replace(classes, inverse, `  static _inv_s = new Uint8Array(256);
+  static {
+    this._s.forEach((value, index) => { this._inv_s[value] = index; });
+  }`);
+  // Build the inverse MixColumns table from multiplication by 2 in GF(2^8).
+  shared = replace(shared, mix + '\n  _mixCol = new Uint8Array(256).map((_, i) => i < 128 ? i << 1 : i << 1 ^ 0x1b);',
+    `  static _mixCol = new Uint8Array(256).map((_, i) => i < 128 ? i << 1 : i << 1 ^ 0x1b);
+  static _mix = new Uint32Array(256).map((_, i) => {
+    const x = this._mixCol[i], y = this._mixCol[x], z = this._mixCol[y];
+    return (x ^ y ^ z) << 24 | (i ^ z) << 16 | (i ^ y ^ z) << 8 | (i ^ x ^ z);
+  });`);
+  shared = replace(shared, '  _s = new Uint8Array(', '  static _s = new Uint8Array(');
+  shared = replace(shared, rounds[0], `  static _rcon = new Uint8Array([${rounds[1].split(',').slice(0, 11).join(',')}]);`);
+  shared = replace(shared, '    const rcon = this._rcon;', '    const rcon = AES128Cipher._rcon;');
+  shared = shared.replaceAll(/\bthis\.(_s|_inv_s|_mix|_mixCol)\b/g, 'AESBaseCipher.$1');
+  return source.slice(0, start) + shared + source.slice(end);
+}
+
 export function pdfWorkerAsset(): Plugin {
   let developmentUrl = '';
   let source: Promise<Buffer> | undefined;
@@ -172,6 +397,26 @@ export function pdfWorkerAsset(): Plugin {
   };
 }
 
+export async function readPdfOpenJpegNotices(): Promise<string> {
+  const files = ['LICENSE_OPENJPEG', 'LICENSE_PDFJS_OPENJPEG'];
+  const notices = await Promise.all(files.map(name => readFile(require.resolve(`pdfjs-dist/wasm/${name}`), 'utf8')));
+  return notices.join('\n\n');
+}
+
+export function pdfImageWasmAsset(): Plugin {
+  return {
+    name: 'filens-pdf-image-wasm', enforce: 'pre', apply: 'build',
+    async transform(code, id) {
+      if (!id.replaceAll('\\', '/').endsWith('/pdf/src/pdf-display.ts')) return;
+      const bytes = await readFile(require.resolve('pdfjs-dist/wasm/openjpeg.wasm'));
+      const reference = this.emitFile({ type: 'asset', fileName: 'pdf/openjpeg.wasm', source: bytes });
+      this.emitFile({ type: 'asset', fileName: 'pdf/THIRD-PARTY-NOTICES.txt', source: await readPdfOpenJpegNotices() });
+      return { code: replace(code, "new URL('pdfjs-dist/wasm/openjpeg.wasm', import.meta.url).href",
+        `import.meta.ROLLUP_FILE_URL_${reference}`), map: null };
+    }
+  };
+}
+
 export function pdfDocumentPages({ browserOnly = false } = {}): Plugin {
   return {
     name: 'filens-pdf-document-pages',
@@ -192,6 +437,14 @@ export function pdfDocumentPages({ browserOnly = false } = {}): Plugin {
       if (!mapper) throw new Error('PDF.js changed its page mapper.');
       // Each transport owns its page count, mapping and cache listener.
       let source = replace(code, mapper, mapper.replace(/^  static (#\w+)/gm, '  $1').replaceAll('PagesMapper.#', 'this.#'));
+      source = replace(source, '  const docParams = {\n    docId,',
+        '  const docParams = {\n    docId,\n    filensSensitive: src.filensSensitive === true,');
+      // Transfer the snapshot once the display has a transport that can terminate the document.
+      source = replace(source, '    data,\n    password,\n    disableAutoFetch,', '    password,\n    disableAutoFetch,');
+      source = replace(source, 'sendWithPromise("GetDocRequest", docParams, data ? [data.buffer] : null)',
+        'sendWithPromise("GetDocRequest", docParams)');
+      source = replace(source, 'messageHandler.send("Ready", null);',
+        'messageHandler.send("Ready", data, data ? [data.buffer] : undefined);');
       source = replace(source, '  #pagesMapper = PagesMapper.instance;\n  constructor(pageIndex,',
         '  get #pagesMapper() { return this._transport.pagesMapper; }\n  constructor(pageIndex,');
       source = replace(source, '  #pagesMapper = PagesMapper.instance;\n  constructor(messageHandler,',
@@ -498,8 +751,12 @@ function patchRangeStorage(upstream: string, storage: string): string {
     if (sparse) this.bytes = new PdfRangeBytes(length, chunkSize);`);
   stream = replace(stream, '    this.bytes.set(new Uint8Array(chunk), begin);',
     `    if (chunk instanceof PdfContentBytes) this.bytes = chunk;
-    else if (chunk instanceof PdfRangeBytes) this.bytes.commitRange(chunk, begin);
-    else this.bytes.set(chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk), begin);`);
+    else if (chunk instanceof PdfRangeBytes) this.bytes.commitRange(chunk, begin, this.manager?.pdfStream?.filensSensitive);
+    else {
+      const bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
+      this.bytes.set(bytes, begin);
+      if (this.manager?.pdfStream?.filensSensitive) bytes.fill(0);
+    }`);
   stream = replace(stream, 'return this.bytes[this.pos++];',
     'return this.bytes instanceof Uint8Array ? this.bytes[this.pos++] : this.bytes.byteAt(this.pos++);');
   stream = replace(stream, '  getByteRange(begin, end) {', '  getByteRange(begin, end, copy = false) {');
@@ -515,7 +772,7 @@ function patchRangeStorage(upstream: string, storage: string): string {
   }
   getBaseStreams() {`);
   let source = upstream.slice(0, first) + '/*! FiLens modification: allocate PDF range storage by received chunk. */\n'
-    + storage.replaceAll('export class', 'class') + '\n' + stream + upstream.slice(last);
+    + storage.replaceAll(/^export /gm, '') + '\n' + stream + upstream.slice(last);
   source = replace(source, 'new Uint8Array(stream.bytes.buffer, stream.start, stream.end - stream.start)',
     'stream.getByteRange(stream.start, stream.end)');
   source = replace(source, 'length: stream.bytes.byteLength', 'length: stream.end');
@@ -583,9 +840,9 @@ function patchContentStreams(source: string): string {
     }
     const newLength = bufferLength + chunk.length;`);
   source = replace(source, 'class ColorSpaceUtils {', `class PdfContentSequence extends StreamsSequenceStream {
-  constructor(streams, onError) {
+  constructor(streams, onError, decodedBuffers) {
     super(streams, onError);
-    this.buffer = new PdfContentBytes();
+    this.buffer = new PdfContentBytes(decodedBuffers);
   }
   ensureBuffer() {
     return this.buffer;
@@ -608,7 +865,7 @@ class ColorSpaceUtils {`);
   return replace(source, '      return new StreamsSequenceStream(content, this.#onSubStreamError.bind(this));',
     `      const Sequence = this.xref.stream instanceof ChunkedStream && !(this.xref.stream.bytes instanceof Uint8Array)
         ? PdfContentSequence : StreamsSequenceStream;
-      return new Sequence(content, this.#onSubStreamError.bind(this));`);
+      return new Sequence(content, this.#onSubStreamError.bind(this), this.xref.filensDecodedBuffers);`);
 }
 
 function patchRangeRequests(source: string, requests: string): string {
@@ -620,9 +877,11 @@ class ChunkedStreamManager {
   if (start < 0 || end < 0) throw new Error('PDF.js changed its range request manager.');
   source = replace(source, source.slice(start, end), `  async sendRequest(begin, end, rangeReader, signal) {
     const chunkSize = this.stream.bytes instanceof PdfRangeBytes ? this.chunkSize : 0;
+    const sensitive = this.pdfStream.filensSensitive;
     try {
-      const chunk = await PdfRangeBytes.read(rangeReader, end - begin, chunkSize, signal);
+      const chunk = await PdfRangeBytes.read(rangeReader, end - begin, chunkSize, signal, sensitive);
       if (!this.aborted && !signal?.aborted) this.onReceiveData({ chunk, begin });
+      else if (sensitive) clearPdfWorkerBytes(chunk);
     } finally {
       this.pdfStream._rangeReaders.delete(rangeReader);
     }
@@ -644,6 +903,7 @@ class ChunkedStreamManager {
     '      this._contentLength = data.contentLength;\n      stream.filensBlobRanges = data.filensBlobRanges;');
   source = replace(source, '  _requestChunks(chunks) {', `  _requestChunks(chunks, signal, canCancel) {
     signal?.throwIfAborted();
+    if (this.aborted) return Promise.reject(new AbortException("PDF byte range reads cancelled."));
     if (backgroundPdfRanges.has(signal) || this.#rangeRequests.shouldQueue(chunks)) {
       return this.#rangeRequests.readChunks(chunks, signal);
     }`);
@@ -676,6 +936,224 @@ class ChunkedStreamManager {
             if (!terminated) onFailure(error);
           });`);
   return replace(source, '    for (const requestId of loadedRequests) {', '    for (const requestId of loadedRequests) {\n      this._chunksNeededByRequest.delete(requestId);');
+}
+
+function patchDecodedStorage(source: string): string {
+  source = replace(source, 'class XRef {', `class XRef {
+  get filensDecodedBuffers() {
+    if (this.encrypt || this.pdfManager?.filensSensitive) {
+      return this._filensDecodedBuffers ??= new PdfDecodedBuffers(this._filensDecodedClosed);
+    }
+  }
+  closeFilensDecodedBuffers() {
+    this._filensDecodedClosed = true;
+    this._filensDecodedBuffers?.close();
+  }`);
+  source = replace(source, 'class DecodeStream extends BaseStream {', `class DecodeStream extends BaseStream {
+  get filensDecodedBuffers() {
+    return this._filensDecodedBuffers ?? this.dict?.xref?.filensDecodedBuffers;
+  }
+  trackPdfDecoded(bytes) {
+    this.filensDecodedBuffers?.add(bytes);
+    return bytes;
+  }`);
+  source = replace(source, '    return this.buffer = buffer2;',
+    '    return this.buffer = this.trackPdfDecoded(buffer2);');
+  source = replace(source, '  constructor(streams, onError = null) {',
+    '  constructor(streams, onError = null, decodedBuffers) {');
+  source = replace(source, '    this.streams = streams;\n    this._onError = onError;',
+    '    this.streams = streams;\n    this._onError = onError;\n    this._filensDecodedBuffers = decodedBuffers;');
+  source = replace(source, '    this.buffer = data;\n    this.bufferLength = data.length;\n    this.eof = true;',
+    '    this.buffer = this.trackPdfDecoded(data);\n    this.bufferLength = data.length;\n    this.eof = true;');
+  source = replace(source, '    this.buffer = data;\n    this.bufferLength = dataLength;',
+    '    this.buffer = this.trackPdfDecoded(data);\n    this.bufferLength = dataLength;');
+  for (const decode of [
+    'JBig2WasmImage.decode(bytes, this.dict.get("Width"), this.dict.get("Height"), globals)',
+    'JpxImage.decode(bytes, decoderOptions)'
+  ]) {
+    source = replace(source, `this.buffer = await ${decode};`, `this.buffer = this.trackPdfDecoded(await ${decode});`);
+  }
+
+  const flate = /class FlateStream extends DecodeStream \{[\s\S]+?  get isAsync\(\) \{/.exec(source)?.[0];
+  if (!flate) throw new Error('PDF.js changed its asynchronous Flate decoder.');
+  let amended = replace(flate, '    try {\n      const {\n        readable,', '    const chunks = [];\n    try {\n      const {\n        readable,');
+  amended = replace(amended, '      const chunks = [];\n      let totalLength = 0;', '      let totalLength = 0;');
+  amended = replace(amended, '      return data;\n    } catch {', '      return this.trackPdfDecoded(data);\n    } catch {');
+  amended = replace(amended, '      return null;\n    }\n  }\n  get isAsync()', `      return null;
+    } finally {
+      if (this.filensDecodedBuffers) for (const chunk of chunks) chunk.fill(0);
+    }
+  }
+  get isAsync()`);
+  source = replace(source, flate, amended);
+
+  source = replace(source, '    const cipher = new this.StreamCipherConstructor();',
+    '    const cipher = new this.StreamCipherConstructor();\n    stream.dict?.xref?.filensDecodedBuffers?.add(cipher._key ?? cipher.s);');
+  source = replace(source, '  constructor(stringCipherConstructor, streamCipherConstructor) {',
+    '  constructor(stringCipherConstructor, streamCipherConstructor, ownedKey) {\n    this.ownedKey = ownedKey;');
+  source = replace(source, 'return new CipherTransform(cipherConstructor, cipherConstructor);',
+    'return new CipherTransform(cipherConstructor, cipherConstructor, key);');
+  source = replace(source, '  #buildCipherConstructor(cf, name, num, gen, key) {', `  #createObjectCipher(Cipher, num, gen, key) {
+    const objectKey = this.#buildObjectKey(num, gen, key, Cipher === AES128Cipher);
+    try {
+      return new Cipher(objectKey);
+    } finally {
+      clearPdfCryptoBytes(objectKey);
+    }
+  }
+  #buildCipherConstructor(cf, name, num, gen, key) {`);
+  source = replace(source, 'new ARCFourCipher(self.#buildObjectKey(num, gen, key, false))',
+    'self.#createObjectCipher(ARCFourCipher, num, gen, key)');
+  source = replace(source, 'new AES128Cipher(self.#buildObjectKey(num, gen, key, true))',
+    'self.#createObjectCipher(AES128Cipher, num, gen, key)');
+  source = replace(source, '    xrefEntry = this.encrypt && !suppressEncryption ? parser.getObj(this.encrypt.createCipherTransform(num, gen)) : parser.getObj();',
+    `    const transform = !suppressEncryption ? this.encrypt?.createCipherTransform(num, gen) : undefined;
+    try {
+      xrefEntry = parser.getObj(transform);
+    } finally {
+      clearPdfCryptoBytes(transform?.ownedKey);
+    }`);
+  return replace(source, '  await writeValue(obj, buffer, transform);\n  buffer.push("\\nendobj\\n");', `  try {
+    await writeValue(obj, buffer, transform);
+  } finally {
+    clearPdfCryptoBytes(transform?.ownedKey);
+  }
+  buffer.push("\\nendobj\\n");`);
+}
+
+function patchOpenJpegLoading(source: string): string {
+  const start = source.indexOf('class JpxImage {');
+  const end = source.indexOf('  static parseImageProperties(stream) {', start);
+  if (start < 0 || end < 0) throw new Error('PDF.js changed its JPEG 2000 decoder.');
+  const upstream = source.slice(start, end);
+  let jpx = replace(upstream, '  static #buffer = null;\n  static #handler = null;\n  static #modulePromise = null;',
+    '  static #modulePromises = new WeakMap();');
+  jpx = replace(jpx, '    handler,\n    useWasm,', '    useWasm,');
+  jpx = replace(jpx, '    if (!useWorkerFetch) {\n      this.#handler = handler;\n    }\n', '');
+  jpx = replace(jpx, `  static async #instantiateWasm(fallbackCallback, imports, successCallback) {
+    const filename = "openjpeg.wasm";
+    try {
+      if (!this.#buffer) {
+        if (this.#useWorkerFetch) {
+          this.#buffer = await fetchBinaryData(\`\${this.#wasmUrl}\${filename}\`);
+        } else {
+          this.#buffer = await this.#handler.sendWithPromise("FetchBinaryData", {
+            type: "wasmFactory",
+            filename
+          });
+        }
+      }
+      const results = await WebAssembly.instantiate(this.#buffer, imports);`, `  static async #instantiateWasm(handler, fallbackCallback, imports, successCallback) {
+    const filename = "openjpeg.wasm";
+    try {
+      const bytes = await (this.#useWorkerFetch ? fetchBinaryData(\`\${this.#wasmUrl}\${filename}\`)
+        : handler.sendWithPromise("FetchBinaryData", { type: "wasmFactory", filename }));
+      const results = await WebAssembly.instantiate(bytes, imports);`);
+  jpx = replace(jpx, '    } finally {\n      this.#handler = null;\n    }', '    }');
+  jpx = replace(jpx, '  } = {}) {\n    if (!this.#modulePromise) {', `  } = {}, handler) {
+    // PDF.js's main-thread fallback shares this class across documents.
+    const key = handler ?? this;
+    let modulePromise = this.#modulePromises.get(key);
+    if (!modulePromise) {`);
+  jpx = replace(jpx, 'instantiateWasm: this.#instantiateWasm.bind(this, resolve)',
+    'instantiateWasm: this.#instantiateWasm.bind(this, handler, resolve)');
+  jpx = replace(jpx, `      this.#modulePromise = Promise.race(promises);
+    }
+    const module = await this.#modulePromise;
+    if (!module) {`, `      modulePromise = Promise.race(promises);
+      this.#modulePromises.set(key, modulePromise);
+    }
+    const module = await modulePromise;
+    if (!module) {
+      if (this.#modulePromises.get(key) === modulePromise) this.#modulePromises.delete(key);`);
+  jpx = replace(jpx, '      if (ptr) {\n        module._free(ptr);',
+    '      if (ptr) {\n        module.clearInputBytes?.(ptr, bytes.length);\n        module._free(ptr);');
+  jpx = replace(jpx, '  static cleanup() {\n    this.#modulePromise = null;',
+    '  static cleanup(handler) {\n    this.#modulePromises.delete(handler ?? this);');
+  source = source.slice(0, start) + jpx + source.slice(end);
+  source = replace(source, '  var _malloc, _free, _jp2_decode,', `  Module["clearInputBytes"] = (pointer, length) => HEAPU8.fill(0, pointer, pointer + length);
+  var _malloc, _free, _jp2_decode,`);
+  source = replace(source, '    this.filensSensitive = filensSensitive;',
+    '    this.filensSensitive = filensSensitive;\n    this.filensJpxHandler = handler;');
+  source = replace(source, '    return this.pdfDocument.cleanup(manuallyTriggered);',
+    '    JpxImage.cleanup(this.filensJpxHandler);\n    return this.pdfDocument.cleanup(manuallyTriggered);');
+  return replace(source, 'JpxImage.decode(bytes, decoderOptions)',
+    'JpxImage.decode(bytes, decoderOptions, this.dict?.xref?.pdfManager?.filensJpxHandler)');
+}
+
+function patchProtectedWorkerInput(source: string): string {
+  source = replace(source, '  static createDocumentHandler(docParams, port) {', `  static createDocumentHandler(docParams, port) {
+    const sensitive = docParams.filensSensitive || docParams.password != null;`);
+  source = replace(source, '      const pdfManagerArgs = {\n        source: null,',
+    '      const pdfManagerArgs = {\n        source: null,\n        filensSensitive: sensitive,');
+  source = replace(source, 'class BasePdfManager {\n  constructor({\n    docBaseUrl,',
+    'class BasePdfManager {\n  constructor({\n    filensSensitive,\n    docBaseUrl,');
+  source = replace(source, '    this._docBaseUrl = parseDocBaseUrl(docBaseUrl);',
+    '    this.filensSensitive = filensSensitive;\n    this._docBaseUrl = parseDocBaseUrl(docBaseUrl);');
+  source = replace(source, '        fullReader = pdfStream.getFullReader();', `        fullReader = pdfStream.getFullReader();
+      pdfStream.filensSensitive = sensitive;`);
+  source = replace(source, '        loaded = 0;\n      fullReader.headersReady', `        loaded = 0;
+      const discardChunks = () => {
+        if (sensitive) for (const bytes of cachedChunks) new Uint8Array(bytes).fill(0);
+        cachedChunks = [];
+      };
+      fullReader.headersReady`);
+  source = replace(source, '        if (!fullReader.isRangeSupported) {', '        if (terminated || !fullReader.isRangeSupported) {');
+  source = replace(source, '                  pdfManagerArgs.source = arrayBuffersToBytes(cachedChunks);',
+    `                  pdfManagerArgs.source = arrayBuffersToBytes(cachedChunks);
+                  if (cachedChunks.length > 1) discardChunks();`);
+  source = replace(source, '            ensureNotTerminated();\n            if (done) {', `            if (terminated && sensitive && value) new Uint8Array(value).fill(0);
+            ensureNotTerminated();
+            if (done) {`);
+  source = replace(source, '        pdfManagerCapability.reject(reason);\n        cancelXHRs = null;',
+    '        discardChunks();\n        pdfStream.cancelAllRequests(reason);\n        pdfManagerCapability.reject(reason);\n        cancelXHRs = null;');
+  source = replace(source, '        pdfManagerCapability.reject(e);\n        cancelXHRs = null;',
+    '        discardChunks();\n        pdfManagerCapability.reject(e);\n        cancelXHRs = null;');
+  source = replace(source, '      cancelXHRs = reason => {\n        pdfStream.cancelAllRequests(reason);',
+    '      cancelXHRs = reason => {\n        discardChunks();\n        pdfStream.cancelAllRequests(reason);');
+  source = replace(source, '      stream.onReceiveProgressiveData(chunk);', `      try {
+        if (!this.aborted) stream.onReceiveProgressiveData(chunk);
+      } finally {
+        if (this.pdfStream.filensSensitive) new Uint8Array(chunk).fill(0);
+      }
+      if (this.aborted) return;`);
+  source = replace(source, '      function onFailure(ex) {\n        ensureNotTerminated();',
+    '      function onFailure(ex) {\n        if (terminated) return;');
+  source = replace(source, '      function pdfManagerReady() {\n        ensureNotTerminated();',
+    '      function pdfManagerReady() {\n        if (terminated) return;');
+  source = replace(source, '      function onSuccess(doc) {\n        ensureNotTerminated();',
+    '      function onSuccess(doc) {\n        if (terminated) return;\n        pdfManager.updatePassword(null);');
+  source = replace(source, 'loadDocument(false).then(onSuccess, function (reason) {\n          ensureNotTerminated();',
+    'loadDocument(false).then(onSuccess, function (reason) {\n          if (terminated) return;');
+  source = replace(source, 'pdfManager.requestLoadedStream().then(function () {\n            ensureNotTerminated();',
+    'pdfManager.requestLoadedStream().then(function () {\n            if (terminated) return;');
+  source = replace(source, '        if (terminated) {\n          newPdfManager.terminate(new AbortException("Worker was terminated."));\n          throw new Error("Worker was terminated");',
+    `        if (terminated) {
+          newPdfManager.terminate(new AbortException("Worker was terminated."));
+          if (sensitive) clearPdfWorkerBytes(newPdfManager.pdfDocument.stream.bytes);
+          newPdfManager.pdfDocument.xref.closeFilensDecodedBuffers();
+          return;`);
+  source = replace(source, '    handler.on("Terminate", function (data) {\n      terminated = true;',
+    `    handler.on("Terminate", function (data) {
+      const input = sensitive ? pdfManager?.pdfDocument.stream.bytes ?? docParams?.data : undefined;
+      const xref = pdfManager?.pdfDocument.xref;
+      const key = xref?.encrypt?.encryptionKey;
+      pdfManager?.updatePassword(null);
+      terminated = true;`);
+  source = replace(source, `      return Promise.all(waitOn).then(function () {
+        handler.destroy();
+        handler = null;
+      });`, `      return Promise.allSettled(waitOn).then(results => {
+        clearPdfWorkerBytes(input);
+        clearPdfCryptoBytes(key);
+        xref?.closeFilensDecodedBuffers();
+        handler.destroy();
+        handler = null;
+        const failure = results.find(result => result.status === "rejected");
+        if (failure) throw failure.reason;
+      });`);
+  return replace(source, '      setupDoc(docParams);\n      docParams = null;',
+    '      if (data) docParams.data = data;\n      setupDoc(docParams);\n      docParams = null;');
 }
 
 function patchTextRanges(source: string, pageRefs: string): string {
@@ -879,12 +1357,22 @@ function patchPageLookupRanges(source: string): string {
     const root = this.toplevelPagesDict, parent = this.#catDict.getRaw("Pages");
     const kids = await this.pdfManager.ensure(root, "get", ["Kids"]);
     if (!(parent instanceof Ref) || !Array.isArray(kids) || kids.length !== pageIndex + 1) return;
-    const numbers = new Set();
+    const descending = kids[0]?.num > kids.at(-1)?.num;
+    let ordered = true, previous = descending ? Infinity : -Infinity;
     for (const ref of kids) {
-      if (!(ref instanceof Ref) || ref.num === parent.num || numbers.has(ref.num)) return;
+      if (!(ref instanceof Ref) || ref.num === parent.num || ref.num === previous) return;
       const entry = this.xref.getEntry(ref.num);
       if (!entry || ref.gen !== (entry.uncompressed ? entry.gen : 0)) return;
-      numbers.add(ref.num);
+      ordered &&= descending ? ref.num < previous : ref.num > previous;
+      previous = ref.num;
+    }
+    if (!ordered) {
+      // Monotonic object numbers already prove that the children are distinct.
+      const numbers = new Set();
+      for (const ref of kids) {
+        if (numbers.has(ref.num)) return;
+        numbers.add(ref.num);
+      }
     }
     const leaf = dict => {
       if (!(dict instanceof Dict) || dict.has("Kids") || !isName(dict.getRaw("Type"), "Page")) return false;
@@ -896,7 +1384,7 @@ function patchPageLookupRanges(source: string): string {
     const ref = kids.at(-1), last = await this.xref.fetchAsync(ref);
     if (!leaf(last)) return;
     this.pageKidsCountCache.put(ref, 1);
-    this.#filensFlatPages = { kids, leaf, prefix: 1, suffix: pageIndex };
+    this.#filensFlatPages = { kids, leaf, ordered, descending, prefix: 1, suffix: pageIndex };
     return [last, ref];
   }
   async #getFilensFlatPageDict(pageIndex, signal) {
@@ -1120,17 +1608,17 @@ function patchNavigationRanges(source: string): string {
       });
     };
   }
-  async *readFilensNameTree(tree, signal, width = 1, checkpoint = this.#filensScanCheckpoint(signal)) {
+  async *readFilensTreeEntries(tree, signal, width = 1, checkpoint = this.#filensScanCheckpoint(signal)) {
     const { pdfManager, xref } = this;
     const queue = [tree.root], seen = new Set();
     const read = async ref => {
       const key = ref instanceof Ref ? ref.toString() : ref;
-      if (seen.has(key)) throw new FormatError('Duplicate entry in "Names" tree.');
+      if (seen.has(key)) throw new FormatError("Duplicate entry in PDF tree.");
       seen.add(key);
       const dict = ref instanceof Ref ? await xref.fetchAsync(ref, undefined, signal) : ref;
       if (!(dict instanceof Dict)) return;
       const branch = dict.has("Kids");
-      const entries = await pdfManager.ensure(dict, "get", [branch ? "Kids" : "Names"], signal);
+      const entries = await pdfManager.ensure(dict, "get", [branch ? "Kids" : tree._type], signal);
       if (Array.isArray(entries)) return { branch, entries };
     };
     for (let index = 0; index < queue.length;) {
@@ -1150,7 +1638,7 @@ function patchNavigationRanges(source: string): string {
   async findFilensNameTreeEntry(tree, rawKey, id, read, signal, checkpoint = this.#filensScanCheckpoint(signal)) {
     const { xref } = this;
     const aliases = new Map();
-    for await (const entries of this.readFilensNameTree(tree, signal, 1, checkpoint)) {
+    for await (const entries of this.readFilensTreeEntries(tree, signal, 1, checkpoint)) {
       for (let i = 0; i < entries.length; i += 2) {
         const pause = checkpoint?.();
         if (pause) await pause;
@@ -1167,7 +1655,188 @@ function patchNavigationRanges(source: string): string {
     // Match the decoded name's precedence in the complete map.
     return { aliases: [...aliases.values()].reverse() };
   }`);
-  source = replace(source, '  get documentOutline() {', `  async getFilensOutlineBatch(start, signal) {
+  source = replace(source, '  get documentOutline() {', `  get hasFilensOpenAction() {
+    return this.#catDict.has("OpenAction");
+  }
+  get filensOpenDestination() {
+    const action = this.#catDict.get("OpenAction");
+    if (!(action instanceof Dict)) return action;
+    return isName(action.get("S"), "GoTo") ? action.get("D") : null;
+  }
+  get hasFilensPageLabels() {
+    return this.#catDict.has("PageLabels");
+  }
+  readFilensLabelRange(root, page) {
+    const { xref } = this;
+    let node = root, bounds;
+    for (let depth = 0; depth <= 10 && node instanceof Dict; depth++) {
+      if (!node.has("Kids")) {
+        if (!bounds) return;
+        const entries = node.get("Nums");
+        if (!Array.isArray(entries) || entries.length < 2 || entries.length % 2 ||
+          xref.fetchIfRef(entries[0]) !== bounds[0] || xref.fetchIfRef(entries.at(-2)) !== bounds[1]) return;
+        return this.#findFilensLabelRange(entries, page, bounds[0], bounds[1]);
+      }
+      const kids = node.get("Kids");
+      if (!Array.isArray(kids) || !kids.length) return;
+      let low = 0, high = kids.length, [min, max] = bounds ?? [0, this.numPages - 1];
+      // Probe the first child for early pages and the last child at the document end.
+      let index = page >= max ? high - 1 : 0;
+      node = undefined;
+      while (low < high) {
+        const child = xref.fetchIfRef(kids[index]);
+        const limits = child instanceof Dict && child.getArray("Limits");
+        if (!Array.isArray(limits) || limits.length !== 2) return;
+        const [start, end] = limits;
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < min || end > max || start > end) return;
+        if (page < start) {
+          high = index;
+          max = start - 1;
+        } else {
+          node = child;
+          bounds = limits;
+          if (page <= end) break;
+          low = index + 1;
+          min = end + 1;
+        }
+        index = low + high - 1 >>> 1;
+      }
+    }
+  }
+  #findFilensLabelRange(entries, page, min, max) {
+    let low = 0, high = entries.length / 2, result;
+    while (low < high) {
+      const mid = low + high >>> 1, start = this.xref.fetchIfRef(entries[2 * mid]);
+      if (!Number.isInteger(start) || start < min || start > max) return;
+      if (start <= page) {
+        result = [start, entries[2 * mid + 1]];
+        if (start === page) break;
+        low = mid + 1;
+        min = start + 1;
+      } else {
+        high = mid;
+        max = start - 1;
+      }
+    }
+    return result;
+  }
+  async #validateFilensFlatLabels(entries, checkpoint) {
+    if (!Array.isArray(entries) || entries.length % 2) return false;
+    let previous = -1;
+    for (let i = 0; i < entries.length; i += 2) {
+      const pause = checkpoint?.();
+      if (pause) await pause;
+      const start = entries[i];
+      if (!Number.isInteger(start) || start <= previous) return false;
+      previous = start;
+    }
+    return true;
+  }
+  async #loadFilensLabelRules(tree, checkpoint, signal) {
+    const starts = new Map();
+    for await (const entries of this.readFilensTreeEntries(tree, signal, 1, checkpoint)) {
+      for (let i = 0; i + 1 < entries.length; i += 2) {
+        const pause = checkpoint?.();
+        if (pause) await pause;
+        const raw = entries[i];
+        const start = raw instanceof Ref ? await this.xref.fetchAsync(raw, undefined, signal) : raw;
+        if (Number.isInteger(start) && start >= 0) starts.set(start, entries[i + 1]);
+      }
+    }
+    return this._filensPageLabelRules = [...starts].sort((a, b) => a[0] - b[0]);
+  }
+  async getFilensPageLabel(page, signal) {
+    const { pdfManager, xref } = this;
+    let flat = this._filensFlatLabelEntries, rules = this._filensPageLabelRules;
+    if (!flat && !rules) {
+      const tree = new NumberTree(this.#catDict.getRaw("PageLabels"), xref);
+      const root = tree.root instanceof Ref ? await xref.fetchAsync(tree.root, undefined, signal) : tree.root;
+      const checkpoint = this.#filensScanCheckpoint(signal);
+      if (root instanceof Dict && !root.has("Kids")) {
+        const entries = await pdfManager.ensure(root, "get", ["Nums"], signal);
+        // The ordered root leaf already stores the keys and rules needed by a binary search.
+        if (await this.#validateFilensFlatLabels(entries, checkpoint)) flat = this._filensFlatLabelEntries = entries;
+      } else {
+        const selected = await pdfManager.ensure(this, "readFilensLabelRange", [root, page], signal);
+        if (selected) return pdfManager.ensure(this, "readPageLabels", [page, selected], signal);
+      }
+      if (!flat) rules = await this.#loadFilensLabelRules(tree, checkpoint, signal);
+    }
+    if (flat) {
+      const selected = this.#findFilensLabelRange(flat, page, 0, Infinity);
+      return selected ? pdfManager.ensure(this, "readPageLabels", [page, selected], signal) : null;
+    }
+    let low = 0, high = rules.length;
+    while (low < high) {
+      const mid = low + high >>> 1;
+      if (rules[mid][0] <= page) low = mid + 1;
+      else high = mid;
+    }
+    return low ? pdfManager.ensure(this, "readPageLabels", [page, rules[low - 1]], signal) : null;
+  }
+  async findFilensPageLabel(label, signal) {
+    if (typeof label !== "string" || !label || label.length > 1024 || !this.hasFilensPageLabels) return null;
+    const { pdfManager, xref, numPages } = this;
+    const checkpoint = this.#filensScanCheckpoint(signal);
+    let flat = this._filensFlatLabelEntries, rules = this._filensPageLabelRules;
+    if (!flat && !rules) {
+      const tree = new NumberTree(this.#catDict.getRaw("PageLabels"), xref);
+      const root = tree.root instanceof Ref ? await xref.fetchAsync(tree.root, undefined, signal) : tree.root;
+      if (root instanceof Dict && !root.has("Kids")) {
+        const entries = await pdfManager.ensure(root, "get", ["Nums"], signal);
+        if (await this.#validateFilensFlatLabels(entries, checkpoint)) flat = this._filensFlatLabelEntries = entries;
+      }
+      if (!flat) rules = await this.#loadFilensLabelRules(tree, checkpoint, signal);
+    }
+    const count = flat ? flat.length / 2 : rules.length;
+    for (let i = 0; i < count; i++) {
+      signal?.throwIfAborted();
+      const pause = checkpoint?.();
+      if (pause) await pause;
+      const start = flat ? flat[i * 2] : rules[i][0];
+      if (start >= numPages) break;
+      const stop = Math.min(numPages, (flat ? flat[i * 2 + 2] : rules[i + 1]?.[0]) ?? numPages);
+      const range = flat ? [start, flat[i * 2 + 1]] : rules[i];
+      const page = await pdfManager.ensure(this, "matchFilensPageLabelRange", [label, range, stop], signal);
+      if (page !== null) return page;
+    }
+    return null;
+  }
+  matchFilensPageLabelRange(label, range, stop) {
+    const [start, rule] = range;
+    try {
+      const { prefix, style, currentIndex } = this.#readFilensLabelRule(this.xref.fetchIfRef(rule));
+      if (!label.startsWith(prefix)) return null;
+      const suffix = label.slice(prefix.length);
+      if (!style) return suffix === "" ? start : null;
+      let number;
+      if (style === "D") {
+        if (!/^[1-9][0-9]*$/.test(suffix)) return null;
+        number = Number(suffix);
+      } else if (style === "A" || style === "a") {
+        const base = style === "A" ? 65 : 97, letter = suffix.charCodeAt(0) - base;
+        if (!(letter >= 0 && letter < 26) || suffix !== suffix[0].repeat(suffix.length)) return null;
+        number = (suffix.length - 1) * 26 + letter + 1;
+      } else if (style === "R" || style === "r") {
+        const digits = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+        let previous = 0;
+        number = 0;
+        for (let i = suffix.length - 1; i >= 0; i--) {
+          const digit = digits[suffix[i].toUpperCase()];
+          if (!digit) return null;
+          number += digit < previous ? -digit : digit;
+          previous = digit;
+        }
+      } else return null;
+      if (!Number.isSafeInteger(number)) return null;
+      const page = start + (number - currentIndex);
+      return page >= start && page < stop && this.readPageLabels(page, range) === label ? page : null;
+    } catch (error) {
+      if (!(error instanceof FormatError)) throw error;
+      return null;
+    }
+  }
+  async getFilensOutlineBatch(start, signal, sink) {
     const { pdfManager, xref } = this;
     const manager = pdfManager.streamManager;
     const width = signal && manager?.disableAutoFetch && !manager.pdfStream.filensBlobRanges ? MAX_PARALLEL_RANGES : 1;
@@ -1177,23 +1846,38 @@ function patchNavigationRanges(source: string): string {
       const outline = await pdfManager.ensure(this.#catDict, "get", ["Outlines"], signal);
       ref = outline instanceof Dict ? outline.getRaw("First") : null;
     }
-    const items = [], seen = new RefSet();
-    while (ref instanceof Ref && !seen.has(ref) && items.length < 100) {
-      const entries = [];
-      // Sibling references form a linked list. Their action and title objects can load independently.
-      do {
+    const seen = new RefSet(), { promise, resolve, reject } = Promise.withResolvers();
+    const readSiblings = async () => {
+      const pending = [];
+      let published = Promise.resolve(), count = 0;
+      while (ref instanceof Ref && !seen.has(ref) && count < 100) {
+        signal.throwIfAborted();
         seen.put(ref);
         const dict = await xref.fetchAsync(ref, undefined, signal);
         if (!(dict instanceof Dict)) {
           ref = null;
           break;
         }
-        entries.push([dict, ref]);
+        const item = pdfManager.ensure(this, "readFilensOutlineItem", [dict, ref], signal);
+        // Send resolved siblings in order while reading later titles and actions independently.
+        item.catch(reject);
+        published = published.then(async () => {
+          const outlineItem = await item;
+          await sink.ready;
+          signal.throwIfAborted();
+          sink.enqueue({ outlineItem });
+        });
+        published.catch(reject);
+        pending.push(published);
+        count++;
         ref = dict.getRaw("Next");
-      } while (entries.length < width && items.length + entries.length < 100 && ref instanceof Ref && !seen.has(ref));
-      items.push(...await Promise.all(entries.map(entry => pdfManager.ensure(this, "readFilensOutlineItem", entry, signal))));
-    }
-    return { items, next: ref instanceof Ref && !seen.has(ref) ? ref.toString() : undefined };
+        if (pending.length === width) await pending.shift();
+      }
+      await published;
+      return { items: [], next: ref instanceof Ref && !seen.has(ref) ? ref.toString() : undefined };
+    };
+    readSiblings().then(resolve, reject);
+    return promise;
   }
   readFilensOutlineItem(dict, ref) {
     const data = { dest: null, url: null };
@@ -1205,6 +1889,37 @@ function patchNavigationRanges(source: string): string {
       bold: !!(flags & 2), italic: !!(flags & 1) };
   }
   get documentOutline() {`);
+  source = replace(source, 'obj = this.#readPageLabels();', 'obj = this.readPageLabels();');
+  source = replace(source, `  #readPageLabels() {
+    const nums = this.rawPageLabels;
+    if (!nums) {
+      return null;
+    }
+    const pageLabels = new Array(this.numPages);`, `  readPageLabels(page, range) {
+    const nums = range ? null : this.rawPageLabels;
+    if (!range && !nums) return null;
+    const pageLabels = range ? null : new Array(this.numPages), start = range?.[0] ?? 0;`);
+  source = replace(source, '    for (let i = 0, ii = this.numPages; i < ii; i++) {\n      const labelDict = nums.get(i);',
+    '    for (let i = start, ii = range ? start + 1 : this.numPages; i < ii; i++) {\n      const labelDict = range ? this.xref.fetchIfRef(range[1]) : nums.get(i);');
+  const labelStart = source.indexOf('        if (!(labelDict instanceof Dict)) {', source.indexOf('  readPageLabels(page, range) {'));
+  const labelEnd = source.indexOf('\n      }\n      switch (style) {', labelStart);
+  if (labelStart < 0 || labelEnd < 0) throw new Error('PDF.js changed its page label rules.');
+  const labelRule = source.slice(labelStart, labelEnd);
+  source = replace(source, labelRule, '        ({ style, prefix, currentIndex } = this.#readFilensLabelRule(labelDict));');
+  source = replace(source, '  readPageLabels(page, range) {', `  #readFilensLabelRule(labelDict) {
+    let style, prefix, currentIndex;
+${labelRule.replace(/^ {4}/gm, '')}
+    return { style, prefix, currentIndex };
+  }
+  readPageLabels(page, range) {`);
+  source = replace(source, '      switch (style) {\n        case "D":', `      if (range) {
+        currentIndex += page - start;
+        if (prefix.length > 1024 || style && style !== "D" && currentIndex > (style.toUpperCase() === "A" ? 26624 : 1024000)) return null;
+      }
+      switch (style) {
+        case "D":`);
+  source = replace(source, '      pageLabels[i] = prefix + currentLabel;',
+    '      const label = prefix + currentLabel;\n      if (range) return label.slice(0, 1024);\n      pageLabels[i] = label;');
   const start = source.indexOf('  getPageIndex(pageRef) {'), end = source.indexOf('  get baseUrl() {', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its outline page lookup.');
   const original = source.slice(start, end);
@@ -1212,8 +1927,23 @@ function patchNavigationRanges(source: string): string {
   lookup = replace(lookup, '    const xref = this.xref;', `    const checkpoint = this.#filensScanCheckpoint(signal);
     const tree = this.#filensFlatPages;
     if (tree) {
-      const index = tree.kids.findIndex(ref => isRefsEqual(ref, pageRef));
-      if (index >= 0 && (index < tree.prefix || index >= tree.suffix ||
+      let index = -1;
+      if (tree.ordered) {
+        let low = 0, high = tree.kids.length;
+        while (low < high) {
+          const mid = low + high >>> 1, num = tree.kids[mid].num;
+          if (tree.descending ? num > pageRef.num : num < pageRef.num) low = mid + 1;
+          else high = mid;
+        }
+        if (low < tree.kids.length && isRefsEqual(tree.kids[low], pageRef)) index = low;
+      } else {
+        for (let i = 0; i < tree.kids.length && this.#filensFlatPages === tree; i++) {
+          const pause = checkpoint?.();
+          if (pause) await pause;
+          if (isRefsEqual(tree.kids[i], pageRef)) { index = i; break; }
+        }
+      }
+      if (this.#filensFlatPages === tree && index >= 0 && (index < tree.prefix || index >= tree.suffix ||
           await this.#getFilensFlatPageDict(index, signal))) return index;
     }
     const { xref, pdfManager, pageKidsCountCache } = this;
@@ -1265,12 +1995,20 @@ function patchNavigationRanges(source: string): string {
       return pagesBeforeRef(ref).then(args => {`);
   lookup = replace(lookup, '      return next(parentRef);\n    });', '        return next(parentRef);\n      });\n    };');
   source = replace(source, original, lookup);
-  return replace(source, '    handler.on("GetOptionalContentConfig", function (data) {', `    handler.on("GetFilensNavigation", function ({ destination, destKey, pageIndex, outlineStart }, sink) {
+  return replace(source, '    handler.on("GetOptionalContentConfig", function (data) {', `    handler.on("GetFilensNavigation", function ({ destination, destKey, pageIndex, outlineStart, openAction, labelPage, pageLabel }, sink) {
       const controller = new AbortController(), signal = controller.signal;
       const task = new WorkerTask("PDF navigation");
       startWorkerTask(task);
       sink.onCancel = reason => controller.abort(reason);
       const read = async () => {
+        if (pageLabel !== undefined) {
+          backgroundPdfRanges.add(signal);
+          return pdfManager.ensureCatalog("findFilensPageLabel", [pageLabel, signal], signal);
+        }
+        if (labelPage !== undefined) {
+          backgroundPdfRanges.add(signal);
+          return pdfManager.ensureCatalog("getFilensPageLabel", [labelPage, signal], signal);
+        }
         if (pageIndex !== undefined) {
           const page = await pdfManager.getPage(pageIndex, false, signal);
           const annotations = await page._loadParsedAnnotations(signal);
@@ -1288,9 +2026,16 @@ function patchNavigationRanges(source: string): string {
               label: data.contentsObj?.str, attachment: data.filensAttachment, action: data.action }];
           });
         }
-        if (destination === undefined) {
+        if (openAction) {
+          destination = await pdfManager.ensureCatalog("filensOpenDestination", [], signal);
+          if (destination instanceof Name) destination = destination.name;
+          if (typeof destination === "string") {
+            destKey = destination;
+            destination = stringToPDFString(destination, true);
+          } else if (!isValidExplicitDest(destination)) return null;
+        } else if (destination === undefined) {
           backgroundPdfRanges.add(signal);
-          return pdfManager.ensureCatalog("getFilensOutlineBatch", [outlineStart, signal], signal);
+          return pdfManager.ensureCatalog("getFilensOutlineBatch", [outlineStart, signal, sink], signal);
         }
         const dest = typeof destination === "string" ? await pdfManager.ensureCatalog("getDestination", [destination, destKey ?? destination, signal], signal) : destination;
         if (!Array.isArray(dest)) return null;
@@ -1444,9 +2189,10 @@ function patchTextResourceRanges(source: string): string {
   source = replace(source, '      allowStreams: true\n    });\n    const obj1 = parser.getObj();',
     '      allowStreams: true\n    });\n    parser.objectMetadata = objectMetadata;\n    const obj1 = parser.getObj();');
   source = replace(source, '  makeStream(dict, cipherTransform) {', `  makeStream(dict, cipherTransform) {
-    if (this.objectMetadata === "XObject") {
+    const kind = this.objectMetadata;
+    if (kind === "XObject" || kind === "Image") {
       const subtype = dict.get("Subtype");
-      if (isName(subtype, "Image") || isName(subtype, "Form")) {
+      if (isName(subtype, "Image") || (kind === "XObject" && isName(subtype, "Form"))) {
         // Keep the dictionary without caching a replacement for the real stream.
         const metadata = new NullStream();
         metadata.dict = dict;
@@ -2118,20 +2864,40 @@ function patchAttachments(source: string): string {
     return shadow(this, "filensAttachmentTree", root ? new NameTree(root, this.xref) : null);
   }
   get hasFilensAttachments() {
-    return !!this.filensAttachmentTree;
+    return this.#catDict.has("AF") || !!this.filensAttachmentTree;
+  }
+  appendFilensAssociatedFiles(sources, limit) {
+    const associated = this.#catDict.get("AF");
+    if (!Array.isArray(associated)) return;
+    const listed = new Set();
+    for (const [id, raw] of sources) if (typeof id === "string") listed.add(raw);
+    let serial = 0;
+    for (const raw of associated) {
+      if (!(raw instanceof Ref || raw instanceof Dict) || listed.has(raw)) continue;
+      if (sources.size >= limit) throw new FormatError("PDF contains too many attachments.");
+      let id;
+      do { id = "AF:" + serial++; } while (sources.has(id));
+      sources.set(id, raw);
+      listed.add(raw);
+    }
   }
   get attachmentSpecs() {
     return this.readFilensAttachmentSpecs();
   }
   readFilensAttachmentSpecs(limit) {
     if (Object.hasOwn(this, "attachmentSpecs")) return this.attachmentSpecs;
-    const tree = this.filensAttachmentTree;
+    const sources = this.filensAttachmentTree?.getAll(true, limit) ?? new Map();
+    this.appendFilensAssociatedFiles(sources, limit);
     let attachments = null;
-    if (tree) {
-      for (const [key, value] of tree.getAll(false, limit)) {
-        if (typeof key !== "string") continue;`);
-  source = replace(source, 'attachments ??= Object.create(null);\n        attachments[stringToPDFString(key, true)] = fs.serializable;',
-    'attachments ??= new Map();\n        attachments.set(key, fs);');
+    for (const [key, raw] of sources) {
+      if (typeof key !== "string") continue;`);
+  source = replace(source, `        const fs = new FileSpec(value);
+        attachments ??= Object.create(null);
+        attachments[stringToPDFString(key, true)] = fs.serializable;
+      }
+    }`, `      const fs = this.readFilensFileSpec(raw);
+      if (fs) (attachments ??= new Map()).set(key, fs);
+    }`);
   source = replace(source, '    return shadow(this, "attachments", attachments);\n  }', `    return shadow(this, "attachmentSpecs", attachments);
   }
   get attachments() {
@@ -2143,7 +2909,7 @@ function patchAttachments(source: string): string {
     }
     return shadow(this, "attachments", attachments);
   }
-  async readFilensAttachmentList(limit, signal) {
+  async readFilensAttachmentList(limit, signal, sink) {
     const { pdfManager, xref } = this;
     if (Object.hasOwn(this, "attachmentSpecs") || !pdfManager.streamManager?.disableAutoFetch) {
       const specs = this.readFilensAttachmentSpecs(limit);
@@ -2153,7 +2919,7 @@ function patchAttachments(source: string): string {
     const tree = await pdfManager.ensure(this, "filensAttachmentTree", undefined, signal);
     const sources = new Map(), specs = new Map(), entries = [];
     const width = 8;
-    if (tree) for await (const leaf of this.readFilensNameTree(tree, signal, width)) {
+    if (tree) for await (const leaf of this.readFilensTreeEntries(tree, signal, width)) {
       for (let index = 0; index < leaf.length; index += 2) {
         const raw = leaf[index];
         const id = raw instanceof Ref ? await xref.fetchAsync(raw, undefined, signal) : raw;
@@ -2161,24 +2927,41 @@ function patchAttachments(source: string): string {
         sources.set(id, leaf[index + 1]);
       }
     }
+    await pdfManager.ensure(this, "appendFilensAssociatedFiles", [sources, limit], signal);
     const pending = [...sources];
+    const ready = sink && (this._filensListedAttachmentSpecs ??= new Map());
     // Keep source order even when a later attachment's metadata arrives first.
     for (let index = 0; index < pending.length; index += width) {
-      const batch = await Promise.all(pending.slice(index, index + width).map(async ([id, raw]) => {
+      const batch = pending.slice(index, index + width).map(async ([id, raw]) => {
         if (typeof id !== "string") return;
-        const spec = await pdfManager.ensure(this, "readFilensFileSpec", [raw], signal);
+        const spec = ready?.get(id) ?? await pdfManager.ensure(this, "readFilensFileSpec", [raw], signal);
         if (!spec) return;
         const filename = await pdfManager.ensure(spec, "filename", undefined, signal);
         return { id, spec, filename: stripPath(filename) || "unnamed" };
-      }));
-      for (const item of batch) if (item) {
-        const { id, filename, spec } = item;
-        specs.set(id, spec);
-        entries.push({ id, filename });
-      }
+      });
+      const publish = async () => {
+        for (const promise of batch) {
+          const item = await promise;
+          if (!item) continue;
+          signal?.throwIfAborted();
+          const { id, filename, spec } = item;
+          specs.set(id, spec);
+          if (!sink) {
+            entries.push({ id, filename });
+            continue;
+          }
+          await sink.ready;
+          signal.throwIfAborted();
+          ready.set(id, spec);
+          sink.enqueue({ id, filename });
+        }
+      };
+      // Surface a failed metadata read even if an earlier entry is still waiting.
+      await Promise.all([Promise.all(batch), publish()]);
     }
     signal?.throwIfAborted();
     if (!Object.hasOwn(this, "attachmentSpecs")) shadow(this, "attachmentSpecs", specs.size ? specs : null);
+    this._filensListedAttachmentSpecs = undefined;
     return { entries };
   }
   readFilensFileSpec(raw) {
@@ -2242,7 +3025,10 @@ function patchAttachments(source: string): string {
   }
   async readFilensAttachment(id, limit, spec, signal) {
     if (!Number.isSafeInteger(limit) || limit < 0) throw new Error("Invalid PDF attachment size limit.");
-    if (!spec) return await this.attachmentSpecs?.get(id)?.readContent(limit, signal) ?? null;
+    if (!spec) {
+      const listed = this._filensListedAttachmentSpecs?.get(id) ?? this.attachmentSpecs?.get(id);
+      return await listed?.readContent(limit, signal) ?? null;
+    }
     const filename = stripPath(spec.filename) || "unnamed";
     const bytes = await spec.readContent(limit, signal);
     return bytes ? { bytes, filename } : null;
@@ -2374,7 +3160,8 @@ function patchAttachments(source: string): string {
         const controller = new AbortController();
         backgroundPdfRanges.add(controller.signal);
         if (sink) sink.onCancel = reason => controller.abort(reason);
-        const read = pdfManager.ensureCatalog("readFilensAttachmentList", [data.limit, controller.signal], controller.signal)
+        const read = pdfManager.ensureCatalog("readFilensAttachmentList",
+          [data.limit, controller.signal, data.progressive ? sink : undefined], controller.signal)
           .finally(() => controller.abort());
         if (!sink) return read;
         void read.then(list => {
@@ -2534,9 +3321,20 @@ class FileSpec {`);
 function patchObjectStreamRanges(source: string): string {
   source = replace(source, '    stream = stream.makeSubStream(startPos, length, dict, deferred);', `    const partialObjects = this.objectMetadata === "ObjectStream" && !cipherTransform &&
       stream instanceof ChunkedStream && stream.manager?.disableAutoFetch && length > stream.chunkSize &&
-      isName(dict.get("Type"), "ObjStm") && !dict.get("F", "Filter");
-    stream = stream.makeSubStream(startPos, length, dict, deferred || partialObjects);
-    if (partialObjects) stream.filensPartialObjects = true;`);
+      isName(dict.get("Type"), "ObjStm");
+    const objectFilter = partialObjects && dict.get("F", "Filter");
+    const singleFilter = Array.isArray(objectFilter)
+      ? objectFilter.length === 1 && this.xref.fetchIfRef(objectFilter[0]) : objectFilter;
+    let partialFlate = false;
+    if (isName(singleFilter, "FlateDecode") || isName(singleFilter, "Fl")) {
+      const params = dict.get("DP", "DecodeParms");
+      partialFlate = !(Array.isArray(objectFilter) && Array.isArray(params) ? this.xref.fetchIfRef(params[0]) : params);
+    }
+    const partialStored = partialObjects && !objectFilter;
+    stream = stream.makeSubStream(startPos, length, dict, deferred || partialStored || partialFlate);
+    if (partialStored) stream.filensPartialObjects = true;
+    if (partialFlate) stream.filensPartialFlateObjects = true;`);
+  source = patchResumableObjectStreamFlate(source);
   source = replace(source, '    this._cacheMap.clear();', '    this._cacheMap.clear();\n    this.#filensObjectStream = undefined;');
   return replace(source, `  fetchCompressed(ref, xrefEntry, suppressEncryption = false) {
     const tableOffset = xrefEntry.offset;
@@ -2544,7 +3342,8 @@ function patchObjectStreamRanges(source: string): string {
   #fetchFilensObject(ref, entry, stream) {
     const id = entry.offset, flate = stream instanceof FlateStream;
     let index = this.#filensObjectStream;
-    if (index?.id !== id) {
+    if (index?.id !== id) index = this.#filensObjectStream = { id, stream };
+    if (!index.nums) {
       const first = stream.dict.get("First"), count = stream.dict.get("N");
       const base = stream.start ?? 0, limit = stream.end ?? Infinity;
       if (!Number.isSafeInteger(first) || first <= 0 || base + first >= limit ||
@@ -2552,7 +3351,7 @@ function patchObjectStreamRanges(source: string): string {
       const start = base + first;
       // The regular parse caches small groups of objects together.
       const minFlateLength = 65536;
-      const header = stream.makeSubStream(base, flate ? Math.max(first, minFlateLength) : first);
+      const header = stream.makeSubStream(base, flate ? Math.max(first, minFlateLength + 1) : first);
       if (flate) {
         if (stream.bufferLength <= minFlateLength || first >= stream.bufferLength) return;
         header.end = first;
@@ -2571,7 +3370,7 @@ function patchObjectStreamRanges(source: string): string {
         if (candidate?.offset === id) candidate.gen = i;
       }
       // Nearby objects reuse the last header without retaining an index for every stream.
-      index = this.#filensObjectStream = { id, stream, start, nums, offsets };
+      Object.assign(index, { start, nums, offsets });
     }
     const ordinal = entry.gen;
     if (index.nums[ordinal] !== ref.num) return;
@@ -2599,4 +3398,144 @@ function patchObjectStreamRanges(source: string): string {
       if (stream.filensPartialObjects) stream.ensureRange(stream.start, stream.end);
       stream.reset();
     }`);
+}
+
+function patchResumableObjectStreamFlate(source: string): string {
+  const start = source.indexOf('class FlateStream extends DecodeStream {');
+  const end = source.indexOf(';// ./src/core/arithmetic_decoder.js', start);
+  if (start < 0 || end < 0) throw new Error('PDF.js changed its Flate decoder.');
+  let flate = source.slice(start, end);
+  const tables = `    let litCodeTable;
+    let distCodeTable;
+`;
+  flate = replace(flate, tables, '');
+  flate = replace(flate, `  readBlock() {
+    let buffer, hdr, len;
+    const str = this.stream;
+`, `  #filensBlock;
+  readBlock() {
+    const input = this.stream;
+    if (!input.filensPartialFlateObjects) return this.#readBlock(Infinity);
+    const { codeSize, codeBuf, bufferLength, eof } = this;
+    const position = input.pos;
+    try {
+      this.#readBlock(bufferLength + 65536);
+    } catch (error) {
+      // Replaying a missing range can revisit at most one output segment.
+      if (error instanceof MissingDataException) {
+        input.pos = position;
+        Object.assign(this, { codeSize, codeBuf, bufferLength, eof });
+      }
+      throw error;
+    }
+  }
+  #readBlock(outputEnd) {
+    let buffer, hdr, len;
+    const str = this.stream;
+${tables}    if (this.#filensBlock) {
+      ({ litCodeTable, distCodeTable, eof: this.eof } = this.#filensBlock);
+    } else {
+`);
+  flate = replace(flate, '      this.#endsStreamOnError(ex.message);', `      if (ex instanceof MissingDataException) throw ex;
+      this.#endsStreamOnError(ex.message);`);
+  flate = replace(flate, '    buffer = this.buffer;\n    let limit', '    }\n    buffer = this.buffer;\n    let limit');
+  flate = replace(flate, '    while (true) {\n      let code1', '    while (pos < outputEnd) {\n      let code1');
+  flate = replace(flate, '      if (code1 === 256) {\n        this.bufferLength = pos;', `      if (code1 === 256) {
+        this.#filensBlock = undefined;
+        this.bufferLength = pos;`);
+  flate = replace(flate, `        buffer[pos] = buffer[pos - dist];
+      }
+    }
+`, `        buffer[pos] = buffer[pos - dist];
+      }
+    }
+    this.bufferLength = pos;
+    this.#filensBlock = { litCodeTable, distCodeTable, eof: this.eof };
+    this.eof = false;
+`);
+  return source.slice(0, start) + flate + source.slice(end);
+}
+
+function patchXRefEntries(source: string, storage: string): string {
+  source = replace(source, 'class XRef {', storage.replace('export class', 'class') + '\nclass XRef {');
+  source = replace(source, '    this.entries = [];', '    this.entries = new PdfXRefEntries();');
+  source = replace(source, `        const entry = {};
+        entry.offset = parser.getObj();
+        entry.gen = parser.getObj();
+        const type = parser.getObj();
+        if (type instanceof Cmd) {
+          switch (type.cmd) {
+            case "f":
+              entry.free = true;
+              break;
+            case "n":
+              entry.uncompressed = true;
+              break;
+          }
+        }
+        if (!Number.isInteger(entry.offset) || !Number.isInteger(entry.gen) || !(entry.free || entry.uncompressed)) {
+          throw new FormatError(\`Invalid entry in XRef subsection: \${first}, \${count}\`);
+        }
+        if (i === 0 && entry.free && first === 1) {
+          first = 0;
+        }
+        if (!this.entries[i + first]) {
+          this.entries[i + first] = entry;
+        }`, `        const offset = parser.getObj(), gen = parser.getObj(), flag = parser.getObj();
+        const type = isCmd(flag, "f") ? 0 : isCmd(flag, "n") ? 1 : -1;
+        if (!Number.isInteger(offset) || !Number.isInteger(gen) || type < 0) {
+          throw new FormatError(\`Invalid entry in XRef subsection: \${first}, \${count}\`);
+        }
+        if (i === 0 && type === 0 && first === 1) first = 0;
+        this.entries.set(i + first, offset, gen, type, true);`);
+  source = replace(source, '    if (this.entries[0] && !this.entries[0].free) {',
+    '    const firstEntry = this.entries.get(0);\n    if (firstEntry && !firstEntry.free) {');
+  source = replace(source, `        const entry = {};
+        entry.offset = offset;
+        entry.gen = generation;
+        switch (type) {
+          case 0:
+            entry.free = true;
+            break;
+          case 1:
+            entry.uncompressed = true;
+            break;
+          case 2:
+            break;
+          default:
+            throw new FormatError(\`Invalid XRef entry type: \${type}\`);
+        }
+        if (!this.entries[first + i]) {
+          this.entries[first + i] = entry;
+        }`, `        if (type < 0 || type > 2) throw new FormatError(\`Invalid XRef entry type: \${type}\`);
+        this.entries.set(first + i, offset, generation, type, true);`);
+  source = replace(source, '    this.entries.length = 0;', '    this.entries.clear();');
+  source = replace(source, `        let contentLength,
+          updateEntries = false;
+        if (!this.entries[num]) {
+          updateEntries = true;
+        } else if (this.entries[num].gen === gen) {`, `        const entry = this.entries.get(num);
+        let contentLength, updateEntries = false;
+        if (!entry) {
+          updateEntries = true;
+        } else if (entry.gen === gen) {`);
+  source = replace(source, `          this.entries[num] = {
+            offset: position - stream.start,
+            gen,
+            uncompressed: true
+          };`, '          this.entries.set(num, position - stream.start, gen, 1);');
+  source = replace(source, `      for (const num in this.entries) {
+        if (!Object.hasOwn(this.entries, num)) {
+          continue;
+        }
+        const entry = this.entries[num];`, `      for (const num of this.entries.keys()) {
+        const entry = this.entries.get(num);`);
+  source = replace(source, '    const xrefEntry = this.entries[i];', '    const xrefEntry = this.entries.get(i);');
+  source = replace(source, '        entry = this.entries[num];', '        entry = this.entries.get(num);');
+  source = replace(source, '        entry.gen = i;', '        this.entries.set(num, entry.offset, i, entry.type);');
+  source = replace(source, '    xrefEntry = entries[xrefEntry.gen];',
+    '    xrefEntry = entries[this.entries.get(ref.num).gen];');
+  source = replace(source, '        if (candidate?.offset === id) candidate.gen = i;',
+    '        if (candidate?.offset === id && candidate.gen !== i) this.entries.set(nums[i], id, i, candidate.type);');
+  return replace(source, '    const ordinal = entry.gen;', '    const ordinal = this.entries.get(ref.num).gen;');
 }

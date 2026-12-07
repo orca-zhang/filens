@@ -43,6 +43,7 @@ export class IworkPreviewSession implements PreviewSession<IworkPreviewState> {
   private readonly unsubscribes: Array<() => void>;
   private lastState: IworkPreviewState;
   private destroyed = false;
+  private sheetReadFailed = false;
   private fontDocument: IworkViewerState['document'] = null;
   private fontScenes: Array<SlideModel | TableItem> = [];
   private fontAnalysis = analyzePreviewFonts([]);
@@ -70,7 +71,9 @@ export class IworkPreviewSession implements PreviewSession<IworkPreviewState> {
         this.emit('statechange', this.lastState);
       }),
       this.viewer.on('error', (error) => {
-        this.updateState(this.viewer.getState());
+        const state = this.viewer.getState();
+        this.sheetReadFailed = state.document?.kind === 'numbers';
+        this.updateState(state);
         this.emit('error', error);
         this.emit('statechange', this.lastState);
       }),
@@ -85,6 +88,11 @@ export class IworkPreviewSession implements PreviewSession<IworkPreviewState> {
       this.viewer.on('sheetchange', (state) => {
         const warnings = this.lastState.warnings;
         this.updateState(state);
+        if (this.sheetReadFailed && !state.error && state.document?.kind === 'numbers'
+          && state.document.sheets[state.currentSheet]?.loaded) {
+          this.sheetReadFailed = false;
+          this.emit('rendered', this.lastState);
+        }
         if (warnings.join('\n') !== this.lastState.warnings.join('\n')) this.emit('warnings', this.lastState.warnings);
         this.emit('statechange', this.lastState);
       }),
@@ -97,6 +105,7 @@ export class IworkPreviewSession implements PreviewSession<IworkPreviewState> {
   }
 
   async load(source: PreviewSource, context: PreviewLoadContext): Promise<void> {
+    this.sheetReadFailed = false;
     this.fontLoading.reset(context.signal, context.route?.targetFormat ?? context.descriptor.extension ?? 'key');
     this.fontUpdate = null;
     await this.viewer.preview(source, {

@@ -41,7 +41,7 @@ export async function createFormulaWorkbook({ regression = false } = {}) {
     row(3, [
       formula('A3', 'MROUND(Input!A1,3)'), formula('B3', 'MROUND(6.05,0.1)'), formula('C3', 'MROUND(7.05,0.1)'),
       formula('D3', 'EVEN(-Input!A1/3)'), formula('E3', 'ODD(-Input!A1/3)'), formula('F3', 'TRUNC(-Input!A1/3,2)'),
-      formula('G3', 'MROUND(Input!A1,-3)'), formula('H3', 'TRUNC(-Input!A1/3)')
+      formula('G3', 'MROUND(Input!A1,-3)'), formula('H3', 'TRUNC(-Input!A1/3)'), formula('I3', 'ROUND(305.71/400,5)')
     ]),
     row(4, [
       '<c r="A4"><f t="array" ref="A4:B4">MROUND(A3:B3,2)</f></c>',

@@ -1,0 +1,224 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "source": {
+    "name": "test.xlsx",
+    "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5"
+  },
+  "method": "Add 200,000 inactive XLDAPR future records and 200,000 cell metadata records ahead of the original ones. Move the worksheet anchors to the last cell metadata record, which points to the last future record. Clear EXTRA!N17 and add uncached SUM and TEXTJOIN queries of saved spill ranges at EXTRA!XFC1048576 and XFD1048576. The control makes the formula changes without expanding metadata. Only the metadata entry changes its ZIP method between the enlarged variants. Open each workbook as a Blob with an abort signal in fresh Node processes, alternating the build order across five pairs per variant. Measure complete load and three queries, process-wide peak RSS and the maximum event-loop delay from a 5 ms interval. Compare models including Map entries.",
+  "dynamicArrayCount": 703,
+  "uncachedFormulaResults": [
+    "a",
+    "6.199999999999999",
+    "a|2.1|b|4.1"
+  ],
+  "modelSha256": "15e90cc81855f3eed52acbbd2fe7523af8e199fd9f61c970db71001b20a08678",
+  "cases": {
+    "store": {
+      "archiveBytes": 33357658,
+      "sha256": "45115f3de3d6573dcbd1ec6fb36889841c3b6b9c4b7559839d17686ef78c57c5",
+      "metadataXmlBytes": 33019745,
+      "before": {
+        "medianLoadAndQueryMs": 2210.628,
+        "medianPeakRssMiB": 654.984,
+        "medianMaxEventLoopDelayMs": 2025.681,
+        "maxMetadataParserChars": 33000725,
+        "metadataParserCalls": 2,
+        "samplesMs": [
+          2165.735,
+          2210.628,
+          2194.003,
+          2234.796,
+          2225.885
+        ],
+        "peakRssKiB": [
+          658752,
+          672064,
+          670704,
+          669824,
+          672000
+        ],
+        "maxEventLoopDelayMs": [
+          1980.158,
+          2025.681,
+          2010.79,
+          2050.255,
+          2040.392
+        ]
+      },
+      "after": {
+        "medianLoadAndQueryMs": 380.892,
+        "medianPeakRssMiB": 213.062,
+        "medianMaxEventLoopDelayMs": 155.763,
+        "maxMetadataParserChars": 691,
+        "metadataParserCalls": 2,
+        "samplesMs": [
+          379.016,
+          378.347,
+          386.348,
+          387.615,
+          380.892
+        ],
+        "peakRssKiB": [
+          212192,
+          220704,
+          218176,
+          219888,
+          214496
+        ],
+        "maxEventLoopDelayMs": [
+          155.763,
+          155.987,
+          150.047,
+          148.71,
+          161.269
+        ]
+      }
+    },
+    "deflate": {
+      "archiveBytes": 460686,
+      "sha256": "565a751158ee755caaea07948c9838c89ed1d0c1b967a5c5b23e156286a8ad8f",
+      "metadataXmlBytes": 33019745,
+      "before": {
+        "medianLoadAndQueryMs": 2320.387,
+        "medianPeakRssMiB": 603.172,
+        "medianMaxEventLoopDelayMs": 2023.381,
+        "maxMetadataParserChars": 33000725,
+        "metadataParserCalls": 2,
+        "samplesMs": [
+          2334.09,
+          2282.876,
+          2313.89,
+          2334.836,
+          2320.387
+        ],
+        "peakRssKiB": [
+          620880,
+          617648,
+          615072,
+          622976,
+          612224
+        ],
+        "maxEventLoopDelayMs": [
+          2037.085,
+          1995.165,
+          2018.698,
+          2035.853,
+          2023.381
+        ]
+      },
+      "after": {
+        "medianLoadAndQueryMs": 483.126,
+        "medianPeakRssMiB": 151.484,
+        "medianMaxEventLoopDelayMs": 156.65,
+        "maxMetadataParserChars": 691,
+        "metadataParserCalls": 2,
+        "samplesMs": [
+          477.942,
+          477.465,
+          495.591,
+          483.126,
+          485.221
+        ],
+        "peakRssKiB": [
+          159056,
+          155120,
+          148800,
+          146752,
+          168736
+        ],
+        "maxEventLoopDelayMs": [
+          156.65,
+          155.364,
+          153.203,
+          160.4,
+          158.028
+        ]
+      }
+    },
+    "control": {
+      "archiveBytes": 339178,
+      "sha256": "ac314fc6507edea775ebc4b572319f3dcf6ec30042bd41487313467e3bc9f37e",
+      "metadataXmlBytes": 19730,
+      "before": {
+        "medianLoadAndQueryMs": 180.647,
+        "medianPeakRssMiB": 136.344,
+        "medianMaxEventLoopDelayMs": 176.056,
+        "maxMetadataParserChars": 19730,
+        "metadataParserCalls": 1,
+        "samplesMs": [
+          180.647,
+          181.559,
+          178.032,
+          178.89,
+          183.28
+        ],
+        "peakRssKiB": [
+          140496,
+          140448,
+          135344,
+          136080,
+          139616
+        ],
+        "maxEventLoopDelayMs": [
+          176.056,
+          176.992,
+          173.422,
+          174.261,
+          178.669
+        ]
+      },
+      "after": {
+        "medianLoadAndQueryMs": 181.758,
+        "medianPeakRssMiB": 137.281,
+        "medianMaxEventLoopDelayMs": 177.155,
+        "maxMetadataParserChars": 19730,
+        "metadataParserCalls": 1,
+        "samplesMs": [
+          180.391,
+          181.364,
+          181.758,
+          188.301,
+          181.987
+        ],
+        "peakRssKiB": [
+          140640,
+          140576,
+          140496,
+          139056,
+          141200
+        ],
+        "maxEventLoopDelayMs": [
+          175.786,
+          176.762,
+          177.155,
+          183.701,
+          177.365
+        ]
+      }
+    }
+  },
+  "verification": {
+    "xlsxUnitTests": 4094,
+    "crossBrowserE2eTests": 18,
+    "packagedBrowserChecks": 24,
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "packages": [
+      "split",
+      "HTTP gzip",
+      "HTTP Brotli",
+      "CLI offline HTML"
+    ],
+    "allInOneDeliveryBytes": {
+      "gzip": 3980347,
+      "brotli": 3795774,
+      "limit": 4000000
+    }
+  }
+}

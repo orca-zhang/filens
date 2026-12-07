@@ -1,0 +1,379 @@
+{
+  "date": "2026-12-07",
+  "environment": {
+    "platform": "macOS",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "method": "Compare two builds from the same Rollup output, static resources, filters and delivery encoder settings. Independently restore and hash every packed asset in both builds and compare the full minified application body. Timed restore includes reading a fresh group with an already compiled decoder module, undoing the filter, checking CRC and creating the WASM Blob URL. Run four warm-up pairs and twenty measured pairs, alternating implementation order. Array results are ordered before and after.",
+  "splitRuntimeFilesWithIdenticalMeasurements": 78,
+  "assets": 163,
+  "unchangedApplicationBodyBytes": 3947617,
+  "sourceSha256": "ec39efa0495112fc7579c3051d1578741a9b512b5d750890e7fbb9e32fd29dcf",
+  "delivery": [
+    {
+      "gzip": {
+        "bytes": 3999902,
+        "sha256": "42f99edcc8e0442ab6a76781d2f62ffde6281e4bceac1c906d5792571b2f43ae",
+        "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3811381,
+        "sha256": "a1a3c11da0497072b9755d5a3dfd2f210aee1746018fd0d1f3199795f2dcd146",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    {
+      "gzip": {
+        "bytes": 3997713,
+        "sha256": "5b815cb0b2799732b4dfa5b9b268ae164cadbd473febe7b1f69f736572e53635",
+        "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3809220,
+        "sha256": "6a7fddb8f828848157363000bc0ff5c0a7d06332c26a93d5045d1850b1ab732e",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    }
+  ],
+  "changed": [
+    {
+      "asset": 145,
+      "decodedBytes": 5539579,
+      "compressedBytes": [
+        1392619,
+        1390625
+      ],
+      "literalContexts": [
+        3,
+        4
+      ],
+      "medianRestoreMs": [
+        57.642,
+        56.39
+      ],
+      "samplesMs": [
+        [
+          63.29,
+          80.727,
+          62.79,
+          65.049,
+          66.871,
+          56.644,
+          58.202,
+          58.731,
+          55.431,
+          57.122,
+          56.662,
+          55.334,
+          58.163,
+          59.663,
+          58.641,
+          55.095,
+          55.944,
+          56.257,
+          56.128,
+          56.655
+        ],
+        [
+          62.429,
+          57.494,
+          56.211,
+          58.32,
+          56.737,
+          56.046,
+          55.967,
+          60.156,
+          58.195,
+          60.708,
+          56.512,
+          58.878,
+          56.176,
+          71.513,
+          55.715,
+          56.268,
+          55.686,
+          55.595,
+          56.009,
+          54.934
+        ]
+      ],
+      "decoderMemoryBytes": [
+        7012352,
+        7012352
+      ],
+      "resource": "Combined converter WASM"
+    },
+    {
+      "asset": 160,
+      "decodedBytes": 947729,
+      "compressedBytes": [
+        252358,
+        252235
+      ],
+      "literalContexts": [
+        3,
+        4
+      ],
+      "medianRestoreMs": [
+        9.979,
+        10.054
+      ],
+      "samplesMs": [
+        [
+          10.239,
+          9.876,
+          10.115,
+          10.234,
+          9.767,
+          9.936,
+          9.802,
+          10.083,
+          9.985,
+          9.884,
+          10.058,
+          9.872,
+          9.765,
+          10.128,
+          9.896,
+          9.974,
+          10.471,
+          10.152,
+          9.923,
+          10.347
+        ],
+        [
+          10.076,
+          10.217,
+          9.881,
+          9.934,
+          10.073,
+          10.614,
+          10.036,
+          10.043,
+          10.291,
+          9.921,
+          9.915,
+          10.064,
+          10.02,
+          10.12,
+          9.809,
+          10.006,
+          10.188,
+          10.01,
+          10.11,
+          19.354
+        ]
+      ],
+      "decoderMemoryBytes": [
+        1245184,
+        1245184
+      ],
+      "resource": "STEP reader WASM"
+    }
+  ],
+  "browserChecks": {
+    "legacyDocument": "apps/demo/public/samples/legacy-project-workflow.doc",
+    "stepModel": "packages/model3d/test/fixtures/occt/cube.stp",
+    "checks": "Compare rendered document text with the baseline in each browser. Verify the STEP preview has a painted model and check that CLI offline HTML issues no HTTP requests.",
+    "runs": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "baseline",
+        "legacyDocTextSha256": "341e41e84fe4cd04c488d5e1d8040cd3f83730596270e37e4e3d2aea3862ec7c",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 26
+        }
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "baseline",
+        "legacyDocTextSha256": "fa9eb9e0b2eb1f4c88290e92b298558974758bacebb7d53b620d789cda5194cd",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 28
+        }
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "legacyDocTextSha256": "341e41e84fe4cd04c488d5e1d8040cd3f83730596270e37e4e3d2aea3862ec7c",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 26
+        }
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "legacyDocTextSha256": "fa9eb9e0b2eb1f4c88290e92b298558974758bacebb7d53b620d789cda5194cd",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 28
+        }
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "legacyDocTextSha256": "341e41e84fe4cd04c488d5e1d8040cd3f83730596270e37e4e3d2aea3862ec7c",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 26
+        }
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "legacyDocTextSha256": "fa9eb9e0b2eb1f4c88290e92b298558974758bacebb7d53b620d789cda5194cd",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 28
+        }
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "baseline",
+        "legacyDocTextSha256": "fa9eb9e0b2eb1f4c88290e92b298558974758bacebb7d53b620d789cda5194cd",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 26
+        }
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "legacyDocTextSha256": "fa9eb9e0b2eb1f4c88290e92b298558974758bacebb7d53b620d789cda5194cd",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 26
+        }
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "legacyDocTextSha256": "fa9eb9e0b2eb1f4c88290e92b298558974758bacebb7d53b620d789cda5194cd",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 28
+        }
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "legacyDocTextSha256": "341e41e84fe4cd04c488d5e1d8040cd3f83730596270e37e4e3d2aea3862ec7c",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 26
+        }
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "legacyDocTextSha256": "fa9eb9e0b2eb1f4c88290e92b298558974758bacebb7d53b620d789cda5194cd",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 26
+        }
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "legacyDocTextSha256": "fa9eb9e0b2eb1f4c88290e92b298558974758bacebb7d53b620d789cda5194cd",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 28
+        }
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "legacyDocTextSha256": "341e41e84fe4cd04c488d5e1d8040cd3f83730596270e37e4e3d2aea3862ec7c",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 26
+        }
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "legacyDocTextSha256": "fa9eb9e0b2eb1f4c88290e92b298558974758bacebb7d53b620d789cda5194cd",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 26
+        }
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "legacyDocTextSha256": "fa9eb9e0b2eb1f4c88290e92b298558974758bacebb7d53b620d789cda5194cd",
+        "stepCanvas": {
+          "size": [
+            1200,
+            702
+          ],
+          "colors": 26
+        }
+      }
+    ]
+  }
+}

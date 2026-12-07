@@ -1,0 +1,432 @@
+{
+  "date": "2026-12-07",
+  "environment": {
+    "platform": "macOS",
+    "arch": "arm64",
+    "node": "v20.20.2",
+    "jsdom": "25.0.1"
+  },
+  "method": "Six paired runs with alternating implementation order in fresh Node processes. Parse the same archive before timing. Record the first 32-row table mount and subsequent window draws. After clearing the rendered rows, subtract the pre-mount sum of heapUsed and arrayBuffers from the post-draw sum. Both readings follow three explicit GCs. The memory delta includes allocations retained by other table-rendering code.",
+  "workbook": {
+    "generator": "XlsxWriter 3.2.9",
+    "bytes": 1007040,
+    "sha256": "11d835f80a5cbb9a7070cb05aa1013da0dde3579c391299b2aba3d1da3531baa",
+    "chartCount": 360001,
+    "chartWorksheetXmlBytes": 29410499,
+    "chartGroupsByDeclaration": [
+      "A180001:A360000 plus A1048576",
+      "A1:A180000"
+    ],
+    "seriesSource": "Data!A1:E1 (-4, 2, 5, -7, 12)"
+  },
+  "windows": {
+    "rowsPerWindow": 32,
+    "firstRow": 1,
+    "laterStartRows": [
+      3001,
+      180010,
+      359900,
+      180001,
+      170000,
+      1048576
+    ]
+  },
+  "scenarios": {
+    "savedOrder": {
+      "order": "Preserve the group and entry order in the workbook.",
+      "before": {
+        "medianFirstMountMs": 65.803,
+        "medianRetainedMiB": 32.944,
+        "medianLaterDrawMs": [
+          9.433,
+          4.815,
+          3.922,
+          5.719,
+          3.557,
+          0.269
+        ],
+        "samples": [
+          {
+            "firstMountMs": 63.618,
+            "retainedBytes": 34640359,
+            "laterDrawMs": [
+              9.276,
+              4.704,
+              3.877,
+              4.154,
+              3.552,
+              0.269
+            ]
+          },
+          {
+            "firstMountMs": 63.621,
+            "retainedBytes": 34624463,
+            "laterDrawMs": [
+              9.874,
+              5.021,
+              3.886,
+              5.706,
+              3.521,
+              0.265
+            ]
+          },
+          {
+            "firstMountMs": 61.138,
+            "retainedBytes": 34400639,
+            "laterDrawMs": [
+              9.465,
+              4.703,
+              3.899,
+              4.031,
+              3.458,
+              0.268
+            ]
+          },
+          {
+            "firstMountMs": 68.335,
+            "retainedBytes": 34514703,
+            "laterDrawMs": [
+              9.13,
+              4.811,
+              4.019,
+              7.528,
+              3.639,
+              0.269
+            ]
+          },
+          {
+            "firstMountMs": 68.443,
+            "retainedBytes": 34573815,
+            "laterDrawMs": [
+              10.892,
+              4.819,
+              3.946,
+              5.732,
+              3.563,
+              0.269
+            ]
+          },
+          {
+            "firstMountMs": 67.985,
+            "retainedBytes": 34499479,
+            "laterDrawMs": [
+              9.4,
+              4.821,
+              3.962,
+              6.001,
+              3.609,
+              0.279
+            ]
+          }
+        ]
+      },
+      "after": {
+        "medianFirstMountMs": 35.422,
+        "medianRetainedMiB": 4.493,
+        "medianLaterDrawMs": [
+          7.416,
+          5.671,
+          4.001,
+          5.047,
+          3.611,
+          0.28
+        ],
+        "samples": [
+          {
+            "firstMountMs": 35.309,
+            "retainedBytes": 4695743,
+            "laterDrawMs": [
+              7.329,
+              5.51,
+              3.804,
+              5.081,
+              3.64,
+              0.279
+            ]
+          },
+          {
+            "firstMountMs": 35.198,
+            "retainedBytes": 4712983,
+            "laterDrawMs": [
+              7.425,
+              5.717,
+              4.054,
+              5.013,
+              3.543,
+              0.273
+            ]
+          },
+          {
+            "firstMountMs": 35.293,
+            "retainedBytes": 4710463,
+            "laterDrawMs": [
+              7.263,
+              5.624,
+              3.944,
+              4.835,
+              4.008,
+              0.409
+            ]
+          },
+          {
+            "firstMountMs": 35.536,
+            "retainedBytes": 4722391,
+            "laterDrawMs": [
+              7.973,
+              6.392,
+              4.07,
+              5.358,
+              3.693,
+              0.302
+            ]
+          },
+          {
+            "firstMountMs": 36.015,
+            "retainedBytes": 4598319,
+            "laterDrawMs": [
+              8.081,
+              5.802,
+              4.036,
+              5.35,
+              3.581,
+              0.265
+            ]
+          },
+          {
+            "firstMountMs": 35.695,
+            "retainedBytes": 4732655,
+            "laterDrawMs": [
+              7.407,
+              5.458,
+              3.966,
+              4.995,
+              3.566,
+              0.28
+            ]
+          }
+        ]
+      }
+    },
+    "shuffledOrder": {
+      "order": "Shuffle within each parsed group before timing using Fisher-Yates and a 32-bit LCG seeded with 1987 (multiplier 1664525, increment 1013904223).",
+      "before": {
+        "medianFirstMountMs": 82.146,
+        "medianRetainedMiB": 33.341,
+        "medianLaterDrawMs": [
+          9.648,
+          4.808,
+          4.098,
+          6.88,
+          3.662,
+          0.281
+        ],
+        "samples": [
+          {
+            "firstMountMs": 74.251,
+            "retainedBytes": 34944568,
+            "laterDrawMs": [
+              9.183,
+              4.702,
+              3.967,
+              7.254,
+              3.651,
+              0.275
+            ]
+          },
+          {
+            "firstMountMs": 85.427,
+            "retainedBytes": 34942528,
+            "laterDrawMs": [
+              9.391,
+              4.7,
+              4.325,
+              5.447,
+              3.601,
+              0.268
+            ]
+          },
+          {
+            "firstMountMs": 72.732,
+            "retainedBytes": 34964168,
+            "laterDrawMs": [
+              9.905,
+              4.745,
+              3.951,
+              6.505,
+              3.562,
+              0.282
+            ]
+          },
+          {
+            "firstMountMs": 86.473,
+            "retainedBytes": 35119664,
+            "laterDrawMs": [
+              10.548,
+              5.029,
+              4.205,
+              7.882,
+              3.686,
+              0.281
+            ]
+          },
+          {
+            "firstMountMs": 97.407,
+            "retainedBytes": 34956400,
+            "laterDrawMs": [
+              10.087,
+              5.563,
+              4.542,
+              8.093,
+              3.711,
+              0.295
+            ]
+          },
+          {
+            "firstMountMs": 78.865,
+            "retainedBytes": 35198000,
+            "laterDrawMs": [
+              9.391,
+              4.87,
+              3.991,
+              5.993,
+              3.673,
+              0.299
+            ]
+          }
+        ]
+      },
+      "after": {
+        "medianFirstMountMs": 57.315,
+        "medianRetainedMiB": 4.883,
+        "medianLaterDrawMs": [
+          7.726,
+          6.31,
+          4.207,
+          4.096,
+          3.881,
+          0.323
+        ],
+        "samples": [
+          {
+            "firstMountMs": 56.94,
+            "retainedBytes": 5248816,
+            "laterDrawMs": [
+              7.323,
+              5.874,
+              4.053,
+              4.073,
+              3.83,
+              0.293
+            ]
+          },
+          {
+            "firstMountMs": 61.356,
+            "retainedBytes": 5078688,
+            "laterDrawMs": [
+              8.341,
+              6.479,
+              4.883,
+              4.12,
+              5.816,
+              0.47
+            ]
+          },
+          {
+            "firstMountMs": 55.594,
+            "retainedBytes": 5218368,
+            "laterDrawMs": [
+              7.414,
+              5.873,
+              4.053,
+              4.921,
+              3.72,
+              0.283
+            ]
+          },
+          {
+            "firstMountMs": 56.08,
+            "retainedBytes": 5081032,
+            "laterDrawMs": [
+              7.831,
+              6.14,
+              4.096,
+              3.771,
+              3.932,
+              0.354
+            ]
+          },
+          {
+            "firstMountMs": 61.59,
+            "retainedBytes": 5090656,
+            "laterDrawMs": [
+              8.652,
+              8.078,
+              4.546,
+              4.582,
+              5.368,
+              0.569
+            ]
+          },
+          {
+            "firstMountMs": 57.69,
+            "retainedBytes": 5149624,
+            "laterDrawMs": [
+              7.621,
+              6.666,
+              4.318,
+              3.917,
+              3.694,
+              0.274
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "allRenderedWindowsSha256": "4048c0d7a58de09b51595233c7bf38652ec345a00130ef40a28f27a34b15eb88",
+  "browserChecks": {
+    "engines": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "deliveries": [
+      "split",
+      "all-in-one gzip",
+      "all-in-one Brotli",
+      "CLI offline HTML"
+    ],
+    "largeWorkbookRowsInScrollOrder": [
+      1,
+      3001,
+      180010,
+      359900,
+      180001,
+      170000,
+      1048576
+    ],
+    "largeWorkbookRevisit": "Switch to Data and back to Charts at the final row.",
+    "excelWorkbook": "https://www.excel-easy.com/examples/sparklines.html",
+    "excelWorksheet": "Same Vertical Axis",
+    "excelCells": [
+      "G2",
+      "G3",
+      "G4"
+    ],
+    "svgPathChecksPerEngineAndDelivery": 11,
+    "pathFingerprintSha256Prefix": "bd3febe7bbfcc6b4"
+  },
+  "allInOneDelivery": {
+    "gzip": {
+      "bytes": 3999539,
+      "sha256": "7c6d3057d12a6e05a328f22187379df97bb78bb18250ca4990bb2d6964127125",
+      "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+    },
+    "brotli": {
+      "bytes": 3811063,
+      "sha256": "47b1fed684983f9e2f43e174278988381cae37fc79f3963aa6df300278d81459",
+      "encoder": "Brotli quality 11"
+    },
+    "limit": 4000000
+  }
+}

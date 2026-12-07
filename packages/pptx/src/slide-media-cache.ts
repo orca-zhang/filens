@@ -16,21 +16,21 @@ export class SlideMediaCache {
   constructor(private readonly presentation: ParsedPresentation, private readonly registry: MediaRegistry) {
     this.active = new Set(Object.keys(presentation.media));
     for (const { slide } of presentation.commentSources ?? []) {
-      for (const id of slideMediaIds(slide.items, slide.background)) this.reviewMedia.add(id);
+      for (const id of slideMediaIds(slide)) this.reviewMedia.add(id);
     }
   }
 
   update(slides: Iterable<SlideModel>): void {
     const visible = new Set<string>();
     for (const slide of slides) {
-      for (const id of slideMediaIds(slide.items, slide.background)) visible.add(id);
+      for (const id of slideMediaIds(slide)) visible.add(id);
     }
     this.visible = visible;
     this.trim();
   }
 
   hold(slide: SlideModel): () => void {
-    const ids = slideMediaIds(slide.items, slide.background);
+    const ids = slideMediaIds(slide);
     this.held.add(ids);
     return () => {
       this.held.delete(ids);

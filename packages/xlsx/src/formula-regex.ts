@@ -22,8 +22,22 @@ interface RegexEngine {
 }
 
 const maxText = 32767;
+const maxCachedPatterns = 32;
+const maxCachedPatternLength = 1024;
 let engine: RegexEngine | undefined;
 let preparing: Promise<boolean> | undefined;
+let activePatterns: Map<string, number> | undefined;
+
+export function withFormulaRegexCache<T>(run: () => T): T {
+  const runtime = engine;
+  if (!runtime || activePatterns) return run();
+  const patterns = activePatterns = new Map<string, number>();
+  try { return run(); }
+  finally {
+    activePatterns = undefined;
+    for (const code of patterns.values()) runtime.pcre2_code_free_16(code);
+  }
+}
 
 export function prepareFormulaRegex(): Promise<boolean> {
   return preparing ??= loadEngine().then(loaded => {
@@ -144,18 +158,27 @@ function withPattern<T>(pattern: string, insensitive: boolean, read: (runtime: R
   const runtime = engine;
   if (!runtime) throw new FormulaCalculationLimit('XLSX regex engine unavailable.');
   if (pattern.length > maxText) throw new FormulaError('#VALUE!');
+  const patterns = pattern.length <= maxCachedPatternLength ? activePatterns : undefined;
+  const key = patterns ? (insensitive ? 'i' : 's') + pattern : '';
   const allocations: [number, number][] = [];
-  let code = 0, match = 0;
+  let code = patterns?.get(key) ?? 0, match = 0;
+  let cached = Boolean(code);
   try {
-    const expression = put(pattern);
-    code = runtime.compile_pattern(expression, pattern.length, Number(insensitive));
-    if (!code) throw new FormulaError('#VALUE!');
+    if (!code) {
+      code = runtime.compile_pattern(put(pattern), pattern.length, Number(insensitive));
+      if (!code) throw new FormulaError('#VALUE!');
+      // An outer lookup may still be using its compiled pattern during a nested formula.
+      if (patterns && patterns.size < maxCachedPatterns) {
+        patterns.set(key, code);
+        cached = true;
+      }
+    }
     match = runtime.create_match(code);
     if (!match || !runtime.reset_budget()) throw new FormulaError('#VALUE!');
     return read(runtime, code, match, allocate, put);
   } finally {
     if (match) runtime.pcre2_match_data_free_16(match);
-    if (code) runtime.pcre2_code_free_16(code);
+    if (code && !cached) runtime.pcre2_code_free_16(code);
     for (const [pointer, bytes] of allocations) {
       new Uint8Array(runtime.memory.buffer, pointer, bytes).fill(0);
       runtime.free(pointer);

@@ -10,6 +10,8 @@ export interface TextOverflow {
 }
 interface OverflowBounds { left: number; right: number; trailing: boolean }
 
+export const offscreenTextHeights = new WeakMap<HTMLTableCellElement, { column: number; height: number }>();
+
 export function canOverflowRotation(style?: ParsedCellStyle): boolean {
   return Boolean(style?.textRotation && Math.abs(style.textRotation) < 90 && !style.wrap && !style.shrinkToFit && !style.fillAlignment);
 }
@@ -123,7 +125,9 @@ export function horizontalOverflowRow(sheet: ParsedSheet, row: HTMLTableRowEleme
         host.classList.add('xlsxv-overflow-host');
         host.append(overlay);
         if ((column < first || column > last) && !fixed) {
-          row.style.height = `${Math.max(Number.parseFloat(row.style.height) || 0, height + 2 * padding)}px`;
+          const minimum = height + 2 * padding;
+          offscreenTextHeights.set(host, { column, height: minimum });
+          row.style.height = `${Math.max(Number.parseFloat(row.style.height) || 0, minimum)}px`;
         }
         for (const cell of row.cells) {
           const index = Number(cell.getAttribute('aria-colindex')) - heading;

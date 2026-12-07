@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { getDocument, GlobalWorkerOptions, type PDFDataRangeTransport } from 'pdfjs-dist';
 import { webcrypto } from 'node:crypto';
 import { createPdfPreviewDriver, createPdfPreviewRoutes } from '../src';
+import { base64PdfRangeSource, type createPdfBlobRange } from '../src/blob-range';
 import { pdfPageCache } from '../src/page-cache';
 import type { PdfPageLayout } from '../src/page-layout';
 import { budgetPdfRasters, PDF_MAX_RASTER_PIXELS, PDF_WINDOW_RASTER_PIXELS, sizePdfRaster } from '../src/page-raster';
@@ -107,6 +108,230 @@ describe('PDF preview driver', () => {
         expect(arrayBuffer).toHaveBeenCalledOnce();
       }
     } finally { session.destroy(); }
+  });
+
+  it('clears a protected PDF snapshot delivered after cancellation', async () => {
+    const snapshot = Uint8Array.of(37, 80, 68, 70);
+    let finish!: (bytes: ArrayBuffer) => void;
+    const source = new Blob([snapshot]);
+    const arrayBuffer = vi.fn(() => new Promise<ArrayBuffer>(resolve => { finish = resolve; }));
+    Object.defineProperty(source, 'arrayBuffer', { value: arrayBuffer });
+    const session = createPdfPreviewDriver().createSession(document.createElement('div'), { virtual: false });
+    const controller = new AbortController();
+    const load = session.load(source, { descriptor: { source, sensitive: true }, signal: controller.signal });
+    try {
+      await vi.waitFor(() => expect(arrayBuffer).toHaveBeenCalledOnce());
+      controller.abort();
+      await expect(load).rejects.toMatchObject({ name: 'AbortError' });
+      finish(snapshot.buffer);
+      await vi.waitFor(() => expect(snapshot).toEqual(new Uint8Array(4)));
+      expect(getDocument).not.toHaveBeenCalled();
+    } finally { session.destroy(); }
+  });
+
+  it('clears an attached protected PDF copy after loader teardown', async () => {
+    const source = Uint8Array.of(37, 80, 68, 70);
+    const session = createPdfPreviewDriver().createSession(document.createElement('div'), { virtual: false });
+    let finish!: () => void;
+    destroy.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+    await session.load(source, { descriptor: { source, password: '' } });
+    const options = vi.mocked(getDocument).mock.calls[0][0] as { data: Uint8Array };
+    expect(options).toHaveProperty('filensSensitive', true);
+    const { data } = options;
+    expect(data).toEqual(source);
+    expect(data).not.toBe(source);
+    session.destroy();
+    expect(data).toEqual(source);
+    finish();
+    await vi.waitFor(() => expect(data).toEqual(new Uint8Array(4)));
+    expect(source).toEqual(Uint8Array.of(37, 80, 68, 70));
+  });
+
+  it.each([[200, 'bytes 0-0/2097152'], [206, 'bytes 0-0/131072'], [206, 'bytes 0-1/2097152']] as const)(
+    'keeps the ordinary Blob URL loader after an ineligible range probe (%s, %s)', async (status, contentRange) => {
+      const source = 'blob:http://localhost/fallback';
+      const probe = new Response(new Uint8Array(1), { status, headers: { 'Content-Range': contentRange } });
+      const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(probe);
+      const session = createPdfPreviewDriver().createSession(document.createElement('div'));
+      try {
+        await session.load(source, { descriptor: { source, name: 'fallback.pdf' } });
+        expect(fetcher).toHaveBeenCalledWith(source, { headers: { Range: 'bytes=0-0' }, signal: expect.any(AbortSignal) });
+        expect(probe.bodyUsed).toBe(true);
+        expect(vi.mocked(getDocument).mock.calls[0][0]).toMatchObject({ url: source });
+        expect(vi.mocked(getDocument).mock.calls[0][0]).not.toHaveProperty('range');
+      } finally { session.destroy(); }
+    });
+
+  it('checks Blob URL range responses, abandons a pending read and retries the bytes', async () => {
+    const size = 2 * 1024 * 1024 + 1;
+    const source = 'blob:http://localhost/ranged';
+    const partial = (first: number, last: number, bytes = new Uint8Array(last - first + 1)) => new Response(bytes,
+      { status: 206, headers: { 'Content-Range': `bytes ${first}-${last}/${size}` } });
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(partial(0, 0));
+    const session = createPdfPreviewDriver().createSession(document.createElement('div'));
+    try {
+      await session.load(source, { descriptor: { source, name: 'ranged.pdf' } });
+      const options = vi.mocked(getDocument).mock.calls[0][0] as { range: ReturnType<typeof createPdfBlobRange> };
+      expect(options).toMatchObject({ range: { length: size }, disableStream: true, disableAutoFetch: true });
+      const wrong = partial(1, 6);
+      fetcher.mockResolvedValueOnce(wrong).mockResolvedValueOnce(partial(0, 5, new Uint8Array(5)));
+      await expect(options.range.openBlobRange(0, 6).read()).rejects.toThrow('range response does not match');
+      expect(wrong.bodyUsed).toBe(true);
+      await expect(options.range.openBlobRange(0, 6).read()).rejects.toThrow('requested bytes');
+      fetcher.mockImplementationOnce((_, init) => new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal!.reason), { once: true });
+      }));
+      const cancelled = options.range.openBlobRange(0, 6);
+      const pending = cancelled.read();
+      const signal = fetcher.mock.calls.at(-1)?.[1]?.signal;
+      cancelled.cancel();
+      expect(signal?.aborted).toBe(true);
+      expect(await pending).toEqual({ done: true, value: undefined });
+      const first = new Uint8Array(1024 * 1024).fill(3), last = new Uint8Array([7]);
+      fetcher.mockResolvedValueOnce(partial(16, first.length + 15, first)).mockResolvedValueOnce(partial(first.length + 16, first.length + 16, last));
+      const reader = options.range.openBlobRange(16, first.length + 17);
+      expect(new Uint8Array((await reader.read()).value!)).toEqual(first);
+      expect(new Uint8Array((await reader.read()).value!)).toEqual(last);
+      expect(await reader.read()).toEqual({ done: true, value: undefined });
+      expect(fetcher.mock.calls.slice(-2).map(([, init]) => init?.headers)).toEqual([
+        { Range: `bytes=16-${first.length + 15}` }, { Range: `bytes=${first.length + 16}-${first.length + 16}` }
+      ]);
+    } finally { session.destroy(); }
+  });
+
+  it('clears a late protected Blob URL range and leaves a retry readable', async () => {
+    const source = 'blob:http://localhost/protected';
+    const original = Uint8Array.of(37, 80, 68, 70), late = new Uint8Array(original);
+    const partial = (bytes: Uint8Array) => new Response(bytes, {
+      status: 206, headers: { 'Content-Range': `bytes 0-${bytes.length - 1}/262144` }
+    });
+    const delayed = partial(late);
+    const truncated = Uint8Array.of(37, 80, 68), invalid = partial(original);
+    Object.defineProperty(invalid, 'arrayBuffer', { value: async () => truncated.buffer });
+    let finish!: (value: ArrayBuffer) => void;
+    const arrayBuffer = vi.fn(() => new Promise<ArrayBuffer>(resolve => { finish = resolve; }));
+    Object.defineProperty(delayed, 'arrayBuffer', { value: arrayBuffer });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(partial(original.subarray(0, 1)))
+      .mockResolvedValueOnce(invalid).mockResolvedValueOnce(delayed).mockResolvedValueOnce(partial(original));
+    const session = createPdfPreviewDriver().createSession(document.createElement('div'));
+    try {
+      await session.load(source, { descriptor: { source, sensitive: true } });
+      const { range } = vi.mocked(getDocument).mock.calls[0][0] as { range: ReturnType<typeof createPdfBlobRange> };
+      await expect(range.openBlobRange(0, 4).read()).rejects.toThrow('requested bytes');
+      expect(truncated).toEqual(new Uint8Array(3));
+      const reader = range.openBlobRange(0, 4), pending = reader.read();
+      await vi.waitFor(() => expect(arrayBuffer).toHaveBeenCalledOnce());
+      reader.cancel();
+      expect(await pending).toEqual({ done: true, value: undefined });
+      finish(late.buffer);
+      await vi.waitFor(() => expect(late).toEqual(new Uint8Array(4)));
+      const retry = await range.openBlobRange(0, 4).read();
+      expect(new Uint8Array(retry.value!)).toEqual(original);
+    } finally { session.destroy(); }
+  });
+
+  it.each([
+    [true, false], [false, false], [true, true], [false, true]
+  ])('reads unaligned Base64 PDF ranges through the EOF (padding %s, escaped %s)', async (padded, escaped) => {
+    const bytes = Buffer.alloc(2 * 1024 * 1024 + 2).map((_, index) => index % 251);
+    let encoded = bytes.toString('base64');
+    if (!padded) encoded = encoded.replace(/=+$/, '');
+    if (escaped) {
+      encoded = encoded.replace(/.{1,77}/g, part => part.replace(/[+/=]/g, encodeURIComponent) + '\r\n%09');
+      const boundary = encoded.indexOf('\r\n', 64 * 1024 - 80);
+      encoded = encoded.slice(0, boundary) + '%20'.repeat(22_000) + encoded.slice(boundary);
+    }
+    const source = `data:application/pdf;base64,${encoded}`;
+    const session = createPdfPreviewDriver().createSession(document.createElement('div'));
+    const fileRead = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer');
+    try {
+      await session.load(source, { descriptor: { source, name: 'base64.pdf' } });
+      const options = vi.mocked(getDocument).mock.calls[0][0] as { range: ReturnType<typeof createPdfBlobRange> };
+      expect(options).toMatchObject({ range: { length: bytes.length }, disableStream: true, disableAutoFetch: true });
+      const from = bytes.length - (1024 * 1024 + 7);
+      const reader = options.range.openBlobRange(from, bytes.length);
+      const first = await reader.read();
+      const last = await reader.read();
+      expect(first.value?.byteLength).toBe(1024 * 1024);
+      expect(Buffer.concat([Buffer.from(first.value!), Buffer.from(last.value!)])).toEqual(bytes.subarray(from));
+      expect(await reader.read()).toEqual({ done: true, value: undefined });
+      const middle = await options.range.openBlobRange(48_751, 149_040).read();
+      expect(Buffer.from(middle.value!)).toEqual(bytes.subarray(48_751, 149_040));
+      const cancelled = options.range.openBlobRange(0, 6);
+      const pending = cancelled.read();
+      cancelled.cancel();
+      expect(await pending).toEqual({ done: true, value: undefined });
+      const pushed = vi.spyOn(options.range, 'onDataRange');
+      options.range.requestDataRange(0, 6);
+      await Promise.resolve();
+      expect(pushed).toHaveBeenCalledWith(0, new Uint8Array(bytes.subarray(0, 6)));
+      expect(fileRead).not.toHaveBeenCalled();
+    } finally { session.destroy(); }
+  });
+
+  it('writes the complete quartets of unaligned native Base64 reads into the returned buffer', async () => {
+    const nativeDecode = Object.getOwnPropertyDescriptor(Uint8Array, 'fromBase64');
+    const nativeWrite = Object.getOwnPropertyDescriptor(Uint8Array.prototype, 'setFromBase64');
+    const decode = vi.fn((encoded: string) => Uint8Array.from(Buffer.from(encoded, 'base64')));
+    const write = vi.fn(function (this: Uint8Array, encoded: string) {
+      const decoded = Buffer.from(encoded, 'base64');
+      this.set(decoded);
+      return { read: encoded.length, written: decoded.length };
+    });
+    Object.defineProperty(Uint8Array, 'fromBase64', { configurable: true, value: decode });
+    Object.defineProperty(Uint8Array.prototype, 'setFromBase64', { configurable: true, value: write });
+    try {
+      for (const extra of [0, 1, 2]) {
+        const bytes = Buffer.alloc(128 * 1024 + 7 + extra).map((_, index) => index % 251);
+        for (const padded of [true, false]) {
+          const encoded = bytes.toString('base64');
+          const url = `data:application/pdf;base64,${padded ? encoded : encoded.replace(/=+$/, '')}`;
+          const source = (await base64PdfRangeSource(url, new AbortController().signal))!;
+          for (const start of [0, 1, 2, 65_536, bytes.length - 6, bytes.length - 1]) {
+            for (let count = 1; count <= 7 && start + count <= bytes.length; count++) {
+              expect(Buffer.from(source.decodeRange(start, start + count))).toEqual(bytes.subarray(start, start + count));
+            }
+          }
+          decode.mockClear();
+          write.mockClear();
+          const range = source.decodeRange(2, 65_537);
+          expect(Buffer.from(range)).toEqual(bytes.subarray(2, 65_537));
+          expect(decode.mock.calls.map(([edge]) => edge.length)).toEqual([4, 4]);
+          expect(write).toHaveBeenCalledTimes(1);
+          expect(write.mock.contexts[0].buffer).toBe(range);
+        }
+      }
+    } finally {
+      if (nativeDecode) Object.defineProperty(Uint8Array, 'fromBase64', nativeDecode);
+      else Reflect.deleteProperty(Uint8Array, 'fromBase64');
+      if (nativeWrite) Object.defineProperty(Uint8Array.prototype, 'setFromBase64', nativeWrite);
+      else Reflect.deleteProperty(Uint8Array.prototype, 'setFromBase64');
+    }
+  });
+
+  it.each(['small', 'escaped small', 'invalid escape', 'invalid padding', 'fragment', 'non-virtual'])('keeps the ordinary PDF data URL path for %s inputs', async mode => {
+    let encoded = Buffer.alloc(mode.endsWith('small') ? 128 * 1024 : 128 * 1024 + 1).toString('base64');
+    if (mode === 'escaped small') encoded = '%41' + encoded.slice(1);
+    if (mode === 'invalid escape') encoded = '%ZZ' + encoded.slice(1);
+    if (mode === 'invalid padding') encoded = '%3D' + encoded.slice(1);
+    if (mode === 'fragment') encoded += '#page=2';
+    const source = `data:application/pdf;base64,${encoded}`;
+    const session = createPdfPreviewDriver().createSession(document.createElement('div'), { virtual: mode !== 'non-virtual' });
+    try {
+      await session.load(source, { descriptor: { source, name: 'base64.pdf' } });
+      const options = vi.mocked(getDocument).mock.calls[0][0];
+      expect(options).toMatchObject({ url: source });
+      expect(options).not.toHaveProperty('range');
+    } finally { session.destroy(); }
+  });
+
+  it('cancels indexing an escaped Base64 source between blocks', async () => {
+    const controller = new AbortController();
+    let time = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => time += 20);
+    const pending = base64PdfRangeSource(`data:application/pdf;base64,%41${'A'.repeat(240_000)}`, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it.each(['opening', 'rendered'] as const)('reports an unreadable local range while %s rather than hanging', async stage => {
@@ -344,7 +569,9 @@ describe('PDF preview driver', () => {
     const session = createPdfPreviewDriver().createSession(document.createElement('div'));
     try {
       await session.load(new Uint8Array([37, 80]), { descriptor: { source: new Uint8Array(), password: ' 密码🔐 ' } });
-      expect(getDocument).toHaveBeenCalledWith({ data: new Uint8Array([37, 80]), password: ' 密码🔐 ' });
+      expect(getDocument).toHaveBeenCalledWith({
+        data: new Uint8Array([37, 80]), filensSensitive: true, password: ' 密码🔐 ', WasmFactory: expect.any(Function)
+      });
       expect(session.getState()).not.toHaveProperty('password');
     } finally { session.destroy(); }
   });
@@ -655,6 +882,34 @@ describe('PDF preview driver', () => {
     await vi.waitFor(() => expect(host.querySelector('canvas')?.width).toBe(1600));
     session.setScale?.(NaN); expect(session.getState().scale).toBe(2);
     session.destroy();
+  });
+
+  it('applies a document opening zoom within host limits and restores the host view on replacement or fit', async () => {
+    mockLayout();
+    const host = document.createElement('div'); document.body.append(host);
+    const session = createPdfPreviewDriver().createSession(host, { fit: 'contain', initialScale: 1.25, maxScale: 2 });
+    const page = {
+      view: [0, 0, 600, 800],
+      getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale, scale,
+        convertToViewportPoint: (x: number, y: number) => [x * scale, (800 - y) * scale] }),
+      render
+    };
+    const load = (zoom: number) => {
+      vi.mocked(getDocument).mockReturnValueOnce({ destroy, promise: Promise.resolve({ numPages: 2, destroy, getPage: async () => page }) } as never);
+      const source = new Uint8Array();
+      return session.load(source, { descriptor: { source, pdfDestination: { destination: [1, { name: 'XYZ' }, 0, 700, zoom] } } });
+    };
+    try {
+      await load(3);
+      expect(session.getState()).toMatchObject({ scale: 2, fit: 'none', pageIndex: 1 });
+      session.setScale?.(1.5);
+      await load(0);
+      expect(session.getState()).toMatchObject({ scale: 1.25, fit: 'contain', pageIndex: 1 });
+      await load(1.5);
+      session.fit?.('width');
+      await load(0);
+      expect(session.getState()).toMatchObject({ scale: 1.25, fit: 'width', pageIndex: 1 });
+    } finally { session.destroy(); }
   });
 
   it('keeps at most two visible paints in progress and uses a freed slot while a lookup is pending', async () => {

@@ -1,9 +1,15 @@
 /// <reference lib="es2022.intl" />
 
 import { formatChartDate, resolveChartDates } from '../chart-dates';
+import { prepareChartErrorBar, type ChartErrorInterval, type PreparedChartErrorBar } from '../chart-error-bars';
+import { formatChartDataValue, formatChartPercent, formatXYLabelValue } from '../chart-number-format';
+import { chartSliceFractions, largestSlicePercent } from '../chart-slices';
+import { wrapChartLabel } from '../chart-label-wrap';
+import { placeCircularLabels, type CircularLabel, type CircularLabelBox, type CircularLabelSector } from '../chart-label-placement';
 import type {
   ChartItem,
   ChartDateAxis,
+  ChartLayoutCoordinate,
   ChartLabelStyle,
   ChartSeries,
   ChartTextRun,
@@ -21,6 +27,7 @@ import type {
   ParsedPresentation,
   ShadowStyle,
   ShapeItem,
+  SlideChartAnimationTarget,
   SlideItem,
   SlideModel,
   TableCell,
@@ -31,6 +38,7 @@ import {
   applyLinkAttributes,
   buildFontFamilyStack,
   chartLabelRuns,
+  clamp,
   colorWithAlpha,
   estimateTextWidth,
   fillToCss,
@@ -72,15 +80,44 @@ export function renderSlideToElement(
     root.style.height = `${slide.height}px`;
     applyElementFillStyles(root, slide.background, registry);
 
-    for (const item of slide.items) {
-      root.appendChild(renderItem(item, registry, options, slide.id));
+    const categoryBuilds = new Map<number, SlideChartAnimationTarget[]>();
+    const textBuilds = new Set<number>();
+    const bodyOpacity = new Set<number>();
+    const wholeOpacity = new Set<number>();
+    for (const step of slide.animations ?? []) {
+      for (const { chart, itemIndexes, opacity, paragraphs, text } of step.effects) {
+        if (!step.trigger && (paragraphs || text)) for (const index of itemIndexes) textBuilds.add(index);
+        if (opacity && !paragraphs && !text) {
+          const targets = opacity.background ? bodyOpacity : wholeOpacity;
+          for (const index of itemIndexes) targets.add(index);
+        }
+        if (chart?.categoryIndex === undefined) continue;
+        const index = itemIndexes[0];
+        const builds = categoryBuilds.get(index);
+        if (builds) builds.push(chart);
+        else categoryBuilds.set(index, [chart]);
+      }
+    }
+    for (const [index, item] of slide.items.entries()) {
+      const split = textBuilds.has(index) && wholeOpacity.has(index);
+      const element = renderItem(item, registry, options, slide.id, categoryBuilds.get(index));
+      if (item.kind === 'text' && (split || bodyOpacity.has(index))) {
+        const surface = document.createElement('div');
+        surface.className = 'pptxv-animation-surface';
+        surface.hidden = true;
+        element.prepend(surface);
+      }
+      if (split) element.dataset.opacityTextSplit = '';
+      root.appendChild(element);
     }
 
     return root;
   }, getPptxEmbeddedFonts(presentation)?.aliases);
 }
 
-function renderItem(item: SlideItem, registry: MediaResolver, options: RenderSlideOptions, slideId: string): HTMLElement {
+function renderItem(
+  item: SlideItem, registry: MediaResolver, options: RenderSlideOptions, slideId: string, categoryBuilds?: SlideChartAnimationTarget[]
+): HTMLElement {
   if (item.kind === 'text') {
     return renderTextItem(item, registry);
   }
@@ -100,7 +137,7 @@ function renderItem(item: SlideItem, registry: MediaResolver, options: RenderSli
     return renderTableItem(item, registry);
   }
   if (item.kind === 'chart') {
-    return renderChartItem(item, registry);
+    return renderChartItem(item, registry, categoryBuilds);
   }
   return renderUnsupportedItem(item.transform, item.label);
 }
@@ -813,7 +850,7 @@ interface ChartPlotBounds {
 
 const CHART_LABELS = {
   column: 'Column chart', bar: 'Bar chart', pie: 'Pie chart', doughnut: 'Doughnut chart', line: 'Line chart',
-  area: 'Area chart', combo: 'Combination chart', scatter: 'Scatter chart', bubble: 'Bubble chart'
+  area: 'Area chart', combo: 'Combination chart', scatter: 'Scatter chart', bubble: 'Bubble chart', radar: 'Radar chart', stock: 'Stock chart'
 };
 
 const CHART_TITLE_FLOWS = {
@@ -823,11 +860,11 @@ const CHART_TITLE_FLOWS = {
   wordArtVertRtl: { writingMode: 'vertical-rl', textOrientation: 'upright' }
 } as const;
 type ChartTitleFlow = (typeof CHART_TITLE_FLOWS)[keyof typeof CHART_TITLE_FLOWS];
-const CHART_TITLE_LINE_SPACING = 1.12;
+const CHART_LINE_SPACING = 1.12;
 let chartTitleGraphemes: Intl.Segmenter | undefined;
 let chartFillId = 0;
 
-function renderChartItem(item: ChartItem, registry: MediaResolver): HTMLElement {
+function renderChartItem(item: ChartItem, registry: MediaResolver, categoryBuilds?: SlideChartAnimationTarget[]): HTMLElement {
   const element = createItemBox(item.transform, 'pptxv-item pptxv-item--chart');
   const width = Math.max(item.transform.width, 1);
   const height = Math.max(item.transform.height, 1);
@@ -851,10 +888,12 @@ function renderChartItem(item: ChartItem, registry: MediaResolver): HTMLElement 
   if (defs.hasChildNodes()) svg.appendChild(defs);
 
   const circular = item.chartType === 'pie' || item.chartType === 'doughnut';
+  const radar = item.chartType === 'radar';
+  const stock = item.chartType === 'stock';
   const legendPosition = item.legendPosition ?? 'right';
   const titleSize = item.titleStyle?.fontSize ?? item.textStyle?.fontSize ?? Math.max(12, height * 0.047);
-  const titleLineSizes = chartTitleLineSizes(item.titleLines, titleSize);
-  const titleBlockSize = titleLineSizes.reduce((sum, size) => sum + size * CHART_TITLE_LINE_SPACING, 0);
+  const titleLineSizes = chartLineSizes(item.titleLines, titleSize);
+  const titleBlockSize = titleLineSizes.reduce((sum, size) => sum + size * CHART_LINE_SPACING, 0);
   const titleTop = height * 0.02;
   const plotTopLimit = height * 0.6;
   const plotTopGap = height * 0.035;
@@ -875,7 +914,7 @@ function renderChartItem(item: ChartItem, registry: MediaResolver): HTMLElement 
   const legendStyle = { ...item.textStyle, ...item.legendStyle };
   const legendSize = legendStyle.fontSize ?? Math.max(9, height * 0.036);
   const sideLegend = legendPosition === 'left' || legendPosition === 'right';
-  let legendSideWidth = sideLegend ? width * 0.2 : 0;
+  let legendSideWidth = sideLegend ? width * (stock ? 0.13 : 0.2) : 0;
   if (sideLegend && (legendStyle.scriptFonts?.eastAsia || legendStyle.scriptFonts?.complex)) {
     const labels = circular ? item.categories.slice(0, item.series[0]?.values.length ?? 0) : item.series.map(series => series.name);
     const measured = labels.reduce(
@@ -884,24 +923,33 @@ function renderChartItem(item: ChartItem, registry: MediaResolver): HTMLElement 
     const needed = measured + Math.max(8, legendSize * 0.9) * 1.35 + width * 0.025;
     legendSideWidth = Math.max(legendSideWidth, Math.min(width * 0.42, needed));
   }
-  const rightAxisWidth = item.secondaryValueAxis && !item.secondaryValueAxis.hidden ? width * 0.13 : 0;
+  const rightAxisWidth = item.secondaryValueAxis && !item.secondaryValueAxis.hidden ? width * (stock ? 0.045 : 0.13) : 0;
   const categoryStyle = { ...item.textStyle, ...item.categoryAxis?.textStyle };
   const categoryLabelWidth = item.chartType === 'bar' && !item.categoryAxis?.hidden
     ? Math.min(width * 0.4, item.categories.reduce((largest, text) => Math.max(largest, measureChartLabel(
         text, categoryStyle.fontSize ?? Math.max(10, height * 0.042), categoryStyle
       )), 0) + 20)
     : 0;
-  const plotLeft = Math.max(categoryLabelWidth, width * (circular ? 0.04 : 0.125)) + (legendPosition === 'left' ? legendSideWidth : 0);
-  const plotRight = width - width * (circular ? 0.04 : 0.068) - rightAxisWidth - (legendPosition === 'right' ? legendSideWidth : 0);
-  const plotTop = Math.min(plotTopLimit, Math.max(height * 0.08, titleHeight + legendTopHeight + plotTopGap));
-  const plotBottom = height - height * 0.08 - legendBottomHeight;
+  const leftPadding = radar && legendPosition === 'left' ? 0 : width * (stock ? 0.075 : radar ? 0.05 : circular ? 0.04 : 0.125);
+  const rightPadding = radar && legendPosition === 'right' ? 0 : width * (stock ? 0.02 : radar ? 0.05 : circular ? 0.04 : 0.068);
+  const plotLeft = Math.max(categoryLabelWidth, leftPadding) + (legendPosition === 'left' ? legendSideWidth : 0);
+  const plotRight = width - rightPadding - rightAxisWidth - (legendPosition === 'right' ? legendSideWidth : 0);
+  const plotTop = circular && !item.title
+    ? height * (legendPosition === 'top' ? 0.088 : legendPosition === 'bottom' ? 0.026 : 0.038)
+    : radar && !item.title && legendPosition === 'top' ? height * 0.145
+      : stock && !item.title && legendPosition !== 'top' ? height * 0.042
+        : Math.min(plotTopLimit, Math.max(height * 0.08, titleHeight + legendTopHeight + plotTopGap));
+  const plotBottom = circular ? height * (legendPosition === 'bottom' ? 0.912 : legendPosition === 'top' && !item.title ? 0.974 : 0.962)
+    : height - height * (stock ? 0.10 : radar ? 0.055 : 0.08) - legendBottomHeight;
   const bounds = { width, height, plotLeft, plotRight, plotTop, plotBottom, rightAxisWidth, legendSideWidth };
   if (circular) {
-    renderCircularChart(svg, item, bounds);
+    renderCircularChart(svg, item, bounds, registry);
+  } else if (radar) {
+    renderRadarChart(svg, item, bounds, seriesPaints, registry, categoryBuilds);
   } else if (item.chartType === 'scatter' || item.chartType === 'bubble') {
-    renderXYChart(svg, item, bounds);
+    renderXYChart(svg, item, bounds, registry, categoryBuilds);
   } else {
-    renderCartesianChart(svg, item, bounds, seriesPaints);
+    renderCartesianChart(svg, item, bounds, seriesPaints, registry, categoryBuilds);
   }
   renderChartLegend(svg, item, bounds, seriesPaints);
   if (item.title) {
@@ -924,7 +972,7 @@ function renderChartItem(item: ChartItem, registry: MediaResolver): HTMLElement 
   return element;
 }
 
-function chartTitleLineSizes(lines: ChartTextRun[][] | undefined, fontSize: number): number[] {
+function chartLineSizes(lines: ChartTextRun[][] | undefined, fontSize: number): number[] {
   return lines?.length ? lines.map(line =>
     line.reduce((largest, run) => Math.max(largest, run.fontSize ?? fontSize), line.length ? 0 : fontSize)
   ) : [fontSize];
@@ -981,28 +1029,49 @@ function appendChartTitleRows(
       row.style.textOrientation = flow.textOrientation;
     }
     row.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-    for (const run of runs) {
-      const span = createChartSvgNode('tspan', {});
-      applyChartTextStyle(span, run, flow ? run.text : undefined);
-      span.textContent = run.text;
-      row.appendChild(span);
-    }
+    appendChartRunSpans(row, runs, !!flow);
     parent.appendChild(row);
-    blockStart += sizes[index] * CHART_TITLE_LINE_SPACING;
+    blockStart += sizes[index] * CHART_LINE_SPACING;
   });
+}
+
+function appendChartRunSpans(row: SVGElement, runs: ChartTextRun[], useFontSample: boolean): void {
+  for (const run of runs) {
+    const span = createChartSvgNode('tspan', {});
+    applyChartTextStyle(span, run, useFontSample ? run.text : undefined);
+    if (run.underline || run.strike) {
+      span.style.textDecoration = [run.underline ? 'underline' : '', run.strike ? 'line-through' : ''].filter(Boolean).join(' ');
+    }
+    span.textContent = run.text;
+    row.appendChild(span);
+  }
 }
 
 function renderCircularChart(
   svg: SVGSVGElement,
-  item: Extract<SlideItem, { kind: 'chart' }>,
-  bounds: ChartPlotBounds
+  item: ChartItem,
+  bounds: ChartPlotBounds,
+  registry: MediaResolver
 ): void {
-  const centerX = (bounds.plotLeft + bounds.plotRight) / 2;
-  const centerY = (bounds.plotTop + bounds.plotBottom) / 2;
-  const radius = Math.max(0.5, Math.min(bounds.plotRight - bounds.plotLeft, bounds.plotBottom - bounds.plotTop) / 2);
-  const holeRadius = item.chartType === 'doughnut' ? radius * (item.holeSize ?? 50) / 100 : 0;
   const rings = item.chartType === 'pie' ? item.series.slice(0, 1) : item.series;
+  const layout = item.circularPlotLayout;
+  const [left, width] = chartLabelBoxAxis(
+    chartTitleCenter(layout?.x, (bounds.plotLeft + bounds.plotRight) / 2, bounds.width, 0),
+    0.5, bounds.plotRight - bounds.plotLeft, bounds.width, layout?.x, layout?.width
+  );
+  const [top, height] = chartLabelBoxAxis(
+    chartTitleCenter(layout?.y, (bounds.plotTop + bounds.plotBottom) / 2, bounds.height, 0),
+    0.5, bounds.plotBottom - bounds.plotTop, bounds.height, layout?.y, layout?.height
+  );
+  const centerX = left + width / 2;
+  const centerY = top + height / 2;
+  // A point explosion translates its slice without reducing the whole pie's radius.
+  const maxExplosion = rings.reduce((max, series) => Math.max(max, series.explosion ?? 0), 0);
+  const radius = Math.max(0.5, Math.min(width, height) / 2 / (1 + maxExplosion / 100));
+  const holeRadius = item.chartType === 'doughnut' ? radius * (item.holeSize ?? 50) / 100 : 0;
   const ringWidth = (radius - holeRadius) / Math.max(1, rings.length);
+  const pending: CircularLabel[] = [];
+  const labels = { layer: createChartSvgNode('g', {}), registry, pending };
   const firstAngle = ((item.firstSliceAngle ?? 0) - 90) * Math.PI / 180;
   const point = (r: number, angle: number) => `${centerX + r * Math.cos(angle)} ${centerY + r * Math.sin(angle)}`;
   const arc = (r: number, angle: number, sweep: number, full: boolean) => {
@@ -1014,16 +1083,12 @@ function renderCircularChart(
   };
 
   rings.forEach((series, seriesIndex) => {
-    const values = series.values.map(value => value != null && Number.isFinite(value) ? Math.abs(value) : 0);
-    const maximum = values.reduce((max, value) => Math.max(max, value), 0);
-    if (maximum === 0) return;
-    // Normalize before summing so finite, very large cached values cannot overflow.
-    const total = values.reduce((sum, value) => sum + value / maximum, 0);
+    const fractions = chartSliceFractions(series.values);
+    const wholePercent = series.dataLabels && largestSlicePercent(fractions);
     const inner = holeRadius + ringWidth * seriesIndex;
     const outer = inner + ringWidth;
     let angle = firstAngle;
-    values.forEach((value, index) => {
-      const fraction = (value / maximum) / total;
+    fractions.forEach((fraction, index) => {
       if (fraction === 0) return;
       const sweep = fraction * Math.PI * 2;
       const endAngle = angle + sweep;
@@ -1035,10 +1100,17 @@ function renderCircularChart(
           : `${outline} L ${point(inner, endAngle)} ${arc(inner, endAngle, -sweep, false)} Z`
         : full ? `${outline} Z` : `${outline} L ${centerX} ${centerY} Z`;
       const style = series.pointStyles?.[index] ?? series;
+      const middle = angle + sweep / 2;
+      const ux = Math.cos(middle);
+      const uy = Math.sin(middle);
+      const offset = (style.explosion ?? series.explosion ?? 0) * radius / 100;
+      const cx = centerX + ux * offset;
+      const cy = centerY + uy * offset;
       const path = createChartSvgNode('path', {
         d, fill: colorWithAlpha(style.color, style.alpha), 'fill-rule': 'evenodd',
         'data-series-index': seriesIndex, 'data-category-index': index
       });
+      if (offset) path.setAttribute('transform', `translate(${ux * offset} ${uy * offset})`);
       path.classList.add('pptxv-chart-slice');
       path.setAttribute('data-value', String(series.values[index]));
       path.setAttribute('data-percentage', String(fraction * 100));
@@ -1046,13 +1118,37 @@ function renderCircularChart(
       title.textContent = `${item.categories[index] || index + 1}: ${series.values[index]}`;
       path.appendChild(title);
       svg.appendChild(path);
+      if (series.dataLabels) {
+        const mark = { x: cx + ux * outer, y: cy + uy * outer, outward: { x: ux, y: uy },
+          slice: { x: cx, y: cy, angle, sweep, inner, outer },
+          fraction, wholePercent: wholePercent && wholePercent.index === index ? wholePercent.fraction : fraction };
+        appendChartDataLabel(labels, item, seriesIndex, index, series.values[index]!, (position, boxed) => {
+          const outside = position === 'outEnd';
+          const bestFit = position === undefined || position === 'bestFit';
+          const labelRadius = outside ? outer + (boxed ? 6 : 8)
+            : inner + (outer - inner) * (position === 'inEnd' ? 0.8 : bestFit ? 0.95 : 0.5);
+          return {
+            x: cx + ux * labelRadius, y: cy + uy * labelRadius, baseline: 'middle',
+            textAnchor: (outside || bestFit && fraction < 0.17) && Math.abs(ux) > 0.25 ? ux > 0 ? 'start' : 'end' : 'middle'
+          };
+        }, mark);
+      }
       angle = endAngle;
     });
   });
+  if (pending.length) {
+    const legend = item.legendPosition ?? 'right';
+    const left = legend === 'left' ? bounds.plotLeft : 2;
+    const right = legend === 'right' ? bounds.plotRight : bounds.width - 2;
+    const top = legend === 'top' || item.title && !item.titleLayout?.overlay ? bounds.plotTop : 2;
+    const bottom = legend === 'bottom' ? bounds.plotBottom : bounds.height - 2;
+    placeCircularLabels(pending, { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) });
+  }
+  if (labels.layer.hasChildNodes()) svg.appendChild(labels.layer);
 }
 
 interface CartesianChartPlot {
-  chartType: 'column' | 'bar' | 'line' | 'area';
+  chartType: 'column' | 'bar' | 'line' | 'area' | 'stock';
   grouping: ChartItem['grouping'];
   series: ChartSeries[];
   seriesIndices?: readonly number[];
@@ -1084,6 +1180,222 @@ function chartXValue(series: ChartSeries, index: number): number | null {
   return series.xValues === undefined ? index + 1 : series.xValues[index] ?? null;
 }
 
+function renderRadarChart(
+  svg: SVGSVGElement, item: ChartItem, bounds: ChartPlotBounds, seriesPaints: ReadonlyMap<number, string>,
+  registry: MediaResolver, categoryBuilds?: SlideChartAnimationTarget[]
+): void {
+  const count = item.series.reduce((max, series) => Math.max(max, series.values.length), item.categories.length);
+  if (count === 0) return;
+  const categoryAxis = item.categoryAxis;
+  const valueAxis = item.valueAxis;
+  const categoryStyle = { ...item.textStyle, ...categoryAxis?.textStyle };
+  const valueStyle = { ...item.textStyle, ...valueAxis?.textStyle };
+  const fontSize = Math.max(9, bounds.height * 0.036);
+  const categorySize = categoryStyle.fontSize ?? fontSize;
+  const halfWidth = (bounds.plotRight - bounds.plotLeft) / 2;
+  const halfHeight = (bounds.plotBottom - bounds.plotTop) / 2;
+  const cx = bounds.plotLeft + halfWidth, cy = bounds.plotTop + halfHeight;
+  const angleStep = 2 * Math.PI / count * (categoryAxis?.reversed ? -1 : 1);
+  const gap = Math.max(4, categorySize * 0.45);
+  const directions: { x: number; y: number; label: string; anchor: ChartLabelAnchor['textAnchor'] }[] = [];
+  let radius = Math.min(halfWidth, halfHeight);
+  for (let index = 0; index < count; index++) {
+    const angle = index * angleStep;
+    const x = Math.sin(angle), y = -Math.cos(angle);
+    const label = categoryAxis?.hidden || categoryAxis?.tickLabelPosition === 'none' ? ''
+      : item.categories.length ? item.categories[index] ?? '' : String(index + 1);
+    const anchor = x > 0.15 ? 'start' : x < -0.15 ? 'end' : 'middle';
+    directions.push({ x, y, label, anchor });
+    if (!label) continue;
+    const width = measureChartLabel(label, categorySize, categoryStyle);
+    if (Math.abs(x) > 1e-6) radius = Math.min(radius, (halfWidth - width * (anchor === 'middle' ? 0.5 : 1)) / Math.abs(x) - gap);
+    if (Math.abs(y) > 1e-6) radius = Math.min(radius, (halfHeight - categorySize * 0.55) / Math.abs(y) - gap);
+  }
+  radius = Math.max(1, radius);
+  const project = (direction: ChartPoint, distance: number) => ({ x: cx + direction.x * distance, y: cy + direction.y * distance });
+
+  const logBase = valueAxis?.logBase;
+  const extent = { min: logBase ? Infinity : 0, max: logBase ? -Infinity : 0 };
+  for (const series of item.series) for (const value of series.values) {
+    if (value == null || logBase && value <= 0) continue;
+    extent.min = Math.min(extent.min, value);
+    extent.max = Math.max(extent.max, value);
+  }
+  const span = (valueAxis?.max ?? extent.max) - (valueAxis?.min ?? extent.min);
+  const majorUnit = valueAxis?.majorUnit ?? niceChartStep((span > 0 ? span : 1) / 8);
+  const axis: ChartValueScale = {
+    ...(logBase ? resolveLogChartAxis(valueAxis, extent, logBase)
+      : resolveChartAxis({ ...valueAxis, majorUnit }, extent, true, false)),
+    style: valueAxis, secondary: false, fractional: true, percent: false
+  };
+  const transform = logBase ? Math.log : (value: number) => value;
+  const min = transform(axis.min), spanInScale = transform(axis.max) - min;
+  const distance = (value: number) => {
+    const fraction = clamp((transform(value) - min) / spanInScale, 0, 1);
+    return (valueAxis?.reversed ? 1 - fraction : fraction) * radius;
+  };
+  if (!valueAxis?.hidden) {
+    const end = project(directions[0], radius);
+    const axisLine = createChartSvgNode('line', { x1: cx, y1: cy, x2: end.x, y2: end.y, 'data-axis': 'radial' });
+    axisLine.classList.add('pptxv-chart-axis');
+    applyChartLineStyle(axisLine, valueAxis?.line === undefined ? { color: '#868686', width: 1 } : valueAxis.line);
+    svg.appendChild(axisLine);
+  }
+  directions.forEach((direction, index) => {
+    if (categoryAxis?.showMajorGridlines) {
+      const end = project(direction, radius);
+      const spoke = createChartSvgNode('line', { x1: cx, y1: cy, x2: end.x, y2: end.y, 'data-axis': 'radar-category', 'data-category-index': index });
+      spoke.classList.add('pptxv-chart-gridline');
+      applyChartLineStyle(spoke, categoryAxis.majorGridline);
+      svg.appendChild(spoke);
+    }
+    if (!direction.label) return;
+    const { x, y } = project(direction, radius + gap);
+    const text = createChartSvgNode('text', { x, y, 'text-anchor': direction.anchor,
+      'dominant-baseline': 'middle', 'font-size': categorySize, 'data-category-index': index });
+    text.classList.add('pptxv-chart-category-label');
+    setChartLabelText(text, direction.label, categoryStyle);
+    svg.appendChild(text);
+  });
+
+  const majorTicks = chartValueTicks(axis);
+  if (valueAxis?.showMinorGridlines || valueAxis?.minorTickMark && valueAxis.minorTickMark !== 'none') {
+    const minorTicks = logBase ? logChartTicks(axis, logBase, true)
+      : chartValueTicks({ ...axis, majorUnit: valueAxis.minorUnit && valueAxis.minorUnit > 0 ? valueAxis.minorUnit : axis.majorUnit / 5 })
+        .filter(value => !majorTicks.some(major => Math.abs(value - major) < axis.majorUnit * 1e-6));
+    for (const tick of minorTicks) renderTick(tick, true);
+  }
+  for (const tick of majorTicks) renderTick(tick, false);
+
+  const labels = { layer: createChartSvgNode('g', {}), registry };
+  const filled = item.radarStyle === 'filled';
+  const maskRadius = Math.hypot(bounds.width, bounds.height);
+  const edges = filled && categoryBuilds && count > 1 ? directions.map((_, index) => {
+    const angle = (index - 0.5) * angleStep;
+    return project({ x: Math.sin(angle), y: -Math.cos(angle) }, maskRadius);
+  }) : undefined;
+  item.series.forEach((series, seriesIndex) => {
+    const points = directions.map((direction, index) => {
+      const value = series.values[index] ?? (item.displayBlanksAs === 'zero' ? 0 : null);
+      return value == null || logBase && value <= 0 ? null : { ...project(direction, distance(value)), category: index };
+    });
+    const spanning = item.displayBlanksAs === 'span';
+    const firstGap = points.indexOf(null);
+    const ordered = spanning ? points.filter(point => point !== null)
+      : firstGap < 0 ? points : [...points.slice(firstGap + 1), ...points.slice(0, firstGap)];
+    const d = ordered.map((point, index) => point ? `${ordered[index - 1] ? 'L' : 'M'} ${point.x} ${point.y}` : '').filter(Boolean);
+    if (d.length > 1) {
+      const closed = spanning || firstGap === -1;
+      if (closed) d.push('Z');
+      const path = createChartSvgNode('path', { d: d.join(' '), 'data-series-index': seriesIndex,
+        fill: filled ? seriesPaints.get(seriesIndex) ?? colorWithAlpha(series.color, series.alpha) : 'none' });
+      path.classList.add('pptxv-chart-radar');
+      const line: LineStyle | null | undefined = filled || series.line === null ? series.line
+        : { lineCap: 'round', lineJoin: 'round', ...series.line, color: series.color, alpha: series.alpha, width: series.line?.width ?? 3 };
+      applyChartLineStyle(path, line);
+      svg.appendChild(path);
+      const categories = categoryBuilds && chartBuildCategories(categoryBuilds, seriesIndex);
+      if (categories?.size) {
+        if (edges) maskRadarFill(path, seriesIndex, categories, edges);
+        else if (line) {
+          const runs = radarLineFragments(ordered, closed, categories);
+          if (runs.some(run => run.some(fragment => fragment.category !== undefined))) {
+            appendChartLineBuild(svg, path, runs, line, seriesIndex);
+          }
+        }
+      }
+    }
+    points.forEach((point, index) => {
+      if (!point) return;
+      const { x, y } = point;
+      const value = series.values[index];
+      if (series.marker) {
+        const marker = createLineChartMarker(x, y, series.marker, series.color, series.alpha);
+        marker.classList.add('pptxv-chart-marker');
+        marker.setAttribute('data-series-index', String(seriesIndex));
+        marker.setAttribute('data-category-index', String(index));
+        marker.setAttribute('data-value', String(value ?? 0));
+        const title = createChartSvgNode('title', {});
+        title.textContent = `${series.name}, ${item.categories[index] || index + 1}: ${value ?? 0}`;
+        marker.appendChild(title);
+        svg.appendChild(marker);
+      }
+      if (value == null || !series.dataLabels) return;
+      const direction = directions[index];
+      const padding = (series.marker?.size ?? 0) / 2 + 5;
+      appendChartDataLabel(labels, item, seriesIndex, index, value, position => position ? lineChartLabelAnchor(position, x, y, padding)
+        : { x: x + direction.x * padding, y: y + direction.y * padding, textAnchor: direction.anchor,
+          baseline: direction.y < -0.5 ? 'auto' : direction.y > 0.5 ? 'hanging' : 'middle' }, point);
+    });
+  });
+  if (labels.layer.hasChildNodes()) svg.appendChild(labels.layer);
+
+  function maskRadarFill(path: SVGElement, seriesIndex: number, categories: Set<number>, edges: ChartPoint[]) {
+    // shortcut: split the original fill between category spokes until PowerPoint's radial build boundaries are measured.
+    const id = `pptx-chart-build-${++chartFillId}`;
+    const mask = createChartSvgNode('mask', {
+      id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: bounds.width, height: bounds.height
+    });
+    edges.forEach((start, index) => {
+      const end = edges[(index + 1) % count];
+      const wedge = createChartSvgNode('path', {
+        d: `M ${cx} ${cy} L ${start.x} ${start.y} A ${maskRadius} ${maskRadius} 0 0 ${angleStep < 0 ? 0 : 1} ${end.x} ${end.y} Z`,
+        fill: 'white', 'shape-rendering': 'crispEdges', 'data-series-index': seriesIndex
+      });
+      if (categories.has(index)) wedge.setAttribute('data-category-index', String(index));
+      mask.appendChild(wedge);
+    });
+    svg.appendChild(mask);
+    path.setAttribute('data-chart-build-mask', `url(#${id})`);
+  }
+
+  function renderTick(value: number, minor: boolean) {
+    const r = distance(value);
+    if (r > 0 && (minor ? valueAxis?.showMinorGridlines : valueAxis?.showMajorGridlines)) {
+      const ring = createChartSvgNode('polygon', {
+        points: directions.map(direction => `${cx + direction.x * r},${cy + direction.y * r}`).join(' '),
+        fill: 'none', 'data-axis': 'radial', 'data-value': Number(value.toPrecision(12))
+      });
+      ring.classList.add('pptxv-chart-gridline');
+      if (minor) ring.classList.add('pptxv-chart-gridline--minor');
+      applyChartLineStyle(ring, minor ? valueAxis?.minorGridline : valueAxis?.majorGridline);
+      svg.appendChild(ring);
+    }
+    if (valueAxis?.hidden) return;
+    const tick = minor ? valueAxis?.minorTickMark : valueAxis?.majorTickMark;
+    if (tick && tick !== 'none') {
+      const offset = minor ? 2 : 4;
+      const mark = createChartSvgNode('line', { x1: cx - (tick === 'in' ? 0 : offset), x2: cx + (tick === 'out' ? 0 : offset),
+        y1: cy - r, y2: cy - r });
+      mark.classList.add('pptxv-chart-axis');
+      applyChartLineStyle(mark, valueAxis?.line);
+      svg.appendChild(mark);
+    }
+    if (minor || valueAxis?.tickLabelPosition === 'none') return;
+    const high = valueAxis?.tickLabelPosition === 'high';
+    const text = createChartSvgNode('text', { x: cx + (high ? 7 : -7), y: cy - r, 'text-anchor': high ? 'start' : 'end',
+      'dominant-baseline': 'middle', 'font-size': valueStyle.fontSize ?? fontSize, 'data-axis': 'radial' });
+    text.classList.add('pptxv-chart-axis-label');
+    setChartLabelText(text, formatChartAxisValue(value, axis), valueStyle);
+    svg.appendChild(text);
+  }
+}
+
+function radarLineFragments(ordered: readonly (ChartLinePoint | null)[], closed: boolean, categories: Set<number>): ChartLineFragment[][] {
+  const runs: ChartLineFragment[][] = [];
+  let fragments: ChartLineFragment[] = [];
+  for (const [index, start] of ordered.entries()) {
+    const end = index === ordered.length - 1 && closed ? ordered[0] : ordered[index + 1];
+    if (start && end) appendChartLineFragments(fragments, categories, start, end);
+    else if (fragments.length) {
+      runs.push(fragments);
+      fragments = [];
+    }
+  }
+  if (fragments.length) runs.push(fragments);
+  return runs;
+}
+
 function xyPointCount(series: ChartSeries): number {
   return Math.max(series.values.length, series.xValues?.length ?? 0);
 }
@@ -1093,10 +1405,15 @@ function bubbleSizeAt(series: ChartSeries, index: number, showNegative: boolean)
   return size && (size > 0 || showNegative) ? size : null;
 }
 
-function renderXYChart(svg: SVGSVGElement, item: ChartItem, bounds: ChartPlotBounds): void {
+function renderXYChart(
+  svg: SVGSVGElement, item: ChartItem, bounds: ChartPlotBounds, registry: MediaResolver, categoryBuilds?: SlideChartAnimationTarget[]
+): void {
   const xRange = { min: Infinity, max: -Infinity }, yRange = { min: Infinity, max: -Infinity };
   const bubble = item.chartType === 'bubble';
   const showNegative = item.bubble?.showNegative ?? false;
+  const errorRanges = { x: { min: Infinity, max: -Infinity }, y: { min: Infinity, max: -Infinity } };
+  const errorBars = item.series.map(series => series.errorBars?.filter(bar => bar.line !== null).map(bar =>
+    prepareChartErrorBar(bar, xyPointCount(series), index => bar.axis === 'x' ? chartXValue(series, index) : series.values[index] ?? null)));
   let maxSize = 0;
   for (const series of item.series) {
     const count = bubble ? series.bubbleSizes?.length ?? 0 : xyPointCount(series);
@@ -1116,10 +1433,15 @@ function renderXYChart(svg: SVGSVGElement, item: ChartItem, bounds: ChartPlotBou
   }
   // shortcut: the default maximum diameter is 25% of the shorter plot dimension, pending measured Office layouts.
   const radiusFraction = maxSize > 0 ? (item.bubble?.scale ?? 100) / 800 : 0;
-  const scale = (range: ChartAxisRange, style: ChartValueAxis | undefined): ChartValueScale => {
+  visitErrors((bar, interval) => {
+    const logBase = (bar.style.axis === 'x' ? item.xValueAxis : item.valueAxis)?.logBase;
+    includeChartErrorRange(errorRanges[bar.style.axis], interval, Boolean(logBase));
+  });
+  const scale = (range: ChartAxisRange, style: ChartValueAxis | undefined, errors: ChartAxisRange): ChartValueScale => {
     const common = { style: { ...style, textStyle: { ...item.textStyle, ...style?.textStyle } },
       secondary: false, fractional: true, percent: false };
     if (radiusFraction > 0) range = padBubbleExtent(range, style, radiusFraction);
+    range = { min: Math.min(range.min, errors.min), max: Math.max(range.max, errors.max) };
     if (style?.logBase) return { ...common, ...resolveLogChartAxis(style, range, style.logBase) };
     if (!Number.isFinite(range.min)) range = { min: 0, max: 1 };
     if (range.min === range.max) {
@@ -1128,7 +1450,7 @@ function renderXYChart(svg: SVGSVGElement, item: ChartItem, bounds: ChartPlotBou
     }
     return { ...common, ...resolveChartAxis(style, range, true, false, false) };
   };
-  const xScale = scale(xRange, item.xValueAxis), yScale = scale(yRange, item.valueAxis);
+  const xScale = scale(xRange, item.xValueAxis, errorRanges.x), yScale = scale(yRange, item.valueAxis, errorRanges.y);
   if (!yScale.style?.hidden && yScale.style?.tickLabelPosition === 'high') {
     const style = yScale.style?.textStyle ?? {};
     const textSize = style.fontSize ?? Math.max(9, bounds.height * 0.036);
@@ -1157,18 +1479,49 @@ function renderXYChart(svg: SVGSVGElement, item: ChartItem, bounds: ChartPlotBou
   const horizontal = crossing(y), vertical = crossing(x);
   renderChartValueTicks(svg, bounds, x, true, { name: 'x', crossing: horizontal });
   renderChartValueTicks(svg, bounds, y, false, { name: 'y', crossing: vertical });
+  const labels = item.series.some(series => series.dataLabels) ? { layer: createChartSvgNode('g', {}), registry } : undefined;
   if (bubble) {
-    renderBubbleSeries(svg, item, bounds, x, y, maxSize, radiusFraction);
+    renderBubbleSeries(svg, item, bounds, x, y, maxSize, radiusFraction, labels);
   } else {
     const group: CartesianChartPlot = { chartType: 'line', grouping: 'clustered', series: item.series };
     renderLineSeries(svg, item, group, bounds, 0, (index, series) => {
       const value = chartXValue(series, index);
       return value == null ? null : x.position(value);
-    }, y.position);
+    }, y.position, undefined, undefined, undefined, categoryBuilds, labels);
+  }
+  if (errorBars.some(bars => bars?.length)) {
+    const layer = createChartPlotViewport(bounds);
+    visitErrors((bar, interval, series, index, xValue, yValue) => {
+      const horizontal = bar.style.axis === 'x';
+      appendChartErrorBar(layer, bar, interval, horizontal ? x : y, horizontal ? y.position(yValue) : x.position(xValue),
+        horizontal, series, index);
+    });
+    if (layer.hasChildNodes()) svg.appendChild(layer);
   }
   if (!x.style?.hidden) appendAxis('x', plotLeft, horizontal, plotRight, horizontal, x.style?.line);
   if (!y.style?.hidden) appendAxis('y', vertical, plotTop, vertical, plotBottom, y.style?.line);
   renderChartAxisTitles(svg, bounds, titles);
+  if (labels?.layer.hasChildNodes()) svg.appendChild(labels.layer);
+
+  function visitErrors(visit: (
+    bar: PreparedChartErrorBar, interval: ChartErrorInterval, series: number, index: number, x: number, y: number
+  ) => void): void {
+    if (bubble && (item.bubble?.scale ?? 100) <= 0) return;
+    errorBars.forEach((bars, seriesIndex) => {
+      if (!bars?.length) return;
+      const series = item.series[seriesIndex];
+      const count = bubble ? series.bubbleSizes?.length ?? 0 : xyPointCount(series);
+      for (let index = 0; index < count; index++) {
+        const x = chartXValue(series, index), y = series.values[index];
+        if (x == null || y == null || (item.xValueAxis?.logBase && x <= 0) || (item.valueAxis?.logBase && y <= 0)) continue;
+        if (bubble && bubbleSizeAt(series, index, showNegative) == null) continue;
+        for (const bar of bars) {
+          const interval = bar.interval(index, bar.style.axis === 'x' ? x : y);
+          if (interval) visit(bar, interval, seriesIndex, index, x, y);
+        }
+      }
+    });
+  }
 
   function appendAxis(name: string, x1: number, y1: number, x2: number, y2: number, style: LineStyle | null | undefined) {
     const line = createChartSvgNode('line', { x1, y1, x2, y2, 'data-axis': name });
@@ -1195,7 +1548,7 @@ function padBubbleExtent(range: ChartAxisRange, style: ChartValueAxis | undefine
 
 function renderBubbleSeries(
   svg: SVGSVGElement, item: ChartItem, bounds: ChartPlotBounds, x: RenderedValueAxis, y: RenderedValueAxis,
-  maxSize: number, radiusFraction: number
+  maxSize: number, radiusFraction: number, labels?: ChartLabelLayer
 ): void {
   if (radiusFraction <= 0) return;
   const plot = createChartPlotViewport(bounds);
@@ -1224,29 +1577,37 @@ function renderBubbleSeries(
       title.textContent = `${series.name}: (${xValue}, ${yValue}), ${size}`;
       mark.appendChild(title);
       plot.appendChild(mark);
+      if (labels && series.dataLabels && series.values[index] != null && chartPointInPlot(cx, cy, bounds)) {
+        appendChartDataLabel(labels, item, seriesIndex, index, yValue, position =>
+          lineChartLabelAnchor(position, cx, cy, r + 4), { x: cx, y: cy, xValue, bubbleSize: size });
+      }
     });
   });
   svg.appendChild(plot);
 }
 
 function renderCartesianChart(
-  svg: SVGSVGElement, item: ChartItem, bounds: ChartPlotBounds, seriesPaints: ReadonlyMap<number, string>
+  svg: SVGSVGElement, item: ChartItem, bounds: ChartPlotBounds, seriesPaints: ReadonlyMap<number, string>,
+  registry: MediaResolver, categoryBuilds?: SlideChartAnimationTarget[]
 ): void {
   const horizontal = item.chartType === 'bar';
+  const stock = item.chartType === 'stock';
   const categoryCount = item.series.reduce((count, series) => Math.max(count, series.values.length), Math.max(item.categories.length, 1));
   const plots: CartesianChartPlot[] = item.plotGroups?.length
     ? item.plotGroups.map(group => ({ ...group, series: group.seriesIndices.map(index => item.series[index]) }))
     : [{
-        chartType: item.chartType === 'line' || item.chartType === 'area' ? item.chartType : horizontal ? 'bar' : 'column',
+        chartType: item.chartType === 'line' || item.chartType === 'area' || item.chartType === 'stock'
+          ? item.chartType : horizontal ? 'bar' : 'column',
         grouping: item.grouping, series: item.series, gapWidth: item.gapWidth
       }];
   const hasArea = plots.some(plot => plot.chartType === 'area');
   const hasColumns = plots.some(plot => plot.chartType === 'column');
   const dateAxis = item.categoryAxis?.date;
   const dates = dateAxis && resolveChartDates(dateAxis);
-  const fractional = hasArea || item.chartType === 'line' || item.chartType === 'combo';
+  const fractional = hasArea || item.chartType === 'line' || item.chartType === 'combo' || stock;
   const percentScale = fractional ? 1 : 100;
   const prepared = plots.map(plot => {
+    const sourceSeries = plot.series;
     const plotDates = plot.dateAxis ? resolveChartDates(plot.dateAxis) : plot.dateAxis === null ? undefined : dates;
     const spanArea = plot.chartType === 'area' && item.displayBlanksAs === 'span';
     if (plotDates || spanArea) {
@@ -1258,26 +1619,57 @@ function renderCartesianChart(
     }
     const stack = (plot.chartType === 'line' || plot.chartType === 'area') && plot.grouping !== 'clustered'
       ? stackLineAndAreaValues(plot, categoryCount) : undefined;
-    return { plot, dates: plotDates, stack, range: stack ?? chartPlotRange(plot, categoryCount, percentScale) };
+    const range = stack ? { min: stack.min, max: stack.max } : chartPlotRange(plot, categoryCount, percentScale);
+    const bars = sourceSeries.map(series => {
+      const style = series.errorBars?.find(bar => bar.axis === 'y' && bar.line !== null);
+      return style && prepareChartErrorBar(style, series.values.length, index => series.values[index]);
+    });
+    const errorAt = bars.some(Boolean) ? (series: number, category: number, end: number) => {
+      const bar = bars[series];
+      const source = sourceSeries[series].values[category];
+      if (!bar || source == null) return undefined;
+      const normalize = plot.grouping === 'percentStacked'
+        ? (value: number) => normalizeChartValue(value, plot, category, percentScale) : undefined;
+      const interval = bar.interval(category, source, stack?.values[series][category] ?? end, normalize);
+      return interval && { bar, interval };
+    } : undefined;
+    if (errorAt) visitPlotIntervals(plot, categoryCount, percentScale, (series, category, _raw, _value, _start, end) => {
+      const error = errorAt(series, category, end);
+      if (error) includeChartErrorRange(range, error.interval);
+    });
+    return { plot, dates: plotDates, stack, range, errorAt };
   });
   const describeAxis = (secondary: boolean, style: ChartValueAxis | undefined): ChartValueScale => {
     const assigned = prepared.filter(({ plot }) => Boolean(plot.secondaryAxis) === secondary);
     const range = assigned.reduce(({ min, max }, entry) => ({
       min: Math.min(min, entry.range.min), max: Math.max(max, entry.range.max)
-    }), { min: 0, max: 0 });
+    }), assigned[0]?.range ?? { min: 0, max: 0 });
     const percent = assigned.length > 0 && assigned.every(({ plot }) => plot.grouping === 'percentStacked');
-    const axis = resolveChartAxis(style, range, fractional, percent);
-    return { ...axis, style: { ...style, textStyle: { ...item.textStyle, ...style?.textStyle } }, secondary, fractional, percent };
+    const prices = assigned.find(({ plot }) => plot.chartType === 'stock')?.plot.series;
+    const axis = stock ? resolveStockValueAxis(style, range, prices) : resolveChartAxis(style, range, fractional, percent);
+    return { ...axis, style: { ...(stock ? { majorTickMark: 'out' } as const : {}), ...style,
+      textStyle: { ...item.textStyle, ...style?.textStyle } }, secondary, fractional, percent };
   };
   const primaryScale = describeAxis(false, item.valueAxis);
   const secondaryScale = item.secondaryValueAxis ? describeAxis(true, item.secondaryValueAxis) : undefined;
+  if (stock && secondaryScale && !secondaryScale.style?.hidden && secondaryScale.style?.tickLabelPosition !== 'none') {
+    const style = secondaryScale.style?.textStyle ?? {};
+    const size = style.fontSize ?? Math.max(9, bounds.height * 0.036);
+    const width = chartValueTicks(secondaryScale).reduce((max, value) =>
+      Math.max(max, measureChartLabel(formatChartAxisValue(value, secondaryScale), size, style)), 0);
+    const extra = Math.max(0, Math.min(bounds.width * 0.25, width + 12) - bounds.rightAxisWidth);
+    bounds.plotRight -= extra;
+    bounds.rightAxisWidth += extra;
+  }
   const titles = reserveChartAxisTitles(item, bounds, primaryScale, secondaryScale, categoryCount);
   const { height, plotLeft, plotRight, plotTop, plotBottom } = bounds;
   const plotWidth = Math.max(plotRight - plotLeft, 1);
   const plotHeight = Math.max(plotBottom - plotTop, 1);
   const makeAxis = (axis: ChartValueScale): RenderedValueAxis => {
+    const min = axis.logBase ? Math.log(axis.min) : axis.min;
+    const max = axis.logBase ? Math.log(axis.max) : axis.max;
     const position = (value: number) => {
-      const ratio = (value - axis.min) / (axis.max - axis.min);
+      const ratio = ((axis.logBase ? Math.log(value) : value) - min) / (max - min);
       const fraction = axis.style?.reversed ? 1 - ratio : ratio;
       return horizontal ? plotLeft + fraction * plotWidth : plotBottom - fraction * plotHeight;
     };
@@ -1285,14 +1677,14 @@ function renderCartesianChart(
   };
   const primary = makeAxis(primaryScale);
   const secondary = secondaryScale ? makeAxis(secondaryScale) : undefined;
-  renderChartValueTicks(svg, bounds, primary, horizontal);
-  if (secondary) renderChartValueTicks(svg, bounds, secondary, horizontal);
+  renderChartValueTicks(svg, bounds, primary, horizontal, stock ? { name: 'primary', crossing: plotLeft } : undefined);
+  if (secondary) renderChartValueTicks(svg, bounds, secondary, horizontal, stock ? { name: 'secondary', crossing: plotRight } : undefined);
 
   const crosses = dateAxis?.crossesAt;
   const zeroPosition = primary.position(crosses === 'min' ? primary.min : crosses === 'max' ? primary.max
     : Math.min(primary.max, Math.max(primary.min, crosses ?? 0)));
-  const onCategoryTicks = (axis: RenderedValueAxis) => hasArea && categoryCount > 1
-    && (axis.style?.crossBetween ? axis.style.crossBetween === 'midCat' : !hasColumns);
+  const onCategoryTicks = (axis: RenderedValueAxis) => categoryCount > 1 && (stock
+    ? axis.style?.crossBetween === 'midCat' : hasArea && (axis.style?.crossBetween ? axis.style.crossBetween === 'midCat' : !hasColumns));
   const primaryOnTicks = onCategoryTicks(primary);
   const categoryStep = (onTicks: boolean) => (horizontal ? plotHeight : plotWidth) / (categoryCount - Number(onTicks));
   const categoryCenter = (index: number, reversed = item.categoryAxis?.reversed, onTicks = primaryOnTicks) => {
@@ -1317,7 +1709,8 @@ function renderCartesianChart(
       dates: { major: dates.majorTicks, minor: dates.minorTicks, format: serial => formatChartDate(serial, dateAxis) }
     });
   }
-  for (const { plot, stack, dates } of prepared) {
+  const labels = { layer: createChartSvgNode('g', {}), registry };
+  for (const { plot, stack, dates, errorAt } of prepared) {
     const axis = plot.secondaryAxis && secondary ? secondary : primary;
     const onTicks = onCategoryTicks(axis);
     const placeDate = dates && datePosition(dates.domain(axis.style?.crossBetween === 'between'), plot.reversedCategories);
@@ -1326,23 +1719,47 @@ function renderCartesianChart(
       const serial = dates.serials[index];
       return serial == null ? null : placeDate(serial);
     };
+    const placement = (index: number) => {
+      const middle = center(index);
+      if (middle == null) return null;
+      const serial = dates?.serials[index];
+      const width = placeDate && dates && serial != null
+        ? Math.abs(placeDate(serial + dates.bandwidth(serial)) - middle)
+        : categoryStep(onTicks);
+      return { middle, width };
+    };
+    const mask = categoryBuilds && (plot.chartType === 'line' || plot.chartType === 'area')
+      ? chartCategoryMask(bounds, dates?.serials.length ?? categoryCount, center, categoryBuilds) : undefined;
+    const errorLayer = errorAt && createChartPlotViewport(bounds);
+    const appendError = errorLayer && ((series: number, category: number, end: number, categoryPosition: number) => {
+      const error = errorAt(series, category, end);
+      if (error) appendChartErrorBar(errorLayer, error.bar, error.interval, axis, categoryPosition, horizontal,
+        plot.seriesIndices?.[series] ?? series, category);
+    });
     if (plot.chartType === 'line') {
-      renderLineSeries(svg, item, plot, bounds, categoryCount, center, axis.position, stack?.values, dates);
+      renderLineSeries(svg, item, plot, bounds, categoryCount, center, axis.position, stack?.values, dates, mask, undefined, labels);
     } else if (plot.chartType === 'area') {
-      renderAreaSeries(svg, item, plot, bounds, categoryCount, center, axis, seriesPaints, stack?.values, dates?.indices);
+      renderAreaSeries(svg, item, plot, bounds, categoryCount, center, axis, seriesPaints, labels, stack?.values, dates, mask);
+    } else if (plot.chartType === 'stock') {
+      renderStockSeries(svg, item, plot, bounds, categoryCount, placement, axis, registry, dates);
+      if (plot.series.some(series => series.line !== null || series.marker || series.dataLabels)) {
+        renderLineSeries(svg, item, plot, bounds, categoryCount, center, axis.position, undefined, dates, undefined, undefined, labels);
+      }
     } else {
-      const target = onTicks || dates ? createChartPlotViewport(bounds) : svg;
+      const target = onTicks || dates || stock ? createChartPlotViewport(bounds) : svg;
       renderBarSeries(target, item, plot, categoryCount, index => {
-        const middle = center(index);
-        if (middle == null) return null;
-        const serial = dates?.serials[index];
-        const width = placeDate && dates && serial != null
-          ? Math.abs(placeDate(serial + dates.bandwidth(serial)) - middle)
-          : categoryStep(onTicks);
-        return { start: middle - width / 2, width };
-      }, axis, percentScale);
+        const slot = placement(index);
+        return slot && { start: slot.middle - slot.width / 2, width: slot.width };
+      }, axis, percentScale, labels, target === svg ? undefined : bounds, appendError);
       if (target !== svg) svg.appendChild(target);
     }
+    if (appendError && (plot.chartType === 'line' || plot.chartType === 'area')) {
+      visitPlotIntervals(plot, categoryCount, percentScale, (series, category, _raw, _value, _start, end) => {
+        const position = center(category);
+        if (position != null) appendError(series, category, end, position);
+      });
+    }
+    if (errorLayer?.hasChildNodes()) svg.appendChild(errorLayer);
   }
 
   const xAxis = createChartSvgNode('line', horizontal
@@ -1365,7 +1782,8 @@ function renderCartesianChart(
 
   if (dateAnnotations?.hasChildNodes()) svg.appendChild(dateAnnotations);
   const categoryStyle = { ...item.textStyle, ...item.categoryAxis?.textStyle };
-  for (let categoryIndex = 0; !dates && !item.categoryAxis?.hidden && categoryIndex < categoryCount; categoryIndex += 1) {
+  for (let categoryIndex = 0; !dates && !item.categoryAxis?.hidden && item.categoryAxis?.tickLabelPosition !== 'none'
+    && categoryIndex < categoryCount; categoryIndex += 1) {
     const position = categoryCenter(categoryIndex);
     const tickMark = createChartSvgNode('line', horizontal
       ? { x1: zeroPosition - 2, y1: position, x2: zeroPosition, y2: position }
@@ -1386,6 +1804,7 @@ function renderCartesianChart(
     svg.appendChild(label);
   }
   renderChartAxisTitles(svg, bounds, titles);
+  if (labels.layer.hasChildNodes()) svg.appendChild(labels.layer);
 }
 
 type ChartTitleSide = 'left' | 'right' | 'bottom';
@@ -1406,9 +1825,9 @@ function reserveChartAxisTitles(
     const title = axisStyle?.title;
     if (!title?.text || axisStyle?.hidden) return [];
     const fontSize = title.textStyle?.fontSize ?? item.textStyle?.fontSize ?? Math.max(10, height * 0.045);
-    const sizes = chartTitleLineSizes(title.lines, fontSize);
+    const sizes = chartLineSizes(title.lines, fontSize);
     const textStyle = { ...item.textStyle, ...title.textStyle };
-    const blockSize = sizes.reduce((sum, size) => sum + size * CHART_TITLE_LINE_SPACING, 0);
+    const blockSize = sizes.reduce((sum, size) => sum + size * CHART_LINE_SPACING, 0);
     const flow = title.verticalText ? CHART_TITLE_FLOWS[title.verticalText] : undefined;
     const rotation = title.rotation ?? (flow || side === 'bottom' ? 0 : -90);
     const { width: rotatedWidth, height: rotatedHeight } = measureChartTitle(title.text, title.lines, textStyle, fontSize, blockSize, rotation, flow);
@@ -1517,7 +1936,7 @@ function chartValueTicks(axis: ChartValueScale): number[] {
 function renderChartValueTicks(
   svg: SVGSVGElement, bounds: ChartPlotBounds, axis: RenderedValueAxis, horizontal: boolean,
   authored?: {
-    name: 'x' | 'y' | 'category';
+    name: 'x' | 'y' | 'category' | 'primary' | 'secondary';
     crossing: number;
     annotations?: SVGElement;
     dates?: { major: number[]; minor: number[]; format: (serial: number) => string };
@@ -1595,7 +2014,10 @@ function renderBarSeries(
   categoryCount: number,
   categoryPlacement: (index: number) => { start: number; width: number } | null,
   axis: RenderedValueAxis,
-  percentScale: number
+  percentScale: number,
+  labels: ChartLabelLayer,
+  clip?: ChartPlotBounds,
+  appendError?: (series: number, category: number, end: number, center: number) => void
 ): void {
   const horizontal = plot.chartType === 'bar';
   const clustered = plot.grouping === 'clustered';
@@ -1623,8 +2045,83 @@ function renderBarSeries(
     const index = plot.seriesIndices?.[seriesIndex] ?? seriesIndex;
     applyChartBarStyles(rect, item, index, categoryIndex, value);
     svg.appendChild(rect);
-    appendChartDataLabel(svg, item, index, categoryIndex, rawValue, startPosition, endPosition, categoryPosition + barWidth / 2, horizontal);
+    const center = categoryPosition + barWidth / 2;
+    appendError?.(seriesIndex, categoryIndex, end, center);
+    if (!item.series[index].dataLabels) return;
+    if (clip) {
+      const x = horizontal ? endPosition : center;
+      const y = horizontal ? center : endPosition;
+      if (x < clip.plotLeft || x > clip.plotRight || y < clip.plotTop || y > clip.plotBottom) return;
+    }
+    appendChartDataLabel(labels, item, index, categoryIndex, rawValue, (position, boxed) =>
+      barChartLabelAnchor(position, startPosition, endPosition, center, horizontal, boxed ? 4 : 6),
+    horizontal ? { x: endPosition, y: center } : { x: center, y: endPosition });
   });
+}
+
+function renderStockSeries(
+  svg: SVGSVGElement, item: ChartItem, group: CartesianChartPlot, bounds: ChartPlotBounds, categoryCount: number,
+  placeCategory: (index: number) => { middle: number; width: number } | null, axis: RenderedValueAxis,
+  registry: MediaResolver, dates?: ReturnType<typeof resolveChartDates>
+): void {
+  const { bars, highLowLine } = item.stock ?? {};
+  if (!bars && !highLowLine) return;
+  const [open, high, low, close] = group.series.length === 4 ? group.series : [undefined, ...group.series];
+  const seriesIndex = group.seriesIndices?.at(-1) ?? group.series.length - 1;
+  const plot = createChartPlotViewport(bounds);
+  const bodies = createChartSvgNode('g', {});
+  const appendPriceTooltip = (category: number, mark: SVGElement) => {
+    const serial = dates?.serials[category];
+    const name = serial != null && dates ? formatChartDate(serial, dates.axis) : item.categories[category] ?? String(category + 1);
+    const title = createChartSvgNode('title', {});
+    const values = group.series.flatMap(series => {
+      const value = series.values[category];
+      return value == null ? [] : [`${series.name}: ${formatChartDataValue(value, series.valueFormatCode)}`];
+    });
+    title.textContent = [name, ...values].join(' · ');
+    mark.appendChild(title);
+  };
+  const indices = dates?.indices;
+  for (let index = 0; index < (indices?.length ?? categoryCount); index++) {
+    const category = indices?.[index] ?? index;
+    const slot = placeCategory(category);
+    if (!slot) continue;
+    const h = high?.values[category], l = low?.values[category];
+    const o = open?.values[category], c = close?.values[category];
+    if (highLowLine && h != null && l != null) {
+      const y1 = axis.position(h), y2 = axis.position(l);
+      if (Number.isFinite(y1) && Number.isFinite(y2)) {
+        const wick = createChartSvgNode('line', { x1: slot.middle, x2: slot.middle, y1, y2,
+          'data-series-index': seriesIndex, 'data-category-index': category, 'data-high': h, 'data-low': l });
+        wick.classList.add('pptxv-chart-stock-wick');
+        applyChartLineStyle(wick, highLowLine);
+        appendPriceTooltip(category, wick);
+        plot.appendChild(wick);
+      }
+    }
+    if (!bars || o == null || c == null) continue;
+    const start = axis.position(o), end = axis.position(c);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+    const up = c >= o;
+    const bar = up ? bars.up : bars.down;
+    const width = Math.max(0.5, slot.width * 100 / (100 + bars.gapWidth));
+    const height = Math.max(1, Math.abs(end - start));
+    const paint = bar.fill && createSvgFill(`pptx-chart-${++chartFillId}`, bar.fill, registry, width, height);
+    if (paint?.defs.length) {
+      const defs = createChartSvgNode('defs', {});
+      defs.append(...paint.defs);
+      bodies.appendChild(defs);
+    }
+    const body = createChartSvgNode('rect', { x: slot.middle - width / 2, y: Math.min(start, end), width, height,
+      fill: paint?.paint ?? (up ? '#F9F9F9' : '#3F3F3F'), 'data-series-index': seriesIndex,
+      'data-category-index': category, 'data-open': o, 'data-close': c, 'data-direction': up ? 'up' : 'down' });
+    body.classList.add('pptxv-chart-stock-candle');
+    applyChartLineStyle(body, bar.line === undefined ? { color: '#000000', width: 1 } : bar.line);
+    appendPriceTooltip(category, body);
+    bodies.appendChild(body);
+  }
+  if (bodies.hasChildNodes()) plot.appendChild(bodies);
+  svg.appendChild(plot);
 }
 
 function visitPlotIntervals(
@@ -1650,6 +2147,10 @@ function visitPlotIntervals(
 }
 
 function chartPlotRange(plot: CartesianChartPlot, count: number, percentScale: number): ChartAxisRange {
+  if (plot.chartType === 'stock') {
+    const range = stockPriceRange(plot.series);
+    return Number.isFinite(range.min) ? range : { min: 0, max: 0 };
+  }
   let min = 0;
   let max = 0;
   if (plot.grouping === 'percentStacked') {
@@ -1661,6 +2162,27 @@ function chartPlotRange(plot: CartesianChartPlot, count: number, percentScale: n
     max = Math.max(max, end);
   });
   return { min, max };
+}
+
+function stockPriceRange(series: ChartSeries[], positiveOnly = false): ChartAxisRange {
+  let min = Infinity, max = -Infinity;
+  for (const entry of series) for (const value of entry.values) {
+    if (value == null || positiveOnly && value <= 0) continue;
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  return { min, max };
+}
+
+function resolveStockValueAxis(style: ChartValueAxis | undefined, range: ChartAxisRange, prices?: ChartSeries[]) {
+  if (prices && style?.logBase) return resolveLogChartAxis(style, stockPriceRange(prices, true), style.logBase);
+  const spread = range.max - range.min;
+  const tight = prices !== undefined && (range.min > 2 * spread || range.max < -2 * spread);
+  const min = tight ? range.min - spread * 0.05 : Math.min(0, range.min);
+  const max = tight ? range.max : Math.max(0, range.max);
+  const span = (style?.max ?? max) - (style?.min ?? min);
+  const majorUnit = style?.majorUnit ?? niceChartStep((span > 0 ? span : 1) / 8);
+  return resolveChartAxis({ ...style, majorUnit }, { min, max: max + (max - min) * 0.05 }, true, false, !tight);
 }
 
 interface ChartStack {
@@ -1707,6 +2229,110 @@ function createChartPlotViewport({ plotLeft, plotRight, plotTop, plotBottom }: C
   });
 }
 
+function includeChartErrorRange(range: ChartAxisRange, interval: ChartErrorInterval, log = false): void {
+  for (const value of [interval.center, interval.minus, interval.plus]) {
+    if (value === undefined || !Number.isFinite(value) || (log && value <= 0)) continue;
+    range.min = Math.min(range.min, value);
+    range.max = Math.max(range.max, value);
+  }
+}
+
+function appendChartErrorBar(
+  plot: SVGElement, bar: PreparedChartErrorBar, { center, minus, plus }: ChartErrorInterval, axis: RenderedValueAxis,
+  cross: number, horizontal: boolean, series: number, category: number
+): void {
+  if (!Number.isFinite(cross) || !Number.isFinite(center) || (axis.logBase && center <= 0)) return;
+  const lower = Math.max(axis.min, Math.min(center, minus ?? center, plus ?? center));
+  const upper = Math.min(axis.max, Math.max(center, minus ?? center, plus ?? center));
+  if (lower > upper) return;
+  const point = (along: number, across = cross) => horizontal ? `${along} ${across}` : `${across} ${along}`;
+  let d = `M ${point(axis.position(lower))} L ${point(axis.position(upper))}`;
+  if (bar.style.capped) {
+    for (const value of [minus, plus]) {
+      if (value === undefined || value < axis.min || value > axis.max) continue;
+      const end = axis.position(value);
+      d += ` M ${point(end, cross - 3)} L ${point(end, cross + 3)}`;
+    }
+  }
+  const path = createChartSvgNode('path', {
+    d, fill: 'none', 'pointer-events': 'none', 'data-error-axis': bar.style.axis,
+    'data-series-index': series, 'data-category-index': category
+  });
+  path.classList.add('pptxv-chart-error-bar');
+  applyChartLineStyle(path, bar.style.line ?? { color: '#000000', width: 1 });
+  plot.appendChild(path);
+}
+
+function chartBuildCategories(builds: SlideChartAnimationTarget[], seriesIndex: number): Set<number> {
+  return new Set(builds.filter(build => build.seriesIndex === undefined || build.seriesIndex === seriesIndex)
+    .map(build => build.categoryIndex!));
+}
+
+function chartCategoryMask(
+  { plotLeft, plotRight, plotTop, plotBottom }: ChartPlotBounds, count: number,
+  center: (index: number) => number | null, builds: SlideChartAnimationTarget[]
+) {
+  const byPosition = new Map<number, number[]>();
+  for (let category = 0; category < count; category++) {
+    const x = center(category);
+    if (x === null || !Number.isFinite(x)) continue;
+    const same = byPosition.get(x);
+    if (same) same.push(category);
+    else byPosition.set(x, [category]);
+  }
+  const positions = [...byPosition].sort(([a], [b]) => a - b);
+  const limits = new Map<number, { left: number; right: number }>();
+  let left = plotLeft;
+  for (const [index, [x, categories]] of positions.entries()) {
+    const next = positions[index + 1];
+    const right = next ? Math.max(plotLeft, Math.min(plotRight, (x + next[0]) / 2)) : plotRight;
+    if (right > left) {
+      const band = { left, right };
+      for (const category of categories) limits.set(category, band);
+    }
+    left = right;
+  }
+
+  return (plot: SVGElement, path: SVGElement, seriesIndex: number) => {
+    const categories = chartBuildCategories(builds, seriesIndex);
+    const grouped = new Map<{ left: number; right: number }, number[]>();
+    for (const category of categories) {
+      const band = limits.get(category);
+      if (!band) continue;
+      const same = grouped.get(band);
+      if (same) same.push(category);
+      else grouped.set(band, [category]);
+    }
+    const bands = [...grouped].sort(([a], [b]) => a.left - b.left);
+    if (!bands.length) return;
+
+    // Mask the original path so curves, dash phase, joins and gradients stay continuous.
+    const id = `pptx-chart-build-${++chartFillId}`;
+    const mask = createChartSvgNode('mask', {
+      id, maskUnits: 'userSpaceOnUse', x: plotLeft, y: plotTop,
+      width: plotRight - plotLeft, height: plotBottom - plotTop
+    });
+    const appendBand = (left: number, right: number, categories?: number[]) => {
+      if (right <= left) return;
+      const rect = createChartSvgNode('rect', {
+        x: left, y: plotTop, width: right - left, height: plotBottom - plotTop,
+        fill: 'white', 'shape-rendering': 'crispEdges', 'data-series-index': seriesIndex
+      });
+      if (categories) rect.setAttribute('data-category-index', categories.join(' '));
+      mask.appendChild(rect);
+    };
+    let left = plotLeft;
+    for (const [band, categories] of bands) {
+      appendBand(left, band.left);
+      appendBand(band.left, band.right, categories);
+      left = band.right;
+    }
+    appendBand(left, plotRight);
+    plot.appendChild(mask);
+    path.setAttribute('data-chart-build-mask', `url(#${id})`);
+  };
+}
+
 function interpolateAreaBlanks(values: Array<number | null>, dates?: ReturnType<typeof resolveChartDates>): Array<number | null> {
   let interpolated: Array<number | null> | undefined;
   let previous = -1;
@@ -1736,14 +2362,17 @@ function interpolateAreaBlanks(values: Array<number | null>, dates?: ReturnType<
 function renderAreaSeries(
   svg: SVGSVGElement, item: ChartItem, group: CartesianChartPlot, bounds: ChartPlotBounds,
   categoryCount: number, categoryCenter: (index: number) => number | null, axis: RenderedValueAxis,
-  seriesPaints: ReadonlyMap<number, string>, stack?: readonly (readonly number[])[], orderedCategories?: readonly number[]
+  seriesPaints: ReadonlyMap<number, string>, labels: ChartLabelLayer, stack?: readonly (readonly number[])[],
+  dates?: ReturnType<typeof resolveChartDates>, categoryMask?: ReturnType<typeof chartCategoryMask>
 ): void {
   const plot = createChartPlotViewport(bounds);
   const zero = Math.min(axis.max, Math.max(axis.min, 0));
+  const orderedCategories = dates?.indices;
   // Stacked areas use zero thickness at an empty category unless it was interpolated.
   const useZero = group.grouping !== 'clustered' || item.displayBlanksAs === 'zero';
   group.series.forEach((series, index) => {
     const seriesIndex = group.seriesIndices?.[index] ?? index;
+    const sourceSeries = item.series[seriesIndex];
     const commands: string[] = [];
     const tops: string[] = [];
     const bases: string[] = [];
@@ -1769,6 +2398,16 @@ function renderAreaSeries(
       }
       tops.push(`${x} ${y}`);
       bases.push(`${x} ${base}`);
+      const sourceValue = sourceSeries.values[category];
+      if (!sourceSeries.dataLabels || sourceValue == null) continue;
+      const top = Math.max(bounds.plotTop, Math.min(y, base));
+      const bottom = Math.min(bounds.plotBottom, Math.max(y, base));
+      const middle = (top + bottom) / 2;
+      if (top > bottom || !chartPointInPlot(x, middle, bounds)) continue;
+      const serial = dates?.serials[category];
+      const categoryLabel = dates && serial != null ? formatChartDate(serial, dates.axis) : undefined;
+      appendChartDataLabel(labels, item, seriesIndex, category, sourceValue, () => lineChartLabelAnchor('ctr', x, middle, 0),
+        { x, y: middle, categoryLabel });
     }
     close();
     if (!commands.length) return;
@@ -1779,6 +2418,7 @@ function renderAreaSeries(
     });
     path.classList.add('pptxv-chart-area');
     applyChartLineStyle(path, series.line);
+    categoryMask?.(plot, path, seriesIndex);
     plot.appendChild(path);
   });
   svg.appendChild(plot);
@@ -1793,7 +2433,10 @@ function renderLineSeries(
   categoryPosition: (index: number, series: ChartSeries) => number | null,
   valuePosition: (value: number) => number,
   stackedValues?: readonly (readonly number[])[],
-  dates?: ReturnType<typeof resolveChartDates>
+  dates?: ReturnType<typeof resolveChartDates>,
+  categoryMask?: ReturnType<typeof chartCategoryMask>,
+  scatterBuilds?: SlideChartAnimationTarget[],
+  labels?: ChartLabelLayer
 ): void {
   const scatter = item.chartType === 'scatter';
   const orderedCategories = dates?.indices;
@@ -1801,10 +2444,15 @@ function renderLineSeries(
   group.series.forEach((series, indexInGroup) => {
     const seriesIndex = group.seriesIndices?.[indexInGroup] ?? indexInGroup;
     const commands: string[] = [];
-    const points: Array<{ x: number; y: number }> = [];
+    const points: ChartLinePoint[] = [];
     const markers: SVGElement[] = [];
+    const categories = series.line === null ? undefined : scatterBuilds && chartBuildCategories(scatterBuilds, seriesIndex);
+    const runs: ChartLineFragment[][] = [];
     const finishSegment = () => {
-      appendChartLineSegment(commands, points, series.smooth === true, scatter || orderedCategories !== undefined);
+      const fragments: ChartLineFragment[] | undefined = categories?.size && points.length > 1 ? [] : undefined;
+      appendChartLineSegment(commands, points, series.smooth === true, scatter || orderedCategories !== undefined,
+        fragments && ((start, end, curve) => appendChartLineFragments(fragments, categories!, start, end, curve)));
+      if (fragments?.length) runs.push(fragments);
       points.length = 0;
     };
     const pointCount = orderedCategories?.length ?? (scatter ? xyPointCount(series) : categoryCount);
@@ -1821,7 +2469,13 @@ function renderLineSeries(
         finishSegment();
         continue;
       }
-      points.push({ x, y });
+      points.push({ x, y, category: index });
+      const sourceX = scatter ? chartXValue(series, index) : null;
+      if (labels && series.dataLabels && series.values[index] != null && chartPointInPlot(x, y, bounds)) {
+        appendChartDataLabel(labels, item, seriesIndex, index, value, position =>
+          lineChartLabelAnchor(position, x, y, Math.max(12, (series.marker?.size ?? 0) / 2 + 4)),
+        { x, y, xValue: sourceX ?? undefined });
+      }
       if (!series.marker) continue;
       const marker = createLineChartMarker(x, y, series.marker, series.color, series.alpha);
       marker.classList.add('pptxv-chart-marker');
@@ -1829,7 +2483,6 @@ function renderLineSeries(
       marker.setAttribute('data-category-index', String(index));
       marker.setAttribute('data-value', String(value));
       const title = createChartSvgNode('title', {});
-      const sourceX = scatter ? chartXValue(series, index) : null;
       if (sourceX != null) marker.setAttribute('data-x-value', String(sourceX));
       const date = dates?.axis.serials[index];
       if (date != null) marker.setAttribute('data-date-serial', String(date));
@@ -1845,37 +2498,110 @@ function renderLineSeries(
         d: commands.join(' '), fill: 'none', 'data-series-index': seriesIndex
       });
       path.classList.add('pptxv-chart-line');
-      applyChartLineStyle(path, { ...series.line, color: series.color, alpha: series.alpha, width: series.line?.width ?? 2 });
+      const line = { ...series.line, color: series.color, alpha: series.alpha, width: series.line?.width ?? 2 };
+      applyChartLineStyle(path, line);
+      categoryMask?.(plot, path, seriesIndex);
       plot.appendChild(path);
+      if (runs.some(run => run.some(fragment => fragment.category !== undefined))) {
+        appendChartLineBuild(plot, path, runs, line, seriesIndex);
+      }
     }
     for (const marker of markers) plot.appendChild(marker);
   });
   svg.appendChild(plot);
 }
 
-function appendChartLineSegment(commands: string[], points: readonly { x: number; y: number }[], smooth: boolean, parametric: boolean): void {
+type ChartPoint = { x: number; y: number };
+type ChartLinePoint = ChartPoint & { category: number };
+type ChartCurve = [ChartPoint, ChartPoint];
+type ChartLineFragment = { category?: number; commands: string[] };
+const chartMove = ({ x, y }: ChartPoint) => `M ${x} ${y}`;
+const chartLineTo = ({ x, y }: ChartPoint, curve?: ChartCurve) => curve
+  ? `C ${curve[0].x} ${curve[0].y} ${curve[1].x} ${curve[1].y} ${x} ${y}` : `L ${x} ${y}`;
+const middle = (a: ChartPoint, b: ChartPoint): ChartPoint => ({ x: a.x / 2 + b.x / 2, y: a.y / 2 + b.y / 2 });
+
+function appendChartLineSegment(
+  commands: string[], points: readonly ChartLinePoint[], smooth: boolean, parametric: boolean,
+  append?: (start: ChartLinePoint, end: ChartLinePoint, curve?: ChartCurve) => void
+): void {
   if (!points.length) return;
-  commands.push(`M ${points[0].x} ${points[0].y}`);
+  commands.push(chartMove(points[0]));
   for (let index = 1; index < points.length; index++) {
-    const end = points[index];
-    if (!smooth || points.length < 3) {
-      commands.push(`L ${end.x} ${end.y}`);
-      continue;
-    }
     const start = points[index - 1];
-    const before = points[index - 2] ?? start;
-    const after = points[index + 1] ?? end;
-    if (parametric) {
-      // Parametric tangents also work for repeated or decreasing X values.
-      commands.push(`C ${start.x + (end.x - before.x) / 6} ${start.y + (end.y - before.y) / 6} ${end.x - (after.x - start.x) / 6} ${end.y - (after.y - start.y) / 6} ${end.x} ${end.y}`);
-      continue;
+    const end = points[index];
+    let curve: ChartCurve | undefined;
+    if (smooth && points.length >= 3) {
+      const before = points[index - 2] ?? start;
+      const after = points[index + 1] ?? end;
+      if (parametric) {
+        // Parametric tangents also work for repeated or decreasing X values.
+        curve = [
+          { x: start.x + (end.x - before.x) / 6, y: start.y + (end.y - before.y) / 6 },
+          { x: end.x - (after.x - start.x) / 6, y: end.y - (after.y - start.y) / 6 }
+        ];
+      } else {
+        // shortcut: interpolate source points with cubic Hermite segments until Office control points are reproduced.
+        const dx = (end.x - start.x) / 3;
+        const startTangent = (end.y - before.y) / (end.x - before.x);
+        const endTangent = (after.y - start.y) / (after.x - start.x);
+        curve = [
+          { x: start.x + dx, y: start.y + dx * startTangent },
+          { x: end.x - dx, y: end.y - dx * endTangent }
+        ];
+      }
     }
-    // shortcut: interpolate source points with cubic Hermite segments until Office control points are reproduced.
-    const dx = (end.x - start.x) / 3;
-    const startTangent = (end.y - before.y) / (end.x - before.x);
-    const endTangent = (after.y - start.y) / (after.x - start.x);
-    commands.push(`C ${start.x + dx} ${start.y + dx * startTangent} ${end.x - dx} ${end.y - dx * endTangent} ${end.x} ${end.y}`);
+    commands.push(chartLineTo(end, curve));
+    append?.(start, end, curve);
   }
+}
+
+function appendChartLineFragments(
+  fragments: ChartLineFragment[], categories: Set<number>, start: ChartLinePoint, end: ChartLinePoint, curve?: ChartCurve
+): void {
+  const left = categories.has(start.category) ? start.category : undefined;
+  const right = categories.has(end.category) ? end.category : undefined;
+  const append = (category: number | undefined, start: ChartPoint, end: ChartPoint, curve?: ChartCurve) => {
+    let fragment = fragments.at(-1);
+    if (!fragment || fragment.category !== category) {
+      fragment = { category, commands: [chartMove(start)] };
+      fragments.push(fragment);
+    }
+    fragment.commands.push(chartLineTo(end, curve));
+  };
+  if (left === right) {
+    append(left, start, end, curve);
+  } else if (curve) {
+    // De Casteljau subdivision keeps both halves on the original cubic.
+    const a = middle(start, curve[0]), b = middle(curve[0], curve[1]), c = middle(curve[1], end);
+    const d = middle(a, b), e = middle(b, c), midpoint = middle(d, e);
+    append(left, start, midpoint, [a, d]);
+    append(right, midpoint, end, [e, c]);
+  } else {
+    const midpoint = middle(start, end);
+    append(left, start, midpoint);
+    append(right, midpoint, end);
+  }
+}
+
+function appendChartLineBuild(
+  plot: SVGElement, source: SVGElement, runs: ChartLineFragment[][], line: LineStyle, seriesIndex: number
+): void {
+  const build = createChartSvgNode('g', { 'data-chart-line-build': '', display: 'none' });
+  if (line.alpha !== undefined) build.setAttribute('opacity', String(line.alpha));
+  source.setAttribute('data-chart-line-build-source', '');
+  const dash = source.getAttribute('stroke-dasharray');
+  for (const fragments of runs) {
+    const run = createChartSvgNode('g', {});
+    if (dash && fragments.length > 1) run.setAttribute('data-chart-line-dash-offset', source.getAttribute('stroke-dashoffset') ?? '0');
+    for (const { category, commands } of fragments) {
+      const path = createChartSvgNode('path', { d: commands.join(' '), fill: 'none', 'data-series-index': seriesIndex });
+      if (category !== undefined) path.setAttribute('data-category-index', String(category));
+      applyChartLineStyle(path, { ...line, alpha: undefined });
+      run.appendChild(path);
+    }
+    build.appendChild(run);
+  }
+  plot.appendChild(build);
 }
 
 function createLineChartMarker(
@@ -1887,6 +2613,7 @@ function createLineChartMarker(
 ): SVGElement {
   const r = size / 2;
   const marker = symbol === 'circle' ? createChartSvgNode('circle', { cx: x, cy: y, r })
+    : symbol === 'dash' ? createChartSvgNode('rect', { x: x - r, y: y - size / 12, width: size, height: size / 6 })
     : symbol === 'square' ? createChartSvgNode('rect', { x: x - r, y: y - r, width: size, height: size })
     : createChartSvgNode('polygon', {
         points: symbol === 'diamond'
@@ -1940,59 +2667,216 @@ function applyChartLineStyle(node: SVGElement, line: LineStyle | null | undefine
   applySvgLineStyles(node, line ?? undefined);
 }
 
-function appendChartDataLabel(
-  svg: SVGElement,
-  item: Extract<SlideItem, { kind: 'chart' }>,
-  seriesIndex: number,
-  categoryIndex: number,
-  value: number,
-  start: number,
-  end: number,
-  categoryPosition: number,
-  horizontal: boolean
-): void {
-  const settings = item.series[seriesIndex].dataLabels;
-  if (!settings?.showValue) return;
-  const position = settings.position ?? 'outEnd';
+type ChartLabelLayer = { layer: SVGElement; registry: MediaResolver; pending?: CircularLabel[] };
+type ChartLabelOrigin = ChartPoint & {
+  outward?: ChartPoint; fraction?: number; wholePercent?: number; slice?: CircularLabelSector;
+  xValue?: number; bubbleSize?: number; categoryLabel?: string;
+};
+type ChartLabelAnchor = {
+  x: number; y: number;
+  textAnchor: 'start' | 'middle' | 'end';
+  baseline: 'auto' | 'hanging' | 'middle';
+};
+
+function chartPointInPlot(x: number, y: number, bounds: ChartPlotBounds): boolean {
+  return x >= bounds.plotLeft && x <= bounds.plotRight && y >= bounds.plotTop && y <= bounds.plotBottom;
+}
+
+function barChartLabelAnchor(
+  position = 'outEnd', start: number, end: number, categoryPosition: number, horizontal: boolean, gap: number
+): ChartLabelAnchor {
   const direction = Math.sign(end - start) || (horizontal ? 1 : -1);
   const outside = position === 'outEnd';
   const centered = position === 'ctr';
-  const labelPosition = centered ? (start + end) / 2
-    : position === 'inBase' ? start + direction * 6 : end + direction * (outside ? 6 : -6);
+  const valuePosition = centered ? (start + end) / 2
+    : position === 'inBase' ? start + direction * gap : end + direction * (outside ? gap : -gap);
   const anchorAtStart = position === 'inBase' ? direction > 0 : outside === (direction > 0);
-  const label = createChartSvgNode('text', {
-    'data-series-index': seriesIndex,
-    'data-category-index': categoryIndex,
-    x: horizontal ? labelPosition : categoryPosition,
-    y: horizontal ? categoryPosition : labelPosition,
-    'text-anchor': horizontal && !centered ? anchorAtStart ? 'start' : 'end' : 'middle',
-    'dominant-baseline': horizontal || centered ? 'middle' : anchorAtStart ? 'hanging' : 'auto',
-    'font-size': item.textStyle?.fontSize ?? Math.max(9, item.transform.height * 0.036)
-  });
-  label.classList.add('pptxv-chart-data-label');
-  setChartLabelText(label, formatChartDataValue(value, settings.formatCode), { ...item.textStyle, ...settings.textStyle });
-  svg.appendChild(label);
+  return {
+    x: horizontal ? valuePosition : categoryPosition,
+    y: horizontal ? categoryPosition : valuePosition,
+    textAnchor: horizontal && !centered ? anchorAtStart ? 'start' : 'end' : 'middle',
+    baseline: horizontal || centered ? 'middle' : anchorAtStart ? 'hanging' : 'auto'
+  };
 }
 
-function formatChartDataValue(value: number, formatCode: string | undefined): string {
-  if (!Number.isFinite(value)) return String(value);
-  const scientific = /^0(?:\.(0{1,20}))?E([+-])(0{1,20})$/i.exec(formatCode ?? '');
-  if (scientific) {
-    const [mantissa, power] = value.toExponential(scientific[1]?.length ?? 0).split('e');
-    const exponent = Number(power);
-    const sign = exponent < 0 ? '-' : scientific[2] === '+' ? '+' : '';
-    return `${mantissa}E${sign}${String(Math.abs(exponent)).padStart(scientific[3].length, '0')}`;
+function lineChartLabelAnchor(position: string | undefined, x: number, y: number, gap: number): ChartLabelAnchor {
+  switch (position) {
+    case 'l': return { x: x - gap, y, textAnchor: 'end', baseline: 'middle' };
+    case 't': return { x, y: y - gap, textAnchor: 'middle', baseline: 'auto' };
+    case 'b': return { x, y: y + gap, textAnchor: 'middle', baseline: 'hanging' };
+    case 'ctr': return { x, y, textAnchor: 'middle', baseline: 'middle' };
+    default: return { x: x + gap, y, textAnchor: 'start', baseline: 'middle' };
   }
-  // shortcut: basic decimal and percent formats only; extend for other Excel number formats.
-  const format = /^([#,0]+)(?:\.([0#]+))?(%)?$/.exec(formatCode ?? '');
-  if (!format) return String(value);
-  const decimals = format[2] ?? '';
-  const formatted = (format[3] ? value * 100 : value).toLocaleString('en-US', {
-    useGrouping: format[1].includes(','),
-    minimumFractionDigits: Math.min(decimals.replace(/#/g, '').length, 20),
-    maximumFractionDigits: Math.min(decimals.length, 20)
-  });
-  return formatted + (format[3] ?? '');
+}
+
+function appendChartDataLabel(
+  { layer, registry, pending }: ChartLabelLayer, item: ChartItem, seriesIndex: number, categoryIndex: number, value: number,
+  locate: (position: string | undefined, boxed: boolean) => ChartLabelAnchor, origin: ChartLabelOrigin
+): void {
+  const series = item.series[seriesIndex];
+  const defaults = series.dataLabels;
+  const point = defaults?.points?.[categoryIndex];
+  if (point && 'hidden' in point) return;
+  const settings = point ?? defaults;
+  if (!settings) return;
+  let lines = point?.lines;
+  const percent = settings.showPercent && origin.fraction !== undefined;
+  const format = percent && settings.formatCode?.includes('%') ? series.valueFormatCode : settings.formatCode;
+  const { xValue, bubbleSize } = origin;
+  const plain = lines ? '' : [
+    settings.showSeries ? series.name : '',
+    settings.showCategory ? (xValue === undefined ? origin.categoryLabel ?? item.categories[categoryIndex] ?? String(categoryIndex + 1)
+      : formatXYLabelValue(xValue, settings, series.xValueFormatCode)) : '',
+    settings.showValue ? (xValue === undefined ? formatChartDataValue(value, format)
+      : formatXYLabelValue(value, settings, series.valueFormatCode)) : '',
+    settings.showBubbleSize && bubbleSize !== undefined ? formatXYLabelValue(bubbleSize, settings, series.bubbleSizeFormatCode) : '',
+    percent ? formatChartPercent(origin.fraction!, settings.formatCode, origin.wholePercent) : ''
+  ].filter(Boolean).join(settings.separator ?? ', ');
+  if (!lines && !plain) return;
+  const style = { ...item.textStyle, ...settings.textStyle };
+  const fontSize = style.fontSize ?? Math.max(9, item.transform.height * 0.036);
+  const plainRows = () => plain.split(/\r\n?|\n/).map(text => chartLabelRuns(text, style).map(run => ({ ...run.face, text: run.text })));
+  if (!lines && /[\r\n]/.test(plain)) lines = plainRows();
+  const layout = point?.layout;
+  const box = settings.box;
+  const painted = !!(box?.line || (box?.fill && box.fill.type !== 'none'));
+  const anchor = locate(settings.position, painted);
+  const { width: chartWidth, height: chartHeight } = item.transform;
+  if (layout?.x?.mode === 'factor') anchor.x += layout.x.value * chartWidth;
+  if (layout?.y?.mode === 'factor') anchor.y += layout.y.value * chartHeight;
+  const threshold = Math.max(5, Math.hypot(chartWidth, chartHeight) * 0.01);
+  const hasMove = layout?.x?.mode === 'edge' || layout?.y?.mode === 'edge' ||
+    Math.hypot((layout?.x?.value ?? 0) * chartWidth, (layout?.y?.value ?? 0) * chartHeight) >= threshold;
+  const leaderStyle = settings.leaderLine;
+  const permitsLeader = settings.showLeaderLines && leaderStyle !== null;
+  const showLeader = permitsLeader && (hasMove || origin.outward && settings.position === 'outEnd');
+  const bestFit = origin.slice && (settings.position === undefined || settings.position === 'bestFit');
+  const automatic = bestFit && !layout?.x && !layout?.y ? origin.slice : undefined;
+  const sized = painted || layout?.width || layout?.height || layout?.x?.mode === 'edge' || layout?.y?.mode === 'edge' || showLeader;
+  let sizes = lines || sized || pending ? chartLineSizes(lines, fontSize) : [];
+  let height = sizes.reduce((sum, size) => sum + size * CHART_LINE_SPACING, 0);
+  let rectangle: CircularLabelBox | undefined;
+  if (sized || pending) {
+    const measure = (run: ChartTextRun) => estimateTextWidth(
+      run.text, run.fontSize ?? fontSize, run.fontFamily ?? style.fontFamily, run.bold ?? style.bold, run.italic ?? style.italic
+    );
+    const measureRows = (rows: ChartTextRun[][]) => rows.reduce(
+      (max, row) => Math.max(max, row.reduce((sum, run) => sum + measure(run), 0)), 0
+    );
+    let textWidth = lines ? measureRows(lines) : measureChartLabel(plain, fontSize, style);
+    const { left = 4, right = 4, top = 2, bottom = 2 } = box?.padding ?? {};
+    const horizontal = anchor.textAnchor === 'start' ? 0 : anchor.textAnchor === 'end' ? 1 : 0.5;
+    const vertical = anchor.baseline === 'hanging' ? 0 : anchor.baseline === 'auto' ? 1 : 0.5;
+    const horizontalBox = () => chartLabelBoxAxis(
+      anchor.x, horizontal, Math.max(0, textWidth + left + right), chartWidth, layout?.x, layout?.width
+    );
+    let [leftEdge, w] = horizontalBox();
+    const maxAutoWidth = Math.min(chartWidth * 0.24, Math.max(fontSize * 4, (origin.slice?.outer ?? 0) * 0.52));
+    const wrapWidth = layout?.width ? w - left - right : bestFit ? maxAutoWidth : 0;
+    if (box?.wrap !== false && wrapWidth > 0 && textWidth > wrapWidth) {
+      lines = wrapChartLabel(lines ?? plainRows(), wrapWidth, measure);
+      sizes = chartLineSizes(lines, fontSize);
+      height = sizes.reduce((sum, size) => sum + size * CHART_LINE_SPACING, 0);
+      if (!layout?.width) {
+        textWidth = measureRows(lines);
+        [leftEdge, w] = horizontalBox();
+      }
+    }
+    const [topEdge, h] = chartLabelBoxAxis(anchor.y, vertical, Math.max(0, height + top + bottom), chartHeight, layout?.y, layout?.height);
+    const keepInChart = origin.outward && settings.position === 'bestFit';
+    const x = keepInChart && layout?.x?.mode !== 'edge' ? clamp(leftEdge, 2, Math.max(2, chartWidth - w - 2)) : leftEdge;
+    const y = keepInChart && layout?.y?.mode !== 'edge' ? clamp(topEdge, 2, Math.max(2, chartHeight - h - 2)) : topEdge;
+    rectangle = { x, y, width: w, height: h };
+    if (sized || automatic || lines && bestFit) {
+      anchor.x = x + (w + left - right) / 2;
+      anchor.y = y + (h + top - bottom) / 2;
+      anchor.textAnchor = 'middle';
+      anchor.baseline = 'middle';
+    }
+  }
+
+  function draw(position: CircularLabelBox | undefined, outside = false) {
+    let dx = 0;
+    let dy = 0;
+    let parent = layer;
+    if (position && rectangle) {
+      const { x, y, width: w, height: h } = position;
+      dx = x - rectangle.x;
+      dy = y - rectangle.y;
+      const toX = Math.max(x, Math.min(x + w, origin.x));
+      const toY = Math.max(y, Math.min(y + h, origin.y));
+      const leadX = toX - origin.x;
+      const leadY = toY - origin.y;
+      const drawLeader = (showLeader || permitsLeader && outside) && Math.hypot(leadX, leadY) >= threshold &&
+        (!origin.outward || leadX * origin.outward.x + leadY * origin.outward.y > 0);
+      if (painted || drawLeader) {
+        parent = createChartSvgNode('g', {});
+        parent.classList.add('pptxv-chart-label');
+        layer.appendChild(parent);
+      }
+      if (drawLeader) {
+        const leader = createChartSvgNode('line', { x1: origin.x, y1: origin.y, x2: toX, y2: toY });
+        leader.classList.add('pptxv-chart-label-leader');
+        applyChartLineStyle(leader, leaderStyle ?? { color: '#A6A6A6', width: 1 });
+        parent.appendChild(leader);
+      }
+      if (painted) {
+        const paint = box?.fill && createSvgFill(`pptx-chart-${++chartFillId}`, box.fill, registry, w, h);
+        const background = createChartSvgNode('rect', { x: 0, y: 0, width: w, height: h, fill: paint?.paint ?? 'none',
+          transform: `translate(${x} ${y})` });
+        background.classList.add('pptxv-chart-label-background');
+        applyChartLineStyle(background, box?.line);
+        if (paint?.defs.length) {
+          const defs = createChartSvgNode('defs', {});
+          defs.append(...paint.defs);
+          parent.appendChild(defs);
+        }
+        parent.appendChild(background);
+      }
+    }
+    const { baseline, textAnchor } = anchor;
+    const x = anchor.x + dx;
+    const y = anchor.y + dy;
+    const label = createChartSvgNode('text', {
+      'data-series-index': seriesIndex,
+      'data-category-index': categoryIndex,
+      x, y, 'text-anchor': textAnchor,
+      'dominant-baseline': lines ? 'middle' : baseline,
+      'font-size': fontSize
+    });
+    label.classList.add('pptxv-chart-data-label');
+    if (lines) {
+      applyChartTextStyle(label, style);
+      label.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+      let top = y - (baseline === 'middle' ? height / 2 : baseline === 'auto' ? height : 0);
+      for (const [index, runs] of lines.entries()) {
+        const row = createChartSvgNode('tspan', { x, y: top + sizes[index] / 2 });
+        appendChartRunSpans(row, runs, false);
+        label.appendChild(row);
+        top += sizes[index] * CHART_LINE_SPACING;
+      }
+    } else {
+      setChartLabelText(label, plain, style);
+    }
+    parent.appendChild(label);
+  }
+
+  if (pending && rectangle) pending.push({ box: rectangle, sector: automatic, draw });
+  else draw(rectangle);
+}
+
+function chartLabelBoxAxis(
+  anchor: number, alignment: number, naturalSize: number, extent: number,
+  coordinate?: ChartLayoutCoordinate, dimension?: ChartLayoutCoordinate
+): [number, number] {
+  const edge = coordinate?.mode === 'edge' ? coordinate.value * extent : undefined;
+  let size = dimension?.mode === 'factor' ? dimension.value * extent : naturalSize;
+  const end = dimension?.mode === 'edge' ? dimension.value * extent : undefined;
+  if (end !== undefined) {
+    const available = edge !== undefined ? end - edge : alignment < 1 ? (end - anchor) / (1 - alignment) : 0;
+    if (available > 0) size = available;
+  }
+  return [edge ?? anchor - alignment * size, size];
 }
 
 function createChartSvgNode(name: string, attributes: Record<string, string | number>): SVGElement {
@@ -2103,7 +2987,8 @@ function renderChartLegend(
     return;
   }
 
-  const entries = item.chartType === 'pie' || item.chartType === 'doughnut'
+  const circular = item.chartType === 'pie' || item.chartType === 'doughnut';
+  const entries = circular
     ? item.series[0].values.map((_, index) => ({
         ...(item.series[0].pointStyles?.[index] ?? item.series[0]),
         name: item.categories[index] || String(index + 1),
@@ -2115,10 +3000,17 @@ function renderChartLegend(
       .map((series) => ({ ...series, seriesIndex: item.series.indexOf(series), categoryIndex: undefined }));
   const comboLineIndices = new Set(item.plotGroups?.flatMap(group => group.chartType === 'line' ? group.seriesIndices : []));
   const comboAreaIndices = new Set(item.plotGroups?.flatMap(group => group.chartType === 'area' ? group.seriesIndices : []));
+  const stockPriceIndices = item.plotGroups?.find(group => group.chartType === 'stock')?.seriesIndices;
   const style = { ...item.textStyle, ...item.legendStyle };
   const fontSize = style.fontSize ?? Math.max(9, bounds.height * 0.036);
   const swatchSize = Math.max(8, fontSize * 0.9);
   const bubble = item.chartType === 'bubble';
+  const radar = item.chartType === 'radar';
+  const stock = item.chartType === 'stock';
+  const horizontalRadarWidths = radar && (position === 'bottom' || position === 'top')
+    ? entries.map(entry => measureChartLabel(entry.name, fontSize, style) + swatchSize * 2.1) : undefined;
+  let radarLegendX = horizontalRadarWidths
+    ? Math.max(bounds.width * 0.025, (bounds.width - horizontalRadarWidths.reduce((sum, width) => sum + width, 0)) / 2) : 0;
   const legend = createChartSvgNode('g', {});
   legend.classList.add('pptxv-chart-legend');
 
@@ -2127,11 +3019,16 @@ function renderChartLegend(
     let y: number;
     if (position === 'bottom' || position === 'top') {
       const entryWidth = (bounds.plotRight - bounds.plotLeft) / entries.length;
-      x = bounds.plotLeft + index * entryWidth + entryWidth * 0.03;
-      y = position === 'bottom' ? bounds.height * 0.925 : Math.max(bounds.height * 0.105, bounds.plotTop - fontSize);
+      x = horizontalRadarWidths ? radarLegendX : bounds.plotLeft + index * entryWidth + entryWidth * 0.03;
+      if (horizontalRadarWidths) radarLegendX += horizontalRadarWidths[index];
+      y = position === 'bottom' ? bounds.height * (circular ? 0.96 : 0.925)
+        : radar && !item.title ? bounds.height * 0.07
+          : Math.max(bounds.height * (circular && !item.title ? 0.045 : 0.105), bounds.plotTop - fontSize);
     } else {
-      x = position === 'left' ? bounds.width * 0.025 : bounds.plotRight + bounds.rightAxisWidth + bounds.width * 0.04;
-      y = bounds.plotTop + (index + 0.5) * Math.min(fontSize * 2.2, (bounds.plotBottom - bounds.plotTop) / entries.length);
+      x = position === 'left' ? bounds.width * 0.025 : bounds.plotRight + bounds.rightAxisWidth + bounds.width * (stock ? 0.028 : 0.04);
+      const step = Math.min(fontSize * 2.2, (bounds.plotBottom - bounds.plotTop) / entries.length);
+      y = radar || stock ? (bounds.plotTop + bounds.plotBottom) / 2 + (index - (entries.length - 1) / 2) * step
+        : bounds.plotTop + (index + 0.5) * step;
     }
 
     const group = createChartSvgNode('g', { 'data-series-index': series.seriesIndex });
@@ -2139,7 +3036,8 @@ function renderChartLegend(
       group.setAttribute('data-category-index', String(series.categoryIndex));
     }
     group.classList.add('pptxv-chart-legend-item');
-    const lineSeries = item.chartType === 'line' || item.chartType === 'scatter' || comboLineIndices.has(series.seriesIndex);
+    const lineSeries = item.chartType === 'line' || item.chartType === 'scatter' || radar && item.radarStyle !== 'filled'
+      || stock && (!stockPriceIndices || stockPriceIndices.includes(series.seriesIndex)) || comboLineIndices.has(series.seriesIndex);
     const swatch = lineSeries
       ? createChartSvgNode('line', { x1: x, x2: x + swatchSize, y1: y, y2: y })
       : bubble ? createChartSvgNode('circle', { cx: x + swatchSize / 2, cy: y, r: swatchSize / 2 })
@@ -2147,7 +3045,7 @@ function renderChartLegend(
     group.appendChild(swatch);
     if (lineSeries) {
       const { line, marker } = item.series[series.seriesIndex];
-      applyChartLineStyle(swatch, line === null ? null : { ...line, color: series.color, alpha: series.alpha, width: line?.width ?? 2 });
+      applyChartLineStyle(swatch, line === null ? null : { ...line, color: series.color, alpha: series.alpha, width: line?.width ?? (radar ? 3 : 2) });
       if (marker) {
         group.appendChild(createLineChartMarker(
           x + swatchSize / 2, y, { ...marker, size: Math.min(marker.size, swatchSize) }, series.color, series.alpha
@@ -2155,7 +3053,7 @@ function renderChartLegend(
       }
     } else {
       swatch.setAttribute('fill', seriesPaints.get(series.seriesIndex) ?? colorWithAlpha(series.color, series.alpha));
-      if (bubble || item.chartType === 'area' || comboAreaIndices.has(series.seriesIndex)) {
+      if (bubble || radar || item.chartType === 'area' || comboAreaIndices.has(series.seriesIndex)) {
         applyChartLineStyle(swatch, item.series[series.seriesIndex].line);
       }
     }
@@ -2383,7 +3281,7 @@ function customShapeNeedsRoundMiterJoin(pathInfo: CustomShapePath): boolean {
   return pathInfo.commands.some((command) => command.type === 'Q' || command.type === 'C');
 }
 
-function buildCustomShapePathData(pathInfo: CustomShapePath, width: number, height: number): string {
+export function buildCustomShapePathData(pathInfo: CustomShapePath, width: number, height: number): string {
   const scaleX = width / Math.max(pathInfo.width, 1);
   const scaleY = height / Math.max(pathInfo.height, 1);
   const parts: string[] = [];

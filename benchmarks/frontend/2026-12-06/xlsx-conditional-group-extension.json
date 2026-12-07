@@ -1,0 +1,132 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "runtime": "Node 20.20.2",
+  "scope": "Complete XLSX preview model read after opening the ZIP index. Peak process RSS is sampled before serializing the model. The run includes concurrent local browser regressions and preview builds. Decoded byte counts apply to the worksheet entry alone.",
+  "fixture": {
+    "generator": "XlsxWriter 3.2.9 constant-memory workbook, repacked with ZIP STORE",
+    "populatedRows": 70001,
+    "lastCell": "XFD1048576",
+    "baseRules": 48000,
+    "ruleRange": "A1:XFD1048576",
+    "groupExtensionRecords": 22000,
+    "extensionEdit": "Inserted an extLst after the generated rules in the base conditionalFormatting element.",
+    "workbookModelSha256": "72fcca363629f1f9b1412683c12d551c2eb15378643c1ad581ecff62bed9a9f0"
+  },
+  "scenarios": [
+    {
+      "workbook": "with group extension",
+      "xlsxSha256": "f4430d1c4c3e8d11e817ffe389ca880912fdad707483dd409a6acfbec5b4742c",
+      "worksheetBytes": 14681514,
+      "runsPerBuild": 5,
+      "before": {
+        "parseMilliseconds": [
+          2952.82,
+          2984.58,
+          2604.92,
+          2740.52,
+          2623.83
+        ],
+        "peakRssMiB": [
+          405.12,
+          413.38,
+          405.59,
+          395.58,
+          402.84
+        ],
+        "medianParseMilliseconds": 2740.52,
+        "medianPeakRssMiB": 405.12,
+        "streamedWorksheetBytes": 14680064,
+        "bufferedWorksheetBytes": 14681514,
+        "bufferedFallbacks": 1
+      },
+      "after": {
+        "parseMilliseconds": [
+          821.56,
+          942.11,
+          755.06,
+          918.24,
+          989.46
+        ],
+        "peakRssMiB": [
+          188.69,
+          198.36,
+          198.94,
+          197.94,
+          196.52
+        ],
+        "medianParseMilliseconds": 918.24,
+        "medianPeakRssMiB": 197.94,
+        "streamedWorksheetBytes": 14681514,
+        "bufferedWorksheetBytes": 0,
+        "bufferedFallbacks": 0
+      }
+    },
+    {
+      "workbook": "unmodified worksheet",
+      "xlsxSha256": "1da4752b5423a2e189ec566f6e31e7c253036fe0ec3b1bb478f13866c51467c1",
+      "worksheetBytes": 13999380,
+      "runsPerBuild": 3,
+      "before": {
+        "parseMilliseconds": [
+          778.67,
+          841.58,
+          687.2
+        ],
+        "peakRssMiB": [
+          190.28,
+          190.89,
+          188.5
+        ],
+        "medianParseMilliseconds": 778.67,
+        "medianPeakRssMiB": 190.28,
+        "streamedWorksheetBytes": 13999380,
+        "bufferedWorksheetBytes": 0,
+        "bufferedFallbacks": 0
+      },
+      "after": {
+        "parseMilliseconds": [
+          922.92,
+          709.3,
+          738.45
+        ],
+        "peakRssMiB": [
+          190.27,
+          192.94,
+          191.23
+        ],
+        "medianParseMilliseconds": 738.45,
+        "medianPeakRssMiB": 191.23,
+        "streamedWorksheetBytes": 13999380,
+        "bufferedWorksheetBytes": 0,
+        "bufferedFallbacks": 0
+      }
+    }
+  ],
+  "verification": {
+    "xlsxUnitTests": 4055,
+    "browserRegressions": 345,
+    "packagedRuns": 21,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "modes": [
+      "split",
+      "gzip",
+      "Brotli",
+      "CLI offline HTML"
+    ],
+    "httpCases": [
+      "resume a block inside the group extension and check one worksheet entry transfer",
+      "cancel the held block on workbook replacement"
+    ],
+    "finalCell": {
+      "address": "XFD1048576",
+      "display": "9.0",
+      "fill": "#FFCDD2",
+      "linkedDataBarFill": "#00FF00"
+    }
+  }
+}

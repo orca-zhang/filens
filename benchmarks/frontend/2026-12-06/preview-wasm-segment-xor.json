@@ -1,0 +1,440 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "20.20.2",
+  "comparison": "Same Vite inputs and Zopfli settings. Compare ordinary LZMA, XOR across the data section, and XOR confined to selected segment payloads. A level-1 DEFLATE probe includes segments with at least 512 bytes of estimated savings. Keep the smallest LZMA result after accounting for range offsets.",
+  "exactAssets": 163,
+  "sourceSha256": "9a3db618144de4c66418fe4c1a9f41544427b059c659eac38ea9a53a6b6365ff",
+  "applicationBodySha256": "283a4e3424159ee7120bef03ebd45c60066536a3f24d374f6ccdaa56cb427263",
+  "packedAssetBytes": {
+    "before": 2899586,
+    "after": 2845233
+  },
+  "delivery": {
+    "before": {
+      "gzip": {
+        "bytes": 3999645,
+        "sha256": "b1983a20a19118fd32a7f1fb67570ae08f5b3e2d5462d1cd7201b384c39a4347",
+        "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3821023,
+        "sha256": "729064c80f13f2f086b44e156cdddb4a256252479f2498481cf039697a662340",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "after": {
+      "gzip": {
+        "bytes": 3945463,
+        "sha256": "7c8c4f0a4c1293a035ded64f5848625f35f8b5c19a84c5c583f767957363f689",
+        "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3766681,
+        "sha256": "c03aec5392c8b9406de2f28cefdb45dfa92400e2d1f8f9f3a43558efc9d1a48d",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    }
+  },
+  "nodeMethod": "First restoration of each WASM group using its corresponding reader and a precompiled shared decoder module. Measure in-place inversion, CRC validation and Blob URL creation. Use 20 paired observations per module after four warmup pairs, and alternate before/after order. Linear memory is measured after restoring each group.",
+  "modules": [
+    {
+      "asset": "Combined converter",
+      "raw": 5539579,
+      "sha256": "e3bc94c054eb34308a328f2ea5aeac5601bb91a033d971307070a7c8e3e30aff",
+      "before": 1432737,
+      "after": 1396037,
+      "xorRange": [
+        3824004,
+        3850558,
+        3853105,
+        3870878,
+        5184369,
+        5199459,
+        5208052,
+        5219489,
+        5219499,
+        5262908,
+        5270583,
+        5307748,
+        5309017,
+        5372973,
+        5431619,
+        5466370,
+        5474092,
+        5476206,
+        5512955,
+        5516267
+      ],
+      "segments": 10,
+      "filteredBytes": 255561,
+      "restoration": {
+        "before": {
+          "medianMs": 57.8993330000003,
+          "linearBytes": 7012352,
+          "samplesMs": [
+            65.1450420000001,
+            57.55300000000034,
+            56.44545900000003,
+            67.05474999999979,
+            60.65779100000009,
+            56.84895800000004,
+            57.1555000000003,
+            56.24279200000001,
+            57.32170900000028,
+            65.66204100000004,
+            59.21329199999991,
+            59.3872080000001,
+            57.15162499999997,
+            57.8993330000003,
+            60.352416999999605,
+            57.5749579999997,
+            56.91258299999981,
+            65.22691700000041,
+            59.10124999999971,
+            57.34962499999983
+          ]
+        },
+        "after": {
+          "medianMs": 57.804375000000164,
+          "linearBytes": 7012352,
+          "samplesMs": [
+            65.2002500000001,
+            56.193207999999686,
+            58.39045799999985,
+            62.80008399999997,
+            75.27070800000001,
+            56.57570799999985,
+            73.97400000000016,
+            55.41066699999965,
+            57.1896670000001,
+            55.21137499999986,
+            72.53758299999981,
+            58.38929199999984,
+            55.32549999999992,
+            54.6823330000002,
+            71.90512500000023,
+            55.665250000000015,
+            55.85474999999997,
+            57.804375000000164,
+            58.54925000000003,
+            54.71545799999967
+          ]
+        }
+      }
+    },
+    {
+      "asset": "HEIF decoder",
+      "raw": 1492779,
+      "sha256": "e0c8f9e33ec1308aa65d67783b2d38878720935c1fe0caa9a994e37d0d73d3b7",
+      "before": 352563,
+      "after": 337764,
+      "xorRange": [
+        1065059,
+        1082243,
+        1082440,
+        1099037,
+        1099046,
+        1100303,
+        1157216,
+        1162769
+      ],
+      "segments": 4,
+      "filteredBytes": 40591,
+      "restoration": {
+        "before": {
+          "medianMs": 14.776334000000134,
+          "linearBytes": 1900544,
+          "samplesMs": [
+            14.431249999999636,
+            14.771582999999737,
+            14.835458000000472,
+            15.879167000000052,
+            14.767915999999786,
+            14.585332999999991,
+            14.75774999999976,
+            14.672833999999966,
+            15.299415999999837,
+            15.602042000000438,
+            14.343499999999949,
+            15.094999999999345,
+            14.751667000000452,
+            14.485374999999294,
+            14.438167000000249,
+            15.065332999999555,
+            23.902750000000196,
+            15.358790999999655,
+            14.776334000000134,
+            14.79187499999989
+          ]
+        },
+        "after": {
+          "medianMs": 14.234290999999757,
+          "linearBytes": 1900544,
+          "samplesMs": [
+            14.576207999999497,
+            14.086583000000246,
+            14.715041999999812,
+            14.164291999999477,
+            22.635707999999795,
+            14.95916699999998,
+            14.007125000000087,
+            13.997041999999965,
+            15.210291999999754,
+            14.931499999999687,
+            14.053874999999607,
+            15.140915999999379,
+            14.011416000000281,
+            14.234290999999757,
+            14.13708300000053,
+            13.839707999999519,
+            23.749249999999847,
+            15.149999999999636,
+            13.953416999999718,
+            14.218458000000282
+          ]
+        }
+      }
+    },
+    {
+      "asset": "WMF/EMF renderer",
+      "raw": 278249,
+      "sha256": "a157c20a5740e678364d84703f50ea4463f5e97f98c10e04a880f064cde9578b",
+      "before": 104108,
+      "after": 101254,
+      "xorRange": [
+        244182,
+        264759
+      ],
+      "segments": 1,
+      "filteredBytes": 20577,
+      "restoration": {
+        "before": {
+          "medianMs": 4.1967500000000655,
+          "linearBytes": 458752,
+          "samplesMs": [
+            4.122874999999112,
+            8.171333000000232,
+            7.643583000000035,
+            4.1967500000000655,
+            4.075249999999869,
+            4.209541999999601,
+            4.292959000000337,
+            4.280458000000181,
+            4.255500000000211,
+            10.027749999999287,
+            5.065833999999995,
+            4.079291000000012,
+            4.382416999999805,
+            4.015000000000327,
+            4.112041999999747,
+            3.8477090000005774,
+            3.9528330000002825,
+            3.826000000000022,
+            3.850416999999652,
+            3.8994590000002063
+          ]
+        },
+        "after": {
+          "medianMs": 3.9753329999994094,
+          "linearBytes": 458752,
+          "samplesMs": [
+            4.022915999999896,
+            3.9467500000000655,
+            4.4363750000002256,
+            4.101749999999811,
+            3.880333000000064,
+            3.968792000000576,
+            3.973541999999725,
+            3.90558400000009,
+            4.159333000000515,
+            5.247417000000496,
+            9.036667000000307,
+            4.482750000000124,
+            3.994042000000263,
+            3.9753329999994094,
+            3.885957999999846,
+            3.8250419999994847,
+            3.975333999999748,
+            3.9370419999995647,
+            3.8582500000002256,
+            3.935250000000451
+          ]
+        }
+      }
+    }
+  ],
+  "verification": {
+    "assetRegression": {
+      "exactStringsAndWorkers": true,
+      "exactWasm": true,
+      "syntaxAndSurrogates": true,
+      "deterministicCache": true,
+      "deferredWasm": true,
+      "deferredWorkers": true,
+      "invalidInputsRejected": 32,
+      "isolatedWasmGroups": true,
+      "assets": 5
+    },
+    "transport": {
+      "exactEncodings": true,
+      "cspWithoutJsEval": true,
+      "encodings": [
+        "gzip",
+        "br"
+      ]
+    },
+    "cliOfflineChecks": 96,
+    "targetCases": "Relative to the preceding gzip build in each browser, current gzip, Brotli, and CLI offline HTML match the first rendered legacy Word page, forced HEIF raster, and sampled EMF and WMF pixels. The invalid metafile retains its visible label.",
+    "browser": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "before",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "b24b287b86d273edbeb133e4085ca4996bff4fe788cce1ae7b6b16a3db094117"
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "b24b287b86d273edbeb133e4085ca4996bff4fe788cce1ae7b6b16a3db094117"
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "b24b287b86d273edbeb133e4085ca4996bff4fe788cce1ae7b6b16a3db094117"
+        }
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "b24b287b86d273edbeb133e4085ca4996bff4fe788cce1ae7b6b16a3db094117"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "before",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "2a132b076a867c3f26c4e212c880f224f3fb673f4ed9ca5f65d341b3a9e82fb1"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "2a132b076a867c3f26c4e212c880f224f3fb673f4ed9ca5f65d341b3a9e82fb1"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "2a132b076a867c3f26c4e212c880f224f3fb673f4ed9ca5f65d341b3a9e82fb1"
+        }
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "2a132b076a867c3f26c4e212c880f224f3fb673f4ed9ca5f65d341b3a9e82fb1"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "before",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "b24b287b86d273edbeb133e4085ca4996bff4fe788cce1ae7b6b16a3db094117"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "b24b287b86d273edbeb133e4085ca4996bff4fe788cce1ae7b6b16a3db094117"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "b24b287b86d273edbeb133e4085ca4996bff4fe788cce1ae7b6b16a3db094117"
+        }
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "heif": {
+          "type": "image/png",
+          "width": 128,
+          "height": 128,
+          "sha256": "b24b287b86d273edbeb133e4085ca4996bff4fe788cce1ae7b6b16a3db094117"
+        }
+      }
+    ],
+    "emfWmfSamples": [
+      [
+        34,
+        85,
+        160,
+        255
+      ],
+      [
+        49,
+        128,
+        75,
+        255
+      ]
+    ]
+  }
+}

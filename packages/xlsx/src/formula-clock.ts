@@ -1,6 +1,7 @@
 import type { ParsedSheet } from './types';
 import type { RankSample } from './formula-reader';
 import type { Observation } from './formula-forecast';
+import { withFormulaRegexCache } from './formula-regex';
 
 export interface FormulaClock {
   time?: number;
@@ -38,7 +39,7 @@ export function withFormulaTime<T>(sheet: ParsedSheet, run: () => T): T {
   if (!pinned) clock.time = Date.now();
   clock.rankSamples = { sheets: new Map(), ranges: 0, storedValues: 0 };
   clock.forecastHistories = { sheets: new Map(), ranges: 0, points: 0 };
-  try { return run(); }
+  try { return withFormulaRegexCache(run); }
   finally {
     if (!pinned) clock.time = undefined;
     clock.rankSamples = undefined;

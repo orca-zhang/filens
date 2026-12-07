@@ -1,5 +1,27 @@
 import { expect, it, vi } from 'vitest';
-import { PdfContentBytes, PdfRangeBytes } from '../src/range-bytes.mjs';
+import { PdfContentBytes, PdfDecodedBuffers, PdfRangeBytes } from '../src/range-bytes.mjs';
+
+it('clears owned decoded copies while preserving borrowed views and transferred results', () => {
+  const decoded = new PdfDecodedBuffers();
+  const content = new PdfContentBytes(decoded);
+  const first = Uint8Array.of(1, 2), second = Uint8Array.of(3, 4);
+  content.append(first);
+  content.append(second);
+  const borrowed = content.subarray(0, 2);
+  const merged = content.subarray(1, 3);
+  const copy = content.slice(0, 2);
+  const transferred = structuredClone(copy, { transfer: [copy.buffer] });
+  expect(merged).toEqual(Uint8Array.of(2, 3));
+  decoded.close();
+  expect(borrowed).toEqual(first);
+  expect(first).toEqual(Uint8Array.of(1, 2));
+  expect(merged).toEqual(new Uint8Array(2));
+  expect(copy.byteLength).toBe(0);
+  expect([...transferred]).toEqual([...first]);
+  const late = Uint8Array.of(5, 6);
+  decoded.add(late);
+  expect(late).toEqual(new Uint8Array(2));
+});
 
 it('allocates only written PDF chunks and reads across a split progressive write', () => {
   const size = 64 * 1024, length = 60 * 1024 * 1024 + 3;
@@ -133,4 +155,39 @@ it('discards a staged range when its stream is cancelled', async () => {
     return { value: new ArrayBuffer(4) };
   } };
   await expect(PdfRangeBytes.read(reader, 4, 4, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+});
+
+it.each([false, true])('clears staged and unpublished protected ranges, aborted %s', async aborted => {
+  const controller = new AbortController();
+  const first = Uint8Array.of(1, 2, 3, 4), last = Uint8Array.of(5, 6, 7, 8);
+  const reader = { async read() {
+    if (this.started) {
+      if (aborted) controller.abort();
+      return { value: last.buffer };
+    }
+    this.started = true;
+    return { value: first.buffer };
+  } };
+  await expect(PdfRangeBytes.read(reader, 6, 4, controller.signal, true)).rejects.toMatchObject(
+    aborted ? { name: 'AbortError' } : { message: 'Invalid PDF byte range response length.' });
+  expect(first).toEqual(new Uint8Array(4));
+  expect(last).toEqual(new Uint8Array(4));
+});
+
+it('clears only copied protected range fragments when publishing into resident storage', async () => {
+  const target = new PdfRangeBytes(8, 4);
+  target.set(Uint8Array.of(7), 0);
+  const fragment = Uint8Array.of(1, 2, 3), alignedTail = Uint8Array.of(4, 5, 6, 7, 8);
+  const fragments = [fragment.buffer, alignedTail.buffer];
+  const reader = { async read() { return fragments.length ? { value: fragments.shift() } : { done: true }; } };
+  const staged = await PdfRangeBytes.read(reader, 8, 4, undefined, true);
+  const copied = staged.chunks.get(0), adopted = staged.chunks.get(1);
+  expect(fragment).toEqual(new Uint8Array(3));
+  expect(alignedTail).toEqual(new Uint8Array(5));
+  target.commitRange(staged, 0, true);
+  expect(copied).toEqual(new Uint8Array(4));
+  expect(target.chunks.get(1)).toBe(adopted);
+  expect(target.subarray(0, 8)).toEqual(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8));
+  target.clear();
+  expect(adopted).toEqual(new Uint8Array(4));
 });

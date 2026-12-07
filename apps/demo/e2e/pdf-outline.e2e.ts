@@ -76,7 +76,12 @@ test('reads independent PDF bookmark actions in bounded groups and releases them
     await summary.click();
     await expect.poll(() => paused(0)).toBe(true);
     for (const offset of actionOffsets.slice(6)) expect(reads(offset)).toHaveLength(0);
-    await summary.press('Escape');
+    const available = outline.getByRole('button', { name: 'Extra bookmark 2', exact: true });
+    await expect(available).toBeVisible();
+    await expect(outline.getByRole('button', { name: 'Extra bookmark 3', exact: true })).toHaveCount(0);
+    await available.evaluate(item => { item.setAttribute('data-original-bookmark', 'true'); });
+    await available.press('Enter');
+    await expect(slot(8).locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Document page 9');
     await expect.poll(() => cancelled(0)).toBe(true);
 
     await summary.press('Enter');
@@ -88,6 +93,7 @@ test('reads independent PDF bookmark actions in bounded groups and releases them
     await outline.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(outline.getByRole('button', { name: /^Extra bookmark / })).toHaveText(
       Array.from({ length: 8 }, (_, i) => `Extra bookmark ${i + 1}`));
+    await expect(available).toHaveAttribute('data-original-bookmark', 'true');
     await outline.getByRole('button', { name: 'Extra bookmark 6', exact: true }).click();
     await expect(slot(12).locator('canvas[data-rendered="true"]')).toBeInViewport();
     await expect(slot(12).locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText('Document page 13');
@@ -95,7 +101,9 @@ test('reads independent PDF bookmark actions in bounded groups and releases them
 });
 
 test('reads PDF bookmarks on demand and cancels displaced outline and destination reads', async ({ page }) => {
-  const { bytes, outlineOffset, destinationOffset, childOffset, nextOffset } = createPdfOutlineFixture({ extraBookmarks: 104, deferOutline: true });
+  const { bytes, outlineOffset, destinationOffset, childOffset, nextOffset } = createPdfOutlineFixture({
+    extraBookmarks: 104, deferOutline: true, deferBookmarkAt: 102
+  });
   const server = await servePdfFixture(bytes);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -130,12 +138,15 @@ test('reads PDF bookmarks on demand and cancels displaced outline and destinatio
     await expect(outline.getByRole('link', { name: 'Online reference' })).toHaveAttribute('rel', 'noopener noreferrer');
     expect(requests(childOffset)).toHaveLength(0);
     expect(requests(nextOffset)).toHaveLength(0);
+    const firstMore = outline.getByRole('button', { name: 'Extra bookmark 99', exact: true });
     const lastBookmark = outline.getByRole('button', { name: 'Extra bookmark 104', exact: true });
     await expect(lastBookmark).toHaveCount(0);
     server.pauseRanges(nextOffset);
     await outline.getByRole('button', { name: 'Show more' }).click();
     await expect.poll(() => requests(nextOffset)[0]?.bytesSent).toBe(0);
     await expect(chapter).toBeAttached();
+    await expect(firstMore).toBeVisible();
+    await firstMore.evaluate(item => { item.setAttribute('data-original-bookmark', 'true'); });
     await expect(lastBookmark).toHaveCount(0);
     await summary.press('Escape');
     await expect.poll(() => requests(nextOffset)[0]?.cancelled).toBe(true);
@@ -146,6 +157,7 @@ test('reads PDF bookmarks on demand and cancels displaced outline and destinatio
     server.resumeRanges();
     await outline.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(lastBookmark).toHaveCount(1);
+    await expect(firstMore).toHaveAttribute('data-original-bookmark', 'true');
     expect(requests(nextOffset)).toHaveLength(3);
     expect(requests(childOffset)).toHaveLength(0);
     const subject = outline.getByRole('button', { name: 'Rotated subject' });

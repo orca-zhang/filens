@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "workbook": {
+    "url": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "bytes": 405334,
+    "authoringApplication": "Microsoft Macintosh Excel 16.0300",
+    "visibleTabs": 20,
+    "savedColor": "#00B050",
+    "coloredTabs": [
+      "COMPATIBILITY",
+      "DATE & TIME",
+      "ENGINEERING",
+      "FINANCIAL",
+      "LOGICAL",
+      "STATISTICAL",
+      "OPERATORS"
+    ]
+  },
+  "baseline": {
+    "browser": "chromium",
+    "version": "159.0.8154.6",
+    "delivery": "split",
+    "matchingTabs": 0
+  },
+  "revised": [
+    {
+      "delivery": "split",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)"
+    },
+    {
+      "delivery": "split",
+      "browser": "firefox",
+      "version": "159.0",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)"
+    },
+    {
+      "delivery": "split",
+      "browser": "webkit",
+      "version": "27.2",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)"
+    },
+    {
+      "delivery": "gzip",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)"
+    },
+    {
+      "delivery": "brotli",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)"
+    },
+    {
+      "delivery": "gzip",
+      "browser": "firefox",
+      "version": "159.0",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)"
+    },
+    {
+      "delivery": "brotli",
+      "browser": "firefox",
+      "version": "159.0",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)"
+    },
+    {
+      "delivery": "gzip",
+      "browser": "webkit",
+      "version": "27.2",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)"
+    },
+    {
+      "delivery": "brotli",
+      "browser": "webkit",
+      "version": "27.2",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)"
+    },
+    {
+      "delivery": "offline",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)",
+      "httpRequests": 0
+    },
+    {
+      "delivery": "offline",
+      "browser": "firefox",
+      "version": "159.0",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)",
+      "httpRequests": 0
+    },
+    {
+      "delivery": "offline",
+      "browser": "webkit",
+      "version": "27.2",
+      "matchingTabs": 7,
+      "activeTabUnderline": "rgb(0, 176, 80)",
+      "httpRequests": 0
+    }
+  ],
+  "fixtures": {
+    "packages/xlsx/test/fixtures/styled-workbook.mjs#createSavedWorksheetViewWorkbook": {
+      "tabColors": [
+        "automatic",
+        "#285AAB",
+        "#33FF33",
+        "#F5CB5C"
+      ],
+      "checked": "Automatic, RGB, tinted theme with an RGB fallback, and a custom indexed palette. The stream publishes the RGB color before the sheet finishes."
+    },
+    "packages/xlsx/test/fixtures/range-workbook.mjs#createRangeWorkbookFixture": {
+      "checked": "The second tab shows its RGB while the third worksheet HTTP response is held at zero bytes. Click activation keeps the hue at the lower edge. Loading the final sheet preserves the second tab and its reading position."
+    }
+  },
+  "verification": {
+    "xlsxUnitTests": 4037,
+    "browserFirstPass": 1154,
+    "browserFirstFailures": 1,
+    "columnWidthRetests": 9
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3966091,
+    "brotli": 3784098,
+    "limit": 4000000
+  }
+}

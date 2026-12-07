@@ -1,0 +1,291 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "scope": "XLSX glyphs for seven explicitly saved numeral codes in cell formats, differential formats and TEXT with a cleared formula result.",
+  "method": "Clear only the saved TEXT result and result type in the reference cells. Keep the upstream formulas, style information and cached format-string dependencies. Parse both workbooks before and after the formatter change with the fr-FR viewer locale. Compare the value and type for each recalculated formula.",
+  "workbooks": [
+    {
+      "url": "https://bugs.documentfoundation.org/attachment.cgi?id=127136",
+      "sha256": "b3452376503e76fc8781d4bce54f00fd6c18eea1d9ad36b14eafc540eaf78b41",
+      "sheets": {
+        "Numerals": {
+          "compared": 16,
+          "beforeExact": 15,
+          "afterExact": 16
+        },
+        "Calendars": {
+          "compared": 281,
+          "beforeExact": 281,
+          "afterExact": 281
+        }
+      }
+    },
+    {
+      "url": "https://bugs.documentfoundation.org/attachment.cgi?id=127253",
+      "sha256": "6f58723c9ce388e723d627da30bfd2ccbf8d10562d6666ec0e31374be08170b6",
+      "sheets": {
+        "Numerals": {
+          "compared": 256,
+          "beforeExact": 242,
+          "afterExact": 256
+        },
+        "Calendars": {
+          "compared": 281,
+          "beforeExact": 281,
+          "afterExact": 281
+        },
+        "TestsNumerals": {
+          "compared": 54,
+          "beforeExact": 45,
+          "afterExact": 54
+        }
+      }
+    }
+  ],
+  "totals": {
+    "compared": 888,
+    "beforeExact": 864,
+    "afterExact": 888
+  },
+  "corrected": [
+    {
+      "attachment": 127253,
+      "cell": "TestsNumerals!F28",
+      "format": "[$-09000449]0",
+      "excel": "௧௨௩௪௫௬௭௮௯0",
+      "before": "௧௨௩௪௫௬௭௮௯௦",
+      "after": "௧௨௩௪௫௬௭௮௯0"
+    },
+    {
+      "attachment": 127253,
+      "cell": "TestsNumerals!F29",
+      "format": "[$-09000849]0",
+      "excel": "௧௨௩௪௫௬௭௮௯0",
+      "before": "௧௨௩௪௫௬௭௮௯௦",
+      "after": "௧௨௩௪௫௬௭௮௯0"
+    },
+    {
+      "attachment": 127253,
+      "cell": "TestsNumerals!F37",
+      "format": "[$-11000473]0",
+      "excel": "፩፪፫፬፭፮፯፰፱0",
+      "before": "1234567890",
+      "after": "፩፪፫፬፭፮፯፰፱0"
+    },
+    {
+      "attachment": 127253,
+      "cell": "TestsNumerals!F38",
+      "format": "[$-11000873]0",
+      "excel": "፩፪፫፬፭፮፯፰፱0",
+      "before": "1234567890",
+      "after": "፩፪፫፬፭፮፯፰፱0"
+    },
+    {
+      "attachment": 127253,
+      "cell": "TestsNumerals!F45",
+      "format": "[$-1C000411]0",
+      "excel": "壱弐参四伍六七八九〇",
+      "before": "壱弐参四伍六七八九零",
+      "after": "壱弐参四伍六七八九〇"
+    },
+    {
+      "attachment": 127253,
+      "cell": "TestsNumerals!F47",
+      "format": "[$-1E000804]0",
+      "excel": "一二三四五六七八九○",
+      "before": "一二三四五六七八九〇",
+      "after": "一二三四五六七八九○"
+    },
+    {
+      "attachment": 127253,
+      "cell": "TestsNumerals!F50",
+      "format": "[$-21000404]0",
+      "excel": "一二三四五六七八九○",
+      "before": "一二三四五六七八九〇",
+      "after": "一二三四五六七八九○"
+    },
+    {
+      "attachment": 127253,
+      "cell": "TestsNumerals!F53",
+      "format": "[$-24000412]0",
+      "excel": "一二三四五六七八九０",
+      "before": "一二三四五六七八九零",
+      "after": "一二三四五六七八九０"
+    },
+    {
+      "attachment": 127253,
+      "cell": "TestsNumerals!F54",
+      "format": "[$-25000412]0",
+      "excel": "壹貳參四伍六七八九零",
+      "before": "壹貳參四伍六七八九零",
+      "after": "壹貳參四伍六七八九零"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C12",
+      "format": "[$-09000000]0",
+      "excel": "௧௨௩௪௫௬௭௮௯0",
+      "before": "௧௨௩௪௫௬௭௮௯௦",
+      "after": "௧௨௩௪௫௬௭௮௯0"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C20",
+      "format": "[$-11000000]0",
+      "excel": "፩፪፫፬፭፮፯፰፱0",
+      "before": "1234567890",
+      "after": "፩፪፫፬፭፮፯፰፱0"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C31",
+      "format": "[$-1C000000]0",
+      "excel": "壱弐参四伍六七八九〇",
+      "before": "壱弐参四伍六七八九零",
+      "after": "壱弐参四伍六七八九〇"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C33",
+      "format": "[$-1E000000]0",
+      "excel": "一二三四五六七八九○",
+      "before": "一二三四五六七八九〇",
+      "after": "一二三四五六七八九○"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C36",
+      "format": "[$-21000000]0",
+      "excel": "一二三四五六七八九○",
+      "before": "一二三四五六七八九〇",
+      "after": "一二三四五六七八九○"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C39",
+      "format": "[$-24000000]0",
+      "excel": "一二三四五六七八九０",
+      "before": "一二三四五六七八九零",
+      "after": "一二三四五六七八九０"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C40",
+      "format": "[$-25000000]0",
+      "excel": "壹貳參四伍六七八九零",
+      "before": "壹貳參四伍六七八九零",
+      "after": "壹貳參四伍六七八九零"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C140",
+      "format": "[$-89000000]0",
+      "excel": "௧௨௩௪௫௬௭௮௯0",
+      "before": "௧௨௩௪௫௬௭௮௯௦",
+      "after": "௧௨௩௪௫௬௭௮௯0"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C148",
+      "format": "[$-91000000]0",
+      "excel": "፩፪፫፬፭፮፯፰፱0",
+      "before": "1234567890",
+      "after": "፩፪፫፬፭፮፯፰፱0"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C159",
+      "format": "[$-9C000000]0",
+      "excel": "壱弐参四伍六七八九〇",
+      "before": "壱弐参四伍六七八九零",
+      "after": "壱弐参四伍六七八九〇"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C161",
+      "format": "[$-9E000000]0",
+      "excel": "一二三四五六七八九○",
+      "before": "一二三四五六七八九〇",
+      "after": "一二三四五六七八九○"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C164",
+      "format": "[$-A1000000]0",
+      "excel": "一二三四五六七八九○",
+      "before": "一二三四五六七八九〇",
+      "after": "一二三四五六七八九○"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C167",
+      "format": "[$-A4000000]0",
+      "excel": "一二三四五六七八九０",
+      "before": "一二三四五六七八九零",
+      "after": "一二三四五六七八九０"
+    },
+    {
+      "attachment": 127253,
+      "cell": "Numerals!C168",
+      "format": "[$-A5000000]0",
+      "excel": "壹貳參四伍六七八九零",
+      "before": "壹貳參四伍六七八九零",
+      "after": "壹貳參四伍六七八九零"
+    },
+    {
+      "attachment": 127136,
+      "cell": "Numerals!C12",
+      "format": "[$-9000000]0",
+      "excel": "௧௨௩௪௫௬௭௮௯0",
+      "before": "௧௨௩௪௫௬௭௮௯௦",
+      "after": "௧௨௩௪௫௬௭௮௯0"
+    }
+  ],
+  "regression": {
+    "unit": {
+      "passed": 4046,
+      "testFiles": 33,
+      "maxWorkers": 3,
+      "testTimeoutMs": 30000
+    },
+    "numberFormatBrowserTests": {
+      "passed": 249,
+      "browsers": {
+        "chromium": "159.0.8154.6",
+        "firefox": "159.0",
+        "webkit": "27.2"
+      }
+    },
+    "packagedPreview": {
+      "scope": "Checks all 24 corrected formula cells and nine corresponding styled numeric cells, then checks a generated workbook with legacy IDs, named TEXT formats, original-value arithmetic and a formatCode16 differential style at XFD1048576.",
+      "browsers": {
+        "chromium": "159.0.8154.6",
+        "firefox": "159.0",
+        "webkit": "27.2"
+      },
+      "deliveries": {
+        "split": {
+          "workbookRuns": 9,
+          "cells": 165
+        },
+        "gzip": {
+          "workbookRuns": 9,
+          "cells": 165
+        },
+        "brotli": {
+          "workbookRuns": 9,
+          "cells": 165
+        },
+        "offline": {
+          "workbookRuns": 9,
+          "cells": 165,
+          "httpRequests": 0
+        }
+      },
+      "gzipBytes": 3967385,
+      "brotliBytes": 3785159,
+      "deliveryLimitBytes": 4000000
+    }
+  }
+}

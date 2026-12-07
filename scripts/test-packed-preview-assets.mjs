@@ -19,8 +19,25 @@ for (let offset = 0; offset < data.length; offset += 4) {
   value ^= 1 << (seed & 31);
   data.writeUInt32LE(value >>> 0, offset);
 }
-// One passive data segment and a trailing custom section.
-const wasmTwo = Buffer.concat([wasm, Buffer.from([11, 0x84, 0x40, 1, 1, 0x80, 0x40]), data, Buffer.from([0, 2, 1, 120])]);
+function leb(value) {
+  const bytes = [];
+  while (value >= 128) { bytes.push((value & 127) | 128); value >>>= 7; }
+  return [...bytes, value];
+}
+const noise = Buffer.alloc(8192);
+for (let index = 0; index < noise.length; index++) {
+  seed ^= seed << 13;
+  seed ^= seed >>> 17;
+  seed ^= seed << 5;
+  noise[index] = seed & 255;
+}
+// The custom section repeats the middle data segment verbatim.
+const segmentHeader = Buffer.from([1, ...leb(data.length)]);
+const segments = Buffer.concat([Buffer.of(3), segmentHeader, data, segmentHeader, noise, segmentHeader, data]);
+const dataHeader = Buffer.from([11, ...leb(segments.length)]);
+const wasmTwo = Buffer.concat([wasm, dataHeader, segments, Buffer.from([0, ...leb(noise.length + 1), 0]), noise]);
+const first = wasm.length + dataHeader.length + 1 + segmentHeader.length;
+const last = first + 2 * (data.length + segmentHeader.length);
 const wasmTwoUrl = `data:application/wasm+gzip;base64,${gzipSync(wasmTwo).toString('base64')}`;
 const inlineWasm = `data:application/wasm;base64,${wasm.toString('base64')}`;
 const text = '中文、é、\n"\\及🙂'.repeat(300), lone = '\ud800'.repeat(2000);
@@ -91,14 +108,15 @@ try {
   const report = packed.report;
   assert(report.assets.some(asset => asset.kind === 'base64' && asset.bytes === wasm.length));
   assert.equal(report.groups.length, 4);
-  assert.deepEqual(report.groups.find(group => group.decoded.bytes === wasmTwo.length)?.xorRange, [11, wasmTwo.length - 4]);
+  assert.deepEqual(report.groups.find(group => group.decoded.bytes === wasmTwo.length)?.xorRange,
+    [first, first + data.length, last, last + data.length]);
   const reader = (bytes, ...rest) => createPackedAssetReader(decoder, bytes.toString('base64'), ...rest);
   for (const group of report.groups) {
     assert.equal(group.codec, 'lzma');
     const compressed = await readFile(path.join(directory, `${group.decoded.sha256}-${group.encoder}.bin`));
     assert.equal(compressed[0], 3, 'The LZMA header must encode lc=3, lp=0 and pb=0.');
     const layout = group.assets.map(index => [['text', 'base64', 'wasm'].indexOf(report.assets[index].kind), report.assets[index].bytes]);
-    const options = [layout, group.decoded.bytes, group.decoded.crc32, undefined, group.xorRange];
+    const options = [layout, group.decoded.bytes, group.decoded.crc32, undefined, group.xorRange, group.shuffleRange];
     assert.throws(() => reader(compressed.subarray(0, 12), ...options)(0), /Invalid packed/);
     assert.throws(() => reader(compressed.subarray(0, -3), ...options)(0), /Invalid packed/);
     const damaged = Buffer.from(compressed); damaged[0] = 255;
@@ -108,12 +126,30 @@ try {
       const [start, end] = group.xorRange;
       assert.throws(() => reader(compressed, layout, group.decoded.bytes, group.decoded.crc32, undefined, [start, end - 1])(0), /Invalid packed/);
       assert.throws(() => reader(compressed, layout, group.decoded.bytes, group.decoded.crc32, undefined, [start, wasmTwo.length + 1])(0), /Invalid packed/);
+      assert.throws(() => reader(compressed, layout, group.decoded.bytes, group.decoded.crc32, undefined, [start, end, start])(0), /Invalid packed/);
+      assert.throws(() => reader(compressed, layout, group.decoded.bytes, group.decoded.crc32, undefined, [start, end, end - 1, end + 7])(0), /Invalid packed/);
     }
     assert.throws(() => reader(compressed, ...options)(-1), /Invalid packed/);
     const invalidLayout = layout.map(entry => [...entry]); invalidLayout[0][1]++;
     assert.throws(() => reader(compressed, invalidLayout, group.decoded.bytes, group.decoded.crc32)(0), /Invalid packed/);
     assert.throws(() => reader(compressed, invalidLayout, group.decoded.bytes + 1, group.decoded.crc32)(0), /Invalid packed/);
   }
+  const customSection = Buffer.alloc(512 * 1024 + 1);
+  seed = 12345;
+  for (let index = 1; index < customSection.length; index++) {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    // The preceding byte's fourth context bit predicts part of the next byte.
+    customSection[index] = (seed & 0xf0) | ((seed >>> 8) & 7) | ((customSection[index - 1] & 0x10) >>> 1);
+  }
+  const contextualWasm = Buffer.concat([wasm, Buffer.from([0, ...leb(customSection.length)]), customSection]);
+  const { groups: [contextual] } = await packAssetGroups([{ kind: 2, bytes: contextualWasm }], directory);
+  assert.equal(contextual.compressed[0], 4);
+  const contextualUrl = reader(contextual.compressed, contextual.layout, contextual.size, contextual.checksum)(0);
+  try { assert.deepEqual(Buffer.from(await (await fetch(contextualUrl)).arrayBuffer()), contextualWasm); }
+  finally { URL.revokeObjectURL(contextualUrl); }
+
   const stylesheet = Buffer.from(Array.from({ length: 1500 }, (_, i) =>
     `.preview-item-${i}{padding:${i % 8}px;color:var(--filens-accent)}`).join('\n'));
   assert(stylesheet.length >= 64 * 1024 && stylesheet.length < 100_000);
@@ -126,7 +162,16 @@ try {
     assert.equal(compressed[1], 7);
     assert.equal(compressed.readUInt16LE(2), 1024);
   }
+  const locale = JSON.stringify(['Précédent', 'Suivant', 'Ajuster la largeur']);
+  const localized = await packPreviewAssets(`export const locale = JSON.parse(${JSON.stringify(locale)});
+    export const text = ${JSON.stringify(text)}, wasm = () => ${JSON.stringify(wasmUrl)};`,
+  { cacheDirectory: directory, threshold: 32, localeAssets: new Set([locale]) });
+  assert.equal(localized.report.groups.length, 3);
+  const localeGroup = localized.report.groups.find(group => group.encoder.includes('m640k'));
+  assert.deepEqual(localeGroup?.assets, [0]);
+  assert.equal(localeGroup.decoded.bytes, Buffer.byteLength(locale));
   console.log(JSON.stringify({ exactStringsAndWorkers: true, exactWasm: true, syntaxAndSurrogates: true,
     deterministicCache: true, deferredWasm: true, deferredWorkers: true,
-    invalidInputsRejected: report.groups.length * 7 + 2, isolatedWasmGroups: true, assets: report.assets.length }));
+    invalidInputsRejected: report.groups.length * 7 + report.groups.filter(group => group.xorRange).length * 4,
+    isolatedWasmGroups: true, assets: report.assets.length }));
 } finally { await rm(directory, { recursive: true }); }

@@ -11,7 +11,7 @@ import { chromium, expect, firefox, webkit } from '@playwright/test';
 import { unzipSync, zipSync } from 'fflate';
 import SevenZip from '7z-wasm';
 import { createNumbersMediaArchive } from '../packages/iwork/test/fixtures/numbers-archive.mjs';
-import { createPdfFixture } from '../packages/pdf/test/fixtures/document.mjs';
+import { createPdfFixture, createPdfJpeg2000Fixture } from '../packages/pdf/test/fixtures/document.mjs';
 import { createWorksheetBatchWorkbook } from '../packages/xlsx/test/fixtures/worksheet-batches.mjs';
 import { createRepeatedConditionalWorkbook } from '../packages/xlsx/test/fixtures/repeated-conditional-workbook.mjs';
 import { createSharedStringsWorkbook, sharedStringsLastValue } from '../packages/xlsx/test/fixtures/shared-strings.mjs';
@@ -59,6 +59,14 @@ async function enterPasswordWithRetry(page, value) {
   await field.fill(value);
   await field.press('Enter');
   await field.waitFor({ state: 'detached' });
+}
+
+async function verifyJpeg2000(page) {
+  const canvas = page.locator('canvas.pdfv-page[data-rendered="true"]').first();
+  await expect.poll(() => canvas.evaluate(element => {
+    const pixel = element.getContext('2d').getImageData(element.width >> 1, element.height >> 1, 1, 1).data;
+    return Math.max(...pixel.map((value, index) => Math.abs(value - [25, 75, 211, 255][index])));
+  })).toBeLessThanOrEqual(10);
 }
 
 async function verifyCompatibility(browser, file) {
@@ -156,6 +164,13 @@ try {
       .then(bytes => writeFile(largeSources[2], bytes))
   ]);
   const [largePdf, largeWorkbook, conditionalWorkbook] = largeSources.map(file => generate(file));
+  const jpeg2000Source = path.join(work, 'jpeg2000.pdf');
+  await writeFile(jpeg2000Source, createPdfJpeg2000Fixture());
+  const jpeg2000Pdf = generate(jpeg2000Source);
+  const jpeg2000Html = await readFile(jpeg2000Pdf.path, 'utf8');
+  const openJpegData = jpeg2000Html.split('<script id="filens-pdf-openjpeg" type="application/octet-stream">')[1]?.split('</script>')[0];
+  assert.ok(openJpegData, 'Missing embedded PDF JPEG 2000 decoder');
+  assert.deepEqual(Buffer.from(openJpegData, 'base64'), await readFile(path.join(runtimeDir, 'pdf/openjpeg.wasm')));
   const sharedStringsSource = path.join(work, 'shared-strings.xlsx');
   await writeFile(sharedStringsSource, await createSharedStringsWorkbook());
   const sharedStringsWorkbook = generate(sharedStringsSource);
@@ -215,11 +230,11 @@ try {
   const nestedSource = path.join(work, 'nested-encrypted.zip');
   await writeFile(nestedSource, zipSync(Object.fromEntries(volumes.map(name => [name, engine.FS.readFile(`/${name}`)]))));
   const nestedArchive = generate(nestedSource);
-  const documents = [saved, largePdf, largeWorkbook, conditionalWorkbook, sharedStringsWorkbook, regexWorkbook, regexLookupWorkbook,
+  const documents = [saved, largePdf, jpeg2000Pdf, largeWorkbook, conditionalWorkbook, sharedStringsWorkbook, regexWorkbook, regexLookupWorkbook,
     styledTableWorkbook, presetTableWorkbook, filterHeaderWorkbook, worksheetPositionsWorkbook, largeNumbers, protectedNumbers,
     ...fixtures.map(file => generate(path.join(root, file))), rar, nestedArchive, missingEngine];
   // Artifacts remain usable after the source file disappears.
-  await Promise.all([source, ...largeSources, sharedStringsSource, regexSource, regexLookupSource, styledTableSource,
+  await Promise.all([source, ...largeSources, jpeg2000Source, sharedStringsSource, regexSource, regexLookupSource, styledTableSource,
     presetTableSource, filterHeaderSource, worksheetPositionsSource, numbersSource, protectedSource, nestedSource].map(file => rm(file)));
 
   for (const browserName of browsers) {
@@ -324,6 +339,7 @@ try {
           assert.equal(state.injected, undefined);
           assert.deepEqual(network, [], `${document.source.name}: network requests`);
           assert.deepEqual(errors, [], `${document.source.name}: browser errors`);
+          if (document === jpeg2000Pdf) await verifyJpeg2000(page);
           if (document === saved) {
             assert.match(state.text, /FILENS_OFFLINE_HTML_2026 中文/);
             assert.equal(await page.locator('#name').textContent(), sourceName);
@@ -524,8 +540,9 @@ try {
         } finally { await page.close(); }
       }
       const fallback = await context.newPage();
-      const fallbackErrors = [];
+      const fallbackErrors = [], fallbackNetwork = [];
       fallback.on('pageerror', error => fallbackErrors.push(error.message));
+      fallback.on('request', request => { if (/^(https?|wss?):/.test(request.url())) fallbackNetwork.push(request.url()); });
       await fallback.setViewportSize({ width: 1000, height: 650 });
       await fallback.addInitScript(() => {
         window.Worker = new Proxy(Worker, {
@@ -544,7 +561,11 @@ try {
       assert.equal(await fallback.evaluate(() => window.pdfWorkerBlocked), true);
       await fallback.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       await expect(fallback.locator('body')).toHaveAttribute('data-state', 'ready');
+      await fallback.goto(jpeg2000Pdf.url);
+      await verifyJpeg2000(fallback);
+      assert.equal(await fallback.evaluate(() => window.pdfWorkerBlocked), true);
       assert.deepEqual(fallbackErrors, []);
+      assert.deepEqual(fallbackNetwork, []);
       await fallback.close();
       // Missing capabilities produce visible fallback instructions, not a blank page.
       for (const feature of ['Worker', 'WebAssembly']) {
@@ -578,7 +599,7 @@ try {
   const reportPath = process.env.FILENS_HTML_TEST_REPORT || 'docs/preview-html-validation.json';
   await writeFile(path.resolve(root, reportPath), JSON.stringify({
     observedAt: new Date().toISOString(), platform: `${process.platform}-${process.arch}`,
-    scope: 'Real embedded HTML opened via file:// after CLI exit. Chromium/Firefox use offline mode; WebKit uses blocked HTTP(S) routes because its automation offline switch also blocks local files. Readiness is checked; no pixel-fidelity claim or OS default-browser-launch validation.',
+    scope: 'Real embedded HTML opened via file:// after CLI exit. Chromium and Firefox use offline mode. WebKit blocks HTTP(S) routes because its automation offline switch also blocks local files. The checks cover readiness and the JPEG 2000 fixture’s center pixel.',
     checks: ['Default HTML mode starts no local HTTP server', 'Source removed before preview', 'Chunked PDF and XLSX reach the final page and formula, including the Firefox fallback without native Base64 decoding', 'An XLSX shared string table renders plain and rich text and recalculates its cross-sheet formula', 'Returning to a frozen XLSX worksheet restores its reading position at the final cell', 'PDF.js opens documents in an offline module worker and terminates workers from rejected password attempts', 'PDF uses its main-thread fallback when direct worker creation is blocked', 'Unicode/URL-delimiter paths and HTML-sensitive names', 'No overwrite of existing files', 'GitHub link', 'Embedded licenses', 'Wrong and correct Office and Numbers passwords', 'Visible errors for missing WASM/Worker support', 'Online CSP blocks outbound fetch before routing', 'Keynote, Pages and Numbers run offline in the tested WebKit browser', 'Numbers reads source ranges and defers offscreen sheet media', 'Embedded archive assets match the build and stay idle for plain text and ordinary ZIP listing', 'Offline RAR entry passwords and nested multipart 7z header passwords support retry', 'WebKit loads embedded WASM by URL when module cloning fails', 'An incomplete engine pair preserves the localhost compatibility fallback'],
     observations
   }, null, 2) + '\n');

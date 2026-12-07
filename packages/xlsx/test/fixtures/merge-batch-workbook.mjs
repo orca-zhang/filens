@@ -18,7 +18,7 @@ export async function createMergeBatchWorkbook(count = 20_000, { stored = false,
         : `<filter val="Customer group ${index + 1} &amp; selected for the current worksheet report"/>`).join('')
       + (dateFilters ? '<other:filterSettings other:revision="1"/>' : '')
       + '</filters></filterColumn></autoFilter>'
-      + '<sortState ref="A2:C3"><sortCondition ref="B2:B3"/></sortState>' : '')
+      + `<sortState ref="A2:C3"><sortCondition ref="${filterColumn === 0 ? 'A2:A3' : 'B2:B3'}"/></sortState>` : '')
     + `<mergeCells count="${count + 4}"><mergeCell ref="B&#49;:C2"/>${merges.join('')}`
     + '<mergeCell ref="XFE1:XFF2"/><other:mergeCell ref="A2:A3"/>'
     + '<mergeCell ref="XFC1048575:XFD1048576"/></mergeCells>'

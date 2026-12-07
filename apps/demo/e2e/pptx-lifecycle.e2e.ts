@@ -1,17 +1,26 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
-import { buildAreaCombinationFixture, buildBubbleChartFixture, buildCachedChartFixture, buildChartAnimationDataFixture, buildChartAxisTitleFixture,
-  buildChartFontFixture, buildCombinedChartFixture, buildDateChartFixture, buildLogScatterFixture, buildManualChartTitleFixture,
-  buildMixedChartLabelFixture, buildScatterChartFixture, buildStackedLineChartFixture, buildVerticalChartTitleFixture
+import { expect, test, type Locator } from '@playwright/test';
+import { buildAreaCombinationFixture, buildAreaLabelsFixture, buildBubbleChartFixture, buildCachedChartFixture, buildChartAnimationDataFixture, buildChartAxisTitleFixture,
+  buildChartErrorBarsFixture, buildChartFontFixture, buildChartLabelLayoutFixture, buildChartPointLabelsFixture, buildCircularChartLabelsFixture, buildCombinedChartFixture,
+  buildDateChartFixture, buildDensePieLabelsFixture,
+  buildLogScatterFixture, buildManualChartTitleFixture,
+  buildMixedChartLabelFixture, buildRadarChartFixture, buildScatterChartFixture, buildStackedLineChartFixture, buildStockChartFixture,
+  buildVerticalChartTitleFixture, buildXYChartLabelsFixture
 } from '../../../packages/pptx/test/fixtures/cached-charts';
 import { buildCustomGeometryTextRectangleFixture, buildGuidedCustomPathFixture } from '../../../packages/pptx/test/fixtures/custom-geometry';
 import { buildDirectionalTableFixture } from '../../../packages/pptx/test/fixtures/directional-table';
 import { rewriteTableStyle } from '../../../packages/pptx/test/fixtures/table-styles';
 import { buildSpeakerNotesFixture, firstSpeakerNotes, secondSpeakerNotes } from '../../../packages/pptx/test/fixtures/speaker-notes';
 import { buildCommentLocationsFixture, buildCommentReviewFixture, buildCommentSourcesFixture, buildSlideCommentsFixture, legacyComment, modernComment } from '../../../packages/pptx/test/fixtures/slide-comments';
-import { buildSlideTransitionsFixture } from '../../../packages/pptx/test/fixtures/slide-transitions';
+import {
+  buildInheritedTransitionsFixture, buildMaskedTransitionsFixture, buildSlideTransitionsFixture, buildSlidingTransitionsFixture
+} from '../../../packages/pptx/test/fixtures/slide-transitions';
 import { buildSlideAnimationsFixture } from '../../../packages/pptx/test/fixtures/slide-animations';
+import { buildSlideColorsFixture } from '../../../packages/pptx/test/fixtures/slide-colors';
+import { buildSlideSoundsFixture } from '../../../packages/pptx/test/fixtures/slide-sounds';
+import { buildTimedPlaybackFixture } from '../../../packages/pptx/test/fixtures/timed-playback';
+import { countNearbyPixels, readViewportPixels } from './screenshot-pixels';
 
 test('centers adjusted vertical arrow callout labels in their rectangular bodies', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
@@ -248,6 +257,782 @@ test('plays the current slide’s object effects in click order and can restore 
   await expect(stage.locator('.pptxv-slide')).toHaveCount(0);
 });
 
+test('plays authored shape triggers independently of ordinary animation steps', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'interactive-animations.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildSlideAnimationsFixture(base, 'interactive'))
+  });
+  const shell = page.locator('.pptxv-shell');
+  const controls = shell.getByRole('group', { name: 'Slide animations' });
+  const play = controls.getByRole('button', { name: 'Play', exact: true });
+  const next = controls.getByRole('button', { name: 'Next effect' });
+  const stage = shell.locator('[data-slide-index="1"] .pptxv-slide-stage');
+  const item = (text: string) => stage.locator('.pptxv-slide > .pptxv-item').filter({ hasText: text });
+  const first = item('Gradient surface support');
+  const second = item(/^Theme pattern fill$/);
+  const firstButton = first.getByRole('button', { name: 'Play Gradient surface support' });
+  const secondButton = second.getByRole('button', { name: 'Play Theme pattern fill' });
+  const panel = item('Theme style matrix');
+  const note = item('Pattern fill note');
+  const picture = item('Picture fill support');
+  const groupText = item(/^Group$/);
+  const vertical = item('Vertical label');
+  const animations = () => stage.evaluate(element => element.getAnimations({ subtree: true }).length);
+  const scrub = (time: number) => stage.evaluate(async (element, ms) => {
+    const running = element.getAnimations({ subtree: true });
+    for (const animation of running) {
+      animation.pause();
+      animation.currentTime = ms;
+    }
+    await Promise.all(running.map(animation => animation.ready));
+    return running.length;
+  }, time);
+  const finish = async () => {
+    await stage.evaluate(element => {
+      for (const animation of element.getAnimations({ subtree: true })) animation.finish();
+    });
+    await expect.poll(animations).toBe(0);
+  };
+
+  await expect(shell.locator('[data-slide-index="0"] .pptxv-slide')).toBeVisible();
+  await shell.press('ArrowRight');
+  await expect(firstButton).toBeVisible();
+  await expect(panel).toBeVisible();
+  await firstButton.press('Enter');
+  expect(await scrub(50)).toBe(1);
+  await expect(panel).toBeHidden();
+  await expect(note).toBeHidden();
+  await expect(picture).toBeHidden();
+  await secondButton.press('Space');
+  expect(await scrub(250)).toBe(2);
+  await expect(panel).toHaveCSS('opacity', '0.375');
+  await expect(note).toHaveCSS('opacity', '0.5');
+  await secondButton.press('Enter');
+  expect(await animations()).toBe(2);
+  await expect(play).toBeVisible();
+  await play.press('Enter');
+  expect(await scrub(250)).toBe(3);
+  await expect(picture).toHaveCSS('clip-path', /^inset\(37\.5%/);
+  await finish();
+  await expect(panel).toBeVisible();
+  await expect(note).toBeVisible();
+  await secondButton.press('Enter');
+  expect(await animations()).toBe(0);
+
+  await expect(vertical).toBeHidden();
+  const linkUrl = 'https://example.com/pptx-previewer/grouped-media';
+  await page.context().route(linkUrl, route => route.fulfill({ body: 'Linked shape' }));
+  const [linked] = await Promise.all([page.waitForEvent('popup'), groupText.getByRole('link').press('Enter')]);
+  await expect(linked).toHaveURL(linkUrl);
+  await linked.close();
+  await expect(vertical).toBeHidden();
+  await stage.getByRole('button', { name: 'Play Group Panel' }).press('Enter');
+  await expect(vertical).toBeVisible();
+  await next.press('Enter');
+  await expect(picture).toBeHidden();
+  await firstButton.press('Enter');
+  expect(await scrub(240)).toBe(1);
+  await expect(panel).toHaveCSS('clip-path', /50%/);
+  await finish();
+  await expect(panel).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await firstButton.press('Enter');
+  await expect(panel).toBeVisible();
+  expect(await animations()).toBe(0);
+  await controls.getByRole('button', { name: 'Reset view' }).press('Enter');
+  await expect(play).toBeFocused();
+  await expect(picture).toBeVisible();
+  await shell.press('ArrowRight');
+  await expect(controls).toBeHidden();
+  await expect(firstButton).toHaveCount(0);
+});
+
+test('plays PPTX motion paths and coordinate moves with easing, hold, reverse and reset', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'motion-paths.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildSlideAnimationsFixture(base, 'motion'))
+  });
+  const shell = page.locator('.pptxv-shell');
+  const stage = shell.locator('[data-slide-index="1"] .pptxv-slide-stage');
+  const shape = stage.locator('.pptxv-slide > .pptxv-item').filter({ hasText: 'Gradient surface support' });
+  const group = stage.locator('.pptxv-slide > .pptxv-item').filter({ hasText: /^Group$/ });
+  const controls = shell.getByRole('group', { name: 'Slide animations' });
+  const play = controls.getByRole('button', { name: 'Play', exact: true });
+  const next = controls.getByRole('button', { name: 'Next effect' });
+  const reset = controls.getByRole('button', { name: 'Reset view' });
+  const position = (target = shape) => target.evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    const slide = element.parentElement!.getBoundingClientRect();
+    return [(bounds.x - slide.x) / slide.width, (bounds.y - slide.y) / slide.height];
+  });
+  const scrub = (time: number) => stage.evaluate(async (element, ms) => {
+    const animations = element.getAnimations({ subtree: true });
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = ms;
+    }
+    await Promise.all(animations.map(animation => animation.ready));
+    return animations.length;
+  }, time);
+  const finish = async () => {
+    await stage.evaluate(element => element.getAnimations({ subtree: true }).forEach(animation => animation.finish()));
+    await expect.poll(() => stage.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+  };
+
+  await expect(shell.locator('[data-slide-index="0"] .pptxv-slide')).toBeVisible();
+  await shell.press('ArrowRight');
+  await expect(play).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(() => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
+  const original = await position();
+  const groupOriginal = await position(group);
+  const expectOffset = async (x: number, y: number) => {
+    const offset = await position();
+    expect(offset[0] - original[0]).toBeCloseTo(x, 3);
+    expect(offset[1] - original[1]).toBeCloseTo(y, 3);
+  };
+  await play.press('Enter');
+  expect(await scrub(40)).toBe(1);
+  await expect(shape).toBeVisible();
+  await expectOffset(0, 0);
+  await scrub(180);
+  await expectOffset(0.025, 0.0125);
+  await expect(shape).toHaveCSS('transform', /matrix\(0\.866025, 0\.5, -0\.5, 0\.866025/);
+  await finish();
+  await expectOffset(0.2, 0.1);
+
+  await next.press('Enter');
+  expect(await scrub(0)).toBe(1);
+  await expectOffset(0, 0);
+  await finish();
+  await expectOffset(0.1, 0.3);
+  await next.press('Enter');
+  expect(await scrub(400)).toBe(1);
+  await expectOffset(0.15, 0.2);
+  await scrub(600);
+  await expectOffset(0.125, 0.25);
+  await finish();
+  await expectOffset(0.1, 0.3);
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(1);
+  await expectOffset(0.075, 0.125);
+  await finish();
+  await expectOffset(0.1, 0.3);
+
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(3);
+  expect((await position(group))[0] - groupOriginal[0]).toBeCloseTo(0.05, 3);
+  await finish();
+  expect((await position(group))[0]).toBeCloseTo(groupOriginal[0], 3);
+
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(1);
+  await expectOffset(0.05, 0.2 - 76.8 / 540);
+  await finish();
+  await expectOffset(0.1, 0.2 - 76.8 / 540);
+
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(3);
+  let groupPosition = await position(group);
+  expect(groupPosition[0] - groupOriginal[0]).toBeCloseTo(-0.15, 3);
+  expect(groupPosition[1] - groupOriginal[1]).toBeCloseTo(0.45 - 224 / 540, 3);
+  await finish();
+  expect((await position(group))[0]).toBeCloseTo(groupOriginal[0], 3);
+
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(1);
+  await expectOffset(0.0125, 0.025);
+  await finish();
+  await expectOffset(0.1, 0);
+
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(1);
+  await finish();
+  groupPosition = await position(group);
+  expect(groupPosition[0] - groupOriginal[0]).toBeCloseTo(-0.1, 3);
+  expect(groupPosition[1] - groupOriginal[1]).toBeCloseTo(0.05, 3);
+
+  await next.press('Enter');
+  expect(await scrub(400)).toBe(3);
+  await expectOffset(0.18, -0.06);
+  await finish();
+  await expectOffset(0.02, 0.04);
+  await reset.press('Enter');
+  await expectOffset(0, 0);
+  expect((await position(group))[0]).toBeCloseTo(groupOriginal[0], 3);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+  await play.press('Enter');
+  await expectOffset(0.2, 0.1);
+  expect(await scrub(0)).toBe(0);
+  for (let step = 0; step < 5; step++) await next.press('Enter');
+  await expectOffset(0.1, 0.2 - 76.8 / 540);
+  await next.press('Enter');
+  await next.press('Enter');
+  await expectOffset(0.1, 0);
+  expect(await scrub(0)).toBe(0);
+});
+
+async function scrubSlideAnimations(stage: Locator, time: number): Promise<number> {
+  return stage.evaluate(async (element, ms) => {
+    const animations = element.getAnimations({ subtree: true });
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = ms;
+    }
+    await Promise.all(animations.map(animation => animation.ready));
+    return animations.length;
+  }, time);
+}
+
+async function finishSlideAnimations(stage: Locator): Promise<void> {
+  await stage.evaluate(element => element.getAnimations({ subtree: true }).forEach(animation => animation.finish()));
+  await expect.poll(() => stage.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+}
+
+function animatedGeometry(target: Locator) {
+  return target.evaluate(element => {
+    const slide = element.parentElement!;
+    const bounds = element.getBoundingClientRect();
+    const view = slide.getBoundingClientRect();
+    const transform = getComputedStyle(element).transform;
+    const matrix = new DOMMatrix(transform === 'none' ? undefined : transform);
+    return {
+      angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI,
+      scaleX: Math.hypot(matrix.a, matrix.b), scaleY: Math.hypot(matrix.c, matrix.d),
+      x: (bounds.x + bounds.width / 2 - view.x) * parseFloat(slide.style.width) / view.width,
+      y: (bounds.y + bounds.height / 2 - view.y) * parseFloat(slide.style.height) / view.height
+    };
+  });
+}
+
+test('adds authored turns around drawing and group centers while preserving motion', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'rotation.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildSlideAnimationsFixture(base, 'rotation'))
+  });
+  const shell = page.locator('.pptxv-shell');
+  const stage = shell.locator('[data-slide-index="1"] .pptxv-slide-stage');
+  const item = (text: string | RegExp) => stage.locator('.pptxv-slide > .pptxv-item').filter({ hasText: text });
+  const shape = item('Gradient surface support'), panel = item('Theme style matrix'), group = item(/^Group$/);
+  const controls = shell.getByRole('group', { name: 'Slide animations' });
+  const play = controls.getByRole('button', { name: 'Play', exact: true });
+  const next = controls.getByRole('button', { name: 'Next effect' });
+  const scrub = (time: number) => scrubSlideAnimations(stage, time);
+  const finish = () => finishSlideAnimations(stage);
+  const geometry = (target = shape) => animatedGeometry(target);
+  await expect(shell.locator('[data-slide-index="0"] .pptxv-slide')).toBeVisible();
+  await shell.press('ArrowRight');
+  await expect(play).toBeVisible();
+  const origin = await geometry();
+  const groupOrigin = await geometry(group);
+  await play.press('Enter');
+  expect(await scrub(100)).toBe(4);
+  const moved = await geometry();
+  expect(moved.angle).toBeCloseTo(52.5, 3);
+  expect(Math.abs(moved.x - origin.x - 19.2)).toBeLessThan(0.3);
+  expect(Math.abs(moved.y - origin.y - 5.4)).toBeLessThan(0.3);
+  expect((await geometry(panel)).angle).toBeCloseTo(-90, 3);
+  await finish();
+  expect((await geometry()).angle).toBeCloseTo(120, 3);
+
+  await next.press('Enter');
+  expect(await scrub(150)).toBe(3);
+  expect((await geometry()).angle).toBeCloseTo(140, 3);
+  await scrub(250);
+  expect((await geometry()).angle).toBeCloseTo(130, 3);
+  await finish();
+  expect((await geometry()).angle).toBeCloseTo(120, 3);
+
+  await next.press('Enter');
+  expect(await scrub(0)).toBe(1);
+  expect((await geometry()).angle).toBeCloseTo(0, 3);
+  await scrub(600);
+  expect((await geometry()).angle).toBeCloseTo(90, 3);
+  await finish();
+  expect((await geometry()).angle).toBeCloseTo(0, 3);
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(2);
+  expect((await geometry()).angle).toBeCloseTo(45, 3);
+  await scrub(300);
+  expect((await geometry()).angle).toBeCloseTo(82.5, 3);
+  await finish();
+  expect((await geometry()).angle).toBeCloseTo(0, 3);
+
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(4);
+  const groupMid = await geometry(group);
+  expect(groupMid.angle).toBeCloseTo(60, 3);
+  expect(Math.abs(groupMid.x - (648 + (groupOrigin.x - 648 - (groupOrigin.y - 224)) / Math.SQRT2))).toBeLessThan(0.3);
+  expect(Math.abs(groupMid.y - (224 + (groupOrigin.x - 648 + groupOrigin.y - 224) / Math.SQRT2))).toBeLessThan(0.3);
+  await finish();
+  expect((await geometry(group)).angle).toBeCloseTo(120, 3);
+  await controls.getByRole('button', { name: 'Reset view' }).press('Enter');
+  expect((await geometry()).angle).toBeCloseTo(30, 3);
+  expect(Math.abs((await geometry()).x - origin.x)).toBeLessThan(0.3);
+  expect((await geometry(group)).angle).toBeCloseTo(0, 3);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await play.press('Enter');
+  expect((await geometry()).angle).toBeCloseTo(120, 3);
+  expect(await scrub(0)).toBe(0);
+});
+
+test('plays grow and shrink in authored axes while composing with rotation and motion', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'scale.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildSlideAnimationsFixture(base, 'scale'))
+  });
+  const shell = page.locator('.pptxv-shell');
+  const stage = shell.locator('[data-slide-index="1"] .pptxv-slide-stage');
+  const item = (text: string | RegExp) => stage.locator('.pptxv-slide > .pptxv-item').filter({ hasText: text });
+  const shape = item('Gradient surface support'), groupChild = item(/^Group$/);
+  const controls = shell.getByRole('group', { name: 'Slide animations' });
+  const play = controls.getByRole('button', { name: 'Play', exact: true });
+  const next = controls.getByRole('button', { name: 'Next effect' });
+  const scrub = (time: number) => scrubSlideAnimations(stage, time);
+  const finish = () => finishSlideAnimations(stage);
+  const checkScale = async (x: number, y: number, target = shape) => {
+    const geometry = await animatedGeometry(target);
+    expect(geometry.scaleX).toBeCloseTo(x, 3);
+    expect(geometry.scaleY).toBeCloseTo(y, 3);
+    return geometry;
+  };
+
+  await expect(shell.locator('[data-slide-index="0"] .pptxv-slide')).toBeVisible();
+  await shell.press('ArrowRight');
+  await expect(play).toBeVisible();
+  const origin = await checkScale(1, 1);
+  const groupOrigin = await checkScale(1, 1, groupChild);
+  await play.press('Enter');
+  expect(await scrub(200)).toBe(5);
+  const moved = await checkScale(1.5, 1);
+  expect(moved.angle).toBeCloseTo(60, 3);
+  expect(Math.abs(moved.x - origin.x - 38.4)).toBeLessThan(0.3);
+  expect(Math.abs(moved.y - origin.y - 10.8)).toBeLessThan(0.3);
+  await scrub(300);
+  await checkScale(1.75 * 1.25, 0.75);
+  await finish();
+  await checkScale(3, 0.5);
+
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(2);
+  await checkScale(3 - 2.5 / 3, 2 / 3);
+  await finish();
+  await checkScale(0.5, 1);
+  await next.press('Enter');
+  await scrub(600);
+  await checkScale(1, 1.5);
+  await finish();
+  await checkScale(0.5, 1);
+  await next.press('Enter');
+  await scrub(200);
+  await checkScale(0.75, 1.5);
+  await finish();
+  await checkScale(0.5, 1);
+
+  await next.press('Enter');
+  await scrub(200);
+  const groupMid = await checkScale(1.5, 1.5, groupChild);
+  expect(groupMid.angle).toBeCloseTo(90, 3);
+  expect(Math.abs(groupMid.x - (648 + (groupOrigin.x - 648) * 0.75))).toBeLessThan(0.3);
+  expect(Math.abs(groupMid.y - (224 + (groupOrigin.y - 224) * 1.5))).toBeLessThan(0.3);
+  await finish();
+  await checkScale(2, 1.5, groupChild);
+  await controls.getByRole('button', { name: 'Reset view' }).press('Enter');
+  await checkScale(1, 1);
+  await checkScale(1, 1, groupChild);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+  await play.press('Enter');
+  await checkScale(3, 0.5);
+  expect(await scrub(0)).toBe(0);
+});
+
+test('composes authored transparency with fades and keeps body and paragraph opacity independent', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'opacity.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildSlideAnimationsFixture(base, 'opacity'))
+  });
+  const shell = page.locator('.pptxv-shell');
+  const stage = shell.locator('[data-slide-index="1"] .pptxv-slide-stage');
+  const item = (text: string) => stage.locator('.pptxv-slide > .pptxv-item').filter({ hasText: text });
+  const whole = item('Gradient surface support'), split = item('Pattern fill note');
+  const surface = split.locator(':scope > .pptxv-animation-surface');
+  const paragraph = split.locator(':scope > .pptxv-text-frame > .pptxv-paragraph');
+  const controls = shell.getByRole('group', { name: 'Slide animations' });
+  const play = controls.getByRole('button', { name: 'Play', exact: true });
+  const next = controls.getByRole('button', { name: 'Next effect' });
+  const scrub = (time: number) => scrubSlideAnimations(stage, time);
+  const finish = () => finishSlideAnimations(stage);
+  const opacity = (target: Locator) => target.evaluate(element => Number(getComputedStyle(element).opacity));
+  await expect(shell.locator('[data-slide-index="0"] .pptxv-slide')).toBeVisible();
+  await shell.press('ArrowRight');
+  await expect(play).toBeVisible();
+  await expect(whole).toHaveCSS('opacity', '1');
+  await expect(surface).toBeHidden();
+  await play.press('Enter');
+  await expect(whole).toHaveCSS('opacity', '0.4');
+  await expect(whole).toBeVisible();
+  const surfaceOffset = await surface.evaluate(element => {
+    const body = element.getBoundingClientRect();
+    const box = element.parentElement!.getBoundingClientRect();
+    return Math.max(Math.abs(body.left - box.left), Math.abs(body.top - box.top),
+      Math.abs(body.right - box.right), Math.abs(body.bottom - box.bottom));
+  });
+  expect(surfaceOffset).toBeLessThan(0.03);
+
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(1);
+  await expect(whole).toHaveCSS('opacity', '0.2');
+  await finish();
+  await expect(whole).toBeHidden();
+  await next.press('Enter');
+  await scrub(200);
+  await expect(whole).toHaveCSS('opacity', '0.2');
+  await finish();
+  await expect(whole).toHaveCSS('opacity', '0.4');
+
+  await next.press('Enter');
+  expect(await scrub(200)).toBe(2);
+  expect(await opacity(whole)).toBeCloseTo((0.6 + 0.2 / 9) * 0.5, 4);
+  await finish();
+  await expect(whole).toBeHidden();
+  await next.press('Enter');
+  await scrub(200);
+  await expect(whole).toHaveCSS('opacity', '0.4');
+  await finish();
+  await expect(whole).toHaveCSS('opacity', '0.8');
+
+  await next.press('Enter');
+  await scrub(199);
+  await expect(whole).toHaveCSS('opacity', '0.8');
+  await scrub(200);
+  await expect(whole).toHaveCSS('opacity', '0.4');
+  await finish();
+  await expect(whole).toHaveCSS('opacity', '0.8');
+  await next.press('Enter');
+  await expect(surface).toHaveCSS('opacity', '0.45');
+  await expect(paragraph).toHaveCSS('opacity', '0.6');
+  await next.press('Enter');
+  await expect(surface).toHaveCSS('opacity', '0.25');
+  await expect(paragraph).toHaveCSS('opacity', '0.6');
+  await expect(split).toHaveCSS('opacity', '1');
+
+  await controls.getByRole('button', { name: 'Reset view' }).press('Enter');
+  await expect(whole).toHaveCSS('opacity', '1');
+  await expect(surface).toBeHidden();
+  await expect(paragraph).toHaveCSS('opacity', '1');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+  await play.press('Enter');
+  await expect(whole).toHaveCSS('opacity', '0.4');
+  expect(await scrub(0)).toBe(0);
+});
+
+test('repeats finite behaviors and groups with fractional stops and relative delays', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'repeat.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildSlideAnimationsFixture(base, 'repeat'))
+  });
+  const shell = page.locator('.pptxv-shell');
+  const stage = shell.locator('[data-slide-index="1"] .pptxv-slide-stage');
+  const item = (text: string) => stage.locator('.pptxv-slide > .pptxv-item').filter({ hasText: text });
+  const shape = item('Gradient surface support'), panel = item('Theme style matrix');
+  const controls = shell.getByRole('group', { name: 'Slide animations' });
+  const play = controls.getByRole('button', { name: 'Play', exact: true });
+  const next = controls.getByRole('button', { name: 'Next effect' });
+  const scrub = (time: number) => stage.evaluate(async (root, ms) => {
+    const clocks = root.getAnimations({ subtree: true }).filter(animation => animation.timeline !== null);
+    for (const clock of clocks) {
+      clock.pause();
+      clock.currentTime = ms;
+    }
+    await Promise.all(clocks.map(clock => clock.ready));
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    return clocks.map(clock => Number(clock.effect!.getComputedTiming().endTime.toFixed(6)));
+  }, time);
+  const finish = () => finishSlideAnimations(stage);
+  const geometry = () => animatedGeometry(shape);
+  await expect(shell.locator('[data-slide-index="0"] .pptxv-slide')).toBeVisible();
+  await shell.press('ArrowRight');
+  await expect(play).toBeVisible();
+  const origin = await geometry();
+  await play.press('Enter');
+  expect(await scrub(250)).toEqual([500]);
+  expect((await geometry()).angle).toBeCloseTo(30, 3);
+  await finish();
+  expect((await geometry()).angle).toBeCloseTo(60, 3);
+
+  await next.press('Enter');
+  expect(await scrub(650)).toEqual([1000]);
+  expect((await geometry()).angle).toBeCloseTo(80, 3);
+  expect((await animatedGeometry(panel)).scaleX).toBeCloseTo(1.625, 3);
+  await scrub(850);
+  expect((await geometry()).angle).toBeCloseTo(60, 3);
+  expect((await animatedGeometry(panel)).scaleX).toBeCloseTo(1.125, 3);
+  await finish();
+  expect((await geometry()).angle).toBeCloseTo(60, 3);
+  expect((await animatedGeometry(panel)).scaleX).toBeCloseTo(1.5, 3);
+
+  await next.press('Enter');
+  expect(await scrub(500)).toEqual([600]);
+  let moved = await geometry();
+  expect(Math.abs(moved.x - origin.x - 24)).toBeLessThan(0.3);
+  expect(Math.abs(moved.y - origin.y - 27)).toBeLessThan(0.3);
+  await finish();
+  moved = await geometry();
+  expect(Math.abs(moved.x - origin.x - 48)).toBeLessThan(0.3);
+  expect(Math.abs(moved.y - origin.y - 54)).toBeLessThan(0.3);
+
+  await next.press('Enter');
+  expect(await scrub(375)).toEqual([1050]);
+  expect((await geometry()).angle).toBeCloseTo(70, 3);
+  await scrub(675);
+  expect((await geometry()).angle).toBeCloseTo(90, 3);
+  await finish();
+  expect((await geometry()).angle).toBeCloseTo(120, 3);
+
+  await next.press('Enter');
+  expect(await scrub(450)).toEqual([500]);
+  await expect(shape).toHaveCSS('opacity', '0.9');
+  await finish();
+  await expect(shape).toHaveCSS('opacity', '0.8');
+  await controls.getByRole('button', { name: 'Reset view' }).press('Enter');
+  await expect(shape).toHaveCSS('opacity', '1');
+  expect(Math.abs((await geometry()).x - origin.x)).toBeLessThan(0.3);
+  expect((await geometry()).angle).toBeCloseTo(origin.angle, 3);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+  await play.press('Enter');
+  expect(await scrub(0)).toEqual([]);
+  expect((await geometry()).angle).toBeCloseTo(60, 3);
+
+  await controls.getByRole('button', { name: 'Reset view' }).press('Enter');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(() => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
+  await play.press('Enter');
+  await next.press('Enter');
+  expect(await scrub(650)).toEqual([1000]);
+  await controls.getByRole('button', { name: 'Reset view' }).press('Enter');
+  expect(await scrub(0)).toEqual([]);
+  expect(await stage.evaluate(root => root.getAnimations({ subtree: true }).length)).toBe(0);
+  expect((await geometry()).angle).toBeCloseTo(origin.angle, 3);
+  expect((await animatedGeometry(panel)).scaleX).toBeCloseTo(1, 3);
+});
+
+test('plays embedded animation cues and starts and stops transition loops on navigation', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  const fixture = Buffer.from(await buildSlideSoundsFixture(base));
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  const external: string[] = [];
+  await page.route('https://example.invalid/**', route => { external.push(route.request().url()); return route.abort(); });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    const starts: Array<{ id: number; delay: number; when: number; duration: number; loop: boolean; volume: number }> = [];
+    const stops: Array<{ id: number; when?: number }> = [];
+    const observation = { starts, stops, closed: 0 };
+    Object.assign(window, { slideSounds: observation });
+    const ids = new WeakMap<AudioBufferSourceNode, number>();
+    const volumes = new WeakMap<AudioBufferSourceNode, number>();
+    const connect = AudioBufferSourceNode.prototype.connect;
+    AudioBufferSourceNode.prototype.connect = function(this: AudioBufferSourceNode, ...args: Parameters<typeof connect>) {
+      const destination = args[0];
+      if (destination instanceof GainNode) volumes.set(this, destination.gain.value);
+      return Reflect.apply(connect, this, args);
+    } as typeof connect;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function(...args) {
+      start.apply(this, args);
+      const id = starts.length + 1, when = args[0] ?? 0;
+      ids.set(this, id);
+      starts.push({ id, when, delay: when - this.context.currentTime,
+        duration: this.buffer!.duration, loop: this.loop, volume: volumes.get(this) ?? 1 });
+    };
+    const stop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.stop = function(...args) {
+      stop.apply(this, args);
+      stops.push({ id: ids.get(this)!, when: args[0] });
+    };
+    const close = AudioContext.prototype.close;
+    AudioContext.prototype.close = function() {
+      observation.closed++;
+      return close.call(this);
+    };
+  });
+  type ObservedSound = { starts: Array<{ id: number; delay: number; when: number; duration: number; loop: boolean; volume: number }>;
+    stops: Array<{ id: number; when?: number }>; closed: number };
+  const sounds = () => page.evaluate(() => (window as unknown as { slideSounds: ObservedSound }).slideSounds);
+  const open = () => page.locator('input[type=file]').first().setInputFiles({
+    name: 'sounds.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: fixture
+  });
+  await page.goto('./?view=preview&lang=en');
+  await open();
+  const shell = page.locator('.pptxv-shell');
+  const controls = shell.getByRole('group', { name: 'Slide animations' });
+  const play = controls.getByRole('button', { name: 'Play', exact: true });
+  const next = controls.getByRole('button', { name: 'Next effect' });
+  const reset = controls.getByRole('button', { name: 'Reset view' });
+  const trigger = shell.locator('[data-slide-index="0"] .pptxv-animation-trigger');
+  await expect(play).toBeVisible();
+  expect((await sounds()).starts).toEqual([]);
+
+  await play.press('Enter');
+  await expect.poll(async () => (await sounds()).starts.length).toBe(1);
+  let state = await sounds();
+  expect(state.starts[0].delay).toBeGreaterThan(0.08);
+  expect(state.starts[0].delay).toBeLessThanOrEqual(0.25);
+  expect(state.starts[0].duration).toBeCloseTo(1.8, 2);
+  expect(state.starts[0].volume).toBeCloseTo(0.35, 4);
+  expect(state.stops[0].when! - state.starts[0].when).toBeCloseTo(1.4, 4);
+  await reset.press('Enter');
+  expect((await sounds()).stops).toContainEqual({ id: 1, when: undefined });
+
+  await play.press('Enter');
+  await expect.poll(async () => (await sounds()).starts.length).toBe(2);
+  await next.press('Enter');
+  await expect.poll(async () => (await sounds()).starts.length).toBe(3);
+  state = await sounds();
+  expect(state.stops).toContainEqual({ id: 2, when: undefined });
+  expect(Math.abs(state.starts[2].delay)).toBeLessThan(0.06);
+  await trigger.press('Enter');
+  await expect.poll(async () => (await sounds()).starts.length).toBe(4);
+  await trigger.press('Enter');
+  expect((await sounds()).stops.filter(stop => stop.id === 4)).toEqual([]);
+
+  const loopOnSlideTwo = async () => {
+    await shell.press('ArrowRight');
+    await expect(shell.locator('[data-slide-index="1"] .pptxv-slide')).toBeVisible();
+    await expect.poll(async () => (await sounds()).starts.at(-1)?.loop).toBe(true);
+    return (await sounds()).starts.at(-1)!;
+  };
+  const loop = await loopOnSlideTwo();
+  expect(loop.id).toBe(5);
+  expect(loop.duration).toBeCloseTo(0.8, 2);
+  state = await sounds();
+  expect(state.stops).toContainEqual({ id: 3, when: undefined });
+  expect(state.stops).toContainEqual({ id: 4, when: undefined });
+  await shell.press('ArrowRight');
+  await expect.poll(async () => (await sounds()).stops.some(stop => stop.id === loop.id)).toBe(true);
+  await shell.press('ArrowLeft');
+  await expect.poll(async () => (await sounds()).starts.length).toBe(6);
+  await open();
+  await expect(play).toBeVisible();
+  await expect.poll(async () => (await sounds()).closed).toBe(1);
+  expect((await sounds()).stops).toContainEqual({ id: 6, when: undefined });
+  expect(external).toEqual([]);
+});
+
+test('animates authored fill, line and paragraph colors and restores the original paint', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'colors.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildSlideColorsFixture(base))
+  });
+  const shell = page.locator('.pptxv-shell');
+  const stageFor = (index: number) => shell.locator(`[data-slide-index="${index}"] .pptxv-slide-stage`);
+  let stage = stageFor(0);
+  const item = (text: string) => stage.locator('.pptxv-slide > .pptxv-item').filter({ hasText: text });
+  const controls = shell.getByRole('group', { name: 'Slide animations' });
+  const play = controls.getByRole('button', { name: 'Play', exact: true });
+  const next = controls.getByRole('button', { name: 'Next effect' });
+  const reset = controls.getByRole('button', { name: 'Reset view' });
+  const finish = () => finishSlideAnimations(stage);
+  const scrub = async (time: number) => {
+    expect(await scrubSlideAnimations(stage, time)).toBe(1);
+    await stage.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  };
+  const paragraph = (index: number) => item('Theme colors, placeholder inheritance')
+    .locator('.pptxv-paragraph').nth(index).locator('.pptxv-run').first();
+  await expect(play).toBeVisible();
+  const firstColor = await paragraph(0).evaluate(element => getComputedStyle(element).color);
+  const secondColor = await paragraph(1).evaluate(element => getComputedStyle(element).color);
+  await play.press('Enter');
+  await finish();
+  await expect(paragraph(0)).toHaveCSS('color', firstColor);
+  await expect(paragraph(1)).toHaveCSS('color', secondColor);
+  await next.press('Enter');
+  await finish();
+  await expect(paragraph(0)).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await expect(paragraph(1)).toHaveCSS('color', secondColor);
+  await next.press('Enter');
+  await finish();
+  await expect(paragraph(0)).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await expect(paragraph(1)).toHaveCSS('color', 'rgb(0, 116, 0)');
+  await reset.press('Enter');
+  await expect(paragraph(0)).toHaveCSS('color', firstColor);
+
+  await shell.press('ArrowRight');
+  stage = stageFor(1);
+  const picture = item('Picture fill support').locator('.pptxv-shape-svg > [fill]');
+  const outline = item('Theme style matrix').locator('.pptxv-shape-svg > [stroke]');
+  const gradient = item('Gradient surface support');
+  const basePicture = await picture.evaluate(element => getComputedStyle(element).fill);
+  const baseLine = await outline.evaluate(element => getComputedStyle(element).stroke);
+  const baseGradient = await gradient.evaluate(element => getComputedStyle(element).backgroundImage);
+  expect(basePicture).toContain('url(');
+  expect(baseGradient).toContain('gradient(');
+  await play.press('Enter');
+  await finish();
+  await expect(picture).toHaveCSS('fill', 'rgb(255, 122, 89)');
+  await next.press('Enter');
+  await scrub(200);
+  await expect(outline).toHaveCSS('stroke', 'rgb(64, 96, 128)');
+  await finish();
+  await expect(outline).toHaveCSS('stroke', 'rgb(96, 128, 160)');
+
+  await next.press('Enter');
+  await finish();
+  await expect(gradient).toHaveCSS('background-image', 'none');
+  await expect(gradient).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+  await next.press('Enter');
+  await scrub(200);
+  await expect(gradient).toHaveCSS('background-color', 'rgb(255, 255, 0)');
+  await finish();
+  await expect(gradient).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+  await next.press('Enter');
+  await finish();
+  await expect(gradient).toHaveCSS('background-color', 'rgb(85, 255, 128)');
+  for (let step = 0; step < 2; step++) {
+    await next.press('Enter');
+    await finish();
+    await expect(gradient).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+  await next.press('Enter');
+  await finish();
+  await expect(gradient).toHaveCSS('background-color', 'rgb(0, 102, 255)');
+  await reset.press('Enter');
+  await expect(picture).toHaveCSS('fill', basePicture);
+  await expect(outline).toHaveCSS('stroke', baseLine);
+  await expect(gradient).toHaveCSS('background-image', baseGradient);
+});
+
 test('animates paragraph ranges while keeping the text box and its layout intact', async ({ page }) => {
   const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -308,6 +1093,250 @@ test('animates paragraph ranges while keeping the text box and its layout intact
   await expect(item).toBeVisible();
 });
 
+test('builds rich text by word and grapheme in authored order without moving the text', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  // Keep font relayout out of the geometry comparison while animation playback defers it.
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'text-builds.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildSlideAnimationsFixture(base, 'text'))
+  });
+  const controls = page.getByRole('group', { name: 'Slide animations' });
+  const play = controls.getByRole('button', { name: 'Play', exact: true });
+  const next = controls.getByRole('button', { name: 'Next effect' });
+  const reset = controls.getByRole('button', { name: 'Reset view' });
+  const item = page.locator('.pptxv-slide > .pptxv-item').filter({ hasText: 'Inherited master body style.' });
+  const paragraphs = item.locator('.pptxv-paragraph');
+  const link = paragraphs.nth(3).locator('a');
+  const fragment = (paragraph: number, text: string) =>
+    paragraphs.nth(paragraph).locator('.pptxv-animation-text').getByText(text, { exact: true });
+  const bounds = () => item.evaluate(element => {
+    const itemBox = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll('.pptxv-paragraph'), paragraph => {
+      const { x, y, width, height } = paragraph.getBoundingClientRect();
+      return [x - itemBox.x, y - itemBox.y, width, height];
+    });
+  });
+  const scrub = (time: number) => item.evaluate(async (element, ms) => {
+    const animations = element.getAnimations({ subtree: true });
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = ms;
+    }
+    await Promise.all(animations.map(animation => animation.ready));
+  }, time);
+
+  await expect(link).toHaveAccessibleName('Open preview documentation');
+  const href = await link.getAttribute('href');
+  await page.evaluate(() => document.fonts.ready.then(() => {}));
+  const original = await bounds();
+  await play.press('Enter');
+  await scrub(250);
+  await expect(fragment(3, 'documentation')).toHaveCSS('opacity', '0.625');
+  await expect(fragment(3, 'preview')).toHaveCSS('opacity', '0.125');
+  await expect(fragment(3, 'Open')).toBeHidden();
+  await expect(fragment(0, 'Theme')).toBeVisible();
+  await expect(paragraphs.nth(2)).toBeVisible();
+  await scrub(650);
+  await expect(fragment(0, 'Theme')).toBeHidden();
+  await expect(paragraphs.nth(0)).toBeVisible();
+
+  await next.press('Enter');
+  await scrub(300);
+  await expect(fragment(5, '中')).toBeVisible();
+  await expect(fragment(5, '👩‍💻')).toBeVisible();
+  await expect(fragment(5, 'e\u0301')).toBeHidden();
+  await expect(fragment(5, '字')).toBeHidden();
+  const runs = paragraphs.nth(11).locator('.pptxv-run:not(.pptxv-run--bullet)');
+  await expect(runs.nth(0)).toHaveCSS('opacity', '0.75');
+  await expect(runs.nth(1)).toHaveCSS('opacity', '0.75');
+  await expect(link).toHaveAccessibleName('Open preview documentation');
+  await expect(link).toHaveAttribute('href', href!);
+  for (const [index, box] of (await bounds()).entries()) {
+    box.forEach((value, axis) => expect(Math.abs(value - original[index][axis]), `paragraph ${index}, dimension ${axis}`).toBeLessThan(1));
+  }
+
+  await reset.press('Enter');
+  await expect(play).toBeFocused();
+  await expect(item.locator('.pptxv-animation-text')).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await play.press('Enter');
+  await expect(fragment(3, 'Open')).toBeVisible();
+  await expect(fragment(0, 'Theme')).toBeHidden();
+  await next.press('Enter');
+  await expect(fragment(5, 'e\u0301')).toBeVisible();
+  await expect(fragment(5, '字')).toBeVisible();
+  expect(await item.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+test('paints custom chart point labels with multiline text and skips deleted labels', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+  await page.goto('./?view=preview&lang=en');
+  for (const direction of ['col', 'bar'] as const) {
+    const fixture = await buildChartPointLabelsFixture(base, direction);
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: `${direction}-point-labels.pptx`, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      buffer: Buffer.from(fixture)
+    });
+    const chart = page.locator('.pptxv-chart-svg');
+    const labels = chart.locator('.pptxv-chart-data-label');
+    await expect(labels).toHaveCount(3);
+    await expect(labels.nth(0)).toHaveAttribute('text-anchor', direction === 'col' ? 'middle' : 'start');
+    await expect(labels.nth(0)).toHaveText('Value 9.5!');
+    const styledRun = labels.nth(0).locator('tspan tspan').first();
+    await expect(styledRun).toHaveCSS('fill', 'rgb(189, 49, 13)');
+    await expect(styledRun).toHaveCSS('font-weight', '700');
+    await expect(styledRun).toHaveCSS('text-decoration-line', 'underline');
+    await expect(labels.nth(1).locator(':scope > tspan')).toHaveText(['Mar / Products', 'Cached cell', 'Final line']);
+    await expect(labels.nth(2)).toHaveText('10.0');
+    await expect(chart.locator('.pptxv-chart-bar[data-category-index="1"]')).toBeVisible();
+    const geometry = () => chart.evaluate(svg => {
+      const label = (index: number) => svg.querySelector<SVGTextElement>(`.pptxv-chart-data-label[data-category-index="${index}"]`)!;
+      const box = (element: SVGGraphicsElement) => {
+        const { x, y, width, height } = element.getBBox();
+        return { x, y, width, height };
+      };
+      const bar = (index: number) => box(svg.querySelector<SVGRectElement>(`.pptxv-chart-bar[data-category-index="${index}"]`)!);
+      return {
+        outside: box(label(0)), endBar: bar(0), centerBar: bar(2),
+        rows: [...label(2).children].map(row => Number(row.getAttribute('y'))),
+        center: { x: Number(label(2).getAttribute('x')), y: Number(label(2).getAttribute('y')) }
+      };
+    });
+    await expect.poll(async () => {
+      const { outside, endBar } = await geometry();
+      return direction === 'col' ? endBar.y - outside.y - outside.height : outside.x - endBar.x - endBar.width;
+    }).toBeGreaterThan(0);
+    const { centerBar, center, rows } = await geometry();
+    expect(center.x).toBeCloseTo(centerBar.x + centerBar.width / 2, 2);
+    expect(center.y).toBeCloseTo(centerBar.y + centerBar.height / 2, 2);
+    expect(rows[0]).toBeLessThan(rows[1]);
+    expect(rows[1]).toBeLessThan(rows[2]);
+  }
+});
+
+for (const kind of ['column', 'line'] as const) {
+  test(`draws ${kind} chart label boxes at their saved sizes and manual positions`, async ({ page }) => {
+    const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+    await page.goto('./?view=preview&lang=en');
+    const chart = page.locator('.pptxv-chart-svg');
+    const open = async (shifted: boolean) => {
+      await page.locator('input[type=file]').first().setInputFiles({
+        name: `${kind}-label-layout-${shifted}.pptx`, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        buffer: Buffer.from(await buildChartLabelLayoutFixture(base, kind, shifted))
+      });
+      await expect(chart.locator('.pptxv-chart-data-label')).toHaveText(['6', '3', '4']);
+    };
+    const geometry = () => chart.evaluate(svg => {
+      const { width, height } = (svg as SVGSVGElement).viewBox.baseVal;
+      const measure = (category: number) => {
+        const label = svg.querySelector<SVGTextElement>(`.pptxv-chart-data-label[data-category-index="${category}"]`)!;
+        const rect = label.parentElement!.querySelector<SVGRectElement>('.pptxv-chart-label-background')!;
+        const [x, y] = rect.getAttribute('transform')!.match(/[-\d.]+/g)!.map(Number);
+        return {
+          x, y, w: Number(rect.getAttribute('width')), h: Number(rect.getAttribute('height')),
+          textX: Number(label.getAttribute('x')), textY: Number(label.getAttribute('y'))
+        };
+      };
+      return { width, height, first: measure(0), edge: measure(2) };
+    });
+    await open(false);
+    const automatic = await geometry();
+    await open(true);
+    await expect.poll(async () => (await geometry()).first.x - automatic.first.x).toBeCloseTo(automatic.width * -0.06, 2);
+    const moved = await geometry();
+    const { width, height, first, edge } = moved;
+    expect(first.w).toBeCloseTo(width * 0.2, 2);
+    expect(first.h).toBeCloseTo(height * 0.13, 2);
+    expect(first.x - automatic.first.x).toBeCloseTo(width * -0.06, 2);
+    expect(first.y - automatic.first.y).toBeCloseTo(height * 0.05, 2);
+    expect(first.textX - first.x - first.w / 2).toBeCloseTo(2, 2);
+    expect(first.textY - first.y - first.h / 2).toBeCloseTo(0, 2);
+    expect(edge.x).toBeCloseTo(width * 0.44, 2);
+    expect(edge.y).toBeCloseTo(height * 0.12, 2);
+    expect(edge.w).toBeCloseTo(width * 0.2, 2);
+    expect(edge.h).toBeCloseTo(height * 0.14, 2);
+    const boxes = chart.locator('.pptxv-chart-label-background');
+    await expect(boxes).toHaveCount(2);
+    await expect(boxes.first()).toHaveCSS('stroke', 'rgb(255, 255, 0)');
+    await expect(boxes.first()).toHaveCSS('stroke-width', '2.4px');
+    await expect(boxes.first()).toHaveCSS('fill', 'rgba(18, 52, 86, 0.6)');
+    await expect(boxes.last()).toHaveAttribute('fill', /^url\(#pptx-chart-\d+-fill-gradient\)$/);
+  });
+}
+
+test('wraps a moved pie label inside its box and connects it to its slice', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'pie-labels.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildCircularChartLabelsFixture(base, 'pie'))
+  });
+  const chart = page.locator('.pptxv-chart-svg');
+  const label = chart.locator('.pptxv-chart-data-label[data-category-index="0"]');
+  await expect(label.locator(':scope > tspan')).toHaveText(['Revenue', 'total $7,000']);
+  await expect(label.locator('tspan tspan').first()).toHaveCSS('font-weight', '700');
+  const other = chart.locator('.pptxv-chart-data-label[data-category-index="1"]');
+  await expect(other.locator(':scope > tspan')).toHaveText(['-2000', '20.00%']);
+  await expect(chart.locator('.pptxv-chart-data-label')).toHaveCount(2);
+  await expect(chart.locator('.pptxv-chart-slice')).toHaveCount(3);
+  const leader = chart.locator('.pptxv-chart-label-leader');
+  await expect(leader).toHaveCount(1);
+  await expect(leader).toHaveCSS('stroke', 'rgb(88, 34, 135)');
+  await expect(leader).toHaveCSS('stroke-width', '2px');
+  await expect(leader).toHaveAttribute('stroke-dasharray', /\d/);
+  const geometry = await chart.evaluate(svg => {
+    const box = svg.querySelector<SVGRectElement>('.pptxv-chart-label-background')!;
+    const line = svg.querySelector<SVGLineElement>('.pptxv-chart-label-leader')!;
+    const [left, top] = box.getAttribute('transform')!.match(/[-\d.]+/g)!.map(Number);
+    const [fromX, fromY, toX, toY] = ['x1', 'y1', 'x2', 'y2'].map(key => Number(line.getAttribute(key)));
+    const height = Number(box.getAttribute('height'));
+    const slice = svg.querySelector<SVGPathElement>('.pptxv-chart-slice[data-category-index="0"]')!;
+    const path = slice.getAttribute('d')!;
+    const radius = Number(path.match(/ A ([.\d]+)/)![1]);
+    const [, cx, cy] = path.match(/ L ([.\d]+) ([.\d]+) Z/)!;
+    return { left, top, height, fromX, fromY, toX, toY, cx: Number(cx), cy: Number(cy), radius };
+  });
+  expect(Math.hypot(geometry.fromX - geometry.cx, geometry.fromY - geometry.cy)).toBeCloseTo(geometry.radius, 2);
+  expect(geometry.toX).toBeCloseTo(geometry.left, 2);
+  expect(geometry.toY).toBeGreaterThanOrEqual(geometry.top);
+  expect(geometry.toY).toBeLessThanOrEqual(geometry.top + geometry.height);
+});
+
+test('keeps dense pie labels apart while preserving the saved label position', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+  await page.goto('./?view=preview&lang=en');
+  const chart = page.locator('.pptxv-chart-svg');
+  const fixed = chart.locator('.pptxv-chart-data-label[data-category-index="3"]');
+  const open = async (manualOnly: boolean) => {
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: `pie-placement-${manualOnly}.pptx`, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      buffer: Buffer.from(await buildDensePieLabelsFixture(base, manualOnly))
+    });
+    await expect(chart.locator('.pptxv-chart-data-label')).toHaveCount(manualOnly ? 1 : 8);
+  };
+  await open(false);
+  await expect(fixed).toHaveText('Field service');
+  const saved = await fixed.getAttribute('x');
+  const top = await fixed.getAttribute('y');
+  expect(await chart.locator('.pptxv-chart-label-leader').count()).toBeGreaterThan(1);
+  await expect.poll(() => chart.evaluate(svg => {
+    const { width, height } = (svg as SVGSVGElement).viewBox.baseVal;
+    const boxes = [...svg.querySelectorAll<SVGTextElement>('.pptxv-chart-data-label')].map(label => label.getBBox());
+    const clipped = boxes.some(box => box.width <= 0 || box.x < 0 || box.y < 0 ||
+      box.x + box.width > width || box.y + box.height > height);
+    const intersects = boxes.some((box, index) => boxes.slice(0, index).some(other =>
+      box.x < other.x + other.width && other.x < box.x + box.width &&
+      box.y < other.y + other.height && other.y < box.y + box.height));
+    return { clipped, intersects };
+  })).toEqual({ clipped: false, intersects: false });
+  await open(true);
+  await expect(fixed).toHaveAttribute('x', saved!);
+  await expect(fixed).toHaveAttribute('y', top!);
+});
+
 test('builds chart grids, series, categories and individual points in authored click order', async ({ page }) => {
   const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
   const fixture = await buildSlideAnimationsFixture(await buildChartAnimationDataFixture(base, 'column'), 'chart');
@@ -343,7 +1372,9 @@ test('builds chart grids, series, categories and individual points in authored c
   });
   expect(animated).toBe(8);
   await expect(mark(1, 0)).toHaveCSS('opacity', '0.5');
-  await expect(mark(1, 0, true)).toHaveCSS('opacity', '0.5');
+  const labelBox = mark(1, 0, true).locator('..');
+  await expect(labelBox).toHaveCSS('opacity', '0.5');
+  await expect(labelBox.locator('.pptxv-chart-label-background')).toHaveCSS('fill', 'rgb(244, 204, 85)');
   await expect(mark(0, 0)).toHaveCSS('visibility', 'hidden');
   await expect(legend).toHaveCSS('opacity', '1');
   await next.press('Enter');
@@ -362,6 +1393,332 @@ test('builds chart grids, series, categories and individual points in authored c
   await expect(play).toBeFocused();
   await expect(mark(0, 0)).toBeVisible();
 });
+
+for (const kind of ['line', 'area'] as const) {
+  test(`paints only the active ${kind} chart categories while preserving the continuous path`, async ({ page }) => {
+    const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+    const fixture = await buildSlideAnimationsFixture(await buildChartAnimationDataFixture(base, kind), 'path-chart');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./?view=preview&lang=en');
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: `${kind}-category-builds.pptx`, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      buffer: Buffer.from(fixture)
+    });
+    const chart = page.locator('.pptxv-chart-svg');
+    const controls = page.getByRole('group', { name: 'Slide animations' });
+    const play = controls.getByRole('button', { name: 'Play', exact: true });
+    const next = controls.getByRole('button', { name: 'Next effect' });
+    const path = chart.locator(`.pptxv-chart-${kind}[data-series-index="0"]`);
+    const band = (series: number, category: number) =>
+      chart.locator(`mask rect[data-series-index="${series}"][data-category-index="${category}"]`);
+    const areaLabel = (series: number, category: number) =>
+      chart.locator(`.pptxv-chart-data-label[data-series-index="${series}"][data-category-index="${category}"]`);
+    const greenAt = async (category: number) => {
+      const { x, y } = await path.evaluate((node, { category, kind }) => {
+        const path = node as SVGPathElement;
+        const rect = path.parentElement!.querySelector(`mask rect[data-series-index="0"][data-category-index="${category}"]`)!;
+        const middle = Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2;
+        const box = path.getBBox();
+        let point = new DOMPoint(middle, box.y);
+        if (kind === 'area') {
+          while (point.y < box.y + box.height && !path.isPointInFill(point)) point.y += 1;
+          point.y += 7;
+        } else {
+          const length = path.getTotalLength();
+          let distance = Infinity;
+          for (let offset = 0; offset <= length; offset += 1) {
+            const sample = path.getPointAtLength(offset);
+            if (Math.abs(sample.x - middle) < distance) {
+              point = sample;
+              distance = Math.abs(sample.x - middle);
+            }
+          }
+        }
+        const { x, y } = point.matrixTransform(path.getScreenCTM()!);
+        return { x, y };
+      }, { kind, category });
+      return countNearbyPixels(page, x, y, [20, 121, 53], 20, true);
+    };
+
+    await expect(play).toBeVisible();
+    const data = await path.getAttribute('d');
+    expect(await path.getAttribute('mask')).toBeNull();
+    expect(await greenAt(2)).toBeGreaterThan(5);
+    expect(await greenAt(3)).toBeGreaterThan(5);
+    await play.press('Enter');
+    expect(await greenAt(2)).toBe(0);
+    expect(await greenAt(3)).toBe(0);
+    if (kind === 'area') await expect(areaLabel(0, 2)).toHaveCSS('visibility', 'hidden');
+    await expect(chart.locator('.pptxv-chart-legend')).toBeVisible();
+
+    await next.press('Enter');
+    await chart.evaluate(async element => {
+      const running = element.getAnimations({ subtree: true });
+      for (const animation of running) {
+        animation.pause();
+        animation.currentTime = 200;
+      }
+      await Promise.all(running.map(animation => animation.ready));
+    });
+    await expect(band(0, 2)).toHaveCSS('opacity', '0.5');
+    await expect(band(1, 2)).toHaveCSS('opacity', '0.5');
+    if (kind === 'area') await expect(areaLabel(0, 2)).toHaveCSS('opacity', '0.5');
+    await next.press('Enter');
+    await expect(band(0, 3)).toHaveCSS('visibility', 'visible');
+    expect(await greenAt(2)).toBeGreaterThan(5);
+    expect(await greenAt(3)).toBeGreaterThan(5);
+    if (kind === 'line') await expect(chart.locator('.pptxv-chart-marker[data-series-index="1"][data-category-index="3"]'))
+      .toHaveCSS('visibility', 'hidden');
+    if (kind === 'area') {
+      await expect(areaLabel(0, 3)).toHaveCSS('visibility', 'visible');
+      await expect(areaLabel(1, 3)).toHaveCSS('visibility', 'hidden');
+    }
+    await next.press('Enter');
+    await expect(chart.locator('mask rect[style*="hidden"]')).toHaveCount(0);
+
+    await controls.getByRole('button', { name: 'Reset view' }).press('Enter');
+    expect(await path.getAttribute('mask')).toBeNull();
+    await expect(path).toHaveAttribute('d', data!);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await play.press('Enter');
+    await next.press('Enter');
+    expect(await greenAt(2)).toBeGreaterThan(5);
+    expect(await greenAt(3)).toBe(0);
+    expect(await chart.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+  });
+}
+
+for (const blanks of ['gap', 'span'] as const) {
+  test(`builds connected scatter points in data order with ${blanks} blanks`, async ({ page }) => {
+    const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+    const fixture = await buildSlideAnimationsFixture(await buildScatterChartFixture(base, blanks), 'scatter-chart');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./?view=preview&lang=en');
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: 'scatter-builds.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      buffer: Buffer.from(fixture)
+    });
+    const chart = page.locator('.pptxv-chart-svg');
+    const controls = page.getByRole('group', { name: 'Slide animations' });
+    const play = controls.getByRole('button', { name: 'Play', exact: true });
+    const next = controls.getByRole('button', { name: 'Next effect' });
+    const source = chart.locator('[data-chart-line-build-source]');
+    const build = chart.locator('[data-chart-line-build]');
+    const part = (point: number) => build.locator(`path[data-category-index="${point}"]`);
+    const marker = (series: number, point: number) =>
+      chart.locator(`.pptxv-chart-marker[data-series-index="${series}"][data-category-index="${point}"]`);
+    const scrubFade = () => chart.evaluate(async svg => {
+      const animations = svg.getAnimations({ subtree: true });
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = 200;
+      }
+      await Promise.all(animations.map(animation => animation.ready));
+    });
+    const blueAt = async (point: number) => {
+      const { x, y } = await part(point).evaluate(node => {
+        const path = node as SVGPathElement;
+        const location = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM()!);
+        return { x: location.x, y: location.y };
+      });
+      return countNearbyPixels(page, x, y, [40, 85, 170], 45, true);
+    };
+    await expect(play).toBeVisible();
+    const data = await source.getAttribute('d');
+    await expect(build).toHaveAttribute('display', 'none');
+    await play.press('Enter');
+    await expect(source).toHaveAttribute('display', 'none');
+    expect(await blueAt(1)).toBe(0);
+    expect(await blueAt(2)).toBe(0);
+    const { deviation, runs } = await build.evaluate(element => {
+      const source = element.previousElementSibling as SVGPathElement;
+      let length = 0, deviation = 0;
+      source.removeAttribute('display');
+      try {
+        const runs = [...element.children].map(run => [...run.querySelectorAll('path')].map(path => {
+          const size = path.getTotalLength();
+          for (const fraction of [0.2, 0.5, 0.8]) {
+            const point = path.getPointAtLength(size * fraction);
+            const original = source.getPointAtLength(length + size * fraction);
+            deviation = Math.max(deviation, Math.hypot(point.x - original.x, point.y - original.y));
+          }
+          length += size;
+          return [Number(path.getAttribute('stroke-dashoffset')), size];
+        }));
+        return { deviation, runs };
+      } finally {
+        source.setAttribute('display', 'none');
+      }
+    });
+    expect(deviation).toBeLessThan(0.4);
+    expect(runs.map(run => run.length)).toEqual(blanks === 'gap' ? [3, 2] : [5]);
+    for (const run of runs) {
+      let expectedOffset = 0;
+      for (const [offset, length] of run) {
+        expect(offset).toBeCloseTo(expectedOffset, 4);
+        expectedOffset += length;
+      }
+    }
+
+    await next.press('Enter');
+    await scrubFade();
+    await expect(part(2)).toHaveCSS('opacity', '0.5');
+    await expect(marker(0, 2)).toHaveCSS('opacity', '0.5');
+    await expect(part(1)).toHaveCSS('visibility', 'hidden');
+    await expect(marker(0, 1)).toHaveCSS('visibility', 'hidden');
+    await next.press('Enter');
+    await expect(part(1)).toHaveCSS('visibility', 'visible');
+    await expect(part(4)).toHaveCSS('visibility', 'visible');
+    expect(await blueAt(1)).toBeGreaterThan(0);
+    expect(await blueAt(2)).toBeGreaterThan(0);
+    await expect(marker(1, 0)).toHaveCSS('visibility', 'hidden');
+    await next.press('Enter');
+    await expect(marker(1, 0)).toHaveCSS('visibility', 'visible');
+    await next.press('Enter');
+    await expect(build).toHaveAttribute('display', 'none');
+    await expect(source).toBeVisible();
+    await next.press('Enter');
+    await scrubFade();
+    await expect(part(2)).toHaveCSS('opacity', '0.5');
+    await expect(part(1)).toHaveCSS('opacity', '1');
+    await controls.getByRole('button', { name: 'Reset view' }).press('Enter');
+    await expect(build).toHaveAttribute('display', 'none');
+    await expect(source).toHaveAttribute('d', data!);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await play.press('Enter');
+    await next.press('Enter');
+    expect(await blueAt(2)).toBeGreaterThan(0);
+    expect(await blueAt(1)).toBe(0);
+    expect(await chart.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+  });
+}
+
+for (const [style, blanks] of [['marker', 'gap'], ['marker', 'span'], ['filled', 'span']] as const) {
+  test(`animates ${style} radar points with ${blanks} blanks`, async ({ page }) => {
+    const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+    const fixture = await buildSlideAnimationsFixture(await buildRadarChartFixture(base, style, blanks), 'radar-chart');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./?view=preview&lang=en');
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: 'radar-builds.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      buffer: Buffer.from(fixture)
+    });
+    const chart = page.locator('.pptxv-chart-svg');
+    const controls = page.getByRole('group', { name: 'Slide animations' });
+    const play = controls.getByRole('button', { name: 'Play', exact: true });
+    const next = controls.getByRole('button', { name: 'Next effect' });
+    const measured = chart.locator('.pptxv-chart-radar[data-series-index="0"]');
+    const outline = measured.locator('xpath=following-sibling::*[1]');
+    const part = (series: number, point: number) => chart.locator(
+      `${style === 'filled' ? 'mask' : '[data-chart-line-build]'} path[data-series-index="${series}"][data-category-index="${point}"]`
+    );
+    const marker = (point: number) => chart.locator(`.pptxv-chart-marker[data-series-index="0"][data-category-index="${point}"]`);
+    const label = (point: number) => chart.locator(`.pptxv-chart-data-label[data-series-index="0"][data-category-index="${point}"]`);
+    const scrubFade = () => chart.evaluate(async svg => {
+      const animations = svg.getAnimations({ subtree: true });
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = 200;
+      }
+      await Promise.all(animations.map(animation => animation.ready));
+    });
+    const fillPixel = async () => {
+      const points = await measured.evaluate(path => {
+        const axis = path.closest('svg')!.querySelector<SVGLineElement>('line[data-axis="radial"]')!;
+        const radius = axis.y1.baseVal.value - axis.y2.baseVal.value;
+        const screen = (path as SVGPathElement).getScreenCTM()!;
+        return [0.06, 0.075, 0.09].flatMap(dx => [0.57, 0.60, 0.63].map(dy => {
+          const { x, y } = new DOMPoint(axis.x1.baseVal.value + radius * dx, axis.y1.baseVal.value - radius * dy).matrixTransform(screen);
+          return { x, y };
+        }));
+      });
+      const pixels = await readViewportPixels(page, points);
+      return [0, 1, 2].map(channel => pixels.map(pixel => pixel[channel]).sort((a, b) => a - b)[4]);
+    };
+    const readFill = () => measured.evaluate(path => {
+      const fill = path.getAttribute('fill');
+      if (!fill?.startsWith('url(#')) return fill;
+      const gradient = (path as SVGPathElement).ownerSVGElement!.querySelector(fill.slice(4, -1))!;
+      return gradient.outerHTML.replace(/ id="[^"]+"/, '');
+    });
+    const expectFillColor = async (expected: number[]) => {
+      const sampled = await fillPixel();
+      sampled.forEach((channel, index) => expect(Math.abs(channel - expected[index])).toBeLessThanOrEqual(5));
+    };
+    await expect(play).toBeVisible();
+    const data = await measured.getAttribute('d');
+    const fill = await readFill();
+    const expectedColor = style === 'filled' ? await fillPixel() : undefined;
+    if (expectedColor) expect(expectedColor[2] - expectedColor[0]).toBeGreaterThan(25);
+    await play.press('Enter');
+    await expect(marker(0)).toHaveCSS('visibility', 'hidden');
+    await expect(label(0)).toHaveCSS('visibility', 'hidden');
+    if (style === 'filled') await expect(measured).toHaveAttribute('mask', /^url\(#pptx-chart-build-/);
+    const blankColor = style === 'filled' ? await fillPixel() : undefined;
+    if (expectedColor && blankColor) expect(blankColor[0] - expectedColor[0]).toBeGreaterThan(50);
+    if (style === 'marker') {
+      await expect(measured).toHaveAttribute('display', 'none');
+      const geometry = await outline.evaluate(element => {
+        const source = element.previousElementSibling as SVGPathElement;
+        source.removeAttribute('display');
+        try {
+          let length = 0;
+          let error = 0;
+          for (const path of element.querySelectorAll<SVGPathElement>('path')) {
+            const size = path.getTotalLength();
+            error = Math.max(error, Math.abs(Number(path.getAttribute('stroke-dashoffset')) - length));
+            length += size;
+          }
+          return { lengthError: length - source.getTotalLength(), dashError: error };
+        } finally {
+          source.setAttribute('display', 'none');
+        }
+      });
+      expect(geometry.lengthError).toBeCloseTo(0, 3);
+      expect(geometry.dashError).toBeCloseTo(0, 4);
+    }
+
+    await next.press('Enter');
+    await scrubFade();
+    for (const piece of await part(0, 0).all()) await expect(piece).toHaveCSS('opacity', '0.5');
+    await expect(marker(0)).toHaveCSS('opacity', '0.5');
+    await expect(label(0)).toHaveCSS('opacity', '0.5');
+    if (expectedColor && blankColor) {
+      const [blended] = await fillPixel();
+      const opacity = (blankColor[0] - blended) / (blankColor[0] - expectedColor[0]);
+      expect(opacity).toBeGreaterThan(0.35);
+      expect(opacity).toBeLessThan(0.65);
+    }
+    await next.press('Enter');
+    await expect(part(0, 3)).toHaveCSS('visibility', 'visible');
+    await expect(part(1, 3)).toHaveCount(0);
+    await expect(part(1, 2)).toHaveCSS('visibility', 'visible');
+    await expect(label(3)).toHaveCSS('visibility', 'visible');
+    await next.press('Enter');
+    if (style === 'marker') await expect(outline).toHaveAttribute('display', 'none');
+    else if (expectedColor) {
+      expect(await measured.getAttribute('mask')).toBeNull();
+      await expectFillColor(expectedColor);
+    }
+    await expect(measured).toBeVisible();
+
+    await next.press('Enter');
+    await scrubFade();
+    for (const piece of await part(0, 0).all()) await expect(piece).toHaveCSS('opacity', '0.5');
+    await expect(label(0)).toHaveCSS('opacity', '0.5');
+    if (style === 'filled') await expect(measured).toHaveAttribute('mask', /^url\(#pptx-chart-build-/);
+    await chart.evaluate(svg => svg.getAnimations({ subtree: true }).forEach(animation => animation.finish()));
+    await expect(marker(0)).toHaveCSS('visibility', 'hidden');
+    await expect(label(0)).toHaveCSS('visibility', 'hidden');
+    if (blankColor) await expectFillColor(blankColor);
+    await controls.getByRole('button', { name: 'Reset view' }).press('Enter');
+    await expect(measured).toHaveAttribute('d', data!);
+    expect(await readFill()).toEqual(fill);
+    expect(await measured.getAttribute('mask')).toBeNull();
+    await expect(label(0)).toHaveCSS('visibility', 'visible');
+    if (expectedColor) await expectFillColor(expectedColor);
+  });
+}
 
 test('plays authored slide transitions, falls back to a compatible wipe, and clears motion on navigation', async ({ page }) => {
   const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
@@ -403,10 +1760,10 @@ test('plays authored slide transitions, falls back to a compatible wipe, and cle
   await expect(backdrop).toHaveCount(1);
   const wipe = await backdrop.evaluate(node => {
     const animation = node.getAnimations()[0];
-    return { duration: animation.effect?.getTiming().duration, frames: (animation.effect as KeyframeEffect).getKeyframes() };
+    return { duration: animation.effect?.getTiming().duration, mask: getComputedStyle(node).maskImage };
   });
   expect(wipe.duration).toBe(1000);
-  expect(wipe.frames.at(-1)?.clipPath).toBe('inset(0px 0px 0px 100%)');
+  expect(wipe.mask).toContain('linear-gradient(to right');
   await expect(backdrop).toHaveCount(0);
 
   await shell.press('Home');
@@ -433,6 +1790,322 @@ test('plays authored slide transitions, falls back to a compatible wipe, and cle
   await input.setInputFiles({ name: 'static-slides.pptx', mimeType, buffer: base });
   await expect(stage(0)).toBeInViewport();
   await expect(backdrop).toHaveCount(0);
+});
+
+test('inherits PPTX layout and master transitions with part-local sounds and slide overrides', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  const buffer = Buffer.from(await buildInheritedTransitionsFixture(base));
+  type Playback = { starts: { durationMs: number; loop: boolean }[]; stops: number[] };
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.addInitScript(() => {
+    const playback: Playback = { starts: [], stops: [] };
+    Object.assign(window, { transitionPlayback: playback });
+    const { start, stop } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args);
+      playback.starts.push({ durationMs: Math.round(this.buffer!.duration * 1000), loop: this.loop });
+    };
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      stop.apply(this, args);
+      playback.stops.push(Math.round(this.buffer!.duration * 1000));
+    };
+  });
+  const playback = () => page.evaluate(() => (window as unknown as { transitionPlayback: Playback }).transitionPlayback);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'inherited-transitions.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer
+  });
+  const shell = page.locator('.pptxv-shell');
+  const stage = (index: number) => shell.locator(`[data-slide-index="${index}"] .pptxv-slide-stage`);
+  const layer = '.pptxv-slide-transition';
+  await expect(stage(0)).toBeVisible();
+  await expect(shell.locator(layer)).toHaveCount(0);
+  expect((await playback()).starts).toEqual([]);
+
+  await shell.press('ArrowRight');
+  const wipe = stage(1).locator(layer);
+  await expect(wipe).toHaveAttribute('data-effect', 'wipe');
+  expect(await wipe.evaluate(node => node.getAnimations()[0].effect?.getTiming().duration)).toBe(1000);
+  await expect.poll(async () => (await playback()).starts).toEqual([{ durationMs: 700, loop: false }]);
+
+  await shell.press('ArrowRight');
+  const fade = stage(2).locator(layer);
+  await expect(fade).toHaveAttribute('data-effect', 'fade');
+  await expect(fade).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect.poll(async () => (await playback()).starts.at(-1)).toEqual({ durationMs: 1100, loop: true });
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(shell.locator(layer)).toHaveCount(0);
+  await shell.press('Home');
+  await expect(stage(0)).toBeInViewport();
+  await expect.poll(async () => (await playback()).stops).toContain(1100);
+  await expect(shell.locator(layer)).toHaveCount(0);
+
+  await shell.press('ArrowRight');
+  await expect(stage(1)).toBeInViewport();
+  await expect.poll(async () => (await playback()).starts).toEqual([
+    { durationMs: 700, loop: false }, { durationMs: 1100, loop: true }, { durationMs: 700, loop: false }
+  ]);
+  await expect(shell.locator(layer)).toHaveCount(0);
+});
+
+test('times PPTX advances after entry and click effects, skips hidden slides, and loops within the show range', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  const mimeType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await page.goto('./?view=preview&lang=en');
+  const input = page.locator('input[type=file]').first();
+  await input.setInputFiles({name: 'timed.pptx', mimeType, buffer: Buffer.from(await buildTimedPlaybackFixture(base))});
+  const shell = page.locator('.pptxv-shell');
+  const stage = (index: number) => shell.locator(`[data-slide-index="${index}"] .pptxv-slide-stage`);
+  const timing = shell.getByRole('button', { name: 'Timed playback' });
+  const first = stage(0);
+  const artwork = first.locator(':scope > .pptxv-slide');
+  await expect(timing).toHaveAttribute('aria-pressed', 'false');
+  await expect(first).toBeInViewport();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500));
+  await page.clock.runFor(1000);
+  await expect(first).toBeInViewport({ ratio: 0.8 });
+  expect(await scrubSlideAnimations(first, 200)).toBe(0);
+
+  await timing.press('Enter');
+  await expect(timing).toHaveAttribute('aria-pressed', 'true');
+  expect(await scrubSlideAnimations(first, 200)).toBe(1);
+  await page.clock.runFor(1200);
+  await expect(first).toBeInViewport({ ratio: 0.8 });
+  await finishSlideAnimations(first);
+  await page.clock.runFor(1500);
+  await expect(first).toBeInViewport({ ratio: 0.8 });
+
+  await artwork.dispatchEvent('click');
+  expect(await scrubSlideAnimations(first, 200)).toBe(1);
+  await finishSlideAnimations(first);
+  await artwork.dispatchEvent('click');
+  await page.clock.runFor(799);
+  await expect(first).toBeInViewport({ ratio: 0.8 });
+  await page.clock.runFor(1);
+  const third = stage(2);
+  await expect(third.locator('.pptxv-slide-transition')).toHaveAttribute('data-effect', 'fade');
+  expect(await scrubSlideAnimations(third, 300)).toBe(1);
+  await page.clock.runFor(1500);
+  await expect(third).toBeInViewport({ ratio: 0.8 });
+  await finishSlideAnimations(third);
+  await page.clock.runFor(500);
+  await expect(stage(3)).toBeInViewport({ ratio: 0.8 });
+  await page.clock.runFor(600);
+  await expect(first).toBeInViewport({ ratio: 0.8 });
+
+  await shell.getByRole('button', { name: 'Reset view' }).press('Enter');
+  await expect(timing).toHaveAttribute('aria-pressed', 'false');
+  await input.setInputFiles({ name: 'untimed.pptx', mimeType, buffer: base });
+  await page.clock.runFor(2000);
+  await expect(timing).toBeHidden();
+  await expect(first).toBeInViewport({ ratio: 0.8 });
+});
+
+test('honors PPTX manual timing and no-animation settings and accepts a zero hold', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  const mimeType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./?view=preview&lang=en');
+  const input = page.locator('input[type=file]').first();
+  const timing = page.getByRole('button', { name: 'Timed playback' });
+  const stage = (index: number) => page.locator(`[data-slide-index="${index}"] .pptxv-slide-stage`);
+  await input.setInputFiles({
+    name: 'manual.pptx', mimeType, buffer: Buffer.from(await buildTimedPlaybackFixture(base, { useTimings: false }))
+  });
+  await expect(stage(0)).toBeVisible();
+  await expect(timing).toBeHidden();
+  await input.setInputFiles({
+    name: 'instant.pptx', mimeType, buffer: Buffer.from(await buildTimedPlaybackFixture(base, { showAnimation: false, firstDelay: 0 }))
+  });
+  await expect(timing).toBeVisible();
+  await timing.press('Enter');
+  await expect(stage(2)).toBeInViewport({ ratio: 0.8 });
+  await expect(stage(2).locator('.pptxv-slide-transition')).toHaveCount(0);
+  await timing.press('Enter');
+  await expect(timing).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('waits for PPTX animation audio before starting the slide hold', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.addInitScript(() => {
+    const cue = { started: 0, ended: 0 };
+    Object.assign(window, { timedCue: cue });
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args);
+      cue.started = performance.now();
+      this.addEventListener('ended', () => { cue.ended = performance.now(); }, { once: true });
+    };
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'timed-audio.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildTimedPlaybackFixture(base, { sound: true, firstDelay: 400 }))
+  });
+  const timing = page.getByRole('button', { name: 'Timed playback' });
+  const stage = (index: number) => page.locator(`[data-slide-index="${index}"] .pptxv-slide-stage`);
+  await timing.press('Enter');
+  await page.getByRole('group', { name: 'Slide animations' }).getByRole('button', { name: 'Next effect' }).press('Enter');
+  const ended = await page.waitForFunction(() => {
+    const cue = (window as unknown as { timedCue: { started: number; ended: number } }).timedCue;
+    return cue.ended ? cue.ended - cue.started : 0;
+  });
+  expect(await ended.jsonValue()).toBeGreaterThan(700);
+  await expect(stage(0)).toBeInViewport({ ratio: 0.8 });
+  await expect(stage(2)).toBeInViewport({ ratio: 0.8 });
+  await expect(timing).toBeFocused();
+  expect(await page.evaluate(() => performance.now() -
+    (window as unknown as { timedCue: { ended: number } }).timedCue.ended)).toBeGreaterThan(350);
+  await timing.press('Escape');
+});
+
+test('plays cover and uncover along diagonal and default directions', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.route(/\.(?:woff2?|ttf|otf)(?:\?|$)/, route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'sliding-transitions.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildSlidingTransitionsFixture(base))
+  });
+  const shell = page.locator('.pptxv-shell');
+  const stage = (index: number) => shell.locator(`[data-slide-index="${index}"] .pptxv-slide-stage`);
+  const layer = '.pptxv-slide-transition';
+  const measure = (index: number, time: number) => stage(index).evaluate(async (element, ms) => {
+    const [motion] = element.getAnimations({ subtree: true });
+    motion.pause();
+    motion.currentTime = ms;
+    await motion.ready;
+    const incoming = element.querySelector(':scope > .pptxv-slide')!;
+    const outgoing = element.querySelector(':scope > .pptxv-slide-transition')!;
+    const frame = element.getBoundingClientRect();
+    const offset = (slide: Element) => {
+      const bounds = slide.getBoundingClientRect();
+      return [(bounds.x - frame.x) / frame.width, (bounds.y - frame.y) / frame.height];
+    };
+    return {
+      incoming: offset(incoming), outgoing: offset(outgoing),
+      incomingOnTop: element.lastElementChild === incoming,
+      filters: [getComputedStyle(incoming).filter, getComputedStyle(outgoing).filter],
+      duration: motion.effect?.getTiming().duration
+    };
+  }, time);
+  await expect(stage(0)).toBeVisible();
+  await shell.press('ArrowRight');
+  await expect(stage(1).locator(layer)).toHaveAttribute('data-effect', 'cover');
+  const held = await measure(1, 100);
+  expect(held.duration).toBe(1000);
+  expect(held.incoming[0]).toBeCloseTo(-1, 2);
+  expect(held.incoming[1]).toBeCloseTo(-1, 2);
+  expect(held.outgoing).toEqual([0, 0]);
+  expect(held.incomingOnTop).toBe(true);
+  expect(held.filters).toEqual(['brightness(0.977)', 'none']);
+  const covering = await measure(1, 500);
+  expect(covering.incoming[0]).toBeGreaterThan(-0.9);
+  expect(covering.incoming[0]).toBeLessThan(-0.1);
+  expect(covering.incoming[1]).toBeCloseTo(covering.incoming[0], 2);
+  expect(covering.outgoing).toEqual([0, 0]);
+
+  await shell.press('ArrowRight');
+  await expect(stage(2).locator(layer)).toHaveAttribute('data-effect', 'pull');
+  const uncovering = await measure(2, 500);
+  expect(uncovering.incoming).toEqual([0, 0]);
+  expect(uncovering.outgoing[0]).toBeCloseTo(-0.5, 2);
+  expect(uncovering.outgoing[1]).toBeCloseTo(-0.5, 2);
+  expect(uncovering.incomingOnTop).toBe(false);
+  expect(uncovering.filters).toEqual(['none', 'brightness(0.977)']);
+  await finishSlideAnimations(stage(2));
+  await expect(shell.locator(layer)).toHaveCount(0);
+
+  await shell.press('Home');
+  await expect(stage(0).locator(layer)).toHaveAttribute('data-effect', 'cover');
+  const defaultCover = await measure(0, 100);
+  expect(defaultCover.incoming[0]).toBeCloseTo(1, 2);
+  expect(defaultCover.incoming[1]).toBeCloseTo(0, 2);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(shell.locator(layer)).toHaveCount(0);
+  await shell.press('ArrowRight');
+  await expect(stage(1)).toBeInViewport();
+  await expect(shell.locator(layer)).toHaveCount(0);
+});
+
+test('blends both slide colors along the authored split and wipe axes', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'masked-transitions.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildMaskedTransitionsFixture(base))
+  });
+  const shell = page.locator('.pptxv-shell');
+  const stage = (index: number) => shell.locator(`[data-slide-index="${index}"] .pptxv-slide-stage`);
+  const layer = '.pptxv-slide-transition';
+  await expect(stage(0)).toBeVisible();
+  const cases = [
+    { effect: 'split', horizontal: false, inwards: true },
+    { effect: 'split', horizontal: false, inwards: false },
+    { effect: 'split', horizontal: true, inwards: true },
+    { effect: 'split', horizontal: true, inwards: false },
+    { effect: 'wipe', horizontal: true, inwards: true },
+    { effect: 'wipe', horizontal: false, inwards: false }
+  ];
+  for (const [step, { effect, horizontal, inwards }] of cases.entries()) {
+    const target = stage(step + 1);
+    await shell.press('ArrowRight');
+    const backdrop = target.locator(layer);
+    await expect(backdrop).toHaveAttribute('data-effect', effect);
+    expect(await scrubSlideAnimations(target, 500)).toBe(1);
+    const box = (await target.boundingBox())!;
+    const distances = effect === 'split' ? [0.125, 0.25, 0.375, 0.5, 0.75] : [0.175, 0.5, 0.825];
+    const actual = await readViewportPixels(page, distances.map(distance => ({
+      x: box.x + box.width * (horizontal ? distance : 0.42),
+      y: box.y + box.height * (horizontal ? 0.42 : distance)
+    })));
+    for (const [index, distance] of distances.entries()) {
+      const fromEdge = effect === 'split' ? Math.min(distance, 1 - distance) * 2 : distance;
+      const progress = Math.max(0, Math.min(1, ((inwards ? fromEdge : 1 - fromEdge) - 0.01) / 0.98));
+      const expected = progress * progress * (3 - 2 * progress);
+      const [red, green, blue] = actual[index];
+      const saturation = red + blue - 2 * green;
+      expect(saturation).toBeGreaterThan(130);
+      const oldShare = ((step % 2 ? blue : red) - green) / saturation;
+      expect(Math.abs(oldShare - expected), `slide ${step + 2}, distance ${distance}`).toBeLessThan(0.045);
+    }
+    await finishSlideAnimations(target);
+    await expect(backdrop).toHaveCount(0);
+  }
+});
+
+test('keeps split directions on browsers without animatable CSS properties', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/sample-deck.pptx'));
+  await page.addInitScript(() => Object.defineProperty(CSS, 'registerProperty', { value: undefined }));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'split-fallback.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildMaskedTransitionsFixture(base))
+  });
+  const shell = page.locator('.pptxv-shell');
+  const stage = (index: number) => shell.locator(`[data-slide-index="${index}"] .pptxv-slide-stage`);
+  await expect(stage(0)).toBeVisible();
+  await shell.press('ArrowRight');
+  const outgoing = stage(1).locator('.pptxv-slide-transition');
+  await expect(outgoing).toHaveAttribute('data-effect', 'split');
+  expect(await scrubSlideAnimations(stage(1), 500)).toBe(1);
+  await expect(outgoing).toHaveCSS('clip-path', 'inset(25% 0px)');
+  await shell.press('ArrowRight');
+  const incoming = stage(2).locator(':scope > .pptxv-slide');
+  await expect(stage(2).locator('.pptxv-slide-transition')).toHaveAttribute('data-effect', 'split');
+  expect(await scrubSlideAnimations(stage(2), 500)).toBe(1);
+  await expect(incoming).toHaveCSS('clip-path', 'inset(25% 0px)');
+  await finishSlideAnimations(stage(2));
+  await expect(incoming).toHaveCSS('clip-path', 'none');
 });
 
 test('shows legacy and modern comment threads with slide navigation and restores the notes panel', async ({ page }) => {
@@ -863,6 +2536,38 @@ test('renders cached line data in reverse category order and leaves missing poin
     .toBeCloseTo(Math.hypot(points[1].x - points[2].x, points[1].y - points[2].y), 2);
 });
 
+for (const kind of ['scatter', 'bubble'] as const) {
+  test(`draws ${kind} data labels at their marks and saved positions`, async ({ page }) => {
+    const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+    await page.goto('./?view=preview&lang=en');
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: `${kind}-data-labels.pptx`, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      buffer: Buffer.from(await buildXYChartLabelsFixture(base, kind))
+    });
+    const chart = page.locator('.pptxv-chart-svg');
+    const labels = chart.locator('.pptxv-chart-data-label');
+    const bubble = kind === 'bubble';
+    await expect(labels).toHaveCount(bubble ? 3 : 4);
+    await expect(labels.nth(0)).toHaveText(bubble ? 'Measured | 10.0 | 12.5% | 4.00' : 'Measured | 10.0 | 12.5%');
+    await expect(labels.nth(1).locator(':scope > tspan')).toHaveText(['X: 20.000', 'Y: 0.500']);
+    if (bubble) await expect(labels.nth(2)).toHaveText('-9.00');
+    const geometry = await chart.evaluate((element, isBubble) => {
+      const svg = element as SVGSVGElement;
+      const mark = svg.querySelector<SVGGraphicsElement>(
+        `${isBubble ? '.pptxv-chart-bubble' : '.pptxv-chart-marker'}[data-series-index="0"][data-category-index="0"]`
+      )!.getBBox();
+      const label = svg.querySelector<SVGGraphicsElement>('.pptxv-chart-data-label')!.getBBox();
+      const saved = svg.querySelector<SVGGraphicsElement>('.pptxv-chart-label-background')!.getCTM()!;
+      const chartPoint = new DOMPoint(saved.e, saved.f).matrixTransform(svg.getCTM()!.inverse());
+      return { gap: label.x - mark.x - mark.width, x: chartPoint.x / svg.viewBox.baseVal.width,
+        y: chartPoint.y / svg.viewBox.baseVal.height };
+    }, bubble);
+    expect(geometry.gap).toBeGreaterThan(0);
+    expect(geometry.x).toBeCloseTo(0.25, 4);
+    expect(geometry.y).toBeCloseTo(0.22, 4);
+  });
+}
+
 test('plots cached scatter points on separate numeric axes and clips out-of-range marks', async ({ page }) => {
   const source = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
   await page.goto('./?view=preview');
@@ -953,6 +2658,145 @@ test('places points and axis crossings on independent logarithmic scatter scales
   }
   expect(positions.outside).toBe(true);
   expect(positions.segments).toBe(3);
+});
+
+for (const style of ['standard', 'marker', 'filled'] as const) {
+  test(`draws ${style} radar series on the saved radial scale`, async ({ page }) => {
+    const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+    await page.goto('./?view=preview&lang=en');
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: `${style}-radar.pptx`, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      buffer: Buffer.from(await buildRadarChartFixture(base, style))
+    });
+    const chart = page.locator('.pptxv-chart-svg');
+    await expect(chart.locator('.pptxv-chart-category-label')).toHaveText(['Jan', 'Feb', 'Mar', 'Apr']);
+    await expect(chart.locator('.pptxv-chart-axis-label')).toHaveText(['-2', '0', '2', '4', '6']);
+    await expect(chart.locator('.pptxv-chart-legend-item text')).toHaveText(['Measured', 'Reference']);
+    await expect(chart.locator('.pptxv-chart-data-label')).toHaveText(['6.0', '4.0', '-2.0', '0.0']);
+    await expect(chart.locator('.pptxv-chart-marker')).toHaveCount(4);
+    const measured = chart.locator('.pptxv-chart-radar[data-series-index="0"]');
+    await expect(measured).toHaveCSS('stroke', 'rgb(23, 54, 93)');
+    const [dash, space] = (await measured.getAttribute('stroke-dasharray'))!.split(' ').map(Number);
+    expect(dash).toBeCloseTo(8, 3);
+    expect(space).toBeCloseTo(16 / 3, 3);
+    await expect(measured).toHaveCSS('fill', style === 'filled' ? /url\("#pptx-chart-\d+-fill-gradient"\)/ : 'none');
+    const geometry = await chart.evaluate((svg, reversed) => {
+      const axis = svg.querySelector('.pptxv-chart-axis[data-axis="radial"]')!;
+      const cx = Number(axis.getAttribute('x1')), cy = Number(axis.getAttribute('y1'));
+      const radius = cy - Number(axis.getAttribute('y2'));
+      const ring = svg.querySelector(`polygon[data-axis="radial"][data-value="${reversed ? -2 : 6}"]`)!.getAttribute('points')!;
+      const polygon = ring.split(' ').map(vertex => vertex.split(',').map(Number));
+      const line = svg.querySelector('.pptxv-chart-radar[data-series-index="0"]')!.getAttribute('d')!;
+      const [ax, ay] = polygon[1];
+      return {
+        vertices: polygon.length, first: polygon[0], center: [cx, cy], radius, secondAngle: Math.atan2(ax - cx, cy - ay),
+        values: [...line.matchAll(/[ML] ([^ ]+) ([^ ]+)/g)].map(([, x, y]) => Math.hypot(Number(x) - cx, Number(y) - cy) / radius),
+        closed: line.endsWith('Z')
+      };
+    }, style === 'standard');
+    expect(geometry.vertices).toBe(5);
+    expect(geometry.first[0]).toBeCloseTo(geometry.center[0], 2);
+    expect(geometry.first[1]).toBeCloseTo(geometry.center[1] - geometry.radius, 2);
+    expect(geometry.secondAngle).toBeCloseTo((style === 'standard' ? -1 : 1) * 2 * Math.PI / 5, 4);
+    const expected = style === 'standard' ? [0.25, 1, 0.75, 0] : [0.75, 0, 0.25, 1];
+    expect(geometry.values).toHaveLength(expected.length);
+    geometry.values.forEach((value, index) => expect(value).toBeCloseTo(expected[index], 4));
+    expect(geometry.closed).toBe(false);
+  });
+}
+
+for (const kind of ['ohlc', 'vohlc'] as const) {
+  test(`aligns ${kind} stock candles and wicks to the price scale and saved dates`, async ({ page }) => {
+    const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+    await page.goto('./?view=preview&lang=en');
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: `${kind}-stock.pptx`, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      buffer: Buffer.from(await buildStockChartFixture(base, kind))
+    });
+    const volume = kind === 'vohlc';
+    const chart = page.locator('.pptxv-chart-svg');
+    const candles = chart.locator('.pptxv-chart-stock-candle');
+    const wicks = chart.locator('.pptxv-chart-stock-wick');
+    await expect(candles).toHaveCount(3);
+    await expect(wicks).toHaveCount(3);
+    await expect(candles.nth(0)).toHaveCSS('fill', 'rgb(148, 56, 53)');
+    await expect(candles.nth(0)).toHaveCSS('stroke', 'rgb(104, 38, 38)');
+    await expect(candles.nth(1)).toHaveCSS('fill', 'rgb(220, 239, 229)');
+    await expect(candles.nth(1)).toHaveCSS('stroke', 'none');
+    await expect(candles.nth(2)).toHaveAttribute('height', '1');
+    await expect(chart.locator('.pptxv-chart-legend-item text')).toHaveText([
+      ...(volume ? ['Amount'] : []), 'First', 'Top', 'Bottom', 'Last'
+    ]);
+    await expect(chart.locator('.pptxv-chart-bar')).toHaveCount(volume ? 4 : 0);
+    const geometry = await chart.evaluate((svg, hasAmount) => {
+      const at = (el: Element, key: string) => Number(el.getAttribute(key));
+      const candlesticks = [...svg.querySelectorAll('.pptxv-chart-stock-candle')];
+      const first = candlesticks[0];
+      const wick = svg.querySelector('.pptxv-chart-stock-wick[data-category-index="0"]')!;
+      const frame = wick.parentElement!;
+      const ticks = [...svg.querySelectorAll(`.pptxv-chart-axis-label[data-axis="${hasAmount ? 'secondary' : 'primary'}"]`)];
+      const zero = at(ticks.find(tick => tick.textContent === '0')!, 'y');
+      const perUnit = (at(ticks.find(tick => tick.textContent === '10')!, 'y') - zero) / 10;
+      const x = (el: Element) => at(el, 'x') + at(el, 'width') / 2;
+      const amount = [...svg.querySelectorAll('.pptxv-chart-bar')];
+      return {
+        wickY: [at(wick, 'y1'), at(wick, 'y2')], wickExpectedY: [zero + 55 * perUnit, zero + 11 * perUnit],
+        priceTop: at(frame, 'y'), clip: frame.getAttribute('overflow'), sameCenter: x(first) - at(wick, 'x1'),
+        dateSteps: [(x(candlesticks[1]) - x(first)), (x(candlesticks[2]) - x(candlesticks[1]))],
+        amountCenters: amount.slice(0, 3).map((bar, index) => x(bar) - x(candlesticks[index])),
+        amountWidth: amount.length ? at(amount[0], 'width') - at(first, 'width') : 0
+      };
+    }, volume);
+    expect(geometry.clip).toBe('hidden');
+    geometry.wickY.forEach((y, index) => expect(y).toBeCloseTo(geometry.wickExpectedY[index], 2));
+    if (volume) expect(geometry.wickY[0]).toBeLessThan(geometry.priceTop);
+    expect(geometry.sameCenter).toBeCloseTo(0, 2);
+    expect(geometry.dateSteps[1] / geometry.dateSteps[0]).toBeCloseTo(3, 3);
+    for (const offset of [...geometry.amountCenters, geometry.amountWidth]) expect(offset).toBeCloseTo(0, 2);
+  });
+}
+
+test('clips styled error bars and reveals them with their scatter points', async ({ page }) => {
+  const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+  const chart = await buildChartErrorBarsFixture(base, 'scatter');
+  const fixture = await buildSlideAnimationsFixture(chart, 'scatter-chart');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'error-bars.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(fixture)
+  });
+  const svg = page.locator('.pptxv-chart-svg');
+  const errors = svg.locator('.pptxv-chart-error-bar');
+  await expect(errors).toHaveCount(6);
+  const point = svg.locator('.pptxv-chart-marker[data-category-index="2"]');
+  const error = (index: number) => svg.locator(`.pptxv-chart-error-bar[data-category-index="${index}"][data-error-axis="y"]`);
+  const clipped = error(2);
+  const controls = page.getByRole('group', { name: 'Slide animations' });
+  const next = controls.getByRole('button', { name: 'Next effect' });
+  await controls.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(clipped).toHaveCSS('visibility', 'hidden');
+  await next.click();
+  await expect(clipped).toHaveCSS('visibility', 'visible');
+  await expect(point).toHaveCSS('visibility', 'visible');
+  await expect(error(1)).toHaveCSS('visibility', 'hidden');
+  await expect(clipped).toHaveCSS('stroke', 'rgb(204, 34, 68)');
+  await expect(clipped).toHaveCSS('stroke-width', '2px');
+  await expect(clipped).toHaveCSS('stroke-dasharray', '6px, 4px');
+  const geometry = await clipped.evaluate((path: SVGPathElement) => {
+    const viewport = path.ownerSVGElement!;
+    const marker = viewport.parentElement!.querySelector('.pptxv-chart-marker[data-category-index="2"]')!;
+    const [stem, cap] = path.getAttribute('d')!.slice(2).split(' M ');
+    const [lower, upper] = stem.split(' L ').map(point => Number(point.split(' ')[1]));
+    const [left, right] = cap.split(' L ').map(point => Number(point.split(' ')[0]));
+    return { top: Math.min(lower, upper) - viewport.y.baseVal.value,
+      capCenter: (left + right) / 2 - Number(marker.getAttribute('cx')), capWidth: right - left,
+      overflow: getComputedStyle(viewport).overflow };
+  });
+  expect(geometry.top).toBeCloseTo(0, 2);
+  expect(geometry.capCenter).toBeCloseTo(0, 2);
+  expect(geometry.capWidth).toBeCloseTo(6, 2);
+  expect(geometry.overflow).toBe('hidden');
 });
 
 test('paints styled bubbles on numeric axes with authored bounds and legend order', async ({ page }) => {
@@ -1075,6 +2919,52 @@ test('paints a smoothed percent-stacked line through the cached series points', 
   expect(layout.deviation).toBeGreaterThan(0.1);
   expect(layout.endpointError).toBeLessThan(0.01);
 });
+
+for (const kind of ['standard', 'stacked', 'percentStacked', 'combo'] as const) {
+  test(`centers ${kind} area labels in visible bands and honors saved positions`, async ({ page }) => {
+    const base = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));
+    await page.goto('./?view=preview&lang=en');
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: `${kind}-area-labels.pptx`, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      buffer: Buffer.from(await buildAreaLabelsFixture(base, kind))
+    });
+    const chart = page.locator('.pptxv-chart-svg');
+    const labels = chart.locator('.pptxv-chart-data-label');
+    const upper = kind === 'combo' ? 2 : 1;
+    await expect(labels).toHaveText(['4.0', '2.0', '-4.0', 'Changes2.0', '6.0', '2.0']);
+    await expect(labels.nth(3).locator(':scope > tspan')).toHaveText(['Changes', '2.0']);
+    const geometry = await chart.evaluate((element, upperSeries) => {
+      const svg = element as SVGSVGElement;
+      const at = (el: Element, key: string) => Number(el.getAttribute(key));
+      const bands = (index: number) => {
+        const area = svg.querySelector(`.pptxv-chart-area[data-series-index="${index}"]`)!;
+        const points = [...area.getAttribute('d')!.matchAll(/[ML] ([^ ]+) ([^ ]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);
+        const viewport = area.parentElement!;
+        const top = at(viewport, 'y');
+        const bottom = top + at(viewport, 'height');
+        return points.slice(0, 4).map(([x, y], point) => {
+          const baseY = points[points.length - 1 - point][1];
+          return { x, y: (Math.max(top, Math.min(y, baseY)) + Math.min(bottom, Math.max(y, baseY))) / 2, clipped: y < top };
+        });
+      };
+      const areas = new Map([[0, bands(0)], [upperSeries, bands(upperSeries)]]);
+      const errors = [...svg.querySelectorAll('text.pptxv-chart-data-label')].flatMap(label => {
+        if (label.closest('.pptxv-chart-label')) return [];
+        const expected = areas.get(at(label, 'data-series-index'))![at(label, 'data-category-index')];
+        return [at(label, 'x') - expected.x, at(label, 'y') - expected.y];
+      });
+      const box = svg.querySelector<SVGGraphicsElement>('.pptxv-chart-label-background')!.getCTM()!;
+      const manual = new DOMPoint(box.e, box.f).matrixTransform(svg.getCTM()!.inverse());
+      return { errors, clipped: areas.get(upperSeries)![1].clipped,
+        x: manual.x / svg.viewBox.baseVal.width, y: manual.y / svg.viewBox.baseVal.height };
+    }, upper);
+    expect(geometry.errors).toHaveLength(10);
+    for (const error of geometry.errors) expect(error).toBeCloseTo(0, 2);
+    if (kind === 'combo') expect(geometry.clipped).toBe(true);
+    expect(geometry.x).toBeCloseTo(0.25, 4);
+    expect(geometry.y).toBeCloseTo(0.18, 4);
+  });
+}
 
 test('layers stacked areas behind columns and a line while sharing category positions', async ({ page }) => {
   const source = await readFile(resolve('apps/demo/public/samples/rich-pptx-shapes.pptx'));

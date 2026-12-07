@@ -1,0 +1,232 @@
+{
+  "date": "2026-12-07",
+  "environment": {
+    "platform": "macOS",
+    "arch": "arm64",
+    "node": "v20.20.2"
+  },
+  "builtInStyleDefinitions": 84,
+  "presetSource": "https://github.com/apache/poi/blob/2915fbea02307270f9137d678ffaa79343f97f18/poi-ooxml/src/main/resources/org/apache/poi/xssf/usermodel/presetTableStyles.xml",
+  "browserVersions": {
+    "chromium": "159.0.8154.6",
+    "firefox": "159.0",
+    "webkit": "27.2"
+  },
+  "deliveries": [
+    "split",
+    "all-in-one gzip",
+    "all-in-one Brotli",
+    "CLI offline HTML"
+  ],
+  "method": "Compare rendered worksheet text and the listed computed styles with the baseline split preview. CLI offline previews block HTTP(S). The remote style fixture reads saved values while the 70,000-row PivotTable definition is held, cancels on tab change, and retries without reading the PivotTable cache.",
+  "workbooks": [
+    {
+      "name": "Pivot2_Row_Grand_Subtotals.xlsx",
+      "source": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/pivot/Pivot2_Row_Grand_Subtotals.xlsx",
+      "sheet": "Sheet2",
+      "sha256": "25e8f5ab83fe4b0b01a783421232647c1f2f9aaba09cc627ab0ac9748fa13c8a",
+      "checks": [
+        {
+          "cell": "C3",
+          "cssProperty": "border-bottom-color",
+          "savedDisplayText": "Sum of Price",
+          "before": "rgb(216, 222, 232)",
+          "after": "rgb(3, 105, 163)"
+        },
+        {
+          "cell": "C6",
+          "cssProperty": "color",
+          "savedDisplayText": "150",
+          "before": "rgb(23, 32, 51)",
+          "after": "rgb(2, 79, 122)"
+        },
+        {
+          "cell": "C12",
+          "cssProperty": "border-top-color",
+          "savedDisplayText": "600",
+          "before": "rgb(216, 222, 232)",
+          "after": "rgb(3, 105, 163)"
+        }
+      ]
+    },
+    {
+      "name": "Pivot4_Column_Grand_Subtotals_SortDescending.xlsx",
+      "source": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/pivot/Pivot4_Column_Grand_Subtotals_SortDescending.xlsx",
+      "sheet": "Sheet2",
+      "sha256": "70bc07b95094138b97ff41b6e39ba2b349d9473a2d4c8a4c9f70c7f5a30b0eab",
+      "checks": [
+        {
+          "cell": "D5",
+          "cssProperty": "border-bottom-color",
+          "savedDisplayText": "X2",
+          "before": "rgb(216, 222, 232)",
+          "after": "rgb(3, 105, 163)"
+        },
+        {
+          "cell": "C6",
+          "cssProperty": "color",
+          "savedDisplayText": "100",
+          "before": "rgb(23, 32, 51)",
+          "after": "rgb(2, 79, 122)"
+        },
+        {
+          "cell": "F6",
+          "cssProperty": "color",
+          "savedDisplayText": "350",
+          "before": "rgb(23, 32, 51)",
+          "after": "rgb(2, 79, 122)"
+        }
+      ]
+    },
+    {
+      "name": "shared-dategroup.xlsx",
+      "source": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/pivot-table/shared-dategroup.xlsx",
+      "sheet": "Munka3",
+      "sha256": "b7b599ec54db3068df556a12eb11b642e7b9961fa3cd188c2dc00bbeaec5ae71",
+      "checks": [
+        {
+          "cell": "B3",
+          "cssProperty": "background-color",
+          "savedDisplayText": "Összeg / c",
+          "before": "rgba(0, 0, 0, 0)",
+          "after": "rgb(222, 235, 247)"
+        },
+        {
+          "cell": "B9",
+          "cssProperty": "background-color",
+          "savedDisplayText": "1113132",
+          "before": "rgba(0, 0, 0, 0)",
+          "after": "rgb(222, 235, 247)"
+        },
+        {
+          "cell": "G3",
+          "cssProperty": "font-weight",
+          "savedDisplayText": "Összeg / c",
+          "before": "400",
+          "after": "700"
+        }
+      ]
+    },
+    {
+      "name": "custom-pivot.xlsx",
+      "source": "packages/xlsx/test/fixtures/pivot-query-workbook.mjs",
+      "sheet": "Saved Pivot",
+      "sha256": "5790e331dfd8c53e8d079c32601de0c1789fd9c41ae9ff939c4d448f869e0f65",
+      "checks": [
+        {
+          "cell": "B12",
+          "cssProperty": "background-color",
+          "savedDisplayText": "",
+          "before": "rgba(0, 0, 0, 0)",
+          "after": "rgb(52, 95, 163)"
+        },
+        {
+          "cell": "B13",
+          "cssProperty": "background-color",
+          "savedDisplayText": "20",
+          "before": "rgba(0, 0, 0, 0)",
+          "after": "rgb(224, 242, 254)"
+        },
+        {
+          "cell": "B14",
+          "cssProperty": "background-color",
+          "savedDisplayText": "40",
+          "before": "rgba(0, 0, 0, 0)",
+          "after": "rgb(224, 242, 254)"
+        },
+        {
+          "cell": "B15",
+          "cssProperty": "background-color",
+          "savedDisplayText": "60",
+          "before": "rgba(0, 0, 0, 0)",
+          "after": "rgb(154, 212, 183)"
+        }
+      ]
+    }
+  ],
+  "browserPivotRegressions": 24,
+  "xlsxUnitTests": 4121,
+  "allInOne": {
+    "verifiedAssets": 166,
+    "initialGzipWithFourContextBits": 4000030,
+    "delivery": {
+      "gzip": {
+        "bytes": 3997750,
+        "sha256": "ee4cb661f018922e1b61eb07a4edd531b8e9bbe618e71d8bd60147c6793ee793",
+        "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3809519,
+        "sha256": "4aa29a90fde8667ed0a4ad291d1efb0dddcfb43053a42e6d87bf728c90d58647",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "converterRestoreMethod": "20 paired Node restores with alternating order and a compiled decoder after four warm-up pairs. Compare the packed combined converter with four and six LZMA literal context bits.",
+    "combinedConverter": {
+      "decodedBytes": 5539579,
+      "compressedBytes": [
+        1390625,
+        1388491
+      ],
+      "contexts": [
+        4,
+        6
+      ],
+      "decoderMemoryBytes": [
+        7012352,
+        7077888
+      ],
+      "medianRestoreMs": [
+        53.201,
+        53.492
+      ],
+      "samplesMs": [
+        [
+          53.155,
+          52.879,
+          53.962,
+          52.331,
+          53.292,
+          52.631,
+          53.076,
+          53.324,
+          52.632,
+          53.208,
+          52.454,
+          54.409,
+          53.162,
+          53.367,
+          53.425,
+          53.194,
+          53.325,
+          53.26,
+          52.382,
+          53.247
+        ],
+        [
+          53.741,
+          52.87,
+          53.622,
+          53.733,
+          54.562,
+          53.298,
+          54.439,
+          53.424,
+          52.848,
+          53.523,
+          52.818,
+          53.516,
+          53.401,
+          53.598,
+          53.464,
+          52.906,
+          53.961,
+          53.468,
+          53.375,
+          53.802
+        ]
+      ]
+    }
+  }
+}

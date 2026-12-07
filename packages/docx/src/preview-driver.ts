@@ -18,7 +18,7 @@ import { createDocxEmbeddedFonts } from './embedded-fonts';
 import { createDocxPagination, renderDocxColumns, renderDocxFootnoteColumns, someDocxElement, type DocxMeasuredPages, type HeaderFooterType, type PageSection } from './pagination';
 import { indexDocxFlow, measureDocxFlow, recordDocxFlow, type DocxFlowAreas, type DocxPageFrames } from './flow-pagination';
 import { findEndnoteBreaks, paginateNotes, type DocxNotes, type NotePart } from './notes';
-import { deferDocxImage, observeDocxPageImages, type DocxImageLoader } from './page-images';
+import { deferDocxImage, observeDocxPageImages, type DocxImageLoader, type DocxPageImage } from './page-images';
 import { manageDocumentResources } from './image-resources';
 
 type PreviewListenerMap = {
@@ -187,7 +187,9 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
         const images: DocxImageLoader[] = [];
         const options = {
           ...renderOptions, className,
-          filensImage: deferImages ? (image: HTMLImageElement, load: DocxImageLoader) => deferDocxImage(images, image, load) : undefined,
+          filensImage: deferImages
+            ? (image: DocxPageImage, load: DocxImageLoader, bounds?: SVGSVGElement) => deferDocxImage(images, image, load, bounds)
+            : undefined,
           filensPaginate: (...[elements, props, process]: Parameters<typeof paginator.paginate>) =>
             paginator.paginate(elements, props, process, measured, afterEndnotes),
           filensSharedFlow: (sections: PageSection[]) => measureFlow && canMeasureSharedPage(sections, evenAndOdd),

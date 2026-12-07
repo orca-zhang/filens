@@ -1,32 +1,40 @@
 import type { BorderBox } from '@filens/core';
-import { evaluateWorksheetFormula, readCellScalar, resolveCellValue } from './cell-value';
+import { evaluateSavedWorksheetFormula, evaluateWorksheetFormula, pendingWorksheetFormula, readCellScalar, resolveCellValue, worksheetValuePending, type SavedWorksheetValues } from './cell-value';
 import { formulaClock, withFormulaTime } from './formula-clock';
 import { createRangeValueReader, numericCellValue, type ConditionalRangeValues } from './conditional-range-values';
 import { compileVisualRule, type ConditionalAppearance } from './conditional-visuals';
-import { compareFormulaValues } from './formula-reader';
+import { canReadSavedConditionalFormula, compareFormulaValues } from './formula-reader';
 import { excelSerialFromTimestamp } from './excel-calendar';
 import { RowRangeIndex } from './row-range-index';
 import { createFormulaTranslator } from './shared-formulas';
 import type { ConditionalDatePeriod, ParsedCell, ParsedConditionalRule, ParsedMerge, ParsedSheet } from './types';
-import { wildcardMatcher } from './wildcard-matcher';
+import { searchMatcher } from './wildcard-matcher';
 import { cellBorders } from './cell-borders';
 
 interface RankedRule { order: number; rule: ParsedConditionalRule }
 type RuleOrigin = Pick<ParsedMerge, 'firstRow' | 'firstColumn'>;
-interface RuleGroup extends ParsedMerge, RankedRule { additional?: RankedRule[]; readRange?: RangeReader | null }
+interface RuleGroup extends ParsedMerge, RankedRule { additional?: RankedRule[] }
 type RuleArea = RuleGroup | (ParsedMerge & { group: RuleGroup });
-type RuleTest = (row: number, column: number, cell?: ParsedCell) => boolean | ConditionalAppearance;
+type RuleTest = (row: number, column: number, cell?: ParsedCell) => boolean | ConditionalAppearance | undefined;
 type RangeReader = () => ConditionalRangeValues | undefined;
 const indexes = new WeakMap<ParsedSheet, {
+  rules: readonly ParsedConditionalRule[];
   index: RowRangeIndex<RuleArea>;
-  tests: Map<ParsedConditionalRule, RuleTest>;
+  cache?: {
+    savedValues: boolean | SavedWorksheetValues;
+    revision?: number;
+    tests: Map<ParsedConditionalRule, RuleTest>;
+    ranges: Map<RuleGroup, RangeReader | null>;
+  };
 }>();
+const numericLiteral = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
 /** Select only the declared ranges that intersect this batch of visible cells. */
-export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number, lastRow: number, firstColumn: number, lastColumn: number) {
+export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number, lastRow: number, firstColumn: number, lastColumn: number,
+  savedValues: boolean | SavedWorksheetValues = false) {
   if (!sheet.conditionalRules?.length) return undefined;
   let state = indexes.get(sheet);
-  if (!state) {
+  if (!state || state.rules !== sheet.conditionalRules) {
     const groups = new Map<readonly ParsedMerge[], RuleGroup>();
     const areas: RuleArea[] = [];
     for (const [order, rule] of sheet.conditionalRules.entries()) {
@@ -49,10 +57,17 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
         areas.push({ ...range, group });
       }
     }
-    state = { index: new RowRangeIndex(areas), tests: new Map() };
+    state = { rules: sheet.conditionalRules, index: new RowRangeIndex(areas) };
     indexes.set(sheet, state);
   }
-  const { index, tests } = state;
+  const savedValuesOnly = Boolean(savedValues);
+  const revision = typeof savedValues === 'object' ? savedValues.revision : undefined;
+  if (!state.cache || state.cache.savedValues !== savedValues || state.cache.revision !== revision) {
+    state.cache = { savedValues, revision, tests: new Map(), ranges: new Map() };
+  }
+  const { index, cache: { tests, ranges } } = state;
+  const evaluate = savedValues ? (sheet: ParsedSheet, formula: string, position: { row: number; column: number }) =>
+    evaluateSavedWorksheetFormula(sheet, formula, position, savedValues) : evaluateWorksheetFormula;
   const intersect = (top: number, bottom: number, left: number, right: number) => {
     const candidates: (RankedRule & { areas: RuleArea[] })[] = [];
     const add = ({ rule, order, additional }: RuleGroup, areas: RuleArea[]) => {
@@ -109,7 +124,7 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
         if (columnCacheBudget >= 0) columnCandidates.set(column, candidates);
       }
     }
-    if (cell && candidates.length) resolveCellValue(sheet, cell);
+    if (!savedValuesOnly && cell && candidates.length) resolveCellValue(sheet, cell);
     let result: ConditionalAppearance | undefined;
     for (const { rule, areas } of candidates) {
       if (!areas.some(area => containsCell(area, row, column))) continue;
@@ -123,15 +138,23 @@ export function conditionalFormattingWindow(sheet: ParsedSheet, firstRow: number
         }
         const area = areas[0];
         const group = 'group' in area ? area.group : area;
-        if (group.readRange === undefined) {
-          const conditions = [group.rule.condition];
-          for (const { rule } of group.additional ?? []) conditions.push(rule.condition);
-          group.readRange = createRangeValueReader(sheet, rule.ranges, conditions) ?? null;
+        if (savedValuesOnly && !usesSavedValues(rule)) test = () => undefined;
+        else {
+          let readRange = group.additional && ranges.get(group);
+          if (readRange === undefined) {
+            const rules = [group, ...(group.additional ?? [])];
+            const conditions = (savedValuesOnly ? rules.filter(({ rule }) => usesSavedValues(rule)) : rules).map(({ rule }) => rule.condition);
+            readRange = createRangeValueReader(sheet, rule.ranges, conditions, savedValuesOnly, evaluate) ?? null;
+            if (group.additional) ranges.set(group, readRange);
+          }
+          test = savedValuesOnly ? compileSavedRule(sheet, rule, group, readRange, evaluate, today)
+            : compileRule(sheet, rule, group, readRange, today);
         }
-        test = compileRule(sheet, rule, group, group.readRange, today);
         testCache.set(rule, test);
       }
       const match = test(row, column, cell);
+      // An unresolved higher-priority rule could override or stop the remaining rules.
+      if (match === undefined) break;
       if (!match) continue;
       let style = match === true ? rule.style : rule.style ? { ...rule.style, ...match } : match;
       if (style?.innerBorders) {
@@ -173,16 +196,48 @@ function containsCell(area: ParsedMerge, row: number, column: number): boolean {
   return row >= area.firstRow && row <= area.lastRow && column >= area.firstColumn && column <= area.lastColumn;
 }
 
-function compileRule(sheet: ParsedSheet, rule: ParsedConditionalRule, origin: RuleOrigin, readRange: RangeReader | null, today?: Date): RuleTest {
+function usesSavedValues({ condition, activeFormula }: ParsedConditionalRule): boolean {
+  if (activeFormula && !canReadSavedConditionalFormula(activeFormula)) return false;
+  if ('formula' in condition && condition.formula) return canReadSavedConditionalFormula(condition.formula);
+  if (condition.type === 'cellIs') return condition.formulas.every(canReadSavedConditionalFormula);
+  if ('thresholds' in condition) {
+    return condition.thresholds.every(threshold => !('formula' in threshold) || canReadSavedConditionalFormula(threshold.formula));
+  }
+  return true;
+}
+
+function compileSavedRule(sheet: ParsedSheet, rule: ParsedConditionalRule, origin: RuleOrigin,
+  readRange: RangeReader | null, evaluate: typeof evaluateWorksheetFormula, today?: Date): RuleTest {
+  let rangePending = false;
+  const test = compileRule(sheet, rule, origin, readRange && (() => {
+    const stats = readRange();
+    rangePending = stats === undefined;
+    return stats;
+  }), today, evaluate);
+  const testsCell = !('formula' in rule.condition && rule.condition.formula);
+  return (row, column, cell) => {
+    if (rangePending || (testsCell && worksheetValuePending(sheet, row, column, cell))) return undefined;
+    try {
+      const match = test(row, column, cell);
+      return rangePending ? undefined : match;
+    } catch (error) {
+      if (error !== pendingWorksheetFormula) throw error;
+      return undefined;
+    }
+  };
+}
+
+function compileRule(sheet: ParsedSheet, rule: ParsedConditionalRule, origin: RuleOrigin, readRange: RangeReader | null,
+  today?: Date, evaluate = evaluateWorksheetFormula): RuleTest {
   const { condition } = rule;
   const expression = (source: string) => {
     const trimmed = source.replace(/^=\s*/, '');
-    if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed)) {
+    if (numericLiteral.test(trimmed)) {
       const number = Number(trimmed);
       return () => Number.isFinite(number) ? number : undefined;
     }
     const translate = createFormulaTranslator(source);
-    return (row: number, column: number) => evaluateWorksheetFormula(sheet,
+    return (row: number, column: number) => evaluate(sheet,
       translate(row - origin.firstRow, column - origin.firstColumn), { row, column });
   };
   const isTrue = (value: ReturnType<typeof evaluateWorksheetFormula>) => value === true || typeof value === 'number' && value !== 0;
@@ -194,7 +249,7 @@ function compileRule(sheet: ParsedSheet, rule: ParsedConditionalRule, origin: Ru
   if ('formula' in condition && condition.formula) return formulaTest(condition.formula);
   switch (condition.type) {
     case 'colorScale': case 'dataBar': case 'iconSet': {
-      const format = compileVisualRule(sheet, condition, origin, readRange!);
+      const format = compileVisualRule(sheet, condition, origin, readRange!, evaluate);
       if (!rule.activeFormula) return format;
       const active = formulaTest(rule.activeFormula);
       return (row, column, cell) => active(row, column) && format(row, column, cell);
@@ -252,16 +307,17 @@ function compileRule(sheet: ParsedSheet, rule: ParsedConditionalRule, origin: Ru
       };
     }
     default: {
+      const search = condition.type === 'containsText' || condition.type === 'notContainsText'
+        ? searchMatcher(condition.text, sheet.textCodePoints) : undefined;
       const text = condition.text.toLowerCase();
-      const search = condition.type === 'containsText' || condition.type === 'notContainsText' ? wildcardMatcher(text, true) : undefined;
       return (_, __, cell) => {
         let value;
         try { value = readCellScalar(sheet, cell); }
         catch { return false; }
-        const input = value === null ? '' : String(value).toLowerCase();
-        if (condition.type === 'beginsWith') return input.startsWith(text);
-        if (condition.type === 'endsWith') return input.endsWith(text);
-        return search!(input) === (condition.type === 'containsText');
+        const input = value === null ? '' : String(value);
+        if (search) return search(input) === (condition.type === 'containsText');
+        const folded = input.toLowerCase();
+        return condition.type === 'beginsWith' ? folded.startsWith(text) : folded.endsWith(text);
       };
     }
   }

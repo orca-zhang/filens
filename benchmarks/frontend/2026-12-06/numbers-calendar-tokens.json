@@ -1,0 +1,306 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "method": "Build Numbers archives with calendar patterns and archive date symbols reported by macOS Foundation DateFormatter. Compare saved v4 and v5 cell text against Foundation using a Gregorian calendar in UTC and the workbook locale. Before and after use production package builds with the same input bytes. Compare complete display models without raw archive records for the public and demo corpus.",
+  "fixture": "packages/iwork/test/fixtures/numbers-archive.mjs#createModernNumbersArchive",
+  "dimensions": {
+    "rows": 100000,
+    "columns": 2048
+  },
+  "patterns": [
+    {
+      "date": "2021-01-01",
+      "pattern": "yyyy-MM-dd 'week' YYYY-'W'ww-e",
+      "previewCells": [
+        "A10",
+        "F10",
+        "BZT100000"
+      ]
+    },
+    {
+      "date": "2020-12-31",
+      "pattern": "yyyy-MM-dd 'week' YYYY-'W'ww-e",
+      "previewCells": [
+        "B10"
+      ]
+    },
+    {
+      "date": "2021-01-04",
+      "pattern": "yyyy-MM-dd 'week' YYYY-'W'ww-e",
+      "previewCells": [
+        "C10"
+      ]
+    },
+    {
+      "date": "2021-01-01",
+      "pattern": "Y YY y 'day' e ee c cc eee eeee eeeee ccc cccc ccccc",
+      "previewCells": [
+        "D10"
+      ]
+    },
+    {
+      "date": "2024-05-13",
+      "pattern": "Q QQ QQQ QQQQ QQQQQ q qq qqq qqqq qqqqq",
+      "previewCells": [
+        "E10"
+      ]
+    }
+  ],
+  "comparisons": {
+    "exactBefore": 0,
+    "exactAfter": 35,
+    "locales": [
+      {
+        "locale": "en_US",
+        "archiveBytes": 7274,
+        "sha256": "1994875db9488cee0b4bad6ee63e6d2897f8a50747077bc0d4a0e36c050d2a65",
+        "weekStartsOn": 1,
+        "minimumDaysInFirstWeek": 1,
+        "before": {
+          "row": [
+            "2021-01-01 week 2021-W01-e",
+            "2020-12-31 week 2020-W01-e",
+            "2021-01-04 week 2021-W02-e",
+            "Y 21 2021 day e ee c cc eee eeee eeeee ccc cccc ccccc",
+            "2 02 Q2 Quarter 2 2 2 02 022 0202 02022",
+            "2021-01-01 week 2021-W01-e"
+          ],
+          "footer": "2021-01-01 week 2021-W01-e"
+        },
+        "after": {
+          "row": [
+            "2021-01-01 week 2021-W01-6",
+            "2020-12-31 week 2021-W01-5",
+            "2021-01-04 week 2021-W02-2",
+            "2021 21 2021 day 6 06 6 6 Fri Friday F Fri Friday F",
+            "2 02 Q2 2nd quarter 2 2 02 Q2 2nd quarter 2",
+            "2021-01-01 week 2021-W01-6"
+          ],
+          "footer": "2021-01-01 week 2021-W01-6"
+        },
+        "changed": 7
+      },
+      {
+        "locale": "en_GB",
+        "archiveBytes": 7273,
+        "sha256": "61af0427ef7e63260d53a4ecc47d9876c4822801697fd0ec0098d82524c26364",
+        "weekStartsOn": 2,
+        "minimumDaysInFirstWeek": 4,
+        "before": {
+          "row": [
+            "2021-01-01 week 2021-W53-e",
+            "2020-12-31 week 2020-W53-e",
+            "2021-01-04 week 2021-W01-e",
+            "Y 21 2021 day e ee c cc eee eeee eeeee ccc cccc ccccc",
+            "2 02 Q2 Quarter 2 2 2 02 022 0202 02022",
+            "2021-01-01 week 2021-W53-e"
+          ],
+          "footer": "2021-01-01 week 2021-W53-e"
+        },
+        "after": {
+          "row": [
+            "2021-01-01 week 2020-W53-5",
+            "2020-12-31 week 2020-W53-4",
+            "2021-01-04 week 2021-W01-1",
+            "2020 20 2021 day 5 05 5 5 Fri Friday F Fri Friday F",
+            "2 02 Q2 2nd quarter 2 2 02 Q2 2nd quarter 2",
+            "2021-01-01 week 2020-W53-5"
+          ],
+          "footer": "2021-01-01 week 2020-W53-5"
+        },
+        "changed": 7
+      },
+      {
+        "locale": "de_DE",
+        "archiveBytes": 7279,
+        "sha256": "a5789464c72629540504143744581f2404e0be4b05148355227ad71be555f748",
+        "weekStartsOn": 2,
+        "minimumDaysInFirstWeek": 4,
+        "before": {
+          "row": [
+            "2021-01-01 week 2021-W53-e",
+            "2020-12-31 week 2020-W53-e",
+            "2021-01-04 week 2021-W01-e",
+            "Y 21 2021 day e ee c cc eee eeee eeeee ccc cccc ccccc",
+            "2 02 Q2 Quarter 2 2 2 02 022 0202 02022",
+            "2021-01-01 week 2021-W53-e"
+          ],
+          "footer": "2021-01-01 week 2021-W53-e"
+        },
+        "after": {
+          "row": [
+            "2021-01-01 week 2020-W53-5",
+            "2020-12-31 week 2020-W53-4",
+            "2021-01-04 week 2021-W01-1",
+            "2020 20 2021 day 5 05 5 5 Fr. Freitag F Fr Freitag F",
+            "2 02 Q2 2. Quartal 2 2 02 Q2 2. Quartal 2",
+            "2021-01-01 week 2020-W53-5"
+          ],
+          "footer": "2021-01-01 week 2020-W53-5"
+        },
+        "changed": 7
+      },
+      {
+        "locale": "fr_FR",
+        "archiveBytes": 7285,
+        "sha256": "07132586a1cb738da28d86f43d4e7914d6faf46fcfabced66f2a72fb6a2eb195",
+        "weekStartsOn": 2,
+        "minimumDaysInFirstWeek": 4,
+        "before": {
+          "row": [
+            "2021-01-01 week 2021-W53-e",
+            "2020-12-31 week 2020-W53-e",
+            "2021-01-04 week 2021-W01-e",
+            "Y 21 2021 day e ee c cc eee eeee eeeee ccc cccc ccccc",
+            "2 02 Q2 Quarter 2 2 2 02 022 0202 02022",
+            "2021-01-01 week 2021-W53-e"
+          ],
+          "footer": "2021-01-01 week 2021-W53-e"
+        },
+        "after": {
+          "row": [
+            "2021-01-01 week 2020-W53-5",
+            "2020-12-31 week 2020-W53-4",
+            "2021-01-04 week 2021-W01-1",
+            "2020 20 2021 day 5 05 5 5 ven. vendredi V ven. vendredi V",
+            "2 02 T2 2e trimestre 2 2 02 T2 2e trimestre 2",
+            "2021-01-01 week 2020-W53-5"
+          ],
+          "footer": "2021-01-01 week 2020-W53-5"
+        },
+        "changed": 7
+      },
+      {
+        "locale": "es_ES",
+        "archiveBytes": 7284,
+        "sha256": "8bfbaff45a5e1f2844853a91dc956f758323499dd5b405ee53ffc1f65d65426f",
+        "weekStartsOn": 2,
+        "minimumDaysInFirstWeek": 4,
+        "before": {
+          "row": [
+            "2021-01-01 week 2021-W53-e",
+            "2020-12-31 week 2020-W53-e",
+            "2021-01-04 week 2021-W01-e",
+            "Y 21 2021 day e ee c cc eee eeee eeeee ccc cccc ccccc",
+            "2 02 Q2 Quarter 2 2 2 02 022 0202 02022",
+            "2021-01-01 week 2021-W53-e"
+          ],
+          "footer": "2021-01-01 week 2021-W53-e"
+        },
+        "after": {
+          "row": [
+            "2021-01-01 week 2020-W53-5",
+            "2020-12-31 week 2020-W53-4",
+            "2021-01-04 week 2021-W01-1",
+            "2020 20 2021 day 5 05 5 5 vie viernes V vie viernes V",
+            "2 02 T2 2.º trimestre 2 2 02 T2 2.º trimestre 2",
+            "2021-01-01 week 2020-W53-5"
+          ],
+          "footer": "2021-01-01 week 2020-W53-5"
+        },
+        "changed": 7
+      }
+    ]
+  },
+  "corpus": {
+    "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+    "unchangedReadable": {
+      "numbers": 93,
+      "key": 2,
+      "pages": 2
+    },
+    "matchingReadErrors": [
+      "badindexzip.numbers",
+      "badzipfile.numbers",
+      "corrupted-zip.numbers",
+      "corrupted.numbers",
+      "encrypted-broken.numbers",
+      "encrypted-non-latin.numbers",
+      "encrypted.numbers",
+      "fixture.key",
+      "fixture.pages"
+    ],
+    "quarterWorkbook": {
+      "path": "test-categories.numbers",
+      "sha256": "368b2349e1734c684ee055674ce3c4ba34d52e7471d9398753aca2ce5c8a865b",
+      "checks": 22,
+      "first": "2010-Q1",
+      "last": "2015-Q2"
+    }
+  },
+  "delivery": {
+    "fixture": {
+      "archiveBytes": 7109,
+      "sha256": "768d8d5c3fc57898ecbdb289dddd483ef4b10826d50fdc1a58d3a36767908fc8",
+      "row": [
+        "2021-01-01 week 2020-W53-5",
+        "2020-12-31 week 2020-W53-4",
+        "2021-01-04 week 2021-W01-1",
+        "2020 20 2021 day 5 05 5 5 ven. vendredi V ven. vendredi V",
+        "2 02 T2 2e trimestre 2 2 02 T2 2e trimestre 2",
+        "2021-01-01 week 2020-W53-5"
+      ],
+      "footer": "2021-01-01 week 2020-W53-5"
+    },
+    "modes": [
+      "split",
+      "gzip",
+      "br",
+      "offline"
+    ],
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "verifiedChecks": 24,
+    "cliOfflineHtml": {
+      "calendar": 17854876,
+      "quarters": 18364584
+    },
+    "before": {
+      "splitIworkWorker": {
+        "file": "assets/iwork-worker-OxMqYZBJ.js",
+        "raw": 527387,
+        "gzip": 161024,
+        "brotli": 136575
+      },
+      "allInOne": {
+        "raw": 7611129,
+        "gzip": 3946243,
+        "brotli": 3767567,
+        "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+        "brotliEncoder": "Brotli quality 11",
+        "gzipFile": "filens.js.gz",
+        "brotliFile": "filens.js.br",
+        "limit": 4000000
+      }
+    },
+    "after": {
+      "splitIworkWorker": {
+        "file": "assets/iwork-worker-ChZQ-kMf.js",
+        "raw": 528605,
+        "gzip": 161594,
+        "brotli": 136789
+      },
+      "allInOne": {
+        "raw": 7611974,
+        "gzip": 3946515,
+        "brotli": 3768159,
+        "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+        "brotliEncoder": "Brotli quality 11",
+        "gzipFile": "filens.js.gz",
+        "brotliFile": "filens.js.br",
+        "limit": 4000000
+      }
+    },
+    "gzipSha256": "83d467f19d74587894a4e3f2844cf3ee1beaf31d72cd18bfcf77711f359269e7",
+    "brotliSha256": "12e63272957c73e418c9444b59627cc2117e0b01833c7c396baeede7c48b8648"
+  },
+  "regression": {
+    "iworkUnitTests": 498,
+    "numbersAndIworkBrowserTests": 345
+  },
+  "scope": "Native Numbers Gregorian date formats use locale week rules, with CLDR 48 territory defaults when the runtime does not expose week information. Numeric weekday fields and weekday names through narrow width are covered. Older files without saved quarter labels retain the prior generic quarter labels."
+}

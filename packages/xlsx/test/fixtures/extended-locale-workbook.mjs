@@ -1,5 +1,39 @@
 import JSZip from 'jszip';
 
+// Cached masks and results from the TestsNumerals sheet in TDF attachment 127253.
+export const savedNumeralFormats = [
+  ['09000449', 'ta-IN,0900', '௧௨௩௪௫௬௭௮௯0'],
+  ['11000473', 'ti-ET,1100', '፩፪፫፬፭፮፯፰፱0'],
+  ['1C000411', 'ja-JP,1C00', '壱弐参四伍六七八九〇'],
+  ['1E000804', 'zh-CN,1E00', '一二三四五六七八九○'],
+  ['21000404', 'zh-TW,2100', '一二三四五六七八九○'],
+  ['24000412', 'ko-KR,2400', '一二三四五六七八九０'],
+  ['25000412', 'ko-KR,2500', '壹貳參四伍六七八九零']
+];
+
+export async function createSavedNumeralWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Numerals" sheetId="1" r:id="sheet"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  zip.file('xl/styles.xml', `<styleSheet xmlns:fmt="http://schemas.microsoft.com/office/spreadsheetml/2015/02/main">
+    <numFmts>${savedNumeralFormats.map(([legacy], index) =>
+      `<numFmt numFmtId="${164 + index}" formatCode="[$-${legacy}]0"/>`).join('')}</numFmts>
+    <cellXfs><xf numFmtId="0"/>${savedNumeralFormats.map((_, index) => `<xf numFmtId="${164 + index}"/>`).join('')}</cellXfs>
+    <dxfs><dxf><numFmt numFmtId="180" formatCode="0" fmt:formatCode16="[Blue][$-ko-KR,2500]0"/></dxf></dxfs>
+    </styleSheet>`);
+  zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetFormatPr defaultColWidth="28"/><sheetData>
+    ${savedNumeralFormats.map(([, named], index) => {
+      const row = index + 1;
+      return `<row r="${row}"><c r="A${row}" s="${row}"><v>1234567890</v></c>
+        <c r="B${row}"><f>TEXT(A${row},"[$-${named}]0")</f></c><c r="C${row}"><f>A${row}+1</f></c></row>`;
+    }).join('')}
+    <row r="1048576"><c r="XFD1048576"><f>A7</f></c></row>
+    </sheetData><conditionalFormatting sqref="XFD1048576">
+      <cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="0"><formula>0</formula></cfRule>
+    </conditionalFormatting></worksheet>`);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createExtendedLocaleWorkbook(date1904 = false) {
   const zip = new JSZip();
   const era = '[$-ja-JP-x-gannen]ggge&quot;年&quot;m&quot;月&quot;d&quot;日&quot;';
@@ -87,6 +121,30 @@ export async function createExtendedLocaleWorkbook(date1904 = false) {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createPersianCalendarWorkbook(date1904 = false) {
+  const zip = new JSZip();
+  const numeric = '[$-fa-IR,16]yyyy/mm/dd';
+  const clock = '[$-fa-IR,0316]dd mmmm yyyy hh:mm:ss';
+  zip.file('xl/workbook.xml', `<workbook><workbookPr date1904="${Number(date1904)}"/>
+    <sheets><sheet name="Persian Calendar" sheetId="1" r:id="sheet"/></sheets></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
+  zip.file('xl/styles.xml', `<styleSheet xmlns:fmt="http://schemas.microsoft.com/office/spreadsheetml/2015/02/main">
+    <numFmts><numFmt numFmtId="164" formatCode="[$-160429]yyyy/mm/dd"/>
+      <numFmt numFmtId="165" formatCode="dd mmmm yyyy hh:mm:ss" fmt:formatCode16="${clock}"/></numFmts>
+    <cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs>
+    <dxfs><dxf><numFmt numFmtId="166" formatCode="0" fmt:formatCode16="[Blue]${clock}"/></dxf></dxfs>
+    </styleSheet>`);
+  zip.file('xl/worksheets/sheet.xml', `<worksheet><sheetFormatPr defaultColWidth="30"/><sheetData>
+    <row r="1"><c r="A1" s="1"><v>${date1904 ? 43909 : 45371}</v></c>
+      <c r="B1"><f>TEXT(A1,"${numeric}")</f></c><c r="C1" s="2" t="d"><v>2025-03-21T14:30:45Z</v></c>
+      <c r="D1"><f>A1+1</f></c></row>
+    <row r="1048576"><c r="XFD1048576"><f>DATE(2025,3,20)+TIME(14,30,45)</f></c></row>
+    </sheetData><conditionalFormatting sqref="XFD1048576">
+      <cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="0"><formula>0</formula></cfRule>
+    </conditionalFormatting></worksheet>`);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createUmmAlQuraWorkbook(date1904 = false) {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', `<workbook><workbookPr date1904="${Number(date1904)}"/>
@@ -152,9 +210,14 @@ export async function createEastAsianCalendarWorkbook(date1904 = false) {
       <c r="B2" s="4" t="d"><v>2017-06-24T14:30:45Z</v></c>
       <c r="C2"><f>TEXT(B2,"[$-130411]yyyy-mm-dd")</f></c>
     </row>
-    <row r="1048576"><c r="XFB1048576"><f>B2</f></c>
+    <row r="3">
+      <c r="A3" s="2"><f>DATE(1987,8,1)+TIME(14,30,45)</f></c>
+      <c r="B3"><f>TEXT(A3,"[$-110804]yyyy-mm-dd")</f></c>
+      <c r="C3"><f>MONTH(A3)*100+DAY(A3)</f></c>
+    </row>
+    <row r="1048576"><c r="XFA1048576"><f>DATE(2018,12,1)</f></c><c r="XFB1048576"><f>B2</f></c>
       <c r="XFC1048576"><f>DATE(2023,3,22)+TIME(14,30,45)</f></c><c r="XFD1048576"><f>D1</f></c></row>
-    </sheetData><conditionalFormatting sqref="D1 XFD1048576">
+    </sheetData><conditionalFormatting sqref="D1 XFA1048576 XFD1048576">
       <cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="0"><formula>0</formula></cfRule>
     </conditionalFormatting><conditionalFormatting sqref="XFC1048576">
       <cfRule type="cellIs" operator="greaterThan" priority="2" dxfId="1"><formula>0</formula></cfRule>

@@ -55,6 +55,14 @@ export function readLocalPath(value: unknown, segments: readonly string[]): unkn
   return value;
 }
 
+export function readXmlBoolean(value: unknown): boolean | undefined {
+  if (typeof value !== 'string') return undefined;
+  const token = value.trim();
+  if (token === '1' || token === 'true') return true;
+  if (token === '0' || token === 'false') return false;
+  return undefined;
+}
+
 export function toArray<T = unknown>(value: unknown): T[] {
   if (value == null) return [];
   return Array.isArray(value) ? (value as T[]) : [value as T];

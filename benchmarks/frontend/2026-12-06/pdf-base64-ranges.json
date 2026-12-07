@@ -1,0 +1,212 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "20.20.2",
+  "method": "Preload the runtime and obtain the data URL string before timing createPreview through its first onRendered callback. Compare fresh pages in five alternating Chromium pairs on the split builds. Observe binary XHR responses, Blob slices read by FileReader and Base64 output from atob. The Base64 block total includes extra bytes decoded for quartet alignment. Delivery checks use fresh pages in three engines, with the preceding split build as the reference.",
+  "adobe": {
+    "name": "PDF 32000-1:2008",
+    "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "bytes": 22491828,
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pages": 756,
+    "viewport": {
+      "width": 1150,
+      "height": 860
+    },
+    "before": {
+      "firstPaintSourceBytes": 22491828,
+      "throughFinalPageSourceBytes": 22491828,
+      "medianRenderedMs": 310.59999990463257
+    },
+    "after": {
+      "firstPaintSourceBytes": 2831028,
+      "firstPaintBase64DecodeBytes": 2831115,
+      "firstPaintRanges": 44,
+      "throughFinalPageSourceBytes": 3027636,
+      "throughFinalPageBase64DecodeBytes": 3027729,
+      "throughFinalPageRanges": 47,
+      "medianRenderedMs": 178.59999990463257
+    },
+    "pairedChromiumObservations": [
+      {
+        "mode": "before",
+        "renderedMs": 332.40000009536743
+      },
+      {
+        "mode": "split",
+        "renderedMs": 193.09999990463257
+      },
+      {
+        "mode": "split",
+        "renderedMs": 192.39999961853027
+      },
+      {
+        "mode": "before",
+        "renderedMs": 308.69999980926514
+      },
+      {
+        "mode": "before",
+        "renderedMs": 310.59999990463257
+      },
+      {
+        "mode": "split",
+        "renderedMs": 175.59999990463257
+      },
+      {
+        "mode": "split",
+        "renderedMs": 178.59999990463257
+      },
+      {
+        "mode": "before",
+        "renderedMs": 311.3999996185303
+      },
+      {
+        "mode": "before",
+        "renderedMs": 310.40000009536743
+      },
+      {
+        "mode": "split",
+        "renderedMs": 178.40000009536743
+      }
+    ],
+    "firstPageTextSha256": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670",
+    "lastPageTextSha256": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+  },
+  "attachment": {
+    "factory": "packages/pdf/test/fixtures/range-source.mjs#createPdfAttachmentRangeFixture(false, true, 20 * 1024 * 1024)",
+    "bytes": 20972652,
+    "sha256": "7fac0eea8d3832f4620b1da81540fd3efb80059f990ed0621d80b075f6c24d3c",
+    "payloadSize": 20971520,
+    "payloadSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47",
+    "before": {
+      "firstPaintSourceBytes": 20972652,
+      "throughListSourceBytes": 20972652
+    },
+    "after": {
+      "firstPaintSourceBytes": 66668,
+      "throughListSourceBytes": 66668,
+      "throughDownloadSourceBytes": 20972652,
+      "maxRangeBytes": 1048576,
+      "downloadedPayloadSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47"
+    }
+  },
+  "delivery": {
+    "before": {
+      "splitPdfDriver": {
+        "file": "chunks/pdf-driver-BHFX9D4c.js",
+        "raw": 78287,
+        "gzip": 25189,
+        "brotli": 22609
+      },
+      "allInOne": {
+        "raw": 7610052,
+        "gzip": 3945812,
+        "brotli": 3767235,
+        "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+        "brotliEncoder": "Brotli quality 11",
+        "gzipFile": "filens.js.gz",
+        "brotliFile": "filens.js.br",
+        "limit": 4000000
+      }
+    },
+    "after": {
+      "splitPdfDriver": {
+        "file": "chunks/pdf-driver-Bv6Ch_kC.js",
+        "raw": 78959,
+        "gzip": 25504,
+        "brotli": 22916
+      },
+      "allInOne": {
+        "raw": 7610729,
+        "gzip": 3946221,
+        "brotli": 3767365,
+        "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+        "brotliEncoder": "Brotli quality 11",
+        "gzipFile": "filens.js.gz",
+        "brotliFile": "filens.js.br",
+        "limit": 4000000
+      }
+    },
+    "gzipSha256": "63aedf3fea31feba430ddc413e20db5a43486edb94f43633e22fa05bbed100c3",
+    "brotliSha256": "5a7c92d71ddb328847716125d14e30ef594caecc36f31432fe39f85c699d4c18",
+    "matchedModes": [
+      "split",
+      "gzip",
+      "br"
+    ],
+    "browserEvidence": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "firstPageRaster": {
+          "width": 430,
+          "height": 608,
+          "sha256": "447ffe32e86c9d1bc034c6edd5af93b675c45af370b52e7bb738d38a4dbeaa0d"
+        },
+        "lastPageRaster": {
+          "width": 430,
+          "height": 608,
+          "sha256": "c081dc8e9df577b93f4242a1fabeda41e09e2d1569796f43e8a196325266f234"
+        },
+        "attachmentPageRaster": {
+          "width": 300,
+          "height": 300,
+          "sha256": "39b076692ada7b467d0355af0733dc8fdcb640fa646025d53136f10352fe142f"
+        }
+      },
+      "firefox": {
+        "version": "159.0",
+        "firstPageRaster": {
+          "width": 430,
+          "height": 608,
+          "sha256": "447ffe32e86c9d1bc034c6edd5af93b675c45af370b52e7bb738d38a4dbeaa0d"
+        },
+        "lastPageRaster": {
+          "width": 430,
+          "height": 608,
+          "sha256": "c081dc8e9df577b93f4242a1fabeda41e09e2d1569796f43e8a196325266f234"
+        },
+        "attachmentPageRaster": {
+          "width": 300,
+          "height": 300,
+          "sha256": "39b076692ada7b467d0355af0733dc8fdcb640fa646025d53136f10352fe142f"
+        }
+      },
+      "webkit": {
+        "version": "27.2",
+        "firstPageRaster": {
+          "width": 430,
+          "height": 608,
+          "sha256": "9469d42c124443cb250ede81807edeb3c327b785883316fcbcca851dab8538b6"
+        },
+        "lastPageRaster": {
+          "width": 430,
+          "height": 608,
+          "sha256": "5a716320861baaf81ba82c04843cea0f2073ada1cc4c6181e1e7cb55b57a02fd"
+        },
+        "attachmentPageRaster": {
+          "width": 300,
+          "height": 300,
+          "sha256": "39b076692ada7b467d0355af0733dc8fdcb640fa646025d53136f10352fe142f"
+        }
+      }
+    },
+    "comparisons": 18,
+    "cliOfflineHtml": {
+      "bytes": 47835419,
+      "pagesVerified": [
+        1,
+        756
+      ],
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    }
+  },
+  "regression": {
+    "pdfUnitTests": 170,
+    "localRangeLifecycleAndSearchBrowserTests": 213
+  },
+  "scope": "Virtual mode supports plain Base64 strings with more than 128 KiB of decoded PDF data. The caller retains the encoded input. Escaped or whitespace-separated payloads and small or non-virtual inputs use the browser URL path. The CLI offline HTML control opens its usual local File."
+}

@@ -1,0 +1,132 @@
+{
+  "date": "2026-12-06",
+  "source": "https://github.com/masaccio/numbers-parser/tree/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data",
+  "referenceParser": "https://github.com/LibreOffice/libetonyek/blob/82cc377fe44a28fe3f2d89358e0f967962f7cb5a/src/lib/IWAParser.cpp",
+  "method": "Compare the parsed content models from before and after the patch. After removing only the two text highlight fields, all readable content models match. The Pages and Keynote demo content models also match with those fields included.",
+  "corpus": {
+    "inputs": 101,
+    "readable": 94,
+    "skipped": [
+      "badindexzip.numbers",
+      "badzipfile.numbers",
+      "corrupted-zip.numbers",
+      "corrupted.numbers",
+      "encrypted-broken.numbers",
+      "encrypted-non-latin.numbers",
+      "encrypted.numbers"
+    ],
+    "numbersTables": 216,
+    "numbersCells": 153714,
+    "changed": [
+      {
+        "name": "issue-99.numbers",
+        "bytes": 106544,
+        "sha256": "6b1045ab44124670ec9297c997c17ff408fcb15a5287ad61e0805736b7054986",
+        "changedCells": 2,
+        "changedRuns": 2,
+        "samples": [
+          {
+            "sheet": "Sheet 1",
+            "table": "Table 1",
+            "row": 1,
+            "column": 1,
+            "runs": [
+              {
+                "text": "Whereas disregard and contempt",
+                "highlightColor": "#ffffff",
+                "highlightAlpha": 1
+              }
+            ]
+          },
+          {
+            "sheet": "Sheet 1",
+            "table": "Table 1",
+            "row": 2,
+            "column": 1,
+            "runs": [
+              {
+                "text": "Whereas disregard and contempt",
+                "highlightColor": "#ffffff",
+                "highlightAlpha": 1
+              }
+            ]
+          }
+        ],
+        "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/issue-99.numbers"
+      },
+      {
+        "name": "test-custom-formats.numbers",
+        "bytes": 248175,
+        "sha256": "76ab5ef712a5b80c363ce362c7f401290e5733459497ee70c6fc98cff4923b76",
+        "changedCells": 113,
+        "changedRuns": 113,
+        "samples": [
+          {
+            "sheet": "Numbers",
+            "table": "Table 1",
+            "row": 2,
+            "column": 4,
+            "runs": [
+              {
+                "text": "2/9",
+                "highlightColor": "#d5d5d5",
+                "highlightAlpha": 1
+              }
+            ]
+          },
+          {
+            "sheet": "Numbers",
+            "table": "Table 1",
+            "row": 3,
+            "column": 4,
+            "runs": [
+              {
+                "text": "2 1/3",
+                "highlightColor": "#d5d5d5",
+                "highlightAlpha": 1
+              }
+            ]
+          },
+          {
+            "sheet": "Numbers",
+            "table": "Table 1",
+            "row": 4,
+            "column": 4,
+            "runs": [
+              {
+                "text": "23 4/9",
+                "highlightColor": "#d5d5d5",
+                "highlightAlpha": 1
+              }
+            ]
+          }
+        ],
+        "url": "https://github.com/masaccio/numbers-parser/blob/972e1cf0cbcba0ec5178d8889b9b410542ebce2c/tests/data/test-custom-formats.numbers"
+      }
+    ]
+  },
+  "browser": {
+    "fixtures": [
+      "packages/iwork/test/fixtures/numbers-archive.mjs#createNumbersRichTextLinksArchive",
+      "test-custom-formats.numbers",
+      "issue-99.numbers"
+    ],
+    "checks": "Check inherited grayscale, half-transparent Display P3 override and explicit clear on the final virtual row. Check gray text backgrounds at Numbers!D2:D3 and white at Sheet 1!A1:A2 in the public files. Each sampled cell retains its transparent cell fill. The offline fixture checks make no HTTP requests.",
+    "engines": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "modes": [
+      "split",
+      "all-in-one",
+      "CLI offline HTML"
+    ],
+    "passedFixtureChecks": 27
+  },
+  "allInOneGzipBytes": {
+    "before": 3999515,
+    "after": 3999622,
+    "limit": 4000000
+  }
+}

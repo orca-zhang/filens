@@ -74,6 +74,96 @@ export async function createPresetTableWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createDeferredDifferentialWorkbook({ count = 12_000, stored = false, prefixed = false, mixed = false, dense = false } = {}) {
+  const zip = await JSZip.loadAsync(await createTableDifferentialWorkbook());
+  const addFirstSheet = async (path, end, xml) => {
+    const original = await zip.file(path).async('string');
+    zip.file(path, original.replace(end, end + xml));
+  };
+  await addFirstSheet('xl/workbook.xml', '<sheets>', '<sheet name="Overview" sheetId="2" r:id="overview"/>');
+  await addFirstSheet('xl/_rels/workbook.xml.rels', '<Relationships>', relate('overview', 'worksheet', 'worksheets/overview.xml'));
+  zip.file('xl/worksheets/overview.xml', `<worksheet xmlns="${spreadsheet}"><sheetData>${row(1, text('A1', 'Overview ready'))}</sheetData></worksheet>`);
+  const stylePath = 'xl/styles.xml';
+  const differential = rgb => `<dxf><font><b/><color rgb="FF${rgb}"/></font>${fill(rgb)}</dxf>`;
+  const padding = '<dxf/>' + (dense ? Array.from({ length: count - 1 }, (_, index) =>
+    differential((0x100001 + index).toString(16))).join('') : differential('AA0101').repeat(count - 1));
+  let styles = await zip.file(stylePath).async('string');
+  styles = styles.replace(/( dxfId=")(\d+)/g, (_, start, id) => start + (Number(id) + count))
+    .replace('<dxfs>', '<dxfs>' + padding)
+    .replace('<tableStyles>', '<tableStyles><tableStyle name="Unused"><tableStyleElement type="wholeTable" dxfId="1"/></tableStyle>');
+  if (mixed) styles = styles.replace('<dxfs>', '<dxfs><other:dxf xmlns:other="urn:foreign"/>')
+    .replace('<dxf/>', `<alt:dxf xmlns:alt="${spreadsheet}"/>`);
+  if (prefixed) styles = prefixXmlElements(styles, spreadsheet);
+  zip.file(stylePath, styles, { compression: stored ? 'STORE' : 'DEFLATE' });
+  const sheetPath = 'xl/worksheets/sheet.xml';
+  const sheet = await zip.file(sheetPath).async('string');
+  const denseRules = dense ? Array.from({ length: count }, (_, index) =>
+    `<conditionalFormatting sqref="J${index + 20}"><cfRule type="expression" priority="${index + 3}" dxfId="${count - index - 1}">`
+      + '<formula>TRUE</formula></cfRule></conditionalFormatting>').join('') : '';
+  zip.file(sheetPath, sheet.replace('dxfId="0"', `dxfId="${count}"`).replace('<tableParts', denseRules + '<tableParts')
+    .replace('</conditionalFormatting>', '</conditionalFormatting>'
+      + `<conditionalFormatting sqref="E4"><cfRule type="expression" priority="2" dxfId="${count + 21}"><formula>TRUE</formula></cfRule></conditionalFormatting>`));
+  for (const name of ['small', 'large']) {
+    const path = `xl/tables/${name}.xml`;
+    const table = await zip.file(path).async('string');
+    zip.file(path, table.replace(/(DxfId=")(\d+)/g, (_, start, id) => start + (Number(id) + count)));
+  }
+  if (stored) zip.file('tail.txt', ' '.repeat(256 * 1024), { compression: 'STORE' });
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createTableDifferentialWorkbook({ prefixed = false } = {}) {
+  const zip = await JSZip.loadAsync(await createStyledTableWorkbook());
+  const extraStyles = [
+    fill('FDE68A'), fill('CCFBF1'), fill('FDE2E4'),
+    fill('DBEAFE') + '<numFmt numFmtId="166" formatCode="&quot;USD &quot;0.00"/>',
+    fill('FED7AA'), fill('E9D5FF') + '<numFmt numFmtId="167" formatCode="0.000"/>',
+    fill('FF0000') + '<border>' + ['top', 'left', 'bottom', 'right'].map(side => line(side, 'B45309', 'thin')).join('') + '</border>',
+    '<border>' + line('bottom', '0891B2', 'thin') + '</border>',
+    '<border>' + line('bottom', 'A21CAF', 'thin') + '</border>'
+  ];
+  const stylesPath = 'xl/styles.xml';
+  const styles = await zip.file(stylesPath).async('string');
+  zip.file(stylesPath, styles.replace('</dxfs>', extraStyles.map(style => `<dxf>${style}</dxf>`).join('') + '</dxfs>'));
+  const tableFormats = ' headerRowDxfId="12" dataDxfId="13" totalsRowDxfId="14" tableBorderDxfId="18"'
+    + ' headerRowBorderDxfId="19" totalsRowBorderDxfId="20"';
+  const columnFormats = ' headerRowDxfId="16" dataDxfId="15" totalsRowDxfId="17"';
+  for (const [part, column] of [['small', 'Amount'], ['large', 'Value']]) {
+    const path = `xl/tables/${part}.xml`;
+    let table = (await zip.file(path).async('string')).replace(' totalsRowCount="1"', ' totalsRowCount="1"' + tableFormats)
+      .replace(` name="${column}"/>`, ` name="${column}"${columnFormats}/>`);
+    if (part === 'large') table = table.replace(/<tableStyleInfo[^>]*\/>/, '');
+    zip.file(path, prefixed ? prefixXmlElements(table, 'http://purl.oclc.org/ooxml/spreadsheetml/main') : table);
+  }
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createWideTableWorkbook({ prefixed = false, commented = false, ranged = false } = {}) {
+  const zip = await JSZip.loadAsync(await createTableDifferentialWorkbook());
+  const addedColumns = 16_384 - 4 - 11;
+  const formula = 'IFERROR(IF([@Type]="Approved",[@[Value &amp; Tax]]*1.125,[@[Value &amp; Tax]]),0)';
+  const columns = Array.from({ length: addedColumns }, (_, index) =>
+    `<tableColumn id="${index + 1}" name="Saved amount ${index + 1}"><calculatedColumnFormula>${formula}</calculatedColumnFormula></tableColumn>`);
+  if (commented) columns[8_000] += '<!-- Saved calculation columns -->';
+  const filter = '<autoFilter ref="L2:XFD1048575">'
+    + `<filterColumn colId="${addedColumns + 3}"><filters><filter val="4.5"/></filters></filterColumn>`
+    + '<sortState ref="L3:XFD1048575"><sortCondition ref="XFD3:XFD1048575" descending="1"/></sortState></autoFilter>';
+  const path = 'xl/tables/large.xml';
+  const table = (await zip.file(path).async('string')).replace('ref="XFA2:', 'ref="L2:')
+    .replace(/<tableColumn id="([1-4])"/g, (_, id) => `<tableColumn id="${Number(id) + addedColumns}"`)
+    .replace(' name="Value"', ' name="Value &amp; Tax"')
+    .replace('<tableColumns count="4">', `${filter}<tableColumns count="${addedColumns + 4}">${columns.join('')}`);
+  zip.file(path, prefixed ? prefixXmlElements(table, 'http://purl.oclc.org/ooxml/spreadsheetml/main') : table);
+  const sheetPath = 'xl/worksheets/sheet.xml';
+  const sheet = (await zip.file(sheetPath).async('string'))
+    .replace('<c r="XFD2" t="str"><v>Value</v></c>', text('XFD2', 'Value &amp; Tax'))
+    .replace(number('D3', 12, ' s="1"'), number('D3', 12, ' s="1"') + number('XFD3', 4.5))
+    .replace('</sheetData>', '<row r="1048576"><c r="XFD1048576"><f>SUBTOTAL(9,LargeLedger[Value &amp; Tax])</f></c></row></sheetData>');
+  zip.file(sheetPath, sheet);
+  if (ranged) zip.file('tail.txt', ' '.repeat(256 * 1024));
+  return zip.generateAsync({ type: 'uint8array', compression: ranged ? 'STORE' : 'DEFLATE' });
+}
+
 export async function createFilterHeaderWorkbook({ large = false, prefixedTable = false } = {}) {
   const zip = await JSZip.loadAsync(await createStyledTableWorkbook());
   const workbook = await zip.file('xl/workbook.xml').async('string');
@@ -88,11 +178,14 @@ export async function createFilterHeaderWorkbook({ large = false, prefixedTable 
     .replace('SUM(Ledger[Amount])', 'SUBTOTAL(9,Ledger[Amount])'));
   const active = (id, extra = '') => `<filterColumn colId="${id}"><filters><filter val="keep"/>${extra}</filters></filterColumn>`;
   const hide = '<filterColumn colId="2" hiddenButton="1"/><filterColumn colId="3" showButton="0"/>';
+  const sort = (ref, conditions) => `<sortState ref="${ref}">${conditions}</sortState>`;
+  const condition = (ref, props = '') => `<sortCondition ref="${ref}"${props}/>`;
   const extra = large ? Array.from({ length: 13_000 }, (_, index) =>
     `<filter val="Saved report code ${index} &amp; another selected value"/>`).join('') : '';
   for (const [name, ref, entries] of [
-    ['small', 'B2:E7', active(0, extra) + hide],
-    ['large', 'XFA2:XFD1048575', active(3)]
+    ['small', 'B2:E7', active(0, extra) + hide + sort('B3:E7', condition('B2:B7', ' descending="1"')
+      + condition('C3:C7') + condition('E3:E7', ' sortBy="cellColor" dxfId="0"') + condition('F3:F7'))],
+    ['large', 'XFA2:XFD1048575', active(3) + sort('XFA3:XFD1048575', condition('XFD3:XFD1048575'))]
   ]) {
     const path = `xl/tables/${name}.xml`;
     const table = await zip.file(path).async('string');
@@ -106,6 +199,7 @@ export async function createFilterHeaderWorkbook({ large = false, prefixedTable 
     <sheetData>${row(1, text('B1', 'الحالة'), text('C1', 'Description'), text('D1', 'Hidden'), text('E1', 'Visible'))}
     ${row(2, number('B2', 1), '<c r="G2"><f>SUBTOTAL(9,B2:B4)</f></c>')}
     <row r="3" hidden="1">${number('B3', 50)}</row>${row(4, number('B4', 5))}
-    </sheetData><autoFilter ref="B1:F8">${active(0, extra)}${hide}${active(50)}</autoFilter></worksheet>`);
+    </sheetData><autoFilter ref="B1:F8">${active(0, extra)}${hide}${active(50)}</autoFilter>
+    ${sort('B2:F8', condition('B2:B8', ' descending="true"') + condition('D2:D8') + condition('C3:D8'))}</worksheet>`);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

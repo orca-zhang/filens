@@ -1,0 +1,190 @@
+{
+  "date": "2026-12-06",
+  "platform": {
+    "os": "macOS",
+    "release": "25.6.0",
+    "arch": "arm64",
+    "node": "20.20.2",
+    "chromium": "159.0.8154.6"
+  },
+  "method": "Load the same fixture over HTTP ranges in both split builds. Alternate builds over five paired trials per file, with fresh Chromium contexts. Measure from invoking the preview to its first rendered callback. Inspect archive records and synthetic row-offset bytes in the initial worker message. Compare first-page screenshots and rendered text after fonts and images load.",
+  "scope": "Counts describe structured clone payloads. The timings include source range reads, media loading, model building, and the first rendered callback.",
+  "workerSha256": {
+    "before": "e371bce7a4642e6c1a64adfab50d3be1f8adad97fde9ba03b09a4a9125d7172a",
+    "after": "833bee26f1ee1b18f737d8f0812bbce7e2a10cfb24d11b2a34eec49d330018fd"
+  },
+  "workloads": [
+    {
+      "name": "pages",
+      "source": "apps/demo/public/samples/a.pages",
+      "bytes": 858258,
+      "sha256": "4714477138d0a4090fc2ee2ba2ebb6adcd0fb6ce20a28897a6247a8e17d1ddce",
+      "pagesOrSlides": 3,
+      "firstPageTextSha256": "309f03d6623719715dbcb9af3aa8645eb60d0f7958dbadbb7f530f145c893506",
+      "firstPageScreenshotSha256": "3ee3a9a19935c595cd856da23e9639b4c661ce75fa828c3e7a5b3f5f641d0afe",
+      "before": {
+        "archiveRecords": 1095,
+        "tileOffsetBytesInArchiveReply": 0,
+        "onRenderedMs": {
+          "median": 203.9,
+          "samples": [
+            208.5,
+            203.9,
+            204.9,
+            199.9,
+            199.8
+          ]
+        }
+      },
+      "after": {
+        "archiveRecords": 0,
+        "tileOffsetBytesInArchiveReply": 0,
+        "onRenderedMs": {
+          "median": 191.3,
+          "samples": [
+            197.4,
+            194.6,
+            191.3,
+            189.4,
+            186.1
+          ]
+        }
+      }
+    },
+    {
+      "name": "large-pages",
+      "source": "apps/demo/public/samples/a.pages",
+      "bytes": 2590058,
+      "sha256": "8017bd60346c1ccb44cb4f76a5fe3fca192f9712888a37bdfd1eb03cfd781760",
+      "pagesOrSlides": 3,
+      "firstPageTextSha256": "309f03d6623719715dbcb9af3aa8645eb60d0f7958dbadbb7f530f145c893506",
+      "firstPageScreenshotSha256": "3ee3a9a19935c595cd856da23e9639b4c661ce75fa828c3e7a5b3f5f641d0afe",
+      "fixtureChange": "Add an unreferenced IWA entry with 16 tiles, each holding 128 blank row offset buffers of 16,384 bytes. Store the ZIP entries and add 128 KiB of tail padding.",
+      "before": {
+        "archiveRecords": 1111,
+        "tileOffsetBytesInArchiveReply": 33554432,
+        "onRenderedMs": {
+          "median": 249.1,
+          "samples": [
+            250.5,
+            248.7,
+            249,
+            250.9,
+            249.1
+          ]
+        }
+      },
+      "after": {
+        "archiveRecords": 0,
+        "tileOffsetBytesInArchiveReply": 0,
+        "onRenderedMs": {
+          "median": 214.7,
+          "samples": [
+            214.9,
+            214.7,
+            215.9,
+            214.4,
+            214.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "key",
+      "source": "apps/demo/public/samples/filens-weekend.key",
+      "bytes": 1088999,
+      "sha256": "0d1fa06a23395434089ea24ce284fce2dfee4c7e1e51138be6038bb2ab41befb",
+      "pagesOrSlides": 3,
+      "firstPageTextSha256": "0215491595a25f3551b97d5e9e332bf02803f99e7a58ffecb62ff83a0c9ca5b4",
+      "firstPageScreenshotSha256": "3780d43b23bbc72872e1ebdb62727e8395f258d53200622de49112b40ff4d414",
+      "before": {
+        "archiveRecords": 1083,
+        "tileOffsetBytesInArchiveReply": 0,
+        "onRenderedMs": {
+          "median": 132.5,
+          "samples": [
+            129.9,
+            130.4,
+            134.3,
+            134.2,
+            132.5
+          ]
+        }
+      },
+      "after": {
+        "archiveRecords": 0,
+        "tileOffsetBytesInArchiveReply": 0,
+        "onRenderedMs": {
+          "median": 119.7,
+          "samples": [
+            118.8,
+            116,
+            119.7,
+            120.9,
+            120.4
+          ]
+        }
+      }
+    },
+    {
+      "name": "large-key",
+      "source": "apps/demo/public/samples/filens-weekend.key",
+      "bytes": 2820799,
+      "sha256": "5cec665b20e5afbb3311f43cc47e718d1c632215965f4c1282a24b622b098062",
+      "pagesOrSlides": 3,
+      "firstPageTextSha256": "0215491595a25f3551b97d5e9e332bf02803f99e7a58ffecb62ff83a0c9ca5b4",
+      "firstPageScreenshotSha256": "3780d43b23bbc72872e1ebdb62727e8395f258d53200622de49112b40ff4d414",
+      "fixtureChange": "Add an unreferenced IWA entry with 16 tiles, each holding 128 blank row offset buffers of 16,384 bytes. Store the ZIP entries and add 128 KiB of tail padding.",
+      "before": {
+        "archiveRecords": 1099,
+        "tileOffsetBytesInArchiveReply": 33554432,
+        "onRenderedMs": {
+          "median": 181.2,
+          "samples": [
+            182.3,
+            181.2,
+            182.8,
+            180.3,
+            180.6
+          ]
+        }
+      },
+      "after": {
+        "archiveRecords": 0,
+        "tileOffsetBytesInArchiveReply": 0,
+        "onRenderedMs": {
+          "median": 147.8,
+          "samples": [
+            151.4,
+            145.9,
+            150.5,
+            147.8,
+            146.8
+          ]
+        }
+      }
+    }
+  ],
+  "verification": {
+    "iworkUnitTests": 492,
+    "browserRegressionRuns": 39,
+    "additionalSlicedPagesChecks": 3,
+    "packagedBrowserChecks": 24,
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "packages": [
+      "split",
+      "HTTP gzip",
+      "HTTP Brotli",
+      "CLI offline HTML"
+    ]
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3999515,
+    "brotli": 3821239,
+    "limit": 4000000
+  }
+}

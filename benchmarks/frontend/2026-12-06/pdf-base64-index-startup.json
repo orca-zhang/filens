@@ -1,0 +1,166 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "fixture": {
+    "title": "PDF 32000-1:2008",
+    "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pdfBytes": 22491828,
+    "pages": 756,
+    "encodedCodeUnits": 32693295
+  },
+  "method": "Use the same percent-escaped, line-folded data URL for all builds. After fetching the URL string, measure through the shared preview onRendered callback in fresh Chromium pages. Rotate the order of the whole-read, preceding range reader and current range reader for five cycles. Measure the index separately in five fresh Node processes per revision, after reading the input string and forcing GC, and record process peak RSS before decoding a sample range.",
+  "firstRenderMs": {
+    "wholeUrlRead": {
+      "samples": [
+        355.4,
+        347.1,
+        364,
+        361.8,
+        345.6
+      ],
+      "median": 355.4,
+      "firstPaintBytes": 22491828
+    },
+    "priorIndex": {
+      "samples": [
+        393.9,
+        392.4,
+        408.4,
+        397.2,
+        397.4
+      ],
+      "median": 397.2,
+      "firstPaintBytes": 2831028
+    },
+    "currentIndex": {
+      "samples": [
+        248,
+        264.1,
+        263.6,
+        264.3,
+        261.6
+      ],
+      "median": 263.6,
+      "firstPaintBytes": 2831028
+    }
+  },
+  "indexOnly": {
+    "priorIndex": {
+      "indexMs": [
+        115.747,
+        124.406,
+        115.31,
+        116.399,
+        115.296
+      ],
+      "peakRssKiB": [
+        137616,
+        137648,
+        137408,
+        137248,
+        137136
+      ],
+      "retainedHeapBytes": [
+        155616,
+        155616,
+        152936,
+        152936,
+        155616
+      ],
+      "medianIndexMs": 115.747,
+      "medianPeakRssKiB": 137408,
+      "medianRetainedHeapBytes": 155616
+    },
+    "currentIndex": {
+      "indexMs": [
+        133.548,
+        130.637,
+        149.157,
+        136.771,
+        133.837
+      ],
+      "peakRssKiB": [
+        114336,
+        114176,
+        114272,
+        114192,
+        114576
+      ],
+      "retainedHeapBytes": [
+        98448,
+        98448,
+        115224,
+        98448,
+        98448
+      ],
+      "medianIndexMs": 133.837,
+      "medianPeakRssKiB": 114272,
+      "medianRetainedHeapBytes": 98448
+    }
+  },
+  "verification": {
+    "pdfUnitTests": 182,
+    "pdfBrowserRegressions": 543,
+    "nativeByteRangeComparisons": 360,
+    "deliveryChecks": 21,
+    "browsers": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "firstPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "447ffe32e86c9d1bc034c6edd5af93b675c45af370b52e7bb738d38a4dbeaa0d",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "lastPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "c081dc8e9df577b93f4242a1fabeda41e09e2d1569796f43e8a196325266f234",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "attachmentSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47"
+      },
+      "firefox": {
+        "version": "159.0",
+        "firstPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "447ffe32e86c9d1bc034c6edd5af93b675c45af370b52e7bb738d38a4dbeaa0d",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "lastPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "c081dc8e9df577b93f4242a1fabeda41e09e2d1569796f43e8a196325266f234",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "attachmentSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47"
+      },
+      "webkit": {
+        "version": "27.2",
+        "firstPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "9469d42c124443cb250ede81807edeb3c327b785883316fcbcca851dab8538b6",
+          "text": "a781125b948f774530a0e24efb43914ff40dd5f620cbe5bf219c28bd4b1a4670"
+        },
+        "lastPage": {
+          "width": 430,
+          "height": 608,
+          "pixels": "5a716320861baaf81ba82c04843cea0f2073ada1cc4c6181e1e7cb55b57a02fd",
+          "text": "4f13120fb231d77489d4c9b7d1156f88bcd173aedd47b37c4667dac98da5996b"
+        },
+        "attachmentSha256": "c1174f8ff4b9aa9d5b37f1aa0d5703ae04ef3dfdb838c5659986be47e2d49b47"
+      }
+    },
+    "compressedPreview": {
+      "gzipBytes": 3973408,
+      "brotliBytes": 3790459,
+      "limitBytes": 4000000
+    },
+    "cliOfflineHtmlBytes": 45896479
+  },
+  "scope": "Browser timing includes module loading, index construction and rendering. Isolated Node timing measures index construction alone. RSS includes the whole Node process and the encoded source string."
+}

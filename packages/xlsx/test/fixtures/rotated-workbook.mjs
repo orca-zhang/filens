@@ -1,13 +1,14 @@
 import JSZip from 'jszip';
 
-export async function createRotatedJustificationWorkbook() {
+export async function createRotatedJustificationWorkbook({ tall = false } = {}) {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Vertical writing" sheetId="1" r:id="sheet"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
   const style = (rotation, vertical, attrs = '') => `<xf><alignment textRotation="${rotation}" vertical="${vertical}" ${attrs}/></xf>`;
   zip.file('xl/styles.xml', '<styleSheet><cellXfs><xf/>'
     + style(180, 'distributed') + style(90, 'distributed') + style(255, 'distributed') + style(180, 'justify')
-    + style(180, 'distributed', 'horizontal="center"') + style(255, 'justify', 'justifyLastLine="1"') + '</cellXfs></styleSheet>');
+    + style(180, 'distributed', 'horizontal="center"') + style(255, 'justify', 'justifyLastLine="1"')
+    + (tall ? style(180, 'distributed', 'readingOrder="2"') : '') + '</cellXfs></styleSheet>');
   const value = (ref, index, text) => `<c r="${ref}" s="${index}" t="str"><v>${text}</v></c>`;
   const row = (index, cells, height) => `<row r="${index}"${height ? ` ht="${height}" customHeight="1"` : ''}>${cells}</row>`;
   const words = 'Alpha beta';
@@ -16,6 +17,19 @@ export async function createRotatedJustificationWorkbook() {
     + '<r><rPr><b/><color rgb="FFB91C1C"/></rPr><t>CD</t></r></is></c>';
   const splitWord = '<c r="B4" s="1" t="inlineStr"><is><r><t>Alpha beta&#10;</t></r>'
     + '<r><rPr><color rgb="FFB91C1C"/></rPr><t>So</t></r><r><rPr><i/></rPr><t>lo</t></r></is></c>';
+  if (tall) {
+    const styled = '<c r="D1" s="3" t="inlineStr"><is><r><t>UP </t></r>'
+      + '<r><rPr><b/><color rgb="FFB91C1C"/></rPr><t>MID</t></r><r><t> END</t></r></is></c>';
+    zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="12" defaultRowHeight="75"/>'
+      + '<sheetData>' + row(1, value('A1', 1, 'First Middle Last') + value('B1', 2, 'First Middle Last')
+        + value('C1', 3, 'Solo') + styled + value('E1', 4, 'Start stays together')
+        + value('F1', 5, 'One two&#10;Solo') + value('G1', 2, 'W'.repeat(360) + 'Marker' + 'W'.repeat(360))
+        + value('H1', 7, 'ערב אמצע בוקר'))
+      + '</sheetData><mergeCells>'
+      + [...'ABCDEFGH'].map(column => `<mergeCell ref="${column}1:${column}1048576"/>`).join('')
+      + '</mergeCells></worksheet>');
+    return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+  }
   zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="17" defaultRowHeight="15"/>'
     + '<cols><col min="5" max="5" hidden="1"/></cols><sheetData>'
     + row(1, value('A1', 1, words) + value('B1', 2, words) + value('C1', 3, 'ABC DEF') + value('D1', 4, words), 100)
@@ -114,6 +128,35 @@ export async function createStackedGeneralWorkbook() {
     + '</iconSet></cfRule></conditionalFormatting>'
     + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="2" dxfId="0">'
     + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createRotatedFormattedWorkbook() {
+  const zip = await JSZip.loadAsync(await createRotatedWorkbook());
+  const style = (rotation, mask, extra = '') => `<xf numFmtId="${mask}"><alignment textRotation="${rotation}" ${extra}/></xf>`;
+  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>'
+    + '<numFmt numFmtId="165" formatCode="[Red]&quot;$&quot;#,##0.00_)*."/></numFmts>'
+    + '<cellXfs><xf/>' + style(90, 164) + style(135, 165) + style(255, 165)
+    + style(90, 164, 'shrinkToFit="1"') + style(180, 46) + '</cellXfs>'
+    + '<dxfs><dxf><fill><patternFill><bgColor rgb="FFDCFCE7"/></patternFill></fill></dxf></dxfs></styleSheet>');
+  const number = (ref, index, value) => `<c r="${ref}" s="${index}"><v>${value}</v></c>`;
+  const row = (r, cells, height) => `<row r="${r}"${height ? ` ht="${height}" customHeight="1"` : ''}>${cells}</row>`;
+  const date = 45351, amount = 123456.78;
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="16" defaultRowHeight="18"/>'
+    + '<cols><col min="2" max="2" width="7"/></cols><sheetData>'
+    + row(1, number('A1', 1, date) + number('B1', 2, amount) + number('C1', 3, amount) + number('D1', 4, date)
+      + number('E1', 5, -0.5) + '<c r="F1"><f>IF(A1=45351,C1,0)</f></c>', 30)
+    + row(2, number('A2', 1, date) + number('B2', 2, amount) + number('C2', 3, amount), 160)
+    + row(3, number('A3', 1, date))
+    + row(12, number('H12', 1, date), 16) + row(13, '', 16)
+    + row(1048576, '<c r="XFD1048576" s="2"><f>C1*100</f></c>', 30)
+    + '</sheetData><mergeCells><mergeCell ref="H12:AW13"/></mergeCells>'
+    + '<conditionalFormatting sqref="C1"><cfRule type="iconSet" priority="1"><iconSet iconSet="3TrafficLights1">'
+    + '<cfvo type="num" val="0"/><cfvo type="num" val="5"/><cfvo type="num" val="10"/>'
+    + '</iconSet></cfRule></conditionalFormatting>'
+    + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="2" dxfId="0">'
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting>'
+    + '<hyperlinks><hyperlink ref="A1" location="A2"/></hyperlinks></worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 

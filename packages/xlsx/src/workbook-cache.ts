@@ -1,8 +1,8 @@
-import { estimatePreviewModelBytes, previewContentKey, previewModelCache, snapshotPreviewBytes, type PreviewFontReference, type PreviewLoadContext, type PreviewSource } from '@filens/core';
-import { readXlsxWorkbook, readCsvWorkbook, type WorksheetProgress } from './parser';
+import { estimatePreviewModelBytes, previewContentKey, previewModelCache, snapshotPreviewBytes, type PreviewFontReference, type PreviewLoadContext, type PreviewSource, type ZipEntry } from '@filens/core';
+import { readXlsxWorkbook, readCsvWorkbook, worksheetPivotStyles, type WorksheetProgress } from './parser';
 import { orderedWorksheetRows } from './cell-index';
 import { externalWorkbookCache, registerWorkbookFormulas, wasCalculatedWithClock } from './cell-value';
-import type { ParsedCell, ParsedCellStyle, ParsedRichText, ParsedSheet, ParsedWorkbook } from './types';
+import type { ParsedCell, ParsedCellStyle, ParsedPhoneticStyle, ParsedRichText, ParsedSheet, ParsedWorkbook } from './types';
 import { createWorksheetValueCell, emptyPreviewCells, WorksheetValueCell } from './worksheet-cell';
 import { PackedXlsxRowHeights } from './xlsx-row-heights';
 
@@ -30,10 +30,15 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
     return copy;
   };
   const richTexts = new Map<ParsedRichText, ParsedRichText>();
+  const copyPhoneticStyle = (style: ParsedPhoneticStyle): ParsedPhoneticStyle =>
+    ({ ...style, ...(style.font ? { font: copyFont(style.font) } : {}) });
   const copyRichText = (text: ParsedRichText) => {
     let copy = richTexts.get(text);
     if (!copy) {
       copy = { ...text, runs: text.runs.map(run => ({ ...run, ...(run.font ? { font: copyFont(run.font) } : {}) })) };
+      const guide = text.phoneticGuide;
+      if (guide) copy.phoneticGuide = { runs: guide.runs.map(run => ({ ...run })),
+        ...(guide.style ? { style: copyPhoneticStyle(guide.style) } : {}) };
       richTexts.set(text, copy);
     }
     return copy;
@@ -48,16 +53,20 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
     if (cell.richText) copy.richText = copyRichText(cell.richText);
     return copy;
   };
-  const worksheetStyles = workbook.sheets.some(sheet => sheet.conditionalRules || sheet.tables)
-    ? structuredClone(workbook.sheets.map(({ conditionalRules, tables }) => ({ conditionalRules, tables }))) : undefined;
+  const worksheetStyles = workbook.sheets.some(sheet => sheet.conditionalRules || sheet.tables || sheet.pivotStyles)
+    ? structuredClone(workbook.sheets.map(({ conditionalRules, tables, pivotStyles }) => ({ conditionalRules, tables, pivotStyles }))) : undefined;
   const clone: ParsedWorkbook = {
     warnings: workbook.warnings.slice(),
+    ...(workbook.hasCellImages ? { hasCellImages: true } : {}),
     ...(workbook.sourceSheetNames ? { sourceSheetNames: workbook.sourceSheetNames.slice() } : {}),
     ...(workbook.activeSheetIndex !== undefined ? { activeSheetIndex: workbook.activeSheetIndex } : {}),
     ...(workbook.definedNames ? { definedNames: workbook.definedNames.map(name => ({ ...name })) } : {}),
     ...(workbook.fonts ? { fonts: workbook.fonts.map(copyFont) } : {}),
     sheets: workbook.sheets.map((sheet, index) => ({ ...sheet,
       ...(sheet.topLeft ? { topLeft: { ...sheet.topLeft } } : {}),
+      ...(sheet.selection ? { selection: structuredClone(sheet.selection) } : {}),
+      ...(sheet.phoneticStyle ? { phoneticStyle: copyPhoneticStyle(sheet.phoneticStyle) } : {}),
+      ...(sheet.phoneticColumns ? { phoneticColumns: sheet.phoneticColumns.map(range => ({ ...range })) } : {}),
       ...(sheet.hiddenRows ? { hiddenRows: sheet.hiddenRows.map(range => ({ ...range })) } : {}),
       ...(sheet.hiddenColumns ? { hiddenColumns: sheet.hiddenColumns.map(range => ({ ...range })) } : {}),
       ...(sheet.rowHeightSource ? { rowHeightSource: sheet.rowHeightSource.rows instanceof PackedXlsxRowHeights
@@ -65,6 +74,8 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
       ...(sheet.sharedFormulas ? { sharedFormulas: structuredClone(sheet.sharedFormulas) } : {}),
       ...(sheet.merges ? { merges: sheet.merges.map(range => ({ ...range })) } : {}),
       ...(sheet.arrayFormulas ? { arrayFormulas: sheet.arrayFormulas.map(range => ({ ...range })) } : {}),
+      ...(sheet.pivotTables ? { pivotTables: structuredClone(sheet.pivotTables) } : {}),
+      ...(worksheetStyles?.[index].pivotStyles ? { pivotStyles: worksheetStyles[index].pivotStyles } : {}),
       ...(worksheetStyles?.[index].tables ? { tables: worksheetStyles[index].tables } : {}),
       ...(sheet.hyperlinks ? { hyperlinks: sheet.hyperlinks.map(link => ({ ...link })) } : {}),
       ...(sheet.autoFilter ? { autoFilter: structuredClone(sheet.autoFilter) } : {}),
@@ -120,11 +131,16 @@ function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
         const valueBytes = number === undefined ? cell.value.length * 2
           : Number.isInteger(number) && number >= -0x40000000 && number < 0x40000000 ? 0 : 16;
         bytes += (refLength + (cell.formula?.length ?? 0)) * 2 + valueBytes;
+        if (cell.image) bytes += 64 + 2 * (cell.image.part.length + (cell.image.alt?.length ?? 0));
         const richText = cell.richText;
         if (richText && !richTexts.has(richText)) {
           richTexts.add(richText);
           bytes += 64 + (richText.phonetic?.length ?? 0) * 2;
           for (const run of richText.runs) bytes += 128 + run.text.length * 2;
+          if (richText.phoneticGuide) {
+            bytes += 160;
+            for (const run of richText.phoneticGuide.runs) bytes += 64 + run.text.length * 2;
+          }
         }
         if (bytes > limit) return bytes;
       }
@@ -134,11 +150,12 @@ function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
 }
 
 export async function loadPreviewWorkbook(source: PreviewSource, context: PreviewLoadContext,
-  progress?: { csvRows(sheet: ParsedSheet): void; worksheet: WorksheetProgress; worksheetRows?: WorksheetProgress }): Promise<ParsedWorkbook> {
+  progress?: { csvRows(sheet: ParsedSheet): void; worksheet: WorksheetProgress; worksheetRows?: WorksheetProgress;
+    imageEntries?: (zip: ReadonlyMap<string, ZipEntry>) => void }): Promise<ParsedWorkbook> {
   const format = (context.route?.sourceFormat ?? context.descriptor.extension)?.trim().replace(/^\./, '').toLowerCase();
   if (format === 'csv') return readCsvWorkbook(source, context, progress?.csvRows);
   const parse = (input: PreviewSource) => readXlsxWorkbook(input, context, {
-    onSheet: progress?.worksheet, onRows: progress?.worksheetRows
+    onSheet: progress?.worksheet, onRows: progress?.worksheetRows, onImageEntries: progress?.imageEntries
   });
   // Hashing Blob or ranged inputs would require materializing the whole package.
   if (typeof source === 'string' || source instanceof Blob || context.zipEntries ||
@@ -147,12 +164,13 @@ export async function loadPreviewWorkbook(source: PreviewSource, context: Previe
   if (!bytes) return parse(source);
   // Web Crypto copies the entire archive before hashing it.
   const key = bytes.byteLength <= MAX_WORKBOOK_DIGEST_BYTES
-    ? await previewContentKey(bytes, 'xlsx-preview-v20', context.signal) : undefined;
+    ? await previewContentKey(bytes, 'xlsx-preview-v21', context.signal) : undefined;
   const cached = previewModelCache.get<ParsedWorkbook>(key);
   if (cached) return cached;
   const workbook = await parse(bytes);
   context.signal?.throwIfAborted();
-  if (key) {
+  // Pending PivotTable styles still depend on this workbook's open ZIP source.
+  if (key && !workbook.sheets.some(sheet => worksheetPivotStyles.has(sheet))) {
     const accountedBytes = workbookBytes(workbook, previewModelCache.maxEntryBytes);
     previewModelCache.put(key, workbook, { bytes: accountedBytes, clone: clonePreviewWorkbook });
   }

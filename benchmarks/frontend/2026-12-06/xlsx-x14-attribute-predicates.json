@@ -1,0 +1,553 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "method": "Open the Excel workbooks with the preceding conditional-rule reader to record computed fills. Open the originals, the attribute-only adaptation and the streamed fixture in production previews. Compare each original workbook with its saved fill colors as rendered by the previous preview. Check the adapted workbook against the unmodified original and test direct predicate precedence and the final cell in the streamed fixture.",
+  "fixtures": {
+    "tdf139394": {
+      "scope": "Excel-authored prefix and suffix rules with two literal operands and one cell operand.",
+      "bytes": 9778,
+      "sha256": "7f2ca0bb19fbf34e9c9cef599f7b2f7907debb4b786912adcc5881b4cf16376c",
+      "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/tdf139394.xlsx"
+    },
+    "tdf139394-attributes": {
+      "scope": "The two literal rules from tdf139394 use the same literal in a text attribute. Their saved predicates and operand formulas were removed. The cell-dependent rule and differential styles stay as saved.",
+      "bytes": 7538,
+      "sha256": "a6f3183e0b10c7466d871e2998ce65337e603f6ace9e3a60fcf1eef31e80a91b",
+      "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/tdf139394.xlsx"
+    },
+    "tdf122102": {
+      "scope": "Excel-authored text rules whose predicates and operands reference cells on the current or another worksheet.",
+      "bytes": 10609,
+      "sha256": "cd81fd2fd0b15f87bbad728e97258a9caccab2fab6d927386672214a36d9fd7a",
+      "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/tdf122102.xlsx"
+    },
+    "attribute-rules": {
+      "scope": "Prefixed streamed fixture for all eight text, blank and error predicates, priority, an absent predicate, a false predicate, an empty predicate, and the final Excel cell.",
+      "bytes": 74672,
+      "sha256": "48846f64312d471c7187bdaafc0aa5e47eac0e3ef873e19c974ee94566a0be94"
+    }
+  },
+  "baseline": {
+    "browser": "159.0.8154.6",
+    "observations": {
+      "tdf139394": [
+        "rgb(255, 255, 0)",
+        "rgb(146, 208, 80)",
+        "rgb(255, 0, 0)"
+      ],
+      "tdf139394-attributes": [
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 0, 0)"
+      ],
+      "tdf122102": [
+        "rgb(255, 255, 0)",
+        "rgb(146, 208, 80)",
+        "rgb(255, 0, 0)",
+        "rgb(191, 191, 191)"
+      ]
+    }
+  },
+  "verification": {
+    "xlsxUnitCases": 4087,
+    "browserRegressionCases": 57,
+    "compressedRuntimeBytes": {
+      "gz": 3978945,
+      "br": 3794652
+    },
+    "productionRuns": [
+      {
+        "fixture": "tdf139394",
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394",
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf139394-attributes",
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "tdf122102",
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "colors": [
+          "rgb(255, 255, 0)",
+          "rgb(146, 208, 80)",
+          "rgb(255, 0, 0)",
+          "rgb(191, 191, 191)"
+        ]
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "split",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "gzip",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "br",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "offline",
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "split",
+        "browser": "firefox",
+        "version": "159.0",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "gzip",
+        "browser": "firefox",
+        "version": "159.0",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "br",
+        "browser": "firefox",
+        "version": "159.0",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "offline",
+        "browser": "firefox",
+        "version": "159.0",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "split",
+        "browser": "webkit",
+        "version": "27.2",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "gzip",
+        "browser": "webkit",
+        "version": "27.2",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "br",
+        "browser": "webkit",
+        "version": "27.2",
+        "finalCell": "XFD1048576"
+      },
+      {
+        "fixture": "attribute-rules",
+        "mode": "offline",
+        "browser": "webkit",
+        "version": "27.2",
+        "finalCell": "XFD1048576"
+      }
+    ]
+  }
+}

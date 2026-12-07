@@ -1,0 +1,354 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "20.20.2",
+  "pdfjs": "5.4.624",
+  "method": "Extract PDF.js text runs before timing. Replay the original worker chunk and complete mounted text paths for a 1,024-unit near-prefix query. In the cancellation case schedule an abort on the next task before starting the mounted scan. For the control, scan every extracted page of the Adobe reference with the worker path using all three queries. Use five pairs of fresh Node processes per case, alternating build order. Compare UTF-16 match ranges, count the input units entering each matcher and regex, and measure synchronous matcher calls and total search time. Text extraction, network and highlighting are outside these timings.",
+  "oversized": {
+    "generator": "packages/pdf/test/fixtures/document.mjs#createOversizedPdfSearchRunFixture",
+    "sha256": "14b400d6841f612d5717c6c56075ace72ab5cdcf84d130448b5d81a1ae0ec14a",
+    "bytes": 181659,
+    "pageCount": 4,
+    "longestPdfjsRunUnits": 180001,
+    "query": "1,023 ASCII a characters followed by b"
+  },
+  "reference": {
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "pageCount": 756,
+    "queries": [
+      "nonnegative",
+      "MacRomanEncoding",
+      "filens control missing text 75b8321"
+    ]
+  },
+  "cases": {
+    "worker": {
+      "matchingResult": [
+        {
+          "pageIndex": 3,
+          "start": 178980,
+          "end": 180004
+        }
+      ],
+      "before": {
+        "medianElapsedMs": 374.832,
+        "medianLongestMatcherCallMs": 373.138,
+        "maxMatcherUnits": 180016,
+        "maxRegexUnits": 180016,
+        "elapsedMs": [
+          370.75,
+          375.184,
+          374.832,
+          375.414,
+          374.037
+        ],
+        "longestMatcherCallMs": [
+          369.121,
+          373.578,
+          373.138,
+          373.81,
+          372.444
+        ]
+      },
+      "after": {
+        "medianElapsedMs": 50.356,
+        "medianLongestMatcherCallMs": 2.793,
+        "maxMatcherUnits": 8192,
+        "maxRegexUnits": 11261,
+        "elapsedMs": [
+          49.754,
+          50.356,
+          53.236,
+          48.482,
+          54.099
+        ],
+        "longestMatcherCallMs": [
+          2.49,
+          2.825,
+          2.793,
+          2.469,
+          2.918
+        ]
+      }
+    },
+    "visible": {
+      "matchingResult": [
+        {
+          "pageIndex": 3,
+          "start": 178980,
+          "end": 180004
+        }
+      ],
+      "before": {
+        "medianElapsedMs": 373.32,
+        "medianLongestMatcherCallMs": 370.467,
+        "maxMatcherUnits": 180005,
+        "maxRegexUnits": 180005,
+        "elapsedMs": [
+          373.109,
+          373.103,
+          375.558,
+          373.784,
+          373.32
+        ],
+        "longestMatcherCallMs": [
+          371.083,
+          369.801,
+          372.3,
+          370.467,
+          369.661
+        ]
+      },
+      "after": {
+        "medianElapsedMs": 52.375,
+        "medianLongestMatcherCallMs": 2.859,
+        "maxMatcherUnits": 8192,
+        "maxRegexUnits": 11261,
+        "elapsedMs": [
+          54.535,
+          52.375,
+          54.166,
+          51.729,
+          50.401
+        ],
+        "longestMatcherCallMs": [
+          3.144,
+          2.859,
+          3.002,
+          2.702,
+          2.732
+        ]
+      }
+    },
+    "cancel": {
+      "matchingResult": "AbortError",
+      "before": {
+        "medianElapsedMs": 375.571,
+        "medianLongestMatcherCallMs": 372.448,
+        "maxMatcherUnits": 180005,
+        "maxRegexUnits": 180005,
+        "elapsedMs": [
+          371.068,
+          373.486,
+          376.134,
+          375.571,
+          376.377
+        ],
+        "longestMatcherCallMs": [
+          367.944,
+          371.706,
+          374.229,
+          372.448,
+          373.268
+        ],
+        "medianUnitsBeforeCancel": 180005,
+        "unitsBeforeCancel": [
+          180005,
+          180005,
+          180005,
+          180005,
+          180005
+        ]
+      },
+      "after": {
+        "medianElapsedMs": 19.589,
+        "medianLongestMatcherCallMs": 3.211,
+        "maxMatcherUnits": 8192,
+        "maxRegexUnits": 11261,
+        "elapsedMs": [
+          19.589,
+          19.519,
+          20.244,
+          20.366,
+          19.062
+        ],
+        "longestMatcherCallMs": [
+          2.923,
+          2.85,
+          3.692,
+          3.622,
+          3.211
+        ],
+        "medianUnitsBeforeCancel": 49152,
+        "unitsBeforeCancel": [
+          49152,
+          49152,
+          40960,
+          40960,
+          49152
+        ]
+      }
+    },
+    "reference": {
+      "matchingResult": {
+        "nonnegative": [
+          {
+            "pageIndex": 103,
+            "start": 973,
+            "end": 986
+          },
+          {
+            "pageIndex": 133,
+            "start": 1321,
+            "end": 1332
+          }
+        ],
+        "MacRomanEncoding": [
+          {
+            "pageIndex": 262,
+            "start": 2891,
+            "end": 2907
+          },
+          {
+            "pageIndex": 270,
+            "start": 1189,
+            "end": 1205
+          },
+          {
+            "pageIndex": 270,
+            "start": 2398,
+            "end": 2414
+          },
+          {
+            "pageIndex": 270,
+            "start": 3071,
+            "end": 3087
+          },
+          {
+            "pageIndex": 272,
+            "start": 2308,
+            "end": 2324
+          },
+          {
+            "pageIndex": 272,
+            "start": 2463,
+            "end": 2479
+          },
+          {
+            "pageIndex": 272,
+            "start": 3496,
+            "end": 3512
+          },
+          {
+            "pageIndex": 272,
+            "start": 3736,
+            "end": 3752
+          },
+          {
+            "pageIndex": 273,
+            "start": 1419,
+            "end": 1435
+          },
+          {
+            "pageIndex": 273,
+            "start": 1608,
+            "end": 1624
+          },
+          {
+            "pageIndex": 299,
+            "start": 3176,
+            "end": 3192
+          },
+          {
+            "pageIndex": 658,
+            "start": 824,
+            "end": 840
+          },
+          {
+            "pageIndex": 658,
+            "start": 2623,
+            "end": 2639
+          },
+          {
+            "pageIndex": 658,
+            "start": 2766,
+            "end": 2782
+          },
+          {
+            "pageIndex": 663,
+            "start": 461,
+            "end": 477
+          },
+          {
+            "pageIndex": 663,
+            "start": 637,
+            "end": 655
+          },
+          {
+            "pageIndex": 663,
+            "start": 1486,
+            "end": 1502
+          },
+          {
+            "pageIndex": 709,
+            "start": 188,
+            "end": 204
+          }
+        ],
+        "filens control missing text 75b8321": []
+      },
+      "before": {
+        "medianElapsedMs": 31.493,
+        "medianLongestMatcherCallMs": 0.966,
+        "maxMatcherUnits": 4085,
+        "maxRegexUnits": 4159,
+        "elapsedMs": [
+          31.295,
+          31.694,
+          31.493,
+          32.026,
+          31.135
+        ],
+        "longestMatcherCallMs": [
+          1.71,
+          0.694,
+          0.966,
+          1.007,
+          0.691
+        ]
+      },
+      "after": {
+        "medianElapsedMs": 30.252,
+        "medianLongestMatcherCallMs": 1.401,
+        "maxMatcherUnits": 4085,
+        "maxRegexUnits": 4159,
+        "elapsedMs": [
+          30.252,
+          31.938,
+          30.235,
+          30.171,
+          30.425
+        ],
+        "longestMatcherCallMs": [
+          0.067,
+          1.401,
+          1.579,
+          1.778,
+          0.131
+        ]
+      }
+    }
+  },
+  "verification": {
+    "pdfUnitTests": 202,
+    "crossBrowserSearchTests": 84,
+    "packagedBrowserChecks": 24,
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "packages": [
+      "split",
+      "HTTP gzip",
+      "HTTP Brotli",
+      "CLI offline HTML"
+    ],
+    "allInOneDeliveryBytes": {
+      "gzip": 3979737,
+      "brotli": 3795642,
+      "limit": 4000000
+    }
+  }
+}

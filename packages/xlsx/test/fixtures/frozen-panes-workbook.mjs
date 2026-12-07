@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
+import { createManySheetWorkbook } from './workbook.mjs';
 
-export async function createFrozenPanesWorkbook({ frozen = true } = {}) {
+export async function createFrozenPanesWorkbook({ frozen = true, zoomScales = [], savedSelections = false } = {}) {
   const zip = new JSZip();
   const directions = ['LTR', 'RTL'];
   zip.file('xl/workbook.xml', '<workbook><sheets>' + directions.map((name, i) =>
@@ -13,11 +14,17 @@ export async function createFrozenPanesWorkbook({ frozen = true } = {}) {
   for (const [i, direction] of directions.entries()) {
     const originRow = !frozen && i ? 1048510 : 65;
     const origin = `AD${originRow}`;
+    const zoom = zoomScales[i] === undefined ? '' : ` zoomScale="${zoomScales[i]}"`;
+    const activePane = savedSelections && i ? 'topLeft' : 'bottomRight';
     const position = frozen
-      ? `><pane state="${i ? 'frozenSplit' : 'frozen'}" xSplit="3" ySplit="3" topLeftCell="${origin}" activePane="bottomRight"/>`
+      ? `><pane state="${i ? 'frozenSplit' : 'frozen'}" xSplit="3" ySplit="3" topLeftCell="${origin}" activePane="${activePane}"/>`
       : ` topLeftCell="${origin}">`;
-    zip.file(`xl/worksheets/s${i + 1}.xml`, `<worksheet><sheetViews><sheetView workbookViewId="0" rightToLeft="${Number(i > 0)}"${position}
-      </sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/>
+    const selection = !savedSelections ? '' : i
+      ? '<selection pane="bottomRight" activeCell="AD65" sqref="AD65"/><selection activeCell="C3" sqref="C3:E5 XFD1048576"/>'
+      : '<selection pane="topRight" activeCell="AD1" sqref="AD1"/>'
+        + '<selection pane="bottomRight" activeCell="AE65" sqref="AD65:AF66 XFC1048576:XFD1048576"/>';
+    zip.file(`xl/worksheets/s${i + 1}.xml`, `<worksheet><sheetViews><sheetView workbookViewId="0" rightToLeft="${Number(i > 0)}"${zoom}${position}
+      ${selection}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/>
       <cols><col min="1" max="1" width="15"/><col min="2" max="2" hidden="1"/><col min="3" max="3" width="12"/></cols>
       <sheetData><row r="1" ht="28" customHeight="1">${cell('A1', `${direction} summary`)}${cell('C1', 'Frozen C')}${cell('AD1', 'Top AD')}</row>
       <row r="2" hidden="1">${cell('A2', 'Hidden row')}</row>
@@ -55,6 +62,22 @@ export async function createFrozenRowHeightWorkbook() {
       + `<row r="7">${text('A7', 'Short')}${rich('B7', 2)}</row>`
       + `<row r="1048576">${text('A1048576', 'Final side')}${text('XFD1048576', 'Final cell')}</row>`
       + '</sheetData><mergeCells><mergeCell ref="A5:D5"/><mergeCell ref="A6:D6"/></mergeCells></worksheet>');
+  }
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createBlankOriginWorkbook() {
+  const zip = await JSZip.loadAsync(await createManySheetWorkbook(3));
+  const views = [
+    '<sheetView workbookViewId="0" topLeftCell="AD500000"/>',
+    '<sheetView workbookViewId="0" rightToLeft="1" zoomScale="125">'
+      + '<pane xSplit="1" ySplit="1" topLeftCell="AZ900000" activePane="bottomRight" state="frozen"/></sheetView>',
+    '<sheetView workbookViewId="0" topLeftCell="A900000"/>'
+  ];
+  for (const [index, view] of views.entries()) {
+    zip.file(`xl/worksheets/${index + 1}.xml`, `<worksheet><dimension ref="A1"/><sheetViews>${view}</sheetViews>`
+      + `<sheetFormatPr defaultRowHeight="15"${index === 2 ? ' zeroHeight="1"' : ''}/>`
+      + `<sheetData><row r="1"><c r="A1"><v>${index + 1}</v></c></row></sheetData></worksheet>`);
   }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

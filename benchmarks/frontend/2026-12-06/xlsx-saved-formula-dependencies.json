@@ -1,0 +1,316 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "20.20.2",
+  "http": {
+    "factory": "packages/xlsx/test/fixtures/external-reference-workbook.mjs#createSavedFormulaDependencyWorkbook",
+    "method": "Open the small buffered worksheet and the worksheet containing 8,000 extra inline-text rows via HTTP ranges. Pause the first response for the external cache until the preceding split build exposes saved results and requests the held bytes. Resume that response to verify the completed values. Current builds complete with the cache paused. Count workbook response-body bytes and PCRE2 requests, and check the first row and XFD1048576. CLI offline HTML uses the ordinary local File path.",
+    "visibleResults": [
+      "87",
+      "Saved text",
+      "88",
+      "Saved & 中",
+      "901"
+    ],
+    "fixtures": [
+      {
+        "key": "buffered",
+        "bytes": 2425000,
+        "sha256": "36c2343cdc19289b1e107fdf50b950a4cca4d9f6dd752e6e182295e35e605b8d",
+        "cacheStart": 1283,
+        "cacheBytes": 2356846,
+        "before": {
+          "mode": "before",
+          "totalSourceBytes": 2424219,
+          "cacheBytes": 2356846,
+          "cacheRequests": 3,
+          "regexRequests": 1
+        },
+        "after": [
+          {
+            "mode": "split",
+            "totalSourceBytes": 67343,
+            "cacheBytes": 0,
+            "cacheRequests": 0,
+            "regexRequests": 0
+          },
+          {
+            "mode": "gzip",
+            "totalSourceBytes": 67343,
+            "cacheBytes": 0,
+            "cacheRequests": 0,
+            "regexRequests": 0
+          },
+          {
+            "mode": "br",
+            "totalSourceBytes": 67343,
+            "cacheBytes": 0,
+            "cacheRequests": 0,
+            "regexRequests": 0
+          }
+        ],
+        "offlineHtmlBytes": 21078004
+      },
+      {
+        "key": "streamed",
+        "bytes": 2490582,
+        "sha256": "809c330ed2cf1590763f3ca91336c82c5e3678454f560ac2b9da262bf8c6def1",
+        "cacheStart": 1283,
+        "cacheBytes": 2356846,
+        "before": {
+          "mode": "before",
+          "totalSourceBytes": 2489801,
+          "cacheBytes": 2356846,
+          "cacheRequests": 3,
+          "regexRequests": 1
+        },
+        "after": [
+          {
+            "mode": "split",
+            "totalSourceBytes": 132925,
+            "cacheBytes": 0,
+            "cacheRequests": 0,
+            "regexRequests": 0
+          },
+          {
+            "mode": "gzip",
+            "totalSourceBytes": 132925,
+            "cacheBytes": 0,
+            "cacheRequests": 0,
+            "regexRequests": 0
+          },
+          {
+            "mode": "br",
+            "totalSourceBytes": 132925,
+            "cacheBytes": 0,
+            "cacheRequests": 0,
+            "regexRequests": 0
+          }
+        ],
+        "offlineHtmlBytes": 21165444
+      }
+    ]
+  },
+  "nodeBenchmark": {
+    "method": "Compare clean preview package builds in five alternating pairs of fresh Node processes with jsdom. Open a file-backed Blob with XlsxPreviewSession.load, including ZIP indexing, parsing and mounting. Record peak process RSS and CPU time through load completion, then request GC and record heap and ArrayBuffers above pre-load startup. Hash worksheet names, cell coordinates, display values, types and formula strings after normal calculation.",
+    "fixture": {
+      "factory": "packages/xlsx/test/fixtures/external-reference-workbook.mjs#createExternalReferenceWorkbook",
+      "options": {
+        "cacheRows": 80000,
+        "storedCache": true,
+        "singleSheet": true
+      },
+      "summaryCells": {
+        "A1": {
+          "formula": "[1]Data!A1",
+          "saved": "87",
+          "displayed": "87"
+        },
+        "B1": {
+          "formula": "A1+1",
+          "displayed": "88"
+        },
+        "C1": {
+          "formula": "SavedLabel",
+          "displayed": "Saved & 中"
+        },
+        "XFD1048576": {
+          "formula": "SUM([1]Data!C:C)",
+          "saved": "901",
+          "displayed": "901"
+        }
+      },
+      "archive": 30487731,
+      "sha256": "991c9cc7c4c287114855f2f8bff3c2f5d86855188243cdd965390ea1628e4769",
+      "externalXmlBytes": 30419662,
+      "externalRows": 80004,
+      "externalCells": 640007,
+      "valueAndFormulaSha256": "a95236a9ab6544ed4e31a5bb7b04d5f7d888d565eb7f73f4b8db5d9cbe2fa394"
+    },
+    "medians": {
+      "before": {
+        "openMs": 3763.863542,
+        "cpuMs": 4496.155,
+        "peakRssKiB": 420352,
+        "heapBytes": 82132432,
+        "bufferBytes": 195432
+      },
+      "after": {
+        "openMs": 208.024291,
+        "cpuMs": 473.074,
+        "peakRssKiB": 152736,
+        "heapBytes": 32101440,
+        "bufferBytes": 195432
+      }
+    },
+    "pairedObservations": [
+      {
+        "variant": "before",
+        "openMs": 4830.3056670000005,
+        "cpuMs": 4738.786,
+        "peakRssKiB": 438896,
+        "heapBytes": 81922576,
+        "bufferBytes": -1620654
+      },
+      {
+        "variant": "after",
+        "openMs": 208.024291,
+        "cpuMs": 454.905,
+        "peakRssKiB": 152736,
+        "heapBytes": 32082280,
+        "bufferBytes": 195432
+      },
+      {
+        "variant": "after",
+        "openMs": 214.48783300000002,
+        "cpuMs": 473.074,
+        "peakRssKiB": 152944,
+        "heapBytes": 32104312,
+        "bufferBytes": 195432
+      },
+      {
+        "variant": "before",
+        "openMs": 3763.863542,
+        "cpuMs": 4645.598,
+        "peakRssKiB": 430160,
+        "heapBytes": 81970816,
+        "bufferBytes": 195432
+      },
+      {
+        "variant": "before",
+        "openMs": 3909.461709,
+        "cpuMs": 4496.155,
+        "peakRssKiB": 413440,
+        "heapBytes": 82132432,
+        "bufferBytes": 195432
+      },
+      {
+        "variant": "after",
+        "openMs": 205.72300000000007,
+        "cpuMs": 478.419,
+        "peakRssKiB": 150784,
+        "heapBytes": 32063584,
+        "bufferBytes": 195432
+      },
+      {
+        "variant": "after",
+        "openMs": 264.334833,
+        "cpuMs": 486.937,
+        "peakRssKiB": 147920,
+        "heapBytes": 32101440,
+        "bufferBytes": 195432
+      },
+      {
+        "variant": "before",
+        "openMs": 2882.09675,
+        "cpuMs": 3920.036,
+        "peakRssKiB": 417584,
+        "heapBytes": 82363416,
+        "bufferBytes": 195432
+      },
+      {
+        "variant": "before",
+        "openMs": 2576.497958,
+        "cpuMs": 3540.629,
+        "peakRssKiB": 420352,
+        "heapBytes": 82160944,
+        "bufferBytes": 195432
+      },
+      {
+        "variant": "after",
+        "openMs": 145.498709,
+        "cpuMs": 360.184,
+        "peakRssKiB": 154592,
+        "heapBytes": 32117512,
+        "bufferBytes": 195432
+      }
+    ]
+  },
+  "controls": {
+    "sourceEvidence": "benchmarks/frontend/2026-12-04/xlsx-external-defined-names.json",
+    "exactCellModels": 38741,
+    "files": [
+      {
+        "file": "linked-cache.xlsx",
+        "cells": 21,
+        "valueAndFormulaSha256": "8c3ed5e0efd8082cc52b7c56e3937bea2aacad4d72a7315afd23b5f5fbe9beda"
+      },
+      {
+        "file": "lookup-uncached.xlsx",
+        "cells": 12,
+        "valueAndFormulaSha256": "0fd5dc5216cbcf0d0e0ebf353312fb17686e92d55923f0d885cf5189d8434064"
+      },
+      {
+        "file": "names-uncached.xlsx",
+        "cells": 20,
+        "valueAndFormulaSha256": "e147edc458bf4578624ff0018b653eab01f76e9bb11e2c9b3075b639b3a373ac"
+      },
+      {
+        "file": "reference-uncached.xlsx",
+        "cells": 38680,
+        "valueAndFormulaSha256": "4019cf1ad116026440f212017f190982fb109046422e51a34075ecf027507d46"
+      },
+      {
+        "file": "text-uncached.xlsx",
+        "cells": 4,
+        "valueAndFormulaSha256": "c040392c40d38b9eb5c4727d495eab70b094ce52a592e140989fbc031a4b473f"
+      },
+      {
+        "file": "vlookup-uncached.xlsx",
+        "cells": 4,
+        "valueAndFormulaSha256": "28e039cac0111910eaa6db4f814ccb514168f675be31b98da21317d5505f9779"
+      }
+    ]
+  },
+  "delivery": {
+    "before": {
+      "raw": 7610729,
+      "gzip": 3946221,
+      "brotli": 3767365,
+      "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+      "brotliEncoder": "Brotli quality 11",
+      "gzipFile": "filens.js.gz",
+      "brotliFile": "filens.js.br",
+      "limit": 4000000
+    },
+    "after": {
+      "raw": 7610959,
+      "gzip": 3946233,
+      "brotli": 3767415,
+      "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
+      "brotliEncoder": "Brotli quality 11",
+      "gzipFile": "filens.js.gz",
+      "brotliFile": "filens.js.br",
+      "limit": 4000000
+    },
+    "gzipSha256": "5023535c1d156eb750690d140bfac5b15db6cc0ff42a6fdab7bb5ce2008673ff",
+    "brotliSha256": "f41fef83a1629260299135ff5c61d01abe7ab4fa6fb2c170dcdb6cb3f4bcdbbb",
+    "browsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "checkedModes": [
+      "split",
+      "gzip",
+      "br",
+      "offline"
+    ],
+    "currentChecks": 24
+  },
+  "regression": {
+    "unit": {
+      "passed": 4027,
+      "command": "npm -w @filens/xlsx run test -- --maxWorkers=4 --testTimeout=15000"
+    },
+    "browser": {
+      "passed": 411,
+      "suites": [
+        "xlsx-remote-ranges.e2e.ts",
+        "xlsx-formulas.e2e.ts",
+        "xlsx-frozen-panes.e2e.ts"
+      ]
+    }
+  },
+  "scope": "The dependency optimization targets ordinary saved scalar formulas in the preview. The public reader retains its original dependency collection. Shared formulas, array anchors, computed hyperlink destinations, defined names and conditional formulas still prepare the dependencies they may evaluate."
+}

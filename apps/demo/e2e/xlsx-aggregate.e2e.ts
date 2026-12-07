@@ -46,6 +46,7 @@ test('evaluates uncached AGGREGATE and logical formulas through the final XLSX r
   for (const [index, value] of ['TRUE', '#REF!', 'FALSE'].entries()) {
     await expect(cell(3, index + 1)).toHaveText(value);
   }
+  await expect(cell(4, 1)).toHaveText('77');
   await grid.evaluate(grid => { grid.scrollTop = grid.scrollHeight; grid.scrollLeft = grid.scrollWidth; });
   const final = cell(1_048_576, 16_384);
   await expect(cell(1_048_576, 16_383)).toHaveText('TRUE');

@@ -16,6 +16,6 @@ export {
 } from './render/content';
 export { MediaRegistry, type MediaResolver } from './render/media-registry';
 export { createMetafileDecoder } from './render/metafile';
-export { applyLinearTint, applyLumMod, applyLumOff, applyShade, applyTint, resolveThemeColor } from './utils/colors';
+export { applyLinearTint, applyLumMod, applyLumOff, applyShade, applyTint, hexToRgb, hslToRgb, resolveThemeColor, rgbToHex, rgbToHsl } from './utils/colors';
 export { asArray, clamp, deepClone, resolvePartPath, toNumber } from './utils/common';
 export { angleToDegrees, emuToPx } from './utils/units';

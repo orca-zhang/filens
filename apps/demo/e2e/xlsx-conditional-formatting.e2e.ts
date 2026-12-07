@@ -1,6 +1,31 @@
 import { expect, test } from '@playwright/test';
-import { createConditionalFormattingWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-formatting-workbook.mjs';
+import { createConditionalFormattingWorkbook, createConditionalTextWorkbook } from '../../../packages/xlsx/test/fixtures/conditional-formatting-workbook.mjs';
+import { createConditionalExtendedNumberWorkbook, createConditionalExtensionTargets } from '../../../packages/xlsx/test/fixtures/conditional-extension-workbook.mjs';
 import { createRepeatedConditionalWorkbook } from '../../../packages/xlsx/test/fixtures/repeated-conditional-workbook.mjs';
+
+for (const version of [1, 2]) {
+  test(`matches text conditions through the final cell with Excel compatibility ${version}`, async ({ page }) => {
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: `conditional-text-${version}.xlsx`,
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(await createConditionalTextWorkbook({ version, streamed: true })) });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    const fill = 'rgb(204, 255, 238)', clear = 'rgba(0, 0, 0, 0)';
+    for (const [index, expected] of [fill, version === 2 ? fill : clear, version === 1 ? fill : clear, fill, clear, fill, fill].entries()) {
+      await expect(at(index + 1, 1)).toHaveCSS('background-color', expected);
+      await expect(at(index + 1, 2)).toHaveCSS('background-color', expected);
+    }
+    await expect(at(6, 1)).toHaveText('_x0041_');
+    await expect(at(8, 1)).toHaveCSS('background-color', clear);
+    await expect(at(8, 2)).toHaveCSS('background-color', fill);
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    const final = at(1_048_576, 16_384);
+    await expect(final).toHaveText('a~b');
+    await expect(final).toHaveCSS('background-color', fill);
+    await expect(final).toBeInViewport();
+  });
+}
 
 test('applies full-column conditional rules in both worksheet windows', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');
@@ -80,6 +105,45 @@ test('paints repeated base and Office 2010 conditional rules through the final E
   await expect(final).toHaveCSS('text-decoration-line', 'line-through');
   await expect(final).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
+});
+
+test('applies shared Office 2010 rule contents separately in distant targets', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'conditional-targets.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createConditionalExtensionTargets(3_000, { prefixed: true })) });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  const first = at(1, 1), excluded = at(2, 1);
+  await expect(first).toHaveText('4.00');
+  await expect(first).toHaveCSS('font-style', 'italic');
+  await expect(first).toHaveCSS('background-color', 'rgb(204, 255, 204)');
+  await expect(excluded).toHaveText('1');
+  await expect(excluded).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = at(1_048_576, 16_384);
+  await expect(final).toHaveText('9.00');
+  await expect(final).toHaveCSS('background-color', 'rgb(204, 255, 204)');
+  await expect(final).toHaveCSS('border-bottom-color', 'rgb(17, 34, 51)');
+  await expect(final).toBeInViewport();
+});
+
+test('renders extended conditional numerals through the final cell of a streamed worksheet', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({ name: 'conditional-numerals.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createConditionalExtendedNumberWorkbook({ fillerRules: 3_600 })) });
+  const grid = page.locator('.xlsxv-grid');
+  const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+  await expect(at(1, 1)).toHaveText('๓๙');
+  await expect(at(1, 1)).toHaveCSS('color', 'rgb(0, 0, 255)');
+  await expect(at(1, 2)).toHaveText('42.00');
+  await expect(at(1, 3)).toHaveText('๗๓');
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const last = at(1_048_576, 16_384);
+  await expect(last).toHaveText('๑๑๒');
+  await expect(last).toHaveCSS('color', 'rgb(0, 0, 255)');
+  await expect(last).toBeInViewport();
 });
 
 test('applies a few conditional rules with many disjoint areas across distant windows', async ({ page }) => {

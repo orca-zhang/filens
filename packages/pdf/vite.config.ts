@@ -1,7 +1,7 @@
 import { packageExternals } from '../../scripts/package-externals';
 import { defineConfig } from 'vitest/config';
 import { packageDeclarations } from '../../scripts/package-declarations';
-import { pdfDocumentPages, pdfWorkerAsset } from '../../scripts/pdf-worker-asset';
+import { pdfDocumentPages, pdfImageWasmAsset, pdfWorkerAsset } from '../../scripts/pdf-worker-asset';
 
 const external = packageExternals(import.meta.url);
 
@@ -26,6 +26,7 @@ export default defineConfig({
   },
   plugins: [
     pdfDocumentPages(),
+    pdfImageWasmAsset(),
     pdfWorkerAsset(),
     packageDeclarations({
       include: ['src/**/*.ts'],

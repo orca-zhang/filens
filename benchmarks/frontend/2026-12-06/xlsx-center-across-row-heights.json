@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "workbook": {
+    "writer": "XlsxWriter 3.2.9",
+    "sha256": "9c5cad58301f004253a11fee3fc0da4483ba7e65f8093ac89db73465dc8f91de",
+    "bytes": 7422,
+    "lastCell": "XFD1048576",
+    "range": "P2:AT2 and P3:AT3 use Center Across Selection with wrapping",
+    "row2": "Six wrapped lines in E2 or, with worksheet headings hidden, A2",
+    "row3": "No other wrapped content. The hidden-heading sheet recalculates P3 to an empty string."
+  },
+  "method": "Remove the saved results of two date-dependent formulas. At day 1, both show twelve lines. Scroll past the range, advance to day 2, and return to a fragment with the anchors and the left wrapped cell unmounted. Measure rows 2 and 3 in CSS pixels, then confirm the final Excel cell remains visible.",
+  "packagedChecks": {
+    "previousSplit": 9,
+    "current": 36,
+    "offlineHttpRequests": 0,
+    "currentDeliveries": [
+      "split",
+      "all-in-one gzip",
+      "all-in-one Brotli",
+      "CLI offline HTML"
+    ]
+  },
+  "measurements": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "sheet": "Plain",
+      "previousSplit": [
+        204.312,
+        204.312
+      ],
+      "current": [
+        103.156,
+        20
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "sheet": "Borders",
+      "previousSplit": [
+        205.812,
+        206.312
+      ],
+      "current": [
+        104.656,
+        20
+      ]
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "sheet": "Hidden headings",
+      "previousSplit": [
+        204.312,
+        204.312
+      ],
+      "current": [
+        103.156,
+        20
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "sheet": "Plain",
+      "previousSplit": [
+        204.4,
+        204.4
+      ],
+      "current": [
+        103.2,
+        20
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "sheet": "Borders",
+      "previousSplit": [
+        205.9,
+        206.4
+      ],
+      "current": [
+        104.7,
+        20
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "sheet": "Hidden headings",
+      "previousSplit": [
+        204.4,
+        204.4
+      ],
+      "current": [
+        103.2,
+        20
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "sheet": "Plain",
+      "previousSplit": [
+        204.125,
+        204.125
+      ],
+      "current": [
+        103.0625,
+        20
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "sheet": "Borders",
+      "previousSplit": [
+        206.125,
+        206.125
+      ],
+      "current": [
+        105.0625,
+        20
+      ]
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "sheet": "Hidden headings",
+      "previousSplit": [
+        204.125,
+        204.125
+      ],
+      "current": [
+        103.0625,
+        20
+      ]
+    }
+  ]
+}

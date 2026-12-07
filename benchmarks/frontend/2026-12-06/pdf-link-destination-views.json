@@ -1,0 +1,634 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "node": "v20.20.2",
+  "scope": "Destination scale and location from page links and bookmarks in native virtual PDF previews.",
+  "document": {
+    "source": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "authoredSha256": "47a8c70be4659efaba43ee0d2c3672ccb9348d1c4fb4bb000fe666bfe8954b61",
+    "sourceBytes": 22491828,
+    "authoredBytes": 22492806,
+    "pageCount": 756,
+    "targetPage": 304,
+    "targetSizePt": [
+      595,
+      842
+    ],
+    "change": "PyMuPDF incremental update adds one page link on the cover and changes the 10.1 General bookmark. Target page content and geometry are retained.",
+    "link": "/XYZ 110 570 2",
+    "bookmark": "/FitR 110 300 430 570",
+    "control": "The original bookmark retains a host-selected zoom of 1.2."
+  },
+  "baseline": [
+    {
+      "mode": "baseline",
+      "file": "authored",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 1,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 595,
+          "canvasHeight": 842,
+          "x": 0,
+          "y": 272
+        },
+        {
+          "action": "bookmark",
+          "scale": 1,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 595,
+          "canvasHeight": 842,
+          "x": 0,
+          "y": 272
+        }
+      ],
+      "pdfResponseBytes": 3438214
+    },
+    {
+      "mode": "baseline",
+      "file": "original",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "observations": [
+        {
+          "action": "bookmark",
+          "scale": 1.2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 714,
+          "canvasHeight": 1010.39,
+          "x": 0,
+          "y": 131.8125
+        }
+      ],
+      "pdfResponseBytes": 3437236
+    }
+  ],
+  "revised": [
+    {
+      "mode": "split",
+      "file": "authored",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.81,
+          "canvasHeight": 1528.06,
+          "x": 200,
+          "y": 493.5625
+        }
+      ],
+      "pdfResponseBytes": 3438214
+    },
+    {
+      "mode": "split",
+      "file": "original",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "observations": [
+        {
+          "action": "bookmark",
+          "scale": 1.2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 714,
+          "canvasHeight": 1010.39,
+          "x": 0,
+          "y": 131.8125
+        }
+      ],
+      "pdfResponseBytes": 3437236
+    },
+    {
+      "mode": "split",
+      "file": "authored",
+      "browser": "firefox",
+      "version": "159.0",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.82,
+          "canvasHeight": 1528.07,
+          "x": 199.63333129882812,
+          "y": 493.6333312988281
+        }
+      ],
+      "pdfResponseBytes": 3438214
+    },
+    {
+      "mode": "split",
+      "file": "original",
+      "browser": "firefox",
+      "version": "159.0",
+      "observations": [
+        {
+          "action": "bookmark",
+          "scale": 1.2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 714,
+          "canvasHeight": 1010.4,
+          "x": 0,
+          "y": 132
+        }
+      ],
+      "pdfResponseBytes": 3437236
+    },
+    {
+      "mode": "split",
+      "file": "authored",
+      "browser": "webkit",
+      "version": "27.2",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.8125,
+          "canvasHeight": 1528.0625,
+          "x": 199,
+          "y": 493.5625
+        }
+      ],
+      "pdfResponseBytes": 3438214
+    },
+    {
+      "mode": "split",
+      "file": "original",
+      "browser": "webkit",
+      "version": "27.2",
+      "observations": [
+        {
+          "action": "bookmark",
+          "scale": 1.2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 714,
+          "canvasHeight": 1010.390625,
+          "x": 0,
+          "y": 131.8125
+        }
+      ],
+      "pdfResponseBytes": 3437236
+    },
+    {
+      "mode": "gzip",
+      "file": "authored",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.81,
+          "canvasHeight": 1528.06,
+          "x": 200,
+          "y": 493.5625
+        }
+      ],
+      "pdfResponseBytes": 3438214
+    },
+    {
+      "mode": "gzip",
+      "file": "original",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "observations": [
+        {
+          "action": "bookmark",
+          "scale": 1.2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 714,
+          "canvasHeight": 1010.39,
+          "x": 0,
+          "y": 131.8125
+        }
+      ],
+      "pdfResponseBytes": 3437236
+    },
+    {
+      "mode": "brotli",
+      "file": "authored",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.81,
+          "canvasHeight": 1528.06,
+          "x": 200,
+          "y": 493.5625
+        }
+      ],
+      "pdfResponseBytes": 3438214
+    },
+    {
+      "mode": "brotli",
+      "file": "original",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "observations": [
+        {
+          "action": "bookmark",
+          "scale": 1.2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 714,
+          "canvasHeight": 1010.39,
+          "x": 0,
+          "y": 131.8125
+        }
+      ],
+      "pdfResponseBytes": 3437236
+    },
+    {
+      "mode": "gzip",
+      "file": "authored",
+      "browser": "firefox",
+      "version": "159.0",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.82,
+          "canvasHeight": 1528.07,
+          "x": 199.63333129882812,
+          "y": 493.6333312988281
+        }
+      ],
+      "pdfResponseBytes": 3438214
+    },
+    {
+      "mode": "gzip",
+      "file": "original",
+      "browser": "firefox",
+      "version": "159.0",
+      "observations": [
+        {
+          "action": "bookmark",
+          "scale": 1.2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 714,
+          "canvasHeight": 1010.4,
+          "x": 0,
+          "y": 132
+        }
+      ],
+      "pdfResponseBytes": 3437236
+    },
+    {
+      "mode": "brotli",
+      "file": "authored",
+      "browser": "firefox",
+      "version": "159.0",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.82,
+          "canvasHeight": 1528.07,
+          "x": 199.63333129882812,
+          "y": 493.6333312988281
+        }
+      ],
+      "pdfResponseBytes": 3438214
+    },
+    {
+      "mode": "brotli",
+      "file": "original",
+      "browser": "firefox",
+      "version": "159.0",
+      "observations": [
+        {
+          "action": "bookmark",
+          "scale": 1.2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 714,
+          "canvasHeight": 1010.4,
+          "x": 0,
+          "y": 132
+        }
+      ],
+      "pdfResponseBytes": 3437236
+    },
+    {
+      "mode": "gzip",
+      "file": "authored",
+      "browser": "webkit",
+      "version": "27.2",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.8125,
+          "canvasHeight": 1528.0625,
+          "x": 199,
+          "y": 493.5625
+        }
+      ],
+      "pdfResponseBytes": 3438214
+    },
+    {
+      "mode": "gzip",
+      "file": "original",
+      "browser": "webkit",
+      "version": "27.2",
+      "observations": [
+        {
+          "action": "bookmark",
+          "scale": 1.2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 714,
+          "canvasHeight": 1010.390625,
+          "x": 0,
+          "y": 131.8125
+        }
+      ],
+      "pdfResponseBytes": 3437236
+    },
+    {
+      "mode": "brotli",
+      "file": "authored",
+      "browser": "webkit",
+      "version": "27.2",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.8125,
+          "canvasHeight": 1528.0625,
+          "x": 199,
+          "y": 493.5625
+        }
+      ],
+      "pdfResponseBytes": 3438214
+    },
+    {
+      "mode": "brotli",
+      "file": "original",
+      "browser": "webkit",
+      "version": "27.2",
+      "observations": [
+        {
+          "action": "bookmark",
+          "scale": 1.2,
+          "viewportWidth": 800,
+          "viewportHeight": 490,
+          "canvasWidth": 714,
+          "canvasHeight": 1010.390625,
+          "x": 0,
+          "y": 131.8125
+        }
+      ],
+      "pdfResponseBytes": 3437236
+    },
+    {
+      "mode": "offline",
+      "file": "authored",
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 900,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "maxScrollX": 290,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 900,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.81,
+          "canvasHeight": 1528.06,
+          "x": 180,
+          "maxScrollX": 180,
+          "y": 493.5625
+        }
+      ],
+      "pdfResponseBytes": 0,
+      "httpRequests": 0
+    },
+    {
+      "mode": "offline",
+      "file": "authored",
+      "browser": "firefox",
+      "version": "159.0",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 900,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "maxScrollX": 290,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 900,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.82,
+          "canvasHeight": 1528.07,
+          "x": 179.81666564941406,
+          "maxScrollX": 180,
+          "y": 493.6333312988281
+        }
+      ],
+      "pdfResponseBytes": 0,
+      "httpRequests": 0
+    },
+    {
+      "mode": "offline",
+      "file": "authored",
+      "browser": "webkit",
+      "version": "27.2",
+      "observations": [
+        {
+          "action": "link",
+          "scale": 2,
+          "viewportWidth": 900,
+          "viewportHeight": 490,
+          "canvasWidth": 1190,
+          "canvasHeight": 1684,
+          "x": 220,
+          "maxScrollX": 290,
+          "y": 544
+        },
+        {
+          "action": "bookmark",
+          "scale": 1.8148148148148149,
+          "viewportWidth": 900,
+          "viewportHeight": 490,
+          "canvasWidth": 1079.8125,
+          "canvasHeight": 1528.0625,
+          "x": 180,
+          "maxScrollX": 180,
+          "y": 493.5625
+        }
+      ],
+      "pdfResponseBytes": 0,
+      "httpRequests": 0
+    }
+  ],
+  "browsers": {
+    "chromium": "159.0.8154.6",
+    "firefox": "159.0",
+    "webkit": "27.2"
+  },
+  "measurement": "HTTP byte-range mode for split and both all-in-one encodings. CLI offline HTML opened with network access disabled. The same authored file was used for baseline and revised. Range bytes include opening and the two observed actions. Geometry uses CSS pixels.",
+  "supportedFitTest": {
+    "source": "packages/pdf/test/fixtures/range-source.mjs#createPdfOutlineFixture",
+    "modes": [
+      "XYZ",
+      "Fit",
+      "FitB",
+      "FitH",
+      "FitBH",
+      "FitV",
+      "FitBV",
+      "FitR"
+    ],
+    "scope": "All eight view types verified from an offscreen link target and a mounted-page bookmark in Chromium, Firefox, and WebKit with Rotate 90 and UserUnit 2. A separate fixture verifies the saved rectangle after a failed geometry range is retried."
+  },
+  "tests": {
+    "unitTests": 177,
+    "browserCases": 738,
+    "packageWorkloads": 21,
+    "offlineHttpRequests": 0
+  },
+  "allInOne": {
+    "gzipBytes": 3967570,
+    "brotliBytes": 3785114,
+    "limitBytes": 4000000
+  }
+}

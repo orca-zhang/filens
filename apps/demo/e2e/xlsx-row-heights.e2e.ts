@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createFontRefreshRowHeightWorkbook, createOverlappingRowHeightWorkbook, createRichRowHeightWorkbook, createRowHeightWorkbook, createTallMergeWorkbook } from '../../../packages/xlsx/test/fixtures/row-height-workbook.mjs';
+import { createFontRefreshRowHeightWorkbook, createOverlappingRowHeightWorkbook, createRichRowHeightWorkbook, createRotatedOverflowRowHeightWorkbook, createRowHeightWorkbook, createTallMergeWorkbook } from '../../../packages/xlsx/test/fixtures/row-height-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
 test.use({ timezoneId: 'UTC' });
@@ -118,47 +118,53 @@ test('retains fractional row minima and measured wrapping across horizontal scro
 });
 
 const overlappingRows = [['none', false], ['vertical', false], ['horizontal', false], ['none', true], ['horizontal', true],
-  ['none', false, 'diagonal'], ['horizontal', false, 'diagonal'], ['none', false, 'data-bar'], ['none', false, 'filter']] as const;
-for (const [merge, borders, overlay] of overlappingRows) test(`shrinks a row when a tall formula returns in an overlapping column window (merge: ${merge}, borders: ${borders}, overlay: ${overlay ?? 'none'})`, async ({ page }) => {
+  ['none', false, 'diagonal'], ['horizontal', false, 'diagonal'], ['none', false, 'data-bar'], ['none', false, 'filter'],
+  ['none', false, 'plain-overflow'], ['none', true, 'plain-overflow'],
+  ['center-across', false], ['center-across', true], ['center-across', false, undefined, false]] as const;
+for (const [merge, borders, overlay, headings = true] of overlappingRows) test(`shrinks a row when a tall formula returns in an overlapping column window (merge: ${merge}, borders: ${borders}, overlay: ${overlay ?? 'none'}${headings ? '' : ', headings hidden'})`, async ({ page }) => {
   await page.clock.setFixedTime(new Date('2024-01-01T12:00:00Z'));
   await page.setViewportSize({ width: 1040, height: 830 });
   await page.goto('./?view=preview&lang=en');
   await page.getByLabel('Import files', { exact: true }).setInputFiles({
     name: 'overlapping-row-heights.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    buffer: Buffer.from(await createOverlappingRowHeightWorkbook(merge, { borders, overlay }))
+    buffer: Buffer.from(await createOverlappingRowHeightWorkbook(merge, { borders, overlay, headings }))
   });
   const grid = page.locator('.xlsxv-grid');
-  const row = (index: number) => grid.locator(`tbody tr[aria-rowindex="${index + 1}"]`);
-  const cell = (index: number, column: number) => row(index).locator(`td[aria-colindex="${column + 1}"]`);
+  const row = (index: number) => grid.locator(`tbody tr[aria-rowindex="${index + Number(headings)}"]`);
+  const cell = (index: number, column: number) => row(index).locator(`td[aria-colindex="${column + Number(headings)}"]`);
   const height = (index: number) => row(index).evaluate(element => parseFloat(element.style.height));
   await expect(cell(2, 16)).toContainText('Line 12');
   if (borders) await expect(cell(2, 16)).toHaveCSS('border-bottom-style', 'solid');
   await expect.poll(() => height(2)).toBeGreaterThan(180);
   await expect.poll(() => height(3)).toBeGreaterThan(180);
   if (merge === 'vertical') await expect(grid.locator('[data-merge-ref="P5"]')).toHaveAttribute('rowspan', '2');
-  const formula = (index: number) => merge === 'horizontal' ? row(index).locator(`[data-merge-ref="P${index}"]`) : cell(index, 16);
+  const wideRange = merge === 'horizontal' || merge === 'center-across';
+  const formula = (index: number) => merge === 'horizontal' ? row(index).locator(`[data-merge-ref="P${index}"]`)
+    : merge === 'center-across' ? row(index).locator('.xlsxv-center-across-content') : cell(index, 16);
   const left = (left: number) => grid.evaluate((element, left) => { element.scrollLeft = left; }, left);
   if (borders && merge === 'horizontal') await expect(formula(2).locator('.xlsxv-merge-border-segment').first()).toBeVisible();
   const overlayNode = overlay === 'diagonal' ? formula(2).locator('.xlsxv-diagonal-clip')
     : overlay === 'data-bar' ? cell(2, 17).locator('.xlsxv-data-bar-fill')
-    : overlay === 'filter' ? formula(2).locator('.xlsxv-filter-indicator') : undefined;
+    : overlay === 'filter' ? formula(2).locator('.xlsxv-filter-indicator')
+    : overlay === 'plain-overflow' ? row(2).locator('.xlsxv-text-overflow') : undefined;
   if (overlayNode) await expect(overlayNode).toBeVisible();
 
-  await left(merge === 'horizontal' ? 5500 : 1200);
-  await expect(cell(2, 5)).toHaveCount(0);
-  if (merge === 'horizontal') {
+  await left(wideRange ? 5500 : 1200);
+  await expect(cell(2, headings ? 5 : 1)).toHaveCount(0);
+  if (wideRange) {
     await expect(formula(2)).toHaveCount(0);
     await expect.poll(() => height(2)).toBeGreaterThan(180);
   } else await expect(formula(2)).toBeInViewport();
   await page.clock.setFixedTime(new Date('2024-01-02T12:00:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  if (merge === 'horizontal') {
+  if (wideRange) {
     await left(2700);
     await expect(cell(2, 16)).toHaveCount(0);
     await expect(formula(2)).toBeInViewport();
   }
   await expect(formula(2)).toHaveText('short');
-  await expect(formula(3)).toHaveText('short');
+  if (headings) await expect(formula(3)).toHaveText('short');
+  else await expect(formula(3)).toHaveCount(0);
   await expect.poll(() => height(2)).toBeLessThan(130);
   await expect.poll(() => height(2)).toBeGreaterThan(80);
   await expect.poll(() => height(3)).toBeLessThan(30);
@@ -174,6 +180,44 @@ for (const [merge, borders, overlay] of overlappingRows) test(`shrinks a row whe
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   await expect(cell(1048576, 16384)).toHaveText('71');
   await expect(cell(1048576, 16384)).toBeInViewport();
+});
+
+test('remeasures rotated XLSX overflow by its source column when the anchor is outside the mounted window', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2024-01-01T12:00:00Z'));
+  await page.setViewportSize({ width: 1040, height: 830 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({
+    name: 'rotated-overflow-row-height.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createRotatedOverflowRowHeightWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const row = (index: number) => grid.locator(`tbody tr[aria-rowindex="${index + 1}"]`);
+  const height = (index: number) => row(index).evaluate(element => parseFloat(element.style.height));
+  const left = (left: number) => grid.evaluate((element, left) => { element.scrollLeft = left; }, left);
+  const tick = async (day: number) => {
+    await page.clock.setFixedTime(new Date(`2024-01-0${day}T12:00:00Z`));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  };
+  await expect(row(2).locator('td[aria-colindex="17"] .xlsxv-rotated-overflow')).toHaveText('W'.repeat(160));
+  await expect.poll(() => height(2)).toBeGreaterThan(520);
+  await left(5900);
+  await expect(row(2).locator('.xlsxv-rotated-overflow')).toHaveCount(0);
+  await expect.poll(() => height(2)).toBeGreaterThan(520);
+
+  await tick(2);
+  await left(2200);
+  const carried = (index: number) => row(index).locator('.xlsxv-column-spacer .xlsxv-rotated-overflow');
+  await expect(row(2).locator('td[aria-colindex="17"]')).toHaveCount(0);
+  await expect(carried(2)).toHaveText('W'.repeat(60));
+  await expect.poll(() => height(2)).toBeLessThan(510);
+  await expect.poll(() => height(2)).toBeGreaterThan(360);
+
+  await tick(3);
+  await expect(carried(2)).toHaveCount(0);
+  await expect(carried(3)).toHaveCount(0);
+  await expect.poll(() => height(2)).toBeLessThan(130);
+  await expect.poll(() => height(2)).toBeGreaterThan(80);
+  await expect.poll(() => height(3)).toBeLessThan(30);
 });
 
 test('retains measured row heights from offscreen columns after switching sheets', async ({ page }) => {

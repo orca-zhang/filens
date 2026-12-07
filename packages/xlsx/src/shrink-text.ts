@@ -1,17 +1,38 @@
 import { cellTextContext, cellTextFont } from './cell-text-metrics';
 
+function availableWidth(style: CSSStyleDeclaration, width: number, indent: number, hasIcon: boolean, fontSize: number): number {
+  const borders = ((Number.parseFloat(style.borderLeftWidth) || 0) + (Number.parseFloat(style.borderRightWidth) || 0)) / 2;
+  return width - 16 - indent - Math.max(1, borders) - (hasIcon ? 1.3 * fontSize : 0);
+}
+
 export function createShrinkTextFitter(document: Document) {
   const canvas = cellTextContext(document);
-  if (!canvas) return undefined;
+  let probe: HTMLDivElement | undefined;
+  const annotations: { value: HTMLSpanElement; sample: HTMLDivElement; available: number; style: CSSStyleDeclaration }[] = [];
 
-  return (cell: HTMLTableCellElement, width: number, indent: number, richText: boolean, hasIcon: boolean,
-    formatted?: { width: number; paint?: () => void }) => {
+  function frame(style: CSSStyleDeclaration, available: number, scale: number, height: string) {
+    const fitted = document.createElement('span');
+    fitted.className = 'xlsxv-shrink-text';
+    fitted.style.width = `${available}px`;
+    fitted.style.height = height;
+    if (style.textAlign === 'right') fitted.style.marginLeft = 'auto';
+    else if (style.textAlign === 'center') fitted.style.marginInline = 'auto';
+    const glyphs = document.createElement('span');
+    // Shape at the saved font size before scaling. Very small CSS fonts can change advances.
+    glyphs.style.transform = `scale(${scale})`;
+    glyphs.style.textDecorationLine = style.textDecorationLine;
+    glyphs.style.textDecorationStyle = style.textDecorationStyle;
+    fitted.append(glyphs);
+    return { fitted, glyphs };
+  }
+
+  function fit(cell: HTMLTableCellElement, width: number, indent: number, richText: boolean, hasIcon: boolean,
+    formatted?: { width: number; paint?: () => void }) {
     const text = cell.textContent ?? '';
-    if (!text || /[\n\r]/.test(text)) return;
+    if (!canvas || !text || /[\n\r]/.test(text)) return;
 
     const base = cell.style, fontSize = Number.parseFloat(base.fontSize) || 12;
-    const borders = ((Number.parseFloat(base.borderLeftWidth) || 0) + (Number.parseFloat(base.borderRightWidth) || 0)) / 2;
-    const available = width - 16 - indent - Math.max(1, borders) - (hasIcon ? 1.3 * fontSize : 0);
+    const available = availableWidth(base, width, indent, hasIcon, fontSize);
     if (available <= 0) return;
 
     let measured = formatted?.width ?? 0, tallestFont = fontSize;
@@ -40,21 +61,51 @@ export function createShrinkTextFitter(document: Document) {
     const required = measured * 1.003;
     if (required <= available || !Number.isFinite(required)) return;
     const scale = available / required;
-    const fitted = document.createElement('span');
-    fitted.className = 'xlsxv-shrink-text';
-    fitted.style.width = `${available}px`;
-    fitted.style.height = `calc(${scale * tallestFont / fontSize} * 1lh)`;
-    if (base.textAlign === 'right') fitted.style.marginLeft = 'auto';
-    else if (base.textAlign === 'center') fitted.style.marginInline = 'auto';
-    const glyphs = document.createElement('span');
-    // Shape at the saved font size before scaling. Very small CSS fonts can change advances.
-    glyphs.style.transform = `scale(${scale})`;
-    glyphs.style.textDecorationLine = base.textDecorationLine;
-    glyphs.style.textDecorationStyle = base.textDecorationStyle;
+    const { fitted, glyphs } = frame(base, available, scale, `calc(${scale * tallestFont / fontSize} * 1lh)`);
     formatted?.paint?.();
     glyphs.append(...cell.childNodes);
-    fitted.append(glyphs);
     cell.append(fitted);
     return true;
-  };
+  }
+
+  function addAnnotated(cell: HTMLTableCellElement, width: number, indent: number, hasIcon: boolean, compact: boolean): void {
+    const style = cell.style, fontSize = Number.parseFloat(style.fontSize) || 12;
+    const available = availableWidth(style, width, indent, hasIcon, fontSize);
+    if (available <= 0 || /[\r\n]/.test(cell.textContent ?? '') || !cell.querySelector('ruby')) return;
+    const value = document.createElement('span'), sample = document.createElement('div');
+    value.append(...cell.childNodes);
+    cell.append(value);
+    sample.style.cssText = 'width:max-content;white-space:pre';
+    sample.style.font = cellTextFont(style, fontSize);
+    sample.style.lineHeight = compact ? '1.15' : '1.3';
+    sample.dir = cell.dir || 'ltr';
+    sample.append(value.cloneNode(true));
+    if (!probe) {
+      probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;contain:strict';
+    }
+    probe.append(sample);
+    annotations.push({ value, sample, available, style });
+  }
+
+  function finish(): void {
+    if (!probe) return;
+    document.body.append(probe);
+    try {
+      // The browser positions both ruby levels. Measure the whole line once per cell in one layout pass.
+      const bounds = annotations.map(({ sample }) => sample.getBoundingClientRect());
+      for (const [index, { value, available, style }] of annotations.entries()) {
+        const { width, height } = bounds[index];
+        if (width <= available) continue;
+        const scale = available / width;
+        const { fitted, glyphs } = frame(style, available, scale, `${height * scale}px`);
+        value.replaceWith(fitted);
+        glyphs.append(value);
+      }
+    } finally {
+      probe.remove();
+    }
+  }
+
+  return { fit, addAnnotated, finish };
 }

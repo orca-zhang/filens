@@ -1,9 +1,9 @@
 import { previewPasswordErrorCode, type PreviewPasswordErrorCode } from '@filens/core/zip';
-import { indexArchiveMedia, indexArchivePackage, readArchiveMedia } from '../parser/archive';
-import { buildNumbersSheetAt, buildParsedDocument, type SemanticBuildContext } from '../parser/semantic';
+import { indexArchiveMedia, indexArchivePackage, readArchiveMedia, type NumbersTileScope } from '../parser/archive';
+import { buildNumbersSheetAt, buildParsedDocument, numbersSheetTileIds, type SemanticBuildContext } from '../parser/semantic';
 import type { IworkArchiveSource } from '../parser/load-source';
 import type { IworkTypeHint, PagesLayoutMeasurements, ParsedIworkDocument } from '../types';
-import type { NumbersSheetResult, PagesLayoutResult } from './client';
+import type { IworkArchiveOmission, NumbersSheetResult, PagesLayoutResult } from './client';
 import { readWorkerFile, type WorkerFileSource } from './file-source';
 import { IworkPreviewMedia, numbersMediaIds, slideMediaIds } from './preview-media';
 import { clearIworkBytes, clearIworkMedia } from '../media-bytes';
@@ -16,7 +16,7 @@ interface DocumentRequest {
   sourceName?: string;
   password?: string;
   sensitive?: boolean;
-  omitNumbersArchive?: boolean;
+  omitArchive?: IworkArchiveOmission;
 }
 
 interface SheetRequest {
@@ -49,6 +49,7 @@ interface ParseResponse {
 let context: SemanticBuildContext | null = null;
 let contextSensitive = false;
 let previewMedia: IworkPreviewMedia | undefined;
+let withNumbersTiles: NumbersTileScope | undefined;
 let sourcePort: MessagePort | undefined;
 
 function closeSourcePort(): void {
@@ -62,6 +63,7 @@ function clearDocument(): void {
   contextSensitive = false;
   previewMedia?.close();
   previewMedia = undefined;
+  withNumbersTiles = undefined;
   closeSourcePort();
 }
 
@@ -104,7 +106,11 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
       if (context?.archive.type !== 'numbers') {
         throw new Error('No Numbers document is loaded.');
       }
-      const sheet = buildNumbersSheetAt(context, request.index);
+      const numbersContext = context;
+      const build = () => buildNumbersSheetAt(numbersContext, request.index);
+      const sheet = withNumbersTiles
+        ? await withNumbersTiles(numbersSheetTileIds(numbersContext.archive, request.index), build)
+        : build();
       if (!sheet) {
         throw new Error(`Numbers sheet ${request.index + 1} was not found.`);
       }
@@ -124,23 +130,38 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
       sourcePort = input.port;
       source = readWorkerFile(input);
     } else source = input;
-    const { archive, zip, type } = await indexArchivePackage(source, request.hint, {
+    const indexed = await indexArchivePackage(source, request.hint, {
       sourceName: request.sourceName,
       password: request.password,
       sensitive,
-      reuseNumbersTileBytes: request.omitNumbersArchive
+      reuseNumbersTileBytes: request.omitArchive === 'all',
+      deferNumbersTiles: request.omitArchive === 'all'
     });
-    const mediaEntries = indexArchiveMedia(zip, archive);
+    const { archive, zip, type } = indexed;
+    withNumbersTiles = indexed.withNumbersTiles;
+    const buildOptions = type === 'numbers' ? { numbersSheetIndexes: new Set([0]) } : undefined;
+    let document: ParsedIworkDocument;
     if (!(source instanceof Uint8Array) && request.password === undefined && (type === 'numbers' || !sensitive)) {
-      previewMedia = new IworkPreviewMedia(mediaEntries, sensitive);
-      context = { archive, media: {}, indexedMedia: mediaEntries };
-    } else context = { archive, media: await readArchiveMedia(mediaEntries, undefined, sensitive) };
-    const document = buildParsedDocument(
-      context,
-      type === 'numbers' ? { numbersSheetIndexes: new Set([0]) } : undefined
-    );
-    if (document.kind === 'numbers' && request.omitNumbersArchive) {
-      // Structured clone would evaluate every deferred record, including unopened sheets.
+      const build = () => {
+        const mediaEntries = indexArchiveMedia(zip, archive);
+        previewMedia = new IworkPreviewMedia(mediaEntries, sensitive);
+        context = { archive, media: {}, indexedMedia: mediaEntries };
+        return buildParsedDocument(context, buildOptions);
+      };
+      document = withNumbersTiles ? await withNumbersTiles(numbersSheetTileIds(archive, 0), build) : build();
+    } else {
+      const mediaEntries = indexArchiveMedia(zip, archive);
+      context = { archive, media: await readArchiveMedia(mediaEntries, undefined, sensitive) };
+      document = buildParsedDocument(context, buildOptions);
+      if (sensitive && document.kind !== 'key') {
+        // Later sheet builds and Pages reflow only need media metadata.
+        context.indexedMedia = new Map([...mediaEntries].map(([id, { asset }]) => [id, { asset }]));
+      }
+    }
+    // Protected Pages keep a reflow fallback without retaining the password in the viewer.
+    if ((request.omitArchive === 'all' && (type !== 'pages' || !sensitive)) ||
+      (request.omitArchive === 'keynote' && type === 'key')) {
+      // Structured clone would evaluate every deferred record, including records used only by worker reflow.
       document.archive = { type, sourceName: archive.sourceName, warnings: archive.warnings,
         records: {}, references: { incoming: {}, outgoing: {} }, dataEntries: {} };
     }
@@ -152,22 +173,15 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
         else document.media = media;
         self.postMessage({ id: request.id, document } satisfies ParseResponse);
       });
-      if (document.kind === 'key') {
-        previewMedia.close();
-        previewMedia = undefined;
-        context.indexedMedia = undefined;
-        closeSourcePort();
-      }
     } else {
       closeSourcePort();
       self.postMessage({ id: request.id, document } satisfies ParseResponse);
-      if (sensitive) {
+      if (context && sensitive && document.kind !== 'key') {
         clearIworkMedia(context.media);
         context.media = {};
-        // Later sheet builds and Pages reflow only need media metadata.
-        context.indexedMedia = new Map([...mediaEntries].map(([id, { asset }]) => [id, { asset }]));
       }
     }
+    if (document.kind === 'key') clearDocument();
   } catch (error) {
     if (request.kind === 'document') clearDocument();
     const response: ParseResponse = {

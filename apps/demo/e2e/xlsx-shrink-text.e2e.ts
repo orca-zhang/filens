@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { createTabularBestFitWorkbook, tabularDigitFont } from '../../../packages/xlsx/test/fixtures/best-fit-workbook.mjs';
-import { createShrinkTextWorkbook, longLabel, mergedLabel } from '../../../packages/xlsx/test/fixtures/shrink-text-workbook.mjs';
+import { createShrinkTextWorkbook, longLabel, longReading, mergedLabel } from '../../../packages/xlsx/test/fixtures/shrink-text-workbook.mjs';
 
 async function expectTextToFit(cell: Locator, value: string) {
   const text = cell.locator('.xlsxv-shrink-text');
@@ -55,6 +55,20 @@ test('shrinks displayed XLSX text within its source cell and merged width', asyn
   await expect(at(2, 2).locator('.xlsxv-shrink-text')).toHaveCount(0);
   await expectTextToFit(at(3, 1), longLabel);
   await expect(at(3, 2).locator('.xlsxv-shrink-text')).toHaveCount(0);
+  const annotated = at(5, 1);
+  const annotationScale = await expectTextToFit(annotated, '姓名' + longReading);
+  await expect(annotated.locator('ruby > span').first()).toHaveCSS('color', 'rgb(153, 51, 102)');
+  await expect(annotated.locator('rt')).toHaveCSS('font-size', '12px');
+  expect(await annotated.locator('ruby').evaluate(ruby => {
+    const base = ruby.querySelector('span')!.getBoundingClientRect(), guide = ruby.querySelector('rt')!.getBoundingClientRect();
+    const host = ruby.closest('td')!.getBoundingClientRect();
+    return guide.top >= host.top && guide.top < base.top && base.bottom <= host.bottom + 1;
+  })).toBe(true);
+  await expect(at(5, 2).locator('rt')).toHaveText('セイメイ');
+  await expect(at(5, 2).locator('.xlsxv-shrink-text')).toHaveCount(0);
+  const annotatedMerge = grid.locator('[data-merge-ref="H6"]');
+  await expectTextToFit(annotatedMerge, '姓名' + longReading);
+  await expect(annotatedMerge.locator('.xlsxv-merged-content')).toHaveCSS('justify-content', 'center');
 
   const merge = grid.locator('[data-merge-ref="H4"]');
   await expect(merge).toHaveAttribute('aria-colindex', '9');
@@ -67,6 +81,7 @@ test('shrinks displayed XLSX text within its source cell and merged width', asyn
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   const last = at(1048576, 16384);
   await expectTextToFit(last, `${longLabel} at the end`);
+  expect(await expectTextToFit(at(1048576, 16383), '姓名' + longReading)).toBeCloseTo(annotationScale, 5);
   await expect(last).toBeInViewport();
   await expect(grid.locator('tbody tr[aria-rowindex]')).toHaveCount(100);
 

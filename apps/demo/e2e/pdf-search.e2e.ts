@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createDensePdfSearchFixture, createLongPdfSearchFixture, createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
+import { createDensePdfSearchFixture, createLongPdfSearchFixture, createOversizedPdfSearchRunFixture, createPdfFixture, createWrappedPdfSearchFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
 import { createPdfSearchCutoffRangeFixture, createPdfSearchGStateRangeFixture, createPdfSearchImageRangeFixture, createPdfSearchRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
@@ -85,12 +85,12 @@ test('keeps the reading position when the next PDF match is already visible', as
   await expect(matches.nth(3)).toBeInViewport({ ratio: 1 });
 });
 
-test('keeps the viewport when stepping between visible matches on adjacent PDF pages', async ({ page }) => {
+for (const held of [false, true]) test(`keeps the viewport when stepping between visible matches on adjacent PDF pages (text stream held: ${held})`, async ({ page }) => {
   const bytes = createPdfFixture(2, false, 0, (index: number, height: number) => (index ? [height - 30, height - 320] : [80])
     .map(y => `BT /F1 18 Tf 180 ${y} Td (Needle) Tj ET\n`).join(''), 0, 0);
   await page.goto('./');
   const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
-  await page.evaluate(async ({ moduleUrl, bytes }) => {
+  await page.evaluate(async ({ moduleUrl, bytes, held }) => {
     const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
     const host = document.createElement('div');
     host.style.cssText = 'position:fixed;inset:0;width:800px;height:520px';
@@ -99,24 +99,69 @@ test('keeps the viewport when stepping between visible matches on adjacent PDF p
     Object.assign(window, { pdfSearch: session });
     const source = new Uint8Array(bytes);
     await session.load(source, { descriptor: { source, name: 'adjacent-matches.pdf' } });
-    await session.find('needle');
-  }, { moduleUrl, bytes: [...bytes] });
+    if (!held) {
+      await session.find('needle');
+      return;
+    }
+    const proxy = await (session as any).document.getPage(2);
+    const openText = proxy.streamTextContent.bind(proxy);
+    const gate = { waiting: false, opens: 0, resume: () => {} };
+    const proceed = new Promise<void>(resolve => { gate.resume = resolve; });
+    Object.assign(window, { adjacentTextGate: gate });
+    proxy.streamTextContent = (...args: unknown[]) => {
+      if (gate.opens++) return openText(...args);
+      const reader = openText(...args).getReader();
+      let sent = false, cancelled = false;
+      return new ReadableStream({ async pull(controller) {
+        if (sent) {
+          gate.waiting = true;
+          await proceed;
+          if (cancelled) return;
+        }
+        const { value, done } = await reader.read();
+        if (cancelled) return;
+        if (done) { reader.releaseLock(); controller.close(); }
+        else { sent = true; controller.enqueue(value); }
+      }, cancel(reason) {
+        cancelled = true;
+        gate.resume();
+        return reader.cancel(reason).finally(() => reader.releaseLock());
+      } }, { highWaterMark: 0 });
+    };
+  }, { moduleUrl, bytes: [...bytes], held });
   const preview = page.locator('.pdfv-preview');
   const matches = (index: number) => preview.locator(`.pdfv-page-slot[data-page-index="${index}"] mark.pdfv-search-match`);
   const move = (backward = false) => page.evaluate(backward => (window as any).pdfSearch.findNext(backward), backward);
   const selectedPage = () => page.evaluate(() => (window as any).pdfSearch.getState().pageIndex);
   const position = () => preview.evaluate(element => [element.scrollTop, element.scrollLeft]);
-  await expect(matches(0)).toHaveClass(/is-active/);
+  if (!held) await expect(matches(0)).toHaveClass(/is-active/);
   await preview.evaluate(element => {
     const first = element.querySelector('.pdfv-page-slot[data-page-index="0"]')!;
     element.scrollTop += first.getBoundingClientRect().bottom - element.getBoundingClientRect().top - 360;
     element.scrollLeft = 120;
   });
+  const secondLayer = preview.locator('.pdfv-page-slot[data-page-index="1"] .pdfv-text-layer');
+  if (held) {
+    await expect.poll(() => page.evaluate(() => (window as any).adjacentTextGate.waiting)).toBe(true);
+    await page.evaluate(() => { void (window as any).pdfSearch.find('needle'); });
+    await expect(matches(0)).toHaveClass(/is-active/);
+    await expect(secondLayer).not.toHaveAttribute('data-rendered', 'true');
+  }
   await expect(matches(0)).toBeInViewport({ ratio: 1 });
   await expect(matches(1).first()).toBeInViewport({ ratio: 1 });
   await expect(matches(1).last()).not.toBeInViewport();
   expect(await selectedPage()).toBe(0);
-  const initial = await position();
+  const scrollWrites = () => page.evaluate(() => (window as any).adjacentScrollWrites);
+  const initial = await preview.evaluate(element => {
+    const scrollTop = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+    const writes: number[] = [];
+    Object.assign(window, { adjacentScrollWrites: writes });
+    Object.defineProperty(element, 'scrollTop', {
+      get: () => scrollTop.get!.call(element),
+      set: value => { writes.push(value); scrollTop.set!.call(element, value); }
+    });
+    return [element.scrollTop, element.scrollLeft];
+  });
   expect(initial[1]).toBe(120);
 
   await move();
@@ -127,12 +172,21 @@ test('keeps the viewport when stepping between visible matches on adjacent PDF p
   await expect(matches(0)).toHaveClass(/is-active/);
   expect(await selectedPage()).toBe(0);
   expect(await position()).toEqual(initial);
+  expect(await scrollWrites()).toEqual([]);
 
   await move();
   await move();
   await expect(matches(1).last()).toHaveClass(/is-active/);
   await expect(matches(1).last()).toBeInViewport({ ratio: 1 });
   expect((await position())[0]).toBeGreaterThan(initial[0]);
+  expect(await scrollWrites()).toHaveLength(1);
+  if (held) {
+    await expect(secondLayer).not.toHaveAttribute('data-rendered', 'true');
+    expect(await page.evaluate(() => (window as any).adjacentTextGate.opens)).toBe(1);
+    await page.evaluate(() => (window as any).adjacentTextGate.resume());
+    await expect(secondLayer).toHaveAttribute('data-rendered', 'true');
+    await expect(matches(1).last()).toHaveClass(/is-active/);
+  }
 });
 
 test('highlights a phrase across actual PDF font-size runs and line breaks', async ({ page }) => {
@@ -152,8 +206,59 @@ test('highlights a phrase across actual PDF font-size runs and line breaks', asy
   await expect.poll(async () => (await page.locator('.pdfv-search-match.is-active').allTextContents()).join('').replace(/\s/g, '')).toBe('worldsearch');
 });
 
-test('finds a long pasted PDF passage across worker chunks and replaces the query', async ({ page }) => {
-  const { bytes, pages, lines, phrase } = createLongPdfSearchFixture();
+test('finds words split by a typeset hyphen on distant PDF pages', async ({ page }) => {
+  const { bytes, pages } = createWrappedPdfSearchFixture();
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'wrapped-words.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
+  await expect(page.locator('.pdfv-text-layer[data-rendered="true"]').first()).toBeVisible();
+  await page.locator('.pdfv-search-controls summary').click();
+  const input = page.getByRole('searchbox', { name: 'Find in document', exact: true });
+  const output = page.locator('.pdfv-search-controls output');
+  const active = page.locator(`.pdfv-page-slot[data-page-index="${pages - 1}"] mark.is-active`);
+  await input.fill('nonnegative');
+  await expect(output).toHaveText('1 / 2');
+  await input.press('Shift+Enter');
+  await expect(output).toHaveText('2 / 2');
+  await expect(active).toHaveText(['non-', 'negative']);
+  await expect(active.first()).toBeInViewport();
+  await input.fill('cross-platform');
+  await expect(output).toHaveText('1 / 1');
+  await expect(active).toHaveText(['cross-', 'platform']);
+  await input.fill('NONNEGATIVE');
+  await expect(output).toHaveText('1 / 2');
+  await input.press('Shift+Enter');
+  await expect(active).toHaveText(['non-', 'negative']);
+});
+
+test('matches pasted ligatures and nonbreaking spaces in PDF search', async ({ page }) => {
+  const pages = 150;
+  const bytes = createPdfFixture(pages, false, 0, (index, height) => {
+    const text = index === 0 ? '(Local profile) Tj'
+      : index === pages - 1 ? String.raw`(Local ) Tj /F1 16 Tf (pro\256le) Tj` : '(Other page) Tj';
+    return `1 1 1 rg BT /F1 18 Tf 40 ${height - 60} Td ${text} ET\n`;
+  });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'ligature-search.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
+  await expect(page.locator('.pdfv-text-layer[data-rendered="true"]').first()).toBeVisible();
+  await page.locator('.pdfv-search-controls summary').click();
+  const input = page.getByRole('searchbox', { name: 'Find in document', exact: true });
+  const output = page.locator('.pdfv-search-controls output');
+  const query = 'local\u202fproﬁle';
+  const active = page.locator('mark.pdfv-search-match.is-active');
+  await input.fill(query);
+  await expect(output).toHaveText('1 / 2');
+  await expect(active).toHaveText('Local profile');
+  await input.press('Shift+Enter');
+  await expect(output).toHaveText('2 / 2');
+  const distant = page.locator(`.pdfv-page-slot[data-page-index="${pages - 1}"] mark.is-active`);
+  await expect.poll(async () => (await distant.allTextContents()).join('')).toBe('Local profile');
+  await expect(distant.last()).toHaveText('profile');
+  await expect(distant.first()).toBeInViewport();
+  await expect(input).toHaveValue(query);
+});
+
+for (const wrapped of [false, true, 'unicode'] as const) test(`finds a long pasted PDF passage across worker chunks (typeset wrap: ${wrapped})`, async ({ page }) => {
+  const { bytes, pages, lines, phrase, label } = createLongPdfSearchFixture(wrapped);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('./?view=preview&lang=zh_CN');
@@ -168,12 +273,57 @@ test('finds a long pasted PDF passage across worker chunks and replaces the quer
   await expect(output).toHaveAttribute('aria-busy', 'false');
   const active = page.locator(`.pdfv-page-slot[data-page-index="${pages - 1}"] mark.is-active`);
   await expect(active).toHaveText(lines);
-  await input.fill(`entry [${lines.length}]`);
+  const lastEntry = lines.length - Number(Boolean(wrapped));
+  await input.fill(`${label.toLowerCase()} [${lastEntry}]`);
   await input.press('Enter');
-  await expect(active).toHaveText(`Entry [${lines.length}]`);
+  await expect(active).toHaveText(`${label} [${lastEntry}]`);
   await input.press('Escape');
   await expect(active).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('replaces a PDF search while an oversized text run is being scanned', async ({ page }) => {
+  const { bytes, pages, phrase, runUnits } = createOversizedPdfSearchRunFixture();
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes }) => {
+    const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+    document.body.replaceChildren(host);
+    const session = new PdfPreviewSession(host);
+    Object.assign(window, { oversizedPdf: session });
+    const source = new Uint8Array(bytes);
+    await session.load(source, { descriptor: { source, name: 'oversized-run.pdf' } });
+  }, { moduleUrl, bytes: [...bytes] });
+
+  const read = await page.evaluate(async phrase => {
+    const session = (window as any).oversizedPdf;
+    const exec = RegExp.prototype.exec;
+    let largest = 0, firstBatch!: () => void;
+    const started = new Promise<void>(resolve => { firstBatch = resolve; });
+    RegExp.prototype.exec = function (input) {
+      if (this.flags === 'giu' && this.source.length >= phrase.length && this.source.startsWith('a') && this.source.endsWith('b')) {
+        if (input.length > phrase.length) firstBatch();
+        largest = Math.max(largest, input.length);
+      }
+      return exec.call(this, input);
+    };
+    try {
+      const original = session.find(phrase);
+      await Promise.race([started, original]);
+      await Promise.all([session.find('tail anchor'), original]);
+      return { largest, search: session.getState().search };
+    } finally { RegExp.prototype.exec = exec; }
+  }, phrase);
+  expect(read.largest).toBeGreaterThanOrEqual(8_192);
+  expect(read.largest).toBeLessThanOrEqual(8_192 + 3 * phrase.length);
+  expect(read.search).toMatchObject({ query: 'tail anchor', total: 1, pagesScanned: pages, searching: false });
+  const layer = page.locator(`.pdfv-page-slot[data-page-index="${pages - 1}"] .pdfv-text-layer[data-rendered="true"]`);
+  await expect(layer.locator('mark.is-active')).toHaveText('Tail anchor');
+  expect(await layer.evaluate(element => element.textContent!.length)).toBeGreaterThanOrEqual(runUnits);
+  await page.evaluate(phrase => (window as any).oversizedPdf.find(phrase), phrase);
+  await expect.poll(async () => (await layer.locator('mark.is-active').allTextContents()).join('').length).toBe(phrase.length);
 });
 
 test('keeps PDF text and mark nodes when stepping through a dense page', async ({ page }) => {

@@ -4,7 +4,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { gunzipSync, gzipSync, brotliCompressSync } from 'node:zlib';
+import { gunzipSync, gzipSync, brotliCompressSync, deflateRawSync } from 'node:zlib';
 import { transform } from 'esbuild';
 import { minify } from 'terser';
 import ts from 'typescript';
@@ -14,21 +14,26 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const decoderDirectory = path.join(root, 'packages/preview/vendor/lzma');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const encoderProfile = '7z-wasm-1.2.0-lzma-bt4-d8m-lc3-lp0-pb0-fb128-mc128';
-const largeWasmEncoderProfile = `${encoderProfile}-or-bt3-fb273-mc256`;
-const ppmdModels = [[6, 2], [7, 2], [10, 2], [7, 4]];
-const textEncoderProfile = `${encoderProfile}-or-ppmd-${ppmdModels.map(([order, mib]) => `o${order}-m${mib}m`).join('_')}`;
-const smallTextModels = [[7, 1]];
-const smallTextEncoderProfile = `${encoderProfile}-or-ppmd-o7-m1m`;
+const largeWasmEncoderProfile = `${encoderProfile}-or-bt3-fb273-mc256-lc3lc4`;
+const ppmdModels = [[6, 2], [7, 2], [10, 2], [7, 4], [11, 4], [6, 3.75]];
+const textEncoderProfile = `${encoderProfile}-lc6-or-ppmd-${ppmdModels.map(([order, mib]) => `o${order}-m${mib}m`).join('_')}`;
+const smallTextModels = [[7, 1], [10, 1.5]];
+const smallTextEncoderProfile = `${encoderProfile}-or-ppmd-o7-m1m_o10-m1536k`;
+const sharedTextModels = [[9, 1.8125], [10, 2.4375]];
+const sharedTextEncoderProfile = `${encoderProfile}-or-ppmd-o9-m1856k_o10-m2496k`;
+const localeModels = [[7, 0.625], [10, 0.875]];
+const localeEncoderProfile = `${encoderProfile}-or-ppmd-o7-m640k_o10-m896k`;
 const gzipIterations = 200;
 const gzipAssetIterations = 100;
 const dictionary = 8 * 1024 * 1024;
 
-function encodeAssetGroup(encoder, input, { ppmdOrder = 0, ppmdMemoryMiB = 2, matchSearch = 'mf=bt4:fb=128:mc=128' } = {}) {
+function encodeAssetGroup(encoder, input, { ppmdOrder = 0, ppmdMemoryMiB = 2, literalContextBits = 3,
+  matchSearch = 'mf=bt4:fb=128:mc=128' } = {}) {
   const { FS } = encoder;
   FS.writeFile('/asset', input);
   try {
     const method = ppmdOrder ? `PPMd:o=${ppmdOrder}:mem=${ppmdMemoryMiB * 1024 * 1024}b`
-      : `LZMA:a=1:d=${dictionary}b:lc=3:lp=0:pb=0:${matchSearch}`;
+      : `LZMA:a=1:d=${dictionary}b:lc=${literalContextBits}:lp=0:pb=0:${matchSearch}`;
     assert.equal(encoder.callMain(['a', '/asset.7z', '/asset', '-t7z', '-mhc=off', '-mmt=off', '-bd', '-bso0',
       `-m0=${method}`]), 0, 'Asset encoding failed.');
     const archive = Buffer.from(FS.readFile('/asset.7z'));
@@ -42,7 +47,7 @@ function encodeAssetGroup(encoder, input, { ppmdOrder = 0, ppmdMemoryMiB = 2, ma
       header[1] = ppmdOrder;
       header.writeUInt16LE(ppmdMemoryMiB * 1024, 2);
     } else {
-      header[0] = 3; // lc=3, lp=0, pb=0
+      header[0] = literalContextBits; // lp=0, pb=0
       header.writeUInt32LE(dictionary, 1);
     }
     header.writeBigUInt64LE(BigInt(input.length), 5);
@@ -83,6 +88,64 @@ function wasmDataRange(bytes) {
   }
 }
 
+function xorWasmData(bytes, start, end) {
+  // Walk backwards so the preceding word still holds its original bytes.
+  for (let offset = end - 1; offset >= start + 4; offset--) bytes[offset] ^= bytes[offset - 4];
+}
+
+function splitEvenBytes(bytes, start, end) {
+  const source = Buffer.from(bytes.subarray(start, end));
+  let even = start, odd = start + Math.ceil(source.length / 2);
+  for (let index = 0; index < source.length; index++) bytes[index % 2 ? odd++ : even++] = source[index];
+}
+
+function wasmShuffleRanges(bytes, segments) {
+  const ranges = [];
+  for (let index = 0; index < segments.length; index += 2) {
+    const start = segments[index], end = segments[index + 1];
+    const part = Buffer.from(bytes.subarray(start, end));
+    xorWasmData(part, 0, part.length);
+    const xorSize = deflateRawSync(part, { level: 1 }).length;
+    splitEvenBytes(part, 0, part.length);
+    if (deflateRawSync(part, { level: 1 }).length < xorSize) ranges.push(start, end);
+  }
+  return ranges;
+}
+
+function wasmXorSegments(bytes, [start, end]) {
+  let offset = start;
+  const integer = () => {
+    let value = 0;
+    for (let shift = 0; offset < end && shift <= 28; shift += 7) {
+      const byte = bytes[offset++];
+      value += (byte & 127) * 2 ** shift;
+      if (!(byte & 128)) return value;
+    }
+    return -1;
+  };
+  const count = integer(), ranges = [];
+  if (count <= 0 || count > end - offset) return ranges;
+  const estimate = chunk => deflateRawSync(chunk, { level: 1 }).length;
+  for (let index = 0; index < count; index++) {
+    const mode = integer();
+    if (mode < 0 || mode > 2 || (mode === 2 && integer() < 0)) return [];
+    if (mode !== 1) {
+      // Only the offset expressions used by the bundled modules need a probe.
+      const operator = bytes[offset++];
+      if ((operator !== 0x41 && operator !== 0x23) || integer() < 0 || bytes[offset++] !== 0x0b) return [];
+    }
+    const size = integer(), next = offset + size;
+    if (size < 0 || next > end) return [];
+    if (size >= 512) {
+      const original = bytes.subarray(offset, next), filtered = Buffer.from(original);
+      xorWasmData(filtered, 0, size);
+      if (estimate(original) - estimate(filtered) >= 512) ranges.push(offset, next);
+    }
+    offset = next;
+  }
+  return offset === end ? ranges : [];
+}
+
 export async function packAssetGroups(assets, cacheDirectory = path.join(root, 'node_modules/.cache/filens-assets')) {
   const groups = [], mapping = [], indices = new Map(assets.map((asset, index) => [asset, index]));
   let encoder;
@@ -90,37 +153,56 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
   // one worker or engine does not restore code for unrelated formats.
   const large = asset => asset.kind !== 2 && asset.bytes.length >= (asset.kind === 0 ? 64 * 1024 : 100_000);
   const wasm = assets.filter(asset => asset.kind === 2);
-  for (const members of [assets.filter(asset => asset.kind !== 2 && !large(asset)),
-    ...assets.filter(large).map(asset => [asset]), ...wasm.map(asset => [asset])].filter(group => group.length)) {
+  const locales = assets.filter(asset => asset.locale).sort((left, right) => right.bytes.compare(left.bytes));
+  for (const members of [assets.filter(asset => asset.kind !== 2 && !asset.locale && !large(asset)), locales,
+    ...assets.filter(asset => !asset.locale && large(asset)).map(asset => [asset]), ...wasm.map(asset => [asset])].filter(group => group.length)) {
     const input = Buffer.concat(members.map(asset => asset.bytes)), checksum = crc32(input), key = sha(input);
-    // An independent stylesheet can use the smaller text model during startup.
+    // Independent startup text can use a smaller model than large worker sources.
     const separateText = members.length === 1 && members[0].kind === 0 && large(members[0]);
-    const models = separateText ? input.length < 100_000 ? smallTextModels : ppmdModels : undefined;
+    const models = members === locales ? localeModels : separateText ? input.length < 100_000 ? smallTextModels : ppmdModels
+      : members.length > 1 && input.length >= 128 * 1024 ? sharedTextModels : undefined;
     const tryLongerWasmMatches = members[0].kind === 2 && input.length >= 512 * 1024;
-    let profile = models === smallTextModels ? smallTextEncoderProfile
-      : models ? textEncoderProfile : tryLongerWasmMatches ? largeWasmEncoderProfile : encoderProfile;
+    const tryFiveContexts = tryLongerWasmMatches && input.length < 1024 * 1024;
+    let profile = models === localeModels ? localeEncoderProfile : models === smallTextModels ? smallTextEncoderProfile
+      : models === sharedTextModels ? sharedTextEncoderProfile
+      : models ? textEncoderProfile : tryLongerWasmMatches ? `${largeWasmEncoderProfile}${tryFiveContexts ? '-lc5' : ''}` : encoderProfile;
     let compressed = await compress(input, key, profile, models, tryLongerWasmMatches);
-    let xorRange;
+    let xorRange, shuffleRange;
     const data = members[0].kind === 2 ? wasmDataRange(input) : undefined;
     if (data) {
-      const filteredProfile = `${profile}-wasm-data-xor4`;
-      const filtered = await compress(input, key, filteredProfile, undefined, tryLongerWasmMatches, data);
-      if (filtered.length < compressed.length) {
-        compressed = filtered;
-        profile = filteredProfile;
-        xorRange = data;
+      const segments = wasmXorSegments(input, data);
+      const candidates = [[data, `${profile}-wasm-data-xor4`]];
+      if (segments.length) candidates.push([segments, `${profile}-wasm-segment-xor4-${sha(JSON.stringify(segments))}`]);
+      for (const [ranges, filteredProfile] of candidates) {
+        const filtered = await compress(input, key, filteredProfile, undefined, tryLongerWasmMatches, ranges);
+        if (filtered.length + JSON.stringify(ranges).length < compressed.length + (xorRange ? JSON.stringify(xorRange).length : 0)) {
+          compressed = filtered;
+          profile = filteredProfile;
+          xorRange = ranges;
+        }
+      }
+      const shuffled = tryLongerWasmMatches && wasmShuffleRanges(input, segments);
+      if (shuffled?.length) {
+        const filteredProfile = `${largeWasmEncoderProfile}${tryFiveContexts ? '-lc5' : ''}-lc6-bt4-wasm-xor-even-${sha(JSON.stringify([segments, shuffled]))}`;
+        const filtered = await compress(input, key, filteredProfile, undefined, true, segments, shuffled);
+        if (filtered.length + JSON.stringify([segments, shuffled]).length < compressed.length + JSON.stringify(xorRange ?? []).length) {
+          compressed = filtered;
+          profile = filteredProfile;
+          xorRange = segments;
+          shuffleRange = shuffled;
+        }
       }
     }
     const assetIndices = members.map(asset => indices.get(asset));
     groups.push({ compressed, layout: members.map(asset => [asset.kind, asset.bytes.length]),
-      size: input.length, checksum, sha256: key, assets: assetIndices, profile, xorRange });
+      size: input.length, checksum, sha256: key, assets: assetIndices, profile, xorRange, shuffleRange });
   }
   // Larger encoded groups first improve the gzip size of the combined runtime.
   groups.sort((left, right) => right.compressed.length - left.compressed.length);
   groups.forEach((group, index) => group.assets.forEach((asset, local) => { mapping[asset] = [index, local]; }));
   return { groups, mapping };
 
-  async function compress(input, key, profile, models, tryLongerWasmMatches, xorRange) {
+  async function compress(input, key, profile, models, tryLongerWasmMatches, xorRange, shuffleRange) {
     const cache = path.join(cacheDirectory, `${key}-${profile}.bin`);
     try { return await readFile(cache); }
     catch (error) {
@@ -131,15 +213,28 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
       encoder = await createEncoder({ print: () => {} });
     }
     if (xorRange) {
-      // Encode backwards so each byte is XORed with the original byte four positions earlier.
       input = Buffer.from(input);
-      const [start, end] = xorRange;
-      for (let offset = end - 1; offset >= start + 4; offset--) input[offset] ^= input[offset - 4];
+      for (let index = 0; index < xorRange.length; index += 2) xorWasmData(input, xorRange[index], xorRange[index + 1]);
+    }
+    if (shuffleRange) {
+      for (let index = 0; index < shuffleRange.length; index += 2) splitEvenBytes(input, shuffleRange[index], shuffleRange[index + 1]);
     }
     let compressed = encodeAssetGroup(encoder, input);
+    if (models === ppmdModels) {
+      const candidate = encodeAssetGroup(encoder, input, { literalContextBits: 6 });
+      if (candidate.length < compressed.length) compressed = candidate;
+    }
     if (tryLongerWasmMatches) {
-      const longer = encodeAssetGroup(encoder, input, { matchSearch: 'mf=bt3:fb=273:mc=256' });
-      if (longer.length < compressed.length) compressed = longer;
+      const contexts = input.length < 1024 * 1024 ? [3, 4, 5] : [3, 4];
+      if (shuffleRange) contexts.push(6);
+      for (const literalContextBits of contexts) {
+        const candidate = encodeAssetGroup(encoder, input, { literalContextBits, matchSearch: 'mf=bt3:fb=273:mc=256' });
+        if (candidate.length < compressed.length) compressed = candidate;
+      }
+      if (shuffleRange) {
+        const candidate = encodeAssetGroup(encoder, input, { literalContextBits: 6, matchSearch: 'mf=bt4:fb=273:mc=256' });
+        if (candidate.length < compressed.length) compressed = candidate;
+      }
     }
     for (const [ppmdOrder, ppmdMemoryMiB] of models ?? []) {
       const ppmd = encodeAssetGroup(encoder, input, { ppmdOrder, ppmdMemoryMiB });
@@ -194,7 +289,7 @@ export function deferredPreviewWorkers() {
   };
 }
 
-export async function packPreviewAssets(code, { cacheDirectory = path.join(root, 'node_modules/.cache/filens-assets'), threshold = 208 } = {}) {
+export async function packPreviewAssets(code, { cacheDirectory = path.join(root, 'node_modules/.cache/filens-assets'), threshold = 208, localeAssets } = {}) {
   const ast = ts.createSourceFile('filens.js', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const assets = [], edits = [], byHash = new Map();
   const helper = '__filensPackedAsset';
@@ -228,7 +323,7 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
       let index = byHash.get(key);
       if (index === undefined) {
         index = assets.length;
-        assets.push({ kind, bytes, original: original.slice(prefix.length) });
+        assets.push({ kind, bytes, locale: kind === 0 && localeAssets?.has(original), original: original.slice(prefix.length) });
         byHash.set(key, index);
       }
       const read = `${helper}(${index})`;
@@ -249,6 +344,7 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
   const groupArguments = groups.map(group => {
     const args = [group.compressed.toString('base64'), group.layout, group.size, group.checksum];
     if (group.xorRange) args.push(group.xorRange);
+    if (group.shuffleRange) args.push(group.shuffleRange);
     return args;
   });
   const compressed = Buffer.concat(groups.map(group => group.compressed));
@@ -301,6 +397,7 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
       compressed: { bytes: compressed.length, sha256: sha(compressed) },
       groups: groups.map(group => ({ assets: group.assets, encoder: group.profile, codec: group.compressed[0] === 255 ? 'ppmd' : 'lzma',
         ...(group.xorRange ? { xorRange: group.xorRange } : {}),
+        ...(group.shuffleRange ? { shuffleRange: group.shuffleRange } : {}),
         decoded: { bytes: group.size, sha256: group.sha256, crc32: group.checksum },
         compressed: { bytes: group.compressed.length, sha256: sha(group.compressed) } })),
       decoded: { bytes: input.length, sha256: key, crc32: checksum },
@@ -312,13 +409,13 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
   };
 }
 
-export function packedPreviewAssets() {
+export function packedPreviewAssets(localeAssets) {
   return {
     name: 'filens-packed-preview-assets',
     generateBundle: { order: 'post', async handler(_options, bundle) {
       const entry = Object.values(bundle).find(item => item.type === 'chunk' && item.isEntry);
       assert(entry, 'Merged preview entry is missing.');
-      const packed = await packPreviewAssets(entry.code);
+      const packed = await packPreviewAssets(entry.code, { localeAssets });
       entry.code = packed.code;
       const bytes = Buffer.from(packed.code);
       // Isolate the build codec's Emscripten globals and CPU work from Vite.

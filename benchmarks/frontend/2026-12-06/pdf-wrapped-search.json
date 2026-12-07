@@ -1,0 +1,184 @@
+{
+  "date": "2026-12-06",
+  "platform": "macOS arm64",
+  "reference": {
+    "url": "https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf",
+    "sha256": "9de0ca9e8570d6209e8bd48a355be8eb6ec376acfc3fc3ae97cd8730351417ff",
+    "bytes": 22491828,
+    "pages": 756,
+    "baselineBrowser": {
+      "name": "chromium",
+      "version": "159.0.8154.6",
+      "delivery": "split"
+    },
+    "revisedBrowsers": {
+      "chromium": "159.0.8154.6",
+      "firefox": "159.0",
+      "webkit": "27.2"
+    },
+    "revisedDeliveries": [
+      "split",
+      "all-in-one gzip",
+      "all-in-one Brotli"
+    ],
+    "observations": [
+      {
+        "query": "nonnegative",
+        "baselineHits": 1,
+        "revisedHits": 2,
+        "revisedPhysicalPages": [
+          104,
+          134
+        ],
+        "wrappedHighlights": [
+          {
+            "physicalPage": 104,
+            "fragments": [
+              "non-",
+              "negative"
+            ]
+          }
+        ],
+        "pdfResponseBytes": {
+          "baseline": 6619136,
+          "revised": 6619136
+        }
+      },
+      {
+        "query": "MacRomanEncoding",
+        "baselineHits": 17,
+        "revisedHits": 18,
+        "revisedPhysicalPages": [
+          263,
+          271,
+          271,
+          271,
+          273,
+          273,
+          273,
+          273,
+          274,
+          274,
+          300,
+          659,
+          659,
+          659,
+          664,
+          664,
+          664,
+          710
+        ],
+        "wrappedHighlights": [
+          {
+            "physicalPage": 664,
+            "fragments": [
+              "MacRomanEn",
+              "-",
+              "coding"
+            ]
+          }
+        ],
+        "pdfResponseBytes": {
+          "baseline": 0,
+          "revised": 0
+        }
+      },
+      {
+        "query": "filens control missing text 75b8321",
+        "baselineHits": 0,
+        "revisedHits": 0,
+        "revisedPhysicalPages": [],
+        "wrappedHighlights": [],
+        "pdfResponseBytes": {
+          "baseline": 0,
+          "revised": 0
+        }
+      },
+      {
+        "query": "nonnegative",
+        "baselineHits": 1,
+        "revisedHits": 2,
+        "revisedPhysicalPages": [
+          104,
+          134
+        ],
+        "wrappedHighlights": [
+          {
+            "physicalPage": 104,
+            "fragments": [
+              "non-",
+              "negative"
+            ]
+          }
+        ],
+        "pdfResponseBytes": {
+          "baseline": 0,
+          "revised": 0
+        }
+      }
+    ],
+    "pdfResponseBytesIncludingOpen": 9466548
+  },
+  "offline": {
+    "generator": "packages/pdf/test/fixtures/document.mjs#createWrappedPdfSearchFixture",
+    "cliDelivery": "file URL in a browser context set to offline",
+    "observations": [
+      {
+        "physicalPage": 150,
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "fragments": [
+          "non-",
+          "negative"
+        ],
+        "explicitlyQueriedHyphen": [
+          "cross-",
+          "platform"
+        ],
+        "repeatedSearchHits": 2,
+        "httpRequests": 0
+      },
+      {
+        "physicalPage": 150,
+        "browser": "firefox",
+        "version": "159.0",
+        "fragments": [
+          "non-",
+          "negative"
+        ],
+        "explicitlyQueriedHyphen": [
+          "cross-",
+          "platform"
+        ],
+        "repeatedSearchHits": 2,
+        "httpRequests": 0
+      },
+      {
+        "physicalPage": 150,
+        "browser": "webkit",
+        "version": "27.2",
+        "fragments": [
+          "non-",
+          "negative"
+        ],
+        "explicitlyQueriedHyphen": [
+          "cross-",
+          "platform"
+        ],
+        "repeatedSearchHits": 2,
+        "httpRequests": 0
+      }
+    ]
+  },
+  "regression": {
+    "pdfUnitTests": 176,
+    "pdfPlaywrightTests": 186,
+    "productionWebPreviewChecks": 90,
+    "productionOfflinePreviewChecks": 32
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3965967,
+    "brotli": 3783776,
+    "limit": 4000000
+  }
+}

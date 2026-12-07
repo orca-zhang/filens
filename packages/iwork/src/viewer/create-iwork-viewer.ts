@@ -15,7 +15,8 @@ import type {
   PagesLayoutMeasurements,
   PagesMeasuredSourceRows,
   PagesTableMeasurement,
-  ParsedIworkDocument
+  ParsedIworkDocument,
+  ParsedNumbersDocument
 } from '../types';
 import { loadSourceBytes } from '../parser/load-source';
 import { IworkWorkerClient } from '../worker/client';
@@ -26,18 +27,25 @@ import { createCanvasElement, createMediaRegistry, documentCanvases, fitSavedPag
   type PagesCellProbe } from './render';
 
 type EventHandler<T extends IworkViewerEventName> = (payload: IworkViewerEventMap[T]) => void;
+const MAX_PREVIEW_DIGEST_BYTES = 16 * 1024 * 1024;
 
 export function createIworkViewer(container: HTMLElement, options: IworkViewerOptions = {}): IworkViewerInstance {
   return createIworkPreviewViewer(container, options);
 }
 
 export function createIworkPreviewViewer(container: HTMLElement, options: IworkViewerOptions,
-  omitUncachedNumbersArchive = false): IworkViewerInstance {
+  compactArchive = false): IworkViewerInstance {
   const listeners = new Map<IworkViewerEventName, Set<(payload: unknown) => void>>();
   let worker: IworkWorkerClient | null = null;
   let workerHasDocument = false;
+  let restorePagesWorker: (() => Promise<void>) | undefined;
   let documentSensitive = false;
   const getWorker = () => worker ??= new IworkWorkerClient();
+  const releaseFinishedNumbersArchive = (document: ParsedNumbersDocument) => {
+    if (!compactArchive || !workerHasDocument || document.sheets.some(sheet => sheet.loaded === false)) return;
+    worker?.cancel();
+    workerHasDocument = false;
+  };
   const usePagedWidthFitByDefault = options.fit === undefined;
   let mediaRegistry: MediaRegistry | null = null;
   let loadController: AbortController | null = null;
@@ -112,6 +120,7 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
     controller?.abort();
     worker?.cancel();
     workerHasDocument = false;
+    restorePagesWorker = undefined;
     renderController?.abort();
     renderController = null;
     resizeObserver?.disconnect();
@@ -314,6 +323,11 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
       const document = state.document;
       if (loadController !== controller || document?.kind !== 'pages') return;
       pagesLayoutDirty = false;
+      if (!workerHasDocument && restorePagesWorker) {
+        await restorePagesWorker();
+        if (loadController !== controller) return;
+        workerHasDocument = true;
+      }
       const result = await getWorker().reflowPages(pagesMeasurements, workerHasDocument ? undefined : document);
       if (loadController !== controller) return;
       workerHasDocument = true;
@@ -585,6 +599,7 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
         workerHasDocument = true;
         if (media) Object.assign(numbers.media, media);
         numbers.sheets[index] = sheet;
+        releaseFinishedNumbersArchive(numbers);
         if (state.currentSheet === index) {
           render();
           setStatus();
@@ -635,30 +650,41 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
     let input: string | Blob | Uint8Array | undefined;
     try {
       const url = typeof source === 'string' ? new URL(source, container.ownerDocument.baseURI) : undefined;
-      const rangeSource = url && /^https?:$/.test(url.protocol) ? url.href
+      // Keep reads of opaque-origin Blob URLs in the document that created them.
+      const rangeSource = url && (/^https?:$/.test(url.protocol) || (url.protocol === 'blob:' && url.origin !== 'null')) ? url.href
         : typeof Blob !== 'undefined' && source instanceof Blob && source.size > 128 * 1024 ? source : undefined;
       input = rangeSource ?? await waitForLoad(loadSourceBytes(source, { signal: controller.signal, sensitive }),
         controller.signal, sensitive ? clearIworkBytes : undefined);
       if (controller.signal.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
       const sourceName = resolveSourceName(source);
-      // Hash owned, buffered ZIP inputs. Ranged and protected sources remain session-local.
+      // Large shared previews keep their archive in the worker instead of warming the model cache.
       const key = ArrayBuffer.isView(input) && previewOptions.cache !== false && !sensitive
+        && (!compactArchive || input.byteLength <= MAX_PREVIEW_DIGEST_BYTES)
         && typeof source !== 'string' && input[0] === 0x50 && input[1] === 0x4b
-        ? await waitForLoad(previewContentKey(input, `iwork-v5:${JSON.stringify([options.type, sourceName])}`, controller.signal), controller.signal)
+        ? await waitForLoad(previewContentKey(input, `iwork-v5:${JSON.stringify([compactArchive, options.type, sourceName])}`, controller.signal), controller.signal)
         : undefined;
       let document = previewModelCache.get<ParsedIworkDocument>(key);
       if (!document) {
+        const omitArchive = compactArchive ? (key ? 'keynote' : 'all') : undefined;
         document = await waitForLoad(getWorker().parse(input, options.type, sourceName, previewOptions.password, sensitive,
-          omitUncachedNumbersArchive && !key),
+          omitArchive),
           controller.signal, discardDocument);
         if (controller.signal.aborted) {
           discardDocument?.(document);
           throw new DOMException('The operation was aborted.', 'AbortError');
         }
         workerHasDocument = true;
+        if (omitArchive === 'all' && document.kind === 'pages' && !sensitive) {
+          restorePagesWorker = async () => {
+            const restored = rangeSource ?? await loadSourceBytes(source, { signal: controller.signal });
+            controller.signal.throwIfAborted();
+            await getWorker().parse(restored, options.type, sourceName, undefined, false, 'all');
+          };
+        }
         previewModelCache.put(key, document);
       }
       if (controller.signal.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
+      if (document.kind === 'numbers') releaseFinishedNumbersArchive(document);
       state.document = document;
       documentSensitive = sensitive;
       state.kind = document.kind;

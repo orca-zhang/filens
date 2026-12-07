@@ -1,6 +1,9 @@
+import { webcrypto } from 'node:crypto';
+import { previewModelCache } from '@filens/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildNumbersSheetAt, buildParsedDocument } from '../src/parser/semantic';
-import { createIworkViewer } from '../src/viewer/create-iwork-viewer';
+import { loadSourceBytes } from '../src/parser/load-source';
+import { createIworkPreviewViewer, createIworkViewer } from '../src/viewer/create-iwork-viewer';
 import * as iworkRender from '../src/viewer/render';
 import type { IworkArchiveIndex, PagesLayoutMeasurements, ParsedKeynoteDocument, ParsedPagesDocument } from '../src/types';
 import type { PagesLayoutResult } from '../src/worker/client';
@@ -202,7 +205,7 @@ describe('iWork viewer', () => {
     const url = 'https://example.com/files/Quarterly%20Report.pages?download=1';
     await viewer.preview(url);
 
-    expect(parseMock).toHaveBeenCalledWith(url, undefined, 'Quarterly Report.pages', undefined, false, false);
+    expect(parseMock).toHaveBeenCalledWith(url, undefined, 'Quarterly Report.pages', undefined, false, undefined);
     expect(viewer.getState().fit).toBe('width');
     viewer.destroy();
   });
@@ -465,6 +468,68 @@ describe('iWork viewer', () => {
       } });
       await vi.waitFor(() => expect(viewer.getState().document).toMatchObject({ title: 'Final layout' }));
       expect(container.querySelector('img.pptxv-image')?.getAttribute('src')).toBeTruthy();
+    } finally { viewer.destroy(); }
+  });
+
+  it('keeps large buffered Pages archives in the worker without hashing the source', async () => {
+    const digest = vi.fn();
+    vi.stubGlobal('crypto', { subtle: { digest } });
+    const bytes = new Uint8Array(16 * 1024 * 1024 + 1);
+    bytes.set([0x50, 0x4b]);
+    vi.mocked(loadSourceBytes).mockResolvedValueOnce(bytes);
+    parseMock.mockResolvedValue(createPagesDocument());
+    const viewer = createIworkPreviewViewer(document.body.appendChild(document.createElement('div')), {}, true);
+    try {
+      await viewer.preview(bytes);
+      expect(digest).not.toHaveBeenCalled();
+      expect(parseMock).toHaveBeenCalledTimes(1);
+      expect(parseMock.mock.calls[0][0] === bytes).toBe(true);
+      expect(parseMock.mock.calls[0].slice(1)).toEqual([undefined, undefined, undefined, false, 'all']);
+    } finally { viewer.destroy(); }
+  });
+
+  it('keeps cached Keynote display models separate from the public archive', async () => {
+    vi.stubGlobal('crypto', webcrypto);
+    const bytes = Uint8Array.of(0x50, 0x4b, 3, 4);
+    for (let i = 0; i < 3; i++) vi.mocked(loadSourceBytes).mockResolvedValueOnce(bytes.slice());
+    const compact = createKeynoteDocument(), full = createKeynoteDocument();
+    full.archive.records['1'] = { id: 1, archiveId: 1, messageIndex: 0, typeId: 1, typeName: 'KN.DocumentArchive',
+      value: {}, objectReferences: [], dataReferences: [] };
+    parseMock.mockResolvedValueOnce(compact).mockResolvedValueOnce(full);
+    const preview = createIworkPreviewViewer(document.body.appendChild(document.createElement('div')), {}, true);
+    const viewer = createIworkViewer(document.body.appendChild(document.createElement('div')));
+    try {
+      await preview.preview(bytes);
+      expect(parseMock.mock.calls[0][5]).toBe('keynote');
+      await preview.preview(bytes);
+      expect(parseMock).toHaveBeenCalledTimes(1);
+      await viewer.preview(bytes);
+      expect(parseMock).toHaveBeenCalledTimes(2);
+      expect(viewer.getState().document?.archive.records['1']?.typeName).toBe('KN.DocumentArchive');
+    } finally { preview.destroy(); viewer.destroy(); previewModelCache.clear(); }
+  });
+
+  it('reopens an uncached Pages archive for reflow after a worker failure', async () => {
+    let measure!: (measurements: PagesLayoutMeasurements) => void;
+    vi.spyOn(iworkRender, 'observePagesTableGrowth').mockImplementation((_content, _canvas, _previous, _probes, update) => {
+      measure = update;
+    });
+    const model = createPagesDocument();
+    parseMock.mockResolvedValue(model);
+    reflowPagesMock.mockRejectedValueOnce(new Error('Worker stopped.'))
+      .mockResolvedValueOnce({ pages: model.pages, title: 'Recovered layout', warnings: [] });
+    const source = 'https://example.com/reflow.pages';
+    const viewer = createIworkPreviewViewer(document.body.appendChild(document.createElement('div')), {}, true);
+    try {
+      await viewer.preview(source);
+      const update = (height: number) => measure({ tables: new Map([['table', { width: 100, height, rows: [height] }]]), sourceRows: new Map() });
+      update(20);
+      await vi.waitFor(() => expect(reflowPagesMock).toHaveBeenCalledTimes(1));
+      update(25);
+      await vi.waitFor(() => expect(viewer.getState().document).toMatchObject({ title: 'Recovered layout' }));
+      expect(parseMock).toHaveBeenCalledTimes(2);
+      expect(parseMock).toHaveBeenLastCalledWith(source, undefined, 'reflow.pages', undefined, false, 'all');
+      expect(reflowPagesMock).toHaveBeenLastCalledWith(expect.any(Object), undefined);
     } finally { viewer.destroy(); }
   });
 

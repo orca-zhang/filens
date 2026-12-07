@@ -20,6 +20,7 @@ interface RotationLayout {
   shrink: boolean;
   overflow?: TextOverflow;
   stackedNumber?: StackedNumber;
+  formattedNumber?: { content: readonly ChildNode[]; overflow?: true };
 }
 
 interface RotatedValue {
@@ -52,6 +53,40 @@ export function rotatedLineWidth(rotation: number, width: number, height: number
   const across = width - thickness * sin, down = (height ?? maxAutoHeight(compact)) - thickness * cos;
   if (across < 0 || down < 0) return 0;
   return Math.min(cos > 0.001 ? across / cos : Infinity, sin > 0.001 ? down / sin : Infinity);
+}
+
+function fitRotatedFormats(pending: readonly RotatedValue[], bounds: DOMRect[]): void {
+  const overflowing: { index: number; marker: HTMLElement }[] = [];
+  for (const [index, { layout, value, sin, cos }] of pending.entries()) {
+    const format = layout.formattedNumber;
+    if (!format?.content.length) continue;
+    const { width, height } = bounds[index];
+    const limit = layout.height ?? maxAutoHeight(layout.compact);
+    if (format.overflow || width * cos + height * sin > layout.width + .5 || width * sin + height * cos > limit + .5) {
+      const first = format.content[0];
+      if (!value.contains(first)) continue;
+      const marker = value.ownerDocument.createElement('span');
+      marker.textContent = '#';
+      first.before(marker);
+      for (const node of format.content) node.remove();
+      overflowing.push({ index, marker });
+    }
+  }
+  const counts = overflowing.map(({ index, marker }) => {
+    const { layout, value, sin, cos } = pending[index];
+    const glyph = marker.getBoundingClientRect();
+    const { width, height } = value.getBoundingClientRect();
+    const limit = layout.height ?? maxAutoHeight(layout.compact);
+    const stacked = layout.rotation === 255;
+    const across = stacked ? 0 : glyph.width * cos, down = stacked ? glyph.height : glyph.width * sin;
+    const extra = Math.min(across > .001 ? (layout.width - width * cos - height * sin) / across : Infinity,
+      down > .001 ? (limit - width * sin - height * cos) / down : Infinity);
+    return Number.isFinite(extra) ? Math.max(1, Math.min(32_767, Math.floor(extra) + 1)) : 1;
+  });
+  for (const [job, { marker }] of overflowing.entries()) {
+    if (counts[job] > 1) marker.textContent = '#'.repeat(counts[job]);
+  }
+  for (const { index } of overflowing) bounds[index] = pending[index].value.getBoundingClientRect();
 }
 
 function fitStackedNumbers(probe: HTMLElement, pending: readonly RotatedValue[], bounds: DOMRect[]): void {
@@ -177,6 +212,7 @@ export function createCellTextLayout(document: Document) {
         const bounds = pending.map(({ value }) => value.getBoundingClientRect());
         const fillBounds = fills.map(({ pattern }) => pattern.getBoundingClientRect().width);
         fitStackedNumbers(probe, pending, bounds);
+        fitRotatedFormats(pending, bounds);
         for (const [index, { frame, value, angle, sin, cos, layout, vertical }] of pending.entries()) {
           const { width, height, compact, shrink } = layout;
           const text = bounds[index];

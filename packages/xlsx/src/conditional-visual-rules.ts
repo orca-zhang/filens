@@ -96,18 +96,24 @@ type DataBarSettings = Omit<ParsedDataBar, 'color' | 'showValue'> & {
   separateNegativeBorder?: boolean;
 };
 
+type DataBarPresentation = Pick<DataBarSettings, 'color' | 'showValue'>;
+
+export function readDataBarPresentation(node: unknown, color: ReadColor, extension = false): DataBarPresentation {
+  const fill = color(extension ? readLocalPath(node, ['fillColor']) : readPath(node, ['color']));
+  const show = readPath(node, ['showValue']);
+  return { color: fill, showValue: show === undefined ? undefined : !isFalse(show) };
+}
+
 export function readDataBarSettings(node: unknown, color: ReadColor, rightToLeft: boolean,
   extension: boolean): DataBarSettings | undefined {
   const child = (key: string) => (extension ? readLocalPath : readPath)(node, [key]);
   const thresholds = toArray(child('cfvo')).map(entry => readThreshold(entry, extension));
-  const fill = color(child(extension ? 'fillColor' : 'color'));
   const minLength = Number(readPath(node, ['minLength']) ?? 10), maxLength = Number(readPath(node, ['maxLength']) ?? 90);
   if (thresholds.length !== 2 || !thresholds[0] || !thresholds[1]
     || !Number.isInteger(minLength) || !Number.isInteger(maxLength) || minLength < 0 || minLength > maxLength || maxLength > 100) return undefined;
-  const show = readPath(node, ['showValue']);
   const result: DataBarSettings = {
-    type: 'dataBar', thresholds: [thresholds[0], thresholds[1]], color: fill, axis: 'none',
-    minLength, maxLength, gradient: true, rightToLeft, showValue: show === undefined ? undefined : !isFalse(show)
+    type: 'dataBar', thresholds: [thresholds[0], thresholds[1]], axis: 'none',
+    minLength, maxLength, gradient: true, rightToLeft, ...readDataBarPresentation(node, color, extension)
   };
   if (!extension) return result;
 
@@ -129,7 +135,7 @@ export function readDataBarSettings(node: unknown, color: ReadColor, rightToLeft
   return result;
 }
 
-export function resolveDataBar(settings: DataBarSettings | undefined, base?: ParsedDataBar): ParsedDataBar | undefined {
+export function resolveDataBar(settings: DataBarSettings | undefined, base?: DataBarPresentation): ParsedDataBar | undefined {
   const fill = settings?.color ?? base?.color;
   if (!settings || !fill) return undefined;
   const { type, thresholds, axis, minLength, maxLength, gradient, rightToLeft, showValue,

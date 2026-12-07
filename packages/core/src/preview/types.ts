@@ -334,6 +334,10 @@ export interface PagedPreviewState extends PreviewItemState {
   family: 'paged';
   pageIndex: number;
   pageCount: number;
+  /** Authored label for the active PDF page, when available. */
+  pageLabel?: string;
+  /** The document supports navigation by authored labels. */
+  pageLabels?: boolean;
   scale: number;
   fit: PreviewFitMode;
   /** Speaker notes for the active slide, when present. */
@@ -584,7 +588,7 @@ export interface PreviewSession<TState extends PreviewItemState = PreviewItemSta
   setWrap?(wrap: boolean): void;
   refreshTranslations?(): void;
   hasAttachments?(): Promise<boolean>;
-  getAttachments?(signal?: AbortSignal): Promise<PreviewAttachment[]>;
+  getAttachments?(signal?: AbortSignal, onAttachment?: (attachment: PreviewAttachment) => void): Promise<PreviewAttachment[]>;
   getFontReferences?(): readonly PreviewFontReference[];
   refreshFonts?(update: PreviewFontRefresh): Promise<void> | void;
   refreshFontLayout?(): void;
@@ -598,6 +602,7 @@ export interface PreviewSession<TState extends PreviewItemState = PreviewItemSta
   pan?(deltaX: number, deltaY: number): void;
   fullscreen?(): Promise<void> | void;
   goToPage?(index: number): void;
+  goToPageLabel?(label: string, signal?: AbortSignal): Promise<boolean>;
   next?(): void;
   prev?(): void;
   setActiveLayers?(layerIds: string[]): void;
@@ -642,6 +647,7 @@ export interface PreviewerInstance<TState extends PreviewItemState = PreviewItem
   pan(deltaX: number, deltaY: number): void;
   fullscreen(): Promise<void>;
   goToPage(index: number): void;
+  goToPageLabel?(label: string, signal?: AbortSignal): Promise<boolean>;
   next(): void;
   prev(): void;
   setActiveLayers(layerIds: string[]): void;
