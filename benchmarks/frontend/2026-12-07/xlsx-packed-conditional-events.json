@@ -1,0 +1,1101 @@
+{
+  "date": "2026-12-07",
+  "environment": "Node 20.20.2 on macOS 26.6.2 arm64, Apple M4 Pro",
+  "method": "Run seven alternating pairs of fresh Node processes per XlsxWriter workbook. Each process reads the same worksheet model, forces garbage collection twice, and times the first statistics scan of one overlapping target shared by rank and duplicate rules. Record process RSS immediately before and after that scan. Measure sort sizes with separate instrumentation. The RSS delta describes retained and unreclaimed pages at the end of this stage. The process high-water mark through this scan also includes workbook parsing.",
+  "workloads": [
+    {
+      "fixture": "writer-control.xlsx",
+      "inputBytes": 13021,
+      "inputSha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+      "targetAreas": 1604,
+      "values": [
+        -10,
+        50,
+        30,
+        [
+          "A1",
+          1
+        ],
+        [
+          "B1",
+          1
+        ],
+        [
+          "K1",
+          0
+        ],
+        [
+          "L1",
+          1
+        ],
+        [
+          "J2",
+          2
+        ],
+        [
+          "K3",
+          1
+        ],
+        [
+          "L3",
+          2
+        ],
+        [
+          "XFD1048576",
+          1
+        ]
+      ],
+      "medians": {
+        "before": {
+          "statisticsMs": 5.41,
+          "rssIncreaseMiBAtEnd": 5.25,
+          "processPeakRssMiBThroughScan": 77.92,
+          "ordinaryEntriesSorted": 3218,
+          "typedBytesSorted": 0
+        },
+        "after": {
+          "statisticsMs": 4.69,
+          "rssIncreaseMiBAtEnd": 5.42,
+          "processPeakRssMiBThroughScan": 77.95,
+          "ordinaryEntriesSorted": 10,
+          "typedBytesSorted": 25664
+        }
+      },
+      "runs": [
+        {
+          "mode": "before",
+          "elapsedMs": 5.52,
+          "rssBefore": 76103680,
+          "rssAfter": 81084416,
+          "peakBeforeKiB": 74336,
+          "peakAfterKiB": 79184
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 4.68,
+          "rssBefore": 76103680,
+          "rssAfter": 81920000,
+          "peakBeforeKiB": 74336,
+          "peakAfterKiB": 80000
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 4.7,
+          "rssBefore": 76136448,
+          "rssAfter": 81690624,
+          "peakBeforeKiB": 74368,
+          "peakAfterKiB": 79776
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 5.39,
+          "rssBefore": 76054528,
+          "rssAfter": 81723392,
+          "peakBeforeKiB": 74304,
+          "peakAfterKiB": 79808
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 5.42,
+          "rssBefore": 76382208,
+          "rssAfter": 81887232,
+          "peakBeforeKiB": 74608,
+          "peakAfterKiB": 79968
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 4.93,
+          "rssBefore": 76021760,
+          "rssAfter": 80953344,
+          "peakBeforeKiB": 74256,
+          "peakAfterKiB": 79056
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 4.69,
+          "rssBefore": 75956224,
+          "rssAfter": 81739776,
+          "peakBeforeKiB": 74192,
+          "peakAfterKiB": 79824
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 5.53,
+          "rssBefore": 76300288,
+          "rssAfter": 81264640,
+          "peakBeforeKiB": 74528,
+          "peakAfterKiB": 79360
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 5.4,
+          "rssBefore": 76103680,
+          "rssAfter": 81707008,
+          "peakBeforeKiB": 74336,
+          "peakAfterKiB": 79792
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 4.7,
+          "rssBefore": 75956224,
+          "rssAfter": 81739776,
+          "peakBeforeKiB": 74192,
+          "peakAfterKiB": 79824
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 4.65,
+          "rssBefore": 77299712,
+          "rssAfter": 82214912,
+          "peakBeforeKiB": 75504,
+          "peakAfterKiB": 80288
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 5.4,
+          "rssBefore": 76054528,
+          "rssAfter": 81494016,
+          "peakBeforeKiB": 74304,
+          "peakAfterKiB": 79584
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 5.41,
+          "rssBefore": 76021760,
+          "rssAfter": 81854464,
+          "peakBeforeKiB": 74256,
+          "peakAfterKiB": 79936
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 4.69,
+          "rssBefore": 76070912,
+          "rssAfter": 81756160,
+          "peakBeforeKiB": 74400,
+          "peakAfterKiB": 79840
+        }
+      ]
+    },
+    {
+      "fixture": "writer-250004.xlsx",
+      "inputBytes": 1236016,
+      "inputSha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+      "targetAreas": 250004,
+      "values": [
+        -10,
+        50,
+        30,
+        [
+          "A1",
+          1
+        ],
+        [
+          "B1",
+          1
+        ],
+        [
+          "K1",
+          0
+        ],
+        [
+          "L1",
+          1
+        ],
+        [
+          "J2",
+          2
+        ],
+        [
+          "K3",
+          1
+        ],
+        [
+          "L3",
+          2
+        ],
+        [
+          "XFD1048576",
+          1
+        ]
+      ],
+      "medians": {
+        "before": {
+          "statisticsMs": 224.88,
+          "rssIncreaseMiBAtEnd": 41.77,
+          "processPeakRssMiBThroughScan": 305.55,
+          "ordinaryEntriesSorted": 500018,
+          "typedBytesSorted": 0
+        },
+        "after": {
+          "statisticsMs": 153.63,
+          "rssIncreaseMiBAtEnd": 2.84,
+          "processPeakRssMiBThroughScan": 304.41,
+          "ordinaryEntriesSorted": 10,
+          "typedBytesSorted": 4000064
+        }
+      },
+      "runs": [
+        {
+          "mode": "before",
+          "elapsedMs": 222.63,
+          "rssBefore": 166019072,
+          "rssAfter": 210223104,
+          "peakBeforeKiB": 301568,
+          "peakAfterKiB": 301568
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 153.55,
+          "rssBefore": 178667520,
+          "rssAfter": 181633024,
+          "peakBeforeKiB": 311712,
+          "peakAfterKiB": 311712
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 152.12,
+          "rssBefore": 182632448,
+          "rssAfter": 185188352,
+          "peakBeforeKiB": 315456,
+          "peakAfterKiB": 315456
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 223.69,
+          "rssBefore": 183418880,
+          "rssAfter": 227475456,
+          "peakBeforeKiB": 317744,
+          "peakAfterKiB": 317744
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 226.52,
+          "rssBefore": 184795136,
+          "rssAfter": 228589568,
+          "peakBeforeKiB": 319280,
+          "peakAfterKiB": 319280
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 153.19,
+          "rssBefore": 184795136,
+          "rssAfter": 187777024,
+          "peakBeforeKiB": 317712,
+          "peakAfterKiB": 317712
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 153.63,
+          "rssBefore": 169705472,
+          "rssAfter": 172556288,
+          "peakBeforeKiB": 303088,
+          "peakAfterKiB": 303088
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 224.88,
+          "rssBefore": 166789120,
+          "rssAfter": 211009536,
+          "peakBeforeKiB": 302032,
+          "peakAfterKiB": 302032
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 226.46,
+          "rssBefore": 188743680,
+          "rssAfter": 232341504,
+          "peakBeforeKiB": 323056,
+          "peakAfterKiB": 323056
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 153.98,
+          "rssBefore": 167706624,
+          "rssAfter": 171327488,
+          "peakBeforeKiB": 302016,
+          "peakAfterKiB": 302016
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 154.01,
+          "rssBefore": 183910400,
+          "rssAfter": 187383808,
+          "peakBeforeKiB": 318592,
+          "peakAfterKiB": 318592
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 222.95,
+          "rssBefore": 168656896,
+          "rssAfter": 212041728,
+          "peakBeforeKiB": 302432,
+          "peakAfterKiB": 302432
+        },
+        {
+          "mode": "before",
+          "elapsedMs": 236.72,
+          "rssBefore": 178831360,
+          "rssAfter": 222396416,
+          "peakBeforeKiB": 312880,
+          "peakAfterKiB": 312880
+        },
+        {
+          "mode": "after",
+          "elapsedMs": 155.15,
+          "rssBefore": 160759808,
+          "rssAfter": 164233216,
+          "peakBeforeKiB": 295200,
+          "peakAfterKiB": 295200
+        }
+      ]
+    }
+  ],
+  "publicComparison": {
+    "files": 46,
+    "cellAppearancesCompared": 18056,
+    "activeAppearances": 1401,
+    "results": [
+      {
+        "file": "ablebits-conditional-formatting.xlsx",
+        "sourceSha256": "c9083c899b76dcec6eb8d04fd73f0e3065e9bb3725949aa2acea5e4e0088d004",
+        "model": "e031c6a87617a0a6ee527612704f5e43f4d5e305078fac63cd0749c177c2152d",
+        "cells": 216,
+        "applied": 30,
+        "appearances": "1a91cd649f42c2cfe27f8000acad8f5fff0d086842d154c63496fe8f88642e53"
+      },
+      {
+        "file": "microsoft-conditional-formatting.xlsx",
+        "sourceSha256": "b73a6de84668d9f728967f31bd3240eba2d766b667021a0adb378a19df70f887",
+        "model": "ff27d32f0ad2a0972216e68a6d61c27d68a7ea707cb37f8c84c267222daa2626",
+        "cells": 2165,
+        "applied": 575,
+        "appearances": "cef5145ee2a2b6843538b7caebf29d0721bb70751500f7ab8ed910b824a32934"
+      },
+      {
+        "file": "colorscale.xlsx",
+        "sourceSha256": "ce50c450bc80b85be700aa90344d327816eeeab6d9c7635e1b08595530a8924d",
+        "model": "19346abfad237ede08b8637448785894d2f5014ede783dd7cde621007f6babf2",
+        "cells": 32,
+        "applied": 30,
+        "appearances": "d9316ed6fc5c1cc08648d6a3111257bcb60eb72a0ce401168cbe1965d248872a"
+      },
+      {
+        "file": "colorscale_num_with_ref.xlsx",
+        "sourceSha256": "270a960ad209a997b1d2bb8640d45c1335e84107b1fcd5e8adda8e5e690cc86d",
+        "model": "9152ff85b2e1f09e9496790af5d470f35ad7d854d81382863eccde64a3da37d3",
+        "cells": 18,
+        "applied": 16,
+        "appearances": "93caaae148a29505bd5b5c3e5c30db8a742a433f589b914d5f5ab446c490949f"
+      },
+      {
+        "file": "complex_icon_set.xlsx",
+        "sourceSha256": "ffb217fc2bc772bd95f5651a684048bf741ce0511b32cd596fe498bc4d2b3164",
+        "model": "09720f64ea53e0ea308da31579d1277060f8a78b2c28a4d19dde204024165fd6",
+        "cells": 21,
+        "applied": 21,
+        "appearances": "b1e76cd46c4bb6815875baf7525c72c2c7549c9979a93a6f3e0e793310bc8182"
+      },
+      {
+        "file": "condFormat_cellis.xlsx",
+        "sourceSha256": "fba4a6b3e19e77be3fd85882f280994b38296a162f181809cc9e5c274aaa43d4",
+        "model": "9865bc015a840d1caf5c9c3991fd499acb221518824b66ace20a62b6387ce332",
+        "cells": 1,
+        "applied": 1,
+        "appearances": "fe39260e806a7686f9f2891e78f84135d7ec05360981f1c2f68c32b440f7bb70"
+      },
+      {
+        "file": "cond_format_formula_listener.xlsx",
+        "sourceSha256": "035de984d14366f0d4e7cc37cbec589f3e2843b5180581714cf163492d388c18",
+        "model": "327327a5e25f3fff2b006c079e71532c11fb96d7e03be1f1f02d3be32c21813a",
+        "cells": 3,
+        "applied": 1,
+        "appearances": "a87062c1154fff45db3dee7e23b8143e28f3bc22c6bd104b74c7593273d0bac5"
+      },
+      {
+        "file": "cond_format_theme_color2.xlsx",
+        "sourceSha256": "eb6c9c5fc2a62cb0da4555727eb983d17669bcd8131c81e730bbb10886eb2192",
+        "model": "16d84bbf8cd3cd55746c4fade3728632b4428339f55ac927d0efeeff232f886e",
+        "cells": 8,
+        "applied": 8,
+        "appearances": "5f5661b27ed39b712ece37f28af765f378591808c15dd7ed9fa4ac7cfb1566b7"
+      },
+      {
+        "file": "cond_format_theme_color3.xlsx",
+        "sourceSha256": "321ad1afc41632105a36926db9719f5dc3bf7fc0c418b9777e79579b44d31842",
+        "model": "11b48d335af96d119a2fddc3f6f9c7843eeb0ec48d6caedc3dde1364d64ebc8d",
+        "cells": 15,
+        "applied": 15,
+        "appearances": "aa843686021868c405172db73b71a929dd4963a1dcd4c79372bb0829b4c25949"
+      },
+      {
+        "file": "cond_parent.xlsx",
+        "sourceSha256": "f3e947b27c0f2af08c3067b0d4a571c5e3a23a6637b7a53e6542f51ce565abd0",
+        "model": "f1a6807aa33030f2a6d749e71e0442ca0d6b91af91bb4b116568d4f4abe69400",
+        "cells": 1,
+        "applied": 1,
+        "appearances": "8576492efd0fda22b27fbd9c6b2a8ad4aaf022832cccf2e7c1ebdcb77358404f"
+      },
+      {
+        "file": "condformat_databar.xlsx",
+        "sourceSha256": "1fc73ba3547ddfde691bf7008c23d5c205107b0a44e173ce2e56f2c345ae87ec",
+        "model": "78dfc9e21ea19e9a56749db13cea8a606147db09afd697f1db0a3ae8a6d1d228",
+        "cells": 0,
+        "applied": 0,
+        "appearances": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      {
+        "file": "condformat_theme_color.xlsx",
+        "sourceSha256": "523f4157ea1103f5e24d10acb55fce729eb59da2d39aeba8f299ceb031436430",
+        "model": "bbb0257e5662b165f818fdb53e1a1a318c0d60351cb907a26bf9313bd7fce287",
+        "cells": 11,
+        "applied": 11,
+        "appearances": "2dbc0263f5e40c47d2d28e727bd1046b9965b76a4a6ac13855b425bdc629f06d"
+      },
+      {
+        "file": "conditional_fmt_checkpriority.xlsx",
+        "sourceSha256": "21e644459edc86e2d6c260d367a2cd42fca89b2f83da7a1b3a92115ff18368d7",
+        "model": "dbfffcd0e09c17892ef96b45b9aed987d7c4e8ecf07a278a2a32f2a91fd0c82e",
+        "cells": 2,
+        "applied": 2,
+        "appearances": "125f2894cadebca9a3b58a0506088c341a3ccb830d5ba5a46ce46d762b50aa13"
+      },
+      {
+        "file": "conditional_fmt_origin.xlsx",
+        "sourceSha256": "12a3a7241e225299181a7e3de9721015ee4adf319b144f5158dcef507d0af116",
+        "model": "97f4d26903dcc63339e4a32e6cdcf2897dd83c81caf42067eec43259f10c5fcf",
+        "cells": 4,
+        "applied": 2,
+        "appearances": "0eb63d6abad09a049958c165b262aab42b458f3b59a8d419310a9c509e195e44"
+      },
+      {
+        "file": "databar.xlsx",
+        "sourceSha256": "59a5eb0735e1a234eeb3bb0d9c9a0b6955ec8db9648bfb47bd0e8a83cedce6f6",
+        "model": "bb3b4421bcd8de52b2c1bbf19f90751328e777fef92bfc0b1294d3140596f3e0",
+        "cells": 21,
+        "applied": 20,
+        "appearances": "544f57e6ac825ec5fc122f7cf5c3def3067f542c7b850acf3cfd118e1a8872dc"
+      },
+      {
+        "file": "formats.xlsx",
+        "sourceSha256": "7bc3a117aa8f74fa1093376581fec69a0128415f60474455ae27c5ad2440f3f3",
+        "model": "591a542d547796c1f4e65b47e22dfafd097afeb10cb210ad42b2119a54983107",
+        "cells": 9,
+        "applied": 7,
+        "appearances": "acd1932ddaa58c41bf799bca044fd07f59fb1c6695ad0410688c6b37c355d1a7"
+      },
+      {
+        "file": "invalid_ext_data_validation.xlsx",
+        "sourceSha256": "a7d58ac6d867f570c63cb104cdca1c601bdb40f87250232552ad78946adfe765",
+        "model": "f047bd4a55f46a1ab9eff128192103ca3c3def03ffda0e8938af27e8d2db1076",
+        "cells": 453,
+        "applied": 18,
+        "appearances": "b5485296385b124705b8fa8d69c98ff44ba608a1e9b989617359fff6a4b5c932"
+      },
+      {
+        "file": "new_cond_format_test.xlsx",
+        "sourceSha256": "2f53e5cbdc0d2326fbf1185c688fe06a27802a5a5fca54e16abc6049db52816e",
+        "model": "9c484a84b113ee0c725314be184d23c7939c10636eb2ee802742413cca8d4b36",
+        "cells": 182,
+        "applied": 63,
+        "appearances": "f83a81e3eb01c9632bbc74863bfba8e708f974a293d016c8c462b93ecae53d8a"
+      },
+      {
+        "file": "new_cond_format_test_export.xlsx",
+        "sourceSha256": "2f53e5cbdc0d2326fbf1185c688fe06a27802a5a5fca54e16abc6049db52816e",
+        "model": "9c484a84b113ee0c725314be184d23c7939c10636eb2ee802742413cca8d4b36",
+        "cells": 182,
+        "applied": 63,
+        "appearances": "f83a81e3eb01c9632bbc74863bfba8e708f974a293d016c8c462b93ecae53d8a"
+      },
+      {
+        "file": "tdf105272.xlsx",
+        "sourceSha256": "5d7d21f683763d8346b009e52854815a0558fd35a66cf680c0ea9149901d0f61",
+        "model": "9a3776cf462bc9640feba567a82f0ca7ef3cd5e0dfe218a905ab588da80a1b83",
+        "cells": 251,
+        "applied": 4,
+        "appearances": "4a1ac24816c66fb717485c15b239831ec71c504cbe18a5dda389305b20460e3d"
+      },
+      {
+        "file": "tdf113013.xlsx",
+        "sourceSha256": "3e47d3dfa966e9615dccb580277cb2c8994c2d2098a2ada35b9f1fbaffce95bb",
+        "model": "331b96f8ba1d24a1c10e04e0c4ef1879d40020f493496812fcd4f019bbe2a449",
+        "cells": 4,
+        "applied": 2,
+        "appearances": "a50cd6eba9eedc45ced1324e3a5752b54646cc662b22931f3a7fb8a02e2048cf"
+      },
+      {
+        "file": "tdf113271.xlsx",
+        "sourceSha256": "564970c4b747f3cc90da5601237623827e9133ca6e21c0bc939b33f4d3afabe8",
+        "model": "22467731cdade58e4e2fd4005cadfeccb563dcfdbe2fb1f7f905e384c6f6257a",
+        "cells": 2313,
+        "applied": 82,
+        "appearances": "c3d3cb9ff6f4f0fe82facb828f2068da215b7a4f443221dc8974eb1f41b937d9"
+      },
+      {
+        "file": "tdf113621.xlsx",
+        "sourceSha256": "1159e2faef630607ef6654dd8d01c097d3069948a8e3c7bf2c0f935f324c6e74",
+        "model": "cdef30b2b57a1d40b567da3dde23434cfdaf92aae14a56167efbba12b76ebec9",
+        "cells": 6,
+        "applied": 2,
+        "appearances": "507868368a22534eb837466873d75cceac364c4341f008bf24612404127a2269"
+      },
+      {
+        "file": "tdf120749.xlsx",
+        "sourceSha256": "8aa791bd3773f62aab51e6ea3d492c1af96e9937832ef2497e994612a545e221",
+        "model": "9bef5e54b46865e671d81a5cada2a78b24290335a951d15180425809a5424c4c",
+        "cells": 6,
+        "applied": 4,
+        "appearances": "18404002628f68e88d12eea89944b422292a88de2cec03c3d257826107ca35f2"
+      },
+      {
+        "file": "tdf122102.xlsx",
+        "sourceSha256": "cd81fd2fd0b15f87bbad728e97258a9caccab2fab6d927386672214a36d9fd7a",
+        "model": "2564f0af5c779dc074eebde9886d3e1e56c57dac527075027f8e6195710c72c7",
+        "cells": 6,
+        "applied": 4,
+        "appearances": "18404002628f68e88d12eea89944b422292a88de2cec03c3d257826107ca35f2"
+      },
+      {
+        "file": "tdf130959.xlsx",
+        "sourceSha256": "9323bfd87541358e36819db320c8f3dd514b8082d900d4d3bd1e6b5bda383eca",
+        "model": "b6198e66b4096d0958bf42fcd9cbc2a79b34cde9276700419e9108b838c54620",
+        "cells": 4281,
+        "applied": 0,
+        "appearances": "96e300852cbe405f7f9a41ccfc3572de8b7fe13478d43c9827f6248a004ef93d"
+      },
+      {
+        "file": "tdf134392.xlsx",
+        "sourceSha256": "30f79c7c368fa4508ab3ce38002ae3c8499c68c94a2104012aefed37e84efddb",
+        "model": "054554158a77eb5f25af5b645e0f1b6632c55e77fbc30f019bee6831f05ae26c",
+        "cells": 688,
+        "applied": 0,
+        "appearances": "7c7a97f28004fd6ef6ee2f5865183d366d4fbfe34b85fc6617f41221d6038bb8"
+      },
+      {
+        "file": "tdf134769.xlsx",
+        "sourceSha256": "50d4f7d5d0ffe17e2251b21cfb66bd5018e3b1791c7f5c27592a47a9d9e004b1",
+        "model": "398188838d20a475d27dbbef25e2e024a4183622f992bc3613daeba41b4c877e",
+        "cells": 237,
+        "applied": 0,
+        "appearances": "0ab4d564a0eb2234f6a8dac0a2bcf57ebb03c1b632349b656bbf68ec11291ab2"
+      },
+      {
+        "file": "tdf138601.xlsx",
+        "sourceSha256": "1d625d4e1d725990f01eeb011bf0445141eace7d5f61a00f459eaaa490ce4fa7",
+        "model": "00f99ad16016cd763ac1d8954f05e8b68dd58710889b98afb6fdc4d2fd998560",
+        "cells": 24,
+        "applied": 7,
+        "appearances": "eaaad45271a1f063e77faabed2c2a9a87039330ffaa77bb49cf4fe98862dead9"
+      },
+      {
+        "file": "tdf139021.xlsx",
+        "sourceSha256": "4541c2b40d8d177cad6a096f379267b1c9aae4d2c08f8655de7d08fbd4c94a31",
+        "model": "d6ed4de7588e7c5d6abc947ba90851127f78a71555e9878aef5f5f81d0750ee6",
+        "cells": 4,
+        "applied": 2,
+        "appearances": "05c40284a43371aa938b3109323754a02cf320d6b9847e32316e2f7aeb701fcf"
+      },
+      {
+        "file": "tdf139167.xlsx",
+        "sourceSha256": "4b45807b089fd9382bee79685ed790ff6d9c1c9c9ed4c5fbcb5ac2af0bec3870",
+        "model": "990afa366b945db4e60b5c04a5d98f9c48d3d6d1d951bd2ed0e30318b5db3379",
+        "cells": 2,
+        "applied": 1,
+        "appearances": "716c2c12a8820bd915e7c8975bd72e3cb2b4d790f8f1655671d853dcf3319e90"
+      },
+      {
+        "file": "tdf139394.xlsx",
+        "sourceSha256": "7f2ca0bb19fbf34e9c9cef599f7b2f7907debb4b786912adcc5881b4cf16376c",
+        "model": "6a14c10ea7405742d3c4df1632839174fc20a1eb33ad4e86b9d031e796172107",
+        "cells": 4,
+        "applied": 3,
+        "appearances": "68550b8f87d511f7c164d2bbf9a529364b3d48bf996b8256857556e7febf93c0"
+      },
+      {
+        "file": "tdf139928.xlsx",
+        "sourceSha256": "3d2906d0e92ee10323393bf7e7abe677b437e78ca8e965795d078b4261feb8ab",
+        "model": "65b8d5a83ebdb639f9f0bb2e4365b1575323e8cc66311cf28a15e48d5c39f5ee",
+        "cells": 4,
+        "applied": 1,
+        "appearances": "e6edff0d4f29c858e72fe13c62c8038c97a909b396a5f765ee6866e687df942e"
+      },
+      {
+        "file": "tdf148820.xlsx",
+        "sourceSha256": "50566febc9332b5e4599d1f5fe392815fffdfccdf1a3df0717ee3fb606db48bc",
+        "model": "1d0111b9ac01a6376e3a4482096da1a014f9662bd8b076269e6fefe39405771f",
+        "cells": 240,
+        "applied": 4,
+        "appearances": "d007fe84dcaa1b4edde8d39ed1e010354462adb9bc1bdb5202d3760f783e6c7c"
+      },
+      {
+        "file": "tdf152581_bordercolorNotExportedToXLSX.xlsx",
+        "sourceSha256": "39cc3adae83aa50b7e321358f3ea614c48c2d95c2a8ac2931969a72dbe17d492",
+        "model": "d4b443528e71ff971d1030e55060e3e34bcc67725684ba8314f5e4f2ce46b925",
+        "cells": 2,
+        "applied": 2,
+        "appearances": "47f6a8591ec7c4b520c697239937cc36d328ee573491e53ff6b0436dfb611f67"
+      },
+      {
+        "file": "tdf153767.xlsx",
+        "sourceSha256": "c44565119d7375af84fa6741c0029bd3edf706ec8626a256d0f95170bc18030b",
+        "model": "46cb5882cf063453624159892fed05618254425373544c2a4cf86413ec08700e",
+        "cells": 192,
+        "applied": 18,
+        "appearances": "d72db09e5fa0bf96fd05b5c476e257c24e44b56085c11ef4a899680d834ed1bf"
+      },
+      {
+        "file": "tdf155321.xlsx",
+        "sourceSha256": "f8a7065d25e2d99365286833bbb180588e1c046d3c0d5a42a234f9f654261f64",
+        "model": "fc8c675f9290c328840aee2c678379c7a7c1dedc368375b51536982ae2eb4fee",
+        "cells": 4,
+        "applied": 3,
+        "appearances": "255885fd782259047cf5165b6e1fe65c248f86a35dde14711e4d36f8fd10fde2"
+      },
+      {
+        "file": "tdf156028.xlsx",
+        "sourceSha256": "3d2e9be91ea9e7c4ed53d10ac8939877a5f915f9982f691bc319461fe20c7267",
+        "model": "5b5e6a35493718dfa745928aa9d898affe936362ce88fb9ab74ed7072e34a462",
+        "cells": 2,
+        "applied": 1,
+        "appearances": "71eff7503da3593a695d1a5856a54ac7e141c980e249a01f644b1b605a68db63"
+      },
+      {
+        "file": "tdf162948.xlsx",
+        "sourceSha256": "84a9843413f176d81e5178f20ccb9d30fb929e083b660b4c280e6fd1e6b2b12c",
+        "model": "bcccd9bdff90f3dfe7548120ca9acc1cc4f6be4f038abc81bae184729dfb29ad",
+        "cells": 8,
+        "applied": 8,
+        "appearances": "098785f3f93a01791aa168c4e89a8c5c846d95d194452fffaef5deb04a2b4567"
+      },
+      {
+        "file": "tdf166413.xlsx",
+        "sourceSha256": "6e3eae0e9181dd091101ccdde25ed02162f7e190a6f3e24a3e2c32a84013c4d6",
+        "model": "7415d4426429df6d2c6d00897b49f59d8dfc4ecb18f66d2dc7c7d09db728d4d3",
+        "cells": 12,
+        "applied": 5,
+        "appearances": "7d7cddd08629b6b97e3bb96835ec03067e43ad6717c89c3b1094d0dad885ed1d"
+      },
+      {
+        "file": "tdf167019.xlsx",
+        "sourceSha256": "298671dfe0882a2fcec106f198db5c17c0beeb96307f5001cc5f99179e773802",
+        "model": "4a2271f2053d3d25ca722bd1f840b128526cfc337ebdab2f3b70b364459c8c4f",
+        "cells": 148,
+        "applied": 0,
+        "appearances": "6ca84bb400ca7caf12d93b84f2daf9f390c5c09a0965f11f1fa0cf56c2c8c2e9"
+      },
+      {
+        "file": "tdf169379.xlsx",
+        "sourceSha256": "0d837fde065d7e77ad6e76927b27626952552e5ec08146a0121a1a48bb00df99",
+        "model": "1f250e379db02527834fe73e179dc7ae27a2b91778a2ef69d94b24db9d2c0b29",
+        "cells": 60,
+        "applied": 60,
+        "appearances": "e3b54ac7bc08efc7cf23f403646194d5e6b2a28b349ac5da2031791d6f8f5fa7"
+      },
+      {
+        "file": "tdf170298.xlsx",
+        "sourceSha256": "4aef7b992d52e391148ac7bb8df9ae49ebcdb33eb7bbf6c7dfff97e523e533d2",
+        "model": "9711b0eec77007f7c9307892c5b78e6dce178f0315c7979569910dc8416d9e5d",
+        "cells": 110,
+        "applied": 14,
+        "appearances": "730e8ece79de24bdbb546631c1f79cfb4e511bf3ab58f5744a9ca1973f2fc994"
+      },
+      {
+        "file": "tdf171828_fail_to_import_file.xlsx",
+        "sourceSha256": "ebfabb870c52d902508142d7536cf64e8ca8e86b760cc4b9c98e3356e7c61292",
+        "model": "9cab0774d2a179f009889a40d3d7fde6c07f07ac661bc324ae287e7a90f832f0",
+        "cells": 6090,
+        "applied": 287,
+        "appearances": "c49fec8e0b402b88d3bcaba38c905c830e6c0037c4c04ce903a499e4db90eed0"
+      },
+      {
+        "file": "tdf41722.xlsx",
+        "sourceSha256": "41d31e0db85ec577e390bf0cab63d7809639065e67ebd11b5cc5fb3b2bba5b35",
+        "model": "2f03548e1a9231a71852a0a694f74e0353553409037390de875a2bfa9028d319",
+        "cells": 3,
+        "applied": 3,
+        "appearances": "0586892ee5e6f46b4e6aa668771205f63e3aed6e02468c2eb7cf2da99ee5e050"
+      },
+      {
+        "file": "tdf66377.xlsx",
+        "sourceSha256": "ac94c7a84898f60db85020afd984be0e2ede5ace8617f17c009ab4d8f0526377",
+        "model": "b149d69ef1eb62372c7784669800b06b95848f0e7f940e21dc7af41bce60c412",
+        "cells": 11,
+        "applied": 0,
+        "appearances": "86b5b521750c8efbef73a05095ba9977393c7bcd8fc9ffe9e9113a8db16eb7e8"
+      }
+    ]
+  },
+  "verification": {
+    "xlsxUnitTests": 4170,
+    "conditionalBrowserTests": 75,
+    "rangeBrowserTests": 9,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "writer-control.xlsx",
+        "sha256": "adf438cd428c6e537e21fd597b16e8f8ce19d7064e7f8d5f57eb77753e73f44b",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "writer-250004.xlsx",
+        "sha256": "28d15d0b72803cfc7c0ccdd2a5aea9d59848251f1e18b41574fadbe94291cb2f",
+        "checked": [
+          "B1",
+          "K1",
+          "J2",
+          "K3",
+          "L3",
+          "XFD1048576"
+        ]
+      }
+    ],
+    "delivery": {
+      "raw": 7775231,
+      "gzip": 3991925,
+      "brotli": 3805380,
+      "limit": 4000000
+    }
+  }
+}

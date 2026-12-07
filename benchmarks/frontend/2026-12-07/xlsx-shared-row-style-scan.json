@@ -1,0 +1,742 @@
+{
+  "date": "2026-12-07",
+  "environment": "Node 20.20.2 on macOS 26.6.2 arm64, Apple M4 Pro",
+  "workload": {
+    "generator": "XlsxWriter 3.2.9 workbook of 4,096 sheets. Each sheet has thirteen numeric cells in row 1. The last tab is active and contains SUM of the first and last tabs’ A1 values at XFD1048576. The large style list combines the 0.00 mask and a distinct fill per cell. The few-style workbook uses a common fill and the same mask. The 8 pt variants change the only font size in styles.xml from 11 pt to 8 pt.",
+    "sheets": 4096,
+    "cells": 53249,
+    "activeSheet": "Tab 4096",
+    "finalFormulaCell": "XFD1048576",
+    "finalFormulaValue": "4097"
+  },
+  "method": "Seven alternating baseline and candidate pairs per fixture, each in a fresh Node process. Timing starts after the Blob ZIP directory is available and garbage collection has run. First-sheet time ends at the first completed-sheet notification. Parse time ends when the complete workbook model returns. Cell contents, shared style records, height-measurement flags, active tab and final formula are checked in every run.",
+  "workloads": {
+    "formatted": {
+      "sha256": "f8fc6c4777159d84608b02239159e1fe5b3705191b3accd9754a562d01f8f374",
+      "bytes": 2656799,
+      "fontPoints": 8,
+      "variableHeight": false,
+      "styles": 53249,
+      "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0",
+      "before": {
+        "parseMs": 1451.9065,
+        "firstSheetMs": 488.03725000000003,
+        "peakRssKiB": 262912
+      },
+      "after": {
+        "parseMs": 768.582708,
+        "firstSheetMs": 495.795292,
+        "peakRssKiB": 267152
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 1451.9065,
+          "firstSheetMs": 488.03725000000003,
+          "peakRssKiB": 258912,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 1,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 763.121542,
+          "firstSheetMs": 494.472458,
+          "peakRssKiB": 271664,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 2,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 757.1644160000001,
+          "firstSheetMs": 486.333291,
+          "peakRssKiB": 262336,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 2,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 1439.652917,
+          "firstSheetMs": 480.03787500000004,
+          "peakRssKiB": 268784,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 3,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 1439.232291,
+          "firstSheetMs": 484.83725000000004,
+          "peakRssKiB": 262272,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 3,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 784.4678329999999,
+          "firstSheetMs": 497.991333,
+          "peakRssKiB": 267152,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 4,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 771.603084,
+          "firstSheetMs": 495.795292,
+          "peakRssKiB": 266336,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 4,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 1463.1772500000002,
+          "firstSheetMs": 499.161792,
+          "peakRssKiB": 268832,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 5,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 1440.6566659999999,
+          "firstSheetMs": 495.55749999999995,
+          "peakRssKiB": 263776,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 5,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 758.604208,
+          "firstSheetMs": 489.547,
+          "peakRssKiB": 269760,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 6,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 768.582708,
+          "firstSheetMs": 496.13816599999996,
+          "peakRssKiB": 270320,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 6,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 1459.6915829999998,
+          "firstSheetMs": 485.652208,
+          "peakRssKiB": 262912,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 7,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 1463.062083,
+          "firstSheetMs": 497.42087499999997,
+          "peakRssKiB": 250800,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        },
+        {
+          "pair": 7,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 777.676541,
+          "firstSheetMs": 500.05670799999996,
+          "peakRssKiB": 263776,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "e79772cdcfacca31bc8a6614ef1651e2eb70ad73598270b7f614314b482d13c0"
+        }
+      ]
+    },
+    "short-circuit": {
+      "sha256": "e291013a2951211fad7c2b612b7ad19f923e8c2c8d7bab860b00a89109f29554",
+      "bytes": 2656801,
+      "fontPoints": 11,
+      "variableHeight": true,
+      "styles": 53249,
+      "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6",
+      "before": {
+        "parseMs": 769.8244589999999,
+        "firstSheetMs": 485.73395800000003,
+        "peakRssKiB": 265280
+      },
+      "after": {
+        "parseMs": 758.847625,
+        "firstSheetMs": 479.77937499999996,
+        "peakRssKiB": 260688
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 784.828083,
+          "firstSheetMs": 501.810292,
+          "peakRssKiB": 268672,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 1,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 752.182584,
+          "firstSheetMs": 479.77937499999996,
+          "peakRssKiB": 268960,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 2,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 748.7352920000001,
+          "firstSheetMs": 475.30479199999996,
+          "peakRssKiB": 260688,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 2,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 761.40125,
+          "firstSheetMs": 485.73395800000003,
+          "peakRssKiB": 258672,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 3,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 749.6115829999999,
+          "firstSheetMs": 481.27458299999995,
+          "peakRssKiB": 227536,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 3,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 757.216083,
+          "firstSheetMs": 478.16437500000006,
+          "peakRssKiB": 270944,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 4,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 775.06975,
+          "firstSheetMs": 495.05104199999994,
+          "peakRssKiB": 265888,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 4,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 773.1582089999999,
+          "firstSheetMs": 494.732917,
+          "peakRssKiB": 265280,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 5,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 769.8244589999999,
+          "firstSheetMs": 484.78562500000004,
+          "peakRssKiB": 266048,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 5,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 769.5153750000001,
+          "firstSheetMs": 494.59499999999997,
+          "peakRssKiB": 258864,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 6,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 758.847625,
+          "firstSheetMs": 479.656875,
+          "peakRssKiB": 233488,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 6,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 761.226417,
+          "firstSheetMs": 484.37245799999994,
+          "peakRssKiB": 262752,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 7,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 773.339916,
+          "firstSheetMs": 488.08341600000006,
+          "peakRssKiB": 272848,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        },
+        {
+          "pair": 7,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 53249,
+          "parseMs": 763.673541,
+          "firstSheetMs": 485.085458,
+          "peakRssKiB": 258176,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "2ea1f8dd9fa3c7ebe274a468dbd19ea884078de454cf30a1503d294b12ce5fb6"
+        }
+      ]
+    },
+    "few-styles": {
+      "sha256": "b573514eecf05ed9fc9b94cff72f9e2970740829039a2355f6d2897ab122bdcb",
+      "bytes": 2111153,
+      "fontPoints": 8,
+      "variableHeight": false,
+      "styles": 2,
+      "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749",
+      "before": {
+        "parseMs": 316.612708,
+        "firstSheetMs": 41.91074999999999,
+        "peakRssKiB": 183456
+      },
+      "after": {
+        "parseMs": 317.73425,
+        "firstSheetMs": 42.15254199999998,
+        "peakRssKiB": 182112
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 316.612708,
+          "firstSheetMs": 41.710667,
+          "peakRssKiB": 182560,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 1,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 319.591416,
+          "firstSheetMs": 41.657666000000006,
+          "peakRssKiB": 182672,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 2,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 318.246083,
+          "firstSheetMs": 42.56037499999999,
+          "peakRssKiB": 181568,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 2,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 317.019958,
+          "firstSheetMs": 42.148624999999996,
+          "peakRssKiB": 183024,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 3,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 319.013042,
+          "firstSheetMs": 42.85179199999999,
+          "peakRssKiB": 180928,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 3,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 324.655125,
+          "firstSheetMs": 43.418291999999994,
+          "peakRssKiB": 184096,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 4,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 317.73425,
+          "firstSheetMs": 41.39216600000002,
+          "peakRssKiB": 181008,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 4,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 323.234292,
+          "firstSheetMs": 42.822292000000004,
+          "peakRssKiB": 183600,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 5,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 313.113791,
+          "firstSheetMs": 41.91074999999999,
+          "peakRssKiB": 183728,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 5,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 316.7215,
+          "firstSheetMs": 41.796167,
+          "peakRssKiB": 182336,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 6,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 312.00916700000005,
+          "firstSheetMs": 42.15254199999998,
+          "peakRssKiB": 180496,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 6,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 312.246542,
+          "firstSheetMs": 41.23804200000001,
+          "peakRssKiB": 183456,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 7,
+          "variant": "before",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 312.537959,
+          "firstSheetMs": 41.24262499999999,
+          "peakRssKiB": 183680,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        },
+        {
+          "pair": 7,
+          "variant": "after",
+          "sheets": 4096,
+          "cells": 53249,
+          "styles": 2,
+          "parseMs": 317.38795799999997,
+          "firstSheetMs": 42.50470800000001,
+          "peakRssKiB": 182112,
+          "progressCount": 4096,
+          "sum": "4097",
+          "modelSha256": "3a7b07df473201b8358196b20932cf4daa27eea325dcbc660c51fe3c6584b749"
+        }
+      ]
+    }
+  },
+  "verification": {
+    "xlsxUnitTests": 4152,
+    "rowHeightAndFrozenPaneBrowserChecks": 93,
+    "worksheetProgressBrowserChecks": 21,
+    "packaged": {
+      "scope": "The 4,096-sheet file renders its saved active tab and fill and reaches XFD1048576 after switching tabs. The row-height fixture checks a fixed row, automatic wrapping, and its own final cell. CLI output runs with outbound HTTP(S) blocked.",
+      "cases": 12,
+      "browsers": [
+        {
+          "engine": "chromium",
+          "version": "159.0.8154.6",
+          "results": [
+            {
+              "mode": "split",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.15625
+            },
+            {
+              "mode": "gzip",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.15625
+            },
+            {
+              "mode": "br",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.15625
+            },
+            {
+              "mode": "offline",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.15625
+            }
+          ]
+        },
+        {
+          "engine": "firefox",
+          "version": "159.0",
+          "results": [
+            {
+              "mode": "split",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.19999694824219
+            },
+            {
+              "mode": "gzip",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.19999694824219
+            },
+            {
+              "mode": "br",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.19999694824219
+            },
+            {
+              "mode": "offline",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.19999694824219
+            }
+          ]
+        },
+        {
+          "engine": "webkit",
+          "version": "27.2",
+          "results": [
+            {
+              "mode": "split",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.0625
+            },
+            {
+              "mode": "gzip",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.0625
+            },
+            {
+              "mode": "br",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.0625
+            },
+            {
+              "mode": "offline",
+              "sheets": 4096,
+              "savedTabDisplay": "#",
+              "lastFormula": "4097",
+              "wrappedHeight": 104.0625
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "delivery": {
+    "previousGzipBytes": 3989093,
+    "gzipBytes": 3989113,
+    "previousBrotliBytes": 3802832,
+    "brotliBytes": 3802789,
+    "limitBytes": 4000000,
+    "exactEncodings": true
+  }
+}

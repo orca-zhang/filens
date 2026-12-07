@@ -847,6 +847,97 @@ test('moves a DOCX paragraph with keepLines to a fresh page intact', async ({ pa
   await expect(pages.last()).toHaveText('Closing paragraph');
 });
 
+for (const layout of ['single column', 'unequal columns', 'footnote'] as const) test(`interrupts long DOCX pagination (${layout})`, async ({ page }) => {
+  await prepare(page);
+  const wrappedText = 'Measured phrase for a document that spans many pages. '.repeat(layout === 'single column' ? 4000 : 1200) + 'Last phrase';
+  const bytes = layout === 'footnote' ? createDocxFootnotePaginationFixture(false, true, '', 1, 26, wrappedText)
+    : createDocxLinePaginationFixture({ wrap: true, wrappedText,
+      columns: layout === 'single column' ? 1 : 2, unequal: layout === 'unequal columns' }).bytes;
+  const result = await page.evaluate(async ({ bytes, replacement, wrappedText, footnote }) => {
+    const { session, host } = (window as any).docxTest;
+    const root = host.querySelector('.docxv-preview') as HTMLElement;
+    const open = (bytes: number[]) => {
+      const source = new Uint8Array(bytes);
+      return session.load(source, { descriptor: { source, name: 'wrapped.docx', extension: 'docx' } });
+    };
+    const refresh = () => session.refreshFonts({ references: [], loaded: [], warnings: [], relayout: true });
+    const original = Range.prototype.getBoundingClientRect;
+    const now = performance.now.bind(performance);
+    let offset = 0, rendered = 0;
+    let interrupt: (() => void) | undefined;
+    performance.now = () => now() + offset;
+    Range.prototype.getBoundingClientRect = function () {
+      const box = original.call(this);
+      const node = this.startContainer;
+      if (interrupt && (footnote
+        ? node.nodeValue && node.parentElement?.closest('ol[data-docx-footnotes] p.docxv-continuation')
+        : node.nodeValue === wrappedText)) {
+        // Exceed the time budget once, while the actual paragraph measurement is in progress.
+        offset += 1000;
+        setTimeout(interrupt, 0);
+        interrupt = undefined;
+      }
+      return box;
+    };
+    const off = session.on('rendered', () => rendered++);
+    try {
+      let whileLoading = false, replaced: Promise<void> | undefined;
+      const replacedDuringMeasurement = new Promise<void>(resolve => {
+        interrupt = () => {
+          whileLoading = session.getState().loading && rendered === 0;
+          replaced = open(replacement);
+          resolve();
+        };
+      });
+      await Promise.all([open(bytes), replacedDuringMeasurement]);
+      await replaced;
+      const replacementVisible = root.textContent?.includes('After savedLink before') && rendered === 1;
+
+      await open(bytes);
+      const published = root.firstElementChild;
+      const pages = () => Array.from(root.querySelectorAll('section.docx'), page => page.textContent);
+      const before = pages();
+      const text = () => Array.from(root.querySelectorAll(footnote ? 'ol[data-docx-footnotes] p' : 'article a'),
+        node => node.textContent).join('');
+      const readingPage = root.querySelectorAll('section.docx')[12] as HTMLElement;
+      readingPage.scrollIntoView();
+      if (footnote) {
+        const range = document.createRange();
+        range.selectNodeContents(readingPage.querySelector('ol[data-docx-footnotes] p')!);
+        root.scrollTop += range.getBoundingClientRect().top - root.getBoundingClientRect().top + 8;
+      } else root.scrollTop += 45;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const scrollTop = root.scrollTop;
+      rendered = 0;
+      let whileRefreshing = false, refreshed: Promise<void> | undefined;
+      const refreshedDuringMeasurement = new Promise<void>(resolve => {
+        interrupt = () => {
+          whileRefreshing = root.firstElementChild === published && rendered === 0;
+          refreshed = refresh();
+          resolve();
+        };
+      });
+      await Promise.all([refresh(), refreshedDuringMeasurement]);
+      await refreshed;
+      const after = pages();
+      return { whileLoading, replacementVisible, whileRefreshing, rendered, pages: before.length,
+        onlyLatest: root.childElementCount === 1 && root.firstElementChild !== published,
+        samePages: after.length === before.length && after.every((text, index) => text === before[index]),
+        sameText: text() === wrappedText, scrollDelta: Math.abs(root.scrollTop - scrollTop),
+        scroll: [scrollTop, root.scrollTop, root.scrollHeight] };
+    } finally {
+      off();
+      Range.prototype.getBoundingClientRect = original;
+      performance.now = now;
+    }
+  }, { bytes: [...bytes], replacement: [...createDocxPaginationFixture()], wrappedText, footnote: layout === 'footnote' });
+  expect(result).toMatchObject({ whileLoading: true, replacementVisible: true, whileRefreshing: true,
+    rendered: 1, onlyLatest: true, samePages: true, sameText: true });
+  expect(result.pages).toBeGreaterThan(100);
+  expect(result.scrollDelta, JSON.stringify(result.scroll)).toBeLessThanOrEqual(1);
+  expect(result.scroll[2]).toBeLessThan(result.pages * 500);
+});
+
 for (const [label, options, expected] of [
   ['default orphan control', { openingCount: 9, count: 5 }, [0, 5]],
   ['default widow control', { count: 8 }, [6, 2]],

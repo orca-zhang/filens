@@ -1,0 +1,352 @@
+{
+  "date": "2026-12-07",
+  "environment": "Playwright headless browsers on macOS 26.6.2 arm64, Apple M4 Pro, 900 × 640 CSS pixel viewport",
+  "chromiumVersion": "159.0.8154.6",
+  "fixture": {
+    "bodyFixture": "packages/docx/test/fixtures/document.mjs:createDocxLinePaginationFixture",
+    "footnoteFixture": "packages/docx/test/fixtures/document.mjs:createDocxFootnotePaginationFixture",
+    "repeatedText": "Measured phrase for the final document flow. ",
+    "repeatsAtFullScale": 4000,
+    "paragraphCharactersAtFullScale": 180018,
+    "layouts": "The body fixture uses two equal columns or authored 2700- and 1800-twip tracks. The short footnote belongs to the paragraph after the long linked run. The note-only workload places the long text in a continued footnote."
+  },
+  "method": "The previous and current production split builds load the same fixture in fresh browser processes. Time starts with a local Blob and ends at the rendered callback. Long tasks are entries from Chromium’s Long Tasks API after the preview invocation. A null longest task means none were reported at the 50 ms threshold. Page-text hashes cover the JSON array of every section’s text in order.",
+  "fullScale": {
+    "samplesPerBuild": 1,
+    "workloads": {
+      "equal": {
+        "content": "Equal two-column paragraph",
+        "sourceBytes": 2466,
+        "pages": 601,
+        "pageTextSha256": "59002ee6ff6edbac724de5b849dec9270be443fa60edfbdac2e834c6271e6dc9",
+        "before": {
+          "renderedMs": 49835.2,
+          "longestReportedTaskMs": 49804,
+          "rangeRectCalls": 44838,
+          "rangeRectMs": 28743.4,
+          "elementRectMs": 20140.1
+        },
+        "after": {
+          "renderedMs": 20110.5,
+          "longestReportedTaskMs": null,
+          "rangeRectCalls": 16815,
+          "rangeRectMs": 2586.9,
+          "elementRectMs": 8295.9
+        }
+      },
+      "unequal": {
+        "content": "Unequal two-column paragraph",
+        "sourceBytes": 2498,
+        "pages": 501,
+        "pageTextSha256": "8bb8d6120c5d227298fb4f7c389aaa8bfb546808e070cf61c4d563687636b17e",
+        "before": {
+          "renderedMs": 25249.7,
+          "longestReportedTaskMs": 25221,
+          "rangeRectCalls": 37437,
+          "rangeRectMs": 17725.7,
+          "elementRectMs": 6755.1
+        },
+        "after": {
+          "renderedMs": 5931.3,
+          "longestReportedTaskMs": null,
+          "rangeRectCalls": 14014,
+          "rangeRectMs": 1530,
+          "elementRectMs": 2085.4
+        }
+      },
+      "footnote": {
+        "content": "Equal two-column paragraph and a short footnote",
+        "sourceBytes": 2758,
+        "pages": 601,
+        "pageTextSha256": "307df6ec4a142d48cc284a8054b0526ee9deacf0749b4c5c4dc178c06f71d4a5",
+        "before": {
+          "renderedMs": 49825.4,
+          "longestReportedTaskMs": 49796,
+          "rangeRectCalls": 44838,
+          "rangeRectMs": 28698,
+          "elementRectMs": 20144
+        },
+        "after": {
+          "renderedMs": 22350.5,
+          "longestReportedTaskMs": null,
+          "rangeRectCalls": 16815,
+          "rangeRectMs": 2511.4,
+          "elementRectMs": 10484.9
+        }
+      },
+      "long-note": {
+        "content": "Long single-column footnote and alternating page headers",
+        "sourceBytes": 2898,
+        "pages": 558,
+        "pageTextSha256": "422210e0864d1fb91469368085f65cefd4422e7281e5ade4cd1243c49efbeaca",
+        "before": {
+          "renderedMs": 11891.6,
+          "longestReportedTaskMs": 11863,
+          "rangeRectCalls": 22048,
+          "rangeRectMs": 5607.8,
+          "elementRectMs": 5655.2
+        },
+        "after": {
+          "renderedMs": 8471.3,
+          "longestReportedTaskMs": 80,
+          "rangeRectCalls": 8967,
+          "rangeRectMs": 511.9,
+          "elementRectMs": 5482.5
+        }
+      }
+    }
+  },
+  "unequalColumnTimingPairs": {
+    "repeats": 1200,
+    "pages": 151,
+    "pageTextSha256": "658dc84e289afb55ba7f167652f9e29c1997f45e4f4b6e098873ba43e47e3734",
+    "median": {
+      "before": {
+        "renderedMs": 2191.1,
+        "longestReportedTaskMs": 2162,
+        "rangeRectCalls": 10236,
+        "rangeRectMs": 1459.5,
+        "elementRectMs": 614.5
+      },
+      "after": {
+        "renderedMs": 638.1,
+        "longestReportedTaskMs": null,
+        "rangeRectCalls": 4214,
+        "rangeRectMs": 143.8,
+        "elementRectMs": 247.5
+      }
+    },
+    "runs": [
+      {
+        "pair": 1,
+        "before": {
+          "renderedMs": 2223.7,
+          "longestReportedTaskMs": 2197,
+          "rangeRectCalls": 10236,
+          "rangeRectMs": 1493.4,
+          "elementRectMs": 616.9
+        },
+        "after": {
+          "renderedMs": 641.5,
+          "longestReportedTaskMs": null,
+          "rangeRectCalls": 4214,
+          "rangeRectMs": 145.1,
+          "elementRectMs": 248.1
+        }
+      },
+      {
+        "pair": 2,
+        "before": {
+          "renderedMs": 2187.2,
+          "longestReportedTaskMs": 2159,
+          "rangeRectCalls": 10236,
+          "rangeRectMs": 1459.5,
+          "elementRectMs": 614.5
+        },
+        "after": {
+          "renderedMs": 636.7,
+          "longestReportedTaskMs": null,
+          "rangeRectCalls": 4214,
+          "rangeRectMs": 143.8,
+          "elementRectMs": 247.4
+        }
+      },
+      {
+        "pair": 3,
+        "before": {
+          "renderedMs": 2191.1,
+          "longestReportedTaskMs": 2162,
+          "rangeRectCalls": 10236,
+          "rangeRectMs": 1458.4,
+          "elementRectMs": 611.2
+        },
+        "after": {
+          "renderedMs": 638.1,
+          "longestReportedTaskMs": null,
+          "rangeRectCalls": 4214,
+          "rangeRectMs": 141.8,
+          "elementRectMs": 247.5
+        }
+      }
+    ]
+  },
+  "layoutChecks": {
+    "syntheticRepeats": 1200,
+    "delivery": "Gzip and Brotli are all-in-one HTTP encodings. CLI HTML embeds the DOCX and opens after the source was removed. Chromium and Firefox use offline browser contexts. WebKit blocks HTTP(S) requests.",
+    "publicSamples": "Two public Word documents were adapted to exercise balanced two-column flow and an unequal-column table.",
+    "offlineHeaderScope": {
+      "chromium": {
+        "before": {
+          "pages": 190,
+          "pageTextSha256": "ee1e14e5d0accdd87cfafef21ac4166ce7ee68fd1552a9d025961aa8a35d8751"
+        },
+        "after": {
+          "pages": 169,
+          "pageTextSha256": "2f7e497966a8ef6fab7900d3ee76c84af97425d6a4f92f47abfcabda4a5be242"
+        }
+      },
+      "firefox": {
+        "before": {
+          "pages": 190,
+          "pageTextSha256": "ee1e14e5d0accdd87cfafef21ac4166ce7ee68fd1552a9d025961aa8a35d8751"
+        },
+        "after": {
+          "pages": 169,
+          "pageTextSha256": "2f7e497966a8ef6fab7900d3ee76c84af97425d6a4f92f47abfcabda4a5be242"
+        }
+      },
+      "webkit": {
+        "before": {
+          "pages": 202,
+          "pageTextSha256": "856d46bddf74739818bf2ed2f6dd2341302cc7cac8534dcf886a4841c3f5f3ec"
+        },
+        "after": {
+          "pages": 180,
+          "pageTextSha256": "05c9fed5f2fb2c2314e535ad875b8ef17beaf19f6fb4d9d0c1224568908f709a"
+        }
+      }
+    },
+    "browsers": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "workloads": {
+          "footnote": {
+            "pages": 181,
+            "pageTextSha256": "671e21ae743b7e972c6b2733ba22f62c957627de53c8b4c4ebd9f39f4270e17c",
+            "matchingDeliveries": [
+              "previous split",
+              "current split",
+              "gzip",
+              "brotli",
+              "offline"
+            ]
+          },
+          "long-note": {
+            "pages": 169,
+            "pageTextSha256": "2f7e497966a8ef6fab7900d3ee76c84af97425d6a4f92f47abfcabda4a5be242",
+            "matchingDeliveries": [
+              "previous split",
+              "current split",
+              "gzip",
+              "brotli",
+              "offline"
+            ]
+          },
+          "two-columns-balanced.docx": {
+            "pages": 13,
+            "pageTextSha256": "f4d833a3116d2ff5a3e4270b407ae97c47a0b0f435648d64d1350a6f38a21f63",
+            "matchingDeliveries": [
+              "previous split",
+              "current split"
+            ]
+          },
+          "unequal-table-balanced.docx": {
+            "pages": 2,
+            "pageTextSha256": "bda58bde3074bdfd32b94a2497c3dfc31394e27180aad37dcb4b44b2123b36de",
+            "matchingDeliveries": [
+              "previous split",
+              "current split"
+            ]
+          }
+        }
+      },
+      "firefox": {
+        "version": "159.0",
+        "workloads": {
+          "footnote": {
+            "pages": 181,
+            "pageTextSha256": "671e21ae743b7e972c6b2733ba22f62c957627de53c8b4c4ebd9f39f4270e17c",
+            "matchingDeliveries": [
+              "previous split",
+              "current split",
+              "gzip",
+              "brotli",
+              "offline"
+            ]
+          },
+          "long-note": {
+            "pages": 169,
+            "pageTextSha256": "2f7e497966a8ef6fab7900d3ee76c84af97425d6a4f92f47abfcabda4a5be242",
+            "matchingDeliveries": [
+              "previous split",
+              "current split",
+              "gzip",
+              "brotli",
+              "offline"
+            ]
+          },
+          "two-columns-balanced.docx": {
+            "pages": 13,
+            "pageTextSha256": "f4d833a3116d2ff5a3e4270b407ae97c47a0b0f435648d64d1350a6f38a21f63",
+            "matchingDeliveries": [
+              "previous split",
+              "current split"
+            ]
+          },
+          "unequal-table-balanced.docx": {
+            "pages": 3,
+            "pageTextSha256": "1a531fe231cf34aa1d448e11a903f996b71e29325b869938e26dd903069944e8",
+            "matchingDeliveries": [
+              "previous split",
+              "current split"
+            ]
+          }
+        }
+      },
+      "webkit": {
+        "version": "27.2",
+        "workloads": {
+          "footnote": {
+            "pages": 181,
+            "pageTextSha256": "6e094d95c688cc0862a8194f19dcce03e670715d799ec48224301e6f10a027d9",
+            "matchingDeliveries": [
+              "previous split",
+              "current split",
+              "gzip",
+              "brotli",
+              "offline"
+            ]
+          },
+          "long-note": {
+            "pages": 180,
+            "pageTextSha256": "05c9fed5f2fb2c2314e535ad875b8ef17beaf19f6fb4d9d0c1224568908f709a",
+            "matchingDeliveries": [
+              "previous split",
+              "current split",
+              "gzip",
+              "brotli",
+              "offline"
+            ]
+          },
+          "two-columns-balanced.docx": {
+            "pages": 13,
+            "pageTextSha256": "81979cd2aab06d1de92d79dc62aea76c84e2345297fedee3c1faa75ce0865b31",
+            "matchingDeliveries": [
+              "previous split",
+              "current split"
+            ]
+          },
+          "unequal-table-balanced.docx": {
+            "pages": 2,
+            "pageTextSha256": "bda58bde3074bdfd32b94a2497c3dfc31394e27180aad37dcb4b44b2123b36de",
+            "matchingDeliveries": [
+              "previous split",
+              "current split"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "regressions": {
+    "docxUnitCases": 35,
+    "browserCases": 282,
+    "path": "apps/demo/e2e/docx-lifecycle.e2e.ts",
+    "interruption": "Document replacement and a superseding font refresh, same text and page boundaries, reading position within one CSS pixel, and a bounded scroll height after the new layout."
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3990541,
+    "brotli": 3801670,
+    "gzipLimit": 4000000
+  }
+}

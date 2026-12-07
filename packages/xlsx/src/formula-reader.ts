@@ -2,7 +2,7 @@ import { columnIndexToName, columnNameToIndex, parseCellRef } from './columns';
 import { countExcelHolidays, countExcelWorkingDays, dayMilliseconds, excelDateDifference, excelDateParts, excelDays360, excelSerialFromTimestamp,
   excelWeekday, excelWeekNumber, excelWeekStart, excelYearFraction, indexExcelHolidays, isExcelDateSerial, offsetExcelWorkingDays } from './excel-calendar';
 import { parseFormulaDateText } from './local-date-text';
-import { excelFunctionNames } from './excel-function-names';
+import { analysisAddInFunctions, analysisAddInPrefix, excelFunctionNames } from './excel-function-names';
 import { readNumberText } from './local-number-text';
 import { internalReturn, modifiedReturn, netPresentValue, type CashFlow } from './formula-cash-flow';
 import { complexPair, complexPower, complexProductPower, complexUnary, complexUnaryNames, formatComplex, mergeComplexUnits,
@@ -540,6 +540,10 @@ export class FormulaReader {
   private call(name: string, token: string): Value {
     const local = this.letBindings?.get(bindingName(name));
     if (isLambda(local)) return this.invokeLambda(local);
+    if (name.startsWith(analysisAddInPrefix)) {
+      const functionName = name.slice(analysisAddInPrefix.length);
+      if (analysisAddInFunctions.has(functionName)) name = functionName;
+    }
     if (name === 'LAMBDA') return this.lambda();
     if (name === 'ISOMITTED') {
       const args = this.arguments();

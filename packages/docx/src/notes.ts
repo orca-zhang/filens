@@ -17,8 +17,8 @@ export function findEndnoteBreaks(endnotes: DocxNotes[], breaks: Set<number>): b
   return breaks.size > count;
 }
 
-export function paginateNotes({ list, templates, notes }: DocxNotes,
-  { keepLines, widowControl }: Pick<ReturnType<typeof createDocxPagination>, 'keepLines' | 'widowControl'>): NotePart[] {
+export function* paginateNotes({ list, templates, notes }: DocxNotes,
+  { keepLines, widowControl }: Pick<ReturnType<typeof createDocxPagination>, 'keepLines' | 'widowControl'>) {
   const footnote = list.hasAttribute('data-docx-footnotes');
   const firstPage = list.parentElement!;
   const body = list.previousElementSibling;
@@ -91,6 +91,7 @@ export function paginateNotes({ list, templates, notes }: DocxNotes,
         const canSplit = !model || !keepLines(model);
         const widow = !model || widowControl(model);
         let offset = 0;
+        yield;
         part.append(node);
         for (let excess = overflow(); excess > 0.5; excess = overflow()) {
           const occupied = Boolean(node.previousElementSibling || part.previousElementSibling || hasBody);
@@ -119,6 +120,8 @@ export function paginateNotes({ list, templates, notes }: DocxNotes,
           nextPage(node, item, canSplit, widow);
           part = item.cloneNode(false) as HTMLLIElement;
           if (continued) part.style.listStyleType = 'none';
+          // Offscreen pages can remember the provisional height if the full remainder is attached during a pause.
+          yield;
           part.append(node);
           target.append(part);
         }
@@ -161,8 +164,9 @@ function noteCut(node: HTMLElement, overflow: number, paper: number, occupied: b
   const list = node.parentElement?.parentElement;
   if (list?.style.columnCount) return columnNoteCut(node, list, overflow);
   const { top, bottom } = node.getBoundingClientRect();
-  return measureParagraphLines(node, undefined, top, bottom, bottom - overflow, paper, occupied, widowControl,
-    { offset: 0, extract: true });
+  const cut = measureParagraphLines(node, undefined, top, bottom, bottom - overflow, paper, occupied, widowControl,
+    { offset: 0, extract: true }).next();
+  return cut.done ? cut.value : undefined;
 }
 
 function columnNoteCut(node: HTMLElement, list: HTMLElement, overflow: number) {

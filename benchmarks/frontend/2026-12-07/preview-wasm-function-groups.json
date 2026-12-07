@@ -1,0 +1,921 @@
+{
+  "date": "2026-12-07",
+  "platform": "darwin 25.6.0 arm64",
+  "cpu": "Apple M4 Pro",
+  "node": "v20.20.2",
+  "method": "20 pairs of synchronous first restores with an already compiled asset decoder. Each reader uses a fresh decoder instance. Alternating build order with three warmups and a forced collection before each measured call. Times include Base64, decompression, function-body reconstruction, checksum and Blob URL creation. Linear memory excludes JS scratch and the Blob.",
+  "sameUnpackedApplication": true,
+  "samePackedApplicationBody": true,
+  "identicalSplitRuntimeFiles": 81,
+  "exactRestoredAssets": 166,
+  "exactHttpEncodings": true,
+  "delivery": {
+    "before": {
+      "gzip": {
+        "bytes": 3999983,
+        "sha256": "c700a9d4dae13bcc0ea9e3866ba7bb30e890e327b7b70ff3f4337684dafad581",
+        "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3814165,
+        "sha256": "1ea812b99277e256117104b897818563fe37b8aea0ef1bf55e893288544857c4",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    },
+    "after": {
+      "gzip": {
+        "bytes": 3987891,
+        "sha256": "75ed7d8ae867bfe408c958b16f1b19fee5e13cc814638df4319a2271dc39b422",
+        "encoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks"
+      },
+      "brotli": {
+        "bytes": 3799726,
+        "sha256": "d36f2e219d49f2856bc3453f960f1a0a66bab8b3d7a37836281edc5086242b06",
+        "encoder": "Brotli quality 11"
+      },
+      "limit": 4000000
+    }
+  },
+  "wasmGroups": [
+    {
+      "decodedBytes": 947729,
+      "decodedSha256": "a7fe6e147b30423e500220f2fbd69d6686983e1c1faa0048bdbf9cc978d08dbc",
+      "before": {
+        "packedBytes": 252087,
+        "codeReorderScratchBytes": 0,
+        "medianFirstRestoreMs": 16.101,
+        "linearMemoryBytes": 1310720,
+        "runs": [
+          {
+            "firstRestoreMs": 14.898,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.441,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 17.581,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.93,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 17.205,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.862,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 17.543,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.242,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 17.759,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.136,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 17.77,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.963,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 17.736,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.46,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 18.198,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.49,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 19.391,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 16.24,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 19.458,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.746,
+            "linearMemoryBytes": 1310720
+          }
+        ]
+      },
+      "after": {
+        "packedBytes": 250368,
+        "codeReorderScratchBytes": 867133,
+        "medianFirstRestoreMs": 18.381,
+        "linearMemoryBytes": 1310720,
+        "runs": [
+          {
+            "firstRestoreMs": 15.417,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 20.928,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.379,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 21.505,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.834,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 20.93,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 14.712,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 21.374,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.52,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 21.64,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.53,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 21.835,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 14.597,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 21.51,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 14.471,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 21.05,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.215,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 22.119,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 15.631,
+            "linearMemoryBytes": 1310720
+          },
+          {
+            "firstRestoreMs": 21.208,
+            "linearMemoryBytes": 1310720
+          }
+        ]
+      },
+      "asset": "STEP reader"
+    },
+    {
+      "decodedBytes": 1229660,
+      "decodedSha256": "632c5848e81cdc190bb52208721645b7ca6482b4ed5c1bca18b40fbd886a5dde",
+      "before": {
+        "packedBytes": 285477,
+        "codeReorderScratchBytes": 0,
+        "medianFirstRestoreMs": 17.758,
+        "linearMemoryBytes": 1572864,
+        "runs": [
+          {
+            "firstRestoreMs": 19.211,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.554,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 19.151,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.489,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 18.828,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.603,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 18.782,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.869,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 19.087,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 17.01,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 18.728,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.498,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 18.488,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 17.135,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 18.38,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.967,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 18.839,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.683,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 19.061,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.745,
+            "linearMemoryBytes": 1572864
+          }
+        ]
+      },
+      "after": {
+        "packedBytes": 283714,
+        "codeReorderScratchBytes": 1109071,
+        "medianFirstRestoreMs": 19.342,
+        "linearMemoryBytes": 1572864,
+        "runs": [
+          {
+            "firstRestoreMs": 16.71,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 22.531,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.289,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 22.225,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.214,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 21.663,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 17.021,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 22.002,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.416,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 22.002,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.712,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 22.237,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 15.788,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 22.226,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.48,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 21.978,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.577,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 22.146,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 16.232,
+            "linearMemoryBytes": 1572864
+          },
+          {
+            "firstRestoreMs": 22.267,
+            "linearMemoryBytes": 1572864
+          }
+        ]
+      },
+      "asset": "HEIF decoder"
+    },
+    {
+      "decodedBytes": 1492779,
+      "decodedSha256": "e0c8f9e33ec1308aa65d67783b2d38878720935c1fe0caa9a994e37d0d73d3b7",
+      "before": {
+        "packedBytes": 337764,
+        "codeReorderScratchBytes": 0,
+        "medianFirstRestoreMs": 24.802,
+        "linearMemoryBytes": 1900544,
+        "runs": [
+          {
+            "firstRestoreMs": 25.07,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 19.419,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 25.799,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 24.166,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 19.203,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 19.546,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 25.387,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 18.974,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 25.3,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 18.8,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 25.889,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 19.379,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 25.747,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 19.23,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 25.026,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 24.731,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 25.259,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 24.902,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 24.576,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 24.873,
+            "linearMemoryBytes": 1900544
+          }
+        ]
+      },
+      "after": {
+        "packedBytes": 337257,
+        "codeReorderScratchBytes": 964969,
+        "medianFirstRestoreMs": 20.647,
+        "linearMemoryBytes": 1900544,
+        "runs": [
+          {
+            "firstRestoreMs": 18.059,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 22.506,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 19.074,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 22.469,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 18.982,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 22.169,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 18.78,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 22.262,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 18.536,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 22.427,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 18.902,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 22.698,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 18.864,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 22.893,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 18.232,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 23.203,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 19.125,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 22.83,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 18.77,
+            "linearMemoryBytes": 1900544
+          },
+          {
+            "firstRestoreMs": 22.753,
+            "linearMemoryBytes": 1900544
+          }
+        ]
+      },
+      "asset": "Image converter"
+    },
+    {
+      "decodedBytes": 5539579,
+      "decodedSha256": "e3bc94c054eb34308a328f2ea5aeac5601bb91a033d971307070a7c8e3e30aff",
+      "before": {
+        "packedBytes": 1388029,
+        "codeReorderScratchBytes": 0,
+        "medianFirstRestoreMs": 64.348,
+        "linearMemoryBytes": 7077888,
+        "runs": [
+          {
+            "firstRestoreMs": 70.384,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 63.521,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 63.97,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.081,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.119,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.52,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 63.737,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.664,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.34,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 63.292,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.356,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 68.869,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 63.865,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.056,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.455,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 63.534,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.847,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.822,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.554,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.953,
+            "linearMemoryBytes": 7077888
+          }
+        ]
+      },
+      "after": {
+        "packedBytes": 1379343,
+        "codeReorderScratchBytes": 3492399,
+        "medianFirstRestoreMs": 65.267,
+        "linearMemoryBytes": 7077888,
+        "runs": [
+          {
+            "firstRestoreMs": 65.572,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.828,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.074,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.807,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.238,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.808,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.56,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.983,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.011,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.947,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.829,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.141,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 64.19,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.548,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.182,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 71.834,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.296,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.712,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 66.633,
+            "linearMemoryBytes": 7077888
+          },
+          {
+            "firstRestoreMs": 65.379,
+            "linearMemoryBytes": 7077888
+          }
+        ]
+      },
+      "asset": "Combined converter"
+    }
+  ],
+  "browserVerification": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "base",
+      "results": {
+        "legacy-project-workflow.doc": "d65cc29406b7616eee31ffdd7bfdedd5e1896b0aa97e44def1503cc12eb41f57",
+        "cube.stp": 12,
+        "420-srgb8-full.heic": {
+          "size": [
+            64,
+            64
+          ],
+          "sha256": "9261baca768c6176830a642f86c42d10cdc7f97d205383f9391f1bcd581f1922"
+        }
+      }
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "gzip",
+      "results": {
+        "legacy-project-workflow.doc": "d65cc29406b7616eee31ffdd7bfdedd5e1896b0aa97e44def1503cc12eb41f57",
+        "cube.stp": 12,
+        "420-srgb8-full.heic": {
+          "size": [
+            64,
+            64
+          ],
+          "sha256": "9261baca768c6176830a642f86c42d10cdc7f97d205383f9391f1bcd581f1922"
+        }
+      }
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "br",
+      "results": {
+        "legacy-project-workflow.doc": "d65cc29406b7616eee31ffdd7bfdedd5e1896b0aa97e44def1503cc12eb41f57",
+        "cube.stp": 12,
+        "420-srgb8-full.heic": {
+          "size": [
+            64,
+            64
+          ],
+          "sha256": "9261baca768c6176830a642f86c42d10cdc7f97d205383f9391f1bcd581f1922"
+        }
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "base",
+      "results": {
+        "legacy-project-workflow.doc": "b40dfb923e1de77d5ff4c0d2df5ca304fc258ced6c4d730ade7b0bad77213b94",
+        "cube.stp": 12,
+        "420-srgb8-full.heic": {
+          "size": [
+            64,
+            64
+          ],
+          "sha256": "9261baca768c6176830a642f86c42d10cdc7f97d205383f9391f1bcd581f1922"
+        }
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "gzip",
+      "results": {
+        "legacy-project-workflow.doc": "b40dfb923e1de77d5ff4c0d2df5ca304fc258ced6c4d730ade7b0bad77213b94",
+        "cube.stp": 12,
+        "420-srgb8-full.heic": {
+          "size": [
+            64,
+            64
+          ],
+          "sha256": "9261baca768c6176830a642f86c42d10cdc7f97d205383f9391f1bcd581f1922"
+        }
+      }
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "mode": "br",
+      "results": {
+        "legacy-project-workflow.doc": "b40dfb923e1de77d5ff4c0d2df5ca304fc258ced6c4d730ade7b0bad77213b94",
+        "cube.stp": 12,
+        "420-srgb8-full.heic": {
+          "size": [
+            64,
+            64
+          ],
+          "sha256": "9261baca768c6176830a642f86c42d10cdc7f97d205383f9391f1bcd581f1922"
+        }
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "base",
+      "results": {
+        "legacy-project-workflow.doc": "b40dfb923e1de77d5ff4c0d2df5ca304fc258ced6c4d730ade7b0bad77213b94",
+        "cube.stp": 12,
+        "420-srgb8-full.heic": {
+          "size": [
+            64,
+            64
+          ],
+          "sha256": "9261baca768c6176830a642f86c42d10cdc7f97d205383f9391f1bcd581f1922"
+        }
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "gzip",
+      "results": {
+        "legacy-project-workflow.doc": "b40dfb923e1de77d5ff4c0d2df5ca304fc258ced6c4d730ade7b0bad77213b94",
+        "cube.stp": 12,
+        "420-srgb8-full.heic": {
+          "size": [
+            64,
+            64
+          ],
+          "sha256": "9261baca768c6176830a642f86c42d10cdc7f97d205383f9391f1bcd581f1922"
+        }
+      }
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "mode": "br",
+      "results": {
+        "legacy-project-workflow.doc": "b40dfb923e1de77d5ff4c0d2df5ca304fc258ced6c4d730ade7b0bad77213b94",
+        "cube.stp": 12,
+        "420-srgb8-full.heic": {
+          "size": [
+            64,
+            64
+          ],
+          "sha256": "9261baca768c6176830a642f86c42d10cdc7f97d205383f9391f1bcd581f1922"
+        }
+      }
+    }
+  ],
+  "transportCases": [
+    "gzip",
+    "br"
+  ],
+  "gzipHeadroomBytes": 12109,
+  "offlineVerification": {
+    "rendered": 102,
+    "compatibilityFallbacks": 3
+  }
+}

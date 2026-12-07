@@ -33,6 +33,15 @@ function sheet(values: string[], formula: string) {
   return { model, result };
 }
 
+it.each([
+  ['getBin2Hex("1111")', 'F'], ['getMround(-17,-5)', '-15'], ['getDollarDe(1.02,16)', '1.125'],
+  ['getImReal("5-2i")', '5'], ['getRandBetween(2,2)', '2'], ['getErfc(#N/A)', '#N/A'],
+  ['getSUM(1,2)', '=com.sun.star.sheet.addin.Analysis.getSUM(1,2)']
+])('recalculates the saved Analysis add-in function %s', (stored, expected) => {
+  const { model, result } = sheet(['1'], `com.sun.star.sheet.addin.Analysis.${stored}`);
+  expect(resolveCellValue(model, result)).toBe(expected);
+});
+
 it.each([[0, 0], [40_000, 0], [0, 40_000], [40_000, 40_000]])('batches GETPIVOTDATA cache dictionaries (%s shared, %s grouped)', async (cacheItems, groupedItems) => {
   const source = await createPivotQueryWorkbook({ cacheItems, groupedItems });
   const zipEntries = await openZipArchive(source);
@@ -4144,8 +4153,8 @@ describe('workbook date and time formulas', () => {
     expect(result.valueType).toBe(expected.startsWith('#') ? 'error' : undefined);
   });
 
-  it.each([false, true])('uses the loaded workbook epoch and keeps distant dependencies lazy (1904=%s)', async date1904 => {
-    const workbook = await loadXlsxWorkbook(await createDateFormulaWorkbook(date1904));
+  it.each([[false, false], [true, false], [false, true], [true, true]])('uses the loaded workbook epoch and keeps distant dependencies lazy (1904=%s, Analysis add-in=%s)', async (date1904, analysisAddIn) => {
+    const workbook = await loadXlsxWorkbook(await createDateFormulaWorkbook(date1904, analysisAddIn));
     const [calendar, inputs] = clonePreviewWorkbook(workbook).sheets;
     const [distantFraction, distantWeek, distantWorkday, last] = calendar.rows.at(-1)!.cells;
     const raw = String(date1904 ? 43889 : 45351);

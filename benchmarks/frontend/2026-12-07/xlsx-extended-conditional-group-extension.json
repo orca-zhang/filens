@@ -1,0 +1,423 @@
+{
+  "date": "2026-12-07",
+  "environment": "Node 20.20.2 on macOS 26.6.2 arm64, Apple M4 Pro",
+  "source": "packages/xlsx/test/fixtures/repeated-conditional-workbook.mjs",
+  "fixture": {
+    "description": "Synthetic ZIP STORE workbook with 24,000 repeated base and Office 2010 rules. The annotated version adds an Office 2010 group extLst with 75,000 records after the group sqref. The control omits the extLst.",
+    "lastCell": "XFD1048576",
+    "storedValue": "9",
+    "renderedValue": "9.0",
+    "fill": "#FFCDD2",
+    "linkedDataBarFill": "#00FF00"
+  },
+  "method": "Five alternating baseline and candidate pairs per fixture. Each trial uses a fresh Node process and an AbortSignal. Measurement starts after opening the ZIP index and forcing garbage collection. First row time ends at the first nonempty row publication. Complete parse time ends when the workbook model returns. Decoded byte counts include all reads of the worksheet entry. Peak process RSS is recorded before the model is serialized. Every run verifies the final cell, linked bar settings and workbook model hash.",
+  "workloads": {
+    "annotated": {
+      "fileBytes": 5353479,
+      "fileSha256": "1383c8c7546533d3a0cb630ba4b9d9d15521a00c0f79a5996c2ddf1797bc0298",
+      "groupExtensionRecords": 75000,
+      "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68",
+      "before": {
+        "decodedBytes": 9415469,
+        "bufferedReads": 1,
+        "firstRowsMs": 15.84666700000001,
+        "parseMs": 614.293916,
+        "peakRssKiB": 182576
+      },
+      "after": {
+        "decodedBytes": 5221165,
+        "bufferedReads": 0,
+        "firstRowsMs": 16.380250000000004,
+        "parseMs": 505.65191699999997,
+        "peakRssKiB": 131056
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "variant": "before",
+          "decodedBytes": 9415469,
+          "bufferedReads": 1,
+          "firstRowsMs": 16.576583,
+          "parseMs": 618.207208,
+          "peakRssKiB": 182576,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 1,
+          "variant": "after",
+          "decodedBytes": 5221165,
+          "bufferedReads": 0,
+          "firstRowsMs": 16.532334000000006,
+          "parseMs": 504.25775000000004,
+          "peakRssKiB": 130896,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 2,
+          "variant": "after",
+          "decodedBytes": 5221165,
+          "bufferedReads": 0,
+          "firstRowsMs": 15.300916999999998,
+          "parseMs": 493.46904200000006,
+          "peakRssKiB": 131296,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 2,
+          "variant": "before",
+          "decodedBytes": 9415469,
+          "bufferedReads": 1,
+          "firstRowsMs": 15.620708000000008,
+          "parseMs": 631.616167,
+          "peakRssKiB": 180624,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 3,
+          "variant": "before",
+          "decodedBytes": 9415469,
+          "bufferedReads": 1,
+          "firstRowsMs": 15.821374999999989,
+          "parseMs": 614.293916,
+          "peakRssKiB": 183024,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 3,
+          "variant": "after",
+          "decodedBytes": 5221165,
+          "bufferedReads": 0,
+          "firstRowsMs": 15.320708999999994,
+          "parseMs": 505.65191699999997,
+          "peakRssKiB": 131104,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 4,
+          "variant": "after",
+          "decodedBytes": 5221165,
+          "bufferedReads": 0,
+          "firstRowsMs": 16.633291999999997,
+          "parseMs": 507.46329199999997,
+          "peakRssKiB": 130896,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 4,
+          "variant": "before",
+          "decodedBytes": 9415469,
+          "bufferedReads": 1,
+          "firstRowsMs": 16.742458,
+          "parseMs": 608.439667,
+          "peakRssKiB": 183024,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 5,
+          "variant": "before",
+          "decodedBytes": 9415469,
+          "bufferedReads": 1,
+          "firstRowsMs": 15.84666700000001,
+          "parseMs": 607.2737500000001,
+          "peakRssKiB": 181136,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 5,
+          "variant": "after",
+          "decodedBytes": 5221165,
+          "bufferedReads": 0,
+          "firstRowsMs": 16.380250000000004,
+          "parseMs": 509.880083,
+          "peakRssKiB": 131056,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        }
+      ]
+    },
+    "control": {
+      "fileBytes": 3028341,
+      "fileSha256": "e1c54a361d4a6b7565d670555f90ed8fe65a95a4b64b4cc49636132aa1c23bf4",
+      "groupExtensionRecords": 0,
+      "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68",
+      "before": {
+        "decodedBytes": 2896027,
+        "bufferedReads": 0,
+        "firstRowsMs": 16.122416,
+        "parseMs": 298.332875,
+        "peakRssKiB": 118976
+      },
+      "after": {
+        "decodedBytes": 2896027,
+        "bufferedReads": 0,
+        "firstRowsMs": 16.033500000000004,
+        "parseMs": 297.749792,
+        "peakRssKiB": 119056
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "variant": "before",
+          "decodedBytes": 2896027,
+          "bufferedReads": 0,
+          "firstRowsMs": 16.097375,
+          "parseMs": 297.459,
+          "peakRssKiB": 118976,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 1,
+          "variant": "after",
+          "decodedBytes": 2896027,
+          "bufferedReads": 0,
+          "firstRowsMs": 15.45754199999999,
+          "parseMs": 294.5475,
+          "peakRssKiB": 119024,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 2,
+          "variant": "after",
+          "decodedBytes": 2896027,
+          "bufferedReads": 0,
+          "firstRowsMs": 16.46095899999999,
+          "parseMs": 304.12912500000004,
+          "peakRssKiB": 119104,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 2,
+          "variant": "before",
+          "decodedBytes": 2896027,
+          "bufferedReads": 0,
+          "firstRowsMs": 17.194500000000005,
+          "parseMs": 308.39758300000005,
+          "peakRssKiB": 121200,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 3,
+          "variant": "before",
+          "decodedBytes": 2896027,
+          "bufferedReads": 0,
+          "firstRowsMs": 16.001125000000002,
+          "parseMs": 293.09220799999997,
+          "peakRssKiB": 119152,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 3,
+          "variant": "after",
+          "decodedBytes": 2896027,
+          "bufferedReads": 0,
+          "firstRowsMs": 16.511875000000003,
+          "parseMs": 291.067708,
+          "peakRssKiB": 119104,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 4,
+          "variant": "after",
+          "decodedBytes": 2896027,
+          "bufferedReads": 0,
+          "firstRowsMs": 15.840417000000002,
+          "parseMs": 297.749792,
+          "peakRssKiB": 119056,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 4,
+          "variant": "before",
+          "decodedBytes": 2896027,
+          "bufferedReads": 0,
+          "firstRowsMs": 16.122416,
+          "parseMs": 301.33579100000003,
+          "peakRssKiB": 118656,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 5,
+          "variant": "before",
+          "decodedBytes": 2896027,
+          "bufferedReads": 0,
+          "firstRowsMs": 16.376625000000004,
+          "parseMs": 298.332875,
+          "peakRssKiB": 118560,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        },
+        {
+          "pair": 5,
+          "variant": "after",
+          "decodedBytes": 2896027,
+          "bufferedReads": 0,
+          "firstRowsMs": 16.033500000000004,
+          "parseMs": 298.74566699999997,
+          "peakRssKiB": 118992,
+          "modelSha256": "559327bd4efaebd19a3f73c5a25316d26f0fc292fdc56c54b41dbb413ab92b68"
+        }
+      ]
+    }
+  },
+  "verification": {
+    "unitTests": 4155,
+    "browserTests": 471,
+    "packagedRuns": 21,
+    "productionBrowsers": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "results": [
+          {
+            "mode": "split",
+            "action": "resume",
+            "lastCell": "9.0",
+            "heldBlock": 3145728,
+            "worksheetTransferBytes": 5221165
+          },
+          {
+            "mode": "split",
+            "action": "cancel",
+            "heldBlock": 3145728
+          },
+          {
+            "mode": "gzip",
+            "action": "resume",
+            "lastCell": "9.0",
+            "heldBlock": 3145728,
+            "worksheetTransferBytes": 5221165
+          },
+          {
+            "mode": "gzip",
+            "action": "cancel",
+            "heldBlock": 3145728
+          },
+          {
+            "mode": "br",
+            "action": "resume",
+            "lastCell": "9.0",
+            "heldBlock": 3145728,
+            "worksheetTransferBytes": 5221165
+          },
+          {
+            "mode": "br",
+            "action": "cancel",
+            "heldBlock": 3145728
+          },
+          {
+            "mode": "offline",
+            "action": "open",
+            "lastCell": "9.0",
+            "networkRequests": 0
+          }
+        ]
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "results": [
+          {
+            "mode": "split",
+            "action": "resume",
+            "lastCell": "9.0",
+            "heldBlock": 3145728,
+            "worksheetTransferBytes": 5221165
+          },
+          {
+            "mode": "split",
+            "action": "cancel",
+            "heldBlock": 3145728
+          },
+          {
+            "mode": "gzip",
+            "action": "resume",
+            "lastCell": "9.0",
+            "heldBlock": 3145728,
+            "worksheetTransferBytes": 5221165
+          },
+          {
+            "mode": "gzip",
+            "action": "cancel",
+            "heldBlock": 3145728
+          },
+          {
+            "mode": "br",
+            "action": "resume",
+            "lastCell": "9.0",
+            "heldBlock": 3145728,
+            "worksheetTransferBytes": 5221165
+          },
+          {
+            "mode": "br",
+            "action": "cancel",
+            "heldBlock": 3145728
+          },
+          {
+            "mode": "offline",
+            "action": "open",
+            "lastCell": "9.0",
+            "networkRequests": 0
+          }
+        ]
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "results": [
+          {
+            "mode": "split",
+            "action": "resume",
+            "lastCell": "9.0",
+            "heldBlock": 3145728,
+            "worksheetTransferBytes": 5221165
+          },
+          {
+            "mode": "split",
+            "action": "cancel",
+            "heldBlock": 3145728
+          },
+          {
+            "mode": "gzip",
+            "action": "resume",
+            "lastCell": "9.0",
+            "heldBlock": 3145728,
+            "worksheetTransferBytes": 5221165
+          },
+          {
+            "mode": "gzip",
+            "action": "cancel",
+            "heldBlock": 3145728
+          },
+          {
+            "mode": "br",
+            "action": "resume",
+            "lastCell": "9.0",
+            "heldBlock": 3145728,
+            "worksheetTransferBytes": 5221165
+          },
+          {
+            "mode": "br",
+            "action": "cancel",
+            "heldBlock": 3145728
+          },
+          {
+            "mode": "offline",
+            "action": "open",
+            "lastCell": "9.0",
+            "networkRequests": 0
+          }
+        ]
+      }
+    ],
+    "delivery": {
+      "before": {
+        "gzip": 3989113,
+        "brotli": 3802789,
+        "limit": 4000000
+      },
+      "after": {
+        "gzip": 3989195,
+        "brotli": 3803288,
+        "limit": 4000000
+      }
+    }
+  }
+}

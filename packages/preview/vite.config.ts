@@ -89,7 +89,7 @@ function embeddedAssets() {
         ? path.join(converterDir, 'converter-core-full.wasm') : file;
       if (mobile && file === path.join(converterDir, 'converter-core.wasm')) asset = path.join(converterDir, 'converter-core-mobile.wasm');
       if (mobile && file === path.join(root, 'wasm/converter-image/dist/converter-image.wasm')) asset = path.join(root, 'wasm/converter-image/dist/converter-image-mobile.wasm');
-      let bytes = isPdfWorker(asset) ? await readPdfWorker(!single && !mobile, { readOnly: single }) : await readFile(asset);
+      let bytes = isPdfWorker(asset) ? await readPdfWorker(!single && !mobile, { readOnly: single || mobile }) : await readFile(asset);
       if ((single || mobile) && file.endsWith(path.join('vendor', 'libheif', 'libheif.wasm'))) {
         const { default: binaryen } = await import('binaryen');
         const api = await readFile(path.join(root, 'packages/converter-client/src/heif-decoder.ts'), 'utf8');
@@ -108,11 +108,9 @@ function embeddedAssets() {
           // Preserve the decoder's baseline WebAssembly features.
           module.setFeatures(binaryen.Features.MutableGlobals | binaryen.Features.SignExt);
           module.runPasses(['remove-unused-module-elements', 'remove-unused-types', 'vacuum']);
-          if (single) {
-            // Improve compression of the HEIF group in the all-in-one bundle.
-            module.optimize();
-            module.runPasses(['reorder-functions', 'reorder-locals']);
-          }
+          // Improve compression of the pruned HEIF module.
+          module.optimize();
+          module.runPasses(['reorder-functions', 'reorder-locals']);
           if (!module.validate()) throw new Error('Invalid mobile HEIF decoder');
           bytes = Buffer.from(module.emitBinary());
         } finally { module.dispose(); }
@@ -268,10 +266,10 @@ export default defineConfig({
     }
   }] : [])], rollupOptions: { output: { inlineDynamicImports: true } } },
   plugins: [archiveEngineAssets(), ifcEngineAssets(!mobile), cadEngineAssets(!mobile), motionPhotoAsset(),
-    sharedCompression({ readOnlyContainers: single }), docxPreviewZip(), xmlParserOnly(), ssfLastDay(), xlsxRegexAsset(),
-    pdfDocumentPages({ browserOnly: single }), pdfImageWasmAsset(), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
-    ...(single || mobile ? [packedLocaleDictionaries()] : []),
-    ...(single ? [previewWebGlRenderer(), deferredPreviewWorkers(), packedPreviewAssets(packedLocales)] : [])],
+    sharedCompression({ readOnlyContainers: single || mobile }), docxPreviewZip(), xmlParserOnly(), ssfLastDay(), xlsxRegexAsset(),
+    pdfDocumentPages({ browserOnly: single || mobile }), pdfImageWasmAsset(), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
+    ...(single || mobile ? [packedLocaleDictionaries(), previewWebGlRenderer()] : []),
+    ...(single ? [deferredPreviewWorkers(), packedPreviewAssets(packedLocales)] : [])],
   resolve: { alias, preserveSymlinks: true },
   // The standalone mount and bundled components use Vue's Composition API.
   define: { 'process.env.NODE_ENV': '"production"', __VUE_OPTIONS_API__: 'false', __FILENS_IFC_ENABLED__: JSON.stringify(!mobile),

@@ -1,0 +1,332 @@
+{
+  "date": "2026-12-07",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "v20.20.2",
+  "jsdom": "25.0.1",
+  "method": "Five pairs of fresh Node processes per workbook, alternating revision order. Each process loads the XLSX as a local Blob in the standalone preview and jumps to the final 2 × 2 merge. Retained heap and ArrayBuffer counts are deltas from immediately before opening the document after two forced collections at each measurement point. Peak RSS covers the entire process. Generated sheet XML supplements an XlsxWriter workbook with the bulk merge list. The recorded hash covers both viewport HTML strings from jsdom.",
+  "workloads": {
+    "large": {
+      "description": "The XlsxWriter worksheet includes one full-height F-column merge, then row-major C:D pairs and a final XFC:XFD merge. The ZIP contains 1,000,000 merge declarations in start-coordinate order.",
+      "archiveBytes": 4663962,
+      "archiveSha256": "6f6188894b346ca041bf67e67f489320ddcc699ba3cc7c123cde696a559fefb0",
+      "mergeCount": 1000000,
+      "combinedFirstAndFinalMarkupSha256": "18e4e3c336ac2720fea73732c23e3b31645e76f364978f81efe6f82cf890a23d",
+      "before": {
+        "median": {
+          "retainedHeapBytes": 117206752,
+          "retainedArrayBufferBytes": 1767976,
+          "peakRssKiB": 381664
+        },
+        "runs": [
+          {
+            "retainedHeapBytes": 117206784,
+            "retainedArrayBufferBytes": 1767976,
+            "peakRssKiB": 381664
+          },
+          {
+            "retainedHeapBytes": 117191488,
+            "retainedArrayBufferBytes": 1767976,
+            "peakRssKiB": 373920
+          },
+          {
+            "retainedHeapBytes": 117206752,
+            "retainedArrayBufferBytes": 1767976,
+            "peakRssKiB": 395632
+          },
+          {
+            "retainedHeapBytes": 117212712,
+            "retainedArrayBufferBytes": 1767976,
+            "peakRssKiB": 383888
+          },
+          {
+            "retainedHeapBytes": 117204704,
+            "retainedArrayBufferBytes": 1767976,
+            "peakRssKiB": 380576
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "retainedHeapBytes": 106690464,
+          "retainedArrayBufferBytes": 1767976,
+          "peakRssKiB": 365552
+        },
+        "runs": [
+          {
+            "retainedHeapBytes": 106784776,
+            "retainedArrayBufferBytes": 1767976,
+            "peakRssKiB": 375216
+          },
+          {
+            "retainedHeapBytes": 106586920,
+            "retainedArrayBufferBytes": 1767976,
+            "peakRssKiB": 365552
+          },
+          {
+            "retainedHeapBytes": 106690464,
+            "retainedArrayBufferBytes": 1767976,
+            "peakRssKiB": 371680
+          },
+          {
+            "retainedHeapBytes": 106562480,
+            "retainedArrayBufferBytes": 1767976,
+            "peakRssKiB": 363312
+          },
+          {
+            "retainedHeapBytes": 106703096,
+            "retainedArrayBufferBytes": 1767976,
+            "peakRssKiB": 362976
+          }
+        ]
+      }
+    },
+    "unordered": {
+      "description": "The same XlsxWriter worksheet uses 75,000 merge declarations. C:D pairs after row 1 are listed in reverse row order.",
+      "archiveBytes": 384689,
+      "archiveSha256": "aea42cbc767e32adb678be59b72534ea6de2cfc94a2c29bb1bb3d66d972ab7d0",
+      "mergeCount": 75000,
+      "combinedFirstAndFinalMarkupSha256": "18e4e3c336ac2720fea73732c23e3b31645e76f364978f81efe6f82cf890a23d",
+      "before": {
+        "median": {
+          "retainedHeapBytes": 45663576,
+          "retainedArrayBufferBytes": 391720,
+          "peakRssKiB": 223152
+        },
+        "runs": [
+          {
+            "retainedHeapBytes": 45531592,
+            "retainedArrayBufferBytes": 391720,
+            "peakRssKiB": 225536
+          },
+          {
+            "retainedHeapBytes": 45659896,
+            "retainedArrayBufferBytes": 391720,
+            "peakRssKiB": 223152
+          },
+          {
+            "retainedHeapBytes": 45663576,
+            "retainedArrayBufferBytes": 391720,
+            "peakRssKiB": 222656
+          },
+          {
+            "retainedHeapBytes": 45668392,
+            "retainedArrayBufferBytes": 391720,
+            "peakRssKiB": 223024
+          },
+          {
+            "retainedHeapBytes": 45664304,
+            "retainedArrayBufferBytes": 391720,
+            "peakRssKiB": 225072
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "retainedHeapBytes": 45650808,
+          "retainedArrayBufferBytes": 391720,
+          "peakRssKiB": 223440
+        },
+        "runs": [
+          {
+            "retainedHeapBytes": 45657424,
+            "retainedArrayBufferBytes": 391720,
+            "peakRssKiB": 229776
+          },
+          {
+            "retainedHeapBytes": 45533872,
+            "retainedArrayBufferBytes": 391720,
+            "peakRssKiB": 222160
+          },
+          {
+            "retainedHeapBytes": 45510392,
+            "retainedArrayBufferBytes": 391720,
+            "peakRssKiB": 224080
+          },
+          {
+            "retainedHeapBytes": 45651680,
+            "retainedArrayBufferBytes": 391720,
+            "peakRssKiB": 223440
+          },
+          {
+            "retainedHeapBytes": 45650808,
+            "retainedArrayBufferBytes": 391720,
+            "peakRssKiB": 223264
+          }
+        ]
+      }
+    }
+  },
+  "packaged": {
+    "checks": 24,
+    "cases": [
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "name": "large",
+        "rangeRequests": 18,
+        "verified": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "name": "unordered",
+        "rangeRequests": 14,
+        "verified": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "gzip",
+        "name": "large",
+        "rangeRequests": 18,
+        "verified": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "gzip",
+        "name": "unordered",
+        "rangeRequests": 14,
+        "verified": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "br",
+        "name": "large",
+        "rangeRequests": 18,
+        "verified": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "br",
+        "name": "unordered",
+        "rangeRequests": 14,
+        "verified": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline",
+        "name": "large",
+        "rangeRequests": 0,
+        "verified": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline",
+        "name": "unordered",
+        "rangeRequests": 0,
+        "verified": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "name": "large",
+        "rangeRequests": 18,
+        "verified": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "name": "unordered",
+        "rangeRequests": 14,
+        "verified": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "gzip",
+        "name": "large",
+        "rangeRequests": 18,
+        "verified": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "gzip",
+        "name": "unordered",
+        "rangeRequests": 14,
+        "verified": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "br",
+        "name": "large",
+        "rangeRequests": 18,
+        "verified": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "br",
+        "name": "unordered",
+        "rangeRequests": 14,
+        "verified": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline",
+        "name": "large",
+        "rangeRequests": 0,
+        "verified": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline",
+        "name": "unordered",
+        "rangeRequests": 0,
+        "verified": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "name": "large",
+        "rangeRequests": 18,
+        "verified": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "name": "unordered",
+        "rangeRequests": 14,
+        "verified": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "gzip",
+        "name": "large",
+        "rangeRequests": 18,
+        "verified": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "gzip",
+        "name": "unordered",
+        "rangeRequests": 14,
+        "verified": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "br",
+        "name": "large",
+        "rangeRequests": 18,
+        "verified": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "br",
+        "name": "unordered",
+        "rangeRequests": 14,
+        "verified": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline",
+        "name": "large",
+        "rangeRequests": 0,
+        "verified": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline",
+        "name": "unordered",
+        "rangeRequests": 0,
+        "verified": true
+      }
+    ]
+  }
+}

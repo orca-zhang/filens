@@ -247,13 +247,20 @@ export function interpolate(min: number, max: number, fraction: number): number 
 function visitDisjointAreas(ranges: readonly ParsedMerge[], visit: (range: ParsedMerge) => void): void {
   if (!ranges.length) return;
   if (ranges.length === 1) { visit(ranges[0]); return; }
-  const columns = [...new Set(ranges.flatMap(range => [range.firstColumn, range.lastColumn + 1]))].sort((a, b) => a - b);
+  const columnEdges = new Set<number>();
+  const stride = ranges.length * 2;
+  const events = new Float64Array(stride);
+  for (let index = 0; index < ranges.length; index++) {
+    const range = ranges[index], start = index * 2;
+    columnEdges.add(range.firstColumn);
+    columnEdges.add(range.lastColumn + 1);
+    // The low part preserves source order for edges at the same row.
+    events[start] = range.firstRow * stride + start;
+    events[start + 1] = (range.lastRow + 1) * stride + start + 1;
+  }
+  events.sort();
+  const columns = [...columnEdges].sort((a, b) => a - b);
   const boundaries = new Map(columns.map((column, index) => [column, index]));
-  const events = ranges.flatMap(range => {
-    const first = boundaries.get(range.firstColumn)!, last = boundaries.get(range.lastColumn + 1)!;
-    return [{ row: range.firstRow, first, last, delta: 1 }, { row: range.lastRow + 1, first, last, delta: -1 }];
-  });
-  events.sort((a, b) => a.row - b.row);
   const width = columns.length - 1;
   const covers = new Int32Array(width * 4), covered = new Uint16Array(width * 4);
   // Track the union at column boundaries so dense overlaps update only the affected branches.
@@ -267,7 +274,7 @@ function visitDisjointAreas(ranges: readonly ParsedMerge[], visit: (range: Parse
     const length = end - begin;
     covered[node] = covers[node] ? length : length === 1 ? 0 : covered[node * 2] + covered[node * 2 + 1];
   }
-  let top = events[0]?.row, bottom = top, left = -1, right = -1;
+  let top = Math.floor(events[0] / stride), bottom = top, left = -1, right = -1;
   function emit(): void {
     if (left >= 0) visit({ firstRow: top, lastRow: bottom, firstColumn: columns[left], lastColumn: columns[right] - 1 });
   }
@@ -283,13 +290,15 @@ function visitDisjointAreas(ranges: readonly ParsedMerge[], visit: (range: Parse
     }
   }
   for (const event of events) {
-    if (top < event.row && covered[1]) {
-      bottom = event.row - 1;
+    const row = Math.floor(event / stride), index = event - row * stride;
+    if (top < row && covered[1]) {
+      bottom = row - 1;
       left = right = -1;
       visitColumns(1, 0, width);
       emit();
     }
-    update(1, 0, width, event.first, event.last, event.delta);
-    top = event.row;
+    const range = ranges[Math.floor(index / 2)];
+    update(1, 0, width, boundaries.get(range.firstColumn)!, boundaries.get(range.lastColumn + 1)!, index % 2 ? -1 : 1);
+    top = row;
   }
 }

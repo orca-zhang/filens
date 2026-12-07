@@ -1,0 +1,351 @@
+{
+  "date": "2026-12-07",
+  "platform": "macOS 26.6.2 arm64",
+  "browser": "Chromium 159.0.8154.6",
+  "scope": "Loading a range-backed XLSX preview that contains a small table and a wide table definition. Measures from createPreview after importing the split runtime.",
+  "fixture": {
+    "generator": "packages/xlsx/test/fixtures/styled-table-workbook.mjs#createWideTableWorkbook",
+    "options": {
+      "ranged": true,
+      "prefixed": true
+    },
+    "archiveBytes": 3784531,
+    "sha256": "898b4e1d8a1e0960f2bac8951ca603ad7ff56a5f2eca33ffb8bea25e06b5be93",
+    "largeTablePartBytes": 3514367,
+    "pausedRangeStart": 1050410
+  },
+  "method": "Five alternating pairs per scenario use fresh browser contexts and the same workbook with the preceding and current production split builds. The first-cell time records when D3 shows its saved formatted value. The paused scenario holds the response for the second table block for 500 ms after observing the request. The unheld scenario allows every response immediately and measures the final rendered event. Both scenarios verify the completed formula and style at XFD1048576.",
+  "measurements": {
+    "held": {
+      "before": {
+        "medianFirstCellMs": 747.6,
+        "visibleBeforeReleaseRuns": 0,
+        "workbookBytesSentWhileHeld": 1120948
+      },
+      "after": {
+        "medianFirstCellMs": 83.4,
+        "visibleBeforeReleaseRuns": 5,
+        "workbookBytesSentWhileHeld": 1120948
+      },
+      "totalWorkbookBytesSent": 3586739,
+      "runs": [
+        {
+          "pair": 1,
+          "mode": "before",
+          "sentWhileHeld": 1120948,
+          "beforeRelease": null,
+          "firstCellMs": 767.8999999994412,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 1,
+          "mode": "split",
+          "sentWhileHeld": 1120948,
+          "beforeRelease": 85.20000000018626,
+          "firstCellMs": 85.20000000018626,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 2,
+          "mode": "split",
+          "sentWhileHeld": 1120948,
+          "beforeRelease": 83.40000000037253,
+          "firstCellMs": 83.40000000037253,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 2,
+          "mode": "before",
+          "sentWhileHeld": 1120948,
+          "beforeRelease": null,
+          "firstCellMs": 747.6000000005588,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 3,
+          "mode": "before",
+          "sentWhileHeld": 1120948,
+          "beforeRelease": null,
+          "firstCellMs": 743.1999999992549,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 3,
+          "mode": "split",
+          "sentWhileHeld": 1120948,
+          "beforeRelease": 81.1000000005588,
+          "firstCellMs": 81.1000000005588,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 4,
+          "mode": "split",
+          "sentWhileHeld": 1120948,
+          "beforeRelease": 81.8999999994412,
+          "firstCellMs": 81.8999999994412,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 4,
+          "mode": "before",
+          "sentWhileHeld": 1120948,
+          "beforeRelease": null,
+          "firstCellMs": 759.4000000003725,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 5,
+          "mode": "before",
+          "sentWhileHeld": 1120948,
+          "beforeRelease": null,
+          "firstCellMs": 746.3999999994412,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 5,
+          "mode": "split",
+          "sentWhileHeld": 1120948,
+          "beforeRelease": 83.59999999962747,
+          "firstCellMs": 83.59999999962747,
+          "totalWorkbookBytesSent": 3586739
+        }
+      ]
+    },
+    "unheld": {
+      "before": {
+        "medianFirstCellMs": 204,
+        "medianReadyMs": 203.9
+      },
+      "after": {
+        "medianFirstCellMs": 86.6,
+        "medianReadyMs": 246.9
+      },
+      "totalWorkbookBytesSent": 3586739,
+      "runs": [
+        {
+          "pair": 1,
+          "mode": "before",
+          "firstCellMs": 208.59999999962747,
+          "readyMs": 208.5,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 1,
+          "mode": "split",
+          "firstCellMs": 86.6000000005588,
+          "readyMs": 246.90000000037253,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 2,
+          "mode": "split",
+          "firstCellMs": 86.6000000005588,
+          "readyMs": 250.40000000037253,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 2,
+          "mode": "before",
+          "firstCellMs": 203.29999999981374,
+          "readyMs": 203.29999999981374,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 3,
+          "mode": "before",
+          "firstCellMs": 202.70000000018626,
+          "readyMs": 202.6000000005588,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 3,
+          "mode": "split",
+          "firstCellMs": 85.3999999994412,
+          "readyMs": 246.29999999981374,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 4,
+          "mode": "split",
+          "firstCellMs": 87.70000000018626,
+          "readyMs": 248.29999999981374,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 4,
+          "mode": "before",
+          "firstCellMs": 204.09999999962747,
+          "readyMs": 204.09999999962747,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 5,
+          "mode": "before",
+          "firstCellMs": 204,
+          "readyMs": 203.8999999994412,
+          "totalWorkbookBytesSent": 3586739
+        },
+        {
+          "pair": 5,
+          "mode": "split",
+          "firstCellMs": 85.20000000018626,
+          "readyMs": 244.70000000018626,
+          "totalWorkbookBytesSent": 3586739
+        }
+      ]
+    }
+  },
+  "packagedBrowserChecks": {
+    "cases": [
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 95.79999999981374,
+        "firstCellMs": 95.79999999981374,
+        "totalWorkbookBytesSent": 3586739
+      },
+      {
+        "browser": "chromium",
+        "mode": "split",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 92.1000000005588,
+        "cancelled": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "gzip",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 62.10000000055879,
+        "firstCellMs": 62.10000000055879,
+        "totalWorkbookBytesSent": 3586739
+      },
+      {
+        "browser": "chromium",
+        "mode": "gzip",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 65.29999999981374,
+        "cancelled": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "br",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 64,
+        "firstCellMs": 64,
+        "totalWorkbookBytesSent": 3586739
+      },
+      {
+        "browser": "chromium",
+        "mode": "br",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 67.5,
+        "cancelled": true
+      },
+      {
+        "browser": "chromium",
+        "mode": "offline"
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 227,
+        "firstCellMs": 227,
+        "totalWorkbookBytesSent": 3586739
+      },
+      {
+        "browser": "firefox",
+        "mode": "split",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 160,
+        "cancelled": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "gzip",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 75,
+        "firstCellMs": 75,
+        "totalWorkbookBytesSent": 3586739
+      },
+      {
+        "browser": "firefox",
+        "mode": "gzip",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 68,
+        "cancelled": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "br",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 66,
+        "firstCellMs": 66,
+        "totalWorkbookBytesSent": 3586739
+      },
+      {
+        "browser": "firefox",
+        "mode": "br",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 62,
+        "cancelled": true
+      },
+      {
+        "browser": "firefox",
+        "mode": "offline"
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 140,
+        "firstCellMs": 140,
+        "totalWorkbookBytesSent": 3586739
+      },
+      {
+        "browser": "webkit",
+        "mode": "split",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 138,
+        "cancelled": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "gzip",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 117,
+        "firstCellMs": 117,
+        "totalWorkbookBytesSent": 3586739
+      },
+      {
+        "browser": "webkit",
+        "mode": "gzip",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 122,
+        "cancelled": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "br",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 117,
+        "firstCellMs": 117,
+        "totalWorkbookBytesSent": 3586739
+      },
+      {
+        "browser": "webkit",
+        "mode": "br",
+        "sentWhileHeld": 1120948,
+        "beforeRelease": 112,
+        "cancelled": true
+      },
+      {
+        "browser": "webkit",
+        "mode": "offline"
+      }
+    ],
+    "gzipBytes": 3988622,
+    "brotliBytes": 3800005
+  }
+}

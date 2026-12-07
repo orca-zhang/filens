@@ -1,4 +1,5 @@
 import type { ParsedRowHeight, ParsedRowHeightSource } from './types';
+import type { VisibleTracks } from './visible-tracks';
 
 const maxRowHeightPoints = 409.5;
 export const XLSX_MAX_ROW_HEIGHT = maxRowHeightPoints * 4 / 3;
@@ -43,6 +44,30 @@ export class PackedXlsxRowHeights implements ReadonlyMap<number, ParsedRowHeight
   }
 
   has(row: number): boolean { return Boolean(this.get(row)); }
+
+  denseHeightBlocks(tracks: VisibleTracks, blockRows: number, baseline: number, threshold: number) {
+    if (this.size < threshold) return;
+    const heights = [baseline, ...this.records.map(record => Math.max(1, record.height ?? baseline))];
+    let overrides = 0;
+    const end = this.firstRow + this.#codes.length - 1;
+    visible: for (const { first, last } of tracks.visibleRanges(this.firstRow, end)) {
+      for (let index = first - this.firstRow; index <= last - this.firstRow; index++) {
+        if (heights[this.#codes[index]] !== baseline && ++overrides === threshold) break visible;
+      }
+    }
+    if (overrides < threshold) return;
+
+    const sums = new Float64Array(Math.ceil(tracks.count / blockRows) + 1);
+    let ordinal = 0;
+    for (const { first, last } of tracks.visibleRanges(1, tracks.sourceCount)) {
+      for (let row = first; row <= last; row++, ordinal++) {
+        const code = this.#codes[row - this.firstRow] ?? 0;
+        sums[Math.floor(ordinal / blockRows) + 1] += heights[code];
+      }
+    }
+    const codes = this.#codes, firstRow = this.firstRow;
+    return { sums, height: (row: number) => heights[codes[row - firstRow] ?? 0] };
+  }
 
   *entries(): MapIterator<[number, ParsedRowHeight]> {
     for (let index = 0; index < this.#codes.length; index++) {

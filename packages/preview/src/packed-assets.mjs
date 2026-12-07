@@ -3,8 +3,8 @@
 export function createGroupedPackedAssetReader(createReader, decoderBase64, groups, mapping) {
   let decoderModule;
   const getDecoderModule = create => decoderModule ??= create();
-  const readers = groups.map(([payload, layout, size, checksum, xorRange, shuffleRange]) =>
-    createReader(decoderBase64, payload, layout, size, checksum, getDecoderModule, xorRange, shuffleRange));
+  const readers = groups.map(([payload, layout, size, checksum, xorRange, shuffleRange, codeOffsets]) =>
+    createReader(decoderBase64, payload, layout, size, checksum, getDecoderModule, xorRange, shuffleRange, codeOffsets));
   return index => {
     if (!Number.isInteger(index) || index < 0 || index >= mapping.length) throw new Error('Invalid packed preview assets.');
     const [group, local] = mapping[index];
@@ -13,7 +13,8 @@ export function createGroupedPackedAssetReader(createReader, decoderBase64, grou
   };
 }
 
-export function createPackedAssetReader(decoderBase64, packedBase64, layout, outputSize, checksum, getDecoderModule, xorRange, shuffleRange) {
+export function createPackedAssetReader(decoderBase64, packedBase64, layout, outputSize, checksum, getDecoderModule,
+  xorRange, shuffleRange, codeOffsets) {
   let values;
   const fromBase64 = value => {
     if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(value);
@@ -42,7 +43,7 @@ export function createPackedAssetReader(decoderBase64, packedBase64, layout, out
       }
       if (total !== outputSize) invalid();
       for (const ranges of [xorRange, shuffleRange]) {
-        if (ranges === undefined) continue;
+        if (ranges == null) continue;
         if (!Array.isArray(ranges) || !ranges.length || ranges.length % 2 || layout.length !== 1 || layout[0][0] !== 2) invalid();
         let last = 8;
         for (let index = 0; index < ranges.length; index += 2) {
@@ -50,6 +51,15 @@ export function createPackedAssetReader(decoderBase64, packedBase64, layout, out
           if (!Number.isInteger(start) || !Number.isInteger(end) || start < last || end > outputSize || end - start <= 4) invalid();
           last = end;
         }
+      }
+      if (codeOffsets != null) {
+        if (!Array.isArray(codeOffsets) || codeOffsets.length !== 10 || layout.length !== 1 || layout[0][0] !== 2) invalid();
+        let previous = 8;
+        for (const offset of codeOffsets) {
+          if (!Number.isInteger(offset) || offset < previous || offset > outputSize) invalid();
+          previous = offset;
+        }
+        if (codeOffsets[0] === codeOffsets[1] || codeOffsets[1] === codeOffsets[9]) invalid();
       }
       const inputLength = input.length - 13;
       const module = getDecoderModule
@@ -84,6 +94,32 @@ export function createPackedAssetReader(decoderBase64, packedBase64, layout, out
         for (let index = 0; index < (xorRange?.length ?? 0); index += 2) {
           const start = xorRange[index], end = xorRange[index + 1];
           for (let offset = start + 4; offset < end; offset++) bytes[offset] ^= bytes[offset - 4];
+        }
+        if (codeOffsets) {
+          const start = codeOffsets[0], end = codeOffsets[9], headerSize = codeOffsets[1] - start;
+          const packed = bytes.slice(start, end), cursors = codeOffsets.slice(1, -1);
+          let header = 0, write = start;
+          while (header < headerSize) {
+            const begin = header;
+            let length = 0, shift = 0, byte;
+            do {
+              if (header >= headerSize || shift > 28) invalid();
+              byte = packed[header++];
+              if (shift === 28 && byte > 15) invalid();
+              length += (byte & 127) * 2 ** shift;
+              shift += 7;
+            } while (byte & 128);
+            if (!length || write + header - begin + length > end) invalid();
+            const bucket = Math.max(0, Math.min(7, 28 - Math.clz32(length)));
+            const bodyStart = cursors[bucket], bodyEnd = bodyStart + length;
+            if (bodyEnd > codeOffsets[bucket + 2]) invalid();
+            bytes.set(packed.subarray(begin, header), write);
+            write += header - begin;
+            bytes.set(packed.subarray(bodyStart - start, bodyEnd - start), write);
+            write += length;
+            cursors[bucket] = bodyEnd;
+          }
+          if (write !== end || cursors.some((cursor, index) => cursor !== codeOffsets[index + 2])) invalid();
         }
         const table = new Uint32Array(8 * 256);
         for (let value = 0; value < 256; value++) {

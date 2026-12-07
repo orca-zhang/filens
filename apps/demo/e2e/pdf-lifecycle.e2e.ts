@@ -1,13 +1,15 @@
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createPdfFixture, createPdfImagePageFixture, createPdfJbig2Fixture, createPdfJpeg2000Fixture, samplePdfJbig2Canvas } from '../../../packages/pdf/test/fixtures/document.mjs';
+import { createPdfDctFixture, createPdfFixture, createPdfIccFixture, createPdfImagePageFixture, createPdfJbig2Fixture, createPdfMeshShadingFixture,
+  createPdfJpeg2000Fixture, samplePdfIccCanvas, samplePdfJbig2Canvas } from '../../../packages/pdf/test/fixtures/document.mjs';
 import { createPdfPageTreeRangeFixture, createWidePdfRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
 
 test('loads and renders the PDF image decoder needed by each document', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', request => {
     const filename = new URL(request.url()).pathname.split('/').at(-1);
-    if (filename === 'openjpeg.wasm' || filename === 'jbig2.wasm') requests.push(filename);
+    if (filename && ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm'].includes(filename)) requests.push(filename);
   });
   await page.goto('./?view=preview&lang=en');
   const upload = page.getByLabel('Import files', { exact: true });
@@ -26,6 +28,198 @@ test('loads and renders the PDF image decoder needed by each document', async ({
   await upload.setInputFiles({ name: 'jbig2.pdf', mimeType: 'application/pdf', buffer: Buffer.from(createPdfJbig2Fixture()) });
   await expect.poll(() => canvas.evaluate(samplePdfJbig2Canvas)).toEqual([0, 255, 255, 0]);
   expect(requests).toEqual(['openjpeg.wasm', 'jbig2.wasm']);
+
+  await upload.setInputFiles({ name: 'icc.pdf', mimeType: 'application/pdf', buffer: Buffer.from(createPdfIccFixture()) });
+  await expect.poll(async () => Math.max(...await canvas.evaluate(samplePdfIccCanvas))).toBeLessThanOrEqual(2);
+  expect(requests).toEqual(['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']);
+});
+
+for (const fallback of [false, true]) test(`renders protected JPEG pixels after scratch cleanup (main thread: ${fallback})`, async ({ page }) => {
+  const encrypted = await readFile(resolve('packages/pdf/test/fixtures/permission-jpeg.pdf'));
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  if (fallback) await page.addInitScript(() => {
+    window.Worker = new Proxy(Worker, { construct() { throw new DOMException('Worker blocked by test', 'SecurityError'); } });
+    Object.defineProperty(window, 'ImageDecoder', { value: undefined });
+    const jpegBlocks: Int16Array[] = [];
+    window.Int16Array = new Proxy(Int16Array, {
+      construct(target, args) {
+        const buffer = Reflect.construct(target, args) as Int16Array;
+        if (args[0] === 384 && new Error().stack?.includes('prepareComponents')) jpegBlocks.push(buffer);
+        return buffer;
+      }
+    });
+    Object.assign(window, { jpegBlocksCleared: () => jpegBlocks.map(buffer => buffer.every(value => value === 0)) });
+  });
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, plain, encrypted }) => {
+    const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    document.body.replaceChildren();
+    const open = async (name: string, bytes: number[], sensitive?: boolean) => {
+      const host = document.createElement('div');
+      host.id = name;
+      host.style.cssText = 'width:320px;height:260px;display:inline-block';
+      document.body.append(host);
+      const preview = new PdfPreviewSession(host);
+      const source = new Uint8Array(bytes);
+      await preview.load(source, { descriptor: { name: `${name}.pdf`, source, sensitive } });
+    };
+    await open('plain-jpeg', plain);
+    await open('sensitive-jpeg', plain, true);
+    await open('encrypted-jpeg', encrypted);
+  }, { moduleUrl, plain: [...createPdfDctFixture()], encrypted: [...encrypted] });
+  for (const id of ['plain-jpeg', 'sensitive-jpeg', 'encrypted-jpeg']) {
+    const canvas = page.locator(`#${id} canvas[data-rendered="true"]`);
+    await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => {
+      const context = element.getContext('2d')!;
+      return [1, 3].map(x => Array.from(context.getImageData(element.width * x / 4, element.height / 2, 1, 1).data));
+    })).toEqual([[45, 45, 45, 255], [183, 183, 183, 255]]);
+  }
+  if (fallback) expect(await page.evaluate(() => Reflect.get(window, 'jpegBlocksCleared')())).toEqual([false, true, true]);
+  expect(errors).toEqual([]);
+});
+
+for (const [name, fixture] of [
+  ['OpenJPEG', createPdfJpeg2000Fixture], ['JBIG2', createPdfJbig2Fixture], ['QCMS', createPdfIccFixture]
+] as const) {
+  test(`clears closed protected ${name} WASM instances in the main-thread fallback`, async ({ page }) => {
+    const errors: string[] = [];
+    let iccReads = 0;
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => { if (new URL(request.url()).pathname.endsWith('/qcms_bg.wasm')) iccReads++; });
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, bytes }) => {
+      window.Worker = new Proxy(Worker, { construct() { throw new DOMException('Worker blocked by test', 'SecurityError'); } });
+      const memories: WebAssembly.Memory[] = [];
+      const recordMemory = (instance: WebAssembly.Instance) => {
+        const memory = Object.values(instance.exports).find(value => value instanceof WebAssembly.Memory);
+        if (memory) memories.push(memory);
+      };
+      WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
+        construct(Instance, args: [WebAssembly.Module, WebAssembly.Imports?]) {
+          const instance = new Instance(...args);
+          recordMemory(instance);
+          return instance;
+        }
+      });
+      let gate: { promise: Promise<void>; resolve(): void } | undefined;
+      WebAssembly.instantiate = new Proxy(WebAssembly.instantiate, {
+        async apply(instantiate, receiver, args) {
+          const result = await Reflect.apply(instantiate, receiver, args);
+          recordMemory(result.instance ?? result);
+          await gate?.promise;
+          return result;
+        }
+      });
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const documents = new Map<number, { preview: InstanceType<typeof PdfPreviewSession>; load: Promise<void> }>();
+      document.body.replaceChildren();
+      Object.assign(window, { codecProbe: {
+        open(id: number, sensitive: boolean) {
+          const host = document.createElement('div');
+          host.style.cssText = 'width:400px;height:220px;display:inline-block';
+          host.id = `codec-${id}`;
+          document.body.append(host);
+          const preview = new PdfPreviewSession(host);
+          const source = new Uint8Array(bytes);
+          documents.set(id, { preview, load: preview.load(source, { descriptor: { name: `${id}.pdf`, source, sensitive } }) });
+        },
+        async close(id: number) {
+          const { preview, load } = documents.get(id)!;
+          const task = Reflect.get(preview, 'loadingTask');
+          const destroy = task.destroy.bind(task);
+          let released: Promise<void> | undefined;
+          task.destroy = () => { released = destroy(); return released; };
+          preview.destroy();
+          if (!released) throw new Error('PDF loading task was not closed');
+          await Promise.all([released, load]);
+          documents.delete(id);
+        },
+        hold: () => { gate = Promise.withResolvers<void>(); },
+        release: () => { gate?.resolve(); gate = undefined; },
+        zoom: (id: number) => documents.get(id)!.preview.setScale(1.5),
+        cleared: () => memories.map(memory => new Uint8Array(memory.buffer).every(byte => byte === 0))
+      } });
+    }, { moduleUrl, bytes: [...fixture()] });
+    const memoryStates = () => page.evaluate(() => Reflect.get(window, 'codecProbe').cleared());
+    await page.evaluate(() => Reflect.get(window, 'codecProbe').open(1, true));
+    await expect(page.locator('#codec-1 canvas[data-rendered="true"]')).toBeVisible();
+    await page.evaluate(() => Reflect.get(window, 'codecProbe').open(2, false));
+    await expect(page.locator('#codec-2 canvas[data-rendered="true"]')).toBeVisible();
+    await expect.poll(memoryStates).toEqual([false, false]);
+    await page.evaluate(() => Reflect.get(window, 'codecProbe').close(1));
+    await expect.poll(memoryStates).toEqual([true, false]);
+    if (name === 'QCMS') {
+      const canvas = page.locator('#codec-2 canvas[data-rendered="true"]');
+      const width = await canvas.evaluate((element: HTMLCanvasElement) => element.width);
+      await page.evaluate(() => Reflect.get(window, 'codecProbe').zoom(2));
+      await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width)).toBeGreaterThan(width);
+      await expect.poll(async () => Math.max(...await canvas.evaluate(samplePdfIccCanvas))).toBeLessThanOrEqual(2);
+      await page.evaluate(() => Reflect.get(window, 'codecProbe').close(2));
+      expect(await memoryStates()).toEqual([true, false]);
+      expect(iccReads).toBe(1);
+      expect(errors).toEqual([]);
+      return;
+    }
+    await page.evaluate(async () => {
+      const probe = Reflect.get(window, 'codecProbe');
+      await probe.close(2);
+      probe.hold();
+      probe.open(3, true);
+    });
+    await expect.poll(memoryStates).toEqual([true, false, false]);
+    await page.evaluate(async () => {
+      const probe = Reflect.get(window, 'codecProbe');
+      await probe.close(3);
+      probe.release();
+    });
+    await expect.poll(memoryStates).toEqual([true, false, true]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('closes a main-thread PDF while its ICC converter is pending', async ({ page }) => {
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes }) => {
+    window.Worker = new Proxy(Worker, { construct() { throw new DOMException('Worker blocked by test', 'SecurityError'); } });
+    const nativeFetch = window.fetch.bind(window);
+    let reads = 0;
+    window.fetch = (input, options) => {
+      if (String(input).endsWith('/qcms_bg.wasm') && ++reads === 1) return new Promise<Response>(() => {});
+      return nativeFetch(input, options);
+    };
+    const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.id = 'icc-preview';
+    host.style.cssText = 'width:640px;height:400px';
+    document.body.replaceChildren(host);
+    const first = new PdfPreviewSession(host);
+    const source = new Uint8Array(bytes);
+    const firstLoad = first.load(source, { descriptor: { name: 'first.pdf', source } });
+    Object.assign(window, { iccProbe: {
+      reads: () => reads,
+      async replace() {
+        const task = Reflect.get(first, 'loadingTask');
+        const destroy = task.destroy.bind(task);
+        let released: Promise<void> | undefined;
+        task.destroy = () => { released = destroy(); return released; };
+        first.destroy();
+        if (!released) throw new Error('PDF loading task was not closed');
+        await Promise.all([released, firstLoad]);
+        const next = new PdfPreviewSession(host);
+        const nextSource = new Uint8Array(bytes);
+        await next.load(nextSource, { descriptor: { name: 'second.pdf', source: nextSource } });
+      }
+    } });
+  }, { moduleUrl, bytes: [...createPdfIccFixture()] });
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'iccProbe').reads())).toBe(1);
+  await page.evaluate(() => Reflect.get(window, 'iccProbe').replace());
+  const canvas = page.locator('#icc-preview canvas.pdfv-page[data-rendered="true"]').first();
+  await expect.poll(async () => Math.max(...await canvas.evaluate(samplePdfIccCanvas))).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => Reflect.get(window, 'iccProbe').reads())).toBe(2);
 });
 
 test('keeps PDF fit controls reachable in a narrow host on a desktop viewport', async ({ page }) => {
@@ -401,6 +595,310 @@ test('discards late PDF images from a released page proxy when that page is revi
   expect(errors).toEqual([]);
 });
 
+for (const kind of ['ordinary', 'container', 'owner restrictions'] as const) {
+  test(`releases PDF render image buffers (${kind})`, async ({ page }) => {
+    const bytes = kind === 'owner restrictions' ? await readFile('packages/pdf/test/fixtures/permission-images.pdf')
+      : createPdfImagePageFixture([3, 7, 11]);
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/pdf-display.ts')}`, page.url()).href;
+    const workerUrl = new URL('filens-pdf.worker.mjs', page.url()).href;
+    const result = await page.evaluate(async ({ moduleUrl, workerUrl, bytes, kind }) => {
+      const { getDocument, GlobalWorkerOptions } = await import(/* @vite-ignore */ moduleUrl);
+      GlobalWorkerOptions.workerSrc = workerUrl;
+      const task = getDocument({ data: new Uint8Array(bytes), isOffscreenCanvasSupported: false, filensSensitive: kind === 'container' });
+      try {
+        const pdf = await task.promise;
+        const transport = pdf._transport, actions = transport.messageHandler.actionHandler;
+        type Pixels = Uint8Array | Uint8ClampedArray;
+        let local: Pixels, common: Pixels, commonMessage: unknown[];
+        let hold: ((message: unknown[]) => void) | undefined;
+        const acceptLocal = actions.obj, acceptCommon = actions.commonobj;
+        actions.obj = (message: [string, number, string, { data: Pixels }]) => {
+          if (message[2] === 'Image') {
+            local = new Uint8Array(message[3].data.buffer);
+            if (hold) { hold(message); return; }
+          }
+          return acceptLocal(message);
+        };
+        actions.commonobj = (message: [string, string, { data: Pixels }]) => {
+          if (message[1] === 'Image') {
+            commonMessage = message;
+            common = new Uint8Array(message[2].data.buffer);
+          }
+          return acceptCommon(message);
+        };
+        function paint(pdfPage: Awaited<ReturnType<typeof pdf.getPage>>) {
+          const canvas = document.createElement('canvas'), viewport = pdfPage.getViewport({ scale: 1 });
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          const done = pdfPage.render({ canvas, viewport }).promise;
+          return { done, pixel: () => [...canvas.getContext('2d')!.getImageData(300, 250, 1, 1).data] };
+        }
+        const cleared = (pixels: Pixels) => pixels.every(byte => byte === 0);
+        const first = await pdf.getPage(4), firstPaint = paint(first);
+        await firstPaint.done;
+        const firstPixel = firstPaint.pixel(), live = !cleared(local!);
+        transport.releasePage(first);
+        const evicted = cleared(local!);
+        const delayed = new Promise<unknown[]>(resolve => { hold = resolve; });
+        const next = await pdf.getPage(4), pending = paint(next).done.catch((error: Error) => error.name);
+        const message = await delayed, stale = local!;
+        transport.releasePage(next);
+        await pending;
+        acceptLocal(message);
+        const discarded = cleared(stale);
+
+        const shared = await pdf.getPage(8);
+        await paint(shared).done;
+        const duplicate = new Uint8Array(common!.length + 2).fill(255);
+        duplicate.set(common!, 1);
+        acceptCommon([commonMessage![0], 'Image', { ...(commonMessage![2] as object), data: duplicate.subarray(1, -1) }]);
+        const sharedPaint = paint(shared);
+        await sharedPaint.done;
+        const sharedPixel = sharedPaint.pixel(), duplicateCleared = cleared(duplicate);
+        await task.destroy();
+        return { live, evicted, discarded, duplicateCleared, closed: cleared(common!), firstPixel, sharedPixel };
+      } finally { await task.destroy(); }
+    }, { moduleUrl, workerUrl, bytes: [...bytes], kind });
+    const sensitive = kind !== 'ordinary';
+    expect(result).toEqual({ live: true, evicted: sensitive, discarded: sensitive, duplicateCleared: sensitive, closed: sensitive,
+      firstPixel: [255, 0, 0, 255], sharedPixel: [255, 0, 0, 255] });
+  });
+}
+
+for (const kind of ['ordinary', 'container', 'owner restrictions', 'owner restrictions on the main thread'] as const) {
+  test(`releases PDF mesh shading buffers (${kind})`, async ({ page }) => {
+    const bytes = kind.startsWith('owner') ? await readFile('packages/pdf/test/fixtures/permission-mesh.pdf')
+      : createPdfMeshShadingFixture();
+    const fallback = kind.endsWith('main thread');
+    if (fallback) {
+      await page.route('**/filens-pdf.worker.mjs', async route => {
+        const response = await route.fetch(), source = await response.text();
+        const marker = 'localShadingPatternCache.set(shading, id);';
+        expect(source.split(marker)).toHaveLength(2);
+        await route.fulfill({ response, body: source.replace(marker, marker + '\n      globalThis.pdfMeshSourceProbe(patternIR);') });
+      });
+    }
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/pdf-display.ts')}`, page.url()).href;
+    const workerUrl = new URL('filens-pdf.worker.mjs', page.url()).href;
+    const result = await page.evaluate(async ({ moduleUrl, workerUrl, bytes, kind, fallback }) => {
+      type Figure = { coords: Int32Array; colors: Int32Array };
+      type Mesh = ['Mesh', number, Float32Array, Uint8Array, Figure[], number[], number[] | null, Uint8Array | null];
+      type LocalMessage = [string, number, 'Pattern', Mesh, number];
+      type SharedMessage = [string, 'Pattern', ArrayBuffer];
+      const views = (mesh: Mesh) => {
+        const buffers = new Set([mesh[2].buffer, mesh[3].buffer, ...mesh[4].flatMap(item => [item.coords.buffer, item.colors.buffer])]);
+        return [...buffers].map(buffer => new Uint8Array(buffer));
+      };
+      const cleared = (buffer: Uint8Array | Uint8ClampedArray) => buffer.byteLength === 0 || buffer.every(byte => byte === 0);
+      const workerOwned: Uint8Array[] = [];
+      if (fallback) {
+        window.Worker = new Proxy(Worker, { construct() { throw new DOMException('Worker blocked by test', 'SecurityError'); } });
+        Object.assign(window, { pdfMeshSourceProbe: (mesh: Mesh) => workerOwned.push(...views(mesh)) });
+      }
+      const { getDocument, GlobalWorkerOptions } = await import(/* @vite-ignore */ moduleUrl);
+      GlobalWorkerOptions.workerSrc = workerUrl;
+      const task = getDocument({ data: new Uint8Array(bytes), isOffscreenCanvasSupported: false, filensSensitive: kind === 'container' });
+      const context = CanvasRenderingContext2D.prototype, putImageData = context.putImageData;
+      const raster: Uint8ClampedArray[] = [];
+      context.putImageData = function (data, ...args: number[]) {
+        if (args[0] === 2 && args[1] === 2 && data.width > 256) raster.push(data.data);
+        Reflect.apply(putImageData, this, [data, ...args]);
+      };
+      try {
+        const pdf = await task.promise;
+        const transport = pdf._transport, actions = transport.messageHandler.actionHandler;
+        const acceptLocal = actions.obj, acceptCommon = actions.commonobj;
+        let local: Uint8Array[], sharedMessage: SharedMessage;
+        let hold: ((message: LocalMessage) => void) | undefined;
+        actions.obj = (message: LocalMessage) => {
+          if (message[2] === 'Pattern' && message[3][0] === 'Mesh') {
+            local = views(message[3]);
+            if (hold) { hold(message); return; }
+          }
+          return acceptLocal(message);
+        };
+        actions.commonobj = (message: SharedMessage) => {
+          if (message[1] === 'Pattern') sharedMessage = message;
+          return acceptCommon(message);
+        };
+        function paint(pdfPage: Awaited<ReturnType<typeof pdf.getPage>>) {
+          const canvas = document.createElement('canvas'), viewport = pdfPage.getViewport({ scale: 1 });
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          const done = pdfPage.render({ canvas, viewport }).promise;
+          return { done, pixel: () => [...canvas.getContext('2d')!.getImageData(64, 128, 1, 1).data] };
+        }
+        const first = await pdf.getPage(1), localPaint = paint(first);
+        await localPaint.done;
+        const localLive = local!.every(buffer => !cleared(buffer));
+        const localBytes = local!.reduce((sum, array) => sum + array.byteLength, 0);
+        transport.releasePage(first);
+        const evicted = local!.every(cleared);
+
+        const waiting = new Promise<LocalMessage>(resolve => { hold = resolve; });
+        const next = await pdf.getPage(1), pending = paint(next).done.catch((error: Error) => error.name);
+        const stale = await waiting;
+        transport.releasePage(next);
+        await pending;
+        acceptLocal(stale);
+        const discarded = local!.every(cleared);
+
+        const second = await pdf.getPage(2), sharedPaint = paint(second);
+        await sharedPaint.done;
+        const shared = new Uint8Array(sharedMessage![2]);
+        const sharedLive = !cleared(shared), sharedBytes = shared.byteLength;
+        const duplicate = shared.slice();
+        acceptCommon([sharedMessage![0], 'Pattern', duplicate.buffer]);
+        const duplicateCleared = cleared(duplicate);
+        transport.releasePage(second);
+        const sharedRetained = !cleared(shared);
+        const third = paint(await pdf.getPage(3));
+        await third.done;
+        const pixels = [localPaint.pixel(), sharedPaint.pixel(), third.pixel()];
+        const rawLate = shared.slice();
+        const rasterBytes = raster.reduce((sum, bytes) => sum + bytes.byteLength, 0), rasterCleared = raster.every(cleared);
+        const workerReleased = workerOwned.length > 0 && workerOwned.every(cleared);
+        await task.destroy();
+        acceptCommon([sharedMessage![0], 'Pattern', rawLate.buffer]);
+        return { localLive, localBytes, evicted, discarded, sharedLive, sharedBytes, sharedRetained, duplicateCleared,
+          closed: cleared(shared), lateCleared: cleared(rawLate), rasterBytes, rasterCleared, workerReleased, pixels };
+      } finally {
+        context.putImageData = putImageData;
+        await task.destroy();
+      }
+    }, { moduleUrl, workerUrl, bytes: [...bytes], kind, fallback });
+    const sensitive = kind !== 'ordinary';
+    expect(result).toMatchObject({ localLive: true, localBytes: 38_912, evicted: sensitive, discarded: sensitive,
+      sharedLive: true, sharedBytes: 38_948, sharedRetained: true, duplicateCleared: sensitive, closed: sensitive,
+      lateCleared: sensitive, rasterCleared: sensitive, workerReleased: fallback });
+    expect(result.rasterBytes).toBeGreaterThan(900_000);
+    for (const pixel of result.pixels) expect(Math.max(...pixel.map((value, index) =>
+      Math.abs(value - [185, 0, 75, 255][index])))).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const close of ['held acknowledgement', 'worker error'] as const) {
+  test(`releases protected PDF resources with a ${close}`, async ({ page }) => {
+    if (close === 'worker error') await page.route('**/filens-pdf.worker.mjs', async route => {
+      const response = await route.fetch(), source = await response.text();
+      const reply = 'if (failure) throw failure.reason;';
+      expect(source.split(reply)).toHaveLength(2);
+      await route.fulfill({ response, body: source.replace(reply, reply + '\n        throw new Error("Test PDF termination error");') });
+    });
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/pdf-display.ts')}`, page.url()).href;
+    const workerUrl = new URL('filens-pdf.worker.mjs', page.url()).href;
+    const bytes = await readFile('packages/pdf/test/fixtures/permission-mesh.pdf');
+    const result = await page.evaluate(async ({ moduleUrl, workerUrl, bytes, close }) => {
+      const { getDocument, GlobalWorkerOptions, PDFDataRangeTransport } = await import(/* @vite-ignore */ moduleUrl);
+      GlobalWorkerOptions.workerSrc = workerUrl;
+      const range = new PDFDataRangeTransport(bytes.length, new Uint8Array(bytes), true);
+      let rangeAborts = 0, workerStops = 0;
+      range.abort = () => { rangeAborts++; };
+      const task = getDocument({ range, rangeChunkSize: 4096, disableStream: true, disableAutoFetch: true });
+      const firstAck = Promise.withResolvers<void>();
+      const fontReady = Promise.withResolvers<void>();
+      const cleared = (data: Uint8Array) => data.every(byte => byte === 0);
+      try {
+        const pdf = await task.promise;
+        const transport = pdf._transport, handler = transport.messageHandler, actions = handler.actionHandler;
+        const worker = task._worker, port = worker.port;
+        const terminate = port.terminate.bind(port);
+        port.terminate = () => { workerStops++; terminate(); };
+        const accept = actions.commonobj;
+        let mesh: Uint8Array, font: [string, string, { data: ArrayBuffer }];
+        actions.commonobj = (message: [string, string, unknown]) => {
+          if (message[1] === 'Pattern') mesh = new Uint8Array(message[2] as ArrayBuffer);
+          if (message[1] === 'Font') font = structuredClone(message) as typeof font;
+          return accept(message);
+        };
+        const glyphPage = await pdf.getPage(2), viewport = glyphPage.getViewport({ scale: 1 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await glyphPage.render({ canvas, viewport }).promise;
+        const pixels = [...canvas.getContext('2d')!.getImageData(64, 128, 1, 1).data];
+        const wasLive = !cleared(mesh!);
+        const lateFont: typeof font = ['late-mesh-font', 'Font', structuredClone(font![2])];
+        transport.fontLoader.bind = () => fontReady.promise;
+        accept(lateFont);
+        if (close === 'held acknowledgement') {
+          const send = handler.sendWithPromise.bind(handler);
+          handler.sendWithPromise = (action: string, data: unknown) => action === 'Terminate'
+            ? firstAck.promise.then(() => send(action, data)) : send(action, data);
+        }
+        const closing = task.destroy().then(() => null, (error: Error) => error.message);
+        const beforeAck = { meshCleared: cleared(mesh!), rangeAborts };
+        const discardedFont = structuredClone(font![2]);
+        const discardedBytes = new Uint8Array(discardedFont.data);
+        const discardedFontHadBytes = !cleared(discardedBytes);
+        accept(['discarded-mesh-font', 'Font', discardedFont]);
+        fontReady.resolve();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const lateFontCached = transport.commonObjs.has(lateFont[0]);
+        firstAck.resolve();
+        const error = await closing;
+        return { pixels, meshBytes: mesh!.byteLength, wasLive, beforeAck, lateFontCached, discardedFontHadBytes,
+          discardedFontCleared: cleared(discardedBytes),
+          closed: cleared(mesh!), workerStops, disposed: task._worker === null && transport.messageHandler === null, error };
+      } finally {
+        firstAck.resolve();
+        fontReady.resolve();
+        await task.destroy().catch(() => {});
+      }
+    }, { moduleUrl, workerUrl, bytes: [...bytes], close });
+    expect(result).toMatchObject({ meshBytes: 38_948, wasLive: true,
+      beforeAck: { meshCleared: true, rangeAborts: 1 }, lateFontCached: false, closed: true, workerStops: 1, disposed: true,
+      discardedFontHadBytes: true, discardedFontCleared: true,
+      error: close === 'worker error' ? 'Test PDF termination error' : null });
+    expect(Math.max(...result.pixels.map((value, index) =>
+      Math.abs(value - [185, 0, 75, 255][index])))).toBeLessThanOrEqual(1);
+  });
+}
+
+test('clears a protected pixel transfer completed after the PDF worker closes', async ({ page }) => {
+  await page.route('**/filens-pdf.worker.mjs', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const send = 'return this._sendImgData(objId, imgData, cacheGlobally);';
+    expect(source.split(send)).toHaveLength(2);
+    await route.fulfill({ response, body: source.replace(send, `await globalThis.pdfImageProbe.hold(imgData.data);
+      ${send.replace('return ', 'const result = ')}
+      globalThis.pdfImageProbe.sent();
+      return result;`) });
+  });
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/pdf-display.ts')}`, page.url()).href;
+  const workerUrl = new URL('filens-pdf.worker.mjs', page.url()).href;
+  const result = await page.evaluate(async ({ moduleUrl, workerUrl, bytes }) => {
+    window.Worker = new Proxy(Worker, { construct() { throw new DOMException('Worker blocked by test', 'SecurityError'); } });
+    const first = Promise.withResolvers<Uint8Array>();
+    const gate = Promise.withResolvers<void>(), sent = Promise.withResolvers<void>();
+    Object.assign(window, { pdfImageProbe: { hold: (pixels: Uint8Array) => { first.resolve(pixels); return gate.promise; }, sent: sent.resolve } });
+    const { getDocument, GlobalWorkerOptions } = await import(/* @vite-ignore */ moduleUrl);
+    GlobalWorkerOptions.workerSrc = workerUrl;
+    const task = getDocument({ data: new Uint8Array(bytes), isOffscreenCanvasSupported: false, filensSensitive: true });
+    try {
+      const pdf = await task.promise;
+      const pdfPage = await pdf.getPage(5);
+      const canvas = document.createElement('canvas'), viewport = pdfPage.getViewport({ scale: 1 });
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const paint = pdfPage.render({ canvas, viewport }).promise.catch((error: Error) => error.name);
+      const pixels = await first.promise;
+      await task.destroy();
+      const beforeTransfer = [...pixels];
+      gate.resolve();
+      await sent.promise;
+      return { beforeTransfer, afterTransfer: [...pixels], paint: await paint };
+    } finally { gate.resolve(); await task.destroy(); }
+  }, { moduleUrl, workerUrl, bytes: [...createPdfImagePageFixture([4], true)] });
+  expect(result).toEqual({ beforeTransfer: [120, 64, 33, 120, 64, 33, 120, 64, 33, 120, 64, 33],
+    afterTransfer: Array(12).fill(0), paint: 'RenderingCancelledException' });
+});
+
 test('shares an image after it appears on a second distinct PDF page', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -495,6 +993,32 @@ test('renders mixed PDF pages on demand and supports navigation, zoom and resize
   await page.evaluate(() => (window as any).pdfLifecycle.session.destroy());
   await expect(page.locator('#pdf-lifecycle-test')).toBeEmpty();
   expect(errors).toEqual([]);
+});
+
+test('keeps the raster for a PDF page whose fitted scale is unchanged by a resize', async ({ page }) => {
+  await page.goto('./');
+  const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+  await page.evaluate(async ({ moduleUrl, bytes }) => {
+    const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+    const host = document.createElement('div');
+    host.id = 'mixed-raster-fit';
+    host.style.cssText = 'position:fixed;inset:0;width:750px;height:740px';
+    document.body.replaceChildren(host);
+    const session = new PdfPreviewSession(host, { fit: 'contain', initialScale: 0.5 });
+    const source = new Uint8Array(bytes);
+    await session.load(source, { descriptor: { source, name: 'mixed-raster-fit.pdf' } });
+  }, { moduleUrl, bytes: [...createPdfFixture(8, true)] });
+  const canvas = (index: number) => page.locator(`canvas.pdfv-page[data-page-index="${index}"][data-rendered="true"]`);
+  await expect(canvas(0)).toBeInViewport();
+  await expect(canvas(1)).toBeInViewport();
+  const first = (await canvas(0).elementHandle())!;
+  const second = (await canvas(1).elementHandle())!;
+  const height = await first.evaluate(canvas => canvas.height);
+  await page.locator('#mixed-raster-fit').evaluate(host => { host.style.height = '780px'; });
+  await expect.poll(() => canvas(0).evaluate(element => (element as HTMLCanvasElement).height)).toBeGreaterThan(height);
+  expect(await first.evaluate(canvas => canvas.width)).toBe(0);
+  expect(await canvas(1).evaluate((element, previous) => element === previous, second)).toBe(true);
+  await expect(page.locator('.pdfv-page-slot[data-page-index="1"] .pdfv-text-layer[data-rendered="true"]')).toHaveText('Document page 2');
 });
 
 test('defers text on nearby PDF pages and restarts it on a still-mounted canvas', async ({ page }) => {
@@ -893,6 +1417,7 @@ test.describe('large PDF page rasters', () => {
       await page.evaluate(async ({ moduleUrl, source, fit }) => {
         const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
         const host = document.createElement('div');
+        host.id = 'wide-pdf-host';
         host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
         document.body.replaceChildren(host);
         const session = new PdfPreviewSession(host, { fit });
@@ -908,8 +1433,22 @@ test.describe('large PDF page rasters', () => {
       if (fit === 'height') await expect(waiting).not.toBeInViewport();
       else await expect(waiting).toBeInViewport();
       const waitingCanvas = (await waiting.elementHandle())!;
+      const base = (await first.locator('canvas.pdfv-page[data-rendered="true"]').elementHandle())!;
       const detail = first.locator('.pdfv-page-detail:visible');
       await expect(detail).toBeInViewport();
+      await page.evaluate(async () => {
+        const session = (window as any).widePdf;
+        await new Promise<void>(resolve => {
+          const off = session.on('statechange', () => {
+            if (session.viewportWidth !== session.root.clientWidth || session.root.clientWidth >= 800) return;
+            off();
+            resolve();
+          });
+          document.getElementById('wide-pdf-host')!.style.width = '760px';
+        });
+      });
+      expect(await waiting.evaluate((canvas, previous) => canvas === previous, waitingCanvas)).toBe(true);
+      expect(await first.locator('canvas.pdfv-page[data-rendered="true"]').evaluate((canvas, previous) => canvas === previous, base)).toBe(true);
       const old = (await detail.elementHandle())!;
       const scale = await first.evaluate(slot => parseFloat((slot as HTMLElement).style.width) / 12000);
       await root.evaluate((element, { scale, fit }) => {

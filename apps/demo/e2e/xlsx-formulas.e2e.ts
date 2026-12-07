@@ -741,7 +741,7 @@ test.describe('workbook clock rollover', () => {
   });
 });
 
-test('calculates dates, day counts, week numbers and workdays in both workbook epochs through the final cells', async ({ page }) => {
+for (const analysisAddIn of [false, true]) test(`calculates dates, day counts, week numbers and workdays in both workbook epochs through the final cells${analysisAddIn ? ' with Analysis add-in names' : ''}`, async ({ page }) => {
   await page.goto('./?view=preview');
   await page.setViewportSize({ width: 1250, height: 730 });
   const grid = page.locator('.xlsxv-grid');
@@ -749,7 +749,7 @@ test('calculates dates, day counts, week numbers and workdays in both workbook e
   for (const date1904 of [false, true]) {
     await page.getByLabel('导入文件', { exact: true }).setInputFiles({
       name: date1904 ? 'calendar-1904.xlsx' : 'calendar-1900.xlsx', mimeType,
-      buffer: Buffer.from(await createDateFormulaWorkbook(date1904))
+      buffer: Buffer.from(await createDateFormulaWorkbook(date1904, analysisAddIn))
     });
     const expected = ['2024-02-29', '2024-03-31', '4', '2024-02-29', '02:02:01', 'invalid'];
     for (const [index, value] of expected.entries()) await expect(at(1, index + 1)).toHaveText(value);

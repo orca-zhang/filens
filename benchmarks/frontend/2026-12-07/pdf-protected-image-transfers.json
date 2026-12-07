@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-07",
+  "platform": "macOS arm64",
+  "workload": {
+    "fixture": "packages/pdf/test/fixtures/permission-images.pdf",
+    "sha256": "2fd35b50c4d12084361ae15e91893fe2ebed4f8dbb0b9afaf62f210b5d00d733",
+    "description": "12-page AES-128 PDF with an empty user password and owner restrictions, produced by saving the three-image-page fixture in PyMuPDF. Each raw image has 12 RGB bytes, and the image is shared across three pages."
+  },
+  "method": "Retain the display-owned ArrayBuffers from real PDF.js image messages, using the typed pixel path. Render page 4, navigate to page 1 and check the evicted buffer, render page 8 with the shared image and unmount the viewer. Verify visible red pixels before release. The offline fallback check allows the HTML capability probe, blocks creation of the direct PDF worker and observes image delivery via the main-thread loopback port.",
+  "baseline": {
+    "distribution": "all-in-one JavaScript before this change, served uncompressed",
+    "browsers": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "evictedImageBytesCleared": false,
+    "closedSharedImageBytesCleared": false
+  },
+  "current": {
+    "browsers": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "deliveries": [
+      "br",
+      "gzip",
+      "offline",
+      "offline-fallback",
+      "split"
+    ],
+    "cases": 15,
+    "evictedImageBytesCleared": true,
+    "closedSharedImageBytesCleared": true
+  },
+  "sourceRegressions": {
+    "pdfUnitTests": 228,
+    "browserCases": 27,
+    "casesInclude": "ordinary and container-sensitive PDFs, empty user password, local and shared buffers, stale messages, duplicate image transfers, late worker output and protected codec memory"
+  },
+  "delivery": {
+    "gzipBytes": 3999983,
+    "brotliBytes": 3814165,
+    "limitBytes": 4000000,
+    "exactPackedAssets": 166,
+    "exactHttpRoundTrips": true,
+    "offlinePreviewsPassed": 102,
+    "offlineCompatibilityFallbacksPassed": 3
+  }
+}

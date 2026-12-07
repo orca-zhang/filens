@@ -1,7 +1,8 @@
 import type { BorderBox, LineStyle } from '@filens/core';
 import type { ParsedCell, ParsedMerge, ParsedRow, ParsedSheet } from './types';
 import { RowHeights } from './row-heights';
-import { RowRangeIndex } from './row-range-index';
+import { RowRangeIndex, validatedWorksheetMerges } from './row-range-index';
+import { packedWorksheetMerges, type PackedWorksheetMerges } from './packed-worksheet-merges';
 import { sheetTracks } from './visible-tracks';
 import { cellBorders } from './cell-borders';
 
@@ -10,7 +11,7 @@ export type MergeBorderSide = keyof BorderBox;
 
 /** Index merge ranges without allocating their covered cells. */
 export class SheetMerges {
-  private readonly ranges: RowRangeIndex<ParsedMerge>;
+  private readonly ranges: RowRangeIndex<ParsedMerge> | PackedWorksheetMerges;
   private readonly rows: ParsedRow[];
   private readonly tracks: ReturnType<typeof sheetTracks>;
   private readonly sortedCells = new WeakMap<ParsedRow, ParsedCell[]>();
@@ -19,10 +20,16 @@ export class SheetMerges {
 
   constructor(private readonly sheet: ParsedSheet) {
     this.tracks = sheetTracks(sheet);
-    this.ranges = new RowRangeIndex((sheet.merges ?? []).filter(range =>
-      [range.firstRow, range.lastRow, range.firstColumn, range.lastColumn].every(Number.isSafeInteger)
-      && range.firstRow > 0 && range.firstColumn > 0 && range.lastRow >= range.firstRow && range.lastColumn >= range.firstColumn
-      && range.lastRow <= sheet.rowCount && range.lastColumn <= sheet.columnCount));
+    const packed = packedWorksheetMerges.get(sheet);
+    if (packed) this.ranges = packed;
+    else {
+      const merges = sheet.merges ?? [];
+      const validated = validatedWorksheetMerges.has(merges);
+      this.ranges = new RowRangeIndex(validated ? merges : merges.filter(range =>
+        [range.firstRow, range.lastRow, range.firstColumn, range.lastColumn].every(Number.isSafeInteger)
+        && range.firstRow > 0 && range.firstColumn > 0 && range.lastRow >= range.firstRow && range.lastColumn >= range.firstColumn
+        && range.lastRow <= sheet.rowCount && range.lastColumn <= sheet.columnCount), validated);
+    }
     this.rows = sheet.rows.every((row, index, rows) => !index || row.index >= rows[index - 1].index)
       ? sheet.rows : [...sheet.rows].sort((a, b) => a.index - b.index);
     this.hasStoredBorders = Boolean(sheet.cellStyles?.formats.some(style => style.borders));
@@ -36,6 +43,10 @@ export class SheetMerges {
 
   forEachAtRow(row: number, columns: readonly [number, number], visit: (merge: ParsedMerge) => void): void {
     this.ranges.forEach(row, row, visit, columns);
+  }
+
+  intersects(firstRow: number, lastRow: number, columns: readonly [number, number]): boolean {
+    return !this.ranges.forEach(firstRow, lastRow, () => false, columns);
   }
 
   /** Only mounted rows receive interval lists. Native spans are clipped to the
@@ -145,7 +156,7 @@ function lowerBound<T>(items: readonly T[], target: number, coordinate: (item: T
 
 const indexes = new WeakMap<ParsedSheet, SheetMerges>();
 export function sheetMerges(sheet: ParsedSheet): SheetMerges | undefined {
-  if (!sheet.merges?.length) return undefined;
+  if (!packedWorksheetMerges.has(sheet) && !sheet.merges?.length) return undefined;
   let index = indexes.get(sheet);
   if (!index) { index = new SheetMerges(sheet); indexes.set(sheet, index); }
   return index;

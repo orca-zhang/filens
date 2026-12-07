@@ -54,6 +54,8 @@ export async function createNumberFormatWorkbook({
     + (formulas ? '<c r="N2" s="17" t="inlineStr"><is><r><rPr><b/><color rgb="FFFF0000"/></rPr><t>Ab</t></r>'
       + '<r><t>cd</t></r></is></c>' : '')
     + cells(['O2', 18, '-2']) + '<c r="P2" s="0"><v>0.5</v></c></row>'
+    + (formulas ? '<row r="3"><c r="A3" s="1"><f>2.675</f><v>2.6749999999999998</v></c>'
+      + '<c r="B3" s="5"><v>-2.675</v></c><c r="C3"><f>TEXT(A3,"0.00")</f></c></row>' : '')
     + '<row r="500"><c r="A500" s="5"><v>-1234.5</v></c></row>'
     + '<row r="2000"><c r="BL2000" s="1">' + (formulas ? '<f>A1*2+B1*8</f>' : '<v>2470</v>') + '</c></row>'
     + '</sheetData><mergeCells><mergeCell ref="A500:BL1700"/></mergeCells>'
@@ -148,18 +150,51 @@ export async function createNegativeTimeWorkbook(date1904 = false) {
 export async function createLastDayWorkbook(date1904 = false) {
   const zip = await JSZip.loadAsync(await createNumberFormatWorkbook({ date1904 }));
   const day = date1904 ? 2957003 : 2958465;
-  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy-mm-dd hh:mm:ss.000"/></numFmts>'
-    + '<cellXfs><xf numFmtId="0"/><xf numFmtId="22"/><xf numFmtId="164"/></cellXfs>'
+  zip.file('xl/styles.xml', '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy-mm-dd hh:mm:ss.000"/>'
+    + '<numFmt numFmtId="166" formatCode="[m]:ss.000"/></numFmts>'
+    + '<cellXfs><xf numFmtId="0"/><xf numFmtId="22"/><xf numFmtId="164"/><xf numFmtId="46"/><xf numFmtId="166"/></cellXfs>'
     + `<dxfs><dxf><numFmt numFmtId="165" formatCode="[&gt;=${day}.99]yyyy-mm-dd hh:mm:ss;0.00"/>`
     + '<fill><patternFill><bgColor rgb="FFDCFCE7"/></patternFill></dxf></dxfs></styleSheet>');
   zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="34"/><sheetData>'
     + '<row r="1"><c r="A1" s="1"><f>DATE(9999,12,31)+TIME(23,59,59)</f></c>'
     + '<c r="B1"><f>ROUND((A1-INT(A1))*86400,0)</f></c>'
     + '<c r="C1" s="2" t="d"><v>9999-12-31T23:59:59.999</v></c></row>'
+    + `<row r="2"><c r="A2" s="3"><v>${day + 86399.6 / 86400}</v></c>`
+    + '<c r="B2"><f>TEXT(A2,"[h]:mm:ss")</f></c>'
+    + `<c r="C2" s="4"><v>${day + 86399.9996 / 86400}</v></c>`
+    + '<c r="D2"><f>TEXT(C2,"[m]:ss.000")</f></c>'
+    + '<c r="E2"><f>ROUND(MOD(A2,1)*86400,3)</f></c></row>'
     + '<row r="1048576"><c r="XFC1048576"><f>TEXT(A1,"[$-fr-FR]dddd d mmmm yyyy")</f></c>'
     + '<c r="XFD1048576"><f>A1</f></c></row></sheetData>'
     + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
     + `<formula>A1&gt;${day}</formula></cfRule></conditionalFormatting></worksheet>`);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createClockCarryWorkbook(date1904 = false) {
+  const zip = await JSZip.loadAsync(await createNumberFormatWorkbook({ date1904 }));
+  const day = date1904 ? 43889 : 45351;
+  const clocks = [
+    [119.99 / 86400, 'hh:mm:ss'],
+    [day + 86399.999 / 86400, '[$-fr-FR]dddd d mmmm yyyy hh:mm:ss.00'],
+    [day + 43199.6 / 86400, 'h:mm:ss AM/PM'],
+    [day + 61.125 / 86400, 'mm:s.000'],
+  ];
+  zip.file('xl/styles.xml', '<styleSheet><numFmts>'
+    + clocks.map(([, format], index) => `<numFmt numFmtId="${164 + index}" formatCode="${format}"/>`).join('')
+    + '</numFmts><cellXfs><xf numFmtId="0"/>'
+    + clocks.map((_, index) => `<xf numFmtId="${164 + index}"/>`).join('') + '</cellXfs>'
+    + `<dxfs><dxf><numFmt numFmtId="168" formatCode="[Blue][&lt;${day + 1}]yyyy-mm-dd hh:mm:ss;0"/>`
+    + '<fill><patternFill><bgColor rgb="FFDCFCE7"/></patternFill></fill></dxf></dxfs></styleSheet>');
+  zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="42"/><sheetData>'
+    + clocks.map(([value, format], index) => {
+      const row = index + 1;
+      return `<row r="${row}"><c r="A${row}" s="${row}"><v>${value}</v></c>`
+        + `<c r="B${row}"><f>TEXT(A${row},"${format}")</f></c></row>`;
+    }).join('') + '<row r="5"><c r="A5"><f>ROUND(MOD(A2,1)*86400,3)</f></c></row>'
+    + '<row r="1048576"><c r="XFD1048576"><f>A2</f></c></row></sheetData>'
+    + '<conditionalFormatting sqref="XFD1048576"><cfRule type="expression" priority="1" dxfId="0">'
+    + '<formula>TRUE</formula></cfRule></conditionalFormatting></worksheet>');
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
@@ -285,7 +320,7 @@ export async function createDecimalAndClockFormatWorkbook() {
   const scientific = '0.0"."?e+?0';
   const fraction = '# ?/" divisor "?';
   const masks = ['##,00.00', '#000000.##', 's ss sss ssss', 'h hh hhh hhhh', 'hm hmm hmmm hmmmm', compound,
-    '??"-"0.0"·"?', scientific, '#"  "?/?', fraction, '000" "000/000'];
+    '??"-"0.0"·"?', scientific, '#"  "?/?', fraction, '000" "000/000', 'hm hmmmmmm ddddddd'];
   const attribute = mask => mask.replaceAll('"', '&quot;');
   const argument = mask => '"' + mask.replaceAll('"', '""') + '"';
   zip.file('xl/styles.xml', '<styleSheet><numFmts>'
@@ -297,7 +332,7 @@ export async function createDecimalAndClockFormatWorkbook() {
     + `<dxf><numFmt numFmtId="182" formatCode="[Green]${attribute(scientific)}"/></dxf>`
     + `<dxf><numFmt numFmtId="183" formatCode="[Red]${attribute(fraction)}"/></dxf></dxfs></styleSheet>`);
   zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="21"/><sheetData>'
-    + [1000000, 10000, 130.31322, 130.33332, 130.33332, 12.3, 12.3, 1200, 1.2, 1.2345667, Math.PI].map((value, index) => {
+    + [1000000, 10000, 130.31322, 130.33332, 130.33332, 12.3, 12.3, 1200, 1.2, 1.2345667, Math.PI, 130.33332].map((value, index) => {
       const row = index + 1;
       return `<row r="${row}"><c r="A${row}" s="${row}"><v>${value}</v></c>`
         + `<c r="B${row}"><f>TEXT(A${row},${argument(masks[index])})</f></c></row>`;

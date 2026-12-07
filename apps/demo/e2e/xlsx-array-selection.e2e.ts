@@ -1,8 +1,53 @@
 import { expect, test } from '@playwright/test';
 import { createRichErrorWorkbook } from '../../../packages/xlsx/test/fixtures/worksheet-batches.mjs';
-import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySelectionWorkbook, createArraySpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createConditionalSpillAggregateWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
-  createDeferredRegexWorkbook, createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createIndexSelectorWorkbook, createIndirectArrayWorkbook, createLambdaWorkbook, createLegacyScalarWorkbook, createLegacyTableLookupWorkbook, createMakeArrayWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createRegexLookupWorkbook, createRegexWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
+import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySelectionWorkbook, createArraySpillWorkbook, createBlockedSpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createConditionalSpillAggregateWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
+  createDeferredRegexWorkbook, createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createIndexSelectorWorkbook, createIndirectArrayWorkbook, createInferredSpillWorkbook, createLambdaWorkbook, createLegacyScalarWorkbook, createLegacyTableLookupWorkbook, createMakeArrayWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createRegexLookupWorkbook, createRegexWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
   createRandomWorkbook, createReverseSpillLookupWorkbook, createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createUniqueOptionWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from '../../../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
+
+test('expands anchor-only XLSX spills through the final cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'anchor-only-spills.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createInferredSpillWorkbook(true))
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  await expect(cell(1, 3)).toHaveText('17179869184');
+  await expect(cell(1, 4)).toHaveText('17179869184');
+  await expect(cell(3, 5)).toHaveText('43');
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill', exact: true }).click();
+  await expect(cell(1, 1)).toHaveText('1');
+  await expect(grid.locator('tr[aria-rowindex="3"]')).toHaveCount(0);
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  const final = cell(1_048_576, 16_384);
+  await expect(final).toHaveText('17179869184');
+  await expect(final).toBeInViewport();
+});
+
+test('recalculates blocked XLSX spills through the final cell', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({
+    name: 'blocked-spills.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createBlockedSpillWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+  for (const [index, text] of ['#REF!', '#SPILL!', '#REF!', '2', '#REF!'].entries()) {
+    await expect(cell(1, index + 1)).toHaveText(text);
+  }
+  await expect(cell(2, 1)).toHaveText('#SPILL!');
+  await expect(cell(2, 3)).toHaveText('#SPILL!');
+  const final = cell(1_048_576, 16_384);
+  const scrollToEnd = () => grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await scrollToEnd();
+  await expect(final).toHaveText('#SPILL!');
+  await expect(final).toBeInViewport();
+  await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill', exact: true }).click();
+  await expect(cell(1, 1)).toHaveText('#SPILL!');
+  await scrollToEnd();
+  await expect(final).toHaveText('0');
+  await expect(final).toBeInViewport();
+});
 
 test('displays saved XLSX rich errors through the final cell', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');

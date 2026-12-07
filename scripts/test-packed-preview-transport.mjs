@@ -11,7 +11,8 @@ import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js/lib/zip-
 import { transform } from 'esbuild';
 import { createTiffPresentation } from '../packages/core/test/fixtures/tiff-presentation.mjs';
 import { createPanoramaBitmap } from '../packages/panorama/test/fixtures/bitmap.mjs';
-import { createPdfJpeg2000Fixture } from '../packages/pdf/test/fixtures/document.mjs';
+import { createPdfIccFixture, createPdfJbig2Fixture, createPdfJpeg2000Fixture,
+  samplePdfIccCanvas, samplePdfJbig2Canvas } from '../packages/pdf/test/fixtures/document.mjs';
 import { createDeferredRegexWorkbook, createRegexWorkbook } from '../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
 
 const directoryIndex = process.argv.indexOf('--directory');
@@ -35,7 +36,16 @@ const panorama = { name: 'horizon.pano', base64: Buffer.from(createPanoramaBitma
 const regexWorkbook = Buffer.from(await createRegexWorkbook()).toString('base64');
 const deferredRegexWorkbook = Buffer.from(await createDeferredRegexWorkbook(true)).toString('base64');
 const regexEngine = await readFile(`${directory}/xlsx/pcre2.wasm`);
-const openJpeg = await readFile(`${directory}/pdf/openjpeg.wasm`);
+const pdfDecoders = new Map([
+  ['jpeg2000.pdf', { file: 'openjpeg', fixture: createPdfJpeg2000Fixture, check: checkJpxPixels }],
+  ['jbig2.pdf', { file: 'jbig2', fixture: createPdfJbig2Fixture, check: checkJbig2Pixels }],
+  ['icc.pdf', { file: 'qcms_bg', fixture: createPdfIccFixture, check: checkIccPixels }]
+]);
+for (const decoder of pdfDecoders.values()) {
+  decoder.wasm = await readFile(`${directory}/pdf/${decoder.file}.wasm`);
+}
+const wasmAssets = new Map([['xlsx/pcre2.wasm', regexEngine],
+  ...Array.from(pdfDecoders.values(), decoder => [`pdf/${decoder.file}.wasm`, decoder.wasm])]);
 const fixtures = await Promise.all([
   ['apps/demo/public/samples/filens-cosmic-atlas.pdf', 'atlas.pdf'],
   ['apps/demo/public/samples/legacy-project-workflow.doc', 'legacy.doc'],
@@ -51,15 +61,22 @@ const tiff = await createTiffPresentation(true);
 const tiffName = 'embedded-tiff.pptx';
 // Keep the second PDF open at the end to check worker teardown on destroy.
 fixtures.splice(fixtures.length - 1, 0, { name: tiffName, title: 'Master Title', base64: Buffer.from(tiff.bytes).toString('base64') });
-const jpxName = 'jpeg2000.pdf';
-const jpxFixture = { name: jpxName, base64: Buffer.from(createPdfJpeg2000Fixture()).toString('base64') };
-const fixturesWithJpx = [...fixtures.slice(0, -1), jpxFixture, fixtures.at(-1)];
+const pdfImageFixtures = Array.from(pdfDecoders, ([name, decoder]) => ({ name, base64: Buffer.from(decoder.fixture()).toString('base64') }));
+const fixturesWithPdfImages = [...fixtures.slice(0, -1), ...pdfImageFixtures, fixtures.at(-1)];
 async function checkJpxPixels(page) {
   const canvas = page.locator('canvas.pdfv-page[data-rendered=true]').first();
   await expect.poll(() => canvas.evaluate(element => {
     const pixel = element.getContext('2d').getImageData(element.width >> 1, element.height >> 1, 1, 1).data;
     return Math.max(...pixel.map((value, index) => Math.abs(value - [25, 75, 211, 255][index])));
   })).toBeLessThanOrEqual(10);
+}
+async function checkJbig2Pixels(page) {
+  const canvas = page.locator('canvas.pdfv-page[data-rendered=true]').first();
+  await expect.poll(() => canvas.evaluate(samplePdfJbig2Canvas)).toEqual([0, 255, 255, 0]);
+}
+async function checkIccPixels(page) {
+  const canvas = page.locator('canvas.pdfv-page[data-rendered=true]').first();
+  await expect.poll(async () => Math.max(...await canvas.evaluate(samplePdfIccCanvas))).toBeLessThanOrEqual(2);
 }
 async function checkTiffPixels(page) {
   const image = page.locator('.pptxv-slide img[src^="data:image/png"]').first();
@@ -117,9 +134,11 @@ const encryptedZips = await Promise.all([true, false].map(async zipCrypto => {
 const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'self' blob: data:; worker-src 'self' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:";
 const server = createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost');
-  if (/^\/(gzip|br)\/(xlsx\/pcre2|pdf\/openjpeg)\.wasm$/.test(url.pathname)) {
+  const wasmPath = /^\/(?:gzip|br)\/(.+\.wasm)$/.exec(url.pathname)?.[1];
+  const wasm = wasmAssets.get(wasmPath);
+  if (wasm) {
     response.writeHead(200, { 'content-type': 'application/wasm' });
-    response.end(url.pathname.endsWith('/pdf/openjpeg.wasm') ? openJpeg : regexEngine);
+    response.end(wasm);
     return;
   }
   if (url.pathname.endsWith('/filens.js')) {
@@ -146,7 +165,7 @@ const origin = `http://127.0.0.1:${server.address().port}`, browser = await chro
 try {
   for (const kind of process.argv.includes('--offline-only') ? [] : Object.keys(representations)) {
     const samples = [];
-    const samplesForMode = kind === 'baseline' ? fixtures : fixturesWithJpx;
+    const samplesForMode = kind === 'baseline' ? fixtures : fixturesWithPdfImages;
     for (let trial = 0; trial < 3; trial++) {
       const page = await browser.newPage(), errors = [], requests = [], violations = [];
       let heldRegex;
@@ -182,9 +201,10 @@ try {
           await expect.poll(() => page.evaluate(() => window.lastRendered?.title), { timeout: 30000 }).toBe('cube.stp');
           assert.equal(await page.evaluate(() => window.lastRendered.metadata.triangleCount), 12);
           await checkPanorama(page);
-          const jpxRequests = () => requests.filter(url => url.endsWith('/pdf/openjpeg.wasm'));
           for (const fixture of samplesForMode) {
-            if (fixture.name === jpxName) assert.equal(jpxRequests().length, 0);
+            const decoder = pdfDecoders.get(fixture.name);
+            const decoderReads = () => requests.filter(url => url.endsWith(`/pdf/${decoder.file}.wasm`));
+            if (decoder) assert.equal(decoderReads().length, 0);
             await page.evaluate(({ base64, name }) => {
               window.lastRendered = null; window.viewer.update({ src: Uint8Array.fromBase64(base64), name });
             }, fixture);
@@ -196,9 +216,9 @@ try {
               await expect.poll(() => page.evaluate(() => window.lastRendered?.title), { timeout: 60_000 }).toBe(fixture.title ?? fixture.name);
             }
             if (fixture.name === tiffName) await checkTiffPixels(page);
-            if (fixture.name === jpxName) {
-              await checkJpxPixels(page);
-              assert.equal(jpxRequests().length, 1);
+            if (decoder) {
+              await decoder.check(page);
+              assert.equal(decoderReads().length, 1);
             }
           }
           const regexRequests = () => requests.filter(url => url.endsWith('/xlsx/pcre2.wasm'));
@@ -261,8 +281,10 @@ try {
   const context = await browser.newContext({ offline: true });
   try {
     const html = path.join(offlineDirectory, 'preview.html');
+    const embedded = Array.from(pdfDecoders.values(), ({ file, wasm }) =>
+      `<script id="filens-pdf-${file}" type="application/octet-stream">${wasm.toString('base64')}</script>`).join('');
     await writeFile(html, `<!doctype html><div id="host" style="width:800px;height:600px"></div>
-      <script id="filens-pdf-openjpeg" type="application/octet-stream">${openJpeg.toString('base64')}</script><script type="module">
+      ${embedded}<script type="module">
       const bytes=Uint8Array.from(atob('${code.toString('base64')}'),character=>character.charCodeAt(0));
       window.runtimeUrl=URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}));
       const {createPreview}=await import(window.runtimeUrl);
@@ -289,7 +311,7 @@ try {
     await page.goto(pathToFileURL(html).href);
     await expect(page.locator('#host')).toContainText('Offline grouped assets');
     await checkPanorama(page);
-    for (const fixture of [{ name: 'cube.stp', base64: Buffer.from(step).toString('base64') }, ...fixturesWithJpx]) {
+    for (const fixture of [{ name: 'cube.stp', base64: Buffer.from(step).toString('base64') }, ...fixturesWithPdfImages]) {
       await page.evaluate(({ base64, name }) => {
         window.lastRendered = null; window.viewer.update({ src: Uint8Array.fromBase64(base64), name });
       }, fixture);
@@ -298,15 +320,16 @@ try {
       if (!isIwork(fixture)) assert.equal(await page.evaluate(() => window.lastRendered.title), fixture.title ?? fixture.name);
       if (fixture.name === 'cube.stp') assert.equal(await page.evaluate(() => window.lastRendered.metadata.triangleCount), 12);
       if (fixture.name === tiffName) await checkTiffPixels(page);
-      if (fixture.name === jpxName) await checkJpxPixels(page);
+      await pdfDecoders.get(fixture.name)?.check(page);
     }
     assert.deepEqual(network, []);
     assert.deepEqual(errors, []);
     assert.deepEqual(await page.evaluate(() => window.previewErrors), []);
-    await expect.poll(() => page.evaluate(() => window.localPdfWorkers)).toEqual({ started: 3, stopped: 2 });
+    const pdfCount = fixturesWithPdfImages.filter(fixture => fixture.name.endsWith('.pdf')).length;
+    await expect.poll(() => page.evaluate(() => window.localPdfWorkers)).toEqual({ started: pdfCount, stopped: pdfCount - 1 });
     await page.evaluate(() => { window.viewer.destroy(); URL.revokeObjectURL(window.runtimeUrl); });
     await expect(page.locator('#host')).toBeEmpty();
-    await expect.poll(() => page.evaluate(() => window.localPdfWorkers)).toEqual({ started: 3, stopped: 3 });
+    await expect.poll(() => page.evaluate(() => window.localPdfWorkers)).toEqual({ started: pdfCount, stopped: pdfCount });
   } finally { await context.close(); await rm(offlineDirectory, { recursive: true }); }
   console.log(JSON.stringify({ browser: browser.version(), limit: 4_000_000, exactEncodings: true, es2020: true,
     offlineFileHtml: true, exactEmbeddedTiffPixels: true,

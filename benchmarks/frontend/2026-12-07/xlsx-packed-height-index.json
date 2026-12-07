@@ -1,0 +1,562 @@
+{
+  "date": "2026-12-07",
+  "environment": "Node 20.20.2 and Playwright headless browsers on macOS 26.6.2 arm64, Apple M4 Pro",
+  "rowHeightIndex": {
+    "fixtures": "The dense control has 1,048,576 rows, with a saved fractional height on alternate rows and 200 hidden rows. The unpacked control supplies the same records as a map. The packed sparse control changes most stored records to the default height.",
+    "method": "Seven alternating pairs of fresh Node processes per fixture. Both forced GCs before construction and both forced GCs after it are outside construction time. Retained ArrayBuffers count only the height index added to an already parsed source. Each trial hashes 65,536 row-to-offset and offset-to-row pairs and checks fixed, measured, hidden and final rows.",
+    "workloads": {
+      "dense": {
+        "geometrySha256": "e71be4c00ea5d7da3ee94116f4c6daa05a0d07db8ec4902c8c6cd30dc82cac11",
+        "totalHeightPx": 25095582.5,
+        "median": {
+          "before": {
+            "buildMs": 45.98,
+            "queriesMs": 26.52,
+            "retainedBuffers": 8911208
+          },
+          "after": {
+            "buildMs": 12.36,
+            "queriesMs": 32.84,
+            "retainedBuffers": 524200
+          }
+        },
+        "runs": [
+          {
+            "mode": "before",
+            "buildMs": 38.77,
+            "queriesMs": 20.69,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 11.02,
+            "queriesMs": 30.6,
+            "retainedBuffers": 524200
+          },
+          {
+            "mode": "after",
+            "buildMs": 11.42,
+            "queriesMs": 31.3,
+            "retainedBuffers": 524200
+          },
+          {
+            "mode": "before",
+            "buildMs": 39.8,
+            "queriesMs": 23.57,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "before",
+            "buildMs": 39.2,
+            "queriesMs": 23.91,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 11.92,
+            "queriesMs": 32.84,
+            "retainedBuffers": 524200
+          },
+          {
+            "mode": "after",
+            "buildMs": 15.94,
+            "queriesMs": 40.07,
+            "retainedBuffers": 524200
+          },
+          {
+            "mode": "before",
+            "buildMs": 45.98,
+            "queriesMs": 26.52,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "before",
+            "buildMs": 54.55,
+            "queriesMs": 43.07,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 14.76,
+            "queriesMs": 57.94,
+            "retainedBuffers": 524200
+          },
+          {
+            "mode": "after",
+            "buildMs": 15.8,
+            "queriesMs": 51.27,
+            "retainedBuffers": 524200
+          },
+          {
+            "mode": "before",
+            "buildMs": 60.75,
+            "queriesMs": 34.17,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "before",
+            "buildMs": 53.37,
+            "queriesMs": 29.86,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 12.36,
+            "queriesMs": 31.56,
+            "retainedBuffers": 524200
+          }
+        ]
+      },
+      "packed-sparse": {
+        "geometrySha256": "bf0ccbc6572996ae5e2433c380383e0c0186dd463a5494f7dbb0a4941829cf68",
+        "totalHeightPx": 21039282,
+        "median": {
+          "before": {
+            "buildMs": 47.08,
+            "queriesMs": 61.66,
+            "retainedBuffers": 0
+          },
+          "after": {
+            "buildMs": 42.98,
+            "queriesMs": 66.45,
+            "retainedBuffers": 0
+          }
+        },
+        "runs": [
+          {
+            "mode": "before",
+            "buildMs": 48.72,
+            "queriesMs": 75.05,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "after",
+            "buildMs": 60.96,
+            "queriesMs": 66.45,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "after",
+            "buildMs": 35.66,
+            "queriesMs": 79.82,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "before",
+            "buildMs": 36.06,
+            "queriesMs": 55.84,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "before",
+            "buildMs": 37.46,
+            "queriesMs": 61.66,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "after",
+            "buildMs": 55.53,
+            "queriesMs": 95.43,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "after",
+            "buildMs": 35.63,
+            "queriesMs": 44.43,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "before",
+            "buildMs": 47.08,
+            "queriesMs": 62.69,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "before",
+            "buildMs": 53.45,
+            "queriesMs": 61.06,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "after",
+            "buildMs": 44.74,
+            "queriesMs": 51.31,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "after",
+            "buildMs": 31.84,
+            "queriesMs": 66.55,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "before",
+            "buildMs": 31.95,
+            "queriesMs": 76.37,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "before",
+            "buildMs": 77.69,
+            "queriesMs": 58.49,
+            "retainedBuffers": 0
+          },
+          {
+            "mode": "after",
+            "buildMs": 42.98,
+            "queriesMs": 48.04,
+            "retainedBuffers": 0
+          }
+        ]
+      },
+      "unpacked": {
+        "geometrySha256": "e71be4c00ea5d7da3ee94116f4c6daa05a0d07db8ec4902c8c6cd30dc82cac11",
+        "totalHeightPx": 25095582.5,
+        "median": {
+          "before": {
+            "buildMs": 152.32,
+            "queriesMs": 42.77,
+            "retainedBuffers": 8911208
+          },
+          "after": {
+            "buildMs": 130.07,
+            "queriesMs": 36.74,
+            "retainedBuffers": 8911208
+          }
+        },
+        "runs": [
+          {
+            "mode": "before",
+            "buildMs": 119.69,
+            "queriesMs": 34.42,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 247.42,
+            "queriesMs": 51.64,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 106.02,
+            "queriesMs": 29.71,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "before",
+            "buildMs": 97.79,
+            "queriesMs": 42.77,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "before",
+            "buildMs": 183.67,
+            "queriesMs": 43.52,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 135.6,
+            "queriesMs": 35,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 129.87,
+            "queriesMs": 36.74,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "before",
+            "buildMs": 177.18,
+            "queriesMs": 45.17,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "before",
+            "buildMs": 152.32,
+            "queriesMs": 33.45,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 131.92,
+            "queriesMs": 52.03,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 130.07,
+            "queriesMs": 42.55,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "before",
+            "buildMs": 154.66,
+            "queriesMs": 28.83,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "before",
+            "buildMs": 115.6,
+            "queriesMs": 45.29,
+            "retainedBuffers": 8911208
+          },
+          {
+            "mode": "after",
+            "buildMs": 116.79,
+            "queriesMs": 32.01,
+            "retainedBuffers": 8911208
+          }
+        ]
+      }
+    }
+  },
+  "workbook": {
+    "fixture": "XlsxWriter 3.2.9 workbook with 524,287 authored heights in the dense worksheet, two tabs, three hidden rows, wrapped text at A2 and the last Excel cell XFD1048576.",
+    "archiveBytes": 1344669,
+    "sha256": "033afd1fa7fdfd31f60560baa6454e354be011284e1886119671b02b288e55e7",
+    "rowLimit": 1048576,
+    "finalCell": "XFD1048576",
+    "browserTiming": {
+      "method": "Five alternating split-build pairs in fresh Chromium contexts with an already available local Blob. First-row and ready times are observed through DOM updates. Each context performs seven returns to the dense tab from the compact tab, timing from the click through measurable layout of the final cell.",
+      "median": {
+        "before": {
+          "firstRowsMs": 69.6,
+          "readyMs": 630.2,
+          "remountMs": 32.9
+        },
+        "after": {
+          "firstRowsMs": 68.8,
+          "readyMs": 604.7,
+          "remountMs": 20.9
+        }
+      },
+      "runs": [
+        {
+          "mode": "before",
+          "firstRowsMs": 72.2,
+          "readyMs": 643,
+          "remountMs": [
+            37.4,
+            34.4,
+            33.9,
+            33.1,
+            33.2,
+            33.1,
+            33.3
+          ],
+          "heightIndexBuffers": [
+            8388584,
+            524296
+          ]
+        },
+        {
+          "mode": "split",
+          "firstRowsMs": 68.9,
+          "readyMs": 594.2,
+          "remountMs": [
+            21.4,
+            23.9,
+            19.7,
+            20.9,
+            19.5,
+            19,
+            18.9
+          ],
+          "heightIndexBuffers": [
+            524296
+          ]
+        },
+        {
+          "mode": "split",
+          "firstRowsMs": 69.5,
+          "readyMs": 604.7,
+          "remountMs": [
+            23.6,
+            24.9,
+            22.9,
+            22.8,
+            22.5,
+            22.4,
+            21.9
+          ],
+          "heightIndexBuffers": [
+            524296
+          ]
+        },
+        {
+          "mode": "before",
+          "firstRowsMs": 69.3,
+          "readyMs": 636.1,
+          "remountMs": [
+            36,
+            34.5,
+            32.9,
+            32.9,
+            32,
+            32.5,
+            32.8
+          ],
+          "heightIndexBuffers": [
+            8388584,
+            524296
+          ]
+        },
+        {
+          "mode": "before",
+          "firstRowsMs": 69.6,
+          "readyMs": 630.2,
+          "remountMs": [
+            36.3,
+            33.8,
+            32.2,
+            32.6,
+            32.4,
+            32.1,
+            32.3
+          ],
+          "heightIndexBuffers": [
+            8388584,
+            524296
+          ]
+        },
+        {
+          "mode": "split",
+          "firstRowsMs": 68.6,
+          "readyMs": 608.8,
+          "remountMs": [
+            21.9,
+            23.8,
+            21.2,
+            20.7,
+            20.9,
+            20.2,
+            20.1
+          ],
+          "heightIndexBuffers": [
+            524296
+          ]
+        },
+        {
+          "mode": "split",
+          "firstRowsMs": 68.8,
+          "readyMs": 601,
+          "remountMs": [
+            21.3,
+            23.7,
+            28.2,
+            20.3,
+            18.9,
+            18.9,
+            18.6
+          ],
+          "heightIndexBuffers": [
+            524296
+          ]
+        },
+        {
+          "mode": "before",
+          "firstRowsMs": 68.9,
+          "readyMs": 627.8,
+          "remountMs": [
+            36.9,
+            34.5,
+            32,
+            32.2,
+            32.3,
+            31.9,
+            32.5
+          ],
+          "heightIndexBuffers": [
+            8388584,
+            524296
+          ]
+        },
+        {
+          "mode": "before",
+          "firstRowsMs": 71.1,
+          "readyMs": 629.7,
+          "remountMs": [
+            36.6,
+            34.9,
+            32.4,
+            33.2,
+            33.1,
+            32.3,
+            32.9
+          ],
+          "heightIndexBuffers": [
+            8388584,
+            524296
+          ]
+        },
+        {
+          "mode": "split",
+          "firstRowsMs": 68.2,
+          "readyMs": 609.5,
+          "remountMs": [
+            22.2,
+            23.4,
+            19.9,
+            21.4,
+            22.1,
+            22.2,
+            21.8
+          ],
+          "heightIndexBuffers": [
+            524296
+          ]
+        }
+      ]
+    },
+    "layoutChecks": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "matchedModes": [
+          "previous split",
+          "current split",
+          "all-in-one gzip",
+          "all-in-one Brotli",
+          "CLI offline HTML"
+        ],
+        "gridGeometrySha256": "6ec159ed2163b8290960f7b52a093ac88e56163c2c868ae6b7e80c5b9670fa29",
+        "autoRowHeightPx": 104.156,
+        "lastRowHeightPx": 20
+      },
+      "firefox": {
+        "version": "159.0",
+        "matchedModes": [
+          "previous split",
+          "current split",
+          "all-in-one gzip",
+          "all-in-one Brotli",
+          "CLI offline HTML"
+        ],
+        "gridGeometrySha256": "6ec159ed2163b8290960f7b52a093ac88e56163c2c868ae6b7e80c5b9670fa29",
+        "autoRowHeightPx": 104.2,
+        "lastRowHeightPx": 20
+      },
+      "webkit": {
+        "version": "27.2",
+        "matchedModes": [
+          "previous split",
+          "current split",
+          "all-in-one gzip",
+          "all-in-one Brotli",
+          "CLI offline HTML"
+        ],
+        "gridGeometrySha256": "6ec159ed2163b8290960f7b52a093ac88e56163c2c868ae6b7e80c5b9670fa29",
+        "autoRowHeightPx": 104.0625,
+        "lastRowHeightPx": 20
+      }
+    },
+    "checks": "Saved view and row heights at the gap, retained automatic row height, restoration after switching tabs, exact final-cell value and height, and equivalent mounted row coordinates. The file:// HTML contains its own workbook. Chromium and Firefox use offline contexts. WebKit blocks HTTP(S) routes."
+  },
+  "productionDeliveryBytes": {
+    "gzip": 3990946,
+    "brotli": 3801991,
+    "gzipLimit": 4000000
+  }
+}

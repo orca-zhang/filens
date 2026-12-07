@@ -126,6 +126,30 @@ describe('variable row heights', () => {
     expect(packRowHeights(rows)).toBeUndefined();
   });
 
+  it('uses packed row minima across hidden rows and updates only automatic height overrides', () => {
+    const count = 12_000;
+    const fixed = Object.freeze({ height: 19.25, fixed: true });
+    const automatic = Object.freeze({ height: 39.5, fixed: false });
+    const inherited = Object.freeze({ fixed: true });
+    const rows = new Map(Array.from({ length: 5700 }, (_, i) =>
+      [i * 2 + 11, [fixed, automatic, inherited][i % 3]] as const));
+    const tracks = new VisibleTracks(count, [{ first: 13, last: 16 }, { first: 43, last: 80 }, { first: 11996, last: 12000 }]);
+    const source = { height: 26, fixed: false };
+    const measured = new Map([[11, 70], [19, 80.25], [102, 33.125]]);
+    const plain = new RowHeights(count, undefined, measured, tracks, { ...source, rows });
+    const packed = new RowHeights(count, undefined, measured, tracks, { ...source, rows: packRowHeights(rows)! });
+    for (const [row, height] of [[11, 90], [19, 95.125], [19, 9], [13, 45], [12000, 40], [11044, 88.25]]) {
+      expect(packed.set(row, height)).toBe(plain.set(row, height));
+    }
+    for (const row of [1, 11, 13, 17, 19, 21, 42, 43, 80, 81, 102, 159, 11044, 11995, 12001]) {
+      expect(packed.height(row)).toBe(plain.height(row));
+      const top = plain.before(row);
+      expect(packed.before(row)).toBe(top);
+      expect(packed.at(top - .125)).toBe(plain.at(top - .125));
+      expect(packed.at(top)).toBe(plain.at(top));
+    }
+  });
+
   it('retains the same sparse height data in both XML readers and independent cached models', async () => {
     const [fast, general] = await Promise.all([false, true].map(async forceGeneral =>
       loadXlsxWorkbook(await createRowHeightWorkbook({ forceGeneral }))));

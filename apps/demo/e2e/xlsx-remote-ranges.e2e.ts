@@ -162,6 +162,13 @@ for (const replace of [false, true]) test(`streams an XLSX wide table definition
   try {
     await page.goto(`./?url=${encodeURIComponent(server.url)}&lang=en`);
     await expect.poll(() => pending()?.sent).toBe(0);
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    await expect(at(3, 4)).toHaveText('local 12');
+    await expect(at(3, 4)).toHaveCSS('background-color', 'rgb(185, 160, 221)');
+    await expect(at(2, 2)).toHaveCSS('background-color', 'rgb(253, 230, 138)');
+    await expect(at(8, 3)).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('.wb-status')).toHaveText('Opening file…');
     if (replace) {
       await page.getByLabel('Import files', { exact: true }).setInputFiles({
         name: 'replacement.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement document')
@@ -169,9 +176,11 @@ for (const replace of [false, true]) test(`streams an XLSX wide table definition
       await expect.poll(() => pending()?.cancelled).toBe(true);
       await expect(page.locator('.wb-preview-stage')).toContainText('Replacement document');
     } else {
+      await at(3, 4).evaluate(cell => { cell.tabIndex = -1; cell.focus(); });
       server.resume();
       await expect(page.locator('.wb-status')).toHaveText('Preview ready');
-      const grid = page.locator('.xlsxv-grid');
+      await expect(at(3, 4)).toBeFocused();
+      await expect(at(8, 3)).toHaveText('7.000');
       await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; el.scrollTop = el.scrollHeight; });
       const cell = grid.locator('tr[aria-rowindex="1048577"] td[aria-colindex="16385"]');
       await expect(cell).toHaveText('4.500');
@@ -729,7 +738,7 @@ for (const [streamedWorksheet, uncachedFollower] of [[false, false], [true, fals
 for (const singleSheet of [false, true]) for (const replace of [false, true]) test((replace ? 'cancels a held XLSX external cache range on replacement'
   : 'reads XLSX external caches in batches and recalculates dependent cells') + ` (single sheet=${singleSheet})`, async ({ page }) => {
   const cacheRows = 6500;
-  const bytes = Buffer.from(await createExternalReferenceWorkbook({ cacheRows, storedCache: true, singleSheet }));
+  const bytes = Buffer.from(await createExternalReferenceWorkbook({ cacheRows, storedCache: true, singleSheet, mixedCacheRows: true }));
   const { start, size } = streamedZipPayload(bytes, 'xl/externalLinks/data.xml');
   const pendingOffset = start + entryRangeSize;
   const server = await serveZipFixture(bytes, 'xlsx');
@@ -782,6 +791,11 @@ for (const singleSheet of [false, true]) for (const replace of [false, true]) te
       await expect(cell(6, 1)).toHaveText(String(cacheRows * (cacheRows + 11) / 2));
       await expect(cell(6, 2)).toHaveText('東京 & 🧭');
       await expect(cell(6, 3)).toHaveText('8');
+      await expect(cell(7, 1)).toHaveText('東京 & 🧭 中 &lt;');
+      await expect(cell(7, 2)).toHaveText('TRUE');
+      await expect(cell(7, 3)).toHaveText('#DIV/0!');
+      await expect(cell(7, 4)).toHaveText('2024-02-29 14:30');
+      await expect(cell(7, 5)).toHaveText('0');
       expect(server.requests.filter(request => request.begin >= start && request.end <= start + size)
         .reduce((total, request) => total + request.sent, 0)).toBe(size);
     }
@@ -1335,12 +1349,16 @@ for (const wideColumns of [false, true]) test(wideColumns
   } finally { await server.close(); }
 });
 
-for (const [prefixed, separateGroups, trailingValidationExtension, hyperlinkCount, groupExtensionRecords = 0, ignoredErrorCount = 0] of [
+for (const [prefixed, separateGroups, trailingValidationExtension, hyperlinkCount, groupExtensionRecords = 0, ignoredErrorCount = 0,
+  extendedGroupExtension = false, largeTarget] of [
   [false, false, false, 0], [false, true, false, 0], [true, true, false, 0], [false, true, true, 0],
   [false, true, false, 24_000], [false, false, false, 0, 75_000], [true, false, false, 0, 75_000],
+  [false, false, false, 0, 75_000, 0, true],
+  [false, false, false, 0, 0, 0, false, 'extended'], [false, false, false, 0, 0, 0, false, 'base'],
   [false, false, false, 0, 0, 80_000], [true, false, false, 0, 0, 80_000]
 ] as const) test(ignoredErrorCount ? `${prefixed ? 'cancels' : 'resumes'} an XLSX range inside an ignored-error table` :
-  groupExtensionRecords ? `${prefixed ? 'cancels' : 'resumes'} an XLSX range inside a conditional group extension` :
+  largeTarget ? `resumes an XLSX range inside a large ${largeTarget === 'base' ? 'base' : 'Office 2010'} conditional target` :
+  groupExtensionRecords ? `${prefixed ? 'cancels' : 'resumes'} an XLSX range inside ${extendedGroupExtension ? 'an Office 2010' : 'a'} conditional group extension` :
   hyperlinkCount ? 'resumes an XLSX range inside a large hyperlink table' :
   trailingValidationExtension ? 'resumes an XLSX range inside trailing Office 2010 validations' : prefixed
   ? 'cancels pending large XLSX conditional metadata when replaced'
@@ -1348,9 +1366,12 @@ for (const [prefixed, separateGroups, trailingValidationExtension, hyperlinkCoun
   const bytes = Buffer.from(await createRepeatedConditionalWorkbook(24_000,
     { storeWorksheet: true, prefixed, linkedBar: true, separateGroups, precedingExtensions: true, trailingValidationExtension,
       precedingValidationCount: trailingValidationExtension ? 30_000 : separateGroups ? 9_000 : 1,
-      phoneticProperties: separateGroups, dataValidationCount: separateGroups ? 12_000 : 0, hyperlinkCount, groupExtensionRecords, ignoredErrorCount }));
+      phoneticProperties: separateGroups, dataValidationCount: separateGroups ? 12_000 : 0, hyperlinkCount, groupExtensionRecords,
+      extendedGroupExtension, extendedTargetCount: largeTarget === 'extended' ? 250_000 : 0,
+      baseTargetCount: largeTarget === 'base' ? 250_000 : 0, ignoredErrorCount }));
   const { start, size } = streamedWorksheetPayload(bytes, 's1');
   const heldList = ignoredErrorCount ? `${prefixed ? '<main:' : '<'}ignoredErrors>`
+    : largeTarget ? (largeTarget === 'base' ? 'sqref="$A$1:$B$4' : '<m:sqref>$A$1:$B$4')
     : groupExtensionRecords ? 'urn:fixture:rule-metadata' : hyperlinkCount ? '<hyperlinks>'
     : trailingValidationExtension ? '<e:dataValidations ' : undefined;
   const held = start + (heldList
@@ -1359,6 +1380,7 @@ for (const [prefixed, separateGroups, trailingValidationExtension, hyperlinkCoun
   if (hyperlinkCount) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf('</hyperlinks>', start));
   if (trailingValidationExtension) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf('</e:dataValidations>', start));
   if (groupExtensionRecords) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf('</extra:properties>', start));
+  if (largeTarget) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf(largeTarget === 'base' ? '"' : '</m:sqref>', held));
   if (ignoredErrorCount) expect(held + entryRangeSize).toBeLessThan(bytes.indexOf(`${prefixed ? '</main:' : '</'}ignoredErrors>`, start));
   const server = await serveZipFixture(bytes, 'xlsx');
   const ranges = () => server.requests.filter(request => request.begin >= start && request.begin < start + size);

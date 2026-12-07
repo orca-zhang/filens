@@ -25,9 +25,10 @@ const arrayBarriers = new WeakMap<ParsedSheet, RowRangeIndex<ParsedArrayFormula>
 
 export function horizontalBarriers(sheet: ParsedSheet, rowIndex: number, columns: readonly [number, number]): ParsedMerge[] {
   const ranges: ParsedMerge[] = [];
-  if (!sheet.merges?.length && !sheet.arrayFormulas?.length) return ranges;
+  const merges = sheetMerges(sheet);
+  if (!merges && !sheet.arrayFormulas?.length) return ranges;
   const collect = (range: ParsedMerge) => { ranges.push(range); };
-  sheetMerges(sheet)?.forEachAtRow(rowIndex, columns, collect);
+  merges?.forEachAtRow(rowIndex, columns, collect);
   if (sheet.arrayFormulas?.length) {
     let index = arrayBarriers.get(sheet);
     if (!index) {

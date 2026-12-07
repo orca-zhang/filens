@@ -1,0 +1,594 @@
+{
+  "date": "2026-12-07",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "v20.20.2",
+  "scope": "Complete XLSX preview parsing of a local Blob with an embedded external workbook cache.",
+  "fixture": {
+    "generator": "packages/xlsx/test/fixtures/external-reference-workbook.mjs#createExternalReferenceWorkbook",
+    "options": {
+      "cacheRows": 100000,
+      "mixedCacheRows": true
+    },
+    "controlOptions": {
+      "cacheRows": 100000
+    },
+    "summaryValues": [
+      "5000550000",
+      "東京 & 🧭",
+      "8",
+      "  東京 & 🧭 中 &lt;  ",
+      "TRUE",
+      "#DIV/0!",
+      "2024-02-29 14:30",
+      "0",
+      "84"
+    ]
+  },
+  "method": "Five paired fresh Node processes per archive alternate the before/after order. Each process starts with the same opened ZIP and uses preview parsing with a cancellation signal. Timing and peak process RSS end before formula resolution and model hashing. The checksum covers every external row, cell column, value and type, external defined names, and worksheet formula results. XML parser input counts include the reconstructed scope of each row batch.",
+  "measurements": {
+    "DEFLATE": {
+      "archiveBytes": 5095807,
+      "archiveSha256": "aa31dba7870da11b827a070d7dc7fdb942cba0e493928b5a2eeb4e2946793285",
+      "cacheXmlBytes": 39952820,
+      "cachedRows": 100005,
+      "cachedCells": 831263,
+      "modelSha256": "5a525ccb03fa6bbee0d06f31cd3e165c2f2c7cd83961cb2f34d38c1571d037e6",
+      "before": {
+        "medianParseMs": 3299.477,
+        "medianPeakRssMiB": 382.875,
+        "medianFirstSheetMs": 11.199,
+        "externalXmlCharsParsedIntoObjects": 39951221,
+        "externalRowBatchesParsedIntoObjects": 77
+      },
+      "after": {
+        "medianParseMs": 621.055,
+        "medianPeakRssMiB": 245.422,
+        "medianFirstSheetMs": 11.18,
+        "externalXmlCharsParsedIntoObjects": 0,
+        "externalRowBatchesParsedIntoObjects": 0
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "variant": "before",
+          "parseMs": 3306.702,
+          "peakRssKiB": 393040,
+          "firstSheetMs": 10.844082999999998,
+          "maxEventLoopDelayMs": 78.708735,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33531,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 39951221,
+          "externalBatches": 77
+        },
+        {
+          "pair": 1,
+          "variant": "after",
+          "parseMs": 613.503291,
+          "peakRssKiB": 267136,
+          "firstSheetMs": 11.210499999999996,
+          "maxEventLoopDelayMs": 20.725759,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33531,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 0,
+          "externalBatches": 0
+        },
+        {
+          "pair": 2,
+          "variant": "after",
+          "parseMs": 621.0553749999999,
+          "peakRssKiB": 251312,
+          "firstSheetMs": 10.517832999999996,
+          "maxEventLoopDelayMs": 21.315583,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33531,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 0,
+          "externalBatches": 0
+        },
+        {
+          "pair": 2,
+          "variant": "before",
+          "parseMs": 3299.4765,
+          "peakRssKiB": 396384,
+          "firstSheetMs": 11.569541000000001,
+          "maxEventLoopDelayMs": 78.774271,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33531,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 39951221,
+          "externalBatches": 77
+        },
+        {
+          "pair": 3,
+          "variant": "before",
+          "parseMs": 3286.968334,
+          "peakRssKiB": 392064,
+          "firstSheetMs": 11.616624999999999,
+          "maxEventLoopDelayMs": 78.446591,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33531,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 39951221,
+          "externalBatches": 77
+        },
+        {
+          "pair": 3,
+          "variant": "after",
+          "parseMs": 622.066667,
+          "peakRssKiB": 264432,
+          "firstSheetMs": 11.180333000000005,
+          "maxEventLoopDelayMs": 19.464191,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33531,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 0,
+          "externalBatches": 0
+        },
+        {
+          "pair": 4,
+          "variant": "after",
+          "parseMs": 623.299417,
+          "peakRssKiB": 242704,
+          "firstSheetMs": 10.716125000000005,
+          "maxEventLoopDelayMs": 20.463615,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33531,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 0,
+          "externalBatches": 0
+        },
+        {
+          "pair": 4,
+          "variant": "before",
+          "parseMs": 3300.780917,
+          "peakRssKiB": 363408,
+          "firstSheetMs": 11.199207999999999,
+          "maxEventLoopDelayMs": 80.216063,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33531,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 39951221,
+          "externalBatches": 77
+        },
+        {
+          "pair": 5,
+          "variant": "before",
+          "parseMs": 3299.301917,
+          "peakRssKiB": 389600,
+          "firstSheetMs": 11.004958000000002,
+          "maxEventLoopDelayMs": 81.002495,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33531,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 39951221,
+          "externalBatches": 77
+        },
+        {
+          "pair": 5,
+          "variant": "after",
+          "parseMs": 617.458083,
+          "peakRssKiB": 230736,
+          "firstSheetMs": 11.631874999999994,
+          "maxEventLoopDelayMs": 20.299775,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33531,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 0,
+          "externalBatches": 0
+        }
+      ]
+    },
+    "STORE": {
+      "archiveBytes": 40021423,
+      "archiveSha256": "ac1f2772c1d6b192115d0d6e286a87fdab8350b75e4e4c068b01eaa05bc8037b",
+      "cacheXmlBytes": 39952820,
+      "cachedRows": 100005,
+      "cachedCells": 831263,
+      "modelSha256": "5a525ccb03fa6bbee0d06f31cd3e165c2f2c7cd83961cb2f34d38c1571d037e6",
+      "before": {
+        "medianParseMs": 3304.373,
+        "medianPeakRssMiB": 410.266,
+        "medianFirstSheetMs": 11.266,
+        "externalXmlCharsParsedIntoObjects": 39951221,
+        "externalRowBatchesParsedIntoObjects": 77
+      },
+      "after": {
+        "medianParseMs": 507.635,
+        "medianPeakRssMiB": 192.547,
+        "medianFirstSheetMs": 11.301,
+        "externalXmlCharsParsedIntoObjects": 0,
+        "externalRowBatchesParsedIntoObjects": 0
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "variant": "before",
+          "parseMs": 3192.872916,
+          "peakRssKiB": 408960,
+          "firstSheetMs": 11.935500000000005,
+          "maxEventLoopDelayMs": 82.706431,
+          "bytesCalls": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 39951221,
+          "externalBatches": 77
+        },
+        {
+          "pair": 1,
+          "variant": "after",
+          "parseMs": 500.86558399999996,
+          "peakRssKiB": 197168,
+          "firstSheetMs": 10.998374999999996,
+          "maxEventLoopDelayMs": 17.498111,
+          "bytesCalls": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 0,
+          "externalBatches": 0
+        },
+        {
+          "pair": 2,
+          "variant": "after",
+          "parseMs": 501.51012499999996,
+          "peakRssKiB": 196096,
+          "firstSheetMs": 11.300665999999993,
+          "maxEventLoopDelayMs": 18.268159,
+          "bytesCalls": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 0,
+          "externalBatches": 0
+        },
+        {
+          "pair": 2,
+          "variant": "before",
+          "parseMs": 3391.590458,
+          "peakRssKiB": 364768,
+          "firstSheetMs": 10.547916999999998,
+          "maxEventLoopDelayMs": 83.034111,
+          "bytesCalls": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 39951221,
+          "externalBatches": 77
+        },
+        {
+          "pair": 3,
+          "variant": "before",
+          "parseMs": 3312.9748750000003,
+          "peakRssKiB": 426560,
+          "firstSheetMs": 11.786709000000002,
+          "maxEventLoopDelayMs": 80.019455,
+          "bytesCalls": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 39951221,
+          "externalBatches": 77
+        },
+        {
+          "pair": 3,
+          "variant": "after",
+          "parseMs": 518.9199169999999,
+          "peakRssKiB": 219856,
+          "firstSheetMs": 11.732375000000005,
+          "maxEventLoopDelayMs": 17.907711,
+          "bytesCalls": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 0,
+          "externalBatches": 0
+        },
+        {
+          "pair": 4,
+          "variant": "after",
+          "parseMs": 524.462667,
+          "peakRssKiB": 201744,
+          "firstSheetMs": 12.417457999999982,
+          "maxEventLoopDelayMs": 17.104895,
+          "bytesCalls": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 0,
+          "externalBatches": 0
+        },
+        {
+          "pair": 4,
+          "variant": "before",
+          "parseMs": 3304.3729999999996,
+          "peakRssKiB": 421312,
+          "firstSheetMs": 11.266125000000002,
+          "maxEventLoopDelayMs": 87.425023,
+          "bytesCalls": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 39951221,
+          "externalBatches": 77
+        },
+        {
+          "pair": 5,
+          "variant": "before",
+          "parseMs": 3197.6576670000004,
+          "peakRssKiB": 420112,
+          "firstSheetMs": 10.638750000000002,
+          "maxEventLoopDelayMs": 84.606975,
+          "bytesCalls": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 39951221,
+          "externalBatches": 77
+        },
+        {
+          "pair": 5,
+          "variant": "after",
+          "parseMs": 507.63475000000005,
+          "peakRssKiB": 197104,
+          "firstSheetMs": 10.944500000000005,
+          "maxEventLoopDelayMs": 18.120703,
+          "bytesCalls": 0,
+          "maxChunkBytes": 1048576,
+          "decompressedBytes": 39952820,
+          "externalBatchChars": 0,
+          "externalBatches": 0
+        }
+      ]
+    },
+    "numeric-heavy DEFLATE control": {
+      "archiveBytes": 4818279,
+      "archiveSha256": "34ded902b15d55140f4b55230b808789e47b65758c40a938354c36067394a5ea",
+      "cacheXmlBytes": 38099723,
+      "cachedRows": 100005,
+      "cachedCells": 800008,
+      "modelSha256": "0674589a77836245ce2b044b7ac13a83c72706a58ff71d6a88ade7f6a3eb1234",
+      "before": {
+        "medianParseMs": 615.152,
+        "medianPeakRssMiB": 215.5,
+        "medianFirstSheetMs": 19.756
+      },
+      "after": {
+        "medianParseMs": 537.347,
+        "medianPeakRssMiB": 226.953,
+        "medianFirstSheetMs": 19.993
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "variant": "before",
+          "parseMs": 626.350166,
+          "peakRssKiB": 220672,
+          "firstSheetMs": 20.169125000000008,
+          "maxEventLoopDelayMs": 63.832063,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "pair": 1,
+          "variant": "after",
+          "parseMs": 537.346833,
+          "peakRssKiB": 232400,
+          "firstSheetMs": 20.134874999999994,
+          "maxEventLoopDelayMs": 19.546111,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "pair": 2,
+          "variant": "after",
+          "parseMs": 552.275417,
+          "peakRssKiB": 220048,
+          "firstSheetMs": 20.99208399999999,
+          "maxEventLoopDelayMs": 19.464191,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "pair": 2,
+          "variant": "before",
+          "parseMs": 615.1515830000001,
+          "peakRssKiB": 219712,
+          "firstSheetMs": 20.135000000000005,
+          "maxEventLoopDelayMs": 63.897599,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "pair": 3,
+          "variant": "before",
+          "parseMs": 614.654584,
+          "peakRssKiB": 231808,
+          "firstSheetMs": 19.359792,
+          "maxEventLoopDelayMs": 62.586879,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "pair": 3,
+          "variant": "after",
+          "parseMs": 535.617541,
+          "peakRssKiB": 241952,
+          "firstSheetMs": 19.567666000000003,
+          "maxEventLoopDelayMs": 20.135935,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "pair": 4,
+          "variant": "after",
+          "parseMs": 539.474333,
+          "peakRssKiB": 238400,
+          "firstSheetMs": 19.992958,
+          "maxEventLoopDelayMs": 19.841023,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "pair": 4,
+          "variant": "before",
+          "parseMs": 613.834292,
+          "peakRssKiB": 233696,
+          "firstSheetMs": 19.755624999999995,
+          "maxEventLoopDelayMs": 62.816255,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "pair": 5,
+          "variant": "before",
+          "parseMs": 621.118458,
+          "peakRssKiB": 212640,
+          "firstSheetMs": 18.942999999999998,
+          "maxEventLoopDelayMs": 63.733759,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        },
+        {
+          "pair": 5,
+          "variant": "after",
+          "parseMs": 536.736542,
+          "peakRssKiB": 232256,
+          "firstSheetMs": 19.552959,
+          "maxEventLoopDelayMs": 19.906559,
+          "bytesCalls": 0,
+          "maxChunkBytes": 33453,
+          "decompressedBytes": 38099723
+        }
+      ]
+    }
+  },
+  "packagedBrowserChecks": {
+    "cases": [
+      [
+        "chromium",
+        "deflate.xlsx",
+        "split"
+      ],
+      [
+        "webkit",
+        "deflate.xlsx",
+        "split"
+      ],
+      [
+        "firefox",
+        "deflate.xlsx",
+        "split"
+      ],
+      [
+        "chromium",
+        "deflate.xlsx",
+        "gzip"
+      ],
+      [
+        "webkit",
+        "deflate.xlsx",
+        "gzip"
+      ],
+      [
+        "chromium",
+        "deflate.xlsx",
+        "br"
+      ],
+      [
+        "firefox",
+        "deflate.xlsx",
+        "gzip"
+      ],
+      [
+        "webkit",
+        "deflate.xlsx",
+        "br"
+      ],
+      [
+        "chromium",
+        "deflate.xlsx",
+        "offline"
+      ],
+      [
+        "firefox",
+        "deflate.xlsx",
+        "br"
+      ],
+      [
+        "chromium",
+        "store.xlsx",
+        "split"
+      ],
+      [
+        "webkit",
+        "deflate.xlsx",
+        "offline"
+      ],
+      [
+        "chromium",
+        "store.xlsx",
+        "gzip"
+      ],
+      [
+        "firefox",
+        "deflate.xlsx",
+        "offline"
+      ],
+      [
+        "webkit",
+        "store.xlsx",
+        "split"
+      ],
+      [
+        "chromium",
+        "store.xlsx",
+        "br"
+      ],
+      [
+        "firefox",
+        "store.xlsx",
+        "split"
+      ],
+      [
+        "webkit",
+        "store.xlsx",
+        "gzip"
+      ],
+      [
+        "chromium",
+        "store.xlsx",
+        "offline"
+      ],
+      [
+        "firefox",
+        "store.xlsx",
+        "gzip"
+      ],
+      [
+        "webkit",
+        "store.xlsx",
+        "br"
+      ],
+      [
+        "firefox",
+        "store.xlsx",
+        "br"
+      ],
+      [
+        "webkit",
+        "store.xlsx",
+        "offline"
+      ],
+      [
+        "firefox",
+        "store.xlsx",
+        "offline"
+      ]
+    ],
+    "gzipBytes": 3988508,
+    "brotliBytes": 3800049
+  }
+}

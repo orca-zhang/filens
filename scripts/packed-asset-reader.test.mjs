@@ -136,3 +136,42 @@ test('reverses byte shuffling before XOR on an odd-length WASM data range', asyn
   assert.throws(() => read([11, 20, 13, 20])(0), /Invalid packed/);
   assert.throws(() => read(undefined)(0), /Invalid packed/);
 });
+
+test('restores grouped WASM function bodies to their original order', async () => {
+  const decoder = (await readFile(new URL('../packages/preview/vendor/lzma/decoder.wasm', import.meta.url))).toString('base64');
+  function leb(value) {
+    const bytes = [];
+    while (value >= 128) { bytes.push((value & 127) | 128); value >>>= 7; }
+    return Buffer.from([...bytes, value]);
+  }
+  const lengths = [130, 3, 300, 18, 4, 1024, 17];
+  const bodies = lengths.map(length => {
+    const bytes = Buffer.alloc(length, 1);
+    bytes[0] = 0;
+    bytes[length - 1] = 11;
+    return bytes;
+  });
+  const headers = lengths.map(leb);
+  const sectionSize = 1 + bodies.reduce((size, body, index) => size + body.length + headers[index].length, 0);
+  const prefix = Buffer.concat([Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0,
+    3, bodies.length + 1, bodies.length, ...bodies.map(() => 0), 10]), leb(sectionSize), Buffer.of(bodies.length)]);
+  const wasm = Buffer.concat([prefix, ...bodies.flatMap((body, index) => [headers[index], body])]);
+  assert(new WebAssembly.Module(wasm));
+  // The table holds all length prefixes in source order before the eight body groups.
+  const streams = [headers, [bodies[1], bodies[4]], [bodies[3], bodies[6]], [], [], [bodies[0]], [bodies[2]], [], [bodies[5]]];
+  const offsets = [prefix.length];
+  for (const stream of streams) offsets.push(offsets.at(-1) + stream.reduce((size, part) => size + part.length, 0));
+  const payload = Buffer.concat([prefix, ...streams.flat()]);
+  const compressed = await new Promise((resolve, reject) => lzma.compress(payload, 1,
+    (result, error) => error ? reject(error) : resolve(Buffer.from(result).toString('base64'))));
+  const gzip = gzipSync(wasm), checksum = gzip.readUInt32LE(gzip.length - 8);
+  const read = (ranges, kind = 2) => createPackedAssetReader(decoder, compressed, [[kind, wasm.length]], wasm.length, checksum,
+    undefined, null, null, ranges);
+  const url = read(offsets)(0);
+  try { assert.deepEqual(Buffer.from(await (await fetch(url)).arrayBuffer()), wasm); }
+  finally { URL.revokeObjectURL(url); }
+  assert.throws(() => read(offsets, 0)(0), /Invalid packed/);
+  assert.throws(() => read([offsets[0], offsets[1] - 1, ...offsets.slice(2)])(0), /Invalid packed/);
+  assert.throws(() => read([...offsets.slice(0, -1), wasm.length + 1])(0), /Invalid packed/);
+  assert.throws(() => read(undefined)(0), /Invalid packed/);
+});

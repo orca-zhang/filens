@@ -11,8 +11,8 @@ import type { ParsedCell, ParsedSheet } from '../src/types';
 import { sheetTracks } from '../src/visible-tracks';
 import { clonePreviewWorkbook } from '../src/workbook-cache';
 import { createFrequencyWorkbook } from './fixtures/aggregate-workbook.mjs';
-import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createConditionalSpillAggregateWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
-  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createIndexSelectorWorkbook, createIndirectArrayWorkbook, createLambdaWorkbook, createLegacyScalarWorkbook, createLegacyTableLookupWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
+import { createAccumulationWorkbook, createArrayPredicateWorkbook, createArraySpillWorkbook, createBlockedSpillWorkbook, createBroadcastWorkbook, createChoiceCriteriaWorkbook, createConditionalReferencesWorkbook, createConditionalSpillAggregateWorkbook, createCoordinateFormulaWorkbook, createCountBlankWorkbook,
+  createDistinctRecordWorkbook, createFlattenSpillWorkbook, createFormulaDisplayWorkbook, createGroupByWorkbook, createImplicitIntersectionWorkbook, createIndexSelectorWorkbook, createIndirectArrayWorkbook, createInferredSpillWorkbook, createLambdaWorkbook, createLegacyScalarWorkbook, createLegacyTableLookupWorkbook, createMapWorkbook, createMatrixWorkbook, createOffsetWorkbook, createOrderedConditionalWorkbook, createPivotByWorkbook, createReferenceInfoWorkbook, createReferenceOperatorsWorkbook, createSequenceWorkbook, createSliceSpillWorkbook,
   createRandomWorkbook, createReverseSpillLookupWorkbook, createScalarFormulaRulesWorkbook, createSortSpillWorkbook, createStackSpillWorkbook, createTextSplitWorkbook, createTrimRangeWorkbook, createUniqueOptionWorkbook, createWorkdayArrayWorkbook, createWrapExpandWorkbook, createXlookupSpillWorkbook, createXmatchWorkbook } from './fixtures/array-selection-workbook.mjs';
 
 afterEach(() => {
@@ -21,6 +21,47 @@ afterEach(() => {
 });
 
 describe('declared worksheet array formulas', () => {
+  it.each([false, true])('expands anchor-only dynamic arrays across sheets (zero cache: %s)', async useZeroCache => {
+    const source = await createInferredSpillWorkbook(useZeroCache);
+    const workbook = await loadXlsxWorkbook(source);
+    const { sheets: [summary, ledger, large] } = clonePreviewWorkbook(workbook);
+    expect([ledger.rowCount, ledger.columnCount]).toEqual([4, 2]);
+    expect([large.rowCount, large.columnCount]).toEqual([1_048_576, 16_384]);
+    expect(large.columnWidths).toHaveLength(16_384);
+    expect(sheetTracks(large).rows.count).toBe(1_048_575);
+    expect(sheetTracks(large).rows.includes(2)).toBe(false);
+    expect(summary.rows[0].cells.map(cell => resolveCellValue(summary, cell))).toEqual([
+      '1048576', '16384', '17179869184', '17179869184', '36'
+    ]);
+    expect(resolveCellValue(summary, summary.rows[1].cells[0])).toBe('5');
+    expect(displaySpillCell(summary, 3, 2)?.value).toBe('8');
+    expect(displaySpillCell(summary, 3, 5)?.value).toBe('43');
+    expect(displaySpillCell(large, 1_048_576, 16_384)?.value).toBe('17179869184');
+    expect(large.rows[0].cells).toHaveLength(1);
+  });
+
+  it('recalculates blocked dynamic spills before returning their references', async () => {
+    const { sheets: [summary, , large] } = await loadXlsxWorkbook(await createBlockedSpillWorkbook());
+    const reads = vi.spyOn(WorksheetCellIndex.prototype, 'get');
+    const displayed = (sheet: ParsedSheet, ref: string) => {
+      const cell = sheet.rows.flatMap(row => row.cells).find(cell => cell.ref === ref)!;
+      return resolveCellValue(sheet, cell);
+    };
+    expect(displayed(summary, 'A1')).toBe('#REF!');
+    expect(displayed(summary, 'B1')).toBe('#SPILL!');
+    expect(displayed(summary, 'C1')).toBe('#REF!');
+    expect(displayed(summary, 'D1')).toBe('2');
+    expect(displayed(summary, 'E1')).toBe('#REF!');
+    expect(displayed(summary, 'A2')).toBe('#SPILL!');
+    expect(displayed(summary, 'C2')).toBe('#SPILL!');
+    expect(displayed(summary, 'I2')).toBe('1');
+    expect(displayed(summary, 'I3')).toBe('2');
+    expect(displayed(summary, 'K2')).toBe('#SPILL!');
+    expect(displayed(summary, 'XFD1048576')).toBe('#SPILL!');
+    expect(displayed(large, 'XFD1048576')).toBe('0');
+    expect(reads.mock.calls.length).toBeLessThan(100);
+  });
+
   it('evaluates conditional aggregates over full-height spills with repeated defaults', async () => {
     const { sheets: [summary, , large] } = await loadXlsxWorkbook(await createConditionalSpillAggregateWorkbook());
     const values = summary.rows.map(row => row.cells.map(cell => resolveCellValue(summary, cell)));

@@ -17,6 +17,7 @@ import { colorReader } from '../src/style-appearance';
 import * as simpleCellFormats from '../src/simple-cell-formats';
 import { readTableStyle, readTableStyles, tableStyleWindow } from '../src/table-styles';
 import { columnStyleLookup } from '../src/column-styles';
+import type { ParsedSheet } from '../src/types';
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
@@ -200,6 +201,26 @@ describe('XLSX cell appearance', () => {
     expect(wide?.columns.at(-1)).toBe('Value & Tax');
     expect(wide?.autoFilter?.sortDescending).toEqual(new Map([[16_384, true]]));
     expect(wide?.differentialStyles?.columns?.get(16_372)?.total?.numberFormat).toBe('0.000');
+    expect(resolveCellValue(sheet, sheet.rows.at(-1)!.cells[0])).toBe('4.5');
+  });
+
+  it.each([false, true])('publishes worksheet values before a large table part (buffered worksheet: %s)', async buffered => {
+    const source = await createWideTableWorkbook({ prefixed: true });
+    const zipEntries = await openZipArchive(source);
+    if (buffered) zipEntries.get('xl/worksheets/sheet.xml')!.chunks = undefined;
+    const table = vi.spyOn(zipEntries.get('xl/tables/large.xml')!, 'chunks');
+    const onRows = vi.fn((sheet: ParsedSheet) => {
+      expect(table).not.toHaveBeenCalled();
+      expect(sheet.tables?.map(({ name }) => name)).toEqual(['Ledger']);
+    });
+    const { sheets: [sheet] } = await readXlsxWorkbook(source, { descriptor: { source }, zipEntries }, { onRows });
+    expect(onRows).toHaveBeenCalledOnce();
+    expect(table).toHaveBeenCalledOnce();
+    const partial = onRows.mock.calls[0][0];
+    expect(partial).not.toBe(sheet);
+    expect(partial.rows).toEqual(sheet.rows);
+    expect(partial.tables?.map(({ name }) => name)).toEqual(['Ledger']);
+    expect(sheet.tables?.map(({ name }) => name)).toEqual(['Ledger', 'LargeLedger']);
     expect(resolveCellValue(sheet, sheet.rows.at(-1)!.cells[0])).toBe('4.5');
   });
 

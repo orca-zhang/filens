@@ -1,12 +1,55 @@
 import JSZip from 'jszip';
+import { openZipArchive } from '@filens/core';
 import { describe, expect, it, vi } from 'vitest';
 import { appendSheetRows, createSheetTable, createXlsxPreviewDriver, createXlsxPreviewRoutes, loadCsvWorkbook, loadXlsxWorkbook, resolveCellValue, type ParsedSheet } from '../src';
+import { SheetRowWindow } from '../src/table';
+import { createWideTableWorkbook } from './fixtures/styled-table-workbook.mjs';
 
 function csvBlob(bytes: Uint8Array<ArrayBuffer>, type: string): Blob {
   return Object.assign(new Blob([bytes], { type }), { arrayBuffer: async () => bytes.slice().buffer });
 }
 
 describe('XLSX preview driver', () => {
+  it('renders the final active worksheet once after a pending table loads', async () => {
+    const source = await createWideTableWorkbook({ prefixed: true });
+    const zipEntries = await openZipArchive(source);
+    const table = zipEntries.get('xl/tables/large.xml')!;
+    const chunks = table.chunks!.bind(table);
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    table.chunks = async function* (...args) {
+      await held;
+      yield* chunks(...args);
+    };
+    const started = vi.spyOn(table, 'chunks');
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const refresh = vi.spyOn(SheetRowWindow.prototype, 'refresh');
+    const host = document.body.appendChild(document.createElement('div'));
+    const session = createXlsxPreviewDriver().createSession(host);
+    const running = session.load(source, { descriptor: { source, extension: 'xlsx' }, zipEntries });
+    const at = (row: number, column: number) => host.querySelector<HTMLTableCellElement>(
+      `tbody tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
+    try {
+      await vi.waitFor(() => expect(started).toHaveBeenCalledOnce());
+      expect(at(3, 4)?.textContent).toBe('local 12');
+      expect(at(8, 3)?.getAttribute('aria-busy')).toBe('true');
+      at(3, 4)!.tabIndex = -1;
+      at(3, 4)!.focus();
+      release();
+      await running;
+      expect(at(8, 3)?.textContent).toBe('7.000');
+      expect(document.activeElement).toBe(at(3, 4));
+      expect(refresh.mock.calls.filter(([reason]) => reason === 'fonts')).toHaveLength(0);
+    } finally {
+      release();
+      await running.catch(() => {});
+      session.destroy();
+      host.remove();
+      canvas.mockRestore();
+      refresh.mockRestore();
+    }
+  });
+
   it('returns identical cells for the fast and general worksheet parsers', async () => {
     const zip = await JSZip.loadAsync(await createWorkbookFixture());
     const rows = Array.from({ length: 500 }, (_, index) => {

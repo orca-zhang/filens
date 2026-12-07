@@ -36,7 +36,8 @@ for (const mode of ['split', 'all-in-one']) {
   if (regexAssets.length !== 1) throw new Error('XLSX regex WASM must remain an on-demand asset.');
   const openJpeg = runtime.filter(file => file.file === 'pdf/openjpeg.wasm');
   const jbig2 = runtime.filter(file => file.file === 'pdf/jbig2.wasm');
-  if (openJpeg.length !== 1 || jbig2.length !== 1) throw new Error('PDF image decoders must remain on-demand assets.');
+  const qcms = runtime.filter(file => file.file === 'pdf/qcms_bg.wasm');
+  if ([openJpeg, jbig2, qcms].some(assets => assets.length !== 1)) throw new Error('PDF image WASM must remain on demand.');
   const motionPhoto = runtime.filter(file => file.file === 'media/motion-photo.js');
   if (motionPhoto.length !== 1) throw new Error('The Motion Photo runtime must remain an on-demand asset.');
   const archiveMagic = (await readFile(path.join(dist, 'archive/7zz.wasm'))).subarray(0, 96).toString('base64');
@@ -53,7 +54,7 @@ for (const mode of ['split', 'all-in-one']) {
   const mainRuntime = runtime.filter(file => !archiveAssets.includes(file) && !regexAssets.includes(file)
     && !fabricationAssets.includes(file) && !ifcAssets.includes(file) && !dgnAssets.includes(file)
     && !revitAssets.includes(file) && !cadWorker.includes(file) && !motionPhoto.includes(file)
-    && !openJpeg.includes(file) && !jbig2.includes(file));
+    && !openJpeg.includes(file) && !jbig2.includes(file) && !qcms.includes(file));
   if (mode === 'all-in-one' && (mainRuntime.length !== 1 || mainRuntime[0].file !== 'filens.js')) {
     throw new Error('All-in-one build contains unexpected external runtime files');
   }
@@ -61,7 +62,7 @@ for (const mode of ['split', 'all-in-one']) {
   measurements[mode] = { files, main: sum(mainRuntime), archive: sum(archiveAssets),
     fabrication: sum(fabricationAssets), ifc: sum(ifcAssets), dgn: sum(dgnAssets), revit: sum(revitAssets),
     cadWorker: sum(cadWorker), motionPhoto: sum(motionPhoto), xlsxRegex: sum(regexAssets),
-    openJpeg: sum(openJpeg), jbig2: sum(jbig2), total: sum(runtime) };
+    openJpeg: sum(openJpeg), jbig2: sum(jbig2), qcms: sum(qcms), total: sum(runtime) };
   if (mode === 'all-in-one') {
     const packing = JSON.parse(await readFile(path.join(dist, 'asset-packing.json'), 'utf8'));
     measurements[mode].delivery = { raw: measurements[mode].main.raw,
@@ -108,7 +109,7 @@ await cp(path.join(directory, 'dist/all-in-one/asset-packing.json'), path.join(r
 await cp(path.join(directory, 'dist/all-in-one/assets'), path.join(root, 'dist/preview/assets'), { recursive: true });
 await cp(path.join(directory, 'src/public.d.ts'), path.join(directory, 'dist/index.d.ts'));
 await cp(path.join(root, 'LICENSE'), path.join(directory, 'LICENSE'));
-await writeFile(path.join(root, 'docs/preview-build-sizes.json'), `${JSON.stringify({ date: new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai'}).format(new Date()), version, unit:'bytes', scope:'Current source preview runtime build (can differ from the published archive with the same base version), including Vue, CSS, workers and document/image/truck STEP WASM. Archive and IFC worker/WASM, DGN and Revit WASM and their shared CAD worker, fabrication worker, Motion Photo runtime, PDF OpenJPEG WASM and XLSX regex WASM are recorded separately from the main runtime and included in the total. Excludes OCCT, HTML, notices, maps and source files. MB = 1000000 bytes. Package version and registry verification are recorded separately.', builds:measurements }, null, 2)}\n`);
+await writeFile(path.join(root, 'docs/preview-build-sizes.json'), `${JSON.stringify({ date: new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai'}).format(new Date()), version, unit:'bytes', scope:'Current source preview runtime build (can differ from the published archive with the same base version), including Vue, CSS, workers and document/image/truck STEP WASM. Archive and IFC worker/WASM, DGN and Revit WASM and their shared CAD worker, fabrication worker, Motion Photo runtime, PDF image decoder and ICC WASM, and XLSX regex WASM are recorded separately from the main runtime and included in the total. Excludes OCCT, HTML, notices, maps and source files. MB = 1000000 bytes. Package version and registry verification are recorded separately.', builds:measurements }, null, 2)}\n`);
 
 async function measure(directory, prefix = '') {
   const files = [];

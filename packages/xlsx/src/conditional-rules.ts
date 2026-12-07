@@ -3,7 +3,7 @@ import { readColorScale, readDataBar, readDataBarPresentation, readDataBarSettin
 import { MAX_FORMULA_LENGTH } from './formula-reader';
 import { readTextValue } from './rich-text';
 import { readDifferentialStyle, type colorReader, type DifferentialStyleLookup } from './style-appearance';
-import type { ConditionalComparison, ParsedCondition, ParsedConditionalRule, ParsedDataBar } from './types';
+import type { ConditionalComparison, ParsedCondition, ParsedConditionalRule, ParsedDataBar, ParsedMerge } from './types';
 import { readLocalPath, readPath, toArray } from './xml-values';
 
 const comparisons = new Map<string, ConditionalComparison>([
@@ -112,8 +112,13 @@ function linkedDataBarId(rule: unknown): string | undefined {
 }
 
 function readRanges(ref: string) {
-  const ranges = ref.trim().split(/\s+/).map(parseSheetRange);
-  return ranges.every(range => range !== undefined) ? ranges : undefined;
+  const ranges: ParsedMerge[] = [];
+  for (const [token] of ref.matchAll(/\S+/g)) {
+    const range = parseSheetRange(token);
+    if (!range) return;
+    ranges.push(range);
+  }
+  return ranges.length ? ranges : undefined;
 }
 
 function geometryKey(ranges: ParsedConditionalRule['ranges']): number | string {

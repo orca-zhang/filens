@@ -3,7 +3,7 @@ import { XMLParser } from 'fast-xml-parser';
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as formulaRegex from '../src/formula-regex';
-import { displaySpillCell, resolveFormulaLinkTarget } from '../src/cell-value';
+import { displaySpillCell, externalWorkbookCache, resolveFormulaLinkTarget } from '../src/cell-value';
 import { conditionalFormattingWindow } from '../src/conditional-formatting';
 import { loadXlsxWorkbook, readXlsxWorkbook, resolveCellValue } from '../src/parser';
 import { createDeferredRichValueWorkbook, createEmptyTemplateWorkbook, createImplicitCoordinateWorkbook, createRichErrorWorkbook, createUtf8BlockWorkbook, createWorksheetBatchWorkbook, prefixXmlElements } from './fixtures/worksheet-batches.mjs';
@@ -207,7 +207,7 @@ describe('large worksheet XML parsing', () => {
 
   it.each([false, true])('streams large cached external sheets (stored: %s)', async storedCache => {
     const cacheRows = 6200;
-    const source = await createExternalReferenceWorkbook({ cacheRows, storedCache });
+    const source = await createExternalReferenceWorkbook({ cacheRows, storedCache, mixedCacheRows: true });
     const zipEntries = await openZipArchive(source);
     const entry = zipEntries.get('xl/externalLinks/data.xml')!;
     const bytes = vi.spyOn(entry, 'bytes');
@@ -216,9 +216,8 @@ describe('large worksheet XML parsing', () => {
     const streamed = await loadXlsxWorkbook(source, context);
     expect(bytes).not.toHaveBeenCalled();
     expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('<x:row r="3000">'))).toBe(false);
-    // Boolean/error records and the escaped text at the end still use the namespace-aware parser.
-    expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('<x:cell r="B1" t="b">'))).toBe(true);
-    expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('東京 &amp; 🧭'))).toBe(true);
+    expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('<x:cell r="B1" t="b">'))).toBe(false);
+    expect(parse.mock.calls.some(([xml]) => typeof xml === 'string' && xml.includes('東京 &amp; 🧭'))).toBe(false);
     parse.mockRestore();
 
     entry.chunks = undefined;
@@ -227,8 +226,10 @@ describe('large worksheet XML parsing', () => {
     const calculate = ({ sheets: [sheet] }: typeof streamed) => sheet.rows.flatMap(row =>
       row.cells.map(cell => [resolveCellValue(sheet, cell), cell.valueType]));
     expect(calculate(streamed)).toEqual(calculate(buffered));
-    expect(calculate(streamed).slice(-4)).toEqual([
-      [String(cacheRows * (cacheRows + 11) / 2), undefined], ['東京 & 🧭', 'text'], ['8', undefined], ['84', undefined]
+    expect(calculate(streamed).slice(-9)).toEqual([
+      [String(cacheRows * (cacheRows + 11) / 2), undefined], ['東京 & 🧭', 'text'], ['8', undefined],
+      ['  東京 & 🧭 中 &lt;  ', 'text'], ['TRUE', 'boolean'], ['#DIV/0!', 'error'], ['2024-02-29 14:30', 'text'],
+      ['0', undefined], ['84', undefined]
     ]);
     expect(streamed.sheets.map(sheet => sheet.name)).toEqual(['Summary', 'Data']);
   });
@@ -371,6 +372,27 @@ describe('large worksheet XML parsing', () => {
     expect(read).toHaveBeenCalledOnce();
     expect(sheet.rows.find(row => row.index === 6)?.cells.map(cell => resolveCellValue(sheet, cell)))
       .toEqual(['2893200', '東京 & 🧭', '8']);
+  });
+
+  it('resumes direct external cache reads after a batch with a local namespace declaration', async () => {
+    const zip = await JSZip.loadAsync(await createExternalReferenceWorkbook({ cacheRows: 4500, mixedCacheRows: true }));
+    const path = 'xl/externalLinks/data.xml';
+    const xml = await zip.file(path)!.async('string');
+    zip.file(path, xml.replace('<x:v>  東京', '<y:v xmlns:y="http://schemas.openxmlformats.org/spreadsheetml/2006/main">  東京')
+      .replace('&amp;lt;  </x:v>', '&amp;lt;  </y:v>'));
+    const source = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const zipEntries = await openZipArchive(source);
+    const bytes = vi.spyOn(zipEntries.get(path)!, 'bytes');
+    const parse = vi.spyOn(XMLParser.prototype, 'parse');
+    const context = { descriptor: { source }, zipEntries };
+    const streamed = await loadXlsxWorkbook(source, context);
+    expect(bytes).not.toHaveBeenCalled();
+    expect(parse.mock.calls.some(([part]) => typeof part === 'string' && part.includes('<y:v xmlns:y='))).toBe(true);
+    expect(parse.mock.calls.some(([part]) => typeof part === 'string' && part.includes('<x:row r="3000">'))).toBe(false);
+    parse.mockRestore();
+    zipEntries.get(path)!.chunks = undefined;
+    const buffered = await loadXlsxWorkbook(source, context);
+    expect(externalWorkbookCache(streamed)).toEqual(externalWorkbookCache(buffered));
   });
 
   it('decodes and clears protected stored workbook XML across UTF-8 block boundaries', async () => {

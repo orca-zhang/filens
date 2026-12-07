@@ -1,0 +1,377 @@
+{
+  "date": "2026-12-07",
+  "platform": "macOS 26.6.2 arm64",
+  "node": "v20.20.2",
+  "jsdom": "25.0.1",
+  "method": "Five pairs of fresh Node processes per workbook, alternating build order. Both standalone previews open a local XLSX Blob and navigate from the first merge to the formula at the final Excel row and column. The baseline reuses validated ordered range arrays. Retained heap and ArrayBuffers are measured above process startup after two forced collections, before expanding the packed model into range objects. Peak RSS covers the process through the same measurement point. Source range count and order are checked after the measurement. The viewport hash covers the first and final HTML tables. Timings were excluded because builds and tests also ran during measurements.",
+  "workloads": {
+    "large": {
+      "description": "The XlsxWriter worksheet includes one full-height F-column merge, then row-major C:D pairs and a final XFC:XFD merge. The ZIP contains 1,000,000 merge declarations in start-coordinate order.",
+      "archiveBytes": 4663962,
+      "archiveSha256": "6f6188894b346ca041bf67e67f489320ddcc699ba3cc7c123cde696a559fefb0",
+      "mergeCount": 1000000,
+      "combinedFirstAndFinalMarkupSha256": "18e4e3c336ac2720fea73732c23e3b31645e76f364978f81efe6f82cf890a23d",
+      "baseline": {
+        "median": {
+          "retainedHeapBytes": 106783064,
+          "retainedArrayBufferBytes": 1767976,
+          "retainedHeapAndArrayBufferBytes": 108551040,
+          "peakRssKiB": 354496
+        },
+        "runs": [
+          {
+            "retainedHeapBytes": 106655800,
+            "retainedArrayBufferBytes": 1767976,
+            "retainedHeapAndArrayBufferBytes": 108423776,
+            "peakRssKiB": 354496
+          },
+          {
+            "retainedHeapBytes": 106783064,
+            "retainedArrayBufferBytes": 1767976,
+            "retainedHeapAndArrayBufferBytes": 108551040,
+            "peakRssKiB": 355728
+          },
+          {
+            "retainedHeapBytes": 106741416,
+            "retainedArrayBufferBytes": 1767976,
+            "retainedHeapAndArrayBufferBytes": 108509392,
+            "peakRssKiB": 354400
+          },
+          {
+            "retainedHeapBytes": 106791456,
+            "retainedArrayBufferBytes": 1767976,
+            "retainedHeapAndArrayBufferBytes": 108559432,
+            "peakRssKiB": 320768
+          },
+          {
+            "retainedHeapBytes": 106789312,
+            "retainedArrayBufferBytes": 1767976,
+            "retainedHeapAndArrayBufferBytes": 108557288,
+            "peakRssKiB": 370048
+          }
+        ]
+      },
+      "packed": {
+        "median": {
+          "retainedHeapBytes": 44930848,
+          "retainedArrayBufferBytes": 12876328,
+          "retainedHeapAndArrayBufferBytes": 57807176,
+          "peakRssKiB": 297488
+        },
+        "runs": [
+          {
+            "retainedHeapBytes": 44930848,
+            "retainedArrayBufferBytes": 12876328,
+            "retainedHeapAndArrayBufferBytes": 57807176,
+            "peakRssKiB": 281360
+          },
+          {
+            "retainedHeapBytes": 44934552,
+            "retainedArrayBufferBytes": 12876328,
+            "retainedHeapAndArrayBufferBytes": 57810880,
+            "peakRssKiB": 281024
+          },
+          {
+            "retainedHeapBytes": 44927328,
+            "retainedArrayBufferBytes": 12876328,
+            "retainedHeapAndArrayBufferBytes": 57803656,
+            "peakRssKiB": 297488
+          },
+          {
+            "retainedHeapBytes": 44784016,
+            "retainedArrayBufferBytes": 12876328,
+            "retainedHeapAndArrayBufferBytes": 57660344,
+            "peakRssKiB": 305408
+          },
+          {
+            "retainedHeapBytes": 44940744,
+            "retainedArrayBufferBytes": 12876328,
+            "retainedHeapAndArrayBufferBytes": 57817072,
+            "peakRssKiB": 302688
+          }
+        ]
+      }
+    },
+    "unordered": {
+      "description": "The same XlsxWriter worksheet uses 75,000 merge declarations. C:D pairs after row 1 are listed in reverse row order.",
+      "archiveBytes": 384689,
+      "archiveSha256": "aea42cbc767e32adb678be59b72534ea6de2cfc94a2c29bb1bb3d66d972ab7d0",
+      "mergeCount": 75000,
+      "combinedFirstAndFinalMarkupSha256": "18e4e3c336ac2720fea73732c23e3b31645e76f364978f81efe6f82cf890a23d",
+      "baseline": {
+        "median": {
+          "retainedHeapBytes": 45663728,
+          "retainedArrayBufferBytes": 391720,
+          "retainedHeapAndArrayBufferBytes": 46055448,
+          "peakRssKiB": 225040
+        },
+        "runs": [
+          {
+            "retainedHeapBytes": 45666072,
+            "retainedArrayBufferBytes": 391720,
+            "retainedHeapAndArrayBufferBytes": 46057792,
+            "peakRssKiB": 225040
+          },
+          {
+            "retainedHeapBytes": 45651520,
+            "retainedArrayBufferBytes": 391720,
+            "retainedHeapAndArrayBufferBytes": 46043240,
+            "peakRssKiB": 227344
+          },
+          {
+            "retainedHeapBytes": 45663728,
+            "retainedArrayBufferBytes": 391720,
+            "retainedHeapAndArrayBufferBytes": 46055448,
+            "peakRssKiB": 222320
+          },
+          {
+            "retainedHeapBytes": 45656000,
+            "retainedArrayBufferBytes": 391720,
+            "retainedHeapAndArrayBufferBytes": 46047720,
+            "peakRssKiB": 221696
+          },
+          {
+            "retainedHeapBytes": 45665080,
+            "retainedArrayBufferBytes": 391720,
+            "retainedHeapAndArrayBufferBytes": 46056800,
+            "peakRssKiB": 228160
+          }
+        ]
+      },
+      "packed": {
+        "median": {
+          "retainedHeapBytes": 40581936,
+          "retainedArrayBufferBytes": 2080264,
+          "retainedHeapAndArrayBufferBytes": 42662200,
+          "peakRssKiB": 222832
+        },
+        "runs": [
+          {
+            "retainedHeapBytes": 40529872,
+            "retainedArrayBufferBytes": 2080264,
+            "retainedHeapAndArrayBufferBytes": 42610136,
+            "peakRssKiB": 222832
+          },
+          {
+            "retainedHeapBytes": 40462440,
+            "retainedArrayBufferBytes": 2080264,
+            "retainedHeapAndArrayBufferBytes": 42542704,
+            "peakRssKiB": 226096
+          },
+          {
+            "retainedHeapBytes": 40581936,
+            "retainedArrayBufferBytes": 2080264,
+            "retainedHeapAndArrayBufferBytes": 42662200,
+            "peakRssKiB": 220992
+          },
+          {
+            "retainedHeapBytes": 40582688,
+            "retainedArrayBufferBytes": 2080264,
+            "retainedHeapAndArrayBufferBytes": 42662952,
+            "peakRssKiB": 211328
+          },
+          {
+            "retainedHeapBytes": 40583640,
+            "retainedArrayBufferBytes": 2080264,
+            "retainedHeapAndArrayBufferBytes": 42663904,
+            "peakRssKiB": 223504
+          }
+        ]
+      }
+    }
+  },
+  "allInOneDelivery": {
+    "method": "Matched production inputs with the packed XLSX merge source. The earlier configuration printed Unicode and listed larger compressed groups first. The final configuration prints Unicode escapes where needed and lists smaller compressed groups first. The first gzip build failed its size gate. Both configurations used the same compression encoders and build inputs. Each delivered encoding of the final runtime and all packed resources were checked for exact restoration.",
+    "sourceSha256": "984d516f286ee2bae07d03436b930f6d8671980c79cc7c71865d337b24daeeba",
+    "exactPackedResourceCount": 166,
+    "gzipLimitBytes": 4000000,
+    "earlierPacking": {
+      "rawBytes": 7776651,
+      "gzipBytes": 4000878,
+      "brotliBytes": 3811155
+    },
+    "finalPacking": {
+      "rawBytes": 7781076,
+      "gzipBytes": 3999869,
+      "brotliBytes": 3814389
+    }
+  },
+  "browserVerification": [
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "name": "large",
+      "rangeRequests": 18,
+      "verified": true
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "name": "unordered",
+      "rangeRequests": 14,
+      "verified": true
+    },
+    {
+      "browser": "chromium",
+      "mode": "gzip",
+      "name": "large",
+      "rangeRequests": 18,
+      "verified": true
+    },
+    {
+      "browser": "chromium",
+      "mode": "gzip",
+      "name": "unordered",
+      "rangeRequests": 14,
+      "verified": true
+    },
+    {
+      "browser": "chromium",
+      "mode": "br",
+      "name": "large",
+      "rangeRequests": 18,
+      "verified": true
+    },
+    {
+      "browser": "chromium",
+      "mode": "br",
+      "name": "unordered",
+      "rangeRequests": 14,
+      "verified": true
+    },
+    {
+      "browser": "chromium",
+      "mode": "offline",
+      "name": "large",
+      "rangeRequests": 0,
+      "verified": true
+    },
+    {
+      "browser": "chromium",
+      "mode": "offline",
+      "name": "unordered",
+      "rangeRequests": 0,
+      "verified": true
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "name": "large",
+      "rangeRequests": 18,
+      "verified": true
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "name": "unordered",
+      "rangeRequests": 14,
+      "verified": true
+    },
+    {
+      "browser": "firefox",
+      "mode": "gzip",
+      "name": "large",
+      "rangeRequests": 18,
+      "verified": true
+    },
+    {
+      "browser": "firefox",
+      "mode": "gzip",
+      "name": "unordered",
+      "rangeRequests": 14,
+      "verified": true
+    },
+    {
+      "browser": "firefox",
+      "mode": "br",
+      "name": "large",
+      "rangeRequests": 18,
+      "verified": true
+    },
+    {
+      "browser": "firefox",
+      "mode": "br",
+      "name": "unordered",
+      "rangeRequests": 14,
+      "verified": true
+    },
+    {
+      "browser": "firefox",
+      "mode": "offline",
+      "name": "large",
+      "rangeRequests": 0,
+      "verified": true
+    },
+    {
+      "browser": "firefox",
+      "mode": "offline",
+      "name": "unordered",
+      "rangeRequests": 0,
+      "verified": true
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "name": "large",
+      "rangeRequests": 18,
+      "verified": true
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "name": "unordered",
+      "rangeRequests": 14,
+      "verified": true
+    },
+    {
+      "browser": "webkit",
+      "mode": "gzip",
+      "name": "large",
+      "rangeRequests": 18,
+      "verified": true
+    },
+    {
+      "browser": "webkit",
+      "mode": "gzip",
+      "name": "unordered",
+      "rangeRequests": 14,
+      "verified": true
+    },
+    {
+      "browser": "webkit",
+      "mode": "br",
+      "name": "large",
+      "rangeRequests": 18,
+      "verified": true
+    },
+    {
+      "browser": "webkit",
+      "mode": "br",
+      "name": "unordered",
+      "rangeRequests": 14,
+      "verified": true
+    },
+    {
+      "browser": "webkit",
+      "mode": "offline",
+      "name": "large",
+      "rangeRequests": 0,
+      "verified": true
+    },
+    {
+      "browser": "webkit",
+      "mode": "offline",
+      "name": "unordered",
+      "rangeRequests": 0,
+      "verified": true
+    }
+  ],
+  "additionalVerification": {
+    "xlsxUnitTestsPassed": 4140,
+    "targetedBrowserTestsPassed": 21,
+    "allInOneCliHttpPreviewsPassed": 45,
+    "toolbarLocalesChecked": 28,
+    "cliOfflinePreviewsPassed": 102,
+    "cliOfflineExternalArchiveFallbacksChecked": 3
+  }
+}

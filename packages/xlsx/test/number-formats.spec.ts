@@ -15,6 +15,18 @@ const select = (table: HTMLElement, row: number, column: number) =>
 const formatCellValue = (...args: Parameters<typeof format>) => format(...args).text;
 
 describe('XLSX number formats', () => {
+  it.each([
+    [1.005, '0.00', '1.01'], [2.675, '#,##0.00', '2.68'], [1.005, 2, '1.01'], [2.675, 4, '2.68'],
+    [2.675, '$#,##0.00', '$2.68'], [-2.675, '#,##0.00;[Red](#,##0.00)', '(2.68)'],
+    [1.005, '[$€-407]#,##0.00', '€1.01'], [0.02675, '0.00%', '2.68%'],
+    [2.67499, '0.00', '2.67'], [-2.675, '0.00', '-2.68'], [2675, '0.00,', '2.68'],
+    [-0.004, '0.00', '0.00'], [-0.004, '#,##0.00', '-0.00']
+  ] as const)('rounds %s with the saved decimal format %s', (value, mask, expected) => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+    expect(formatCellValue(String(value), undefined, mask)).toBe(expected);
+    if (typeof mask === 'string') expect(formatFormulaText(value, mask)).toBe(expected);
+  });
+
   it('formats the private Euro and Bitcoin currency tags in the authored position', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
     expect(formatFormulaText(1234.5, '[$-x-euro2]#,##0.00')).toBe('€1,234.50');
@@ -97,6 +109,70 @@ describe('XLSX number formats', () => {
     expect(formatFormulaText(serial, '0.000000', date1904)).toBe(`${day}.999990`);
   });
 
+  it.each([false, true])('carries rounded elapsed seconds across minutes and days (1904: %s)', date1904 => {
+    const day = date1904 ? 43889 : 45351;
+    for (const [offset, mask, expected] of [
+      [59.49 / 86400, '[h]:mm:ss', `${day * 24}:00:59`],
+      [59.50 / 86400, '[h]:mm:ss', `${day * 24}:01:00`],
+      [86399.6 / 86400, '[h]:mm:ss', `${(day + 1) * 24}:00:00`],
+      [59.949 / 86400, '[hh]:mm:ss.0', `${day * 24}:00:59.9`],
+      [59.95 / 86400, '[hh]:mm:ss.0', `${day * 24}:01:00.0`],
+      [59.995 / 86400, '[m]:ss.00', `${day * 1440 + 1}:00.00`],
+      [86399.9994 / 86400, '[m]:ss.000', `${(day + 1) * 1440 - 1}:59.999`],
+      [86399.9996 / 86400, '[m]:ss.000', `${(day + 1) * 1440}:00.000`],
+      [86399.9996 / 86400, '[ss].000', `${(day + 1) * 86400}.000`],
+    ] as const) {
+      const value = day + offset;
+      expect(formatCellValue(String(value), undefined, mask, date1904)).toBe(expected);
+      expect(formatFormulaText(value, mask, date1904)).toBe(expected);
+    }
+    const beforeMidnight = day + 86399.6 / 86400;
+    const conditional = `[Blue][<${day + 1}][h]:mm:ss;[Red]0`;
+    expect(format(String(beforeMidnight), undefined, conditional, date1904))
+      .toEqual({ text: `${(day + 1) * 24}:00:00`, color: '#0000FF' });
+    expect(formatCellValue(String(beforeMidnight), undefined, 46, date1904)).toBe(`${(day + 1) * 24}:00:00`);
+    const lastDay = date1904 ? 2957003 : 2958465;
+    expect(formatFormulaText(lastDay + 86399.6 / 86400, '[h]:mm:ss', date1904)).toBe(`${(lastDay + 1) * 24}:00:00`);
+  });
+
+  it.each([false, true])('carries rounded clock seconds through the displayed calendar and day period (1904: %s)', date1904 => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+    const day = date1904 ? 43889 : 45351;
+    for (const [value, mask, expected] of [
+      [119.99 / 86400, 'hh:mm:ss', '00:02:00'],
+      [day + 3599.4 / 86400, 'hh:mm:ss', '00:59:59'],
+      [day + 3599.6 / 86400, 'hh:mm:ss', '01:00:00'],
+      [day + 43199.6 / 86400, 'h:mm:ss AM/PM', '12:00:00 PM'],
+      [day + 86399.6 / 86400, 'h:mm:ss AM/PM', '12:00:00 AM'],
+      [day + 86399.6 / 86400, 'yyyy-mm-dd hh:mm', '2024-03-01 00:00'],
+      [day + 86399.6 / 86400, 'dddd, d mmmm yyyy hh:mm:ss', 'Friday, 1 March 2024 00:00:00'],
+      [day + 86399.9994 / 86400, 'yyyy-mm-dd hh:mm:ss.000', '2024-02-29 23:59:59.999'],
+      [day + 86399.9996 / 86400, '[$-40C]dddd d mmmm yyyy hh:mm:ss.000', 'vendredi 1 mars 2024 00:00:00.000'],
+      [day + 86399.9996 / 86400, '[$-411][DBNum3]yyyy/mm/dd hh:mm:ss.000', '２０２４/０３/０１ ００:００:００.０００'],
+      [day + 61.125 / 86400, 'mm:s.000', '01:1.125'],
+      [day + 86399.6 / 86400, '"hh:mm:ss" yyyy-mm-dd', 'hh:mm:ss 2024-02-29'],
+    ] as const) {
+      expect(formatCellValue(String(value), undefined, mask, date1904)).toBe(expected);
+      expect(formatFormulaText(value, mask, date1904)).toBe(expected);
+    }
+    const beforeMidnight = day + 86399.6 / 86400;
+    const conditional = `[Blue][<${day + 1}]yyyy-mm-dd hh:mm:ss;[Red]0`;
+    expect(format(String(beforeMidnight), undefined, conditional, date1904))
+      .toEqual({ text: '2024-03-01 00:00:00', color: '#0000FF' });
+    expect(formatFormulaText(beforeMidnight, conditional, date1904)).toBe('2024-03-01 00:00:00');
+    for (const [id, expected] of [[20, '0:00'], [76, '0:00'], [77, '0:00:00'], [78, '3/1/24 0:00'], [79, '00:00']] as const) {
+      expect(formatCellValue(String(beforeMidnight), undefined, id, date1904)).toBe(expected);
+    }
+    const lastDay = date1904 ? 2957003 : 2958465;
+    expect(formatFormulaText(lastDay + 86399.6 / 86400, 'hh:mm:ss', date1904)).toBe('00:00:00');
+  });
+
+  it('carries through Excel’s synthetic leap day on the 1900 date axis', () => {
+    const mask = 'yyyy-mm-dd hh:mm:ss';
+    expect(formatFormulaText(59 + 86399.6 / 86400, mask)).toBe('1900-02-29 00:00:00');
+    expect(formatFormulaText(60 + 86399.6 / 86400, mask)).toBe('1900-03-01 00:00:00');
+  });
+
   it('fills negative dates and times in the 1900 system and returns an error from TEXT', () => {
     const fill = { text: '#', overflow: true, spacing: [{ kind: 'fill', glyph: '#', offset: 0 }] };
     for (const mask of [14, 20, 46, 71, 76, 'yyyy-mm-dd hh:mm', '[$-F400]h:mm:ss', '[$-F800]',
@@ -119,6 +195,8 @@ describe('XLSX number formats', () => {
     expect(format('-0.5', undefined, '[<-.1][Red](mm:ss);0', true)).toEqual({ text: '(00:00)', color: '#FF0000' });
     expect(formatCellValue('-0.5', undefined, 'h:mm mmm', true)).toBe('');
     expect(formatFormulaText(-1.5, '[h]:mm', true)).toBe('-36:00');
+    expect(formatFormulaText(-59.6 / 86400, '[h]:mm:ss', true)).toBe('-0:01:00');
+    expect(formatFormulaText(-119.99 / 86400, 'hh:mm:ss', true)).toBe('-00:02:00');
   });
 
   it('fills the cell when every numeric condition rejects the value', () => {
@@ -531,6 +609,26 @@ describe('XLSX number formats', () => {
   ] as const)('distinguishes month names and minutes in %s with %s (1904: %s)', (value, mask, date1904, expected) => {
     expect(formatCellValue(value, undefined, mask, date1904)).toBe(expected);
     expect(formatFormulaText(Number(value), mask, date1904)).toBe(expected);
+  });
+
+  it('preserves the month and time boundary without a viewer locale', () => {
+    vi.stubGlobal('navigator', undefined);
+    try {
+      const mask = 'hm hmm hmmm hmmmm';
+      // EXTRA!A43 in the Excel-authored formulas reference workbook.
+      expect(formatFormulaText(130.33332, mask)).toBe('759 759 7May 7May');
+      expect(formatCellValue('130.33332', undefined, mask)).toBe('759 759 7May 7May');
+      expect(formatFormulaText(60.5, 'hh:mm mmmm')).toBe('12:00 February');
+      expect(formatFormulaText(60.5, 'hh:mm mmmm', true)).toBe('12:00 March');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('localizes overlong month and weekday fields as full names while preserving literals', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
+    const mask = 'hm hmmmmmm ddddddd "mmmmmm"';
+    expect(formatFormulaText(130.33332, mask)).toBe('759 7mai mercredi mmmmmm');
+    expect(formatCellValue('130.33332', undefined, mask)).toBe('759 7mai mercredi mmmmmm');
+    expect(formatFormulaText(130.33332, '[$-de-DE]' + mask)).toBe('759 7Mai Mittwoch mmmmmm');
   });
 
   it.each([

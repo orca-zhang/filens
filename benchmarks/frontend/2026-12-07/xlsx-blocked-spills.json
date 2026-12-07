@@ -1,0 +1,596 @@
+{
+  "date": "2026-12-07",
+  "environment": "Node 20.20.2 and Playwright on macOS 26.6.2 arm64, Apple M4 Pro",
+  "method": "Remove the v element from worksheet cells with a formula element. Retain the source formula, dynamic array metadata, spill followers and nonformula values. Compare the value and type of every cleared formula against the original package through the XLSX parser and evaluator.",
+  "samples": [
+    {
+      "name": "SimpleSpillOperatorFixture.xlsx",
+      "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/SimpleSpillOperatorFixture.xlsx",
+      "sourceSha256": "87d624ad9e4493a4481ec84d14336757085088f9cfca382b89b4c0d9d1cb98d1",
+      "compared": 8,
+      "matchedBefore": 8,
+      "matchedAfter": 8,
+      "beforeDifferences": [],
+      "afterDifferences": []
+    },
+    {
+      "name": "Spill.xlsx",
+      "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/Spill.xlsx",
+      "sourceSha256": "c1e17e7d0d8b8f1cae95461eb9145e025a9a151efc52718f72596283b5da20b0",
+      "compared": 6,
+      "matchedBefore": 3,
+      "matchedAfter": 6,
+      "beforeDifferences": [
+        {
+          "sheet": "Sheet1",
+          "ref": "D2",
+          "formula": "_xlfn.UNIQUE($A$2:$A$5)",
+          "actual": "10",
+          "expected": "#SPILL!",
+          "expectedType": "error"
+        },
+        {
+          "sheet": "Sheet1",
+          "ref": "E2",
+          "formula": "TRANSPOSE(TRANSPOSE(_xlfn._xlws.SORT($A$2:$A$5)))",
+          "actual": "=TRANSPOSE(TRANSPOSE(_xlfn._xlws.SORT($A$2:$A$5)))",
+          "expected": "#SPILL!",
+          "expectedType": "error"
+        },
+        {
+          "sheet": "Sheet1",
+          "ref": "G2",
+          "formula": "$A$2:$A$5",
+          "actual": "10",
+          "expected": "#SPILL!",
+          "expectedType": "error"
+        }
+      ],
+      "afterDifferences": []
+    },
+    {
+      "name": "functions-excel-2010.xlsx",
+      "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/functions-excel-2010.xlsx",
+      "sourceSha256": "16a2f714110e538e505d566ff4fdf8267c49ac80b11f87b2b671bac894537b25",
+      "compared": 517,
+      "matchedBefore": 515,
+      "matchedAfter": 515,
+      "beforeDifferences": [
+        {
+          "sheet": "Sheet1",
+          "ref": "D14",
+          "formula": "ROUND(B2,12)=ROUND(C2,12)",
+          "actual": "FALSE",
+          "expected": "TRUE",
+          "actualType": "boolean",
+          "expectedType": "boolean"
+        },
+        {
+          "sheet": "Sheet2",
+          "ref": "M44",
+          "formula": "ROUND(C22,12)=ROUND(C33,12)",
+          "actual": "FALSE",
+          "expected": "TRUE",
+          "actualType": "boolean",
+          "expectedType": "boolean"
+        }
+      ],
+      "afterDifferences": [
+        {
+          "sheet": "Sheet1",
+          "ref": "D14",
+          "formula": "ROUND(B2,12)=ROUND(C2,12)",
+          "actual": "FALSE",
+          "expected": "TRUE",
+          "actualType": "boolean",
+          "expectedType": "boolean"
+        },
+        {
+          "sheet": "Sheet2",
+          "ref": "M44",
+          "formula": "ROUND(C22,12)=ROUND(C33,12)",
+          "actual": "FALSE",
+          "expected": "TRUE",
+          "actualType": "boolean",
+          "expectedType": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "UnionSpillIntersectionOperatorTest.xlsx",
+      "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/UnionSpillIntersectionOperatorTest.xlsx",
+      "sourceSha256": "d1fd0530d65dc44849ee036425b481da39215c1bc6e562ae1b104c8b2998d195",
+      "compared": 447,
+      "matchedBefore": 447,
+      "matchedAfter": 447,
+      "beforeDifferences": [],
+      "afterDifferences": []
+    },
+    {
+      "name": "DynamicArrayFixture.xlsx",
+      "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/functions/dynamic_array/xlsx/DynamicArrayFixture.xlsx",
+      "sourceSha256": "b10c917495578a5f0238ec4f4c0d8cd457d8afda602cd23edc3642be6b0ee577",
+      "compared": 633,
+      "matchedBefore": 633,
+      "matchedAfter": 633,
+      "beforeDifferences": [],
+      "afterDifferences": []
+    }
+  ],
+  "corpusControl": {
+    "workbooks": 372,
+    "sampledSavedResults": 1640,
+    "changed": 0
+  },
+  "synthetic": {
+    "fixture": "createBlockedSpillWorkbook",
+    "occupiedCoordinate": "XFD1048576",
+    "valueAtBlocker": 0,
+    "potentialSpillPositions": 17179869184,
+    "checks": [
+      "cross-sheet blocked reference and value",
+      "formula returning empty text",
+      "merged cell",
+      "overlap with another declared spill",
+      "ordinary cached follower",
+      "overflow beyond the last column"
+    ],
+    "indexedCellGetsPerUnitRegression": "<100"
+  },
+  "verification": {
+    "unitTests": 4161,
+    "browserTests": 297,
+    "packaged": [
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "split",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "gzip",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "brotli",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "offline",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "split",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "gzip",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "brotli",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "firefox",
+        "version": "159.0",
+        "mode": "offline",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "split",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "gzip",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "brotli",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "Spill.xlsx",
+        "sha256": "1f48f258daa47558918ccfed9d75403fbf9915b967ca6dbaaee0b570629d1a9a",
+        "values": [
+          "10",
+          "#SPILL!",
+          "#SPILL!",
+          "10",
+          "#SPILL!",
+          "10",
+          "40",
+          "40",
+          "40"
+        ]
+      },
+      {
+        "browser": "webkit",
+        "version": "27.2",
+        "mode": "offline",
+        "name": "blocked-spills.xlsx",
+        "sha256": "ad155f2c0fdd06cfbf9c4820df1d25ab6bde9919602fa6a8d37bcd9a47342986",
+        "values": [
+          "#REF!",
+          "#SPILL!",
+          "#REF!",
+          "2",
+          "#REF!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "#SPILL!",
+          "0"
+        ]
+      }
+    ],
+    "delivery": {
+      "raw": 7774012,
+      "gzip": 3991167,
+      "brotli": 3802069,
+      "limit": 4000000
+    }
+  }
+}

@@ -281,10 +281,10 @@ export function createDocxAutomaticPaginationFixture(columns = 1, unequal = fals
 
 export function createDocxLinePaginationFixture({
   wrap = false, keepLines = false, count = keepLines ? 10 : 30, openingCount = 3, docDefault, namedDefault, base, direct,
-  columns = 1, rtl = false, saved = [], unequal = false, keepNext = false, noColumnBalance = true
+  columns = 1, rtl = false, saved = [], unequal = false, keepNext = false, noColumnBalance = true,
+  wrappedText = '🙂👩🏽‍💻界'.repeat(100)
 } = {}) {
   const ns = 'http://schemas.openxmlformats.org';
-  const punctuation = '🙂👩🏽‍💻界'.repeat(100);
   const lines = Array.from({ length: count }, (_, index) => `Line ${String(index + 1).padStart(2, '0')} 👩🏽‍💻`);
   const widow = value => value === undefined ? '' : `<w:widowControl w:val="${Number(value)}"/>`;
   const paragraph = (contents, properties = '') => '<w:p><w:pPr>' + properties
@@ -293,7 +293,7 @@ export function createDocxLinePaginationFixture({
   const opening = paragraph('<w:bookmarkStart w:id="1" w:name="opening"/><w:bookmarkEnd w:id="1"/>'
     + '<w:r>' + Array.from({ length: openingCount }, (_, i) => `<w:t>Opening ${i + 1}</w:t>`).join('<w:br/>') + '</w:r>');
   const linked = paragraph('<w:hyperlink w:anchor="opening"><w:r><w:rPr><w:b/></w:rPr>'
-    + (wrap ? `<w:t>${punctuation}</w:t>` : lines.map((line, index) => {
+    + (wrap ? `<w:t>${wrappedText}</w:t>` : lines.map((line, index) => {
       const split = !index ? '' : saved.includes(index) ? '<w:lastRenderedPageBreak/>' : '<w:br/>';
       return split + `<w:t>${line}</w:t>`;
     }).join(''))
@@ -321,7 +321,7 @@ export function createDocxLinePaginationFixture({
       + '</w:body></w:document>'
   };
   return { bytes: zipSync(Object.fromEntries(Object.entries(parts).map(([name, xml]) => [name, strToU8(xml)]))),
-    text: wrap ? punctuation : lines.join('') };
+    text: wrap ? wrappedText : lines.join('') };
 }
 
 export function createDocxSharedPageFixture(table) {
@@ -404,7 +404,7 @@ export function createDocxSharedGeometryFixture(mode) {
   return zipSync(parts);
 }
 
-export function createDocxFootnotePaginationFixture(table = false, long = false, columns = '', noteColumns = 1, noteLines = 26) {
+export function createDocxFootnotePaginationFixture(table = false, long = false, columns = '', noteColumns = 1, noteLines = 26, noteText) {
   const ns = 'http://schemas.openxmlformats.org', rel = `${ns}/officeDocument/2006/relationships`;
   const word = `xmlns:w="${ns}/wordprocessingml/2006/main"`;
   const paragraph = contents => '<w:p><w:pPr><w:spacing w:line="450" w:lineRule="exact"/></w:pPr>' + contents + '</w:p>';
@@ -426,7 +426,9 @@ export function createDocxFootnotePaginationFixture(table = false, long = false,
     'word/document.xml': `<w:document ${word}><w:body>${body}<w:sectPr><w:pgSz w:w="6000" w:h="${table ? 6300 : 6000}"/><w:pgMar w:top="600" w:right="600" w:bottom="600" w:left="600"/></w:sectPr></w:body></w:document>`,
     'word/footnotes.xml': `<w:footnotes ${word}>`
       + (long ? [noteLines] : [2, 3]).map((count, index) => `<w:footnote w:id="${index + 1}">`
-        + (long ? paragraph(Array.from({ length: count }, (_, line) => run(`Footnote line ${line + 1} 👩🏽‍💻`)).join('<w:r><w:br/></w:r>'))
+        + (long ? paragraph(noteText === undefined
+          ? Array.from({ length: count }, (_, line) => run(`Footnote line ${line + 1} 👩🏽‍💻`)).join('<w:r><w:br/></w:r>')
+          : run(noteText))
           : Array.from({ length: count }, (_, line) => paragraph(run(`Footnote ${index + 1}, line ${line + 1}`))).join(''))
         + '</w:footnote>').join('') + '</w:footnotes>'
   };

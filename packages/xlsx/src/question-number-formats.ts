@@ -41,9 +41,12 @@ function decimalQuestionNumber(mask: string, value: number, pad: Pad): QuestionN
   const match = /^([#0?]+(?:,[#0?]+)*|)(?:\.([#0?]*))?(,*)([ \u00a0\u202f]*%+|)$/.exec(mask);
   if (!match) return undefined;
   const [, integerMask, fractionalMask, commas, percent] = match;
+  const shift = 2 * percent.trimStart().length - 3 * commas.length;
   let scaled = value;
-  for (let i = 0; i < commas.length; i++) scaled /= 1000;
-  for (const token of percent) if (token === '%') scaled *= 100;
+  if (shift) {
+    const [coefficient, exponent] = value.toExponential().split('e');
+    scaled = Number(`${coefficient}e${Number(exponent) + shift}`);
+  }
   if (!Number.isFinite(scaled)) return undefined;
   const digits = roundedDecimal(scaled, fractionalMask?.length ?? 0);
   return { text: maskedDecimal(digits, integerMask, fractionalMask, pad) + percent, nonzero: /[1-9]/.test(digits) };

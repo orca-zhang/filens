@@ -1,0 +1,137 @@
+{
+  "date": "2026-12-07",
+  "environment": "Playwright headless browsers on macOS 26.6.2 arm64, Apple M4 Pro, 900 × 640 CSS pixel viewport",
+  "fixture": {
+    "generator": "packages/docx/test/fixtures/document.mjs:createDocxLinePaginationFixture",
+    "description": "One long, bold, linked paragraph in a single-column section without saved breaks, followed by the standard fixture paragraphs.",
+    "repeatText": "Measured phrase for the final document flow. ",
+    "ending": "Final wrapped text"
+  },
+  "chromiumComparison": {
+    "repeats": 24000,
+    "bodyParagraphCharacters": 1080018,
+    "fileBytes": 5081,
+    "documentXmlSha256": "3267dad138e52cb0526535829ffb0e150400e83d7406f6eaede4d0ca0dbc8416",
+    "browserVersion": "159.0.8154.6",
+    "pages": 2858,
+    "pageTextSha256": "e71a84603a4c7bf4f03430166db205e61fc0f2f342a5697cc5dcfb9bd73a5404",
+    "method": "Three alternating pairs of production split builds with fresh Chromium processes. Timing begins with a local Blob already available and ends at the preview rendered callback. Range rectangle timings are instrumented. The longest observed task starts after the preview invocation. The baseline is the split build directly preceding this change.",
+    "median": {
+      "before": {
+        "loadToRenderedMs": 10486.4,
+        "longestTaskMs": 10454,
+        "rangeRectCalls": 74312,
+        "rangeRectMs": 10273.9
+      },
+      "after": {
+        "loadToRenderedMs": 5404.6,
+        "longestTaskMs": 115,
+        "rangeRectCalls": 27462,
+        "rangeRectMs": 3863.8
+      }
+    },
+    "runs": [
+      {
+        "pair": 1,
+        "before": {
+          "loadToRenderedMs": 10509.5,
+          "longestTaskMs": 10477,
+          "rangeRectCalls": 74312,
+          "rangeRectMs": 10297.2
+        },
+        "after": {
+          "loadToRenderedMs": 5518.7,
+          "longestTaskMs": 116,
+          "rangeRectCalls": 27462,
+          "rangeRectMs": 3886
+        }
+      },
+      {
+        "pair": 2,
+        "before": {
+          "loadToRenderedMs": 10486.4,
+          "longestTaskMs": 10454,
+          "rangeRectCalls": 74312,
+          "rangeRectMs": 10266.4
+        },
+        "after": {
+          "loadToRenderedMs": 5404.6,
+          "longestTaskMs": 115,
+          "rangeRectCalls": 27462,
+          "rangeRectMs": 3863.8
+        }
+      },
+      {
+        "pair": 3,
+        "before": {
+          "loadToRenderedMs": 10482.6,
+          "longestTaskMs": 10453,
+          "rangeRectCalls": 74312,
+          "rangeRectMs": 10273.9
+        },
+        "after": {
+          "loadToRenderedMs": 5385.3,
+          "longestTaskMs": 105,
+          "rangeRectCalls": 27462,
+          "rangeRectMs": 3792.3
+        }
+      }
+    ]
+  },
+  "deliveryComparison": {
+    "repeats": 4000,
+    "bodyParagraphCharacters": 180018,
+    "fileBytes": 2465,
+    "documentXmlSha256": "0d4f3c5ce48151c96deedb36e1c6de1375a9a98aa90144e9ed2b69164dcb6f91",
+    "browsers": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "pages": 477,
+        "pageTextSha256": "c158cb290642ceb8edaf3f266426d7666281166d20cf7c38a5770d689e85df16",
+        "matchingDeliveries": [
+          "Baseline split",
+          "Candidate split",
+          "All-in-one HTTP gzip",
+          "All-in-one HTTP Brotli",
+          "CLI offline HTML"
+        ]
+      },
+      "firefox": {
+        "version": "159.0",
+        "pages": 468,
+        "pageTextSha256": "46fbe8957e093fadee6e066f56ce2d6d29f5804362c8df702e1ddaae8ad87cfe",
+        "matchingDeliveries": [
+          "Baseline split",
+          "Candidate split",
+          "All-in-one HTTP gzip",
+          "All-in-one HTTP Brotli",
+          "CLI offline HTML"
+        ]
+      },
+      "webkit": {
+        "version": "27.2",
+        "pages": 481,
+        "pageTextSha256": "7e63f9a6275eff887c2e8f4dff620a731ab671723ac4f8dda3514ebc3b532f6a",
+        "matchingDeliveries": [
+          "Baseline split",
+          "Candidate split",
+          "All-in-one HTTP gzip",
+          "All-in-one HTTP Brotli",
+          "CLI offline HTML"
+        ]
+      }
+    },
+    "method": "SHA-256 of the JSON array of section textContent values in page order. Offline HTML embeds the source, which was removed before opening. Chromium and Firefox used offline browser contexts. WebKit blocked HTTP(S) requests."
+  },
+  "regression": {
+    "path": "apps/demo/e2e/docx-lifecycle.e2e.ts",
+    "description": "Replacing a document interrupts automatic pagination. A newer font refresh wins over an in-progress refresh and preserves the page text and vertical reading position.",
+    "browserCasesPassed": 276,
+    "unitCasesPassed": 35
+  },
+  "allInOneDeliveryBytes": {
+    "gzip": 3990356,
+    "brotli": 3801438,
+    "gzipLimit": 4000000
+  }
+}

@@ -1,0 +1,379 @@
+{
+  "date": "2026-12-07",
+  "environment": "Node 20.20.2 and headless Chromium on macOS 26.6.2 arm64, Apple M4 Pro, device scale factor 2",
+  "method": "Three alternating pairs of fresh Chromium launches with split production builds using the same dependencies. After rendering page 121 in a 240-page generated PDF at fixed 100% scale, alternate host width between 900 and 810 CSS pixels 20 times. Time from changing the width until the page position updates and all three base canvases in the same page window are painted. Leave two animation frames between changes. Count removed backing-store pixels, check scroll drift, and compare the selected canvas PNG before and after each run. Counts are pixels of discarded buffers rather than process memory measurements.",
+  "fixture": {
+    "generator": "createPdfFixture(240, false, 0, undefined, 12, 480)",
+    "browser": "159.0.8154.6",
+    "bytes": 5535788,
+    "inputSha256": "8d85249cd29ee668614455a9740a5b1589237e0365bc494ed08e436dbd13c9fa",
+    "pageCount": 240,
+    "changes": 20,
+    "page": 121,
+    "indices": "119,120,121",
+    "raster": [
+      1200,
+      1600
+    ],
+    "rasterSha256": "763c020735156dc8b35c67bf9b066ccc4f3ab13ae65fb056cfcc31f56f2e9c77"
+  },
+  "splitDriverSha256": {
+    "before": "c54b0e867f4266498f2a2eb4a4cc7a0de655ee8cdd3a0e7d9ecbbc442f34f018",
+    "after": "a3040c123e0ac91af6fd7fe84610ad7b53ae9e0a4fc6e5c6083d327123cd4919"
+  },
+  "medianResizeMs": {
+    "before": 66.9,
+    "split": 16.85
+  },
+  "runs": {
+    "before": [
+      {
+        "pair": 1,
+        "medianMs": 66.9,
+        "timesMs": [
+          71.9,
+          66.9,
+          68.9,
+          65.9,
+          68.8,
+          67.8,
+          65.6,
+          67,
+          65.9,
+          67,
+          67.6,
+          66.9,
+          67,
+          66.9,
+          65.5,
+          66.9,
+          66.9,
+          66.9,
+          66.9,
+          67.7
+        ],
+        "retained": 0,
+        "removedCanvasPixels": 115200000,
+        "maxScrollDriftPx": 0
+      },
+      {
+        "pair": 2,
+        "medianMs": 66.9,
+        "timesMs": [
+          72.8,
+          66.9,
+          67,
+          66.9,
+          66.9,
+          66.9,
+          67,
+          67,
+          66.9,
+          67,
+          67,
+          66.9,
+          66.9,
+          66.9,
+          66.9,
+          66.9,
+          66.9,
+          66.8,
+          66.9,
+          66.8
+        ],
+        "retained": 0,
+        "removedCanvasPixels": 115200000,
+        "maxScrollDriftPx": 0
+      },
+      {
+        "pair": 3,
+        "medianMs": 66.9,
+        "timesMs": [
+          73.6,
+          66.7,
+          68.4,
+          66.8,
+          66.9,
+          65.8,
+          68.3,
+          67.4,
+          67.4,
+          66.6,
+          66.9,
+          66.2,
+          66.8,
+          67,
+          66.6,
+          66,
+          68.5,
+          66.9,
+          67.2,
+          68
+        ],
+        "retained": 0,
+        "removedCanvasPixels": 115200000,
+        "maxScrollDriftPx": 0
+      }
+    ],
+    "split": [
+      {
+        "pair": 1,
+        "medianMs": 16.85,
+        "timesMs": [
+          22.9,
+          15.3,
+          16.9,
+          16.9,
+          15.3,
+          16.6,
+          16.9,
+          16.8,
+          16.3,
+          16.9,
+          18.5,
+          16.8,
+          16.8,
+          17.5,
+          17.7,
+          17.4,
+          15.5,
+          16.7,
+          17,
+          16.8
+        ],
+        "retained": 60,
+        "removedCanvasPixels": 0,
+        "maxScrollDriftPx": 0
+      },
+      {
+        "pair": 2,
+        "medianMs": 16.9,
+        "timesMs": [
+          23.1,
+          16.9,
+          16.8,
+          16.9,
+          16.9,
+          16.9,
+          16.7,
+          16.9,
+          16.8,
+          16.9,
+          16.9,
+          16.9,
+          16.8,
+          16.9,
+          16.9,
+          16.9,
+          16.8,
+          17.7,
+          16.9,
+          16.8
+        ],
+        "retained": 60,
+        "removedCanvasPixels": 0,
+        "maxScrollDriftPx": 0
+      },
+      {
+        "pair": 3,
+        "medianMs": 16.8,
+        "timesMs": [
+          23.6,
+          15.3,
+          16.8,
+          16.8,
+          17.4,
+          16.8,
+          16.5,
+          16.8,
+          14.9,
+          15.2,
+          16.8,
+          16.8,
+          16.3,
+          16.7,
+          17.9,
+          16.8,
+          15.5,
+          16.8,
+          15.9,
+          16.8
+        ],
+        "retained": 60,
+        "removedCanvasPixels": 0,
+        "maxScrollDriftPx": 0
+      }
+    ]
+  },
+  "delivery": {
+    "raw": 7773153,
+    "sha256": "16e997ce6a542800be7a6cc870e0d0b5bc3fcd01e19096a672dbe47daeabd89f",
+    "gzip": 3990944,
+    "brotli": 3802068,
+    "limit": 4000000
+  },
+  "heldRangeAndSliceChecks": [
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "fit": "none",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "fit": "height",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "gzip",
+      "fit": "none",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "gzip",
+      "fit": "height",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "brotli",
+      "fit": "none",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "brotli",
+      "fit": "height",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "chromium",
+      "mode": "offline",
+      "fallback": false,
+      "originalCanvas": true
+    },
+    {
+      "browser": "chromium",
+      "mode": "offline",
+      "fallback": true,
+      "originalCanvas": true
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "fit": "none",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "fit": "height",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "gzip",
+      "fit": "none",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "gzip",
+      "fit": "height",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "brotli",
+      "fit": "none",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "brotli",
+      "fit": "height",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "firefox",
+      "mode": "offline",
+      "fallback": false,
+      "originalCanvas": true
+    },
+    {
+      "browser": "firefox",
+      "mode": "offline",
+      "fallback": true,
+      "originalCanvas": true
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "fit": "none",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "fit": "height",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "gzip",
+      "fit": "none",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "gzip",
+      "fit": "height",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "brotli",
+      "fit": "none",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "brotli",
+      "fit": "height",
+      "originalCanvas": true,
+      "heldRanges": 1
+    },
+    {
+      "browser": "webkit",
+      "mode": "offline",
+      "fallback": false,
+      "originalCanvas": true
+    },
+    {
+      "browser": "webkit",
+      "mode": "offline",
+      "fallback": true,
+      "originalCanvas": true
+    }
+  ]
+}

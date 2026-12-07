@@ -44,6 +44,40 @@ export function encodePdfObjects(objects, version = '1.7') {
   return new TextEncoder().encode(text);
 }
 
+export function createPdfMeshShadingFixture(rows = 1024) {
+  const mesh = new Uint8Array(rows * 14);
+  const coordinates = new DataView(mesh.buffer);
+  for (let row = 0; row < rows; row++) {
+    const start = row * 14, y = Math.round(row * 65535 / (rows - 1));
+    coordinates.setUint16(start + 2, y);
+    mesh.set([240, 0, 20], start + 4);
+    coordinates.setUint16(start + 7, 65535);
+    coordinates.setUint16(start + 9, y);
+    mesh.set([25, 0, 240], start + 11);
+  }
+  const contents = 'q /Shade sh Q\n';
+  const text = 'BT /F 256 Tf (A) Tj ET\n';
+  const stream = (data, dict = '') => `<< /Length ${data.length} ${dict} >>\nstream\n${data}endstream`;
+  const page = (resources, content) => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 256 256]'
+    + ` /Resources ${resources} /Contents ${content} 0 R >>`;
+  const shade = '<< /Shading << /Shade 8 0 R >> >>';
+  const fonts = '<< /Font << /F 9 0 R >> >>';
+  const hex = Array.from(mesh, byte => byte.toString(16).padStart(2, '0')).join('') + '>\n';
+  return encodePdfObjects([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 3 /Kids [3 0 R 4 0 R 5 0 R] >>',
+    page(shade, 6), page(fonts, 7), page(fonts, 7),
+    stream(contents),
+    stream(text),
+    stream(hex, '/ShadingType 5 /ColorSpace /DeviceRGB /BitsPerCoordinate 16 /BitsPerComponent 8'
+      + ' /VerticesPerRow 2 /Decode [0 256 0 256 0 1 0 1 0 1] /Filter /ASCIIHexDecode'),
+    '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 256 256] /FontMatrix [.00390625 0 0 .00390625 0 0]'
+      + ' /CharProcs << /A 10 0 R >> /Encoding << /Type /Encoding /Differences [65 /A] >>'
+      + ` /FirstChar 65 /LastChar 65 /Widths [256] /Resources ${shade} >>`,
+    stream('256 0 d0\n' + contents)
+  ]);
+}
+
 export function createPdfJpeg2000Fixture() {
   // An 8 by 8 RGB tile encoded by macOS sips with format jp2 and best quality.
   const codestream = 'ff4fff51002f000000000008000000080000000000000000000000080000000800000000000000000003070101070101070101'
@@ -78,10 +112,74 @@ export function createPdfJbig2Fixture() {
   ]);
 }
 
+// Pillow progressive grayscale JPEG with levels 45 and 183 and an EXIF description.
+export const pdfDctJpeg = 'ffd8ffe000104a46494600010100000100010000ffe100364578696600004d4d002a000000080001010e'
+  + '0002000000140000001a0000000046694c656e73204a504547206669787475726500ffdb004300010101'
+  + '010101010101010101010202030202020202040303020305040505050404040506070605050706040406'
+  + '09060708080808080506090a09080a07080808ffc2000b080010001001011100ffc40015000101000000'
+  + '00000000000000000000000a09ffda00080101000000019668a0eba28fffc40014100100000000000000'
+  + '000000000000000020ffda00080101000105021fffc40014100100000000000000000000000000000020'
+  + 'ffda0008010100063f021fffc40014100100000000000000000000000000000020ffda0008010100013f'
+  + '211fffda00080101000000100fffc40014100100000000000000000000000000000020ffda0008010100'
+  + '013f101fffd9';
+
+export function createPdfDctFixture() {
+  const content = 'q 160 0 0 160 0 0 cm /Tile Do Q\n';
+  return encodePdfObjects([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 160 160] /Resources << /XObject << /Tile 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${content.length} >>\nstream\n${content}endstream`,
+    `<< /Type /XObject /Subtype /Image /Width 16 /Height 16 /ColorSpace /DeviceGray /BitsPerComponent 8`
+      + ` /Filter [/ASCIIHexDecode /DCTDecode] /Length ${pdfDctJpeg.length + 1} >>\nstream\n${pdfDctJpeg}>\nendstream`
+  ]);
+}
+
 export function samplePdfJbig2Canvas(canvas) {
   const context = canvas.getContext('2d');
   return [[4, 12], [16, 12], [4, 32], [16, 32]].map(([x, y]) =>
     context.getImageData(Math.floor(canvas.width * x / 64), Math.floor(canvas.height * y / 64), 1, 1).data[0]);
+}
+
+export function createPdfIccFixture() {
+  // Linear-sRGB matrix and identity curves generated with Little CMS.
+  const profileHex = '000002606c636d73021000006d6e74725247422058595a2007ea00010001000000000000616373704150504c'
+    + '0000000000000000000000000000000000000000000000000000f6d6000100000000d32d6c636d7300000000'
+    + '000000000000000000000000000000000000000000000000000000000000000000000000000000000000000b'
+    + '646573630000010800000084637072740000018c0000002177747074000001b00000001463686164000001c4'
+    + '0000002c7258595a000001f0000000146258595a00000204000000146758595a000002180000001472545243'
+    + '0000022c0000000e675452430000022c0000000e625452430000022c0000000e6368726d0000023c00000024'
+    + '64657363000000000000000d524742206275696c742d696e00000000000000000d0052004700420020006200'
+    + '750069006c0074002d0069006e00000000000000000000000000000000000000000000000000000000000000'
+    + '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'
+    + '74657874000000004e6f20636f707972696768742c2075736520667265656c790000000058595a2000000000'
+    + '0000f6d6000100000000d32d736633320000000000010c42000005defffff325000007930000fd90fffffba1'
+    + 'fffffda2000003dc0000c06e58595a200000000000006fa0000038f50000039058595a20000000000000249f'
+    + '00000f840000b6c358595a2000000000000062970000b787000018d963757276000000000000000101000000'
+    + '6368726d00000000000300000000a3d70000547b00004ccd0000999a0000266600000f5c>';
+  const profile = '[/ICCBased 7 0 R]';
+  const color = '0.25098039 0.0627451 0.50196078';
+  const stream = (data, dict = '') => `<< /Length ${data.length} ${dict} >>\nstream\n${data}\nendstream`;
+  return encodePdfObjects([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 192 64] /Contents 4 0 R ' +
+      '/Resources << /XObject << /Tile 5 0 R >> /ColorSpace << /ICC 6 0 R >> /Shading << /Shade 8 0 R >> >> >>',
+    stream(`q 64 0 0 64 0 0 cm /Tile Do Q q /ICC cs ${color} sc 64 0 64 64 re f Q q 128 0 64 64 re W n /Shade sh Q`),
+    stream('401080>', `/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace ${profile} /Filter /ASCIIHexDecode`),
+    profile,
+    stream(profileHex, '/N 3 /Alternate /DeviceRGB /Filter /ASCIIHexDecode'),
+    '<< /ShadingType 2 /ColorSpace 6 0 R /Coords [128 0 192 0] /Extend [true true] ' +
+      `/Function << /FunctionType 2 /Domain [0 1] /C0 [${color}] /C1 [${color}] /N 1 >> >>`
+  ]);
+}
+
+export function samplePdfIccCanvas(canvas) {
+  const context = canvas.getContext('2d');
+  return [1, 3, 5].map(x => {
+    const rgb = context.getImageData(Math.floor(canvas.width * x / 6), canvas.height >> 1, 1, 1).data.subarray(0, 3);
+    return Math.max(...rgb.map((value, index) => Math.abs(value - [137, 71, 188][index])));
+  });
 }
 
 export function createWrappedPdfSearchFixture() {
@@ -164,11 +262,11 @@ export function createOversizedPdfSearchRunFixture() {
   return { bytes, pages, runUnits, phrase };
 }
 
-export function createPdfImagePageFixture(imagePages = [4]) {
-  const image = 'FF0000'.repeat(4) + '>';
+export function createPdfImagePageFixture(imagePages = [4], raw = false) {
+  const image = raw ? 'x@!'.repeat(4) : 'FF0000'.repeat(4) + '>';
   const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '',
     `<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8
-    /Filter /ASCIIHexDecode /Length ${image.length} >>\nstream\n${image}\nendstream`];
+    ${raw ? '' : '/Filter /ASCIIHexDecode '}/Length ${image.length} >>\nstream\n${image}\nendstream`];
   const pages = [];
   for (let index = 0; index < 12; index++) {
     const id = objects.length + 1;

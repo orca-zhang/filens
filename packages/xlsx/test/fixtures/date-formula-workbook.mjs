@@ -1,11 +1,13 @@
 import JSZip from 'jszip';
 
-export async function createDateFormulaWorkbook(date1904 = false) {
+export async function createDateFormulaWorkbook(date1904 = false, analysisAddIn = false) {
   const zip = new JSZip();
-  zip.file('xl/workbook.xml', `<workbook><workbookPr date1904="${Number(date1904)}"/><sheets>
+  const storeDateFunctions = xml => analysisAddIn ? xml.replace(/\b(EDATE|EOMONTH|NETWORKDAYS|WORKDAY|YEARFRAC)(?=\()/g,
+    'com.sun.star.sheet.addin.Analysis.get$1') : xml;
+  zip.file('xl/workbook.xml', storeDateFunctions(`<workbook><workbookPr date1904="${Number(date1904)}"/><sheets>
     <sheet name="Calendar" sheetId="1" r:id="rId1"/><sheet name="Input Dates" sheetId="2" r:id="rId2"/>
     </sheets><definedNames><definedName name="CloseOfMonth">EOMONTH('Input Dates'!$A$1048576,1)</definedName>
-    <definedName name="HolidayDates">'Input Dates'!$B:$B</definedName></definedNames></workbook>`);
+    <definedName name="HolidayDates">'Input Dates'!$B:$B</definedName></definedNames></workbook>`));
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships>'
     + '<Relationship Id="rId1" Target="worksheets/calendar.xml"/><Relationship Id="rId2" Target="worksheets/inputs.xml"/></Relationships>');
   zip.file('xl/styles.xml', `<styleSheet><numFmts>
@@ -13,7 +15,7 @@ export async function createDateFormulaWorkbook(date1904 = false) {
     <numFmt numFmtId="166" formatCode="hh:mm:ss"/></numFmts>
     <cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="166"/><xf numFmtId="10"/></cellXfs>
     <dxfs><dxf><font><color rgb="FF008000"/></font></dxf></dxfs></styleSheet>`);
-  zip.file('xl/worksheets/calendar.xml', `<worksheet><sheetFormatPr defaultColWidth="25"/><sheetData>
+  zip.file('xl/worksheets/calendar.xml', storeDateFunctions(`<worksheet><sheetFormatPr defaultColWidth="25"/><sheetData>
     <row r="1"><c r="A1" s="1"><f>DATE(2024,2,29)</f></c><c r="B1" s="1"><f>CloseOfMonth</f></c>
       <c r="C1"><f>WEEKDAY('Input Dates'!A1048576,2)</f></c>
       <c r="D1" s="1"><f>DATE(2024,2,1)</f><v>${date1904 ? 43889 : 45351}</v></c>
@@ -69,7 +71,7 @@ export async function createDateFormulaWorkbook(date1904 = false) {
     <conditionalFormatting sqref="XFA1048576"><cfRule type="expression" priority="3" dxfId="0">
     <formula>DAYS360('Input Dates'!$A$1048576,DATE(2024,3,31))=30</formula></cfRule></conditionalFormatting>
     <conditionalFormatting sqref="XFD1048575"><cfRule type="expression" priority="4" dxfId="0">
-    <formula>DATEDIF('Input Dates'!$A$1048576,DATE(2025,3,1),"YM")=0</formula></cfRule></conditionalFormatting></worksheet>`);
+    <formula>DATEDIF('Input Dates'!$A$1048576,DATE(2025,3,1),"YM")=0</formula></cfRule></conditionalFormatting></worksheet>`));
   zip.file('xl/worksheets/inputs.xml', `<worksheet><sheetData>
     <row r="1"><c r="B1" t="d"><v>2024-03-01</v></c></row>
     <row r="4"><c r="B4" t="d"><v>2024-03-01T18:00:00</v></c></row>

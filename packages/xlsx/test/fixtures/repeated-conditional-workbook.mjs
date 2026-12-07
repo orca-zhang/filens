@@ -4,7 +4,8 @@ import { prefixXmlElements } from './worksheet-batches.mjs';
 export async function createRepeatedConditionalWorkbook(duplicates = 2000,
   { storeWorksheet = false, prefixed = false, linkedBar = false, separateGroups = false, precedingExtensions = false,
     phoneticProperties = false, dataValidationCount = 0, precedingValidationCount = 1, trailingValidationExtension = false,
-    hyperlinkCount = 0, groupExtensionRecords = 0, ignoredErrorCount = 0, ignoredErrorsExtension } = {}) {
+    hyperlinkCount = 0, groupExtensionRecords = 0, extendedGroupExtension = false, extendedTargetCount = 0, baseTargetCount = 0,
+    ignoredErrorCount = 0, ignoredErrorsExtension } = {}) {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Repeated Rules" sheetId="1" r:id="s1"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
@@ -13,6 +14,8 @@ export async function createRepeatedConditionalWorkbook(duplicates = 2000,
     '<numFmt numFmtId="165" formatCode="0.0"/>', fill('CCDDFF')];
   zip.file('xl/styles.xml', `<styleSheet><dxfs>${styles.map(style => `<dxf>${style}</dxf>`).join('')}</dxfs></styleSheet>`);
   const whole = 'A1:XFD1048576';
+  const target = count => count ? ['$A$1:$B$4',
+    ...Array.from({ length: count }, (_, index) => `XFC${index + 10}`), 'XFD1048576'].join(' ') : whole;
   const values = 'A1:B4 XFD1048576';
   const smaller = 'D1:D2 D4:D5';
   const baseRule = (priority, style, formula, stop = false) => `<cfRule type="expression" priority="${priority}" dxfId="${style}"`
@@ -20,7 +23,8 @@ export async function createRepeatedConditionalWorkbook(duplicates = 2000,
   const group = (range, body) => `<conditionalFormatting sqref="${range}">${body}</conditionalFormatting>`;
   const red = (priority) => `<e:cfRule type="expression" priority="${priority}"><m:f>A1&gt;0</m:f>`
     + `<e:dxf>${styles[0]}</e:dxf></e:cfRule>`;
-  const extensionGroup = (range, body) => `<e:conditionalFormatting>${body}<m:sqref>${range}</m:sqref></e:conditionalFormatting>`;
+  const extensionGroup = (range, body, trailer = '') =>
+    `<e:conditionalFormatting>${body}<m:sqref>${range}</m:sqref>${trailer}</e:conditionalFormatting>`;
   const bar = linkedBar ? '<cfRule type="dataBar" priority="12"><dataBar><cfvo type="min"/><cfvo type="max"/>'
     + '<color rgb="FF0000FF"/></dataBar><extLst><ext uri="{B025F937-C7B1-47D3-B67F-A62EFF666E3E}">'
     + '<e:id>{BAR}</e:id></ext></extLst></cfRule><cfRule type="expression" priority="0"/>' : '';
@@ -30,17 +34,19 @@ export async function createRepeatedConditionalWorkbook(duplicates = 2000,
   const repetitions = Math.floor(duplicates / 2);
   const repeatedBase = Array.from({ length: repetitions }, (_, index) => baseRule(index + 20, 0, 'A1&gt;0'));
   const repeatedExtension = Array.from({ length: duplicates - repetitions }, (_, index) => red(index + repetitions + 20));
-  const groupExtension = groupExtensionRecords ? '<extLst><ext uri="urn:fixture:rule-metadata">'
+  const groupPrefix = extendedGroupExtension ? 'e:' : '';
+  const groupExtension = groupExtensionRecords ? `<${groupPrefix}extLst><ext uri="urn:fixture:rule-metadata">`
     + '<extra:properties xmlns:extra="urn:fixture:properties">'
     + '<extra:property label="a > b"/>'.repeat(groupExtensionRecords)
-    + '</extra:properties></ext></extLst>' : '';
-  const base = [group(whole, bar + baseRule(2, 1, 'A1&gt;0') + baseRule(3, 2, 'AND(A1&gt;0,COLUMN()=2)', true)
-    + baseRule(4, 3, 'A1&gt;0') + (separateGroups ? '' : repeatedBase.join('')) + groupExtension),
+    + `</extra:properties></ext></${groupPrefix}extLst>` : '';
+  const base = [group(target(baseTargetCount), bar + baseRule(2, 1, 'A1&gt;0') + baseRule(3, 2, 'AND(A1&gt;0,COLUMN()=2)', true)
+    + baseRule(4, 3, 'A1&gt;0') + (separateGroups ? '' : repeatedBase.join('')) + (extendedGroupExtension ? '' : groupExtension)),
   ...(separateGroups ? repeatedBase.map(rule => group(whole, rule)) : []),
   group(values, '<cfRule type="top10" priority="5" rank="1" dxfId="4"/>'),
   group(smaller, baseRule(7, 5, '$C1&gt;0')), group('D4:D5 D1:D2', baseRule(8, 5, '$C1&gt;0')),
   group('F1', baseRule(9, 5, 'TRUE') + baseRule(10, 5, 'TRUE', true) + baseRule(11, 3, 'TRUE'))].join('');
-  const extension = extensionGroup(whole, red(1) + (separateGroups ? '' : repeatedExtension.join('')) + barExtension)
+  const extension = extensionGroup(target(extendedTargetCount), red(1) + (separateGroups ? '' : repeatedExtension.join('')) + barExtension,
+    extendedGroupExtension ? groupExtension : '')
     + (separateGroups ? repeatedExtension.map(rule => extensionGroup(whole, rule)).join('') : '')
     + extensionGroup(values, '<e:cfRule type="aboveAverage" priority="6"><e:dxf><font><strike/></font></e:dxf></e:cfRule>');
   const validations = precedingExtensions ? `<ext uri="{CCE6A557-97BC-4B89-ADB6-D9C93CAAB3DF}"><e:dataValidations count="${precedingValidationCount}">`

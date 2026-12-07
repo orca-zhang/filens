@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 
-export async function createExternalReferenceWorkbook({ cacheRows = 0, storedCache = false, summaryXml, singleSheet = false } = {}) {
+export async function createExternalReferenceWorkbook({ cacheRows = 0, storedCache = false, summaryXml, singleSheet = false,
+  mixedCacheRows = false } = {}) {
   const zip = new JSZip();
   // Keep the ZIP directory probe out of the stored cache when counting range bytes.
   if (storedCache) zip.comment = ' '.repeat(65_535);
@@ -11,6 +12,12 @@ export async function createExternalReferenceWorkbook({ cacheRows = 0, storedCac
     const row = index + 6;
     const cells = [...'CDEFGHIJ'].map((column, offset) => `<x:cell r="${column}${row}"><x:v>${row * (offset + 1)}</x:v></x:cell>`);
     if (row === last) cells.push(`<x:cell r="K${row}" t="str"><x:v>東京 &amp; 🧭</x:v></x:cell>`);
+    if (mixedCacheRows && (row % 16 === 0 || row === last)) cells.push(
+      `<x:cell r="L${row}" t="str"><x:v>  東京 &amp; &#x1F9ED; _x4E2D_ &amp;lt;  </x:v></x:cell>`,
+      `<x:cell r="M${row}" t="b"><x:v>true</x:v></x:cell>`,
+      `<x:cell r="N${row}" t="e"><x:v>#DIV/0!</x:v></x:cell>`,
+      `<x:cell r="O${row}" t="d"><x:v>2024-02-29T14:30:00</x:v></x:cell>`,
+      `<x:cell r="P${row}" t="str"><x:v/></x:cell>`);
     return `<x:row r="${row}">${cells.join('')}</x:row>`;
   }).join('');
   zip.file('xl/workbook.xml', `<workbook xmlns="${ns}" xmlns:rel="${rel}">
@@ -64,6 +71,9 @@ export async function createExternalReferenceWorkbook({ cacheRows = 0, storedCac
     + formula('G5', 'A2:INDEX([1]Data!A:A,3)') + '</row>'
     + (cacheRows ? '<row r="6">' + formula('A6', `SUM([1]Data!C6:C${last})`) + formula('B6', `[1]Data!K${last}`)
       + formula('C6', '[1]Summary!A1') + '</row>' : '')
+    + (cacheRows && mixedCacheRows ? '<row r="7">' + formula('A7', `[1]Data!L${last}`) + formula('B7', `[1]Data!M${last}`)
+      + formula('C7', `[1]Data!N${last}`) + formula('D7', `TEXT([1]Data!O${last},"yyyy-mm-dd hh:mm")`)
+      + formula('E7', `LEN([1]Data!P${last})`) + '</row>' : '')
     + '<row r="1048576">' + formula('XFD1048576', 'SUM([1]Data!XFD:XFD)+[1]Data!XFD1048576')
     + '</row></sheetData></worksheet>'));
   if (!singleSheet) zip.file('xl/worksheets/local.xml', '<worksheet><sheetData><row r="1"><c r="A1"><v>20</v></c></row></sheetData></worksheet>');

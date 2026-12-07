@@ -3,6 +3,8 @@ import { createPreviewTextDecoder, openZipArchive, type PreviewFontReference, ty
 import type { ParsedArrayFormula, ParsedAutoFilter, ParsedCell, ParsedCellImage, ParsedCellStyle, ParsedColumnStyle, ParsedColumnWidthSource, ParsedDefinedName, ParsedMerge, ParsedRichText, ParsedRichTextRun, ParsedRow, ParsedRowHeight, ParsedSheet, ParsedTableRange, ParsedTrackRange, ParsedWorkbook } from './types';
 import { readSimpleRows, readSimpleWorksheet, type DeferredSharedStringCell, type WorksheetBatchState } from './simple-worksheet';
 import { orderedWorksheetRows } from './cell-index';
+import { validatedWorksheetMerges } from './row-range-index';
+import { PackedWorksheetMerges } from './packed-worksheet-merges';
 import { xlsxColumnWidths } from './xlsx-column-widths';
 import { packRowHeights, xlsxRowHeight } from './xlsx-row-heights';
 import { colorReader, createCellStyleReader, readDifferentialStyle, readFontReference, readIndexedColors, styleListElements,
@@ -13,7 +15,8 @@ import { columnStyleLookup } from './column-styles';
 import { decodePlainSpreadsheetXmlText, decodePlainXmlText, decodeSpreadsheetText, readLocalPath, readPath, readXmlBoolean, toArray } from './xml-values';
 import { worksheetPhoneticGuide } from './phonetic-visibility';
 import { decodeTableColumn } from './structured-references';
-import { hasUncachedDataTable, hyperlinkFormula, indexWorkbookNames, registerWorkbookFormulas, type ExternalWorkbookCache, type WorkbookNameIndex } from './cell-value';
+import { expandedSpillSheets, hasUncachedDataTable, hyperlinkFormula, indexWorkbookNames, prepareDynamicSpills,
+  registerWorkbookFormulas, type ExternalWorkbookCache, type WorkbookNameIndex } from './cell-value';
 import { collectExternalWorkbookReferences, FormulaError, FormulaReader, formulaMayUseRegex, formulaName, MAX_FORMULA_LENGTH,
   type PivotAnchors, type ReferenceValue } from './formula-reader';
 import { prepareFormulaRegex } from './formula-regex';
@@ -186,8 +189,9 @@ export function loadXlsxWorkbook(source: PreviewSource, context?: PreviewLoadCon
   return readXlsxWorkbook(source, context);
 }
 
-export type WorksheetProgress = (sheet: ParsedSheet, sourceIndex: number, names?: WorkbookNameIndex) => void;
+export type WorksheetProgress = (sheet: ParsedSheet, sourceIndex: number, names?: WorkbookNameIndex, finishingWorkbook?: boolean) => void;
 export const worksheetPivotStyles = new WeakMap<ParsedSheet, (signal: AbortSignal) => Promise<PivotStyleRange[]>>();
+const zeroHeightLayouts = new WeakMap<ParsedSheet, { hidden?: readonly ParsedTrackRange[]; empty?: readonly ParsedTrackRange[] }>();
 type WorkbookProgress = {
   onSheet?: WorksheetProgress;
   onRows?: WorksheetProgress;
@@ -264,6 +268,7 @@ async function parseWorkbookWorksheets(zip: ReadonlyMap<string, ZipEntry>, parse
   let regexPreparation: Promise<void> | undefined;
   let regexPending = false;
   let needsCharacterProfile = false;
+  const hasPendingDependencies = () => needsCharacterProfile || regexPending || needsExternalCache() || needsPivotTables;
   const noteFormula = (formula: string, sheet?: string, translated?: boolean) => {
     if (pivotCaches.length && (pivotAnchors || !needsPivotTables) && /\bGETPIVOTDATA\s*\(/i.test(formula)) {
       needsPivotTables = true;
@@ -319,6 +324,9 @@ async function parseWorkbookWorksheets(zip: ReadonlyMap<string, ZipEntry>, parse
   }) : undefined;
   let lastYield = 0, completed = 0;
   let names: WorkbookNameIndex | undefined;
+  let lastProgress: { sheet: ParsedSheet; sourceIndex: number } | undefined;
+  const cellStylesMayGrowRows = workbookStyles.styles.some(style =>
+    style.wrap || style.textRotation || style.borders || (style.fontSize ?? 0) * 1.3 + 9 > 26);
   for (const [ordinal, [sourceIndex, sheet]] of worksheetOrder.entries()) {
     checkAborted(context?.signal);
     if (!sheet.relationshipId) continue;
@@ -342,6 +350,7 @@ async function parseWorkbookWorksheets(zip: ReadonlyMap<string, ZipEntry>, parse
       pendingSharedStrings: stringBatch?.done ? undefined : readStrings,
       readRichText,
       styles: workbookStyles.styles,
+      cellStylesMayGrowRows,
       differentialStyles: workbookStyles.differentialStyles,
       color: workbookStyles.color,
       numberFormatPalette: workbookStyles.numberFormatPalette,
@@ -358,8 +367,8 @@ async function parseWorkbookWorksheets(zip: ReadonlyMap<string, ZipEntry>, parse
       loadDynamicArrays: async () => (await loadMetadata())?.dynamicArrays,
       richValues,
       loadRelationships: ids => readPartRelationships(zip, sheetPath, ids, parsers, context?.signal),
-      loadTables: (ids, relationships) => readTableParts(zip, sheetPath, ids, relationships,
-        parsers, workbookStyles.tableStyles, workbookStyles.differentialStyles, warnings, sheet.name, Boolean(preview), context?.signal)
+      loadTables: (ids, relationships, beforeLargeTable) => readTableParts(zip, sheetPath, ids, relationships,
+        parsers, workbookStyles.tableStyles, workbookStyles.differentialStyles, warnings, sheet.name, Boolean(preview), context?.signal, beforeLargeTable)
     }, parsers, registerInlineFonts, context?.signal, onRows,
       sourceIndex === initialIndex ? firstWorksheet?.chunks : undefined).catch(async error => {
       await stringBatches.return([]);
@@ -377,9 +386,12 @@ async function parseWorkbookWorksheets(zip: ReadonlyMap<string, ZipEntry>, parse
         readWorksheetPivotStyles(zip, sheetPath, parsers, workbookStyles.tableStyles, workbookStyles.differentialStyles, signal));
     }
     completed++;
-    if (preview?.onSheet && (sheets.length > 1 || publishedRows || needsCharacterProfile || regexPending || needsExternalCache() || needsPivotTables)) {
+    const pendingDependencies = hasPendingDependencies();
+    if (preview?.onSheet && (sheets.length > 1 || publishedRows || pendingDependencies)) {
       if (definedNames.length) names ??= indexWorkbookNames(definedNames);
-      preview.onSheet(parsed, sourceIndex, names);
+      if (ordinal + 1 === worksheetOrder.length && (!stringBatch || stringBatch.done) && !pendingDependencies) {
+        lastProgress = { sheet: parsed, sourceIndex };
+      } else preview.onSheet(parsed, sourceIndex, names);
       if (ordinal + 1 < sheets.length && (completed === 1 || performance.now() - lastYield >= 16)) {
         await yieldWorksheetPreview();
         lastYield = performance.now();
@@ -400,6 +412,8 @@ async function parseWorkbookWorksheets(zip: ReadonlyMap<string, ZipEntry>, parse
       for (const { cells } of sheet.rows) for (const { formula } of cells) if (formula) noteFormula(formula, sheet.name, true);
     }
   }
+  // Scenario formulas can discover deferred parts after the final worksheet was read.
+  if (lastProgress) preview?.onSheet?.(lastProgress.sheet, lastProgress.sourceIndex, names, !hasPendingDependencies());
   const activeSheetIndex = parsedSheets.indexOf(parsedBySource[initialIndex]);
   const parsed: ParsedWorkbook = {
     sheets: parsedSheets,
@@ -422,6 +436,22 @@ async function parseWorkbookWorksheets(zip: ReadonlyMap<string, ZipEntry>, parse
   checkAborted(context?.signal);
   if (previewMacRomanText) for (const sheet of parsedSheets) sheet.macRomanText = true;
   registerWorkbookFormulas(parsed, external, names);
+  const calc = readPath(workbook, ['workbook', 'calcPr']);
+  const recalculateZeros = xmlTrue(readPath(calc, ['fullCalcOnLoad'])) && readPath(calc, ['calcMode']) !== 'manual';
+  await prepareDynamicSpills(parsedSheets, recalculateZeros, context?.signal);
+  for (const sheet of parsedSheets) {
+    const zeroHeight = zeroHeightLayouts.get(sheet);
+    zeroHeightLayouts.delete(sheet);
+    if (!expandedSpillSheets.has(sheet)) continue;
+    if (zeroHeight) {
+      if (zeroHeight.hidden) sheet.hiddenRows = zeroHeight.hidden;
+      else delete sheet.hiddenRows;
+      hideUnstoredRows(sheet, zeroHeight.empty);
+    }
+    if (!preview && sheet.columnWidthSource && sheet.columnWidths?.length !== sheet.columnCount) {
+      sheet.columnWidths = xlsxColumnWidths(sheet.columnCount, sheet.columnWidthSource, undefined, sheet.showFormulas);
+    }
+  }
   return parsed;
 }
 
@@ -1183,17 +1213,17 @@ async function readExternalWorkbookCache(references: unknown[], referencedBooks:
           const tag = parents[index + 1];
           return tag.slice(tag.indexOf(':') + 1) !== name;
         })) return;
-        const readNumeric = createExternalNumericReader(tag);
+        const readRows = createExternalRowReader(tag);
         const closing = [tag, ...parents.slice().reverse()].map(name => `</${name}>`).join('');
         let sheetId: number | undefined;
         return (xml, body) => {
-          if (readNumeric) {
+          if (readRows) {
             if (sheetId === undefined) {
               // Resolve the sheet and its namespace without parsing the batch's rows.
               const header = xml.slice(0, xml.length - body.length - closing.length);
               sheetId = metadataIndex(readPath(readBook(header + closing), [...sheetPath, 'sheetId']));
             }
-            const batch = sheetId >= 0 && readNumeric(body);
+            const batch = sheetId >= 0 && readRows(body);
             if (batch) {
               const data = batched.get(sheetId);
               if (data) {
@@ -1264,13 +1294,14 @@ function readExternalName(formula: unknown, prefix: string, scope: string | unde
 
 type ExternalSheetRows = Pick<ParsedSheet, 'rows' | 'rowCount' | 'columnCount'>;
 
-function createExternalNumericReader(tag: string) {
+function createExternalRowReader(tag: string) {
   const qualified = /^(?:([A-Za-z_][\w.-]*):)?sheetData$/.exec(tag);
   if (!qualified) return undefined;
   const prefix = qualified[1] ? qualified[1].replace(/\./g, '\\.') + ':' : '';
   const rowTag = `${prefix}row`, cellTag = `${prefix}cell`, valueTag = `${prefix}v`;
   const rowPattern = new RegExp(String.raw`\s*<${rowTag} r="([1-9]\d{0,6})">([\s\S]*?)</${rowTag}>`, 'y');
-  const cellPattern = new RegExp(String.raw`\s*<${cellTag} r="([A-Z]{1,3})([1-9]\d{0,6})"(?: t="n")?><${valueTag}>([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?)</${valueTag}></${cellTag}>`, 'y');
+  const valueText = String.raw`[^<\r\u0000-\u0008\u000b\u000c\u000e-\u001f]*`;
+  const cellPattern = new RegExp(String.raw`\s*<${cellTag} r="([A-Z]{1,3})([1-9]\d{0,6})"(?: t="(n|str|b|e|d)")?>(?:<${valueTag}>(${valueText})</${valueTag}>|<${valueTag}/>)</${cellTag}>`, 'y');
   return (body: string): ExternalSheetRows | undefined => {
     const rows: ParsedRow[] = [], cells: ParsedCell[] = [], units: number[] = [];
     let rowCount = 0, columnCount = 0, offset = 0;
@@ -1290,10 +1321,13 @@ function createExternalNumericReader(tag: string) {
         const match = cellPattern.exec(content);
         if (!match) return undefined;
         at = cellPattern.lastIndex;
-        const column = columnNameToIndex(match[1]), value = match[3];
-        if (match[2] !== row[1] || column > 16_384 || !Number.isFinite(Number(value))) return undefined;
-        cells[count++] = createWorksheetCell(undefined, index, column, value, undefined, true,
-          undefined, undefined, undefined, units);
+        const column = columnNameToIndex(match[1]), raw = match[4] ?? '';
+        if (match[2] !== row[1] || column > 16_384 || raw.includes(']]>')) return undefined;
+        const value = decodePlainXmlText(raw);
+        if (value === undefined) return undefined;
+        const cell = readExternalCell(index, column, value, match[3], units);
+        if (!cell) continue;
+        cells[count++] = cell;
         columnCount = Math.max(columnCount, column);
       }
       if (count) {
@@ -1303,6 +1337,20 @@ function createExternalNumericReader(tag: string) {
     }
     return { rows, rowCount, columnCount };
   };
+}
+
+function readExternalCell(row: number, column: number, value: string, type: unknown, units: number[]): ParsedCell | undefined {
+  let valueType: ParsedCell['valueType'];
+  if (type === 'str') {
+    value = decodeSpreadsheetText(value);
+    valueType = 'text';
+  } else if (type === 'b' && /^(?:0|1|false|true)$/.test(value.trim())) {
+    value = /^(?:1|true)$/.test(value.trim()) ? 'TRUE' : 'FALSE';
+    valueType = 'boolean';
+  } else if (type === 'e' && value.trim()) valueType = 'error';
+  else if (type === 'd' && value.trim()) valueType = 'date';
+  else if ((type !== undefined && type !== 'n') || !value.trim() || !Number.isFinite(Number(value))) return;
+  return createWorksheetCell(undefined, row, column, value, valueType, true, undefined, undefined, undefined, units);
 }
 
 function readExternalSheetRows(entry: unknown, data: ExternalSheetRows = { rows: [], rowCount: 0, columnCount: 0 }): ExternalSheetRows {
@@ -1316,19 +1364,9 @@ function readExternalSheetRows(entry: unknown, data: ExternalSheetRows = { rows:
       if (raw === undefined || typeof ref !== 'string' || !/^[A-Z]{1,3}[1-9]\d*$/i.test(ref)) continue;
       const { row, column } = parseCellRef(ref);
       if (row !== index || column > 16_384) continue;
-      let value = readTextValue(raw), valueType: ParsedCell['valueType'];
-      const type = readPath(source, ['t']);
-      if (type === 'str') {
-        value = decodeSpreadsheetText(value);
-        valueType = 'text';
-      } else if (type === 'b' && /^(?:0|1|false|true)$/.test(value.trim())) {
-        value = /^(?:1|true)$/.test(value.trim()) ? 'TRUE' : 'FALSE';
-        valueType = 'boolean';
-      } else if (type === 'e' && value.trim()) valueType = 'error';
-      else if (type === 'd' && value.trim()) valueType = 'date';
-      else if ((type === undefined || type === 'n') && value.trim() && Number.isFinite(Number(value))) valueType = undefined;
-      else continue;
-      cells.push(createWorksheetCell(undefined, row, column, value, valueType, true, undefined, undefined, undefined, units));
+      const cell = readExternalCell(row, column, readTextValue(raw), readPath(source, ['t']), units);
+      if (!cell) continue;
+      cells.push(cell);
       data.columnCount = Math.max(data.columnCount, column);
     }
     if (cells.length) {
@@ -1917,15 +1955,22 @@ async function readWorkbookPivotTables(sheets: readonly ParsedSheet[], paths: re
   }
 }
 
+type TableProgress = (tables: ParsedTableRange[]) => void;
+
 async function readTableParts(zip: ReadonlyMap<string, ZipEntry>, sheetPath: string, ids: readonly string[], relationships: WorksheetRelationships,
   parsers: WorkbookXmlParsers, styles: ReturnType<typeof readTableStyles>, differentials: DifferentialStyleLookup | undefined, warnings: string[],
-  sheetName: string, preview: boolean, signal?: AbortSignal): Promise<ParsedTableRange[]> {
+  sheetName: string, preview: boolean, signal?: AbortSignal, beforeLargeTable?: TableProgress): Promise<ParsedTableRange[]> {
   const tables: ParsedTableRange[] = [];
   for (const id of new Set(ids)) {
     const relationship = relationships.get(id);
     const target = relationship?.target.replace(/\\/g, '/');
     const part = target && !relationship?.external && relationship?.type?.endsWith('/table')
       && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target) ? zip.get(resolveSheetTarget(sheetPath, target)) : undefined;
+    if (beforeLargeTable && part && (part.size ?? 0) >= XML_BATCH_CHARS) {
+      checkAborted(signal);
+      beforeLargeTable(tables.slice());
+      beforeLargeTable = undefined;
+    }
     let table: ParsedTableRange | undefined;
     try {
       if (part) table = await readTablePart(part, parsers, styles, differentials, preview, signal);
@@ -2442,6 +2487,7 @@ interface WorksheetOptions {
   rowHeightRecords?: Map<number, ParsedRowHeight>;
   readRichText: ReturnType<typeof createRichTextReader>;
   styles: ParsedCellStyle[];
+  cellStylesMayGrowRows: boolean;
   differentialStyles?: DifferentialStyleLookup;
   color: ReturnType<typeof colorReader>;
   numberFormatPalette?: ParsedSheet['numberFormatPalette'];
@@ -2454,7 +2500,7 @@ interface WorksheetOptions {
   loadDynamicArrays(): Promise<WorkbookMetadata['dynamicArrays']>;
   richValues?: ReturnType<typeof createRichValueReader>;
   loadRelationships(ids: ReadonlySet<string>): Promise<WorksheetRelationships>;
-  loadTables(ids: readonly string[], relationships: WorksheetRelationships): Promise<ParsedTableRange[]>;
+  loadTables(ids: readonly string[], relationships: WorksheetRelationships, beforeLargeTable?: TableProgress): Promise<ParsedTableRange[]>;
 }
 
 const worksheetOpening = new RegExp(`<(${xmlPrefix}worksheet)${xmlTagTail}`);
@@ -2487,6 +2533,7 @@ const beforeExtensions = new Set(['printOptions', 'pageMargins', 'pageSetup',
 const mergeTailOpening = new RegExp(String.raw`^[ \t\r\n]*<(${xmlPrefix}mergeCells)(?:[ \t\r\n]+count[ \t\r\n]*=[ \t\r\n]*(?:"[0-9]+"|'[0-9]+'))?[ \t\r\n]*>`);
 const mergeTailClosing = new RegExp(String.raw`^[ \t\r\n]*</(${xmlPrefix}mergeCells)[ \t\r\n]*>`);
 const conditionalGroupTags = new RegExp(`<(/?)${xmlPrefix}conditionalFormatting${xmlTagTail}`, 'g');
+const conditionalTailStart = new RegExp(`^[ \\t\\r\\n]*<(${xmlPrefix}conditionalFormatting)(?=[ \\t\\r\\n/>])`);
 const conditionalTailOpening = new RegExp(`^[ \\t\\r\\n]*<(${xmlPrefix}conditionalFormatting)${xmlTagTail}`);
 const conditionalTailClosing = new RegExp(`^[ \\t\\r\\n]*</(${xmlPrefix}conditionalFormatting)[ \\t\\r\\n]*>`);
 const extensionListClosing = new RegExp(`^[ \\t\\r\\n]*</(${xmlPrefix}conditionalFormattings)[ \\t\\r\\n]*>`);
@@ -2544,7 +2591,7 @@ interface StreamedWorksheetRow {
 
 async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterable<string>, options: WorksheetOptions,
   parsers: WorkbookXmlParsers, signal?: AbortSignal,
-  onRows?: (sheet: ParsedSheet) => void): Promise<ParsedSheet | undefined> {
+  onRows?: (sheet: ParsedSheet) => void, showBeforeTable = onRows): Promise<ParsedSheet | undefined> {
   const { parser, namespacedParser } = parsers;
   const childEnd = xmlChildEnd('row');
   let qualifiedChildEnd: ReturnType<typeof xmlChildEnd> | undefined;
@@ -3032,7 +3079,7 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
   const finish = await finishWorksheet(metadata, metadata, columnStyles, options, hasInlineFormatting, signal,
     sameParser ? columnLayout : undefined, batched, streamedMerges, streamedRules, streamedExtensions, extensionTail?.links,
     extensionTail?.sparklines);
-  return finish(await rows.finish(), rows.emptyRows);
+  return finish(await rows.finish(), rows.emptyRows, showBeforeTable);
 }
 
 function bufferXmlChild(xml: string, tag: string): ((text: string) => string | undefined) | undefined {
@@ -3052,6 +3099,26 @@ function bufferXmlChild(xml: string, tag: string): ((text: string) => string | u
     overlap = awaitingBracket ? '' : block.slice(-(tag.length + 1));
     return false;
   }
+  return bufferXmlUntil(xml, complete);
+}
+
+function bufferXmlOpening(xml: string) {
+  const delimiters = /["'>]/g;
+  let quote = '';
+  return bufferXmlUntil(xml, text => {
+    delimiters.lastIndex = 0;
+    for (let match; (match = delimiters.exec(text));) {
+      const char = match[0];
+      if (quote) {
+        if (char === quote) quote = '';
+      } else if (char === '>') return true;
+      else quote = char;
+    }
+    return false;
+  });
+}
+
+function bufferXmlUntil(xml: string, complete: (text: string) => boolean): ((text: string) => string | undefined) | undefined {
   if (complete(xml)) return undefined;
   const parts = [xml];
   return text => {
@@ -3212,7 +3279,7 @@ function readWorksheetMergeTail(root: RegExpExecArray, { parser, namespacedParse
       }
       opening = root[0] + group[0];
       pending = pending.slice(group[0].length);
-      ranges = { ranges: [], invalid: 0 };
+      ranges = { ranges: new PackedWorksheetMerges(), invalid: 0 };
     }
     while (pending.length >= XML_BATCH_CHARS || final) {
       const end = xmlBatchEnd(pending, childEnd);
@@ -3250,6 +3317,16 @@ async function yieldConditionalBatch(signal: AbortSignal, lastYield: number): Pr
   return lastYield;
 }
 
+function conditionalRuleBatchOpening(opening: string, tag: string): string {
+  // The range is read from the original group. Retain bindings needed by the rule children.
+  const attribute = /[ \t\r\n]+([^ \t\r\n=<>/"']+)[ \t\r\n]*=[ \t\r\n]*(?:"[^"<]*"|'[^'<]*')/y;
+  attribute.lastIndex = opening.indexOf('<') + tag.length + 1;
+  for (let match; (match = attribute.exec(opening));) {
+    if (match[1] === 'sqref') return opening.slice(0, match.index) + opening.slice(attribute.lastIndex);
+  }
+  return opening;
+}
+
 function readWorksheetConditionalTail(root: RegExpExecArray, parser: XMLParser, options: WorksheetOptions,
   rightToLeft: boolean, metadata: string[], appendRemainder: (text: string) => Promise<boolean>, signal?: AbortSignal) {
   const prefix = root[1].slice(0, -'worksheet'.length);
@@ -3262,12 +3339,18 @@ function readWorksheetConditionalTail(root: RegExpExecArray, parser: XMLParser, 
   let pending = '', passthrough = false;
   let lastYield = signal ? performance.now() : 0;
   let reader: ReturnType<typeof createBaseConditionalRules> | undefined;
+  let bufferedOpening: ReturnType<typeof bufferXmlOpening>;
   let current: { opening: string; add: (entries: unknown[]) => void;
     readExtension?: ReturnType<typeof createMetadataSiblingReader> } | undefined;
 
   async function append(text: string, final: boolean): Promise<boolean> {
     if (passthrough) return !text || appendRemainder(text);
-    pending += text;
+    if (bufferedOpening) {
+      const completed = bufferedOpening(text);
+      if (completed === undefined) return !final;
+      pending = completed;
+      bufferedOpening = undefined;
+    } else pending += text;
     if (!reader && (pending.length >= batchLimit || final)) {
       pending = readSiblings(pending);
     }
@@ -3312,12 +3395,19 @@ function readWorksheetConditionalTail(root: RegExpExecArray, parser: XMLParser, 
         } else if (!end) {
           if (!final && pending.length < XML_BATCH_CHARS) return true;
           const group = !final && conditionalTailOpening.exec(pending);
+          if (!group && !final && conditionalTailStart.exec(pending)?.[1] === tag) {
+            bufferedOpening = bufferXmlOpening(pending);
+            if (bufferedOpening) {
+              pending = '';
+              return true;
+            }
+          }
           if (!group || group[1] !== tag || namespaceDeclaration.test(group[0])) break;
           const opening = group[0];
           const node = readPath(parser.parse(root[0] + opening + `</${tag}>` + close, true), conditionalGroupPath);
           if (node === undefined) break;
           reader ??= createBaseConditionalRules(options.differentialStyles, options.color, rightToLeft, true);
-          current = { opening, add: reader.group(node) };
+          current = { opening: conditionalRuleBatchOpening(opening, tag), add: reader.group(node) };
           pending = pending.slice(opening.length);
         }
       } catch { return false; }
@@ -3385,7 +3475,9 @@ function readWorksheetExtensionTail(root: RegExpExecArray, parser: XMLParser, op
   let sibling: { offset: number; depth: number; sparklines?: boolean } | undefined;
   let scope: { opening: string; closing: string; tag: string; listTag: string } | undefined;
   let reader: ReturnType<typeof createExtendedConditionalRules> | undefined;
-  let current: { opening: string; rules: ReturnType<NonNullable<typeof reader>['pendingGroup']> } | undefined;
+  let bufferedRange: ReturnType<typeof bufferXmlChild>;
+  let current: { opening: string; rules: ReturnType<NonNullable<typeof reader>['pendingGroup']>; range?: string;
+    readExtension?: ReturnType<typeof createMetadataSiblingReader> } | undefined;
 
   function pass() {
     if (pending) tail.push(pending);
@@ -3529,7 +3621,12 @@ function readWorksheetExtensionTail(root: RegExpExecArray, parser: XMLParser, op
   async function append(text: string, final = false): Promise<boolean> {
     if (text.includes(sparklineBatchAttribute)) return false;
     if (passthrough) { if (text) tail.push(text); return true; }
-    pending += text;
+    if (bufferedRange) {
+      const completed = bufferedRange(text);
+      if (completed === undefined) return !final;
+      pending = completed;
+      bufferedRange = undefined;
+    } else pending += text;
     if (pending.includes(sparklineBatchAttribute)) return false;
     if (pending.length < (scope ? batchLimit : XML_BATCH_CHARS)) {
       if (!final) return true;
@@ -3553,7 +3650,8 @@ function readWorksheetExtensionTail(root: RegExpExecArray, parser: XMLParser, op
         return readLocalPath(batchParser.parse(opening + xml + closing, true), extendedConditionalGroupPath);
       };
       while (pending.length >= batchLimit || final) {
-        const end = xmlBatchEnd(pending, current ? ruleEnd : (xml, offset) => groupEnd(xml, offset, tag), false, batchLimit);
+        const end = current?.readExtension || current?.range !== undefined ? 0
+          : xmlBatchEnd(pending, current ? ruleEnd : (xml, offset) => groupEnd(xml, offset, tag), false, batchLimit);
         if (end) {
           const xml = pending.slice(0, end);
           if (namespaceAlias.test(xml) || /<[!?]/.test(xml) || lateWorksheetMetadata.test(xml) || inlineFormatting.test(xml)) return false;
@@ -3562,15 +3660,45 @@ function readWorksheetExtensionTail(root: RegExpExecArray, parser: XMLParser, op
           pending = pending.slice(end);
         }
         if (current) {
-          const range = rangeEnd(pending, 0) ?? 0;
-          const group = conditionalTailClosing.exec(pending.slice(range));
+          if (!current.readExtension && current.range === undefined) {
+            const range = rangeEnd(pending, 0);
+            if (range) {
+              current.range = pending.slice(0, range);
+              pending = pending.slice(range);
+            }
+          }
+          let group = conditionalTailClosing.exec(pending);
+          if (!current.readExtension) {
+            worksheetSiblingOpening.lastIndex = 0;
+            const child = group ? null : worksheetSiblingOpening.exec(pending);
+            const prefixEnd = child ? child[1].indexOf(':') + 1 : 0;
+            const local = child?.[1].slice(prefixEnd);
+            if (group?.[1] === tag || local === 'extLst') {
+              const xml = current.range ?? '';
+              if (namespaceAlias.test(xml) || /<[!?]/.test(xml) || lateWorksheetMetadata.test(xml) || inlineFormatting.test(xml)) return false;
+              current.rules.finish(readGroups(current.opening + xml + groupClose));
+              if (child) {
+                // Keep the extension in its group scope. The target has already been validated.
+                tail.push(current.opening);
+                current.readExtension = createMetadataSiblingReader(child[1].slice(0, prefixEnd), conditionalGroupExtensions, tail);
+              }
+            } else if (child && !final && current.range === undefined && pending.length >= XML_BATCH_CHARS && local === 'sqref') {
+              bufferedRange = bufferXmlChild(pending, child[1]);
+              if (bufferedRange) {
+                pending = '';
+                return true;
+              }
+            }
+          }
+          if (current.readExtension) {
+            pending = current.readExtension(pending);
+            group = conditionalTailClosing.exec(pending);
+          }
           if (group?.[1] === tag) {
-            const xml = pending.slice(0, range);
-            if (namespaceAlias.test(xml) || /<[!?]/.test(xml) || lateWorksheetMetadata.test(xml) || inlineFormatting.test(xml)) return false;
-            current.rules.finish(readGroups(current.opening + xml + groupClose));
+            if (current.readExtension) tail.push(group[0]);
             current = undefined;
-            pending = pending.slice(range + group[0].length);
-          } else if (!end) return !final && pending.length < XML_BATCH_CHARS;
+            pending = pending.slice(group[0].length);
+          } else if (current.readExtension || !end) return !final && pending.length < XML_BATCH_CHARS;
         } else if (!end) {
           const listEnd = extensionListClosing.exec(pending);
           if (listEnd?.[1] === listTag) {
@@ -3643,10 +3771,11 @@ async function batchWorksheetMetadata(xml: string, parser: XMLParser, parsers: W
       end = next;
     }
     let remainder = scope.extended ? rangeEnd(xml, end) ?? end : end;
-    if (!scope.extended && remainder < close) {
+    if (remainder < close) {
       worksheetSiblingOpening.lastIndex = remainder;
       const extension = worksheetSiblingOpening.exec(xml);
-      if (extension?.[1] === opening[1].slice(0, -'conditionalFormatting'.length) + 'extLst') {
+      if (extension && (scope.extended ? extension[1].slice(extension[1].indexOf(':') + 1) === 'extLst'
+        : extension[1] === opening[1].slice(0, -'conditionalFormatting'.length) + 'extLst')) {
         const extensionEnd = worksheetSiblingOpening.lastIndex;
         const state = { offset: extensionEnd, depth: extension[0].endsWith('/>') ? 0 : 1 };
         if (state.depth) scanWorksheetElement(xml, state);
@@ -3830,7 +3959,8 @@ async function batchWorksheetMetadata(xml: string, parser: XMLParser, parsers: W
           await yieldAfterBatch();
           return;
         }
-        const header = scope.header + xml.slice(group.start, group.firstRule);
+        const opening = xml.slice(group.start, group.firstRule);
+        const header = scope.header + (scope.extended ? opening : conditionalRuleBatchOpening(opening, group.tag));
         const footer = xml.slice(group.close, group.end) + scope.footer;
         const entries = (async function* () {
           let start = group.firstRule;
@@ -3866,7 +3996,7 @@ async function readWorksheetEntry(file: ZipEntry | undefined, options: Worksheet
       const stage = options.readRichText.stage();
       let keep = false;
       try {
-        const sheet = await readStreamedWorksheet(parts, { ...options, readRichText: stage.reader }, parsers, signal, publish);
+        const sheet = await readStreamedWorksheet(parts, { ...options, readRichText: stage.reader }, parsers, signal, publish, onRows);
         if (sheet && stage.hasFonts) {
           registerInlineFonts(stage.commit);
           keep = true;
@@ -3877,7 +4007,7 @@ async function readWorksheetEntry(file: ZipEntry | undefined, options: Worksheet
       }
     }
     const discardFonts = options.readRichText.checkpoint();
-    const sheet = await readStreamedWorksheet(parts, options, parsers, signal, publish);
+    const sheet = await readStreamedWorksheet(parts, options, parsers, signal, publish, onRows);
     if (!sheet) discardFonts();
     return sheet;
   };
@@ -3896,11 +4026,11 @@ async function readWorksheetEntry(file: ZipEntry | undefined, options: Worksheet
     if (sheet) return sheet;
   }
   await loadSharedStrings(options);
-  return readWorksheet(xml, options, parsers, namespaced, signal);
+  return readWorksheet(xml, options, parsers, namespaced, signal, onRows);
 }
 
 async function readWorksheet(xml: string, options: WorksheetOptions,
-  parsers: WorkbookXmlParsers, namespaced: boolean, signal?: AbortSignal
+  parsers: WorkbookXmlParsers, namespaced: boolean, signal?: AbortSignal, onRows?: (sheet: ParsedSheet) => void
 ): Promise<ParsedSheet> {
   const richValuesReady = options.richValues?.prepare(xml);
   if (richValuesReady) await richValuesReady;
@@ -3935,9 +4065,9 @@ async function readWorksheet(xml: string, options: WorksheetOptions,
   const hideUnusedRows = worksheetHidesUnusedRows(layout);
   const finish = await finishWorksheet(document, layout, columnStyles, options, !simple && inlineFormatting.test(xml), signal);
   if (simple) {
-    if (hideUnusedRows) await finish(simple);
+    if (hideUnusedRows) await finish(simple, undefined, onRows);
     if (options.forPreview && simple.rows.some(row => !worksheetRowHasContent(row))) simple.rows = simple.rows.filter(worksheetRowHasContent);
-    return hideUnusedRows ? simple : finish(simple);
+    return hideUnusedRows ? simple : finish(simple, undefined, onRows);
   }
   const rowGroups = batches ? readXmlBatches(rowXml, batches, parser, rowPath) : [toArray(readPath(document, rowPath))];
   const rows = createWorksheetRows(options, columnStyleLookup(columnStyles), hideUnusedRows);
@@ -3950,7 +4080,7 @@ async function readWorksheet(xml: string, options: WorksheetOptions,
       lastYield = performance.now();
     }
   }
-  return finish(await rows.finish(), rows.emptyRows);
+  return finish(await rows.finish(), rows.emptyRows, onRows);
 }
 
 async function finishWorksheet(document: unknown, layout: unknown, columnStyles: ParsedColumnStyle[],
@@ -4009,8 +4139,7 @@ async function finishWorksheet(document: unknown, layout: unknown, columnStyles:
   const sheetFormat = readPath(layout, ['worksheet', 'sheetFormatPr']);
   const hideUnusedRows = xmlTrue(readPath(sheetFormat, ['zeroHeight']));
   const defaultRowHeight = xlsxRowHeight(readPath(sheetFormat, ['defaultRowHeight']), readPath(sheetFormat, ['customHeight']));
-  const variableHeight = options.styles.some(style => style.wrap || style.textRotation || style.borders || (style.fontSize ?? 0) * 1.3 + 9 > 26)
-    || conditionalRules.some(rule => rule.style?.borders);
+  const variableHeight = options.cellStylesMayGrowRows || conditionalRules.some(rule => rule.style?.borders);
   const tableIds = toArray(readLocalPath(document, ['worksheet', 'tableParts', 'tablePart']))
     .map(part => readLocalPath(part, ['id'])).filter((id): id is string => typeof id === 'string' && Boolean(id));
   const autoFilter = readAutoFilter(readLocalPath(document, ['worksheet']));
@@ -4018,40 +4147,33 @@ async function finishWorksheet(document: unknown, layout: unknown, columnStyles:
   appendWorksheetLinks(linkRecords, readPath(document, hyperlinkPath));
   const relationshipIds = new Set(tableIds);
   for (const link of linkRecords) if ('id' in link) relationshipIds.add(link.id);
-  return async (sheet: ParsedSheet, emptyRows?: readonly ParsedTrackRange[]): Promise<ParsedSheet> => {
-    const relationships = relationshipIds.size ? await options.loadRelationships(relationshipIds) : undefined;
+  const applyTables = (sheet: ParsedSheet, tables: ParsedTableRange[]): boolean => {
+    if (tables.length) sheet.tables = tables;
     let tableBorders = false;
-    if (relationships && tableIds.length) {
-      const tables = await options.loadTables(tableIds, relationships);
-      if (tables.length) sheet.tables = tables;
-      for (const table of tables) {
-        sheet.rowCount = Math.max(sheet.rowCount, table.lastRow);
-        sheet.columnCount = Math.max(sheet.columnCount, table.lastColumn);
-        tableBorders ||= Boolean(table.style && Object.values(table.style.elements)
-          .some(({ appearance }) => appearance.borders || appearance.innerBorders));
-      }
+    for (const table of tables) {
+      sheet.rowCount = Math.max(sheet.rowCount, table.lastRow);
+      sheet.columnCount = Math.max(sheet.columnCount, table.lastColumn);
+      tableBorders ||= Boolean(table.style && Object.values(table.style.elements)
+        .some(({ appearance }) => appearance.borders || appearance.innerBorders));
     }
+    return tableBorders;
+  };
+
+  const applyLayout = (sheet: ParsedSheet, emptyRows: readonly ParsedTrackRange[] | undefined, tableBorders: boolean): ParsedSheet => {
     if (autoFilter) {
       sheet.autoFilter = autoFilter.range;
       if (autoFilter.activeRows) sheet.autoFilterRows = autoFilter.activeRows;
       sheet.rowCount = Math.max(sheet.rowCount, autoFilter.range.firstRow);
       sheet.columnCount = Math.max(sheet.columnCount, autoFilter.range.lastColumn);
     }
-    if (linkRecords.length) {
-      const hyperlinks = resolveWorksheetLinks(linkRecords, relationships);
-      if (hyperlinks.length) {
-        sheet.hyperlinks = hyperlinks;
-        for (const range of hyperlinks) {
+    if (merges.length) {
+      if (merges instanceof PackedWorksheetMerges) merges.attach(sheet);
+      else {
+        sheet.merges = merges;
+        for (const range of merges) {
           sheet.rowCount = Math.max(sheet.rowCount, range.lastRow);
           sheet.columnCount = Math.max(sheet.columnCount, range.lastColumn);
         }
-      }
-    }
-    if (merges.length) {
-      sheet.merges = merges;
-      for (const range of merges) {
-        sheet.rowCount = Math.max(sheet.rowCount, range.lastRow);
-        sheet.columnCount = Math.max(sheet.columnCount, range.lastColumn);
       }
     }
     if (selection) {
@@ -4077,6 +4199,9 @@ async function finishWorksheet(document: unknown, layout: unknown, columnStyles:
     }
     sheet.columnCount = Math.min(sheet.columnCount, 16_384);
     sheet.rowCount = Math.min(sheet.rowCount, 1_048_576);
+    if (options.forPreview && Array.isArray(merges) && merges.length && Number.isFinite(sheet.rowCount) && Number.isFinite(sheet.columnCount)) {
+      validatedWorksheetMerges.add(merges);
+    }
     sheet.columnWidthSource = columnWidthSource;
     if (tabColor) sheet.tabColor = tabColor;
     if (Number.isInteger(zoomScale) && zoomScale >= 10 && zoomScale <= 400) sheet.zoomScale = zoomScale;
@@ -4102,6 +4227,9 @@ async function finishWorksheet(document: unknown, layout: unknown, columnStyles:
     if (hiddenColumns) sheet.hiddenColumns = hiddenColumns;
     if (hideUnusedRows) {
       sheet.hideUnusedRows = true;
+      if (sheet.arrayFormulas?.some(range => range.dynamic && range.firstRow === range.lastRow && range.firstColumn === range.lastColumn)) {
+        zeroHeightLayouts.set(sheet, { hidden: sheet.hiddenRows, empty: emptyRows });
+      }
       hideUnstoredRows(sheet, emptyRows);
     }
     if (options.date1904) sheet.date1904 = true;
@@ -4114,6 +4242,28 @@ async function finishWorksheet(document: unknown, layout: unknown, columnStyles:
       && sheet.rows.some(row => row.cells.some(cell => cell.richText?.runs.length || phoneticGuide(cell, row.showPhonetic))));
     if (options.styles.length || measureRows) sheet.cellStyles = { formats: options.styles, columns: columnStyles, variableHeight: measureRows };
     return sheet;
+  };
+
+  return async (sheet: ParsedSheet, emptyRows?: readonly ParsedTrackRange[], showBeforeTable?: (sheet: ParsedSheet) => void): Promise<ParsedSheet> => {
+    const relationships = relationshipIds.size ? await options.loadRelationships(relationshipIds) : undefined;
+    if (linkRecords.length) {
+      const hyperlinks = resolveWorksheetLinks(linkRecords, relationships);
+      if (hyperlinks.length) sheet.hyperlinks = hyperlinks;
+      for (const range of hyperlinks) {
+        sheet.rowCount = Math.max(sheet.rowCount, range.lastRow);
+        sheet.columnCount = Math.max(sheet.columnCount, range.lastColumn);
+      }
+    }
+    let tableBorders = false;
+    if (relationships && tableIds.length) {
+      const beforeLargeTable: TableProgress | undefined = showBeforeTable && sheet.rows.length ? tables => {
+        // The provisional sheet can reuse cells while retaining its own table list and layout.
+        const partial = { ...sheet };
+        showBeforeTable(applyLayout(partial, emptyRows, applyTables(partial, tables)));
+      } : undefined;
+      tableBorders = applyTables(sheet, await options.loadTables(tableIds, relationships, beforeLargeTable));
+    }
+    return applyLayout(sheet, emptyRows, tableBorders);
   };
 }
 
@@ -4436,7 +4586,7 @@ function* readMergeReferences(document: unknown): Generator<string> {
   for (const entry of toArray(readPath(document, mergeCellPath))) yield String(readPath(entry, ['ref']) ?? '');
 }
 
-interface WorksheetMergeRanges { ranges: ParsedMerge[]; invalid: number }
+interface WorksheetMergeRanges { ranges: ParsedMerge[] | PackedWorksheetMerges; invalid: number }
 
 function appendMergeRanges(target: WorksheetMergeRanges, refs: Iterable<string>): void {
   for (const ref of refs) {

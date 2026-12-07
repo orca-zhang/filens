@@ -16,7 +16,7 @@ import { prepareDocxFonts, readDocxFontTraits } from './fonts';
 import { sampleDocxFonts } from './font-usage';
 import { createDocxEmbeddedFonts } from './embedded-fonts';
 import { createDocxPagination, renderDocxColumns, renderDocxFootnoteColumns, someDocxElement, type DocxMeasuredPages, type HeaderFooterType, type PageSection } from './pagination';
-import { indexDocxFlow, measureDocxFlow, recordDocxFlow, type DocxFlowAreas, type DocxPageFrames } from './flow-pagination';
+import { indexDocxFlow, measureDocxFlow, recordDocxFlow, runDocxLayout, type DocxFlowAreas, type DocxPageFrames } from './flow-pagination';
 import { findEndnoteBreaks, paginateNotes, type DocxNotes, type NotePart } from './notes';
 import { deferDocxImage, observeDocxPageImages, type DocxImageLoader, type DocxPageImage } from './page-images';
 import { manageDocumentResources } from './image-resources';
@@ -175,7 +175,8 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
       const measureFlow = !someDocxElement(body, element => element.break === 'lastRenderedPageBreak');
       const evenAndOdd = Boolean(document.settingsPart?.settings?.evenAndOddHeaders);
       const fontAnalysis = prepareDocxFonts(document, this.host.ownerDocument, fontTraits, undefined, embedded.aliases);
-      const renderOnce = async (target: HTMLDivElement, afterEndnotes: Set<number>, measured?: DocxMeasuredPages) => {
+      const renderOnce = async (target: HTMLDivElement, afterEndnotes: Set<number>, current: () => boolean,
+        measured?: DocxMeasuredPages) => {
         // docx-preview emits global selectors. Keep named styles and counters
         // from other sessions and from the staging render out of this view.
         const className = `filens-docx-${++nextDocxRender}`;
@@ -243,41 +244,50 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
         await rendering;
         const separateEndnotes = endnotes.filter(({ list }) =>
           !list.parentElement?.classList.contains('docxv-shared-page') || !candidates.has(list.nextElementSibling as HTMLElement));
-        const needsSectionBreak = !signal.aborted && !measured && findEndnoteBreaks(separateEndnotes, afterEndnotes);
+        const needsSectionBreak = current() && !measured && findEndnoteBreaks(separateEndnotes, afterEndnotes);
         let plan: DocxMeasuredPages | undefined;
-        if (!signal.aborted && !needsSectionBreak && candidates.size) {
+        if (current() && !needsSectionBreak && candidates.size) {
           const lists = separateEndnotes.map(({ list }) => ({ list, parent: list.parentElement!, sibling: list.nextSibling }));
           for (const { list } of lists) list.remove();
-          try { plan = measureDocxFlow(candidates, paginator, frames); }
+          try { plan = await measureDocxFlow(candidates, paginator, frames, current); }
           finally { for (const { list, parent, sibling } of lists.reverse()) parent.insertBefore(list, sibling); }
         }
         for (const article of candidates.keys()) article.parentElement!.style.contentVisibility = '';
         return { wrapper, className, areas, plan, endnotes, footnotes, needsSectionBreak, images };
       };
-      const render = async (target: HTMLDivElement) => {
+      const render = async (target: HTMLDivElement, current = () => !signal.aborted) => {
         const afterEndnotes = new Set<number>();
-        let result = await renderOnce(target, afterEndnotes);
-        while (result.needsSectionBreak) result = await renderOnce(target, afterEndnotes);
-        if (!signal.aborted && result.plan && (result.plan.before.size || result.plan.lines.size || result.plan.longFootnotes?.size)) {
-          result = await renderOnce(target, afterEndnotes, result.plan);
+        let result = await renderOnce(target, afterEndnotes, current);
+        while (current() && result.needsSectionBreak) result = await renderOnce(target, afterEndnotes, current);
+        if (current() && result.plan && (result.plan.before.size || result.plan.lines.size || result.plan.longFootnotes?.size)) {
+          result = await renderOnce(target, afterEndnotes, current, result.plan);
         }
+        if (!current()) return;
         const notes: NotePart[] = [];
-        if (!signal.aborted) {
-          const documentEnd = result.endnotes.find(note => note.section === undefined)?.list;
+        const layoutNotes = function* () {
           if (result.footnotes.length) {
+            const documentEnd = result.endnotes.find(note => note.section === undefined)?.list;
             documentEnd?.remove();
-            for (const area of result.footnotes) for (const part of paginateNotes(area, paginator)) notes.push(part);
+            for (const area of result.footnotes) for (const part of (yield* paginateNotes(area, paginator))) notes.push(part);
             const last = result.wrapper?.lastElementChild;
             if (documentEnd && last) last.insertBefore(documentEnd, last.querySelector(':scope > footer'));
           }
-          for (const area of result.endnotes) for (const part of paginateNotes(area, paginator)) notes.push(part);
-        }
+          for (const area of result.endnotes) for (const part of (yield* paginateNotes(area, paginator))) notes.push(part);
+        };
+        if ((result.footnotes.length || result.endnotes.length) && !await runDocxLayout(layoutNotes(), current)) return;
         const flow = result.areas || notes.length ? indexDocxFlow(result.areas ?? new Map(), notes) : undefined;
         return { ...result, flow };
       };
       // Keep the container attached for renderer layout work, but give every
       // load its own container so late tasks cannot write into a new document.
-      const { wrapper, className, flow, images } = await render(container);
+      container.style.visibility = 'hidden';
+      const initialRender = await render(container);
+      if (!initialRender) {
+        if (context.signal?.aborted) checkAborted(signal);
+        return;
+      }
+      container.style.visibility = '';
+      const { wrapper, className, flow, images } = initialRender;
       if (!signal.aborted && images.length) {
         const initial = observeDocxPageImages(this.root, container, images);
         stopImages = initial.stop;
@@ -307,8 +317,9 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
           next.style.visibility = 'hidden';
           this.root.appendChild(next);
           try {
-            const rendered = await render(next);
-            if (signal.aborted || this.loadController !== controller || fontLayout !== layout) return;
+            const current = () => !signal.aborted && this.loadController === controller && fontLayout === layout;
+            const rendered = await render(next, current);
+            if (!rendered || !current()) return;
             const top = this.root.scrollTop, left = this.root.scrollLeft;
             const position = docxReadingPosition(this.root, activeContainer);
             const viewportTop = this.root.getBoundingClientRect().top + this.root.clientTop;

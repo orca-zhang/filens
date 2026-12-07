@@ -1,0 +1,396 @@
+{
+  "date": "2026-12-07",
+  "environment": "Node 20.20.2 and Playwright on macOS 26.6.2 arm64, Apple M4 Pro",
+  "method": "Compare legacy Analysis calls to the prior evaluator using the corresponding Excel names. The alias list matches the LibreOffice Analysis registry. For the real XLSX sample, remove cache values from every formula and recalculate with the prior and revised XLSX readers. Insert a dependent TEXT formula at the last Excel cell for a separate browser check.",
+  "registry": {
+    "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/scaddins/source/analysis/analysishelper.cxx",
+    "functions": 101,
+    "operandCases": 277,
+    "casesByFunction": {
+      "WORKDAY": 9,
+      "YEARFRAC": 15,
+      "EDATE": 4,
+      "WEEKNUM": 9,
+      "EOMONTH": 5,
+      "NETWORKDAYS": 7,
+      "ISEVEN": 3,
+      "ISODD": 4,
+      "MULTINOMIAL": 6,
+      "SERIESSUM": 6,
+      "QUOTIENT": 4,
+      "MROUND": 9,
+      "SQRTPI": 1,
+      "RANDBETWEEN": 1,
+      "GCD": 9,
+      "LCM": 7,
+      "BESSELI": 3,
+      "BESSELJ": 3,
+      "BESSELK": 2,
+      "BESSELY": 1,
+      "BIN2OCT": 1,
+      "BIN2DEC": 1,
+      "BIN2HEX": 1,
+      "OCT2BIN": 1,
+      "OCT2DEC": 1,
+      "OCT2HEX": 1,
+      "DEC2BIN": 2,
+      "DEC2HEX": 1,
+      "DEC2OCT": 2,
+      "HEX2BIN": 2,
+      "HEX2DEC": 1,
+      "HEX2OCT": 1,
+      "DELTA": 3,
+      "ERF": 3,
+      "ERFC": 1,
+      "GESTEP": 2,
+      "FACTDOUBLE": 3,
+      "IMABS": 2,
+      "IMAGINARY": 2,
+      "IMPOWER": 1,
+      "IMARGUMENT": 1,
+      "IMCOS": 1,
+      "IMDIV": 1,
+      "IMEXP": 1,
+      "IMCONJUGATE": 3,
+      "IMLN": 1,
+      "IMLOG10": 1,
+      "IMLOG2": 1,
+      "IMPRODUCT": 3,
+      "IMREAL": 2,
+      "IMSIN": 1,
+      "IMSUB": 1,
+      "IMSQRT": 2,
+      "IMSUM": 2,
+      "IMTAN": 1,
+      "IMSEC": 1,
+      "IMCSC": 1,
+      "IMCOT": 1,
+      "IMSINH": 1,
+      "IMCOSH": 1,
+      "IMSECH": 1,
+      "IMCSCH": 1,
+      "COMPLEX": 5,
+      "CONVERT": 25,
+      "AMORDEGRC": 3,
+      "AMORLINC": 1,
+      "ACCRINT": 9,
+      "ACCRINTM": 3,
+      "RECEIVED": 2,
+      "DISC": 1,
+      "DURATION": 3,
+      "EFFECT": 3,
+      "CUMPRINC": 1,
+      "CUMIPMT": 1,
+      "PRICE": 2,
+      "PRICEDISC": 2,
+      "PRICEMAT": 4,
+      "MDURATION": 1,
+      "NOMINAL": 1,
+      "DOLLARFR": 4,
+      "DOLLARDE": 2,
+      "YIELD": 1,
+      "YIELDDISC": 1,
+      "YIELDMAT": 1,
+      "TBILLEQ": 2,
+      "TBILLPRICE": 1,
+      "TBILLYIELD": 1,
+      "ODDFPRICE": 1,
+      "ODDFYIELD": 1,
+      "ODDLPRICE": 2,
+      "ODDLYIELD": 1,
+      "XIRR": 1,
+      "XNPV": 1,
+      "INTRATE": 1,
+      "COUPNCD": 1,
+      "COUPDAYS": 3,
+      "COUPDAYSNC": 6,
+      "COUPDAYBS": 4,
+      "COUPPCD": 2,
+      "COUPNUM": 2,
+      "FVSCHEDULE": 2
+    }
+  },
+  "reference": {
+    "url": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/tdf141495.xlsx",
+    "path": "sc/qa/unit/data/xlsx/tdf141495.xlsx",
+    "sourceSha256": "b66a0be6a6dd60a06c8b107a82c90859f4a30ad773ade1aa915e11438bd0c97e",
+    "file": "tdf141495-uncached.xlsx",
+    "uncachedSha256": "9b0eba22fac8adb84656bee91589c6b4ec3e9ff64c3eada56f311563dee3b2a8",
+    "matchedBefore": 0,
+    "matchedAfter": 23,
+    "comparisons": [
+      {
+        "ref": "B5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(A5,1)",
+        "saved": "44255",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(A5,1)",
+        "after": "44255"
+      },
+      {
+        "ref": "C5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(B5,1)",
+        "saved": "44286",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(B5,1)",
+        "after": "44286"
+      },
+      {
+        "ref": "D5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(C5,1)",
+        "saved": "44316",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(C5,1)",
+        "after": "44316"
+      },
+      {
+        "ref": "E5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(D5,1)",
+        "saved": "44347",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(D5,1)",
+        "after": "44347"
+      },
+      {
+        "ref": "F5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(E5,1)",
+        "saved": "44377",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(E5,1)",
+        "after": "44377"
+      },
+      {
+        "ref": "G5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(F5,1)",
+        "saved": "44408",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(F5,1)",
+        "after": "44408"
+      },
+      {
+        "ref": "H5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(G5,1)",
+        "saved": "44439",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(G5,1)",
+        "after": "44439"
+      },
+      {
+        "ref": "I5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(H5,1)",
+        "saved": "44469",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(H5,1)",
+        "after": "44469"
+      },
+      {
+        "ref": "J5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(I5,1)",
+        "saved": "44500",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(I5,1)",
+        "after": "44500"
+      },
+      {
+        "ref": "K5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(J5,1)",
+        "saved": "44530",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(J5,1)",
+        "after": "44530"
+      },
+      {
+        "ref": "L5",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(K5,1)",
+        "saved": "44561",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(K5,1)",
+        "after": "44561"
+      },
+      {
+        "ref": "A7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(A5,12)",
+        "saved": "44592",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(A5,12)",
+        "after": "44592"
+      },
+      {
+        "ref": "B7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(B5,12)",
+        "saved": "44620",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(B5,12)",
+        "after": "44620"
+      },
+      {
+        "ref": "C7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(C5,12)",
+        "saved": "44651",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(C5,12)",
+        "after": "44651"
+      },
+      {
+        "ref": "D7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(D5,12)",
+        "saved": "44681",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(D5,12)",
+        "after": "44681"
+      },
+      {
+        "ref": "E7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(E5,12)",
+        "saved": "44712",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(E5,12)",
+        "after": "44712"
+      },
+      {
+        "ref": "F7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(F5,12)",
+        "saved": "44742",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(F5,12)",
+        "after": "44742"
+      },
+      {
+        "ref": "G7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(G5,12)",
+        "saved": "44773",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(G5,12)",
+        "after": "44773"
+      },
+      {
+        "ref": "H7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(H5,12)",
+        "saved": "44804",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(H5,12)",
+        "after": "44804"
+      },
+      {
+        "ref": "I7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(I5,12)",
+        "saved": "44834",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(I5,12)",
+        "after": "44834"
+      },
+      {
+        "ref": "J7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(J5,12)",
+        "saved": "44865",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(J5,12)",
+        "after": "44865"
+      },
+      {
+        "ref": "K7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(K5,12)",
+        "saved": "44895",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(K5,12)",
+        "after": "44895"
+      },
+      {
+        "ref": "L7",
+        "formula": "com.sun.star.sheet.addin.Analysis.getEomonth(L5,12)",
+        "saved": "44926",
+        "before": "=com.sun.star.sheet.addin.Analysis.getEomonth(L5,12)",
+        "after": "44926"
+      }
+    ],
+    "tail": {
+      "ref": "XFD1048576",
+      "value": "2022-12-31"
+    }
+  },
+  "corpusComparison": {
+    "workbooks": 372,
+    "sampledSavedResults": 1640,
+    "correctedResults": 23,
+    "otherChanges": 0
+  },
+  "verification": {
+    "xlsxUnitTests": 4170,
+    "browserTests": 300,
+    "packaged": {
+      "checks": 36,
+      "browsers": {
+        "chromium": {
+          "version": "159.0.8154.6",
+          "modes": [
+            "split",
+            "gzip",
+            "brotli",
+            "offline"
+          ]
+        },
+        "firefox": {
+          "version": "159.0",
+          "modes": [
+            "split",
+            "gzip",
+            "brotli",
+            "offline"
+          ]
+        },
+        "webkit": {
+          "version": "27.2",
+          "modes": [
+            "split",
+            "gzip",
+            "brotli",
+            "offline"
+          ]
+        }
+      },
+      "samples": {
+        "tdf141495-uncached.xlsx": {
+          "sha256": "9b0eba22fac8adb84656bee91589c6b4ec3e9ff64c3eada56f311563dee3b2a8",
+          "values": [
+            "44255",
+            "44286",
+            "44316",
+            "44347",
+            "44377",
+            "44408",
+            "44439",
+            "44469",
+            "44500",
+            "44530",
+            "44561",
+            "44592",
+            "44620",
+            "44651",
+            "44681",
+            "44712",
+            "44742",
+            "44773",
+            "44804",
+            "44834",
+            "44865",
+            "44895",
+            "44926",
+            "2022-12-31"
+          ]
+        },
+        "calendar-1900.xlsx": {
+          "sha256": "ba23ce5b5fddeefa8ffa66ca56ec45caf04e1ef4ad6c0a34a65f31be7b0ab153",
+          "values": [
+            "2024-03-31",
+            "3",
+            "2024-02-29",
+            "449.66%",
+            "#VALUE!",
+            "2024-01-29",
+            "2024-02-29|2024-03-31",
+            "2024-03-05",
+            "2025-02-28 23:59:59"
+          ]
+        },
+        "calendar-1904.xlsx": {
+          "sha256": "1e3784392a3613120c6d756d327628e851475059ae7a98d0f35f897e5254deb5",
+          "values": [
+            "2024-03-31",
+            "3",
+            "2024-02-29",
+            "449.45%",
+            "#VALUE!",
+            "2024-01-29",
+            "2024-02-29|2024-03-31",
+            "2024-03-05",
+            "2025-02-28 23:59:59"
+          ]
+        }
+      }
+    },
+    "allInOne": {
+      "raw": 7775217,
+      "gzip": 3991963,
+      "brotli": 3805198,
+      "limit": 4000000
+    }
+  }
+}

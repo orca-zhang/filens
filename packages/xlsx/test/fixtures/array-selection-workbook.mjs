@@ -429,6 +429,43 @@ export async function createSequenceWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createBlockedSpillWorkbook() {
+  const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, formula('A1', "ROWS('Large Spill'!A1#)"), formula('B1', "'Large Spill'!A1"),
+      formula('C1', 'ROWS(C2#)'), formula('D1', 'ROWS(I2#)'), formula('E1', 'ROWS(K2#)')),
+    row(2, spill('A2', 'A2', 'TRANSPOSE(TRANSPOSE({1;2}))', '', 'e', 2),
+      spill('C2', 'C2', '_xlfn.SEQUENCE(2,2)', '', 'n', 2),
+      spill('I2', 'I2:I3', '_xlfn.SEQUENCE(2)', '', 'n', 2),
+      spill('K2', 'K2', '_xlfn.SEQUENCE(2,2)', '', 'n', 2)),
+    row(3, formula('A3', '""'), value('I3', 2), spill('J3', 'J3:K3', '{7,8}', '', 'n', 2)),
+    row(1_048_576, spill('XFD1048576', 'XFD1048576', '_xlfn.SEQUENCE(1,2)', '', 'n', 2)))
+    .replace('</worksheet>', '<mergeCells><mergeCell ref="D3:E3"/></mergeCells></worksheet>'));
+  zip.file('xl/worksheets/large.xml', sheet(row(1,
+    spill('A1', 'A1', '_xlfn.SEQUENCE(1048576,16384)', '', 'n', 2)),
+  row(1_048_576, value('XFD1048576', 0))));
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+export async function createInferredSpillWorkbook(useZeroCache = false) {
+  const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
+  if (useZeroCache) {
+    const workbook = await zip.file('xl/workbook.xml').async('string');
+    zip.file('xl/workbook.xml', workbook.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>'));
+  }
+  const dynamic = (address, expression) => spill(address, address, expression, useZeroCache ? '<v>0</v>' : '', 'n', 2);
+  zip.file('xl/worksheets/summary.xml', sheet(
+    row(1, dynamic('A1', "ROWS('Large Spill'!A1#)"), dynamic('B1', "COLUMNS('Large Spill'!A1#)"),
+      dynamic('C1', "INDEX('Large Spill'!A1#,1048576,16384)"), formula('D1', "'Large Spill'!XFD1048576"),
+      dynamic('E1', 'SUM(Ledger!A1#)')),
+    row(2, dynamic('A2', 'FILTER(Ledger!A1#,Ledger!B1:B4&gt;G2+F2)'),
+      dynamic('D2', 'SEQUENCE(ROWS(A2#),2,40)'), formula('G2', '2+2'))));
+  zip.file('xl/worksheets/ledger.xml', sheet(row(1, dynamic('A1', 'SEQUENCE(4,2)'))));
+  zip.file('xl/worksheets/large.xml', '<worksheet><sheetFormatPr defaultColWidth="21" zeroHeight="1"/><sheetData>'
+    + row(1, dynamic('A1', 'SEQUENCE(1048576,16384)')) + '<row r="2" hidden="1"/></sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createSliceSpillWorkbook() {
   const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
   zip.file('xl/worksheets/summary.xml', sheet(

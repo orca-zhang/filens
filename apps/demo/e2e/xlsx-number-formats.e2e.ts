@@ -4,7 +4,7 @@ import { createAccountingWorkbook } from '../../../packages/xlsx/test/fixtures/a
 import { createDbNumberWorkbook } from '../../../packages/xlsx/test/fixtures/db-number-workbook.mjs';
 import { createEastAsianBuiltinWorkbook, createEastAsianCalendarWorkbook, createExtendedLocaleWorkbook, createPersianCalendarWorkbook, createSavedNumeralWorkbook, createThaiFormatWorkbook, createUmmAlQuraWorkbook, eastAsianBuiltinIds, eastAsianBuiltinText, savedNumeralFormats } from '../../../packages/xlsx/test/fixtures/extended-locale-workbook.mjs';
 import { createLocalizedTextWorkbook } from '../../../packages/xlsx/test/fixtures/localized-text-workbook.mjs';
-import { createDecimalAndClockFormatWorkbook, createFormattedWidthWorkbook, createFormulaGeneralWorkbook, createGeneralWidthWorkbook, createLargeGeneralWorkbook, createLastDayWorkbook, createNegativeTimeWorkbook, createNumberConditionsWorkbook, createNumberFormatWorkbook, createNumberSectionLiteralWorkbook, createTaggedGeneralWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
+import { createClockCarryWorkbook, createDecimalAndClockFormatWorkbook, createFormattedWidthWorkbook, createFormulaGeneralWorkbook, createGeneralWidthWorkbook, createLargeGeneralWorkbook, createLastDayWorkbook, createNegativeTimeWorkbook, createNumberConditionsWorkbook, createNumberFormatWorkbook, createNumberSectionLiteralWorkbook, createTaggedGeneralWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { createRegionalNumberWorkbook } from '../../../packages/xlsx/test/fixtures/regional-number-workbook.mjs';
 import { createSystemDateFormatWorkbook } from '../../../packages/xlsx/test/fixtures/system-date-format-workbook.mjs';
 
@@ -61,6 +61,27 @@ for (const locale of ['th-TH', 'en-US']) test.describe(`Thai XLSX masks in ${loc
 });
 
 for (const date1904 of [false, true]) {
+  test(`carries rounded clock fields in the ${date1904 ? 1904 : 1900} date system`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('./?view=preview&lang=en');
+    await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'clock-carry.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createClockCarryWorkbook(date1904)) });
+    const grid = page.locator('.xlsxv-grid');
+    const at = (row: number, col: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${col + 1}"]`);
+    const expected = ['00:02:00', 'vendredi 1 mars 2024 00:00:00.00', '12:00:00 PM', '01:1.125'];
+    for (const [index, text] of expected.entries()) {
+      await expect(at(index + 1, 1)).toHaveText(text);
+      await expect(at(index + 1, 2)).toHaveText(text);
+    }
+    await expect(at(5, 1)).toHaveText('86399.999');
+    await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+    const last = at(1048576, 16384);
+    await expect(last).toBeInViewport();
+    await expect(last).toHaveText('2024-03-01 00:00:00');
+    await expect(last).toHaveCSS('color', 'rgb(0, 0, 255)');
+    await expect(last).toHaveCSS('background-color', 'rgb(220, 252, 231)');
+  });
+
   test(`shows the last day of 9999 in the ${date1904 ? 1904 : 1900} date system`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('./?view=preview&lang=en');
@@ -71,6 +92,13 @@ for (const date1904 of [false, true]) {
     await expect(at(1, 1)).toHaveText('12/31/99 23:59');
     await expect(at(1, 2)).toHaveText('86399');
     await expect(at(1, 3)).toHaveText('9999-12-31 23:59:59.999');
+    const nextDay = date1904 ? 2957004 : 2958466;
+    const elapsed = [`${nextDay * 24}:00:00`, `${nextDay * 1440}:00.000`];
+    for (const [index, text] of elapsed.entries()) {
+      await expect(at(2, index * 2 + 1)).toHaveText(text);
+      await expect(at(2, index * 2 + 2)).toHaveText(text);
+    }
+    await expect(at(2, 5)).toHaveText('86399.6');
     await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
     const last = at(1048576, 16384);
     await expect(at(1048576, 16383)).toHaveText('vendredi 31 décembre 9999');
@@ -389,7 +417,7 @@ test('keeps literal at signs and comparisons in number sections, formulas and di
   await expect(last).toHaveCSS('color', 'rgb(255, 0, 0)');
 });
 
-for (const [locale, decimal, group, month] of [['en-US', '.', ',', 'May'], ['de-DE', ',', '.', 'Mai']]) {
+for (const [locale, decimal, group, month, weekday] of [['en-US', '.', ',', 'May', 'Wednesday'], ['de-DE', ',', '.', 'Mai', 'Mittwoch']]) {
   test.describe(`XLSX decimal and clock masks in ${locale}`, () => {
     test.use({ locale, viewport: { width: 1280, height: 720 } });
     test('displays compound decimals, digit reservations and mixed date and clock fields in cells and TEXT', async ({ page }) => {
@@ -405,6 +433,8 @@ for (const [locale, decimal, group, month] of [['en-US', '.', ',', 'May'], ['de-
       }
       await expect(at(5, 1)).toHaveText(`759 759 7${month} 7${month}`);
       await expect(at(5, 2)).toHaveText(`759 759 7${month} 7${month}`);
+      await expect(at(12, 1)).toHaveText(`759 7${month} ${weekday}`);
+      await expect(at(12, 2)).toHaveText(`759 7${month} ${weekday}`);
       const compound = `1.2${decimal}3/0`;
       await expect(at(6, 1)).toHaveText(compound);
       await expect(at(6, 2)).toHaveText(compound);
@@ -606,6 +636,10 @@ test('preserves XLSX date, percent and number formats through virtual windows an
   await expect(cell(2, 13)).toHaveCSS('color', 'rgb(102, 51, 153)');
   await expect(cell(2, 14)).toHaveText('ID Abcd');
   await expect(cell(2, 14).locator('span > span').nth(1)).toHaveCSS('color', 'rgb(0, 255, 255)');
+  await expect(cell(3, 1)).toHaveText('2.68');
+  await expect(cell(3, 2)).toHaveText('(2.68)');
+  await expect(cell(3, 2)).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await expect(cell(3, 3)).toHaveText('2.68');
 
   await grid.evaluate(grid => { grid.scrollTop = 26 * 1000; grid.scrollLeft = grid.scrollWidth / 2; });
   const merge = table.locator('[data-merge-ref="A500"]');

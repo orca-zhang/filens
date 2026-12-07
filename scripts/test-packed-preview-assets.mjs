@@ -49,6 +49,7 @@ export {item};
 export const wasm=()=>${JSON.stringify(wasmUrl)}, wasmTwo=()=>${JSON.stringify(wasmTwoUrl)}, text=${JSON.stringify(text)}, lone=${JSON.stringify(lone)}, worker=()=>${JSON.stringify(worker)};
 export const inlineWasm=()=>${JSON.stringify(inlineWasm)}, inlineLength=${JSON.stringify(inlineWasm)}.length;
 export const object={${JSON.stringify(longName)}:42};
+export const shortText="第１页 · 𠀀";
 export class Example { ${JSON.stringify(longName)}(){return 7} }
 export const tagged=String.raw\`${template}\`;
 `;
@@ -92,6 +93,7 @@ try {
   assert.equal(result.item, text, 'Static module specifiers must remain syntax.');
   assert.equal(result.lone, lone, 'Lone UTF-16 surrogates must remain exact.');
   assert.equal(result.object[longName], 42);
+  assert.equal(result.shortText, '第１页 · 𠀀');
   assert.equal(new result.Example()[longName](), 7);
   assert.equal(result.tagged, template, 'Tagged template raw strings must remain syntax.');
   assert.equal(result.inlineWasm(), inlineWasm, 'Packed WASM data URLs must keep their original prefix and bytes.');
@@ -116,7 +118,7 @@ try {
     const compressed = await readFile(path.join(directory, `${group.decoded.sha256}-${group.encoder}.bin`));
     assert.equal(compressed[0], 3, 'The LZMA header must encode lc=3, lp=0 and pb=0.');
     const layout = group.assets.map(index => [['text', 'base64', 'wasm'].indexOf(report.assets[index].kind), report.assets[index].bytes]);
-    const options = [layout, group.decoded.bytes, group.decoded.crc32, undefined, group.xorRange, group.shuffleRange];
+    const options = [layout, group.decoded.bytes, group.decoded.crc32, undefined, group.xorRange, group.shuffleRange, group.codeOffsets];
     assert.throws(() => reader(compressed.subarray(0, 12), ...options)(0), /Invalid packed/);
     assert.throws(() => reader(compressed.subarray(0, -3), ...options)(0), /Invalid packed/);
     const damaged = Buffer.from(compressed); damaged[0] = 255;

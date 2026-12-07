@@ -21,6 +21,11 @@ stores the smallest option. The JavaScript reader validates each ordered,
 nonoverlapping offset pair and reverses the filter in place before checking
 the CRC-32 and publishing the WASM URL.
 
+The packer also tests grouping similarly sized function bodies in large WASM
+modules. The encoded function lengths stay in their original order, followed
+by eight groups of bodies. The reader validates the offsets and consumes the
+groups in the order specified by those lengths before checking the CRC-32.
+
 To rebuild the pinned decoder, install the workspace dependencies and use Clang
 and LLD 21.1.8 with `wasm-ld` on `PATH`. Pass the compiler path as the optional
 argument. The script verifies each source digest and the compiled WASM digest

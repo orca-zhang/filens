@@ -41,8 +41,10 @@ export async function readPdfWorker(minified: boolean, { readOnly = false } = {}
   source = patchEncryptionDiagnostics(source);
   source = patchEncryptionScratch(source);
   source = patchDecodedStorage(source);
+  source = patchWorkerMeshStorage(source);
   source = patchProtectedWorkerInput(source);
   source = patchImageCodecLoading(source);
+  source = patchIccLoading(source);
   source = replace(source, '        fingerprints,\n        htmlForXfa\n',
     '        fingerprints,\n        filensEncrypted: Boolean(pdfManager.pdfDocument.xref.encrypt),\n        filensOpenAction: pdfManager.pdfDocument.catalog.hasFilensOpenAction,\n        filensPageLabels: pdfManager.pdfDocument.catalog.hasFilensPageLabels,\n        htmlForXfa\n');
   if (readOnly) {
@@ -398,7 +400,8 @@ export function pdfWorkerAsset(): Plugin {
 }
 
 export async function readPdfImageWasmNotices(): Promise<string> {
-  const files = ['LICENSE_OPENJPEG', 'LICENSE_PDFJS_OPENJPEG', 'LICENSE_JBIG2', 'LICENSE_PDFJS_JBIG2'];
+  const files = ['LICENSE_OPENJPEG', 'LICENSE_PDFJS_OPENJPEG', 'LICENSE_JBIG2', 'LICENSE_PDFJS_JBIG2',
+    'LICENSE_QCMS', 'LICENSE_PDFJS_QCMS'];
   const notices = await Promise.all(files.map(name => readFile(require.resolve(`pdfjs-dist/wasm/${name}`), 'utf8')));
   return notices.join('\n\n');
 }
@@ -408,7 +411,7 @@ export function pdfImageWasmAsset(): Plugin {
     name: 'filens-pdf-image-wasm', enforce: 'pre', apply: 'build',
     async transform(code, id) {
       if (!id.replaceAll('\\', '/').endsWith('/pdf/src/pdf-display.ts')) return;
-      for (const file of ['openjpeg.wasm', 'jbig2.wasm']) {
+      for (const file of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) {
         const resource = `pdfjs-dist/wasm/${file}`;
         const bytes = await readFile(require.resolve(resource));
         const reference = this.emitFile({ type: 'asset', fileName: `pdf/${file}`, source: bytes });
@@ -454,10 +457,152 @@ export function pdfDocumentPages({ browserOnly = false } = {}): Plugin {
         '  #pagesMapper = new PagesMapper();\n  get pagesMapper() { return this.#pagesMapper; }\n  constructor(messageHandler,');
       source = patchStreamCancellation(source);
       source = patchDisplayOptionalContent(source);
+      source = patchDisplayRenderCleanup(source);
+      source = patchDisplayTeardown(source);
       return '/*! FiLens modification: document-local page state, offscreen proxy release and range cleanup. */\n'
         + patchSoftMasks(patchPageProxies(patchHttpRangeResponses(patchDisplayRangeCleanup(source))));
     }
   };
+}
+
+const pdfMeshStorage = `function clearPdfBuffer(buffer) {
+  if (buffer?.byteLength) new Uint8Array(buffer).fill(0);
+}
+function pdfMeshBuffers(mesh) {
+  const buffers = new Set([mesh[2].buffer, mesh[3].buffer]);
+  for (const { coords, colors } of mesh[4]) {
+    buffers.add(coords.buffer);
+    buffers.add(colors.buffer);
+  }
+  if (mesh[7]) buffers.add(mesh[7].buffer);
+  return buffers;
+}
+`;
+
+function patchDisplayRenderCleanup(source: string): string {
+  source = replace(source, '  const transportParams = {\n    ownerDocument,',
+    '  const transportParams = {\n    filensSensitive: docParams.filensSensitive || password != null,\n    ownerDocument,');
+  source = replace(source, '      this.#pagesMapper.pagesNumber = pdfInfo.numPages;',
+    '      this._params.filensSensitive ||= pdfInfo.filensEncrypted;\n      this.#pagesMapper.pagesNumber = pdfInfo.numPages;');
+  source = replace(source, 'class PDFObjects {', pdfMeshStorage + `const sensitivePdfMeshes = new WeakSet();
+function retainPdfPattern(pattern, sensitive) {
+  if (sensitive && pattern[0] === "Mesh") sensitivePdfMeshes.add(pattern);
+  return pattern;
+}
+function releasePdfRenderObject(data, sensitive) {
+  if (sensitive) {
+    if (data?.[0] === "Mesh") {
+      for (const buffer of pdfMeshBuffers(data)) clearPdfBuffer(buffer);
+    } else if (data?.dataLen) clearPdfBuffer(data.data?.buffer);
+  }
+  data?.bitmap?.close();
+}
+class PDFObjects {`);
+  source = replace(source, '  clear() {\n    for (const objId in this.#objs) {',
+    '  clear(sensitive) {\n    for (const objId in this.#objs) {');
+  source = replace(source, '      data?.bitmap?.close();', '      releasePdfRenderObject(data, sensitive);');
+  source = replace(source, '    this.objs.clear();', '    this.objs.clear(this._transport._params.filensSensitive);', 2);
+  source = replace(source, 'this.commonObjs.clear();', 'this.commonObjs.clear(this._params.filensSensitive);', 2);
+  source = replace(source, `      if (this.destroyed) {
+        return null;
+      }
+      if (this.commonObjs.has(id)) {
+        return null;
+      }`, `      if (this.destroyed || this.commonObjs.has(id)) {
+        if (type === "Image") releasePdfRenderObject(exportedData, this._params.filensSensitive);
+        if (type === "Pattern" && this._params.filensSensitive) clearPdfBuffer(exportedData);
+        return null;
+      }`);
+  source = replace(source, `          const pattern = new PatternInfo(exportedData);
+          this.commonObjs.resolve(id, pattern.getIR());`, `          const sensitive = this._params.filensSensitive;
+          let pattern;
+          try {
+            pattern = new PatternInfo(exportedData).getIR();
+          } finally {
+            // The mesh views use this buffer until document cleanup. Gradients copy their data.
+            if (sensitive && pattern?.[0] !== "Mesh") clearPdfBuffer(exportedData);
+          }
+          this.commonObjs.resolve(id, retainPdfPattern(pattern, sensitive));`);
+  source = replace(source, `        case "Image":
+        case "Pattern":
+          pageProxy.objs.resolve(id, imageData);
+          break;`, `        case "Image":
+          pageProxy.objs.resolve(id, imageData);
+          break;
+        case "Pattern":
+          pageProxy.objs.resolve(id, retainPdfPattern(imageData, this._params.filensSensitive));
+          break;`);
+  source = replace(source, '    this._coords = IR[2];', '    this.filensSensitive = sensitivePdfMeshes.has(IR);\n    this._coords = IR[2];');
+  const paint = /    if \(backgroundColor\) \{[\s\S]*?    tmpCtx\.putImageData\(data, BORDER_SIZE, BORDER_SIZE\);/.exec(source)?.[0];
+  if (!paint) throw new Error('PDF.js changed its mesh rasterization.');
+  return replace(source, paint, `    try {
+${paint.replace(/^/gm, '  ')}
+    } finally {
+      if (this.filensSensitive) data.data.fill(0);
+    }`);
+}
+
+function patchDisplayTeardown(source: string): string {
+  source = replace(source, `      await this._transport?.destroy();
+    } catch (ex) {
+      if (this._worker?.port) {
+        delete this._worker._pendingDestroy;
+      }
+      throw ex;
+    }
+    this._transport = null;
+    this._worker?.destroy();
+    this._worker = null;`, `      await this._transport?.destroy();
+    } finally {
+      const worker = this._worker;
+      this._transport = null;
+      this._worker = null;
+      worker?.destroy();
+    }`);
+  source = replace(source, `    const terminated = this.messageHandler.sendWithPromise("Terminate", null);
+    waitOn.push(terminated);
+    Promise.all(waitOn).then(() => {
+      this.commonObjs.clear(this._params.filensSensitive);
+      this.fontLoader.clear();
+      this.#methodPromises.clear();
+      this.filterFactory.destroy();
+      TextLayer.cleanup();
+      this.#networkStream?.cancelAllRequests(new AbortException("Worker was terminated."));
+      this.messageHandler?.destroy();
+      this.messageHandler = null;
+      this.destroyCapability.resolve();
+    }, this.destroyCapability.reject);`, `    const terminated = this.messageHandler.sendWithPromise("Terminate", null);
+    // Page rendering has been cancelled. Release display-owned data even if the worker cannot acknowledge.
+    waitOn.push(terminated, Promise.try(() => {
+      this.commonObjs.clear(this._params.filensSensitive);
+      this.fontLoader.clear();
+      this.#methodPromises.clear();
+      this.filterFactory.destroy();
+      TextLayer.cleanup();
+      this.#networkStream?.cancelAllRequests(new AbortException("Worker was terminated."));
+    }));
+    Promise.all(waitOn).finally(() => {
+      this.messageHandler?.destroy();
+      this.messageHandler = null;
+    }).then(this.destroyCapability.resolve, this.destroyCapability.reject);`);
+  source = replace(source, '        if (type === "Pattern" && this._params.filensSensitive) clearPdfBuffer(exportedData);',
+    `        if (this._params.filensSensitive) {
+          if (type === "Pattern") clearPdfBuffer(exportedData);
+          if (type === "Font") clearPdfBuffer(exportedData?.data);
+        }`);
+  return replace(source, `          this.fontLoader.bind(font).catch(() => messageHandler.sendWithPromise("FontFallback", {
+            id
+          })).finally(() => {
+            if (!font.fontExtraProperties && font.data) {
+              font.clearData();
+            }
+            this.commonObjs.resolve(id, font);
+          });`, `          this.fontLoader.bind(font).catch(() => {
+            if (!this.destroyed) return messageHandler.sendWithPromise("FontFallback", { id });
+          }).finally(() => {
+            if ((this.destroyed || !font.fontExtraProperties) && font.data) font.clearData();
+            if (!this.destroyed) this.commonObjs.resolve(id, font);
+          });`);
 }
 
 const optionalContentOperator = `function usesOptionalContent(fn, args) {
@@ -710,13 +855,23 @@ function patchPageProxies(source: string): string {
       if (intentState.opListReadCapability) {
         intentState.opListReadCapability.reject(reason);
         continue;`);
-  source = replace(source, 'messageHandler.on("obj", ([id, pageIndex, type, imageData]) => {',
-    'messageHandler.on("obj", ([id, pageIndex, type, imageData, filensPage]) => {');
-  source = replace(source, '      if (pageProxy.objs.has(id)) {', `      if (!pageProxy || pageProxy.filensPage !== filensPage) {
-        imageData?.bitmap?.close();
+  source = replace(source, `    messageHandler.on("obj", ([id, pageIndex, type, imageData]) => {
+      if (this.destroyed) {
         return;
       }
-      if (pageProxy.objs.has(id)) {`);
+      const pageProxy = this.#pageCache.get(pageIndex);
+      if (pageProxy.objs.has(id)) {
+        return;
+      }
+      if (pageProxy._intentStates.size === 0) {
+        imageData?.bitmap?.close();
+        return;
+      }`, `    messageHandler.on("obj", ([id, pageIndex, type, imageData, filensPage]) => {
+      const pageProxy = this.#pageCache.get(pageIndex);
+      if (!pageProxy || pageProxy.filensPage !== filensPage || !pageProxy._intentStates.size || pageProxy.objs.has(id)) {
+        releasePdfRenderObject(imageData, this._params.filensSensitive);
+        return;
+      }`);
   const start = source.indexOf('  _pumpOperatorList({'), end = source.indexOf('  _abortOperatorList({', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its operator-list reader.');
   const pump = source.slice(start, end);
@@ -1024,7 +1179,36 @@ function patchDecodedStorage(source: string): string {
   buffer.push("\\nendobj\\n");`);
 }
 
+function patchWorkerMeshStorage(source: string): string {
+  source = replace(source, 'class MeshShading extends BaseShading {', pdfMeshStorage + 'class MeshShading extends BaseShading {');
+  return replace(source, `    if (this.parsingType3Font) {
+      const transfers = [];
+      const patternBuffer = PatternInfo.write(patternIR);
+      transfers.push(patternBuffer);
+      this.handler.send("commonobj", [id, "Pattern", patternBuffer], transfers);
+    } else {
+      this.handler.send("obj", [id, this.pageIndex, "Pattern", patternIR]);
+    }`, `    const sensitive = this.xref.encrypt || this.xref.pdfManager?.filensSensitive;
+    const buffers = sensitive && patternIR[0] === "Mesh" ? [...pdfMeshBuffers(patternIR)] : undefined;
+    let packed;
+    try {
+      if (this.parsingType3Font) {
+        packed = PatternInfo.write(patternIR);
+        this.handler.send("commonobj", [id, "Pattern", packed], [packed]);
+      } else {
+        this.handler.send("obj", [id, this.pageIndex, "Pattern", patternIR], buffers);
+      }
+    } finally {
+      // Successful transfers detach their buffers. Copies and failed transfers stay worker-owned.
+      if (sensitive) {
+        clearPdfBuffer(packed);
+        if (buffers) for (const buffer of buffers) clearPdfBuffer(buffer);
+      }
+    }`);
+}
+
 function patchImageCodecLoading(source: string): string {
+  source = patchJpegScratch(source);
   for (const { name, filename, signature, decode, wasmExport } of [
     { name: 'JpxImage', filename: 'openjpeg.wasm', signature: '  } = {})',
       decode: 'bytes, decoderOptions', wasmExport: '_jp2_decode' },
@@ -1036,9 +1220,72 @@ function patchImageCodecLoading(source: string): string {
   source = replace(source, 'globalsStream.getBytes()', 'globalsStream.peekBytes()', 2);
   source = replace(source, '    this.filensSensitive = filensSensitive;',
     '    this.filensSensitive = filensSensitive;\n    this.filensImageHandler = handler;');
-  return replace(source, '    return this.pdfDocument.cleanup(manuallyTriggered);', `    JpxImage.cleanup(this.filensImageHandler);
-    JBig2WasmImage.cleanup(this.filensImageHandler);
+  source = replace(source, '    } catch {\n      warn("Jbig2Stream: Falling back to JS JBIG2 decoder.");',
+    '    } catch (reason) {\n      if (reason instanceof AbortException) throw reason;\n      warn("Jbig2Stream: Falling back to JS JBIG2 decoder.");');
+  return replace(source, '    return this.pdfDocument.cleanup(manuallyTriggered);', `    if (!manuallyTriggered) {
+      this.filensImageClosed = true;
+      if (this.filensIcc) this.filensIcc.clear();
+      this.filensIcc = null;
+    }
+    const clear = this.filensSensitive || this.pdfDocument.xref.encrypt;
+    JpxImage.cleanup(this, clear);
+    JBig2WasmImage.cleanup(this, clear);
     return this.pdfDocument.cleanup(manuallyTriggered);`);
+}
+
+function patchJpegScratch(source: string): string {
+  source = replace(source, 'function prepareComponents(frame) {', 'function prepareComponents(frame, scratch) {');
+  source = replace(source, '    component.blockData = new Int16Array(blocksBufferSize);',
+    '    component.blockData = new Int16Array(blocksBufferSize);\n    scratch?.push(component.blockData);');
+  source = replace(source, 'function buildComponentData(frame, component) {', 'function buildComponentData(frame, component, scratch) {');
+  source = replace(source, '  const computationBuffer = new Int16Array(64);',
+    '  const computationBuffer = new Int16Array(64);\n  scratch?.push(computationBuffer);');
+  source = replace(source, '  } = {}) {\n    this._decodeTransform = decodeTransform;',
+    '  } = {}, scratch) {\n    this.filensScratch = scratch;\n    this._decodeTransform = decodeTransform;');
+  source = replace(source, '          prepareComponents(frame);', '          prepareComponents(frame, this.filensScratch);');
+  source = replace(source, '        output: buildComponentData(frame, component),',
+    '        output: buildComponentData(frame, component, this.filensScratch),');
+  source = replace(source, '    const data = new Uint8ClampedArray(dataLength);\n    const xScaleBlockOffset',
+    '    const data = new Uint8ClampedArray(dataLength);\n    this.filensScratch?.push(data);\n    const xScaleBlockOffset');
+  source = replace(source, `    const jpegImage = new JpegImage(this.jpegOptions);
+    jpegImage.parse(bytes);
+    const data = jpegImage.getData({
+      width: this.drawWidth,
+      height: this.drawHeight,
+      forceRGBA: this.forceRGBA,
+      forceRGB: this.forceRGB,
+      isSourcePDF: true
+    });`, `    const scratch = this.filensDecodedBuffers ? [] : undefined;
+    const jpegImage = new JpegImage(this.jpegOptions, scratch);
+    let data;
+    try {
+      jpegImage.parse(bytes);
+      data = jpegImage.getData({
+        width: this.drawWidth,
+        height: this.drawHeight,
+        forceRGBA: this.forceRGBA,
+        forceRGB: this.forceRGB,
+        isSourcePDF: true
+      });
+    } finally {
+      if (scratch) for (const temporary of scratch) {
+        // A converted CMYK image can return a shorter view of the linearized pixels.
+        if (temporary.buffer === data?.buffer) temporary.fill(0, data.byteLength);
+        else temporary.fill(0);
+      }
+    }`);
+  source = replace(source, '    let decoder;\n    try {\n      const bytes = this.canAsyncDecodeImageFromBuffer',
+    '    let decoder, ownedExifCopy;\n    try {\n      const bytes = this.canAsyncDecodeImageFromBuffer');
+  source = replace(source, '        data.fill(0x00, useImageDecoder.exifStart, useImageDecoder.exifEnd);',
+    '        if (this.filensDecodedBuffers) ownedExifCopy = data;\n        data.fill(0x00, useImageDecoder.exifStart, useImageDecoder.exifEnd);');
+  return replace(source, '      decoder?.close();\n    }\n  }\n  get isImageStream()', `      try {
+        decoder?.close();
+      } finally {
+        ownedExifCopy?.fill(0);
+      }
+    }
+  }
+  get isImageStream()`);
 }
 
 function patchImageCodec(source: string, name: string, filename: string, signature: string, decode: string,
@@ -1070,13 +1317,14 @@ function patchImageCodec(source: string, name: string, filename: string, signatu
         : handler.sendWithPromise("FetchBinaryData", { type: "wasmFactory", filename }));
       const results = await WebAssembly.instantiate(bytes, imports);`);
   codec = replace(codec, '    } finally {\n      this.#handler = null;\n    }', '    }');
-  codec = replace(codec, `${signature} {\n    if (!this.#modulePromise) {`, `${signature.slice(0, -1)}, handler) {
+  codec = replace(codec, `${signature} {\n    if (!this.#modulePromise) {`, `${signature.slice(0, -1)}, manager) {
     // PDF.js's main-thread fallback shares this class across documents.
-    const key = handler ?? this;
+    if (manager?.filensImageClosed) throw new AbortException("PDF image decoder closed");
+    const key = manager ?? this;
     let modulePromise = this.#modulePromises.get(key);
     if (!modulePromise) {`);
   codec = replace(codec, 'instantiateWasm: this.#instantiateWasm.bind(this, resolve)',
-    'instantiateWasm: this.#instantiateWasm.bind(this, handler, resolve)');
+    'instantiateWasm: this.#instantiateWasm.bind(this, manager?.filensImageHandler, resolve)');
   codec = replace(codec, `      this.#modulePromise = Promise.race(promises);
     }
     const module = await this.#modulePromise;
@@ -1084,21 +1332,177 @@ function patchImageCodec(source: string, name: string, filename: string, signatu
       this.#modulePromises.set(key, modulePromise);
     }
     const module = await modulePromise;
+    if (manager?.filensImageClosed) throw new AbortException("PDF image decoder closed");
     if (!module) {
       if (this.#modulePromises.get(key) === modulePromise) this.#modulePromises.delete(key);`);
   codec = replace(codec, '      if (ptr) {\n        module._free(ptr);',
-    '      if (ptr) {\n        module.clearInputBytes?.(ptr, bytes.length);\n        module._free(ptr);');
-  codec = replace(codec, '  static cleanup() {\n    this.#modulePromise = null;',
-    '  static cleanup(handler) {\n    this.#modulePromises.delete(handler ?? this);');
+    '      if (ptr) {\n        module.clearImageMemory?.(ptr, bytes.length);\n        module._free(ptr);');
+  codec = replace(codec, '  static cleanup() {\n    this.#modulePromise = null;', `  static cleanup(manager, clear) {
+    const key = manager ?? this;
+    if (clear) this.#modulePromises.get(key)?.then(module => {
+      module?.clearImageMemory?.();
+    }, () => {});
+    this.#modulePromises.delete(key);`);
   if (name === 'JBig2WasmImage') {
     codec = replace(codec, '      if (globalsPtr) {\n        module._free(globalsPtr);',
-      '      if (globalsPtr) {\n        module.clearInputBytes(globalsPtr, globals.length);\n        module._free(globalsPtr);');
+      '      if (globalsPtr) {\n        module.clearImageMemory(globalsPtr, globals.length);\n        module._free(globalsPtr);');
   }
   source = source.slice(0, start) + codec + source.slice(end);
-  source = replace(source, `  var _malloc, _free, ${wasmExport},`, `  Module["clearInputBytes"] = (pointer, length) => HEAPU8.fill(0, pointer, pointer + length);
+  source = replace(source, `  var _malloc, _free, ${wasmExport},`, `  Module["clearImageMemory"] = (pointer = 0, length = HEAPU8.length) => {
+    HEAPU8.fill(0, pointer, pointer + length);
+  };
   var _malloc, _free, ${wasmExport},`);
   return replace(source, `${name}.decode(${decode})`,
-    `${name}.decode(${decode}, this.dict?.xref?.pdfManager?.filensImageHandler)`);
+    `${name}.decode(${decode}, this.dict?.xref?.pdfManager)`);
+}
+
+function patchIccLoading(source: string): string {
+  const glueStart = source.indexOf('class QCMS {');
+  const asyncLoader = source.indexOf('async function __wbg_load(', glueStart);
+  const importsStart = source.indexOf('function __wbg_get_imports()', asyncLoader);
+  const importsEnd = source.indexOf('function __wbg_init_memory(', importsStart);
+  const glueEnd = source.indexOf(';// ./src/core/colorspace.js', importsEnd);
+  const colorStart = source.indexOf('class IccColorSpace extends ColorSpace {', glueEnd);
+  const optionsStart = source.indexOf('  static setOptions({', colorStart);
+  const end = source.indexOf('\nclass CmykICCBasedCS', optionsStart);
+  if ([glueStart, asyncLoader, importsStart, importsEnd, glueEnd, colorStart, optionsStart, end].includes(-1)) {
+    throw new Error('PDF.js changed its ICC color space loader.');
+  }
+  const glue = replace(source.slice(glueStart, asyncLoader) + source.slice(importsStart, importsEnd),
+    '  static _makeHexColor = null;', `  static clear() {
+    new Uint8Array(this._memory.buffer).fill(0);
+    this.#memoryArray = this._memory = this._destBuffer = null;
+    this._cssColor = "";
+  }`).replace('QCMS._makeHexColor(', 'Util.makeHexColor(');
+  let color = source.slice(colorStart, optionsStart);
+  color = replace(color, '  static #useWasm = true;\n  static #wasmUrl = null;\n', '');
+  color = replace(color, '    if (!IccColorSpace.isUsable) {\n      throw new Error("No ICC color space support");\n    }\n', '');
+  color = replace(color, '      qcms_drop_transformer(transformer);', '      if (wasm) qcms_drop_transformer(transformer);');
+  color = replace(color, `    this.#convertPixel(src, srcOffset, true);
+    return QCMS._cssColor;`, `    try {
+      this.#convertPixel(src, srcOffset, true);
+      return QCMS._cssColor;
+    } finally {
+      QCMS._cssColor = "";
+    }`);
+  color = replace(color, `    this.#convertPixel(src, srcOffset, false);
+    QCMS._destBuffer = null;`, `    try {
+      this.#convertPixel(src, srcOffset, false);
+    } finally {
+      QCMS._destBuffer = null;
+    }`);
+  color = replace(color, `    qcms_convert_array(this.#transformer, src);
+    QCMS._mustAddAlpha = false;
+    QCMS._destBuffer = null;`, `    try {
+      qcms_convert_array(this.#transformer, src);
+    } finally {
+      QCMS._mustAddAlpha = false;
+      QCMS._destBuffer = null;
+    }`);
+  for (const method of ['getRgbHex(src, srcOffset)', 'getRgbItem(src, srcOffset, dest, destOffset)',
+    'getRgbBuffer(src, srcOffset, count, dest, destOffset, bits, alpha01)']) {
+    color = replace(color, `  ${method} {`, `  ${method} {
+    if (!wasm) throw new AbortException("PDF ICC converter closed");`);
+  }
+  // Bind the upstream converters and their callbacks to one memory. Only unprotected documents share an instance.
+  source = source.slice(0, glueStart) + source.slice(glueEnd, colorStart) + `function createPdfIcc(module) {
+${glue}
+  wasm = new WebAssembly.Instance(module, __wbg_get_imports()).exports;
+  wasm.__wbindgen_start();
+  QCMS._memory = wasm.memory;
+${color}}
+  return { ColorSpace: IccColorSpace, clear() {
+    QCMS.clear();
+    cachedUint8ArrayMemory0 = wasm = null;
+  } };
+}
+class PdfIcc {
+  static #module;
+  static #shared;
+  static #requests = new WeakMap();
+  static get isUsable() {
+    return !!this.#module;
+  }
+  static get shared() {
+    return this.#shared ??= this.#create();
+  }
+  static #create() {
+    try {
+      return createPdfIcc(this.#module);
+    } catch (error) {
+      warn(\`ICCBased color space: "\${error}".\`);
+      return false;
+    }
+  }
+  static getColorSpace(manager) {
+    const handler = manager?.filensImageHandler;
+    if (!handler || manager.filensImageClosed || !manager.evaluatorOptions.useWasm) return;
+    if (this.#module) {
+      const decoder = manager.filensSensitive || manager.pdfDocument.xref.encrypt
+        ? (manager.filensIcc ??= this.#create()) : this.shared;
+      return decoder?.ColorSpace;
+    }
+    let request = this.#requests.get(handler);
+    if (!request) {
+      request = { ready: Promise.withResolvers(), pending: true };
+      this.#requests.set(handler, request);
+      const filename = "qcms_bg.wasm";
+      const { useWorkerFetch, wasmUrl } = manager.evaluatorOptions;
+      const bytes = useWorkerFetch && wasmUrl ? fetchBinaryData(wasmUrl + filename)
+        : handler.sendWithPromise("FetchBinaryData", { type: "wasmFactory", filename });
+      bytes.then(data => request.pending && !this.#module ? WebAssembly.compile(data) : null).then(module => {
+        if (module && request.pending) this.#module ??= module;
+      }).catch(error => {
+        if (request.pending && !this.#module) warn(\`ICCBased color space: "\${error}".\`);
+      }).finally(() => this.finishLoad(handler));
+    }
+    if (request.pending) throw new PdfIccPending(request.ready.promise);
+  }
+  static finishLoad(handler) {
+    const request = this.#requests.get(handler);
+    if (request?.pending) {
+      request.pending = false;
+      request.ready.resolve();
+    }
+  }
+}
+class PdfIccPending extends Error {
+  constructor(ready) {
+    super("Loading the PDF ICC color converter");
+    this.ready = ready;
+  }
+}` + source.slice(end);
+  source = replace(source, 'class CmykICCBasedCS extends IccColorSpace {', 'class CmykICCBasedCS {');
+  source = replace(source, '    super(iccProfile, "DeviceCMYK", 4);', '    return new PdfIcc.shared.ColorSpace(iccProfile, "DeviceCMYK", 4);');
+  source = replace(source, '    if (IccColorSpace.isUsable) {\n      if (this.#iccUrl)', '    if (PdfIcc.isUsable) {\n      if (this.#iccUrl)');
+  source = replace(source, '    IccColorSpace.setOptions(options);\n', '');
+  source = replace(source, `          if (IccColorSpace.isUsable) {
+            try {
+              const iccCS = new IccColorSpace(`, `          const IccCS = PdfIcc.getColorSpace(xref.pdfManager);
+          if (IccCS) {
+            try {
+              const iccCS = new IccCS(`);
+  source = replace(source, `if (asyncIfNotCached && !(ex instanceof MissingDataException)) {`,
+    `if (asyncIfNotCached && !(ex instanceof MissingDataException || ex instanceof PdfIccPending)) {`);
+  source = replace(source, `      if (ex instanceof MissingDataException) {
+        throw ex;
+      }
+      warn(ex);
+      return new DummyShading();`, `      if (ex instanceof MissingDataException || ex instanceof PdfIccPending) {
+        throw ex;
+      }
+      warn(ex);
+      return new DummyShading();`);
+  source = replace(source, '        return new FreeTextAnnotation(parameters);',
+    '        return ObjectLoader.withUsedRanges(xref, null, () => new FreeTextAnnotation(parameters));');
+  source = replace(source, '      warn(`parseAppearanceStream - ignoring errors: "${reason}".`);',
+    `      if (reason instanceof PdfIccPending) {
+        this.stream.reset();
+        throw reason;
+      }
+      warn(\`parseAppearanceStream - ignoring errors: "\${reason}".\`);`);
+  return replace(source, '      pdfManager?.updatePassword(null);\n      terminated = true;',
+    '      pdfManager?.updatePassword(null);\n      PdfIcc.finishLoad(handler);\n      terminated = true;');
 }
 
 function patchProtectedWorkerInput(source: string): string {
@@ -2539,14 +2943,25 @@ function patchOptionalContentRanges(source: string): string {
 function patchColorSpaceRanges(source: string): string {
   source = replace(source, '  static async loadUsedRanges(', `  static withUsedRanges(xref, task, read) {
     const manager = xref.stream.manager;
-    const signal = manager?.disableAutoFetch && !xref.stream.isDataLoaded ? task?.rangeSignal : undefined;
-    if (!signal) return read();
+    const cancel = task?.rangeSignal;
+    const signal = manager?.disableAutoFetch && !xref.stream.isDataLoaded ? cancel : undefined;
     function retry() {
-      signal.throwIfAborted();
+      cancel?.throwIfAborted();
       try {
         return read();
       } catch (error) {
-        if (!(error instanceof MissingDataException)) throw error;
+        if (error instanceof PdfIccPending) {
+          const resume = () => {
+            task?.ensureNotTerminated();
+            return retry();
+          };
+          if (!cancel) return error.ready.then(resume);
+          const { promise, reject } = Promise.withResolvers();
+          const abort = () => reject(cancel.reason);
+          cancel.addEventListener("abort", abort, { once: true });
+          return Promise.race([error.ready, promise]).finally(() => cancel.removeEventListener("abort", abort)).then(resume);
+        }
+        if (!signal || !(error instanceof MissingDataException)) throw error;
         return manager.requestRange(error.begin, error.end, signal, true).then(retry, reason => {
           task.rangeError ??= reason;
           throw reason;
@@ -2664,7 +3079,12 @@ function patchOperatorRanges(source: string): string {
           send(action, value, transfers) {
             // Image decoding can finish after the document worker handler has closed.
             if (terminated) {
-              for (const transfer of transfers ?? []) transfer.close?.();
+              for (const transfer of transfers ?? []) {
+                transfer.close?.();
+                if (transfer instanceof ArrayBuffer && transfer.byteLength && (sensitive || pdfManager.pdfDocument.xref.encrypt)) {
+                  new Uint8Array(transfer).fill(0);
+                }
+              }
               return;
             }
             if (action === "StartRenderPage") value.filensPage = data.filensPage;

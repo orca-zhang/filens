@@ -7,6 +7,7 @@ import { canReadSavedConditionalFormula, containsNestedAggregate, FormulaError, 
 import { excelDateSerial, excelLocalDateSerial } from './excel-calendar';
 import { formulaClock, shareFormulaClock, type FormulaClock } from './formula-clock';
 import type { Observation } from './formula-forecast';
+import { sheetMerges } from './merged-cells';
 import { generalNumberDigits } from './number-formats';
 import { findPivotResult } from './pivot-tables';
 import { RowRangeIndex } from './row-range-index';
@@ -27,6 +28,7 @@ const calculatedAt = new WeakMap<ParsedCell, number>();
 const calculatedNumber = Symbol();
 type CalculatedCell = ParsedCell & { [calculatedNumber]?: string };
 const spillIndexes = new WeakMap<ParsedSheet, RowRangeIndex<SpillRange>>();
+export const expandedSpillSheets = new WeakSet<ParsedSheet>();
 class CircularReference extends Error {}
 export const pendingWorksheetFormula = Symbol();
 
@@ -42,6 +44,26 @@ interface SpillPlan {
   array?: FormulaArray;
   error?: FormulaError;
   volatile: boolean;
+}
+
+interface SpillCandidate {
+  source: ParsedArrayFormula;
+  spill: SpillRange;
+  inferring?: boolean;
+}
+
+interface SpillLayout {
+  pending: Map<ParsedCell, SpillCandidate>;
+  expanded: Map<ParsedArrayFormula, SpillRange>;
+  replaced: Set<SpillRange>;
+  indexes: ({ ranges: SpillRange[]; index: RowRangeIndex<SpillRange> } | undefined)[];
+}
+
+interface SpillPreparation {
+  sheets: Map<ParsedSheet, SpillLayout>;
+  plans: WeakMap<SpillRange, SpillPlan>;
+  recalculate: Set<ParsedCell>;
+  ready: Set<ParsedCell>;
 }
 
 export interface ExternalWorkbookCache {
@@ -80,6 +102,9 @@ interface Calculation {
   time: number;
   scenario?: DataTableScenario;
   savedValuesOnly?: true | SavedWorksheetValues;
+  preparation?: SpillPreparation;
+  expandingSpill?: SpillRange;
+  probeValues?: WeakMap<ParsedCell, Scalar>;
 }
 
 type CellPosition = Pick<ParsedCell, 'row' | 'column'>;
@@ -315,7 +340,7 @@ function evaluateCell(sheet: ParsedSheet, cell: ParsedCell, formula: string, cal
   const clockReads = calculation.clock.reads;
   let cacheResult = true;
   try {
-    const spill = spillAt(sheet, cell.row, cell.column);
+    const spill = spillAt(sheet, cell.row, cell.column, calculation);
     let value = spill?.anchor === cell ? readSpill(sheet, spill, cell.row, cell.column, calculation) : undefined;
     if (value === undefined) {
       calculation.active.add(cell);
@@ -416,24 +441,33 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
     const formula = source ? source.formula ?? resolveSharedFormula(target, source) : undefined;
     if (formula !== undefined) {
       if (includeLegacyArray) return formula;
-      const spill = spillAt(target, ref.firstRow, ref.firstColumn);
+      const spill = spillAt(target, ref.firstRow, ref.firstColumn, current());
       const isBlockedSpill = source?.valueType === 'error' && source.value === '#SPILL!';
       return FormulaReader.displayText(formula, spill?.anchor !== source && !isBlockedSpill);
     }
     if (!includeLegacyArray) return undefined;
-    const spill = spillAt(target, ref.firstRow, ref.firstColumn);
+    const spill = spillAt(target, ref.firstRow, ref.firstColumn, current());
     return spill && !spill.dynamic ? spill.anchor.formula : undefined;
   }, (name, qualifier) => readTableSource(sheet, caller, cell, name, qualifier, savedValuesOnly), cell, (ref, compactOnly) =>
     formulaRangeArray(dependencySheet(ref.sheet), ref, current, compactOnly), ref => {
     const target = dependencySheet(ref.sheet);
-    const spill = spillAt(target, ref.firstRow, ref.firstColumn);
+    const calculation = current();
+    const candidate = calculation.preparation?.sheets.has(target) ? formulaIndex(target).get(ref.firstRow, ref.firstColumn) : undefined;
+    const spill = spillAt(target, ref.firstRow, ref.firstColumn, calculation, candidate);
     if (spill) {
       if (!spill.dynamic || spill.firstRow !== ref.firstRow || spill.firstColumn !== ref.firstColumn) return;
-      if (savedValuesOnly && spill.anchor.needsCalculation) throw pendingWorksheetFormula;
+      const anchor = spill.anchor;
+      if (savedValuesOnly && anchor.needsCalculation) throw pendingWorksheetFormula;
+      // Excel can save a blocked spill with a declared range of only its anchor.
+      const checkResult = !savedValuesOnly && spill.firstRow === spill.lastRow && spill.firstColumn === spill.lastColumn
+        && (anchor.needsCalculation || calculation.scenario || calculatedAt.has(anchor) || calculation.preparation?.recalculate.has(anchor));
+      const blocked = checkResult ? withSpill(target, spill, calculation, plan => plan.error?.message === '#SPILL!')
+        : !anchor.needsCalculation && anchor.valueType === 'error' && anchor.value === '#SPILL!';
+      if (blocked) return;
       return { ...ref, lastRow: spill.lastRow, lastColumn: spill.lastColumn };
     }
     if (savedValuesOnly) throw pendingWorksheetFormula;
-    const source = formulaIndex(target).get(ref.firstRow, ref.firstColumn);
+    const source = candidate ?? formulaIndex(target).get(ref.firstRow, ref.firstColumn);
     if (!source || source.arrayFormula || (source.valueType === 'error' && source.value === '#SPILL!')) return undefined;
     if (source.formula || (source.sharedFormulaId !== undefined && target.sharedFormulas?.[source.sharedFormulaId])) return ref;
   }, (first, last) => {
@@ -476,10 +510,10 @@ function formulaReader(sheet: ParsedSheet, formula: string, current: () => Calcu
       const stored = hasSourceValue(source);
       const label = stored && source?.valueType === 'text' && source.formula === undefined && source.sharedFormulaId === undefined;
       if (information === 'prefix') {
-        if (!label || spillAt(target, row, column)) return '';
+        if (!label || spillAt(target, row, column, current())) return '';
       } else {
         if (stored && !label) return 'v';
-        const spill = spillAt(target, row, column);
+        const spill = spillAt(target, row, column, current());
         if (stored) return spill ? 'v' : 'l';
         if (!spill) return 'b';
         if (!spill.dynamic) return 'v';
@@ -751,10 +785,114 @@ function spillIndex(sheet: ParsedSheet): RowRangeIndex<SpillRange> | undefined {
   return spills;
 }
 
-function intersectSpills(sheet: ParsedSheet, { firstRow, lastRow, firstColumn, lastColumn }: ParsedMerge,
-  visit: (spill: SpillRange) => void): void {
+export async function prepareDynamicSpills(sheets: ParsedSheet[], recalculateZeros: boolean, signal?: AbortSignal): Promise<void> {
+  const preparation: SpillPreparation = { sheets: new Map(), plans: new WeakMap(), recalculate: new Set(), ready: new Set() };
+  for (const sheet of sheets) {
+    let layout: SpillLayout | undefined;
+    for (const range of sheet.arrayFormulas ?? []) {
+      const { firstRow, firstColumn } = range;
+      if (!range.dynamic || range.lastRow !== firstRow || range.lastColumn !== firstColumn) continue;
+      const anchor = formulaIndex(sheet).get(firstRow, firstColumn);
+      if (!anchor || (!anchor.needsCalculation && !(recalculateZeros && !anchor.valueType && anchor.value === '0'))) continue;
+      const spill = spillAt(sheet, firstRow, firstColumn);
+      if (!spill?.dynamic || spill.anchor !== anchor) continue;
+      if (!layout) {
+        layout = { pending: new Map(), expanded: new Map(), replaced: new Set(), indexes: [] };
+        preparation.sheets.set(sheet, layout);
+      }
+      layout.pending.set(anchor, { source: range, spill });
+      if (!anchor.needsCalculation) preparation.recalculate.add(anchor);
+    }
+  }
+
+  const time = Date.now();
+  let yielded = performance.now();
+  for (const [sheet, layout] of preparation.sheets) {
+    for (const [anchor, candidate] of layout.pending) {
+      inferSpillExtent(sheet, layout, candidate, { ...newCalculation(sheet), time, preparation });
+      layout.pending.delete(anchor);
+      if (signal && performance.now() - yielded >= 16) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        signal.throwIfAborted();
+        yielded = performance.now();
+      }
+    }
+  }
+  signal?.throwIfAborted();
+  for (const [sheet, layout] of preparation.sheets) {
+    if (!layout.expanded.size) continue;
+    sheet.arrayFormulas = sheet.arrayFormulas!.map(range => {
+      const expanded = layout.expanded.get(range);
+      if (!expanded) return range;
+      const { lastRow, lastColumn } = expanded;
+      sheet.rowCount = Math.max(sheet.rowCount, lastRow);
+      sheet.columnCount = Math.max(sheet.columnCount, lastColumn);
+      return { ...range, lastRow, lastColumn };
+    });
+    expandedSpillSheets.add(sheet);
+    spillIndexes.delete(sheet);
+  }
+  for (const anchor of preparation.ready) anchor.needsCalculation = true;
+}
+
+function inferSpillExtent(sheet: ParsedSheet, layout: SpillLayout, candidate: SpillCandidate, calculation: Calculation): void {
+  if (candidate.inferring) return;
+  candidate.inferring = true;
+  const { source, spill } = candidate;
+  const { preparation, expandingSpill, clock } = calculation;
+  calculation.expandingSpill = spill;
+  const reads = clock.reads;
+  try {
+    withSpill(sheet, spill, calculation, plan => {
+      // Layout is established once. Array elements may still recalculate on the clock.
+      if (clock.reads !== reads) return;
+      const { array, error } = plan;
+      if ((array || error) && preparation!.recalculate.has(spill.anchor)) preparation!.ready.add(spill.anchor);
+      if (!array || (array.rows === 1 && array.columns === 1)) return;
+      const expanded = { ...spill, lastRow: spill.firstRow + array.rows - 1, lastColumn: spill.firstColumn + array.columns - 1 };
+      layout.expanded.set(source, expanded);
+      layout.replaced.add(spill);
+      preparation!.plans.set(expanded, plan);
+      // Merge similarly sized indexes so a sequence of expansions does not rebuild the entire index.
+      let ranges = [expanded], level = 0;
+      for (; layout.indexes[level]; level++) {
+        ranges = layout.indexes[level]!.ranges.concat(ranges);
+        layout.indexes[level] = undefined;
+      }
+      layout.indexes[level] = { ranges, index: new RowRangeIndex(ranges) };
+    });
+    layout.pending.delete(spill.anchor);
+  } catch (error) {
+    // A speculative lookup may find a candidate which depends on the current spill.
+    if (!(error instanceof FormulaCalculationLimit || error instanceof CircularReference)) throw error;
+  } finally {
+    candidate.inferring = false;
+    calculation.expandingSpill = expandingSpill;
+  }
+}
+
+function intersectsInferredSpills(layout: SpillLayout, { firstRow, lastRow, firstColumn, lastColumn }: ParsedMerge,
+  visit: (spill: SpillRange) => unknown): boolean {
+  return layout.indexes.some(block => block?.index.forEach(firstRow, lastRow, visit, [firstColumn, lastColumn]) === false);
+}
+
+function intersectSpills(sheet: ParsedSheet, range: ParsedMerge, visit: (spill: SpillRange) => void,
+  calculation?: Calculation, anchor?: ParsedCell): void {
+  const { firstRow, lastRow, firstColumn, lastColumn } = range;
+  const layout = calculation?.preparation?.sheets.get(sheet);
+  if (layout) {
+    if (anchor) {
+      const candidate = layout.pending.get(anchor);
+      if (candidate) inferSpillExtent(sheet, layout, candidate, calculation!);
+    } else for (const candidate of layout.pending.values()) {
+      if (candidate.source.firstRow <= lastRow && candidate.source.firstColumn <= lastColumn) {
+        inferSpillExtent(sheet, layout, candidate, calculation!);
+      }
+    }
+  }
   const index = spillIndex(sheet);
   index?.forEach(firstRow, lastRow, spill => {
+    if (layout?.replaced.has(spill)) return;
     if (spill.overlaps) return;
     if (spill.overlaps === undefined) {
       spill.overlaps = false;
@@ -766,12 +904,13 @@ function intersectSpills(sheet: ParsedSheet, { firstRow, lastRow, firstColumn, l
     }
     if (!spill.overlaps) visit(spill);
   }, [firstColumn, lastColumn]);
+  if (layout) intersectsInferredSpills(layout, range, visit);
 }
 
-function spillAt(sheet: ParsedSheet, row: number, column: number): SpillRange | undefined {
+function spillAt(sheet: ParsedSheet, row: number, column: number, calculation?: Calculation, anchor?: ParsedCell): SpillRange | undefined {
   if (!sheet.arrayFormulas?.length) return undefined;
   let result: SpillRange | undefined;
-  intersectSpills(sheet, { firstRow: row, lastRow: row, firstColumn: column, lastColumn: column }, spill => { result = spill; });
+  intersectSpills(sheet, { firstRow: row, lastRow: row, firstColumn: column, lastColumn: column }, spill => { result = spill; }, calculation, anchor);
   return result;
 }
 
@@ -781,9 +920,32 @@ export function hasSourceValue(cell?: ParsedCell): boolean {
       (cell instanceof WorksheetValueCell && cell.numericValue !== undefined) || cell.value.trim())));
 }
 
+function blocksDynamicSpill(sheet: ParsedSheet, spill: SpillRange, result: FormulaArray, layout?: SpillLayout): boolean {
+  const { firstRow, firstColumn } = spill;
+  const lastRow = firstRow + result.rows - 1, lastColumn = firstColumn + result.columns - 1;
+  if (lastRow > 1_048_576 || lastColumn > 16_384) return true;
+  if (lastRow <= spill.lastRow && lastColumn <= spill.lastColumn) return false;
+  const index = formulaIndex(sheet);
+  let blocked = false;
+  const checkCell = (cell: ParsedCell) => {
+    if (cell.image || hasSourceValue(cell)) {
+      blocked = true;
+      return false;
+    }
+  };
+  // The saved rectangle may already hold legitimate values from this spill.
+  if (lastColumn > spill.lastColumn) index.forEachInRange(firstRow, Math.min(lastRow, spill.lastRow), spill.lastColumn + 1, lastColumn, checkCell);
+  if (!blocked && lastRow > spill.lastRow) index.forEachInRange(spill.lastRow + 1, lastRow, firstColumn, lastColumn, checkCell);
+  if (blocked) return true;
+  const columns = [firstColumn, lastColumn] as const;
+  return spillIndex(sheet)?.forEach(firstRow, lastRow, other => other === spill, columns) === false
+    || Boolean(layout && intersectsInferredSpills(layout, { firstRow, lastRow, firstColumn, lastColumn }, () => false))
+    || sheetMerges(sheet)?.intersects(firstRow, lastRow, columns) === true;
+}
+
 function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calculation, read: (plan: SpillPlan) => T): T {
   requireInactive(spill.anchor, calculation);
-  const plans = calculation.scenario?.plans;
+  const plans = calculation.scenario?.plans ?? calculation.preparation?.plans;
   const previous = plans ? plans.get(spill) : spill.plan;
   const fresh = !previous || (previous.volatile && previous.time !== calculation.time);
   const plan: SpillPlan = fresh ? { time: calculation.time, volatile: false } : previous;
@@ -798,9 +960,9 @@ function withSpill<T>(sheet: ParsedSheet, spill: SpillRange, calculation: Calcul
         const value = spill.dataTable ? dataTableArray(sheet, spill, rows, columns, () => plan.current!)
           : formulaReader(sheet, spill.anchor.formula!, () => plan.current!, sheet, spill.anchor).readResult(spill.dynamic ? true : 'legacy');
         if (value !== null && typeof value === 'object') {
-          if (spill.dynamic && (spill.firstRow + value.rows - 1 > 1_048_576 || spill.firstColumn + value.columns - 1 > 16_384)) {
+          if (spill.dynamic && blocksDynamicSpill(sheet, spill, value, calculation.preparation?.sheets.get(sheet))) {
             plan.error = new FormulaError('#SPILL!');
-          } else if (value.rows === rows && value.columns === columns) plan.array = value;
+          } else if (calculation.expandingSpill === spill || (value.rows === rows && value.columns === columns)) plan.array = value;
           else if (!spill.dynamic) {
             const padding = legacyArrayPadding.get(value);
             const clipped = sliceArray(value, 0, 0, Math.min(rows, value.rows), Math.min(columns, value.columns));
@@ -915,11 +1077,11 @@ export function hasUncachedDataTable(sheet: ParsedSheet): boolean {
     && !rangeHasSavedValues(range, formulaIndex(sheet))) ?? false;
 }
 
-function spillsInRange(sheet: ParsedSheet, range: ParsedMerge, index: WorksheetCellIndex): SpillRange[] {
+function spillsInRange(sheet: ParsedSheet, range: ParsedMerge, index: WorksheetCellIndex, calculation?: Calculation): SpillRange[] {
   const spills: SpillRange[] = [];
   intersectSpills(sheet, range, spill => {
     if (!rangeHasSavedValues(clipToSpill(range, spill), index)) spills.push(spill);
-  });
+  }, calculation);
   return spills;
 }
 
@@ -932,7 +1094,8 @@ function clipToSpill(range: ParsedMerge, spill: SpillRange): ParsedMerge {
 
 function formulaRangeArray(sheet: ParsedSheet, range: ParsedMerge, current: () => Calculation, compactOnly = false): FormulaArray | undefined {
   const { firstRow, firstColumn, lastRow, lastColumn } = range;
-  const start = current().savedValuesOnly ? undefined : spillAt(sheet, firstRow, firstColumn);
+  const calculation = current();
+  const start = calculation.savedValuesOnly ? undefined : spillAt(sheet, firstRow, firstColumn, calculation);
   // A single spill covering the range supplies one default for every unstored position.
   const compactSpill = start && start.lastRow >= lastRow && start.lastColumn >= lastColumn ? start : undefined;
   if (compactOnly && !compactSpill) return undefined;
@@ -970,7 +1133,7 @@ interface RangePositionOptions {
 }
 
 function rangePositions(sheet: ParsedSheet, range: ParsedMerge, calculation: Calculation, {
-  reverse = false, index = formulaIndex(sheet), spills = spillsInRange(sheet, range, index), compact = false
+  reverse = false, index = formulaIndex(sheet), spills = spillsInRange(sheet, range, index, calculation), compact = false
 }: RangePositionOptions = {}): Iterable<number> {
   if (calculation.savedValuesOnly && spills.length) throw pendingWorksheetFormula;
   const { firstRow, lastRow, firstColumn, lastColumn } = range;
@@ -1055,7 +1218,7 @@ function* spillPositions(sheet: ParsedSheet, spill: SpillRange, range: ParsedMer
 function visitRangeCells(sheet: ParsedSheet, range: ParsedMerge, calculation: Calculation,
   visit: (cell: ParsedCell | undefined, row: number, column: number, spill?: SpillRange) => unknown,
   reverse = false, index = formulaIndex(sheet), gaps?: Map<SpillRange, number>): void {
-  const spills = spillsInRange(sheet, range, index);
+  const spills = spillsInRange(sheet, range, index, calculation);
   if (calculation.savedValuesOnly && spills.length) throw pendingWorksheetFormula;
   const { firstRow, lastRow, firstColumn, lastColumn } = range;
   if (!spills.length && !calculation.scenario) {
@@ -1071,7 +1234,7 @@ function visitRangeCells(sheet: ParsedSheet, range: ParsedMerge, calculation: Ca
     const row = firstRow + Math.floor(position / width), column = firstColumn + position % width;
     const cell = index.get(row, column);
     const saved = hasSourceValue(cell);
-    const spill = saved && !gaps ? undefined : spillAt(sheet, row, column);
+    const spill = saved && !gaps ? undefined : spillAt(sheet, row, column, calculation);
     if (spill && gaps) {
       const remaining = gaps.get(spill);
       if (remaining !== undefined) gaps.set(spill, remaining - 1);
@@ -1105,7 +1268,7 @@ function readPosition(sheet: ParsedSheet, row: number, column: number, calculati
     return readCellScalar(sheet, cell);
   }
   if (sheet.arrayFormulas?.length && !hasSourceValue(cell)) {
-    const spill = spillAt(sheet, row, column);
+    const spill = spillAt(sheet, row, column, calculation);
     if (spill) {
       const value = readSpill(sheet, spill, row, column, calculation);
       if (value !== undefined) return value;
@@ -1127,14 +1290,15 @@ function readValue(sheet: ParsedSheet, cell: ParsedCell | undefined, calculation
     if (cell.needsCalculation) throw pendingWorksheetFormula;
     return readCellScalar(sheet, cell);
   }
-  if (calculation.scenario) {
+  const probe = calculation.preparation && (cell.needsCalculation || calculation.preparation.recalculate.has(cell));
+  if (calculation.scenario || probe) {
     const formula = cell.formula ?? resolveSharedFormula(sheet, cell);
     if (formula) {
-      const { values } = calculation.scenario;
+      const values = calculation.scenario?.values ?? (calculation.probeValues ??= new WeakMap());
       const cached = values.get(cell);
       if (cached !== undefined) return cached;
       requireInactive(cell, calculation);
-      const spill = spillAt(sheet, cell.row, cell.column);
+      const spill = spillAt(sheet, cell.row, cell.column, calculation, cell);
       let value = spill?.anchor === cell ? readSpill(sheet, spill, cell.row, cell.column, calculation) : undefined;
       if (value === undefined) {
         calculation.active.add(cell);

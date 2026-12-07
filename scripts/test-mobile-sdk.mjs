@@ -6,7 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync } from 'node:zlib';
 import { chromium, expect, webkit } from '@playwright/test';
+import { createPdfIccFixture, createPdfJbig2Fixture, createPdfJpeg2000Fixture,
+  samplePdfIccCanvas, samplePdfJbig2Canvas } from '../packages/pdf/test/fixtures/document.mjs';
 import { createRegexWorkbook } from '../packages/xlsx/test/fixtures/array-selection-workbook.mjs';
+import { createNumberFormatWorkbook } from '../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sdkRoots = process.argv.slice(2);
@@ -37,7 +40,7 @@ async function verifyRuntime(relative = '') {
       }
       continue;
     }
-    const compressed = /\.(?:m?js|wasm)$/.test(file);
+    const compressed = /\.(?:m?js|wasm)$/.test(file) || entry.name === 'THIRD-PARTY-NOTICES.txt';
     for (const directory of [assets, androidAssets]) {
       const stored = await readFile(path.join(directory, file + (compressed ? '.br' : '')));
       assert.deepEqual(compressed ? brotliDecompressSync(stored) : stored, original, `Changed SDK runtime: ${file}`);
@@ -98,11 +101,27 @@ const server = createServer(async (request, response) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const motionPhotoName = 'galaxy-a34-motion-photo.jpg';
+const pdfImages = [
+  { name: 'jpeg2000.pdf', bytes: createPdfJpeg2000Fixture(), decoder: 'openjpeg', async check(canvas) {
+    await expect.poll(() => canvas.evaluate(element => {
+      const rgba = element.getContext('2d').getImageData(element.width >> 1, element.height >> 1, 1, 1).data;
+      return Math.max(...rgba.map((value, index) => Math.abs(value - [25, 75, 211, 255][index])));
+    })).toBeLessThanOrEqual(10);
+  } },
+  { name: 'jbig2.pdf', bytes: createPdfJbig2Fixture(), decoder: 'jbig2', async check(canvas) {
+    await expect.poll(() => canvas.evaluate(samplePdfJbig2Canvas)).toEqual([0, 255, 255, 0]);
+  } },
+  { name: 'icc.pdf', bytes: createPdfIccFixture(), decoder: 'qcms_bg', async check(canvas) {
+    await expect.poll(async () => Math.max(...await canvas.evaluate(samplePdfIccCanvas))).toBeLessThanOrEqual(2);
+  } }
+];
 const cases = [
   { name: '中文 <script>.txt', bytes: Buffer.from('FILENS_MOBILE_LOCAL 中文\n<script>window.injected = true</script>'), text: 'FILENS_MOBILE_LOCAL' },
   { name: 'table.csv', bytes: Buffer.from('name,value\nMOBILE_WASM_TABLE,42\n'), text: 'MOBILE_WASM_TABLE' },
-  { name: 'regex.xlsx', bytes: Buffer.from(await createRegexWorkbook()) },
+  { name: 'regex.xlsx', bytes: Buffer.concat([Buffer.from(await createRegexWorkbook()), Buffer.from('ZIP trailer')]) },
+  { name: 'number-formats.xlsx', bytes: await createNumberFormatWorkbook({ formulas: true }) },
   { name: 'page.html', contentType: 'text/html', bytes: Buffer.from('<h1>FILENS_MOBILE_HTML</h1>'), frameText: 'FILENS_MOBILE_HTML' },
+  ...pdfImages,
   ...[
     'apps/demo/public/samples/filens-aurora-guide.docx',
     'apps/demo/public/samples/filens-cosmic-atlas.pdf',
@@ -118,6 +137,7 @@ const cases = [
     'examples/converter/fixtures/graphics/sample.jxl',
     'packages/converter-client/test/fixtures/heif/420-srgb8-full.heic',
     'examples/converter/fixtures/icons/sample.apk',
+    'apps/demo/public/samples/archives/color-study-deflate64.zipx',
     'packages/archive/test/fixtures/rar5-encrypted-filenames.rar'
   ].map(file => ({ name: path.basename(file), file }))
 ];
@@ -166,8 +186,22 @@ try {
         assert.equal(events.some(event => event.type === 'error'), false, `${name} ${source.name}: ${JSON.stringify(events)}; ${errors.join('\n')}`);
         assert.ok(events.some(event => event.type === 'rendered' && event.requestId === id));
         assert.ok(compressedRequests.has(`${id}/filens.js`), 'Mobile entry must load the Brotli-stored runtime');
+        if (source.check) await source.check(page.locator('canvas.pdfv-page[data-rendered="true"]').first());
+        if (source.name.endsWith('.pdf')) {
+          for (const { decoder } of pdfImages) {
+            assert.equal(compressedRequests.has(`${id}/pdf/${decoder}.wasm`), decoder === source.decoder);
+          }
+        }
         const hasRegex = source.name === 'regex.xlsx';
         assert.equal(compressedRequests.has(`${id}/xlsx/pcre2.wasm`), hasRegex);
+        if (source.name === 'number-formats.xlsx') {
+          const row = page.locator('.xlsxv-grid tr[aria-rowindex="4"]');
+          const cell = column => row.locator(`td[aria-colindex="${column + 1}"]`);
+          await expect(cell(1)).toHaveText('2.68');
+          await expect(cell(2)).toHaveText('(2.68)');
+          await expect(cell(2)).toHaveCSS('color', 'rgb(255, 0, 0)');
+          await expect(cell(3)).toHaveText('2.68');
+        }
         if (hasRegex) {
           const grid = page.locator('.xlsxv-grid');
           await expect(grid.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]')).toHaveText('TRUE');
@@ -195,6 +229,11 @@ try {
         if (source.name.endsWith('.rar')) {
           await page.locator('tr.archivev-row').filter({ hasText: 'c.txt' }).click();
           await page.locator('.archivev-entry-preview').getByText('This is from c.txt', { exact: false }).waitFor();
+        }
+        if (source.name.endsWith('.zipx')) {
+          await page.locator('tr.archivev-row').filter({ hasText: 'page-2.jpeg' }).click();
+          const image = page.locator('.archivev-entry-preview img');
+          await expect.poll(() => image.evaluate(element => element.naturalWidth)).toBeGreaterThan(0);
         }
         assert.deepEqual(errors, [], `${name} ${source.name}`);
         checks++;

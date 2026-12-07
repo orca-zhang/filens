@@ -1,6 +1,8 @@
 import type { ParsedMerge } from './types';
 
 const rangesPerLeaf = 16;
+const compareStarts = (a: ParsedMerge, b: ParsedMerge) => a.firstRow - b.firstRow || a.firstColumn - b.firstColumn;
+export const validatedWorksheetMerges = new WeakSet<ParsedMerge[]>();
 
 /** Visit intersecting ranges without allocating entries for covered cells. */
 export class RowRangeIndex<T extends ParsedMerge> {
@@ -9,8 +11,12 @@ export class RowRangeIndex<T extends ParsedMerge> {
   private readonly size: number;
   private columns?: { first: Uint16Array; last: Uint16Array } | 'shared' | false;
 
-  constructor(ranges: T[]) {
-    this.ranges = ranges.sort((a, b) => a.firstRow - b.firstRow || a.firstColumn - b.firstColumn);
+  constructor(ranges: T[], reuseOrderedRanges: boolean | 'sorted' = false) {
+    if (!reuseOrderedRanges) ranges.sort(compareStarts);
+    else if (reuseOrderedRanges !== 'sorted' && !ranges.every((range, i) => !i || compareStarts(ranges[i - 1], range) <= 0)) {
+      ranges = ranges.slice().sort(compareStarts);
+    }
+    this.ranges = ranges;
     let size = 1;
     while (size * rangesPerLeaf < ranges.length) size *= 2;
     this.size = size;
@@ -24,32 +30,32 @@ export class RowRangeIndex<T extends ParsedMerge> {
     for (let node = size - 1; node; node--) ends[node] = Math.max(ends[node * 2], ends[node * 2 + 1]);
   }
 
-  forEach(firstRow: number, lastRow: number, callback: (range: T) => void,
-    columns?: readonly [firstColumn: number, lastColumn: number]): void {
+  forEach(firstRow: number, lastRow: number, callback: (range: T) => unknown,
+    columns?: readonly [firstColumn: number, lastColumn: number]): boolean {
     const firstColumn = columns?.[0] ?? -Infinity, lastColumn = columns?.[1] ?? Infinity;
     const { ranges, ends } = this, count = ranges.length;
     const columnIndex = columns && (this.columns ??= this.columnBounds());
-    if (columnIndex === 'shared' && (ranges[0].firstColumn > lastColumn || ranges[0].lastColumn < firstColumn)) return;
+    if (columnIndex === 'shared' && (ranges[0].firstColumn > lastColumn || ranges[0].lastColumn < firstColumn)) return true;
     const bounds = columnIndex === 'shared' ? undefined : columnIndex;
-    const visit = (node: number, begin: number, end: number) => {
+    const visit = (node: number, begin: number, end: number): boolean => {
       if (begin >= count || ranges[begin].firstRow > lastRow
         || (ends ? ends[node] : ranges[Math.min(end, count) - 1].lastRow) < firstRow
-        || (bounds && (bounds.first[node] > lastColumn || bounds.last[node] < firstColumn))) return;
+        || (bounds && (bounds.first[node] > lastColumn || bounds.last[node] < firstColumn))) return true;
       if (end - begin === rangesPerLeaf) {
         for (let index = begin, stop = Math.min(end, count); index < stop; index++) {
           const range = ranges[index];
           if (range.firstRow > lastRow) break;
           if (range.lastRow < firstRow || (columns && columnIndex !== 'shared' &&
               (range.firstColumn > lastColumn || range.lastColumn < firstColumn))) continue;
-          callback(range);
+          if (callback(range) === false) return false;
         }
       } else {
         const middle = (begin + end) >>> 1;
-        visit(node * 2, begin, middle);
-        visit(node * 2 + 1, middle, end);
+        return visit(node * 2, begin, middle) && visit(node * 2 + 1, middle, end);
       }
+      return true;
     };
-    visit(1, 0, this.size * rangesPerLeaf);
+    return visit(1, 0, this.size * rangesPerLeaf);
   }
 
   private columnBounds() {

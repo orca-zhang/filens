@@ -52,6 +52,11 @@ final class PreviewServerTests: XCTestCase {
         try packed.write(to: work.appendingPathComponent("packed.mjs.gz"))
         let brotli = try XCTUnwrap(Data(base64Encoded: "CwyAZXhwb3J0IGNvbnN0IGFuc3dlciA9IDQyOwM="))
         try brotli.write(to: work.appendingPathComponent("brotli.mjs.br"))
+        let wasm = Data([0, 97, 115, 109, 1, 0, 0, 0])
+        let brotliWasm = try XCTUnwrap(Data(base64Encoded: "iwOAAGFzbQEAAAAD"))
+        let pdfAssets = work.appendingPathComponent("pdf")
+        try FileManager.default.createDirectory(at: pdfAssets, withIntermediateDirectories: true)
+        try brotliWasm.write(to: pdfAssets.appendingPathComponent("qcms_bg.wasm.br"))
         try FileManager.default.createSymbolicLink(atPath: work.appendingPathComponent("escape.js.gz").path,
                                                   withDestinationPath: "/etc/hosts")
         try FileManager.default.createSymbolicLink(atPath: work.appendingPathComponent("escape-br.js.br").path,
@@ -66,7 +71,7 @@ final class PreviewServerTests: XCTestCase {
         wait(for: [ready], timeout: 5)
         let url = try XCTUnwrap(base)
         let checks = expectation(description: "HTTP checks")
-        checks.expectedFulfillmentCount = 16
+        checks.expectedFulfillmentCount = 17
         for (name, method, headers, status, expected) in [
             ("document", "GET", ["Range": "bytes=2-4"], 206, "234"),
             ("document", "HEAD", [:], 200, ""),
@@ -83,6 +88,7 @@ final class PreviewServerTests: XCTestCase {
             ("brotli.mjs", "GET", [:], 200, "export const answer = 42;"),
             ("brotli.mjs", "HEAD", [:], 200, ""),
             ("brotli.mjs", "GET", ["Range": "bytes=2-4"], 200, "export const answer = 42;"),
+            ("pdf/qcms_bg.wasm", "GET", [:], 200, String(decoding: wasm, as: UTF8.self)),
             ("escape-br.js", "GET", [:], 404, "")
         ] {
             var request = URLRequest(url: url.deletingLastPathComponent().appendingPathComponent(name))
@@ -97,6 +103,11 @@ final class PreviewServerTests: XCTestCase {
                     XCTAssertEqual(response.value(forHTTPHeaderField: "Content-Type"), "text/javascript; charset=utf-8")
                     XCTAssertEqual(response.value(forHTTPHeaderField: "Content-Length"), String(name == "packed.mjs" ? packed.count : brotli.count))
                     XCTAssertEqual(response.value(forHTTPHeaderField: "Accept-Ranges"), "none")
+                }
+                if name == "pdf/qcms_bg.wasm", let response = response as? HTTPURLResponse {
+                    XCTAssertEqual(data, wasm)
+                    XCTAssertEqual(response.value(forHTTPHeaderField: "Content-Type"), "application/wasm")
+                    XCTAssertEqual(response.value(forHTTPHeaderField: "Content-Encoding"), "br")
                 }
                 checks.fulfill()
             }.resume()

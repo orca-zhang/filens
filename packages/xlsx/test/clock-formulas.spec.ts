@@ -73,10 +73,12 @@ describe('XLSX clock formulas', () => {
   it('shares one snapshot across separate cells in an unhosted table render', async () => {
     const { sheets: [sheet] } = await loadXlsxWorkbook(await createClockFormulaWorkbook());
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    let sample = new Date(2024, 0, 1, 23, 59, 59, 900).getTime();
-    vi.spyOn(Date, 'now').mockImplementation(() => { const now = sample; sample += 200; return now; });
+    let sample = new Date(2024, 0, 1, 23, 59, 59, 400).getTime();
+    vi.spyOn(Date, 'now').mockImplementation(() => { const now = sample; sample += 700; return now; });
     const table = createSheetTable(sheet, 2);
-    expect(table.querySelector('tbody tr[aria-rowindex="2"]')?.textContent).toContain('2024-01-012024-01-01');
+    const row = table.querySelector('tbody tr[aria-rowindex="2"]');
+    expect(row?.querySelector('td[aria-colindex="2"]')?.textContent).toBe('2024-01-01');
+    expect(row?.querySelector('td[aria-colindex="3"]')?.textContent).toBe('2024-01-01 23:59:59');
   });
 
   it('releases the midnight timer when a session is replaced or destroyed', async () => {

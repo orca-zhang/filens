@@ -52,7 +52,8 @@ async function stagePackage(platform) {
   }
   const runtime = path.join(target, platform === 'ios' ? 'Sources/FilensPreview/Resources/filens' : 'filens-preview/src/main/assets/filens');
   for (const file of ['filens.js.br', 'mobile.html', 'mobile.js', 'archive/7zz.wasm.br', 'xlsx/pcre2.wasm.br',
-    'media/motion-photo.js.br', 'THIRD-PARTY-NOTICES.txt.br']) {
+    'media/motion-photo.js.br', 'pdf/openjpeg.wasm.br', 'pdf/jbig2.wasm.br', 'pdf/qcms_bg.wasm.br',
+    'THIRD-PARTY-NOTICES.txt.br']) {
     await stat(path.join(runtime, file));
   }
   await rm(runtime, { recursive: true, force: true });

@@ -1,6 +1,8 @@
 import { estimatePreviewModelBytes, previewContentKey, previewModelCache, snapshotPreviewBytes, type PreviewFontReference, type PreviewLoadContext, type PreviewSource, type ZipEntry } from '@filens/core';
 import { readXlsxWorkbook, readCsvWorkbook, worksheetPivotStyles, type WorksheetProgress } from './parser';
 import { orderedWorksheetRows } from './cell-index';
+import { validatedWorksheetMerges } from './row-range-index';
+import { packedWorksheetMerges, sheetWithoutPackedMerges } from './packed-worksheet-merges';
 import { externalWorkbookCache, registerWorkbookFormulas, wasCalculatedWithClock } from './cell-value';
 import type { ParsedCell, ParsedCellStyle, ParsedPhoneticStyle, ParsedRichText, ParsedSheet, ParsedWorkbook } from './types';
 import { createWorksheetValueCell, emptyPreviewCells, WorksheetValueCell } from './worksheet-cell';
@@ -62,7 +64,7 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
     ...(workbook.activeSheetIndex !== undefined ? { activeSheetIndex: workbook.activeSheetIndex } : {}),
     ...(workbook.definedNames ? { definedNames: workbook.definedNames.map(name => ({ ...name })) } : {}),
     ...(workbook.fonts ? { fonts: workbook.fonts.map(copyFont) } : {}),
-    sheets: workbook.sheets.map((sheet, index) => ({ ...sheet,
+    sheets: workbook.sheets.map((sheet, index) => ({ ...sheetWithoutPackedMerges(sheet),
       ...(sheet.topLeft ? { topLeft: { ...sheet.topLeft } } : {}),
       ...(sheet.selection ? { selection: structuredClone(sheet.selection) } : {}),
       ...(sheet.phoneticStyle ? { phoneticStyle: copyPhoneticStyle(sheet.phoneticStyle) } : {}),
@@ -72,7 +74,6 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
       ...(sheet.rowHeightSource ? { rowHeightSource: sheet.rowHeightSource.rows instanceof PackedXlsxRowHeights
         ? { ...sheet.rowHeightSource, rows: sheet.rowHeightSource.rows.clone() } : structuredClone(sheet.rowHeightSource) } : {}),
       ...(sheet.sharedFormulas ? { sharedFormulas: structuredClone(sheet.sharedFormulas) } : {}),
-      ...(sheet.merges ? { merges: sheet.merges.map(range => ({ ...range })) } : {}),
       ...(sheet.arrayFormulas ? { arrayFormulas: sheet.arrayFormulas.map(range => ({ ...range })) } : {}),
       ...(sheet.pivotTables ? { pivotTables: structuredClone(sheet.pivotTables) } : {}),
       ...(worksheetStyles?.[index].pivotStyles ? { pivotStyles: worksheetStyles[index].pivotStyles } : {}),
@@ -88,7 +89,14 @@ export function clonePreviewWorkbook(workbook: ParsedWorkbook): ParsedWorkbook {
       rows: sheet.rows.map(row => ({ ...row, cells: row.cells === emptyPreviewCells ? emptyPreviewCells : row.cells.map(copyCell) })) }))
   };
   for (const [index, sheet] of workbook.sheets.entries()) {
-    if (orderedWorksheetRows.has(sheet.rows)) orderedWorksheetRows.add(clone.sheets[index].rows);
+    const copy = clone.sheets[index];
+    if (orderedWorksheetRows.has(sheet.rows)) orderedWorksheetRows.add(copy.rows);
+    const packed = packedWorksheetMerges.get(sheet);
+    if (packed) packed.attach(copy);
+    else if (sheet.merges) {
+      copy.merges = sheet.merges.map(range => ({ ...range }));
+      if (validatedWorksheetMerges.has(sheet.merges)) validatedWorksheetMerges.add(copy.merges);
+    }
   }
   registerWorkbookFormulas(clone, externalWorkbookCache(workbook));
   return clone;
@@ -103,7 +111,8 @@ function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
   // The fixed cost alone can rule out a large workbook before reading cells or styles.
   for (const sheet of sheets) {
     bytes += sheet.rows.length * 80;
-    if (sheet.merges) bytes += 48 + sheet.merges.length * rangeBytes;
+    const mergeCount = packedWorksheetMerges.get(sheet)?.length ?? sheet.merges?.length;
+    if (mergeCount) bytes += 48 + mergeCount * rangeBytes;
     if (bytes > limit) return bytes;
     for (const row of sheet.rows) {
       bytes += row.cells.length * 192;
@@ -113,7 +122,8 @@ function workbookBytes(workbook: ParsedWorkbook, limit: number): number {
   // Account for shared metadata once and stop walking it when the budget is used.
   const { sheets: _, ...header } = workbook;
   const metadata: unknown[] = [header, external?.names];
-  for (const { rows, merges, rowHeightSource, ...sheet } of sheets) {
+  for (const source of sheets) {
+    const { rows, merges, rowHeightSource, ...sheet } = sheetWithoutPackedMerges(source);
     metadata.push(sheet);
     if (rowHeightSource?.rows instanceof PackedXlsxRowHeights) {
       bytes += 80 + rowHeightSource.rows.byteLength;

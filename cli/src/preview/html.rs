@@ -140,7 +140,7 @@ fn embed(writer: &mut impl Write, input: &Path, runtime: &Path) -> Result<()> {
     if regex.is_file() {
         embed_engine_asset(writer, "filens-xlsx-regex", &regex)?;
     }
-    for decoder in ["openjpeg", "jbig2"] {
+    for decoder in ["openjpeg", "jbig2", "qcms_bg"] {
         let wasm = assets.join(format!("pdf/{decoder}.wasm"));
         if wasm.is_file() {
             embed_engine_asset(writer, &format!("filens-pdf-{decoder}"), &wasm)?;

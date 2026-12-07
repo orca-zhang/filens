@@ -70,22 +70,49 @@ function crc32(bytes) {
   return (value ^ -1) >>> 0;
 }
 
-function wasmDataRange(bytes) {
+function wasmU32(bytes, offset, end) {
+  let value = 0;
+  for (let shift = 0; offset < end && shift <= 28; shift += 7) {
+    const byte = bytes[offset++];
+    if (shift === 28 && byte > 15) return;
+    value += (byte & 127) * 2 ** shift;
+    if (!(byte & 128)) return { value, offset };
+  }
+}
+
+function wasmSectionRange(bytes, section) {
   if (bytes.length < 8 || bytes.readUInt32LE(0) !== 0x6d736100 || bytes.readUInt32LE(4) !== 1) return;
   for (let offset = 8; offset < bytes.length;) {
     const id = bytes[offset++];
-    let size = 0, shift = 0, byte;
-    do {
-      if (offset >= bytes.length || shift > 28) return;
-      byte = bytes[offset++];
-      size += (byte & 127) * 2 ** shift;
-      shift += 7;
-    } while (byte & 128);
-    const end = offset + size;
+    const size = wasmU32(bytes, offset, bytes.length);
+    if (!size) return;
+    const end = size.offset + size.value;
     if (end > bytes.length) return;
-    if (id === 11) return size > 4 ? [offset, end] : undefined;
+    if (id === section) return [size.offset, end];
     offset = end;
   }
+}
+
+function wasmCodeGroups(bytes) {
+  const section = wasmSectionRange(bytes, 10);
+  if (!section) return;
+  const [start, end] = section, count = wasmU32(bytes, start, end);
+  if (!count || !count.value || count.value > (end - count.offset) / 2) return;
+  const headers = [], buckets = Array.from({ length: 8 }, () => []);
+  let offset = count.offset;
+  for (let i = 0; i < count.value; i++) {
+    const length = wasmU32(bytes, offset, end);
+    if (!length?.value || length.offset + length.value > end) return;
+    headers.push(bytes.subarray(offset, length.offset));
+    offset = length.offset + length.value;
+    // Body lengths select power-of-two buckets, starting with lengths under 16 bytes.
+    const bucket = Math.max(0, Math.min(7, 28 - Math.clz32(length.value)));
+    buckets[bucket].push(bytes.subarray(length.offset, offset));
+  }
+  if (offset !== end) return;
+  const streams = [headers, ...buckets], offsets = [count.offset];
+  for (const stream of streams) offsets.push(offsets.at(-1) + stream.reduce((size, part) => size + part.length, 0));
+  return { streams, offsets };
 }
 
 function xorWasmData(bytes, start, end) {
@@ -167,9 +194,9 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
       : models === sharedTextModels ? sharedTextEncoderProfile
       : models ? textEncoderProfile : tryLongerWasmMatches ? `${largeWasmEncoderProfile}${tryFiveContexts ? '-lc5' : ''}` : encoderProfile;
     let compressed = await compress(input, key, profile, models, tryLongerWasmMatches);
-    let xorRange, shuffleRange;
-    const data = members[0].kind === 2 ? wasmDataRange(input) : undefined;
-    if (data) {
+    let xorRange, shuffleRange, codeOffsets;
+    const data = members[0].kind === 2 ? wasmSectionRange(input, 11) : undefined;
+    if (data && data[1] - data[0] > 4) {
       const segments = wasmXorSegments(input, data);
       const candidates = [[data, `${profile}-wasm-data-xor4`]];
       if (segments.length) candidates.push([segments, `${profile}-wasm-segment-xor4-${sha(JSON.stringify(segments))}`]);
@@ -193,16 +220,26 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
         }
       }
     }
+    const code = tryLongerWasmMatches && wasmCodeGroups(input);
+    if (code) {
+      const filteredProfile = `${largeWasmEncoderProfile}-code-size-buckets-v1-${sha(profile)}`;
+      const filtered = await compress(input, key, filteredProfile, undefined, true, xorRange, shuffleRange, code);
+      if (filtered.length + JSON.stringify(code.offsets).length < compressed.length) {
+        compressed = filtered;
+        profile = filteredProfile;
+        codeOffsets = code.offsets;
+      }
+    }
     const assetIndices = members.map(asset => indices.get(asset));
     groups.push({ compressed, layout: members.map(asset => [asset.kind, asset.bytes.length]),
-      size: input.length, checksum, sha256: key, assets: assetIndices, profile, xorRange, shuffleRange });
+      size: input.length, checksum, sha256: key, assets: assetIndices, profile, xorRange, shuffleRange, codeOffsets });
   }
-  // Larger encoded groups first improve the gzip size of the combined runtime.
-  groups.sort((left, right) => right.compressed.length - left.compressed.length);
+  // Smaller groups first improve gzip framing around the larger Base64 literals.
+  groups.sort((left, right) => left.compressed.length - right.compressed.length);
   groups.forEach((group, index) => group.assets.forEach((asset, local) => { mapping[asset] = [index, local]; }));
   return { groups, mapping };
 
-  async function compress(input, key, profile, models, tryLongerWasmMatches, xorRange, shuffleRange) {
+  async function compress(input, key, profile, models, tryLongerWasmMatches, xorRange, shuffleRange, code) {
     const cache = path.join(cacheDirectory, `${key}-${profile}.bin`);
     try { return await readFile(cache); }
     catch (error) {
@@ -212,12 +249,19 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
       const { default: createEncoder } = await import('7z-wasm');
       encoder = await createEncoder({ print: () => {} });
     }
+    if (xorRange || code) input = Buffer.from(input);
     if (xorRange) {
-      input = Buffer.from(input);
       for (let index = 0; index < xorRange.length; index += 2) xorWasmData(input, xorRange[index], xorRange[index + 1]);
     }
     if (shuffleRange) {
       for (let index = 0; index < shuffleRange.length; index += 2) splitEvenBytes(input, shuffleRange[index], shuffleRange[index + 1]);
+    }
+    if (code) {
+      let offset = code.offsets[0];
+      for (const stream of code.streams) for (const part of stream) {
+        part.copy(input, offset);
+        offset += part.length;
+      }
     }
     let compressed = encodeAssetGroup(encoder, input);
     if (models === ppmdModels) {
@@ -226,12 +270,12 @@ export async function packAssetGroups(assets, cacheDirectory = path.join(root, '
     }
     if (tryLongerWasmMatches) {
       const contexts = input.length < 1024 * 1024 ? [3, 4, 5] : [3, 4];
-      if (shuffleRange) contexts.push(6);
+      if (shuffleRange || code) contexts.push(6);
       for (const literalContextBits of contexts) {
         const candidate = encodeAssetGroup(encoder, input, { literalContextBits, matchSearch: 'mf=bt3:fb=273:mc=256' });
         if (candidate.length < compressed.length) compressed = candidate;
       }
-      if (shuffleRange) {
+      if (shuffleRange || code) {
         const candidate = encodeAssetGroup(encoder, input, { literalContextBits: 6, matchSearch: 'mf=bt4:fb=273:mc=256' });
         if (candidate.length < compressed.length) compressed = candidate;
       }
@@ -289,6 +333,15 @@ export function deferredPreviewWorkers() {
   };
 }
 
+export function packedGroupArguments(group) {
+  const { compressed, layout, size, checksum, xorRange, shuffleRange, codeOffsets } = group;
+  const args = [compressed.toString('base64'), layout, size, checksum];
+  if (xorRange || shuffleRange || codeOffsets) args.push(xorRange ?? null);
+  if (shuffleRange || codeOffsets) args.push(shuffleRange ?? null);
+  if (codeOffsets) args.push(codeOffsets);
+  return args;
+}
+
 export async function packPreviewAssets(code, { cacheDirectory = path.join(root, 'node_modules/.cache/filens-assets'), threshold = 208, localeAssets } = {}) {
   const ast = ts.createSourceFile('filens.js', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const assets = [], edits = [], byHash = new Map();
@@ -341,12 +394,7 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
   const input = Buffer.concat(assets.map(asset => asset.bytes));
   const checksum = crc32(input), key = sha(input);
   const { groups, mapping } = await packAssetGroups(assets, cacheDirectory);
-  const groupArguments = groups.map(group => {
-    const args = [group.compressed.toString('base64'), group.layout, group.size, group.checksum];
-    if (group.xorRange) args.push(group.xorRange);
-    if (group.shuffleRange) args.push(group.shuffleRange);
-    return args;
-  });
+  const groupArguments = groups.map(packedGroupArguments);
   const compressed = Buffer.concat(groups.map(group => group.compressed));
   const [decoder, buildInfo] = await Promise.all([
     readFile(path.join(decoderDirectory, 'decoder.wasm')),
@@ -370,7 +418,7 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
   // Simple inlining and separate statements compress better in the delivered bundle.
   const minified = await minify(stripped, {
     ecma: 2020, module: true, compress: { passes: 3, inline: 1, sequences: false }, mangle: true,
-    format: { comments: /@license|@preserve|^!/ }
+    format: { ascii_only: true, comments: /@license|@preserve|^!/ }
   });
   const bootstrap = await transform(`const ${helper}=(${createGroupedPackedAssetReader.toString()})(${createPackedAssetReader.toString()},${JSON.stringify(decoder.toString('base64'))},${JSON.stringify(groupArguments)},${JSON.stringify(mapping)});`, {
     loader: 'js', target: 'es2020', minify: true, legalComments: 'none'
@@ -398,6 +446,7 @@ export async function packPreviewAssets(code, { cacheDirectory = path.join(root,
       groups: groups.map(group => ({ assets: group.assets, encoder: group.profile, codec: group.compressed[0] === 255 ? 'ppmd' : 'lzma',
         ...(group.xorRange ? { xorRange: group.xorRange } : {}),
         ...(group.shuffleRange ? { shuffleRange: group.shuffleRange } : {}),
+        ...(group.codeOffsets ? { codeOffsets: group.codeOffsets } : {}),
         decoded: { bytes: group.size, sha256: group.sha256, crc32: group.checksum },
         compressed: { bytes: group.compressed.length, sha256: sha(group.compressed) } })),
       decoded: { bytes: input.length, sha256: key, crc32: checksum },

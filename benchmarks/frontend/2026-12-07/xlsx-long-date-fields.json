@@ -1,0 +1,250 @@
+{
+  "date": "2026-12-07",
+  "environment": "Node 20.20.2 on macOS 26.6.2 arm64, without navigator",
+  "workbook": {
+    "source": "https://github.com/vinci1it2000/formulas/blob/0b14f8f61fcc42b3a3d9ec97ce36e87337e3498f/test/test_files/test.xlsx",
+    "sha256": "ed20d4741c89b886c80c85fa2712019f44d75314b2487a270ef197980befc8b5",
+    "method": "Remove saved formula values and cached types. Preserve source cells, worksheet styles, and value-only spill followers. Compare the rebuilt package with saved text and types exactly and compare numeric results with 1e-12 relative tolerance.",
+    "allFormulas": {
+      "checked": 14974,
+      "before": 14479,
+      "after": 14480
+    },
+    "textOnly": {
+      "checked": 60,
+      "matched": 60
+    },
+    "corrected": [
+      {
+        "sheet": "EXTRA",
+        "ref": "A43",
+        "formula": "TEXT(130.33332, \"hm hmm hmmm hmmmm\")",
+        "expected": "759 759 7May 7May",
+        "before": "#VALUE!",
+        "after": "759 759 7May 7May"
+      }
+    ],
+    "browserReferenceCells": [
+      "EXTRA!A37",
+      "EXTRA!A38",
+      "EXTRA!A43"
+    ]
+  },
+  "browserVerification": {
+    "method": "Check the generated worksheet in en-US and de-DE, including styled cells, uncached TEXT and the styled value at XFD1048576. Independently check the three Excel reference cells in en-US with their caches removed. CLI offline HTML blocks HTTP(S).",
+    "generatedFixture": "packages/xlsx/test/fixtures/number-format-workbook.mjs#createDecimalAndClockFormatWorkbook",
+    "checks": 36,
+    "browsers": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "cases": [
+          {
+            "mode": "split",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "split",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "split",
+            "locale": "en-US",
+            "kind": "oracle"
+          },
+          {
+            "mode": "gzip",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "gzip",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "gzip",
+            "locale": "en-US",
+            "kind": "oracle"
+          },
+          {
+            "mode": "br",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "br",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "br",
+            "locale": "en-US",
+            "kind": "oracle"
+          },
+          {
+            "mode": "offline",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "offline",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "offline",
+            "locale": "en-US",
+            "kind": "oracle"
+          }
+        ]
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "cases": [
+          {
+            "mode": "split",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "split",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "split",
+            "locale": "en-US",
+            "kind": "oracle"
+          },
+          {
+            "mode": "gzip",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "gzip",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "gzip",
+            "locale": "en-US",
+            "kind": "oracle"
+          },
+          {
+            "mode": "br",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "br",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "br",
+            "locale": "en-US",
+            "kind": "oracle"
+          },
+          {
+            "mode": "offline",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "offline",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "offline",
+            "locale": "en-US",
+            "kind": "oracle"
+          }
+        ]
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "cases": [
+          {
+            "mode": "split",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "split",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "split",
+            "locale": "en-US",
+            "kind": "oracle"
+          },
+          {
+            "mode": "gzip",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "gzip",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "gzip",
+            "locale": "en-US",
+            "kind": "oracle"
+          },
+          {
+            "mode": "br",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "br",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "br",
+            "locale": "en-US",
+            "kind": "oracle"
+          },
+          {
+            "mode": "offline",
+            "locale": "en-US",
+            "kind": "fixture"
+          },
+          {
+            "mode": "offline",
+            "locale": "de-DE",
+            "kind": "fixture"
+          },
+          {
+            "mode": "offline",
+            "locale": "en-US",
+            "kind": "oracle"
+          }
+        ]
+      }
+    ]
+  },
+  "regressionCounts": {
+    "unit": 4152,
+    "numberFormatBrowser": 285
+  },
+  "delivery": {
+    "previousGzipBytes": 3988890,
+    "gzipBytes": 3989093,
+    "previousBrotliBytes": 3802879,
+    "brotliBytes": 3802832,
+    "limitBytes": 4000000,
+    "exactEncodings": true
+  }
+}

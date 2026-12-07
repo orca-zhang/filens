@@ -6,7 +6,9 @@ import { loadXlsxWorkbook, readXlsxWorkbook } from '../src/parser';
 import { appendSheetRows, createSheetTable, SheetRowWindow } from '../src/table';
 import { horizontalBarriers } from '../src/horizontal-overflow';
 import { SheetMerges, sheetMerges } from '../src/merged-cells';
+import { PackedWorksheetMerges, packedWorksheetMerges } from '../src/packed-worksheet-merges';
 import { RowRangeIndex } from '../src/row-range-index';
+import { clonePreviewWorkbook } from '../src/workbook-cache';
 import type { ParsedSheet } from '../src/types';
 import { createMergedWorkbookFixture } from './fixtures/workbook.mjs';
 import { createMergeBatchWorkbook } from './fixtures/merge-batch-workbook.mjs';
@@ -15,6 +17,27 @@ beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockRetur
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 describe('merged workbook cells', () => {
+  it.each([true, false])('retains the parsed merge order in preview and cached copies (ordered: %s)', async ordered => {
+    const zip = await JSZip.loadAsync(await createMergedWorkbookFixture());
+    const part = 'xl/worksheets/sheet.xml';
+    if (!ordered) {
+      const xml = await zip.file(part)!.async('string');
+      const first = '<mergeCell ref="A1:D3"/>', second = '<mergeCell ref="B90:H130"/>';
+      zip.file(part, xml.replace(first + second, second + first));
+    }
+    const bytes = await zip.generateAsync({ type: 'uint8array' });
+    const model = await readXlsxWorkbook(bytes, { descriptor: { source: bytes } }, {});
+    const visit = vi.spyOn(RowRangeIndex.prototype, 'forEach');
+    for (const { sheets: [sheet] } of [model, clonePreviewWorkbook(model)]) {
+      const index = new SheetMerges(sheet);
+      expect(index.window(1, 3, 1, 4).get(1)?.[0].cell?.value).toBe('Merged heading');
+      const ranges = Reflect.get(visit.mock.contexts.at(-1)!, 'ranges');
+      if (ordered) expect(ranges).toBe(sheet.merges);
+      else expect(ranges).not.toBe(sheet.merges);
+      expect(sheet.merges?.map(range => range.firstRow)).toEqual(ordered ? [1, 90, 180, 500, 1900] : [90, 1, 180, 500, 1900]);
+    }
+  });
+
   it('reuses the rendered merge index for text barriers and retains declared array barriers', () => {
     const merge = { firstRow: 1, lastRow: 6, firstColumn: 4, lastColumn: 5 };
     const array = { firstRow: 2, lastRow: 4, firstColumn: 7, lastColumn: 8 };
@@ -26,6 +49,34 @@ describe('merged workbook cells', () => {
     expect(horizontalBarriers(sheet, 3, [4, 8])).toEqual([merge, array]);
     expect(visit.mock.contexts[1]).toBe(visit.mock.contexts[0]);
     expect(horizontalBarriers(sheet, 5, [6, 10])).toEqual([]);
+  });
+
+  it('indexes packed, unordered merges in the same order as object ranges, including tied starts', () => {
+    const short = { firstRow: 1, lastRow: 1, firstColumn: 1, lastColumn: 2 };
+    const tall = { ...short, lastRow: 1_048_576 };
+    const far = { firstRow: 1_048_575, lastRow: 1_048_576, firstColumn: 16_383, lastColumn: 16_384 };
+    const middle = Array.from({ length: 70 }, (_, i) => ({ ...short, firstRow: 100 - i, lastRow: 100 - i }));
+    const ranges = [far, ...middle, ...Array(16).fill(short), tall];
+    const sheet: ParsedSheet = { id: 'packed', name: 'Packed', rows: [], rowCount: 1, columnCount: 1 };
+    const packed = new PackedWorksheetMerges();
+    for (const range of ranges) packed.push(range);
+    packed.attach(sheet);
+    const plain = { id: sheet.id, name: sheet.name, rows: [], rowCount: sheet.rowCount, columnCount: sheet.columnCount, merges: ranges };
+    const [cached] = clonePreviewWorkbook({ sheets: [sheet], warnings: [] }).sheets;
+    for (const model of [sheet, cached]) {
+      expect(sheetMerges(model)?.window(1, 2, 1, 2)).toEqual(sheetMerges(plain)?.window(1, 2, 1, 2));
+      expect(sheetMerges(model)?.intersects(90, 100, [1, 2])).toBe(true);
+      expect(sheetMerges(model)?.intersects(90, 100, [3, 3])).toBe(false);
+      expect(horizontalBarriers(model, 1_048_576, [1, 16_384])).toEqual([tall, far]);
+      expect(horizontalBarriers(model, 1_048_576, [16_384, 16_384])).toEqual([far]);
+      expect(packedWorksheetMerges.get(model)).toBe(packed);
+    }
+    const stop = vi.fn(() => false);
+    expect(packed.forEach(1, 1_048_576, stop)).toBe(false);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(sheet.merges).toEqual(ranges);
+    sheet.merges![0].lastRow = 10;
+    expect(cached.merges![0]).toEqual(far);
   });
 
   it.each([[false, 0], [true, 0], [false, 1], [true, 1], [false, 9_000], [true, 9_000]] as const)(
@@ -65,6 +116,10 @@ describe('merged workbook cells', () => {
     expect(read).not.toHaveBeenCalled();
     const [sheet] = preview.sheets;
     expect(partial).toEqual([0]);
+    expect(packedWorksheetMerges.has(sheet)).toBe(true);
+    const final = sheetMerges(sheet)?.window(1_048_575, 1_048_576, 16_383, 16_384).get(1_048_575)?.[0];
+    expect(final?.cell?.value).toBe('8');
+    expect(packedWorksheetMerges.has(sheet)).toBe(true);
     expect(sheet.merges).toEqual(full.sheets[0].merges);
     expect(sheet.autoFilterRows).toEqual(beforeMerges ? { first: 2, last: 3 } : undefined);
     expect(sheet.autoFilterRows).toEqual(full.sheets[0].autoFilterRows);
@@ -83,8 +138,6 @@ describe('merged workbook cells', () => {
     expect(preview.warnings).toEqual(full.warnings);
     expect([sheet.rowCount, sheet.columnCount]).toEqual([1_048_576, 16_384]);
     expect(sheet.conditionalRules).toEqual(full.sheets[0].conditionalRules);
-    const final = new SheetMerges(sheet).window(1_048_575, 1_048_576, 16_383, 16_384).get(1_048_575)?.[0];
-    expect(final?.cell?.value).toBe('8');
   });
 
   it('restarts a merge group with an unrecognized child near the end', async () => {

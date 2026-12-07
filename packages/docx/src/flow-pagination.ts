@@ -34,6 +34,7 @@ type FlowCursor = { index: number; offset?: number; row?: DocxElement };
 type Footnotes = { reserve: FootnoteSpace; probe?: HTMLOListElement };
 type ColumnSlice = { start: FlowCursor; remainder?: HTMLElement; layouts: Map<DocxElement, FlowUnit[][]> };
 type PageFit = { noteIds: string[]; required: number; following?: unknown };
+type LayoutSteps<T> = Generator<(() => void) | undefined, T, void>;
 
 const footnoteIds = (node: Element) => Array.from(node.querySelectorAll<HTMLElement>('sup[data-docx-footnote]'), ref => ref.dataset.docxFootnote!);
 
@@ -57,12 +58,12 @@ function appendPage(plan: FlowPlan, part: FlowPlan): void {
   }
 }
 
-function fitPage<T extends PageFit>(height: number, reserve: FootnoteSpace, layoutAt: (cap: number) => T): T {
+function* fitPage<T extends PageFit>(height: number, reserve: FootnoteSpace, layoutAt: (cap: number) => LayoutSteps<T>) {
   let low = 0, high = height, cap = height;
   let first: T | undefined, best: T | undefined;
   // Reserve the notes from each candidate's actual page content.
   for (;;) {
-    const layout = layoutAt(cap);
+    const layout = yield* layoutAt(cap);
     first ??= layout;
     const room = height - reserve(layout.noteIds);
     if (Math.max(cap, layout.required) <= room + 0.5 || (cap === height && !layout.noteIds.length)) {
@@ -115,16 +116,17 @@ function columnWidths(article: HTMLElement, firstColumn?: HTMLElement): string[]
   return firstColumn ? getComputedStyle(article).gridTemplateColumns.split(/\s+/).filter((_, index) => index % 2 === 0) : [''];
 }
 
-function measureSharedPage(page: HTMLElement, areas: DocxFlowAreas, rules: FlowRules, plan: FlowPlan,
-  frames: DocxPageFrames, number: number): { extraPages: number; number: number } {
+function* measureSharedPage(page: HTMLElement, areas: DocxFlowAreas, rules: FlowRules, plan: FlowPlan,
+  frames: DocxPageFrames, number: number) {
   const blocks = page.querySelectorAll<HTMLElement>(':scope > article, :scope > ol[data-docx-endnotes]');
   const height = bodyHeight(page, blocks[0]);
   let extraPages = 0;
   if (!(height > 0)) return { extraPages, number };
   const list = page.querySelector<HTMLOListElement>(':scope > ol[data-docx-footnotes]');
-  if (list || frames.templates) return measureSharedPages(page, blocks, list, height, areas, rules, plan, frames, number);
+  if (list || frames.templates) return yield* measureSharedPages(page, blocks, list, height, areas, rules, plan, frames, number);
   let used = 0;
   for (const article of blocks) {
+    yield;
     if (article.localName === 'ol') {
       const box = blockBox(article);
       used += box.bottom - box.top;
@@ -143,7 +145,7 @@ function measureSharedPage(page: HTMLElement, areas: DocxFlowAreas, rules: FlowR
       used += box.height;
       continue;
     }
-    const layout = measureColumns(node, entries, widths, node.getBoundingClientRect().top, height,
+    const layout = yield* measureColumns(node, entries, widths, node.getBoundingClientRect().top, height,
       rules, plan, area.balance, undefined, used);
     if (!layout) continue;
     used = layout.used;
@@ -175,7 +177,7 @@ function usePageFrame(page: HTMLElement, frame: HTMLElement): () => void {
   };
 }
 
-function measureSharedPages(page: HTMLElement, blocks: NodeListOf<HTMLElement>, list: HTMLOListElement | null,
+function* measureSharedPages(page: HTMLElement, blocks: NodeListOf<HTMLElement>, list: HTMLOListElement | null,
   height: number, areas: DocxFlowAreas, rules: FlowRules, plan: FlowPlan, frames: DocxPageFrames, number: number) {
   const flows = Array.from(blocks, article => {
     const area = areas.get(article);
@@ -219,6 +221,7 @@ function measureSharedPages(page: HTMLElement, blocks: NodeListOf<HTMLElement>, 
   let currentFrame: HTMLElement | undefined, restoreFrame: (() => void) | undefined;
   try {
     while (start) {
+      yield;
       const from: Cursor = start;
       const section = flows[from.block]!.area.section;
       const startsSection = section.startsSection && !from.start.index && !from.start.offset && !from.start.row;
@@ -237,7 +240,7 @@ function measureSharedPages(page: HTMLElement, blocks: NodeListOf<HTMLElement>, 
       }
       const notes = notesFor(extraPages ? section.sectProps : undefined);
       const read = new Set<HTMLElement>();
-      const layoutAt = (cap: number) => {
+      const layoutAt = function* (cap: number) {
         const part = flowPlan(), noteIds: string[] = [];
         let used = 0, required = 0;
         let following: Cursor | undefined;
@@ -257,7 +260,7 @@ function measureSharedPages(page: HTMLElement, blocks: NodeListOf<HTMLElement>, 
             }
           }
           const cursor: Cursor = index === from.block ? from : { block: index, start: { index: 0 } };
-          const layout = measureColumns(flow.node, flow.entries, flow.widths, flow.node.getBoundingClientRect().top, cap,
+          const layout = yield* measureColumns(flow.node, flow.entries, flow.widths, flow.node.getBoundingClientRect().top, cap,
             rules, part, flow.area.balance, notes, used, { ...cursor, layouts: flow.layouts });
           if (!layout) {
             part.before.set(flow.entries[0].source, 'page');
@@ -274,7 +277,7 @@ function measureSharedPages(page: HTMLElement, blocks: NodeListOf<HTMLElement>, 
         }
         return { part, noteIds, required, following };
       };
-      const selected = notes ? fitPage(height, notes.reserve, layoutAt) : layoutAt(height);
+      const selected = notes ? yield* fitPage(height, notes.reserve, layoutAt) : yield* layoutAt(height);
       appendPage(plan, selected.part);
       start = selected.following;
       if (start) extraPages++;
@@ -292,10 +295,29 @@ function measureSharedPages(page: HTMLElement, blocks: NodeListOf<HTMLElement>, 
   return { extraPages, number };
 }
 
-export function measureDocxFlow(areas: DocxFlowAreas, rules: FlowRules, frames: ReadonlyMap<HTMLElement, DocxPageFrames>): DocxMeasuredPages {
+export async function measureDocxFlow(areas: DocxFlowAreas, rules: FlowRules,
+  frames: ReadonlyMap<HTMLElement, DocxPageFrames>, current: () => boolean): Promise<DocxMeasuredPages | undefined> {
   const plan = flowPlan();
+  if (await runDocxLayout(measureFlowPages(areas, rules, frames, plan), current)) return plan;
+}
+
+export async function runDocxLayout(steps: Iterable<(() => void) | undefined>, current: () => boolean): Promise<boolean> {
+  let deadline = performance.now() + 12;
+  for (const resume of steps) {
+    if (performance.now() < deadline) continue;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    if (!current()) return false;
+    // Scrolling or removing a staging container can move the article during a pause.
+    resume?.();
+    deadline = performance.now() + 12;
+  }
+  return current();
+}
+
+function* measureFlowPages(areas: DocxFlowAreas, rules: FlowRules, frames: ReadonlyMap<HTMLElement, DocxPageFrames>, plan: FlowPlan) {
   let physical = 0, number = 0;
   for (const [page, frame] of frames) {
+    yield;
     const first = frame.first;
     if (!first) continue; // Parity blanks are derived from the measured page count.
     const { startsSection, sectProps } = first;
@@ -310,22 +332,21 @@ export function measureDocxFlow(areas: DocxFlowAreas, rules: FlowRules, frames: 
     if (!article || !page.style.minHeight) continue;
     if (page.classList.contains('docxv-shared-page')) {
       if (page.style.contentVisibility !== 'visible') continue;
-      const measured = measureSharedPage(page, areas, rules, plan, frame, number);
+      const measured = yield* measureSharedPage(page, areas, rules, plan, frame, number);
       physical += measured.extraPages;
       number = measured.number;
     } else {
       const area = areas.get(article);
       if (!area) continue;
-      const extraPages = measureSinglePage(page, article, area, rules, plan);
+      const extraPages = yield* measureSinglePage(page, article, area, rules, plan);
       physical += extraPages;
       number += extraPages;
     }
   }
-  return plan;
 }
 
-function measureSinglePage(page: HTMLElement, article: HTMLElement, { elements, columns, firstColumn, balance }: DocxFlowArea,
-  rules: FlowRules, plan: FlowPlan): number {
+function* measureSinglePage(page: HTMLElement, article: HTMLElement, { elements, columns, firstColumn, balance }: DocxFlowArea,
+  rules: FlowRules, plan: FlowPlan) {
   const { keepWithNext, keepLines, widowControl } = rules;
   const { before, lines, tables } = plan;
   let extraPages = 0;
@@ -340,14 +361,25 @@ function measureSinglePage(page: HTMLElement, article: HTMLElement, { elements, 
   try {
     if (firstColumn || (footnotes && columns === 1)) {
       const widths = columnWidths(article, firstColumn), node = firstColumn ?? article;
-      return widths.length === columns ? measureColumns(node, flowEntries(node, elements), widths, bodyTop, height,
-        rules, plan, balance, footnotes)?.extraPages ?? 0 : 0;
+      if (widths.length !== columns) return 0;
+      const layout = yield* measureColumns(node, flowEntries(node, elements), widths, bodyTop, height, rules, plan, balance, footnotes);
+      return layout?.extraPages ?? 0;
     }
     if (columns !== 1) return extraPages;
-    const units = flowEntries(article, elements).flatMap(measureFlowEntry);
+    const body = { shift: 0, resume: () => { body.shift = article.getBoundingClientRect().top - bodyTop; } };
+    const units: FlowUnit[] = [];
+    for (const entry of flowEntries(article, elements)) {
+      for (const unit of measureFlowEntry(entry)) {
+        unit.top -= body.shift;
+        unit.bottom -= body.shift;
+        units.push(unit);
+      }
+      yield body.resume;
+    }
     let limit = bodyTop + height;
     let oversizedChainEnd = -1;
     for (let index = 0; index < units.length; index++) {
+      yield body.resume;
       const first = units[index];
       let end = index;
       if (index > oversizedChainEnd) {
@@ -359,8 +391,8 @@ function measureSinglePage(page: HTMLElement, article: HTMLElement, { elements, 
       }
       if (units[end].bottom > limit + 0.5) {
         const split = end === index && first.paragraph && !keepLines(first.source)
-          ? measureParagraphLines(first.paragraph, first.source, first.top, first.bottom, limit, height,
-            index > 0, widowControl(first.source)) : undefined;
+          ? yield* measureParagraphLines(first.paragraph, first.source, first.top, first.bottom, limit, height,
+            index > 0, widowControl(first.source), undefined, body) : undefined;
         if (split) {
           if (split.before) before.set(first.source, 'page');
           lines.set(first.source, { cuts: split.cuts, breakAfter: 'page' });
@@ -471,7 +503,7 @@ function footnotePrefixHeight(note: HTMLElement, room: number, openingOnly: bool
   return bottom > top ? bottom - top : room;
 }
 
-function measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: string[], top: number,
+function* measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: string[], top: number,
   height: number, { keepWithNext, keepLines, widowControl }: FlowRules, plan: FlowPlan, balance?: boolean,
   notes?: Footnotes, occupiedHeight?: number, slice?: ColumnSlice) {
   const scratch = firstColumn.cloneNode(false) as HTMLElement;
@@ -484,9 +516,16 @@ function measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: 
   const caps: number[] = [];
   let firstHeight = Math.max(0, height - (occupiedHeight ?? 0));
   let extraPages = 0, startedNextPage = false;
+  const anchor = firstColumn.parentElement!;
+  let anchorTop = anchor.getBoundingClientRect().top;
+  const resume = () => {
+    const next = anchor.getBoundingClientRect().top;
+    top += next - anchorTop;
+    anchorTop = next;
+  };
   firstColumn.replaceWith(scratch);
   const setTrack = (column: number) => { scratch.style.gridColumn = String(column % columns * 2 + 1); };
-  const run = ({ before, lines, tables }: FlowPlan, cap: number, start: FlowCursor, trial = false, onePage = false) => {
+  const run = function* ({ before, lines, tables }: FlowPlan, cap: number, start: FlowCursor, trial = false, onePage = false) {
     let track = 0, lastPage = start;
     const noteIds: string[] = [];
     let required = 0, used = 0;
@@ -515,12 +554,15 @@ function measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: 
     };
     const place = (column: number, nodes: HTMLElement[]) => {
       setTrack(track = column);
-      scratch.replaceChildren(...nodes);
+      if (nodes.length !== 1 || scratch.firstChild !== nodes[0] || scratch.childNodes.length !== 1) {
+        scratch.replaceChildren(...nodes);
+      }
     };
     place(0, []);
     const fits = (node: HTMLElement) => blockBox(node).bottom + (columnNotes?.reserve(trackNotes()) ?? 0) <= top + capacity(track) + 0.5;
     let oversizedChainEnd = -1;
     for (let index = start.index; index < entries.length; index++) {
+      yield resume;
       const { source } = entries[index];
       const early = !trial && !index && firstHeight < height;
       const offset = index === start.index ? start.offset ?? 0 : 0;
@@ -575,9 +617,9 @@ function measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: 
           if (balance || onePage) tableLayouts.set(source, layouts);
         }
         if (layouts.every(units => units.length > 1)) {
-          const next = measureColumnTable(source, node, layouts, track, top, capacity, row, trial,
+          const next = yield* measureColumnTable(source, node, layouts, track, top, capacity, row, trial,
             (column, row, ids, filled) => mark(column, { index, row }, ids, undefined, filled),
-            before, tables, notes, sharedNotes && requireHeight, early);
+            before, tables, notes, sharedNotes && requireHeight, early, resume);
           if (next === -1) return following ? result() : undefined;
           if (next !== undefined) { place(next, [node]); continue; }
         }
@@ -585,6 +627,7 @@ function measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: 
       const cuts: number[] = [];
       const canSplit = source.type === 'paragraph' && !keepLines(source);
       for (;;) {
+        yield resume;
         const box = blockBox(node);
         const ids = trackNotes();
         const bottom = box.bottom + (columnNotes?.reserve(ids) ?? 0);
@@ -592,9 +635,10 @@ function measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: 
         if (bottom <= limit + 0.5) break;
         const occupied = Boolean(node.previousElementSibling);
         const prior = columnNotes ? ids.slice(0, ids.length - footnoteIds(node).length) : [];
-        const cut = canSplit ? measureParagraphLines(node, source, box.top, bottom, limit,
+        const measured = canSplit ? measureParagraphLines(node, source, box.top, bottom, limit,
           cap, occupied || (early && !track), widowControl(source), { offset: cuts.at(-1) ?? offset, extract: occupiedHeight !== undefined,
-            notes: columnNotes && (refs => columnNotes.reserve(prior.concat(refs))) }) : undefined;
+            notes: columnNotes && (refs => columnNotes.reserve(prior.concat(refs))) }).next() : undefined;
+        const cut = measured?.done ? measured.value : undefined;
         let filled = bottomOf(node.previousElementSibling);
         if (cut) {
           cuts.push(cut.cuts[0]);
@@ -627,18 +671,17 @@ function measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: 
     return result();
   };
   try {
-    type PageTrial = { part: FlowPlan; layout: NonNullable<ReturnType<typeof run>> };
-    let natural: ReturnType<typeof run>;
+    let natural: ReturnType<typeof run> extends LayoutSteps<infer T> ? T : never;
     if (slice) {
-      natural = run(plan, height, slice.start, false, true);
+      natural = yield* run(plan, height, slice.start, false, true);
       if (natural?.following) return natural;
     } else if (sharedNotes) {
       let start: FlowCursor | undefined = { index: 0 };
       while (start) {
         const current: FlowCursor = start;
-        const selected = fitPage(height, sharedNotes.reserve, cap => {
+        const selected = yield* fitPage(height, sharedNotes.reserve, function* (cap) {
           const part = flowPlan();
-          const layout: PageTrial['layout'] = run(part, cap, current, false, true)!;
+          const layout = (yield* run(part, cap, current, false, true))!;
           return { part, layout, ...layout };
         });
         const { part, layout } = selected;
@@ -653,13 +696,13 @@ function measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: 
         }
       }
     } else {
-      natural = run(plan, height, { index: 0 });
+      natural = yield* run(plan, height, { index: 0 });
       if (!natural && firstHeight < height) {
         plan.before.set(entries[0].source, 'page');
         firstHeight = height;
         extraPages++;
         startedNextPage = true;
-        natural = run(plan, height, { index: 0 });
+        natural = yield* run(plan, height, { index: 0 });
       }
     }
     if (!natural || !entries.length) return;
@@ -688,7 +731,7 @@ function measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: 
       while (high - low > 1) {
         const cap = (low + high) / 2;
         const trial = flowPlan();
-        const result = run(trial, cap, lastPage, true);
+        const result = yield* run(trial, cap, lastPage, true);
         if (result && (!reserve || Math.max(cap, caps[0] ?? 0) + reserve(result.noteIds) <= height + 0.5)) {
           high = cap;
           best = trial;
@@ -733,11 +776,11 @@ function replaceColumnTail(entries: FlowEntry[], start: FlowCursor, plan: FlowPl
   for (const [element, value] of tail.tables) plan.tables.set(element, value);
 }
 
-function measureColumnTable(source: DocxElement, table: HTMLTableElement, layouts: FlowUnit[][], track: number,
+function* measureColumnTable(source: DocxElement, table: HTMLTableElement, layouts: FlowUnit[][], track: number,
   bodyTop: number, capacity: (column: number) => number, row: DocxElement | undefined, trial: boolean,
   mark: (column: number, row: DocxElement | undefined, ids: string[], filled: number) => boolean,
   before: FlowPlan['before'], tables: FlowPlan['tables'], notes?: Footnotes, requireHeight?: (height: number) => void,
-  early = false): number | undefined {
+  early = false, resume?: () => void) {
   const initialTrack = track;
   let available = bodyTop + capacity(track) - blockBox(table).top;
   let occupied = Boolean(table.previousElementSibling);
@@ -752,6 +795,7 @@ function measureColumnTable(source: DocxElement, table: HTMLTableElement, layout
   const headerCount = Math.max(0, rows.findIndex(row => !row.isHeader));
   let first = row ? layouts[0].findIndex(unit => unit.source === row) : 0;
   for (;;) {
+    yield resume;
     const units = layouts[track % layouts.length];
     const grid = units[first].grid!;
     const top = units[first].top - units[first].repeatedHeight;

@@ -107,6 +107,8 @@ interface PageSlot {
   page?: PDFPageProxy;
   request?: AbortController;
   canvas?: HTMLCanvasElement;
+  rasterScale?: number;
+  rasterDensity?: number;
   rasterBudget?: number;
   task?: RenderTask;
   retry?: HTMLButtonElement;
@@ -1492,7 +1494,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const top = keepTarget && !this.viewportHeight ? layout.offset(this.state.pageIndex)
       : this.root.scrollTop * this.positionedScrollRatio;
     const index = this.virtual && !keepTarget ? Math.min(layout.count - 1, layout.firstAfter(top)) : this.state.pageIndex;
-    const anchor = this.pageSlots.get(index)?.element;
+    const anchorSlot = this.pageSlots.get(index);
+    const anchor = anchorSlot?.element;
     const offset = this.virtual ? top - layout.offset(index)
       : this.root.scrollTop - (anchor?.offsetTop ?? 0);
     const width = this.root.clientWidth;
@@ -1504,10 +1507,18 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const previousScale = layout.scaleFor(index);
     const previousLeft = Math.max(0, (this.viewportWidth - layout.size(index).width * previousScale) / 2);
     const left = nativeLeft + leftScrollOrigin(scrollWidth, this.viewportWidth) - previousLeft;
-    this.renderGeneration++;
+    const bookmark = this.bookmarkTarget;
+    if (keepTarget && bookmark?.index === index && bookmark.fit && anchorSlot?.canvas && anchorSlot.page) {
+      this.applyDestinationFit(index, anchorSlot.page.getViewport({ scale: 1 }));
+    }
     this.renderAgain = true;
-    for (const slot of this.pageSlots.values()) this.clearCanvas(slot, true);
     this.layoutPages(change);
+    const density = window.devicePixelRatio || 1;
+    for (const slot of this.pageSlots.values()) {
+      if (slot.canvas && (slot.rasterScale !== layout.scaleFor(slot.index) || slot.rasterDensity !== density)) {
+        this.clearCanvas(slot, true);
+      }
+    }
     if (this.virtual) {
       const scaleChange = layout.scaleFor(index) / previousScale;
       // Page content scales while the space between pages stays fixed.
@@ -1515,7 +1526,6 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       if (anchor && left >= 0) {
         this.scrollToLeft(anchor.offsetLeft + left * scaleChange - leftScrollOrigin(this.root.scrollWidth, this.root.clientWidth));
       }
-      const bookmark = this.bookmarkTarget;
       if (keepTarget && bookmark?.index === index) {
         bookmark.positioned = false;
         const slot = this.pageSlots.get(index);
@@ -1782,6 +1792,8 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     canvas.style.width = `${viewport.width}px`;
     canvas.style.height = `${viewport.height}px`;
     slot.canvas = canvas;
+    slot.rasterScale = scale;
+    slot.rasterDensity = outputScale;
     slot.detailViewport = detail ? viewport : undefined;
     slot.element.insertBefore(canvas, slot.textElement ?? null);
     const cacheKey = index === 0 ? pdfPageKey(this.contentKey, viewport, canvas) : undefined;

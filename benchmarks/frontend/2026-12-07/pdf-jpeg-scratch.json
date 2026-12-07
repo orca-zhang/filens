@@ -1,0 +1,133 @@
+{
+  "date": "2026-12-07",
+  "platform": "macOS 26.6.2 arm64, Apple M4 Pro, Node 20.20.2",
+  "scope": "Owned JPEG working arrays in the patched PDF.js worker. The measurement counts the observed arrays cleared at decode return.",
+  "largeDecode": {
+    "generator": "Pillow 12.1.0, quality 90, progressive grayscale with 128 × 64 tiles. Tile at column x and row y uses level (45 + 11*x + 17*y) % 256.",
+    "method": "Observe Int16Array and Uint8ClampedArray allocations during the actual JS JPEG decode. Force RGB in the two runs and compare their pixel bytes, then inspect the retained temporary arrays.",
+    "clearedBytes": 37798016,
+    "width": 4096,
+    "height": 3072,
+    "jpegBytes": 74262,
+    "jpegSha256": "f56910b3686f8e23e1a20959b7cc14b35ef7ea1ce4fe167cc4298e370cd523e4",
+    "samples": [
+      {
+        "sensitive": false,
+        "scratch": [
+          {
+            "type": "Int16Array",
+            "bytes": 25214976,
+            "allZero": false
+          },
+          {
+            "type": "Int16Array",
+            "bytes": 128,
+            "allZero": false
+          },
+          {
+            "type": "Uint8ClampedArray",
+            "bytes": 12582912,
+            "allZero": false
+          }
+        ],
+        "bytes": 37748736,
+        "sha256": "57eecec6450cc9d0d0a309ab145a1f8f249eded2dab4e21d24839c0601e7c9bc"
+      },
+      {
+        "sensitive": true,
+        "scratch": [
+          {
+            "type": "Int16Array",
+            "bytes": 25214976,
+            "allZero": true
+          },
+          {
+            "type": "Int16Array",
+            "bytes": 128,
+            "allZero": true
+          },
+          {
+            "type": "Uint8ClampedArray",
+            "bytes": 12582912,
+            "allZero": true
+          }
+        ],
+        "bytes": 37748736,
+        "sha256": "57eecec6450cc9d0d0a309ab145a1f8f249eded2dab4e21d24839c0601e7c9bc"
+      }
+    ]
+  },
+  "fixtures": {
+    "ordinary": {
+      "generator": "packages/pdf/test/fixtures/document.mjs#createPdfDctFixture",
+      "sha256": "d70410e9f47038b79a206646f536428d9f1a5d5f17e030b0b8123eaba604b56c"
+    },
+    "encrypted": {
+      "file": "packages/pdf/test/fixtures/permission-jpeg.pdf",
+      "sha256": "fc49ddd05856be405747c24b60095371b60f190f25a5c921414d48ac92fefea3",
+      "generator": "PyMuPDF 1.28.2, save the ordinary fixture with AES-128, empty user password and print permission only."
+    }
+  },
+  "browserVerification": {
+    "method": "Compare the entire 160 × 160 RGBA canvas for ordinary and AES-128 input in each build. Block HTTP(S) requests for CLI offline HTML. Demo tests also use container sensitivity and force the main-thread JS JPEG path to inspect the actual DCT buffers.",
+    "checks": 24,
+    "rgbaSha256": "2ff26a7dbde7e1698fefd8f0e3bb4c0399d281bfa8ff51535ebcf49a87a8acf7",
+    "pixels": [
+      [
+        45,
+        45,
+        45,
+        255
+      ],
+      [
+        183,
+        183,
+        183,
+        255
+      ]
+    ],
+    "engines": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "modes": [
+          "split",
+          "gzip",
+          "br",
+          "offline"
+        ]
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "modes": [
+          "split",
+          "gzip",
+          "br",
+          "offline"
+        ]
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "modes": [
+          "split",
+          "gzip",
+          "br",
+          "offline"
+        ]
+      }
+    ]
+  },
+  "regressionCounts": {
+    "unit": 233,
+    "lifecycle": 117
+  },
+  "delivery": {
+    "gzipBytes": 3988890,
+    "brotliBytes": 3802879,
+    "limitBytes": 4000000,
+    "exactEncodings": true,
+    "exactPackedAssets": 166
+  }
+}

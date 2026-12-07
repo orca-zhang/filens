@@ -56,13 +56,14 @@ describe('XLSX range statistics', () => {
     expect(format(1, 9)).toBeUndefined();
   });
 
-  it('does not repeatedly sort the active areas of a heavily overlapping conditional range', async () => {
+  it('sorts packed row events for heavily overlapping conditional ranges', async () => {
     const { sheets: [sheet], warnings } = await loadXlsxWorkbook(await createOverlappingConditionalStatisticsWorkbook(512));
     expect(warnings).toEqual([]);
     const rules = sheet.conditionalRules!;
     const ranges = rules[0].ranges;
     const read = createRangeValueReader(sheet, ranges, rules.map(rule => rule.condition))!;
     const sort = vi.spyOn(Array.prototype, 'sort');
+    const sortEvents = vi.spyOn(Float64Array.prototype, 'sort');
     try {
       const stats = read()!;
       expect([stats.min, stats.max, ...stats.ranks.values()]).toEqual([-10, 50, 30]);
@@ -71,8 +72,10 @@ describe('XLSX range statistics', () => {
       }
       expect(stats.frequency(sheet.rows[0].cells[1])).toBe(1);
       const sorted = sort.mock.contexts.reduce((size, entries) => size + entries.length, 0);
-      expect(sorted).toBeLessThan(4 * ranges.length);
-    } finally { sort.mockRestore(); }
+      expect(sorted).toBeLessThan(ranges.length);
+      expect(sortEvents).toHaveBeenCalledOnce();
+      expect(sortEvents.mock.contexts[0].length).toBe(2 * ranges.length);
+    } finally { sortEvents.mockRestore(); sort.mockRestore(); }
   });
 
   it('reuses a text index for repeated anchored wildcard searches', () => {

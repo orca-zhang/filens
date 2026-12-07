@@ -20,7 +20,7 @@ import { loadPreviewWorkbook } from './workbook-cache';
 import { worksheetPivotStyles } from './parser';
 import { setPivotStyles } from './table-styles';
 import { watchCellImages } from './cell-images';
-import { registerSavedWorksheet, type SavedWorksheetValues, type WorkbookNameIndex } from './cell-value';
+import { expandedSpillSheets, registerSavedWorksheet, type SavedWorksheetValues, type WorkbookNameIndex } from './cell-value';
 import { formulaClock, type FormulaClock } from './formula-clock';
 import { workbookFontReferences } from './font-usage';
 import { createNumberWidthMeasurer } from './number-format-layout';
@@ -142,9 +142,16 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
         this.releaseCellImages = watchCellImages(this.grid, async () => entries ?? context.zipEntries ?? openZipArchive(
           source instanceof ArrayBuffer ? new Uint8Array(source) : source, { signal: controller.signal, sensitive }), sensitive);
       };
+      let finishingSheet: { sheet: ParsedSheet; sourceIndex: number } | undefined;
       const workbook = await loadPreviewWorkbook(source, { ...context, signal: controller.signal }, {
         csvRows: sheet => { if (canPublish()) this.previewCsvRows(sheet); },
-        worksheet: (sheet, index, names) => { if (canPublish()) this.previewWorksheet(sheet, index, false, names); },
+        worksheet: (sheet, index, names, finishingWorkbook) => {
+          if (!canPublish()) return;
+          if (finishingWorkbook && this.rowWindow && this.worksheetSourceIndices[this.state.activeSheetIndex] === index) {
+            this.cancelWorksheetUpdate();
+            finishingSheet = { sheet, sourceIndex: index };
+          } else this.previewWorksheet(sheet, index, false, names);
+        },
         worksheetRows: (sheet, index) => { if (canPublish()) this.previewWorksheet(sheet, index, true); },
         imageEntries
       });
@@ -159,8 +166,14 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
         this.updateCsvDimensions(csvSheet, workbook.sheets[0]);
         workbook.sheets[0] = csvSheet;
       }
-      const currentSheet = partialWorkbook?.sheets[this.state.activeSheetIndex];
+      const activeIndex = this.state.activeSheetIndex;
+      const finishingActive = finishingSheet && finishingSheet.sourceIndex === this.worksheetSourceIndices[activeIndex]
+        ? finishingSheet.sheet : undefined;
+      const currentSheet = finishingActive ?? partialWorkbook?.sheets[activeIndex];
       const currentIndex = currentSheet ? workbook.sheets.indexOf(currentSheet) : -1;
+      const rebuildActive = currentSheet && (finishingActive || expandedSpillSheets.has(currentSheet));
+      const position = rebuildActive ? this.rowWindow?.scrollPosition() : undefined;
+      const restoreFocus = rebuildActive ? rememberWorksheetFocus(this.grid) : undefined;
       this.workbook = workbook;
       if (workbook.sheets.length) {
         this.clock = formulaClock(workbook.sheets[0]);
@@ -191,7 +204,18 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
         }))
       };
       this.clearSavedWorksheetValues();
-      if (currentIndex < 0 || partialWorkbook?.sheets.length !== workbook.sheets.length) {
+      if (rebuildActive) {
+        if (currentIndex !== activeIndex || partialWorkbook?.sheets.length !== workbook.sheets.length) this.renderTabs();
+        else {
+          const tab = this.tabs.children[activeIndex];
+          if (tab instanceof HTMLElement) applySheetTabColor(tab, currentSheet.tabColor);
+        }
+        this.numberWidths?.reset();
+        this.rowMeasurements.delete(currentSheet);
+        this.bestFitWidths.clear();
+        this.renderActiveSheet(position);
+        restoreFocus?.();
+      } else if (currentIndex < 0 || partialWorkbook?.sheets.length !== workbook.sheets.length) {
         this.numberWidths?.reset();
         this.rowMeasurements = new WeakMap();
         this.bestFitWidths.clear();

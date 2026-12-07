@@ -1,0 +1,208 @@
+{
+  "date": "2026-12-07",
+  "platform": "macOS arm64",
+  "fixture": {
+    "path": "packages/pdf/test/fixtures/permission-mesh.pdf",
+    "sha256": "ea87019074f17443b2c796d833195634b2a70aedad1119b09a5b10e1dd71139a",
+    "description": "Three-page AES-256 PDF with an empty user password and owner restrictions. The second and third pages use the same Type 3 mesh pattern."
+  },
+  "sourceChecks": {
+    "heldAcknowledgement": "Hold the Terminate request after document destruction begins. Verify that the shared mesh is zeroed and the range transport is aborted while the acknowledgement is still pending.",
+    "rejectedAcknowledgement": "Return a Terminate error from the real worker after its normal cleanup. Verify the original error, released transport references and one worker termination.",
+    "lateFonts": "Release a pending display font load during destruction and inject a late copy of the serialized font. The completed font is never added back to the shared cache, and the discarded copy is zeroed."
+  },
+  "productionMethod": "Render all three pages, hold the native worker Terminate request until display cleanup starts, and replace the real worker reply with an error. The main-thread fallback injects the error in the loopback reply. Observe the shared buffer before the error reaches PDF.js and count native worker terminations. Compare the three full RGBA hashes with the previous split preview in the same browser.",
+  "baseline": {
+    "delivery": "split",
+    "checks": 3,
+    "sharedClearedBeforeErrorReply": false,
+    "nativeWorkerStoppedAfterError": false
+  },
+  "counts": {
+    "pdfUnitTests": 233,
+    "browserRegressions": 558,
+    "focusedBrowserTests": 27,
+    "productionChecks": 15,
+    "offlinePreviewChecks": 105,
+    "packedAssets": 166
+  },
+  "cases": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "previousPageHashes": [
+        "b8d06f85f910326959f409768ccf330e6efc5ecc63cb051ecfb17fa76b1011f6",
+        "b8d06f85f910326959f409768ccf330e6efc5ecc63cb051ecfb17fa76b1011f6",
+        "b8d06f85f910326959f409768ccf330e6efc5ecc63cb051ecfb17fa76b1011f6"
+      ],
+      "checks": [
+        {
+          "mode": "split",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "gzip",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "br",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "offline",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "offline-fallback",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 0,
+          "mainThreadFallback": true
+        }
+      ]
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "previousPageHashes": [
+        "e31eca2dfa781a98596f87829f073f3afc42b16f1f7d49ebc9f8fea6d242d243",
+        "e31eca2dfa781a98596f87829f073f3afc42b16f1f7d49ebc9f8fea6d242d243",
+        "e31eca2dfa781a98596f87829f073f3afc42b16f1f7d49ebc9f8fea6d242d243"
+      ],
+      "checks": [
+        {
+          "mode": "split",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "gzip",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "br",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "offline",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "offline-fallback",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 0,
+          "mainThreadFallback": true
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "previousPageHashes": [
+        "17ee19dc8e2cc94452ff2e95d05ece0c4c5fecc277a75c00749b98c6e8359aae",
+        "17ee19dc8e2cc94452ff2e95d05ece0c4c5fecc277a75c00749b98c6e8359aae",
+        "17ee19dc8e2cc94452ff2e95d05ece0c4c5fecc277a75c00749b98c6e8359aae"
+      ],
+      "checks": [
+        {
+          "mode": "split",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "gzip",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "br",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "offline",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 1,
+          "mainThreadFallback": false
+        },
+        {
+          "mode": "offline-fallback",
+          "exactBaselineRasters": 3,
+          "clearedSharedBytes": 38948,
+          "clearedBeforeErrorReply": true,
+          "observedErrorReplies": 1,
+          "nativeWorkerStops": 0,
+          "mainThreadFallback": true
+        }
+      ]
+    }
+  ],
+  "delivery": {
+    "gzipBytesBefore": 3989924,
+    "brotliBytesBefore": 3801107,
+    "gzipBytes": 3989927,
+    "brotliBytes": 3801046,
+    "limitBytes": 4000000,
+    "exactHttpRoundTrips": true,
+    "transportOfflineFileHtml": true
+  }
+}
