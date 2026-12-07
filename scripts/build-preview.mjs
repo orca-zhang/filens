@@ -18,8 +18,7 @@ for (const mode of ['split', 'all-in-one']) {
   });
   const dist = path.join(directory, 'dist', mode);
   await assertReleaseDirectory(dist);
-  const files = await measure(dist);
-  const runtime = files.filter(file => /\.(js|mjs|wasm)$/.test(file.file));
+  const runtime = await measure(dist);
   const archiveAssets = runtime.filter(file => file.file === 'archive/7zz.wasm' || /^assets\/archive-worker-[^/]+\.js$/.test(file.file));
   if (archiveAssets.length !== 2) throw new Error('Archive WASM and worker must remain separate runtime assets in every build.');
   const fabricationAssets = runtime.filter(file => /^assets\/fabrication-worker-[^/]+\.js$/.test(file.file));
@@ -38,6 +37,10 @@ for (const mode of ['split', 'all-in-one']) {
   const jbig2 = runtime.filter(file => file.file === 'pdf/jbig2.wasm');
   const qcms = runtime.filter(file => file.file === 'pdf/qcms_bg.wasm');
   if ([openJpeg, jbig2, qcms].some(assets => assets.length !== 1)) throw new Error('PDF image WASM must remain on demand.');
+  const cmaps = runtime.filter(file => file.file.startsWith('pdf/cmaps/'));
+  if (!cmaps.length) throw new Error('PDF character maps must remain available as separate assets.');
+  const pdfStandardFonts = runtime.filter(file => file.file.startsWith('pdf/standard_fonts/'));
+  if (pdfStandardFonts.length !== 2) throw new Error('PDF standard symbol fonts must remain available as separate assets.');
   const motionPhoto = runtime.filter(file => file.file === 'media/motion-photo.js');
   if (motionPhoto.length !== 1) throw new Error('The Motion Photo runtime must remain an on-demand asset.');
   const archiveMagic = (await readFile(path.join(dist, 'archive/7zz.wasm'))).subarray(0, 96).toString('base64');
@@ -54,15 +57,17 @@ for (const mode of ['split', 'all-in-one']) {
   const mainRuntime = runtime.filter(file => !archiveAssets.includes(file) && !regexAssets.includes(file)
     && !fabricationAssets.includes(file) && !ifcAssets.includes(file) && !dgnAssets.includes(file)
     && !revitAssets.includes(file) && !cadWorker.includes(file) && !motionPhoto.includes(file)
-    && !openJpeg.includes(file) && !jbig2.includes(file) && !qcms.includes(file));
+    && !openJpeg.includes(file) && !jbig2.includes(file) && !qcms.includes(file)
+    && !cmaps.includes(file) && !pdfStandardFonts.includes(file));
   if (mode === 'all-in-one' && (mainRuntime.length !== 1 || mainRuntime[0].file !== 'filens.js')) {
     throw new Error('All-in-one build contains unexpected external runtime files');
   }
   const sum = group => Object.fromEntries(['raw', 'gzip', 'brotli'].map(key => [key, group.reduce((n, f) => n + f[key], 0)]));
-  measurements[mode] = { files, main: sum(mainRuntime), archive: sum(archiveAssets),
+  measurements[mode] = { files: runtime.filter(file => !cmaps.includes(file)), main: sum(mainRuntime), archive: sum(archiveAssets),
     fabrication: sum(fabricationAssets), ifc: sum(ifcAssets), dgn: sum(dgnAssets), revit: sum(revitAssets),
     cadWorker: sum(cadWorker), motionPhoto: sum(motionPhoto), xlsxRegex: sum(regexAssets),
-    openJpeg: sum(openJpeg), jbig2: sum(jbig2), qcms: sum(qcms), total: sum(runtime) };
+    openJpeg: sum(openJpeg), jbig2: sum(jbig2), qcms: sum(qcms), cmaps: { count: cmaps.length, ...sum(cmaps) },
+    standardFonts: sum(pdfStandardFonts), total: sum(runtime) };
   if (mode === 'all-in-one') {
     const packing = JSON.parse(await readFile(path.join(dist, 'asset-packing.json'), 'utf8'));
     measurements[mode].delivery = { raw: measurements[mode].main.raw,
@@ -109,14 +114,14 @@ await cp(path.join(directory, 'dist/all-in-one/asset-packing.json'), path.join(r
 await cp(path.join(directory, 'dist/all-in-one/assets'), path.join(root, 'dist/preview/assets'), { recursive: true });
 await cp(path.join(directory, 'src/public.d.ts'), path.join(directory, 'dist/index.d.ts'));
 await cp(path.join(root, 'LICENSE'), path.join(directory, 'LICENSE'));
-await writeFile(path.join(root, 'docs/preview-build-sizes.json'), `${JSON.stringify({ date: new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai'}).format(new Date()), version, unit:'bytes', scope:'Current source preview runtime build (can differ from the published archive with the same base version), including Vue, CSS, workers and document/image/truck STEP WASM. Archive and IFC worker/WASM, DGN and Revit WASM and their shared CAD worker, fabrication worker, Motion Photo runtime, PDF image decoder and ICC WASM, and XLSX regex WASM are recorded separately from the main runtime and included in the total. Excludes OCCT, HTML, notices, maps and source files. MB = 1000000 bytes. Package version and registry verification are recorded separately.', builds:measurements }, null, 2)}\n`);
+await writeFile(path.join(root, 'docs/preview-build-sizes.json'), `${JSON.stringify({ date: new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai'}).format(new Date()), version, unit:'bytes', scope:'Current source preview runtime build (can differ from the published archive with the same base version), including Vue, CSS, workers and document/image/truck STEP WASM. Archive and IFC worker/WASM, DGN and Revit WASM and their shared CAD worker, fabrication worker, Motion Photo runtime, PDF character maps and standard symbol fonts, PDF image decoder and ICC WASM, and XLSX regex WASM are recorded separately from the main runtime and included in the total. Excludes OCCT, HTML, notices, source maps and source files. MB = 1000000 bytes. Package version and registry verification are recorded separately.', builds:measurements }, null, 2)}\n`);
 
 async function measure(directory, prefix = '') {
   const files = [];
   for (const entry of await readdir(path.join(directory, prefix), { withFileTypes: true })) {
     const file = path.join(prefix, entry.name);
     if (entry.isDirectory()) files.push(...await measure(directory, file));
-    else if (/\.(js|mjs|wasm)$/.test(file)) {
+    else if (/\.(js|mjs|wasm|bcmap|pfb)$/.test(file)) {
       const bytes = await readFile(path.join(directory, file));
       files.push({ file: file.replaceAll(path.sep, '/'), raw: bytes.length, gzip: gzipSync(bytes, { level:9 }).length,
         brotli: brotliCompressSync(bytes).length });

@@ -1,5 +1,16 @@
 @import "../../../core/src/styles/rich-text.css";
 
+.pptxv-text-columns {
+  display: block;
+  column-fill: auto;
+}
+
+.pptxv-text-columns > .pptxv-paragraph {
+  direction: ltr;
+  orphans: 1;
+  widows: 1;
+}
+
 .pptxv-viewer {
   position: relative;
   display: flex;

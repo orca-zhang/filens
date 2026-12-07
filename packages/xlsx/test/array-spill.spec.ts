@@ -40,6 +40,12 @@ describe('declared worksheet array formulas', () => {
     expect(large.rows[0].cells).toHaveLength(1);
   });
 
+  it('retains a saved zero when the workbook does not request recalculation', async () => {
+    const { sheets: [, ledger] } = await loadXlsxWorkbook(await createInferredSpillWorkbook(true, false));
+    expect([ledger.rowCount, ledger.columnCount]).toEqual([1, 1]);
+    expect(resolveCellValue(ledger, ledger.rows[0].cells[0])).toBe('0');
+  });
+
   it('recalculates blocked dynamic spills before returning their references', async () => {
     const { sheets: [summary, , large] } = await loadXlsxWorkbook(await createBlockedSpillWorkbook());
     const reads = vi.spyOn(WorksheetCellIndex.prototype, 'get');
@@ -214,11 +220,12 @@ describe('declared worksheet array formulas', () => {
   });
 
   it('keeps random array positions stable across reads, including broadcast integer bounds', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.625);
+    const draw = vi.spyOn(Math, 'random').mockReturnValue(0.625);
     const read = (formula: string) => new FormulaReader(formula, () => null, () => {}).readResult(true);
     const decimals = read('_xlfn.RANDARRAY(2.9,3.1,-2,3)');
     if (!decimals || typeof decimals !== 'object') throw new Error('Expected a random array.');
     expect([decimals.rows, decimals.columns]).toEqual([2, 3]);
+    expect(draw).not.toHaveBeenCalled();
     const values = Array.from({ length: 6 }, (_, i) => Number(decimals.read(i)));
     expect(values.every(value => value >= -2 && value < 3)).toBe(true);
     expect(new Set(values).size).toBe(6);
@@ -226,6 +233,7 @@ describe('declared worksheet array formulas', () => {
     const integers = read('RANDBETWEEN({-4;5},{-3,10})');
     if (!integers || typeof integers !== 'object') throw new Error('Expected an array of random integers.');
     expect([integers.rows, integers.columns]).toEqual([2, 2]);
+    expect(draw).toHaveBeenCalledTimes(1);
     expect([-4, -3]).toContain(integers.read(0));
     const valuesAt = [integers.read(1), integers.read(3)];
     expect(valuesAt.every(Number.isInteger)).toBe(true);
@@ -235,10 +243,13 @@ describe('declared worksheet array formulas', () => {
     expect(Number(valuesAt[1])).toBeLessThanOrEqual(10);
     expect(() => integers.read(2)).toThrow('#NUM!');
     expect(integers.read(3)).toBe(valuesAt[1]);
+    expect(draw).toHaveBeenCalledTimes(2);
   });
 
-  it('refreshes random formulas and dependents together without materializing the worksheet-sized spill', async () => {
-    const { sheets: [summary, , large] } = await loadXlsxWorkbook(await createRandomWorkbook());
+  it.each(['declared', 'anchor', 'zero'])('refreshes random formulas through a worksheet-sized spill (%s)', async mode => {
+    const { sheets: [summary, ledger, large] } = await loadXlsxWorkbook(await createRandomWorkbook(mode));
+    expect([ledger.rowCount, ledger.columnCount]).toEqual([2, 2]);
+    expect([large.rowCount, large.columnCount]).toEqual([1_048_576, 16_384]);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2024, 0, 1));
     const random = vi.spyOn(Math, 'random').mockReturnValueOnce(0.2).mockReturnValueOnce(0.4)
@@ -250,6 +261,7 @@ describe('declared worksheet array formulas', () => {
       expect(resolveCellValue(summary, sameRead)).toBe('TRUE');
       expect(resolveCellValue(summary, cached)).toBe('0.125');
       expect(resolveCellValue(summary, size)).toBe('17179869184');
+      expect(random).toHaveBeenCalledTimes(1);
       const value = resolveCellValue(summary, finalReference);
       expect(displaySpillCell(large, 1_048_576, 16_384)?.value).toBe(value);
       expect(evaluateWorksheetFormula(large, 'SUM(A1#)', source)).toBeUndefined();
@@ -267,6 +279,7 @@ describe('declared worksheet array formulas', () => {
       expect(displaySpillCell(large, 1_048_576, 16_384)?.value).toBe(next);
     });
     expect(random).toHaveBeenCalledTimes(4);
+    expect(displaySpillCell(ledger, 2, 1)?.value).toBe('#NUM!');
     expect(large.rows).toHaveLength(1);
   });
 

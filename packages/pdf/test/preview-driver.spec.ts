@@ -570,10 +570,31 @@ describe('PDF preview driver', () => {
     try {
       await session.load(new Uint8Array([37, 80]), { descriptor: { source: new Uint8Array(), password: ' 密码🔐 ' } });
       expect(getDocument).toHaveBeenCalledWith({
-        data: new Uint8Array([37, 80]), filensSensitive: true, password: ' 密码🔐 ', WasmFactory: expect.any(Function)
+        data: new Uint8Array([37, 80]), filensSensitive: true, password: ' 密码🔐 ',
+        WasmFactory: expect.any(Function), CMapReaderFactory: expect.any(Function), StandardFontDataFactory: expect.any(Function)
       });
       expect(session.getState()).not.toHaveProperty('password');
     } finally { session.destroy(); }
+  });
+
+  it('cancels a pending character map fetch when replacing the PDF', async () => {
+    const fetchMap = vi.fn((_url: URL, { signal }: { signal: AbortSignal }) => new Promise<Response>((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }));
+    vi.stubGlobal('fetch', fetchMap);
+    const session = createPdfPreviewDriver().createSession(document.createElement('div'));
+    const source = new Uint8Array([37, 80]);
+    try {
+      await session.load(source, { descriptor: { source } });
+      const { CMapReaderFactory } = vi.mocked(getDocument).mock.calls[0][0] as {
+        CMapReaderFactory: new () => { fetch(args: { name: string }): Promise<unknown> };
+      };
+      const pending = new CMapReaderFactory().fetch({ name: 'Adobe-GB1-UCS2' });
+      const cancelled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(fetchMap.mock.calls[0]?.[0].pathname).toMatch(/\/cmaps\/Adobe-GB1-UCS2\.bcmap$/);
+      await session.load(source, { descriptor: { source } });
+      await cancelled;
+    } finally { session.destroy(); vi.unstubAllGlobals(); }
   });
 
   it.each([[1, 'password_required'], [2, 'password_invalid']])('maps PDF.js password reason %s to %s', async (code, expected) => {
@@ -606,10 +627,11 @@ describe('PDF preview driver', () => {
       ['embedded', { name: 'ABCDEF+ReportSans', missingFile: false, mimetype: 'font/opentype', disableFontFace: false,
         get data(): never { throw new Error('Font bytes must not be read'); } }],
       ['fallback', { name: 'Helvetica-Bold', missingFile: true, mimetype: 'null' }],
+      ['symbol', { name: 'Symbol', isInternalFont: true, missingFile: false, mimetype: 'font/opentype', disableFontFace: false }],
       ['invalid', { name: 'InvalidPDFjsFont_serif_1', isInvalidPDFjsFont: true }]
     ]);
     const readText = vi.fn(async () => ({ styles: {
-      embedded: { fontFamily: 'sans-serif' }, fallback: { fontFamily: 'sans-serif' }, invalid: { fontFamily: 'serif' }
+      embedded: { fontFamily: 'sans-serif' }, fallback: { fontFamily: 'sans-serif' }, symbol: {}, invalid: { fontFamily: 'serif' }
     } }));
     const page = {
       getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale, scale }),
@@ -622,9 +644,11 @@ describe('PDF preview driver', () => {
       await vi.waitFor(() => expect(session.getState().fonts).toMatchObject([
         { fontId: 'embedded', fontFamily: 'ABCDEF+ReportSans', source: 'embedded', status: 'available', embedded: true },
         { fontId: 'fallback', fontFamily: 'Helvetica-Bold', source: 'unknown', status: 'unknown' },
+        { fontId: 'symbol', fontFamily: 'Symbol', source: 'fallback', status: 'substituted' },
         { fontId: 'invalid', fontFamily: 'serif', source: 'unknown', status: 'unknown' }
       ]));
       expect(session.getState().fonts?.[1].embedded).toBeUndefined();
+      expect(session.getState().fonts?.[2].embedded).toBeUndefined();
       expect(vi.mocked(getDocument).mock.calls[0][0]).not.toHaveProperty('fontExtraProperties');
       expect(readText).toHaveBeenCalledOnce();
     } finally { session.destroy(); }

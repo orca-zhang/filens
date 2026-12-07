@@ -146,6 +146,31 @@ fn embed(writer: &mut impl Write, input: &Path, runtime: &Path) -> Result<()> {
             embed_engine_asset(writer, &format!("filens-pdf-{decoder}"), &wasm)?;
         }
     }
+    let cmaps = assets.join("pdf/cmaps");
+    if cmaps.is_dir() {
+        let mut files = fs::read_dir(cmaps)?.collect::<std::io::Result<Vec<_>>>()?;
+        files.sort_unstable_by_key(|entry| entry.file_name());
+        for file in files {
+            let filename = file.file_name();
+            if let Some(name) = filename
+                .to_str()
+                .and_then(|name| name.strip_suffix(".bcmap"))
+                && !name.is_empty()
+                && name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                && file.file_type()?.is_file()
+            {
+                embed_engine_asset(writer, &format!("filens-pdf-cmap-{name}"), &file.path())?;
+            }
+        }
+    }
+    for name in ["FoxitDingbats", "FoxitSymbol"] {
+        let font = assets.join(format!("pdf/standard_fonts/{name}.pfb"));
+        if font.is_file() {
+            embed_engine_asset(writer, &format!("filens-pdf-font-{name}"), &font)?;
+        }
+    }
     let motion_photo = assets.join("media/motion-photo.js");
     if motion_photo.is_file() {
         embed_engine_asset(writer, "filens-motion-photo", &motion_photo)?;

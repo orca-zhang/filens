@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { createPdfFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
+import { createPdfFixture, createPdfStandardSymbolFixture } from '../../../packages/pdf/test/fixtures/document.mjs';
 import { createPdfFontInventoryFixture } from '../../../packages/pdf/test/fixtures/font-inventory.mjs';
 
-const openFixture = async (page: Page, pageCount: number, sourceType: 'file' | 'bytes', dense = false) => {
-  const font = await readFile(resolve('node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf'));
-  const bytes = createPdfFontInventoryFixture(font, pageCount, { dense }).toString('base64');
+const openFixture = async (page: Page, pageCount: number, sourceType: 'file' | 'bytes', dense = false, fixture?: Uint8Array) => {
+  const bytes = Buffer.from(fixture ?? createPdfFontInventoryFixture(
+    await readFile(resolve('node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf')), pageCount, { dense }
+  )).toString('base64');
   await page.goto('./');
   if (dense) await page.addStyleTag({ content: '.pdfv-text-layer { display: none }' });
   const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
@@ -35,6 +36,39 @@ const inventory = (page: Page) => page.evaluate(() => (window as any).pdfFontTes
 const outline = { fontFamily: 'ABCDEF+LiberationSans', embedded: true, source: 'embedded', status: 'available' };
 const standard = { fontFamily: 'Helvetica', source: 'unknown', status: 'unknown' };
 const glyphPrograms = { fontFamily: 'monospace', embedded: true, source: 'embedded', status: 'available' };
+
+test('loads the two PDF standard symbol fonts on their respective pages and reports fallback provenance', async ({ page }) => {
+  const downloads = new Set<string>();
+  page.on('request', request => {
+    const file = new URL(request.url()).pathname.split('/').at(-1);
+    if (file?.endsWith('.pfb')) downloads.add(file);
+  });
+  await openFixture(page, 9, 'file', false, createPdfStandardSymbolFixture());
+  await expect.poll(() => inventory(page)).toMatchObject([standard]);
+  expect(downloads.size).toBe(0);
+  for (const [index, family, glyphs, file] of [
+    [4, 'Symbol', 'αβΩ', 'FoxitSymbol.pfb'], [8, 'ZapfDingbats', '✓✔✗', 'FoxitDingbats.pfb']
+  ] as const) {
+    await page.evaluate(index => (window as any).pdfFontTest.session.goToPage(index), index);
+    const slot = page.locator(`.pdfv-page-slot[data-page-index="${index}"]`);
+    await expect(slot.locator('.pdfv-text-layer[data-rendered="true"]')).toHaveText(glyphs);
+    const canvas = slot.locator('canvas[data-rendered="true"]');
+    await expect(canvas).toBeVisible();
+    expect(await canvas.evaluate((element: HTMLCanvasElement) => {
+      const { data } = element.getContext('2d')!.getImageData(38, 30, 260, 80);
+      for (let i = 0; i < data.length; i += 4) if (data[i] < 32) return true;
+      return false;
+    })).toBe(true);
+    await expect.poll(() => inventory(page)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fontFamily: family, source: 'fallback', status: 'substituted' })
+    ]));
+    const font = (await inventory(page)).find((font: { fontFamily?: string }) => font.fontFamily === family);
+    expect(font.embedded).toBeUndefined();
+    expect(downloads.has(file)).toBe(true);
+    if (index === 4) expect(downloads.size).toBe(1);
+  }
+  expect([...downloads].sort()).toEqual(['FoxitDingbats.pfb', 'FoxitSymbol.pfb']);
+});
 
 test('discovers embedded PDF fonts only as their pages render and clears them on replacement', async ({ page }) => {
   await openFixture(page, 40, 'file');

@@ -1,9 +1,34 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createPdfDctFixture, createPdfFixture, createPdfIccFixture, createPdfImagePageFixture, createPdfJbig2Fixture, createPdfMeshShadingFixture,
+import { createPdfCMapFixture, createPdfDctFixture, createPdfFixture, createPdfIccFixture, createPdfImagePageFixture, createPdfJbig2Fixture, createPdfMeshShadingFixture,
   createPdfJpeg2000Fixture, samplePdfIccCanvas, samplePdfJbig2Canvas } from '../../../packages/pdf/test/fixtures/document.mjs';
 import { createPdfPageTreeRangeFixture, createWidePdfRangeFixture, servePdfFixture } from '../../../packages/pdf/test/fixtures/range-source.mjs';
+
+test('loads predefined PDF character maps on demand for text selection and search', async ({ page }) => {
+  const maps = new Set<string>();
+  page.on('request', request => {
+    const asset = new URL(request.url()).pathname.split('/').at(-1);
+    if (asset?.endsWith('.bcmap')) maps.add(asset);
+  });
+  await page.goto('./?view=preview&lang=en');
+  const upload = page.getByLabel('Import files', { exact: true });
+  const layer = page.locator('.pdfv-text-layer[data-rendered="true"]');
+  await upload.setInputFiles({ name: 'plain.pdf', mimeType: 'application/pdf', buffer: Buffer.from(createPdfFixture(1)) });
+  await expect(layer).toHaveText('Document page 1');
+  expect(maps.size).toBe(0);
+
+  await upload.setInputFiles({ name: 'adobe-gb1.pdf', mimeType: 'application/pdf', buffer: Buffer.from(createPdfCMapFixture()) });
+  await expect(layer.filter({ hasText: 'Latin page' })).toHaveCount(1);
+  await page.locator('.pdfv-search-controls summary').click();
+  const find = page.getByRole('searchbox', { name: 'Find in document', exact: true });
+  await find.fill('中文');
+  await find.press('Enter');
+  await expect(page.locator('.pdfv-search-controls output')).toHaveText('1 / 1');
+  await expect(layer.filter({ hasText: '中文' })).toHaveCount(1);
+  await expect(page.locator('.pdfv-search-match.is-active')).toHaveText('中文');
+  expect([...maps].sort()).toEqual(['Adobe-GB1-UCS2.bcmap', 'GBKp-EUC-H.bcmap']);
+});
 
 test('loads and renders the PDF image decoder needed by each document', async ({ page }) => {
   const requests: string[] = [];

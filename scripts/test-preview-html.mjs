@@ -12,8 +12,8 @@ import { unzipSync, zipSync } from 'fflate';
 import SevenZip from '7z-wasm';
 import { createDocxFootnotePaginationFixture } from '../packages/docx/test/fixtures/document.mjs';
 import { createNumbersMediaArchive } from '../packages/iwork/test/fixtures/numbers-archive.mjs';
-import { createPdfFixture, createPdfIccFixture, createPdfJbig2Fixture, createPdfJpeg2000Fixture,
-  samplePdfIccCanvas, samplePdfJbig2Canvas } from '../packages/pdf/test/fixtures/document.mjs';
+import { createPdfCMapFixture, createPdfFixture, createPdfIccFixture, createPdfJbig2Fixture, createPdfJpeg2000Fixture,
+  createPdfStandardSymbolFixture, samplePdfIccCanvas, samplePdfJbig2Canvas } from '../packages/pdf/test/fixtures/document.mjs';
 import { createWorksheetBatchWorkbook } from '../packages/xlsx/test/fixtures/worksheet-batches.mjs';
 import { createRepeatedConditionalWorkbook } from '../packages/xlsx/test/fixtures/repeated-conditional-workbook.mjs';
 import { createSharedStringsWorkbook, sharedStringsLastValue } from '../packages/xlsx/test/fixtures/shared-strings.mjs';
@@ -61,6 +61,19 @@ async function enterPasswordWithRetry(page, value) {
   await field.fill(value);
   await field.press('Enter');
   await field.waitFor({ state: 'detached' });
+}
+
+async function verifyPdfSearchText(page, queries) {
+  await page.locator('.pdfv-text-layer[data-rendered="true"]').first().waitFor();
+  const controls = page.locator('.pdfv-search-controls');
+  await controls.locator('summary').click();
+  const find = controls.getByRole('searchbox');
+  for (const query of queries) {
+    await find.fill(query);
+    await find.press('Enter');
+    await expect(controls.locator('output')).toHaveText('1 / 1');
+    await expect(page.locator('.pdfv-search-match.is-active')).toHaveText(query);
+  }
 }
 
 async function verifyJpeg2000(page) {
@@ -196,6 +209,24 @@ try {
     imagePdfs.set(document, verify);
     imageSources.push(file);
   }
+  const cmapSource = path.join(work, 'predefined-character-map.pdf');
+  await writeFile(cmapSource, createPdfCMapFixture());
+  const cmapPdf = generate(cmapSource);
+  const cmapHtml = await readFile(cmapPdf.path, 'utf8');
+  for (const name of ['GBKp-EUC-H', 'Adobe-GB1-UCS2']) {
+    const data = cmapHtml.split(`<script id="filens-pdf-cmap-${name}" type="application/octet-stream">`)[1]?.split('</script>')[0];
+    assert.ok(data, `Missing embedded PDF character map ${name}`);
+    assert.deepEqual(Buffer.from(data, 'base64'), await readFile(path.join(runtimeDir, `pdf/cmaps/${name}.bcmap`)));
+  }
+  const symbolsSource = path.join(work, 'standard-symbols.pdf');
+  await writeFile(symbolsSource, createPdfStandardSymbolFixture());
+  const symbolsPdf = generate(symbolsSource);
+  const symbolsHtml = await readFile(symbolsPdf.path, 'utf8');
+  for (const name of ['FoxitSymbol', 'FoxitDingbats']) {
+    const data = symbolsHtml.split(`<script id="filens-pdf-font-${name}" type="application/octet-stream">`)[1]?.split('</script>')[0];
+    assert.ok(data, `Missing embedded PDF standard font ${name}`);
+    assert.deepEqual(Buffer.from(data, 'base64'), await readFile(path.join(runtimeDir, `pdf/standard_fonts/${name}.pfb`)));
+  }
   const sharedStringsSource = path.join(work, 'shared-strings.xlsx');
   await writeFile(sharedStringsSource, await createSharedStringsWorkbook());
   const sharedStringsWorkbook = generate(sharedStringsSource);
@@ -255,11 +286,11 @@ try {
   const nestedSource = path.join(work, 'nested-encrypted.zip');
   await writeFile(nestedSource, zipSync(Object.fromEntries(volumes.map(name => [name, engine.FS.readFile(`/${name}`)]))));
   const nestedArchive = generate(nestedSource);
-  const documents = [saved, largePdf, ...imagePdfs.keys(), largeWorkbook, conditionalWorkbook, sharedStringsWorkbook, regexWorkbook, regexLookupWorkbook,
+  const documents = [saved, largePdf, ...imagePdfs.keys(), cmapPdf, symbolsPdf, largeWorkbook, conditionalWorkbook, sharedStringsWorkbook, regexWorkbook, regexLookupWorkbook,
     styledTableWorkbook, presetTableWorkbook, filterHeaderWorkbook, worksheetPositionsWorkbook, largeNumbers, protectedNumbers, continuedFootnote,
     ...fixtures.map(file => generate(path.join(root, file))), rar, nestedArchive, missingEngine];
   // Artifacts remain usable after the source file disappears.
-  await Promise.all([source, ...largeSources, ...imageSources, sharedStringsSource, regexSource, regexLookupSource, styledTableSource,
+  await Promise.all([source, ...largeSources, ...imageSources, cmapSource, symbolsSource, sharedStringsSource, regexSource, regexLookupSource, styledTableSource,
     presetTableSource, filterHeaderSource, worksheetPositionsSource, numbersSource, protectedSource, nestedSource, footnoteSource].map(file => rm(file)));
 
   for (const browserName of browsers) {
@@ -365,6 +396,8 @@ try {
           assert.deepEqual(network, [], `${document.source.name}: network requests`);
           assert.deepEqual(errors, [], `${document.source.name}: browser errors`);
           if (imagePdfs.has(document)) await imagePdfs.get(document)(page);
+          if (document === cmapPdf) await verifyPdfSearchText(page, ['中文']);
+          if (document === symbolsPdf) await verifyPdfSearchText(page, ['αβΩ', '✓✔✗']);
           if (document === continuedFootnote) {
             await expect(page.locator('body > header')).toHaveCSS('padding-top', '12px');
             await expect(page.locator('section.docx > header').first()).toHaveCSS('padding-top', '0px');
@@ -598,6 +631,12 @@ try {
         await verify(fallback);
         assert.equal(await fallback.evaluate(() => window.pdfWorkerBlocked), true);
       }
+      await fallback.goto(cmapPdf.url);
+      await verifyPdfSearchText(fallback, ['中文']);
+      assert.equal(await fallback.evaluate(() => window.pdfWorkerBlocked), true);
+      await fallback.goto(symbolsPdf.url);
+      await verifyPdfSearchText(fallback, ['αβΩ', '✓✔✗']);
+      assert.equal(await fallback.evaluate(() => window.pdfWorkerBlocked), true);
       assert.deepEqual(fallbackErrors, []);
       assert.deepEqual(fallbackNetwork, []);
       await fallback.close();
@@ -633,7 +672,7 @@ try {
   const reportPath = process.env.FILENS_HTML_TEST_REPORT || 'docs/preview-html-validation.json';
   await writeFile(path.resolve(root, reportPath), JSON.stringify({
     observedAt: new Date().toISOString(), platform: `${process.platform}-${process.arch}`,
-    scope: 'Real embedded HTML opened via file:// after CLI exit. Chromium and Firefox use offline mode. WebKit blocks HTTP(S) routes because its automation offline switch also blocks local files. The checks cover readiness and sample pixels in the JPEG 2000, JBIG2 and ICC fixtures.',
+    scope: 'Real embedded HTML opened via file:// after CLI exit. Chromium and Firefox use offline mode. WebKit blocks HTTP(S) routes because its automation offline switch also blocks local files. The checks cover sample pixels in the JPEG 2000, JBIG2 and ICC fixtures and PDF text search using Adobe maps and standard symbol fonts.',
     checks: ['Default HTML mode starts no local HTTP server', 'Source removed before preview', 'Chunked PDF and XLSX reach the final page and formula, including the Firefox fallback without native Base64 decoding', 'An XLSX shared string table renders plain and rich text and recalculates its cross-sheet formula', 'Returning to a frozen XLSX worksheet restores its reading position at the final cell', 'PDF.js opens documents in an offline module worker and terminates workers from rejected password attempts', 'PDF uses its main-thread fallback when direct worker creation is blocked', 'Unicode/URL-delimiter paths and HTML-sensitive names', 'No overwrite of existing files', 'GitHub link', 'Embedded licenses', 'Wrong and correct Office and Numbers passwords', 'Visible errors for missing WASM/Worker support', 'Online CSP blocks outbound fetch before routing', 'Keynote, Pages and Numbers run offline in the tested WebKit browser', 'Numbers reads source ranges and defers offscreen sheet media', 'Embedded archive assets match the build and stay idle for plain text and ordinary ZIP listing', 'Offline RAR entry passwords and nested multipart 7z header passwords support retry', 'WebKit loads embedded WASM by URL when module cloning fails', 'An incomplete engine pair preserves the localhost compatibility fallback'],
     observations
   }, null, 2) + '\n');

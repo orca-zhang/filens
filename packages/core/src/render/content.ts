@@ -31,7 +31,8 @@ export type PatternFillStyle = FillStyle & {
 interface TextMeasurementScope {
   context?: CanvasRenderingContext2D | null;
   baselineWidths?: Array<number | undefined>;
-  fontAvailability?: Map<string, boolean>;
+  fontAvailability?: Map<string, boolean | undefined>;
+  fontLineHeightRatios?: Map<string, number>;
   fontAliases?: ReadonlyMap<string, string>;
 }
 
@@ -252,7 +253,11 @@ export function renderTextFrame(frame: TextFrame, fallbackColor: string, options
     if (paragraph.spaceAfter != null) {
       paragraphElement.style.marginBottom = `${paragraph.spaceAfter}px`;
     }
-    if (paragraph.lineHeight != null) {
+    const fontMetricLineHeight = paragraph.lineHeightUnit === 'font-metrics' &&
+      frame.direction !== 'vertical' && frame.direction !== 'vertical270' ? paragraph.lineHeight : undefined;
+    if (fontMetricLineHeight != null) {
+      applyFontMetricLineHeight(paragraphElement.style, fontMetricLineHeight);
+    } else if (paragraph.lineHeight != null) {
       paragraphElement.style.lineHeight =
         paragraph.lineHeightUnit === 'px' ? `${paragraph.lineHeight}px` : String(paragraph.lineHeight);
     } else {
@@ -292,6 +297,9 @@ export function renderTextFrame(frame: TextFrame, fallbackColor: string, options
       if (bulletFontWeight) {
         bullet.style.fontWeight = bulletFontWeight;
       }
+      if (fontMetricLineHeight != null && !bulletVisual) {
+        applyFontMetricLineHeight(bullet.style, fontMetricLineHeight, paragraphElement.style);
+      }
       if (bulletAdvance > 0 && paragraph.indent != null && paragraph.indent < 0) {
         bullet.style.display = bulletVisual ? 'inline-flex' : 'inline-block';
         bullet.style.width = `${Number(bulletAdvance.toFixed(3))}px`;
@@ -315,6 +323,9 @@ export function renderTextFrame(frame: TextFrame, fallbackColor: string, options
     const hasTabs = paragraph.runs.some((run) => run.text === '\t');
     for (const run of paragraph.runs) {
       const span = renderTextRun(run, paragraphColor, paragraphText, defaultFontSize, frame.wrap === 'none');
+      if (fontMetricLineHeight != null && !span.style.lineHeight) {
+        applyFontMetricLineHeight(span.style, fontMetricLineHeight, paragraphElement.style);
+      }
       if (run.text === '\t') {
         const tabWidth = resolveTabRunWidth(paragraph, lineAdvance, defaultFontSize);
         span.classList.add('pptxv-run--tab');
@@ -334,6 +345,32 @@ export function renderTextFrame(frame: TextFrame, fallbackColor: string, options
   applyShapeAutofitToTextFrame(element, frame, options);
 
   return element;
+}
+
+function applyFontMetricLineHeight(style: CSSStyleDeclaration, lineHeight: number, inherited?: CSSStyleDeclaration): void {
+  if (inherited && !style.fontFamily && !style.fontWeight && !style.fontStyle) return;
+  const measured = Number((lineHeight * measureFontLineHeightRatio(style, inherited)).toFixed(4));
+  if (measured !== Number(inherited?.lineHeight)) style.lineHeight = String(measured);
+}
+
+function measureFontLineHeightRatio(style: CSSStyleDeclaration, inherited?: CSSStyleDeclaration): number {
+  // A larger probe avoids rounding ascent and descent at the slide's font size.
+  const size = 512;
+  const fontStyle = style.fontStyle || inherited?.fontStyle || 'normal';
+  const weight = style.fontWeight || inherited?.fontWeight || '400';
+  const family = style.fontFamily || inherited?.fontFamily || 'system-ui, sans-serif';
+  const font = `${fontStyle} ${weight} ${size}px ${family}`;
+  const cache = textMeasurementScope && (textMeasurementScope.fontLineHeightRatios ??= new Map());
+  const cached = cache?.get(font);
+  if (cached != null) return cached;
+  const context = getTextMeasurementContext();
+  if (!context) return 1;
+  context.font = font;
+  const metrics = context.measureText('Hg');
+  const height = metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent;
+  const ratio = Number.isFinite(height) && height > 0 ? height / size : 1;
+  cache?.set(font, ratio);
+  return ratio;
 }
 
 function applyShapeAutofitToTextFrame(
@@ -358,7 +395,7 @@ function applyShapeAutofitToTextFrame(
     return;
   }
 
-  const metrics = estimateTextFrameMetrics(frame);
+  const metrics = estimateTextFrameMetrics(frame, element);
   if (metrics.width <= 0 || metrics.height <= 0) {
     return;
   }
@@ -378,12 +415,13 @@ function applyShapeAutofitToTextFrame(
   applyAutofitScaleToTextFrameElement(element, scale);
 }
 
-function estimateTextFrameMetrics(frame: TextFrame): { width: number; height: number } {
+function estimateTextFrameMetrics(frame: TextFrame, element: HTMLElement): { width: number; height: number } {
   let maxWidth = 0;
   let totalHeight = 0;
 
-  for (const paragraph of frame.paragraphs) {
-    const defaultFontSize = resolveParagraphTypography(paragraph).fontSize;
+  for (const [index, paragraph] of frame.paragraphs.entries()) {
+    const paragraphElement = element.children[index] as HTMLParagraphElement;
+    const defaultFontSize = Number.parseFloat(paragraphElement.style.fontSize);
     let paragraphWidth = resolveParagraphFirstLineStart(paragraph) + Math.max(paragraph.marginRight ?? 0, 0);
     if (paragraph.bullet) {
       paragraphWidth += resolveBulletAdvance(resolveBulletLabel(paragraph, []), paragraph, defaultFontSize);
@@ -392,7 +430,7 @@ function estimateTextFrameMetrics(frame: TextFrame): { width: number; height: nu
       paragraphWidth += estimateRunAdvance(run, defaultFontSize);
     }
 
-    const lineHeight = estimateParagraphLineHeight(paragraph, defaultFontSize);
+    const lineHeight = estimateParagraphLineHeight(paragraph, paragraphElement, defaultFontSize);
     const paragraphHeight = lineHeight + (paragraph.spaceBefore ?? 0) + (paragraph.spaceAfter ?? 0);
 
     maxWidth = Math.max(maxWidth, paragraphWidth);
@@ -405,7 +443,16 @@ function estimateTextFrameMetrics(frame: TextFrame): { width: number; height: nu
   };
 }
 
-function estimateParagraphLineHeight(paragraph: TextParagraph, defaultFontSize: number): number {
+function estimateParagraphLineHeight(paragraph: TextParagraph, element: HTMLParagraphElement, defaultFontSize: number): number {
+  if (paragraph.lineHeightUnit === 'font-metrics') {
+    const ratio = Number(element.style.lineHeight);
+    let height = ratio * defaultFontSize;
+    for (const child of element.children) {
+      const { lineHeight, fontSize } = (child as HTMLElement).style;
+      height = Math.max(height, (lineHeight ? Number(lineHeight) : ratio) * (Number.parseFloat(fontSize) || defaultFontSize));
+    }
+    return height;
+  }
   const runFontSize = paragraph.runs.reduce((maxSize, run) => Math.max(maxSize, run.fontSize ?? defaultFontSize), defaultFontSize);
   if (paragraph.lineHeight != null) {
     return paragraph.lineHeightUnit === 'px' ? paragraph.lineHeight : runFontSize * paragraph.lineHeight;
@@ -708,7 +755,7 @@ function defaultTabWidth(defaultFontSize: number): number {
 
 function estimateRunAdvance(run: TextParagraph['runs'][number], defaultFontSize: number): number {
   const text = run.capitalization === 'uppercase' ? run.text.toUpperCase() : run.text;
-  return estimateTextWidth(text, run.fontSize ?? defaultFontSize, run.fontFamily, run.bold, run.italic);
+  return estimateTextWidth(text, run.fontSize ?? defaultFontSize, run.fontFamily, run.bold, run.italic, run.letterSpacing);
 }
 
 export function estimateTextWidth(
@@ -716,25 +763,28 @@ export function estimateTextWidth(
   fontSize: number,
   fontFamily?: string,
   bold?: boolean,
-  italic?: boolean
+  italic?: boolean,
+  letterSpacing = 0
 ): number {
   if (!text) {
     return 0;
   }
 
   const measurableText = text.replace(/\n/g, '');
-  const measured = measureTextWidthWithCanvas(measurableText, fontSize, fontFamily, bold, italic);
-  if (measured != null && Number.isFinite(measured) && measured > 0) {
+  const measured = measureTextWidthWithCanvas(measurableText, fontSize, fontFamily, bold, italic, letterSpacing);
+  if (measured != null && Number.isFinite(measured) && (measured > 0 || (letterSpacing !== 0 && measured === 0))) {
     return measured;
   }
 
   let width = 0;
+  let characters = 0;
   for (const character of measurableText) {
     width += estimateCharacterWidth(character);
+    characters++;
   }
 
   const emphasizedWidth = width * (bold ? 1.04 : 1) * (italic ? 1.02 : 1);
-  return emphasizedWidth * fontSize;
+  return Math.max(0, emphasizedWidth * fontSize + characters * letterSpacing);
 }
 
 function measureTextWidthWithCanvas(
@@ -742,7 +792,8 @@ function measureTextWidthWithCanvas(
   fontSize: number,
   fontFamily?: string,
   bold?: boolean,
-  italic?: boolean
+  italic?: boolean,
+  letterSpacing = 0
 ): number | undefined {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
     return undefined;
@@ -771,7 +822,16 @@ function measureTextWidthWithCanvas(
       .filter(Boolean)
       .join(' ');
     context.font = styleParts;
-    return context.measureText(text).width;
+    if (!letterSpacing) return context.measureText(text).width;
+    if (typeof context.letterSpacing !== 'string') {
+      return Math.max(0, context.measureText(text).width + Array.from(text).length * letterSpacing);
+    }
+    context.letterSpacing = `${letterSpacing}px`;
+    try {
+      return Math.max(0, context.measureText(text).width);
+    } finally {
+      context.letterSpacing = '0px';
+    }
   } catch {
     return undefined;
   }
@@ -811,7 +871,8 @@ export function buildFontFamilyStack(fontFamily: string, options: FontStackOptio
   const preferSystemThemeFallback =
     !options.symbol &&
     shouldPreferSystemThemeFontStack(lookupFontFamily) &&
-    shouldUseNeutralThemeFallbackForText(options.sampleText, options.contextText);
+    shouldUseNeutralThemeFallbackForText(options.sampleText, options.contextText) &&
+    !hasFontFamily(fontFamily);
   const add = (value: string | undefined) => {
     if (!value) {
       return;
@@ -1108,7 +1169,7 @@ function resolveSyntheticFontWeight(fontFamily: string | undefined): string | un
     return undefined;
   }
 
-  if (isFontFamilyProbablyAvailable(fontFamily ?? normalized)) {
+  if (hasFontFamily(fontFamily ?? normalized, true)) {
     return undefined;
   }
 
@@ -1131,47 +1192,35 @@ function scaleSyntheticFontWeight(scale: number): number {
   return Math.round(clamped / SYNTHETIC_FONT_WEIGHT_STEP) * SYNTHETIC_FONT_WEIGHT_STEP;
 }
 
-function isFontFamilyProbablyAvailable(fontFamily: string): boolean {
-  const candidates = Array.from(
-    new Set([normalizeFontFamilyName(fontFamily), normalizeLocalizedFontAlias(fontFamily)].filter(shouldProbeFontFamily))
-  );
-  if (!candidates.length) {
-    return true;
-  }
-
-  return candidates.some((candidate) => probeExactFontFamilyAvailability(candidate));
-}
-
-function shouldProbeFontFamily(fontFamily: string): boolean {
+function hasFontFamily(fontFamily: string, assumeAvailable = false): boolean {
+  if (embeddedFontAlias(fontFamily)) return true;
   const normalized = normalizeFontFamilyName(fontFamily);
-  if (!normalized || normalized.includes(',')) {
-    return false;
-  }
+  if (!normalized || normalized.includes(',')) return assumeAvailable;
+  if (/^(serif|sans-serif|monospace|system-ui|ui-sans-serif|cursive|fantasy|emoji|math|fangsong)$/i.test(normalized)) return true;
 
-  return !/^(serif|sans-serif|monospace|system-ui|ui-sans-serif|cursive|fantasy|emoji|math|fangsong)$/i.test(normalized);
+  const alias = normalizeLocalizedFontAlias(normalized);
+  return (probeExactFontFamilyAvailability(normalized) ?? assumeAvailable) ||
+    (alias !== normalized && (probeExactFontFamilyAvailability(alias) ?? assumeAvailable));
 }
 
-function probeExactFontFamilyAvailability(fontFamily: string): boolean {
+function probeExactFontFamilyAvailability(fontFamily: string): boolean | undefined {
   // Fonts can be loaded or removed between renders. Keep probe results only
   // for this synchronous render, alongside its measurement canvas.
-  const cache = textMeasurementScope && (textMeasurementScope.fontAvailability ??= new Map<string, boolean>());
+  const cache = textMeasurementScope && (textMeasurementScope.fontAvailability ??= new Map<string, boolean | undefined>());
   const cacheKey = normalizeFontFamilyName(fontFamily).toLowerCase();
-  const cached = cache?.get(cacheKey);
-  if (cached != null) {
-    return cached;
-  }
+  if (cache?.has(cacheKey)) return cache.get(cacheKey);
 
   const available = detectExactFontFamilyAvailability(fontFamily);
   cache?.set(cacheKey, available);
   return available;
 }
 
-function detectExactFontFamilyAvailability(fontFamily: string): boolean {
+function detectExactFontFamilyAvailability(fontFamily: string): boolean | undefined {
   const baselineFamilies = ['monospace', 'serif', 'sans-serif'] as const;
   const baselineWidths = textMeasurementScope?.baselineWidths ?? baselineFamilies.map((family) => measureFontAvailabilityWidth(family));
   if (textMeasurementScope) textMeasurementScope.baselineWidths = baselineWidths;
   if (baselineWidths.some((width) => width == null)) {
-    return true;
+    return undefined;
   }
 
   return baselineFamilies.some((family, index) => {
@@ -1212,6 +1261,7 @@ function resolveRequestedFontStyle(fontFamily: string | undefined, italic = fals
 }
 
 function resolveRunLetterSpacing(run: TextParagraph['runs'][number], contextText?: string): string | undefined {
+  if (run.letterSpacing != null) return `${run.letterSpacing}px`;
   const text = run.text.replace(/[\n\t]/g, '').trim();
   if (text.length < 2 || /\s/.test(text)) {
     return undefined;
@@ -1227,6 +1277,9 @@ function resolveRunLetterSpacing(run: TextParagraph['runs'][number], contextText
     return undefined;
   }
   if ((run.fontSize ?? 0) < 16) {
+    return undefined;
+  }
+  if (run.fontFamily && hasFontFamily(run.fontFamily)) {
     return undefined;
   }
   return '-0.04em';

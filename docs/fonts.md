@@ -96,6 +96,11 @@ rendered page. Where available, `fontFamily` contains the engine's PDF font name
 including its subset prefix. Decoded embedded outline fonts and Type 3 fonts with
 PDF glyph programs report `source: 'embedded'`. Entries with unverified
 provenance retain `unknown`, including standard fonts using system fallback.
+The web builds and CLI offline HTML provide PDF.js with on-demand substitute
+outlines for non-embedded `Symbol` and `ZapfDingbats`. Successfully registered
+substitutes report `source: 'fallback'` and `status: 'substituted'`. PDF.js uses
+the Zapf Dingbats encoding for text selection and search when the font supplies
+no Unicode mapping.
 On a cached first-page reopen, the preview can request that page's rendering
 operators in the background to recover font metadata. PDF.js manages font bytes,
 glyph selection and substitution.
@@ -473,6 +478,8 @@ loading events for referenced families and known aliases. They coalesce font
 loads before refreshing and keep explicit host mappings. An authored face can
 take over from an automatically chosen font pack when the host makes it
 available. These refreshes use the faces already registered by the page.
+PPTX prefers the authored Office theme family when the browser's local font
+probe detects it and renders available faces with their native letter spacing.
 
 Call `previewer.refreshFonts?.()` after registering an already loaded `FontFace`
 or removing a host face with `document.fonts.delete()`. The Vue `Preview` ref

@@ -7,15 +7,23 @@ const spill = (address, ref, expression, cache = '', type = 'n', metadata = 0) =
   `<c r="${address}" t="${type}"${metadata ? ` cm="${metadata}"` : ''}><f t="array" ref="${ref}">${expression}</f>${cache}</c>`;
 const sheet = (...rows) => `<worksheet><sheetFormatPr defaultColWidth="21"/><sheetData>${rows.join('')}</sheetData></worksheet>`;
 
-export async function createRandomWorkbook() {
+export async function createRandomWorkbook(mode = 'declared') {
   const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
+  if (mode === 'zero') {
+    const workbook = await zip.file('xl/workbook.xml').async('string');
+    zip.file('xl/workbook.xml', workbook.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>'));
+  }
+  const final = "INDEX('Large Spill'!A1#,1048576,16384)";
   zip.file('xl/worksheets/summary.xml', sheet(
     row(1, formula('A1', 'RAND()'), formula('B1', 'RANDBETWEEN(-4,-2)'),
       formula('C1', 'A1=A1'), formula('D1', 'RANDBETWEEN(4,3)'), '<c r="E1"><f>RAND()</f><v>0.125</v></c>'),
-    row(2, formula('A2', "INDEX('Large Spill'!A1#,1048576,16384)"),
+    row(2, mode === 'zero' ? spill('A2', 'A2', final, '<v>0</v>', 'n', 2) : formula('A2', final),
       formula('B2', "ROWS('Large Spill'!A1#)*COLUMNS('Large Spill'!A1#)"))));
+  zip.file('xl/worksheets/ledger.xml', sheet(row(1,
+    spill('A1', mode === 'declared' ? 'A1:B2' : 'A1', 'RANDBETWEEN({-4;5},{-3,10})', '', 'n', 2))));
   zip.file('xl/worksheets/large.xml', sheet(row(1,
-    spill('A1', 'A1:XFD1048576', '_xlfn.RANDARRAY(1048576,16384,10,1000000,TRUE)', '', 'n', 2))));
+    spill('A1', mode === 'declared' ? 'A1:XFD1048576' : 'A1', '_xlfn.RANDARRAY(1048576,16384,10,1000000,TRUE)',
+      mode === 'zero' ? '<v>0</v>' : '', 'n', 2))));
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
@@ -447,9 +455,9 @@ export async function createBlockedSpillWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export async function createInferredSpillWorkbook(useZeroCache = false) {
+export async function createInferredSpillWorkbook(useZeroCache = false, recalculate = useZeroCache) {
   const zip = await JSZip.loadAsync(await createArraySpillWorkbook());
-  if (useZeroCache) {
+  if (recalculate) {
     const workbook = await zip.file('xl/workbook.xml').async('string');
     zip.file('xl/workbook.xml', workbook.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>'));
   }
@@ -459,7 +467,8 @@ export async function createInferredSpillWorkbook(useZeroCache = false) {
       dynamic('C1', "INDEX('Large Spill'!A1#,1048576,16384)"), formula('D1', "'Large Spill'!XFD1048576"),
       dynamic('E1', 'SUM(Ledger!A1#)')),
     row(2, dynamic('A2', 'FILTER(Ledger!A1#,Ledger!B1:B4&gt;G2+F2)'),
-      dynamic('D2', 'SEQUENCE(ROWS(A2#),2,40)'), formula('G2', '2+2'))));
+      dynamic('D2', 'SEQUENCE(ROWS(A2#),2,40)'), formula('G2', '2+2')),
+    row(4, value('A4', 99))).replace('<sheetFormatPr defaultColWidth="21"/>', '<sheetFormatPr defaultColWidth="21" zeroHeight="1"/>'));
   zip.file('xl/worksheets/ledger.xml', sheet(row(1, dynamic('A1', 'SEQUENCE(4,2)'))));
   zip.file('xl/worksheets/large.xml', '<worksheet><sheetFormatPr defaultColWidth="21" zeroHeight="1"/><sheetData>'
     + row(1, dynamic('A1', 'SEQUENCE(1048576,16384)')) + '<row r="2" hidden="1"/></sheetData></worksheet>');

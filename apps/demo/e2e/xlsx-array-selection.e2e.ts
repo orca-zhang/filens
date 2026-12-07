@@ -66,11 +66,12 @@ test('displays saved XLSX rich errors through the final cell', async ({ page }) 
   await expect(cell(1_048_576, 16_384)).toBeInViewport();
 });
 
-test('keeps XLSX random spill values stable while scrolling to the final cell', async ({ page }) => {
+for (const mode of ['declared', 'anchor', 'zero']) test(`keeps XLSX random spill values stable through the final cell (${mode})`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2024-01-01T12:00:00Z'));
   await page.goto('./?view=preview&lang=en');
   await page.locator('.wb-upload input[type=file]').setInputFiles({
     name: 'random.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    buffer: Buffer.from(await createRandomWorkbook())
+    buffer: Buffer.from(await createRandomWorkbook(mode))
   });
   const grid = page.locator('.xlsxv-grid');
   const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
@@ -83,13 +84,15 @@ test('keeps XLSX random spill values stable while scrolling to the final cell', 
   await expect(cell(1, 4)).toHaveText('#NUM!');
   await expect(cell(1, 5)).toHaveText('0.125');
   await expect(cell(2, 2)).toHaveText('17179869184');
+  await expect(cell(2, 1)).toHaveText(/^[1-9]\d+$/);
+  const referenced = await cell(2, 1).textContent();
   await page.locator('.xlsxv-sheet-tabs').getByRole('button', { name: 'Large Spill', exact: true }).click();
   const first = cell(1, 1);
   await expect(first).toHaveText(/^\d+$/);
   const original = (await first.textContent())!;
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
   const final = cell(1_048_576, 16_384);
-  await expect(final).toHaveText(/^\d+$/);
+  await expect(final).toHaveText(referenced!);
   await expect(final).toBeInViewport();
   const last = Number(await final.textContent());
   expect(last).toBeGreaterThanOrEqual(10);

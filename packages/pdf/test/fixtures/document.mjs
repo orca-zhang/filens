@@ -44,6 +44,43 @@ export function encodePdfObjects(objects, version = '1.7') {
   return new TextEncoder().encode(text);
 }
 
+export function createPdfCMapFixture() {
+  const latin = 'BT /F1 24 Tf 24 140 Td (Latin page) Tj ET\n';
+  // GBK bytes for 中文. The font uses its predefined encoding and CID collection.
+  const chinese = 'BT /F1 24 Tf 24 140 Td <D6D0CEC4> Tj ET\n';
+  return encodePdfObjects([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] /Resources << /Font << /F1 6 0 R >> >> /Contents 8 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type0 /BaseFont /STSong-Light /Encoding /GBKp-EUC-H /DescendantFonts [9 0 R] >>',
+    `<< /Length ${latin.length} >>\nstream\n${latin}endstream`,
+    `<< /Length ${chinese.length} >>\nstream\n${chinese}endstream`,
+    '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /STSong-Light /DW 1000 /FontDescriptor 10 0 R'
+      + ' /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 4 >> >>',
+    '<< /Type /FontDescriptor /FontName /STSong-Light /Flags 6 /FontBBox [-25 -254 1000 880] /ItalicAngle 0'
+      + ' /Ascent 880 /Descent -120 /CapHeight 880 /StemV 80 >>'
+  ]);
+}
+
+export function createPdfStandardSymbolFixture() {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '',
+    ...['Helvetica', 'Symbol', 'ZapfDingbats'].map(name => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} >>`)];
+  const pages = [];
+  const commands = ['(Standard fonts)', '<616257>', '<333437>'];
+  for (let index = 0; index < 9; index++) {
+    const font = index === 4 ? 1 : index === 8 ? 2 : 0;
+    const content = `BT /F 72 Tf 40 600 Td ${commands[font]} Tj ET\n`;
+    const id = objects.length + 1;
+    pages.push(`${id} 0 R`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 700 700] /Resources << /Font << /F ${font + 3} 0 R >> >> /Contents ${id + 1} 0 R >>`,
+      `<< /Length ${content.length} >>\nstream\n${content}endstream`);
+  }
+  objects[1] = `<< /Type /Pages /Kids [${pages.join(' ')}] /Count ${pages.length} >>`;
+  return encodePdfObjects(objects);
+}
+
 export function createPdfMeshShadingFixture(rows = 1024) {
   const mesh = new Uint8Array(rows * 14);
   const coordinates = new DataView(mesh.buffer);

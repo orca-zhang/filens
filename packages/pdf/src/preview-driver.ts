@@ -82,6 +82,7 @@ interface PdfRendererFont {
   missingFile?: boolean;
   disableFontFace?: boolean;
   isInvalidPDFjsFont?: boolean;
+  isInternalFont?: boolean;
   isType3Font?: boolean;
   charProcOperatorList?: Record<string, unknown>;
 }
@@ -931,11 +932,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         ...(this.localWorker ? { worker: this.localWorker.worker } : {}),
         // PDF.js only stops background downloads when both options are set.
         ...(useRanges ? { disableStream: true, disableAutoFetch: true } : {}),
-        // Font provenance below depends on PDF.js having no standardFontDataUrl
-        // or other external source of outline font bytes.
         password: context.descriptor.password
       };
-      const task = pdfjs.getDocument(taskOptions);
+      const task = pdfjs.getDocument(taskOptions, controller.signal);
       this.loadingTask = task;
       this.protectedInput = protectedInput;
       protectedInput = undefined;
@@ -2121,12 +2120,15 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         ? font.name.trim() : '';
       // PDF.js can clear data after binding. Its MIME type and missing-file flag
       // survive that cleanup; Type 3 fonts instead carry PDF glyph programs.
+      const outline = !font?.isInvalidPDFjsFont && font?.missingFile === false && font.mimetype?.startsWith('font/');
+      const fallback = outline && font?.isInternalFont === true;
       const embedded = !font?.isInvalidPDFjsFont && (type3 ? Boolean(Object.keys(font?.charProcOperatorList ?? {}).length)
-        : font?.missingFile === false && typeof font.mimetype === 'string' && font.mimetype.startsWith('font/'));
+        : outline && !fallback);
       const fontFamily = name || style?.fontFamily || font?.fallbackName;
       if (!fontFamily) continue;
-      const source = embedded ? 'embedded' : 'unknown';
-      const status = embedded && (type3 || font?.disableFontFace === false) ? 'available' : 'unknown';
+      const source = embedded ? 'embedded' : fallback ? 'fallback' : 'unknown';
+      const status = embedded && (type3 || font?.disableFontFace === false) ? 'available'
+        : fallback && font?.disableFontFace === false ? 'substituted' : 'unknown';
       if (previous && previous.fontFamily === fontFamily && previous.source === source && previous.status === status) continue;
       this.fonts.set(fontId, {
         fontId, fontFamily, source, status,

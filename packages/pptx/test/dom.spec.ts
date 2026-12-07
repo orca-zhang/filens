@@ -2419,7 +2419,8 @@ describe('renderSlideToElement', () => {
               runs: [
                 {
                   text: 'Alpha',
-                  fontSize: 18
+                  fontSize: 18,
+                  letterSpacing: 2
                 },
                 {
                   text: '\t'
@@ -2447,7 +2448,7 @@ describe('renderSlideToElement', () => {
     const widths = tabRuns.map((run) => Number.parseFloat(run.style.width));
 
     expect(tabRuns.map((run) => run.textContent)).toEqual(['\t', '\t']);
-    expect(widths[0]).toBeGreaterThan(0);
+    expect(widths[0]).toBeCloseTo(100.32, 3);
     expect(widths[1]).toBeGreaterThan(0);
     expect(widths[0]).toBeGreaterThan(widths[1]);
   });

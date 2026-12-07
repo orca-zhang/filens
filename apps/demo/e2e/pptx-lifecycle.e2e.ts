@@ -20,7 +20,116 @@ import { buildSlideAnimationsFixture } from '../../../packages/pptx/test/fixture
 import { buildSlideColorsFixture } from '../../../packages/pptx/test/fixtures/slide-colors';
 import { buildSlideSoundsFixture } from '../../../packages/pptx/test/fixtures/slide-sounds';
 import { buildTimedPlaybackFixture } from '../../../packages/pptx/test/fixtures/timed-playback';
+import { buildPlaceholderAutofitFixture } from '../../../packages/pptx/test/fixtures/text-autofit';
+import { buildParagraphSpacingFixture } from '../../../packages/pptx/test/fixtures/paragraph-spacing';
+import { buildTextColumnsFixture } from '../../../packages/pptx/test/fixtures/text-columns';
 import { countNearbyPixels, readViewportPixels } from './screenshot-pixels';
+
+test('fits inherited placeholder text using the saved font scale', async ({ page }) => {
+  const base = await readFile(resolve('packages/core/fixtures-text-theme.pptx'));
+  await page.goto('./?view=preview&lang=en');
+  const input = page.locator('input[type=file]').first();
+  const upload = (buffer: Buffer) => input.setInputFiles({
+    name: 'placeholder-autofit.pptx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer
+  });
+  const run = page.locator('.pptxv-slide .pptxv-run').getByText('Inherited bullet placeholder style.', { exact: true });
+  const lines = () => run.evaluate(element => element.getClientRects().length);
+
+  await upload(base);
+  await expect.poll(lines).toBeGreaterThan(1);
+  await upload(Buffer.from(await buildPlaceholderAutofitFixture(base)));
+  await expect.poll(() => run.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeCloseTo(13.333, 2);
+  await expect.poll(lines).toBe(1);
+});
+
+test('renders saved positive and negative character spacing in a PowerPoint deck', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first()
+    .setInputFiles(resolve('apps/demo/public/samples/filens-introduction.en.pptx'));
+
+  const firstSlide = page.locator('.pptxv-slide-shell[data-slide-index="0"] .pptxv-slide');
+  for (const [text, spacing] of [['FILE LENS  ·  FILE NATIVE SERVICES', 3.733], ['File intelligence', -0.533]] as const) {
+    const run = firstSlide.locator('.pptxv-run').getByText(text, { exact: true });
+    const metrics = await run.evaluate(el => {
+      const style = getComputedStyle(el);
+      const body = el.closest('.pptxv-slide') as HTMLElement;
+      const scale = body.getBoundingClientRect().width / parseFloat(body.style.width);
+      const width = el.getBoundingClientRect().width;
+      const control = el.cloneNode(true) as HTMLElement;
+      control.style.cssText += ';position:absolute;visibility:hidden;white-space:nowrap;letter-spacing:0';
+      el.parentElement!.appendChild(control);
+      const delta = (width - control.getBoundingClientRect().width) / scale;
+      control.remove();
+      return { spacing: parseFloat(style.letterSpacing), delta };
+    });
+    expect(metrics.spacing).toBeCloseTo(spacing, 2);
+    expect(Math.sign(metrics.delta)).toBe(Math.sign(spacing));
+  }
+});
+
+test('uses authored paragraph spacing inside autofitted PPTX text', async ({ page }) => {
+  const base = await readFile(resolve('packages/core/fixtures-text-theme.pptx'));
+  await page.goto('./?view=preview&lang=en');
+  const input = page.locator('input[type=file]').first();
+  await input.setInputFiles({
+    name: 'paragraph-spacing.pptx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(await buildParagraphSpacingFixture(base, false, true))
+  });
+
+  const frame = page.locator('.pptxv-slide .pptxv-text-frame').filter({ hasText: 'First spacing paragraph' });
+  const paragraphs = frame.locator('.pptxv-paragraph');
+  await expect(paragraphs).toHaveCount(3);
+  const margins = await paragraphs.evaluateAll(elements => elements.map(element => {
+    const style = getComputedStyle(element);
+    return [parseFloat(style.marginTop), parseFloat(style.marginBottom)];
+  }));
+  expect(margins[0]).toEqual([0, 8]);
+  expect(margins[1][0]).toBeCloseTo(40 / 3, 1);
+  expect(margins[1][1]).toBe(10);
+  expect(margins[2]).toEqual([0, 0]);
+});
+
+test('flows PPTX text down authored columns in either order and clips overflow', async ({ page }) => {
+  const bytes = await buildTextColumnsFixture(await readFile(resolve('packages/core/fixtures-bodypr-wrap-anchor.pptx')));
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'text-columns.pptx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    buffer: Buffer.from(bytes)
+  });
+  for (const [label, sign] of [['Left', 1], ['Right', -1]] as const) {
+    const frame = page.locator('.pptxv-slide .pptxv-text-frame').filter({ hasText: `${label} 1` });
+    await expect(frame).toHaveCSS('column-count', '3');
+    await expect(frame).toHaveCSS('column-gap', '10px');
+    await expect(frame).toHaveCSS('overflow-x', 'clip');
+    const { pos, visibleEnd, overflowStart, startDirection } = await frame.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      const scale = box.width / 300;
+      const runs = [...element.querySelectorAll<HTMLElement>('.pptxv-run')].filter(run => run.textContent.trim());
+      return {
+        pos: runs.map(run => {
+          const rect = run.getBoundingClientRect();
+          return { x: (rect.left - box.left) / scale, y: (rect.top - box.top) / scale };
+        }),
+        visibleEnd: element.contains(document.elementFromPoint(runs[5].getBoundingClientRect().left + 2, runs[5].getBoundingClientRect().top + 5)),
+        overflowStart: element.contains(document.elementFromPoint(runs[6].getBoundingClientRect().left + 2, runs[6].getBoundingClientRect().top + 5)),
+        startDirection: getComputedStyle(runs[0]).direction
+      };
+    });
+    expect(pos).toHaveLength(8);
+    expect(pos[1].x).toBeCloseTo(pos[0].x, 1);
+    expect(pos[1].y - pos[0].y).toBeCloseTo(18.667, 1);
+    expect(Math.abs(pos[2].y - pos[0].y)).toBeLessThan(3);
+    expect(pos[2].x - pos[0].x).toBeCloseTo(sign * (290 / 3), 1);
+    expect(pos[4].x - pos[2].x).toBeCloseTo(sign * (290 / 3), 1);
+    expect(startDirection).toBe('ltr');
+    expect(visibleEnd).toBe(true);
+    expect(overflowStart).toBe(false);
+  }
+});
 
 test('centers adjusted vertical arrow callout labels in their rectangular bodies', async ({ page }) => {
   await page.goto('./?view=preview&lang=en');

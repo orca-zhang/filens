@@ -6,6 +6,7 @@ import { formatChartDataValue, formatChartPercent, formatXYLabelValue } from '..
 import { chartSliceFractions, largestSlicePercent } from '../chart-slices';
 import { wrapChartLabel } from '../chart-label-wrap';
 import { placeCircularLabels, type CircularLabel, type CircularLabelBox, type CircularLabelSector } from '../chart-label-placement';
+import { canFlowTextColumns } from '../text-columns';
 import type {
   ChartItem,
   ChartDateAxis,
@@ -206,6 +207,7 @@ function renderTextItem(item: Extract<SlideItem, { kind: 'text' }>, registry: Me
   if (autoHeight) {
     textFrame.style.height = 'auto';
   }
+  if (!autoWidth && !autoHeight) applyTextColumns(textFrame, item.textFrame);
   if (item.fill.type === 'picture') {
     textFrame.style.position = 'relative';
     textFrame.style.zIndex = '1';
@@ -271,6 +273,7 @@ function renderShapeItem(item: ShapeItem, registry: MediaResolver): HTMLElement 
       omitPlaceholderBulletLabels: Boolean(item.placeholder?.type)
     });
     overlay.classList.add('pptxv-shape-text');
+    if (item.transform.width > 0 && item.transform.height > 0) applyTextColumns(overlay, item.textFrame);
     applyShapeTextBounds(overlay, item);
     element.appendChild(overlay);
   }
@@ -278,6 +281,18 @@ function renderShapeItem(item: ShapeItem, registry: MediaResolver): HTMLElement 
   appendItemLinkOverlay(element, item, !item.textFrame || !hasLinkedTextRuns(item.textFrame));
 
   return element;
+}
+
+function applyTextColumns(element: HTMLElement, frame: TextFrame): void {
+  const count = frame.columns ?? 1;
+  if (count <= 1 || !canFlowTextColumns(frame)) return;
+
+  element.classList.add('pptxv-text-columns');
+  element.dir = frame.rtlColumns ? 'rtl' : 'ltr';
+  element.style.columnCount = String(count);
+  element.style.columnGap = `${Math.max(0, frame.columnSpacing ?? 0)}px`;
+  // CSS places overflow columns on the inline axis.
+  if (frame.verticalOverflow === 'clip') element.style.overflowX = 'clip';
 }
 
 function applyShapeTextBounds(element: HTMLElement, item: ShapeItem): void {
@@ -290,7 +305,7 @@ function applyShapeTextBounds(element: HTMLElement, item: ShapeItem): void {
   element.style.left = `${bounds.left}px`;
   element.style.right = '';
   element.style.width = `${boxWidth}px`;
-  element.style.height = 'auto';
+  element.style.height = element.style.columnCount ? `${boxHeight}px` : 'auto';
   element.style.maxHeight = `${boxHeight}px`;
   element.style.bottom = '';
   element.style.transform = '';

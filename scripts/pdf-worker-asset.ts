@@ -1,5 +1,6 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { minify } from 'terser';
 import type { Plugin } from 'vite';
 
@@ -45,6 +46,7 @@ export async function readPdfWorker(minified: boolean, { readOnly = false } = {}
   source = patchProtectedWorkerInput(source);
   source = patchImageCodecLoading(source);
   source = patchIccLoading(source);
+  source = patchStandardSymbolFonts(source);
   source = replace(source, '        fingerprints,\n        htmlForXfa\n',
     '        fingerprints,\n        filensEncrypted: Boolean(pdfManager.pdfDocument.xref.encrypt),\n        filensOpenAction: pdfManager.pdfDocument.catalog.hasFilensOpenAction,\n        filensPageLabels: pdfManager.pdfDocument.catalog.hasFilensPageLabels,\n        htmlForXfa\n');
   if (readOnly) {
@@ -62,6 +64,27 @@ export async function readPdfWorker(minified: boolean, { readOnly = false } = {}
     module: true, ecma: 2020, format: { comments: /@license|@licstart|@preserve|^!|pdfjsVersion/ }
   });
   return Buffer.from(code!);
+}
+
+function patchStandardSymbolFonts(source: string): string {
+  source = replace(source, '    this.psName = null;', '    this.psName = null;\n    this.isInternalFont = properties.isInternalFont === true;');
+  source = replace(source, '    const fontData = this.font.exportData();', `    const fontData = this.font.exportData();
+    if (this.font.isInternalFont) (fontData.extra ??= {}).isInternalFont = true;`);
+  return replace(source, `    const glyphsUnicodeMap = getGlyphsUnicode();
+    for (const charcode in encoding) {
+      let glyphName = encoding[charcode];
+      if (glyphName === "") {
+        continue;
+      }
+      let unicode = glyphsUnicodeMap[glyphName];`, `    const glyphsUnicodeMap = getGlyphsUnicode();
+    const dingbats = properties.defaultEncoding === ZapfDingbatsEncoding || getStandardFontName(properties.name) === "ZapfDingbats"
+      ? getDingbatsGlyphsUnicode() : null;
+    for (const charcode in encoding) {
+      let glyphName = encoding[charcode];
+      if (glyphName === "") {
+        continue;
+      }
+      let unicode = dingbats?.[glyphName] ?? glyphsUnicodeMap[glyphName];`);
 }
 
 function patchStreamCancellation(source: string): string {
@@ -399,16 +422,17 @@ export function pdfWorkerAsset(): Plugin {
   };
 }
 
-export async function readPdfImageWasmNotices(): Promise<string> {
+export async function readPdfAssetNotices(includeFontAssets = true): Promise<string> {
   const files = ['LICENSE_OPENJPEG', 'LICENSE_PDFJS_OPENJPEG', 'LICENSE_JBIG2', 'LICENSE_PDFJS_JBIG2',
-    'LICENSE_QCMS', 'LICENSE_PDFJS_QCMS'];
-  const notices = await Promise.all(files.map(name => readFile(require.resolve(`pdfjs-dist/wasm/${name}`), 'utf8')));
+    'LICENSE_QCMS', 'LICENSE_PDFJS_QCMS'].map(name => `pdfjs-dist/wasm/${name}`);
+  if (includeFontAssets) files.push('pdfjs-dist/cmaps/LICENSE', 'pdfjs-dist/standard_fonts/LICENSE_FOXIT');
+  const notices = await Promise.all(files.map(name => readFile(require.resolve(name), 'utf8')));
   return notices.join('\n\n');
 }
 
-export function pdfImageWasmAsset(): Plugin {
+export function pdfAssets({ includeFontAssets = true } = {}): Plugin {
   return {
-    name: 'filens-pdf-image-wasm', enforce: 'pre', apply: 'build',
+    name: 'filens-pdf-assets', enforce: 'pre', apply: 'build',
     async transform(code, id) {
       if (!id.replaceAll('\\', '/').endsWith('/pdf/src/pdf-display.ts')) return;
       for (const file of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) {
@@ -417,7 +441,31 @@ export function pdfImageWasmAsset(): Plugin {
         const reference = this.emitFile({ type: 'asset', fileName: `pdf/${file}`, source: bytes });
         code = replace(code, `new URL('${resource}', import.meta.url).href`, `import.meta.ROLLUP_FILE_URL_${reference}`);
       }
-      this.emitFile({ type: 'asset', fileName: 'pdf/THIRD-PARTY-NOTICES.txt', source: await readPdfImageWasmNotices() });
+      const mapLicense = 'pdfjs-dist/cmaps/LICENSE';
+      const mapUrl = `new URL('${mapLicense}', import.meta.url).href`;
+      const fontLicense = 'pdfjs-dist/standard_fonts/LICENSE_FOXIT';
+      const fontUrl = `new URL('${fontLicense}', import.meta.url).href`;
+      if (includeFontAssets) {
+        const licensePath = require.resolve(mapLicense);
+        const directory = dirname(licensePath);
+        for (const file of (await readdir(directory)).sort()) {
+          if (/^[a-z0-9-]+\.bcmap$/i.test(file)) {
+            this.emitFile({ type: 'asset', fileName: `pdf/cmaps/${file}`, source: await readFile(join(directory, file)) });
+          }
+        }
+        const license = this.emitFile({ type: 'asset', fileName: 'pdf/cmaps/LICENSE', source: await readFile(licensePath) });
+        code = replace(code, mapUrl, `import.meta.ROLLUP_FILE_URL_${license}`);
+        for (const file of ['FoxitDingbats.pfb', 'FoxitSymbol.pfb', 'LICENSE_FOXIT']) {
+          const reference = this.emitFile({ type: 'asset', fileName: `pdf/standard_fonts/${file}`,
+            source: await readFile(require.resolve(`pdfjs-dist/standard_fonts/${file}`)) });
+          if (file === 'LICENSE_FOXIT') code = replace(code, fontUrl, `import.meta.ROLLUP_FILE_URL_${reference}`);
+        }
+      } else {
+        // The offline mobile SDKs have a separate compressed-size ceiling.
+        code = replace(code, '() => ' + mapUrl, 'undefined');
+        code = replace(code, '() => ' + fontUrl, 'undefined');
+      }
+      this.emitFile({ type: 'asset', fileName: 'pdf/THIRD-PARTY-NOTICES.txt', source: await readPdfAssetNotices(includeFontAssets) });
       return { code, map: null };
     }
   };

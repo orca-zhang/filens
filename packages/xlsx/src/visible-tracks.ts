@@ -93,18 +93,22 @@ function firstAtLeast(blocks: Uint32Array | Float64Array, value: number, field: 
   return low * 3;
 }
 
-const tracks = new WeakMap<ParsedSheet, { rows: VisibleTracks; columns: VisibleTracks }>();
+const tracks = new WeakMap<ParsedSheet, { rows: VisibleTracks; columns: VisibleTracks;
+  hiddenRows?: readonly ParsedTrackRange[]; hiddenColumns?: readonly ParsedTrackRange[] }>();
 export function sheetTracks(sheet: ParsedSheet) {
   const rows = Math.max(1, sheet.rowCount), columns = Math.max(1, sheet.columnCount);
-  let known = tracks.get(sheet);
-  if (known?.rows.sourceCount !== rows || known.columns.sourceCount !== columns) {
-    known = {
-      rows: known?.rows.sourceCount === rows ? known.rows : new VisibleTracks(rows, sheet.hiddenRows),
-      columns: known?.columns.sourceCount === columns ? known.columns : new VisibleTracks(columns, sheet.hiddenColumns)
-    };
-    tracks.set(sheet, known);
-  }
-  return known;
+  const { hiddenRows, hiddenColumns } = sheet;
+  const known = tracks.get(sheet);
+  const knownRows = known?.rows.sourceCount === rows && known.hiddenRows === hiddenRows ? known.rows : undefined;
+  const knownColumns = known?.columns.sourceCount === columns && known.hiddenColumns === hiddenColumns ? known.columns : undefined;
+  if (known && knownRows && knownColumns) return known;
+  const next = {
+    rows: knownRows ?? new VisibleTracks(rows, hiddenRows),
+    columns: knownColumns ?? new VisibleTracks(columns, hiddenColumns),
+    hiddenRows, hiddenColumns
+  };
+  tracks.set(sheet, next);
+  return next;
 }
 
 export function appendTrack(ranges: ParsedTrackRange[], index: number): void {

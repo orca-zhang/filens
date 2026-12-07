@@ -27,6 +27,8 @@ import { buildSlideAnimationsFixture } from './fixtures/slide-animations';
 import { buildSlideColorsFixture } from './fixtures/slide-colors';
 import { buildSlideSoundsFixture, cueAudioPart, transitionAudioPart } from './fixtures/slide-sounds';
 import { buildOleObjectsFixture, embeddedObjectName, embeddedObjectPart } from './fixtures/ole-objects';
+import { buildPlaceholderAutofitFixture } from './fixtures/text-autofit';
+import { buildParagraphSpacingFixture } from './fixtures/paragraph-spacing';
 
 const BULLET = '\u2022';
 const SOFT_HYPHEN = '\u00AD';
@@ -800,7 +802,7 @@ describe('loadPptx', () => {
       expect(bodyItem.textFrame?.padding.bottom).toBeCloseTo(7.2, 4);
       expect(bulletParagraph?.marginLeft).toBeGreaterThan(0);
       expect(bulletParagraph?.indent).toBeLessThan(0);
-      expect(bulletParagraph?.lineHeightUnit).toBe('multiple');
+      expect(bulletParagraph?.lineHeightUnit).toBe('font-metrics');
       expect(styledRun?.strike).toBe(true);
       expect(styledRun?.highlightColor).toBe('#FFF3A3');
       expect(baselineParagraph?.runs[1]?.baselineShift).toBeCloseTo(-0.25, 4);
@@ -851,6 +853,91 @@ describe('loadPptx', () => {
       expect(inheritedBulletItem.textFrame?.padding.top).toBeCloseTo(7.2, 4);
       expect(inheritedBulletItem.textFrame?.padding.bottom).toBeCloseTo(9.6, 4);
     }
+  });
+
+  it('keeps inherited and overridden run tracking when the placeholder shrinks', async () => {
+    const base = await readFixture('fixtures-text-theme.pptx');
+    const zip = await JSZip.loadAsync(await buildPlaceholderAutofitFixture(base));
+    const master = 'ppt/slideMasters/slideMaster1.xml';
+    const slide = 'ppt/slides/slide1.xml';
+    const masterXml = await zip.file(master)!.async('string');
+    zip.file(master, masterXml.replace('<a:rPr sz="1600" i="1"><a:solidFill><a:schemeClr val="accent6"/>',
+      '<a:rPr sz="1600" i="1" spc="150"><a:solidFill><a:schemeClr val="accent6"/>'));
+    const slideXml = await zip.file(slide)!.async('string');
+    zip.file(slide, slideXml.replace('<a:t>Inherited bullet placeholder style.</a:t>',
+      '<a:t>Tracked</a:t></a:r><a:r><a:rPr spc="0"/><a:t> Reset</a:t></a:r><a:r><a:rPr spc="-75"/><a:t> Tight</a:t>'));
+    const { slides } = await loadPptx(await zip.generateAsync({ type: 'uint8array' }));
+    const box = slides[0].items.find(item => item.kind === 'shape' && item.placeholder?.idx === '2');
+    const runs = box?.kind === 'shape' ? box.textFrame?.paragraphs[0].runs : undefined;
+    expect(runs?.map(run => [run.fontSize, run.letterSpacing])).toEqual([[13.333, 2], [13.333, 0], [13.333, -1]]);
+  });
+
+  it.each([
+    ['slide', '<a:normAutofit fontScale="62500" lnSpcReduction="20000"/>', '', 13.333, 0.8],
+    ['percentage string', '<a:normAutofit fontScale="62.5%" lnSpcReduction="20%"/>', '', 13.333, 0.8],
+    ['master', '', '<a:normAutofit fontScale="75000"/>', 16, undefined],
+    ['slide over master', '<a:normAutofit fontScale="62500"/>', '<a:normAutofit fontScale="75000"/>', 13.333, undefined],
+    ['no autofit', '<a:noAutofit/>', '<a:normAutofit fontScale="75000"/>', 21.333, undefined],
+    ['normal autofit defaults', '<a:normAutofit/>', '<a:normAutofit fontScale="75000"/>', 21.333, undefined]
+  ])('applies %s text autofit once after placeholder style inheritance', async (_name, slideFit, masterFit, size, lineHeight) => {
+    const base = await readFixture('fixtures-text-theme.pptx');
+    const { slides } = await loadPptx(await buildPlaceholderAutofitFixture(base, slideFit, masterFit));
+    const placeholder = slides[0].items.find(item => item.kind === 'shape' && item.placeholder?.idx === '2');
+    expect(placeholder).toMatchObject({
+      textFrame: { paragraphs: [{
+        lineHeight, lineHeightUnit: lineHeight == null ? undefined : 'font-metrics',
+        runs: [{ text: 'Inherited bullet placeholder style.', fontSize: size }]
+      }] }
+    });
+  });
+
+  it('subtracts the saved autofit reduction from inherited and local percentage line spacing', async () => {
+    const base = await readFixture('fixtures-text-theme.pptx');
+    const zip = await JSZip.loadAsync(await buildPlaceholderAutofitFixture(base));
+    const master = 'ppt/slideMasters/slideMaster1.xml';
+    const masterXml = await zip.file(master)!.async('string');
+    zip.file(master, masterXml.replace(/<p:sp>[\s\S]*?<\/p:sp>/g, shape =>
+      shape.includes('<p:ph type="body" idx="2"/>')
+        ? shape.replace('<a:buChar ', '<a:lnSpc><a:spcPct val="90000"/></a:lnSpc><a:buChar ')
+        : shape
+    ));
+    const slide = 'ppt/slides/slide1.xml';
+    const slideXml = await zip.file(slide)!.async('string');
+    zip.file(slide, slideXml.replace(/<a:p>\s*<a:r>\s*<a:t>Inherited bullet placeholder style\.<\/a:t>\s*<\/a:r>\s*<\/a:p>/,
+      inherited => inherited + [
+        ['a:spcPct', '130%'],
+        ['a:spcPct', '10000'],
+        ['a:spcPts', '1800']
+      ].map(([unit, value]) =>
+        `<a:p><a:pPr><a:lnSpc><${unit} val="${value}"/></a:lnSpc></a:pPr><a:r><a:t>Local ${value}</a:t></a:r></a:p>`
+      ).join('')
+    ));
+    const { slides } = await loadPptx(await zip.generateAsync({ type: 'uint8array' }));
+    const placeholder = slides[0].items.find(item => item.kind === 'shape' && item.placeholder?.idx === '2');
+    expect(placeholder).toMatchObject({ textFrame: { paragraphs: [
+      { lineHeight: 0.7, lineHeightUnit: 'font-metrics' },
+      { lineHeight: 1.1, lineHeightUnit: 'font-metrics' },
+      { lineHeight: 0, lineHeightUnit: 'font-metrics' },
+      { lineHeight: 15, lineHeightUnit: 'px' }
+    ] } });
+  });
+
+  it.each([
+    [undefined, undefined, false],
+    [undefined, true, true],
+    [false, true, false],
+    [true, false, true]
+  ])('resolves PPTX edge spacing after inheritance (slide %s, master %s)', async (slideSpacing, masterSpacing, keepEdges) => {
+    const base = await readFixture('fixtures-text-theme.pptx');
+    const { slides } = await loadPptx(await buildParagraphSpacingFixture(base, slideSpacing, masterSpacing));
+    const box = slides[0].items.find(item => item.kind === 'shape' && item.placeholder?.idx === '2');
+    const paragraphs = box?.kind === 'shape' ? box.textFrame?.paragraphs : undefined;
+    expect(paragraphs?.map(({ spaceBefore, spaceAfter }) => [spaceBefore, spaceAfter])).toEqual([
+      [keepEdges ? 13.333 : undefined, 8],
+      [13.333, 10],
+      [0, keepEdges ? 8 : undefined]
+    ]);
+    expect(paragraphs?.[0].runs[0].fontSize).toBeCloseTo(13.333, 3);
   });
 
   it('inherits presentation default text style for ordinary text boxes', async () => {
@@ -2022,7 +2109,7 @@ describe('loadPptx', () => {
     expect(slide5Content && slide5Content.kind === 'text').toBe(true);
 
     if (slide1Title && slide1Title.kind === 'shape') {
-      expect(slide1Title.textFrame?.paragraphs[0]?.lineHeightUnit).toBe('multiple');
+      expect(slide1Title.textFrame?.paragraphs[0]?.lineHeightUnit).toBe('font-metrics');
       expect(slide1Title.textFrame?.paragraphs[0]?.lineHeight).toBeCloseTo(0.9, 4);
     }
 
@@ -3269,7 +3356,6 @@ describe('loadPptx', () => {
     expect(box && box.kind === 'shape').toBe(true);
     expect(presentation.warnings).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('rtlCol'),
         expect.stringContaining('WordArt'),
         expect.stringContaining('numCol=2')
       ])
@@ -3292,9 +3378,28 @@ describe('loadPptx', () => {
         fontScale: 0.82,
         lineSpaceReduction: 0.12
       });
-      expect(box.textFrame?.paragraphs[0]?.lineHeightUnit).toBe('multiple');
+      expect(box.textFrame?.paragraphs[0]?.lineHeightUnit).toBe('font-metrics');
       expect(box.textFrame?.paragraphs[0]?.lineHeight).toBeCloseTo(0.88, 3);
     }
+  });
+
+  it.each([
+    ['', 3, true],
+    [' numCol="1" rtlCol="0"', 1, false]
+  ])('inherits placeholder columns unless the slide overrides them (%j)', async (override, columns, rtlColumns) => {
+    const zip = await JSZip.loadAsync(await readFixture('fixtures-text-theme.pptx'));
+    const master = 'ppt/slideMasters/slideMaster1.xml';
+    const slide = 'ppt/slides/slide1.xml';
+    const masterXml = await zip.file(master)!.async('string');
+    zip.file(master, masterXml.replace('<a:bodyPr anchor="b" lIns="137160"', '<a:bodyPr numCol="3" spcCol="95250" rtlCol="1" anchor="t" lIns="137160"'));
+    const slideXml = await zip.file(slide)!.async('string');
+    zip.file(slide, slideXml.replace(/<p:sp>[\s\S]*?<\/p:sp>/g, shape =>
+      shape.includes('Inherited bullet placeholder style.') ? shape.replace('<a:bodyPr/>', `<a:bodyPr${override}/>`) : shape
+    ));
+    const { slides, warnings } = await loadPptx(await zip.generateAsync({ type: 'uint8array' }));
+    expect(slides[0].items.find(item => item.kind === 'shape' && item.placeholder?.idx === '2'))
+      .toMatchObject({ textFrame: { columns, columnSpacing: 10, rtlColumns, verticalAlign: 'top' } });
+    expect(warnings.some(warning => warning.includes('Multi-column text'))).toBe(false);
   });
 
   it('parses preset shape text bounds fixture without warnings', async () => {

@@ -1772,7 +1772,7 @@ export class FormulaReader {
     if (rows === 1 && columns === 1) {
       return evaluate(index => scalar(inputs[index]), this.readRandom);
     }
-    const draws = randomGrid(rows, columns, this.readRandom());
+    const draws = randomGrid(rows, columns, this.readRandom);
     return elementwise([...inputs, draws], read => evaluate(read, () => Number(read(2))));
   }
 
@@ -1797,9 +1797,8 @@ export class FormulaReader {
     const last = integers ? Math.floor(maximum) : maximum;
     if (minimum >= maximum || first > last) throw new FormulaError('#VALUE!');
     const select = (fraction: number) => integers ? randomInteger(first, last, fraction) : randomDecimal(first, last, fraction);
-    const seed = this.readRandom();
-    if (rows * columns === 1) return select(seed);
-    return randomGrid(rows, columns, seed, select);
+    if (rows * columns === 1) return select(this.readRandom());
+    return randomGrid(rows, columns, this.readRandom, select);
   }
 
   private coordinateNumbers(byRow: boolean): number | FormulaArray {
@@ -6012,11 +6011,13 @@ function elementwise(values: Value[], evaluate: (read: (index: number) => Scalar
   };
 }
 
-function randomGrid(rows: number, columns: number, source: number, select = (fraction: number) => fraction): FormulaArray {
-  const seed = BigInt(Math.floor(source * 2 ** 53));
+function randomGrid(rows: number, columns: number, source: () => number, select = (fraction: number) => fraction): FormulaArray {
+  let seed: bigint | undefined;
   // SplitMix64 generates each position directly, so repeated reads need no sample cache.
   return { rows, columns, dense: true, occupied: [], read(position) {
     if (position === undefined) return null;
+    // Spill geometry can be established before drawing a random value.
+    seed ??= BigInt(Math.floor(source() * 2 ** 53));
     let value = BigInt.asUintN(64, seed + BigInt(position + 1) * 0x9e3779b97f4a7c15n);
     value = BigInt.asUintN(64, (value ^ (value >> 30n)) * 0xbf58476d1ce4e5b9n);
     value = BigInt.asUintN(64, (value ^ (value >> 27n)) * 0x94d049bb133111ebn);

@@ -172,16 +172,21 @@ test('renders remote bullets, shape text, and table styles on key slides', async
     const supportRun = Array.from(element.querySelectorAll('.pptxv-run')).find((node) =>
       (node.textContent ?? '').includes('npm')
     ) as HTMLSpanElement | undefined;
+    const titleStyle = getComputedStyle(titleParagraph!);
+    const canvas = document.createElement('canvas').getContext('2d')!;
+    canvas.font = `${titleStyle.fontStyle} ${titleStyle.fontWeight} 512px ${titleStyle.fontFamily}`;
+    const textMetrics = canvas.measureText('pptxPreview');
 
     return {
-      titleLineHeight: titleParagraph?.style.lineHeight ?? null,
+      titleLineHeightRatio: Number(titleParagraph!.style.lineHeight) * 512 /
+        (textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent),
       titleLetterSpacing: titleRun?.style.letterSpacing ?? null,
       titleFontWeight: titleRun?.style.fontWeight ?? null,
       supportLetterSpacing: supportRun?.style.letterSpacing ?? null
     };
   });
 
-  expect(slide1Typography.titleLineHeight).toBe('0.9');
+  expect(slide1Typography.titleLineHeightRatio).toBeCloseTo(0.9, 3);
   expect(slide1Typography.titleLetterSpacing).toBe('-0.04em');
   expect(slide1Typography.titleFontWeight).toBe('310');
   expect(slide1Typography.supportLetterSpacing).toBe('-0.04em');
@@ -800,7 +805,8 @@ test('renders remote bullets, shape text, and table styles on key slides', async
           insetRight: shapeRect.right - textRect.right,
           insetBottom: shapeRect.bottom - textRect.bottom,
           shapeWidth: shapeRect.width,
-          textWidth: textRect.width
+          textWidth: textRect.width,
+          maxHeightRatio: parseFloat(textNode.style.maxHeight) / parseFloat((node as HTMLElement).style.height)
         };
       })
       .filter(
@@ -814,6 +820,7 @@ test('renders remote bullets, shape text, and table styles on key slides', async
           insetBottom: number;
           shapeWidth: number;
           textWidth: number;
+          maxHeightRatio: number;
         } => entry !== null
       );
   });
@@ -821,8 +828,8 @@ test('renders remote bullets, shape text, and table styles on key slides', async
   const loveNode = smartArtTextBounds.find((entry) => entry.text === '爱情');
   expect(loveNode).toBeDefined();
   expect((loveNode?.insetLeft ?? 0) / Math.max(loveNode?.shapeWidth ?? 1, 1)).toBeCloseTo(198306 / 1354118, 2);
-  expect((loveNode?.insetTop ?? 0) / Math.max(loveNode?.shapeWidth ?? 1, 1)).toBeGreaterThan(0.28);
-  expect((loveNode?.insetTop ?? 0) / Math.max(loveNode?.shapeWidth ?? 1, 1)).toBeLessThan(0.34);
+  expect(loveNode?.maxHeightRatio).toBeCloseTo(957506 / 1354118, 2);
+  expect((loveNode?.insetTop ?? 0) / Math.max(loveNode?.shapeWidth ?? 1, 1)).toBeGreaterThan(198306 / 1354118);
   expect(Math.abs((loveNode?.insetLeft ?? 0) - (loveNode?.insetRight ?? 0))).toBeLessThan(1);
   expect(Math.abs((loveNode?.insetTop ?? 0) - (loveNode?.insetBottom ?? 0))).toBeLessThan(1);
   expect((loveNode?.textWidth ?? 0) / Math.max(loveNode?.shapeWidth ?? 1, 1)).toBeCloseTo(957506 / 1354118, 2);

@@ -194,6 +194,8 @@ export interface TextRun {
   highlightAlpha?: number;
   fontSize?: number;
   fontFamily?: string;
+  /** Authored character spacing in CSS pixels. Zero clears inherited spacing. */
+  letterSpacing?: number;
   capitalization?: 'uppercase' | 'small-caps' | 'capitalize';
   baselineShift?: number;
   href?: string;
@@ -226,7 +228,7 @@ export interface TextParagraph {
   spaceBefore?: number;
   spaceAfter?: number;
   lineHeight?: number;
-  lineHeightUnit?: 'multiple' | 'px';
+  lineHeightUnit?: 'multiple' | 'px' | 'font-metrics';
   tabStops?: number[];
   runs: TextRun[];
 }

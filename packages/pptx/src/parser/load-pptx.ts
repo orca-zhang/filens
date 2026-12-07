@@ -9,6 +9,7 @@ import { readSlideAnimations, type AnimationGroup } from './slide-animations';
 import { animationColorModifiers, applyColorTransform } from './animation-color';
 import { commentAnchors, matchSlideReference } from '../comment-references';
 import { clearSensitiveMedia, sensitiveMedia } from '../sensitive-media';
+import { canFlowTextColumns } from '../text-columns';
 import type {
   BorderBox,
   ChartAxisTitle,
@@ -47,9 +48,9 @@ import type {
   SlideTransition,
   TableCell,
   TableItem,
-  TextFrame,
+  TextFrame as PresentationTextFrame,
   TextItem,
-  TextParagraph,
+  TextParagraph as PresentationTextParagraph,
   TextRun,
   ThemeModel,
   UnsupportedItem
@@ -202,13 +203,25 @@ type TableCellEdges = Record<keyof BorderBox, boolean>;
 
 type TextRunStyle = Omit<Partial<TextRun>, 'text' | 'href' | 'slideIndex' | 'navigationAction'>;
 
+type ParagraphSpacing = { px: number } | { scale: number };
+
+interface TextParagraph extends PresentationTextParagraph {
+  spacingBefore?: ParagraphSpacing;
+  spacingAfter?: ParagraphSpacing;
+}
+
+interface TextFrame extends PresentationTextFrame {
+  paragraphs: TextParagraph[];
+  spaceFirstLastParagraph?: boolean;
+}
+
 interface ParagraphStyleDefaults {
   align?: TextParagraph['align'];
   bullet?: TextParagraph['bullet'] | null;
   marginLeft?: number;
   indent?: number;
-  spaceBefore?: number;
-  spaceAfter?: number;
+  spacingBefore?: ParagraphSpacing;
+  spacingAfter?: ParagraphSpacing;
   lineHeight?: number;
   lineHeightUnit?: TextParagraph['lineHeightUnit'];
   tabStops?: number[];
@@ -225,6 +238,8 @@ interface TextFrameStyleFlags {
   direction: boolean;
   wrap: boolean;
   anchorCenter: boolean;
+  columns: boolean;
+  rtlColumns: boolean;
   padding: {
     top: boolean;
     right: boolean;
@@ -919,7 +934,7 @@ async function readCommentSources(
       const bundle = layoutBundle || await parseMaster(zip, master.path, contentTypes, caches);
       const items = (layoutBundle?.inheritedItems ?? []).map(({ item }) => cloneInheritedItem(item));
       items.push(...bundle.sourceItems.map(({ item }) => deepClone(item)));
-      applyThemeScriptFontFallbacksToItems(items, bundle.theme);
+      finalizeItemTextFrames(items, bundle.theme);
       await loadSlideMedia(zip, { items, background: bundle.background }, contentTypes, caches, signal);
       const name = part.node['p:cSld']?.name;
       sources.set(part.path, {
@@ -1042,7 +1057,7 @@ async function parseSlide(
 
   const visibleItems = items.filter((item) => !isHiddenFooterPlaceholderItem(item));
   resolveRuntimePlaceholderFields(visibleItems, runtimeSlideIndex);
-  applyThemeScriptFontFallbacksToItems(visibleItems, theme);
+  finalizeItemTextFrames(visibleItems, theme, { warnings: slideWarnings, slidePath });
 
   const title =
     extractItemText(visibleItems.find((item) => item.placeholder?.type === 'title' && hasRenderableText(item))) ??
@@ -4088,6 +4103,8 @@ function parseTextFrame(
   styleFlags.direction = bodyPr?.vert != null;
   styleFlags.wrap = bodyPr?.wrap != null;
   styleFlags.anchorCenter = bodyPr?.anchorCtr != null;
+  styleFlags.columns = bodyPr?.numCol != null;
+  styleFlags.rtlColumns = bodyPr?.rtlCol != null;
   styleFlags.padding.left = bodyPr?.lIns != null;
   styleFlags.padding.right = bodyPr?.rIns != null;
   styleFlags.padding.top = bodyPr?.tIns != null;
@@ -4109,7 +4126,9 @@ function parseTextFrame(
     )
   );
   const autofit = parseTextAutofit(bodyPr);
-  collectUnsupportedTextFrameWarnings(bodyPr, context);
+  if (toBooleanFlag(bodyPr?.fromWordArt)) {
+    context.warnings.push(`WordArt text behavior is not fully supported in ${context.slidePath}.`);
+  }
   const frame: TextFrame = {
     paragraphs: paragraphs.length ? paragraphs : [{ runs: [] }],
     verticalAlign: normalizeAnchor(bodyPr?.anchor),
@@ -4118,9 +4137,10 @@ function parseTextFrame(
     anchorCenter: toBooleanFlag(bodyPr?.anchorCtr),
     horizontalOverflow: normalizeTextOverflow(bodyPr?.horzOverflow),
     verticalOverflow: normalizeTextOverflow(bodyPr?.vertOverflow),
-    columns: Math.max(1, toNumber(bodyPr?.numCol, 1)),
+    columns: clamp(Math.trunc(toNumber(bodyPr?.numCol, 1)), 1, 16),
     columnSpacing: bodyPr?.spcCol != null ? emuToPx(toNumber(bodyPr.spcCol, 0)) : undefined,
     rtlColumns: toBooleanFlag(bodyPr?.rtlCol),
+    spaceFirstLastParagraph: bodyPr?.spcFirstLastPara != null ? toBooleanFlag(bodyPr.spcFirstLastPara) : undefined,
     fromWordArt: toBooleanFlag(bodyPr?.fromWordArt),
     padding: {
       left: emuToPx(toNumber(bodyPr?.lIns, 91440)),
@@ -4130,11 +4150,9 @@ function parseTextFrame(
     },
     autofit
   };
-  const normalizedFrame = applyTextAutofit(frame);
-
   return {
-    frame: normalizedFrame,
-    hasText: hasTextFrame(normalizedFrame),
+    frame,
+    hasText: hasTextFrame(frame),
     styleFlags
   };
 }
@@ -4144,12 +4162,12 @@ function parseTextAutofit(node: XmlRecord | undefined): TextFrame['autofit'] | u
     return undefined;
   }
 
-  const normalAutofit = asXmlRecordNode(node['a:normAutofit']);
-  if (normalAutofit) {
+  if (node['a:normAutofit'] !== undefined) {
+    const normalAutofit = asXmlRecordNode(node['a:normAutofit']);
     return {
       type: 'normal',
-      fontScale: normalizeAutofitScale(normalAutofit.fontScale),
-      lineSpaceReduction: normalizeAutofitScale(normalAutofit.lnSpcReduction)
+      fontScale: normalizeAutofitScale(normalAutofit?.fontScale),
+      lineSpaceReduction: normalizeAutofitScale(normalAutofit?.lnSpcReduction)
     };
   }
 
@@ -4173,12 +4191,12 @@ function normalizeAutofitScale(value: unknown): number | undefined {
     return undefined;
   }
 
-  const numeric = toNumber(value, NaN);
+  const numeric = parsePercentageRatio(value);
   if (!Number.isFinite(numeric) || numeric <= 0) {
     return undefined;
   }
 
-  return clamp(numeric / 100000, 0.01, 1);
+  return clamp(numeric, 0.01, 1);
 }
 
 function applyTextAutofit(frame: TextFrame): TextFrame {
@@ -4204,23 +4222,13 @@ function applyTextAutofit(frame: TextFrame): TextFrame {
         }))
       };
 
-      if (paragraph.lineHeight != null) {
-        if (paragraph.lineHeightUnit === 'px') {
-          nextParagraph.lineHeight = Number((paragraph.lineHeight * fontScale).toFixed(3));
-        } else {
-          nextParagraph.lineHeight = Number((paragraph.lineHeight * Math.max(0.2, 1 - lineSpaceReduction)).toFixed(4));
-        }
+      if (paragraph.lineHeightUnit === 'px' && paragraph.lineHeight != null) {
+        nextParagraph.lineHeight = Number((paragraph.lineHeight * fontScale).toFixed(3));
       } else if (lineSpaceReduction > 0.0001) {
-        nextParagraph.lineHeight = Number((1 * Math.max(0.2, 1 - lineSpaceReduction)).toFixed(4));
-        nextParagraph.lineHeightUnit = 'multiple';
+        nextParagraph.lineHeight = Number(Math.max(0, (paragraph.lineHeight ?? 1) - lineSpaceReduction).toFixed(4));
+        nextParagraph.lineHeightUnit = 'font-metrics';
       }
 
-      if (paragraph.spaceBefore != null) {
-        nextParagraph.spaceBefore = Number((paragraph.spaceBefore * fontScale).toFixed(3));
-      }
-      if (paragraph.spaceAfter != null) {
-        nextParagraph.spaceAfter = Number((paragraph.spaceAfter * fontScale).toFixed(3));
-      }
       if (paragraph.marginLeft != null) {
         nextParagraph.marginLeft = Number((paragraph.marginLeft * fontScale).toFixed(3));
       }
@@ -4280,8 +4288,8 @@ function parseParagraph(
     bulletDisabled: bulletDisabled || undefined,
     marginLeft: localParagraphDefaults.marginLeft ?? paragraphDefaults.marginLeft,
     indent: localParagraphDefaults.indent ?? paragraphDefaults.indent,
-    spaceBefore: localParagraphDefaults.spaceBefore ?? paragraphDefaults.spaceBefore,
-    spaceAfter: localParagraphDefaults.spaceAfter ?? paragraphDefaults.spaceAfter,
+    spacingBefore: localParagraphDefaults.spacingBefore ?? paragraphDefaults.spacingBefore,
+    spacingAfter: localParagraphDefaults.spacingAfter ?? paragraphDefaults.spacingAfter,
     lineHeight: localParagraphDefaults.lineHeight ?? paragraphDefaults.lineHeight,
     lineHeightUnit: localParagraphDefaults.lineHeightUnit ?? paragraphDefaults.lineHeightUnit,
     tabStops: localParagraphDefaults.tabStops ?? paragraphDefaults.tabStops,
@@ -4561,6 +4569,10 @@ function parseRunStyle(
   }
   if (node.sz != null) {
     style.fontSize = pointsToPx(toNumber(node.sz, 1800) / 100);
+  }
+  const spacing = toNumber(node.spc, NaN);
+  if (Number.isInteger(spacing) && Math.abs(spacing) <= 400000) {
+    style.letterSpacing = pointsToPx(spacing / 100);
   }
   if (fontNode?.typeface) {
     style.fontFamily = resolveThemeFontFamily(
@@ -4854,8 +4866,8 @@ function cloneParagraphStyleDefaults(source?: ParagraphStyleDefaults): Paragraph
     bullet: cloneBulletStyle(source?.bullet),
     marginLeft: source?.marginLeft,
     indent: source?.indent,
-    spaceBefore: source?.spaceBefore,
-    spaceAfter: source?.spaceAfter,
+    spacingBefore: source?.spacingBefore,
+    spacingAfter: source?.spacingAfter,
     lineHeight: source?.lineHeight,
     lineHeightUnit: source?.lineHeightUnit,
     tabStops: source?.tabStops ? [...source.tabStops] : undefined,
@@ -4999,8 +5011,8 @@ function parseParagraphStyleDefaults(node: XmlRecord | undefined, context: Parse
     bullet: node?.['a:buNone'] !== undefined ? null : parseBullet(node, context),
     marginLeft: node?.marL != null ? emuToPx(toNumber(node.marL, 0)) : undefined,
     indent: node?.indent != null ? emuToPx(toNumber(node.indent, 0)) : undefined,
-    spaceBefore: parseParagraphSpacing(node?.['a:spcBef']),
-    spaceAfter: parseParagraphSpacing(node?.['a:spcAft']),
+    spacingBefore: parseParagraphSpacing(node?.['a:spcBef']),
+    spacingAfter: parseParagraphSpacing(node?.['a:spcAft']),
     ...parseLineSpacing(node?.['a:lnSpc']),
     tabStops: parseTabStops(node?.['a:tabLst'] as XmlRecord | undefined),
     run: parseRunStyle(node?.['a:defRPr'] as XmlRecord | undefined, context)
@@ -5054,8 +5066,8 @@ function mergeParagraphStyleDefaults(base: ParagraphStyleDefaults, current: Para
     bullet: mergeBulletStyle(base.bullet, current.bullet),
     marginLeft: current.marginLeft ?? base.marginLeft,
     indent: current.indent ?? base.indent,
-    spaceBefore: current.spaceBefore ?? base.spaceBefore,
-    spaceAfter: current.spaceAfter ?? base.spaceAfter,
+    spacingBefore: current.spacingBefore ?? base.spacingBefore,
+    spacingAfter: current.spacingAfter ?? base.spacingAfter,
     lineHeight: current.lineHeight ?? base.lineHeight,
     lineHeightUnit: current.lineHeightUnit ?? base.lineHeightUnit,
     tabStops: current.tabStops ?? base.tabStops,
@@ -6137,16 +6149,19 @@ function isExternalTarget(target: string, targetMode?: string): boolean {
   return targetMode === 'External' || /^[a-z][a-z0-9+.-]*:/i.test(target);
 }
 
-function parseParagraphSpacing(node: XmlRecord | undefined): number | undefined {
-  if (!node) {
-    return undefined;
+function parseParagraphSpacing(node: XmlRecord | undefined): ParagraphSpacing | undefined {
+  if (node?.['a:spcPts']?.val != null) {
+    return { px: pointsToPx(toNumber(node['a:spcPts'].val, 0) / 100) };
   }
 
-  if (node['a:spcPts']?.val != null) {
-    return pointsToPx(toNumber(node['a:spcPts'].val, 0) / 100);
-  }
+  const scale = parsePercentageRatio(node?.['a:spcPct']?.val);
+  return Number.isFinite(scale) ? { scale } : undefined;
+}
 
-  return undefined;
+function parsePercentageRatio(value: unknown, fallback = NaN): number {
+  return typeof value === 'string' && value.endsWith('%')
+    ? toNumber(value.slice(0, -1), fallback * 100) / 100
+    : toNumber(value, fallback * 100000) / 100000;
 }
 
 function parseTabStops(node: XmlRecord | undefined): number[] | undefined {
@@ -6171,8 +6186,8 @@ function parseLineSpacing(
 
   if (node['a:spcPct']?.val != null) {
     return {
-      lineHeight: toNumber(node['a:spcPct'].val, 100000) / 100000,
-      lineHeightUnit: 'multiple'
+      lineHeight: parsePercentageRatio(node['a:spcPct'].val, 1),
+      lineHeightUnit: 'font-metrics'
     };
   }
 
@@ -6443,9 +6458,10 @@ function mergeTextFrameStyles(
   }
   merged.horizontalOverflow = current.horizontalOverflow ?? base.horizontalOverflow ?? 'overflow';
   merged.verticalOverflow = current.verticalOverflow ?? base.verticalOverflow ?? 'overflow';
-  merged.columns = current.columns ?? base.columns ?? 1;
+  merged.columns = styleFlags?.columns ? current.columns : base.columns ?? current.columns;
   merged.columnSpacing = current.columnSpacing ?? base.columnSpacing;
-  merged.rtlColumns = current.rtlColumns ?? base.rtlColumns ?? false;
+  merged.rtlColumns = styleFlags?.rtlColumns ? current.rtlColumns : base.rtlColumns ?? current.rtlColumns;
+  merged.spaceFirstLastParagraph = current.spaceFirstLastParagraph ?? base.spaceFirstLastParagraph;
   merged.fromWordArt = current.fromWordArt ?? base.fromWordArt ?? false;
   if (!styleFlags?.padding.top) {
     merged.padding.top = base.padding.top;
@@ -6466,10 +6482,7 @@ function mergeTextFrameStyles(
   return merged;
 }
 
-function mergeParagraphStyles(
-  base: TextFrame['paragraphs'][number] | undefined,
-  current: TextFrame['paragraphs'][number]
-): TextFrame['paragraphs'][number] {
+function mergeParagraphStyles(base: TextParagraph | undefined, current: TextParagraph): TextParagraph {
   if (!base) {
     return current;
   }
@@ -6482,8 +6495,8 @@ function mergeParagraphStyles(
     align: current.align ?? base.align,
     marginLeft: current.marginLeft ?? base.marginLeft,
     indent: current.indent ?? base.indent,
-    spaceBefore: current.spaceBefore ?? base.spaceBefore,
-    spaceAfter: current.spaceAfter ?? base.spaceAfter,
+    spacingBefore: current.spacingBefore ?? base.spacingBefore,
+    spacingAfter: current.spacingAfter ?? base.spacingAfter,
     lineHeight: current.lineHeight ?? base.lineHeight,
     lineHeightUnit: current.lineHeightUnit ?? base.lineHeightUnit,
     runs: current.runs.map((run, index) => mergeRunStylesFromBase(selectFallback(base.runs, index), run))
@@ -6515,6 +6528,7 @@ function mergeRunStylesFromBase(base: TextRun | undefined, current: TextRun): Te
     highlightAlpha: highlight.alpha,
     fontSize: current.fontSize ?? base.fontSize,
     fontFamily: current.fontFamily ?? base.fontFamily,
+    letterSpacing: current.letterSpacing ?? base.letterSpacing,
     baselineShift: current.baselineShift ?? base.baselineShift
   };
 }
@@ -6555,6 +6569,8 @@ function createTextFrameStyleFlags(): TextFrameStyleFlags {
     direction: false,
     wrap: false,
     anchorCenter: false,
+    columns: false,
+    rtlColumns: false,
     padding: {
       top: false,
       right: false,
@@ -6570,27 +6586,6 @@ function normalizeTextWrap(value: unknown): TextFrame['wrap'] {
 
 function normalizeTextOverflow(value: unknown): TextFrame['horizontalOverflow'] {
   return String(value).trim().toLowerCase() === 'clip' ? 'clip' : 'overflow';
-}
-
-function collectUnsupportedTextFrameWarnings(
-  bodyPr: XmlRecord | undefined,
-  context: Pick<ParseContext, 'warnings' | 'slidePath'>
-): void {
-  if (!bodyPr) {
-    return;
-  }
-
-  if (toBooleanFlag(bodyPr.rtlCol)) {
-    context.warnings.push(`Text columns with rtlCol are not fully supported in ${context.slidePath}.`);
-  }
-  if (toBooleanFlag(bodyPr.fromWordArt)) {
-    context.warnings.push(`WordArt text behavior is not fully supported in ${context.slidePath}.`);
-  }
-
-  const numCol = Math.max(1, toNumber(bodyPr.numCol, 1));
-  if (numCol > 1) {
-    context.warnings.push(`Multi-column text (numCol=${numCol}) is not fully supported in ${context.slidePath}.`);
-  }
 }
 
 function asXmlRecordNode(value: unknown): XmlRecord | undefined {
@@ -6616,23 +6611,49 @@ function hasRenderableText(item: SlideItem): boolean {
   return false;
 }
 
-function applyThemeScriptFontFallbacksToItems(items: SlideItem[], theme: ThemeModel): void {
+function finalizeItemTextFrames(
+  items: SlideItem[], theme: ThemeModel, context?: Pick<ParseContext, 'warnings' | 'slidePath'>
+): void {
   for (const item of items) {
     if ((item.kind === 'text' || item.kind === 'shape') && item.textFrame) {
-      applyThemeScriptFontFallbacks(item.textFrame, theme);
+      const frame = item.textFrame = finalizeTextFrame(item.textFrame, theme);
+      if (!canFlowTextColumns(frame) || item.transform.width <= 0 || item.transform.height <= 0) {
+        warnUnsupportedTextColumns(frame, context);
+      }
       continue;
     }
 
     if (item.kind === 'table') {
       for (const cell of item.cells) {
-        applyThemeScriptFontFallbacks(cell.textFrame, theme);
+        cell.textFrame = finalizeTextFrame(cell.textFrame, theme);
+        warnUnsupportedTextColumns(cell.textFrame, context);
       }
     }
   }
 }
 
-function applyThemeScriptFontFallbacks(frame: TextFrame, theme: ThemeModel): void {
-  for (const paragraph of frame.paragraphs) {
+function warnUnsupportedTextColumns(frame: TextFrame, context: Pick<ParseContext, 'warnings' | 'slidePath'> | undefined): void {
+  if (context && (frame.columns ?? 1) > 1) {
+    context.warnings.push(`Multi-column text (numCol=${frame.columns}) is not fully supported in ${context.slidePath}.`);
+  }
+}
+
+function finalizeTextFrame(frame: TextFrame, theme: ThemeModel): TextFrame {
+  // Apply the saved scale once, after resolving master and layout styles.
+  const fitted = applyTextAutofit(frame);
+  const keepEdges = fitted.spaceFirstLastParagraph;
+  delete fitted.spaceFirstLastParagraph;
+  for (const [index, paragraph] of fitted.paragraphs.entries()) {
+    const { spacingBefore, spacingAfter } = paragraph;
+    if (spacingBefore || spacingAfter) {
+      // Point spacing stays fixed. Relative spacing uses the fitted text size.
+      const needsFontSize = (spacingBefore && 'scale' in spacingBefore) || (spacingAfter && 'scale' in spacingAfter);
+      const fontSize = needsFontSize ? (paragraph.runs.reduce((max, run) => Math.max(max, run.fontSize ?? 0), 0) || 16) : 0;
+      if (index > 0 || keepEdges) paragraph.spaceBefore = paragraphSpacingPixels(spacingBefore, fontSize);
+      if (index < fitted.paragraphs.length - 1 || keepEdges) paragraph.spaceAfter = paragraphSpacingPixels(spacingAfter, fontSize);
+      delete paragraph.spacingBefore;
+      delete paragraph.spacingAfter;
+    }
     for (const run of paragraph.runs) {
       const fontFamily = run.fontFamily?.trim();
       const language = inferLanguageFromText(run.text);
@@ -6647,6 +6668,11 @@ function applyThemeScriptFontFallbacks(frame: TextFrame, theme: ThemeModel): voi
       }
     }
   }
+  return fitted;
+}
+
+function paragraphSpacingPixels(spacing: ParagraphSpacing | undefined, fontSize: number): number | undefined {
+  if (spacing) return 'px' in spacing ? spacing.px : spacing.scale * fontSize;
 }
 
 function resolveRuntimePlaceholderFields(items: SlideItem[], slideIndex: number): void {

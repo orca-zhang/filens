@@ -1,7 +1,7 @@
 {
-  "observedAt": "2026-12-04T06:02:27.844Z",
+  "observedAt": "2026-12-07T15:05:03.089Z",
   "platform": "darwin-arm64",
-  "scope": "Real embedded HTML opened via file:// after CLI exit. Chromium/Firefox use offline mode; WebKit uses blocked HTTP(S) routes because its automation offline switch also blocks local files. Readiness is checked; no pixel-fidelity claim or OS default-browser-launch validation.",
+  "scope": "Real embedded HTML opened via file:// after CLI exit. Chromium and Firefox use offline mode. WebKit blocks HTTP(S) routes because its automation offline switch also blocks local files. The checks cover sample pixels in the JPEG 2000, JBIG2 and ICC fixtures and PDF text search using Adobe maps and standard symbol fonts.",
   "checks": [
     "Default HTML mode starts no local HTTP server",
     "Source removed before preview",
@@ -49,6 +49,71 @@
     {
       "browser": "chromium",
       "version": "159.0.8154.6",
+      "file": "jpeg2000.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "file": "jbig2.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "file": "icc.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "file": "predefined-character-map.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "file": "standard-symbols.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
       "file": "chunked-workbook.xlsx",
       "state": "ready",
       "externalRequests": 0,
@@ -135,6 +200,14 @@
       "browser": "chromium",
       "version": "159.0.8154.6",
       "file": "ranged-protected.numbers",
+      "state": "ready",
+      "externalRequests": 0,
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "file": "continued-footnote.docx",
       "state": "ready",
       "externalRequests": 0,
       "networkIsolation": "Browser offline mode"
@@ -336,6 +409,71 @@
     {
       "browser": "firefox",
       "version": "159.0",
+      "file": "jpeg2000.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "file": "jbig2.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "file": "icc.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "file": "predefined-character-map.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "file": "standard-symbols.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
       "file": "chunked-workbook.xlsx",
       "state": "ready",
       "externalRequests": 0,
@@ -422,6 +560,14 @@
       "browser": "firefox",
       "version": "159.0",
       "file": "ranged-protected.numbers",
+      "state": "ready",
+      "externalRequests": 0,
+      "networkIsolation": "Browser offline mode"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "file": "continued-footnote.docx",
       "state": "ready",
       "externalRequests": 0,
       "networkIsolation": "Browser offline mode"
@@ -623,6 +769,71 @@
     {
       "browser": "webkit",
       "version": "27.2",
+      "file": "jpeg2000.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "HTTP(S) routes blocked; automation offline switch also blocks local files"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "file": "jbig2.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "HTTP(S) routes blocked; automation offline switch also blocks local files"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "file": "icc.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "HTTP(S) routes blocked; automation offline switch also blocks local files"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "file": "predefined-character-map.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "HTTP(S) routes blocked; automation offline switch also blocks local files"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "file": "standard-symbols.pdf",
+      "state": "ready",
+      "externalRequests": 0,
+      "pdfWorker": {
+        "started": 1,
+        "documents": 1,
+        "stopped": 0
+      },
+      "networkIsolation": "HTTP(S) routes blocked; automation offline switch also blocks local files"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
       "file": "chunked-workbook.xlsx",
       "state": "ready",
       "externalRequests": 0,
@@ -709,6 +920,14 @@
       "browser": "webkit",
       "version": "27.2",
       "file": "ranged-protected.numbers",
+      "state": "ready",
+      "externalRequests": 0,
+      "networkIsolation": "HTTP(S) routes blocked; automation offline switch also blocks local files"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "file": "continued-footnote.docx",
       "state": "ready",
       "externalRequests": 0,
       "networkIsolation": "HTTP(S) routes blocked; automation offline switch also blocks local files"

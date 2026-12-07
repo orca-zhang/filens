@@ -831,6 +831,7 @@ export async function prepareDynamicSpills(sheets: ParsedSheet[], recalculateZer
     });
     expandedSpillSheets.add(sheet);
     spillIndexes.delete(sheet);
+    filterTracks.delete(sheet);
   }
   for (const anchor of preparation.ready) anchor.needsCalculation = true;
 }
@@ -844,10 +845,10 @@ function inferSpillExtent(sheet: ParsedSheet, layout: SpillLayout, candidate: Sp
   const reads = clock.reads;
   try {
     withSpill(sheet, spill, calculation, plan => {
-      // Layout is established once. Array elements may still recalculate on the clock.
-      if (clock.reads !== reads) return;
       const { array, error } = plan;
       if ((array || error) && preparation!.recalculate.has(spill.anchor)) preparation!.ready.add(spill.anchor);
+      // Layout is established once. Array elements may still recalculate on the clock.
+      if (clock.reads !== reads) return;
       if (!array || (array.rows === 1 && array.columns === 1)) return;
       const expanded = { ...spill, lastRow: spill.firstRow + array.rows - 1, lastColumn: spill.firstColumn + array.columns - 1 };
       layout.expanded.set(source, expanded);
