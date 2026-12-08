@@ -506,7 +506,15 @@ export class EpubPreviewSession implements PreviewSession<EbookPreviewState> {
   }
 
   private scrollToFragment(fragment: string): void {
-    if (this.frameReady) this.frame?.contentWindow?.location.replace(`about:srcdoc#${fragment}`);
+    if (!this.frameReady || !this.frame) return;
+    const chapter = this.frame.contentDocument;
+    const target = chapter?.getElementById(fragment) ?? chapter?.getElementsByName(fragment)[0];
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'start' });
+      return;
+    }
+    const location = this.frame.contentWindow?.location;
+    if (location) location.hash = `#${fragment}`;
   }
 
   private bindChapterLinks(frame: HTMLIFrameElement): void {

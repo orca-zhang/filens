@@ -19,7 +19,7 @@ export function createBestFitMeasurer(sheet: ParsedSheet, document: Document,
   if (minimums) for (const column of minimums.keys()) if (!columns[column]) minimums.delete(column);
   const maximum = 255 * columnDigitWidth(source, document);
   return (column, cell, value, format, icon, type) => {
-    if (!columns[column] || (type !== 'date' && (type !== undefined || !value.trim() || !Number.isFinite(Number(value))))) return 0;
+    if (!columns[column] || !value.trim() || (type === undefined && !Number.isFinite(Number(value)))) return 0;
     const text = format?.text ?? cell.textContent ?? value;
     if (!text || /[\r\n]/.test(text)) return 0;
     const style = cell.style, size = Number.parseFloat(style.fontSize) || 12;

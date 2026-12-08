@@ -137,6 +137,27 @@ describe('EPUB preview driver', () => {
     host.remove();
   });
 
+  it('scrolls to an existing chapter fragment without navigating the iframe', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const session = createEbookPreviewDriver().createSession(host);
+    const frame = document.createElement('iframe');
+    const chapter = document.implementation.createHTMLDocument('chapter');
+    const target = chapter.body.appendChild(chapter.createElement('a'));
+    target.id = 'section-2';
+    const scrollIntoView = vi.fn();
+    target.scrollIntoView = scrollIntoView;
+    const replace = vi.fn();
+    Object.defineProperties(frame, {
+      contentDocument: { configurable: true, value: chapter },
+      contentWindow: { configurable: true, value: { location: { replace } } }
+    });
+    Object.assign(session as unknown as { frame: HTMLIFrameElement; frameReady: boolean }, { frame, frameReady: true });
+    (session as unknown as { scrollToFragment(fragment: string): void }).scrollToFragment('section-2');
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+    expect(replace).not.toHaveBeenCalled();
+    session.destroy();
+  });
+
   it('passes resource resolver options through the EPUB session', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);

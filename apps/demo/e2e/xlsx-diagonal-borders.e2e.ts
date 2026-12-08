@@ -30,7 +30,10 @@ test('draws source diagonal borders on ordinary cells and across clipped merges'
   await expect(source(cell(1, 3)).locator('span')).toHaveCount(2);
   await expect(source(cell(1, 4))).toHaveCount(0);
   await expect(source(cell(1, 5)).locator('.is-down')).toHaveCount(1);
+  await expect(source(cell(2, 2)).locator('.is-up')).toHaveCSS('background-image', /0px.* 9px.* 9px.* 12px/);
+  await page.emulateMedia({ forcedColors: 'active' });
   await expect(source(cell(2, 2)).locator('.is-up')).toHaveCSS('border-top-style', 'dashed');
+  await page.emulateMedia({ forcedColors: 'none' });
   await expect(source(cell(2, 2)).locator('.is-down')).toHaveCount(0);
   await expect(source(cell(2, 3))).toHaveCount(0);
   expect(await angle(source(cell(1, 2)).locator('.is-up'))).toBeLessThan(0);

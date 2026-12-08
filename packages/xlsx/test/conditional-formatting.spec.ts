@@ -71,6 +71,33 @@ describe('XLSX conditional formatting', () => {
     }
   });
 
+  it('uses the viewer locale for conditional text case folding', () => {
+    const originalNavigator = globalThis.navigator;
+    vi.stubGlobal('navigator', { language: 'tr-TR' });
+    try {
+      const cells = [
+        { row: 1, column: 1, ref: 'A1', value: 'IĞDIR', valueType: 'text' as const },
+        { row: 1, column: 2, ref: 'B1', value: 'İZMİR', valueType: 'text' as const },
+        { row: 1, column: 3, ref: 'C1', value: 'dosya.TXT', valueType: 'text' as const }
+      ];
+      const sheet: ParsedSheet = {
+        id: 'locale', name: 'Locale', rows: [{ index: 1, cells }], rowCount: 1, columnCount: 3,
+        conditionalRules: [
+          { ranges: [{ firstRow: 1, lastRow: 1, firstColumn: 1, lastColumn: 1 }], priority: 1, stopIfTrue: false,
+            condition: { type: 'containsText', text: 'ığ' }, style: { bold: true } },
+          { ranges: [{ firstRow: 1, lastRow: 1, firstColumn: 2, lastColumn: 2 }], priority: 2, stopIfTrue: false,
+            condition: { type: 'beginsWith', text: 'iz' }, style: { italic: true } },
+          { ranges: [{ firstRow: 1, lastRow: 1, firstColumn: 3, lastColumn: 3 }], priority: 3, stopIfTrue: false,
+            condition: { type: 'endsWith', text: '.txt' }, style: { underline: 'single' } }
+        ]
+      };
+      const paint = conditionalFormattingWindow(sheet, 1, 1, 1, 3)!;
+      expect(paint(1, 1, cells[0])).toEqual({ bold: true });
+      expect(paint(1, 2, cells[1])).toEqual({ italic: true });
+      expect(paint(1, 3, cells[2])).toEqual({ underline: 'single' });
+    } finally { vi.stubGlobal('navigator', originalNavigator); }
+  });
+
   it.each([false, true])('keeps the namespace of inline differential extended number codes (prefixed: %s)', async prefixed => {
     const assertFormats = (sheet: ParsedSheet) => {
       const first = conditionalFormattingWindow(sheet, 1, 1, 1, 3)!;

@@ -56,6 +56,10 @@ describe('Numbers row and column windows', () => {
       const runs = frame.querySelectorAll<HTMLElement>('.pptxv-run');
       expect(runs[0].style.fontFamily).toContain('Courier New'); expect(runs[0].style.fontSize).toBe('18px');
       expect(runs[0].style.fontWeight).toBe('700'); expect(runs[0].style.textDecoration).toBe('underline');
+      expect(runs[0].style.textDecorationColor).toBe('rgba(37, 99, 235, 0.7)');
+      expect(runs[0].style.textDecorationThickness).toBe('1.25px');
+      expect(runs[0].style.letterSpacing).toBe('1.5px');
+      expect(runs[0].style.textShadow).toContain('3.464px 2px 2px');
       expect(runs[0].getAttribute('href')).toBe('https://example.com/report');
       expect(runs[1].style.fontStyle).toBe('italic'); expect(runs[1].style.textDecoration).toBe('line-through');
       expect(runs[1].style.verticalAlign).toBe('0.2em');

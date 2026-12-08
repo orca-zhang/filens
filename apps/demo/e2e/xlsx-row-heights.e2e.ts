@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createFontRefreshRowHeightWorkbook, createOverlappingRowHeightWorkbook, createRichRowHeightWorkbook, createRotatedOverflowRowHeightWorkbook, createRowHeightWorkbook, createTallMergeWorkbook } from '../../../packages/xlsx/test/fixtures/row-height-workbook.mjs';
+import { createFontRefreshRowHeightWorkbook, createLinkedRowHeightWorkbook, createOverlappingRowHeightWorkbook, createRichRowHeightWorkbook, createRotatedOverflowRowHeightWorkbook, createRowHeightWorkbook, createTallMergeWorkbook } from '../../../packages/xlsx/test/fixtures/row-height-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
 test.use({ timezoneId: 'UTC' });
@@ -257,6 +257,18 @@ test('retains measured row heights from offscreen columns after switching sheets
   await expect(cell(9, 16384)).toHaveText('short');
   await expect.poll(() => height(8)).toBeCloseTo(leftHeight, 3);
   await expect.poll(() => height(9)).toBeLessThan(30);
+});
+
+test('measures wrapped automatic rows after hyperlink anchors are mounted', async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 830 });
+  await page.goto('./?view=preview&lang=en');
+  await page.getByLabel('Import files', { exact: true }).setInputFiles({ name: 'linked-row-heights.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createLinkedRowHeightWorkbook()) });
+  const row = page.locator('.xlsxv-grid tbody tr[aria-rowindex="13"]');
+  await expect(row.locator('a.xlsxv-worksheet-link')).toHaveAttribute('href', 'https://example.invalid/wrapped');
+  await expect.poll(() => row.evaluate(element => parseFloat(element.style.height))).toBeGreaterThan(60);
+  await expect(row).toContainText('Sixth line');
 });
 
 test('retains offscreen wrapped row heights through XLSX font refresh', async ({ page }) => {

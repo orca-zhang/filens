@@ -6,9 +6,12 @@
 }
 
 .pptxv-text-columns > .pptxv-paragraph {
-  direction: ltr;
   orphans: 1;
   widows: 1;
+}
+
+.pptxv-text-columns > .pptxv-paragraph:not([dir]) {
+  direction: ltr;
 }
 
 .pptxv-viewer {

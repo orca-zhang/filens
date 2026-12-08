@@ -890,6 +890,18 @@ function patchPageProxies(source: string): string {
   async getPageIndex(ref) {`);
   source = replace(source, '      intent: renderingIntent,\n      cacheKey,',
     '      intent: renderingIntent,\n      cacheKey,\n      filensPage: this.filensPage,');
+  source = replace(source, `    isEditing = false
+  } = {}) {
+    function operatorListChanged() {`, `    isEditing = false,
+    filensSkipImages = false
+  } = {}) {
+    function operatorListChanged() {`);
+  source = replace(source, 'getRenderingIntent(intent, annotationMode, printAnnotationStorage, isEditing, true);',
+    `getRenderingIntent(intent, annotationMode, printAnnotationStorage, isEditing, true);
+    if (filensSkipImages) {
+      intentArgs.cacheKey += "_fonts";
+      intentArgs.filensSkipImages = true;
+    }`);
   source = replace(source, '      page._startRenderPage(data.transparency, data.cacheKey);',
     '      if (page && page.filensPage === data.filensPage) page._startRenderPage(data.transparency, data.cacheKey);');
   source = replace(source, `      this._abortOperatorList({
@@ -923,7 +935,9 @@ function patchPageProxies(source: string): string {
   const start = source.indexOf('  _pumpOperatorList({'), end = source.indexOf('  _abortOperatorList({', start);
   if (start < 0 || end < 0) throw new Error('PDF.js changed its operator-list reader.');
   const pump = source.slice(start, end);
-  let patched = replace(pump, 'if (this._transport.destroyed) {', 'if (this.destroyed || this._transport.destroyed) {', 2);
+  let patched = replace(pump, '    modifiedIds\n  }) {', '    modifiedIds,\n    filensSkipImages\n  }) {');
+  patched = replace(patched, '      filensPage: this.filensPage,', '      filensPage: this.filensPage,\n      filensSkipImages,');
+  patched = replace(patched, 'if (this._transport.destroyed) {', 'if (this.destroyed || this._transport.destroyed) {', 2);
   patched = replace(patched, `        if (intentState.operatorList) {
           intentState.operatorList.lastChunk = true;
           for (const internalRenderTask of intentState.renderTasks) {
@@ -2810,7 +2824,9 @@ function patchPaintResourceRanges(source: string): string {
                   resolveXObject();
                 }, rejectXObject);`, `                }), localColorSpaceCache, seenRefs);
                 stateManager.restore();`);
-  source = replace(source, '                self.buildPaintImageXObject({', '                await self.buildPaintImageXObject({');
+  source = replace(source, '                self.buildPaintImageXObject({', `                // Type 3 glyph programs can be shared with later paints.
+                if (task.filensSkipImages && !self.parsingType3Font) return;
+                await self.buildPaintImageXObject({`);
   source = replace(source, '                }).then(resolveXObject, rejectXObject);', '                });');
   source = replace(source, '              resolveXObject();\n            }).catch(function (reason) {',
     '            })().catch(function (reason) {');
@@ -3045,6 +3061,8 @@ function patchColorSpaceRanges(source: string): string {
 
   source = replace(source, '              image: args[0],\n              isInline: true,',
     '              image: args[0],\n              isInline: true,\n              task,');
+  source = replace(source, '          case OPS.endInlineImage:\n            const cacheKey = args[0].cacheKey;',
+    '          case OPS.endInlineImage:\n            if (task.filensSkipImages && !self.parsingType3Font) continue;\n            const cacheKey = args[0].cacheKey;');
   source = replace(source, '  async buildPaintImageXObject({\n    resources,\n    image,\n    isInline = false,',
     '  async buildPaintImageXObject({\n    resources,\n    image,\n    isInline = false,\n    task,');
   source = replace(source, '        const imageObj = new PDFImage({',
@@ -3121,6 +3139,7 @@ function patchOperatorRanges(source: string): string {
         if (sink.isCancelled || terminated) return;
         task = new WorkerTask("GetOperatorList: page " + pageIndex);
         task.rangeSignal = controller?.signal;
+        task.filensSkipImages = data.filensSkipImages;
         startWorkerTask(task);
         const start = verbosity >= VerbosityLevel.INFOS ? Date.now() : 0;
         const pageHandler = data.filensPage === undefined ? handler : {

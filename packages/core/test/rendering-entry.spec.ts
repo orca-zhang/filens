@@ -7,6 +7,78 @@ vi.mock('@filens/pptx', () => { throw new Error('Table rendering imported the sl
 vi.mock('utif', () => { throw new Error('Table rendering imported the TIFF decoder.'); });
 
 describe('shared table cell content', () => {
+  it('renders shared text shadows from run styles', () => {
+    const frame = renderTextFrame({
+      paragraphs: [{ runs: [{ text: 'Shadowed', shadow: {
+        color: '#000000', alpha: 0.4, blur: 2, distance: 4, angle: 30, offsetX: 3.464, offsetY: 2
+      } }] }],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 }, verticalAlign: 'top', wrap: 'none'
+    }, '#000000');
+    expect(frame.querySelector<HTMLElement>('.pptxv-run')!.style.textShadow).toContain('3.464px 2px 2px');
+  });
+
+  it('renders shared text outlines from run styles', () => {
+    const frame = renderTextFrame({
+      paragraphs: [{ runs: [{ text: 'Outlined', outlineColor: '#ff0000', outlineAlpha: 0.75, outlineWidth: 0.36 }] }],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 }, verticalAlign: 'top', wrap: 'none'
+    }, '#000000');
+    expect(frame.querySelector<HTMLElement>('.pptxv-run')!.style.getPropertyValue('-webkit-text-stroke'))
+      .toContain('0.36px');
+  });
+
+  it('renders shared underline color and thickness from run styles', () => {
+    const frame = renderTextFrame({
+      paragraphs: [{ runs: [{ text: 'Underlined', underline: true, underlineColor: '#0080ff', underlineAlpha: 0.6, underlineWidth: 0.48 }] }],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 }, verticalAlign: 'top', wrap: 'none'
+    }, '#000000');
+    const run = frame.querySelector<HTMLElement>('.pptxv-run')!;
+    expect(run.style.textDecoration).toContain('underline');
+    expect(run.style.textDecorationColor).toBe('rgba(0, 128, 255, 0.6)');
+    expect(run.style.textDecorationThickness).toBe('0.48px');
+  });
+
+  it('renders shared strikethrough color and thickness from run styles', () => {
+    const frame = renderTextFrame({
+      paragraphs: [{ runs: [{ text: 'Struck', strike: true, strikeColor: '#ff0000', strikeAlpha: 0.5, strikeWidth: 0.42 }] }],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 }, verticalAlign: 'top', wrap: 'none'
+    }, '#000000');
+    const run = frame.querySelector<HTMLElement>('.pptxv-run')!;
+    expect(run.style.textDecoration).toContain('line-through');
+    expect(run.style.textDecorationColor).toBe('rgba(255, 0, 0, 0.5)');
+    expect(run.style.textDecorationThickness).toBe('0.42px');
+  });
+
+  it('keeps underline paint when a run also carries a differently colored strike', () => {
+    const frame = renderTextFrame({
+      paragraphs: [{ runs: [{ text: 'Decorated', underline: true, underlineColor: '#0080ff', underlineWidth: 0.48,
+        strike: true, strikeColor: '#ff0000', strikeWidth: 0.42 }] }],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 }, verticalAlign: 'top', wrap: 'none'
+    }, '#000000');
+    const run = frame.querySelector<HTMLElement>('.pptxv-run')!;
+    expect(run.style.textDecorationColor).toBe('#0080ff');
+    expect(run.style.textDecorationThickness).toBe('0.48px');
+  });
+
+  it('renders character emphasis marks from shared text runs', () => {
+    const frame = renderTextFrame({
+      paragraphs: [{ runs: [{ text: 'Marked', emphasisMark: 'dot' }] }],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 }, verticalAlign: 'top', wrap: 'none'
+    }, '#000000');
+    const run = frame.querySelector<HTMLElement>('.pptxv-run')!;
+    expect(run.style.textEmphasisStyle).toBe('dot');
+    expect(run.style.textEmphasisPosition).toBe('over right');
+  });
+
+  it('renders kerning and ligature settings from shared text runs', () => {
+    const frame = renderTextFrame({
+      paragraphs: [{ runs: [{ text: 'Typography', fontKerning: 'none', fontVariantLigatures: 'common-ligatures discretionary-ligatures' }] }],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 }, verticalAlign: 'top', wrap: 'none'
+    }, '#000000');
+    const run = frame.querySelector<HTMLElement>('.pptxv-run')!;
+    expect(run.style.getPropertyValue('font-kerning')).toBe('none');
+    expect(run.style.getPropertyValue('font-variant-ligatures')).toBe('common-ligatures discretionary-ligatures');
+  });
+
   it('counts and scales saved right padding when an unwrapped shape fits its text', () => {
     const frame = renderTextFrame({
       paragraphs: [{ marginRight: 40, runs: [{ text: 'A', fontSize: 10 }] }],
@@ -16,6 +88,16 @@ describe('shared table cell content', () => {
     const inset = Number.parseFloat(frame.querySelector<HTMLElement>('.pptxv-paragraph')!.style.paddingRight);
     expect(inset).toBeGreaterThan(0);
     expect(inset).toBeLessThan(25);
+  });
+
+  it('counts explicit line breaks when sizing an unwrapped autofit frame', () => {
+    const frame = renderTextFrame({
+      paragraphs: [{ runs: [{ text: 'First\nSecond\nThird', fontSize: 20 }] }],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 },
+      verticalAlign: 'top', wrap: 'none', autofit: { type: 'shape' }
+    }, '#000000', { availableWidth: 200, availableHeight: 40 });
+    const run = frame.querySelector<HTMLElement>('.pptxv-run')!;
+    expect(Number.parseFloat(run.style.fontSize)).toBeCloseTo(13.333, 2);
   });
 
   it('shares font probes across cells and refreshes them for the next render batch', () => {

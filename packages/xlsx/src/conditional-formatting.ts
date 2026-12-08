@@ -8,7 +8,7 @@ import { excelSerialFromTimestamp } from './excel-calendar';
 import { RowRangeIndex } from './row-range-index';
 import { createFormulaTranslator } from './shared-formulas';
 import type { ConditionalDatePeriod, ParsedCell, ParsedConditionalRule, ParsedMerge, ParsedSheet } from './types';
-import { searchMatcher } from './wildcard-matcher';
+import { caseFoldText, searchMatcher } from './wildcard-matcher';
 import { cellBorders } from './cell-borders';
 
 interface RankedRule { order: number; rule: ParsedConditionalRule }
@@ -307,16 +307,17 @@ function compileRule(sheet: ParsedSheet, rule: ParsedConditionalRule, origin: Ru
       };
     }
     default: {
+      const locale = globalThis.navigator?.language;
       const search = condition.type === 'containsText' || condition.type === 'notContainsText'
-        ? searchMatcher(condition.text, sheet.textCodePoints) : undefined;
-      const text = condition.text.toLowerCase();
+        ? searchMatcher(condition.text, sheet.textCodePoints, locale) : undefined;
+      const text = caseFoldText(condition.text, locale);
       return (_, __, cell) => {
         let value;
         try { value = readCellScalar(sheet, cell); }
         catch { return false; }
         const input = value === null ? '' : String(value);
         if (search) return search(input) === (condition.type === 'containsText');
-        const folded = input.toLowerCase();
+        const folded = caseFoldText(input, locale);
         return condition.type === 'beginsWith' ? folded.startsWith(text) : folded.endsWith(text);
       };
     }

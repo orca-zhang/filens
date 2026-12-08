@@ -1,11 +1,11 @@
 # Preview 0.3.8 runtime and package sizes
 
-Source runtimes measured 2026-12-07; these include current preview changes and can differ from the published package with the same base version. Runtime rows use **MB = 1,000,000 bytes**. All-in-one rows use the supplied Zopfli gzip and Brotli quality 11 files; other rows use gzip level 9 and Brotli quality 11. Serve the precompressed files with Content-Encoding to obtain these transfer sizes. Main runtimes include Vue, styles, workers and document/image/STEP WASM. Archive and IFC worker/WASM, DGN and Revit WASM and their shared CAD worker, fabrication worker, Motion Photo runtime, PDF character maps and standard symbol fonts, PDF image decoder and ICC WASM, and XLSX regex WASM load on demand. Runtime rows exclude HTML, types, README and notices.
+Source runtimes measured 2026-12-08; these include current preview changes and can differ from the published package with the same base version. Runtime rows use **MB = 1,000,000 bytes**. All-in-one rows use the supplied Zopfli gzip and Brotli quality 11 files; other rows use gzip level 9 and Brotli quality 11. Serve the precompressed files with Content-Encoding to obtain these transfer sizes. Main runtimes include Vue, styles, workers and document/image/STEP WASM. Archive and IFC worker/WASM, DGN and Revit WASM and their shared CAD worker, fabrication worker, Motion Photo runtime, PDF character maps and standard symbol fonts, PDF image decoder and ICC WASM, and XLSX regex WASM load on demand. Runtime rows exclude HTML, types, README and notices.
 
 | Runtime | Raw MB | gzip MB | Brotli MB |
 | --- | ---: | ---: | ---: |
 | Split main runtime | 17.32 | 5.98 | 4.72 |
-| All-in-one main JS (precompressed) | 7.78 | 3.99 | 3.81 |
+| All-in-one main JS (precompressed) | 7.79 | 4.00 | 3.81 |
 | Optional archive WASM + worker (either build) | 1.17 | 0.46 | 0.36 |
 | On-demand fabrication worker (either build) | 0.19 | 0.04 | 0.04 |
 | On-demand IFC WASM + worker (either build) | 5.44 | 1.07 | 0.71 |
@@ -19,7 +19,7 @@ Source runtimes measured 2026-12-07; these include current preview changes and c
 | On-demand PDF character maps (either build) | 1.17 | 0.98 | 0.85 |
 | On-demand PDF standard symbol fonts (either build) | 0.05 | 0.04 | 0.04 |
 | On-demand XLSX regex WASM (either build) | 0.28 | 0.08 | 0.07 |
-| Split with on-demand assets | 33.29 | 11.63 | 8.78 |
+| Split with on-demand assets | 33.29 | 11.63 | 8.79 |
 | All-in-one with on-demand assets | 23.75 | 9.65 | 7.88 |
 
 [Exact runtime bytes](preview-build-sizes.json).

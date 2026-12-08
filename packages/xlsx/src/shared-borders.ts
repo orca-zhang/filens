@@ -1,5 +1,5 @@
 import { lineStyleToBorder, type BorderBox, type LineStyle } from '@filens/core';
-import { borderPatternImage, hasSpreadsheetBorderPattern } from './cell-borders';
+import { borderPatternImage, canPaintNativePattern, hasSpreadsheetBorderPattern } from './cell-borders';
 import type { ColumnWidths } from './column-widths';
 import { appendBorderSegment, paintBorderPattern, paintedCellBorders, reservePatternWidth, type PaintedCellBorder } from './merge-borders';
 import { sheetMerges } from './merged-cells';
@@ -46,13 +46,15 @@ const densePatternTables = new WeakSet<HTMLTableElement>();
 /** Reconcile only boundaries touched by a patterned border in the current grid. */
 export function resolveSharedPatternBorders(sheet: ParsedSheet, widths: ColumnWidths,
   bodies: readonly HTMLTableSectionElement[], table: HTMLTableElement | null, rowOffset?: (row: number) => number): void {
-  const patternCells = bodies.flatMap(body => [...body.querySelectorAll<HTMLTableCellElement>('.xlsxv-has-border-pattern, .xlsxv-hair-border')]);
+  const patternCells = bodies.flatMap(body => [...body.querySelectorAll<HTMLTableCellElement>('.xlsxv-has-border-pattern, .xlsxv-native-pattern')]);
   if (!patternCells.length) return;
   if (table && !densePatternTables.has(table)) {
     let candidates = 0;
     for (const cell of patternCells) {
-      if (!cell.classList.contains('xlsxv-hair-border')) continue;
-      for (const { line } of paintedCellBorders.get(cell) ?? []) if (line.dash === 'hair') candidates++;
+      if (!cell.classList.contains('xlsxv-native-pattern')) continue;
+      for (const { line } of paintedCellBorders.get(cell) ?? []) {
+        if (hasSpreadsheetBorderPattern(line) && canPaintNativePattern(line)) candidates++;
+      }
       // A shared boundary can discard one of its two authored edges.
       if (candidates > 2 * maxAnchoredStrokes) {
         densePatternTables.add(table);
@@ -61,7 +63,7 @@ export function resolveSharedPatternBorders(sheet: ParsedSheet, widths: ColumnWi
       }
     }
   }
-  const nativeHair = table && densePatternTables.has(table);
+  const preferNative = table && densePatternTables.has(table);
   const { rows } = sheetTracks(sheet), columns = widths.tracks, rtl = Boolean(sheet.rightToLeft);
   const heading = sheetHeadingOffset(sheet);
   const sourceHeights = rowOffset ? undefined : sheetMerges(sheet) ?? ((sheet.rowHeights || sheet.rowHeightSource)
@@ -73,7 +75,7 @@ export function resolveSharedPatternBorders(sheet: ParsedSheet, widths: ColumnWi
     return 2 * (side === (rtl ? 'left' : 'right') ? right : left) + 1;
   };
   for (const cell of patternCells) {
-    if (nativeHair && !cell.classList.contains('xlsxv-has-border-pattern')) continue;
+    if (preferNative && !cell.classList.contains('xlsxv-has-border-pattern')) continue;
     const borders = paintedCellBorders.get(cell);
     if (!borders) continue;
     const top = rows.before(Number(cell.parentElement!.getAttribute('aria-rowindex')) - heading);
@@ -81,8 +83,8 @@ export function resolveSharedPatternBorders(sheet: ParsedSheet, widths: ColumnWi
     for (const paint of borders) {
       const { side, line } = paint;
       if (!hasSpreadsheetBorderPattern(line)) continue;
-      if (line.dash === 'hair' && cell.classList.contains('xlsxv-hair-border')) {
-        if (nativeHair) {
+      if (canPaintNativePattern(line) && cell.classList.contains('xlsxv-native-pattern')) {
+        if (preferNative) {
           if (paint.element) {
             restoreBorder(cell, paint);
             paint.element.remove();
@@ -179,7 +181,7 @@ function hideCoveredBorder({ cell, paint, origin, size, first, last }: Edge, cov
     const start = (from - origin) / size * 100, length = (to - from) / size * 100;
     const { line, side } = paint;
     const phase = line.dash === 'hair' ? Math.round(from) - Math.round(first) : from - first;
-    const replacement = hasSpreadsheetBorderPattern(line) && (line.dash !== 'hair' || paint.element)
+    const replacement = hasSpreadsheetBorderPattern(line) && paint.element
       ? paintBorderPattern(cell, side, line, start, length, paint.phase + phase, rtl)
       : appendBorderSegment(cell, side, start, length, lineStyleToBorder(line), rtl);
     replacements.push(replacement);

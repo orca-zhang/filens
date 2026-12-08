@@ -29,6 +29,8 @@ interface SimpleWorksheetOptions {
   storeFormula?: (formula: string, column: number) => string;
   storeCellText?: (text: string, column: number) => string;
   rowHeightRecords?: Map<number, ParsedRowHeight>;
+  defaultRowHeight?: ParsedRowHeight;
+  previousMaxRow?: number;
   richValues?: { get(index: unknown): string | ParsedCellImage | undefined };
 }
 
@@ -64,7 +66,7 @@ export function readSimpleWorksheet(xml: string, options: SimpleWorksheetOptions
 }
 
 export function readSimpleRows(data: string, { id, name, sharedStrings, styles, columnStyle, forPreview, storeFormula, storeCellText,
-  rowHeightRecords, richValues }: SimpleWorksheetOptions,
+  rowHeightRecords, defaultRowHeight, previousMaxRow = 0, richValues }: SimpleWorksheetOptions,
   previousRow = 0, batch?: WorksheetBatchState, continuation?: { column: number }): ParsedSheet | undefined {
   if (!batch && /<(?:f|is)\b/.test(data)) return undefined;
   const formulaEntries = batch?.formulaEntries;
@@ -91,7 +93,8 @@ export function readSimpleRows(data: string, { id, name, sharedStrings, styles, 
     if (rowAttrs.r === undefined && index > 1_048_576) continue;
     if (ordered && (index <= previousRow || index > 1_048_576)) ordered = false;
     previousRow = index;
-    const height = xlsxRowHeight(rowAttrs.ht, rowAttrs.customHeight, rowHeightRecords);
+    const height = xlsxRowHeight(rowAttrs.ht, rowAttrs.customHeight, rowHeightRecords,
+      index > previousMaxRow && index > maxRow ? defaultRowHeight : undefined);
     if (rowAttrs.hidden === '1' || rowAttrs.hidden === 'true' || height?.height === 0) addHiddenTrack(hiddenRows, index);
     if (height && height.height !== 0 && index <= 1_048_576) heights.set(index, height);
     const rowStyle = rowAttrs.customFormat === '1' || rowAttrs.customFormat === 'true' ? rowAttrs.s : undefined;

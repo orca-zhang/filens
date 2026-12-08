@@ -21,7 +21,7 @@ import { sheetMerges } from './merged-cells';
 import { paintCellBorderPatterns, paintMergeBorders } from './merge-borders';
 import { hasSharedPatternBorders, resolveSharedPatternBorders } from './shared-borders';
 import { suppressFilledGridlines } from './fill-gridlines';
-import { borderPatternImage, cellBorders, hasSpreadsheetBorderPattern } from './cell-borders';
+import { borderPatternImage, cellBorders, hasSpreadsheetBorderPattern, nativePatternStyle } from './cell-borders';
 import { XLSX_PATTERN_TILE_SIZE, xlsxPatternImage } from './cell-patterns';
 import { clipPathGradient, pathGradientImage } from './path-gradient';
 import { clipLinearGradient } from './merge-gradient';
@@ -1125,6 +1125,7 @@ function appendDiagonal(cell: HTMLTableCellElement, { line, up, down }: NonNulla
     if (hasSpreadsheetBorderPattern(line)) {
       stroke.style.height = `${line.width}px`;
       stroke.style.backgroundImage = borderPatternImage(line, 'right', phase);
+      stroke.style.setProperty('--xlsxv-forced-border', `${line.width}px ${nativePatternStyle(line)} CanvasText`);
     } else stroke.style.borderTop = border;
     source.append(stroke);
   }
@@ -1499,14 +1500,19 @@ export class SheetRowWindow {
         if (contentNode) return;
         contentNode = child;
       }
-      const clip = contentNode?.nodeType === 1 ? contentNode as HTMLElement : undefined;
+      // Worksheet links wrap the row clip after cell layout. Measure the clip
+      // inside the link instead of treating the anchor itself as an unknown
+      // block, which would discard the automatic row-height measurement.
+      const measuredNode = contentNode?.nodeType === 1 && (contentNode as Element).matches('.xlsxv-worksheet-link')
+        && contentNode.childNodes.length === 1 ? contentNode.firstChild : contentNode;
+      const clip = measuredNode?.nodeType === 1 ? measuredNode as HTMLElement : undefined;
       const mergeRef = clip?.classList.contains('is-single-row') ? cell.dataset.mergeRef : undefined;
       const acrossAnchor = clip?.classList.contains('xlsxv-center-across') && clip.style.position !== 'absolute'
         ? cell.dataset.acrossAnchor : undefined;
       if (spacer && !acrossAnchor) return;
       const style = measureBorders || spacer ? view.getComputedStyle(cell) : undefined;
       const content = clip && (mergeRef || acrossAnchor || clip.matches('.xlsxv-auto-row-clip, .xlsxv-rotated-text')) ? parseFloat(view.getComputedStyle(clip).height)
-        : contentNode?.nodeType === 3 ? parseFloat((style ?? view.getComputedStyle(cell)).lineHeight) : contentNode ? NaN : 0;
+        : measuredNode?.nodeType === 3 ? parseFloat((style ?? view.getComputedStyle(cell)).lineHeight) : measuredNode ? NaN : 0;
       // The inset probe uses the padding box, after the browser resolves collapsed borders.
       const border = style && !spacer ? Math.max(0, parseFloat(style.height) - parseFloat(view.getComputedStyle(cell, '::before').height)) : 0;
       const space = style ? parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + border : padding - (mergeRef ? 2 : 0);

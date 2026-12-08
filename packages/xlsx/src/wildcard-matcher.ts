@@ -1,5 +1,17 @@
 export const wildcardSyntax = /[*?]|~[~*?]/;
 
+function searchLocale(locale?: string): string | undefined {
+  if (!locale) return;
+  try {
+    ''.toLocaleLowerCase(locale);
+    return locale;
+  } catch { return; }
+}
+
+export function caseFoldText(value: string, locale?: string): string {
+  return locale ? value.toLocaleLowerCase(locale) : value.toLowerCase();
+}
+
 export function wildcardMatcher(pattern: string): (input: string) => boolean {
   if (!wildcardSyntax.test(pattern)) return input => input === pattern;
   const { initial, accept, advance } = wildcardStates(pattern.match(/~[~*?]|./gsu) ?? [], false);
@@ -16,16 +28,19 @@ export function wildcardMatcher(pattern: string): (input: string) => boolean {
 const ascii = /^[\x00-\x7f]*$/;
 const searchSyntax = /[*?~]/;
 
-export function searchMatcher(pattern: string, codePoints = false): (input: string) => boolean {
-  const literal = !searchSyntax.test(pattern) && ascii.test(pattern) ? pattern.toLowerCase() : undefined;
-  const { initial, accept, advance } = wildcardStates(searchTokens(pattern, codePoints), true, foldSearchUnit);
+export function searchMatcher(pattern: string, codePoints = false, locale?: string): (input: string) => boolean {
+  const language = searchLocale(locale);
+  const fold = (value: string) => caseFoldText(value, language);
+  const literal = !searchSyntax.test(pattern) && ascii.test(pattern) ? fold(pattern) : undefined;
+  const { initial, accept, advance } = wildcardStates(searchTokens(pattern, codePoints), true,
+    value => foldSearchUnit(value, language));
   return input => {
-    if (literal !== undefined && ascii.test(input)) return input.toLowerCase().includes(literal);
+    if (literal !== undefined && ascii.test(input)) return fold(input).includes(literal);
     let active = initial;
     for (let index = 0; index < input.length;) {
       if (active & accept) return true;
       const end = index + (codePoints && input.codePointAt(index)! > 0xffff ? 2 : 1);
-      active = advance(active, foldSearchUnit(input.slice(index, end)));
+      active = advance(active, foldSearchUnit(input.slice(index, end), language));
       index = end;
     }
     return (active & accept) !== 0n;
@@ -55,10 +70,11 @@ function searchTokens(pattern: string, codePoints: boolean): string[] {
   return pattern.match(codePoints ? /~.|[^~]/gsu : /~.|[^~]/gs) ?? [];
 }
 
-function foldSearchUnit(unit: string): string {
-  const upper = unit.toUpperCase();
+function foldSearchUnit(unit: string, locale?: string): string {
+  const upper = locale ? unit.toLocaleUpperCase(locale) : unit.toUpperCase();
   const width = unit.length === 2 ? 2 : 1;
-  return (upper.length === width ? upper : unit).toLowerCase();
+  const folded = upper.length === width ? upper : unit;
+  return locale ? folded.toLocaleLowerCase(locale) : folded.toLowerCase();
 }
 
 function wildcardStates(tokens: string[], substring: boolean, fold?: (literal: string) => string) {

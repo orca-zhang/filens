@@ -206,6 +206,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     if (this.virtual) this.root.classList.add('pdfv-virtual');
     this.pageTrack.className = 'pdfv-page-track';
     this.root.addEventListener('scroll', this.scheduleRender, { passive: true });
+    this.root.addEventListener('keydown', this.handleKeyDown);
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
         if (!this.layout) return;
@@ -1051,6 +1052,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.loadGeneration += 1;
     this.removeAbortListener?.();
     this.root.removeEventListener('scroll', this.scheduleRender);
+    this.root.removeEventListener('keydown', this.handleKeyDown);
     this.resizeObserver?.disconnect();
     void this.releaseDocument().catch(() => undefined);
     if (this.container.parentElement === this.host) {
@@ -1562,6 +1564,20 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
         this.emit('statechange', this.getState());
       });
     });
+  };
+
+  private readonly handleKeyDown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
+      || (event.key !== 'PageDown' && event.key !== 'PageUp') || this.state.loading || !this.layout) return;
+    if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const height = this.root.clientHeight;
+    if (!height) return;
+    event.preventDefault();
+    const direction = event.key === 'PageDown' ? 1 : -1;
+    const logicalTop = this.root.scrollTop * this.scrollRatio(height);
+    const next = Math.max(0, Math.min(this.layout.totalHeight - height, logicalTop + direction * Math.max(1, height - 32)));
+    this.scrollToTop(next / this.scrollRatio(height), false);
+    this.scheduleRender();
   };
 
   private visiblePages(): PageWindow {
@@ -2146,9 +2162,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     const objects = page.commonObjs, engine = this.pdfjs;
     if (!objects || !engine || (!needOperators && Object.keys(styles).every(id => objects.has(id)))) return;
     try {
-      // A fresh PDF.js worker has no painted font objects when a cached canvas
-      // was reused. Fetch just this page's operators in the background.
-      const operators = await page.getOperatorList({ annotationMode: engine.AnnotationMode.DISABLE });
+      // A fresh worker can discover fonts without decoding the cached page's images.
+      const options = { annotationMode: engine.AnnotationMode.DISABLE, filensSkipImages: true };
+      const operators = await page.getOperatorList(options);
       if (!current()) return;
       if (needOperators) addPdfOperatorFonts(operators, engine.OPS, styles);
       this.recordFonts(page, styles);

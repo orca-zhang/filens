@@ -62,7 +62,9 @@ export function createNumbersStyledFixture() {
   table.cells[0] = { ...table.cells[0], fill: { type: 'solid', color: '#fef3c7' }, borders,
     textFrame: { padding: { top: 6, right: 10, bottom: 8, left: 12 }, verticalAlign: 'bottom', wrap: 'square', paragraphs: [
       { align: 'right', runs: [
-        { text: 'Revenue ', fontFamily: 'Courier New', fontSize: 18, bold: true, underline: true, color: '#b91c1c', highlightColor: '#fde68a', href: 'https://example.com/report' },
+        { text: 'Revenue ', fontFamily: 'Courier New', fontSize: 18, bold: true, underline: true, underlineColor: '#2563eb', underlineAlpha: 0.7, underlineWidth: 1.25, letterSpacing: 1.5, fontKerning: 'none', fontVariantLigatures: 'common-ligatures discretionary-ligatures',
+          shadow: { color: '#000000', alpha: 0.4, blur: 2, distance: 4, angle: 30, offsetX: 3.464, offsetY: 2 },
+          color: '#b91c1c', highlightColor: '#fde68a', href: 'https://example.com/report' },
         { text: '2026', fontFamily: 'Georgia', fontSize: 14, italic: true, strike: true, baselineShift: .2, color: '#0369a1' }
       ] },
       { align: 'left', marginLeft: 2, indent: 1, spaceBefore: 3, spaceAfter: 2, lineHeight: 1.25,

@@ -506,7 +506,7 @@ describe('XLSX cell appearance', () => {
     const styles = sheet.cellStyles!.formats;
     expect(styles[1].diagonal).toEqual({ up: false, down: true, line: { width: 3, color: '#B91C1C' } });
     expect(styles[2].diagonal).toEqual({ up: true, down: false, line: { width: 3, color: '#4F81BD', compound: 'double' } });
-    expect(styles[3].diagonal?.line).toMatchObject({ width: 2, dash: 'dash' });
+    expect(styles[3].diagonal?.line).toMatchObject({ width: 2, dash: 'dash', dashPattern: [9, 3] });
     expect(styles[4].diagonal).toBeUndefined();
     expect(styles[5].diagonal).toEqual(styles[1].diagonal);
     const table = createSheetTable(sheet, 2);
@@ -516,7 +516,7 @@ describe('XLSX cell appearance', () => {
     expect(at(1, 1).style.borderRightWidth).toBe('1px');
     expect(at(1, 3).querySelectorAll('.xlsxv-diagonal-source > span')).toHaveLength(2);
     expect(at(1, 4).querySelector('.xlsxv-diagonal-source')).toBeNull();
-    expect(at(2, 2).querySelector<HTMLElement>('.xlsxv-diagonal-source > .is-up')?.style.borderTopStyle).toBe('dashed');
+    expect(at(2, 2).querySelector<HTMLElement>('.xlsxv-diagonal-source > .is-up')?.style.backgroundImage).toContain('9px 12px');
     expect(at(2, 2).querySelector('.xlsxv-diagonal-source > .is-down')).toBeNull();
     expect(at(2, 3).querySelector('.xlsxv-diagonal-source')).toBeNull();
   });
@@ -578,8 +578,9 @@ describe('XLSX cell appearance', () => {
     expect(table.querySelectorAll('.xlsxv-border-pattern:not([hidden])')).toHaveLength(rows.length * 2);
   });
 
-  it('restores native cell borders when an appended hairline grid becomes dense', async () => {
-    const { sheets: [sheet] } = await loadXlsxWorkbook(await createHairBorderWorkbook());
+  it.each([['hair', 'dotted'], ['dashed', 'dashed'], ['dotted', 'dotted'], ['mediumDashed', 'dashed']])
+  ('restores native cell borders when an appended %s grid becomes dense', async (style, expected) => {
+    const { sheets: [sheet] } = await loadXlsxWorkbook(await createHairBorderWorkbook(false, style));
     const rows = Array.from({ length: 270 }, (_, index) => ({
       index: index + 1,
       cells: [{ ...sheet.rows[0].cells[0], ref: `A${index + 1}` }]
@@ -592,7 +593,7 @@ describe('XLSX cell appearance', () => {
     appendSheetRows(table.tBodies[0], dense, 11, rows.length);
     expect(table.classList.contains('xlsxv-pattern-borders')).toBe(false);
     expect(table.querySelectorAll('.xlsxv-border-pattern')).toHaveLength(0);
-    expect(first.style.borderRightStyle).toBe('dotted');
+    expect(first.style.borderRightStyle).toBe(expected);
     expect(first.style.borderRightColor).toBe('rgb(0, 0, 0)');
   });
 

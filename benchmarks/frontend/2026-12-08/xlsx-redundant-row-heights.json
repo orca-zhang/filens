@@ -1,0 +1,970 @@
+{
+  "date": "2026-12-08",
+  "environment": {
+    "platform": "macOS 26.6.2 arm64",
+    "node": "20.20.2",
+    "jsdom": "25.0.1",
+    "xlsxWriter": "3.2.9",
+    "baseline": "aadd134"
+  },
+  "method": [
+    "Read the XLSX from a local Blob with the production XLSX reader and onRows enabled in a fresh Node process per run. Alternate the before and after order. Time from before opening the Blob through completion.",
+    "Measure the maximum observed heapUsed increase at the onRows callbacks and at completion relative to a pre-parse GC. RSS is process-wide high water. Retained heap and ArrayBuffer values are measured after explicit GC.",
+    "The workbook based on XlsxWriter has 1,048,576 source rows. It saves the 15 pt automatic default explicitly on row 3 and on empty rows 5–1,048,575. Row 2 is fixed at 15 pt, row 4 is hidden by zero height, and the last cell is an uncached formula. The large control omits explicit height on rows 5–1,048,575.",
+    "Hash names, dimensions, defaults, visibility, non-default row height records, and cell contents and formulas. The two large workbooks each resolve XFD1048576 to 71. Every before and after hash agrees for its workbook."
+  ],
+  "samples": {
+    "large-repeated": {
+      "bytes": 2767724,
+      "sha256": "7c7d15f995b39fbc33bd2eccd9211019c461c158026af9f38ea38babb0c74205",
+      "before": {
+        "median": {
+          "snapshots": 16,
+          "firstMs": 40.587,
+          "elapsedMs": 973.245,
+          "stored": 1048573,
+          "packedBytes": 1048702,
+          "peakHeap": 129063072,
+          "retainedHeap": 2179840,
+          "retainedArrayBuffers": 2443378,
+          "maxRssKiB": 273456
+        },
+        "runs": [
+          {
+            "run": 1,
+            "snapshots": 16,
+            "firstMs": 42.945,
+            "elapsedMs": 966.24,
+            "stored": 1048573,
+            "packedBytes": 1048702,
+            "peakHeap": 138055632,
+            "retainedHeap": 2181064,
+            "retainedArrayBuffers": 2443378,
+            "maxRssKiB": 268304
+          },
+          {
+            "run": 2,
+            "snapshots": 16,
+            "firstMs": 41.624,
+            "elapsedMs": 973.256,
+            "stored": 1048573,
+            "packedBytes": 1048702,
+            "peakHeap": 128848984,
+            "retainedHeap": 2179840,
+            "retainedArrayBuffers": 2443378,
+            "maxRssKiB": 275616
+          },
+          {
+            "run": 3,
+            "snapshots": 16,
+            "firstMs": 40.55,
+            "elapsedMs": 974.532,
+            "stored": 1048573,
+            "packedBytes": 1048702,
+            "peakHeap": 129063072,
+            "retainedHeap": 2178800,
+            "retainedArrayBuffers": 2443378,
+            "maxRssKiB": 273456
+          },
+          {
+            "run": 4,
+            "snapshots": 16,
+            "firstMs": 40.587,
+            "elapsedMs": 973.245,
+            "stored": 1048573,
+            "packedBytes": 1048702,
+            "peakHeap": 128723888,
+            "retainedHeap": 2177872,
+            "retainedArrayBuffers": 2443378,
+            "maxRssKiB": 275888
+          },
+          {
+            "run": 5,
+            "snapshots": 16,
+            "firstMs": 40.364,
+            "elapsedMs": 939.304,
+            "stored": 1048573,
+            "packedBytes": 1048702,
+            "peakHeap": 138241960,
+            "retainedHeap": 2180744,
+            "retainedArrayBuffers": 2443378,
+            "maxRssKiB": 272816
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "snapshots": 16,
+          "firstMs": 41.224,
+          "elapsedMs": 746.848,
+          "stored": 1,
+          "packedBytes": 0,
+          "peakHeap": 82312272,
+          "retainedHeap": 2158552,
+          "retainedArrayBuffers": 1394804,
+          "maxRssKiB": 222608
+        },
+        "runs": [
+          {
+            "run": 1,
+            "snapshots": 16,
+            "firstMs": 41.224,
+            "elapsedMs": 761.702,
+            "stored": 1,
+            "packedBytes": 0,
+            "peakHeap": 82149728,
+            "retainedHeap": 2158552,
+            "retainedArrayBuffers": 1394804,
+            "maxRssKiB": 222608
+          },
+          {
+            "run": 2,
+            "snapshots": 16,
+            "firstMs": 41.295,
+            "elapsedMs": 746.848,
+            "stored": 1,
+            "packedBytes": 0,
+            "peakHeap": 82619112,
+            "retainedHeap": 2157360,
+            "retainedArrayBuffers": 1394804,
+            "maxRssKiB": 224640
+          },
+          {
+            "run": 3,
+            "snapshots": 16,
+            "firstMs": 42.798,
+            "elapsedMs": 750.008,
+            "stored": 1,
+            "packedBytes": 0,
+            "peakHeap": 82712872,
+            "retainedHeap": 2158408,
+            "retainedArrayBuffers": 1394804,
+            "maxRssKiB": 226512
+          },
+          {
+            "run": 4,
+            "snapshots": 16,
+            "firstMs": 39.357,
+            "elapsedMs": 737.736,
+            "stored": 1,
+            "packedBytes": 0,
+            "peakHeap": 82312272,
+            "retainedHeap": 2181600,
+            "retainedArrayBuffers": 1394804,
+            "maxRssKiB": 215808
+          },
+          {
+            "run": 5,
+            "snapshots": 16,
+            "firstMs": 39.772,
+            "elapsedMs": 735.044,
+            "stored": 1,
+            "packedBytes": 0,
+            "peakHeap": 82309976,
+            "retainedHeap": 2161136,
+            "retainedArrayBuffers": 1394804,
+            "maxRssKiB": 222288
+          }
+        ]
+      },
+      "semanticSha256": "06b75be544e93fc8347197ce51c24ee9d8a92aa9b4ec8068fdb57a0aefdedc2c"
+    },
+    "large-control": {
+      "bytes": 2601941,
+      "sha256": "c9cd49d9e146f37b59deaaba82033ecbe0f38fd61a91288bcb125e421a3735ca",
+      "before": {
+        "median": {
+          "snapshots": 12,
+          "firstMs": 47.01,
+          "elapsedMs": 382.438,
+          "stored": 2,
+          "packedBytes": 0,
+          "peakHeap": 82194616,
+          "retainedHeap": 2144888,
+          "retainedArrayBuffers": 1128815,
+          "maxRssKiB": 224208
+        },
+        "runs": [
+          {
+            "run": 1,
+            "snapshots": 12,
+            "firstMs": 47.817,
+            "elapsedMs": 382.649,
+            "stored": 2,
+            "packedBytes": 0,
+            "peakHeap": 81368304,
+            "retainedHeap": 2144896,
+            "retainedArrayBuffers": 1128815,
+            "maxRssKiB": 224768
+          },
+          {
+            "run": 2,
+            "snapshots": 12,
+            "firstMs": 47.01,
+            "elapsedMs": 382.438,
+            "stored": 2,
+            "packedBytes": 0,
+            "peakHeap": 83073256,
+            "retainedHeap": 2144888,
+            "retainedArrayBuffers": 1128815,
+            "maxRssKiB": 224208
+          },
+          {
+            "run": 3,
+            "snapshots": 12,
+            "firstMs": 46.999,
+            "elapsedMs": 378.737,
+            "stored": 2,
+            "packedBytes": 0,
+            "peakHeap": 82194616,
+            "retainedHeap": 2142936,
+            "retainedArrayBuffers": 1128815,
+            "maxRssKiB": 218960
+          },
+          {
+            "run": 4,
+            "snapshots": 12,
+            "firstMs": 47.833,
+            "elapsedMs": 386.478,
+            "stored": 2,
+            "packedBytes": 0,
+            "peakHeap": 82236536,
+            "retainedHeap": 2141384,
+            "retainedArrayBuffers": 1128815,
+            "maxRssKiB": 223296
+          },
+          {
+            "run": 5,
+            "snapshots": 12,
+            "firstMs": 46.943,
+            "elapsedMs": 373.436,
+            "stored": 2,
+            "packedBytes": 0,
+            "peakHeap": 81377768,
+            "retainedHeap": 2146200,
+            "retainedArrayBuffers": 1128815,
+            "maxRssKiB": 226928
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "snapshots": 12,
+          "firstMs": 47.368,
+          "elapsedMs": 384.093,
+          "stored": 1,
+          "packedBytes": 0,
+          "peakHeap": 82936024,
+          "retainedHeap": 2147592,
+          "retainedArrayBuffers": 1128815,
+          "maxRssKiB": 225648
+        },
+        "runs": [
+          {
+            "run": 1,
+            "snapshots": 12,
+            "firstMs": 47.368,
+            "elapsedMs": 381.549,
+            "stored": 1,
+            "packedBytes": 0,
+            "peakHeap": 83049040,
+            "retainedHeap": 2147112,
+            "retainedArrayBuffers": 1128815,
+            "maxRssKiB": 222896
+          },
+          {
+            "run": 2,
+            "snapshots": 12,
+            "firstMs": 47.126,
+            "elapsedMs": 376.969,
+            "stored": 1,
+            "packedBytes": 0,
+            "peakHeap": 82936024,
+            "retainedHeap": 2146360,
+            "retainedArrayBuffers": 1128815,
+            "maxRssKiB": 225904
+          },
+          {
+            "run": 3,
+            "snapshots": 12,
+            "firstMs": 47.825,
+            "elapsedMs": 387.409,
+            "stored": 1,
+            "packedBytes": 0,
+            "peakHeap": 82943392,
+            "retainedHeap": 2148568,
+            "retainedArrayBuffers": 1128815,
+            "maxRssKiB": 225648
+          },
+          {
+            "run": 4,
+            "snapshots": 12,
+            "firstMs": 47.849,
+            "elapsedMs": 389.828,
+            "stored": 1,
+            "packedBytes": 0,
+            "peakHeap": 82911864,
+            "retainedHeap": 2147592,
+            "retainedArrayBuffers": 1128815,
+            "maxRssKiB": 225696
+          },
+          {
+            "run": 5,
+            "snapshots": 12,
+            "firstMs": 46.392,
+            "elapsedMs": 384.093,
+            "stored": 1,
+            "packedBytes": 0,
+            "peakHeap": 82932200,
+            "retainedHeap": 2148120,
+            "retainedArrayBuffers": 1128815,
+            "maxRssKiB": 221840
+          }
+        ]
+      },
+      "semanticSha256": "06b75be544e93fc8347197ce51c24ee9d8a92aa9b4ec8068fdb57a0aefdedc2c"
+    },
+    "tdf159581_optimalRowHeight": {
+      "bytes": 7074,
+      "sha256": "e8c0360b15d2477322f2b28ccec1976525a211e132d44f09a856cfae1e7dbe81",
+      "source": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/tdf159581_optimalRowHeight.xlsx",
+      "before": {
+        "median": {
+          "snapshots": 0,
+          "elapsedMs": 21.309,
+          "stored": 9,
+          "packedBytes": 0,
+          "peakHeap": 6825048,
+          "retainedHeap": 1832816,
+          "retainedArrayBuffers": 64032,
+          "maxRssKiB": 124032
+        },
+        "runs": [
+          {
+            "run": 1,
+            "snapshots": 0,
+            "elapsedMs": 21.309,
+            "stored": 9,
+            "packedBytes": 0,
+            "peakHeap": 6824880,
+            "retainedHeap": 1832816,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 124032
+          },
+          {
+            "run": 2,
+            "snapshots": 0,
+            "elapsedMs": 21.281,
+            "stored": 9,
+            "packedBytes": 0,
+            "peakHeap": 6825048,
+            "retainedHeap": 1831848,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 125472
+          },
+          {
+            "run": 3,
+            "snapshots": 0,
+            "elapsedMs": 21.949,
+            "stored": 9,
+            "packedBytes": 0,
+            "peakHeap": 6850512,
+            "retainedHeap": 1836368,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 122704
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "snapshots": 0,
+          "elapsedMs": 21.165,
+          "stored": 2,
+          "packedBytes": 0,
+          "peakHeap": 6851552,
+          "retainedHeap": 1834664,
+          "retainedArrayBuffers": 64032,
+          "maxRssKiB": 123696
+        },
+        "runs": [
+          {
+            "run": 1,
+            "snapshots": 0,
+            "elapsedMs": 21.185,
+            "stored": 2,
+            "packedBytes": 0,
+            "peakHeap": 6915424,
+            "retainedHeap": 1836720,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 123696
+          },
+          {
+            "run": 2,
+            "snapshots": 0,
+            "elapsedMs": 21.135,
+            "stored": 2,
+            "packedBytes": 0,
+            "peakHeap": 6844880,
+            "retainedHeap": 1832088,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 124000
+          },
+          {
+            "run": 3,
+            "snapshots": 0,
+            "elapsedMs": 21.165,
+            "stored": 2,
+            "packedBytes": 0,
+            "peakHeap": 6851552,
+            "retainedHeap": 1834664,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 122432
+          }
+        ]
+      },
+      "semanticSha256": "9fa331cac10ebe8f7538d3fcd946e0411668d4f93f363efbbfe96feebb6c642c"
+    },
+    "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+      "bytes": 10850,
+      "sha256": "31fbca7039d7eff4ab06d77ee81a3fb5fa312f0af6877b678a13ac96cdc1404e",
+      "source": "https://github.com/LibreOffice/core/blob/56c2843435890ff5ee7bda633839f695e3acadf2/sc/qa/unit/data/xlsx/tdf145129_DefaultRowHeight_28.35pt_SavedByExcel.xlsx",
+      "before": {
+        "median": {
+          "snapshots": 0,
+          "elapsedMs": 19.049,
+          "stored": 28,
+          "packedBytes": 0,
+          "peakHeap": 6625072,
+          "retainedHeap": 1690416,
+          "retainedArrayBuffers": 64032,
+          "maxRssKiB": 123584
+        },
+        "runs": [
+          {
+            "run": 1,
+            "snapshots": 0,
+            "elapsedMs": 19.321,
+            "stored": 28,
+            "packedBytes": 0,
+            "peakHeap": 6655688,
+            "retainedHeap": 1690416,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 123536
+          },
+          {
+            "run": 2,
+            "snapshots": 0,
+            "elapsedMs": 19.049,
+            "stored": 28,
+            "packedBytes": 0,
+            "peakHeap": 6625072,
+            "retainedHeap": 1691640,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 123808
+          },
+          {
+            "run": 3,
+            "snapshots": 0,
+            "elapsedMs": 17.893,
+            "stored": 28,
+            "packedBytes": 0,
+            "peakHeap": 6586872,
+            "retainedHeap": 1689656,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 123584
+          }
+        ]
+      },
+      "after": {
+        "median": {
+          "snapshots": 0,
+          "elapsedMs": 18.797,
+          "stored": 0,
+          "packedBytes": 0,
+          "peakHeap": 6553736,
+          "retainedHeap": 1684968,
+          "retainedArrayBuffers": 64032,
+          "maxRssKiB": 124032
+        },
+        "runs": [
+          {
+            "run": 1,
+            "snapshots": 0,
+            "elapsedMs": 18.797,
+            "stored": 0,
+            "packedBytes": 0,
+            "peakHeap": 6553736,
+            "retainedHeap": 1684920,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 124032
+          },
+          {
+            "run": 2,
+            "snapshots": 0,
+            "elapsedMs": 18.272,
+            "stored": 0,
+            "packedBytes": 0,
+            "peakHeap": 6553424,
+            "retainedHeap": 1685320,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 124784
+          },
+          {
+            "run": 3,
+            "snapshots": 0,
+            "elapsedMs": 19.044,
+            "stored": 0,
+            "packedBytes": 0,
+            "peakHeap": 6607776,
+            "retainedHeap": 1684968,
+            "retainedArrayBuffers": 64032,
+            "maxRssKiB": 122272
+          }
+        ]
+      },
+      "semanticSha256": "bcbe7377c2fa4c583dc1622b99fe1f2d354983309299fa71a5c58337a08c8286"
+    }
+  },
+  "validation": {
+    "xlsxUnit": 4179,
+    "playwright": 114,
+    "deliveryChecks": 48,
+    "allInOneBytes": {
+      "raw": 7784644,
+      "gzip": 3994955,
+      "brotli": 3808220,
+      "limit": 4000000
+    },
+    "delivery": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "results": {
+          "split": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.5781,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.5781,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 94.875,
+              "sheet2": [
+                18.3125,
+                33.625,
+                18.3125
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          },
+          "gzip": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.5781,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.5781,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 76.6,
+              "sheet2": [
+                18.3125,
+                33.625,
+                18.3125
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          },
+          "br": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.5781,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.5781,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 76.6,
+              "sheet2": [
+                18.3125,
+                33.625,
+                18.3125
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          },
+          "offline": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.5781,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.5781,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 76.6,
+              "sheet2": [
+                18.3125,
+                33.625,
+                18.3125
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          }
+        }
+      },
+      "webkit": {
+        "version": "27.2",
+        "results": {
+          "split": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.53125,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.53125,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 94.875,
+              "sheet2": [
+                18.3125,
+                33.625,
+                18.3125
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          },
+          "gzip": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.53125,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.53125,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 94.875,
+              "sheet2": [
+                18.3125,
+                33.625,
+                18.3125
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          },
+          "br": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.53125,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.53125,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 94.875,
+              "sheet2": [
+                18.3125,
+                33.625,
+                18.3125
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          },
+          "offline": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.53125,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.53125,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 94.875,
+              "sheet2": [
+                18.3125,
+                33.625,
+                18.3125
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          }
+        }
+      },
+      "firefox": {
+        "version": "159.0",
+        "results": {
+          "split": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.6,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.6,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 95,
+              "sheet2": [
+                18.3333,
+                33.6667,
+                18.3333
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          },
+          "gzip": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.6,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.6,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 95,
+              "sheet2": [
+                18.3333,
+                33.6667,
+                18.3333
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          },
+          "br": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.6,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.6,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 95,
+              "sheet2": [
+                18.3333,
+                33.6667,
+                18.3333
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          },
+          "offline": {
+            "large-repeated": {
+              "heights": [
+                20,
+                20,
+                53.6,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "large-control": {
+              "heights": [
+                20,
+                20,
+                53.6,
+                20
+              ],
+              "final": "71",
+              "mountedRows": 100
+            },
+            "tdf159581_optimalRowHeight": {
+              "sheet1": 95,
+              "sheet2": [
+                18.3333,
+                33.6667,
+                18.3333
+              ]
+            },
+            "tdf145129_DefaultRowHeight_28.35pt_SavedByExcel": {
+              "blankRow": 37.8,
+              "storedRow": 37.8
+            }
+          }
+        }
+      }
+    },
+    "deliveryAssertions": [
+      "The two large files agree on row heights of ordinary, fixed, wrapped, and trailing empty rows in each browser and build. The height-zero row stays hidden and XFD1048576 shows 71 with 100 rows mounted.",
+      "The Excel-saved workbook restores A46, and the stored and blank rows each retain the 37.8 CSS px fixed height.",
+      "The LibreOffice workbook retains the first sheet’s 76.6 CSS px saved minimum. The first row can grow to about 95 px when it wraps. The second sheet has independent automatic heights, including a two-line row.",
+      "CLI HTML opens with HTTP blocked. Both precompressed builds verify their Content-Encoding headers."
+    ]
+  }
+}

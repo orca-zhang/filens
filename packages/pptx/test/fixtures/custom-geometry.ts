@@ -210,6 +210,21 @@ export async function buildCustomGeometryTextRectangleFixture(): Promise<Uint8Ar
   return zip.generateAsync({ type: 'uint8array' });
 }
 
+export async function buildCustomGeometryDimensionBuiltinFixture(): Promise<Uint8Array> {
+  const zip = await JSZip.loadAsync(await buildCustomGeometryCommandOrderFixture());
+  const file = 'ppt/slides/slide1.xml';
+  const slide = await zip.file(file)!.async('text');
+  const source = slide.match(/<p:sp>[\s\S]*?<\/p:sp>/)![0];
+  const shape = source
+    .replace('id="2" name="Ordered Freeform"', 'id="9" name="Dimension builtins"')
+    .replace('<a:avLst/>', '<a:gdLst><a:gd name="bottom" fmla="+- h 0 hd32"/></a:gdLst><a:rect l="wd10" t="hd10" r="wd2" b="bottom"/>')
+    .replace('</p:sp>', `<p:txBody><a:bodyPr anchor="t" lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/>
+      <a:p><a:r><a:rPr sz="1200"><a:latin typeface="Arial"/></a:rPr><a:t>Dimension builtins</a:t></a:r></a:p>
+    </p:txBody></p:sp>`);
+  zip.file(file, slide.replace(source, shape));
+  return zip.generateAsync({ type: 'uint8array' });
+}
+
 export async function buildGuidedCustomPathFixture(): Promise<Uint8Array> {
   const zip = await JSZip.loadAsync(await buildCustomGeometryCommandOrderFixture());
   const file = 'ppt/slides/slide1.xml';

@@ -306,6 +306,30 @@ describe('Numbers repeated cell styles', () => {
       .toEqual(['Date', '2023-02-01', '2023-02-02']);
   });
 
+  it('uses localized date headers when inferring cached numeric dates', () => {
+    const { archive, build } = sparseTableArchive();
+    const entries = (archive.records['3']!.value as { entries: { string: string }[] }).entries;
+    entries[0].string = 'Datum';
+    expect(build().cells.filter(cell => cell.column === 31).map(cell => cell.textFrame.paragraphs[0].runs[0].text))
+      .toEqual(['Datum', '2023-02-01', '2023-02-02']);
+  });
+
+  it('propagates merged date headers across sparse columns', () => {
+    const { archive, rows, offsetsAt, build } = sparseTableArchive();
+    rows[0].cellOffsets = offsetsAt(30);
+    rows[0].cellStorageBuffer = createTextCellBuffer(1);
+    archive.records['4']!.value = {
+      cellRange: [
+        { origin: { row: 0, column: 30 }, size: { numRows: 1, numColumns: 2 } },
+        { origin: { row: 1, column: 6 }, size: { numRows: 2, numColumns: 2 } }
+      ]
+    };
+    const values = build().cells
+      .filter(cell => cell.column === 31)
+      .map(cell => cell.textFrame.paragraphs[0].runs[0].text);
+    expect(values).toEqual(['2023-02-01', '2023-02-02']);
+  });
+
   it('retains regular/fallback positions and empty merge anchors without synthesizing covered cells', () => {
     const { rows, offsetsAt, build } = sparseTableArchive();
     // An invalid regular offset must not hide the valid legacy cached value.

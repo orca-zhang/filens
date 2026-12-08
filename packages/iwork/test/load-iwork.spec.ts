@@ -28,9 +28,14 @@ describe('iWork parsing', () => {
     expect(runs(unmatched)).toMatchObject([{ text: 'Same text', bold: false, fontSize: 17, color: '#204050' }]);
     expect(unmatched).toEqual({ ...missing, column: unmatched.column });
     expect(runs(rich)).toMatchObject([
-      { text: 'Rich', italic: true, fontSize: 17, color: '#9c0006' },
+      { text: 'Rich', italic: true, fontSize: 17, color: '#9c0006', underline: true, underlineColor: '#9c0006', underlineWidth: 0.5,
+        emphasisMark: 'dot',
+        fontKerning: 'none', fontVariantLigatures: 'common-ligatures discretionary-ligatures historical-ligatures contextual-ligatures',
+        shadow: { color: '#000000', alpha: 0.5, blur: 2, distance: 4, angle: 30 },
+        outlineColor: '#ff0000', outlineAlpha: 1 },
       { text: ' text', italic: false, fontSize: 17, color: '#9c0006' }
     ]);
+    expect(runs(rich)[0]?.outlineWidth).toBeCloseTo(0.36, 6);
     for (const cell of [rich, blank, legacy]) expect(cell.fill).toMatchObject({ type: 'solid', color: '#ffc7ce' });
     for (const cell of [matched, unmatched, missing]) expect(cell.fill).toMatchObject({ type: 'solid', color: '#ccddff' });
     expect(rich.borders).toEqual(matched.borders);

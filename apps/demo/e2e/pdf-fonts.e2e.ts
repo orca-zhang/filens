@@ -92,8 +92,21 @@ test('discovers embedded PDF fonts only as their pages render and clears them on
   expect(await inventory(page)).toEqual([]);
 });
 
-test('recovers the embedded font name when reopening cached first-page pixels', async ({ page }) => {
-  await openFixture(page, 1, 'bytes');
+test('recovers embedded PDF fonts from a cached first page without decoding its image again', async ({ page }) => {
+  const decoders: string[] = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/openjpeg.wasm')) decoders.push(request.url());
+  });
+  const font = await readFile(resolve('node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf'));
+  await openFixture(page, 1, 'bytes', false, createPdfFontInventoryFixture(font, 1, { jpeg2000: true }));
+  const canvas = page.locator('#pdf-font-test canvas[data-rendered="true"]');
+  const sample = (x: number, y: number) => canvas.evaluate((element: HTMLCanvasElement, { x, y }) =>
+    [...element.getContext('2d')!.getImageData(x * element.width / 600, y * element.height / 800, 1, 1).data], { x, y });
+  const pixels = await sample(90, 500);
+  const glyph = await sample(40, 100);
+  expect(Math.max(...pixels.map((channel, index) => Math.abs(channel - [25, 75, 211, 255][index])))).toBeLessThanOrEqual(10);
+  expect(glyph).toEqual([97, 98, 99, 255]);
+  expect(decoders).toHaveLength(1);
   await expect.poll(() => inventory(page)).toEqual(expect.arrayContaining([expect.objectContaining(outline)]));
   const first = (await inventory(page)).find((font: { fontFamily?: string }) => font.fontFamily === outline.fontFamily);
   await page.evaluate(() => (window as any).pdfFontTest.open());
@@ -101,6 +114,12 @@ test('recovers the embedded font name when reopening cached first-page pixels', 
   const second = (await inventory(page)).find((font: { fontFamily?: string }) => font.fontFamily === outline.fontFamily);
   expect(second.fontId).not.toBe(first.fontId);
   await expect(page.locator('#pdf-font-test .pdfv-text-layer[data-rendered="true"]')).toContainText('EMBEDDED');
+  expect(await sample(90, 500)).toEqual(pixels);
+  expect(decoders).toHaveLength(1);
+  await page.evaluate(() => (window as any).pdfFontTest.session.setScale(0.8));
+  await expect(canvas).toHaveAttribute('width', '480');
+  await expect.poll(() => decoders.length).toBe(2);
+  expect(await sample(40, 100)).toEqual(glyph);
   await page.evaluate(() => (window as any).pdfFontTest.session.destroy());
 });
 

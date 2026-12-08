@@ -129,6 +129,38 @@ test('flows PPTX text down authored columns in either order and clips overflow',
     expect(visibleEnd).toBe(true);
     expect(overflowStart).toBe(false);
   }
+
+  const mixed = page.locator('.pptxv-slide .pptxv-text-frame').filter({ hasText: 'Left-to-right override' });
+  const rtl = mixed.locator('.pptxv-paragraph').first();
+  const override = mixed.locator('.pptxv-paragraph').last();
+  await expect(mixed).toHaveCSS('direction', 'ltr');
+  await expect(rtl).toHaveCSS('direction', 'rtl');
+  await expect(rtl).toHaveCSS('padding-right', '24px');
+  await expect(rtl.locator('.pptxv-run--bullet')).toHaveText('❖');
+  await expect(override).toHaveCSS('direction', 'ltr');
+  await expect(override).toHaveCSS('padding-left', '10px');
+  await expect(override).toHaveCSS('padding-right', '0px');
+  const positions = await rtl.evaluate(paragraph => {
+    const words = [...paragraph.querySelectorAll('.pptxv-run')].filter(run => run.textContent === 'אב');
+    const word = words[0].getBoundingClientRect();
+    const digit = document.createRange();
+    digit.setStart(words[0].nextElementSibling!.firstChild!, 2);
+    digit.setEnd(words[0].nextElementSibling!.firstChild!, 3);
+    const number = digit.getBoundingClientRect();
+    const column = paragraph.getClientRects()[0];
+    const frame = paragraph.parentElement!.getBoundingClientRect();
+    const bullet = paragraph.querySelector('.pptxv-run--bullet')!.getBoundingClientRect();
+    return {
+      numberBeforeWord: number.right <= word.left && Math.abs(number.top - word.top) < 1,
+      bulletOffset: (bullet.right - column.right) * 300 / frame.width,
+      nextColumn: (words[2].getBoundingClientRect().left - word.left) * 300 / frame.width,
+      rightInset: (column.right - word.right) * 300 / frame.width
+    };
+  });
+  expect(positions.numberBeforeWord, JSON.stringify(positions)).toBe(true);
+  expect(positions.bulletOffset).toBeCloseTo(0, 1);
+  expect(positions.nextColumn).toBeCloseTo(290 / 3, 1);
+  expect(positions.rightInset).toBeCloseTo(24, 1);
 });
 
 test('centers adjusted vertical arrow callout labels in their rectangular bodies', async ({ page }) => {
@@ -143,6 +175,62 @@ test('centers adjusted vertical arrow callout labels in their rectangular bodies
     const points = (await shape.locator('polygon').getAttribute('points'))!.split(' ');
     expect(points).toContain(tip);
   }
+});
+
+test('keeps frame and plus labels inside their usable preset areas', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles(resolve('packages/core/fixtures-shape-text-bounds.pptx'));
+  for (const [label, left, width, maxHeight] of [
+    ['Frame label', 12, 96, 72],
+    ['Plus label', 24, 72, 48]
+  ] as const) {
+    const shape = page.locator('.pptxv-item--shape').filter({ hasText: label });
+    const text = shape.locator('.pptxv-shape-text');
+    await expect(text).toHaveText(label);
+    await expect(text).toHaveCSS('left', `${left}px`);
+    await expect(text).toHaveCSS('width', `${width}px`);
+    await expect(text).toHaveCSS('max-height', `${maxHeight}px`);
+    await expect(text).toHaveCSS('top', '48px');
+  }
+});
+
+test('keeps corner and diagonal stripe labels inside their source text rectangles', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles(resolve('packages/core/fixtures-shape-text-bounds.pptx'));
+  const read = async (label: string) => page.locator('.pptxv-item--shape').filter({ hasText: label }).locator('.pptxv-shape-text')
+    .evaluate(element => {
+      const style = getComputedStyle(element);
+      return {
+        left: parseFloat(style.left),
+        top: parseFloat(style.top),
+        width: parseFloat(style.width),
+        maxHeight: parseFloat(style.maxHeight)
+      };
+    });
+  const corner = await read('Corner label');
+  expect(corner.left).toBeCloseTo(0, 3);
+  expect(corner.top).toBeCloseTo(79.758, 3);
+  expect(corner.width).toBeCloseTo(120, 3);
+  expect(corner.maxHeight).toBeCloseTo(32.484, 3);
+  const stripe = await read('Diagonal stripe label');
+  expect(stripe.left).toBeCloseTo(0, 3);
+  expect(stripe.top).toBeCloseTo(33.818, 3);
+  expect(stripe.width).toBeCloseTo(84.545, 1);
+  expect(stripe.maxHeight).toBeCloseTo(67.636, 1);
+});
+
+test('keeps arc labels inside the authored sweep bounds', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles(resolve('packages/core/fixtures-shape-text-bounds.pptx'));
+  const text = page.locator('.pptxv-item--shape').filter({ hasText: 'Arc label' }).locator('.pptxv-shape-text');
+  await expect(text).toHaveText('Arc label');
+  const bounds = await text.evaluate(element => {
+    const style = getComputedStyle(element);
+    return { left: parseFloat(style.left), width: parseFloat(style.width), maxHeight: parseFloat(style.maxHeight) };
+  });
+  expect(bounds.left).toBeCloseTo(60, 3);
+  expect(bounds.width).toBeCloseTo(60, 3);
+  expect(bounds.maxHeight).toBeCloseTo(48, 3);
 });
 
 test('renders wedge callout pointers beyond the body and centers their text boxes', async ({ page }) => {
@@ -168,6 +256,67 @@ test('renders wedge callout pointers beyond the body and centers their text boxe
     })).toBe(true);
     await expect(shape.locator('svg')).toHaveAttribute('overflow', 'visible');
   }
+});
+
+test('renders accent border callout geometry instead of an unsupported placeholder', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles(resolve('packages/core/fixtures-unsupported-shape.pptx'));
+  const shape = page.locator('[data-shape-type="accentBorderCallout1"]');
+  await expect(shape).toHaveCount(1);
+  await expect(page.locator('.pptxv-item--unsupported')).toHaveCount(0);
+  await expect(shape.locator('path')).toHaveCount(3);
+  const paths = await shape.locator('path').evaluateAll(elements => elements.map(element => element.getAttribute('d') ?? ''));
+  expect(paths[0]).toContain('M 0 0');
+  const coordinates = paths.slice(1).map(path => [...path.matchAll(/-?\d+(?:\.\d+)?/g)].map(match => Number(match[0])));
+  expect(coordinates[0]?.[0]).toBeCloseTo(coordinates[0]?.[2], 2);
+  expect(coordinates[0]?.[1]).toBeCloseTo(0, 2);
+  expect(coordinates[0]?.[3]).toBeGreaterThan(0);
+  expect(coordinates[1]?.[0]).toBeCloseTo(coordinates[0]?.[0], 2);
+  expect(coordinates[1]?.[1]).toBeGreaterThan(0);
+  expect(coordinates[1]?.[2]).not.toBeCloseTo(coordinates[1]?.[0], 2);
+  const second = page.locator('[data-shape-type="accentBorderCallout2"]');
+  await expect(second).toHaveCount(1);
+  await expect(second.locator('path')).toHaveCount(3);
+  const secondPath = await second.locator('path').nth(2).getAttribute('d');
+  expect(secondPath?.match(/L/g)?.length ?? 0).toBe(2);
+  const third = page.locator('[data-shape-type="accentBorderCallout3"]');
+  await expect(third).toHaveCount(1);
+  await expect(third.locator('path')).toHaveCount(3);
+  const thirdPath = await third.locator('path').nth(2).getAttribute('d');
+  expect(thirdPath?.match(/L/g)?.length ?? 0).toBe(3);
+  const fourth = page.locator('[data-shape-type="accentCallout1"]');
+  await expect(fourth).toHaveCount(1);
+  await expect(fourth.locator('path')).toHaveCount(3);
+  const fifth = page.locator('[data-shape-type="accentCallout2"]');
+  await expect(fifth).toHaveCount(1);
+  await expect(fifth.locator('path')).toHaveCount(3);
+  const sixth = page.locator('[data-shape-type="accentCallout3"]');
+  await expect(sixth).toHaveCount(1);
+  await expect(sixth.locator('path')).toHaveCount(3);
+  const sixthPath = await sixth.locator('path').nth(2).getAttribute('d');
+  expect(sixthPath?.match(/L/g)?.length ?? 0).toBe(3);
+  const heart = page.locator('[data-shape-type="heart"]');
+  await expect(heart).toHaveCount(1);
+  await expect(heart.locator('path')).toHaveCount(1);
+  await expect(heart.locator('path')).toHaveAttribute('d', /^M /);
+  const sun = page.locator('[data-shape-type="sun"]');
+  await expect(sun).toHaveCount(1);
+  await expect(sun.locator('polygon')).toHaveCount(1);
+  await expect(sun.locator('polygon')).toHaveAttribute('points', / /);
+  const lightning = page.locator('[data-shape-type="lightningBolt"]');
+  await expect(lightning).toHaveCount(1);
+  await expect(lightning.locator('polygon')).toHaveCount(1);
+  for (const type of ['leftBrace', 'rightBrace']) {
+    const brace = page.locator(`[data-shape-type="${type}"]`);
+    await expect(brace).toHaveCount(1);
+    await expect(brace.locator('path')).toHaveCount(1);
+  }
+  for (const type of ['leftBracket', 'rightBracket']) {
+    const bracket = page.locator(`[data-shape-type="${type}"]`);
+    await expect(bracket).toHaveCount(1);
+    await expect(bracket.locator('path')).toHaveCount(1);
+  }
+  await expect(page.locator('.pptxv-item--unsupported')).toHaveCount(0);
 });
 
 test('lays out RTL table columns, spans and authored edge styles', async ({ page }) => {

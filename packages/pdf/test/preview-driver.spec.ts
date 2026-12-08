@@ -680,7 +680,7 @@ describe('PDF preview driver', () => {
       await session.load(source, { descriptor: { source } });
       await vi.waitFor(() => expect(resolveFont).toBeTypeOf('function'));
       expect(render).toHaveBeenCalledOnce();
-      expect(getOperatorList).toHaveBeenCalledWith({ annotationMode: 0 });
+      expect(getOperatorList).toHaveBeenCalledWith({ annotationMode: 0, filensSkipImages: true });
       expect(session.getState()).toMatchObject({ loading: false, fonts: [{ fontId: 'f1', fontFamily: 'sans-serif' }, { fontId: 'invisible', fontFamily: 'serif' }] });
       session.setScale?.(2);
       await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2));

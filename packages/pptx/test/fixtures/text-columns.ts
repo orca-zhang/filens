@@ -22,6 +22,12 @@ export async function buildTextColumnsFixture(base: Uint8Array): Promise<Uint8Ar
       </p:txBody>
     </p:sp>`;
   });
-  zip.file(part, xml.replace(/<p:sp>[\s\S]*?<\/p:sp>/g, '').replace('</p:spTree>', shapes.join('') + '</p:spTree>'));
+  const rtlParagraph = shapes[0]
+    .replace('id="40" name="Left columns"', 'id="42" name="RTL paragraph columns"')
+    .replace('y="952500"', 'y="1809750"')
+    .replace('<a:lstStyle/>', '<a:lstStyle><a:lvl1pPr rtl="1" algn="r" marL="228600" indent="-228600"><a:buFont typeface="Wingdings"/><a:buChar char="v"/></a:lvl1pPr></a:lstStyle>')
+    .replace(/<a:t>Left (\d)<\/a:t><\/a:r>/g, '<a:t>אב</a:t></a:r><a:r><a:rPr sz="1500"/><a:t> ($1)</a:t></a:r>')
+    .replace('</a:p>', '</a:p><a:p><a:pPr rtl="0" algn="l" marL="95250" marR="0"><a:buNone/></a:pPr><a:r><a:t>Left-to-right override</a:t></a:r></a:p>');
+  zip.file(part, xml.replace(/<p:sp>[\s\S]*?<\/p:sp>/g, '').replace('</p:spTree>', shapes.join('') + rtlParagraph + '</p:spTree>'));
   return zip.generateAsync({ type: 'uint8array' });
 }

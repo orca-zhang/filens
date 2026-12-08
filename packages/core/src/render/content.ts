@@ -205,6 +205,8 @@ export function renderTextFrame(frame: TextFrame, fallbackColor: string, options
   for (const paragraph of frame.paragraphs) {
     const paragraphElement = document.createElement('p');
     paragraphElement.className = 'pptxv-paragraph';
+    if (paragraph.direction) paragraphElement.dir = paragraph.direction;
+    const rtl = paragraph.direction === 'rtl';
     paragraphElement.style.textAlign = paragraph.align ?? 'left';
     const defaultTypography = resolveParagraphTypography(paragraph);
     const paragraphColor = resolveParagraphColor(paragraph, fallbackColor);
@@ -239,10 +241,12 @@ export function renderTextFrame(frame: TextFrame, fallbackColor: string, options
       paragraphElement.style.wordBreak = 'normal';
     }
     if (paragraph.marginLeft != null) {
-      paragraphElement.style.paddingLeft = `${resolveParagraphPaddingLeft(paragraph, collapseBulletIndent)}px`;
+      const padding = rtl ? Math.max(paragraph.marginLeft, 0) : resolveParagraphStartPadding(paragraph, collapseBulletIndent);
+      paragraphElement.style.paddingLeft = `${padding}px`;
     }
     if (paragraph.marginRight != null) {
-      paragraphElement.style.paddingRight = `${Math.max(paragraph.marginRight, 0)}px`;
+      const padding = rtl ? resolveParagraphStartPadding(paragraph, collapseBulletIndent) : Math.max(paragraph.marginRight, 0);
+      paragraphElement.style.paddingRight = `${padding}px`;
     }
     if (paragraph.indent != null) {
       paragraphElement.style.textIndent = `${useBulletHangingOffset ? 0 : resolveParagraphTextIndent(paragraph, collapseBulletIndent)}px`;
@@ -305,7 +309,7 @@ export function renderTextFrame(frame: TextFrame, fallbackColor: string, options
         bullet.style.width = `${Number(bulletAdvance.toFixed(3))}px`;
         bullet.style.boxSizing = 'border-box';
         if (useBulletHangingOffset) {
-          bullet.style.marginLeft = `${collapseBulletIndent ? 0 : paragraph.indent}px`;
+          bullet.style[rtl ? 'marginRight' : 'marginLeft'] = `${collapseBulletIndent ? 0 : paragraph.indent}px`;
         }
       }
       if (paragraph.bullet.autoType) {
@@ -422,19 +426,41 @@ function estimateTextFrameMetrics(frame: TextFrame, element: HTMLElement): { wid
   for (const [index, paragraph] of frame.paragraphs.entries()) {
     const paragraphElement = element.children[index] as HTMLParagraphElement;
     const defaultFontSize = Number.parseFloat(paragraphElement.style.fontSize);
-    let paragraphWidth = resolveParagraphFirstLineStart(paragraph) + Math.max(paragraph.marginRight ?? 0, 0);
+    const endMargin = paragraph.direction === 'rtl' ? paragraph.marginLeft : paragraph.marginRight;
+    const margin = Math.max(endMargin ?? 0, 0);
+    const firstLineStart = resolveParagraphFirstLineStart(paragraph);
+    const wrappedLineStart = resolveParagraphWrappedLineStart(paragraph);
+    let paragraphWidth = firstLineStart + margin;
     if (paragraph.bullet) {
       paragraphWidth += resolveBulletAdvance(resolveBulletLabel(paragraph, []), paragraph, defaultFontSize);
     }
+    let lineWidth = paragraphWidth;
+    let lineCount = 1;
     for (const run of paragraph.runs) {
-      paragraphWidth += estimateRunAdvance(run, defaultFontSize);
+      const parts = run.text.split(/\r\n?|\n/);
+      for (const [partIndex, part] of parts.entries()) {
+        lineWidth += estimateTextWidth(
+          run.capitalization === 'uppercase' ? part.toUpperCase() : part,
+          run.fontSize ?? defaultFontSize,
+          run.fontFamily,
+          run.bold,
+          run.italic,
+          run.letterSpacing
+        );
+        if (partIndex < parts.length - 1) {
+          paragraphWidth = Math.max(paragraphWidth, lineWidth);
+          lineCount++;
+          lineWidth = wrappedLineStart + margin;
+        }
+      }
     }
+    paragraphWidth = Math.max(paragraphWidth, lineWidth);
 
     const lineHeight = estimateParagraphLineHeight(paragraph, paragraphElement, defaultFontSize);
-    const paragraphHeight = lineHeight + (paragraph.spaceBefore ?? 0) + (paragraph.spaceAfter ?? 0);
+    const paragraphHeight = lineHeight * lineCount + (paragraph.spaceBefore ?? 0) + (paragraph.spaceAfter ?? 0);
 
     maxWidth = Math.max(maxWidth, paragraphWidth);
-    totalHeight += Math.max(paragraphHeight, lineHeight);
+    totalHeight += Math.max(paragraphHeight, lineHeight * lineCount);
   }
 
   return {
@@ -478,6 +504,7 @@ function applyAutofitScaleToTextFrameElement(element: HTMLElement, scale: number
     scalePxStyle(run.style, 'fontSize', scale);
     scalePxStyle(run.style, 'width', scale);
     scalePxStyle(run.style, 'marginLeft', scale);
+    scalePxStyle(run.style, 'marginRight', scale);
     scalePxStyle(run.style, 'lineHeight', scale);
     scaleLetterSpacingStyle(run.style, scale);
   }
@@ -576,6 +603,13 @@ function renderTextRun(
   if (decorations.length) {
     span.style.textDecoration = decorations.join(' ');
   }
+  const decorationColor = run.underlineColor
+    ? colorWithAlpha(run.underlineColor, run.underlineAlpha)
+    : run.strikeColor ? colorWithAlpha(run.strikeColor, run.strikeAlpha) : undefined;
+  if (decorationColor) span.style.textDecorationColor = decorationColor;
+  const decorationWidth = run.underlineWidth != null && run.underlineWidth > 0
+    ? run.underlineWidth : run.strikeWidth != null && run.strikeWidth > 0 ? run.strikeWidth : undefined;
+  if (decorationWidth !== undefined) span.style.textDecorationThickness = `${Number(decorationWidth.toFixed(3))}px`;
   if (run.highlightColor) {
     span.style.backgroundColor = colorWithAlpha(run.highlightColor, run.highlightAlpha);
   }
@@ -595,13 +629,27 @@ function renderTextRun(
   if (letterSpacing) {
     span.style.letterSpacing = letterSpacing;
   }
+  if (run.fontKerning) span.style.setProperty('font-kerning', run.fontKerning);
+  if (run.fontVariantLigatures) span.style.setProperty('font-variant-ligatures', run.fontVariantLigatures);
   if (run.baselineShift) {
     span.style.verticalAlign = `${Number(run.baselineShift.toFixed(4))}em`;
+  }
+  if (run.shadow) {
+    const { offsetX, offsetY, blur, color, alpha } = run.shadow;
+    span.style.textShadow = `${offsetX}px ${offsetY}px ${Math.max(0, blur)}px ${colorWithAlpha(color, alpha)}`;
+  }
+  if (run.outlineColor && run.outlineWidth != null && run.outlineWidth > 0) {
+    span.style.setProperty('-webkit-text-stroke',
+      `${Number(run.outlineWidth.toFixed(3))}px ${colorWithAlpha(run.outlineColor, run.outlineAlpha)}`);
   }
   if (run.capitalization === 'small-caps') {
     span.style.fontVariantCaps = 'small-caps';
   } else if (run.capitalization) {
     span.style.textTransform = run.capitalization;
+  }
+  if (run.emphasisMark) {
+    span.style.textEmphasisStyle = run.emphasisMark;
+    span.style.textEmphasisPosition = 'over right';
   }
   if (noWrap) {
     span.style.whiteSpace = 'pre';
@@ -673,13 +721,17 @@ function collectParagraphText(paragraph: TextParagraph): string {
   return paragraph.runs.map((run) => run.text).join('');
 }
 
-function resolveParagraphPaddingLeft(paragraph: TextParagraph, collapseBulletIndent: boolean): number {
-  const marginLeft = Math.max(paragraph.marginLeft ?? 0, 0);
+function resolveParagraphStartPadding(paragraph: TextParagraph, collapseBulletIndent: boolean): number {
+  const margin = Math.max(resolveParagraphStartMargin(paragraph), 0);
   if (!collapseBulletIndent) {
-    return marginLeft;
+    return margin;
   }
 
-  return Math.max(marginLeft + Math.min(paragraph.indent ?? 0, 0), 0);
+  return Math.max(margin + Math.min(paragraph.indent ?? 0, 0), 0);
+}
+
+function resolveParagraphStartMargin(paragraph: TextParagraph): number {
+  return (paragraph.direction === 'rtl' ? paragraph.marginRight : paragraph.marginLeft) ?? 0;
 }
 
 function resolveParagraphTextIndent(paragraph: TextParagraph, collapseBulletIndent: boolean): number {
@@ -691,28 +743,26 @@ function resolveParagraphTextIndent(paragraph: TextParagraph, collapseBulletInde
 }
 
 function resolveParagraphFirstLineStart(paragraph: TextParagraph, collapseBulletIndent = false): number {
-  const marginLeft = resolveParagraphPaddingLeft(paragraph, collapseBulletIndent);
-  return marginLeft + resolveParagraphTextIndent(paragraph, collapseBulletIndent);
+  return resolveParagraphStartPadding(paragraph, collapseBulletIndent) + resolveParagraphTextIndent(paragraph, collapseBulletIndent);
 }
 
 function resolveParagraphWrappedLineStart(paragraph: TextParagraph, collapseBulletIndent = false): number {
-  const marginLeft = resolveParagraphPaddingLeft(paragraph, collapseBulletIndent);
   const positiveIndent = Math.max(resolveParagraphTextIndent(paragraph, collapseBulletIndent), 0);
-  return marginLeft + positiveIndent;
+  return resolveParagraphStartPadding(paragraph, collapseBulletIndent) + positiveIndent;
 }
 
 function shouldCollapseBulletIndent(paragraph: TextParagraph, defaultFontSize: number): boolean {
-  if (!paragraph.bullet || defaultFontSize > 24) {
+  if (!paragraph.bullet || defaultFontSize > 24 || paragraph.direction === 'rtl') {
     return false;
   }
 
-  const marginLeft = paragraph.marginLeft ?? 0;
+  const margin = resolveParagraphStartMargin(paragraph);
   const indent = paragraph.indent ?? 0;
-  if (marginLeft <= 0 || indent >= 0) {
+  if (margin <= 0 || indent >= 0) {
     return false;
   }
 
-  return Math.abs(marginLeft + indent) <= 2;
+  return Math.abs(margin + indent) <= 2;
 }
 
 function shouldUseBulletHangingOffset(paragraph: TextParagraph, omitBulletLabel: boolean): boolean {
@@ -1684,7 +1734,7 @@ function isPortableBulletGlyph(label: string): boolean {
     return false;
   }
 
-  return /^[\u2022\u25A0-\u25FF\u2713-\u2714\u27A2\u2460-\u2473\u2474-\u2487\u2488-\u249B]+[.)、．。]?$/.test(label);
+  return /^[\u2022\u25A0-\u25FF\u2713-\u2714\u2756\u27A2\u2460-\u2473\u2474-\u2487\u2488-\u249B]+[.)、．。]?$/.test(label);
 }
 
 function buildPortableBulletFontStack(sampleText: string): string {
@@ -1918,6 +1968,9 @@ function resolveWingdingsBullet(char: string): string {
       return '\u25CF';
     case 'u':
       return '\u25C6';
+    case 'v':
+    case '\uF076':
+      return '\u2756';
     case 'p':
       return '\u25A1';
     case '\u00FC':

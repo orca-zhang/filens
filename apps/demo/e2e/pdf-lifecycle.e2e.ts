@@ -1644,8 +1644,33 @@ test('reaches distant and final PDF pages within a bounded native scroll track',
     expect(await root.evaluate(element => element.scrollHeight)).toBe(8_000_000);
     expect(await slots.count()).toBeLessThanOrEqual(3);
     await page.evaluate(() => (window as any).longPdf.goToPage(7499));
-    await expect(page.locator('canvas[data-page-index="7499"][data-rendered="true"]')).toBeInViewport();
+    const middle = page.locator('canvas[data-page-index="7499"][data-rendered="true"]');
+    await expect(middle).toBeInViewport();
     expect(await slots.count()).toBeLessThanOrEqual(3);
+    await page.evaluate(() => (window as any).longPdf.setScale(2));
+    await expect(middle).toHaveAttribute('height', '1200');
+    const { start, ratio, viewport } = await root.evaluate((element, count) => {
+      const viewport = element.clientHeight;
+      const height = parseFloat((element.querySelector('canvas[data-page-index="7499"]') as HTMLCanvasElement).style.height);
+      return { start: element.scrollTop, ratio: (count * (height + 16) - 16 - viewport) / (element.scrollHeight - viewport), viewport };
+    }, count);
+    expect(ratio).toBeGreaterThan(2);
+    const step = (key: string) => root.evaluate((element, key) => {
+      (element as HTMLElement).focus();
+      const before = element.scrollTop;
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      element.dispatchEvent(event);
+      return { consumed: event.defaultPrevented, delta: element.scrollTop - before };
+    }, key);
+    const down = await step('PageDown');
+    expect(down.consumed).toBe(true);
+    expect(down.delta * ratio).toBeGreaterThan(viewport - 60);
+    expect(down.delta * ratio).toBeLessThan(viewport);
+    const up = await step('PageUp');
+    expect(up.consumed).toBe(true);
+    expect(Math.abs(up.delta + down.delta)).toBeLessThanOrEqual(1);
+    expect(Math.abs(await root.evaluate(element => element.scrollTop) - start)).toBeLessThanOrEqual(1);
+    await page.evaluate(() => (window as any).longPdf.setScale(1));
     await root.evaluate(element => { element.scrollTop = element.scrollHeight; });
     const last = page.locator(`canvas[data-page-index="${count - 1}"][data-rendered="true"]`);
     await expect(last).toBeInViewport({ ratio: .95 });

@@ -115,11 +115,13 @@ export function createPdfMeshShadingFixture(rows = 1024) {
   ]);
 }
 
-export function createPdfJpeg2000Fixture() {
-  // An 8 by 8 RGB tile encoded by macOS sips with format jp2 and best quality.
-  const codestream = 'ff4fff51002f000000000008000000080000000000000000000000080000000800000000000000000003070101070101070101'
+// An 8 by 8 RGB tile encoded by macOS sips as jp2 with best quality.
+export const pdfJpeg2000Tile = 'ff4fff51002f000000000008000000080000000000000000000000080000000800000000000000000003070101070101070101'
     + 'ff52000c00000001010504040001ff5c00132050585860585860585860585858505058ff64001100014b616b6164752d76352e322e31'
-    + 'ff90000a00000000002b0001ff93c3ea0107cfc0080481c3ea02087f808080808080808080808080808080ffd9>';
+    + 'ff90000a00000000002b0001ff93c3ea0107cfc0080481c3ea02087f808080808080808080808080808080ffd9';
+
+export function createPdfJpeg2000Fixture() {
+  const codestream = pdfJpeg2000Tile + '>';
   const content = 'q 120 0 0 120 40 40 cm /Tile Do Q\n';
   return encodePdfObjects([
     '<< /Type /Catalog /Pages 2 0 R >>',

@@ -46,6 +46,15 @@ export type PresetShapeType = Extract<
   | 'diamond'
   | 'rtTriangle'
   | 'star5'
+  | 'heart'
+  | 'sun'
+  | 'lightningBolt'
+  | 'leftBrace'
+  | 'rightBrace'
+  | 'leftBracket'
+  | 'rightBracket'
+  | 'bracePair'
+  | 'bracketPair'
   | 'homePlate'
   | 'rightArrow'
   | 'stripedRightArrow'
@@ -70,6 +79,12 @@ export type PresetShapeType = Extract<
   | 'wedgeRectCallout'
   | 'wedgeRoundRectCallout'
   | 'wedgeEllipseCallout'
+  | 'accentBorderCallout1'
+  | 'accentBorderCallout2'
+  | 'accentBorderCallout3'
+  | 'accentCallout1'
+  | 'accentCallout2'
+  | 'accentCallout3'
 >;
 
 export type PresetPaint = 'fill' | 'stroke' | 'none' | string;
@@ -168,7 +183,17 @@ function createEllipticalSweepGuides(defaultStartAngle: number, defaultEndAngle:
     guide('y1', add('cy', sin('stRadius', 'stDeg'))),
     guide('x2', add('cx', cos('enRadius', 'enDeg'))),
     guide('y2', add('cy', sin('enRadius', 'enDeg'))),
-    guide('largeArcFlag', gt('swDeg', 180))
+    guide('largeArcFlag', gt('swDeg', 180)),
+    // DrawingML's arc text rectangle follows the extrema reached by the
+    // authored sweep rather than the full ellipse box.
+    guide('arcSweepFromStart', sub('swAng', sub(FULL_ROTATION, 'stAng'))),
+    guide('arcRightEdge', ifElse('arcSweepFromStart', 'r', maxValue('x1', 'x2'))),
+    guide('arcBottomSweep', sub('swAng', maxValue(sub('cd4', 'stAng'), sub(27000000, 'stAng')))),
+    guide('arcBottomEdge', ifElse('arcBottomSweep', 'b', maxValue('y1', 'y2'))),
+    guide('arcLeftSweep', sub('swAng', maxValue(sub('cd2', 'stAng'), sub(32400000, 'stAng')))),
+    guide('arcLeftEdge', ifElse('arcLeftSweep', 'l', minValue('x1', 'x2'))),
+    guide('arcTopSweep', sub('swAng', maxValue(sub('3cd4', 'stAng'), sub(37800000, 'stAng')))),
+    guide('arcTopEdge', ifElse('arcTopSweep', 't', minValue('y1', 'y2')))
   ];
 }
 
@@ -183,13 +208,13 @@ function createRegularPolygonPoints(sides: number, rotation = -90): GeometryPoin
 }
 
 function createRegularPolygonDefinition(sides: number, rotation = -90): PresetShapeDefinition {
+  const textBounds = sides === 7
+    ? { left: mul('w', 0.14), top: mul('h', 0.14), right: mul('w', 0.14), bottom: mul('h', 0.12) }
+    : sides === 10 || sides === 12
+      ? { left: mul('w', 0.16), top: mul('h', 0.12), right: mul('w', 0.16), bottom: mul('h', 0.12) }
+      : { left: mul('w', 0.14), top: mul('h', 0.14), right: mul('w', 0.14), bottom: mul('h', 0.14) };
   return {
-    textBounds: {
-      left: mul('w', 0.14),
-      top: mul('h', 0.14),
-      right: mul('w', 0.14),
-      bottom: mul('h', 0.14)
-    },
+    textBounds,
     elements: [
       {
         kind: 'polygon',
@@ -197,6 +222,21 @@ function createRegularPolygonDefinition(sides: number, rotation = -90): PresetSh
         points: createRegularPolygonPoints(sides, rotation)
       }
     ]
+  };
+}
+
+function createSunDefinition(): PresetShapeDefinition {
+  const points = Array.from({ length: 32 }, (_, index) => {
+    const angle = -90 + index * 11.25;
+    const radius = index % 2 === 0 ? 1 : 0.76;
+    return {
+      x: add('cx', cos(mul('cx', radius), angle)),
+      y: add('cy', sin(mul('cy', radius), angle))
+    };
+  });
+  return {
+    textBounds: { left: mul('w', 0.23), top: mul('h', 0.23), right: mul('w', 0.23), bottom: mul('h', 0.23) },
+    elements: [{ kind: 'polygon', defaultJoin: 'round', points }]
   };
 }
 
@@ -1049,6 +1089,12 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
   },
   arc: {
     guides: createEllipticalSweepGuides(16200000, 0),
+    textBounds: {
+      left: 'arcLeftEdge',
+      top: 'arcTopEdge',
+      right: sub('w', 'arcRightEdge'),
+      bottom: sub('h', 'arcBottomEdge')
+    },
     elements: [
       {
         kind: 'path',
@@ -1415,6 +1461,7 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
       guide('x4', sub('r', 'x1')),
       guide('y4', sub('b', 'x1'))
     ],
+    textBounds: { left: 'x1', top: 'x1', right: 'x1', bottom: 'x1' },
     elements: [
       {
         kind: 'path',
@@ -1483,6 +1530,7 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
       guide('dy2', div(mul('x1', 'h'), 'w')),
       guide('y2', sub('b', 'dy2'))
     ],
+    textBounds: { left: 'x1', top: 'y1', right: sub('w', 'x2'), bottom: sub('h', 'y2') },
     elements: [
       {
         kind: 'path',
@@ -1501,6 +1549,7 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
   },
   corner: {
     guides: [guide('innerX', mul('w', 0.425834)), guide('innerY', mul('h', 0.66162))],
+    textBounds: { left: 0, top: 'innerY', right: 0, bottom: 0 },
     elements: [
       {
         kind: 'path',
@@ -1518,7 +1567,18 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
     ]
   },
   diagStripe: {
-    guides: [guide('insetX', mul('w', 0.40909)), guide('insetY', mul('h', 0.40909))],
+    guides: [
+      guide('insetX', mul('w', 0.40909)),
+      guide('insetY', mul('h', 0.40909)),
+      guide('textRight', div(add('insetX', 'w'), 2)),
+      guide('textBottom', div(add('insetY', 'h'), 2))
+    ],
+    textBounds: {
+      left: 0,
+      top: 0,
+      right: sub('w', 'textRight'),
+      bottom: sub('h', 'textBottom')
+    },
     elements: [
       {
         kind: 'path',
@@ -1543,6 +1603,7 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
       guide('armY1', 'armInset'),
       guide('armY2', sub('h', 'armInset'))
     ],
+    textBounds: { left: 'armX1', top: 'armY1', right: 'armInset', bottom: 'armInset' },
     elements: [
       {
         kind: 'path',
@@ -1981,6 +2042,97 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
           { x: add('cx', cos('innerRx', 234)), y: add('cy', sin('innerRy', 234)) }
         ]
       }
+    ]
+  },
+  heart: {
+    textBounds: {
+      left: mul('w', 0.16),
+      top: mul('h', 0.17),
+      right: mul('w', 0.16),
+      bottom: mul('h', 0.2)
+    },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'hc', y: 'b' },
+        { type: 'C', x1: mul('w', 0.34), y1: mul('h', 0.82), x2: 0, y2: mul('h', 0.62), x: 0, y: mul('h', 0.34) },
+        { type: 'C', x1: 0, y1: mul('h', 0.12), x2: mul('w', 0.18), y2: 0, x: mul('w', 0.36), y: 0 },
+        { type: 'C', x1: mul('w', 0.44), y1: 0, x2: mul('w', 0.49), y2: mul('h', 0.08), x: 'hc', y: mul('h', 0.17) },
+        { type: 'C', x1: mul('w', 0.51), y1: mul('h', 0.08), x2: mul('w', 0.56), y2: 0, x: mul('w', 0.64), y: 0 },
+        { type: 'C', x1: mul('w', 0.82), y1: 0, x2: 'w', y2: mul('h', 0.12), x: 'w', y: mul('h', 0.34) },
+        { type: 'C', x1: 'w', y1: mul('h', 0.62), x2: mul('w', 0.66), y2: mul('h', 0.82), x: 'hc', y: 'b' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  sun: createSunDefinition(),
+  lightningBolt: {
+    textBounds: { left: mul('w', 0.2), top: mul('h', 0.16), right: mul('w', 0.2), bottom: mul('h', 0.16) },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      points: [
+        { x: mul('w', 0.56), y: 0 },
+        { x: mul('w', 0.18), y: mul('h', 0.56) },
+        { x: mul('w', 0.43), y: mul('h', 0.56) },
+        { x: mul('w', 0.3), y: 'h' },
+        { x: mul('w', 0.82), y: mul('h', 0.34) },
+        { x: mul('w', 0.54), y: mul('h', 0.34) }
+      ]
+    }]
+  },
+  leftBrace: {
+    textBounds: { left: mul('w', 0.16), top: mul('h', 0.08), right: mul('w', 0.16), bottom: mul('h', 0.08) },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'r', y: 't' },
+        { type: 'C', x1: mul('w', 0.68), y1: 't', x2: mul('w', 0.58), y2: mul('h', 0.1), x: mul('w', 0.58), y: mul('h', 0.25) },
+        { type: 'C', x1: mul('w', 0.58), y1: mul('h', 0.38), x2: mul('w', 0.45), y2: mul('h', 0.43), x: mul('w', 0.45), y: 'vc' },
+        { type: 'C', x1: mul('w', 0.45), y1: mul('h', 0.57), x2: mul('w', 0.58), y2: mul('h', 0.62), x: mul('w', 0.58), y: mul('h', 0.75) },
+        { type: 'C', x1: mul('w', 0.58), y1: mul('h', 0.9), x2: mul('w', 0.68), y2: 'b', x: 'r', y: 'b' }
+      ]
+    }]
+  },
+  leftBracket: {
+    textBounds: { left: mul('w', 0.18), top: mul('h', 0.08), right: mul('w', 0.18), bottom: mul('h', 0.08) },
+    elements: [{ kind: 'path', defaultJoin: 'round', commands: [
+      { type: 'M', x: 'r', y: 't' },
+      { type: 'H', x: mul('w', 0.34) },
+      { type: 'V', y: 'b' },
+      { type: 'H', x: 'r' }
+    ] }]
+  },
+  bracePair: {
+    textBounds: { left: mul('w', 0.24), top: mul('h', 0.08), right: mul('w', 0.24), bottom: mul('h', 0.08) },
+    elements: [
+      { kind: 'path', defaultJoin: 'round', commands: [
+        { type: 'M', x: mul('w', 0.48), y: 't' },
+        { type: 'C', x1: mul('w', 0.4), y1: 't', x2: mul('w', 0.36), y2: mul('h', 0.1), x: mul('w', 0.36), y: mul('h', 0.25) },
+        { type: 'C', x1: mul('w', 0.36), y1: mul('h', 0.38), x2: mul('w', 0.27), y2: mul('h', 0.43), x: mul('w', 0.27), y: 'vc' },
+        { type: 'C', x1: mul('w', 0.27), y1: mul('h', 0.57), x2: mul('w', 0.36), y2: mul('h', 0.62), x: mul('w', 0.36), y: mul('h', 0.75) },
+        { type: 'C', x1: mul('w', 0.36), y1: mul('h', 0.9), x2: mul('w', 0.4), y2: 'b', x: mul('w', 0.48), y: 'b' }
+      ] },
+      { kind: 'path', defaultJoin: 'round', commands: [
+        { type: 'M', x: mul('w', 0.52), y: 't' },
+        { type: 'C', x1: mul('w', 0.6), y1: 't', x2: mul('w', 0.64), y2: mul('h', 0.1), x: mul('w', 0.64), y: mul('h', 0.25) },
+        { type: 'C', x1: mul('w', 0.64), y1: mul('h', 0.38), x2: mul('w', 0.73), y2: mul('h', 0.43), x: mul('w', 0.73), y: 'vc' },
+        { type: 'C', x1: mul('w', 0.73), y1: mul('h', 0.57), x2: mul('w', 0.64), y2: mul('h', 0.62), x: mul('w', 0.64), y: mul('h', 0.75) },
+        { type: 'C', x1: mul('w', 0.64), y1: mul('h', 0.9), x2: mul('w', 0.6), y2: 'b', x: mul('w', 0.52), y: 'b' }
+      ] }
+    ]
+  },
+  bracketPair: {
+    textBounds: { left: mul('w', 0.22), top: mul('h', 0.08), right: mul('w', 0.22), bottom: mul('h', 0.08) },
+    elements: [
+      { kind: 'path', defaultJoin: 'round', commands: [
+        { type: 'M', x: mul('w', 0.48), y: 't' }, { type: 'H', x: mul('w', 0.3) }, { type: 'V', y: 'b' }, { type: 'H', x: mul('w', 0.48) }
+      ] },
+      { kind: 'path', defaultJoin: 'round', commands: [
+        { type: 'M', x: mul('w', 0.52), y: 't' }, { type: 'H', x: mul('w', 0.7) }, { type: 'V', y: 'b' }, { type: 'H', x: mul('w', 0.52) }
+      ] }
     ]
   },
   teardrop: {
@@ -2559,6 +2711,142 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
       }
     ]
   },
+  accentBorderCallout1: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 112500), guide('adj4', -38333),
+      guide('y1', div(mul('h', 'adj1'), 100000)),
+      guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)),
+      guide('x2', div(mul('w', 'adj4'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'x1', y: 't' }, { type: 'L', x: 'x1', y: 'b' }] },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' }] }
+    ]
+  },
+  accentBorderCallout2: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 18750), guide('adj4', -16667),
+      guide('adj5', 112500), guide('adj6', -46667),
+      guide('y1', div(mul('h', 'adj1'), 100000)),
+      guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)),
+      guide('x2', div(mul('w', 'adj4'), 100000)),
+      guide('y3', div(mul('h', 'adj5'), 100000)),
+      guide('x3', div(mul('w', 'adj6'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'x1', y: 't' }, { type: 'L', x: 'x1', y: 'b' }] },
+      { kind: 'path', fill: 'none', commands: [
+        { type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' }, { type: 'L', x: 'x3', y: 'y3' }
+      ] }
+    ]
+  },
+  accentBorderCallout3: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 18750), guide('adj4', -16667),
+      guide('adj5', 100000), guide('adj6', -16667), guide('adj7', 112963), guide('adj8', -8333),
+      guide('y1', div(mul('h', 'adj1'), 100000)), guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)), guide('x2', div(mul('w', 'adj4'), 100000)),
+      guide('y3', div(mul('h', 'adj5'), 100000)), guide('x3', div(mul('w', 'adj6'), 100000)),
+      guide('y4', div(mul('h', 'adj7'), 100000)), guide('x4', div(mul('w', 'adj8'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'x1', y: 't' }, { type: 'L', x: 'x1', y: 'b' }] },
+      { kind: 'path', fill: 'none', commands: [
+        { type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' },
+        { type: 'L', x: 'x3', y: 'y3' }, { type: 'L', x: 'x4', y: 'y4' }
+      ] }
+    ]
+  },
+  accentCallout1: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 112500), guide('adj4', -38333),
+      guide('y1', div(mul('h', 'adj1'), 100000)), guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)), guide('x2', div(mul('w', 'adj4'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path', stroke: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'x1', y: 't' }, { type: 'L', x: 'x1', y: 'b' }] },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' }] }
+    ]
+  },
+  accentCallout2: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 18750), guide('adj4', -16667),
+      guide('adj5', 112500), guide('adj6', -46667),
+      guide('y1', div(mul('h', 'adj1'), 100000)), guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)), guide('x2', div(mul('w', 'adj4'), 100000)),
+      guide('y3', div(mul('h', 'adj5'), 100000)), guide('x3', div(mul('w', 'adj6'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path', stroke: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'x1', y: 't' }, { type: 'L', x: 'x1', y: 'b' }] },
+      { kind: 'path', fill: 'none', commands: [
+        { type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' }, { type: 'L', x: 'x3', y: 'y3' }
+      ] }
+    ]
+  },
+  accentCallout3: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 18750), guide('adj4', -16667),
+      guide('adj5', 100000), guide('adj6', -16667), guide('adj7', 112963), guide('adj8', -8333),
+      guide('y1', div(mul('h', 'adj1'), 100000)), guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)), guide('x2', div(mul('w', 'adj4'), 100000)),
+      guide('y3', div(mul('h', 'adj5'), 100000)), guide('x3', div(mul('w', 'adj6'), 100000)),
+      guide('y4', div(mul('h', 'adj7'), 100000)), guide('x4', div(mul('w', 'adj8'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path', stroke: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'x1', y: 't' }, { type: 'L', x: 'x1', y: 'b' }] },
+      { kind: 'path', fill: 'none', commands: [
+        { type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' },
+        { type: 'L', x: 'x3', y: 'y3' }, { type: 'L', x: 'x4', y: 'y4' }
+      ] }
+    ]
+  },
   rightArrowCallout: {
     guides: [
       guide('adj1', 25000),
@@ -2940,6 +3228,14 @@ export const defaultPresetTextBounds: InsetBox = {
 };
 
 export const presetShapeAliases: Partial<Record<PresetShapeType, PresetShapeAlias>> = {
+  rightBrace: {
+    base: 'leftBrace',
+    transform: 'mirrorX'
+  },
+  rightBracket: {
+    base: 'leftBracket',
+    transform: 'mirrorX'
+  },
   upDownArrow: {
     base: 'leftRightArrow',
     swapAxes: true,

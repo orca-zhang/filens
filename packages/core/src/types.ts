@@ -187,7 +187,13 @@ export interface TextRun {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  underlineColor?: string;
+  underlineAlpha?: number;
+  underlineWidth?: number;
   strike?: boolean;
+  strikeColor?: string;
+  strikeAlpha?: number;
+  strikeWidth?: number;
   color?: string;
   colorAlpha?: number;
   highlightColor?: string;
@@ -196,8 +202,17 @@ export interface TextRun {
   fontFamily?: string;
   /** Authored character spacing in CSS pixels. Zero clears inherited spacing. */
   letterSpacing?: number;
+  /** iWork character kerning mode after mapping the saved kerning value. */
+  fontKerning?: 'none' | 'normal';
+  /** iWork ligature setting expressed with the CSS font-variant-ligatures syntax. */
+  fontVariantLigatures?: string;
   capitalization?: 'uppercase' | 'small-caps' | 'capitalize';
+  emphasisMark?: string;
   baselineShift?: number;
+  shadow?: ShadowStyle;
+  outlineColor?: string;
+  outlineAlpha?: number;
+  outlineWidth?: number;
   href?: string;
   slideIndex?: number;
   navigationAction?: 'next' | 'previous' | 'first' | 'last' | 'lastViewed';
@@ -212,6 +227,7 @@ export interface BorderBox {
 
 export interface TextParagraph {
   align?: 'left' | 'center' | 'right' | 'justify';
+  direction?: 'ltr' | 'rtl';
   level?: number;
   bullet?: {
     char?: string;
@@ -371,6 +387,15 @@ export interface ShapeItem extends BaseSlideItem {
     | 'dodecagon'
     | 'pentagon'
     | 'star5'
+    | 'heart'
+    | 'sun'
+    | 'lightningBolt'
+    | 'leftBrace'
+    | 'rightBrace'
+    | 'leftBracket'
+    | 'rightBracket'
+    | 'bracePair'
+    | 'bracketPair'
     | 'plaque'
     | 'can'
     | 'pie'
@@ -418,6 +443,12 @@ export interface ShapeItem extends BaseSlideItem {
     | 'wedgeRectCallout'
     | 'wedgeRoundRectCallout'
     | 'wedgeEllipseCallout'
+    | 'accentBorderCallout1'
+    | 'accentBorderCallout2'
+    | 'accentBorderCallout3'
+    | 'accentCallout1'
+    | 'accentCallout2'
+    | 'accentCallout3'
     | 'line'
     | 'unknown';
   geometry?: ShapeGeometry;

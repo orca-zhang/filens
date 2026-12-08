@@ -222,6 +222,77 @@ describe('geometry helpers', () => {
     expect(points).toBe('0,21.6 40,0 200,0 160,21.6');
   });
 
+  it('renders common long-tail preset shapes with source text bounds', () => {
+    const context = { width: 200, height: 120, adjustments: {} };
+    const render = (shapeType: 'heart' | 'sun' | 'lightningBolt') => createPresetShapeNode(shapeType, {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+
+    const heart = render('heart');
+    expect(heart?.tagName.toLowerCase()).toBe('path');
+    expect(heart?.getAttribute('d')).toMatch(/^M 100 120 C/);
+    expect(resolvePresetShapeTextBounds('heart', context)).toMatchObject({ left: 32, right: 32, bottom: 24 });
+    expect(resolvePresetShapeTextBounds('heart', context)?.top).toBeCloseTo(20.4);
+
+    const sun = render('sun');
+    expect(sun?.tagName.toLowerCase()).toBe('polygon');
+    expect(sun?.getAttribute('points')?.split(' ')).toHaveLength(32);
+    expect(resolvePresetShapeTextBounds('sun', context)).toMatchObject({ left: 46, right: 46, bottom: 27.6 });
+    expect(resolvePresetShapeTextBounds('sun', context)?.top).toBeCloseTo(27.6);
+
+    const lightning = render('lightningBolt');
+    expect(lightning?.tagName.toLowerCase()).toBe('polygon');
+    expect(lightning?.getAttribute('points')).toContain('112,0');
+    expect(resolvePresetShapeTextBounds('lightningBolt', context)).toMatchObject({ left: 40, right: 40, bottom: 19.2 });
+    expect(resolvePresetShapeTextBounds('lightningBolt', context)?.top).toBeCloseTo(19.2);
+  });
+
+  it('renders mirrored brace presets with matching text bounds', () => {
+    const context = { width: 100, height: 160, adjustments: {} };
+    const render = (shapeType: 'leftBrace' | 'rightBrace') => createPresetShapeNode(shapeType, {
+      ...context, fill: 'none', stroke: '#000', strokeWidth: 1, line: undefined,
+      applyLineStyles() {}, applyDashPattern() {}
+    });
+    const left = render('leftBrace'), right = render('rightBrace');
+    expect(left?.tagName.toLowerCase()).toBe('path');
+    expect(right?.tagName.toLowerCase()).toBe('g');
+    expect(right?.getAttribute('transform')).toContain('scale(-1 1)');
+    expect(resolvePresetShapeTextBounds('leftBrace', context)).toMatchObject({ left: 16, right: 16, bottom: 12.8 });
+    expect(resolvePresetShapeTextBounds('rightBrace', context)).toEqual(resolvePresetShapeTextBounds('leftBrace', context));
+  });
+
+  it('renders mirrored bracket presets with matching text bounds', () => {
+    const context = { width: 100, height: 160, adjustments: {} };
+    const render = (shapeType: 'leftBracket' | 'rightBracket') => createPresetShapeNode(shapeType, {
+      ...context, fill: 'none', stroke: '#000', strokeWidth: 1, line: undefined,
+      applyLineStyles() {}, applyDashPattern() {}
+    });
+    const left = render('leftBracket'), right = render('rightBracket');
+    expect(left?.tagName.toLowerCase()).toBe('path');
+    expect(right?.tagName.toLowerCase()).toBe('g');
+    expect(right?.getAttribute('transform')).toContain('scale(-1 1)');
+    expect(resolvePresetShapeTextBounds('leftBracket', context)).toMatchObject({ left: 18, right: 18, bottom: 12.8 });
+    expect(resolvePresetShapeTextBounds('rightBracket', context)).toEqual(resolvePresetShapeTextBounds('leftBracket', context));
+  });
+
+  it('renders brace and bracket pairs as two balanced paths', () => {
+    const context = { width: 200, height: 100, adjustments: {} };
+    const render = (shapeType: 'bracePair' | 'bracketPair') => createPresetShapeNode(shapeType, {
+      ...context, fill: 'none', stroke: '#000', strokeWidth: 1, line: undefined,
+      applyLineStyles() {}, applyDashPattern() {}
+    });
+    expect(render('bracePair')?.querySelectorAll('path')).toHaveLength(2);
+    expect(render('bracketPair')?.querySelectorAll('path')).toHaveLength(2);
+    expect(resolvePresetShapeTextBounds('bracePair', context)).toMatchObject({ left: 48, right: 48 });
+    expect(resolvePresetShapeTextBounds('bracketPair', context)).toMatchObject({ left: 44, right: 44 });
+  });
+
   it('resolves definition-driven text bounds for adjusted preset shapes', () => {
     const arrowBounds = resolvePresetShapeTextBounds('rightArrow', {
       width: 200,
@@ -308,6 +379,7 @@ describe('geometry helpers', () => {
         adj2: 18776329
       }
     });
+    const arcBounds = resolvePresetShapeTextBounds('arc', { width: 200, height: 100, adjustments: {} });
     const teardropBounds = resolvePresetShapeTextBounds('teardrop', {
       width: 131.85994750656167,
       height: 134.20577427821522,
@@ -315,6 +387,20 @@ describe('geometry helpers', () => {
         adj: 141918
       }
     });
+    const heptagonBounds = resolvePresetShapeTextBounds('heptagon', { width: 200, height: 100, adjustments: {} });
+    const decagonBounds = resolvePresetShapeTextBounds('decagon', { width: 200, height: 100, adjustments: {} });
+    const dodecagonBounds = resolvePresetShapeTextBounds('dodecagon', { width: 200, height: 100, adjustments: {} });
+    const frameBounds = resolvePresetShapeTextBounds('frame', { width: 200, height: 100, adjustments: {} });
+    const halfFrameBounds = resolvePresetShapeTextBounds('halfFrame', { width: 200, height: 100, adjustments: {} });
+    const plusBounds = resolvePresetShapeTextBounds('plus', { width: 200, height: 100, adjustments: {} });
+    const cornerBounds = resolvePresetShapeTextBounds('corner', { width: 200, height: 100, adjustments: {} });
+    const diagStripeBounds = resolvePresetShapeTextBounds('diagStripe', { width: 200, height: 100, adjustments: {} });
+    const accentBorderBounds = resolvePresetShapeTextBounds('accentBorderCallout1', { width: 200, height: 100, adjustments: {} });
+    const accentBorder2Bounds = resolvePresetShapeTextBounds('accentBorderCallout2', { width: 200, height: 100, adjustments: {} });
+    const accentBorder3Bounds = resolvePresetShapeTextBounds('accentBorderCallout3', { width: 200, height: 100, adjustments: {} });
+    const accentCalloutBounds = resolvePresetShapeTextBounds('accentCallout1', { width: 200, height: 100, adjustments: {} });
+    const accentCallout2Bounds = resolvePresetShapeTextBounds('accentCallout2', { width: 200, height: 100, adjustments: {} });
+    const accentCallout3Bounds = resolvePresetShapeTextBounds('accentCallout3', { width: 200, height: 100, adjustments: {} });
 
     expect(arrowBounds).toEqual({
       left: 16,
@@ -372,9 +458,34 @@ describe('geometry helpers', () => {
     expect(pieBounds?.top).toBeCloseTo(34, 3);
     expect(pieBounds?.right).toBeCloseTo(25.690355, 3);
     expect(pieBounds?.bottom).toBeCloseTo(34, 3);
+    expect(arcBounds?.left).toBeCloseTo(100, 6);
+    expect(arcBounds?.top).toBeCloseTo(0, 6);
+    expect(arcBounds?.right).toBeCloseTo(0, 6);
+    expect(arcBounds?.bottom).toBeCloseTo(50, 6);
     expect(teardropBounds?.left).toBeCloseTo(19.310494, 3);
     expect(teardropBounds?.top).toBeCloseTo(37.205598, 3);
     expect(teardropBounds?.right).toBeCloseTo(19.310494, 3);
     expect(teardropBounds?.bottom).toBeCloseTo(37.205598, 3);
+    for (const bounds of [heptagonBounds, decagonBounds, dodecagonBounds]) {
+      expect(bounds?.left).toBeCloseTo(bounds === heptagonBounds ? 28 : 32, 6);
+      expect(bounds?.right).toBeCloseTo(bounds === heptagonBounds ? 28 : 32, 6);
+      expect(bounds?.top).toBeCloseTo(bounds === heptagonBounds ? 14 : 12, 6);
+      expect(bounds?.bottom).toBeCloseTo(12, 6);
+    }
+    expect(frameBounds).toMatchObject({ left: 12.5, top: 12.5, right: 12.5, bottom: 12.5 });
+    expect(halfFrameBounds).toEqual({ left: 33.333, top: 33.333, right: 66.666, bottom: 16.6665 });
+    expect(plusBounds).toMatchObject({ left: 25, top: 25, right: 25, bottom: 25 });
+    expect(cornerBounds).toMatchObject({ left: 0, right: 0, bottom: 0 });
+    expect(cornerBounds?.top).toBeCloseTo(66.162, 6);
+    expect(diagStripeBounds?.left).toBeCloseTo(0, 6);
+    expect(diagStripeBounds?.top).toBeCloseTo(0, 6);
+    expect(diagStripeBounds?.right).toBeCloseTo(59.091, 3);
+    expect(diagStripeBounds?.bottom).toBeCloseTo(29.5455, 3);
+    expect(accentBorderBounds).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
+    expect(accentBorder2Bounds).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
+    expect(accentBorder3Bounds).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
+    expect(accentCalloutBounds).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
+    expect(accentCallout2Bounds).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
+    expect(accentCallout3Bounds).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
   });
 });

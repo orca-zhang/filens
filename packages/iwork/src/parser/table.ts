@@ -22,11 +22,13 @@ import {
   getRefId,
   lineFromValue,
   paddingFromValue,
+  paintColorFromValue,
   paragraphAlignFromValue,
   readField,
   readIcuQuotedLiteral,
   resolveMergedStyle,
   resolveNumbersInheritedFont,
+  shadowFromValue,
   uuidToKey,
   verticalAlignFromValue
 } from './helpers';
@@ -328,7 +330,7 @@ export function buildTableItem(
   };
   const rowTree = asObject(readField(baseDataStore, ['rowTileTree', 'row_tile_tree']));
   const tableRows = readTableRows(archive, tileRefs, tileStorage, rowTree, mergeMap.starts.keys());
-  const columnHeaderTexts = resolveColumnHeaderTexts(archive, tableRows(), lookup, headerRowCount, columnWidths.length);
+  const columnHeaderTexts = resolveColumnHeaderTexts(archive, tableRows(), lookup, headerRowCount, columnWidths.length, mergeMap);
 
   for (const { row, rowInfo } of tableRows()) {
     const displayRow = categoryIndexes ? categoryIndexes[row] : row;
@@ -1069,13 +1071,49 @@ function createNumbersHighlightLookup(archive: IworkArchiveIndex, ref: unknown):
       const color = readField(asObject(readField(props, ['tsdFill', 'tsd_fill'])), ['color'])
         ?? readField(props, ['fontColor', 'font_color']);
       const bold = readField<boolean>(props, ['bold']), italic = readField<boolean>(props, ['italic']);
+      const kerning = readField<number>(props, ['kerning']);
+      const ligatures = readField<number>(props, ['ligatures']);
+      const emphasis = readField<string>(props, ['emphasisMarks', 'emphasis_marks']);
       const underline = readField<number>(props, ['underline']), strike = readField<number>(props, ['strikethru']);
       const text: Partial<TextRun> = {};
       if (color) Object.assign(text, { color: colorToHex(color), colorAlpha: colorAlpha(color) });
       if (typeof bold === 'boolean') text.bold = bold;
       if (typeof italic === 'boolean') text.italic = italic;
+      if (typeof kerning === 'number' && Number.isFinite(kerning)) text.fontKerning = kerning > 0 ? 'normal' : 'none';
+      if (ligatures === 0) text.fontVariantLigatures = 'normal';
+      else if (ligatures === 1) text.fontVariantLigatures = 'common-ligatures';
+      else if (ligatures === 2) text.fontVariantLigatures = 'common-ligatures discretionary-ligatures historical-ligatures contextual-ligatures';
       if (typeof underline === 'number') text.underline = underline > 0;
       if (typeof strike === 'number') text.strike = strike > 0;
+      const textBackground = readField(props, ['textBackground', 'text_background']);
+      const textBackgroundUndefined = readField<boolean>(props, ['textBackgroundUndefined', 'text_background_undefined']) === true;
+      if (!textBackgroundUndefined && textBackground !== undefined) {
+        const highlight = paintColorFromValue(textBackground);
+        if (highlight) Object.assign(text, { highlightColor: highlight.color, highlightAlpha: highlight.alpha });
+      }
+      if (typeof emphasis === 'string') {
+        const emphasisKey = emphasis.toLowerCase();
+        if (emphasisKey === 'filled' || emphasisKey === 'open' || /^(?:dot|circle|double-circle|triangle|sesame)$/.test(emphasisKey)) {
+          text.emphasisMark = emphasisKey === 'filled' ? 'dot' : emphasisKey === 'open' ? 'circle' : emphasisKey;
+        }
+      }
+      const underlineColor = asObject(readField(props, ['underlineColor', 'underline_color']));
+      const underlineWidth = readField<number>(props, ['underlineWidth', 'underline_width']);
+      if (underlineColor && typeof underlineWidth === 'number' && Number.isFinite(underlineWidth)) Object.assign(text, {
+        underlineColor: colorToHex(underlineColor), underlineAlpha: colorAlpha(underlineColor), underlineWidth
+      });
+      const strikeColor = asObject(readField(props, ['strikethruColor', 'strikethru_color']));
+      const strikeWidth = readField<number>(props, ['strikethruWidth', 'strikethru_width']);
+      if (strikeColor && typeof strikeWidth === 'number' && Number.isFinite(strikeWidth)) Object.assign(text, {
+        strikeColor: colorToHex(strikeColor), strikeAlpha: colorAlpha(strikeColor), strikeWidth
+      });
+      const shadow = shadowFromValue(readField(props, ['shadow']));
+      if (shadow) text.shadow = shadow;
+      const outlineColor = asObject(readField(props, ['outlineColor', 'outline_color']));
+      const outlineWidth = readField<number>(props, ['outline', 'outlineWidth', 'outline_width']);
+      if (outlineColor && typeof outlineWidth === 'number' && Number.isFinite(outlineWidth)) Object.assign(text, {
+        outlineColor: colorToHex(outlineColor), outlineAlpha: colorAlpha(outlineColor), outlineWidth
+      });
       return { fill: rawFill != null ? fillFromValue(rawFill, true) : undefined, text: Object.keys(text).length ? text : undefined };
     }));
   }
@@ -1421,7 +1459,8 @@ function resolveColumnHeaderTexts(
   tableRows: Iterable<TableRow>,
   lookup: TableContentLookup,
   headerRowCount: number,
-  columnCount: number
+  columnCount: number,
+  mergeMap?: TableMergeMap
 ): string[] {
   const headers = Array.from({ length: columnCount }, () => '');
   if (headerRowCount <= 0) {
@@ -1444,7 +1483,11 @@ function resolveColumnHeaderTexts(
       const cellInfo = parseTableCell(archive.type, storage, column);
       const text = resolveDecimalDisplay(archive, cellInfo, lookup)?.text ?? resolveCellPlainText(archive, cellInfo, lookup, '');
       if (text.trim().length) {
-        headers[column] = text;
+        const merge = mergeMap?.starts.get(tableRow.row)?.get(column);
+        const lastColumn = Math.min(columnCount, column + (merge?.colSpan ?? 1));
+        for (let target = column; target < lastColumn; target += 1) {
+          if (!headers[target]) headers[target] = text;
+        }
       }
     }
   }
@@ -2094,7 +2137,10 @@ function headerSuggestsDateTime(text: string): boolean {
   if (!normalized.length) {
     return false;
   }
-  return ['date', 'time', '\u65e5\u671f', '\u65f6\u95f4'].some((keyword) => normalized.includes(keyword));
+  return [
+    'date', 'time', 'datum', 'fecha', 'data', 'tarih', 'heure', 'hora', 'uhrzeit', 'tijd', 'saat', 'ora',
+    'дата', 'время', '日付', '時間', '날짜', '시간', '日期', '时间'
+  ].some((keyword) => normalized.includes(keyword));
 }
 
 function looksLikeExcelSerialDateTime(value: number): boolean {

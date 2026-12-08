@@ -1,0 +1,275 @@
+{
+  "date": "2026-12-08",
+  "platform": "macOS 26.6.2 arm64",
+  "reference": {
+    "source": "https://github.com/apache/poi/blob/2e87c6f045a251a5687016b3d1726ff55996195b/test-data/spreadsheet/59264.xlsx",
+    "sha256": "3173d18657a14bba33d127c2d95f7116e521d32c1ea38409963ffc807d06b283",
+    "method": "Opened the public workbook in Excel for the web at 100% and device pixel ratio 1. Read the Excel grid canvas stroke paths for the saved borders. A complete horizontal edge covers 65 pixels along a 64-pixel column. Longitudinal path bounds extend half a pixel before and after the gridline centers. The dash pattern’s existing phase still determines which covered pixels receive ink.",
+    "sample": {
+      "ref": "J10",
+      "border": "dashDot",
+      "columnWidth": 64,
+      "underlyingGridlineCenters": {
+        "horizontal": [
+          189.5,
+          210.5
+        ],
+        "vertical": [
+          575.5,
+          639.5
+        ]
+      },
+      "top": [
+        [
+          575,
+          189.5
+        ],
+        [
+          640,
+          189.5
+        ]
+      ],
+      "left": [
+        [
+          575.5,
+          189
+        ],
+        [
+          575.5,
+          211
+        ]
+      ],
+      "bottom": [
+        [
+          575,
+          210.5
+        ],
+        [
+          640,
+          210.5
+        ]
+      ]
+    }
+  },
+  "before": {
+    "chromium": {
+      "cellWidth": 69,
+      "topWidth": 69,
+      "bottomWidth": 69,
+      "cellHeight": 21,
+      "leftHeight": 21
+    },
+    "webkit": {
+      "cellWidth": 69,
+      "topWidth": 69,
+      "bottomWidth": 69,
+      "cellHeight": 21,
+      "leftHeight": 21
+    },
+    "firefox": {
+      "cellWidth": 69,
+      "topWidth": 69,
+      "bottomWidth": 69,
+      "cellHeight": 21,
+      "leftHeight": 21
+    }
+  },
+  "after": "All three browsers extend the visible top and bottom stroke widths and the visible left stroke height by one CSS pixel across eight styles in the Excel-authored file. Pixel checks find ink at sixteen leading corner positions. A 69-pixel synthetic XLSX checks endpoint alignment for all four strokes and captures the dash-dot join in both worksheet directions.",
+  "validation": {
+    "xlsxUnit": 4182,
+    "iworkUnit": 506,
+    "playwright": 213,
+    "tabsAndEndpointsDelivery": 36,
+    "priorStrokeDelivery": 48,
+    "checks": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "results": {
+          "split": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 591.59375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 591.59375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          },
+          "gzip": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 591.59375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 591.59375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          },
+          "brotli": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 591.59375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 591.59375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          },
+          "offline": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 647.59375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 647.59375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          }
+        }
+      },
+      "webkit": {
+        "version": "27.2",
+        "results": {
+          "split": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 591.59375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 591.59375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          },
+          "gzip": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 591.59375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 591.59375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          },
+          "brotli": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 591.59375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 591.59375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          },
+          "offline": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 647.59375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 647.59375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          }
+        }
+      },
+      "firefox": {
+        "version": "159.0",
+        "results": {
+          "split": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 591.5999755859375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 591.5999755859375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          },
+          "gzip": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 591.5999755859375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 591.5999755859375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          },
+          "brotli": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 591.5999755859375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 591.5999755859375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          },
+          "offline": {
+            "tabs.xlsx": {
+              "restored": "XFD1048576",
+              "docked": 647.5999755859375
+            },
+            "tabs.numbers": {
+              "sheet": "Google",
+              "docked": 647.5999755859375
+            },
+            "poi-59264.xlsx": {
+              "referenceStarts": 16,
+              "sideGeometry": 8
+            }
+          }
+        }
+      }
+    },
+    "allInOneBytes": {
+      "gzip": 3995167,
+      "brotli": 3807717,
+      "limit": 4000000
+    }
+  }
+}

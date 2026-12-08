@@ -67,6 +67,18 @@ export async function createRichRowHeightWorkbook() {
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createLinkedRowHeightWorkbook() {
+  const zip = await JSZip.loadAsync(await createRowHeightWorkbook({ fractional: true }));
+  const worksheet = await zip.file('xl/worksheets/s1.xml').async('text');
+  zip.file('xl/worksheets/s1.xml', worksheet
+    .replace('</sheetData>', '<row r="12"><c r="A12" s="1" t="s"><v>1</v></c></row></sheetData>')
+    .replace('</worksheet>', '<hyperlinks><hyperlink ref="A12" r:id="h1"/></hyperlinks></worksheet>'));
+  zip.file('xl/worksheets/_rels/s1.xml.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="h1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" '
+    + 'Target="https://example.invalid/wrapped" TargetMode="External"/></Relationships>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createFontRefreshRowHeightWorkbook() {
   const zip = await JSZip.loadAsync(await createRowHeightWorkbook());
   zip.file('xl/styles.xml', '<styleSheet><fonts><font><name val="Arial"/><sz val="11"/></font></fonts>'

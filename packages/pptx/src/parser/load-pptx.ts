@@ -217,8 +217,10 @@ interface TextFrame extends PresentationTextFrame {
 
 interface ParagraphStyleDefaults {
   align?: TextParagraph['align'];
+  direction?: TextParagraph['direction'];
   bullet?: TextParagraph['bullet'] | null;
   marginLeft?: number;
+  marginRight?: number;
   indent?: number;
   spacingBefore?: ParagraphSpacing;
   spacingAfter?: ParagraphSpacing;
@@ -1506,7 +1508,7 @@ function parseShapeDraft(node: XmlRecord, context: ParseContext): SlideItemDraft
   const customGeometryNode = asXmlRecordNode(node['p:spPr']?.['a:custGeom']);
   const shapeTransform = transformInfo.hasTransform ? transformInfo.transform : inheritedPlaceholder?.item.transform ?? transformInfo.transform;
   const shapeName = getName(node, ['p:nvSpPr', 'p:cNvPr']);
-  const geometry = parsePresetShapeGeometry(presetGeometry, context) ?? parseCustomShapeGeometry(
+  const geometry = parsePresetShapeGeometry(presetGeometry, context, shapeTransform) ?? parseCustomShapeGeometry(
     customGeometryNode,
     orderedShapeProps ? getOrderedChild(orderedShapeProps, 'a:custGeom') : undefined,
     shapeTransform, context, shapeName ?? 'customGeom'
@@ -1586,13 +1588,14 @@ function parseShapeDraft(node: XmlRecord, context: ParseContext): SlideItemDraft
 
 function parsePresetShapeGeometry(
   node: XmlRecord | undefined,
-  context: Pick<ParseContext, 'warnings'>
+  context: Pick<ParseContext, 'warnings'>,
+  transform: ItemTransform
 ): ShapeItem['geometry'] | undefined {
   if (!node || typeof node.prst !== 'string') {
     return undefined;
   }
 
-  const adjustments = parseGeometryAdjustments(node['a:avLst'], context);
+  const adjustments = parseGeometryAdjustments(node['a:avLst'], context, customGeometryBuiltins(transform.width, transform.height));
   return {
     type: 'preset',
     preset: String(node.prst),
@@ -1823,7 +1826,7 @@ function customGeometryBuiltins(width: number, height: number): Record<string, n
   } as Record<string, number>;
   for (const [prefix, size, divisors] of [
     ['wd', width, [2, 3, 4, 5, 6, 8, 10, 32]],
-    ['hd', height, [2, 3, 4, 5, 6, 8]],
+    ['hd', height, [2, 3, 4, 5, 6, 8, 10, 32]],
     ['ssd', shortSide, [2, 4, 6, 8, 16, 32]]
   ] as const) {
     for (const divisor of divisors) builtins[`${prefix}${divisor}`] = size / divisor;
@@ -1843,10 +1846,11 @@ function readGeometryGuideFormulas(...lists: Array<XmlRecord | undefined>): Map<
   return formulas;
 }
 
-function parseGeometryAdjustments(node: XmlRecord | undefined, { warnings }: Pick<ParseContext, 'warnings'>): Record<string, number> {
+function parseGeometryAdjustments(node: XmlRecord | undefined, { warnings }: Pick<ParseContext, 'warnings'>,
+  builtins: Record<string, number> = GEOMETRY_ADJUSTMENT_BUILTINS): Record<string, number> {
   if (!node) return {};
   const formulas = readGeometryGuideFormulas(node);
-  const { resolveGuide, values } = createGeometryGuideResolver(formulas, warnings, GEOMETRY_ADJUSTMENT_BUILTINS);
+  const { resolveGuide, values } = createGeometryGuideResolver(formulas, warnings, builtins);
   for (const name of formulas.keys()) resolveGuide(name);
   return Object.fromEntries(values);
 }
@@ -1910,6 +1914,14 @@ const GEOMETRY_ADJUSTMENT_BUILTINS: Record<string, number> = {
   cd2: 10800000,
   cd4: 5400000,
   cd8: 2700000,
+  cd16: 1350000,
+  '3cd16': 4050000,
+  '5cd16': 6750000,
+  '7cd16': 9450000,
+  '9cd16': 12150000,
+  '11cd16': 14850000,
+  '13cd16': 17550000,
+  '15cd16': 20250000,
   '3cd4': 16200000,
   '3cd8': 8100000,
   '5cd8': 13500000,
@@ -4232,6 +4244,9 @@ function applyTextAutofit(frame: TextFrame): TextFrame {
       if (paragraph.marginLeft != null) {
         nextParagraph.marginLeft = Number((paragraph.marginLeft * fontScale).toFixed(3));
       }
+      if (paragraph.marginRight != null) {
+        nextParagraph.marginRight = Number((paragraph.marginRight * fontScale).toFixed(3));
+      }
       if (paragraph.indent != null) {
         nextParagraph.indent = Number((paragraph.indent * fontScale).toFixed(3));
       }
@@ -4283,10 +4298,12 @@ function parseParagraph(
 
   return {
     align: localParagraphDefaults.align ?? paragraphDefaults.align ?? defaultParagraphAlign,
+    direction: localParagraphDefaults.direction ?? paragraphDefaults.direction,
     level: paragraphProps?.lvl != null ? paragraphLevel : undefined,
     bullet: bulletDisabled ? undefined : (mergeBulletStyle(paragraphDefaults.bullet, localParagraphDefaults.bullet) ?? undefined),
     bulletDisabled: bulletDisabled || undefined,
     marginLeft: localParagraphDefaults.marginLeft ?? paragraphDefaults.marginLeft,
+    marginRight: localParagraphDefaults.marginRight ?? paragraphDefaults.marginRight,
     indent: localParagraphDefaults.indent ?? paragraphDefaults.indent,
     spacingBefore: localParagraphDefaults.spacingBefore ?? paragraphDefaults.spacingBefore,
     spacingAfter: localParagraphDefaults.spacingAfter ?? paragraphDefaults.spacingAfter,
@@ -4863,8 +4880,10 @@ function cloneListStyleDefaults(source?: ListStyleDefaults): ListStyleDefaults {
 function cloneParagraphStyleDefaults(source?: ParagraphStyleDefaults): ParagraphStyleDefaults {
   return {
     align: source?.align,
+    direction: source?.direction,
     bullet: cloneBulletStyle(source?.bullet),
     marginLeft: source?.marginLeft,
+    marginRight: source?.marginRight,
     indent: source?.indent,
     spacingBefore: source?.spacingBefore,
     spacingAfter: source?.spacingAfter,
@@ -5008,8 +5027,10 @@ function parseListStyleDefaults(
 function parseParagraphStyleDefaults(node: XmlRecord | undefined, context: ParseContext): ParagraphStyleDefaults {
   return {
     align: normalizeAlignment(node?.algn),
+    direction: node?.rtl == null ? undefined : toBooleanFlag(node.rtl) ? 'rtl' : 'ltr',
     bullet: node?.['a:buNone'] !== undefined ? null : parseBullet(node, context),
     marginLeft: node?.marL != null ? emuToPx(toNumber(node.marL, 0)) : undefined,
+    marginRight: node?.marR != null ? emuToPx(toNumber(node.marR, 0)) : undefined,
     indent: node?.indent != null ? emuToPx(toNumber(node.indent, 0)) : undefined,
     spacingBefore: parseParagraphSpacing(node?.['a:spcBef']),
     spacingAfter: parseParagraphSpacing(node?.['a:spcAft']),
@@ -5063,8 +5084,10 @@ function mergeBulletStyle(
 function mergeParagraphStyleDefaults(base: ParagraphStyleDefaults, current: ParagraphStyleDefaults): ParagraphStyleDefaults {
   return {
     align: current.align ?? base.align,
+    direction: current.direction ?? base.direction,
     bullet: mergeBulletStyle(base.bullet, current.bullet),
     marginLeft: current.marginLeft ?? base.marginLeft,
+    marginRight: current.marginRight ?? base.marginRight,
     indent: current.indent ?? base.indent,
     spacingBefore: current.spacingBefore ?? base.spacingBefore,
     spacingAfter: current.spacingAfter ?? base.spacingAfter,
@@ -5342,6 +5365,15 @@ function normalizeShapeType(value: unknown): ShapeItem['shapeType'] {
     case 'dodecagon':
     case 'pentagon':
     case 'star5':
+    case 'heart':
+    case 'sun':
+    case 'lightningBolt':
+    case 'leftBrace':
+    case 'rightBrace':
+    case 'leftBracket':
+    case 'rightBracket':
+    case 'bracePair':
+    case 'bracketPair':
     case 'plaque':
     case 'can':
     case 'pie':
@@ -5381,6 +5413,12 @@ function normalizeShapeType(value: unknown): ShapeItem['shapeType'] {
     case 'leftUpArrow':
     case 'bentUpArrow':
     case 'rightArrowCallout':
+    case 'accentBorderCallout1':
+    case 'accentBorderCallout2':
+    case 'accentBorderCallout3':
+    case 'accentCallout1':
+    case 'accentCallout2':
+    case 'accentCallout3':
     case 'leftRightArrowCallout':
     case 'quadArrowCallout':
     case 'leftArrowCallout':
@@ -6493,7 +6531,9 @@ function mergeParagraphStyles(base: TextParagraph | undefined, current: TextPara
     bullet: current.bulletDisabled ? undefined : (mergeBulletStyle(base.bullet, current.bullet) ?? undefined),
     bulletDisabled: current.bulletDisabled || undefined,
     align: current.align ?? base.align,
+    direction: current.direction ?? base.direction,
     marginLeft: current.marginLeft ?? base.marginLeft,
+    marginRight: current.marginRight ?? base.marginRight,
     indent: current.indent ?? base.indent,
     spacingBefore: current.spacingBefore ?? base.spacingBefore,
     spacingAfter: current.spacingAfter ?? base.spacingAfter,
@@ -6644,6 +6684,12 @@ function finalizeTextFrame(frame: TextFrame, theme: ThemeModel): TextFrame {
   const keepEdges = fitted.spaceFirstLastParagraph;
   delete fitted.spaceFirstLastParagraph;
   for (const [index, paragraph] of fitted.paragraphs.entries()) {
+    if (paragraph.direction === 'rtl') {
+      // PowerPoint places marL and its first-line indent at the paragraph's start.
+      const { marginLeft, marginRight } = paragraph;
+      paragraph.marginLeft = marginRight;
+      paragraph.marginRight = marginLeft;
+    }
     const { spacingBefore, spacingAfter } = paragraph;
     if (spacingBefore || spacingAfter) {
       // Point spacing stays fixed. Relative spacing uses the fitted text size.

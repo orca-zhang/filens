@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-07",
+  "environment": "Headless Chromium 159.0.8154.6 on macOS 26.6.2 arm64, split production preview, PDF.js main-thread fallback",
+  "method": "Five fresh browser contexts per build. Open the same byte array twice at the same viewport and fit, destroying the first preview before reopening in the same document. Wait for the new PDF worker font ID and compare all RGBA bytes using a rolling FNV-1a checksum. Observe new WebAssembly.Memory objects from instantiation until after the cached refresh. The instrumented browser retains references to these memories for measurement. The figures describe decoder linear memory created during the reopen, without measuring peak process memory or memory after garbage collection.",
+  "fixture": {
+    "generator": "PyMuPDF, page size 600 × 800, 12 pages with embedded Liberation Sans. Page 1 contains a lossless Pillow JPEG 2000 image of one RGB color (25, 75, 211).",
+    "bytes": 102009,
+    "sha256": "37f8749133ab332ca09046d5819b361fea564c74f3f2c76c787133a60b40715c",
+    "pageCount": 12,
+    "imagePixels": [
+      3072,
+      3072
+    ],
+    "canvasRgbaFnv1a32": 2784390975
+  },
+  "splitPdfWorkerSha256": {
+    "before": "e56fcbe06e98d86bb2ea8b4314127fb137b836b83722f7e73261aa1aa7bb2523",
+    "after": "35a34147abe79b1102432787f6ea7c21389fb5dbaab4a2d2ff628b70548bf608"
+  },
+  "results": {
+    "before": {
+      "additionalDecoderLinearMemoryBytes": [
+        140378112,
+        140378112,
+        140378112,
+        140378112,
+        140378112
+      ],
+      "openjpegRequestsDuringReopen": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "firstPaintImageRgba": [
+        25,
+        75,
+        211,
+        255
+      ]
+    },
+    "after": {
+      "additionalDecoderLinearMemoryBytes": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "openjpegRequestsDuringReopen": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "firstPaintImageRgba": [
+        25,
+        75,
+        211,
+        255
+      ]
+    }
+  },
+  "deliveryChecks": [
+    {
+      "browser": "chromium",
+      "mode": "split",
+      "cachedCanvasRgbaFnv1a32": 2784390975
+    },
+    {
+      "browser": "chromium",
+      "mode": "gzip",
+      "cachedCanvasRgbaFnv1a32": 2784390975
+    },
+    {
+      "browser": "chromium",
+      "mode": "br",
+      "cachedCanvasRgbaFnv1a32": 2784390975
+    },
+    {
+      "browser": "chromium",
+      "mode": "offline",
+      "cachedCanvasRgbaFnv1a32": 2946727245
+    },
+    {
+      "browser": "chromium",
+      "mode": "offline-fallback",
+      "cachedCanvasRgbaFnv1a32": 2946727245
+    },
+    {
+      "browser": "firefox",
+      "mode": "split",
+      "cachedCanvasRgbaFnv1a32": 2784390975
+    },
+    {
+      "browser": "firefox",
+      "mode": "gzip",
+      "cachedCanvasRgbaFnv1a32": 2784390975
+    },
+    {
+      "browser": "firefox",
+      "mode": "br",
+      "cachedCanvasRgbaFnv1a32": 2784390975
+    },
+    {
+      "browser": "firefox",
+      "mode": "offline",
+      "cachedCanvasRgbaFnv1a32": 2946727245
+    },
+    {
+      "browser": "firefox",
+      "mode": "offline-fallback",
+      "cachedCanvasRgbaFnv1a32": 2946727245
+    },
+    {
+      "browser": "webkit",
+      "mode": "split",
+      "cachedCanvasRgbaFnv1a32": 2361340483
+    },
+    {
+      "browser": "webkit",
+      "mode": "gzip",
+      "cachedCanvasRgbaFnv1a32": 2361340483
+    },
+    {
+      "browser": "webkit",
+      "mode": "br",
+      "cachedCanvasRgbaFnv1a32": 2361340483
+    },
+    {
+      "browser": "webkit",
+      "mode": "offline",
+      "cachedCanvasRgbaFnv1a32": 1812475620
+    },
+    {
+      "browser": "webkit",
+      "mode": "offline-fallback",
+      "cachedCanvasRgbaFnv1a32": 1812475620
+    }
+  ],
+  "deliveryMethod": "Each case compares the freshly painted and reopened canvas checksums at the same viewport, finds the new embedded font ID and checks image pixels after zoom. The offline CLI artifact adds a reopen hook to its normal bootstrap for the test."
+}

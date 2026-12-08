@@ -2613,6 +2613,7 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
   let removeRowPrefix: ((batch: string) => string | undefined) | undefined;
   let publishedRowCount = 0, nextRowUpdate = 1;
   let hideUnusedRows = false;
+  let defaultRowHeight: ParsedRowHeight | undefined;
   let usedStrings: SharedStringTable | undefined;
   let lastYield = signal ? performance.now() : 0;
 
@@ -2743,7 +2744,8 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
       sharedStrings: options.pendingSharedStrings ? { through: -1 } : undefined
     };
     const direct = directXml !== undefined && !(ambiguousBatch && (formulas || namespaced))
-      ? readSimpleRows(directXml, { ...options, columnStyle }, target.lastRow, batchState, fragment) : undefined;
+      ? readSimpleRows(directXml, { ...options, columnStyle, defaultRowHeight, previousMaxRow: target.maxRow },
+        target.lastRow, batchState, fragment) : undefined;
     const ambiguousValues = ambiguousBatch || batchState.ambiguousValues === true;
     const typedBatch = batchState.usesTypedValues === true || (direct !== undefined && /<is\b/.test(directXml!));
     const canAppend = direct && !(ambiguousValues && (namespaced || general || typedValues || formulas || typedBatch));
@@ -2773,7 +2775,7 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
         resolved = await publishDirectSharedRows(directSheet, strings.missing ?? [], options.pendingSharedStrings, formulaEntries);
       } else {
         entries = readRowEntries(batch, namespaced);
-        if (entries?.length) await previewRowsBeforeSharedStrings(entries, columnStyle, options, hideUnusedRows,
+        if (entries?.length) await previewRowsBeforeSharedStrings(entries, columnStyle, options, hideUnusedRows, defaultRowHeight,
           (sheet, sourceRows, emptyRows) => publishRows(sheet, true, sourceRows, emptyRows));
       }
     }
@@ -2937,7 +2939,8 @@ async function readStreamedWorksheet(chunks: AsyncIterable<Uint8Array> | Iterabl
       if (onRows) headerMetadata = document;
       columnStyle = columnStyleLookup(columnStyles);
       hideUnusedRows = worksheetHidesUnusedRows(document);
-      rows = createWorksheetRows(options, columnStyle, hideUnusedRows);
+      if (options.forPreview) defaultRowHeight = worksheetDefaultRowHeight(readPath(document, ['worksheet', 'sheetFormatPr']));
+      rows = createWorksheetRows(options, columnStyle, hideUnusedRows, defaultRowHeight);
       simple = !closed && !headerHasAliases && Boolean(readSimpleWorksheet(xml, { ...options, columnStyle }));
       if (sheetDataTag !== 'sheetData' && !/\ssheetData\s*=/.test(root[0])) {
         const prefix = sheetDataTag.slice(0, -'sheetData'.length);
@@ -3147,7 +3150,7 @@ function lastSharedStringIndex(entry: unknown, through: number): number {
 }
 
 async function previewRowsBeforeSharedStrings(entries: unknown[], columnStyle: (column: number) => number,
-  options: WorksheetOptions, hideUnusedRows: boolean,
+  options: WorksheetOptions, hideUnusedRows: boolean, defaultRowHeight: ParsedRowHeight | undefined,
   publish: (sheet: ParsedSheet, sourceRows: number, emptyRows?: readonly ParsedTrackRange[]) => Promise<void>) {
   const loader = options.pendingSharedStrings!;
   let through = -1;
@@ -3155,7 +3158,7 @@ async function previewRowsBeforeSharedStrings(entries: unknown[], columnStyle: (
   // A late shared-string fallback can replace text or fonts from the prefix.
   const previewOptions: WorksheetOptions = { ...options, pendingSharedStrings: undefined, warnings: [],
     readRichText: options.readRichText.fork(), noteFormula() {} };
-  const rows = createWorksheetRows(previewOptions, columnStyle, hideUnusedRows);
+  const rows = createWorksheetRows(previewOptions, columnStyle, hideUnusedRows, defaultRowHeight);
   await previewSharedStringPrefixes(dependencies, loader, async (start, end, strings) => {
     previewOptions.sharedStrings = strings;
     rows.read(entries.slice(start, end));
@@ -4048,7 +4051,8 @@ async function readWorksheet(xml: string, options: WorksheetOptions,
   }
   let columnStyles = options.styles.length ? readColumnStyles(metadata) : [];
   const simple = namespaced || (hasColumnMetadata && !metadata) ? undefined
-    : readSimpleWorksheet(xml, { ...options, columnStyle: columnStyleLookup(columnStyles) });
+    : readSimpleWorksheet(xml, { ...options, columnStyle: columnStyleLookup(columnStyles),
+      defaultRowHeight: options.forPreview ? worksheetDefaultRowHeight(readPath(metadata, ['worksheet', 'sheetFormatPr'])) : undefined });
   let batchedDocument: unknown;
   if (!namespaced && !simple && canBatchXml(xml)) {
     try { batchedDocument = worksheetMetadataParser.parse(xml); }
@@ -4070,7 +4074,8 @@ async function readWorksheet(xml: string, options: WorksheetOptions,
     return hideUnusedRows ? simple : finish(simple, undefined, onRows);
   }
   const rowGroups = batches ? readXmlBatches(rowXml, batches, parser, rowPath) : [toArray(readPath(document, rowPath))];
-  const rows = createWorksheetRows(options, columnStyleLookup(columnStyles), hideUnusedRows);
+  const defaultRowHeight = options.forPreview ? worksheetDefaultRowHeight(readPath(layout, ['worksheet', 'sheetFormatPr'])) : undefined;
+  const rows = createWorksheetRows(options, columnStyleLookup(columnStyles), hideUnusedRows, defaultRowHeight);
   let lastYield = signal && batches ? performance.now() : 0;
   for (const rowEntries of rowGroups) {
     rows.read(rowEntries);
@@ -4138,7 +4143,7 @@ async function finishWorksheet(document: unknown, layout: unknown, columnStyles:
   }
   const sheetFormat = readPath(layout, ['worksheet', 'sheetFormatPr']);
   const hideUnusedRows = xmlTrue(readPath(sheetFormat, ['zeroHeight']));
-  const defaultRowHeight = xlsxRowHeight(readPath(sheetFormat, ['defaultRowHeight']), readPath(sheetFormat, ['customHeight']));
+  const defaultRowHeight = worksheetDefaultRowHeight(sheetFormat);
   const variableHeight = options.cellStylesMayGrowRows || conditionalRules.some(rule => rule.style?.borders);
   const tableIds = toArray(readLocalPath(document, ['worksheet', 'tableParts', 'tablePart']))
     .map(part => readLocalPath(part, ['id'])).filter((id): id is string => typeof id === 'string' && Boolean(id));
@@ -4216,7 +4221,7 @@ async function finishWorksheet(document: unknown, layout: unknown, columnStyles:
     if (xmlTrue(readPath(sheetView, ['rightToLeft']))) sheet.rightToLeft = true;
     if (frozenPane) sheet.frozenPane = frozenPane;
     else if (topLeft && (topLeft.row > 1 || topLeft.column > 1)) sheet.topLeft = topLeft;
-    if (defaultRowHeight && defaultRowHeight.height !== 0 && (defaultRowHeight.height !== undefined || defaultRowHeight.fixed)) {
+    if (defaultRowHeight) {
       sheet.rowHeightSource = { ...defaultRowHeight, rows: sheet.rowHeightSource?.rows ?? new Map() };
     }
     const heightSource = sheet.rowHeightSource;
@@ -4271,6 +4276,11 @@ function worksheetHidesUnusedRows(layout: unknown): boolean {
   return xmlTrue(readPath(layout, ['worksheet', 'sheetFormatPr', 'zeroHeight']));
 }
 
+function worksheetDefaultRowHeight(sheetFormat: unknown): ParsedRowHeight | undefined {
+  const height = xlsxRowHeight(readPath(sheetFormat, ['defaultRowHeight']), readPath(sheetFormat, ['customHeight']));
+  if (height && height.height !== 0 && (height.height !== undefined || height.fixed)) return height;
+}
+
 function worksheetRowHasContent(row: ParsedRow): boolean {
   return row.cells.length > 0 || row.styleIndex !== undefined;
 }
@@ -4279,7 +4289,8 @@ function needsFormulaDependencies(formula: string, forPreview: boolean, uncached
   return !forPreview || uncached === true || hyperlinkFormula.test(formula);
 }
 
-function createWorksheetRows(options: WorksheetOptions, columnStyle: (column: number) => number, hideUnusedRows: boolean) {
+function createWorksheetRows(options: WorksheetOptions, columnStyle: (column: number) => number, hideUnusedRows: boolean,
+  defaultRowHeight?: ParsedRowHeight) {
   const rows: ParsedRow[] = [];
   const hiddenRows: ParsedTrackRange[] = [];
   const keepEmptyRows = !options.forPreview;
@@ -4324,8 +4335,9 @@ function createWorksheetRows(options: WorksheetOptions, columnStyle: (column: nu
       if (ordered && (!Number.isInteger(rowIndex) || rowIndex <= lastRow || rowIndex > 1_048_576)) ordered = false;
       lastRow = rowIndex;
       sourceRows++;
+      const height = xlsxRowHeight(readPath(rowEntry, ['ht']), readPath(rowEntry, ['customHeight']), options.rowHeightRecords,
+        rowIndex > maxRow ? defaultRowHeight : undefined);
       maxRow = Math.max(maxRow, rowIndex);
-      const height = xlsxRowHeight(readPath(rowEntry, ['ht']), readPath(rowEntry, ['customHeight']), options.rowHeightRecords);
       if (xmlTrue(readPath(rowEntry, ['hidden'])) || height?.height === 0) appendTrack(hiddenRows, rowIndex);
       if (height && height.height !== 0 && Number.isInteger(rowIndex) && rowIndex >= 1 && rowIndex <= 1_048_576) heights.set(rowIndex, height);
       const rowStyle = xmlTrue(readPath(rowEntry, ['customFormat'])) ? readPath(rowEntry, ['s']) : undefined;
@@ -4356,6 +4368,7 @@ function createWorksheetRows(options: WorksheetOptions, columnStyle: (column: nu
     emptyRows,
     get count() { return sourceRows; },
     get lastRow() { return lastRow; },
+    get maxRow() { return maxRow; },
     read,
     snapshot: () => sheet(true),
     append(batch: ParsedSheet, formulaEntries: WorksheetBatchState['formulaEntries']) {

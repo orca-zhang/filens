@@ -42,6 +42,180 @@ function buildStorage(text: string, attachmentIds: number[]) {
 }
 
 describe('buildTextFrameFromStorage', () => {
+  it('maps authored character tracking to run letter spacing', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: { fontSize: 12, tracking: 0.25 } })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['Tracked'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 1 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]).toMatchObject({ text: 'Tracked', fontSize: 12, letterSpacing: 3 });
+  });
+
+  it('maps Numbers textBackground character styles to text highlighting', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: {
+        textBackground: { model: 1, r: 0.25, g: 0.5, b: 1, a: 0.75 }
+      } })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['Highlighted'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 1 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]).toMatchObject({ highlightColor: '#4080ff', highlightAlpha: 0.75 });
+  });
+
+  it('maps authored kerning and ligature settings to CSS text-run properties', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: { kerning: 0, ligatures: 2 } }),
+      createRecord(2, 'TSWP.CharacterStyleArchive', { charProperties: { kerning: 1, ligatures: 1 } })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['No kerning\nNormal kerning'],
+      tableCharStyle: { entries: [
+        { characterIndex: 0, object: { identifier: 1 } },
+        { characterIndex: 11, object: { identifier: 2 } }
+      ] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]).toMatchObject({
+      fontKerning: 'none', fontVariantLigatures: 'common-ligatures discretionary-ligatures historical-ligatures contextual-ligatures'
+    });
+    expect(frame?.paragraphs[1]?.runs[0]).toMatchObject({ fontKerning: 'normal', fontVariantLigatures: 'common-ligatures' });
+  });
+
+  it('maps authored character shadows to text runs', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: {
+        shadow: { color: { r: 0, g: 0, b: 0, a: 0.8 }, opacity: 0.5, angle: 30, offset: 4, radius: 2 }
+      } })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['Shadowed'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 1 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]?.shadow).toMatchObject({
+      color: '#000000', alpha: 0.4, blur: 2, distance: 4, angle: 30, offsetX: 3.464, offsetY: 2
+    });
+  });
+
+  it('maps authored character outlines to text runs', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: {
+        outlineColor: { r: 1, g: 0, b: 0, a: 0.75 }, outline: 0.36
+      } })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['Outlined'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 1 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]).toMatchObject({ outlineColor: '#ff0000', outlineAlpha: 0.75, outlineWidth: 0.36 });
+  });
+
+  it('maps authored underline color and width to text runs', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: {
+        underline: 1, underlineColor: { r: 0, g: 0.5, b: 1, a: 0.6 }, underlineWidth: 0.48
+      } })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['Underlined'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 1 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]).toMatchObject({
+      underline: true, underlineColor: '#0080ff', underlineAlpha: 0.6, underlineWidth: 0.48
+    });
+  });
+
+  it('maps authored strikethrough color and width to text runs', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: {
+        strikethru: 1, strikethruColor: { r: 1, g: 0, b: 0, a: 0.5 }, strikethruWidth: 0.42
+      } })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['Struck'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 1 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]).toMatchObject({
+      strike: true, strikeColor: '#ff0000', strikeAlpha: 0.5, strikeWidth: 0.42
+    });
+  });
+
+  it('lets explicit decoration color resets clear inherited styles', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: {
+        underline: 1, underlineColor: { r: 0, g: 0, b: 1, a: 1 }, underlineWidth: 0.4
+      } }),
+      createRecord(2, 'TSWP.CharacterStyleArchive', {
+        super: { parent: { identifier: 1 } }, charProperties: {
+          underlineColorNull: true, underlineWidth: 0.5
+        }
+      })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['Reset'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 2 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]).toMatchObject({ underline: true });
+    expect(frame?.paragraphs[0]?.runs[0]).not.toHaveProperty('underlineColor');
+  });
+
+  it('lets explicit shadow resets clear inherited character shadows', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: {
+        shadow: { color: { r: 0, g: 0, b: 0, a: 1 }, opacity: 0.5, angle: 30, offset: 4, radius: 2 }
+      } }),
+      createRecord(2, 'TSWP.CharacterStyleArchive', {
+        super: { parent: { identifier: 1 } }, charProperties: { shadowNull: true }
+      })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['No shadow'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 2 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]).not.toHaveProperty('shadow');
+  });
+
+  it('lets explicit font-color resets clear inherited character colors', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: { fontColor: { r: 0, g: 0, b: 1, a: 1 } } }),
+      createRecord(2, 'TSWP.CharacterStyleArchive', {
+        super: { parent: { identifier: 1 } }, charProperties: { fontColorNull: true }
+      })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['Default color'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 2 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]?.color).toBe('#111827');
+  });
+
+  it('maps supported character emphasis marks to text runs', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: { emphasisMarks: 'filled' } })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['Marked'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 1 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]).toMatchObject({ emphasisMark: 'dot' });
+  });
+
+  it('lets explicit font-name resets clear inherited character faces', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.CharacterStyleArchive', { charProperties: { fontName: 'Inherited Face' } }),
+      createRecord(2, 'TSWP.CharacterStyleArchive', {
+        super: { parent: { identifier: 1 } }, charProperties: { fontNameNull: true }
+      })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['Default face'],
+      tableCharStyle: { entries: [{ characterIndex: 0, object: { identifier: 2 } }] }
+    });
+    expect(frame?.paragraphs[0]?.runs[0]?.fontFamily).toBeUndefined();
+  });
+
   it('preserves inherited right indents and lets paragraph styles reset them', () => {
     const archive = createArchive([
       createRecord(1, 'TSWP.ParagraphStyleArchive', { paraProperties: { leftIndent: 8, rightIndent: 18 } }),

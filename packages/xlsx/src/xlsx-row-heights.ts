@@ -4,12 +4,15 @@ import type { VisibleTracks } from './visible-tracks';
 const maxRowHeightPoints = 409.5;
 export const XLSX_MAX_ROW_HEIGHT = maxRowHeightPoints * 4 / 3;
 
-export function xlsxRowHeight(raw: unknown, custom: unknown, records?: Map<number, ParsedRowHeight>): ParsedRowHeight | undefined {
+export function xlsxRowHeight(raw: unknown, custom: unknown, records?: Map<number, ParsedRowHeight>,
+  defaults?: ParsedRowHeight): ParsedRowHeight | undefined {
   const points = typeof raw === 'string' && raw.trim() ? Number(raw) : NaN;
   const height = Number.isFinite(points) && points >= 0 && points <= maxRowHeightPoints ? points * 4 / 3 : undefined;
   const fixed = custom === '1' || custom === 'true' ? true
     : custom === '0' || custom === 'false' || height !== undefined ? false : undefined;
   if (height === undefined && fixed === undefined) return undefined;
+  // A later declaration for the same row can reset an override to the default.
+  if (height !== 0 && defaults && height === defaults.height && fixed === defaults.fixed) return undefined;
   if (!records || height === 0) return { height, fixed };
   // Zero-height rows are hidden. The sign distinguishes fixed and automatic records for other heights.
   const key = (height ?? Infinity) * (fixed ? -1 : 1);

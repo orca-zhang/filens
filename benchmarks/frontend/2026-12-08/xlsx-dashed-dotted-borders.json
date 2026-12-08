@@ -1,0 +1,271 @@
+{
+  "date": "2026-12-08",
+  "platform": "macOS 26.6.2 arm64",
+  "reference": {
+    "source": "https://github.com/LibreOffice/core/blob/ec8ea29412707b0d36596ae12e2c34f904eab6cb/sc/qa/unit/data/xlsx/cell-borders.xlsx",
+    "sha256": "edd882ecf3faaea2950c95d347a22b907918e6e2f883891cdfac8945778c4df7",
+    "image": "xl/media/image1.png",
+    "imageSha256": "906242bcb9980c72cad86601232925b78c842c7db176632fe6434211d6d15447",
+    "zoomPercent": 100,
+    "method": "Measure complete horizontal ink and gap runs in the workbook’s embedded Excel XP screenshot. Read corresponding interior runs of the browser’s painted pixels at 100% and one device pixel per CSS pixel. Omit the first and last runs in each crop."
+  },
+  "pattern": {
+    "dotted": {
+      "cell": "C4",
+      "pixelRuns": [
+        2,
+        2
+      ],
+      "strokePixels": 1
+    },
+    "dashed": {
+      "cell": "C10",
+      "pixelRuns": [
+        3,
+        1
+      ],
+      "strokePixels": 1
+    },
+    "mediumDashed": {
+      "cell": "C20",
+      "pixelRuns": [
+        9,
+        3
+      ],
+      "strokePixels": 2
+    }
+  },
+  "before": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "split",
+      "fixture": "reference",
+      "dotted": {
+        "measuredSegments": 144,
+        "matchingSegments": 0,
+        "paintedRows": 1,
+        "interiorLengths": [
+          "gap 1",
+          "ink 1"
+        ]
+      },
+      "dashed": {
+        "measuredSegments": 57,
+        "matchingSegments": 30,
+        "paintedRows": 1,
+        "interiorLengths": [
+          "gap 2",
+          "ink 3",
+          "gap 1",
+          "ink 4"
+        ]
+      },
+      "mediumDashed": {
+        "measuredSegments": 29,
+        "matchingSegments": 0,
+        "paintedRows": 2,
+        "interiorLengths": [
+          "gap 4",
+          "ink 6"
+        ]
+      }
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "split",
+      "fixture": "reference",
+      "dotted": {
+        "measuredSegments": 144,
+        "matchingSegments": 0,
+        "paintedRows": 1,
+        "interiorLengths": [
+          "gap 1",
+          "ink 1"
+        ]
+      },
+      "dashed": {
+        "measuredSegments": 47,
+        "matchingSegments": 23,
+        "paintedRows": 1,
+        "interiorLengths": [
+          "gap 3",
+          "ink 3"
+        ]
+      },
+      "mediumDashed": {
+        "measuredSegments": 23,
+        "matchingSegments": 0,
+        "paintedRows": 2,
+        "interiorLengths": [
+          "ink 6",
+          "gap 6"
+        ]
+      }
+    },
+    {
+      "engine": "firefox",
+      "version": "159.0",
+      "mode": "split",
+      "fixture": "reference",
+      "dotted": {
+        "measuredSegments": 144,
+        "matchingSegments": 0,
+        "paintedRows": 1,
+        "interiorLengths": [
+          "gap 1",
+          "ink 1"
+        ]
+      },
+      "dashed": {
+        "measuredSegments": 47,
+        "matchingSegments": 24,
+        "paintedRows": 1,
+        "interiorLengths": [
+          "ink 3",
+          "gap 3"
+        ]
+      },
+      "mediumDashed": {
+        "measuredSegments": 23,
+        "matchingSegments": 0,
+        "paintedRows": 2,
+        "interiorLengths": [
+          "gap 6",
+          "ink 6"
+        ]
+      }
+    }
+  ],
+  "after": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "matchesInEachDelivery": {
+        "dotted": {
+          "measuredSegments": 72,
+          "matchingSegments": 72,
+          "paintedRows": 1,
+          "interiorLengths": [
+            "gap 2",
+            "ink 2"
+          ]
+        },
+        "dashed": {
+          "measuredSegments": 71,
+          "matchingSegments": 71,
+          "paintedRows": 1,
+          "interiorLengths": [
+            "gap 1",
+            "ink 3"
+          ]
+        },
+        "mediumDashed": {
+          "measuredSegments": 23,
+          "matchingSegments": 23,
+          "paintedRows": 2,
+          "interiorLengths": [
+            "gap 3",
+            "ink 9"
+          ]
+        }
+      }
+    },
+    "firefox": {
+      "version": "159.0",
+      "matchesInEachDelivery": {
+        "dotted": {
+          "measuredSegments": 72,
+          "matchingSegments": 72,
+          "paintedRows": 1,
+          "interiorLengths": [
+            "gap 2",
+            "ink 2"
+          ]
+        },
+        "dashed": {
+          "measuredSegments": 71,
+          "matchingSegments": 71,
+          "paintedRows": 1,
+          "interiorLengths": [
+            "gap 1",
+            "ink 3"
+          ]
+        },
+        "mediumDashed": {
+          "measuredSegments": 23,
+          "matchingSegments": 23,
+          "paintedRows": 2,
+          "interiorLengths": [
+            "gap 3",
+            "ink 9"
+          ]
+        }
+      }
+    },
+    "webkit": {
+      "version": "27.2",
+      "matchesInEachDelivery": {
+        "dotted": {
+          "measuredSegments": 72,
+          "matchingSegments": 72,
+          "paintedRows": 1,
+          "interiorLengths": [
+            "gap 2",
+            "ink 2"
+          ]
+        },
+        "dashed": {
+          "measuredSegments": 71,
+          "matchingSegments": 71,
+          "paintedRows": 1,
+          "interiorLengths": [
+            "gap 1",
+            "ink 3"
+          ]
+        },
+        "mediumDashed": {
+          "measuredSegments": 23,
+          "matchingSegments": 23,
+          "paintedRows": 2,
+          "interiorLengths": [
+            "gap 3",
+            "ink 9"
+          ]
+        }
+      }
+    }
+  },
+  "delivery": {
+    "checkCount": 48,
+    "modes": [
+      "split",
+      "gzip",
+      "brotli",
+      "offline"
+    ],
+    "workbooks": {
+      "reference": "Excel-saved worksheet with an embedded reference screenshot",
+      "merge": {
+        "sha256": "df2d0c8330862fcf499521fc3a8c9748823312e5378f3739146b8318668e2e19",
+        "checks": "Ordinary strokes, a saved dotted bottom edge, a conditional medium dashed edge, a two-pixel offset into the repeat on a clipped merge, and a final-row merge ending at XFD1048576."
+      },
+      "diagonal": {
+        "sha256": "e51fcc33deb714cd709481cfdcf9f36ad151c878dcaabbd71a6f7c5aa2afff93",
+        "checks": "A conditional medium dashed diagonal has 2 CSS pixels of stroke width and a 12 CSS pixel period."
+      },
+      "dense": {
+        "sha256": "a8dc256e1e703094a0696ac941086e70246aa201dddd4269f702c32da35780af",
+        "checks": "A 48,000-cell XlsxWriter workbook uses native strokes for 3,100 mounted styled cells with no overlay elements and reaches XFD1048576."
+      }
+    },
+    "unitTests": 4182,
+    "browserTests": 156,
+    "allInOneBytes": {
+      "gzip": 3995153,
+      "brotli": 3805718,
+      "limit": 4000000
+    }
+  },
+  "scope": "Pixel measurements describe the reference horizontal strokes at 100% zoom. Chromium, Firefox and WebKit also verify forced-colors fallbacks on merged and diagonal edges. Dense windows use native borders for ordinary cells."
+}

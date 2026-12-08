@@ -1,5 +1,6 @@
 import { lineStyleToBorder, type BorderBox, type LineStyle } from '@filens/core';
-import { borderPatternImage, hasSpreadsheetBorderPattern, type SpreadsheetPatternedBorder } from './cell-borders';
+import { borderPatternImage, canPaintNativePattern, hasSpreadsheetBorderPattern, nativePatternStyle,
+  type SpreadsheetPatternedBorder } from './cell-borders';
 import type { ColumnWidths } from './column-widths';
 import type { MergeBorderSide, MergeFragment, SheetMerges } from './merged-cells';
 import type { ParsedSheet } from './types';
@@ -23,10 +24,12 @@ export function paintCellBorderPatterns(cell: HTMLTableCellElement, borders: Bor
   for (const side of sides) {
     const line = borders[side];
     let element: HTMLElement | undefined;
-    if (line?.dash === 'hair' && track) cell.classList.add('xlsxv-hair-border');
-    else if (hasSpreadsheetBorderPattern(line)) {
-      reservePatternWidth(cell, side, line);
-      element = paintBorderPattern(cell, side, line, 0, 100, 0, rtl);
+    if (hasSpreadsheetBorderPattern(line)) {
+      if (track && canPaintNativePattern(line)) cell.classList.add('xlsxv-native-pattern');
+      else {
+        reservePatternWidth(cell, side, line);
+        element = paintBorderPattern(cell, side, line, 0, 100, 0, rtl);
+      }
     }
     if (track) recordBorder(cell, side, line, element);
   }
@@ -40,8 +43,8 @@ function recordBorder(cell: HTMLTableCellElement, side: MergeBorderSide, line: L
   borders.push({ side, line, start, length, phase, element });
 }
 
-export function reservePatternWidth(cell: HTMLTableCellElement, side: MergeBorderSide, line: LineStyle): void {
-  cell.style.setProperty(`border-${side}`, `${line.width ?? 1}px solid transparent`);
+export function reservePatternWidth(cell: HTMLTableCellElement, side: MergeBorderSide, line: SpreadsheetPatternedBorder): void {
+  cell.style.setProperty(`border-${side}`, `${line.width ?? 1}px ${nativePatternStyle(line)} transparent`);
 }
 
 export function paintBorderPattern(cell: HTMLTableCellElement, side: MergeBorderSide, line: SpreadsheetPatternedBorder,
@@ -53,16 +56,16 @@ export function paintBorderPattern(cell: HTMLTableCellElement, side: MergeBorder
   const dimension = horizontal ? 'width' : 'height';
   segment.classList.add('xlsxv-border-pattern', horizontal ? 'xlsxv-border-horizontal' : 'xlsxv-border-vertical');
   const perpendicular = `calc(anchor(${side}) - ${width / 2}px)`;
-  // Start hairlines in the same raster column or row as perpendicular strokes.
-  const hair = line.dash === 'hair';
-  const offset = hair ? horizontal && rtl ? ' + .5px' : ' - .5px' : '';
-  const includeEnd = hair && start + length >= 100 - 1e-6;
+  // Include the corner pixels shared with perpendicular strokes.
+  const offset = horizontal && rtl ? ' + .5px' : ' - .5px';
+  const includeEnd = start + length >= 100 - 1e-6;
   const left = horizontal ? rtl ? `calc(anchor(right) - anchor-size(width) * ${(start + length) / 100}${offset}${includeEnd ? ' - 1px' : ''})`
     : `calc(anchor(left) + anchor-size(width) * ${start / 100}${offset})` : perpendicular;
   const top = horizontal ? perpendicular : `calc(anchor(top) + anchor-size(height) * ${start / 100}${offset})`;
   segment.style.setProperty('--xlsxv-border-insets', `${top} auto auto ${left}`);
   segment.style.setProperty('--xlsxv-border-length', `calc(anchor-size(${dimension}) * ${length / 100}${includeEnd ? ' + 1px' : ''})`);
   segment.style[horizontal ? 'height' : 'width'] = `${width}px`;
+  if (length < 100) segment.style.setProperty('--xlsxv-forced-border', `${width}px ${nativePatternStyle(line)} CanvasText`);
   segment.style.backgroundImage = borderPatternImage(line, horizontal ? (rtl ? 'left' : 'right') : 'bottom', phase);
   return segment;
 }

@@ -18,7 +18,7 @@
   min-height: 36px;
   padding: 6px 8px;
   overflow-x: auto;
-  border-bottom: 1px solid #d8dee8;
+  border-top: 1px solid #d8dee8;
   background: #eef2f7;
 }
 
@@ -290,6 +290,8 @@
 
 @media (forced-colors: active) {
   .xlsxv-filter-indicator { forced-color-adjust: none; background: Canvas; color: CanvasText; }
+  .xlsxv-border-horizontal, .xlsxv-diagonal-source > span { border-top: var(--xlsxv-forced-border); }
+  .xlsxv-border-vertical { border-left: var(--xlsxv-forced-border); }
 }
 
 .xlsxv-source-columns .xlsxv-cell {

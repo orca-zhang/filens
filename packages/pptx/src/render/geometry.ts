@@ -292,6 +292,13 @@ export function createGeometryContext(
     cd2: 10800000,
     '3cd4': 16200000
   };
+  for (const [prefix, size, divisors] of [
+    ['wd', width, [2, 3, 4, 5, 6, 8, 10, 32]],
+    ['hd', height, [2, 3, 4, 5, 6, 8, 10, 32]],
+    ['ssd', Math.min(width, height), [2, 4, 6, 8, 16, 32]]
+  ] as const) {
+    for (const divisor of divisors) builtins[`${prefix}${divisor}`] = size / divisor;
+  }
   const definitions = new Map(guides.map((entry) => [entry.name, entry.value]));
   const cache = new Map<string, number>(Object.entries(builtins));
   const resolving = new Set<string>();

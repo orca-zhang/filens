@@ -14,7 +14,7 @@ import { buildAreaChartFixture, buildAreaCombinationFixture, buildAreaLabelsFixt
   buildCircularChartLabelsFixture, buildDateChartFixture, buildLogScatterFixture,
   buildManualChartTitleFixture, buildMixedChartLabelFixture, buildRadarChartFixture, buildScatterChartFixture, buildSecondaryDateChartFixture, buildStackedLineChartFixture, buildStockChartFixture,
   buildVerticalChartTitleFixture, buildXYChartLabelsFixture } from './fixtures/cached-charts';
-import { buildCustomGeometryCommandOrderFixture, buildCustomGeometryTextRectangleFixture, buildGuidedCustomPathFixture } from './fixtures/custom-geometry';
+import { buildCustomGeometryCommandOrderFixture, buildCustomGeometryDimensionBuiltinFixture, buildCustomGeometryTextRectangleFixture, buildGuidedCustomPathFixture } from './fixtures/custom-geometry';
 import { buildDirectionalTableFixture } from './fixtures/directional-table';
 import { lightTableStyleDefinition, rewriteTableStyle } from './fixtures/table-styles';
 import { buildSpeakerNotesFixture, firstSpeakerNotes, secondSpeakerNotes } from './fixtures/speaker-notes';
@@ -2504,6 +2504,33 @@ describe('loadPptx', () => {
     expect(rendered.querySelector('svg rect')).toBeNull();
   });
 
+  it('accepts the additional DrawingML sixteenth-turn angle builtins', async () => {
+    const zip = await JSZip.loadAsync(await buildGuidedCustomPathFixture());
+    const path = 'ppt/slides/slide1.xml';
+    const source = await zip.file(path)!.async('text');
+    zip.file(path, source.replace('stAng="cd2"', 'stAng="cd16"'));
+    const presentation = await loadPptx(await zip.generateAsync({ type: 'uint8array' }));
+    const shape = presentation.slides[0].items.find(item => item.name === 'Guided ellipse');
+    expect(shape?.kind).toBe('shape');
+    expect(presentation.warnings).not.toContain(expect.stringContaining('Unsupported geometry adjustment formula'));
+  });
+
+  it('resolves preset adjustment formulas against the shape dimensions', async () => {
+    const zip = await JSZip.loadAsync(await readFixture('fixtures-unsupported-shape.pptx'));
+    const path = 'ppt/slides/slide2.xml';
+    const source = await zip.file(path)!.async('text');
+    const modified = source.replace(
+      '<a:prstGeom prst="accentBorderCallout1"><a:avLst/></a:prstGeom>',
+      '<a:prstGeom prst="accentBorderCallout1"><a:avLst><a:gd name="adj1" fmla="*/ w 1 2"/></a:avLst></a:prstGeom>'
+    );
+    zip.file(path, modified);
+    const presentation = await loadPptx(await zip.generateAsync({ type: 'uint8array' }));
+    const shape = presentation.slides[0].items.find(item => item.name === 'Unsupported Accent Border Callout');
+    expect(shape?.kind).toBe('shape');
+    if (shape?.kind === 'shape') expect(shape.geometry).toMatchObject({ adjustments: { adj1: 132 } });
+    expect(presentation.warnings).not.toContain(expect.stringContaining('Unsupported geometry adjustment formula'));
+  });
+
   it('uses authored freeform text rectangles and preserves valid paths when a rectangle is invalid', async () => {
     const presentation = await loadPptx(await buildCustomGeometryTextRectangleFixture());
     const slide = presentation.slides[0];
@@ -2535,6 +2562,16 @@ describe('loadPptx', () => {
       'Invalid custom geometry text rectangle: Cyclic rectangle guide.',
       'Invalid custom geometry text rectangle: Reversed rectangle.'
     ]));
+  });
+
+  it('resolves height-dimension builtins in custom text rectangles', async () => {
+    const presentation = await loadPptx(await buildCustomGeometryDimensionBuiltinFixture());
+    const shape = presentation.slides[0].items.find(item => item.name === 'Dimension builtins');
+    expect(shape).toMatchObject({
+      kind: 'shape',
+      textBounds: { left: 38.4, top: 19.2, right: 192, bottom: 6 }
+    });
+    expect(presentation.warnings).not.toContain(expect.stringContaining('Invalid custom geometry text rectangle'));
   });
 
   it('parses grouped shapes and image relationships', async () => {
@@ -3198,21 +3235,67 @@ describe('loadPptx', () => {
     }
   });
 
-  it('records warnings and placeholders for unsupported preset shapes', async () => {
+  it('renders accent border callout preset geometry', async () => {
     const presentation = await loadPptx(await readFixture('fixtures-unsupported-shape.pptx'));
-    const unsupported = presentation.slides[0].items.find(
-      (item) => item.kind === 'unsupported' && item.name === 'Unsupported Accent Border Callout'
+    const shape = presentation.slides[0].items.find(
+      (item) => item.kind === 'shape' && item.name === 'Unsupported Accent Border Callout'
     );
 
-    expect(unsupported && unsupported.kind === 'unsupported').toBe(true);
-    expect(presentation.warnings).toContain(
+    expect(shape && shape.kind === 'shape').toBe(true);
+    expect(presentation.warnings).not.toContain(
       'Unsupported shape Unsupported Accent Border Callout (accentBorderCallout1).'
     );
-
-    if (unsupported && unsupported.kind === 'unsupported') {
-      expect(unsupported.unsupportedType).toBe('accentBorderCallout1');
-      expect(unsupported.label).toBe('Unsupported shape');
+    if (shape && shape.kind === 'shape') {
+      expect(shape.shapeType).toBe('accentBorderCallout1');
+      expect(shape.geometry).toEqual({ type: 'preset', preset: 'accentBorderCallout1', adjustments: {} });
     }
+    const second = presentation.slides[0].items.find(
+      (item) => item.kind === 'shape' && item.name === 'Accent Border Callout 2'
+    );
+    expect(second && second.kind === 'shape').toBe(true);
+    if (second && second.kind === 'shape') {
+      expect(second.shapeType).toBe('accentBorderCallout2');
+      expect(second.geometry).toEqual({ type: 'preset', preset: 'accentBorderCallout2', adjustments: {} });
+    }
+    const third = presentation.slides[0].items.find(
+      (item) => item.kind === 'shape' && item.name === 'Accent Border Callout 3'
+    );
+    expect(third && third.kind === 'shape').toBe(true);
+    if (third && third.kind === 'shape') {
+      expect(third.shapeType).toBe('accentBorderCallout3');
+      expect(third.geometry).toEqual({ type: 'preset', preset: 'accentBorderCallout3', adjustments: {} });
+    }
+    const fourth = presentation.slides[0].items.find(
+      (item) => item.kind === 'shape' && item.name === 'Accent Callout 1'
+    );
+    expect(fourth && fourth.kind === 'shape').toBe(true);
+    if (fourth && fourth.kind === 'shape') {
+      expect(fourth.shapeType).toBe('accentCallout1');
+      expect(fourth.geometry).toEqual({ type: 'preset', preset: 'accentCallout1', adjustments: {} });
+    }
+    const fifth = presentation.slides[0].items.find(
+      (item) => item.kind === 'shape' && item.name === 'Accent Callout 2'
+    );
+    expect(fifth && fifth.kind === 'shape').toBe(true);
+    if (fifth && fifth.kind === 'shape') {
+      expect(fifth.shapeType).toBe('accentCallout2');
+      expect(fifth.geometry).toEqual({ type: 'preset', preset: 'accentCallout2', adjustments: {} });
+    }
+    const sixth = presentation.slides[0].items.find(
+      (item) => item.kind === 'shape' && item.name === 'Accent Callout 3'
+    );
+    expect(sixth && sixth.kind === 'shape').toBe(true);
+    if (sixth && sixth.kind === 'shape') {
+      expect(sixth.shapeType).toBe('accentCallout3');
+      expect(sixth.geometry).toEqual({ type: 'preset', preset: 'accentCallout3', adjustments: {} });
+    }
+  });
+
+  it('parses common long-tail preset shapes from the slide XML', async () => {
+    const presentation = await loadPptx(await readFixture('fixtures-unsupported-shape.pptx'));
+    const shapes = presentation.slides[0].items.filter((item): item is Extract<typeof item, { kind: 'shape' }> => item.kind === 'shape');
+    expect(shapes.map(shape => shape.shapeType)).toEqual(expect.arrayContaining(['heart', 'sun', 'lightningBolt', 'leftBrace', 'rightBrace', 'leftBracket', 'rightBracket']));
+    expect(presentation.warnings).not.toContain(expect.stringContaining('Unsupported shape'));
   });
 
   it('parses graphic frame tables into HTML-friendly cells', async () => {

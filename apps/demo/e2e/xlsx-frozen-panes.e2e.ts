@@ -203,6 +203,7 @@ test('restores each worksheet’s reading position after switching tabs', async 
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await createFrozenPanesWorkbook()) };
   await upload.setInputFiles(workbook);
   const grid = page.locator('.xlsxv-grid');
+  const tabs = page.locator('.xlsxv-sheet-tabs');
   const select = (name: string) => page.getByRole('button', { name, exact: true }).click();
   const cell = (row: number, column: number) => grid.locator(`tr[aria-rowindex="${row + 1}"] td[aria-colindex="${column + 1}"]`);
   const scroll = (end: boolean) => grid.evaluate((el, toEnd) => {
@@ -214,9 +215,18 @@ test('restores each worksheet’s reading position after switching tabs', async 
 
   await select('LTR');
   await expect(origin).toBeInViewport();
+  await tabs.getByRole('button', { name: 'LTR', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.xlsxv-sheet-tab.is-active')).toHaveText('RTL');
+  await page.keyboard.press('Home');
+  await expect(page.locator('.xlsxv-sheet-tab.is-active')).toHaveText('LTR');
+  const gridBounds = (await grid.boundingBox())!;
+  const tabsBounds = (await tabs.boundingBox())!;
+  expect(tabsBounds.y).toBeCloseTo(gridBounds.y + gridBounds.height, 0);
   await scroll(true);
   await expect(final).toHaveText('Final cell');
   await expect(final).toBeInViewport();
+  expect(await tabs.boundingBox()).toEqual(tabsBounds);
   await select('RTL');
   await expect(origin).toBeInViewport();
   const rtlLeft = await scroll(false);

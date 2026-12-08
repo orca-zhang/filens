@@ -265,7 +265,7 @@ test('refits an XLSX column when the source font is narrower than its fallback',
   expect(await width() - await textWidth()).toBeGreaterThan(15);
 });
 
-for (const rtl of [false, true]) test(`grows XLSX best-fit numeric columns on demand (RTL=${rtl})`, async ({ page }) => {
+for (const rtl of [false, true]) test(`grows XLSX best-fit columns on demand (RTL=${rtl})`, async ({ page }) => {
   await page.clock.setFixedTime(new Date('2024-01-01T12:00:00Z'));
   await page.setViewportSize({ width: 1200, height: 760 });
   await page.goto('./?view=preview');
@@ -296,8 +296,9 @@ for (const rtl of [false, true]) test(`grows XLSX best-fit numeric columns on de
   const initial = await width(3);
   expect(initial).toBeLessThan(90);
   expect(await width(2)).toBe(42);
-  expect(await width(4)).toBe(42);
   expect(await width(5)).toBe(42);
+  await expect(cell(1, 4)).toHaveText('98765432101234567890123');
+  expect(await width(4)).toBeGreaterThan(130);
   await expect(cell(2, 7)).toHaveAttribute('colspan', '1');
   expect(await width(7)).toBe(42);
   await expect(cell(2, 9).locator('.xlsxv-data-bar-hidden-value')).toBeAttached();

@@ -130,9 +130,13 @@ export async function createMergeBorderWorkbook({ includeTail = true, patterned 
     edge('bottom', patterned ? 'dashDotDot' : 'double', blue) + edge('right', 'medium', green),
     edge('top', patterned ? 'mediumDashDotDot' : 'thick', blue), edge('left', patterned ? 'slantDashDot' : 'thick', green),
     edge('bottom', 'thick', red), edge('right', 'thick', red), edge('top', patterned ? 'slantDashDot' : 'thick', 'E78B12')];
-  zip.file('xl/styles.xml', '<styleSheet><borders>' + borders.map(border => `<border>${border}</border>`).join('')
+  const styles = '<styleSheet><borders>' + borders.map(border => `<border>${border}</border>`).join('')
     + '</borders><cellXfs>' + borders.map((_, index) => `<xf borderId="${index}"/>`).join('') + '</cellXfs>'
-    + `<dxfs><dxf><border><bottom style="none"/>${edge('right', patterned ? 'mediumDashDot' : 'thick', '8139BB')}</border></dxf></dxfs></styleSheet>`);
+    + `<dxfs><dxf><border><bottom style="none"/>${edge('right', patterned ? 'mediumDashDot' : 'thick', '8139BB')}</border></dxf></dxfs></styleSheet>`;
+  zip.file('xl/styles.xml', patterned === 'standard'
+    ? styles.replace(/style="(dashDot|(?:slantDashDot|dashDotDot)|mediumDashDot(?:Dot)?)"/g,
+      (_, style) => `style="${style === 'dashDot' ? 'dashed' : style.startsWith('medium') ? 'mediumDashed' : 'dotted'}"`)
+    : styles);
   const cell = (ref, style, text) => `<c r="${ref}" s="${style}"${text ? ` t="str"><v>${text}</v></c>` : '/>'}`;
   const row = (index, ...cells) => `<row r="${index}">${cells.join('')}</row>`;
   zip.file('xl/worksheets/sheet.xml', '<worksheet><sheetFormatPr defaultColWidth="12" defaultRowHeight="22.5" customHeight="1"/>'
@@ -211,11 +215,11 @@ export async function createSharedBorderWorkbook({ rtl = false, frozen = false }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export async function createHairBorderWorkbook(rtl = false) {
+export async function createHairBorderWorkbook(rtl = false, style = 'hair') {
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Hairline borders" sheetId="1" r:id="sheet"/></sheets></workbook>');
   zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="sheet" Target="worksheets/sheet.xml"/></Relationships>');
-  const outline = ['left', 'right', 'top', 'bottom'].map(side => `<${side} style="hair"/>`).join('');
+  const outline = ['left', 'right', 'top', 'bottom'].map(side => `<${side} style="${style}"/>`).join('');
   zip.file('xl/styles.xml', `<styleSheet><borders><border/><border>${outline}</border>`
     + '<border><top style="dotted"><color rgb="FF2244CC"/></top></border></borders>'
     + '<cellXfs><xf borderId="0"/><xf borderId="1"/><xf borderId="2"/></cellXfs></styleSheet>');

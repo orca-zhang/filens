@@ -205,12 +205,29 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
       preview.className = 'xlsxv-preview';
       const tabs = document.createElement('div');
       tabs.className = 'xlsxv-sheet-tabs';
+      tabs.setAttribute('aria-label', 'Worksheets');
       tabs.dataset.previewControls = '';
       state.document.sheets.forEach((_, index) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'xlsxv-sheet-tab';
         button.addEventListener('click', () => goToSheet(index), { signal: loadController!.signal });
+        button.addEventListener('keydown', event => {
+          const sheetTabs = Array.from(tabs.children);
+          const current = sheetTabs.indexOf(button);
+          let next = current;
+          if (event.key === 'ArrowLeft') next = Math.max(0, current - 1);
+          else if (event.key === 'ArrowRight') next = Math.min(sheetTabs.length - 1, current + 1);
+          else if (event.key === 'Home') next = 0;
+          else if (event.key === 'End') next = sheetTabs.length - 1;
+          else return;
+          event.preventDefault();
+          const target = sheetTabs[next];
+          if (target instanceof HTMLButtonElement) {
+            target.focus();
+            target.click();
+          }
+        }, { signal: loadController!.signal });
         tabs.appendChild(button);
       });
       preview.appendChild(tabs);
@@ -221,6 +238,8 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
     state.document.sheets.forEach((sheet, index) => {
       const button = view.tabs.children[index];
       button.classList.toggle('is-active', index === state.currentSheet);
+      if (index === state.currentSheet) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
       if (button.textContent !== sheet.name) button.textContent = sheet.name;
     });
 
@@ -307,7 +326,7 @@ export function createIworkPreviewViewer(container: HTMLElement, options: IworkV
     }, { passive: true, signal: renderController!.signal });
 
     if (view.grid) view.grid.replaceWith(grid);
-    else view.preview.appendChild(grid);
+    else view.preview.prepend(grid);
     view.grid = grid;
     for (const rowWindow of rowWindows) rowWindow.refresh();
   };

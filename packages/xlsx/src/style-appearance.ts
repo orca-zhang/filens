@@ -157,7 +157,7 @@ function readBorderLine(node: unknown, color: ReturnType<typeof colorReader>, di
     line.dashPattern = pattern.slice();
   }
   if (style === 'dotted') line.dash = 'dot';
-  else if (!pattern && /dash/i.test(style)) line.dash = 'dash';
+  else if (style === 'dashed' || style === 'mediumDashed' || (!pattern && /dash/i.test(style))) line.dash = 'dash';
   return line;
 }
 

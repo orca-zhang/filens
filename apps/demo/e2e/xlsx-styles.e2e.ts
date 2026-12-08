@@ -5,7 +5,7 @@ import { createHairBorderWorkbook, createLargeStyleWorkbook, createMergeBorderWo
 import { createGeneralAlignmentWorkbook } from '../../../packages/xlsx/test/fixtures/number-format-workbook.mjs';
 import { createPatternFillWorkbook, patternFills } from '../../../packages/xlsx/test/fixtures/pattern-fill-workbook.mjs';
 import { createPresetTableWorkbook, createStyledTableWorkbook, createWideTableWorkbook } from '../../../packages/xlsx/test/fixtures/styled-table-workbook.mjs';
-import { countNearbyPixels } from './screenshot-pixels';
+import { countNearbyPixels, readViewportPixels } from './screenshot-pixels';
 
 test('paints saved XLSX patterns and keeps their phase in clipped merges', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 780 });
@@ -538,6 +538,41 @@ test('paints dash-dot borders in ordinary and clipped XLSX cells', async ({ page
   await expect(strokes(merge('XFB1048575'), 'bottom')).toHaveCSS('background-image', /repeating-linear-gradient/);
 });
 
+test('keeps XLSX dash and dot patterns on clipped and conditional merge borders', async ({ page }) => {
+  await page.setViewportSize({ width: 1260, height: 850 });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({ name: 'dash-borders.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createMergeBorderWorkbook({ patterned: 'standard' })) });
+  const grid = page.locator('.xlsxv-grid');
+  const merge = (ref: string) => grid.locator(`[data-merge-ref="${ref}"]`);
+  const stroke = (cell: Locator, side: string) => cell.locator(`.xlsxv-border-pattern:not([hidden])[style*="${side}: 0px"]`);
+  const ordinary = grid.locator('tr[aria-rowindex="5"] td[aria-colindex="7"]');
+  await expect(stroke(ordinary, 'top')).toHaveCSS('background-image', /0px.* 3px.* 3px.* 4px/);
+  await expect(stroke(merge('A1'), 'bottom')).toHaveCSS('background-image', /0px.* 2px.* 2px.* 4px/);
+  await expect(stroke(merge('E1'), 'right')).toHaveCSS('background-image', /0px.* 9px.* 9px.* 12px/);
+  await expect(stroke(merge('E1'), 'right')).toHaveCSS('width', '2px');
+
+  const width = (name: string) => grid.getByText(name, { exact: true }).evaluate(header => parseFloat((header as HTMLElement).style.width));
+  const [widthA, widthB] = await Promise.all([width('A'), width('B')]);
+  await grid.evaluate((element, left) => { element.scrollLeft = left; }, widthA * 41);
+  await expect(merge('A5')).not.toHaveAttribute('aria-colindex', '2');
+  const column = Number(await merge('A5').getAttribute('aria-colindex')) - 1;
+  const sourceOffset = (column - 3) * widthA + widthB;
+  const gradient = await stroke(merge('A5'), 'top').first().evaluate(stroke => getComputedStyle(stroke).backgroundImage);
+  const start = /rgb\(207, 26, 26\) (-?[\d.]+)px/.exec(gradient);
+  expect(Number(start?.[1])).toBeCloseTo(-(sourceOffset % 4), 3);
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(stroke(merge('A5'), 'top').first()).toHaveCSS('border-top-style', 'dashed');
+  await page.emulateMedia({ forcedColors: 'none' });
+
+  await grid.evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = element.scrollWidth; });
+  await expect(merge('XFB1048575')).toHaveText('Tail');
+  await expect(stroke(merge('XFB1048575'), 'bottom')).toHaveCSS('background-image', /0px.* 2px.* 2px.* 4px/);
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(merge('XFB1048575')).toHaveCSS('border-bottom-style', 'dotted');
+});
+
 for (const rtl of [false, true]) test(`draws one XLSX patterned stroke at shared edges (RTL=${rtl})`, async ({ page }) => {
   await page.setViewportSize({ width: 1120, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -611,6 +646,27 @@ for (const rtl of [false, true]) test(`draws one XLSX patterned stroke at shared
   await centered(verticalStroke(cell(1048576, 16383)), end, [204, 34, 34]);
 });
 
+for (const rtl of [false, true]) test(`aligns the endpoints of XLSX dash-dot borders (RTL=${rtl})`, async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 720 });
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('.wb-upload input[type=file]').setInputFiles({ name: 'dash-dot-corners.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createHairBorderWorkbook(rtl, 'dashDot')) });
+  const cell = page.locator('.xlsxv-grid tr[aria-rowindex="2"] td[aria-colindex="2"]');
+  const stroke = (side: string) => cell.locator(`.xlsxv-border-pattern:not([hidden])[style*="${side}: 0px"]`);
+  await expect(stroke('top')).toBeVisible();
+  const boxes = await Promise.all(['top', 'right', 'bottom', 'left'].map(side => stroke(side).boundingBox()));
+  const [top, right, bottom, left] = boxes.map(box => box!);
+  expect(Math.abs(top.x - left.x)).toBeLessThan(.05);
+  expect(Math.abs(bottom.x + bottom.width - right.x - right.width)).toBeLessThan(.05);
+  expect(Math.abs(right.y - top.y)).toBeLessThan(.05);
+  expect(Math.abs(left.y + left.height - bottom.y - bottom.height)).toBeLessThan(.05);
+  const corner = { x: rtl ? top.x + top.width - 1 : top.x, y: top.y };
+  const pixels = await readViewportPixels(page, [corner, { x: corner.x + (rtl ? -1 : 1), y: corner.y },
+    { x: corner.x, y: corner.y + 1 }]);
+  for (const rgb of pixels) expect(Math.max(...rgb)).toBeLessThan(180);
+});
+
 for (const rtl of [false, true]) test(`keeps the one-pixel XLSX hairline cadence through intersections (RTL=${rtl})`, async ({ page }) => {
   await page.setViewportSize({ width: 1120, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -622,8 +678,7 @@ for (const rtl of [false, true]) test(`keeps the one-pixel XLSX hairline cadence
   const shown = (target: Locator) => target.locator('.xlsxv-border-pattern:not([hidden])');
   await expect(shown(cell(2, 2))).toHaveCount(2);
   await expect(shown(cell(4, 2)).and(page.locator('.xlsxv-border-horizontal'))).toHaveCount(0);
-  await expect(cell(5, 2)).toHaveCSS('border-top-style', 'dotted');
-  await expect(cell(5, 2)).toHaveCSS('border-top-color', 'rgb(34, 68, 204)');
+  await expect(shown(cell(5, 2))).toHaveCSS('background-image', /rgb\(34, 68, 204\) 0px.* 2px.* 2px.* 4px/);
   const joins = await Promise.all([[1, 1], [1, 2], [4, 3]].map(([row, column]) => cell(row, column).evaluate((node, rtl) => {
     const box = node.getBoundingClientRect();
     return { x: Math.floor(rtl ? box.left : box.right), y: Math.floor(box.bottom), width: box.width };

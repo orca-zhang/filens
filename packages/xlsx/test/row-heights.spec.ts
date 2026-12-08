@@ -165,6 +165,41 @@ describe('variable row heights', () => {
     expect(cached.rows.get(2)).not.toBe(source.rows.get(2));
   });
 
+  it.each([[false, false], [false, true], [true, false], [true, true]])
+  ('elides preview row heights that match the sheet default (streamed: %s, general: %s)', async (streamed, general) => {
+    const zip = new JSZip();
+    zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Rows" sheetId="1" r:id="s1"/></sheets></workbook>');
+    zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/></Relationships>');
+    const count = streamed ? 24_000 : 1;
+    const rows = Array.from({ length: count }, (_, i) => `<row r="${i + 5}" ht="15.00" customHeight="false"/>`).join('');
+    zip.file('xl/worksheets/s1.xml', '<worksheet><sheetFormatPr defaultRowHeight="15" zeroHeight="1"/><sheetData>'
+      + '<row r="1" ht="15"><c r="A1"><v>1</v></c></row>'
+      + (general ? '<row r="2" ht="15" customHeight="1"><c r="A2" t="inlineStr"><is><t>A</t></is></c></row>'
+        : '<row r="2" ht="15" customHeight="1"/>')
+      + '<row r="3" ht="30"/><row r="4" ht="0"/>' + rows
+      + '<row r="3" ht="15"/><row r="1048576" customHeight="1"><c r="XFD1048576"><v>71</v></c></row></sheetData></worksheet>');
+    const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const snapshots: ParsedSheet[] = [];
+    const workbook = await readXlsxWorkbook(bytes, undefined, { onRows: sheet => snapshots.push(sheet) });
+    const sheet = workbook.sheets[0];
+    const overrides = [[2, { height: 20, fixed: true }], [3, { height: 20, fixed: false }],
+      [1048576, { height: undefined, fixed: true }]];
+    expect([...sheet.rowHeightSource!.rows]).toEqual(overrides);
+    expect([...clonePreviewWorkbook(workbook).sheets[0].rowHeightSource!.rows]).toEqual(overrides);
+    for (const partial of snapshots) {
+      expect(partial.rowHeightSource!.height).toBe(20);
+      expect(partial.rowHeightSource!.rows.has(1)).toBe(false);
+      expect(partial.rowHeightSource!.rows.has(5)).toBe(false);
+      expect(partial.rowHeightSource!.rows.size).toBeLessThanOrEqual(3);
+    }
+    const tracks = sheetTracks(sheet).rows;
+    expect([4, 5, count + 4, count + 5, 1048576].map(row => tracks.includes(row))).toEqual([false, true, true, false, true]);
+    expect(sheet.rows.at(-1)?.cells[0]).toMatchObject({ ref: 'XFD1048576', value: '71' });
+    const publicSheet = (await loadXlsxWorkbook(bytes)).sheets[0];
+    expect(publicSheet.rowHeightSource!.rows.get(count + 4)).toEqual({ height: 20, fixed: false });
+    expect(publicSheet.rowHeightSource!.rows.size).toBe(count + 4);
+  });
+
   it.each([false, true])('shares repeated preview row metadata across batches (general: %s)', async general => {
     const zip = await JSZip.loadAsync(await createRowHeightWorkbook());
     const emptyRows = Array.from({ length: 16_000 }, (_, index) => `<row r="${index + 9}" ht="12" customHeight="1"/>`).join('');

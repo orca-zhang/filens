@@ -79,11 +79,12 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     this.root.className = 'xlsxv-preview';
     this.tabs = document.createElement('div');
     this.tabs.className = 'xlsxv-sheet-tabs';
+    this.tabs.setAttribute('aria-label', 'Worksheets');
     this.tabs.dataset.previewControls = '';
     this.grid = document.createElement('div');
     this.grid.className = 'xlsxv-grid';
     this.grid.addEventListener('click', this.followWorksheetLink);
-    this.root.replaceChildren(this.tabs, this.grid);
+    this.root.replaceChildren(this.grid, this.tabs);
     this.host.replaceChildren(this.root);
     this.state = {
       loading: false,
@@ -316,8 +317,10 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     }
     if (this.rowWindow) this.sheetPositions.set(this.workbook.sheets[this.state.activeSheetIndex], this.rowWindow.scrollPosition());
     this.tabs.children[this.state.activeSheetIndex]?.classList.remove('is-active');
+    this.tabs.children[this.state.activeSheetIndex]?.removeAttribute('aria-current');
     this.state.activeSheetIndex = nextIndex;
     this.tabs.children[nextIndex]?.classList.add('is-active');
+    this.tabs.children[nextIndex]?.setAttribute('aria-current', 'page');
     if (this.clock) {
       this.clock.time = Date.now();
       this.scheduleMidnight();
@@ -494,9 +497,26 @@ export class XlsxPreviewSession implements PreviewSession<WorkbookPreviewState> 
     button.type = 'button';
     button.className = 'xlsxv-sheet-tab';
     button.classList.toggle('is-active', index === this.state.activeSheetIndex);
+    if (index === this.state.activeSheetIndex) button.setAttribute('aria-current', 'page');
     button.textContent = sheet.name;
     if (sheet.tabColor) applySheetTabColor(button, sheet.tabColor);
     button.addEventListener('click', () => this.goToSheet(Array.from(this.tabs.children).indexOf(button)));
+    button.addEventListener('keydown', event => {
+      const tabs = Array.from(this.tabs.children);
+      const current = tabs.indexOf(button);
+      let next = current;
+      if (event.key === 'ArrowLeft') next = Math.max(0, current - 1);
+      else if (event.key === 'ArrowRight') next = Math.min(tabs.length - 1, current + 1);
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      const target = tabs[next];
+      if (target instanceof HTMLButtonElement) {
+        target.focus();
+        target.click();
+      }
+    });
     this.tabs.insertBefore(button, this.tabs.children[index] ?? null);
   }
 

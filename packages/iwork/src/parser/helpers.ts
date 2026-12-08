@@ -185,6 +185,29 @@ export function deepMerge<T>(parent: T | undefined, child: T | undefined): T | u
     merged.backgroundColor = clearBackground ? undefined : background;
     merged.backgroundColorNull = clearBackground;
   }
+  const textBackground = readField(properties, ['textBackground', 'text_background']);
+  const clearTextBackground = readField(properties, ['textBackgroundUndefined', 'text_background_undefined']) === true;
+  if (textBackground !== undefined || clearTextBackground) {
+    merged.textBackground = clearTextBackground ? undefined : textBackground;
+    merged.textBackgroundUndefined = clearTextBackground;
+  }
+  for (const [colorKey, nullKey] of [
+    ['fontName', 'fontNameNull'], ['fontColor', 'fontColorNull'], ['underlineColor', 'underlineColorNull'], ['strikethruColor', 'strikethruColorNull'],
+    ['outlineColor', 'outlineColorNull']
+  ] as const) {
+    const color = readField(properties, [colorKey, colorKey.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)]);
+    const clear = readField(properties, [nullKey, nullKey.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)]) === true;
+    if (color !== undefined || clear) {
+      merged[colorKey] = clear ? undefined : color;
+      merged[nullKey] = clear;
+    }
+  }
+  const shadow = readField(properties, ['shadow', 'shadow_']);
+  const clearShadow = readField(properties, ['shadowNull', 'shadow_null']) === true;
+  if (shadow !== undefined || clearShadow) {
+    merged.shadow = clearShadow ? undefined : shadow;
+    merged.shadowNull = clearShadow;
+  }
   return merged as T;
 }
 
@@ -474,7 +497,7 @@ function imageFillFromValue(image: AnyObject, usePictureFit: boolean): FillStyle
   };
 }
 
-function paintColorFromValue(value: unknown): { color: string; alpha: number } | undefined {
+export function paintColorFromValue(value: unknown): { color: string; alpha: number } | undefined {
   const paint = asObject(value);
   if (!paint) return;
   const alpha = readFiniteUnitFloat(readField<number>(paint, ['a']) ?? 1);
@@ -2312,24 +2335,81 @@ const characterCapitalizations = [undefined, 'uppercase', 'small-caps', 'capital
 
 function buildTextRun(text: string, charProps: AnyObject | undefined): TextRun {
   const colorObject = asObject(readField(charProps, ['fontColor', 'font_color'])) ?? asObject(readField(charProps, ['tsdFill', 'tsd_fill']))?.color;
-  const highlight = readField(charProps, ['backgroundColorNull', 'background_color_null']) === true ? undefined
-    : paintColorFromValue(readField(charProps, ['backgroundColor', 'background_color']));
+  const textBackground = readField(charProps, ['textBackground', 'text_background']);
+  const clearTextBackground = readField<boolean>(charProps, ['textBackgroundUndefined', 'text_background_undefined']) === true;
+  const background = textBackground !== undefined ? textBackground : readField(charProps, ['backgroundColor', 'background_color']);
+  const clearBackground = textBackground !== undefined || clearTextBackground
+    ? clearTextBackground
+    : readField(charProps, ['backgroundColorNull', 'background_color_null']) === true;
+  const highlight = clearBackground ? undefined : paintColorFromValue(background);
   const fontName = String(readField<string>(charProps, ['fontName', 'font_name']) ?? '');
   const capitalization = characterCapitalizations[readField<number>(charProps, ['capitalization']) ?? 0];
+  const emphasis = readField<string>(charProps, ['emphasisMarks', 'emphasis_marks']);
+  const emphasisKey = typeof emphasis === 'string' ? emphasis.toLowerCase() : undefined;
+  const emphasisMark = emphasisKey === 'filled' ? 'dot' : emphasisKey === 'open' ? 'circle'
+    : emphasisKey && /^(?:dot|circle|double-circle|triangle|sesame)$/.test(emphasisKey) ? emphasisKey : undefined;
+  const fontSize = readField<number>(charProps, ['fontSize', 'font_size']);
+  const tracking = readField<number>(charProps, ['tracking']);
+  // Numbers stores tracking as a fraction of the character size. TextRun uses
+  // CSS pixels, matching the existing iWork font-size representation.
+  const letterSpacing = typeof tracking === 'number' && Number.isFinite(tracking) && typeof fontSize === 'number'
+    && Number.isFinite(fontSize) ? tracking * fontSize : undefined;
+  const kerningValue = readField<number>(charProps, ['kerning']);
+  const fontKerning = typeof kerningValue === 'number' && Number.isFinite(kerningValue)
+    ? kerningValue > 0 ? 'normal' : 'none' : undefined;
+  const ligatures = readField<number>(charProps, ['ligatures']);
+  // CSS has no required-ligature keyword. Keep Apple's required mode on the
+  // browser default, and expose the two optional modes explicitly.
+  const fontVariantLigatures = ligatures === 0 ? 'normal'
+    : ligatures === 1 ? 'common-ligatures'
+      : ligatures === 2 ? 'common-ligatures discretionary-ligatures historical-ligatures contextual-ligatures' : undefined;
+  const shadow = shadowFromValue(readField(charProps, ['shadow']));
+  const outlineColorValue = readField(charProps, ['outlineColor', 'outline_color']);
+  const outlineColorNull = readField<boolean>(charProps, ['outlineColorNull', 'outline_color_null']) === true;
+  const outlineColorObject = !outlineColorNull ? asObject(outlineColorValue) : undefined;
+  const outlineWidthValue = readField<number>(charProps, ['outline']);
+  const outlineWidth = outlineColorObject && typeof outlineWidthValue === 'number' && Number.isFinite(outlineWidthValue)
+    ? outlineWidthValue : undefined;
+  const underlineColorValue = readField(charProps, ['underlineColor', 'underline_color']);
+  const underlineColorNull = readField<boolean>(charProps, ['underlineColorNull', 'underline_color_null']) === true;
+  const underlineColorObject = !underlineColorNull ? asObject(underlineColorValue) : undefined;
+  const underlineWidthValue = readField<number>(charProps, ['underlineWidth', 'underline_width']);
+  const underlineWidth = underlineColorObject && typeof underlineWidthValue === 'number' && Number.isFinite(underlineWidthValue)
+    ? underlineWidthValue : undefined;
+  const strikeColorValue = readField(charProps, ['strikethruColor', 'strikethru_color']);
+  const strikeColorNull = readField<boolean>(charProps, ['strikethruColorNull', 'strikethru_color_null']) === true;
+  const strikeColorObject = !strikeColorNull ? asObject(strikeColorValue) : undefined;
+  const strikeWidthValue = readField<number>(charProps, ['strikethruWidth', 'strikethru_width']);
+  const strikeWidth = strikeColorObject && typeof strikeWidthValue === 'number' && Number.isFinite(strikeWidthValue)
+    ? strikeWidthValue : undefined;
   return {
     text,
     bold: Boolean(readField(charProps, ['bold'])) || /bold/i.test(fontName),
     italic: Boolean(readField(charProps, ['italic'])) || /italic/i.test(fontName),
     underline: Number(readField<number>(charProps, ['underline']) ?? 0) > 0,
+    ...(underlineWidth !== undefined ? {
+      underlineColor: colorToHex(underlineColorObject), underlineAlpha: colorAlpha(underlineColorObject), underlineWidth
+    } : {}),
     strike: Number(readField<number>(charProps, ['strikethru']) ?? 0) > 0,
+    ...(strikeWidth !== undefined ? {
+      strikeColor: colorToHex(strikeColorObject), strikeAlpha: colorAlpha(strikeColorObject), strikeWidth
+    } : {}),
     color: colorToHex(colorObject, '#111827'),
     colorAlpha: colorAlpha(colorObject),
     ...(highlight ? { highlightColor: highlight.color, highlightAlpha: highlight.alpha } : {}),
-    fontSize: typeof readField<number>(charProps, ['fontSize', 'font_size']) === 'number'
-      ? Number(readField<number>(charProps, ['fontSize', 'font_size']))
+    fontSize: typeof fontSize === 'number'
+      ? Number(fontSize)
       : undefined,
     fontFamily: fontName || undefined,
     ...(capitalization ? { capitalization } : {}),
+    ...(emphasisMark ? { emphasisMark } : {}),
+    ...(letterSpacing !== undefined ? { letterSpacing } : {}),
+    ...(fontKerning ? { fontKerning } : {}),
+    ...(fontVariantLigatures ? { fontVariantLigatures } : {}),
+    ...(shadow ? { shadow } : {}),
+    ...(outlineWidth !== undefined ? {
+      outlineColor: colorToHex(outlineColorObject), outlineAlpha: colorAlpha(outlineColorObject), outlineWidth
+    } : {}),
     baselineShift: typeof readField<number>(charProps, ['baselineShift', 'baseline_shift']) === 'number'
       ? Number(readField<number>(charProps, ['baselineShift', 'baseline_shift']))
       : undefined
