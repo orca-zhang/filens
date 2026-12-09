@@ -20,6 +20,7 @@ import { indexDocxFlow, measureDocxFlow, recordDocxFlow, runDocxLayout, type Doc
 import { findEndnoteBreaks, paginateNotes, type DocxNotes, type NotePart } from './notes';
 import { deferDocxImage, observeDocxPageImages, type DocxImageLoader, type DocxPageImage } from './page-images';
 import { manageDocumentResources } from './image-resources';
+import { positionDocxFloatingAnchors } from './floating-objects';
 
 type PreviewListenerMap = {
   [K in PreviewEventName]: Set<(payload: PreviewEventMap[K]) => void>;
@@ -225,9 +226,11 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
         const rendering = renderDocument(document, target, undefined, options);
         const wrapper = target.querySelector(`:scope > .${className}-wrapper`);
         wrapper?.classList.add('docx-wrapper');
+        const pages = wrapper ? Array.from(wrapper.querySelectorAll<HTMLElement>(':scope > section')) : [];
+        for (const page of pages) page.classList.add('docx');
+        if (wrapper) positionDocxFloatingAnchors(wrapper);
         const candidates: DocxFlowAreas = new Map();
-        for (const page of wrapper?.querySelectorAll<HTMLElement>(':scope > section') ?? []) {
-          page.classList.add('docx');
+        for (const page of pages) {
           // The renderer's border-box minimum already includes the page margins.
           if (page.style.minHeight) page.style.containIntrinsicHeight = 'auto 0px';
           if (areas && !measured && page.style.minHeight) {

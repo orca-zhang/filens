@@ -12,6 +12,23 @@ export function docxPreviewZip({ notice = false } = {}): Plugin {
       'async loadDocumentImage(id, part, signal) {\n        const x = await this.loadResource(part ?? this.documentPart, id, "blob", signal);'],
     ['loadResource(part, id, outputType) {', 'loadResource(part, id, outputType, signal) {'],
     ['this._package.load(path, outputType)', 'this._package.load(path, outputType, signal)'],
+    ['globalXmlParser.boolAttr(node, "behindDoc");',
+      'var behindDoc = globalXmlParser.boolAttr(node, "behindDoc");'],
+    ['            }\n        }\n        if (wrapType == "wrapTopAndBottom") {',
+      `            }
+        }
+        if (isAnchor) {
+            result.cssStyle["$data-docx-anchor"] = "true";
+            result.cssStyle["$data-docx-anchor-wrap"] = wrapType ?? "";
+            result.cssStyle["$data-docx-anchor-behind"] = String(behindDoc);
+            result.cssStyle["$data-docx-anchor-h-relative"] = posX.relative;
+            result.cssStyle["$data-docx-anchor-v-relative"] = posY.relative;
+            result.cssStyle["$data-docx-anchor-h-align"] = posX.align;
+            result.cssStyle["$data-docx-anchor-v-align"] = posY.align;
+            result.cssStyle["$data-docx-anchor-h-offset"] = posX.offset;
+            result.cssStyle["$data-docx-anchor-v-offset"] = posY.offset;
+        }
+        if (wrapType == "wrapTopAndBottom") {`],
     ['this.tasks.push(this.document.loadDocumentImage(elem.src, this.currentPart).then(x => {\n                result.src = x;\n            }));',
       `const document = this.document, part = this.currentPart, id = elem.src;
             const load = signal => document.loadDocumentImage(id, part, signal);

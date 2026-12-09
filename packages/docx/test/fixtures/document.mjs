@@ -38,6 +38,16 @@ export function createDocxFixture(images = 400) {
     ['word/media/noise.png', [png(), { mtime: new Date(2020, 0, 1) }]]]), { level: 6 });
 }
 
+export function createFloatingDocxImageFixture() {
+  const files = unzipSync(createDocxFixture(1));
+  const path = 'word/document.xml';
+  let body = strFromU8(files[path]);
+  body = body.replace('<wp:inline>', '<wp:anchor relativeHeight="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionV><wp:wrapNone/>')
+    .replace('</wp:inline>', '</wp:anchor>');
+  files[path] = strToU8(body);
+  return zipSync(files, { level: 0 });
+}
+
 export function createDistinctDocxImagesFixture(count = 8, size = 256) {
   const files = unzipSync(createDocxFixture(count + 1));
   const bodyPath = 'word/document.xml', relsPath = 'word/_rels/document.xml.rels';

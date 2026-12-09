@@ -1106,6 +1106,100 @@ const SUPPORTED_SLIDE2_SHAPES = `      <p:sp>
       </p:sp>
       <p:sp>
         <p:nvSpPr>
+          <p:cNvPr id="38" name="Six Point Star"/>
+          <p:cNvSpPr/>
+          <p:nvPr/>
+        </p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="8521680" y="4526280"/><a:ext cx="731520" cy="731520"/></a:xfrm>
+          <a:prstGeom prst="star6"><a:avLst><a:gd name="adj" fmla="val 32000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent4"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent4"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="48" name="Four Point Star"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="7917180" y="3600000"/><a:ext cx="731520" cy="731520"/></a:xfrm>
+          <a:prstGeom prst="star4"><a:avLst><a:gd name="adj" fmla="val 12500"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent2"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="41" name="Seven Point Star"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="8521680" y="3600000"/><a:ext cx="731520" cy="731520"/></a:xfrm>
+          <a:prstGeom prst="star7"><a:avLst><a:gd name="adj" fmla="val 32000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent5"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="42" name="Eight Point Star"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="8521680" y="4400000"/><a:ext cx="731520" cy="731520"/></a:xfrm>
+          <a:prstGeom prst="star8"><a:avLst><a:gd name="adj" fmla="val 32000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent6"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent6"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="43" name="Ten Point Star"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="9340000" y="3600000"/><a:ext cx="731520" cy="731520"/></a:xfrm>
+          <a:prstGeom prst="star10"><a:avLst><a:gd name="adj" fmla="val 32000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent1"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="44" name="Twelve Point Star"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="9340000" y="4400000"/><a:ext cx="731520" cy="731520"/></a:xfrm>
+          <a:prstGeom prst="star12"><a:avLst><a:gd name="adj" fmla="val 32000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent2"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="45" name="Sixteen Point Star"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="10170000" y="3600000"/><a:ext cx="731520" cy="731520"/></a:xfrm>
+          <a:prstGeom prst="star16"><a:avLst><a:gd name="adj" fmla="val 32000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent3"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent3"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="46" name="Twenty Four Point Star"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="10170000" y="4400000"/><a:ext cx="731520" cy="731520"/></a:xfrm>
+          <a:prstGeom prst="star24"><a:avLst><a:gd name="adj" fmla="val 32000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent4"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent4"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="47" name="Thirty Two Point Star"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="11030000" y="4000000"/><a:ext cx="731520" cy="731520"/></a:xfrm>
+          <a:prstGeom prst="star32"><a:avLst><a:gd name="adj" fmla="val 32000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent5"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="49" name="Folded Corner"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="11030000" y="4800000"/><a:ext cx="731520" cy="731520"/></a:xfrm>
+          <a:prstGeom prst="foldedCorner"><a:avLst><a:gd name="adj" fmla="val 25000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent6"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent6"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr>
           <p:cNvPr id="37" name="Octagon Chip"/>
           <p:cNvSpPr/>
           <p:nvPr/>
@@ -1400,6 +1494,27 @@ const SUPPORTED_SLIDE2_SHAPES = `      <p:sp>
           <a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln>
         </p:spPr>
       </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="58" name="Up Down Callout"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="9200000" y="5900000"/><a:ext cx="1100000" cy="650000"/></a:xfrm>
+          <a:prstGeom prst="upDownArrowCallout"><a:avLst>
+            <a:gd name="adj1" fmla="val 25000"/><a:gd name="adj2" fmla="val 25000"/>
+            <a:gd name="adj3" fmla="val 25000"/><a:gd name="adj4" fmla="val 48123"/>
+          </a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent3"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent3"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="59" name="Funnel Shape"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="10100000" y="5500000"/><a:ext cx="1000000" cy="700000"/></a:xfrm>
+          <a:prstGeom prst="funnel"><a:avLst/></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent2"><a:tint val="35000"/></a:schemeClr></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
       <p:grpSp>
         <p:nvGrpSpPr>
           <p:cNvPr id="56" name="Mirrored Group"/>
@@ -1568,6 +1683,255 @@ const UNSUPPORTED_SLIDE2_SHAPE_13 = `      <p:sp>
           <a:prstGeom prst="rightBracket"><a:avLst/></a:prstGeom><a:noFill/>
           <a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln></p:spPr>
       </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_14 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="35" name="Wave"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="14200000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="wave"><a:avLst><a:gd name="adj1" fmla="val 12500"/><a:gd name="adj2" fmla="val 0"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent3"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent3"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_15 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="36" name="Math Plus"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="15800000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="mathPlus"><a:avLst><a:gd name="adj1" fmla="val 23520"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent4"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent4"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_16 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="37" name="Moon"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="17400000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="moon"><a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent5"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_17 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="38" name="Block Arc"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="19000000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="blockArc"><a:avLst><a:gd name="adj1" fmla="val 7200000"/><a:gd name="adj2" fmla="val 1800000"/><a:gd name="adj3" fmla="val 18000"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent6"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent6"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_18 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="39" name="Math Minus"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="20600000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="mathMinus"><a:avLst><a:gd name="adj1" fmla="val 23520"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent1"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_19 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="40" name="Math Equal"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="22200000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="mathEqual"><a:avLst><a:gd name="adj1" fmla="val 23520"/><a:gd name="adj2" fmla="val 11760"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent2"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_20 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="41" name="Math Divide"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="23800000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="mathDivide"><a:avLst><a:gd name="adj1" fmla="val 23520"/><a:gd name="adj2" fmla="val 5880"/><a:gd name="adj3" fmla="val 11760"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent3"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent3"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_21 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="42" name="Math Multiply"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="25400000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="mathMultiply"><a:avLst><a:gd name="adj1" fmla="val 23520"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent4"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent4"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_22 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="43" name="Math Not Equal"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="27000000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="mathNotEqual"><a:avLst><a:gd name="adj1" fmla="val 23520"/><a:gd name="adj2" fmla="val 6600000"/><a:gd name="adj3" fmla="val 11760"/></a:avLst></a:prstGeom>
+          <a:solidFill><a:schemeClr val="accent5"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_23 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="44" name="Flow Chart Process"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="28600000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartProcess"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_24 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="45" name="Flow Chart Decision"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="30200000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartDecision"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent2"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_25 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="46" name="Flow Chart Connector"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="31800000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartConnector"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent3"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent3"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_26 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="47" name="Flow Chart Preparation"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="33400000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartPreparation"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent4"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent4"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_27 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="48" name="Flow Chart Terminator"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="35000000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartTerminator"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent5"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_28 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="49" name="Flow Chart Alternate Process"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="36600000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartAlternateProcess"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent6"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent6"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_29 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="50" name="Flow Chart Input Output"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="38200000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartInputOutput"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_30 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="51" name="Flow Chart Predefined Process"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="39800000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartPredefinedProcess"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent2"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_31 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="52" name="Flow Chart Manual Operation"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="41400000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartManualOperation"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent3"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent3"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_32 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="53" name="Flow Chart Document"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="43000000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartDocument"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent4"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent4"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_33 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="54" name="Flow Chart Internal Storage"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="44600000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartInternalStorage"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent5"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_34 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="55" name="Flow Chart Multidocument"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="46200000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartMultidocument"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent6"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent6"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_35 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="56" name="Flow Chart Delay"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="47800000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartDelay"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_36 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="57" name="Flow Chart Display"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="49400000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartDisplay"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent2"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_37 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="58" name="Flow Chart Manual Input"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="51000000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartManualInput"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent3"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent3"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_38 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="59" name="Flow Chart Offpage Connector"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="52600000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartOffpageConnector"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent4"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent4"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_39 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="60" name="Flow Chart Sort"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="54200000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartSort"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent5"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_40 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="61" name="Flow Chart Summing Junction"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="55800000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartSummingJunction"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent6"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent6"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_41 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="62" name="Flow Chart Extract"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="57400000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartExtract"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_42 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="63" name="Flow Chart Merge"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="59000000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartMerge"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent2"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_43 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="64" name="Flow Chart Online Storage"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="60600000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartOnlineStorage"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent3"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent3"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_44 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="65" name="Flow Chart Magnetic Disk"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="62200000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartMagneticDisk"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent4"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent4"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_45 = `      <p:sp>
+        <p:nvSpPr><p:cNvPr id="66" name="Flow Chart Punched Tape"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="63800000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm>
+          <a:prstGeom prst="flowChartPunchedTape"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent5"/></a:solidFill>
+          <a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln></p:spPr>
+      </p:sp>`;
+
+const UNSUPPORTED_SLIDE2_SHAPE_46 = `      <p:sp><p:nvSpPr><p:cNvPr id="67" name="Flow Chart Punched Card"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="65400000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="flowChartPunchedCard"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent6"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent6"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_47 = `      <p:sp><p:nvSpPr><p:cNvPr id="68" name="Flow Chart Collate"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="67000000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="flowChartCollate"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_48 = `      <p:sp><p:nvSpPr><p:cNvPr id="69" name="Flow Chart Magnetic Tape"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="68600000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="flowChartMagneticTape"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent2"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_49 = `      <p:sp><p:nvSpPr><p:cNvPr id="70" name="Flow Chart Offline Storage"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="70200000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="flowChartOfflineStorage"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent3"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent3"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_50 = `      <p:sp><p:nvSpPr><p:cNvPr id="71" name="Flow Chart Magnetic Drum"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="71800000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="flowChartMagneticDrum"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent4"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent4"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_51 = `      <p:sp><p:nvSpPr><p:cNvPr id="72" name="Flow Chart Or"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="73400000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="flowChartOr"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent5"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_52 = `      <p:sp><p:nvSpPr><p:cNvPr id="73" name="Gear 6"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="75000000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="gear6"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent6"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent6"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_53 = `      <p:sp><p:nvSpPr><p:cNvPr id="74" name="Gear 9"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="76600000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="gear9"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_54 = `      <p:sp><p:nvSpPr><p:cNvPr id="75" name="Cross"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="78200000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="cross"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent2"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_55 = `      <p:sp><p:nvSpPr><p:cNvPr id="76" name="Double Wave"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="79800000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="doubleWave"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent3"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent3"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_56 = `      <p:sp><p:nvSpPr><p:cNvPr id="77" name="Ribbon"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="81400000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="ribbon"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent4"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent4"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_57 = `      <p:sp><p:nvSpPr><p:cNvPr id="78" name="Ribbon 2"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="83000000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="ribbon2"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent5"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent5"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_58 = `      <p:sp><p:nvSpPr><p:cNvPr id="79" name="Horizontal Scroll"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="84600000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="horizontalScroll"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent6"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent6"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_59 = `      <p:sp><p:nvSpPr><p:cNvPr id="80" name="Vertical Scroll"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="86200000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="verticalScroll"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+const UNSUPPORTED_SLIDE2_SHAPE_60 = `      <p:sp><p:nvSpPr><p:cNvPr id="81" name="Ellipse Ribbon"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="87800000" y="5000000"/><a:ext cx="1371600" cy="914400"/></a:xfrm><a:prstGeom prst="ellipseRibbon"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent2"/></a:solidFill><a:ln w="19050"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:ln></p:spPr></p:sp>`;
 
 const slide3 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
@@ -2136,7 +2500,7 @@ await writeFixture(OUTPUTS.sampleDeck, [1, 2, 3]);
 await writeFixture(OUTPUTS.textTheme, [1]);
 await writeFixture(OUTPUTS.groupedMedia, [2]);
 await writeFixture(OUTPUTS.tableFixture, [3]);
-await writeFixture(OUTPUTS.unsupportedShape, [2], { extraSlide2Shapes: UNSUPPORTED_SLIDE2_SHAPE + UNSUPPORTED_SLIDE2_SHAPE_2 + UNSUPPORTED_SLIDE2_SHAPE_3 + UNSUPPORTED_SLIDE2_SHAPE_4 + UNSUPPORTED_SLIDE2_SHAPE_5 + UNSUPPORTED_SLIDE2_SHAPE_6 + UNSUPPORTED_SLIDE2_SHAPE_7 + UNSUPPORTED_SLIDE2_SHAPE_8 + UNSUPPORTED_SLIDE2_SHAPE_9 + UNSUPPORTED_SLIDE2_SHAPE_10 + UNSUPPORTED_SLIDE2_SHAPE_11 + UNSUPPORTED_SLIDE2_SHAPE_12 + UNSUPPORTED_SLIDE2_SHAPE_13 });
+await writeFixture(OUTPUTS.unsupportedShape, [2], { extraSlide2Shapes: UNSUPPORTED_SLIDE2_SHAPE + UNSUPPORTED_SLIDE2_SHAPE_2 + UNSUPPORTED_SLIDE2_SHAPE_3 + UNSUPPORTED_SLIDE2_SHAPE_4 + UNSUPPORTED_SLIDE2_SHAPE_5 + UNSUPPORTED_SLIDE2_SHAPE_6 + UNSUPPORTED_SLIDE2_SHAPE_7 + UNSUPPORTED_SLIDE2_SHAPE_8 + UNSUPPORTED_SLIDE2_SHAPE_9 + UNSUPPORTED_SLIDE2_SHAPE_10 + UNSUPPORTED_SLIDE2_SHAPE_11 + UNSUPPORTED_SLIDE2_SHAPE_12 + UNSUPPORTED_SLIDE2_SHAPE_13 + UNSUPPORTED_SLIDE2_SHAPE_14 + UNSUPPORTED_SLIDE2_SHAPE_15 + UNSUPPORTED_SLIDE2_SHAPE_16 + UNSUPPORTED_SLIDE2_SHAPE_17 + UNSUPPORTED_SLIDE2_SHAPE_18 + UNSUPPORTED_SLIDE2_SHAPE_19 + UNSUPPORTED_SLIDE2_SHAPE_20 + UNSUPPORTED_SLIDE2_SHAPE_21 + UNSUPPORTED_SLIDE2_SHAPE_22 + UNSUPPORTED_SLIDE2_SHAPE_23 + UNSUPPORTED_SLIDE2_SHAPE_24 + UNSUPPORTED_SLIDE2_SHAPE_25 + UNSUPPORTED_SLIDE2_SHAPE_26 + UNSUPPORTED_SLIDE2_SHAPE_27 + UNSUPPORTED_SLIDE2_SHAPE_28 + UNSUPPORTED_SLIDE2_SHAPE_29 + UNSUPPORTED_SLIDE2_SHAPE_30 + UNSUPPORTED_SLIDE2_SHAPE_31 + UNSUPPORTED_SLIDE2_SHAPE_32 + UNSUPPORTED_SLIDE2_SHAPE_33 + UNSUPPORTED_SLIDE2_SHAPE_34 + UNSUPPORTED_SLIDE2_SHAPE_35 + UNSUPPORTED_SLIDE2_SHAPE_36 + UNSUPPORTED_SLIDE2_SHAPE_37 + UNSUPPORTED_SLIDE2_SHAPE_38 + UNSUPPORTED_SLIDE2_SHAPE_39 + UNSUPPORTED_SLIDE2_SHAPE_40 + UNSUPPORTED_SLIDE2_SHAPE_41 + UNSUPPORTED_SLIDE2_SHAPE_42 + UNSUPPORTED_SLIDE2_SHAPE_43 + UNSUPPORTED_SLIDE2_SHAPE_44 + UNSUPPORTED_SLIDE2_SHAPE_45 + UNSUPPORTED_SLIDE2_SHAPE_46 + UNSUPPORTED_SLIDE2_SHAPE_47 + UNSUPPORTED_SLIDE2_SHAPE_48 + UNSUPPORTED_SLIDE2_SHAPE_49 + UNSUPPORTED_SLIDE2_SHAPE_50 + UNSUPPORTED_SLIDE2_SHAPE_51 + UNSUPPORTED_SLIDE2_SHAPE_52 + UNSUPPORTED_SLIDE2_SHAPE_53 + UNSUPPORTED_SLIDE2_SHAPE_54 + UNSUPPORTED_SLIDE2_SHAPE_55 + UNSUPPORTED_SLIDE2_SHAPE_56 + UNSUPPORTED_SLIDE2_SHAPE_57 + UNSUPPORTED_SLIDE2_SHAPE_58 + UNSUPPORTED_SLIDE2_SHAPE_59 + UNSUPPORTED_SLIDE2_SHAPE_60 });
 await writeFixture(OUTPUTS.shapeTextBounds, [2], {
   slideOverrides: {
     2: SHAPE_TEXT_BOUNDS_SLIDE

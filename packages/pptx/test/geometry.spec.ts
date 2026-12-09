@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  absValue,
   add,
   at2,
   buildPath,
@@ -110,6 +111,11 @@ describe('geometry helpers', () => {
 
     expect(context.get('hyp')).toBe(5);
     expect(context.get('angle')).toBeCloseTo(3187806.14, 1);
+  });
+
+  it('supports absolute-value guide helpers used by preset geometry', () => {
+    const context = createGeometryContext(120, 80, [guide('negative', -24), guide('magnitude', absValue('negative'))]);
+    expect(context.get('magnitude')).toBe(24);
   });
 
   it('builds SVG path strings from declarative commands', () => {
@@ -251,6 +257,498 @@ describe('geometry helpers', () => {
     expect(lightning?.getAttribute('points')).toContain('112,0');
     expect(resolvePresetShapeTextBounds('lightningBolt', context)).toMatchObject({ left: 40, right: 40, bottom: 19.2 });
     expect(resolvePresetShapeTextBounds('lightningBolt', context)?.top).toBeCloseTo(19.2);
+  });
+
+  it('renders a six-point star preset with stable text bounds', () => {
+    const context = { width: 240, height: 180, adjustments: {} };
+    const node = createPresetShapeNode('star6', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('polygon');
+    expect(node?.getAttribute('points')?.split(' ')).toHaveLength(12);
+    expect(resolvePresetShapeTextBounds('star6', context)).toEqual({ left: 48, top: 36, right: 48, bottom: 36 });
+  });
+
+  it.each(['star7', 'star8'] as const)('renders the %s preset with an adjustment-aware outline', shapeType => {
+    const context = { width: 240, height: 180, adjustments: { adj: 32000 } };
+    const node = createPresetShapeNode(shapeType, {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('polygon');
+    expect(node?.getAttribute('points')?.split(' ')).toHaveLength(shapeType === 'star7' ? 14 : 16);
+    expect(resolvePresetShapeTextBounds(shapeType, context)).toEqual({ left: 48, top: 36, right: 48, bottom: 36 });
+  });
+
+  it.each([
+    ['star10', 10, 42533], ['star12', 12, 37500], ['star16', 16, 37500],
+    ['star24', 24, 37500], ['star32', 32, 37500]
+  ] as const)('renders the %s long-tail star with its saved adjustment', (shapeType, points, adjustment) => {
+    const context = { width: 240, height: 180, adjustments: {} };
+    const node = createPresetShapeNode(shapeType, {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('polygon');
+    expect(node?.getAttribute('points')?.split(' ')).toHaveLength(points * 2);
+    expect(resolvePresetShapeTextBounds(shapeType, context)).toEqual({ left: 48, top: 36, right: 48, bottom: 36 });
+
+    const adjusted = createPresetShapeNode(shapeType, {
+      ...context,
+      adjustments: { adj: adjustment / 2 },
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(adjusted?.getAttribute('points')).not.toBe(node?.getAttribute('points'));
+  });
+
+  it('renders the four-point star preset with its authored default adjustment', () => {
+    const context = { width: 240, height: 180, adjustments: {} };
+    const node = createPresetShapeNode('star4', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('polygon');
+    expect(node?.getAttribute('points')?.split(' ')).toHaveLength(8);
+    expect(resolvePresetShapeTextBounds('star4', context)).toEqual({ left: 48, top: 36, right: 48, bottom: 36 });
+  });
+
+  it('renders the folded-corner preset from its source adjustment guides', () => {
+    const context = { width: 200, height: 120, adjustments: { adj: 25000 } };
+    const node = createPresetShapeNode('foldedCorner', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('g');
+    expect(node?.querySelectorAll('polygon')).toHaveLength(2);
+    expect(node?.querySelector('polygon')?.getAttribute('points')).toContain('200,90');
+    expect(node?.querySelector('polygon')?.getAttribute('points')).toContain('170,120');
+    expect(node?.querySelector('path')?.getAttribute('d')).toContain('M 170 120 L 176 96 L 200 90');
+    expect(resolvePresetShapeTextBounds('foldedCorner', context)).toEqual({ left: 16, top: 9.6, right: 16, bottom: 9.6 });
+  });
+
+  it('renders the wave preset with source adjustment guides and text bounds', () => {
+    const context = { width: 200, height: 120, adjustments: {} };
+    const node = createPresetShapeNode('wave', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('path');
+    expect(node?.getAttribute('d')).toBe('M 0 15 C 66.667 -35, 133.333 65, 200 15 L 200 105 C 133.333 155, 66.667 55, 0 105 Z');
+    expect(resolvePresetShapeTextBounds('wave', context)).toEqual({ left: 0, top: 30, right: 0, bottom: 30 });
+
+    const shifted = createPresetShapeNode('wave', {
+      ...context,
+      adjustments: { adj1: 20000, adj2: 10000 },
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(shifted?.getAttribute('d')).toContain('M 0 24');
+    expect(shifted?.getAttribute('d')).toContain('160 24');
+  });
+
+  it('renders the math-plus preset with its authored cross and text rectangle', () => {
+    const context = { width: 200, height: 120, adjustments: {} };
+    const node = createPresetShapeNode('mathPlus', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('path');
+    expect(node?.getAttribute('d')).toBe('M 26.51 45.888 L 85.888 45.888 L 85.888 15.906 L 114.112 15.906 L 114.112 45.888 L 173.49 45.888 L 173.49 74.112 L 114.112 74.112 L 114.112 104.094 L 85.888 104.094 L 85.888 74.112 L 26.51 74.112 Z');
+    const bounds = resolvePresetShapeTextBounds('mathPlus', context)!;
+    expect(bounds.left).toBeCloseTo(26.51, 3);
+    expect(bounds.top).toBeCloseTo(45.888, 3);
+    expect(bounds.right).toBeCloseTo(26.51, 3);
+    expect(bounds.bottom).toBeCloseTo(45.888, 3);
+
+    const adjusted = createPresetShapeNode('mathPlus', {
+      ...context,
+      adjustments: { adj1: 60000 },
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(adjusted?.getAttribute('d')).not.toBe(node?.getAttribute('d'));
+  });
+
+  it('renders the moon preset with its outer and inner source arcs', () => {
+    const context = { width: 200, height: 120, adjustments: {} };
+    const node = createPresetShapeNode('moon', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('path');
+    expect(node?.getAttribute('d')?.match(/\bA /g)?.length).toBeGreaterThanOrEqual(2);
+    const bounds = resolvePresetShapeTextBounds('moon', context)!;
+    expect(bounds.left).toBeGreaterThan(0);
+    expect(bounds.top).toBeGreaterThan(0);
+    expect(bounds.right).toBeGreaterThan(0);
+    expect(bounds.bottom).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['mathMinus', 1],
+    ['mathEqual', 2]
+  ] as const)('renders the %s preset from its source rectangular bars', (shapeType, subpaths) => {
+    const context = { width: 200, height: 120, adjustments: {} };
+    const node = createPresetShapeNode(shapeType, {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('path');
+    expect(node?.getAttribute('d')?.match(/M /g)).toHaveLength(subpaths);
+    const bounds = resolvePresetShapeTextBounds(shapeType, context)!;
+    expect(bounds.left).toBeGreaterThan(0);
+    expect(bounds.right).toBeGreaterThan(0);
+    expect(bounds.top).toBeGreaterThan(0);
+    expect(bounds.bottom).toBeGreaterThan(0);
+  });
+
+  it('renders the math-divide preset with two source dots and a bar', () => {
+    const context = { width: 200, height: 120, adjustments: {} };
+    const node = createPresetShapeNode('mathDivide', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('g');
+    expect(node?.querySelectorAll('circle')).toHaveLength(2);
+    expect(node?.querySelectorAll('path')).toHaveLength(1);
+    const bounds = resolvePresetShapeTextBounds('mathDivide', context)!;
+    expect(bounds.left).toBeGreaterThan(0);
+    expect(bounds.right).toBeGreaterThan(0);
+  });
+
+  it('renders the math-multiply preset with a rotated cross outline', () => {
+    const context = { width: 200, height: 120, adjustments: {} };
+    const node = createPresetShapeNode('mathMultiply', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('path');
+    expect(node?.getAttribute('d')?.match(/L /g)?.length).toBe(11);
+    const bounds = resolvePresetShapeTextBounds('mathMultiply', context)!;
+    expect(bounds.left).toBeGreaterThan(0);
+    expect(bounds.right).toBeGreaterThan(0);
+  });
+
+  it('renders the math-not-equal preset with its diagonal source stroke', () => {
+    const context = { width: 220, height: 140, adjustments: {} };
+    const node = createPresetShapeNode('mathNotEqual', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('path');
+    expect(node?.getAttribute('d')?.match(/L /g)?.length).toBe(19);
+    const bounds = resolvePresetShapeTextBounds('mathNotEqual', context)!;
+    expect(bounds.left).toBeGreaterThan(0);
+    expect(bounds.right).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['flowChartProcess', 'path'],
+    ['flowChartDecision', 'polygon'],
+    ['flowChartConnector', 'ellipse'],
+    ['flowChartPreparation', 'polygon'],
+    ['flowChartTerminator', 'path'],
+    ['flowChartAlternateProcess', 'path'],
+    ['flowChartInputOutput', 'polygon'],
+    ['flowChartPredefinedProcess', 'g'],
+    ['flowChartManualOperation', 'polygon'],
+    ['flowChartDocument', 'path'],
+    ['flowChartInternalStorage', 'g'],
+    ['flowChartMultidocument', 'g'],
+    ['flowChartDelay', 'path'],
+    ['flowChartDisplay', 'path'],
+    ['flowChartManualInput', 'polygon'],
+    ['flowChartOffpageConnector', 'polygon'],
+    ['flowChartSort', 'g'],
+    ['flowChartSummingJunction', 'g'],
+    ['flowChartExtract', 'polygon'],
+    ['flowChartMerge', 'polygon'],
+    ['flowChartOnlineStorage', 'path'],
+    ['flowChartMagneticDisk', 'path'],
+    ['flowChartPunchedTape', 'path']
+    ,['flowChartPunchedCard', 'polygon']
+    ,['flowChartCollate', 'path']
+    ,['flowChartMagneticTape', 'path']
+    ,['flowChartOfflineStorage', 'g']
+    ,['flowChartMagneticDrum', 'path']
+    ,['flowChartOr', 'g']
+    ,['gear6', 'path']
+    ,['gear9', 'path']
+    ,['cross', 'polygon']
+    ,['doubleWave', 'path']
+    ,['ribbon', 'g']
+    ,['ribbon2', 'g']
+    ,['horizontalScroll', 'g']
+    ,['verticalScroll', 'g']
+    ,['ellipseRibbon', 'g']
+  ] as const)('renders the %s flow-chart preset', (shapeType, child) => {
+    const node = createPresetShapeNode(shapeType, {
+      width: 160,
+      height: 100,
+      adjustments: {},
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe(child);
+  });
+
+  it('uses source adjustment guides for the double-wave and ribbon presets', () => {
+    const options = {
+      width: 200,
+      height: 120,
+      fill: '#000',
+      stroke: 'none' as const,
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    };
+    const doubleWave = createPresetShapeNode('doubleWave', { ...options, adjustments: { adj1: 9000, adj2: -5000 } });
+    expect(doubleWave?.tagName.toLowerCase()).toBe('path');
+    expect(doubleWave?.getAttribute('d')).toContain('C ');
+    expect(resolvePresetShapeTextBounds('doubleWave', { width: 200, height: 120, adjustments: { adj1: 9000, adj2: -5000 } })?.left)
+      .toBeGreaterThan(0);
+
+    const ribbon = createPresetShapeNode('ribbon', { ...options, adjustments: { adj1: 22000, adj2: 65000 } });
+    expect(ribbon?.tagName.toLowerCase()).toBe('g');
+    expect(ribbon?.querySelectorAll('path')).toHaveLength(3);
+    expect(ribbon?.querySelector('path[fill="none"]')).not.toBeNull();
+    expect(resolvePresetShapeTextBounds('ribbon', { width: 200, height: 120, adjustments: { adj1: 22000, adj2: 65000 } }))
+      .toMatchObject({ left: 35, right: 35, top: 26.4, bottom: 0 });
+  });
+
+  it('renders the reverse ribbon preset with source folds and shadow paths', () => {
+    const context = { width: 200, height: 120, adjustments: { adj1: 22000, adj2: 65000 } };
+    const node = createPresetShapeNode('ribbon2', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('g');
+    expect(node?.querySelectorAll('path')).toHaveLength(3);
+    expect(node?.querySelectorAll('path')[1]?.getAttribute('fill')).toBe('#000');
+    const bounds = resolvePresetShapeTextBounds('ribbon2', context)!;
+    expect(bounds).toMatchObject({ left: 35, right: 35, top: 0 });
+    expect(bounds.bottom).toBeCloseTo(26.4);
+  });
+
+  it('renders the horizontal-scroll preset with source scroll ends', () => {
+    const context = { width: 240, height: 160, adjustments: { adj: 18000 } };
+    const node = createPresetShapeNode('horizontalScroll', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('g');
+    expect(node?.querySelectorAll('path')).toHaveLength(3);
+    expect(node?.querySelectorAll('path')[0]?.getAttribute('d')).toContain('M ');
+    expect(resolvePresetShapeTextBounds('horizontalScroll', context)).toMatchObject({ left: 28.8, top: 28.8 });
+  });
+
+  it('renders the vertical-scroll preset with source scroll ends', () => {
+    const context = { width: 240, height: 160, adjustments: { adj: 18000 } };
+    const node = createPresetShapeNode('verticalScroll', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('g');
+    expect(node?.querySelectorAll('path')).toHaveLength(3);
+    expect(node?.querySelectorAll('path')[0]?.getAttribute('d')).toContain('M ');
+    expect(resolvePresetShapeTextBounds('verticalScroll', context)).toMatchObject({ left: 28.8, top: 28.8 });
+  });
+
+  it('renders the ellipse-ribbon preset with source ellipse folds', () => {
+    const context = { width: 240, height: 160, adjustments: { adj1: 25000, adj2: 50000, adj3: 12500 } };
+    const node = createPresetShapeNode('ellipseRibbon', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('g');
+    expect(node?.querySelectorAll('path')).toHaveLength(3);
+    expect(node?.querySelectorAll('path')[0]?.getAttribute('d')).toContain('M ');
+    expect(resolvePresetShapeTextBounds('ellipseRibbon', context)?.left).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['gear6', 6, { adj1: 15000, adj2: 3526 }],
+    ['gear9', 9, { adj1: 10000, adj2: 1763 }]
+  ] as const)('renders %s with source tooth-root arcs', (shapeType, arcs, adjustments) => {
+    const context = { width: 240, height: 180, adjustments };
+    const node = createPresetShapeNode(shapeType, {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('path');
+    expect(node?.getAttribute('d')?.match(/\bA /g)).toHaveLength(arcs);
+    const adjusted = createPresetShapeNode(shapeType, {
+      ...context,
+      adjustments: { adj1: adjustments.adj1 / 2, adj2: adjustments.adj2 / 2 },
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(adjusted?.getAttribute('d')).not.toBe(node?.getAttribute('d'));
+  });
+
+  it('renders the block-arc preset with nested source arcs and adjusted text bounds', () => {
+    const context = { width: 220, height: 140, adjustments: { adj1: 7200000, adj2: 1800000, adj3: 18000 } };
+    const node = createPresetShapeNode('blockArc', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('path');
+    const path = node?.getAttribute('d') ?? '';
+    expect(path.match(/\bA /g)?.length).toBeGreaterThanOrEqual(2);
+    expect(path).toContain('L ');
+    const bounds = resolvePresetShapeTextBounds('blockArc', context)!;
+    expect(bounds.left).toBeGreaterThanOrEqual(0);
+    expect(bounds.top).toBeGreaterThanOrEqual(0);
+    expect(bounds.right).toBeGreaterThanOrEqual(0);
+    expect(bounds.bottom).toBeGreaterThanOrEqual(0);
+  });
+
+  it('renders the up-down arrow callout with both source arrowheads', () => {
+    const context = { width: 240, height: 180, adjustments: { adj1: 25000, adj2: 25000, adj3: 25000, adj4: 48123 } };
+    const node = createPresetShapeNode('upDownArrowCallout', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('polygon');
+    expect(node?.getAttribute('points')).toContain('120,0');
+    expect(node?.getAttribute('points')).toContain('120,180');
+    expect(resolvePresetShapeTextBounds('upDownArrowCallout', context)?.top).toBeGreaterThan(0);
+    expect(resolvePresetShapeTextBounds('upDownArrowCallout', context)?.bottom).toBeGreaterThan(0);
+  });
+
+  it('renders the funnel preset with outer and inner arc subpaths', () => {
+    const context = { width: 240, height: 180, adjustments: {} };
+    const node = createPresetShapeNode('funnel', {
+      ...context,
+      fill: '#000',
+      stroke: 'none',
+      strokeWidth: 0,
+      line: undefined,
+      applyLineStyles() {},
+      applyDashPattern() {}
+    });
+    expect(node?.tagName.toLowerCase()).toBe('path');
+    expect(node?.getAttribute('d')).toContain('M ');
+    expect(node?.getAttribute('d')).toContain('A ');
+    expect(node?.getAttribute('d')?.match(/M /g)).toHaveLength(2);
   });
 
   it('renders mirrored brace presets with matching text bounds', () => {

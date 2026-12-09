@@ -1916,6 +1916,18 @@ describe('loadPptx', () => {
     expect(fonts.find(font => font.fontFamily === 'Filens Axis Margin')?.text).toBe('ᠮᠣᠩᠭᠣᠯᠪᠢᠴᠢᠭ');
   });
 
+  it('keeps chart title run tracking from DrawingML character properties', async () => {
+    const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const fixture = await buildChartAxisTitleFixture(source, 'bar');
+    const zip = await JSZip.loadAsync(fixture);
+    const path = 'ppt/charts/chart1.xml';
+    const chart = await zip.file(path)!.async('text');
+    zip.file(path, chart.replace('<a:r><a:t xml:space="preserve">Fiscal ', '<a:r><a:rPr spc="120"/><a:t xml:space="preserve">Fiscal '));
+    const model = await loadPptx(await zip.generateAsync({ type: 'uint8array' }));
+    const item = model.slides[0].items.find(item => item.kind === 'chart')!;
+    expect(item.categoryAxis?.title?.lines?.[0]?.[0]?.letterSpacing).toBeCloseTo(1.6, 4);
+  });
+
   it('renders mixed chart labels with their inherited script faces and face-specific font mappings', async () => {
     const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
     const model = await loadPptx(await buildMixedChartLabelFixture(source));
@@ -2586,6 +2598,18 @@ describe('loadPptx', () => {
     const processCloud = slide.items.find((item) => item.kind === 'shape' && item.name === 'Process Cloud');
     const dataCube = slide.items.find((item) => item.kind === 'shape' && item.name === 'Data Cube');
     const starBadge = slide.items.find((item) => item.kind === 'shape' && item.name === 'Star Badge');
+    const fourPointStar = slide.items.find((item) => item.kind === 'shape' && item.name === 'Four Point Star');
+    const sixPointStar = slide.items.find((item) => item.kind === 'shape' && item.name === 'Six Point Star');
+    const sevenPointStar = slide.items.find((item) => item.kind === 'shape' && item.name === 'Seven Point Star');
+    const eightPointStar = slide.items.find((item) => item.kind === 'shape' && item.name === 'Eight Point Star');
+    const tenPointStar = slide.items.find((item) => item.kind === 'shape' && item.name === 'Ten Point Star');
+    const twelvePointStar = slide.items.find((item) => item.kind === 'shape' && item.name === 'Twelve Point Star');
+    const sixteenPointStar = slide.items.find((item) => item.kind === 'shape' && item.name === 'Sixteen Point Star');
+    const twentyFourPointStar = slide.items.find((item) => item.kind === 'shape' && item.name === 'Twenty Four Point Star');
+    const thirtyTwoPointStar = slide.items.find((item) => item.kind === 'shape' && item.name === 'Thirty Two Point Star');
+    const foldedCorner = slide.items.find((item) => item.kind === 'shape' && item.name === 'Folded Corner');
+    const upDownCallout = slide.items.find((item) => item.kind === 'shape' && item.name === 'Up Down Callout');
+    const funnelShape = slide.items.find((item) => item.kind === 'shape' && item.name === 'Funnel Shape');
     const octagonChip = slide.items.find((item) => item.kind === 'shape' && item.name === 'Octagon Chip');
     const signalTriangle = slide.items.find((item) => item.kind === 'shape' && item.name === 'Signal Triangle');
     const planPentagon = slide.items.find((item) => item.kind === 'shape' && item.name === 'Plan Pentagon');
@@ -2630,6 +2654,13 @@ describe('loadPptx', () => {
     expect(processCloud && processCloud.kind === 'shape').toBe(true);
     expect(dataCube && dataCube.kind === 'shape').toBe(true);
     expect(starBadge && starBadge.kind === 'shape').toBe(true);
+    expect(fourPointStar && fourPointStar.kind === 'shape').toBe(true);
+    expect(sixPointStar && sixPointStar.kind === 'shape').toBe(true);
+    expect(sevenPointStar && sevenPointStar.kind === 'shape').toBe(true);
+    expect(eightPointStar && eightPointStar.kind === 'shape').toBe(true);
+    expect(foldedCorner && foldedCorner.kind === 'shape').toBe(true);
+    expect(upDownCallout && upDownCallout.kind === 'shape').toBe(true);
+    expect(funnelShape && funnelShape.kind === 'shape').toBe(true);
     expect(octagonChip && octagonChip.kind === 'shape').toBe(true);
     expect(signalTriangle && signalTriangle.kind === 'shape').toBe(true);
     expect(planPentagon && planPentagon.kind === 'shape').toBe(true);
@@ -2794,6 +2825,44 @@ describe('loadPptx', () => {
       expect(starBadge.line?.color).toBe('#2F6BFF');
       expect(starBadge.fill.type).toBe('solid');
       expect(starBadge.fill.color).toBe(applyLinearTint('#2F6BFF', 0.35));
+    }
+    if (fourPointStar && fourPointStar.kind === 'shape') {
+      expect(fourPointStar.shapeType).toBe('star4');
+      expect(fourPointStar.geometry).toEqual({ type: 'preset', preset: 'star4', adjustments: { adj: 12500 } });
+    }
+    if (sixPointStar && sixPointStar.kind === 'shape') {
+      expect(sixPointStar.shapeType).toBe('star6');
+      expect(sixPointStar.geometry).toEqual({ type: 'preset', preset: 'star6', adjustments: { adj: 32000 } });
+    }
+    for (const [shape, preset] of [[sevenPointStar, 'star7'], [eightPointStar, 'star8']] as const) {
+      if (shape && shape.kind === 'shape') {
+        expect(shape.shapeType).toBe(preset);
+        expect(shape.geometry).toEqual({ type: 'preset', preset, adjustments: { adj: 32000 } });
+      }
+    }
+    for (const [shape, preset] of [
+      [tenPointStar, 'star10'], [twelvePointStar, 'star12'], [sixteenPointStar, 'star16'],
+      [twentyFourPointStar, 'star24'], [thirtyTwoPointStar, 'star32']
+    ] as const) {
+      expect(shape && shape.kind === 'shape').toBe(true);
+      if (shape && shape.kind === 'shape') {
+        expect(shape.shapeType).toBe(preset);
+        expect(shape.geometry).toEqual({ type: 'preset', preset, adjustments: { adj: 32000 } });
+      }
+    }
+    if (foldedCorner && foldedCorner.kind === 'shape') {
+      expect(foldedCorner.shapeType).toBe('foldedCorner');
+      expect(foldedCorner.geometry).toEqual({ type: 'preset', preset: 'foldedCorner', adjustments: { adj: 25000 } });
+    }
+    if (upDownCallout && upDownCallout.kind === 'shape') {
+      expect(upDownCallout.shapeType).toBe('upDownArrowCallout');
+      expect(upDownCallout.geometry).toEqual({ type: 'preset', preset: 'upDownArrowCallout', adjustments: {
+        adj1: 25000, adj2: 25000, adj3: 25000, adj4: 48123
+      } });
+    }
+    if (funnelShape && funnelShape.kind === 'shape') {
+      expect(funnelShape.shapeType).toBe('funnel');
+      expect(funnelShape.geometry).toEqual({ type: 'preset', preset: 'funnel', adjustments: {} });
     }
 
     if (octagonChip && octagonChip.kind === 'shape') {
@@ -3294,7 +3363,7 @@ describe('loadPptx', () => {
   it('parses common long-tail preset shapes from the slide XML', async () => {
     const presentation = await loadPptx(await readFixture('fixtures-unsupported-shape.pptx'));
     const shapes = presentation.slides[0].items.filter((item): item is Extract<typeof item, { kind: 'shape' }> => item.kind === 'shape');
-    expect(shapes.map(shape => shape.shapeType)).toEqual(expect.arrayContaining(['heart', 'sun', 'lightningBolt', 'leftBrace', 'rightBrace', 'leftBracket', 'rightBracket']));
+    expect(shapes.map(shape => shape.shapeType)).toEqual(expect.arrayContaining(['heart', 'sun', 'moon', 'blockArc', 'wave', 'mathPlus', 'mathMinus', 'mathEqual', 'mathDivide', 'mathMultiply', 'mathNotEqual', 'flowChartProcess', 'flowChartDecision', 'flowChartConnector', 'flowChartPreparation', 'flowChartTerminator', 'flowChartAlternateProcess', 'flowChartInputOutput', 'flowChartPredefinedProcess', 'flowChartManualOperation', 'flowChartDocument', 'flowChartInternalStorage', 'flowChartMultidocument', 'flowChartDelay', 'flowChartDisplay', 'flowChartManualInput', 'flowChartOffpageConnector', 'flowChartSort', 'flowChartSummingJunction', 'flowChartExtract', 'flowChartMerge', 'flowChartOnlineStorage', 'flowChartMagneticDisk', 'flowChartPunchedTape', 'flowChartPunchedCard', 'flowChartCollate', 'flowChartMagneticTape', 'flowChartOfflineStorage', 'flowChartMagneticDrum', 'flowChartOr', 'gear6', 'gear9', 'cross', 'doubleWave', 'ribbon', 'ribbon2', 'horizontalScroll', 'verticalScroll', 'ellipseRibbon', 'lightningBolt', 'leftBrace', 'rightBrace', 'leftBracket', 'rightBracket']));
     expect(presentation.warnings).not.toContain(expect.stringContaining('Unsupported shape'));
   });
 

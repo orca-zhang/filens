@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import {
   createDocxAutomaticPaginationFixture, createDocxColumnBreakFixture, createDocxEndnotePaginationFixture,
-  createDocxFixture, createDocxFootnotePaginationFixture, createDocxLinePaginationFixture,
+  createDocxFixture, createFloatingDocxImageFixture, createDocxFootnotePaginationFixture, createDocxLinePaginationFixture,
   createDocxPageScrollFixture, createDocxPaginationFixture,
   createDocxSectionsFixture, createDocxSharedFootnoteFixture, createDocxSharedGeometryFixture, createDocxSharedPageFixture, createDocxTablePaginationFixture
 } from '../../../packages/docx/test/fixtures/document.mjs';
@@ -1385,6 +1385,21 @@ test('opens real DOCX tables and images and releases embedded resources when swi
   expect(counts[1].images).toBeGreaterThan(0); expect(counts[2].tables).toBeGreaterThan(0);
   expect(await page.evaluate(() => { const { session, host, active } = (window as any).docxTest; session.destroy(); return { urls: active.size, empty: !host.childElementCount }; })).toEqual({ urls: 0, empty: true });
   expect(errors).toEqual([]);
+});
+
+test('preserves a floating DOCX image anchor and its page-relative position', async ({ page }) => {
+  await prepare(page);
+  await page.evaluate(async bytes => {
+    const state = (window as any).docxTest;
+    const source = new Blob([new Uint8Array(bytes)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    await state.session.load(source, { descriptor: { source, name: 'floating.docx', extension: 'docx' } });
+  }, [...createFloatingDocxImageFixture()]);
+  const image = page.locator('.docxv-document img').first();
+  await expect(image).toBeVisible();
+  const anchor = image.locator('xpath=ancestor::div[1]');
+  await expect(anchor).toHaveCSS('position', 'absolute');
+  await expect(anchor).toHaveCSS('left', '96px');
+  await expect(anchor).toHaveCSS('top', '96px');
 });
 
 test('keeps the current DOCX when a replaced network response arrives late', async ({ page }) => {

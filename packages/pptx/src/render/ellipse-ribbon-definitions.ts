@@ -1,0 +1,96 @@
+import type { PresetShapeDefinition } from './preset-definitions';
+import { add, div, guide, maxValue, mul, pin, sub } from './geometry';
+
+export function createEllipseRibbonDefinition(): PresetShapeDefinition {
+  return {
+    guides: [
+      guide('adj1', 25000),
+      guide('adj2', 50000),
+      guide('adj3', 12500),
+      guide('a1', pin(0, 'adj1', 100000)),
+      guide('a2', pin(25000, 'adj2', 75000)),
+      guide('q10', sub(add(100000, 0), 'a1')),
+      guide('q11', div(mul('q10', 1), 2)),
+      guide('q12', sub(add('a1', 0), 'q11')),
+      guide('minAdj3', maxValue(0, 'q12')),
+      guide('a3', pin('minAdj3', 'adj3', 'a1')),
+      guide('dx2', div(mul('w', 'a2'), 200000)),
+      guide('x2', sub(add('hc', 0), 'dx2')),
+      guide('x3', sub(add('x2', 'wd8'), 0)),
+      guide('x4', sub(add('r', 0), 'x3')),
+      guide('x5', sub(add('r', 0), 'x2')),
+      guide('x6', sub(add('r', 0), 'wd8')),
+      guide('dy1', div(mul('h', 'a3'), 100000)),
+      guide('f1', div(mul(4, 'dy1'), 'w')),
+      guide('q1', div(mul('x3', 'x3'), 'w')),
+      guide('q2', sub(add('x3', 0), 'q1')),
+      guide('y1', div(mul('f1', 'q2'), 1)),
+      guide('cx1', div(mul('x3', 1), 2)),
+      guide('cy1', div(mul('f1', 'cx1'), 1)),
+      guide('cx2', sub(add('r', 0), 'cx1')),
+      guide('g_q1', div(mul('h', 'a1'), 100000)),
+      guide('dy3', sub(add('g_q1', 0), 'dy1')),
+      guide('q3', div(mul('x2', 'x2'), 'w')),
+      guide('q4', sub(add('x2', 0), 'q3')),
+      guide('q5', div(mul('f1', 'q4'), 1)),
+      guide('y3', sub(add('q5', 'dy3'), 0)),
+      guide('q6', sub(add('dy1', 'dy3'), 'y3')),
+      guide('q7', sub(add('q6', 'dy1'), 0)),
+      guide('cy3', sub(add('q7', 'dy3'), 0)),
+      guide('rh', sub(add('b', 0), 'g_q1')),
+      guide('q8', div(mul('dy1', 14), 16)),
+      guide('y2', div(add('q8', 'rh'), 2)),
+      guide('y5', sub(add('q5', 'rh'), 0)),
+      guide('y6', sub(add('y3', 'rh'), 0)),
+      guide('cx4', div(mul('x2', 1), 2)),
+      guide('q9', div(mul('f1', 'cx4'), 1)),
+      guide('cy4', sub(add('q9', 'rh'), 0)),
+      guide('cx5', sub(add('r', 0), 'cx4')),
+      guide('cy6', sub(add('cy3', 'rh'), 0)),
+      guide('y7', sub(add('y1', 'dy3'), 0)),
+      guide('cy7', sub(add('g_q1', 'g_q1'), 'y7')),
+      guide('y8', sub(add('b', 0), 'dy1'))
+    ],
+    textBounds: { left: 'x2', top: 'g_q1', right: sub('w', 'x5'), bottom: sub('h', 'y6') },
+    elements: [
+      { kind: 'path', stroke: 'none', defaultJoin: 'round', commands: [
+        { type: 'M', x: 'l', y: 't' },
+        { type: 'L', x: 'x2', y: 'y3' },
+        { type: 'L', x: 'x4', y: 'y1' },
+        { type: 'L', x: 'x6', y: 'y2' },
+        { type: 'L', x: 'r', y: 'rh' },
+        { type: 'L', x: 'x5', y: 'y6' },
+        { type: 'L', x: 'x2', y: 'y5' },
+        { type: 'L', x: 'wd8', y: 'y2' },
+        { type: 'Z' }
+      ] },
+      { kind: 'path', stroke: 'none', fill: 'darkenLess', defaultJoin: 'round', commands: [
+        { type: 'M', x: 'x3', y: 'y7' },
+        { type: 'L', x: 'x3', y: 'y1' },
+        { type: 'L', x: 'x2', y: 'y3' },
+        { type: 'L', x: 'x4', y: 'y1' },
+        { type: 'L', x: 'x4', y: 'y7' },
+        { type: 'Z' }
+      ] },
+      { kind: 'path', fill: 'none', defaultJoin: 'round', commands: [
+        { type: 'M', x: 'l', y: 't' },
+        { type: 'L', x: 'x2', y: 'y3' },
+        { type: 'L', x: 'x4', y: 'y1' },
+        { type: 'L', x: 'x6', y: 'y2' },
+        { type: 'L', x: 'r', y: 'rh' },
+        { type: 'L', x: 'x5', y: 'y6' },
+        { type: 'L', x: 'x2', y: 'y5' },
+        { type: 'L', x: 'wd8', y: 'y2' },
+        { type: 'Z' },
+        { type: 'M', x: 'x2', y: 'y5' },
+        { type: 'L', x: 'x2', y: 'y3' },
+        { type: 'M', x: 'x5', y: 'y3' },
+        { type: 'L', x: 'x5', y: 'y5' },
+        { type: 'M', x: 'x3', y: 'y1' },
+        { type: 'L', x: 'x3', y: 'y7' },
+        { type: 'M', x: 'x4', y: 'y7' },
+        { type: 'L', x: 'x4', y: 'y1' }
+      ] }
+    ]
+  };
+}

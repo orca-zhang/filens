@@ -12,6 +12,7 @@
 }
 
 .xlsxv-sheet-tabs {
+  order: 2;
   flex: 0 0 auto;
   display: flex;
   gap: 4px;
@@ -21,6 +22,8 @@
   border-top: 1px solid #d8dee8;
   background: #eef2f7;
 }
+
+.xlsxv-preview > .xlsxv-grid { order: 1; }
 
 .xlsxv-sheet-tab {
   min-width: 64px;
@@ -36,8 +39,9 @@
 .xlsxv-sheet-tab.is-active {
   background: #ffffff;
   border-color: #2f6bff;
+  border-top-color: var(--xlsxv-tab-color, #2f6bff);
   border-bottom-color: var(--xlsxv-tab-color, #2f6bff);
-  box-shadow: inset 0 -2px var(--xlsxv-tab-color, transparent);
+  box-shadow: inset 0 2px var(--xlsxv-tab-color, transparent);
   color: #1d4fd7;
 }
 

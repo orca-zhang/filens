@@ -5364,9 +5364,22 @@ function normalizeShapeType(value: unknown): ShapeItem['shapeType'] {
     case 'decagon':
     case 'dodecagon':
     case 'pentagon':
+    case 'star4':
     case 'star5':
+    case 'star6':
+    case 'star7':
+    case 'star8':
+    case 'star10':
+    case 'star12':
+    case 'star16':
+    case 'star24':
+    case 'star32':
+    case 'foldedCorner':
     case 'heart':
     case 'sun':
+    case 'moon':
+    case 'blockArc':
+    case 'wave':
     case 'lightningBolt':
     case 'leftBrace':
     case 'rightBrace':
@@ -5392,6 +5405,50 @@ function normalizeShapeType(value: unknown): ShapeItem['shapeType'] {
     case 'corner':
     case 'diagStripe':
     case 'plus':
+    case 'mathPlus':
+    case 'mathMinus':
+    case 'mathEqual':
+    case 'mathDivide':
+    case 'mathMultiply':
+    case 'mathNotEqual':
+    case 'flowChartProcess':
+    case 'flowChartDecision':
+    case 'flowChartConnector':
+    case 'flowChartPreparation':
+    case 'flowChartTerminator':
+    case 'flowChartAlternateProcess':
+    case 'flowChartInputOutput':
+    case 'flowChartPredefinedProcess':
+    case 'flowChartManualOperation':
+    case 'flowChartDocument':
+    case 'flowChartInternalStorage':
+    case 'flowChartMultidocument':
+    case 'flowChartDelay':
+    case 'flowChartDisplay':
+    case 'flowChartManualInput':
+    case 'flowChartOffpageConnector':
+    case 'flowChartSort':
+    case 'flowChartSummingJunction':
+    case 'flowChartExtract':
+    case 'flowChartMerge':
+    case 'flowChartOnlineStorage':
+    case 'flowChartMagneticDisk':
+    case 'flowChartPunchedTape':
+    case 'flowChartPunchedCard':
+    case 'flowChartCollate':
+    case 'flowChartMagneticTape':
+    case 'flowChartOfflineStorage':
+    case 'flowChartMagneticDrum':
+    case 'flowChartOr':
+    case 'gear6':
+    case 'gear9':
+    case 'cross':
+    case 'doubleWave':
+    case 'ribbon':
+    case 'ribbon2':
+    case 'horizontalScroll':
+    case 'verticalScroll':
+    case 'ellipseRibbon':
     case 'noSmoking':
     case 'bevel':
     case 'chevron':
@@ -5424,6 +5481,8 @@ function normalizeShapeType(value: unknown): ShapeItem['shapeType'] {
     case 'leftArrowCallout':
     case 'upArrowCallout':
     case 'downArrowCallout':
+    case 'upDownArrowCallout':
+    case 'funnel':
     case 'wedgeRectCallout':
     case 'wedgeRoundRectCallout':
     case 'wedgeEllipseCallout':

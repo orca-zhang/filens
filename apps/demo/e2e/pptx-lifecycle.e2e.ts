@@ -306,6 +306,39 @@ test('renders accent border callout geometry instead of an unsupported placehold
   const lightning = page.locator('[data-shape-type="lightningBolt"]');
   await expect(lightning).toHaveCount(1);
   await expect(lightning.locator('polygon')).toHaveCount(1);
+  const wave = page.locator('[data-shape-type="wave"]');
+  await expect(wave).toHaveCount(1);
+  await expect(wave.locator('path')).toHaveCount(1);
+  const mathPlus = page.locator('[data-shape-type="mathPlus"]');
+  await expect(mathPlus).toHaveCount(1);
+  await expect(mathPlus.locator('path')).toHaveCount(1);
+  const moon = page.locator('[data-shape-type="moon"]');
+  await expect(moon).toHaveCount(1);
+  await expect(moon.locator('path')).toHaveCount(1);
+  const blockArc = page.locator('[data-shape-type="blockArc"]');
+  await expect(blockArc).toHaveCount(1);
+  await expect(blockArc.locator('path')).toHaveCount(1);
+  for (const [type, paths] of [['mathMinus', 1], ['mathEqual', 2]] as const) {
+    const shape = page.locator(`[data-shape-type="${type}"]`);
+    await expect(shape).toHaveCount(1);
+    await expect(shape.locator('path')).toHaveCount(1);
+    await expect(shape.locator('path')).toHaveAttribute('d', paths === 2 ? /M .*M / : /M /);
+  }
+  const mathDivide = page.locator('[data-shape-type="mathDivide"]');
+  await expect(mathDivide).toHaveCount(1);
+  await expect(mathDivide.locator('circle')).toHaveCount(2);
+  await expect(mathDivide.locator('path')).toHaveCount(1);
+  const mathMultiply = page.locator('[data-shape-type="mathMultiply"]');
+  await expect(mathMultiply).toHaveCount(1);
+  await expect(mathMultiply.locator('path')).toHaveCount(1);
+  const mathNotEqual = page.locator('[data-shape-type="mathNotEqual"]');
+  await expect(mathNotEqual).toHaveCount(1);
+  await expect(mathNotEqual.locator('path')).toHaveCount(1);
+  for (const [type, child] of [['flowChartProcess', 'path'], ['flowChartDecision', 'polygon'], ['flowChartConnector', 'ellipse'], ['flowChartPreparation', 'polygon'], ['flowChartTerminator', 'path'], ['flowChartAlternateProcess', 'path'], ['flowChartInputOutput', 'polygon'], ['flowChartPredefinedProcess', 'g'], ['flowChartManualOperation', 'polygon'], ['flowChartDocument', 'path'], ['flowChartInternalStorage', 'g'], ['flowChartMultidocument', 'g'], ['flowChartDelay', 'path'], ['flowChartDisplay', 'path'], ['flowChartManualInput', 'polygon'], ['flowChartOffpageConnector', 'polygon'], ['flowChartSort', 'g'], ['flowChartSummingJunction', 'g'], ['flowChartExtract', 'polygon'], ['flowChartMerge', 'polygon'], ['flowChartOnlineStorage', 'path'], ['flowChartMagneticDisk', 'path'], ['flowChartPunchedTape', 'path'], ['flowChartPunchedCard', 'polygon'], ['flowChartCollate', 'path'], ['flowChartMagneticTape', 'path'], ['flowChartOfflineStorage', 'g'], ['flowChartMagneticDrum', 'path'], ['flowChartOr', 'g'], ['gear6', 'path'], ['gear9', 'path'], ['cross', 'polygon'], ['doubleWave', 'path'], ['ribbon', 'g'], ['ribbon2', 'g'], ['horizontalScroll', 'g'], ['verticalScroll', 'g'], ['ellipseRibbon', 'g']] as const) {
+    const shape = page.locator(`[data-shape-type="${type}"]`);
+    await expect(shape).toHaveCount(1);
+    await expect(shape.locator(child)).toHaveCount(1);
+  }
   for (const type of ['leftBrace', 'rightBrace']) {
     const brace = page.locator(`[data-shape-type="${type}"]`);
     await expect(brace).toHaveCount(1);
@@ -316,6 +349,50 @@ test('renders accent border callout geometry instead of an unsupported placehold
     await expect(bracket).toHaveCount(1);
     await expect(bracket.locator('path')).toHaveCount(1);
   }
+  await expect(page.locator('.pptxv-item--unsupported')).toHaveCount(0);
+});
+
+test('renders the six-point star preset from a real slide fixture', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles(resolve('packages/core/fixtures-grouped-media.pptx'));
+  const shape = page.locator('[data-shape-type="star6"]');
+  await expect(shape).toHaveCount(1);
+  await expect(shape.locator('polygon')).toHaveCount(1);
+  const points = await shape.locator('polygon').getAttribute('points');
+  expect(points?.split(' ')).toHaveLength(12);
+  await expect(page.locator('.pptxv-item--unsupported')).toHaveCount(0);
+});
+
+test('renders seven- and eight-point star presets from a real slide fixture', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles(resolve('packages/core/fixtures-grouped-media.pptx'));
+  for (const [type, points] of [['star7', 14], ['star8', 16]] as const) {
+    const shape = page.locator(`[data-shape-type="${type}"]`);
+    await expect(shape).toHaveCount(1);
+    await expect(shape.locator('polygon')).toHaveCount(1);
+    expect((await shape.locator('polygon').getAttribute('points'))?.split(' ')).toHaveLength(points);
+  }
+});
+
+test('renders long-tail star presets from a real slide fixture', async ({ page }) => {
+  await page.goto('./?view=preview&lang=en');
+  await page.locator('input[type=file]').first().setInputFiles(resolve('packages/core/fixtures-grouped-media.pptx'));
+  for (const [type, points] of [['star4', 8], ['star10', 20], ['star12', 24], ['star16', 32], ['star24', 48], ['star32', 64]] as const) {
+    const shape = page.locator(`[data-shape-type="${type}"]`);
+    await expect(shape).toHaveCount(1);
+    await expect(shape.locator('polygon')).toHaveCount(1);
+    expect((await shape.locator('polygon').getAttribute('points'))?.split(' ')).toHaveLength(points);
+  }
+  const folded = page.locator('[data-shape-type="foldedCorner"]');
+  await expect(folded).toHaveCount(1);
+  await expect(folded.locator('polygon')).toHaveCount(2);
+  await expect(folded.locator('path')).toHaveCount(1);
+  const upDown = page.locator('[data-shape-type="upDownArrowCallout"]');
+  await expect(upDown).toHaveCount(1);
+  await expect(upDown.locator('polygon')).toHaveCount(1);
+  const funnel = page.locator('[data-shape-type="funnel"]');
+  await expect(funnel).toHaveCount(1);
+  await expect(funnel.locator('path')).toHaveCount(1);
   await expect(page.locator('.pptxv-item--unsupported')).toHaveCount(0);
 });
 

@@ -1,6 +1,11 @@
 import type { InsetBox, LineCapType, LineJoinType, ShapeItem } from '@filens/core/presentation-support';
 import type { GeometryGuide, GeometryPathCommand, GeometryPointSpec, GeometryValue } from './geometry';
-import { add, at2, cos, div, gt, guide, ifElse, maxValue, minValue, modValue, mul, pin, sin, sqrtValue, sub } from './geometry';
+import { absValue, add, at2, cos, div, gt, guide, ifElse, maxValue, minValue, modValue, mul, pin, sin, sqrtValue, sub } from './geometry';
+import { createGear6Definition, createGear9Definition } from './gear-definitions';
+import { createRibbon2Definition } from './ribbon-definitions';
+import { createHorizontalScrollDefinition } from './scroll-definitions';
+import { createVerticalScrollDefinition } from './vertical-scroll-definitions';
+import { createEllipseRibbonDefinition } from './ellipse-ribbon-definitions';
 
 export type PresetShapeType = Extract<
   ShapeItem['shapeType'],
@@ -30,6 +35,50 @@ export type PresetShapeType = Extract<
   | 'corner'
   | 'diagStripe'
   | 'plus'
+  | 'mathPlus'
+  | 'mathMinus'
+  | 'mathEqual'
+  | 'mathDivide'
+  | 'mathMultiply'
+  | 'mathNotEqual'
+  | 'flowChartProcess'
+  | 'flowChartDecision'
+  | 'flowChartConnector'
+  | 'flowChartPreparation'
+  | 'flowChartTerminator'
+  | 'flowChartAlternateProcess'
+  | 'flowChartInputOutput'
+  | 'flowChartPredefinedProcess'
+  | 'flowChartManualOperation'
+  | 'flowChartDocument'
+  | 'flowChartInternalStorage'
+  | 'flowChartMultidocument'
+  | 'flowChartDelay'
+  | 'flowChartDisplay'
+  | 'flowChartManualInput'
+  | 'flowChartOffpageConnector'
+  | 'flowChartSort'
+  | 'flowChartSummingJunction'
+  | 'flowChartExtract'
+  | 'flowChartMerge'
+  | 'flowChartOnlineStorage'
+  | 'flowChartMagneticDisk'
+  | 'flowChartPunchedTape'
+  | 'flowChartPunchedCard'
+  | 'flowChartCollate'
+  | 'flowChartMagneticTape'
+  | 'flowChartOfflineStorage'
+  | 'flowChartMagneticDrum'
+  | 'flowChartOr'
+  | 'gear6'
+  | 'gear9'
+  | 'cross'
+  | 'doubleWave'
+  | 'ribbon'
+  | 'ribbon2'
+  | 'horizontalScroll'
+  | 'verticalScroll'
+  | 'ellipseRibbon'
   | 'noSmoking'
   | 'cube'
   | 'bevel'
@@ -45,9 +94,22 @@ export type PresetShapeType = Extract<
   | 'dodecagon'
   | 'diamond'
   | 'rtTriangle'
+  | 'star4'
   | 'star5'
+  | 'star6'
+  | 'star7'
+  | 'star8'
+  | 'star10'
+  | 'star12'
+  | 'star16'
+  | 'star24'
+  | 'star32'
+  | 'foldedCorner'
   | 'heart'
   | 'sun'
+  | 'moon'
+  | 'blockArc'
+  | 'wave'
   | 'lightningBolt'
   | 'leftBrace'
   | 'rightBrace'
@@ -76,6 +138,8 @@ export type PresetShapeType = Extract<
   | 'leftArrowCallout'
   | 'upArrowCallout'
   | 'downArrowCallout'
+  | 'upDownArrowCallout'
+  | 'funnel'
   | 'wedgeRectCallout'
   | 'wedgeRoundRectCallout'
   | 'wedgeEllipseCallout'
@@ -225,6 +289,28 @@ function createRegularPolygonDefinition(sides: number, rotation = -90): PresetSh
   };
 }
 
+function createStarDefinition(points: number, defaultAdjustment: number): PresetShapeDefinition {
+  const vertices = Array.from({ length: points * 2 }, (_, index) => {
+    const angle = -90 + (360 / (points * 2)) * index;
+    const horizontalRadius = index % 2 === 0 ? 'cx' : 'innerRx';
+    const verticalRadius = index % 2 === 0 ? 'cy' : 'innerRy';
+    return {
+      x: add('cx', cos(horizontalRadius, angle)),
+      y: add('cy', sin(verticalRadius, angle))
+    };
+  });
+  return {
+    guides: [
+      guide('adj', defaultAdjustment),
+      guide('a', pin(0, 'adj', 50000)),
+      guide('innerRx', div(mul('cx', 'a'), 50000)),
+      guide('innerRy', div(mul('cy', 'a'), 50000))
+    ],
+    textBounds: { left: mul('w', 0.2), top: mul('h', 0.2), right: mul('w', 0.2), bottom: mul('h', 0.2) },
+    elements: [{ kind: 'polygon', defaultJoin: 'round', points: vertices }]
+  };
+}
+
 function createSunDefinition(): PresetShapeDefinition {
   const points = Array.from({ length: 32 }, (_, index) => {
     const angle = -90 + index * 11.25;
@@ -237,6 +323,147 @@ function createSunDefinition(): PresetShapeDefinition {
   return {
     textBounds: { left: mul('w', 0.23), top: mul('h', 0.23), right: mul('w', 0.23), bottom: mul('h', 0.23) },
     elements: [{ kind: 'polygon', defaultJoin: 'round', points }]
+  };
+}
+
+function createMoonDefinition(): PresetShapeDefinition {
+  return {
+    guides: [
+      guide('adj', 50000),
+      guide('a', pin(0, 'adj', 87500)),
+      guide('g0', div(mul('ss', 'a'), 100000)),
+      guide('g0w', div(mul('g0', 'w'), 'ss')),
+      guide('g1', sub('ss', 'g0')),
+      guide('g2', div(mul('g0', 'g0'), 'g1')),
+      guide('g3', div(mul('ss', 'ss'), 'g1')),
+      guide('g4', mul('g3', 2)),
+      guide('g5', sub('g4', 'g2')),
+      guide('g6', sub('g5', 'g0')),
+      guide('g6w', div(mul('g6', 'w'), 'ss')),
+      guide('g7', div('g5', 2)),
+      guide('g8', sub('g7', 'g0')),
+      guide('dy1', div(mul('g8', 'hd2'), 'ss')),
+      guide('g10h', sub('vc', 'dy1')),
+      guide('g11h', add('vc', 'dy1')),
+      guide('g12', div(mul('g0', 9598), 32768)),
+      guide('g12w', div(mul('g12', 'w'), 'ss')),
+      guide('g13', sub('ss', 'g12')),
+      guide('q1', mul('ss', 'ss')),
+      guide('q2', mul('g13', 'g13')),
+      guide('q3', sub('q1', 'q2')),
+      guide('q4', sqrtValue('q3')),
+      guide('dy4', div(mul('q4', 'hd2'), 'ss')),
+      guide('g15h', sub('vc', 'dy4')),
+      guide('g16h', add('vc', 'dy4')),
+      guide('g17w', sub('g6w', 'g0w')),
+      guide('g18w', div('g17w', 2)),
+      guide('dx2p', sub(add('g0w', 'g18w'), 'w')),
+      guide('dx2', sub(0, 'dx2p')),
+      guide('dy2', sub(0, 'hd2')),
+      guide('stAng1', at2('dx2', 'dy2')),
+      guide('enAngp1', at2('dx2', 'hd2')),
+      guide('enAng1', sub('enAngp1', 21600000)),
+      guide('swAng1', sub('enAng1', 'stAng1'))
+    ],
+    textBounds: { left: 'g12w', top: 'g15h', right: sub('w', 'g0w'), bottom: sub('h', 'g16h') },
+    elements: [{
+      kind: 'path',
+      commands: [
+        { type: 'M', x: 'r', y: 'b' },
+        { type: 'OA', rx: 'w', ry: 'hd2', startAngle: 'cd4', sweepAngle: 'cd2' },
+        { type: 'OA', rx: 'g18w', ry: 'dy1', startAngle: 'stAng1', sweepAngle: 'swAng1' },
+        { type: 'Z' }
+      ]
+    }]
+  };
+}
+
+function createBlockArcDefinition(): PresetShapeDefinition {
+  const outerStartLength = modValue('ht1', 'wt1', 0);
+  const innerStartLength = modValue('ht2', 'wt2', 0);
+  const outerEndLength = modValue('ht3', 'wt3', 0);
+  const innerEndLength = modValue('ht4', 'wt4', 0);
+  return {
+    guides: [
+      guide('adj1', 10800000),
+      guide('adj2', 0),
+      guide('adj3', 25000),
+      guide('stAng', pin(0, 'adj1', 21599999)),
+      guide('istAng', pin(0, 'adj2', 21599999)),
+      guide('a3', pin(0, 'adj3', 50000)),
+      guide('sw11', sub('istAng', 'stAng')),
+      guide('sw12', add('sw11', FULL_ROTATION)),
+      guide('swAng', ifElse('sw11', 'sw11', 'sw12')),
+      guide('iswAng', sub(0, 'swAng')),
+      guide('wt1', sin('wd2', div('stAng', ANGLE_UNITS_PER_DEGREE))),
+      guide('ht1', cos('hd2', div('stAng', ANGLE_UNITS_PER_DEGREE))),
+      guide('wt3', sin('wd2', div('istAng', ANGLE_UNITS_PER_DEGREE))),
+      guide('ht3', cos('hd2', div('istAng', ANGLE_UNITS_PER_DEGREE))),
+      guide('dx1', div(mul('wd2', 'ht1'), outerStartLength)),
+      guide('dy1', div(mul('hd2', 'wt1'), outerStartLength)),
+      guide('dx3', div(mul('wd2', 'ht3'), outerEndLength)),
+      guide('dy3', div(mul('hd2', 'wt3'), outerEndLength)),
+      guide('x1', sub('hc', 'dx1')),
+      guide('y1', sub('vc', 'dy1')),
+      guide('x3', sub('hc', 'dx3')),
+      guide('y3', sub('vc', 'dy3')),
+      guide('dr', div(mul('ss', 'a3'), 100000)),
+      guide('iwd2', sub('wd2', 'dr')),
+      guide('ihd2', sub('hd2', 'dr')),
+      guide('wt2', sin('iwd2', div('istAng', ANGLE_UNITS_PER_DEGREE))),
+      guide('ht2', cos('ihd2', div('istAng', ANGLE_UNITS_PER_DEGREE))),
+      guide('wt4', sin('iwd2', div('stAng', ANGLE_UNITS_PER_DEGREE))),
+      guide('ht4', cos('ihd2', div('stAng', ANGLE_UNITS_PER_DEGREE))),
+      guide('dx2', div(mul('iwd2', 'ht2'), innerStartLength)),
+      guide('dy2', div(mul('ihd2', 'wt2'), innerStartLength)),
+      guide('dx4', div(mul('iwd2', 'ht4'), innerEndLength)),
+      guide('dy4', div(mul('ihd2', 'wt4'), innerEndLength)),
+      guide('x2', sub('hc', 'dx2')),
+      guide('y2', sub('vc', 'dy2')),
+      guide('x4', sub('hc', 'dx4')),
+      guide('y4', sub('vc', 'dy4')),
+      guide('sw0', sub(FULL_ROTATION, 'stAng')),
+      guide('da1', sub('swAng', 'sw0')),
+      guide('g1', maxValue('x1', 'x2')),
+      guide('g2', maxValue('x3', 'x4')),
+      guide('g3', maxValue('g1', 'g2')),
+      guide('ir', ifElse('da1', 'r', 'g3')),
+      guide('sw1', sub('cd4', 'stAng')),
+      guide('sw2', sub(27000000, 'stAng')),
+      guide('sw3', ifElse('sw1', 'sw1', 'sw2')),
+      guide('da2', sub('swAng', 'sw3')),
+      guide('g5', maxValue('y1', 'y2')),
+      guide('g6', maxValue('y3', 'y4')),
+      guide('g7', maxValue('g5', 'g6')),
+      guide('ib', ifElse('da2', 'b', 'g7')),
+      guide('sw4', sub('cd2', 'stAng')),
+      guide('sw5', sub(32400000, 'stAng')),
+      guide('sw6', ifElse('sw4', 'sw4', 'sw5')),
+      guide('da3', sub('swAng', 'sw6')),
+      guide('g9', minValue('x1', 'x2')),
+      guide('g10', minValue('x3', 'x4')),
+      guide('g11', minValue('g9', 'g10')),
+      guide('il', ifElse('da3', 'l', 'g11')),
+      guide('sw7', sub('3cd4', 'stAng')),
+      guide('sw8', sub(37800000, 'stAng')),
+      guide('sw9', ifElse('sw7', 'sw7', 'sw8')),
+      guide('da4', sub('swAng', 'sw9')),
+      guide('g13', minValue('y1', 'y2')),
+      guide('g14', minValue('y3', 'y4')),
+      guide('g15', minValue('g13', 'g14')),
+      guide('it', ifElse('da4', 't', 'g15'))
+    ],
+    textBounds: { left: 'il', top: 'it', right: sub('w', 'ir'), bottom: sub('h', 'ib') },
+    elements: [{
+      kind: 'path',
+      commands: [
+        { type: 'M', x: 'x1', y: 'y1' },
+        { type: 'OA', rx: 'wd2', ry: 'hd2', startAngle: 'stAng', sweepAngle: 'swAng' },
+        { type: 'L', x: 'x2', y: 'y2' },
+        { type: 'OA', rx: 'iwd2', ry: 'ihd2', startAngle: 'istAng', sweepAngle: 'iswAng' },
+        { type: 'Z' }
+      ]
+    }]
   };
 }
 
@@ -1626,6 +1853,871 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
       }
     ]
   },
+  mathPlus: {
+    guides: [
+      guide('adj1', 23520),
+      guide('a1', pin(0, 'adj1', 73490)),
+      guide('dx1', div(mul('w', 73490), 200000)),
+      guide('dy1', div(mul('h', 73490), 200000)),
+      guide('dx2', div(mul('ss', 'a1'), 200000)),
+      guide('x1', sub('hc', 'dx1')),
+      guide('x2', sub('hc', 'dx2')),
+      guide('x3', add('hc', 'dx2')),
+      guide('x4', add('hc', 'dx1')),
+      guide('y1', sub('vc', 'dy1')),
+      guide('y2', sub('vc', 'dx2')),
+      guide('y3', add('vc', 'dx2')),
+      guide('y4', add('vc', 'dy1'))
+    ],
+    textBounds: { left: 'x1', top: 'y2', right: sub('w', 'x4'), bottom: sub('h', 'y3') },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'x1', y: 'y2' },
+        { type: 'L', x: 'x2', y: 'y2' },
+        { type: 'L', x: 'x2', y: 'y1' },
+        { type: 'L', x: 'x3', y: 'y1' },
+        { type: 'L', x: 'x3', y: 'y2' },
+        { type: 'L', x: 'x4', y: 'y2' },
+        { type: 'L', x: 'x4', y: 'y3' },
+        { type: 'L', x: 'x3', y: 'y3' },
+        { type: 'L', x: 'x3', y: 'y4' },
+        { type: 'L', x: 'x2', y: 'y4' },
+        { type: 'L', x: 'x2', y: 'y3' },
+        { type: 'L', x: 'x1', y: 'y3' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  mathMinus: {
+    guides: [
+      guide('adj1', 23520),
+      guide('a1', pin(0, 'adj1', 100000)),
+      guide('dy1', div(mul('h', 'a1'), 200000)),
+      guide('dx1', div(mul('w', 73490), 200000)),
+      guide('y1', sub('vc', 'dy1')),
+      guide('y2', add('vc', 'dy1')),
+      guide('x1', sub('hc', 'dx1')),
+      guide('x2', add('hc', 'dx1'))
+    ],
+    textBounds: { left: 'x1', top: 'y1', right: sub('w', 'x2'), bottom: sub('h', 'y2') },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'x1', y: 'y1' },
+        { type: 'L', x: 'x2', y: 'y1' },
+        { type: 'L', x: 'x2', y: 'y2' },
+        { type: 'L', x: 'x1', y: 'y2' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  mathEqual: {
+    guides: [
+      guide('adj1', 23520),
+      guide('adj2', 11760),
+      guide('a1', pin(0, 'adj1', 36745)),
+      guide('2a1', mul('a1', 2)),
+      guide('mAdj2', sub(100000, '2a1')),
+      guide('a2', pin(0, 'adj2', 'mAdj2')),
+      guide('dy1', div(mul('h', 'a1'), 100000)),
+      guide('dy2', div(mul('h', 'a2'), 200000)),
+      guide('dx1', div(mul('w', 73490), 200000)),
+      guide('y2', sub('vc', 'dy2')),
+      guide('y3', add('vc', 'dy2')),
+      guide('y1', sub('y2', 'dy1')),
+      guide('y4', add('y3', 'dy1')),
+      guide('x1', sub('hc', 'dx1')),
+      guide('x2', add('hc', 'dx1'))
+    ],
+    textBounds: { left: 'x1', top: 'y1', right: sub('w', 'x2'), bottom: sub('h', 'y4') },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'x1', y: 'y1' },
+        { type: 'L', x: 'x2', y: 'y1' },
+        { type: 'L', x: 'x2', y: 'y2' },
+        { type: 'L', x: 'x1', y: 'y2' },
+        { type: 'Z' },
+        { type: 'M', x: 'x1', y: 'y3' },
+        { type: 'L', x: 'x2', y: 'y3' },
+        { type: 'L', x: 'x2', y: 'y4' },
+        { type: 'L', x: 'x1', y: 'y4' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  mathDivide: {
+    guides: [
+      guide('adj1', 23520),
+      guide('adj2', 5880),
+      guide('adj3', 11760),
+      guide('a1', pin(1000, 'adj1', 36745)),
+      guide('ma1', sub(0, 'a1')),
+      guide('ma3h', div(add(73490, 'ma1'), 4)),
+      guide('ma3w', div(mul(36745, 'w'), 'h')),
+      guide('maxAdj3', minValue('ma3h', 'ma3w')),
+      guide('a3', pin(1000, 'adj3', 'maxAdj3')),
+      guide('m4a3', mul(-4, 'a3')),
+      guide('maxAdj2', sub(sub(73490, 'a1'), 'm4a3')),
+      guide('a2', pin(0, 'adj2', 'maxAdj2')),
+      guide('dy1', div(mul('h', 'a1'), 200000)),
+      guide('yg', div(mul('h', 'a2'), 100000)),
+      guide('rad', div(mul('h', 'a3'), 100000)),
+      guide('dx1', div(mul('w', 73490), 200000)),
+      guide('y3', sub('vc', 'dy1')),
+      guide('y4', add('vc', 'dy1')),
+      guide('a', add('yg', 'rad')),
+      guide('y2', sub('y3', 'a')),
+      guide('y1', sub('y2', 'rad')),
+      guide('y5', sub('b', 'y1')),
+      guide('x1', sub('hc', 'dx1')),
+      guide('x3', add('hc', 'dx1')),
+      guide('x2', sub('hc', 'rad'))
+    ],
+    textBounds: { left: 'x1', top: 'y3', right: sub('w', 'x3'), bottom: sub('h', 'y4') },
+    elements: [
+      { kind: 'circle', cx: 'hc', cy: 'y1', r: 'rad' },
+      { kind: 'circle', cx: 'hc', cy: 'y5', r: 'rad' },
+      {
+        kind: 'path',
+        defaultJoin: 'round',
+        commands: [
+          { type: 'M', x: 'x1', y: 'y3' },
+          { type: 'L', x: 'x3', y: 'y3' },
+          { type: 'L', x: 'x3', y: 'y4' },
+          { type: 'L', x: 'x1', y: 'y4' },
+          { type: 'Z' }
+        ]
+      }
+    ]
+  },
+  mathMultiply: {
+    guides: [
+      guide('adj1', 23520),
+      guide('a1', pin(0, 'adj1', 51965)),
+      guide('th', div(mul('ss', 'a1'), 100000)),
+      guide('a', at2('w', 'h')),
+      guide('sa', sin(1, div('a', ANGLE_UNITS_PER_DEGREE))),
+      guide('ca', cos(1, div('a', ANGLE_UNITS_PER_DEGREE))),
+      guide('ta', div('sa', 'ca')),
+      guide('dl', modValue('w', 'h', 0)),
+      guide('rw', div(mul('dl', 51965), 100000)),
+      guide('lM', sub('dl', 'rw')),
+      guide('xM', div(mul('ca', 'lM'), 2)),
+      guide('yM', div(mul('sa', 'lM'), 2)),
+      guide('dxAM', div(mul('sa', 'th'), 2)),
+      guide('dyAM', div(mul('ca', 'th'), 2)),
+      guide('xA', sub('xM', 'dxAM')),
+      guide('yA', add('yM', 'dyAM')),
+      guide('xB', add('xM', 'dxAM')),
+      guide('yB', sub('yM', 'dyAM')),
+      guide('xBC', sub('hc', 'xB')),
+      guide('yBC', mul('xBC', 'ta')),
+      guide('yC', add('yBC', 'yB')),
+      guide('xD', sub('r', 'xB')),
+      guide('xE', sub('r', 'xA')),
+      guide('yFE', sub('vc', 'yA')),
+      guide('xFE', div('yFE', 'ta')),
+      guide('xF', sub('xE', 'xFE')),
+      guide('xL', add('xA', 'xFE')),
+      guide('yG', sub('b', 'yA')),
+      guide('yH', sub('b', 'yB')),
+      guide('yI', sub('b', 'yC')),
+      guide('xC2', sub('r', 'xM')),
+      guide('yC3', sub('b', 'yM'))
+    ],
+    textBounds: { left: 'xA', top: 'yB', right: sub('w', 'xE'), bottom: sub('h', 'yH') },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'xA', y: 'yA' },
+        { type: 'L', x: 'xB', y: 'yB' },
+        { type: 'L', x: 'hc', y: 'yC' },
+        { type: 'L', x: 'xD', y: 'yB' },
+        { type: 'L', x: 'xE', y: 'yA' },
+        { type: 'L', x: 'xF', y: 'vc' },
+        { type: 'L', x: 'xE', y: 'yG' },
+        { type: 'L', x: 'xD', y: 'yH' },
+        { type: 'L', x: 'hc', y: 'yI' },
+        { type: 'L', x: 'xB', y: 'yH' },
+        { type: 'L', x: 'xA', y: 'yG' },
+        { type: 'L', x: 'xL', y: 'vc' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  mathNotEqual: {
+    guides: (() => {
+      const tanAngle = (angle: GeometryValue) => div(
+        sin('hd2', div(angle, ANGLE_UNITS_PER_DEGREE)),
+        cos('hd2', div(angle, ANGLE_UNITS_PER_DEGREE))
+      );
+      return [
+        guide('adj1', 23520),
+        guide('adj2', 6600000),
+        guide('adj3', 11760),
+        guide('a1', pin(0, 'adj1', 50000)),
+        guide('crAng', pin(4200000, 'adj2', 6600000)),
+        guide('2a1', mul('a1', 2)),
+        guide('maxAdj3', sub(100000, '2a1')),
+        guide('a3', pin(0, 'adj3', 'maxAdj3')),
+        guide('dy1', div(mul('h', 'a1'), 100000)),
+        guide('dy2', div(mul('h', 'a3'), 200000)),
+        guide('dx1', div(mul('w', 73490), 200000)),
+        guide('x1', sub('hc', 'dx1')),
+        guide('x8', add('hc', 'dx1')),
+        guide('y2', sub('vc', 'dy2')),
+        guide('y3', add('vc', 'dy2')),
+        guide('y1', sub('y2', 'dy1')),
+        guide('y4', add('y3', 'dy1')),
+        guide('cadj2', sub('crAng', 'cd4')),
+        guide('xadj2', tanAngle('cadj2')),
+        guide('len', modValue('xadj2', 'hd2', 0)),
+        guide('bhw', div(mul('len', 'dy1'), 'hd2')),
+        guide('bhw2', div('bhw', 2)),
+        guide('x7', sub(add('hc', 'xadj2'), 'bhw2')),
+        guide('dx67', div(mul('xadj2', 'y1'), 'hd2')),
+        guide('x6', sub('x7', 'dx67')),
+        guide('dx57', div(mul('xadj2', 'y2'), 'hd2')),
+        guide('x5', sub('x7', 'dx57')),
+        guide('dx47', div(mul('xadj2', 'y3'), 'hd2')),
+        guide('x4', sub('x7', 'dx47')),
+        guide('dx37', div(mul('xadj2', 'y4'), 'hd2')),
+        guide('x3', sub('x7', 'dx37')),
+        guide('dx27', mul('xadj2', 2)),
+        guide('x2', sub('x7', 'dx27')),
+        guide('rx7', add('x7', 'bhw')),
+        guide('rx6', add('x6', 'bhw')),
+        guide('rx5', add('x5', 'bhw')),
+        guide('rx4', add('x4', 'bhw')),
+        guide('rx3', add('x3', 'bhw')),
+        guide('rx2', add('x2', 'bhw')),
+        guide('dx7', div(mul('dy1', 'hd2'), 'len')),
+        guide('rxt', sub('x7', 'dx7')),
+        guide('lxt', sub('rx7', 'dx7')),
+        guide('rx', ifElse('cadj2', 'rxt', 'rx7')),
+        guide('lx', ifElse('cadj2', 'x7', 'lxt')),
+        guide('dy3', div(mul('dy1', 'xadj2'), 'len')),
+        guide('dy4', sub(0, 'dy3')),
+        guide('ry', ifElse('cadj2', 'dy3', 't')),
+        guide('ly', ifElse('cadj2', 't', 'dy4')),
+        guide('dlx', sub('w', 'rx')),
+        guide('drx', sub('w', 'lx')),
+        guide('dly', sub('h', 'ry')),
+        guide('dry', sub('h', 'ly')),
+        guide('xC1', div(add('rx', 'lx'), 2)),
+        guide('xC2', div(add('drx', 'dlx'), 2)),
+        guide('yC1', div(add('ry', 'ly'), 2)),
+        guide('yC2', div(add('y1', 'y2'), 2)),
+        guide('yC3', div(add('y3', 'y4'), 2)),
+        guide('yC4', div(add('dry', 'dly'), 2))
+      ];
+    })(),
+    textBounds: { left: 'x1', top: 'y1', right: sub('w', 'x8'), bottom: sub('h', 'y4') },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'x1', y: 'y1' },
+        { type: 'L', x: 'x6', y: 'y1' },
+        { type: 'L', x: 'lx', y: 'ly' },
+        { type: 'L', x: 'rx', y: 'ry' },
+        { type: 'L', x: 'rx6', y: 'y1' },
+        { type: 'L', x: 'x8', y: 'y1' },
+        { type: 'L', x: 'x8', y: 'y2' },
+        { type: 'L', x: 'rx5', y: 'y2' },
+        { type: 'L', x: 'rx4', y: 'y3' },
+        { type: 'L', x: 'x8', y: 'y3' },
+        { type: 'L', x: 'x8', y: 'y4' },
+        { type: 'L', x: 'rx3', y: 'y4' },
+        { type: 'L', x: 'drx', y: 'dry' },
+        { type: 'L', x: 'dlx', y: 'dly' },
+        { type: 'L', x: 'x3', y: 'y4' },
+        { type: 'L', x: 'x1', y: 'y4' },
+        { type: 'L', x: 'x1', y: 'y3' },
+        { type: 'L', x: 'x4', y: 'y3' },
+        { type: 'L', x: 'x5', y: 'y2' },
+        { type: 'L', x: 'x1', y: 'y2' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  flowChartProcess: {
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [{
+      kind: 'path',
+      commands: [
+        { type: 'M', x: 0, y: 0 },
+        { type: 'L', x: 'w', y: 0 },
+        { type: 'L', x: 'w', y: 'h' },
+        { type: 'L', x: 0, y: 'h' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  flowChartDecision: {
+    textBounds: { left: mul('w', 0.18), top: mul('h', 0.18), right: mul('w', 0.18), bottom: mul('h', 0.18) },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      points: [
+        { x: 'cx', y: 0 },
+        { x: 'w', y: 'cy' },
+        { x: 'cx', y: 'h' },
+        { x: 0, y: 'cy' }
+      ]
+    }]
+  },
+  flowChartConnector: {
+    textBounds: { left: mul('w', 0.2), top: mul('h', 0.2), right: mul('w', 0.2), bottom: mul('h', 0.2) },
+    elements: [{
+      kind: 'ellipse',
+      cx: 'cx',
+      cy: 'cy',
+      rx: 'wd2',
+      ry: 'hd2'
+    }]
+  },
+  flowChartPreparation: {
+    guides: [guide('x2', div(mul('w', 4), 5))],
+    textBounds: { left: 'wd5', top: 0, right: sub('w', 'x2'), bottom: 0 },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      points: [
+        { x: 0, y: 'cy' },
+        { x: div('w', 5), y: 0 },
+        { x: 'x2', y: 0 },
+        { x: 'w', y: 'cy' },
+        { x: 'x2', y: 'h' },
+        { x: div('w', 5), y: 'h' }
+      ]
+    }]
+  },
+  flowChartTerminator: {
+    guides: [
+      guide('left', mul('w', 3475 / 21600)),
+      guide('right', mul('w', 18125 / 21600)),
+      guide('rx', 'left'),
+      guide('ry', 'hd2')
+    ],
+    textBounds: {
+      left: mul('w', 1018 / 21600),
+      top: mul('h', 3163 / 21600),
+      right: mul('w', 1018 / 21600),
+      bottom: mul('h', 3163 / 21600)
+    },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'left', y: 't' },
+        { type: 'L', x: 'right', y: 't' },
+        { type: 'A', rx: 'rx', ry: 'ry', largeArc: false, sweep: true, x: 'left', y: 'b' },
+        { type: 'A', rx: 'rx', ry: 'ry', largeArc: false, sweep: true, x: 'right', y: 't' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  flowChartAlternateProcess: {
+    guides: [
+      guide('x2', sub('r', 'ssd6')),
+      guide('y2', sub('b', 'ssd6')),
+      guide('il', div(mul('ssd6', 29289), 100000)),
+      guide('ir', sub('r', 'il')),
+      guide('ib', sub('b', 'il'))
+    ],
+    textBounds: { left: 'il', top: 'il', right: sub('w', 'ir'), bottom: sub('h', 'ib') },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'l', y: 'ssd6' },
+        { type: 'A', rx: 'ssd6', ry: 'ssd6', largeArc: false, sweep: true, x: 'x2', y: 't' },
+        { type: 'A', rx: 'ssd6', ry: 'ssd6', largeArc: false, sweep: true, x: 'r', y: 'y2' },
+        { type: 'A', rx: 'ssd6', ry: 'ssd6', largeArc: false, sweep: true, x: 'ssd6', y: 'b' },
+        { type: 'A', rx: 'ssd6', ry: 'ssd6', largeArc: false, sweep: true, x: 'l', y: 'ssd6' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  flowChartInputOutput: {
+    textBounds: { left: mul('w', 0.2), top: 0, right: mul('w', 0.2), bottom: 0 },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      points: [
+        { x: 0, y: 'h' },
+        { x: div('w', 5), y: 0 },
+        { x: 'w', y: 0 },
+        { x: mul('w', 0.8), y: 'h' }
+      ]
+    }]
+  },
+  flowChartManualOperation: {
+    textBounds: { left: mul('w', 0.2), top: 0, right: mul('w', 0.2), bottom: 0 },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      points: [
+        { x: 0, y: 0 },
+        { x: 'w', y: 0 },
+        { x: mul('w', 0.9), y: 'h' },
+        { x: mul('w', 0.2), y: 'h' }
+      ]
+    }]
+  },
+  flowChartPredefinedProcess: {
+    guides: [guide('x2', div(mul('w', 7), 8))],
+    textBounds: { left: div('w', 8), top: 0, right: sub('w', 'x2'), bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 0, y: 0 },
+          { type: 'L', x: 'w', y: 0 },
+          { type: 'L', x: 'w', y: 'h' },
+          { type: 'L', x: 0, y: 'h' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'path',
+        fill: 'none',
+        commands: [
+          { type: 'M', x: div('w', 8), y: 0 },
+          { type: 'L', x: div('w', 8), y: 'h' },
+          { type: 'M', x: 'x2', y: 0 },
+          { type: 'L', x: 'x2', y: 'h' }
+        ]
+      }
+    ]
+  },
+  flowChartDocument: {
+    guides: [guide('y1', mul('h', 17322 / 21600)), guide('y2', mul('h', 20172 / 21600))],
+    textBounds: { left: 0, top: 0, right: 0, bottom: sub('h', 'y1') },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 0, y: 0 },
+        { type: 'L', x: 'w', y: 0 },
+        { type: 'L', x: 'w', y: 'y1' },
+        { type: 'C', x1: mul('w', 0.5), y1: 'y1', x2: mul('w', 0.5), y2: mul('h', 23922 / 21600), x: 0, y: 'y2' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  flowChartInternalStorage: {
+    guides: [guide('x1', mul('w', 0.125)), guide('y1', mul('h', 0.125))],
+    textBounds: { left: 'x1', top: 'y1', right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        defaultJoin: 'round',
+        commands: [
+          { type: 'M', x: 0, y: 0 },
+          { type: 'L', x: 'w', y: 0 },
+          { type: 'L', x: 'w', y: 'h' },
+          { type: 'L', x: 0, y: 'h' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'path',
+        fill: 'none',
+        commands: [
+          { type: 'M', x: 'x1', y: 0 },
+          { type: 'L', x: 'x1', y: 'h' },
+          { type: 'M', x: 0, y: 'y1' },
+          { type: 'L', x: 'w', y: 'y1' }
+        ]
+      }
+    ]
+  },
+  flowChartMultidocument: {
+    guides: [guide('dx', mul('w', 0.1)), guide('dy', mul('h', 0.08)), guide('waveY', mul('h', 0.76))],
+    textBounds: { left: mul('w', 0.16), top: mul('h', 0.12), right: mul('w', 0.08), bottom: mul('h', 0.2) },
+    elements: [
+      {
+        kind: 'path',
+        fill: 'lightenLess',
+        defaultJoin: 'round',
+        commands: [
+          { type: 'M', x: 'dx', y: 'dy' },
+          { type: 'L', x: 'w', y: 'dy' },
+          { type: 'L', x: 'w', y: add('waveY', 'dy') },
+          { type: 'C', x1: mul('w', 0.75), y1: mul('h', 0.92), x2: mul('w', 0.25), y2: mul('h', 0.6), x: 'dx', y: add('waveY', 'dy') },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'path',
+        fill: 'lighten',
+        defaultJoin: 'round',
+        commands: [
+          { type: 'M', x: 0, y: 'dy' },
+          { type: 'L', x: sub('w', 'dx'), y: 'dy' },
+          { type: 'L', x: sub('w', 'dx'), y: 'waveY' },
+          { type: 'C', x1: mul('w', 0.7), y1: mul('h', 0.88), x2: mul('w', 0.2), y2: mul('h', 0.58), x: 0, y: 'waveY' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'path',
+        defaultJoin: 'round',
+        commands: [
+          { type: 'M', x: 0, y: 0 },
+          { type: 'L', x: sub('w', 'dx'), y: 0 },
+          { type: 'L', x: sub('w', 'dx'), y: sub('waveY', 'dy') },
+          { type: 'C', x1: mul('w', 0.7), y1: mul('h', 0.8), x2: mul('w', 0.2), y2: mul('h', 0.52), x: 0, y: sub('waveY', 'dy') },
+          { type: 'Z' }
+        ]
+      }
+    ]
+  },
+  flowChartDelay: {
+    textBounds: { left: mul('w', 0.08), top: mul('h', 0.12), right: mul('w', 0.18), bottom: mul('h', 0.12) },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 0, y: 0 },
+        { type: 'L', x: mul('w', 0.68), y: 0 },
+        { type: 'C', x1: 'w', y1: 0, x2: 'w', y2: 'h', x: mul('w', 0.68), y: 'h' },
+        { type: 'L', x: 0, y: 'h' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  flowChartDisplay: {
+    guides: [guide('x1', div('w', 6)), guide('x2', div(mul('w', 5), 6))],
+    textBounds: { left: 'x1', top: 0, right: sub('w', 'x2'), bottom: 0 },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 0, y: mul('h', 0.5) },
+        { type: 'L', x: 'x1', y: 0 },
+        { type: 'L', x: 'x2', y: 0 },
+        { type: 'A', rx: 'x1', ry: div('h', 2), largeArc: false, sweep: true, x: 'x2', y: 'h' },
+        { type: 'L', x: 'x1', y: 'h' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  flowChartManualInput: {
+    textBounds: { left: mul('w', 0.1), top: mul('h', 0.14), right: mul('w', 0.1), bottom: mul('h', 0.1) },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      points: [
+        { x: 0, y: mul('h', 0.2) },
+        { x: 'w', y: 0 },
+        { x: 'w', y: 'h' },
+        { x: 0, y: 'h' }
+      ]
+    }]
+  },
+  flowChartOffpageConnector: {
+    textBounds: { left: 0, top: 0, right: 0, bottom: mul('h', 0.2) },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      points: [
+        { x: 0, y: 0 },
+        { x: 'w', y: 0 },
+        { x: 'w', y: mul('h', 0.8) },
+        { x: mul('w', 0.5), y: 'h' },
+        { x: 0, y: mul('h', 0.8) }
+      ]
+    }]
+  },
+  flowChartSort: {
+    guides: [guide('x1', mul('w', 0.25)), guide('y1', mul('h', 0.25)), guide('x2', mul('w', 0.75)), guide('y2', mul('h', 0.75))],
+    textBounds: { left: 'x1', top: 'y1', right: sub('w', 'x2'), bottom: sub('h', 'y2') },
+    elements: [
+      {
+        kind: 'polygon',
+        defaultJoin: 'round',
+        points: [
+          { x: 'x1', y: 'cy' },
+          { x: 'cx', y: 'y1' },
+          { x: 'x2', y: 'cy' },
+          { x: 'cx', y: 'y2' }
+        ]
+      },
+      {
+        kind: 'path',
+        fill: 'none',
+        commands: [{ type: 'M', x: 'x1', y: 'cy' }, { type: 'L', x: 'x2', y: 'cy' }]
+      }
+    ]
+  },
+  flowChartSummingJunction: {
+    guides: [
+      guide('idx', sin('wd2', 45)),
+      guide('idy', sin('hd2', 45)),
+      guide('il', sub('hc', 'idx')),
+      guide('ir', add('hc', 'idx')),
+      guide('it', sub('vc', 'idy')),
+      guide('ib', add('vc', 'idy'))
+    ],
+    textBounds: { left: sub('hc', 'idx'), top: sub('vc', 'idy'), right: sub('hc', 'idx'), bottom: sub('vc', 'idy') },
+    elements: [
+      {
+        kind: 'ellipse',
+        cx: 'cx',
+        cy: 'cy',
+        rx: 'idx',
+        ry: 'idy'
+      },
+      {
+        kind: 'path',
+        fill: 'none',
+        commands: [
+          { type: 'M', x: 'il', y: 'it' },
+          { type: 'L', x: 'ir', y: 'ib' },
+          { type: 'M', x: 'ir', y: 'it' },
+          { type: 'L', x: 'il', y: 'ib' }
+        ]
+      }
+    ]
+  },
+  flowChartExtract: {
+    guides: [guide('x2', mul('w', 0.75))],
+    textBounds: { left: mul('w', 0.25), top: mul('h', 0.5), right: mul('w', 0.25), bottom: 0 },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      points: [
+        { x: 0, y: 'h' },
+        { x: 'cx', y: 0 },
+        { x: 'w', y: 'h' }
+      ]
+    }]
+  },
+  flowChartMerge: {
+    guides: [guide('x2', mul('w', 0.75))],
+    textBounds: { left: mul('w', 0.25), top: 0, right: mul('w', 0.25), bottom: mul('h', 0.5) },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      points: [
+        { x: 0, y: 0 },
+        { x: 'w', y: 0 },
+        { x: 'cx', y: 'h' }
+      ]
+    }]
+  },
+  flowChartOnlineStorage: {
+    guides: [guide('x1', div('w', 6))],
+    textBounds: { left: 'x1', top: 0, right: 'x1', bottom: 0 },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'x1', y: 0 },
+        { type: 'L', x: 'w', y: 0 },
+        { type: 'A', rx: 'x1', ry: div('h', 2), largeArc: false, sweep: true, x: 'x1', y: 'h' },
+        { type: 'L', x: 'x1', y: 0 },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  flowChartMagneticDisk: {
+    guides: [guide('top', mul('h', 1 / 6)), guide('bottom', mul('h', 5 / 6)), guide('capY', mul('h', 1 / 6))],
+    textBounds: { left: 0, top: 'top', right: 0, bottom: sub('h', 'bottom') },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 0, y: 'top' },
+        { type: 'A', rx: div('w', 2), ry: 'capY', largeArc: false, sweep: true, x: 'w', y: 'top' },
+        { type: 'L', x: 'w', y: 'bottom' },
+        { type: 'A', rx: div('w', 2), ry: 'capY', largeArc: false, sweep: true, x: 0, y: 'top' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  flowChartPunchedTape: {
+    textBounds: { left: mul('w', 0.08), top: mul('h', 0.2), right: mul('w', 0.08), bottom: mul('h', 0.2) },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 0, y: mul('h', 0.1) },
+        { type: 'C', x1: mul('w', 0.125), y1: 0, x2: mul('w', 0.375), y2: 0, x: mul('w', 0.5), y: mul('h', 0.1) },
+        { type: 'C', x1: mul('w', 0.625), y1: mul('h', 0.2), x2: mul('w', 0.875), y2: mul('h', 0.2), x: 'w', y: mul('h', 0.1) },
+        { type: 'L', x: 'w', y: mul('h', 0.9) },
+        { type: 'C', x1: mul('w', 0.875), y1: 'h', x2: mul('w', 0.625), y2: 'h', x: mul('w', 0.5), y: mul('h', 0.9) },
+        { type: 'C', x1: mul('w', 0.375), y1: mul('h', 0.8), x2: mul('w', 0.125), y2: mul('h', 0.8), x: 0, y: mul('h', 0.9) },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  flowChartPunchedCard: {
+    textBounds: { left: mul('w', 0.08), top: mul('h', 0.2), right: mul('w', 0.08), bottom: mul('h', 0.08) },
+    elements: [{ kind: 'polygon', defaultJoin: 'round', points: [
+      { x: 0, y: mul('h', 0.2) }, { x: mul('w', 0.2), y: 0 }, { x: 'w', y: 0 },
+      { x: 'w', y: 'h' }, { x: 0, y: 'h' }
+    ] }]
+  },
+  flowChartCollate: {
+    guides: [guide('x1', mul('w', 0.25)), guide('y1', mul('h', 0.25)), guide('x2', mul('w', 0.75)), guide('y2', mul('h', 0.75))],
+    textBounds: { left: 'x1', top: 'y1', right: sub('w', 'x2'), bottom: sub('h', 'y2') },
+    elements: [{ kind: 'path', defaultJoin: 'round', commands: [
+      { type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y1' }, { type: 'L', x: 'cx', y: 'cy' },
+      { type: 'L', x: 'x2', y: 'y2' }, { type: 'L', x: 'x1', y: 'y2' }, { type: 'L', x: 'cx', y: 'cy' }, { type: 'Z' }
+    ] }]
+  },
+  flowChartMagneticTape: {
+    guides: [guide('idx', sin('wd2', 45)), guide('idy', sin('hd2', 45))],
+    textBounds: { left: sub('hc', 'idx'), top: sub('vc', 'idy'), right: sub('hc', 'idx'), bottom: sub('vc', 'idy') },
+    elements: [{ kind: 'path', defaultJoin: 'round', commands: [
+      { type: 'M', x: 'hc', y: 'b' },
+      { type: 'A', rx: 'wd2', ry: 'hd2', largeArc: false, sweep: true, x: 0, y: 'vc' },
+      { type: 'A', rx: 'wd2', ry: 'hd2', largeArc: false, sweep: true, x: 'hc', y: 't' },
+      { type: 'A', rx: 'wd2', ry: 'hd2', largeArc: false, sweep: true, x: 'w', y: 'vc' },
+      { type: 'L', x: 'w', y: 'b' }, { type: 'Z' }
+    ] }]
+  },
+  flowChartOfflineStorage: {
+    guides: [guide('x1', mul('w', 0.25)), guide('y1', mul('h', 0.5))],
+    textBounds: { left: 'x1', top: mul('h', 0.12), right: mul('w', 0.08), bottom: mul('h', 0.12) },
+    elements: [
+      { kind: 'polygon', defaultJoin: 'round', points: [
+        { x: 'x1', y: 0 }, { x: 'w', y: 0 }, { x: 'cx', y: 'y1' }, { x: 0, y: 'y1' }
+      ] },
+      { kind: 'path', fill: 'none', commands: [
+        { type: 'M', x: mul('w', 0.4), y: 'y1' }, { type: 'L', x: mul('w', 0.6), y: 'y1' }
+      ] },
+      { kind: 'polygon', fill: 'none', points: [
+        { x: 'x1', y: 'h' }, { x: 'w', y: 'h' }, { x: 'cx', y: 'y1' }, { x: 0, y: 'y1' }
+      ] }
+    ]
+  },
+  flowChartMagneticDrum: {
+    guides: [guide('top', mul('h', 0.2)), guide('bottom', mul('h', 0.8))],
+    textBounds: { left: mul('w', 0.08), top: 'top', right: mul('w', 0.08), bottom: sub('h', 'bottom') },
+    elements: [{ kind: 'path', defaultJoin: 'round', commands: [
+      { type: 'M', x: 0, y: 'top' },
+      { type: 'A', rx: div('w', 2), ry: 'top', largeArc: false, sweep: true, x: 'w', y: 'top' },
+      { type: 'L', x: 'w', y: 'bottom' },
+      { type: 'A', rx: div('w', 2), ry: 'top', largeArc: false, sweep: true, x: 0, y: 'bottom' },
+      { type: 'Z' }
+    ] }]
+  },
+  flowChartOr: {
+    guides: [guide('idx', sin('wd2', 45)), guide('idy', sin('hd2', 45)), guide('il', sub('hc', 'idx')), guide('ir', add('hc', 'idx')), guide('it', sub('vc', 'idy')), guide('ib', add('vc', 'idy'))],
+    textBounds: { left: 'idx', top: 'idy', right: 'idx', bottom: 'idy' },
+    elements: [
+      { kind: 'ellipse', cx: 'cx', cy: 'cy', rx: 'idx', ry: 'idy' },
+      { kind: 'path', fill: 'none', commands: [
+        { type: 'M', x: 'l', y: 'vc' }, { type: 'A', rx: 'wd2', ry: 'hd2', largeArc: false, sweep: true, x: 'r', y: 'vc' },
+        { type: 'M', x: 'hc', y: 't' }, { type: 'L', x: 'hc', y: 'b' }
+      ] }
+    ]
+  },
+  gear6: createGear6Definition(),
+  gear9: createGear9Definition(),
+  cross: {
+    textBounds: { left: mul('w', 0.22), top: mul('h', 0.22), right: mul('w', 0.22), bottom: mul('h', 0.22) },
+    elements: [{ kind: 'polygon', defaultJoin: 'round', points: [
+      { x: mul('w', 0.34), y: 0 }, { x: mul('w', 0.66), y: 0 },
+      { x: mul('w', 0.66), y: mul('h', 0.34) }, { x: 'w', y: mul('h', 0.34) },
+      { x: 'w', y: mul('h', 0.66) }, { x: mul('w', 0.66), y: mul('h', 0.66) },
+      { x: mul('w', 0.66), y: 'h' }, { x: mul('w', 0.34), y: 'h' },
+      { x: mul('w', 0.34), y: mul('h', 0.66) }, { x: 0, y: mul('h', 0.66) },
+      { x: 0, y: mul('h', 0.34) }, { x: mul('w', 0.34), y: mul('h', 0.34) }
+    ] }]
+  },
+  doubleWave: {
+    guides: [
+      guide('adj1', 6250), guide('adj2', 0),
+      guide('a1', pin(0, 'adj1', 12500)), guide('a2', pin(-10000, 'adj2', 10000)),
+      guide('y1', div(mul('h', 'a1'), 100000)), guide('dy2', div(mul('y1', 10), 3)),
+      guide('y2', sub('y1', 'dy2')), guide('y3', add('y1', 'dy2')),
+      guide('y4', sub('b', 'y1')), guide('y5', sub('y4', 'dy2')), guide('y6', add('y4', 'dy2')),
+      guide('dx1', div(mul('w', 'a2'), 100000)), guide('of2', div(mul('w', 'a2'), 50000)),
+      guide('x1', absValue('dx1')),
+      guide('dx2', ifElse('of2', 0, 'of2')), guide('x2', sub('l', 'dx2')),
+      guide('dx8', ifElse('of2', 'of2', 0)), guide('x8', sub('r', 'dx8')),
+      guide('dx3', div(add('dx2', 'x8'), 6)), guide('x3', add('x2', 'dx3')),
+      guide('dx4', div(add('dx2', 'x8'), 3)), guide('x4', add('x2', 'dx4')),
+      guide('x5', div(add('x2', 'x8'), 2)), guide('x6', sub('x5', 'dx3')), guide('x7', div(add('x6', 'x8'), 2)),
+      guide('x9', add('l', 'dx8')), guide('x15', sub('r', 'dx2')),
+      guide('x10', add('x9', 'dx3')), guide('x11', add('x9', 'dx4')), guide('x12', div(add('x9', 'x15'), 2)),
+      guide('x13', add('x12', 'dx3')), guide('x14', div(add('x13', 'x15'), 2)), guide('x16', sub('r', 'x1')),
+      guide('xAdj', add('hc', 'dx1')),
+      guide('il', maxValue('x2', 'x9')), guide('ir', minValue('x8', 'x15')),
+      guide('it', div(mul('h', 'a1'), 50000)), guide('ib', sub('b', 'it'))
+    ],
+    textBounds: { left: 'il', top: 'it', right: sub('w', 'ir'), bottom: sub('h', 'ib') },
+    elements: [{ kind: 'path', defaultJoin: 'round', commands: [
+      { type: 'M', x: 'x2', y: 'y1' },
+      { type: 'C', x1: 'x3', y1: 'y2', x2: 'x4', y2: 'y3', x: 'x5', y: 'y1' },
+      { type: 'C', x1: 'x6', y1: 'y2', x2: 'x7', y2: 'y3', x: 'x8', y: 'y1' },
+      { type: 'L', x: 'x15', y: 'y4' },
+      { type: 'C', x1: 'x14', y1: 'y6', x2: 'x13', y2: 'y5', x: 'x12', y: 'y4' },
+      { type: 'C', x1: 'x11', y1: 'y6', x2: 'x10', y2: 'y5', x: 'x9', y: 'y4' },
+      { type: 'Z' }
+    ] }]
+  },
+  ribbon: {
+    guides: [
+      guide('adj1', 16667), guide('adj2', 50000), guide('a1', pin(0, 'adj1', 33333)), guide('a2', pin(25000, 'adj2', 75000)),
+      guide('x10', sub('r', 'wd8')), guide('dx2', div(mul('w', 'a2'), 200000)), guide('x2', sub('hc', 'dx2')), guide('x9', add('hc', 'dx2')),
+      guide('x3', sub('x2', 'wd32')), guide('x8', sub('x9', 'wd32')), guide('x5', sub('x2', 'wd8')), guide('x6', sub('x9', 'wd8')),
+      guide('x4', sub('x5', 'wd32')), guide('x7', add('x6', 'wd32')), guide('y1', div(mul('h', 'a1'), 200000)),
+      guide('y2', div(mul('h', 'a1'), 100000)), guide('y4', sub('b', 'y2')), guide('y3', div('y4', 2)), guide('hR', div(mul('h', 'a1'), 400000)),
+      guide('y5', sub('b', 'hR')), guide('y6', sub('y2', 'hR'))
+    ],
+    textBounds: { left: 'x2', top: 'y2', right: sub('w', 'x9'), bottom: 0 },
+    elements: [
+      { kind: 'path', stroke: 'none', defaultJoin: 'round', commands: [
+        { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'x4', y: 't' },
+        { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: '3cd4', sweepAngle: 'cd2' }, { type: 'L', x: 'x3', y: 'y1' },
+        { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: '3cd4', sweepAngle: -10800000 }, { type: 'L', x: 'x8', y: 'y2' },
+        { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: 'cd4', sweepAngle: -10800000 }, { type: 'L', x: 'x7', y: 'y1' },
+        { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: 'cd4', sweepAngle: 'cd2' }, { type: 'L', x: 'r', y: 't' },
+        { type: 'L', x: 'x10', y: 'y3' }, { type: 'L', x: 'r', y: 'y4' }, { type: 'L', x: 'x9', y: 'y4' },
+        { type: 'L', x: 'x9', y: 'y5' }, { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: 0, sweepAngle: 'cd4' },
+        { type: 'L', x: 'x3', y: 'b' }, { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: 'cd4', sweepAngle: 'cd4' },
+        { type: 'L', x: 'x2', y: 'y4' }, { type: 'L', x: 'l', y: 'y4' }, { type: 'L', x: 'wd8', y: 'y3' }, { type: 'Z' }
+      ] },
+      { kind: 'path', stroke: 'none', fill: 'darkenLess', defaultJoin: 'round', commands: [
+        { type: 'M', x: 'x5', y: 'hR' }, { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: 0, sweepAngle: 'cd4' },
+        { type: 'L', x: 'x3', y: 'y1' }, { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: '3cd4', sweepAngle: -10800000 },
+        { type: 'L', x: 'x5', y: 'y2' }, { type: 'Z' },
+        { type: 'M', x: 'x6', y: 'hR' }, { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: 'cd2', sweepAngle: -5400000 },
+        { type: 'L', x: 'x8', y: 'y1' }, { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: '3cd4', sweepAngle: 'cd2' },
+        { type: 'L', x: 'x6', y: 'y2' }, { type: 'Z' }
+      ] },
+      { kind: 'path', fill: 'none', defaultJoin: 'round', commands: [
+        { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'x4', y: 't' },
+        { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: '3cd4', sweepAngle: 'cd2' }, { type: 'L', x: 'x3', y: 'y1' },
+        { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: '3cd4', sweepAngle: -10800000 }, { type: 'L', x: 'x8', y: 'y2' },
+        { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: 'cd4', sweepAngle: -10800000 }, { type: 'L', x: 'x7', y: 'y1' },
+        { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: 'cd4', sweepAngle: 'cd2' }, { type: 'L', x: 'r', y: 't' },
+        { type: 'L', x: 'x10', y: 'y3' }, { type: 'L', x: 'r', y: 'y4' }, { type: 'L', x: 'x9', y: 'y4' },
+        { type: 'L', x: 'x9', y: 'y5' }, { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: 0, sweepAngle: 'cd4' },
+        { type: 'L', x: 'x3', y: 'b' }, { type: 'OA', rx: 'wd32', ry: 'hR', startAngle: 'cd4', sweepAngle: 'cd4' },
+        { type: 'L', x: 'x2', y: 'y4' }, { type: 'L', x: 'l', y: 'y4' }, { type: 'L', x: 'wd8', y: 'y3' }, { type: 'Z' },
+        { type: 'M', x: 'x5', y: 'hR' }, { type: 'L', x: 'x5', y: 'y2' }, { type: 'M', x: 'x6', y: 'y2' }, { type: 'L', x: 'x6', y: 'hR' },
+        { type: 'M', x: 'x2', y: 'y4' }, { type: 'L', x: 'x2', y: 'y6' }, { type: 'M', x: 'x9', y: 'y6' }, { type: 'L', x: 'x9', y: 'y4' }
+      ] }
+    ]
+  },
+  ribbon2: createRibbon2Definition(),
+  horizontalScroll: createHorizontalScrollDefinition(),
+  verticalScroll: createVerticalScrollDefinition(),
+  ellipseRibbon: createEllipseRibbonDefinition(),
   noSmoking: {
     guides: [
       guide('adj', 18750),
@@ -2040,6 +3132,103 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
           { x: add('cx', cos('innerRx', 162)), y: add('cy', sin('innerRy', 162)) },
           { x: add('cx', cos('cx', 198)), y: add('cy', sin('cy', 198)) },
           { x: add('cx', cos('innerRx', 234)), y: add('cy', sin('innerRy', 234)) }
+        ]
+      }
+    ]
+  },
+  star4: createStarDefinition(4, 12500),
+  star6: createStarDefinition(6, 28868),
+  star7: createStarDefinition(7, 34601),
+  star8: createStarDefinition(8, 41421),
+  star10: createStarDefinition(10, 42533),
+  star12: createStarDefinition(12, 37500),
+  star16: createStarDefinition(16, 37500),
+  star24: createStarDefinition(24, 37500),
+  star32: createStarDefinition(32, 37500),
+  wave: {
+    guides: [
+      guide('adj1', 12500),
+      guide('adj2', 0),
+      guide('a1', pin(0, 'adj1', 20000)),
+      guide('a2', pin(-10000, 'adj2', 10000)),
+      guide('y1', div(mul('h', 'a1'), 100000)),
+      guide('dy2', div(mul('y1', 10), 3)),
+      guide('y2', sub('y1', 'dy2')),
+      guide('y3', add('y1', 'dy2')),
+      guide('y4', sub('b', 'y1')),
+      guide('y5', sub('y4', 'dy2')),
+      guide('y6', add('y4', 'dy2')),
+      guide('dx1', div(mul('w', 'a2'), 100000)),
+      guide('of2', div(mul('w', 'a2'), 50000)),
+      guide('x1', maxValue('dx1', sub(0, 'dx1'))),
+      guide('dx2', ifElse(gt('of2', 0), 0, 'of2')),
+      guide('x2', sub('l', 'dx2')),
+      guide('dx5', ifElse(gt('of2', 0), 'of2', 0)),
+      guide('x5', sub('r', 'dx5')),
+      guide('dx3', div(add('dx2', 'x5'), 3)),
+      guide('x3', add('x2', 'dx3')),
+      guide('x4', div(add('x3', 'x5'), 2)),
+      guide('x6', add('l', 'dx5')),
+      guide('x10', add('r', 'dx2')),
+      guide('x7', add('x6', 'dx3')),
+      guide('x8', div(add('x7', 'x10'), 2)),
+      guide('x9', sub('r', 'x1')),
+      guide('xAdj', sub('hc', 'dx1')),
+      guide('xAdj2', add('hc', 'dx1')),
+      guide('il', maxValue('x2', 'x6')),
+      guide('ir', minValue('x5', 'x10')),
+      guide('it', div(mul('h', 'a1'), 50000)),
+      guide('ib', sub('b', 'it'))
+    ],
+    textBounds: { left: 'il', top: 'it', right: sub('w', 'ir'), bottom: sub('h', 'ib') },
+    elements: [{
+      kind: 'path',
+      defaultJoin: 'round',
+      commands: [
+        { type: 'M', x: 'x2', y: 'y1' },
+        { type: 'C', x1: 'x3', y1: 'y2', x2: 'x4', y2: 'y3', x: 'x5', y: 'y1' },
+        { type: 'L', x: 'x10', y: 'y4' },
+        { type: 'C', x1: 'x8', y1: 'y6', x2: 'x7', y2: 'y5', x: 'x6', y: 'y4' },
+        { type: 'Z' }
+      ]
+    }]
+  },
+  moon: createMoonDefinition(),
+  blockArc: createBlockArcDefinition(),
+  foldedCorner: {
+    guides: [
+      guide('adj', 16667),
+      guide('a', pin(0, 'adj', 50000)),
+      guide('dy2', div(mul('ss', 'a'), 100000)),
+      guide('dy1', div('dy2', 5)),
+      guide('x1', sub('r', 'dy2')),
+      guide('x2', add('x1', 'dy1')),
+      guide('y2', sub('b', 'dy2')),
+      guide('y1', add('y2', 'dy1'))
+    ],
+    textBounds: { left: mul('w', 0.08), top: mul('h', 0.08), right: mul('w', 0.08), bottom: mul('h', 0.08) },
+    elements: [
+      {
+        kind: 'polygon',
+        defaultJoin: 'round',
+        points: [
+          { x: 0, y: 0 }, { x: 'w', y: 0 }, { x: 'w', y: 'y2' },
+          { x: 'x1', y: 'h' }, { x: 0, y: 'h' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fill: 'darkenLess',
+        stroke: 'none',
+        points: [{ x: 'x1', y: 'h' }, { x: 'x2', y: 'y1' }, { x: 'w', y: 'y2' }]
+      },
+      {
+        kind: 'path',
+        fill: 'none',
+        commands: [
+          { type: 'M', x: 'x1', y: 'h' },
+          { type: 'L', x: 'x2', y: 'y1' },
+          { type: 'L', x: 'w', y: 'y2' }
         ]
       }
     ]
@@ -2999,6 +4188,58 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
   },
   upArrowCallout: createVerticalArrowCallout(false),
   downArrowCallout: createVerticalArrowCallout(true),
+  upDownArrowCallout: {
+    guides: [
+      guide('adj1', 25000), guide('adj2', 25000), guide('adj3', 25000), guide('adj4', 48123),
+      guide('maxAdj2', div(mul(50000, 'w'), 'ss')), guide('a2', pin(0, 'adj2', 'maxAdj2')),
+      guide('maxAdj1', mul('a2', 2)), guide('a1', pin(0, 'adj1', 'maxAdj1')),
+      guide('maxAdj3', div(mul(50000, 'h'), 'ss')), guide('a3', pin(0, 'adj3', 'maxAdj3')),
+      guide('q2', div(mul('a3', 'ss'), 'hd2')), guide('maxAdj4', sub(100000, 'q2')),
+      guide('a4', pin(0, 'adj4', 'maxAdj4')), guide('dx1', div(mul('ss', 'a2'), 100000)),
+      guide('dx2', div(mul('ss', 'a1'), 200000)), guide('x1', sub('hc', 'dx1')),
+      guide('x2', sub('hc', 'dx2')), guide('x3', add('hc', 'dx2')), guide('x4', add('hc', 'dx1')),
+      guide('y1', div(mul('ss', 'a3'), 100000)), guide('y4', sub('b', 'y1')),
+      guide('dy2', div(mul('h', 'a4'), 200000)), guide('y2', sub('vc', 'dy2')), guide('y3', add('vc', 'dy2'))
+    ],
+    textBounds: { left: 'l', top: 'y2', right: 'l', bottom: 'y3' },
+    elements: [{
+      kind: 'polygon',
+      defaultJoin: 'round',
+      coerceMiterJoin: 'round',
+      points: [
+        { x: 'l', y: 'y2' }, { x: 'x2', y: 'y2' }, { x: 'x2', y: 'y1' }, { x: 'x1', y: 'y1' },
+        { x: 'hc', y: 't' }, { x: 'x4', y: 'y1' }, { x: 'x3', y: 'y1' }, { x: 'x3', y: 'y2' },
+        { x: 'r', y: 'y2' }, { x: 'r', y: 'y3' }, { x: 'x3', y: 'y3' }, { x: 'x3', y: 'y4' },
+        { x: 'x4', y: 'y4' }, { x: 'hc', y: 'b' }, { x: 'x1', y: 'y4' }, { x: 'x2', y: 'y4' },
+        { x: 'x2', y: 'y3' }, { x: 'l', y: 'y3' }
+      ]
+    }]
+  },
+  funnel: {
+    guides: [
+      guide('d', div('ss', 20)), guide('rw2', sub('wd2', 'd')), guide('rh2', sub('hd4', 'd')),
+      guide('t1', cos('wd2', 480000)), guide('t2', sin('hd4', 480000)), guide('da', at2('t1', 't2')),
+      guide('2da', mul('da', 2)), guide('stAng1', sub('cd2', 'da')), guide('swAng1', sub('cd2', '2da')),
+      guide('swAng3', sub('cd2', '2da')), guide('rw3', div('wd2', 4)), guide('rh3', div('hd4', 4)),
+      guide('ct1', cos('hd4', 'stAng1')), guide('st1', sin('wd2', 'stAng1')), guide('m1', modValue('ct1', 'st1', 0)),
+      guide('n1', mul('wd2', div('hd4', 'm1'))), guide('dx1', cos('n1', 'stAng1')), guide('dy1', sin('n1', 'stAng1')),
+      guide('x1', sub('hc', 'dx1')), guide('y1', sub('hd4', 'dy1')),
+      guide('ct3', cos('rh3', 'da')), guide('st3', sin('rw3', 'da')), guide('m3', modValue('ct3', 'st3', 0)),
+      guide('n3', mul('rw3', div('rh3', 'm3'))), guide('dx3', cos('n3', 'da')), guide('dy3', sin('n3', 'da')),
+      guide('x2', sub('wd2', 'rw2')), guide('x3', sub('hc', 'dx3')), guide('vc3', sub('b', 'rh3')), guide('y2', sub('vc3', 'dy3'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [{ kind: 'path', commands: [
+      { type: 'M', x: 'x1', y: 'y1' },
+      { type: 'OA', rx: 'wd2', ry: 'hd4', startAngle: 'stAng1', sweepAngle: 'swAng1' },
+      { type: 'L', x: 'x3', y: 'y2' },
+      { type: 'OA', rx: 'rw3', ry: 'rh3', startAngle: 'da', sweepAngle: 'swAng3' },
+      { type: 'Z' },
+      { type: 'M', x: 'x2', y: 'hd4' },
+      { type: 'OA', rx: 'rw2', ry: 'rh2', startAngle: 'cd2', sweepAngle: -21600000 },
+      { type: 'Z' }
+    ] }]
+  },
   wedgeRectCallout: createRectangularWedge(false),
   wedgeRoundRectCallout: createRectangularWedge(true),
   wedgeEllipseCallout: {

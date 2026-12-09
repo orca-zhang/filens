@@ -1008,7 +1008,7 @@ function measureChartTitle(
         for (const _ of graphemes) count++;
         return sum + count * (style.fontSize ?? fontSize);
       }
-      return sum + estimateTextWidth(run.text, style.fontSize ?? fontSize, style.fontFamily, style.bold, style.italic);
+      return sum + estimateTextWidth(run.text, style.fontSize ?? fontSize, style.fontFamily, style.bold, style.italic, style.letterSpacing);
     }, 0)), 0
   );
   const width = flow ? blockSize : inlineSize;
@@ -2646,6 +2646,7 @@ function applyChartTextStyle(node: SVGElement, style: ChartTextStyle | undefined
   if (style?.fontFamily) node.style.fontFamily = buildFontFamilyStack(style.fontFamily, sampleText === undefined ? {} : { sampleText });
   if (style?.bold != null) node.style.fontWeight = style.bold ? '700' : '400';
   if (style?.italic != null) node.style.fontStyle = style.italic ? 'italic' : 'normal';
+  if (style?.letterSpacing != null) node.style.letterSpacing = `${style.letterSpacing}px`;
 }
 
 function setChartLabelText(node: SVGElement, text: string, style: ChartLabelStyle | undefined): void {
@@ -2671,7 +2672,7 @@ function setChartLabelText(node: SVGElement, text: string, style: ChartLabelStyl
 
 function measureChartLabel(text: string, size: number, style: ChartLabelStyle): number {
   return chartLabelRuns(text, style).reduce((sum, run) => sum + estimateTextWidth(
-    run.text, size, run.face?.fontFamily, run.face?.bold, run.face?.italic
+    run.text, size, run.face?.fontFamily, run.face?.bold, run.face?.italic, style.letterSpacing
   ), 0);
 }
 
@@ -2773,7 +2774,8 @@ function appendChartDataLabel(
   let rectangle: CircularLabelBox | undefined;
   if (sized || pending) {
     const measure = (run: ChartTextRun) => estimateTextWidth(
-      run.text, run.fontSize ?? fontSize, run.fontFamily ?? style.fontFamily, run.bold ?? style.bold, run.italic ?? style.italic
+      run.text, run.fontSize ?? fontSize, run.fontFamily ?? style.fontFamily, run.bold ?? style.bold,
+      run.italic ?? style.italic, run.letterSpacing ?? style.letterSpacing
     );
     const measureRows = (rows: ChartTextRun[][]) => rows.reduce(
       (max, row) => Math.max(max, row.reduce((sum, run) => sum + measure(run), 0)), 0

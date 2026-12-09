@@ -62,6 +62,10 @@ export type GeometryExpression =
       value: GeometryValue;
     }
   | {
+    type: 'abs';
+    value: GeometryValue;
+  }
+  | {
       type: 'mod';
       x: GeometryValue;
       y: GeometryValue;
@@ -251,6 +255,13 @@ export function sqrtValue(value: GeometryValue): GeometryExpression {
   };
 }
 
+export function absValue(value: GeometryValue): GeometryExpression {
+  return {
+    type: 'abs',
+    value
+  };
+}
+
 export function modValue(x: GeometryValue, y: GeometryValue, z: GeometryValue): GeometryExpression {
   return {
     type: 'mod',
@@ -386,6 +397,8 @@ export function resolveGeometryValue(value: GeometryValue, context: GeometryCont
       );
     case 'sqrt':
       return normalizeFiniteNumber(Math.sqrt(Math.max(0, context.resolve(value.value))));
+    case 'abs':
+      return normalizeFiniteNumber(Math.abs(context.resolve(value.value)));
     case 'mod':
       return normalizeFiniteNumber(
         Math.sqrt(
