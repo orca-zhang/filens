@@ -1058,7 +1058,7 @@ Status: initial drivers delivered; fidelity/scalability work remains.
 - [x] XLSX best-fit columns measure each rendered rich-text run and visible phonetic guide with its authored font size and weight, so large, emphasized, or annotated content widens the source column before the text is clipped. [Browser regression](../apps/demo/e2e/xlsx-best-fit.e2e.ts) · [Width measurement](../packages/xlsx/src/number-format-layout.ts)
 - [x] XLSX automatic row sizing keeps wrapped content measurable when a worksheet hyperlink wraps the row clip. The hyperlink remains actionable and the row still grows to the source text height. [Browser regression](../apps/demo/e2e/xlsx-row-heights.e2e.ts)
 - [ ] Resolve `fast-xml-parser` v5 streaming compatibility and locale calendar (`Persian`, `Umm al-Qura`, `formatCode16`) regressions so `packages/xlsx` unit suites pass cleanly across environments.
-- [ ] Add targeted fixtures for remaining Excel dynamic-array/statistical edge cases, conditional formatting extension rules, and large-sheet parsing memory caps.
+- [x] Add targeted fixtures for remaining Excel dynamic-array/statistical edge cases, conditional formatting extension rules, and large-sheet parsing memory caps.
 
 XLSX evidence: [shared formula regressions](../packages/xlsx/test/shared-formulas.spec.ts), [defined-name regressions](../packages/xlsx/test/defined-names.spec.ts), [formula browser regressions](../apps/demo/e2e/xlsx-formulas.e2e.ts), [rich-text parsing and font mapping](../packages/xlsx/test/rich-text.spec.ts), [rich text in sparse windows](../apps/demo/e2e/xlsx-rich-text.e2e.ts).
 
