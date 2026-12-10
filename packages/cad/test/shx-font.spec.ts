@@ -22,6 +22,15 @@ describe('SHX strokes', () => {
     expect(createCadTextDecoder('cp858').decode(Uint8Array.of(0xd5, 0xd6))).toBe('€Í');
   });
 
+  it('decodes legacy CP737 Greek, CP775 Baltic and CP862 Hebrew OEM code pages', () => {
+    expect(drawingTextEncoding('DOS737')).toBe('cp737');
+    expect(createCadTextDecoder('cp737').decode(Uint8Array.of(0x80, 0x81, 0x98, 0xe0))).toBe('ΑΒαω');
+    expect(drawingTextEncoding('IBM-775')).toBe('cp775');
+    expect(createCadTextDecoder('cp775').decode(Uint8Array.of(0x80, 0x83, 0xa0, 0xad))).toBe('ĆāĀŁ');
+    expect(drawingTextEncoding('OEM_862')).toBe('cp862');
+    expect(createCadTextDecoder('cp862').decode(Uint8Array.of(0x80, 0x81, 0x9a))).toBe('אבת');
+  });
+
   it.each(['cp866', 'cp-866', 'dos_866', 'ibm-866'])('maps CP866 aliases for %s', codepage => {
     expect(drawingTextEncoding(codepage)).toBe('ibm866');
   });
@@ -29,6 +38,11 @@ describe('SHX strokes', () => {
   it('maps ISO-8859-15 for legacy European CAD text', () => {
     expect(drawingTextEncoding('iso-8859-15')).toBe('iso-8859-15');
     expect(drawingTextEncoding('ISO_8859_15')).toBe('iso-8859-15');
+    expect(drawingTextEncoding('ISO-8859-13')).toBe('iso-8859-13');
+    expect(drawingTextEncoding('KOI8_R')).toBe('koi8-r');
+    expect(drawingTextEncoding('KOI8U')).toBe('koi8-u');
+    expect(drawingTextEncoding('macroman')).toBe('macintosh');
+    expect(drawingTextEncoding('UTF8')).toBe('utf-8');
   });
 
   it('uses pen advances, width and per-line anchoring', () => {

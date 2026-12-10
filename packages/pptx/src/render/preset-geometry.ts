@@ -112,10 +112,12 @@ export function resolvePresetShapeTextBounds(
   };
 }
 
-function getAliasTransform(transform: 'mirrorX' | 'rotate90' | 'rotate-90', context: PresetShapeRenderContext): string {
+function getAliasTransform(transform: 'mirrorX' | 'mirrorY' | 'rotate90' | 'rotate-90', context: PresetShapeRenderContext): string {
   switch (transform) {
     case 'mirrorX':
       return `translate(${formatGeometryNumber(context.width)} 0) scale(-1 1)`;
+    case 'mirrorY':
+      return `translate(0 ${formatGeometryNumber(context.height)}) scale(1 -1)`;
     case 'rotate90':
       return `translate(${formatGeometryNumber(context.width)} 0) rotate(90)`;
     case 'rotate-90':
@@ -127,7 +129,7 @@ function getAliasTransform(transform: 'mirrorX' | 'rotate90' | 'rotate-90', cont
 
 function transformAliasTextBounds(
   bounds: InsetBox,
-  transform: 'mirrorX' | 'rotate90' | 'rotate-90',
+  transform: 'mirrorX' | 'mirrorY' | 'rotate90' | 'rotate-90',
   width: number,
   height: number
 ): InsetBox {
@@ -138,6 +140,13 @@ function transformAliasTextBounds(
         top: bounds.top,
         right: bounds.left,
         bottom: bounds.bottom
+      };
+    case 'mirrorY':
+      return {
+        left: bounds.left,
+        top: bounds.bottom,
+        right: bounds.right,
+        bottom: bounds.top
       };
     case 'rotate90':
       return {

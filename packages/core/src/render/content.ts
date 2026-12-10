@@ -2083,25 +2083,41 @@ function formatCircledNumber(value: number): string {
 
 function toCjkCounting(value: number): string {
   const digits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
-  if (value <= 0) {
+  if (value <= 0 || value >= 10000 || !Number.isFinite(value)) {
     return `${value}`;
   }
-  if (value < 10) {
-    return digits[value];
+  const n = Math.floor(value);
+  if (n < 10) {
+    return digits[n];
   }
-  if (value === 10) {
+  if (n === 10) {
     return '十';
   }
-  if (value < 20) {
-    return `十${digits[value % 10]}`;
+  if (n < 20) {
+    return `十${digits[n % 10]}`;
   }
-  if (value < 100) {
-    const tens = Math.floor(value / 10);
-    const ones = value % 10;
+  if (n < 100) {
+    const tens = Math.floor(n / 10);
+    const ones = n % 10;
     return `${digits[tens]}十${ones ? digits[ones] : ''}`;
   }
-
-  return `${value}`;
+  const units = ['', '十', '百', '千'];
+  const parts = [Math.floor(n / 1000), Math.floor((n % 1000) / 100), Math.floor((n % 100) / 10), n % 10];
+  let result = '';
+  let pendingZero = false;
+  for (let i = 0; i < parts.length; i++) {
+    const digit = parts[i];
+    if (digit === 0) {
+      if (result) pendingZero = true;
+      continue;
+    }
+    if (pendingZero) {
+      result += '零';
+      pendingZero = false;
+    }
+    result += `${digits[digit]}${units[3 - i]}`;
+  }
+  return result;
 }
 
 function toJapaneseSyllable(value: number, katakana: boolean, iroha: boolean): string {
@@ -2133,6 +2149,9 @@ function toAlpha(value: number): string {
 }
 
 function toRoman(value: number): string {
+  if (!Number.isFinite(value) || value < 1 || value >= 4000) {
+    return `${value}`;
+  }
   const numerals: Array<[number, string]> = [
     [1000, 'M'],
     [900, 'CM'],

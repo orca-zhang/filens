@@ -32,6 +32,20 @@ describe('DOCX paragraph pagination text mapping', () => {
     expect(paragraphText([
       { type: 'run', children: [{ type: 'text', text: 'Before ' }, { type: 'symbol', char: 'F0E0' }, { type: 'text', text: ' after' }] }
     ])).toBe('Before \uF0E0 after');
+    expect(paragraphText([
+      {
+        type: 'run',
+        children: [
+          { type: 'text', text: 'non' },
+          { type: 'noBreakHyphen' },
+          { type: 'text', text: 'break' },
+          { type: 'softHyphen' },
+          { type: 'text', text: 'able' },
+          { type: 'carriageReturn' },
+          { type: 'text', text: 'next' }
+        ]
+      }
+    ])).toBe('non\u2011break\u00adable\nnext');
   });
 
   it('maps simple MathML runs and generated delimiter text', () => {

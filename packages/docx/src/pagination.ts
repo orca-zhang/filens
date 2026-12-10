@@ -95,7 +95,7 @@ const mathContainers = new Set([
   'mmlDelimiter', 'mmlNary'
 ]);
 const visualInlineElements = new Set([
-  'drawing', 'image', 'vmlPicture', 'vmlElement', 'noBreakHyphen',
+  'drawing', 'image', 'vmlPicture', 'vmlElement',
   'commentRangeStart', 'commentRangeEnd', 'commentReference',
   'simpleField', 'complexField', 'instruction', 'altChunk'
 ]);
@@ -505,7 +505,7 @@ export function paragraphText(nodes: readonly DocxElement[], includeDeleted = tr
       text += content;
     }
     else if (isNoteReference(node)) text += '\uFFFC';
-    else if (node.break === 'textWrapping') text += '\n';
+    else if (node.break === 'textWrapping' || node.type === 'carriageReturn') text += '\n';
     else if (inlineContainers.has(node.type)) {
       if (node.type === 'deleted' && !includeDeleted) continue;
       const content = paragraphText(node.children ?? [], includeDeleted);
@@ -513,6 +513,10 @@ export function paragraphText(nodes: readonly DocxElement[], includeDeleted = tr
       text += content;
     } else if (node.type === 'tab') {
       text += '\u2003';
+    } else if (node.type === 'noBreakHyphen') {
+      text += '\u2011';
+    } else if (node.type === 'softHyphen') {
+      text += '\u00ad';
     } else if (visualInlineElements.has(node.type)) {
       // Images occupy line space but have no source text offset.
     } else if (node.type !== 'bookmarkStart' && node.type !== 'bookmarkEnd') return undefined;
@@ -533,7 +537,7 @@ function insertLineBreaks(nodes: DocxElement[], { cuts, breakAfter }: { cuts: nu
       ? Number.parseInt(node.char, 16) : NaN;
     const length = node.type === 'text' || node.type === 'deletedText' && includeDeleted ? node.text?.length ?? 0
       : node.type === 'symbol' && Number.isSafeInteger(symbol) && symbol <= 0x10ffff ? String.fromCodePoint(symbol).length
-      : node.type === 'tab' ? 1 : Number(node.break === 'textWrapping' || isNoteReference(node));
+      : node.type === 'tab' || node.type === 'noBreakHyphen' || node.type === 'softHyphen' || node.type === 'carriageReturn' ? 1 : Number(node.break === 'textWrapping' || isNoteReference(node));
     const start = offset;
     offset += length;
     if (!(cuts[cutIndex] <= offset)) return [node];

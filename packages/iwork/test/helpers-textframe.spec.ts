@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTextFrameFromStorage, pathSourceToGeometry } from '../src/parser/helpers';
+import { buildTextFrameFromStorage, pathSourceToGeometry, toAlpha, toCjkCounting, toRoman } from '../src/parser/helpers';
 import type { IworkArchiveIndex, IworkArchiveRecord } from '../src/types';
 
 function createArchive(records: IworkArchiveRecord[]): IworkArchiveIndex {
@@ -1177,5 +1177,51 @@ describe('buildTextFrameFromStorage', () => {
       { type: 'L', x: 5, y: 30 },
       { type: 'L', x: 5, y: 2 }
     ]);
+  });
+
+  it('formats CJK counting numerals across hundreds and thousands', () => {
+    expect([1, 10, 11, 20, 25, 100, 101, 110, 115, 205, 1000, 1005, 1010, 2034, 9999].map(toCjkCounting)).toEqual([
+      '一', '十', '十一', '二十', '二十五',
+      '一百', '一百零一', '一百一十', '一百一十五', '二百零五',
+      '一千', '一千零五', '一千零一十', '二千零三十四', '九千九百九十九'
+    ]);
+    expect([0, 1, 4, 3999, 4000].map(toRoman)).toEqual(['0', 'I', 'IV', 'MMMCMXCIX', '4000']);
+    expect([0, 1, 26, 27].map(toAlpha)).toEqual(['0', 'A', 'Z', 'AA']);
+  });
+
+  it('expands smooth cubic (S/s) and smooth quadratic (T/t) SVG path commands', () => {
+    const geometry = pathSourceToGeometry({
+      bezierPathSource: {
+        pathString: 'M 0 0 C 10 0 20 10 20 20 S 30 40 40 40 Q 50 40 60 30 T 80 20',
+        naturalSize: { width: 100, height: 60 }
+      }
+    }, 1, 1);
+
+    expect(geometry?.paths[0]?.commands).toEqual([
+      { type: 'M', x: 0, y: 0 },
+      { type: 'C', x1: 10, y1: 0, x2: 20, y2: 10, x: 20, y: 20 },
+      { type: 'C', x1: 20, y1: 30, x2: 30, y2: 40, x: 40, y: 40 },
+      { type: 'Q', x1: 50, y1: 40, x: 60, y: 30 },
+      { type: 'Q', x1: 70, y1: 20, x: 80, y: 20 }
+    ]);
+  });
+
+  it('converts SVG elliptical arc (A/a) commands to cubic Bezier segments', () => {
+    const geometry = pathSourceToGeometry({
+      bezierPathSource: {
+        pathString: 'M 0 10 A 10 10 0 0 1 20 10',
+        naturalSize: { width: 20, height: 20 }
+      }
+    }, 1, 1);
+
+    const commands = geometry?.paths[0]?.commands ?? [];
+    expect(commands[0]).toEqual({ type: 'M', x: 0, y: 10 });
+    expect(commands.slice(1).every((cmd) => cmd.type === 'C')).toBe(true);
+    expect(commands.length).toBe(3);
+    const last = commands[commands.length - 1];
+    if (last?.type === 'C') {
+      expect(last.x).toBeCloseTo(20, 6);
+      expect(last.y).toBeCloseTo(10, 6);
+    }
   });
 });

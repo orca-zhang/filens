@@ -985,5 +985,266 @@ describe('geometry helpers', () => {
     expect(accentCalloutBounds).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
     expect(accentCallout2Bounds).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
     expect(accentCallout3Bounds).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
+    for (const shapeType of [
+      'borderCallout1',
+      'borderCallout2',
+      'borderCallout3',
+      'callout1',
+      'callout2',
+      'callout3'
+    ] as const) {
+      expect(resolvePresetShapeTextBounds(shapeType, { width: 200, height: 100, adjustments: {} })).toEqual({
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0
+      });
+    }
+  });
+
+  it('renders borderCallout1-3 and callout1-3 without an accent divider and honors saved adjustments', () => {
+    const baseContext = {
+      width: 200,
+      height: 100,
+      fill: '#dbeafe',
+      stroke: '#1d4ed8',
+      strokeWidth: 2,
+      line: undefined,
+      applyLineStyles: () => {},
+      applyDashPattern: () => {}
+    };
+
+    const cases = [
+      {
+        shapeType: 'borderCallout1' as const,
+        bordered: true,
+        adjustments: { adj1: 20000, adj2: -10000, adj3: 120000, adj4: -40000 },
+        expectedConnector: 'M -20 20 L -80 120'
+      },
+      {
+        shapeType: 'borderCallout2' as const,
+        bordered: true,
+        adjustments: { adj1: 20000, adj2: -10000, adj3: 20000, adj4: -20000, adj5: 120000, adj6: -50000 },
+        expectedConnector: 'M -20 20 L -40 20 L -100 120'
+      },
+      {
+        shapeType: 'borderCallout3' as const,
+        bordered: true,
+        adjustments: {
+          adj1: 20000, adj2: -10000, adj3: 20000, adj4: -20000,
+          adj5: 100000, adj6: -20000, adj7: 120000, adj8: -10000
+        },
+        expectedConnector: 'M -20 20 L -40 20 L -40 100 L -20 120'
+      },
+      {
+        shapeType: 'callout1' as const,
+        bordered: false,
+        adjustments: { adj1: 20000, adj2: -10000, adj3: 120000, adj4: -40000 },
+        expectedConnector: 'M -20 20 L -80 120'
+      },
+      {
+        shapeType: 'callout2' as const,
+        bordered: false,
+        adjustments: { adj1: 20000, adj2: -10000, adj3: 20000, adj4: -20000, adj5: 120000, adj6: -50000 },
+        expectedConnector: 'M -20 20 L -40 20 L -100 120'
+      },
+      {
+        shapeType: 'callout3' as const,
+        bordered: false,
+        adjustments: {
+          adj1: 20000, adj2: -10000, adj3: 20000, adj4: -20000,
+          adj5: 100000, adj6: -20000, adj7: 120000, adj8: -10000
+        },
+        expectedConnector: 'M -20 20 L -40 20 L -40 100 L -20 120'
+      }
+    ];
+
+    for (const item of cases) {
+      const node = createPresetShapeNode(item.shapeType, {
+        ...baseContext,
+        adjustments: item.adjustments
+      });
+      expect(node?.tagName.toLowerCase()).toBe('g');
+      const paths = Array.from(node?.querySelectorAll('path') ?? []);
+      expect(paths).toHaveLength(2);
+      expect(paths[0]?.getAttribute('stroke')).toBe(item.bordered ? '#1d4ed8' : 'none');
+      expect(paths[1]?.getAttribute('fill')).toBe('none');
+      expect(paths[1]?.getAttribute('d')).toBe(item.expectedConnector);
+    }
+  });
+
+  it('renders lineInv, bentConnector2-3 and curvedConnector2-3 with saved connector adjustments', () => {
+    const baseContext = {
+      width: 200,
+      height: 100,
+      fill: '#dbeafe',
+      stroke: '#0f172a',
+      strokeWidth: 2,
+      line: undefined,
+      applyLineStyles: () => {},
+      applyDashPattern: () => {}
+    };
+
+    const cases = [
+      { shapeType: 'lineInv' as const, adjustments: {}, expected: 'M 0 100 L 200 0' },
+      { shapeType: 'bentConnector2' as const, adjustments: {}, expected: 'M 0 0 L 200 0 L 200 100' },
+      { shapeType: 'bentConnector3' as const, adjustments: { adj1: 25000 }, expected: 'M 0 0 L 50 0 L 50 100 L 200 100' },
+      {
+        shapeType: 'bentConnector4' as const,
+        adjustments: { adj1: 25000, adj2: 40000 },
+        expected: 'M 0 0 L 50 0 L 50 40 L 200 40 L 200 100'
+      },
+      {
+        shapeType: 'bentConnector5' as const,
+        adjustments: { adj1: 25000, adj2: 40000, adj3: 75000 },
+        expected: 'M 0 0 L 50 0 L 50 40 L 150 40 L 150 100 L 200 100'
+      },
+      { shapeType: 'curvedConnector2' as const, adjustments: {}, expected: 'M 0 0 Q 200 0 200 100' },
+      { shapeType: 'curvedConnector3' as const, adjustments: { adj1: 60000 }, expected: 'M 0 0 Q 120 0 120 50 Q 120 100 200 100' },
+      {
+        shapeType: 'curvedConnector4' as const,
+        adjustments: { adj1: 25000, adj2: 40000 },
+        expected: 'M 0 0 Q 50 0 50 20 Q 50 40 125 40 Q 200 40 200 100'
+      },
+      {
+        shapeType: 'curvedConnector5' as const,
+        adjustments: { adj1: 25000, adj2: 40000, adj3: 75000 },
+        expected: 'M 0 0 Q 50 0 50 20 Q 50 40 100 40 Q 150 40 150 70 Q 150 100 200 100'
+      }
+    ];
+
+    for (const item of cases) {
+      const node = createPresetShapeNode(item.shapeType, {
+        ...baseContext,
+        adjustments: item.adjustments
+      });
+      expect(node?.tagName.toLowerCase()).toBe('path');
+      expect(node?.getAttribute('fill')).toBe('none');
+      expect(node?.getAttribute('d')).toBe(item.expected);
+    }
+  });
+
+  it('renders irregularSeal1, irregularSeal2 and actionButtonBlank with source text safe areas', () => {
+    const baseContext = {
+      width: 216,
+      height: 216,
+      fill: '#fef08a',
+      stroke: '#ca8a04',
+      strokeWidth: 2,
+      line: undefined,
+      applyLineStyles: () => {},
+      applyDashPattern: () => {}
+    };
+
+    const seal1 = createPresetShapeNode('irregularSeal1', baseContext);
+    expect(seal1?.tagName.toLowerCase()).toBe('polygon');
+    expect(seal1?.getAttribute('points')?.split(' ')).toHaveLength(24);
+    const seal1Bounds = resolvePresetShapeTextBounds('irregularSeal1', { width: 216, height: 216, adjustments: {} });
+    expect(seal1Bounds?.left).toBeCloseTo(46.8, 6);
+    expect(seal1Bounds?.top).toBeCloseTo(66.6, 6);
+    expect(seal1Bounds?.right).toBeCloseTo(59.4, 6);
+    expect(seal1Bounds?.bottom).toBeCloseTo(66.6, 6);
+
+    const seal2 = createPresetShapeNode('irregularSeal2', baseContext);
+    expect(seal2?.tagName.toLowerCase()).toBe('polygon');
+    expect(seal2?.getAttribute('points')?.split(' ')).toHaveLength(26);
+    const seal2Bounds = resolvePresetShapeTextBounds('irregularSeal2', { width: 216, height: 216, adjustments: {} });
+    expect(seal2Bounds?.left).toBeCloseTo(55.8, 6);
+    expect(seal2Bounds?.top).toBeCloseTo(63, 6);
+    expect(seal2Bounds?.right).toBeCloseTo(54, 6);
+    expect(seal2Bounds?.bottom).toBeCloseTo(66.6, 6);
+
+    const blankButton = createPresetShapeNode('actionButtonBlank', baseContext);
+    expect(blankButton?.tagName.toLowerCase()).toBe('path');
+    expect(blankButton?.getAttribute('d')).toBe('M 0 0 L 216 0 L 216 216 L 0 216 Z');
+    expect(resolvePresetShapeTextBounds('actionButtonBlank', { width: 216, height: 216, adjustments: {} })).toEqual({
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: 0
+    });
+
+    for (const [shapeType, expectedPolygons] of [
+      ['actionButtonForwardNext', 1],
+      ['actionButtonBackPrevious', 1],
+      ['actionButtonBeginning', 2],
+      ['actionButtonEnd', 2],
+      ['actionButtonHome', 2],
+      ['actionButtonDocument', 1],
+      ['actionButtonSound', 1],
+      ['actionButtonMovie', 2]
+    ] as const) {
+      const node = createPresetShapeNode(shapeType, baseContext);
+      expect(node?.tagName.toLowerCase()).toBe('g');
+      expect(node?.querySelectorAll('path')).toHaveLength(1);
+      expect(node?.querySelectorAll('polygon')).toHaveLength(expectedPolygons);
+    }
+
+    expect(createPresetShapeNode('actionButtonReturn', baseContext)?.querySelectorAll('path')).toHaveLength(2);
+    expect(createPresetShapeNode('actionButtonInformation', baseContext)?.querySelectorAll('circle')).toHaveLength(1);
+    expect(createPresetShapeNode('actionButtonHelp', baseContext)?.querySelectorAll('circle')).toHaveLength(1);
+
+    const cloudCallout = createPresetShapeNode('cloudCallout', {
+      ...baseContext,
+      adjustments: { adj1: -25000, adj2: 75000 }
+    });
+    expect(cloudCallout?.tagName.toLowerCase()).toBe('g');
+    expect(cloudCallout?.querySelectorAll('ellipse')).toHaveLength(1);
+    expect(cloudCallout?.querySelectorAll('circle')).toHaveLength(3);
+    const cloudBounds = resolvePresetShapeTextBounds('cloudCallout', { width: 200, height: 100, adjustments: {} });
+    expect(cloudBounds?.left).toBeCloseTo(32, 6);
+    expect(cloudBounds?.top).toBeCloseTo(20, 6);
+
+    const swoosh = createPresetShapeNode('swooshArrow', { ...baseContext, adjustments: { adj1: 30000, adj2: 20000 } });
+    expect(swoosh?.tagName.toLowerCase()).toBe('path');
+    expect(swoosh?.getAttribute('d')).toContain('Q ');
+    expect(createPresetShapeNode('cornerTabs', baseContext)?.querySelectorAll('polygon')).toHaveLength(4);
+    expect(createPresetShapeNode('squareTabs', baseContext)?.querySelectorAll('polygon')).toHaveLength(4);
+    expect(createPresetShapeNode('plaqueTabs', baseContext)?.querySelectorAll('path')).toHaveLength(4);
+    const circularArrow = createPresetShapeNode('circularArrow', baseContext);
+    expect(circularArrow?.tagName.toLowerCase()).toBe('g');
+    expect(circularArrow?.getAttribute('transform')).toContain('scale(-1 1)');
+
+    const pieWedge = createPresetShapeNode('pieWedge', baseContext);
+    expect(pieWedge?.tagName.toLowerCase()).toBe('path');
+    expect(pieWedge?.getAttribute('d')).toBe('M 0 216 A 216 216 0 0 1 216 0 L 216 216 Z');
+    expect(createPresetShapeNode('chartPlus', baseContext)?.querySelectorAll('path')).toHaveLength(3);
+    expect(createPresetShapeNode('chartX', baseContext)?.querySelectorAll('path')).toHaveLength(3);
+    expect(createPresetShapeNode('chartStar', baseContext)?.querySelectorAll('path')).toHaveLength(5);
+
+    const nonIso = createPresetShapeNode('nonIsoscelesTrapezoid', {
+      ...baseContext,
+      width: 200,
+      height: 100,
+      adjustments: { adj1: 20000, adj2: 40000 }
+    });
+    expect(nonIso?.tagName.toLowerCase()).toBe('polygon');
+    expect(nonIso?.getAttribute('points')).toBe('0,100 20,0 160,0 200,100');
+    expect(resolvePresetShapeTextBounds('nonIsoscelesTrapezoid', {
+      width: 200,
+      height: 100,
+      adjustments: { adj1: 20000, adj2: 40000 }
+    })).toEqual({ left: 10, top: 0, right: 20, bottom: 0 });
+
+    const lrCircular = createPresetShapeNode('leftRightCircularArrow', baseContext);
+    expect(lrCircular?.tagName.toLowerCase()).toBe('g');
+    expect(lrCircular?.querySelectorAll('path')).toHaveLength(1);
+    expect(lrCircular?.querySelectorAll('polygon')).toHaveLength(2);
+
+    const lrRibbon = createPresetShapeNode('leftRightRibbon', { ...baseContext, width: 200, height: 100 });
+    expect(lrRibbon?.tagName.toLowerCase()).toBe('polygon');
+    expect(lrRibbon?.getAttribute('points')?.split(' ')).toHaveLength(10);
+
+    const ellipseRibbon2 = createPresetShapeNode('ellipseRibbon2', { ...baseContext, width: 200, height: 100 });
+    expect(ellipseRibbon2?.tagName.toLowerCase()).toBe('g');
+    expect(ellipseRibbon2?.getAttribute('transform')).toBe('translate(0 100) scale(1 -1)');
+    const baseRibbonBounds = resolvePresetShapeTextBounds('ellipseRibbon', { width: 200, height: 100, adjustments: {} });
+    const flippedRibbonBounds = resolvePresetShapeTextBounds('ellipseRibbon2', { width: 200, height: 100, adjustments: {} });
+    expect(flippedRibbonBounds).toEqual({
+      left: baseRibbonBounds?.left,
+      top: baseRibbonBounds?.bottom,
+      right: baseRibbonBounds?.right,
+      bottom: baseRibbonBounds?.top
+    });
   });
 });

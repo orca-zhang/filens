@@ -38,6 +38,22 @@ describe('font classification and similar substitutes', () => {
   it('keeps serif, monospace, decorative, CJK regions and legacy symbols separate', () => {
     expect(getFontFallbackCandidates('Times New Roman')[0]).toBe('Liberation Serif');
     expect(getFontFallbackCandidates('Calibri')[0]).toBe('Carlito');
+    expect(getFontFallbackCandidates('Georgia')[0]).toBe('Gelasio');
+    expect(getFontFallbackCandidates('Arial Narrow')[0]).toBe('Liberation Sans Narrow');
+    expect(getFontFallbackCandidates('Palatino Linotype')[0]).toBe('TeX Gyre Pagella');
+    expect(getFontFallbackCandidates('Century Gothic')[0]).toBe('TeX Gyre Adventor');
+    expect(getFontFallbackCandidates('Comic Sans MS')[0]).toBe('Comic Neue');
+    expect(classifyPreviewFont('JetBrains Mono')).toMatchObject({ monospace: true, evidence: 'known' });
+    expect(classifyPreviewFont('Source Han Serif TC')).toMatchObject({ serif: true, script: 'cjk-tc', evidence: 'known' });
+    expect(classifyPreviewFont('BIZ UDPGothic')).toMatchObject({ serif: false, script: 'japanese', evidence: 'known' });
+    expect(classifyPreviewFont('MS Mincho')).toMatchObject({ serif: true, script: 'japanese', evidence: 'known' });
+    expect(classifyPreviewFont('Gulim')).toMatchObject({ serif: false, script: 'korean', evidence: 'known' });
+    expect(classifyPreviewFont('Gungsuh')).toMatchObject({ serif: true, script: 'korean', evidence: 'known' });
+    expect(classifyPreviewFont('微軟正黑體')).toMatchObject({ serif: false, script: 'cjk-tc', evidence: 'known' });
+    expect(classifyPreviewFont('ＭＳ 明朝')).toMatchObject({ serif: true, script: 'japanese', evidence: 'known' });
+    expect(classifyPreviewFont('メイリオ')).toMatchObject({ serif: false, script: 'japanese', evidence: 'known' });
+    expect(classifyPreviewFont('굴림')).toMatchObject({ serif: false, script: 'korean', evidence: 'known' });
+    expect(classifyPreviewFont('바탕')).toMatchObject({ serif: true, script: 'korean', evidence: 'known' });
     expect(getFontFallbackCandidates('Unknown', { monospace: true })).toContain('Liberation Mono');
     expect(getFontFallbackCandidates('Unknown', { style: 'decorative' })).not.toContain('Arial');
     expect(getFontFallbackCandidates('Unknown', { serif: true, script: 'japanese' })).toContain('Noto Serif CJK JP');

@@ -2134,11 +2134,39 @@ function parseConnectorDraft(node: XmlRecord, context: ParseContext): SlideItemD
     ? resolveStyleEffect(node['p:style'] as XmlRecord | undefined, context.theme, context.colorMap, context.themeFormatScheme)
     : undefined;
   const hyperlink = parseHyperlink(node['p:nvCxnSpPr']?.['p:cNvPr']?.['a:hlinkClick'] as XmlRecord | undefined, context);
+  const prstGeom = asXmlRecordNode(node['p:spPr']?.['a:prstGeom']);
+  const presetName = typeof prstGeom?.prst === 'string' ? prstGeom.prst : undefined;
+  const resolvedConnectorType =
+    presetName === 'lineInv' ||
+    presetName === 'bentConnector2' ||
+    presetName === 'bentConnector3' ||
+    presetName === 'bentConnector4' ||
+    presetName === 'bentConnector5' ||
+    presetName === 'curvedConnector2' ||
+    presetName === 'curvedConnector3' ||
+    presetName === 'curvedConnector4' ||
+    presetName === 'curvedConnector5'
+      ? presetName
+      : 'line';
+  const connectorAdjustments = parseGeometryAdjustments(
+    prstGeom?.['a:avLst'],
+    context,
+    customGeometryBuiltins(transformInfo.transform.width, transformInfo.transform.height)
+  );
   const item: ShapeItem = {
     id: createId('connector'),
     name: getName(node, ['p:nvCxnSpPr', 'p:cNvPr']) ?? 'connector',
     kind: 'shape',
-    shapeType: 'line',
+    shapeType: resolvedConnectorType,
+    ...(resolvedConnectorType !== 'line'
+      ? {
+          geometry: {
+            type: 'preset' as const,
+            preset: resolvedConnectorType,
+            adjustments: connectorAdjustments
+          }
+        }
+      : {}),
     transform: transformInfo.transform,
     fill: { type: 'none' },
     line: mergeResolvedLineStyles(lineInfo.line, styleLineInfo?.line, lineInfo.hasLine),
@@ -5449,6 +5477,7 @@ function normalizeShapeType(value: unknown): ShapeItem['shapeType'] {
     case 'horizontalScroll':
     case 'verticalScroll':
     case 'ellipseRibbon':
+    case 'ellipseRibbon2':
     case 'noSmoking':
     case 'bevel':
     case 'chevron':
@@ -5476,6 +5505,48 @@ function normalizeShapeType(value: unknown): ShapeItem['shapeType'] {
     case 'accentCallout1':
     case 'accentCallout2':
     case 'accentCallout3':
+    case 'borderCallout1':
+    case 'borderCallout2':
+    case 'borderCallout3':
+    case 'callout1':
+    case 'callout2':
+    case 'callout3':
+    case 'lineInv':
+    case 'bentConnector2':
+    case 'bentConnector3':
+    case 'bentConnector4':
+    case 'bentConnector5':
+    case 'curvedConnector2':
+    case 'curvedConnector3':
+    case 'curvedConnector4':
+    case 'curvedConnector5':
+    case 'irregularSeal1':
+    case 'irregularSeal2':
+    case 'actionButtonBlank':
+    case 'actionButtonForwardNext':
+    case 'actionButtonBackPrevious':
+    case 'actionButtonBeginning':
+    case 'actionButtonEnd':
+    case 'actionButtonHome':
+    case 'actionButtonDocument':
+    case 'actionButtonReturn':
+    case 'actionButtonSound':
+    case 'actionButtonMovie':
+    case 'actionButtonInformation':
+    case 'actionButtonHelp':
+    case 'cloudCallout':
+    case 'swooshArrow':
+    case 'circularArrow':
+    case 'cornerTabs':
+    case 'squareTabs':
+    case 'plaqueTabs':
+    case 'pieWedge':
+    case 'chartPlus':
+    case 'chartStar':
+    case 'chartX':
+    case 'nonIsoscelesTrapezoid':
+    case 'leftRightCircularArrow':
+    case 'leftRightRibbon':
     case 'leftRightArrowCallout':
     case 'quadArrowCallout':
     case 'leftArrowCallout':

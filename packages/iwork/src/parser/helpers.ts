@@ -840,6 +840,11 @@ function parseSvgPathString(value: string): CustomShapeCommand[] {
   let currentY = 0;
   let subpathX = 0;
   let subpathY = 0;
+  let lastCommand = '';
+  let lastCubicControlX = 0;
+  let lastCubicControlY = 0;
+  let lastQuadControlX = 0;
+  let lastQuadControlY = 0;
 
   const readNumber = (): number | undefined => {
     const token = tokens[cursor];
@@ -866,6 +871,7 @@ function parseSvgPathString(value: string): CustomShapeCommand[] {
       commands.push({ type: 'Z' });
       currentX = subpathX;
       currentY = subpathY;
+      lastCommand = 'Z';
       command = '';
       continue;
     }
@@ -884,6 +890,7 @@ function parseSvgPathString(value: string): CustomShapeCommand[] {
       commands.push({ type: 'L', x, y });
       currentX = x;
       currentY = y;
+      lastCommand = normalized;
       continue;
     }
 
@@ -899,6 +906,7 @@ function parseSvgPathString(value: string): CustomShapeCommand[] {
       commands.push({ type: normalized === 'M' ? 'M' : 'L', x, y });
       currentX = x;
       currentY = y;
+      lastCommand = normalized;
       if (normalized === 'M') {
         subpathX = x;
         subpathY = y;
@@ -919,8 +927,24 @@ function parseSvgPathString(value: string): CustomShapeCommand[] {
       const [x1, y1] = point(controlX, controlY);
       const [x, y] = point(endX, endY);
       commands.push({ type: 'Q', x1, y1, x, y });
+      lastQuadControlX = x1;
+      lastQuadControlY = y1;
       currentX = x;
       currentY = y;
+      lastCommand = 'Q';
+      continue;
+    }
+
+    if (normalized === 'T') {
+      const x1 = lastCommand === 'Q' || lastCommand === 'T' ? 2 * currentX - lastQuadControlX : currentX;
+      const y1 = lastCommand === 'Q' || lastCommand === 'T' ? 2 * currentY - lastQuadControlY : currentY;
+      const [x, y] = point(firstX, firstY);
+      commands.push({ type: 'Q', x1, y1, x, y });
+      lastQuadControlX = x1;
+      lastQuadControlY = y1;
+      currentX = x;
+      currentY = y;
+      lastCommand = 'T';
       continue;
     }
 
@@ -937,17 +961,143 @@ function parseSvgPathString(value: string): CustomShapeCommand[] {
       const [cx, cy] = point(x2, y2);
       const [x, y] = point(x3, y3);
       commands.push({ type: 'C', x1, y1, x2: cx, y2: cy, x, y });
+      lastCubicControlX = cx;
+      lastCubicControlY = cy;
       currentX = x;
       currentY = y;
+      lastCommand = 'C';
       continue;
     }
 
-    // Unsupported SVG commands (arcs/smooth curves) are skipped safely. The
-    // archive's structured Path.Element representation remains the fallback.
+    if (normalized === 'S') {
+      const x3 = readNumber();
+      const y3 = x3 == null ? undefined : readNumber();
+      if (x3 == null || y3 == null) {
+        command = '';
+        continue;
+      }
+      const x1 = lastCommand === 'C' || lastCommand === 'S' ? 2 * currentX - lastCubicControlX : currentX;
+      const y1 = lastCommand === 'C' || lastCommand === 'S' ? 2 * currentY - lastCubicControlY : currentY;
+      const [cx, cy] = point(firstX, firstY);
+      const [x, y] = point(x3, y3);
+      commands.push({ type: 'C', x1, y1, x2: cx, y2: cy, x, y });
+      lastCubicControlX = cx;
+      lastCubicControlY = cy;
+      currentX = x;
+      currentY = y;
+      lastCommand = 'S';
+      continue;
+    }
+
+    if (normalized === 'A') {
+      const rx = Math.abs(firstX);
+      const ry = Math.abs(firstY);
+      const rotation = readNumber();
+      const largeArc = rotation == null ? undefined : readNumber();
+      const sweep = largeArc == null ? undefined : readNumber();
+      const endX = sweep == null ? undefined : readNumber();
+      const endY = endX == null ? undefined : readNumber();
+      if (rotation == null || largeArc == null || sweep == null || endX == null || endY == null) {
+        command = '';
+        continue;
+      }
+      const [x, y] = point(endX, endY);
+      const arcCommands = svgArcToCubicCommands(currentX, currentY, rx, ry, rotation, largeArc !== 0, sweep !== 0, x, y);
+      commands.push(...arcCommands);
+      currentX = x;
+      currentY = y;
+      lastCommand = 'A';
+      continue;
+    }
+
+    lastCommand = '';
     command = '';
   }
 
   return commands;
+}
+
+function svgArcToCubicCommands(
+  x0: number,
+  y0: number,
+  rxInput: number,
+  ryInput: number,
+  rotationDeg: number,
+  largeArc: boolean,
+  sweep: boolean,
+  x: number,
+  y: number
+): CustomShapeCommand[] {
+  if (x0 === x && y0 === y) return [];
+  if (rxInput === 0 || ryInput === 0) return [{ type: 'L', x, y }];
+
+  const phi = (rotationDeg * Math.PI) / 180;
+  const cosPhi = Math.cos(phi);
+  const sinPhi = Math.sin(phi);
+  const dx2 = (x0 - x) / 2;
+  const dy2 = (y0 - y) / 2;
+  const x1p = cosPhi * dx2 + sinPhi * dy2;
+  const y1p = -sinPhi * dx2 + cosPhi * dy2;
+
+  let rx = rxInput;
+  let ry = ryInput;
+  const lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+  if (lambda > 1) {
+    const scale = Math.sqrt(lambda);
+    rx *= scale;
+    ry *= scale;
+  }
+
+  const rx2 = rx * rx;
+  const ry2 = ry * ry;
+  const x1p2 = x1p * x1p;
+  const y1p2 = y1p * y1p;
+  const num = Math.max(0, rx2 * ry2 - rx2 * y1p2 - ry2 * x1p2);
+  const den = rx2 * y1p2 + ry2 * x1p2;
+  const coef = (largeArc === sweep ? -1 : 1) * (den === 0 ? 0 : Math.sqrt(num / den));
+  const cxp = (coef * rx * y1p) / ry;
+  const cyp = (-coef * ry * x1p) / rx;
+  const cx = cosPhi * cxp - sinPhi * cyp + (x0 + x) / 2;
+  const cy = sinPhi * cxp + cosPhi * cyp + (y0 + y) / 2;
+
+  const angle = (ux: number, uy: number, vx: number, vy: number): number => {
+    const dot = ux * vx + uy * vy;
+    const len = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+    const ratio = len === 0 ? 1 : Math.min(1, Math.max(-1, dot / len));
+    return (ux * vy - uy * vx < 0 ? -1 : 1) * Math.acos(ratio);
+  };
+
+  const ux = (x1p - cxp) / rx;
+  const uy = (y1p - cyp) / ry;
+  const vx = (-x1p - cxp) / rx;
+  const vy = (-y1p - cyp) / ry;
+  const startAngle = angle(1, 0, ux, uy);
+  let sweepAngle = angle(ux, uy, vx, vy);
+  if (!sweep && sweepAngle > 0) sweepAngle -= 2 * Math.PI;
+  if (sweep && sweepAngle < 0) sweepAngle += 2 * Math.PI;
+
+  const segments = Math.max(1, Math.ceil(Math.abs(sweepAngle) / (Math.PI / 2)));
+  const delta = sweepAngle / segments;
+  const alpha = (4 / 3) * Math.tan(delta / 4);
+  const mapPoint = (px: number, py: number): [number, number] => [
+    cx + cosPhi * rx * px - sinPhi * ry * py,
+    cy + sinPhi * rx * px + cosPhi * ry * py
+  ];
+
+  const result: CustomShapeCommand[] = [];
+  for (let i = 0; i < segments; i++) {
+    const t1 = startAngle + i * delta;
+    const t2 = t1 + delta;
+    const cos1 = Math.cos(t1);
+    const sin1 = Math.sin(t1);
+    const cos2 = Math.cos(t2);
+    const sin2 = Math.sin(t2);
+    const [x1, y1] = mapPoint(cos1 - alpha * sin1, sin1 + alpha * cos1);
+    const [x2, y2] = mapPoint(cos2 + alpha * sin2, sin2 - alpha * cos2);
+    const [ex, ey] = i === segments - 1 ? [x, y] : mapPoint(cos2, sin2);
+    result.push({ type: 'C', x1, y1, x2, y2, x: ex, y: ey });
+  }
+  return result;
 }
 
 function pathToGeometry(pathLike: unknown, width: number, height: number): CustomShapeGeometry | undefined {
@@ -1913,37 +2063,58 @@ function formatPagesNumber(value: number, format: number | undefined): string | 
   }
 }
 
-function toRoman(value: number): string {
+export function toRoman(value: number): string {
+  if (!Number.isFinite(value) || value < 1 || value >= 4000) return String(value);
+  let remaining = Math.floor(value);
   const symbols: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'],
     [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
   let result = '';
   for (const [unit, symbol] of symbols) {
-    while (value >= unit) {
+    while (remaining >= unit) {
       result += symbol;
-      value -= unit;
+      remaining -= unit;
     }
   }
   return result;
 }
 
-function toAlpha(value: number): string {
+export function toAlpha(value: number): string {
+  if (!Number.isFinite(value) || value < 1) return String(value);
+  let remaining = Math.floor(value);
   let result = '';
-  while (value > 0) {
-    value--;
-    result = String.fromCharCode(65 + value % 26) + result;
-    value = Math.floor(value / 26);
+  while (remaining > 0) {
+    remaining--;
+    result = String.fromCharCode(65 + remaining % 26) + result;
+    remaining = Math.floor(remaining / 26);
   }
   return result;
 }
 
-function toCjkCounting(value: number): string {
+export function toCjkCounting(value: number): string {
   const digits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
-  if (value <= 0) return String(value);
-  if (value < 10) return digits[value];
-  if (value === 10) return '十';
-  if (value < 20) return `十${digits[value % 10]}`;
-  if (value < 100) return `${digits[Math.floor(value / 10)]}十${value % 10 ? digits[value % 10] : ''}`;
-  return String(value);
+  if (value <= 0 || value >= 10000 || !Number.isFinite(value)) return String(value);
+  const n = Math.floor(value);
+  if (n < 10) return digits[n];
+  if (n === 10) return '十';
+  if (n < 20) return `十${digits[n % 10]}`;
+  if (n < 100) return `${digits[Math.floor(n / 10)]}十${n % 10 ? digits[n % 10] : ''}`;
+  const units = ['', '十', '百', '千'];
+  const parts = [Math.floor(n / 1000), Math.floor((n % 1000) / 100), Math.floor((n % 100) / 10), n % 10];
+  let result = '';
+  let pendingZero = false;
+  for (let i = 0; i < parts.length; i++) {
+    const digit = parts[i];
+    if (digit === 0) {
+      if (result) pendingZero = true;
+      continue;
+    }
+    if (pendingZero) {
+      result += '零';
+      pendingZero = false;
+    }
+    result += `${digits[digit]}${units[3 - i]}`;
+  }
+  return result;
 }
 
 function toJapaneseSyllable(value: number, katakana: boolean, iroha: boolean): string {

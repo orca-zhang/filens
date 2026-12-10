@@ -79,6 +79,7 @@ export type PresetShapeType = Extract<
   | 'horizontalScroll'
   | 'verticalScroll'
   | 'ellipseRibbon'
+  | 'ellipseRibbon2'
   | 'noSmoking'
   | 'cube'
   | 'bevel'
@@ -149,6 +150,48 @@ export type PresetShapeType = Extract<
   | 'accentCallout1'
   | 'accentCallout2'
   | 'accentCallout3'
+  | 'borderCallout1'
+  | 'borderCallout2'
+  | 'borderCallout3'
+  | 'callout1'
+  | 'callout2'
+  | 'callout3'
+  | 'lineInv'
+  | 'bentConnector2'
+  | 'bentConnector3'
+  | 'bentConnector4'
+  | 'bentConnector5'
+  | 'curvedConnector2'
+  | 'curvedConnector3'
+  | 'curvedConnector4'
+  | 'curvedConnector5'
+  | 'irregularSeal1'
+  | 'irregularSeal2'
+  | 'actionButtonBlank'
+  | 'actionButtonForwardNext'
+  | 'actionButtonBackPrevious'
+  | 'actionButtonBeginning'
+  | 'actionButtonEnd'
+  | 'actionButtonHome'
+  | 'actionButtonDocument'
+  | 'actionButtonReturn'
+  | 'actionButtonSound'
+  | 'actionButtonMovie'
+  | 'actionButtonInformation'
+  | 'actionButtonHelp'
+  | 'cloudCallout'
+  | 'swooshArrow'
+  | 'circularArrow'
+  | 'cornerTabs'
+  | 'squareTabs'
+  | 'plaqueTabs'
+  | 'pieWedge'
+  | 'chartPlus'
+  | 'chartStar'
+  | 'chartX'
+  | 'nonIsoscelesTrapezoid'
+  | 'leftRightCircularArrow'
+  | 'leftRightRibbon'
 >;
 
 export type PresetPaint = 'fill' | 'stroke' | 'none' | string;
@@ -214,7 +257,7 @@ export interface PresetShapeDefinition {
 export interface PresetShapeAlias {
   base: PresetShapeType;
   swapAxes?: boolean;
-  transform?: 'mirrorX' | 'rotate90' | 'rotate-90';
+  transform?: 'mirrorX' | 'mirrorY' | 'rotate90' | 'rotate-90';
 }
 
 const FULL_ROTATION = 21600000;
@@ -4036,6 +4079,1002 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
       ] }
     ]
   },
+  borderCallout1: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 112500), guide('adj4', -38333),
+      guide('y1', div(mul('h', 'adj1'), 100000)), guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)), guide('x2', div(mul('w', 'adj4'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' }] }
+    ]
+  },
+  borderCallout2: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 18750), guide('adj4', -16667),
+      guide('adj5', 112500), guide('adj6', -46667),
+      guide('y1', div(mul('h', 'adj1'), 100000)), guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)), guide('x2', div(mul('w', 'adj4'), 100000)),
+      guide('y3', div(mul('h', 'adj5'), 100000)), guide('x3', div(mul('w', 'adj6'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [
+        { type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' }, { type: 'L', x: 'x3', y: 'y3' }
+      ] }
+    ]
+  },
+  borderCallout3: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 18750), guide('adj4', -16667),
+      guide('adj5', 100000), guide('adj6', -16667), guide('adj7', 112963), guide('adj8', -8333),
+      guide('y1', div(mul('h', 'adj1'), 100000)), guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)), guide('x2', div(mul('w', 'adj4'), 100000)),
+      guide('y3', div(mul('h', 'adj5'), 100000)), guide('x3', div(mul('w', 'adj6'), 100000)),
+      guide('y4', div(mul('h', 'adj7'), 100000)), guide('x4', div(mul('w', 'adj8'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [
+        { type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' },
+        { type: 'L', x: 'x3', y: 'y3' }, { type: 'L', x: 'x4', y: 'y4' }
+      ] }
+    ]
+  },
+  callout1: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 112500), guide('adj4', -38333),
+      guide('y1', div(mul('h', 'adj1'), 100000)), guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)), guide('x2', div(mul('w', 'adj4'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path', stroke: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' }] }
+    ]
+  },
+  callout2: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 18750), guide('adj4', -16667),
+      guide('adj5', 112500), guide('adj6', -46667),
+      guide('y1', div(mul('h', 'adj1'), 100000)), guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)), guide('x2', div(mul('w', 'adj4'), 100000)),
+      guide('y3', div(mul('h', 'adj5'), 100000)), guide('x3', div(mul('w', 'adj6'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path', stroke: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [
+        { type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' }, { type: 'L', x: 'x3', y: 'y3' }
+      ] }
+    ]
+  },
+  callout3: {
+    guides: [
+      guide('adj1', 18750), guide('adj2', -8333), guide('adj3', 18750), guide('adj4', -16667),
+      guide('adj5', 100000), guide('adj6', -16667), guide('adj7', 112963), guide('adj8', -8333),
+      guide('y1', div(mul('h', 'adj1'), 100000)), guide('x1', div(mul('w', 'adj2'), 100000)),
+      guide('y2', div(mul('h', 'adj3'), 100000)), guide('x2', div(mul('w', 'adj4'), 100000)),
+      guide('y3', div(mul('h', 'adj5'), 100000)), guide('x3', div(mul('w', 'adj6'), 100000)),
+      guide('y4', div(mul('h', 'adj7'), 100000)), guide('x4', div(mul('w', 'adj8'), 100000))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path', stroke: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [
+        { type: 'M', x: 'x1', y: 'y1' }, { type: 'L', x: 'x2', y: 'y2' },
+        { type: 'L', x: 'x3', y: 'y3' }, { type: 'L', x: 'x4', y: 'y4' }
+      ] }
+    ]
+  },
+  lineInv: {
+    elements: [
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'l', y: 'b' }, { type: 'L', x: 'r', y: 't' }] }
+    ]
+  },
+  bentConnector2: {
+    elements: [
+      {
+        kind: 'path', fill: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' }, { type: 'L', x: 'r', y: 'b' }
+        ]
+      }
+    ]
+  },
+  bentConnector3: {
+    guides: [
+      guide('adj1', 50000),
+      guide('x1', div(mul('w', 'adj1'), 100000))
+    ],
+    elements: [
+      {
+        kind: 'path', fill: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'x1', y: 't' },
+          { type: 'L', x: 'x1', y: 'b' }, { type: 'L', x: 'r', y: 'b' }
+        ]
+      }
+    ]
+  },
+  curvedConnector2: {
+    elements: [
+      {
+        kind: 'path', fill: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'Q', x1: 'r', y1: 't', x: 'r', y: 'b' }
+        ]
+      }
+    ]
+  },
+  curvedConnector3: {
+    guides: [
+      guide('adj1', 50000),
+      guide('x1', div(mul('w', 'adj1'), 100000))
+    ],
+    elements: [
+      {
+        kind: 'path', fill: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'Q', x1: 'x1', y1: 't', x: 'x1', y: 'vc' },
+          { type: 'Q', x1: 'x1', y1: 'b', x: 'r', y: 'b' }
+        ]
+      }
+    ]
+  },
+  bentConnector4: {
+    guides: [
+      guide('adj1', 50000),
+      guide('adj2', 50000),
+      guide('x1', div(mul('w', 'adj1'), 100000)),
+      guide('y2', div(mul('h', 'adj2'), 100000))
+    ],
+    elements: [
+      {
+        kind: 'path', fill: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'x1', y: 't' },
+          { type: 'L', x: 'x1', y: 'y2' },
+          { type: 'L', x: 'r', y: 'y2' },
+          { type: 'L', x: 'r', y: 'b' }
+        ]
+      }
+    ]
+  },
+  bentConnector5: {
+    guides: [
+      guide('adj1', 50000),
+      guide('adj2', 50000),
+      guide('adj3', 50000),
+      guide('x1', div(mul('w', 'adj1'), 100000)),
+      guide('y2', div(mul('h', 'adj2'), 100000)),
+      guide('x3', div(mul('w', 'adj3'), 100000))
+    ],
+    elements: [
+      {
+        kind: 'path', fill: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'x1', y: 't' },
+          { type: 'L', x: 'x1', y: 'y2' },
+          { type: 'L', x: 'x3', y: 'y2' },
+          { type: 'L', x: 'x3', y: 'b' },
+          { type: 'L', x: 'r', y: 'b' }
+        ]
+      }
+    ]
+  },
+  curvedConnector4: {
+    guides: [
+      guide('adj1', 50000),
+      guide('adj2', 50000),
+      guide('x1', div(mul('w', 'adj1'), 100000)),
+      guide('x2', div(add('x1', 'r'), 2)),
+      guide('y2', div(mul('h', 'adj2'), 100000)),
+      guide('y1', div(add('t', 'y2'), 2))
+    ],
+    elements: [
+      {
+        kind: 'path', fill: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'Q', x1: 'x1', y1: 't', x: 'x1', y: 'y1' },
+          { type: 'Q', x1: 'x1', y1: 'y2', x: 'x2', y: 'y2' },
+          { type: 'Q', x1: 'r', y1: 'y2', x: 'r', y: 'b' }
+        ]
+      }
+    ]
+  },
+  curvedConnector5: {
+    guides: [
+      guide('adj1', 50000),
+      guide('adj2', 50000),
+      guide('adj3', 50000),
+      guide('x1', div(mul('w', 'adj1'), 100000)),
+      guide('x3', div(mul('w', 'adj3'), 100000)),
+      guide('x2', div(add('x1', 'x3'), 2)),
+      guide('y2', div(mul('h', 'adj2'), 100000)),
+      guide('y1', div(add('t', 'y2'), 2)),
+      guide('y3', div(add('y2', 'b'), 2))
+    ],
+    elements: [
+      {
+        kind: 'path', fill: 'none', commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'Q', x1: 'x1', y1: 't', x: 'x1', y: 'y1' },
+          { type: 'Q', x1: 'x1', y1: 'y2', x: 'x2', y: 'y2' },
+          { type: 'Q', x1: 'x3', y1: 'y2', x: 'x3', y: 'y3' },
+          { type: 'Q', x1: 'x3', y1: 'b', x: 'r', y: 'b' }
+        ]
+      }
+    ]
+  },
+  irregularSeal1: {
+    textBounds: {
+      left: mul('w', 4680 / 21600),
+      top: mul('h', 6660 / 21600),
+      right: mul('w', 5940 / 21600),
+      bottom: mul('h', 6660 / 21600)
+    },
+    elements: [
+      {
+        kind: 'polygon',
+        points: [
+          { x: mul('w', 10800 / 21600), y: mul('h', 5940 / 21600) },
+          { x: mul('w', 14760 / 21600), y: 0 },
+          { x: mul('w', 14400 / 21600), y: mul('h', 5400 / 21600) },
+          { x: mul('w', 19080 / 21600), y: mul('h', 4500 / 21600) },
+          { x: mul('w', 17280 / 21600), y: mul('h', 7560 / 21600) },
+          { x: 'r', y: mul('h', 8460 / 21600) },
+          { x: mul('w', 18180 / 21600), y: mul('h', 10980 / 21600) },
+          { x: 'r', y: mul('h', 14040 / 21600) },
+          { x: mul('w', 17100 / 21600), y: mul('h', 13680 / 21600) },
+          { x: mul('w', 18360 / 21600), y: mul('h', 18720 / 21600) },
+          { x: mul('w', 14220 / 21600), y: mul('h', 15120 / 21600) },
+          { x: mul('w', 13500 / 21600), y: mul('h', 20340 / 21600) },
+          { x: mul('w', 10800 / 21600), y: mul('h', 15660 / 21600) },
+          { x: mul('w', 8820 / 21600), y: 'b' },
+          { x: mul('w', 8100 / 21600), y: mul('h', 16200 / 21600) },
+          { x: mul('w', 4860 / 21600), y: mul('h', 18000 / 21600) },
+          { x: mul('w', 5940 / 21600), y: mul('h', 14760 / 21600) },
+          { x: 0, y: mul('h', 15300 / 21600) },
+          { x: mul('w', 3780 / 21600), y: mul('h', 12420 / 21600) },
+          { x: 0, y: mul('h', 9000 / 21600) },
+          { x: mul('w', 4680 / 21600), y: mul('h', 8100 / 21600) },
+          { x: 0, y: mul('h', 2700 / 21600) },
+          { x: mul('w', 7740 / 21600), y: mul('h', 6840 / 21600) },
+          { x: mul('w', 8820 / 21600), y: mul('h', 2700 / 21600) }
+        ]
+      }
+    ]
+  },
+  irregularSeal2: {
+    textBounds: {
+      left: mul('w', 5580 / 21600),
+      top: mul('h', 6300 / 21600),
+      right: mul('w', 5400 / 21600),
+      bottom: mul('h', 6660 / 21600)
+    },
+    elements: [
+      {
+        kind: 'polygon',
+        points: [
+          { x: mul('w', 11340 / 21600), y: mul('h', 4680 / 21600) },
+          { x: mul('w', 14400 / 21600), y: 0 },
+          { x: mul('w', 14040 / 21600), y: mul('h', 4320 / 21600) },
+          { x: mul('w', 17640 / 21600), y: mul('h', 3600 / 21600) },
+          { x: mul('w', 16200 / 21600), y: mul('h', 5940 / 21600) },
+          { x: mul('w', 19980 / 21600), y: mul('h', 6660 / 21600) },
+          { x: mul('w', 16920 / 21600), y: mul('h', 8640 / 21600) },
+          { x: 'r', y: mul('h', 10980 / 21600) },
+          { x: mul('w', 16380 / 21600), y: mul('h', 10800 / 21600) },
+          { x: mul('w', 17820 / 21600), y: mul('h', 15120 / 21600) },
+          { x: mul('w', 13320 / 21600), y: mul('h', 12060 / 21600) },
+          { x: mul('w', 12420 / 21600), y: mul('h', 16560 / 21600) },
+          { x: mul('w', 9540 / 21600), y: mul('h', 12420 / 21600) },
+          { x: mul('w', 7200 / 21600), y: mul('h', 18180 / 21600) },
+          { x: mul('w', 6300 / 21600), y: mul('h', 12960 / 21600) },
+          { x: mul('w', 3060 / 21600), y: mul('h', 14760 / 21600) },
+          { x: mul('w', 4140 / 21600), y: mul('h', 11520 / 21600) },
+          { x: 0, y: mul('h', 12060 / 21600) },
+          { x: mul('w', 2700 / 21600), y: mul('h', 9540 / 21600) },
+          { x: 0, y: mul('h', 6660 / 21600) },
+          { x: mul('w', 3420 / 21600), y: mul('h', 5760 / 21600) },
+          { x: 0, y: mul('h', 1440 / 21600) },
+          { x: mul('w', 6120 / 21600), y: mul('h', 4680 / 21600) },
+          { x: mul('w', 7020 / 21600), y: mul('h', 1440 / 21600) },
+          { x: mul('w', 9540 / 21600), y: mul('h', 4140 / 21600) },
+          { x: mul('w', 11340 / 21600), y: 0 }
+        ]
+      }
+    ]
+  },
+  actionButtonBlank: {
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      }
+    ]
+  },
+  actionButtonForwardNext: {
+    guides: [
+      guide('g', mul('ss', 0.375)),
+      guide('x1', sub('hc', 'g')),
+      guide('x2', add('hc', 'g')),
+      guide('y1', sub('vc', 'g')),
+      guide('y2', add('vc', 'g'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x1', y: 'y1' },
+          { x: 'x2', y: 'vc' },
+          { x: 'x1', y: 'y2' }
+        ]
+      }
+    ]
+  },
+  actionButtonBackPrevious: {
+    guides: [
+      guide('g', mul('ss', 0.375)),
+      guide('x1', sub('hc', 'g')),
+      guide('x2', add('hc', 'g')),
+      guide('y1', sub('vc', 'g')),
+      guide('y2', add('vc', 'g'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x2', y: 'y1' },
+          { x: 'x1', y: 'vc' },
+          { x: 'x2', y: 'y2' }
+        ]
+      }
+    ]
+  },
+  actionButtonBeginning: {
+    guides: [
+      guide('g', mul('ss', 0.375)),
+      guide('bar', mul('ss', 0.125)),
+      guide('x1', sub('hc', 'g')),
+      guide('x2', add('x1', 'bar')),
+      guide('x3', add('x2', mul('ss', 0.0625))),
+      guide('x4', add('hc', 'g')),
+      guide('y1', sub('vc', 'g')),
+      guide('y2', add('vc', 'g'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x1', y: 'y1' },
+          { x: 'x2', y: 'y1' },
+          { x: 'x2', y: 'y2' },
+          { x: 'x1', y: 'y2' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x4', y: 'y1' },
+          { x: 'x3', y: 'vc' },
+          { x: 'x4', y: 'y2' }
+        ]
+      }
+    ]
+  },
+  actionButtonEnd: {
+    guides: [
+      guide('g', mul('ss', 0.375)),
+      guide('bar', mul('ss', 0.125)),
+      guide('x1', sub('hc', 'g')),
+      guide('x4', add('hc', 'g')),
+      guide('x3', sub('x4', 'bar')),
+      guide('x2', sub('x3', mul('ss', 0.0625))),
+      guide('y1', sub('vc', 'g')),
+      guide('y2', add('vc', 'g'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x1', y: 'y1' },
+          { x: 'x2', y: 'vc' },
+          { x: 'x1', y: 'y2' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x3', y: 'y1' },
+          { x: 'x4', y: 'y1' },
+          { x: 'x4', y: 'y2' },
+          { x: 'x3', y: 'y2' }
+        ]
+      }
+    ]
+  },
+  actionButtonHome: {
+    guides: [
+      guide('g', mul('ss', 0.375)),
+      guide('x1', sub('hc', 'g')),
+      guide('x2', add('hc', 'g')),
+      guide('x3', sub('hc', mul('ss', 0.25))),
+      guide('x4', add('hc', mul('ss', 0.25))),
+      guide('y1', sub('vc', 'g')),
+      guide('y2', 'vc'),
+      guide('y3', add('vc', 'g'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'hc', y: 'y1' },
+          { x: 'x2', y: 'y2' },
+          { x: 'x1', y: 'y2' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x3', y: 'y2' },
+          { x: 'x4', y: 'y2' },
+          { x: 'x4', y: 'y3' },
+          { x: 'x3', y: 'y3' }
+        ]
+      }
+    ]
+  },
+  actionButtonDocument: {
+    guides: [
+      guide('g', mul('ss', 0.375)),
+      guide('x1', sub('hc', mul('ss', 0.28))),
+      guide('x3', add('hc', mul('ss', 0.28))),
+      guide('x2', sub('x3', mul('ss', 0.16))),
+      guide('y1', sub('vc', 'g')),
+      guide('y2', add('y1', mul('ss', 0.16))),
+      guide('y3', add('vc', 'g'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x1', y: 'y1' },
+          { x: 'x2', y: 'y1' },
+          { x: 'x3', y: 'y2' },
+          { x: 'x3', y: 'y3' },
+          { x: 'x1', y: 'y3' }
+        ]
+      }
+    ]
+  },
+  actionButtonReturn: {
+    guides: [
+      guide('g', mul('ss', 0.375)),
+      guide('x1', sub('hc', 'g')),
+      guide('x2', add('hc', 'g')),
+      guide('y1', sub('vc', 'g')),
+      guide('y2', add('vc', 'g'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'path',
+        fill: 'none',
+        commands: [
+          { type: 'M', x: 'x2', y: 'y1' },
+          { type: 'L', x: 'x2', y: 'vc' },
+          { type: 'Q', x1: 'x2', y1: 'y2', x: 'hc', y: 'y2' },
+          { type: 'Q', x1: 'x1', y1: 'y2', x: 'x1', y: 'vc' },
+          { type: 'L', x: 'x1', y: 'y1' }
+        ]
+      }
+    ]
+  },
+  actionButtonSound: {
+    guides: [
+      guide('g', mul('ss', 0.375)),
+      guide('x1', sub('hc', 'g')),
+      guide('x2', sub('hc', mul('ss', 0.125))),
+      guide('x3', add('hc', mul('ss', 0.1875))),
+      guide('y1', sub('vc', 'g')),
+      guide('y2', sub('vc', mul('ss', 0.125))),
+      guide('y3', add('vc', mul('ss', 0.125))),
+      guide('y4', add('vc', 'g'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x1', y: 'y2' },
+          { x: 'x2', y: 'y2' },
+          { x: 'x3', y: 'y1' },
+          { x: 'x3', y: 'y4' },
+          { x: 'x2', y: 'y3' },
+          { x: 'x1', y: 'y3' }
+        ]
+      }
+    ]
+  },
+  actionButtonMovie: {
+    guides: [
+      guide('g', mul('ss', 0.375)),
+      guide('x1', sub('hc', 'g')),
+      guide('x2', add('hc', mul('ss', 0.125))),
+      guide('x3', add('hc', 'g')),
+      guide('y1', sub('vc', mul('ss', 0.25))),
+      guide('y2', add('vc', mul('ss', 0.25)))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x1', y: 'y1' },
+          { x: 'x2', y: 'y1' },
+          { x: 'x2', y: 'y2' },
+          { x: 'x1', y: 'y2' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        fillOpacity: 0.25,
+        points: [
+          { x: 'x2', y: 'vc' },
+          { x: 'x3', y: 'y1' },
+          { x: 'x3', y: 'y2' }
+        ]
+      }
+    ]
+  },
+  actionButtonInformation: {
+    guides: [
+      guide('rIcon', mul('ss', 0.375))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      { kind: 'circle', fillOpacity: 0.25, cx: 'hc', cy: 'vc', r: 'rIcon' }
+    ]
+  },
+  actionButtonHelp: {
+    guides: [
+      guide('rIcon', mul('ss', 0.375))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' },
+          { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'L', x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      },
+      { kind: 'circle', fillOpacity: 0.25, cx: 'hc', cy: 'vc', r: 'rIcon' }
+    ]
+  },
+  cloudCallout: {
+    guides: [
+      guide('adj1', -20833),
+      guide('adj2', 62500),
+      guide('dxPos', div(mul('w', 'adj1'), 100000)),
+      guide('dyPos', div(mul('h', 'adj2'), 100000)),
+      guide('xPos', add('hc', 'dxPos')),
+      guide('yPos', add('vc', 'dyPos')),
+      guide('cx1', add('hc', mul('dxPos', 0.55))),
+      guide('cy1', add('vc', mul('dyPos', 0.55))),
+      guide('cx2', add('hc', mul('dxPos', 0.78))),
+      guide('cy2', add('vc', mul('dyPos', 0.78))),
+      guide('r1', mul('ss', 0.085)),
+      guide('r2', mul('ss', 0.055)),
+      guide('r3', mul('ss', 0.03))
+    ],
+    textBounds: {
+      left: mul('w', 0.16),
+      top: mul('h', 0.2),
+      right: mul('w', 0.16),
+      bottom: mul('h', 0.2)
+    },
+    elements: [
+      {
+        kind: 'ellipse',
+        cx: 'hc',
+        cy: 'vc',
+        rx: mul('w', 0.48),
+        ry: mul('h', 0.44)
+      },
+      { kind: 'circle', cx: 'cx1', cy: 'cy1', r: 'r1' },
+      { kind: 'circle', cx: 'cx2', cy: 'cy2', r: 'r2' },
+      { kind: 'circle', cx: 'xPos', cy: 'yPos', r: 'r3' }
+    ]
+  },
+  swooshArrow: {
+    guides: [
+      guide('adj1', 25000),
+      guide('adj2', 16667),
+      guide('y1', div(mul('h', 'adj1'), 100000)),
+      guide('x1', sub('r', div(mul('w', 'adj2'), 100000))),
+      guide('y2', add('y1', mul('h', 0.22)))
+    ],
+    textBounds: {
+      left: mul('w', 0.2),
+      top: mul('h', 0.35),
+      right: mul('w', 0.25),
+      bottom: mul('h', 0.2)
+    },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 'b' },
+          { type: 'Q', x1: mul('w', 0.12), y1: 'y1', x: 'x1', y: 'y1' },
+          { type: 'L', x: 'x1', y: 't' },
+          { type: 'L', x: 'r', y: 'y2' },
+          { type: 'L', x: 'x1', y: add('y2', mul('h', 0.22)) },
+          { type: 'L', x: 'x1', y: add('y1', mul('h', 0.28)) },
+          { type: 'Q', x1: mul('w', 0.28), y1: add('y1', mul('h', 0.28)), x: 'l', y: 'b' },
+          { type: 'Z' }
+        ]
+      }
+    ]
+  },
+  cornerTabs: {
+    guides: [
+      guide('dx', mul('ss', 0.125)),
+      guide('x1', add('l', 'dx')),
+      guide('x2', sub('r', 'dx')),
+      guide('y1', add('t', 'dx')),
+      guide('y2', sub('b', 'dx'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      { kind: 'polygon', points: [{ x: 'l', y: 't' }, { x: 'x1', y: 't' }, { x: 'l', y: 'y1' }] },
+      { kind: 'polygon', points: [{ x: 'r', y: 't' }, { x: 'r', y: 'y1' }, { x: 'x2', y: 't' }] },
+      { kind: 'polygon', points: [{ x: 'r', y: 'b' }, { x: 'x2', y: 'b' }, { x: 'r', y: 'y2' }] },
+      { kind: 'polygon', points: [{ x: 'l', y: 'b' }, { x: 'l', y: 'y2' }, { x: 'x1', y: 'b' }] }
+    ]
+  },
+  squareTabs: {
+    guides: [
+      guide('dx', mul('ss', 0.125)),
+      guide('x1', add('l', 'dx')),
+      guide('x2', sub('r', 'dx')),
+      guide('y1', add('t', 'dx')),
+      guide('y2', sub('b', 'dx'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      { kind: 'polygon', points: [{ x: 'l', y: 't' }, { x: 'x1', y: 't' }, { x: 'x1', y: 'y1' }, { x: 'l', y: 'y1' }] },
+      { kind: 'polygon', points: [{ x: 'x2', y: 't' }, { x: 'r', y: 't' }, { x: 'r', y: 'y1' }, { x: 'x2', y: 'y1' }] },
+      { kind: 'polygon', points: [{ x: 'x2', y: 'y2' }, { x: 'r', y: 'y2' }, { x: 'r', y: 'b' }, { x: 'x2', y: 'b' }] },
+      { kind: 'polygon', points: [{ x: 'l', y: 'y2' }, { x: 'x1', y: 'y2' }, { x: 'x1', y: 'b' }, { x: 'l', y: 'b' }] }
+    ]
+  },
+  plaqueTabs: {
+    guides: [
+      guide('dx', mul('ss', 0.125)),
+      guide('x1', add('l', 'dx')),
+      guide('x2', sub('r', 'dx')),
+      guide('y1', add('t', 'dx')),
+      guide('y2', sub('b', 'dx'))
+    ],
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      { kind: 'path', commands: [{ type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'x1', y: 't' }, { type: 'Q', x1: 'x1', y1: 'y1', x: 'l', y: 'y1' }, { type: 'Z' }] },
+      { kind: 'path', commands: [{ type: 'M', x: 'r', y: 't' }, { type: 'L', x: 'r', y: 'y1' }, { type: 'Q', x1: 'x2', y1: 'y1', x: 'x2', y: 't' }, { type: 'Z' }] },
+      { kind: 'path', commands: [{ type: 'M', x: 'r', y: 'b' }, { type: 'L', x: 'x2', y: 'b' }, { type: 'Q', x1: 'x2', y1: 'y2', x: 'r', y: 'y2' }, { type: 'Z' }] },
+      { kind: 'path', commands: [{ type: 'M', x: 'l', y: 'b' }, { type: 'L', x: 'l', y: 'y2' }, { type: 'Q', x1: 'x1', y1: 'y2', x: 'x1', y: 'b' }, { type: 'Z' }] }
+    ]
+  },
+  pieWedge: {
+    textBounds: { left: mul('w', 0.45), top: mul('h', 0.45), right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 'b' },
+          { type: 'A', rx: 'w', ry: 'h', rotation: 0, largeArc: 0, sweep: 1, x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' },
+          { type: 'Z' }
+        ]
+      }
+    ]
+  },
+  chartPlus: {
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'hc', y: 't' }, { type: 'L', x: 'hc', y: 'b' }] },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'l', y: 'vc' }, { type: 'L', x: 'r', y: 'vc' }] }
+    ]
+  },
+  chartX: {
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 'b' }] },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'r', y: 't' }, { type: 'L', x: 'l', y: 'b' }] }
+    ]
+  },
+  chartStar: {
+    textBounds: { left: 0, top: 0, right: 0, bottom: 0 },
+    elements: [
+      {
+        kind: 'path',
+        commands: [
+          { type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 't' },
+          { type: 'L', x: 'r', y: 'b' }, { type: 'L', x: 'l', y: 'b' }, { type: 'Z' }
+        ]
+      },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'hc', y: 't' }, { type: 'L', x: 'hc', y: 'b' }] },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'l', y: 'vc' }, { type: 'L', x: 'r', y: 'vc' }] },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'l', y: 't' }, { type: 'L', x: 'r', y: 'b' }] },
+      { kind: 'path', fill: 'none', commands: [{ type: 'M', x: 'r', y: 't' }, { type: 'L', x: 'l', y: 'b' }] }
+    ]
+  },
+  nonIsoscelesTrapezoid: {
+    guides: [
+      guide('adj1', 25000),
+      guide('adj2', 25000),
+      guide('a1', pin(0, 'adj1', 50000)),
+      guide('a2', pin(0, 'adj2', 50000)),
+      guide('x1', div(mul('ss', 'a1'), 100000)),
+      guide('dx2', div(mul('ss', 'a2'), 100000)),
+      guide('x2', sub('r', 'dx2')),
+      guide('il', div('x1', 2)),
+      guide('ir', div('dx2', 2))
+    ],
+    textBounds: { left: 'il', top: 0, right: 'ir', bottom: 0 },
+    elements: [
+      {
+        kind: 'polygon',
+        points: [
+          { x: 'l', y: 'b' },
+          { x: 'x1', y: 't' },
+          { x: 'x2', y: 't' },
+          { x: 'r', y: 'b' }
+        ]
+      }
+    ]
+  },
+  leftRightCircularArrow: {
+    guides: [
+      guide('rx', mul('w', 0.42)),
+      guide('ry', mul('h', 0.42)),
+      guide('x1', sub('hc', 'rx')),
+      guide('x2', add('hc', 'rx')),
+      guide('head', mul('ss', 0.14))
+    ],
+    textBounds: { left: mul('w', 0.25), top: mul('h', 0.25), right: mul('w', 0.25), bottom: mul('h', 0.25) },
+    elements: [
+      {
+        kind: 'path',
+        fill: 'none',
+        commands: [
+          { type: 'M', x: 'x1', y: 'vc' },
+          { type: 'A', rx: 'rx', ry: 'ry', rotation: 0, largeArc: 1, sweep: 1, x: 'x2', y: 'vc' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        points: [
+          { x: 'x1', y: add('vc', 'head') },
+          { x: sub('x1', 'head'), y: 'vc' },
+          { x: add('x1', 'head'), y: 'vc' }
+        ]
+      },
+      {
+        kind: 'polygon',
+        points: [
+          { x: 'x2', y: add('vc', 'head') },
+          { x: sub('x2', 'head'), y: 'vc' },
+          { x: add('x2', 'head'), y: 'vc' }
+        ]
+      }
+    ]
+  },
+  leftRightRibbon: {
+    guides: [
+      guide('adj1', 50000),
+      guide('adj2', 50000),
+      guide('adj3', 16667),
+      guide('y1', div(mul('h', 'adj1'), 100000)),
+      guide('x1', div(mul('w', 'adj3'), 100000)),
+      guide('x2', sub('r', 'x1')),
+      guide('dy', div(mul('h', 'adj2'), 200000)),
+      guide('y2', sub('vc', 'dy')),
+      guide('y3', add('vc', 'dy'))
+    ],
+    textBounds: { left: 'x1', top: 'y2', right: 'x1', bottom: sub('b', 'y3') },
+    elements: [
+      {
+        kind: 'polygon',
+        points: [
+          { x: 'l', y: 'vc' },
+          { x: 'x1', y: 't' },
+          { x: 'x1', y: 'y2' },
+          { x: 'x2', y: 'y2' },
+          { x: 'x2', y: 't' },
+          { x: 'r', y: 'vc' },
+          { x: 'x2', y: 'b' },
+          { x: 'x2', y: 'y3' },
+          { x: 'x1', y: 'y3' },
+          { x: 'x1', y: 'b' }
+        ]
+      }
+    ]
+  },
   rightArrowCallout: {
     guides: [
       guide('adj1', 25000),
@@ -4481,5 +5520,13 @@ export const presetShapeAliases: Partial<Record<PresetShapeType, PresetShapeAlia
     base: 'leftRightArrow',
     swapAxes: true,
     transform: 'rotate90'
+  },
+  circularArrow: {
+    base: 'leftCircularArrow',
+    transform: 'mirrorX'
+  },
+  ellipseRibbon2: {
+    base: 'ellipseRibbon',
+    transform: 'mirrorY'
   },
 };
