@@ -112,7 +112,8 @@ export function createWasmConverterClient(options: WasmConverterClientOptions): 
       const resultPath = '/work/result.json';
       let sensitive = Boolean(context.descriptor?.sensitive || request.password !== undefined);
       const standaloneCad = sourceFormat === 'dgn' || sourceFormat === 'rvt';
-      const input = await sourceToBytes(request.source, options.fetch, context.signal, standaloneCad ? 64 << 20 : Infinity);
+      const ownedInput = !(request.source instanceof ArrayBuffer) && !ArrayBuffer.isView(request.source);
+      const input = await sourceToBytes(request.source, options.fetch, context.signal, standaloneCad ? 64 << 20 : Infinity, sensitive);
       throwIfAborted(context.signal);
       const useImageConverter = Boolean(runImage && imageConversionPairs.has(conversionPair));
       if (!sensitive && useImageConverter && targetFormat === 'jpg' && previewImage) {
@@ -183,7 +184,10 @@ export function createWasmConverterClient(options: WasmConverterClientOptions): 
         output = undefined;
         return result;
       } finally {
-        if (sensitive) output?.fill(0);
+        if (sensitive) {
+          output?.fill(0);
+          if (ownedInput) input.fill(0);
+        }
       }
     }
   };

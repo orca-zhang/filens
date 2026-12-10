@@ -122,6 +122,8 @@ export interface ModelLoadOptions {
   signal?: AbortSignal;
   /** Opt into a short-lived CPU mesh snapshot; GPU resources remain per preview. */
   cache?: boolean;
+  /** Zero internal byte copies after parsing when the source came from a protected/sensitive open. */
+  sensitive?: boolean;
 }
 
 interface Model3dPreviewMetadata {
@@ -413,8 +415,9 @@ export class Model3dPreviewSession implements PreviewSession<Model3dPreviewState
       const buffer = await previewSourceToArrayBuffer(source, signal);
       checkModelLoadAborted(signal);
       if (format === 'step' || format === 'stp') {
-        const cache = typeof source !== 'string' && !context.descriptor.sensitive && context.descriptor.password === undefined;
-        const object = await loadStepObject(buffer, { signal, cache });
+        const sensitive = Boolean(context.descriptor.sensitive || context.descriptor.password !== undefined);
+        const cache = typeof source !== 'string' && !sensitive;
+        const object = await loadStepObject(buffer, { signal, cache, sensitive });
         this.createObjectScene(object, signal);
         this.state = {
           ...this.state,
@@ -3347,25 +3350,30 @@ export async function loadUsdzObject(source: ArrayBuffer, options: ModelLoadOpti
 export async function loadStepObject(source: ArrayBuffer, options: ModelLoadOptions = {}): Promise<Object3D> {
   checkModelLoadAborted(options.signal);
   const bytes = new Uint8Array(source).slice();
-  const key = options.cache !== true ? undefined
-    : await waitForModelLoad(previewContentKey(bytes, 'step:mm:v1', options.signal), options.signal);
-  checkModelLoadAborted(options.signal);
-  let result = previewModelCache.get<import('./rust-step-importer').StepImportResult>(key);
-  if (!result) {
-    if (!rustStepImporterPromise) {
-      const attempt = import('./rust-step-importer').then(({ createRustStepImporter }) => createRustStepImporter());
-      rustStepImporterPromise = attempt;
-      void attempt.catch(() => { if (rustStepImporterPromise === attempt) rustStepImporterPromise = null; });
-    }
-    const importer = await waitForModelLoad(rustStepImporterPromise, options.signal);
+  let result: import('./rust-step-importer').StepImportResult | undefined;
+  try {
+    const key = options.cache !== true || options.sensitive ? undefined
+      : await waitForModelLoad(previewContentKey(bytes, 'step:mm:v1', options.signal), options.signal);
     checkModelLoadAborted(options.signal);
-    const pending = importer.ReadStepFile(bytes, { linearUnit: 'millimeter' }, options.signal);
-    result = await waitForModelLoad(Promise.resolve(pending), options.signal);
-    checkModelLoadAborted(options.signal);
-    if (!result.success || !result.root || !result.meshes?.length) {
-      throw new Error('Rust STEP could not read this STEP file.');
+    result = previewModelCache.get<import('./rust-step-importer').StepImportResult>(key);
+    if (!result) {
+      if (!rustStepImporterPromise) {
+        const attempt = import('./rust-step-importer').then(({ createRustStepImporter }) => createRustStepImporter());
+        rustStepImporterPromise = attempt;
+        void attempt.catch(() => { if (rustStepImporterPromise === attempt) rustStepImporterPromise = null; });
+      }
+      const importer = await waitForModelLoad(rustStepImporterPromise, options.signal);
+      checkModelLoadAborted(options.signal);
+      const pending = importer.ReadStepFile(bytes, { linearUnit: 'millimeter' }, options.signal);
+      result = await waitForModelLoad(Promise.resolve(pending), options.signal);
+      checkModelLoadAborted(options.signal);
+      if (!result.success || !result.root || !result.meshes?.length) {
+        throw new Error('Rust STEP could not read this STEP file.');
+      }
+      previewModelCache.put(key, result);
     }
-    previewModelCache.put(key, result);
+  } finally {
+    if (options.sensitive) bytes.fill(0);
   }
 
   const object = new Group();
