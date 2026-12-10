@@ -486,6 +486,378 @@ export function evaluateExtendedNumbersFunction(
       const odd = absVal % 2 === 0 ? absVal + 1 : absVal;
       return n < 0 ? -odd : odd;
     }
+    case 'VAR':
+    case 'VAR.S':
+    case 'VARP':
+    case 'VAR.P':
+    case 'STDEV':
+    case 'STDEV.S':
+    case 'STDEVP':
+    case 'STDEV.P': {
+      const flat = h.flattenArgs(args, ctx);
+      const nums: number[] = [];
+      for (const item of flat) {
+        if (h.isErrorValue(item)) return item;
+        if (typeof item === 'number') nums.push(item);
+      }
+      const isPopulation = name === 'VARP' || name === 'VAR.P' || name === 'STDEVP' || name === 'STDEV.P';
+      const denom = isPopulation ? nums.length : nums.length - 1;
+      if (denom <= 0) return { kind: 'error', code: '#DIV/0!' };
+      const mean = nums.reduce((acc, v) => acc + v, 0) / nums.length;
+      const variance = nums.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / denom;
+      return name.startsWith('STDEV') ? Math.sqrt(variance) : variance;
+    }
+    case 'LARGE':
+    case 'SMALL': {
+      if (args.length < 2) return { kind: 'error', code: '#VALUE!' };
+      const flat = h.flattenArgs([args[0]], ctx);
+      const k = h.toNumber(args[1], ctx);
+      if (h.isErrorValue(k)) return k;
+      const nums: number[] = [];
+      for (const item of flat) {
+        if (h.isErrorValue(item)) return item;
+        if (typeof item === 'number') nums.push(item);
+      }
+      const idx = Math.trunc(k);
+      if (idx < 1 || idx > nums.length) return { kind: 'error', code: '#NUM!' };
+      nums.sort((a, b) => (name === 'LARGE' ? b - a : a - b));
+      return nums[idx - 1];
+    }
+    case 'RANK': {
+      if (args.length < 2) return { kind: 'error', code: '#VALUE!' };
+      const target = h.toNumber(args[0], ctx);
+      if (h.isErrorValue(target)) return target;
+      const order = args.length >= 3 ? h.toNumber(args[2], ctx) : 0;
+      if (h.isErrorValue(order)) return order;
+      const flat = h.flattenArgs([args[1]], ctx);
+      const nums: number[] = [];
+      for (const item of flat) {
+        if (h.isErrorValue(item)) return item;
+        if (typeof item === 'number') nums.push(item);
+      }
+      if (!nums.includes(target)) return { kind: 'error', code: '#N/A' };
+      const ascending = order !== 0;
+      let rank = 1;
+      for (const n of nums) {
+        if (ascending ? n < target : n > target) rank++;
+      }
+      return rank;
+    }
+    case 'PERCENTILE': {
+      if (args.length < 2) return { kind: 'error', code: '#VALUE!' };
+      const k = h.toNumber(args[1], ctx);
+      if (h.isErrorValue(k)) return k;
+      if (k < 0 || k > 1) return { kind: 'error', code: '#NUM!' };
+      const flat = h.flattenArgs([args[0]], ctx);
+      const nums: number[] = [];
+      for (const item of flat) {
+        if (h.isErrorValue(item)) return item;
+        if (typeof item === 'number') nums.push(item);
+      }
+      if (!nums.length) return { kind: 'error', code: '#NUM!' };
+      nums.sort((a, b) => a - b);
+      const pos = k * (nums.length - 1);
+      const lo = Math.floor(pos);
+      const hi = Math.ceil(pos);
+      return lo === hi ? nums[lo] : nums[lo] + (pos - lo) * (nums[hi] - nums[lo]);
+    }
+    case 'COUNTIFS': {
+      if (args.length < 2 || args.length % 2 !== 0) return { kind: 'error', code: '#VALUE!' };
+      const pairs: Array<{ values: Array<NumbersFormulaScalar | ErrorValue>; criteria: NumbersFormulaScalar }> = [];
+      for (let i = 0; i < args.length; i += 2) {
+        const values = h.flattenArgs([args[i]], ctx);
+        const crit = h.toScalar(args[i + 1], ctx);
+        if (h.isErrorValue(crit)) return crit;
+        pairs.push({ values, criteria: crit });
+      }
+      const len = pairs[0].values.length;
+      if (pairs.some((p) => p.values.length !== len)) return { kind: 'error', code: '#VALUE!' };
+      let count = 0;
+      for (let idx = 0; idx < len; idx++) {
+        let allMatch = true;
+        for (const p of pairs) {
+          const val = p.values[idx];
+          if (h.isErrorValue(val) || !matchesCriteria(val, p.criteria)) {
+            allMatch = false;
+            break;
+          }
+        }
+        if (allMatch) count++;
+      }
+      return count;
+    }
+    case 'SUMIFS':
+    case 'AVERAGEIFS': {
+      if (args.length < 3 || (args.length - 1) % 2 !== 0) return { kind: 'error', code: '#VALUE!' };
+      const targetValues = h.flattenArgs([args[0]], ctx);
+      const pairs: Array<{ values: Array<NumbersFormulaScalar | ErrorValue>; criteria: NumbersFormulaScalar }> = [];
+      for (let i = 1; i < args.length; i += 2) {
+        const values = h.flattenArgs([args[i]], ctx);
+        const crit = h.toScalar(args[i + 1], ctx);
+        if (h.isErrorValue(crit)) return crit;
+        if (values.length !== targetValues.length) return { kind: 'error', code: '#VALUE!' };
+        pairs.push({ values, criteria: crit });
+      }
+      let sum = 0;
+      let count = 0;
+      for (let idx = 0; idx < targetValues.length; idx++) {
+        let allMatch = true;
+        for (const p of pairs) {
+          const val = p.values[idx];
+          if (h.isErrorValue(val) || !matchesCriteria(val, p.criteria)) {
+            allMatch = false;
+            break;
+          }
+        }
+        if (allMatch) {
+          const v = targetValues[idx];
+          if (h.isErrorValue(v)) return v;
+          if (typeof v === 'number') {
+            sum += v;
+            count++;
+          }
+        }
+      }
+      if (name === 'SUMIFS') return sum;
+      return count === 0 ? { kind: 'error', code: '#DIV/0!' } : sum / count;
+    }
+    case 'PMT': {
+      if (args.length < 3) return { kind: 'error', code: '#VALUE!' };
+      const rate = h.toNumber(args[0], ctx);
+      const nper = h.toNumber(args[1], ctx);
+      const pv = h.toNumber(args[2], ctx);
+      const fv = args.length >= 4 ? h.toNumber(args[3], ctx) : 0;
+      const type = args.length >= 5 ? h.toNumber(args[4], ctx) : 0;
+      if (h.isErrorValue(rate)) return rate;
+      if (h.isErrorValue(nper)) return nper;
+      if (h.isErrorValue(pv)) return pv;
+      if (h.isErrorValue(fv)) return fv;
+      if (h.isErrorValue(type)) return type;
+      if (nper === 0) return { kind: 'error', code: '#NUM!' };
+      if (rate === 0) return -(pv + fv) / nper;
+      const pvif = Math.pow(1 + rate, nper);
+      let pmt = (rate * (pv * pvif + fv)) / (pvif - 1);
+      if (type !== 0) pmt /= 1 + rate;
+      return -pmt;
+    }
+    case 'FV': {
+      if (args.length < 3) return { kind: 'error', code: '#VALUE!' };
+      const rate = h.toNumber(args[0], ctx);
+      const nper = h.toNumber(args[1], ctx);
+      const pmt = h.toNumber(args[2], ctx);
+      const pv = args.length >= 4 ? h.toNumber(args[3], ctx) : 0;
+      const type = args.length >= 5 ? h.toNumber(args[4], ctx) : 0;
+      if (h.isErrorValue(rate)) return rate;
+      if (h.isErrorValue(nper)) return nper;
+      if (h.isErrorValue(pmt)) return pmt;
+      if (h.isErrorValue(pv)) return pv;
+      if (h.isErrorValue(type)) return type;
+      if (rate === 0) return -(pv + pmt * nper);
+      const factor = Math.pow(1 + rate, nper);
+      return -(pv * factor + pmt * (1 + rate * (type !== 0 ? 1 : 0)) * ((factor - 1) / rate));
+    }
+    case 'PV': {
+      if (args.length < 3) return { kind: 'error', code: '#VALUE!' };
+      const rate = h.toNumber(args[0], ctx);
+      const nper = h.toNumber(args[1], ctx);
+      const pmt = h.toNumber(args[2], ctx);
+      const fv = args.length >= 4 ? h.toNumber(args[3], ctx) : 0;
+      const type = args.length >= 5 ? h.toNumber(args[4], ctx) : 0;
+      if (h.isErrorValue(rate)) return rate;
+      if (h.isErrorValue(nper)) return nper;
+      if (h.isErrorValue(pmt)) return pmt;
+      if (h.isErrorValue(fv)) return fv;
+      if (h.isErrorValue(type)) return type;
+      if (rate === 0) return -(fv + pmt * nper);
+      const factor = Math.pow(1 + rate, nper);
+      return -(fv + pmt * (1 + rate * (type !== 0 ? 1 : 0)) * ((factor - 1) / rate)) / factor;
+    }
+    case 'NPV': {
+      if (args.length < 2) return { kind: 'error', code: '#VALUE!' };
+      const rate = h.toNumber(args[0], ctx);
+      if (h.isErrorValue(rate)) return rate;
+      if (rate === -1) return { kind: 'error', code: '#DIV/0!' };
+      const cashflows = h.flattenArgs(args.slice(1), ctx);
+      let npv = 0;
+      let period = 1;
+      for (const cf of cashflows) {
+        if (h.isErrorValue(cf)) return cf;
+        if (typeof cf === 'number') {
+          npv += cf / Math.pow(1 + rate, period++);
+        }
+      }
+      return npv;
+    }
+    case 'SLN': {
+      if (args.length < 3) return { kind: 'error', code: '#VALUE!' };
+      const cost = h.toNumber(args[0], ctx);
+      const salvage = h.toNumber(args[1], ctx);
+      const life = h.toNumber(args[2], ctx);
+      if (h.isErrorValue(cost)) return cost;
+      if (h.isErrorValue(salvage)) return salvage;
+      if (h.isErrorValue(life)) return life;
+      return life === 0 ? { kind: 'error', code: '#DIV/0!' } : (cost - salvage) / life;
+    }
+    case 'XLOOKUP': {
+      if (args.length < 3) return { kind: 'error', code: '#VALUE!' };
+      const lookupVal = h.toScalar(args[0], ctx);
+      if (h.isErrorValue(lookupVal)) return lookupVal;
+      const lookupArr = h.flattenArgs([args[1]], ctx);
+      const returnArr = h.flattenArgs([args[2]], ctx);
+      if (lookupArr.length !== returnArr.length) return { kind: 'error', code: '#VALUE!' };
+      const notFound = args.length >= 4 ? h.toScalar(args[3], ctx) : ({ kind: 'error', code: '#N/A' } as ErrorValue);
+      const matchMode = args.length >= 5 ? h.toNumber(args[4], ctx) : 0;
+      const searchMode = args.length >= 6 ? h.toNumber(args[5], ctx) : 1;
+      if (h.isErrorValue(matchMode)) return matchMode;
+      if (h.isErrorValue(searchMode)) return searchMode;
+      const indices = Array.from({ length: lookupArr.length }, (_, i) => i);
+      if (searchMode === -1) indices.reverse();
+      for (const idx of indices) {
+        const candidate = lookupArr[idx];
+        if (h.isErrorValue(candidate)) continue;
+        if (matchMode === 2) {
+          if (matchesCriteria(candidate, lookupVal)) return returnArr[idx];
+        } else if (
+          (typeof candidate === 'number' && typeof lookupVal === 'number' && candidate === lookupVal) ||
+          String(candidate ?? '').toLowerCase() === String(lookupVal ?? '').toLowerCase()
+        ) {
+          return returnArr[idx];
+        }
+      }
+      return notFound;
+    }
+    case 'ROW': {
+      if (!args.length) return ctx.row + 1;
+      const arg = args[0];
+      if (h.isRangeRef(arg)) return Math.min(arg.startRow, arg.endRow) + 1;
+      if (arg && typeof arg === 'object' && 'kind' in arg && arg.kind === 'cell') return arg.row + 1;
+      return ctx.row + 1;
+    }
+    case 'COLUMN': {
+      if (!args.length) return ctx.column + 1;
+      const arg = args[0];
+      if (h.isRangeRef(arg)) return Math.min(arg.startColumn, arg.endColumn) + 1;
+      if (arg && typeof arg === 'object' && 'kind' in arg && arg.kind === 'cell') return arg.column + 1;
+      return ctx.column + 1;
+    }
+    case 'PROPER': {
+      const text = h.toText(args[0] ?? '', ctx);
+      if (h.isErrorValue(text)) return text;
+      return text.toLowerCase().replace(/(^|[^a-zA-Z\u00C0-\u024F])([a-zA-Z\u00C0-\u024F])/g, (_, sep, ch) => sep + ch.toUpperCase());
+    }
+    case 'TEXTJOIN': {
+      if (args.length < 3) return { kind: 'error', code: '#VALUE!' };
+      const delim = h.toText(args[0], ctx);
+      const ignoreEmpty = h.toBoolean(args[1], ctx);
+      if (h.isErrorValue(delim)) return delim;
+      if (h.isErrorValue(ignoreEmpty)) return ignoreEmpty;
+      const items = h.flattenArgs(args.slice(2), ctx);
+      const parts: string[] = [];
+      for (const item of items) {
+        if (h.isErrorValue(item)) return item;
+        const text = item === null ? '' : String(item);
+        if (ignoreEmpty && text === '') continue;
+        parts.push(text);
+      }
+      return parts.join(delim);
+    }
+    case 'CHAR': {
+      const n = h.toNumber(args[0] ?? 0, ctx);
+      if (h.isErrorValue(n)) return n;
+      const code = Math.trunc(n);
+      if (code < 1 || code > 255) return { kind: 'error', code: '#VALUE!' };
+      return String.fromCharCode(code);
+    }
+    case 'CODE': {
+      const text = h.toText(args[0] ?? '', ctx);
+      if (h.isErrorValue(text)) return text;
+      return text.length ? text.charCodeAt(0) : { kind: 'error', code: '#VALUE!' };
+    }
+    case 'MROUND': {
+      const n = h.toNumber(args[0] ?? 0, ctx);
+      const mult = h.toNumber(args[1] ?? 1, ctx);
+      if (h.isErrorValue(n)) return n;
+      if (h.isErrorValue(mult)) return mult;
+      if (mult === 0) return 0;
+      if ((n > 0 && mult < 0) || (n < 0 && mult > 0)) return { kind: 'error', code: '#NUM!' };
+      return Math.round(n / mult) * mult;
+    }
+    case 'FACT': {
+      const n = h.toNumber(args[0] ?? 0, ctx);
+      if (h.isErrorValue(n)) return n;
+      const k = Math.trunc(n);
+      if (k < 0 || k > 170) return { kind: 'error', code: '#NUM!' };
+      let res = 1;
+      for (let i = 2; i <= k; i++) res *= i;
+      return res;
+    }
+    case 'GCD':
+    case 'LCM': {
+      const flat = h.flattenArgs(args, ctx);
+      const nums: number[] = [];
+      for (const item of flat) {
+        if (h.isErrorValue(item)) return item;
+        if (typeof item === 'number') {
+          if (item < 0) return { kind: 'error', code: '#NUM!' };
+          nums.push(Math.trunc(item));
+        }
+      }
+      if (!nums.length) return { kind: 'error', code: '#VALUE!' };
+      const gcdTwo = (a: number, b: number): number => {
+        let x = Math.abs(a), y = Math.abs(b);
+        while (y !== 0) { const t = x % y; x = y; y = t; }
+        return x;
+      };
+      if (name === 'GCD') return nums.reduce((acc, v) => gcdTwo(acc, v));
+      return nums.reduce((acc, v) => {
+        if (acc === 0 || v === 0) return 0;
+        return Math.abs((acc / gcdTwo(acc, v)) * v);
+      });
+    }
+    case 'EDATE':
+    case 'EOMONTH': {
+      if (args.length < 2) return { kind: 'error', code: '#VALUE!' };
+      const start = h.toNumber(args[0], ctx);
+      const months = h.toNumber(args[1], ctx);
+      if (h.isErrorValue(start)) return start;
+      if (h.isErrorValue(months)) return months;
+      const d = serialToUtcDate(start);
+      const targetYear = d.getUTCFullYear();
+      const targetMonth = d.getUTCMonth() + Math.trunc(months);
+      if (name === 'EOMONTH') {
+        const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0));
+        return dateToSerial(lastDay.getUTCFullYear(), lastDay.getUTCMonth() + 1, lastDay.getUTCDate());
+      }
+      const maxDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+      const clampedDay = Math.min(d.getUTCDate(), maxDay);
+      const shifted = new Date(Date.UTC(targetYear, targetMonth, clampedDay));
+      return dateToSerial(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, shifted.getUTCDate());
+    }
+    case 'DATEDIF': {
+      if (args.length < 3) return { kind: 'error', code: '#VALUE!' };
+      const start = h.toNumber(args[0], ctx);
+      const end = h.toNumber(args[1], ctx);
+      const unit = h.toText(args[2], ctx);
+      if (h.isErrorValue(start)) return start;
+      if (h.isErrorValue(end)) return end;
+      if (h.isErrorValue(unit)) return unit;
+      if (start > end) return { kind: 'error', code: '#NUM!' };
+      const d1 = serialToUtcDate(start);
+      const d2 = serialToUtcDate(end);
+      const u = unit.trim().toUpperCase();
+      if (u === 'D') return Math.trunc(end) - Math.trunc(start);
+      if (u === 'Y') {
+        let years = d2.getUTCFullYear() - d1.getUTCFullYear();
+        if (d2.getUTCMonth() < d1.getUTCMonth() || (d2.getUTCMonth() === d1.getUTCMonth() && d2.getUTCDate() < d1.getUTCDate())) years--;
+        return years;
+      }
+      if (u === 'M') {
+        let months = (d2.getUTCFullYear() - d1.getUTCFullYear()) * 12 + (d2.getUTCMonth() - d1.getUTCMonth());
+        if (d2.getUTCDate() < d1.getUTCDate()) months--;
+        return months;
+      }
+      return { kind: 'error', code: '#NUM!' };
+    }
     default:
       return undefined;
   }
