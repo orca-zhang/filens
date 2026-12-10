@@ -29,6 +29,9 @@ describe('SHX strokes', () => {
     expect(createCadTextDecoder('cp775').decode(Uint8Array.of(0x80, 0x83, 0xa0, 0xad))).toBe('ĆāĀŁ');
     expect(drawingTextEncoding('OEM_862')).toBe('cp862');
     expect(createCadTextDecoder('cp862').decode(Uint8Array.of(0x80, 0x81, 0x9a))).toBe('אבת');
+    expect(drawingTextEncoding('DOS720')).toBe('cp720');
+    expect(createCadTextDecoder('cp720').decode(Uint8Array.of(0x98, 0x99, 0x9f))).toBe('ءآا');
+    expect(drawingTextEncoding('TIS-620')).toBe('windows-874');
   });
 
   it.each(['cp866', 'cp-866', 'dos_866', 'ibm-866'])('maps CP866 aliases for %s', codepage => {

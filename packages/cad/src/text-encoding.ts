@@ -1,4 +1,4 @@
-const oemPages = [437, 737, 775, 850, 852, 855, 857, 860, 861, 862, 863, 864, 865, 869];
+const oemPages = [437, 720, 737, 775, 850, 852, 855, 857, 860, 861, 862, 863, 864, 865, 869];
 
 export function drawingTextEncoding(codepage: string | undefined): string | undefined {
   const label = codepage?.trim().toLowerCase() ?? '';
@@ -17,6 +17,7 @@ export function drawingTextEncoding(codepage: string | undefined): string | unde
   if (['koi8-r', 'koi8_r', 'koi8r'].includes(label)) return 'koi8-r';
   if (['koi8-u', 'koi8_u', 'koi8u'].includes(label)) return 'koi8-u';
   if (['macintosh', 'mac', 'macroman', 'x-mac-roman'].includes(label)) return 'macintosh';
+  if (['tis-620', 'tis620', 'tis_620'].includes(label)) return 'windows-874';
   if (['utf-8', 'utf8'].includes(label)) return 'utf-8';
 }
 
@@ -39,6 +40,7 @@ export function createCadTextDecoder(encoding: string, fatal = false): { decode(
   // Unicode Consortium OEM mappings in page order, matching CADKit's DWG reader.
   // Each page supplies bytes 0x80–0xFF. DXF syntax and other ASCII bytes map directly.
   const highBytes = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0' +
+    '\u0080\u0081éâ\u0084à\u0086çêëèïî\u008d\u008e\u008f\u0090ّْô¤ـûùءآأؤ£إئابةتثجحخدذرزسشص«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀ضطظعغفµقكلمنهوىي≡ًٌٍَُِ≈°∙·√ⁿ²■\u00a0' +
     'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρσςτυφχψ░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀ωάέήϊίόύϋώΆΈΉΊΌΎΏ±≥≤ΪΫ÷≈°∙·√ⁿ²■\u00a0' +
     'ĆüéāäģåćłēŖŗīŹÄÅÉæÆōöĢ¢ŚśÖÜø£Ø×¤ĀĪóŻżź”¦©®¬½¼Ł«»░▒▓│┤ĄČĘĖ╣║╗╝ĮŠ┐└┴┬├─┼ŲŪ╚╔╩╦╠═╬Žąčęėįšųūž┘┌█▄▌▐▀ÓßŌŃõÕµńĶķĻļņĒŅ’\u00ad±“¾¶§÷„°∙·¹³²■\u00a0' +
     'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0' +
