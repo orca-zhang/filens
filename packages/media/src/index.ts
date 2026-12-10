@@ -26,3 +26,12 @@ export function createMediaPreviewDrivers(options: MediaPreviewDriverOptions = {
 }
 
 export { createMediaPreviewRoutes } from './routes';
+export {
+  diagnoseStreamingPlayback,
+  parseDashManifest,
+  parseHlsManifest,
+  parseIso8601Duration,
+  type ParsedStreamingManifest,
+  type StreamingPlaybackDiagnostic,
+  type StreamingVariant
+} from './streaming-manifest';
