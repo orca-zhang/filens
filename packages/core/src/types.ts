@@ -681,6 +681,15 @@ export interface ChartSeries {
   pointStyles?: Array<{ color: string; alpha?: number; line?: LineStyle | null; explosion?: number }>;
   dataLabels?: ChartDataLabel & { points?: Record<number, ChartPointDataLabel> };
   errorBars?: ChartErrorBar[];
+  boxStats?: Array<{
+    min: number;
+    q1: number;
+    median: number;
+    q3: number;
+    max: number;
+    mean: number;
+    outliers?: number[];
+  } | null>;
 }
 
 export interface ChartTitleLayout {
@@ -741,7 +750,7 @@ export interface ChartPlotGroup {
 
 export interface ChartItem extends BaseSlideItem {
   kind: 'chart';
-  chartType: 'column' | 'bar' | 'pie' | 'doughnut' | 'line' | 'area' | 'combo' | 'scatter' | 'bubble' | 'radar' | 'stock';
+  chartType: 'column' | 'bar' | 'pie' | 'doughnut' | 'line' | 'area' | 'combo' | 'scatter' | 'bubble' | 'radar' | 'stock' | 'waterfall' | 'funnel' | 'boxWhisker';
   grouping: 'clustered' | 'stacked' | 'percentStacked';
   firstSliceAngle?: number;
   holeSize?: number;
@@ -751,6 +760,17 @@ export interface ChartItem extends BaseSlideItem {
   stock?: {
     highLowLine?: LineStyle | null;
     bars?: { gapWidth: number; up: Pick<ChartSeries, 'fill' | 'line'>; down: Pick<ChartSeries, 'fill' | 'line'> };
+  };
+  waterfall?: {
+    subtotalIndices?: number[];
+    showConnectorLines?: boolean;
+    increaseColor?: string;
+    decreaseColor?: string;
+    totalColor?: string;
+  };
+  boxWhisker?: {
+    showMeanMarker?: boolean;
+    showOutliers?: boolean;
   };
   displayBlanksAs?: 'gap' | 'zero' | 'span';
   title?: string;

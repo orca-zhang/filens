@@ -1,4 +1,5 @@
 import { loadPptxArchive, type PptxArchive, type PptxArchiveOptions } from './archive';
+import { parseChartExSpace } from './chart-ex';
 import { customArcAsCubics } from '../drawingml-arc';
 import { formatChartDate, isChartDateSerial } from '../chart-dates';
 import { formatChartDataValue, formatChartPercent, formatXYLabelValue } from '../chart-number-format';
@@ -304,7 +305,8 @@ const REL_TYPES = {
   slide: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide',
   diagramData: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramData',
   diagramDrawing: 'http://schemas.microsoft.com/office/2007/relationships/diagramDrawing',
-  chart: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart'
+  chart: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart',
+  chartEx: 'http://schemas.microsoft.com/office/2014/relationships/chartEx'
 };
 
 const OLE_ATTACHMENT_RELATIONSHIPS = new Set(['oleObject', 'package'].flatMap(type => [
@@ -2288,6 +2290,12 @@ function parseGraphicFrameDrafts(node: XmlRecord, context: ParseContext): SlideI
       return [chartDraft];
     }
   }
+  if (graphicData?.uri === 'http://schemas.microsoft.com/office/drawing/2014/chartex') {
+    const chartExDraft = parseChartExGraphicFrameDraft(node, graphicData, context);
+    if (chartExDraft) {
+      return [chartExDraft];
+    }
+  }
 
   if (graphicData?.uri === 'http://schemas.openxmlformats.org/drawingml/2006/diagram') {
     const diagramDrafts = parseDiagramGraphicFrameDrafts(node, graphicData, context);
@@ -2354,6 +2362,59 @@ function parseOleGraphicFrame(node: XmlRecord, graphicData: XmlRecord, context: 
     groupPath: [...context.group.groupPath]
   };
   return { item, hasTransform: frame.hasTransform || !!pictureTransform?.hasTransform, hasText: false, hasFill: false, hasLine: false };
+}
+
+function parseChartExGraphicFrameDraft(
+  node: XmlRecord,
+  graphicData: XmlRecord,
+  context: ParseContext
+): SlideItemDraft | undefined {
+  const chartExNode = asXmlRecordNode(graphicData['cx:chart']) ??
+    Object.entries(graphicData).find(([key]) => key.endsWith(':chart') || key === 'chart')?.[1] as XmlRecord | undefined;
+  const chartRelId = chartExNode?.['r:id'];
+  const relationship = typeof chartRelId === 'string' ? context.relationships[chartRelId] : undefined;
+  if (!relationship || (relationship.type !== REL_TYPES.chartEx && relationship.type !== REL_TYPES.chart)) {
+    return undefined;
+  }
+  const chartPart = context.chartSpaces[relationship.target];
+  const chartSpace = chartPart?.node;
+  if (!chartSpace) return undefined;
+
+  const accent = (index: number) => {
+    const accents = ['accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6'] as const;
+    return context.theme.colors[accents[index % accents.length]] ?? '#2F6BFF';
+  };
+  const parsed = parseChartExSpace(chartSpace, accent);
+  if (!parsed) return undefined;
+
+  const transformInfo = parseTransform(node['p:xfrm'], context.group);
+  const hyperlink = parseHyperlink(node['p:nvGraphicFramePr']?.['p:cNvPr']?.['a:hlinkClick'] as XmlRecord | undefined, context);
+  const item: ChartItem = {
+    id: createId('chart'),
+    name: getName(node, ['p:nvGraphicFramePr', 'p:cNvPr']) ?? 'chart',
+    kind: 'chart',
+    chartType: parsed.chartType,
+    grouping: 'clustered',
+    ...(parsed.title ? { title: parsed.title } : {}),
+    categories: parsed.categories,
+    series: parsed.series,
+    legendPosition: parsed.legendPosition,
+    ...(parsed.waterfall ? { waterfall: parsed.waterfall } : {}),
+    ...(parsed.boxWhisker ? { boxWhisker: parsed.boxWhisker } : {}),
+    transform: transformInfo.transform,
+    fill: { type: 'none' },
+    order: getNodeOrder(node, context.orderedNodeOrders),
+    groupPath: [...context.group.groupPath],
+    ...hyperlink
+  };
+
+  return {
+    item,
+    hasTransform: transformInfo.hasTransform,
+    hasText: Boolean(parsed.title),
+    hasFill: false,
+    hasLine: false
+  };
 }
 
 function parseChartGraphicFrameDraft(
@@ -3444,17 +3505,24 @@ async function preloadChartParts(
   relationships: Record<string, RelationshipEntry>
 ): Promise<ParseContext['chartSpaces']> {
   const chartSpaces: ParseContext['chartSpaces'] = {};
-  const chartRelationships = Object.values(relationships).filter((entry) => entry.type === REL_TYPES.chart);
+  const chartRelationships = Object.values(relationships).filter(
+    (entry) => entry.type === REL_TYPES.chart || entry.type === REL_TYPES.chartEx
+  );
 
   for (const relationship of chartRelationships) {
     const { xml, ordered } = await parseXmlFileViews(zip, relationship.target, true);
-    const node = xml?.['c:chartSpace'] as XmlRecord | undefined;
+    const classicNode = xml?.['c:chartSpace'] as XmlRecord | undefined;
+    const exNode = xml?.['cx:chartSpace'] as XmlRecord | undefined;
+    const node = classicNode ?? exNode;
     if (!node) {
       chartSpaces[relationship.target] = null;
       continue;
     }
-    const space = ordered ? getOrderedChild(ordered, 'c:chartSpace') : undefined;
-    chartSpaces[relationship.target] = { node, orderedChart: space ? getOrderedChild(space, 'c:chart') : undefined };
+    const space = ordered ? getOrderedChild(ordered, classicNode ? 'c:chartSpace' : 'cx:chartSpace') : undefined;
+    chartSpaces[relationship.target] = {
+      node,
+      orderedChart: space ? getOrderedChild(space, classicNode ? 'c:chart' : 'cx:chart') : undefined
+    };
   }
 
   return chartSpaces;
