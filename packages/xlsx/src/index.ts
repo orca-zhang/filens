@@ -10,4 +10,10 @@ export {
   XLSX_FORMAT_ROUTES
 } from './preview-driver';
 export { loadCsvWorkbook, loadXlsxWorkbook, resolveCellValue } from './parser';
+export {
+  createXlsxEmbeddedFonts,
+  deobfuscateOdttfFont,
+  isXlsxEmbeddedFontAllowed,
+  isXlsxFontPath
+} from './embedded-fonts';
 export type * from './types';
