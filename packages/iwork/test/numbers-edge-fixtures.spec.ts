@@ -56,7 +56,7 @@ describe('Numbers merged-cell border/style edge cases, header-text inheritance, 
       ]
     });
     archive.records['11'] = makeRecord(11, 'TST.TableDataList', {
-      entries: [{ key: 1, reference: { identifier: 30 } }]
+      entries: [{ key: 23, reference: { identifier: 30 } }]
     });
     archive.records['30'] = makeRecord(30, 'TST.CellStyleArchive', {
       cellProperties: {
@@ -68,7 +68,7 @@ describe('Numbers merged-cell border/style edge cases, header-text inheritance, 
       }
     });
 
-    const row0 = createTextCellBuffer(1, 1);
+    const row0 = createTextCellBuffer(1, 23);
     const row1 = createTextCellBuffer(2);
 
     archive.records['20'] = makeRecord(20, 'TST.Tile', {
@@ -76,10 +76,9 @@ describe('Numbers merged-cell border/style edge cases, header-text inheritance, 
       maxRow: 2,
       numCells: 2,
       numrows: 2,
-      storageVersion: 5,
       rowInfos: [
-        { tileRowIndex: 0, cellCount: 1, cellStorageBuffer: row0, cellOffsets: new Uint8Array([0, 0]) },
-        { tileRowIndex: 1, cellCount: 1, cellStorageBuffer: row1, cellOffsets: new Uint8Array([0, 0]) }
+        { tileRowIndex: 0, cellCount: 1, cellStorageBuffer: row0, cellOffsets: new Uint8Array([0, 0, 255, 255]) },
+        { tileRowIndex: 1, cellCount: 1, cellStorageBuffer: row1, cellOffsets: new Uint8Array([0, 0, 255, 255]) }
       ]
     });
     archive.records['21'] = makeRecord(21, 'TST.MergeRegionMapArchive', {
