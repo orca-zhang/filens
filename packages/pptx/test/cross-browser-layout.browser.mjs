@@ -317,7 +317,7 @@ async function runOnEngine(name, launcher, launchOptions = {}) {
     for (const [chartType, m] of Object.entries(metrics.chartEx)) {
       assert.ok(m.width > 200 && m.height > 120, `${name}: ${chartType} SVG collapsed (${m.width}x${m.height})`);
       assert.equal(m.hasNaN, false, `${name}: ${chartType} SVG contains NaN/Infinity`);
-      assert.ok(m.primitives > 0, `${name}: ${chartType} SVG rendered 0 primitives`);
+      assert.ok(m.primitives >= 5, `${name}: ${chartType} SVG rendered too few primitives (${m.primitives})`);
     }
 
     return { engine: name, status: 'passed', metrics };

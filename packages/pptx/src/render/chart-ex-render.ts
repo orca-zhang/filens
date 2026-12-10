@@ -250,10 +250,25 @@ export function renderFunnelChart(svg: SVGSVGElement, item: ChartItem, bounds: C
   svg.appendChild(group);
 }
 
+function resolveBoxStatsForSeries(series: ChartItem['series'][number]) {
+  if (series.boxStats?.length) return series.boxStats;
+  const nums = series.values.filter((v): v is number => v !== null && Number.isFinite(v)).sort((a, b) => a - b);
+  if (!nums.length) return [];
+  const quantile = (p: number) => {
+    const pos = (nums.length - 1) * p;
+    const lo = Math.floor(pos);
+    const hi = Math.ceil(pos);
+    return lo === hi ? nums[lo] : nums[lo] + (nums[hi] - nums[lo]) * (pos - lo);
+  };
+  const mean = nums.reduce((acc, v) => acc + v, 0) / nums.length;
+  return [{ min: nums[0], q1: quantile(0.25), median: quantile(0.5), q3: quantile(0.75), max: nums[nums.length - 1], mean, outliers: [] as number[] }];
+}
+
 export function renderBoxWhiskerChart(svg: SVGSVGElement, item: ChartItem, bounds: ChartExPlotBounds): void {
   const allValues: number[] = [];
-  for (const series of item.series) {
-    for (const stat of series.boxStats ?? []) {
+  const resolvedSeriesStats = item.series.map(resolveBoxStatsForSeries);
+  for (const stats of resolvedSeriesStats) {
+    for (const stat of stats) {
       if (!stat) continue;
       allValues.push(stat.min, stat.max, stat.mean, ...(stat.outliers ?? []));
     }
@@ -266,7 +281,7 @@ export function renderBoxWhiskerChart(svg: SVGSVGElement, item: ChartItem, bound
   const group = svgNode('g', { class: 'pptxv-chart-box-whisker' });
   const mapY = drawGridAndYAxis(group, bounds, minVal - pad, maxVal + pad);
 
-  const count = Math.max(item.categories.length, 1);
+  const count = Math.max(item.categories.length, ...resolvedSeriesStats.map((s) => s.length), 1);
   const seriesCount = Math.max(item.series.length, 1);
   const plotWidth = Math.max(bounds.plotRight - bounds.plotLeft, 1);
   const slotWidth = plotWidth / count;
@@ -278,7 +293,7 @@ export function renderBoxWhiskerChart(svg: SVGSVGElement, item: ChartItem, bound
 
   item.series.forEach((series, sIndex) => {
     const color = series.color ?? '#4472C4';
-    (series.boxStats ?? []).forEach((stat, cIndex) => {
+    resolvedSeriesStats[sIndex].forEach((stat, cIndex) => {
       if (!stat) return;
       const groupLeft = bounds.plotLeft + (cIndex + 0.5) * slotWidth - boxGroupWidth / 2;
       const cx = groupLeft + (sIndex + 0.5) * (boxGroupWidth / seriesCount);
