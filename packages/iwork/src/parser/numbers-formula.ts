@@ -1,3 +1,5 @@
+import { evaluateExtendedNumbersFunction } from './numbers-functions-ext';
+
 export type NumbersFormulaScalar = number | string | boolean | null;
 
 export interface NumbersCellRef {
@@ -30,28 +32,80 @@ export const NUMBERS_FUNCTION_NAMES: Readonly<Record<number, string>> = {
   4: 'ABS',
   10: 'AND',
   15: 'AVERAGE',
+  23: 'CEILING',
+  26: 'CHOOSE',
+  29: 'COLUMNS',
   31: 'CONCATENATE',
+  32: 'COS',
   33: 'COUNT',
   34: 'COUNTA',
   35: 'COUNTBLANK',
+  36: 'COUNTIF',
+  40: 'DATE',
+  42: 'DAY',
+  56: 'EVEN',
+  57: 'EXACT',
+  58: 'EXP',
+  62: 'FIND',
+  64: 'FLOOR',
+  72: 'HLOOKUP',
   74: 'IF',
   85: 'IFERROR',
+  88: 'INDEX',
+  90: 'INT',
+  94: 'ISBLANK',
+  95: 'ISERROR',
+  98: 'ISNUMBER',
+  100: 'ISTEXT',
+  106: 'LEFT',
   107: 'LEN',
+  108: 'LN',
+  109: 'LOG',
+  110: 'LOG10',
   111: 'LOWER',
+  115: 'MATCH',
   116: 'MAX',
   117: 'MEDIAN',
+  118: 'MID',
   119: 'MIN',
   122: 'MOD',
+  124: 'MONTH',
   131: 'NOT',
+  134: 'ODD',
   137: 'OR',
+  141: 'PI',
   146: 'POWER',
   148: 'PRODUCT',
+  150: 'QUOTIENT',
+  155: 'REPLACE',
+  156: 'REPT',
+  157: 'RIGHT',
   159: 'ROUND',
   160: 'ROUNDDOWN',
   161: 'ROUNDUP',
+  163: 'ROWS',
+  164: 'SEARCH',
+  166: 'SIGN',
+  167: 'SIN',
   172: 'SQRT',
+  176: 'SUBSTITUTE',
   177: 'SUM',
-  196: 'UPPER'
+  178: 'SUMIF',
+  179: 'SUMPRODUCT',
+  180: 'SUMSQ',
+  185: 'TAN',
+  192: 'TRIM',
+  193: 'TRUNC',
+  196: 'UPPER',
+  197: 'VALUE',
+  198: 'VLOOKUP',
+  199: 'WEEKDAY',
+  201: 'YEAR',
+  209: 'AVERAGEIF',
+  354: 'XOR',
+  356: 'DAYS',
+  378: 'IFS',
+  379: 'SWITCH'
 };
 
 type AnyObj = Record<string, unknown>;
@@ -175,6 +229,10 @@ function evaluateFunction(fnIndex: number, args: NumbersStackValue[], ctx: Numbe
   const name = NUMBERS_FUNCTION_NAMES[fnIndex];
   if (!name) return { kind: 'error', code: '#NAME?' };
 
+  if (name === 'ISERROR') {
+    const primary = toScalar(args[0] ?? null, ctx);
+    return isErrorValue(primary);
+  }
   if (name === 'IFERROR') {
     if (args.length < 2) return { kind: 'error', code: '#VALUE!' };
     const primary = toScalar(args[0], ctx);
@@ -312,8 +370,18 @@ function evaluateFunction(fnIndex: number, args: NumbersStackValue[], ctx: Numbe
       const t = toText(args[0] ?? '', ctx);
       return isErrorValue(t) ? t : t.toUpperCase();
     }
-    default:
-      return { kind: 'error', code: '#NAME?' };
+    default: {
+      const extended = evaluateExtendedNumbersFunction(name, args, ctx, {
+        isErrorValue,
+        isRangeRef,
+        toScalar,
+        toNumber,
+        toBoolean,
+        toText,
+        flattenArgs
+      });
+      return extended !== undefined ? extended : { kind: 'error', code: '#NAME?' };
+    }
   }
 }
 
