@@ -4407,14 +4407,15 @@ function applyTextAutofit(frame: TextFrame): TextFrame {
         ...paragraph,
         runs: paragraph.runs.map((run) => ({
           ...run,
-          fontSize: run.fontSize != null ? Number((run.fontSize * fontScale).toFixed(3)) : run.fontSize
+          fontSize: run.fontSize != null ? Number((run.fontSize * fontScale).toFixed(3)) : run.fontSize,
+          ...(run.letterSpacing != null ? { letterSpacing: Number((run.letterSpacing * fontScale).toFixed(3)) } : {})
         }))
       };
 
       if (paragraph.lineHeightUnit === 'px' && paragraph.lineHeight != null) {
         nextParagraph.lineHeight = Number((paragraph.lineHeight * fontScale).toFixed(3));
       } else if (lineSpaceReduction > 0.0001) {
-        nextParagraph.lineHeight = Number(Math.max(0, (paragraph.lineHeight ?? 1) - lineSpaceReduction).toFixed(4));
+        nextParagraph.lineHeight = Number(Math.max(0.2, (paragraph.lineHeight ?? 1) - lineSpaceReduction).toFixed(4));
         nextParagraph.lineHeightUnit = 'font-metrics';
       }
 
