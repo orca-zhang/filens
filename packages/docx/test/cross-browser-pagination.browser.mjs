@@ -106,6 +106,7 @@ async function runOnEngine(name, launcher, launchOptions = {}) {
     });
 
     assert.ok(metrics.pageCount >= 1, `${name}: expected at least 1 rendered DOCX page`);
+    assert.ok(metrics.hasNonBreakingHyphen, `${name}: expected <w:noBreakHyphen/> to render as U+2011 rather than <wbr>`);
     assert.ok(metrics.hasChineseText, `${name}: expected CJK content in rendered DOCX`);
     assert.equal(metrics.renderedParagraphs, 28, `${name}: expected all 28 paragraphs rendered`);
     return { engine: name, status: 'passed', metrics };

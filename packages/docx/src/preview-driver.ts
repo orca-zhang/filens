@@ -30,6 +30,43 @@ export { DOCX_FORMAT_ROUTES, createDocxPreviewRoutes } from './routes';
 
 let nextDocxRender = 0;
 
+function normalizeDocxInlineHyphens(document: unknown): void {
+  const seen = new Set<object>();
+  const stack: unknown[] = [];
+  const doc = document as Record<string, unknown> | null | undefined;
+  if (!doc || typeof doc !== 'object') return;
+  for (const key of ['documentPart', 'footnotesPart', 'endnotesPart', 'headersPart', 'footersPart']) {
+    const part = doc[key];
+    if (Array.isArray(part)) stack.push(...part);
+    else if (part) stack.push(part);
+  }
+  while (stack.length) {
+    const current = stack.pop();
+    if (!current || typeof current !== 'object') continue;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    const node = current as Record<string, unknown>;
+    if (node.type === 'noBreakHyphen') {
+      node.type = 'text';
+      node.text = '\u2011';
+      continue;
+    }
+    if (node.type === 'softHyphen') {
+      node.type = 'text';
+      node.text = '\u00ad';
+      continue;
+    }
+    if (Array.isArray(node.children)) {
+      for (const child of node.children) stack.push(child);
+    }
+    if (node.body && typeof node.body === 'object') stack.push(node.body);
+    if (node.rootElement && typeof node.rootElement === 'object') stack.push(node.rootElement);
+    if (Array.isArray(node.notes)) {
+      for (const note of node.notes) stack.push(note);
+    }
+  }
+}
+
 function changesPageFrame(sections: PageSection[], evenAndOdd: boolean): boolean {
   const geometry = ({ sectProps: props }: PageSection) => JSON.stringify([props.pageMargins, props.headerRefs, props.footerRefs]);
   const first = geometry(sections[0]);
@@ -162,6 +199,7 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
         if (context.signal?.aborted) checkAborted(signal);
         return;
       }
+      normalizeDocxInlineHyphens(document);
       manageDocumentResources(document, signal, urls, deferImages ? entries : undefined);
       const fontTraits = await readDocxFontTraits(document, this.host.ownerDocument);
       if (signal.aborted) {
