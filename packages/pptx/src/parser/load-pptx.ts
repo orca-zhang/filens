@@ -2957,8 +2957,8 @@ function parseLineChartMarker(
   if (symbol === 'none' || (!node && !showByDefault)) return undefined;
   const { fill, hasFill } = parseFillInfo(node?.['c:spPr'], context.theme, context.colorMap);
   return {
-    // shortcut: other marker symbols use a circle until their outlines are supported.
-    symbol: symbol === 'diamond' || symbol === 'square' || symbol === 'triangle' || symbol === 'dash' ? symbol : 'circle',
+    symbol: symbol === 'diamond' || symbol === 'square' || symbol === 'triangle' || symbol === 'dash'
+      || symbol === 'x' || symbol === 'plus' || symbol === 'star' ? symbol : 'circle',
     size: pointsToPx(clamp(readFiniteNumber(node?.['c:size']?.val) ?? 5, 2, 72)),
     fill: hasFill ? fill.type === 'none' ? 'none' : primaryFillColor(fill) : undefined,
     alpha: primaryFillAlpha(fill),

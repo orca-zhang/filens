@@ -233,6 +233,7 @@ export interface TextParagraph {
     char?: string;
     autoType?: string;
     startAt?: number;
+    listId?: string;
     fontFamily?: string;
     color?: string;
     colorAlpha?: number;
@@ -627,7 +628,7 @@ export interface ChartSeries {
   line?: LineStyle | null;
   smooth?: boolean;
   marker?: {
-    symbol: 'circle' | 'square' | 'diamond' | 'triangle' | 'dash';
+    symbol: 'circle' | 'square' | 'diamond' | 'triangle' | 'dash' | 'x' | 'plus' | 'star';
     size: number;
     fill?: string;
     alpha?: number;

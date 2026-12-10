@@ -818,6 +818,59 @@ describe('buildTextFrameFromStorage', () => {
     ]);
   });
 
+  it('keeps Pages numbered-list ordinals when paragraphs are split into text blocks', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.ParagraphStyleArchive', { paraProperties: { listStyle: { identifier: 2 } } }),
+      createRecord(2, 'TSWP.ListStyleArchive', { labelTypes: [3], numberTypes: [3], indents: [18], textIndents: [1] })
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['First\nSecond\nThird'],
+      tableParaStyle: { entries: [
+        { characterIndex: 0, object: { identifier: 1 } },
+        { characterIndex: 6, object: { identifier: 1 } },
+        { characterIndex: 13, object: { identifier: 1 } }
+      ] }
+    });
+    expect(frame?.paragraphs.map(paragraph => paragraph.bullet)).toEqual([
+      expect.objectContaining({ autoType: 'romanUcPeriod', startAt: 1, listId: '2:0' }),
+      expect.objectContaining({ autoType: 'romanUcPeriod', startAt: 2, listId: '2:0' }),
+      expect.objectContaining({ autoType: 'romanUcPeriod', startAt: 3, listId: '2:0' })
+    ]);
+  });
+
+  it('restarts a Pages numbered list after an unlisted paragraph', () => {
+    const archive = createArchive([
+      createRecord(1, 'TSWP.ParagraphStyleArchive', { paraProperties: { listStyle: { identifier: 2 } } }),
+      createRecord(2, 'TSWP.ListStyleArchive', { labelTypes: [3], numberTypes: [3] }),
+      createRecord(3, 'TSWP.ParagraphStyleArchive', {})
+    ]);
+    const frame = buildTextFrameFromStorage(archive, {
+      text: ['First\nSecond\nBreak\nRestart'],
+      tableParaStyle: { entries: [
+        { characterIndex: 0, object: { identifier: 1 } },
+        { characterIndex: 6, object: { identifier: 1 } },
+        { characterIndex: 13, object: { identifier: 3 } },
+        { characterIndex: 19, object: { identifier: 1 } }
+      ] }
+    });
+    expect(frame?.paragraphs.map(paragraph => paragraph.bullet?.startAt)).toEqual([1, 2, undefined, 1]);
+    expect(frame?.paragraphs[3]?.bullet?.listId).toBe('2:1');
+  });
+
+  it('maps modern Pages East Asian list number types', () => {
+    const types = [15, 16, 18, 21, 24, 27, 30, 31, 32];
+    for (const [index, numberType] of types.entries()) {
+      const archive = createArchive([
+        createRecord(1, 'TSWP.ParagraphStyleArchive', { paraProperties: { listStyle: { identifier: 2 } } }),
+        createRecord(2, 'TSWP.ListStyleArchive', { labelTypes: [3], numberTypes: [numberType] })
+      ]);
+      const frame = buildTextFrameFromStorage(archive, { text: ['Item'], tableParaStyle: {
+        entries: [{ characterIndex: 0, object: { identifier: 1 } }]
+      } });
+      expect(frame?.paragraphs[0]?.bullet?.autoType, `number type ${numberType} at ${index}`).toBeTruthy();
+    }
+  });
+
   it('keeps the archived paragraph spacing on Numbers list items', () => {
     const archive = createArchive([
       createRecord(1, 'TSWP.ListStyleArchive', { labelTypes: [2], strings: ['•'] }),

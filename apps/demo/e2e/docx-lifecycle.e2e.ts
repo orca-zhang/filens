@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import {
   createDocxAutomaticPaginationFixture, createDocxColumnBreakFixture, createDocxEndnotePaginationFixture,
   createDocxFixture, createFloatingDocxImageFixture, createDocxFootnotePaginationFixture, createDocxLinePaginationFixture,
-  createDocxInlineObjectPaginationFixture, createDocxPageScrollFixture, createDocxPaginationFixture,
+  createDocxInlineObjectPaginationFixture, createDocxDeletedPaginationFixture, createDocxMathPaginationFixture, createDocxPageScrollFixture, createDocxPaginationFixture,
   createDocxSectionsFixture, createDocxSharedFootnoteFixture, createDocxSharedGeometryFixture, createDocxSharedPageFixture, createDocxTablePaginationFixture
 } from '../../../packages/docx/test/fixtures/document.mjs';
 
@@ -135,7 +135,7 @@ test('measures DOCX pagination without saved breaks and preserves the reading ro
     element.closest('.docxv-preview')!.getBoundingClientRect().top - element.getBoundingClientRect().top)).toBeCloseTo(8, 0);
 });
 
-test('splits long DOCX paragraphs with inline objects, tabs, and comment markers at page boundaries', async ({ page }) => {
+test('splits long DOCX paragraphs with inline objects, tabs, symbols, and comment markers at page boundaries', async ({ page }) => {
   await prepare(page);
   await page.evaluate(async bytes => {
     const { session } = (window as any).docxTest;
@@ -145,6 +145,30 @@ test('splits long DOCX paragraphs with inline objects, tabs, and comment markers
   await expect.poll(() => pages.count()).toBeGreaterThan(1);
   expect(await pages.evaluateAll(elements => elements.every(element => Math.round(element.getBoundingClientRect().height) === 1056))).toBe(true);
   expect((await pages.allTextContents()).join('')).toContain('Inline object pagination');
+});
+
+test('splits long DOCX paragraphs when hidden deleted revisions precede visible text', async ({ page }) => {
+  await prepare(page);
+  await page.evaluate(async bytes => {
+    const { session } = (window as any).docxTest;
+    await session.load(new Uint8Array(bytes), { descriptor: { source: new Uint8Array(bytes), name: 'deleted-pagination.docx', extension: 'docx' } });
+  }, [...createDocxDeletedPaginationFixture()]);
+  const pages = page.locator('section.docx');
+  await expect.poll(() => pages.count()).toBeGreaterThan(1);
+  expect(await pages.evaluateAll(elements => elements.every(element => Math.round(element.getBoundingClientRect().height) === 1056))).toBe(true);
+  expect((await pages.allTextContents()).join('')).toContain('Kept body');
+});
+
+test('splits long DOCX paragraphs containing simple MathML runs', async ({ page }) => {
+  await prepare(page);
+  await page.evaluate(async bytes => {
+    const { session } = (window as any).docxTest;
+    await session.load(new Uint8Array(bytes), { descriptor: { source: new Uint8Array(bytes), name: 'math-pagination.docx', extension: 'docx' } });
+  }, [...createDocxMathPaginationFixture()]);
+  const pages = page.locator('section.docx');
+  await expect.poll(() => pages.count()).toBeGreaterThan(1);
+  expect(await pages.evaluateAll(elements => elements.every(element => Math.round(element.getBoundingClientRect().height) === 1056))).toBe(true);
+  expect((await pages.allTextContents()).join('')).toContain('Math pagination');
 });
 
 for (const mode of ['shared', 'moves', 'columns', 'rows', 'long', 'endnotes']) {

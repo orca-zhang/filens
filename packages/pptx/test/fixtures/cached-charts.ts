@@ -98,13 +98,14 @@ export async function buildSecondaryDateChartFixture(base: Uint8Array): Promise<
 export async function buildCachedChartFixture(
   base: Uint8Array,
   kind: 'line' | 'doughnut',
-  blanks: 'gap' | 'zero' | 'span' = 'gap'
+  blanks: 'gap' | 'zero' | 'span' = 'gap',
+  markerSymbol: 'diamond' | 'x' | 'plus' | 'star' = 'diamond'
 ): Promise<Uint8Array> {
   const plot = kind === 'line'
     ? `<c:lineChart><c:grouping val="standard"/>
       ${series(0, 'Revenue', [3, null, -2, 5], `<c:spPr><a:ln w="19050">
         <a:solidFill><a:srgbClr val="2855AA"/></a:solidFill><a:prstDash val="dash"/>
-      </a:ln></c:spPr><c:marker><c:symbol val="diamond"/><c:size val="9"/><c:spPr>
+      </a:ln></c:spPr><c:marker><c:symbol val="${markerSymbol}"/><c:size val="9"/><c:spPr>
         <a:solidFill><a:srgbClr val="FF0000"><a:alpha val="50000"/></a:srgbClr></a:solidFill>
       </c:spPr></c:marker>`)}
       ${series(1, 'Costs', [2, 4, 0, 1], `<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>

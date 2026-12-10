@@ -200,7 +200,7 @@ export function renderTextFrame(frame: TextFrame, fallbackColor: string, options
     element.style.writingMode = frame.direction === 'vertical270' ? 'vertical-lr' : 'vertical-rl';
     element.style.textOrientation = 'mixed';
   }
-  const autoNumberState: number[] = [];
+  const autoNumberState: Array<{ value: number; listId?: string } | undefined> = [];
 
   for (const paragraph of frame.paragraphs) {
     const paragraphElement = document.createElement('p');
@@ -1671,7 +1671,10 @@ export function applyLinkAttributes(
   }
 }
 
-function resolveBulletLabel(paragraph: TextFrame['paragraphs'][number], autoNumberState: number[]): string {
+function resolveBulletLabel(
+  paragraph: TextFrame['paragraphs'][number],
+  autoNumberState: Array<{ value: number; listId?: string } | undefined>
+): string {
   if (!paragraph.bullet) {
     return '';
   }
@@ -1687,8 +1690,10 @@ function resolveBulletLabel(paragraph: TextFrame['paragraphs'][number], autoNumb
   const level = Math.max(0, paragraph.level ?? 0);
   autoNumberState.length = level + 1;
   const startAt = Math.max(1, paragraph.bullet.startAt ?? 1);
-  const current = autoNumberState[level] == null ? startAt : autoNumberState[level] + 1;
-  autoNumberState[level] = current;
+  const previous = autoNumberState[level];
+  const current = previous == null || previous.listId !== paragraph.bullet.listId
+    ? startAt : previous.value + 1;
+  autoNumberState[level] = { value: current, listId: paragraph.bullet.listId };
   return formatAutoNumber(current, paragraph.bullet.autoType);
 }
 
@@ -1920,7 +1925,36 @@ function formatAutoNumber(value: number, type: string): string {
     case 'circleNumDbPlain':
       return formatCircledNumber(value);
     case 'ea1JpnChsDbPeriod':
+    case 'cjkPeriod':
       return `${toCjkCounting(value)}.`;
+    case 'cjkParenBoth':
+      return `(${toCjkCounting(value)})`;
+    case 'cjkParenR':
+      return `${toCjkCounting(value)})`;
+    case 'hiraganaPeriod':
+      return `${toJapaneseSyllable(value, false, false)}.`;
+    case 'hiraganaParenBoth':
+      return `(${toJapaneseSyllable(value, false, false)})`;
+    case 'hiraganaParenR':
+      return `${toJapaneseSyllable(value, false, false)})`;
+    case 'katakanaPeriod':
+      return `${toJapaneseSyllable(value, true, false)}.`;
+    case 'katakanaParenBoth':
+      return `(${toJapaneseSyllable(value, true, false)})`;
+    case 'katakanaParenR':
+      return `${toJapaneseSyllable(value, true, false)})`;
+    case 'irohaHiraganaPeriod':
+      return `${toJapaneseSyllable(value, false, true)}.`;
+    case 'irohaHiraganaParenBoth':
+      return `(${toJapaneseSyllable(value, false, true)})`;
+    case 'irohaHiraganaParenR':
+      return `${toJapaneseSyllable(value, false, true)})`;
+    case 'irohaKatakanaPeriod':
+      return `${toJapaneseSyllable(value, true, true)}.`;
+    case 'irohaKatakanaParenBoth':
+      return `(${toJapaneseSyllable(value, true, true)})`;
+    case 'irohaKatakanaParenR':
+      return `${toJapaneseSyllable(value, true, true)})`;
     case 'arabicPlain':
       return `${value}`;
     case 'arabicParenR':
@@ -2068,6 +2102,15 @@ function toCjkCounting(value: number): string {
   }
 
   return `${value}`;
+}
+
+function toJapaneseSyllable(value: number, katakana: boolean, iroha: boolean): string {
+  const hiragana = iroha
+    ? 'いろはにほへとちりぬるをわかよたれそつねならむうゐのおくやまけふこえてあさきゆめみしゑひもせす'
+    : 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
+  const index = Math.max(1, Math.floor(value)) - 1;
+  const symbol = hiragana[index] ?? String(value);
+  return katakana && symbol.length === 1 ? String.fromCodePoint(symbol.codePointAt(0)! + 0x60) : symbol;
 }
 
 export function percent(value: number): string {

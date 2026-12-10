@@ -29,7 +29,7 @@ type FlowUnit = {
   table?: DocxElement;
   grid?: TableGrid;
 };
-type FlowRules = Pick<ReturnType<typeof createDocxPagination>, 'keepWithNext' | 'keepLines' | 'widowControl'>;
+type FlowRules = Pick<ReturnType<typeof createDocxPagination>, 'keepWithNext' | 'keepLines' | 'widowControl' | 'renderChanges'>;
 type FlowCursor = { index: number; offset?: number; row?: DocxElement };
 type Footnotes = { reserve: FootnoteSpace; probe?: HTMLOListElement };
 type ColumnSlice = { start: FlowCursor; remainder?: HTMLElement; layouts: Map<DocxElement, FlowUnit[][]> };
@@ -392,7 +392,7 @@ function* measureSinglePage(page: HTMLElement, article: HTMLElement, { elements,
       if (units[end].bottom > limit + 0.5) {
         const split = end === index && first.paragraph && !keepLines(first.source)
           ? yield* measureParagraphLines(first.paragraph, first.source, first.top, first.bottom, limit, height,
-            index > 0, widowControl(first.source), undefined, body) : undefined;
+            index > 0, widowControl(first.source), undefined, body, rules.renderChanges) : undefined;
         if (split) {
           if (split.before) before.set(first.source, 'page');
           lines.set(first.source, { cuts: split.cuts, breakAfter: 'page' });
@@ -504,7 +504,7 @@ function footnotePrefixHeight(note: HTMLElement, room: number, openingOnly: bool
 }
 
 function* measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths: string[], top: number,
-  height: number, { keepWithNext, keepLines, widowControl }: FlowRules, plan: FlowPlan, balance?: boolean,
+  height: number, { keepWithNext, keepLines, widowControl, renderChanges }: FlowRules, plan: FlowPlan, balance?: boolean,
   notes?: Footnotes, occupiedHeight?: number, slice?: ColumnSlice) {
   const scratch = firstColumn.cloneNode(false) as HTMLElement;
   const columns = widths.length;
@@ -637,7 +637,7 @@ function* measureColumns(firstColumn: HTMLElement, entries: FlowEntry[], widths:
         const prior = columnNotes ? ids.slice(0, ids.length - footnoteIds(node).length) : [];
         const measured = canSplit ? measureParagraphLines(node, source, box.top, bottom, limit,
           cap, occupied || (early && !track), widowControl(source), { offset: cuts.at(-1) ?? offset, extract: occupiedHeight !== undefined,
-            notes: columnNotes && (refs => columnNotes.reserve(prior.concat(refs))) }).next() : undefined;
+            notes: columnNotes && (refs => columnNotes.reserve(prior.concat(refs))) }, undefined, renderChanges).next() : undefined;
         const cut = measured?.done ? measured.value : undefined;
         let filled = bottomOf(node.previousElementSibling);
         if (cut) {

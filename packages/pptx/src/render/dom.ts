@@ -2630,6 +2630,21 @@ function createLineChartMarker(
   const marker = symbol === 'circle' ? createChartSvgNode('circle', { cx: x, cy: y, r })
     : symbol === 'dash' ? createChartSvgNode('rect', { x: x - r, y: y - size / 12, width: size, height: size / 6 })
     : symbol === 'square' ? createChartSvgNode('rect', { x: x - r, y: y - r, width: size, height: size })
+    : symbol === 'x' ? createChartSvgNode('path', {
+      d: `M ${x - r} ${y - r} L ${x + r} ${y + r} M ${x + r} ${y - r} L ${x - r} ${y + r}`,
+      fill: 'none'
+    })
+    : symbol === 'plus' ? createChartSvgNode('path', {
+      d: `M ${x - r} ${y} L ${x + r} ${y} M ${x} ${y - r} L ${x} ${y + r}`,
+      fill: 'none'
+    })
+    : symbol === 'star' ? createChartSvgNode('polygon', {
+      points: Array.from({ length: 10 }, (_, index) => {
+        const angle = -Math.PI / 2 + index * Math.PI / 5;
+        const radius = index % 2 ? r * 0.4 : r;
+        return `${x + Math.cos(angle) * radius},${y + Math.sin(angle) * radius}`;
+      }).join(' ')
+    })
     : createChartSvgNode('polygon', {
         points: symbol === 'diamond'
           ? `${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`

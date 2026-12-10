@@ -1100,6 +1100,22 @@ describe('loadPptx', () => {
     expect(rendered.querySelector('.pptxv-item--unsupported')).toBeNull();
   });
 
+  it.each(['x', 'plus', 'star'] as const)('preserves the %s line-chart marker shape', async markerSymbol => {
+    const source = await readFixture('../../apps/demo/public/samples/rich-pptx-shapes.pptx');
+    const presentation = await loadPptx(await buildCachedChartFixture(source, 'line', 'gap', markerSymbol));
+    const slide = presentation.slides[0];
+    const chart = slide.items.find(item => item.kind === 'chart');
+    expect(chart?.kind).toBe('chart');
+    if (chart?.kind !== 'chart') return;
+    expect(chart.series[0].marker?.symbol).toBe(markerSymbol);
+    const rendered = renderSlideToElement(slide, presentation);
+    const marker = rendered.querySelector<SVGElement>('.pptxv-chart-marker[data-series-index="0"]');
+    expect(marker?.tagName.toLowerCase()).toBe(markerSymbol === 'star' ? 'polygon' : 'path');
+    if (markerSymbol === 'x') expect(marker?.getAttribute('d')).toContain('M');
+    if (markerSymbol === 'plus') expect(marker?.getAttribute('d')).toContain('L');
+    if (markerSymbol === 'star') expect(marker?.getAttribute('points')?.split(' ').length).toBe(10);
+  });
+
   it.each([
     ['gap', ['M', 'C', 'C', 'M', 'L'], ['2', '6', '10', '8', '16']],
     ['zero', ['M', 'C', 'C', 'C', 'C', 'C'], ['2', '6', '10', '0', '8', '16']],

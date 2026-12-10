@@ -43,9 +43,32 @@ export function createDocxInlineObjectPaginationFixture() {
   const path = 'word/document.xml';
   const text = 'Inline object pagination '.repeat(220);
   let body = strFromU8(files[path]);
-  body = body.replace('<w:t>Image 1</w:t>', `<w:commentRangeStart w:id="1"/><w:t>${text}</w:t><w:commentRangeEnd w:id="1"/>`)
+  const middle = Math.floor(text.length / 2);
+  body = body.replace('<w:t>Image 1</w:t>', `<w:commentRangeStart w:id="1"/><w:t>${text.slice(0, middle)}</w:t><w:sym w:font="Wingdings" w:char="F0E0"/><w:t>${text.slice(middle)}</w:t><w:commentRangeEnd w:id="1"/>`)
     .replace('</w:r><w:r><w:drawing>', '</w:r><w:r><w:tab/></w:r><w:r><w:drawing>')
     .replace('</w:drawing></w:r></w:p>', `</w:drawing></w:r><w:r><w:t>${text}</w:t></w:r></w:p>`);
+  files[path] = strToU8(body);
+  return zipSync(files, { level: 0 });
+}
+
+export function createDocxDeletedPaginationFixture() {
+  const files = unzipSync(createDocxFixture(1));
+  const path = 'word/document.xml';
+  const deleted = 'Deleted revision '.repeat(120);
+  const kept = 'Kept body '.repeat(500);
+  let body = strFromU8(files[path]);
+  body = body.replace('<w:r><w:t>Image 1</w:t></w:r>', `<w:del><w:r><w:delText>${deleted}</w:delText></w:r></w:del><w:r><w:t>${kept}</w:t></w:r>`);
+  files[path] = strToU8(body);
+  return zipSync(files, { level: 0 });
+}
+
+export function createDocxMathPaginationFixture() {
+  const files = unzipSync(createDocxFixture(1));
+  const path = 'word/document.xml';
+  const text = 'Math pagination '.repeat(260);
+  const math = '<m:oMath><m:r><m:t>x</m:t></m:r><m:r><m:t>+1</m:t></m:r></m:oMath><m:oMath><m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr><m:e><m:r><m:t>y</m:t></m:r></m:e></m:d></m:oMath>';
+  let body = strFromU8(files[path]).replace('<w:document ', '<w:document xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" ');
+  body = body.replace('<w:r><w:t>Image 1</w:t></w:r>', `<w:r><w:t>${text}</w:t></w:r>${math}<w:r><w:t>${text}</w:t></w:r>`);
   files[path] = strToU8(body);
   return zipSync(files, { level: 0 });
 }

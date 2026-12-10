@@ -273,6 +273,18 @@ describe('iWork parsing', () => {
     }
   });
 
+  it.each([
+    [1, '(3)'], [2, '3)'], [3, 'III.'], [4, '(III)'], [5, 'III)'], [6, 'iii.'], [7, '(iii)'], [8, 'iii)'],
+    [9, 'C.'], [10, '(C)'], [11, 'C)'], [12, 'c.'], [13, '(c)'], [14, 'c)'],
+    [15, '三.'], [16, '(三)'], [18, 'う.'], [21, 'ウ.'], [24, 'は.'], [27, 'ハ.'],
+    [30, '三.'], [31, '(三)'], [32, '三)']
+  ] as const)('formats Pages body page fields with number format %s', async (format, expected) => {
+    const document = await loadIwork(await createPagesNumberingArchive({ nonDecimalFormat: format }), { hint: 'pages' });
+    if (document.kind !== 'pages') throw new Error('Expected Pages document');
+    expect(document.pages[3]?.blocks.flatMap(block => block.paragraphs?.map(
+      paragraph => paragraph.runs.map(run => run.text).join('')) ?? [])).toContain(`😀 Continued 3 (label ${expected}) — `);
+  });
+
   it('resolves body page fields against the estimated Pages pagination when saved layout is absent', async () => {
     const document = await loadIwork(await createPagesNumberingArchive({ savedLayout: false }), { hint: 'pages' });
     if (document.kind !== 'pages') throw new Error('Expected Pages document');

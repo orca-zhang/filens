@@ -32,6 +32,8 @@ export interface DocxElement {
   keepLines?: boolean;
   widowControl?: boolean;
   text?: string;
+  char?: string;
+  props?: Record<string, unknown>;
   className?: string;
   sectionProps?: SectionProperties;
   break?: string;
@@ -85,6 +87,13 @@ export interface DocxMeasuredPages {
 }
 
 const inlineContainers = new Set(['run', 'hyperlink', 'smartTag', 'inserted', 'deleted']);
+const mathContainers = new Set([
+  'mmlMath', 'mmlMathParagraph', 'mmlFraction', 'mmlFunction', 'mmlFunctionName', 'mmlNumerator',
+  'mmlDenominator', 'mmlRadical', 'mmlBase', 'mmlDegree', 'mmlSuperscript', 'mmlSubscript',
+  'mmlPreSubSuper', 'mmlSubArgument', 'mmlSuperArgument', 'mmlLimit', 'mmlLimitLower',
+  'mmlMatrix', 'mmlMatrixRow', 'mmlBox', 'mmlBar', 'mmlGroupChar', 'mmlRun', 'mmlEquationArray',
+  'mmlDelimiter', 'mmlNary'
+]);
 const visualInlineElements = new Set([
   'drawing', 'image', 'vmlPicture', 'vmlElement', 'noBreakHyphen',
   'commentRangeStart', 'commentRangeEnd', 'commentReference',
@@ -102,7 +111,8 @@ export function createDocxPagination(document: {
   settingsPart?: { settings?: {
     evenAndOddHeaders?: boolean; compatibilityMode?: number; noColumnBalance?: boolean; endnoteProps?: { position?: string };
   } };
-}) {
+}, options: { renderChanges?: boolean } = {}) {
+  const renderChanges = options.renderChanges ?? true;
   const settings = document.settingsPart?.settings;
   const canContinueSectionInColumn = (settings?.compatibilityMode ?? 0) < 15;
   const styles = new Map<string, DocxStyle>();
@@ -186,7 +196,7 @@ export function createDocxPagination(document: {
         else if (sections.length > 1) sections[sections.length - 2].breakAfter = 'page';
       }
       const split = measured?.lines.get(element);
-      const fragments = split ? splitInline(insertLineBreaks(element.children ?? [], split)) : splitParagraph(element);
+      const fragments = split ? splitInline(insertLineBreaks(element.children ?? [], split, renderChanges)) : splitParagraph(element);
       if (!fragments) {
         current.elements.push(element);
         if (element.sectionProps) finish(undefined, element.sectionProps);
@@ -223,6 +233,7 @@ export function createDocxPagination(document: {
   };
   return {
     paginate,
+    renderChanges,
     keepWithNext: (element: DocxElement) => element.type === 'paragraph'
       && (element.keepNext ?? styleFlag(element.styleName ?? defaultStyle, 'keepNext')),
     keepLines: (element: DocxElement) => element.keepLines ?? styleFlag(element.styleName ?? defaultStyle, 'keepLines'),
@@ -476,14 +487,28 @@ function splitParagraph(paragraph: DocxElement, savedOnly = false): Fragment[] |
   return parts;
 }
 
-export function paragraphText(nodes: readonly DocxElement[]): string | undefined {
+export function paragraphText(nodes: readonly DocxElement[], includeDeleted = true): string | undefined {
   let text = '';
   for (const node of nodes) {
-    if (node.type === 'text' || node.type === 'deletedText') text += node.text ?? '';
+    if (node.type === 'text') text += node.text ?? '';
+    else if (node.type === 'deletedText') {
+      if (includeDeleted) text += node.text ?? '';
+    }
+    else if (node.type === 'symbol') {
+      const code = node.char && /^[\da-f]+$/i.test(node.char) ? Number.parseInt(node.char, 16) : NaN;
+      if (!Number.isSafeInteger(code) || code > 0x10ffff) return undefined;
+      text += String.fromCodePoint(code);
+    }
+    else if (mathContainers.has(node.type)) {
+      const content = paragraphText(node.children ?? [], includeDeleted);
+      if (content === undefined) return undefined;
+      text += content;
+    }
     else if (isNoteReference(node)) text += '\uFFFC';
     else if (node.break === 'textWrapping') text += '\n';
     else if (inlineContainers.has(node.type)) {
-      const content = paragraphText(node.children ?? []);
+      if (node.type === 'deleted' && !includeDeleted) continue;
+      const content = paragraphText(node.children ?? [], includeDeleted);
       if (content === undefined) return undefined;
       text += content;
     } else if (node.type === 'tab') {
@@ -499,11 +524,15 @@ function isNoteReference(node: DocxElement): boolean {
   return node.type === 'footnoteReference' || node.type === 'endnoteReference';
 }
 
-function insertLineBreaks(nodes: DocxElement[], { cuts, breakAfter }: { cuts: number[]; breakAfter: MeasuredBreak }): DocxElement[] {
+function insertLineBreaks(nodes: DocxElement[], { cuts, breakAfter }: { cuts: number[]; breakAfter: MeasuredBreak }, includeDeleted = true): DocxElement[] {
   let offset = 0, cutIndex = 0;
   const visit = (nodes: DocxElement[]): DocxElement[] => nodes.flatMap(node => {
-    if (inlineContainers.has(node.type) && node.children) return [{ ...node, children: visit(node.children) }];
-    const length = node.type === 'text' || node.type === 'deletedText' ? node.text?.length ?? 0
+    if (node.type === 'deleted' && !includeDeleted) return [];
+    if ((inlineContainers.has(node.type) || mathContainers.has(node.type)) && node.children) return [{ ...node, children: visit(node.children) }];
+    const symbol = node.type === 'symbol' && node.char && /^[\da-f]+$/i.test(node.char)
+      ? Number.parseInt(node.char, 16) : NaN;
+    const length = node.type === 'text' || node.type === 'deletedText' && includeDeleted ? node.text?.length ?? 0
+      : node.type === 'symbol' && Number.isSafeInteger(symbol) && symbol <= 0x10ffff ? String.fromCodePoint(symbol).length
       : node.type === 'tab' ? 1 : Number(node.break === 'textWrapping' || isNoteReference(node));
     const start = offset;
     offset += length;
@@ -512,7 +541,8 @@ function insertLineBreaks(nodes: DocxElement[], { cuts, breakAfter }: { cuts: nu
     let from = 0;
     while (cuts[cutIndex] <= offset) {
       const to = cuts[cutIndex++] - start;
-      if (node.type === 'text' || node.type === 'deletedText') result.push({ ...node, text: node.text!.slice(from, to) });
+      if (node.type === 'text' || node.type === 'deletedText' && includeDeleted) result.push({ ...node, text: node.text!.slice(from, to) });
+      else if (node.type === 'symbol') result.push(node);
       else if (node.type === 'tab' || isNoteReference(node)) result.push(node);
       result.push({ type: 'break', break: breakAfter });
       from = to;

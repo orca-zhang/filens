@@ -373,7 +373,7 @@ export function createPagesLongTableArchive({
   } : {});
 }
 
-export function createPagesNumberingArchive({ savedLayout = true } = {}) {
+export function createPagesNumberingArchive({ savedLayout = true, nonDecimalFormat = 123 } = {}) {
   const ref = identifier => ({ identifier });
   const leading = '\u0004😀 Continued \uFFFC (label \uFFFC) — ';
   const lines = ['First page \uFFFC', '\u0004Restart page \uFFFC', `${leading}\uFFFC of \uFFFC, final.`];
@@ -406,7 +406,7 @@ export function createPagesNumberingArchive({ savedLayout = true } = {}) {
     [9, 2001, 'TSWP.StorageArchive', field('Total ', 11), [11]],
     [10, 2043, 'TSWP.NumberAttachmentArchive', { super: { kind: 0 }, numberFormatName: 'decimal', numberFormat: 0, stringValue: '90' }, []],
     [11, 2043, 'TSWP.NumberAttachmentArchive', { super: { kind: 1, stringEquivalent: '1' }, numberFormat: 0 }, []],
-    [12, 2043, 'TSWP.NumberAttachmentArchive', { super: { kind: 0 }, numberFormat: 123, stringValue: 'IV' }, []]
+    [12, 2043, 'TSWP.NumberAttachmentArchive', { super: { kind: 0 }, numberFormat: nonDecimalFormat, stringValue: 'IV' }, []]
   ]);
 }
 

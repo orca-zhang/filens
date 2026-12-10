@@ -26,7 +26,8 @@ export function textGeometry(paragraph: HTMLElement) {
     const parent = node.parentElement;
     const value = node.nodeType === Node.TEXT_NODE
       ? parent?.nodeName === 'SUP' && (parent.hasAttribute('data-docx-footnote') || parent.hasAttribute('data-docx-endnote'))
-        ? '' : node.nodeValue
+        ? '' : parent?.localName === 'mo' && parent.namespaceURI === 'http://www.w3.org/1998/Math/MathML'
+          ? '' : node.nodeValue
       : node.nodeName === 'BR' ? '\n' : id !== undefined || sup?.docxEndnote !== undefined ? '\uFFFC' : '';
     if (!value) continue;
     positions.push({ node, start: text.length, end: text.length + value.length });
@@ -127,9 +128,9 @@ export function textGeometry(paragraph: HTMLElement) {
 
 export function* measureParagraphLines(node: HTMLElement, source: DocxElement | undefined, top: number, bottom: number,
   limit: number, height: number, hasPrevious: boolean, widowControl: boolean,
-  single?: { offset: number; notes?: FootnoteSpace; extract?: boolean }, body?: { shift: number; resume: () => void }) {
+  single?: { offset: number; notes?: FootnoteSpace; extract?: boolean }, body?: { shift: number; resume: () => void }, includeDeleted = true) {
   const geometry = textGeometry(node);
-  if (!geometry || (source && !single?.offset && paragraphText(source.children ?? []) !== geometry.text)) return undefined;
+  if (!geometry || (source && !single?.offset && paragraphText(source.children ?? [], includeDeleted) !== geometry.text)) return undefined;
   const notes = single?.notes;
   const box = node.getBoundingClientRect();
   const padding = Math.max(0, box.bottom - geometry.bounds.bottom);

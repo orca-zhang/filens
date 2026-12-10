@@ -22,6 +22,38 @@ describe('DOCX paragraph pagination text mapping', () => {
       { type: 'deleted', children: [{ type: 'run', children: [{ type: 'deletedText', text: 'Removed ' }] }] },
       { type: 'run', children: [{ type: 'text', text: 'kept' }] }
     ])).toBe('Removed kept');
+    expect(paragraphText([
+      { type: 'deleted', children: [{ type: 'run', children: [{ type: 'deletedText', text: 'Removed ' }] }] },
+      { type: 'run', children: [{ type: 'text', text: 'kept' }] }
+    ], false)).toBe('kept');
+  });
+
+  it('keeps visible symbol runs in the measured source offset', () => {
+    expect(paragraphText([
+      { type: 'run', children: [{ type: 'text', text: 'Before ' }, { type: 'symbol', char: 'F0E0' }, { type: 'text', text: ' after' }] }
+    ])).toBe('Before \uF0E0 after');
+  });
+
+  it('maps simple MathML runs and generated delimiter text', () => {
+    expect(paragraphText([{
+      type: 'mmlMath', children: [{ type: 'mmlRun', children: [{ type: 'text', text: 'x' }] },
+        { type: 'mmlRun', children: [{ type: 'text', text: '+1' }] }]
+    }])).toBe('x+1');
+    expect(paragraphText([{
+      type: 'mmlFraction', children: [
+        { type: 'mmlNumerator', children: [{ type: 'mmlRun', children: [{ type: 'text', text: 'a' }] }] },
+        { type: 'mmlDenominator', children: [{ type: 'mmlRun', children: [{ type: 'text', text: 'b' }] }] }
+      ]
+    }])).toBe('ab');
+    expect(paragraphText([{
+      type: 'mmlMatrix', children: [{ type: 'mmlMatrixRow', children: [{ type: 'mmlBase', children: [{ type: 'mmlRun', children: [{ type: 'text', text: 'c' }] }] }] }]
+    }])).toBe('c');
+    expect(paragraphText([{
+      type: 'mmlDelimiter', children: [{ type: 'mmlRun', children: [{ type: 'text', text: 'x' }] }]
+    }])).toBe('x');
+    expect(paragraphText([{
+      type: 'mmlNary', children: [{ type: 'mmlBase', children: [{ type: 'mmlRun', children: [{ type: 'text', text: 'f' }] }] }]
+    }])).toBe('f');
   });
 
   it('treats omitted field runs as zero-text inline nodes', () => {

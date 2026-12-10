@@ -7,6 +7,32 @@ vi.mock('@filens/pptx', () => { throw new Error('Table rendering imported the sl
 vi.mock('utif', () => { throw new Error('Table rendering imported the TIFF decoder.'); });
 
 describe('shared table cell content', () => {
+  it('continues numbered bullets when a text block starts at a saved ordinal', () => {
+    const frame = renderTextFrame({
+      paragraphs: [
+        { bullet: { autoType: 'romanUcPeriod', startAt: 2, listId: 'pages-list' }, runs: [{ text: 'Second' }] },
+        { bullet: { autoType: 'romanUcPeriod', startAt: 3, listId: 'pages-list' }, runs: [{ text: 'Third' }] }
+      ],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 }, verticalAlign: 'top', wrap: 'none'
+    }, '#000000');
+    expect([...frame.querySelectorAll('.pptxv-run--bullet')].map(element => element.textContent)).toEqual(['II.', 'III.']);
+  });
+
+  it('renders Pages East Asian automatic list labels', () => {
+    const labels = renderTextFrame({
+      paragraphs: [
+        { bullet: { autoType: 'cjkPeriod', startAt: 1, listId: 'cjk' }, runs: [{ text: 'Chinese' }] },
+        { bullet: { autoType: 'cjkParenBoth', startAt: 2, listId: 'cjk' }, runs: [{ text: 'Chinese' }] },
+        { bullet: { autoType: 'hiraganaPeriod', startAt: 1, listId: 'hiragana' }, runs: [{ text: 'Hiragana' }] },
+        { bullet: { autoType: 'katakanaPeriod', startAt: 1, listId: 'katakana' }, runs: [{ text: 'Katakana' }] },
+        { bullet: { autoType: 'irohaHiraganaPeriod', startAt: 1, listId: 'iroha' }, runs: [{ text: 'Iroha' }] }
+      ],
+      padding: { top: 0, right: 0, bottom: 0, left: 0 }, verticalAlign: 'top', wrap: 'none'
+    }, '#000000');
+    expect([...labels.querySelectorAll('.pptxv-run--bullet')].map(element => element.textContent))
+      .toEqual(['一.', '(二)', 'あ.', 'ア.', 'い.']);
+  });
+
   it('renders shared text shadows from run styles', () => {
     const frame = renderTextFrame({
       paragraphs: [{ runs: [{ text: 'Shadowed', shadow: {

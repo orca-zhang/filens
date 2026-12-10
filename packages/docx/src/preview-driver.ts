@@ -154,7 +154,7 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
         if (context.signal?.aborted) checkAborted(signal);
         return;
       }
-      const renderOptions = { breakPages: true, ignoreLastRenderedPageBreak: false, ignoreFonts: true };
+      const renderOptions = { breakPages: true, ignoreLastRenderedPageBreak: false, ignoreFonts: true, renderChanges: false };
       const protectedFonts = new WeakSet<Uint8Array>();
       const parseOptions = entries ? { ...renderOptions, filensZip: indexedDocxZip(entries, signal, protectedFonts) } : renderOptions;
       const document = await parseAsync(entries ? undefined : data, parseOptions);
@@ -171,7 +171,7 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
       const embedded = createDocxEmbeddedFonts(document, this.host.ownerDocument, signal, bytes => {
         if (protectedFonts.delete(bytes)) bytes.fill(0);
       });
-      const paginator = createDocxPagination(document);
+      const paginator = createDocxPagination(document, { renderChanges: renderOptions.renderChanges });
       const body = document.documentPart?.body?.children ?? [];
       const measureFlow = !someDocxElement(body, element => element.break === 'lastRenderedPageBreak');
       const evenAndOdd = Boolean(document.settingsPart?.settings?.evenAndOddHeaders);

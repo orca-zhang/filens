@@ -1156,6 +1156,8 @@ export function buildTextFrameFromStorage(
     pagesBody
   );
   const paragraphs: TextParagraph[] = [];
+  const listNumberCounts = new Map<string, number>();
+  let listGeneration = 0;
 
   for (let index = 0; index < paragraphStarts.length; index += 1) {
     const start = pagesBody ? pagesParagraphContentStart(text, paragraphStarts[index]) : paragraphStarts[index];
@@ -1180,6 +1182,17 @@ export function buildTextFrameFromStorage(
       paraProps,
       implicitListStyleCounts
     );
+    const listStyleId = getRefId(listStyleRef);
+    if (bullet?.autoType && listStyleId != null) {
+      const key = `${listStyleId}:${normalizedLevel}`;
+      const startAt = (listNumberCounts.get(key) ?? 0) + 1;
+      listNumberCounts.set(key, startAt);
+      bullet.startAt = startAt;
+      bullet.listId = `${listStyleId}:${listGeneration}`;
+    } else if (!bullet?.autoType) {
+      listNumberCounts.clear();
+      listGeneration += 1;
+    }
     const listIndent = bullet ? resolveParagraphListIndent(archive, listStyleRef, normalizedLevel, defaultFontSize) : undefined;
     const marginLeft = resolveParagraphIndentValue(readField<number>(paraProps, ['leftIndent', 'left_indent']), listIndent?.marginLeft);
     const marginRight = readField<number>(paraProps, ['rightIndent', 'right_indent']);
@@ -1676,17 +1689,39 @@ function mapListNumberTypeToAutoType(value: number): string {
       return 'alphaLcParenR';
     case 48:
       return 'circleNumDbPlain';
-    case 15:
-    case 18:
-    case 21:
-    case 24:
-    case 27:
+    case 15: return 'cjkPeriod';
+    case 16: return 'cjkParenBoth';
+    case 17: return 'cjkParenR';
+    case 18: return 'hiraganaPeriod';
+    case 19: return 'hiraganaParenBoth';
+    case 20: return 'hiraganaParenR';
+    case 21: return 'katakanaPeriod';
+    case 22: return 'katakanaParenBoth';
+    case 23: return 'katakanaParenR';
+    case 24: return 'irohaHiraganaPeriod';
+    case 25: return 'irohaHiraganaParenBoth';
+    case 26: return 'irohaHiraganaParenR';
+    case 27: return 'irohaKatakanaPeriod';
+    case 28: return 'irohaKatakanaParenBoth';
+    case 29: return 'irohaKatakanaParenR';
     case 30:
     case 33:
     case 36:
     case 39:
     case 42:
-      return 'ea1JpnChsDbPeriod';
+      return 'cjkPeriod';
+    case 31:
+    case 34:
+    case 37:
+    case 40:
+    case 43:
+      return 'cjkParenBoth';
+    case 32:
+    case 35:
+    case 38:
+    case 41:
+    case 44:
+      return 'cjkParenR';
     case 0:
     default:
       return 'arabicPeriod';
@@ -1760,13 +1795,14 @@ function resolveAttachmentText(
       if (context?.updatePageNumbers) {
         const name = readField<string>(value, ['numberFormatName', 'number_format_name']);
         const format = readField<number>(value, ['numberFormat', 'number_format']);
-        if (name === 'decimal' || (!name && format === 0)) {
-          const kind = readField<number>(attachment, ['kind']) ?? 0;
-          if (kind === 0) {
-            const number = context.pageNumberAt?.(characterIndex) ?? context.pageNumber;
-            if (number != null) return String(number);
-          }
-          if (kind === 1 && context.pageCount != null) return String(context.pageCount);
+        const kind = readField<number>(attachment, ['kind']) ?? 0;
+        const number = kind === 0
+          ? context.pageNumberAt?.(characterIndex) ?? context.pageNumber
+          : kind === 1 ? context.pageCount : undefined;
+        if (number != null) {
+          if (name === 'decimal' || (!name && format === 0)) return String(number);
+          const formatted = formatPagesNumber(number, format);
+          if (formatted != null) return formatted;
         }
       }
       return resolveTextualAttachmentText(
@@ -1824,6 +1860,99 @@ function resolveAttachmentText(
     default:
       return undefined;
   }
+}
+
+function formatPagesNumber(value: number, format: number | undefined): string | undefined {
+  if (!Number.isInteger(value) || value < 1 || format == null) return undefined;
+  switch (format) {
+    case 1: return `(${value})`;
+    case 2: return `${value})`;
+    case 3: return `${toRoman(value)}.`;
+    case 4: return `(${toRoman(value)})`;
+    case 5: return `${toRoman(value)})`;
+    case 6: return `${toRoman(value).toLowerCase()}.`;
+    case 7: return `(${toRoman(value).toLowerCase()})`;
+    case 8: return `${toRoman(value).toLowerCase()})`;
+    case 9: return `${toAlpha(value)}.`;
+    case 10: return `(${toAlpha(value)})`;
+    case 11: return `${toAlpha(value)})`;
+    case 12: return `${toAlpha(value).toLowerCase()}.`;
+    case 13: return `(${toAlpha(value).toLowerCase()})`;
+    case 14: return `${toAlpha(value).toLowerCase()})`;
+    case 15:
+    case 30:
+    case 33:
+    case 36:
+    case 39:
+    case 42: return `${toCjkCounting(value)}.`;
+    case 16:
+    case 31:
+    case 34:
+    case 37:
+    case 40:
+    case 43: return `(${toCjkCounting(value)})`;
+    case 17:
+    case 32:
+    case 35:
+    case 38:
+    case 41:
+    case 44: return `${toCjkCounting(value)})`;
+    case 18: return `${toJapaneseSyllable(value, false, false)}.`;
+    case 19: return `(${toJapaneseSyllable(value, false, false)})`;
+    case 20: return `${toJapaneseSyllable(value, false, false)})`;
+    case 21: return `${toJapaneseSyllable(value, true, false)}.`;
+    case 22: return `(${toJapaneseSyllable(value, true, false)})`;
+    case 23: return `${toJapaneseSyllable(value, true, false)})`;
+    case 24: return `${toJapaneseSyllable(value, false, true)}.`;
+    case 25: return `(${toJapaneseSyllable(value, false, true)})`;
+    case 26: return `${toJapaneseSyllable(value, false, true)})`;
+    case 27: return `${toJapaneseSyllable(value, true, true)}.`;
+    case 28: return `(${toJapaneseSyllable(value, true, true)})`;
+    case 29: return `${toJapaneseSyllable(value, true, true)})`;
+    default: return undefined;
+  }
+}
+
+function toRoman(value: number): string {
+  const symbols: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'],
+    [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let result = '';
+  for (const [unit, symbol] of symbols) {
+    while (value >= unit) {
+      result += symbol;
+      value -= unit;
+    }
+  }
+  return result;
+}
+
+function toAlpha(value: number): string {
+  let result = '';
+  while (value > 0) {
+    value--;
+    result = String.fromCharCode(65 + value % 26) + result;
+    value = Math.floor(value / 26);
+  }
+  return result;
+}
+
+function toCjkCounting(value: number): string {
+  const digits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  if (value <= 0) return String(value);
+  if (value < 10) return digits[value];
+  if (value === 10) return '十';
+  if (value < 20) return `十${digits[value % 10]}`;
+  if (value < 100) return `${digits[Math.floor(value / 10)]}十${value % 10 ? digits[value % 10] : ''}`;
+  return String(value);
+}
+
+function toJapaneseSyllable(value: number, katakana: boolean, iroha: boolean): string {
+  const hiragana = iroha
+    ? 'いろはにほへとちりぬるをわかよたれそつねならむうゐのおくやまけふこえてあさきゆめみしゑひもせす'
+    : 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
+  const symbol = hiragana[Math.max(1, Math.floor(value)) - 1];
+  if (!symbol) return String(value);
+  return katakana ? String.fromCodePoint(symbol.codePointAt(0)! + 0x60) : symbol;
 }
 
 function resolveTextualAttachmentText(
