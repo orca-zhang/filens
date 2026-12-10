@@ -7530,6 +7530,65 @@ describe('renderSlideToElement', () => {
     expect(rect?.getAttribute('stroke-linejoin')).toBe('miter');
     expect(rect?.getAttribute('stroke-miterlimit')).toBe('6');
   });
+
+  it('renders bent/curved connectors, borderCallout1 and cloudCallout through renderSlideToElement', () => {
+    const slide = createBaseSlide([
+      {
+        id: 'cxn-bent-3',
+        kind: 'shape',
+        name: 'Bent Connector 3',
+        shapeType: 'bentConnector3',
+        geometry: { type: 'preset', preset: 'bentConnector3', adjustments: { adj1: 25000 } },
+        transform: { x: 0, y: 0, width: 200, height: 100, rotation: 0, flipH: false, flipV: false },
+        fill: { type: 'none' },
+        line: { color: '#1D4ED8', width: 2 },
+        order: 1,
+        groupPath: []
+      } satisfies ShapeItem,
+      {
+        id: 'cxn-curved-4',
+        kind: 'shape',
+        name: 'Curved Connector 4',
+        shapeType: 'curvedConnector4',
+        geometry: { type: 'preset', preset: 'curvedConnector4', adjustments: { adj1: 25000, adj2: 40000 } },
+        transform: { x: 220, y: 0, width: 200, height: 100, rotation: 0, flipH: false, flipV: false },
+        fill: { type: 'none' },
+        line: { color: '#0F766E', width: 2 },
+        order: 2,
+        groupPath: []
+      } satisfies ShapeItem,
+      {
+        id: 'callout-border-1',
+        kind: 'shape',
+        name: 'Border Callout 1',
+        shapeType: 'borderCallout1',
+        transform: { x: 440, y: 0, width: 200, height: 100, rotation: 0, flipH: false, flipV: false },
+        fill: { type: 'solid', color: '#DBEAFE' },
+        line: { color: '#1D4ED8', width: 2 },
+        order: 3,
+        groupPath: []
+      } satisfies ShapeItem,
+      {
+        id: 'callout-cloud-1',
+        kind: 'shape',
+        name: 'Cloud Callout',
+        shapeType: 'cloudCallout',
+        transform: { x: 660, y: 0, width: 200, height: 100, rotation: 0, flipH: false, flipV: false },
+        fill: { type: 'solid', color: '#FEF08A' },
+        line: { color: '#CA8A04', width: 2 },
+        order: 4,
+        groupPath: []
+      } satisfies ShapeItem
+    ]);
+
+    const rendered = renderSlideToElement(slide, createPresentation(slide));
+    const items = rendered.querySelectorAll('.pptxv-item--shape');
+    expect(items[0]?.querySelector('path')?.getAttribute('d')).toBe('M 0 0 L 50 0 L 50 100 L 200 100');
+    expect(items[1]?.querySelector('path')?.getAttribute('d')).toBe('M 0 0 Q 50 0 50 20 Q 50 40 125 40 Q 200 40 200 100');
+    expect(items[2]?.querySelectorAll('path')).toHaveLength(2);
+    expect(items[3]?.querySelectorAll('ellipse')).toHaveLength(1);
+    expect(items[3]?.querySelectorAll('circle')).toHaveLength(3);
+  });
 });
 
 function createBaseSlide(items: SlideModel['items']): SlideModel {
