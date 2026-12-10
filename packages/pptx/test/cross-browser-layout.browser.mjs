@@ -247,10 +247,64 @@ async function runOnEngine(name, launcher, launchOptions = {}) {
       const plotTopPx = Math.min(...gridLines);
       const titleOverlapPx = Number((titleRect.bottom - plotTopPx).toFixed(2));
 
+      // 4. Verify Office 2016+ chartEx & surface SVG rendering in real browser
+      const chartExTypes = ['waterfall', 'funnel', 'boxWhisker', 'treemap', 'sunburst', 'surface'];
+      const chartExMetrics = {};
+      for (const chartType of chartExTypes) {
+        const model = {
+          id: `chartex-${chartType}`,
+          index: 0,
+          title: chartType,
+          background: { type: 'solid', color: '#ffffff' },
+          items: [
+            {
+              id: `item-${chartType}`,
+              kind: 'chart',
+              name: chartType,
+              order: 0,
+              groupPath: [],
+              transform: { x: 20, y: 20, width: 500, height: 300, rotation: 0, flipH: false, flipV: false },
+              fill: { type: 'none' },
+              chartType,
+              grouping: 'clustered',
+              title: `${chartType} Chart`,
+              categories: ['A', 'B', 'C', 'D'],
+              series: [
+                {
+                  name: 'S1',
+                  values: [100, -25, 40, 115],
+                  color: '#2563eb',
+                  fill: { type: 'solid', color: '#2563eb' },
+                  ...(chartType === 'treemap' || chartType === 'sunburst'
+                    ? { hierarchyLevels: [['G1', 'G1', 'G2', 'G2'], ['A', 'B', 'C', 'D']] }
+                    : {})
+                },
+                ...(chartType === 'surface'
+                  ? [{ name: 'S2', values: [80, 30, 60, 95], color: '#10b981', fill: { type: 'solid', color: '#10b981' } }]
+                  : [])
+              ],
+              legendPosition: 'bottom'
+            }
+          ]
+        };
+        const el = renderSlideToElement(model, { ...autoPres, slides: [model] });
+        host.replaceChildren(el);
+        const svg = el.querySelector('svg');
+        const rect = svg ? svg.getBoundingClientRect() : { width: 0, height: 0 };
+        const html = svg ? svg.outerHTML : '';
+        chartExMetrics[chartType] = {
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          hasNaN: html.includes('NaN') || html.includes('Infinity'),
+          primitives: svg ? svg.querySelectorAll('rect, path, polygon, circle, line').length : 0
+        };
+      }
+
       return {
         multiColumn: { columnTopsPx: columnTopsPx.map((v) => (v !== null ? Number(v.toFixed(2)) : null)), maxTopDeltaPt },
         autofit: { fullScale, scaled75 },
-        chartTitle: { titleBottomPx: Number(titleRect.bottom.toFixed(2)), plotTopPx: Number(plotTopPx.toFixed(2)), titleOverlapPx }
+        chartTitle: { titleBottomPx: Number(titleRect.bottom.toFixed(2)), plotTopPx: Number(plotTopPx.toFixed(2)), titleOverlapPx },
+        chartEx: chartExMetrics
       };
     });
 
@@ -260,6 +314,11 @@ async function runOnEngine(name, launcher, launchOptions = {}) {
     assert.ok(metrics.autofit.scaled75.fontSizePx < metrics.autofit.fullScale.fontSizePx, `${name}: fontScale=75% must shrink computed fontSize`);
     assert.ok(metrics.autofit.scaled75.totalHeightPx < metrics.autofit.fullScale.totalHeightPx, `${name}: scaled text height must shrink`);
     assert.ok(metrics.chartTitle.titleOverlapPx <= 1.0, `${name}: non-overlay vertical chart title overlaps plot by ${metrics.chartTitle.titleOverlapPx}px`);
+    for (const [chartType, m] of Object.entries(metrics.chartEx)) {
+      assert.ok(m.width > 200 && m.height > 120, `${name}: ${chartType} SVG collapsed (${m.width}x${m.height})`);
+      assert.equal(m.hasNaN, false, `${name}: ${chartType} SVG contains NaN/Infinity`);
+      assert.ok(m.primitives > 0, `${name}: ${chartType} SVG rendered 0 primitives`);
+    }
 
     return { engine: name, status: 'passed', metrics };
   } finally {
