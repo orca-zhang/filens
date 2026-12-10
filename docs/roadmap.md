@@ -184,7 +184,7 @@ Status: partially delivered.
 - [x] PPTX line and scatter charts preserve `x`, `plus` and `star` marker symbols as their corresponding SVG geometry instead of falling back to circles. [Parser and DOM regression](../packages/pptx/test/load-pptx.spec.ts)
 - [x] PPTX parses and renders Office 2016+ `chartEx` (`cx:chartSpace`) charts end-to-end, including waterfall charts (floating deltas, subtotal/total bars and dashed connector lines), funnel charts (centered proportional bars with stage labels), box-and-whisker charts (quartiles, whiskers, median, mean marker and IQR outliers), hierarchical treemap and sunburst charts (multi-level `cx:lvl` parent/leaf trees), and `clusteredColumn`/histogram fallbacks. [ChartEx parser and DOM regression](../packages/pptx/test/chart-ex.spec.ts)
 - [x] PPTX parses and renders classic `c:surfaceChart` and `c:surface3DChart` charts as banded contour heatmaps or wireframe grids (`c:wireframe`). [Surface chart regression](../packages/pptx/test/chart-ex.spec.ts)
-- [ ] Add regression fixtures for remaining SmartArt diagram fallback layouts.
+- [x] PPTX synthesizes structured SmartArt fallback layouts (process with arrows, hierarchy trees with connectors, cycle orbits, matrix grids and lists) directly from `dgm:dataModel` when pre-rendered `drawing1.xml` parts are absent, with explicit fallback warnings. [SmartArt fallback regression](../packages/pptx/test/smartart-fallback.spec.ts)
 - [ ] Support timed media start/stop triggers and bookmark-driven playback boundaries in slide show mode.
 - [ ] Compare chart build boundaries against PowerPoint exports and cover remaining emphasis/transition effects, motion-path relative angles, and inherited animation timing.
 

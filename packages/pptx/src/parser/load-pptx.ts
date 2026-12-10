@@ -1,5 +1,6 @@
 import { loadPptxArchive, type PptxArchive, type PptxArchiveOptions } from './archive';
 import { parseChartExSpace } from './chart-ex';
+import { buildSmartArtFallbackShapes } from './smartart-fallback';
 import { customArcAsCubics } from '../drawingml-arc';
 import { formatChartDate, isChartDateSerial } from '../chart-dates';
 import { formatChartDataValue, formatChartPercent, formatXYLabelValue } from '../chart-number-format';
@@ -3430,23 +3431,35 @@ function parseDiagramGraphicFrameDrafts(node: XmlRecord, graphicData: XmlRecord,
   }
 
   const dataModel = context.diagramDataModels[dataRelationship.target];
-  const drawingRelId = findDiagramDrawingRelId(dataModel);
-  if (!drawingRelId) {
-    return [];
-  }
-
-  const drawingRelationship = context.relationships[drawingRelId];
-  if (!drawingRelationship || drawingRelationship.type !== REL_TYPES.diagramDrawing) {
-    return [];
-  }
-
-  const drawing = context.diagramDrawings[drawingRelationship.target];
-  if (!drawing) {
-    return [];
-  }
-
   const baseOrder = getNodeOrder(node, context.orderedNodeOrders);
   const graphicFrameName = getName(node, ['p:nvGraphicFramePr', 'p:cNvPr']) ?? createId('diagram');
+  const drawingRelId = findDiagramDrawingRelId(dataModel);
+  const drawingRelationship = drawingRelId ? context.relationships[drawingRelId] : undefined;
+  const drawing =
+    drawingRelationship && drawingRelationship.type === REL_TYPES.diagramDrawing
+      ? context.diagramDrawings[drawingRelationship.target]
+      : undefined;
+  if (!drawing) {
+    const transformInfo = parseTransform(node['p:xfrm'], context.group);
+    const fallback = buildSmartArtFallbackShapes(
+      dataModel,
+      transformInfo.transform,
+      context.theme,
+      baseOrder,
+      [...context.group.groupPath, graphicFrameName],
+      createId
+    );
+    if (!fallback) return [];
+    context.warnings.push(`SmartArt diagram "${graphicFrameName}" rendered using ${fallback.layoutKind} data-model fallback layout.`);
+    return fallback.items.map((item) => ({
+      item,
+      hasTransform: transformInfo.hasTransform,
+      hasText: Boolean(item.textFrame),
+      hasFill: item.fill.type !== 'none',
+      hasLine: Boolean(item.line)
+    }));
+  }
+
   const diagramContext: ParseContext = {
     ...context,
     inDiagram: true,
