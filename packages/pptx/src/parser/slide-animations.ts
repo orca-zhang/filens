@@ -34,7 +34,7 @@ export function readSlideAnimations(
   xml: OrderedXmlNode | null, items: SlideItem[], size: { width: number; height: number },
   groups?: ReadonlyMap<string, AnimationGroup>, resources: AnimationResources = {}
 ): SlideAnimationStep[] {
-  const slide = presentationRoot(xml);
+  const slide = presentationRoot(xml, 'sld') ?? presentationRoot(xml, 'sldLayout') ?? presentationRoot(xml, 'sldMaster');
   const timing = slide && first(slide, 'timing');
   if (!timing) return [];
   const sequences = timingSequences(members(timing, 'tnLst'));
@@ -495,9 +495,38 @@ function motionPoint(node: XmlElement): Point | undefined {
   return x !== undefined && y !== undefined && Math.abs(x) <= 21_474.83625 && Math.abs(y) <= 21_474.83625 ? { x, y } : undefined;
 }
 
+function rotateMotionCommands(
+  commands: SlideMotionPath['commands'],
+  angleDegrees: number
+): SlideMotionPath['commands'] {
+  const firstPoint = commands.find((c): c is Exclude<SlideMotionPath['commands'][number], { type: 'Z' }> => c.type !== 'Z');
+  if (!firstPoint) return commands;
+  const rad = (angleDegrees * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const ox = firstPoint.x;
+  const oy = firstPoint.y;
+  const rot = (x: number, y: number): Point => {
+    const dx = x - ox;
+    const dy = y - oy;
+    return { x: ox + dx * cos - dy * sin, y: oy + dx * sin + dy * cos };
+  };
+  return commands.map((command) => {
+    if (command.type === 'Z') return command;
+    const end = rot(command.x, command.y);
+    if (command.type === 'C') {
+      const c1 = rot(command.x1, command.y1);
+      const c2 = rot(command.x2, command.y2);
+      return { type: 'C', x1: c1.x, y1: c1.y, x2: c2.x, y2: c2.y, x: end.x, y: end.y };
+    }
+    return { type: command.type, x: end.x, y: end.y };
+  });
+}
+
 function readMotionCommands(node: XmlElement, behavior: XmlElement, drawing: Target): SlideMotionPath['commands'] | undefined {
   const { origin = 'parent', path, rAng } = node.attributes;
-  if ((origin !== 'parent' && origin !== 'layout') || (rAng !== undefined && Number(rAng) !== 0)) return undefined;
+  const relativeAngle = rAng === undefined ? 0 : angle(rAng);
+  if ((origin !== 'parent' && origin !== 'layout') || relativeAngle === undefined) return undefined;
   if (origin === 'parent' && drawing.itemIndexes.length > 1 && !drawing.group) return undefined;
   // PowerPoint places parent-origin paths at the slide's upper-left corner, even for grouped drawings.
   const center = origin === 'layout' ? { x: 0, y: 0 } : drawing.slideCenter;
@@ -517,14 +546,15 @@ function readMotionCommands(node: XmlElement, behavior: XmlElement, drawing: Tar
     if (!end) return undefined;
     commands = [{ type: 'M', ...start }, { type: 'L', ...end }];
   }
-  if (origin === 'layout') return commands;
-  return commands?.map(command => {
+  if (!commands) return undefined;
+  const translated: SlideMotionPath['commands'] = origin === 'layout' ? commands : commands.map(command => {
     if (command.type === 'Z') return command;
     const x = command.x - center.x, y = command.y - center.y;
     return command.type === 'C'
-      ? { type: 'C', x, y, x1: command.x1 - center.x, y1: command.y1 - center.y, x2: command.x2 - center.x, y2: command.y2 - center.y }
+      ? { type: 'C' as const, x, y, x1: command.x1 - center.x, y1: command.y1 - center.y, x2: command.x2 - center.x, y2: command.y2 - center.y }
       : { type: command.type, x, y };
   });
+  return relativeAngle !== 0 ? rotateMotionCommands(translated, relativeAngle) : translated;
 }
 
 function transformTiming(timing: XmlElement, action: XmlElement, grouped: boolean): SlideTransformTiming {

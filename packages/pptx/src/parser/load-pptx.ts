@@ -125,6 +125,7 @@ interface MasterBundle {
   placeholders: Map<string, SlideItemDraft>;
   background: SlideBackground;
   transition?: SlideTransition;
+  timingXml?: OrderedXmlNode | null;
   theme: ThemeModel;
   themeFormatScheme: ThemeFormatScheme;
   textStyles: TextStyleRegistry;
@@ -775,6 +776,7 @@ async function parseMaster(zip: PptxArchive, masterPath: string, contentTypes: C
       placeholders,
       background,
       transition: readSlideTransition(presentationRoot(orderedXml, 'sldMaster'), slideSoundResolver(context)),
+      timingXml: node['p:timing'] ? orderedXml : undefined,
       theme,
       themeFormatScheme,
       textStyles,
@@ -812,6 +814,7 @@ async function parseLayout(zip: PptxArchive, layoutPath: string, contentTypes: C
         placeholders: master?.placeholders ?? new Map(),
         background: master?.background ?? { type: 'solid' as const, color: theme.colors.lt1 },
         transition: master?.transition,
+        timingXml: master?.timingXml,
         theme,
         themeFormatScheme,
         textStyles: master?.textStyles ?? createTextStyleRegistry(),
@@ -879,6 +882,7 @@ async function parseLayout(zip: PptxArchive, layoutPath: string, contentTypes: C
       placeholders: placeholderMap,
       background,
       transition: readSlideTransition(presentationRoot(orderedXml, 'sldLayout'), slideSoundResolver(context)) ?? master?.transition,
+      timingXml: node['p:timing'] ? orderedXml : master?.timingXml,
       theme,
       themeFormatScheme,
       textStyles: master?.textStyles ?? createTextStyleRegistry(),
@@ -1020,7 +1024,7 @@ async function parseSlide(
     diagramDrawings: diagramParts.drawings,
     chartSpaces,
     retainSourceDrawing: true,
-    animationGroups: node['p:timing'] ? new Map() : undefined,
+    animationGroups: node['p:timing'] || layout?.timingXml ? new Map() : undefined,
     caches,
     zip
   };
@@ -1034,8 +1038,9 @@ async function parseSlide(
   const usedPlaceholders = new Set(slideDrafts.map(draft => draft.placeholderKey));
   const runtimeSlideIndex = slideIndexByPath[slidePath] ?? 0;
 
+  const inheritTiming = Boolean(!node['p:timing'] && layout?.timingXml);
   for (const fixedItem of layout?.fixedItems ?? []) {
-    items.push(cloneInheritedItem(fixedItem.item));
+    items.push(cloneInheritedItem(fixedItem.item, inheritTiming));
   }
 
   // Unused layout placeholders belong behind the slide's own content.
@@ -1051,7 +1056,7 @@ async function parseSlide(
       !isMasterStylePlaceholderPromptItem(placeholder.item) &&
       !isMetadataPlaceholderItem(placeholder.item)
     ) {
-      items.push(cloneInheritedItem(placeholder.item));
+      items.push(cloneInheritedItem(placeholder.item, inheritTiming));
     }
   }
 
@@ -1073,7 +1078,8 @@ async function parseSlide(
   const resolveSound = slideSoundResolver(context);
   const transition = readSlideTransition(presentationRoot(orderedXml), resolveSound) ??
     (layout?.transition && deepClone(layout.transition));
-  const animations = readSlideAnimations(orderedXml, visibleItems, size, context.animationGroups, {
+  const timingXml = node['p:timing'] ? orderedXml : (layout?.timingXml ?? null);
+  const animations = readSlideAnimations(timingXml, visibleItems, size, context.animationGroups, {
     sound: resolveSound,
     color: (source, schemeBase) => {
       const { val, lastClr } = source.attributes;
@@ -6667,7 +6673,10 @@ function normalizePlaceholderKeyType(type: string | undefined): string {
   }
 }
 
-function cloneInheritedItem(item: SlideItem): SlideItem {
+function cloneInheritedItem(item: SlideItem, preserveSourceDrawing = false): SlideItem {
+  if (preserveSourceDrawing) {
+    return deepClone(item);
+  }
   const { sourceDrawing: _drawing, sourceGroups: _groups, ...visible } = item;
   return deepClone(visible);
 }

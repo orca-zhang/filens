@@ -3,7 +3,10 @@ import { registerAnimationProperty } from './animation-property';
 
 const clip = { l: '0 100% 0 0', r: '0 0 0 100%', u: '0 0 100% 0', d: '100% 0 0 0' };
 const wipeDirections = { l: 'left', r: 'right', u: 'top', d: 'bottom' };
-const supportedEffects = new Set(['fade', 'push', 'wipe', 'split', 'cut', 'cover', 'pull']);
+const supportedEffects = new Set([
+  'fade', 'push', 'wipe', 'split', 'cut', 'cover', 'pull',
+  'zoom', 'circle', 'diamond', 'plus', 'newsflash', 'dissolve'
+]);
 const maskEdge = '--pptxv-transition-mask-edge';
 // The gradient covers 98% of one wipe's travel, or 98% of each half in a split.
 const maskStops = Array.from({ length: 17 }, (_, index) => {
@@ -26,7 +29,9 @@ export function playSlideTransition(
     registerAnimationProperty(stage.ownerDocument, maskEdge, '<percentage>', '-99%');
   const splitIn = transition.direction === 'in';
   const verticalSplit = transition.orientation === 'vert';
-  const revealCenter = split && !feathered && !splitIn;
+  const revealCenter = (split && !feathered && !splitIn)
+    || effect === 'circle' || effect === 'diamond' || effect === 'plus' || effect === 'newsflash'
+    || (effect === 'zoom' && transition.direction !== 'out');
 
   const backdrop = stage.ownerDocument.createElement('div');
   backdrop.className = 'pptxv-slide-transition';
@@ -82,6 +87,44 @@ export function playSlideTransition(
       animate(incoming, [{ translate: enter }, { translate: rest }]);
       animate(backdrop, [{ translate: rest }, { translate: leave }]);
     }
+  } else if (effect === 'circle') {
+    animate(incoming, [
+      { clipPath: 'circle(0% at 50% 50%)' },
+      { clipPath: 'circle(75% at 50% 50%)' }
+    ]);
+  } else if (effect === 'diamond') {
+    animate(incoming, [
+      { clipPath: 'polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%)' },
+      { clipPath: 'polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%)' }
+    ]);
+  } else if (effect === 'plus') {
+    animate(incoming, [
+      { clipPath: 'polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%)' },
+      { clipPath: 'polygon(0% 0%, 100% 0%, 100% 0%, 100% 0%, 100% 100%, 100% 100%, 100% 100%, 0% 100%, 0% 100%, 0% 100%, 0% 0%, 0% 0%)' }
+    ]);
+  } else if (effect === 'zoom') {
+    if (transition.direction === 'out') {
+      animate(backdrop, [
+        { transform: 'scale(1)', opacity: 1, easing: 'ease-in' },
+        { transform: 'scale(0.1)', opacity: 0 }
+      ]);
+    } else {
+      animate(incoming, [
+        { transform: 'scale(0.1)', opacity: 0, easing: 'ease-out' },
+        { transform: 'scale(1)', opacity: 1 }
+      ]);
+    }
+  } else if (effect === 'newsflash') {
+    animate(incoming, [
+      { transform: 'scale(0.05) rotate(-360deg)', opacity: 0, easing: 'ease-out' },
+      { transform: 'scale(1) rotate(0deg)', opacity: 1 }
+    ]);
+  } else if (effect === 'dissolve') {
+    animate(backdrop, [
+      { opacity: 1, filter: 'contrast(1)' },
+      { opacity: 0.5, filter: 'contrast(1.15)', offset: 0.5 },
+      { opacity: 0, filter: 'contrast(1)' }
+    ]);
   } else if (throughBlack) {
     backdrop.style.background = 'black';
     const easing = effect === 'cut' ? 'steps(1, end)' : 'linear';
@@ -94,7 +137,7 @@ export function playSlideTransition(
     stop();
     onFinish();
   };
-  const reducedMotion = stage.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotion = stage.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
   const stop = () => {
     effects[0].removeEventListener('finish', finish);
     reducedMotion?.removeEventListener('change', finish);
