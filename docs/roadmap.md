@@ -1365,7 +1365,8 @@ DRM, certificate-bound access, hardware keys, and enterprise rights management r
 - [x] DOCX loads permitted embedded TTF/OTF faces in regular, bold, italic and bold italic styles, including obfuscated Word font parts. Each preview owns its faces and reports embedded availability after browser decoding. [Browser regression](../apps/demo/e2e/docx-fonts.e2e.ts)
 - [x] PPTX loads permitted single-face TTF/OTF and EOT font parts, including real MTX-compressed PowerPoint fonts. The native Viewer and generic preview use the same local decoder, document-scoped faces and font-ready layout refresh. [Browser regression](../apps/demo/e2e/pptx-fonts.e2e.ts)
 - [x] Preview sessions refresh when the host page finishes loading a relevant font. The public `refreshFonts()` method covers host registration and removal of already loaded faces. PPTX retains slide and zoom, and windowed XLSX retains the visible row when row heights change. [Browser regressions](../apps/demo/e2e/host-fonts.e2e.ts)
-- [ ] Extend embedded font extraction to DOCX, XLSX, and iWork containers where format specs and embedding permissions permit (PDF remains controlled by PDF.js).
+- [x] iWork embedded font extraction (`createIworkEmbeddedFonts`) detects packaged TTF/OTF/WOFF/WOFF2 font entries, enforces OpenType `OS/2` `fsType` embedding permissions (rejecting restricted-license `0x0002` faces), registers `FontFace` descriptors with weight/italic metadata, updates font diagnostics, and zeroes sensitive buffers on completion. [iWork embedded font regression](../packages/iwork/test/embedded-fonts.spec.ts)
+- [ ] Extend embedded font extraction to XLSX containers where format specs and embedding permissions permit (PDF remains controlled by PDF.js).
 - [ ] Add post-load reflow assertions verifying wrapping, pagination, and autofit convergence after host/embedded fonts finish loading.
 
 ### F3: CAD Fonts

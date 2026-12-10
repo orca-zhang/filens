@@ -9,4 +9,5 @@ export {
 } from './preview-driver';
 export { detectIworkType } from './parser/detect';
 export { loadIwork } from './parser/load-iwork';
+export { collectIworkFontEntries, createIworkEmbeddedFonts, isIworkEmbeddedFontAllowed } from './embedded-fonts';
 export type * from './types';
