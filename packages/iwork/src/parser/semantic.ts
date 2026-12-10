@@ -28,6 +28,7 @@ import type {
   ParsedPagesPage
 } from '../types';
 import { buildTableItem, numbersTableTileIds, readPackedCellCoordinate } from './table';
+import { buildIworkChartItem } from './iwork-chart';
 import type { NumbersFormatting } from './decimal-format';
 import {
   asArray,
@@ -1612,6 +1613,17 @@ function buildDrawableItem(
 
   if (readField(drawable, ['tableModel', 'table_model'])) {
     return buildTableItem(context.archive, drawable, normalizedTransform, order, undefined, context.numbersFormatting);
+  }
+
+  const chartItem = buildIworkChartItem(context.archive, drawable, drawableRecord, normalizedTransform, order, {
+    fill,
+    line,
+    shadow,
+    opacity,
+    href: hyperlink
+  });
+  if (chartItem) {
+    return chartItem;
   }
 
   const dataId = resolveDrawableDataId(drawable, drawableRecord);
