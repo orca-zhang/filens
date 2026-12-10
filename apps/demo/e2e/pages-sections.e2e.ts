@@ -1399,3 +1399,18 @@ test('refreshes body and inherited page fields through a restart, blank page and
     if (body[index]) await expect(shell.getByText(body[index], { exact: true })).toBeVisible();
   }
 });
+
+test('renders East Asian Pages page-number formats in the browser', async ({ page }) => {
+  await page.goto('./?view=preview&lang=zh');
+  const openedWorker = page.waitForEvent('worker', worker => worker.url().includes('iwork-worker'));
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({
+    name: 'east-asian-numbering.pages',
+    mimeType: 'application/vnd.apple.pages',
+    buffer: Buffer.from(await createPagesNumberingArchive({ nonDecimalFormat: 18 }))
+  });
+  await openedWorker;
+  const shells = page.locator('.iworkv-page-shell');
+  await expect(shells).toHaveCount(5);
+  await shells.nth(3).evaluate(element => element.scrollIntoView({ block: 'start' }));
+  await expect(shells.nth(3).getByText('😀 Continued 3 (label う.) —', { exact: true })).toBeVisible();
+});
