@@ -10,4 +10,5 @@ export {
 export { detectIworkType } from './parser/detect';
 export { loadIwork } from './parser/load-iwork';
 export { collectIworkFontEntries, createIworkEmbeddedFonts, isIworkEmbeddedFontAllowed } from './embedded-fonts';
+export { evaluateNumbersFormula, NUMBERS_FUNCTION_NAMES } from './parser/numbers-formula';
 export type * from './types';
