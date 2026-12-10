@@ -93,4 +93,15 @@ describe('iWork package encryption', () => {
     zip.file(path, payload);
     await expect(loadIwork(await zip.generateAsync({ type: 'uint8array' }), options)).rejects.toThrow(message);
   });
+
+  it.each([
+    ['Keynote 09', 'index.apxl.iwencrypted'],
+    ['Pages 09', 'index.xml.iwencrypted'],
+    ['Numbers 09', 'index.xml.gz.iwencrypted']
+  ] as const)('explicitly reports unsupported legacy %s encryption instead of missing modern IWA', async (_label, marker) => {
+    const zip = new JSZip();
+    zip.file(marker, new Uint8Array([0x01, 0x02, 0x03, 0x04]));
+    const bytes = await zip.generateAsync({ type: 'uint8array' });
+    await expect(loadIwork(bytes, options)).rejects.toThrow(/Legacy iWork '09 encryption is not supported/);
+  });
 });

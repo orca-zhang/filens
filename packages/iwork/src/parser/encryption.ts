@@ -6,10 +6,24 @@ const verifierName = '.iwpv2';
 const blockSize = 16;
 const maxIterations = 1_000_000;
 
+function hasLegacyIwork09Encryption(zip: Map<string, ZipEntry>): boolean {
+  for (const [name, entry] of zip) {
+    if (entry.directory) continue;
+    const lower = name.toLowerCase();
+    if (lower.endsWith('.iwencrypted') || lower === 'index.apxl.iwencrypted' || lower === 'index.xml.iwencrypted' || lower === 'index.xml.gz.iwencrypted') {
+      return true;
+    }
+  }
+  return false;
+}
+
 export async function openIworkPackage(source: IworkArchiveSource, { password, signal }: { password?: string; signal?: AbortSignal } = {}): Promise<Map<string, ZipEntry>> {
   const zip = unwrapPackageFolder(await openUnencryptedZipArchive(source, { signal }));
   const verifier = zip.get(verifierName);
   if (!verifier) {
+    if (hasLegacyIwork09Encryption(zip)) {
+      throw new Error("Legacy iWork '09 encryption is not supported; re-save the document in a modern iWork format.");
+    }
     if (zip.has('.iwph')) throw new Error('The iWork encryption verifier is missing.');
     await readNestedIndex(zip, signal);
     return zip;

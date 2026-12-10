@@ -1,4 +1,6 @@
 import './styles/index.css';
+export { detectEncryptedArchiveHeader } from './header-encryption';
+export type { ArchiveHeaderEncryptionInfo } from './header-encryption';
 export { ARCHIVE_VOLUME_LIMITS, isArchiveVolumeName, selectArchiveVolumes } from './volumes';
 export type { ArchiveVolumeSet } from './volumes';
 
