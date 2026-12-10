@@ -206,4 +206,30 @@ describe('CAD SHX sidecars', () => {
       expect(host.querySelector('text')?.textContent).toBe('AA');
     } finally { session.destroy(); }
   });
+
+  it('aligns multi-column stacked vertical SHX text across horizontal and vertical anchors without NaN', () => {
+    const verticalFont = parseShxFont(testVerticalShxFont);
+    expect(verticalFont?.vertical).toBe(true);
+    const alignments: Array<['left' | 'center' | 'right', 'top' | 'middle' | 'bottom' | 'baseline']> = [
+      ['left', 'top'],
+      ['center', 'middle'],
+      ['right', 'bottom'],
+      ['left', 'baseline']
+    ];
+    for (const [h, v] of alignments) {
+      const laid = layoutShxText(['AA', 'A'], verticalFont, undefined, 10, h, v, { instructions: 10000, strokes: 1000 }, true);
+      expect(laid, `alignment ${h}/${v}`).toBeDefined();
+      expect(laid!.path).not.toContain('NaN');
+      expect(laid!.bounds.maxX).toBeGreaterThan(laid!.bounds.minX);
+      expect(laid!.bounds.maxY).toBeGreaterThan(laid!.bounds.minY);
+      if (h === 'center' && v !== 'baseline') {
+        expect((laid!.bounds.minX + laid!.bounds.maxX) / 2).toBeCloseTo(0, 5);
+      }
+      if (v === 'top') {
+        expect(laid!.bounds.minY).toBeCloseTo(0, 5);
+      } else if (v === 'bottom') {
+        expect(laid!.bounds.maxY).toBeCloseTo(0, 5);
+      }
+    }
+  });
 });
