@@ -2005,7 +2005,7 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
       guide('maxAdj3', minValue('ma3h', 'ma3w')),
       guide('a3', pin(1000, 'adj3', 'maxAdj3')),
       guide('m4a3', mul(-4, 'a3')),
-      guide('maxAdj2', sub(sub(73490, 'a1'), 'm4a3')),
+      guide('maxAdj2', maxValue(0, add(sub(73490, 'a1'), 'm4a3'))),
       guide('a2', pin(0, 'adj2', 'maxAdj2')),
       guide('dy1', div(mul('h', 'a1'), 200000)),
       guide('yg', div(mul('h', 'a2'), 100000)),
@@ -2016,14 +2016,14 @@ export const presetShapeDefinitions: Partial<Record<PresetShapeType, PresetShape
       guide('a', add('yg', 'rad')),
       guide('y2', sub('y3', 'a')),
       guide('y1', sub('y2', 'rad')),
-      guide('y5', sub('b', 'y1')),
+      guide('y5', sub('b', 'y2')),
       guide('x1', sub('hc', 'dx1')),
       guide('x3', add('hc', 'dx1')),
       guide('x2', sub('hc', 'rad'))
     ],
     textBounds: { left: 'x1', top: 'y3', right: sub('w', 'x3'), bottom: sub('h', 'y4') },
     elements: [
-      { kind: 'circle', cx: 'hc', cy: 'y1', r: 'rad' },
+      { kind: 'circle', cx: 'hc', cy: 'y2', r: 'rad' },
       { kind: 'circle', cx: 'hc', cy: 'y5', r: 'rad' },
       {
         kind: 'path',

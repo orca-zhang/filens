@@ -1892,7 +1892,8 @@ function createGeometryGuideResolver(formulas: Map<string, string>, warnings: st
       }
       if (result == null) {
         invalid.add(current);
-        warnings.push(`Unsupported geometry adjustment formula: ${formula}.`);
+        const reason = diagnoseGeometryAdjustmentFailure(formula, formulas, builtins, resolving, invalid);
+        warnings.push(`Unsupported geometry adjustment formula: ${formula} (${reason} in guide "${current}").`);
       } else {
         values.set(current, result);
       }
@@ -1930,6 +1931,61 @@ const GEOMETRY_ADJUSTMENT_BUILTINS: Record<string, number> = {
   '5cd8': 13500000,
   '7cd8': 18900000
 };
+
+const GEOMETRY_ADJUSTMENT_ARITY: Record<string, number> = {
+  val: 1,
+  abs: 1,
+  sqrt: 1,
+  at2: 2,
+  cos: 2,
+  max: 2,
+  min: 2,
+  sin: 2,
+  tan: 2,
+  '+-': 3,
+  '*/': 3,
+  '+/': 3,
+  '?:': 3,
+  cat2: 3,
+  mod: 3,
+  pin: 3,
+  sat2: 3
+};
+
+function diagnoseGeometryAdjustmentFailure(
+  formula: string,
+  formulas: Map<string, string>,
+  builtins: Record<string, number>,
+  resolving: Set<string>,
+  invalid: Set<string>
+): string {
+  const [operation, ...args] = formula.trim().split(/\s+/);
+  if (!operation) {
+    return 'empty formula';
+  }
+  const op = operation.toLowerCase();
+  const expectedArity = GEOMETRY_ADJUSTMENT_ARITY[op];
+  if (expectedArity == null) {
+    return `unknown opcode "${operation}"`;
+  }
+  if (args.length < expectedArity || (op === 'val' && args.length !== 1)) {
+    return `expected ${expectedArity} argument(s), got ${args.length}`;
+  }
+  for (const token of args.slice(0, expectedArity)) {
+    if (GEOMETRY_ADJUSTMENT_NUMBER_PATTERN.test(token)) continue;
+    if (Object.prototype.hasOwnProperty.call(builtins, token)) continue;
+    if (resolving.has(token)) {
+      return `circular reference via "${token}"`;
+    }
+    if (invalid.has(token)) {
+      return `depends on invalid guide "${token}"`;
+    }
+    if (!formulas.has(token)) {
+      return `unresolved token "${token}"`;
+    }
+  }
+  return 'evaluation failed';
+}
 
 function parseGeometryAdjustmentFormula(
   formula: string,

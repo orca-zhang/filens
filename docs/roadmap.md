@@ -126,7 +126,7 @@ Status: common formula support delivered; geometry coverage remains partial.
 - [x] PPTX renders `borderCallout1`, `borderCallout2`, `borderCallout3`, `callout1`, `callout2` and `callout3` with their saved body borders, multi-segment connector guides and text rectangles. [Geometry regression](../packages/pptx/test/geometry.spec.ts)
 - [x] PPTX parses and renders `lineInv`, `bentConnector2`–`bentConnector5` and `curvedConnector2`–`curvedConnector5` connectors with saved adjustment guides instead of collapsing non-straight connectors to straight lines. [Geometry regression](../packages/pptx/test/geometry.spec.ts)
 - [x] PPTX renders `irregularSeal1`, `irregularSeal2`, `cloudCallout`, `swooshArrow`, `circularArrow`, `leftRightCircularArrow`, `leftRightRibbon`, `ellipseRibbon2`, `nonIsoscelesTrapezoid`, `pieWedge`, `chartPlus`, `chartX`, `chartStar`, `cornerTabs`, `squareTabs`, `plaqueTabs` and the complete `actionButton*` family (`Blank`, `ForwardNext`, `BackPrevious`, `Beginning`, `End`, `Home`, `Document`, `Return`, `Sound`, `Movie`, `Information`, `Help`) with source geometry, adjustment guides and text safe areas. [Geometry regression](../packages/pptx/test/geometry.spec.ts)
-- [ ] Audit remaining ECMA-376 long-tail preset shapes (e.g., `cloud` variants, `math*`/`star*` edge adjustments) and add explicit fallback diagnostics for unsupported custom guide formulas.
+- [x] Audit remaining ECMA-376 long-tail preset shapes (e.g., `cloud` variants, `math*`/`star*` edge adjustments) and add explicit fallback diagnostics for unsupported custom guide formulas.
 
 ### P4: Long-tail Office Objects
 
