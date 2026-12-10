@@ -1,4 +1,4 @@
-import type { SlideAnimationStep, SlideModel, SlideObjectAnimation } from '@filens/core/presentation-support';
+import type { SlideAnimationMediaAction, SlideAnimationStep, SlideModel, SlideObjectAnimation } from '@filens/core/presentation-support';
 import { comparePlayback, createAnimationBatch, effectPlayback, effectProgress } from './animation-playback';
 import { easedProgress } from './animation-timing';
 import { prepareColorTargets } from './color-animation';
@@ -37,6 +37,7 @@ export class SlideAnimationPlayer {
   private transformTargets?: ReturnType<typeof prepareTransformTargets>;
   private opacityTargets?: ReturnType<typeof prepareOpacityTargets>;
   private colorTargets?: ReturnType<typeof prepareColorTargets>;
+  private readonly mediaTimers = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(
     doc: Document, private readonly slide: () => HTMLElement | undefined, private readonly translate: (key: string) => string,
@@ -290,6 +291,7 @@ export class SlideAnimationPlayer {
   }
 
   reset(): void {
+    this.clearMediaTimers();
     this.sounds.stopAnimations();
     if (!this.presenting) return;
     this.presenting = false;
@@ -303,6 +305,79 @@ export class SlideAnimationPlayer {
     this.syncControls();
     for (const run of running) run.cancel();
     if (running.length) this.onAllSettled();
+  }
+
+  triggerMediaBookmark(itemIndex: number, bookmarkName?: string): boolean {
+    const root = this.slide();
+    if (!root) return false;
+    let triggered = false;
+    for (const sequence of this.sequences.values()) {
+      const { trigger, steps } = sequence;
+      if (trigger.event !== 'onMediaBookmark' || !trigger.itemIndexes.includes(itemIndex)) continue;
+      if (bookmarkName && trigger.bookmarkName && trigger.bookmarkName !== bookmarkName) continue;
+      const completed = sequence.next === steps.length;
+      if (completed && (trigger.restart === 'never' || (trigger.restart === 'whenNotActive' && this.active.has(trigger.sequence)))) continue;
+      this.beforePlay();
+      this.finishStep(trigger.sequence);
+      if (completed) {
+        for (const step of steps) this.played.delete(step);
+        sequence.next = 0;
+      }
+      const step = steps[sequence.next++];
+      if (!step) continue;
+      this.runStep(step);
+      triggered = true;
+    }
+    return triggered;
+  }
+
+  private clearMediaTimers(): void {
+    for (const timer of this.mediaTimers) clearTimeout(timer);
+    this.mediaTimers.clear();
+  }
+
+  private runMediaActions(root: HTMLElement, actions: readonly SlideAnimationMediaAction[] | undefined): void {
+    if (!actions?.length) return;
+    const items = root.querySelectorAll<HTMLElement>(':scope > .pptxv-item');
+    for (const action of actions) {
+      const execute = () => {
+        const media = items[action.itemIndex]?.querySelector<HTMLMediaElement>('video, audio');
+        if (!media) return;
+        if (action.action === 'play') {
+          if (action.fromTimeMs !== undefined) {
+            try { media.currentTime = action.fromTimeMs / 1000; } catch { /* ignore unready seek */ }
+          }
+          try { void media.play?.(); } catch { /* ignore autoplay restriction */ }
+          if (action.endTimeMs !== undefined) {
+            const spanMs = Math.max(0, action.endTimeMs - (action.fromTimeMs ?? 0));
+            const stopTimer = setTimeout(() => {
+              this.mediaTimers.delete(stopTimer);
+              try { media.pause?.(); } catch { /* ignore */ }
+            }, spanMs);
+            this.mediaTimers.add(stopTimer);
+          }
+        } else if (action.action === 'pause') {
+          try { media.pause?.(); } catch { /* ignore */ }
+        } else if (action.action === 'stop') {
+          try { media.pause?.(); } catch { /* ignore */ }
+          try { media.currentTime = 0; } catch { /* ignore */ }
+        } else if (action.action === 'togglePause') {
+          try {
+            if (media.paused) void media.play?.();
+            else media.pause?.();
+          } catch { /* ignore */ }
+        }
+      };
+      if (action.delayMs > 0) {
+        const timer = setTimeout(() => {
+          this.mediaTimers.delete(timer);
+          execute();
+        }, action.delayMs);
+        this.mediaTimers.add(timer);
+      } else {
+        execute();
+      }
+    }
   }
 
   private playNext(): void {
@@ -349,6 +424,7 @@ export class SlideAnimationPlayer {
       targets = this.targets(root, step);
     }
     this.sounds.playAnimation(step.sounds, sequence);
+    this.runMediaActions(root, step.mediaActions);
     if (this.motion?.matches || typeof root.animate !== 'function') {
       this.played.set(step, true);
       this.paint();

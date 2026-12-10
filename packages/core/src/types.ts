@@ -1018,6 +1018,15 @@ export interface SlideChartAnimationTarget {
   categoryIndex?: number;
 }
 
+export interface SlideAnimationMediaAction {
+  itemIndex: number;
+  action: 'play' | 'pause' | 'stop' | 'togglePause';
+  delayMs: number;
+  fromTimeMs?: number;
+  endTimeMs?: number;
+  bookmarkName?: string;
+}
+
 export interface SlideAnimationStep {
   /** Whether the source sequence starts this step on click. */
   onClick: boolean;
@@ -1027,9 +1036,12 @@ export interface SlideAnimationStep {
     targetId: string;
     itemIndexes: number[];
     restart: 'always' | 'whenNotActive' | 'never';
+    event?: 'onClick' | 'onMediaBookmark';
+    bookmarkName?: string;
   };
   effects: SlideObjectAnimation[];
   sounds?: SlideAnimationSound[];
+  mediaActions?: SlideAnimationMediaAction[];
 }
 
 export interface SlideModel {

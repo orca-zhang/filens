@@ -1,5 +1,5 @@
 import type {
-  ChartItem, SlideAnimationRepeat, SlideAnimationSound, SlideAnimationStep, SlideChartAnimationTarget, SlideItem, SlideObjectAnimation,
+  ChartItem, SlideAnimationMediaAction, SlideAnimationRepeat, SlideAnimationSound, SlideAnimationStep, SlideChartAnimationTarget, SlideItem, SlideObjectAnimation,
   SlideMotionPath, SlideOpacity, SlideScale, SlideTransformTiming, TextFrame
 } from '@filens/core/presentation-support';
 import { repeatedDuration } from '../animation-duration';
@@ -79,11 +79,15 @@ export function readSlideAnimations(
       const triggerDelay = groupIndex === 0 ? click?.delayMs : click?.nextDelayMs;
       const delay = (triggerDelay ?? 0) + (time(conditions[0]?.attributes.delay) ?? 0);
       const sounds: SlideAnimationSound[] = [];
-      const effects = readEffects(wrapper, delay, targets, sounds, resources);
+      const mediaActions: SlideAnimationMediaAction[] = [];
+      const effects = readEffects(wrapper, delay, targets, sounds, mediaActions, resources);
       effects.sort((a, b) => a.delayMs - b.delayMs);
       sounds.sort((a, b) => a.delayMs - b.delayMs);
-      return effects.length || sounds.length ? [{ onClick: !startsOnOpen, effects,
-        ...(sounds.length && { sounds }), ...(click && { trigger: click.trigger }) }] : [];
+      mediaActions.sort((a, b) => a.delayMs - b.delayMs);
+      return effects.length || sounds.length || mediaActions.length ? [{ onClick: !startsOnOpen, effects,
+        ...(sounds.length && { sounds }),
+        ...(mediaActions.length && { mediaActions }),
+        ...(click && { trigger: click.trigger }) }] : [];
     });
   });
 }
@@ -102,25 +106,45 @@ function readTrigger(
 ): { trigger: NonNullable<SlideAnimationStep['trigger']>; delayMs: number; nextDelayMs: number } | undefined {
   const conditions = members(timing, 'stCondLst');
   const [start] = conditions;
-  const targetId = triggerShape(start);
+  const triggerInfo = triggerTarget(start);
+  const targetId = triggerInfo?.targetId;
   const target = targetId && targets.get(targetId);
   const delayMs = time(start?.attributes.delay) ?? (start?.attributes.delay === undefined ? 0 : undefined);
-  if (conditions.length !== 1 || !targetId || !target || delayMs === undefined) return undefined;
+  if (conditions.length !== 1 || !triggerInfo || !targetId || !target || delayMs === undefined) return undefined;
   const next = members(sequence, 'nextCondLst');
   const nextDelayMs = time(next[0]?.attributes.delay) ?? (next[0]?.attributes.delay === undefined ? 0 : undefined);
   if (nextDelayMs === undefined || (members(timing, 'childTnLst').length > 1 &&
-    (next.length !== 1 || triggerShape(next[0]) !== targetId))) return undefined;
+    (next.length !== 1 || triggerTarget(next[0])?.targetId !== targetId))) return undefined;
   const authored = timing.attributes.restart;
   const restart = authored === 'never' || authored === 'whenNotActive' ? authored : 'always';
-  return { trigger: { sequence: index, targetId, itemIndexes: target.itemIndexes, restart }, delayMs, nextDelayMs };
+  return {
+    trigger: {
+      sequence: index,
+      targetId,
+      itemIndexes: target.itemIndexes,
+      restart,
+      ...(triggerInfo.event === 'onMediaBookmark' ? { event: 'onMediaBookmark' as const } : {}),
+      ...(triggerInfo.bookmarkName ? { bookmarkName: triggerInfo.bookmarkName } : {})
+    },
+    delayMs,
+    nextDelayMs
+  };
 }
 
-function triggerShape(condition: XmlElement | undefined): string | undefined {
-  if (condition?.attributes.evt !== 'onClick') return undefined;
+function triggerTarget(condition: XmlElement | undefined): { targetId: string; event: 'onClick' | 'onMediaBookmark'; bookmarkName?: string } | undefined {
+  if (!condition) return undefined;
+  const evt = condition.attributes.evt;
+  if (evt !== 'onClick' && evt !== 'onMediaBookmark') return undefined;
   const target = first(condition, 'tgtEl');
   const shape = target && first(target, 'spTgt');
   if (!shape || childElements(shape).length) return undefined;
-  return drawingId(shape);
+  const bookmark = target && first(target, 'bmkTgt');
+  const bookmarkName = typeof bookmark?.attributes.name === 'string' && bookmark.attributes.name.trim()
+    ? bookmark.attributes.name.trim()
+    : typeof condition?.attributes.bmk === 'string' && condition.attributes.bmk.trim()
+      ? condition.attributes.bmk.trim()
+      : undefined;
+  return { targetId: drawingId(shape), event: evt, ...(bookmarkName ? { bookmarkName } : {}) };
 }
 
 function drawingId(shape: XmlElement): string {
@@ -128,7 +152,8 @@ function drawingId(shape: XmlElement): string {
 }
 
 function readEffects(
-  node: XmlElement, offset: number, targets: Map<string, Target>, sounds: SlideAnimationSound[], resources: AnimationResources,
+  node: XmlElement, offset: number, targets: Map<string, Target>, sounds: SlideAnimationSound[],
+  mediaActions: SlideAnimationMediaAction[], resources: AnimationResources,
   iteration?: Iteration
 ): SlideObjectAnimation[] {
   const nodes = members(node, 'childTnLst');
@@ -140,6 +165,11 @@ function readEffects(
       const sound = readAnimationSound(child, node, offset, resources.sound);
       if (sound) sounds.push(sound);
     }
+  }
+  for (const child of nodes) {
+    if (child.name !== 'cmd') continue;
+    const action = readMediaCommand(child, offset, targets);
+    if (action) mediaActions.push(action);
   }
   const { autoReverse, repeatCount, repeatDurationMs } = repeat;
   const repeats = repeatCount !== undefined || repeatDurationMs !== undefined;
@@ -184,8 +214,48 @@ function readEffects(
     const timing = first(child, 'cTn');
     if (!timing || child.name !== 'par') return [];
     const delay = conditionDelay(timing);
-    return delay === undefined ? [] : readEffects(timing, offset + delay, targets, sounds, resources, iteration);
+    return delay === undefined ? [] : readEffects(timing, offset + delay, targets, sounds, mediaActions, resources, iteration);
   });
+}
+
+function readMediaCommand(node: XmlElement, offset: number, targets: Map<string, Target>): SlideAnimationMediaAction | undefined {
+  const rawCmd = typeof node.attributes.cmd === 'string' ? node.attributes.cmd.trim() : '';
+  if (!rawCmd) return undefined;
+  const behavior = first(node, 'cBhvr');
+  const timing = behavior && first(behavior, 'cTn');
+  const targetEl = behavior && first(behavior, 'tgtEl');
+  const shape = targetEl && first(targetEl, 'spTgt');
+  const target = shape && targets.get(drawingId(shape));
+  if (!timing || !target || !target.itemIndexes.length) return undefined;
+  const delay = conditionDelay(timing) ?? 0;
+
+  let action: SlideAnimationMediaAction['action'] | undefined;
+  let fromTimeMs: number | undefined;
+  const playFromMatch = /^playFrom\(\s*([+-]?\d+(?:\.\d+)?)\s*\)$/i.exec(rawCmd);
+  if (playFromMatch) {
+    action = 'play';
+    const seconds = Number(playFromMatch[1]);
+    if (Number.isFinite(seconds) && seconds >= 0) fromTimeMs = Math.round(seconds * 1000);
+  } else if (/^play$/i.test(rawCmd)) {
+    action = 'play';
+  } else if (/^pause$/i.test(rawCmd)) {
+    action = 'pause';
+  } else if (/^stop$/i.test(rawCmd)) {
+    action = 'stop';
+  } else if (/^togglePause$/i.test(rawCmd)) {
+    action = 'togglePause';
+  }
+  if (!action) return undefined;
+
+  const durationMs = time(timing.attributes.dur);
+  const endTimeMs = action === 'play' && durationMs !== undefined ? (fromTimeMs ?? 0) + durationMs : undefined;
+  return {
+    itemIndex: target.itemIndexes[0],
+    action,
+    delayMs: offset + delay,
+    ...(fromTimeMs !== undefined ? { fromTimeMs } : {}),
+    ...(endTimeMs !== undefined ? { endTimeMs } : {})
+  };
 }
 
 function readAnimationSound(node: XmlElement, parent: XmlElement, offset: number, resolveSound: ResolveSound): SlideAnimationSound | undefined {
