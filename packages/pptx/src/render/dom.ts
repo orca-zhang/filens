@@ -56,7 +56,7 @@ import {
 } from '@filens/core/presentation-support';
 import { getPptxEmbeddedFonts } from '../embedded-fonts';
 import { createPresetShapeNode, resolvePresetShapeTextBounds } from './preset-geometry';
-import { renderBoxWhiskerChart, renderFunnelChart, renderWaterfallChart } from './chart-ex-render';
+import { renderBoxWhiskerChart, renderFunnelChart, renderSunburstChart, renderTreemapChart, renderWaterfallChart } from './chart-ex-render';
 
 export interface RenderSlideOptions {
   className?: string;
@@ -867,7 +867,8 @@ interface ChartPlotBounds {
 const CHART_LABELS = {
   column: 'Column chart', bar: 'Bar chart', pie: 'Pie chart', doughnut: 'Doughnut chart', line: 'Line chart',
   area: 'Area chart', combo: 'Combination chart', scatter: 'Scatter chart', bubble: 'Bubble chart', radar: 'Radar chart', stock: 'Stock chart',
-  waterfall: 'Waterfall chart', funnel: 'Funnel chart', boxWhisker: 'Box and whisker chart'
+  waterfall: 'Waterfall chart', funnel: 'Funnel chart', boxWhisker: 'Box and whisker chart',
+  treemap: 'Treemap chart', sunburst: 'Sunburst chart'
 };
 
 const CHART_TITLE_FLOWS = {
@@ -971,6 +972,10 @@ function renderChartItem(item: ChartItem, registry: MediaResolver, categoryBuild
     renderFunnelChart(svg, item, bounds);
   } else if (item.chartType === 'boxWhisker') {
     renderBoxWhiskerChart(svg, item, bounds);
+  } else if (item.chartType === 'treemap') {
+    renderTreemapChart(svg, item, bounds);
+  } else if (item.chartType === 'sunburst') {
+    renderSunburstChart(svg, item, bounds);
   } else {
     renderCartesianChart(svg, item, bounds, seriesPaints, registry, categoryBuilds);
   }

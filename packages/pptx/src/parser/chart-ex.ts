@@ -4,6 +4,7 @@ type XmlRecord = Record<string, unknown>;
 
 interface ChartExDataSet {
   categories: string[];
+  hierarchyLevels: string[][];
   values: Array<number | null>;
   valueFormatCode?: string;
 }
@@ -53,12 +54,9 @@ function readRichText(node: unknown): string | undefined {
   return lines.length ? lines.join('\n') : undefined;
 }
 
-function collectDimensionPoints(dimNode: XmlRecord | undefined): Array<{ idx: number; text: string }> {
-  if (!dimNode) return [];
-  const levels = asArray(dimNode['cx:lvl']);
-  const rawPoints = levels.length
-    ? levels.flatMap((lvl) => asArray(asRecord(lvl)?.['cx:pt']))
-    : asArray(dimNode['cx:pt']);
+function collectDimensionLevelPoints(lvlNode: XmlRecord | undefined): Array<{ idx: number; text: string }> {
+  if (!lvlNode) return [];
+  const rawPoints = asArray(lvlNode['cx:pt']);
   const points: Array<{ idx: number; text: string }> = [];
   rawPoints.forEach((pt, fallbackIdx) => {
     const ptRec = asRecord(pt);
@@ -69,6 +67,15 @@ function collectDimensionPoints(dimNode: XmlRecord | undefined): Array<{ idx: nu
     }
   });
   return points;
+}
+
+function collectDimensionPoints(dimNode: XmlRecord | undefined): Array<{ idx: number; text: string }> {
+  if (!dimNode) return [];
+  const levels = asArray(dimNode['cx:lvl']);
+  if (levels.length) {
+    return collectDimensionLevelPoints(asRecord(levels[0]));
+  }
+  return collectDimensionLevelPoints(dimNode);
 }
 
 function parseChartExDataMap(chartData: XmlRecord | undefined): Map<string, ChartExDataSet> {
@@ -83,16 +90,34 @@ function parseChartExDataMap(chartData: XmlRecord | undefined): Map<string, Char
     const catDim = strDims.find((d) => d.type === 'cat') ?? strDims[0];
     const valDim = numDims.find((d) => d.type === 'val') ?? numDims[0];
 
-    const catPoints = collectDimensionPoints(catDim);
+    const rawLevels = asArray(catDim?.['cx:lvl']).map(asRecord).filter((n): n is XmlRecord => Boolean(n));
+    const levelPointLists = rawLevels.length
+      ? rawLevels.map((lvl) => collectDimensionLevelPoints(lvl))
+      : [collectDimensionPoints(catDim)];
     const valPoints = collectDimensionPoints(valDim);
     const maxLen = Math.max(
-      catPoints.reduce((m, p) => Math.max(m, p.idx + 1), 0),
+      ...levelPointLists.map((pts) => pts.reduce((m, p) => Math.max(m, p.idx + 1), 0)),
       valPoints.reduce((m, p) => Math.max(m, p.idx + 1), 0)
     );
-    const categories = Array.from({ length: maxLen }, (_, i) => String(i + 1));
-    for (const pt of catPoints) {
-      categories[pt.idx] = pt.text;
-    }
+    // OOXML chartEx stores innermost (leaf) level first and outermost (branch) level last.
+    const hierarchyLevels = levelPointLists
+      .slice()
+      .reverse()
+      .map((pts, lvlIdx) => {
+        const arr = Array.from({ length: maxLen }, () => '');
+        for (const pt of pts) arr[pt.idx] = pt.text;
+        // Forward-fill sparse parent labels
+        if (lvlIdx < levelPointLists.length - 1) {
+          let last = '';
+          for (let i = 0; i < arr.length; i++) {
+            if (arr[i]) last = arr[i];
+            else arr[i] = last;
+          }
+        }
+        return arr;
+      });
+    const leafLevel = hierarchyLevels[hierarchyLevels.length - 1] ?? [];
+    const categories = Array.from({ length: maxLen }, (_, i) => leafLevel[i] || String(i + 1));
     const values: Array<number | null> = Array.from({ length: maxLen }, () => null);
     for (const pt of valPoints) {
       const parsed = Number(pt.text);
@@ -103,7 +128,7 @@ function parseChartExDataMap(chartData: XmlRecord | undefined): Map<string, Char
       (typeof asRecord(levels[0])?.formatCode === 'string' ? String(asRecord(levels[0])?.formatCode) : undefined) ??
       (typeof valDim?.formatCode === 'string' ? String(valDim.formatCode) : undefined);
 
-    map.set(id, { categories, values, valueFormatCode: formatCode });
+    map.set(id, { categories, hierarchyLevels, values, valueFormatCode: formatCode });
   }
   return map;
 }
@@ -163,7 +188,9 @@ export function parseChartExSpace(
     firstLayout === 'waterfall' ? 'waterfall'
       : firstLayout === 'funnel' ? 'funnel'
         : firstLayout === 'boxWhisker' ? 'boxWhisker'
-          : 'column';
+          : firstLayout === 'treemap' ? 'treemap'
+            : firstLayout === 'sunburst' ? 'sunburst'
+              : 'column';
 
   const titleNode = asRecord(chartNode?.['cx:title']);
   const txNode = asRecord(titleNode?.['cx:tx']);
@@ -231,10 +258,17 @@ export function parseChartExSpace(
       };
     }
 
+    const hierarchyPalette =
+      chartType === 'treemap' || chartType === 'sunburst'
+        ? data.categories.map((_, i) => accentPalette(i))
+        : undefined;
+
     series.push({
       name,
       values: [...data.values],
       color,
+      ...(hierarchyPalette ? { pointStyles: hierarchyPalette.map((c) => ({ color: c })) } : {}),
+      ...(chartType === 'treemap' || chartType === 'sunburst' ? { hierarchyLevels: data.hierarchyLevels } : {}),
       ...(data.valueFormatCode ? { valueFormatCode: data.valueFormatCode } : {})
     });
   });

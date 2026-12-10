@@ -374,3 +374,245 @@ export function renderBoxWhiskerChart(svg: SVGSVGElement, item: ChartItem, bound
 
   svg.appendChild(group);
 }
+
+interface HierarchyNode {
+  label: string;
+  value: number;
+  color: string;
+  children: HierarchyNode[];
+}
+
+const DEFAULT_HIERARCHY_PALETTE = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'];
+
+function buildHierarchyRoots(item: ChartItem): { roots: HierarchyNode[]; maxDepth: number } {
+  const series = item.series[0];
+  if (!series) return { roots: [], maxDepth: 0 };
+  const levels = series.hierarchyLevels?.length
+    ? series.hierarchyLevels
+    : [item.categories];
+  const palette = (idx: number) => series.pointStyles?.[idx]?.color ?? DEFAULT_HIERARCHY_PALETTE[idx % DEFAULT_HIERARCHY_PALETTE.length];
+
+  const rootMap = new Map<string, HierarchyNode>();
+  const roots: HierarchyNode[] = [];
+  let maxDepth = 1;
+
+  series.values.forEach((raw, index) => {
+    if (raw === null || !Number.isFinite(raw) || raw <= 0) return;
+    const path = levels
+      .map((lvl, lIdx) => (lvl[index] ?? (lIdx === levels.length - 1 ? item.categories[index] : '') ?? '').trim())
+      .filter((segment) => segment.length > 0);
+    if (!path.length) path.push(String(index + 1));
+    maxDepth = Math.max(maxDepth, path.length);
+
+    let parentList = roots;
+    let parentMap = rootMap;
+    let branchColor = '';
+    path.forEach((segment, depth) => {
+      let node = parentMap.get(segment);
+      if (!node) {
+        if (depth === 0) branchColor = palette(roots.length);
+        node = { label: segment, value: 0, color: branchColor, children: [] };
+        parentMap.set(segment, node);
+        parentList.push(node);
+      } else if (depth === 0) {
+        branchColor = node.color;
+      }
+      node.value += raw;
+      if (depth < path.length - 1) {
+        const nextMap = new Map<string, HierarchyNode>();
+        for (const child of node.children) nextMap.set(child.label, child);
+        parentMap = nextMap;
+        parentList = node.children;
+      }
+    });
+  });
+
+  return { roots, maxDepth };
+}
+
+function layoutTreemapNodes(
+  nodes: HierarchyNode[],
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  group: SVGGElement,
+  depth: number
+): void {
+  const total = nodes.reduce((sum, n) => sum + n.value, 0);
+  if (total <= 0 || width <= 0 || height <= 0) return;
+  const sorted = [...nodes].sort((a, b) => b.value - a.value);
+  let cursorX = x;
+  let cursorY = y;
+  let remW = width;
+  let remH = height;
+  let remTotal = total;
+
+  for (const node of sorted) {
+    const share = node.value / remTotal;
+    const horizontal = remW >= remH;
+    const rectW = horizontal ? remW * share : remW;
+    const rectH = horizontal ? remH : remH * share;
+
+    if (node.children.length) {
+      group.appendChild(
+        svgNode('rect', {
+          x: formatGeometryNumber(cursorX),
+          y: formatGeometryNumber(cursorY),
+          width: formatGeometryNumber(rectW),
+          height: formatGeometryNumber(rectH),
+          fill: node.color,
+          'fill-opacity': 0.2,
+          stroke: '#FFFFFF',
+          'stroke-width': 2
+        })
+      );
+      const headerH = rectH > 26 ? 14 : 0;
+      if (headerH && rectW > 28) {
+        group.appendChild(
+          svgNode(
+            'text',
+            {
+              x: formatGeometryNumber(cursorX + 4),
+              y: formatGeometryNumber(cursorY + 11),
+              'font-size': 10,
+              'font-weight': '600',
+              fill: '#1F2937'
+            },
+            node.label
+          )
+        );
+      }
+      layoutTreemapNodes(node.children, cursorX + 2, cursorY + headerH + 2, Math.max(rectW - 4, 0), Math.max(rectH - headerH - 4, 0), group, depth + 1);
+    } else {
+      group.appendChild(
+        svgNode('rect', {
+          x: formatGeometryNumber(cursorX),
+          y: formatGeometryNumber(cursorY),
+          width: formatGeometryNumber(rectW),
+          height: formatGeometryNumber(rectH),
+          fill: node.color,
+          'fill-opacity': Math.max(0.55, 0.92 - depth * 0.12),
+          stroke: '#FFFFFF',
+          'stroke-width': 1.5,
+          'data-treemap-leaf': node.label
+        })
+      );
+      if (rectW > 28 && rectH > 16) {
+        group.appendChild(
+          svgNode(
+            'text',
+            {
+              x: formatGeometryNumber(cursorX + rectW / 2),
+              y: formatGeometryNumber(cursorY + rectH / 2 + 3.5),
+              'text-anchor': 'middle',
+              'font-size': 10,
+              fill: '#FFFFFF'
+            },
+            node.label
+          )
+        );
+      }
+    }
+
+    if (horizontal) {
+      cursorX += rectW;
+      remW -= rectW;
+    } else {
+      cursorY += rectH;
+      remH -= rectH;
+    }
+    remTotal -= node.value;
+  }
+}
+
+export function renderTreemapChart(svg: SVGSVGElement, item: ChartItem, bounds: ChartExPlotBounds): void {
+  const { roots } = buildHierarchyRoots(item);
+  if (!roots.length) return;
+  const group = svgNode('g', { class: 'pptxv-chart-treemap' });
+  const plotW = Math.max(bounds.plotRight - bounds.plotLeft, 1);
+  const plotH = Math.max(bounds.plotBottom - bounds.plotTop, 1);
+  layoutTreemapNodes(roots, bounds.plotLeft, bounds.plotTop, plotW, plotH, group, 0);
+  svg.appendChild(group);
+}
+
+function annularArcPath(cx: number, cy: number, rInner: number, rOuter: number, startAngle: number, endAngle: number): string {
+  const sweep = Math.min(endAngle - startAngle, Math.PI * 2 - 0.0001);
+  const a0 = startAngle - Math.PI / 2;
+  const a1 = a0 + sweep;
+  const large = sweep > Math.PI ? 1 : 0;
+  const ox0 = cx + rOuter * Math.cos(a0);
+  const oy0 = cy + rOuter * Math.sin(a0);
+  const ox1 = cx + rOuter * Math.cos(a1);
+  const oy1 = cy + rOuter * Math.sin(a1);
+  const ix1 = cx + rInner * Math.cos(a1);
+  const iy1 = cy + rInner * Math.sin(a1);
+  const ix0 = cx + rInner * Math.cos(a0);
+  const iy0 = cy + rInner * Math.sin(a0);
+  return [
+    `M ${formatGeometryNumber(ox0)} ${formatGeometryNumber(oy0)}`,
+    `A ${formatGeometryNumber(rOuter)} ${formatGeometryNumber(rOuter)} 0 ${large} 1 ${formatGeometryNumber(ox1)} ${formatGeometryNumber(oy1)}`,
+    `L ${formatGeometryNumber(ix1)} ${formatGeometryNumber(iy1)}`,
+    `A ${formatGeometryNumber(rInner)} ${formatGeometryNumber(rInner)} 0 ${large} 0 ${formatGeometryNumber(ix0)} ${formatGeometryNumber(iy0)}`,
+    'Z'
+  ].join(' ');
+}
+
+export function renderSunburstChart(svg: SVGSVGElement, item: ChartItem, bounds: ChartExPlotBounds): void {
+  const { roots, maxDepth } = buildHierarchyRoots(item);
+  if (!roots.length || maxDepth <= 0) return;
+  const group = svgNode('g', { class: 'pptxv-chart-sunburst' });
+  const cx = (bounds.plotLeft + bounds.plotRight) / 2;
+  const cy = (bounds.plotTop + bounds.plotBottom) / 2;
+  const outerMax = Math.max(Math.min(bounds.plotRight - bounds.plotLeft, bounds.plotBottom - bounds.plotTop) * 0.46, 12);
+  const innerHole = outerMax * 0.22;
+  const ringStep = (outerMax - innerHole) / maxDepth;
+
+  const drawLevel = (nodes: HierarchyNode[], depth: number, startAngle: number, endAngle: number) => {
+    const total = nodes.reduce((sum, n) => sum + n.value, 0);
+    if (total <= 0) return;
+    let angle = startAngle;
+    const rInner = innerHole + depth * ringStep;
+    const rOuter = rInner + ringStep;
+
+    for (const node of nodes) {
+      const span = ((endAngle - startAngle) * node.value) / total;
+      const nextAngle = angle + span;
+      group.appendChild(
+        svgNode('path', {
+          d: annularArcPath(cx, cy, rInner, rOuter, angle, nextAngle),
+          fill: node.color,
+          'fill-opacity': Math.max(0.45, 0.95 - depth * 0.2),
+          stroke: '#FFFFFF',
+          'stroke-width': 1.2,
+          'data-sunburst-depth': depth,
+          'data-sunburst-label': node.label
+        })
+      );
+      if (span > 0.28 && ringStep > 14) {
+        const midAngle = (angle + nextAngle) / 2 - Math.PI / 2;
+        const rMid = (rInner + rOuter) / 2;
+        group.appendChild(
+          svgNode(
+            'text',
+            {
+              x: formatGeometryNumber(cx + rMid * Math.cos(midAngle)),
+              y: formatGeometryNumber(cy + rMid * Math.sin(midAngle) + 3),
+              'text-anchor': 'middle',
+              'font-size': 9,
+              fill: '#FFFFFF'
+            },
+            node.label
+          )
+        );
+      }
+      if (node.children.length) {
+        drawLevel(node.children, depth + 1, angle, nextAngle);
+      }
+      angle = nextAngle;
+    }
+  };
+
+  drawLevel(roots, 0, 0, Math.PI * 2);
+  svg.appendChild(group);
+}

@@ -202,4 +202,57 @@ describe('Office 2016+ chartEx (cx:chartSpace) charts', () => {
     expect(boxGroup?.querySelectorAll('path')).toHaveLength(2);
     expect(boxGroup?.querySelectorAll('circle')).toHaveLength(1);
   });
+
+  it('parses and renders hierarchical treemap and sunburst chartEx slides', async () => {
+    const hierarchyData = `
+  <cx:chartData>
+    <cx:data id="0">
+      <cx:strDim type="cat">
+        <cx:lvl ptCount="4"><cx:pt idx="0">Alpha</cx:pt><cx:pt idx="1">Beta</cx:pt><cx:pt idx="2">Gamma</cx:pt><cx:pt idx="3">Delta</cx:pt></cx:lvl>
+        <cx:lvl ptCount="4"><cx:pt idx="0">North</cx:pt><cx:pt idx="2">South</cx:pt></cx:lvl>
+      </cx:strDim>
+      <cx:numDim type="val"><cx:lvl ptCount="4"><cx:pt idx="0">40</cx:pt><cx:pt idx="1">20</cx:pt><cx:pt idx="2">30</cx:pt><cx:pt idx="3">10</cx:pt></cx:lvl></cx:numDim>
+    </cx:data>
+  </cx:chartData>`;
+
+    const treemapXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cx:chartSpace xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex">${hierarchyData}
+  <cx:chart>
+    <cx:title><cx:tx><cx:txData><cx:v>Revenue Treemap</cx:v></cx:txData></cx:tx></cx:title>
+    <cx:plotArea><cx:plotAreaRegion><cx:series layoutId="treemap"><cx:dataId val="0"/></cx:series></cx:plotAreaRegion></cx:plotArea>
+  </cx:chart>
+</cx:chartSpace>`;
+
+    const sunburstXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cx:chartSpace xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex">${hierarchyData}
+  <cx:chart>
+    <cx:title><cx:tx><cx:txData><cx:v>Revenue Sunburst</cx:v></cx:txData></cx:tx></cx:title>
+    <cx:plotArea><cx:plotAreaRegion><cx:series layoutId="sunburst"><cx:dataId val="0"/></cx:series></cx:plotAreaRegion></cx:plotArea>
+  </cx:chart>
+</cx:chartSpace>`;
+
+    const bytes = await buildChartExDeck([
+      { id: 'rId1', filename: 'chartEx1.xml', xml: treemapXml },
+      { id: 'rId2', filename: 'chartEx2.xml', xml: sunburstXml }
+    ]);
+
+    const presentation = await loadPptx(bytes);
+    const slide = presentation.slides[0];
+    const charts = slide.items.filter((item) => item.kind === 'chart');
+    expect(charts).toHaveLength(2);
+    expect(charts[0]).toMatchObject({ chartType: 'treemap', title: 'Revenue Treemap' });
+    expect(charts[0].series[0]?.hierarchyLevels).toEqual([
+      ['North', 'North', 'South', 'South'],
+      ['Alpha', 'Beta', 'Gamma', 'Delta']
+    ]);
+    expect(charts[1]).toMatchObject({ chartType: 'sunburst', title: 'Revenue Sunburst' });
+
+    const rendered = renderSlideToElement(slide, presentation);
+    const treemapLeaves = rendered.querySelectorAll('.pptxv-chart-treemap rect[data-treemap-leaf]');
+    expect(treemapLeaves).toHaveLength(4);
+
+    const sunburstGroup = rendered.querySelector('.pptxv-chart-sunburst');
+    expect(sunburstGroup?.querySelectorAll('path[data-sunburst-depth="0"]')).toHaveLength(2);
+    expect(sunburstGroup?.querySelectorAll('path[data-sunburst-depth="1"]')).toHaveLength(4);
+  });
 });

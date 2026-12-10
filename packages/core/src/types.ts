@@ -690,6 +690,7 @@ export interface ChartSeries {
     mean: number;
     outliers?: number[];
   } | null>;
+  hierarchyLevels?: string[][];
 }
 
 export interface ChartTitleLayout {
@@ -750,7 +751,7 @@ export interface ChartPlotGroup {
 
 export interface ChartItem extends BaseSlideItem {
   kind: 'chart';
-  chartType: 'column' | 'bar' | 'pie' | 'doughnut' | 'line' | 'area' | 'combo' | 'scatter' | 'bubble' | 'radar' | 'stock' | 'waterfall' | 'funnel' | 'boxWhisker';
+  chartType: 'column' | 'bar' | 'pie' | 'doughnut' | 'line' | 'area' | 'combo' | 'scatter' | 'bubble' | 'radar' | 'stock' | 'waterfall' | 'funnel' | 'boxWhisker' | 'treemap' | 'sunburst';
   grouping: 'clustered' | 'stacked' | 'percentStacked';
   firstSliceAngle?: number;
   holeSize?: number;
