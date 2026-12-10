@@ -935,6 +935,9 @@ function hasAccurateLensCalibration(lens: PanoramaLens, projection: PanoramaAsse
   if (projection === 'dji-fisheye-lut') {
     return validNumbers(lens.distortion, 4) && validNumbers(lens.radialLut1, 14) && validNumbers(lens.radialLut2, 14);
   }
+  if (projection === 'equidistant') {
+    return validNumbers(lens.radial ?? lens.distortion, 4);
+  }
   if (lens.distortionModel === 'radtan_pro' && !validNumbers(lens.distortionCoeffs, 13)) return false;
   return projection === 'mei-extended' && Number.isFinite(lens.xi) && Number(lens.xi) > 0
     && validNumbers(lens.radial, 4) && validNumbers(lens.tangential, 2);
@@ -1498,7 +1501,20 @@ export function panoramaFrameSampleV(v: number, origin: PanoramaAssetManifest['t
 
 export function projectLensCpu(body: Vec3, lens: PanoramaLens, projection: PanoramaAssetManifest['projection']['kind']): [number, number, number] | undefined {
   const quaternion = lensQuaternion(lens);
-  const direction = rotateCpu(projection === 'mei-extended' ? conjugateQuaternion(quaternion) : quaternion, body);
+  const useLensToBody = projection === 'mei-extended' || projection === 'equidistant' || projection === 'equirectangular';
+  const direction = rotateCpu(useLensToBody ? conjugateQuaternion(quaternion) : quaternion, body);
+  if (projection === 'equirectangular') {
+    const norm = Math.hypot(direction[0], direction[1], direction[2]);
+    if (norm <= 1e-8) return undefined;
+    const dx = direction[0] / norm;
+    const dy = direction[1] / norm;
+    const dz = direction[2] / norm;
+    const lon = Math.atan2(dx, dz);
+    const lat = Math.asin(Math.max(-1, Math.min(1, dy)));
+    const u = ((0.5 + lon / (2 * Math.PI)) % 1 + 1) % 1;
+    const v = Math.max(0, Math.min(1, 0.5 - lat / Math.PI));
+    return [u, v, 1];
+  }
   const theta = Math.acos(Math.max(-1, Math.min(1, direction[2])));
   let pixelX: number;
   let pixelY: number;
@@ -1521,6 +1537,16 @@ export function projectLensCpu(body: Vec3, lens: PanoramaLens, projection: Panor
       : applySensorTilt([xd, yd], lensPair(lens.sensorTilt));
     pixelX = (lens.cx || 0) + (lens.fx || 1) * tilted[0];
     pixelY = (lens.cy || 0) + (lens.fy || lens.fx || 1) * tilted[1];
+  } else if (projection === 'equidistant') {
+    if (theta >= 99 * Math.PI / 180) return undefined;
+    const theta2 = theta * theta;
+    const theta4 = theta2 * theta2;
+    const radial = lensDistortion(lens);
+    const thetaD = theta * (1 + radial[0] * theta2 + radial[1] * theta4 + radial[2] * theta2 * theta4 + radial[3] * theta4 * theta4);
+    const rho = Math.hypot(direction[0], direction[1]);
+    const scale = rho > 1e-8 ? thetaD / rho : 1;
+    pixelX = (lens.cx || 0) + (lens.fx || 1) * direction[0] * scale;
+    pixelY = (lens.cy || 0) + (lens.fy || lens.fx || 1) * direction[1] * scale;
   } else {
     if (theta >= 96 * Math.PI / 180) return undefined;
     const rho = Math.max(1e-6, Math.hypot(direction[0], direction[1]));
@@ -1535,8 +1561,8 @@ export function projectLensCpu(body: Vec3, lens: PanoramaLens, projection: Panor
   const u = (pixelX + 0.5) / width;
   const v = (pixelY + 0.5) / height;
   const edgeDepth = 0.475 * Math.min(width, height) - Math.hypot(pixelX - (lens.cx || 0), pixelY - (lens.cy || 0));
-  if (projection === 'mei-extended' && edgeDepth <= 0) return undefined;
-  return [u, v, projection === 'mei-extended' ? edgeDepth : djiOverlapWeight(theta)];
+  if ((projection === 'mei-extended' || projection === 'equidistant') && edgeDepth <= 0) return undefined;
+  return [u, v, projection === 'dji-fisheye-lut' ? djiOverlapWeight(theta) : edgeDepth];
 }
 
 /** X5 offset_v6 stores RadtanPro coefficients, not OpenCV sensor tilt. */

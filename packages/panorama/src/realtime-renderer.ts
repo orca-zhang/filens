@@ -139,16 +139,18 @@ function rendererLens(lens: PanoramaLens, source: PanoramaLensSource, rect: Pano
   const width = lens.width ?? source.track.width * source.rect.width;
   const height = lens.height ?? source.track.height * source.rect.height;
   const q = lens.extrinsicQuaternion!;
-  const mei = manifest.projection.kind === 'mei-extended';
-  // MEI extrinsics map lens to body; DJI quaternions map body to lens.
-  const inverse = mei ? q : [q[0], -q[1], -q[2], -q[3]];
+  const isDji = manifest.projection.kind === 'dji-fisheye-lut';
+  const isEquidistant = manifest.projection.kind === 'equidistant';
+  const lensToBody = !isDji;
+  // MEI and equidistant extrinsics map lens to body; DJI quaternions map body to lens.
+  const inverse = lensToBody ? q : [q[0], -q[1], -q[2], -q[3]];
   const axis = (value: Vec3): Vec3 => {
     const rotated = rotate(inverse, value);
     // DJI body X-right/Y-forward/Z-up -> renderer X-right/Y-down/Z-forward.
-    return mei ? rotated : [rotated[0], -rotated[2], rotated[1]];
+    return lensToBody ? rotated : [rotated[0], -rotated[2], rotated[1]];
   };
   const right = axis([1, 0, 0]);
-  const up = axis([0, mei ? 1 : -1, 0]);
+  const up = axis([0, lensToBody ? 1 : -1, 0]);
   const focal: [number, number] = [(lens.fx! / width) * rect.width, ((lens.fy ?? lens.fx!) / height) * rect.height];
   const radius = Math.min(width, height) * 0.475;
   return {
@@ -163,14 +165,14 @@ function rendererLens(lens: PanoramaLens, source: PanoramaLensSource, rect: Pano
     thinPrism: numbers(lens.thinPrism, 4),
     sensorTilt: numbers(lens.sensorTilt, 2),
     xi: lens.xi ?? 0,
-    radialScale: mei ? 1 : djiRadialScale(lens),
+    radialScale: lensToBody ? 1 : djiRadialScale(lens),
     distortionModel: lens.distortionModel,
     distortionCoeffs: lens.distortionCoeffs,
     translationM: lens.translation,
     axis: axis([0, 0, 1]),
     right,
     up,
-    projectionModel: mei ? 'mei_extended' : 'dji_fisheye_lut'
+    projectionModel: isDji ? 'dji_fisheye_lut' : isEquidistant ? 'equidistant' : 'mei_extended'
   };
 }
 
