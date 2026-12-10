@@ -1369,7 +1369,7 @@ DRM, certificate-bound access, hardware keys, and enterprise rights management r
 - [x] Preview sessions refresh when the host page finishes loading a relevant font. The public `refreshFonts()` method covers host registration and removal of already loaded faces. PPTX retains slide and zoom, and windowed XLSX retains the visible row when row heights change. [Browser regressions](../apps/demo/e2e/host-fonts.e2e.ts)
 - [x] iWork embedded font extraction (`createIworkEmbeddedFonts`) detects packaged TTF/OTF/WOFF/WOFF2 font entries, enforces OpenType `OS/2` `fsType` embedding permissions (rejecting restricted-license `0x0002` faces), registers `FontFace` descriptors with weight/italic metadata, updates font diagnostics, and zeroes sensitive buffers on completion. [iWork embedded font regression](../packages/iwork/test/embedded-fonts.spec.ts)
 - [x] XLSX embedded font extraction (`createXlsxEmbeddedFonts`) discovers `xl/fonts/*` TTF/OTF/ODTTF/WOFF/WOFF2 assets, deobfuscates GUID-keyed ODTTF headers, enforces OpenType `OS/2` `fsType` permissions, registers `FontFace` descriptors, updates diagnostics and zeroes sensitive buffers (PDF remains controlled by PDF.js). [XLSX embedded font regression](../packages/xlsx/test/embedded-fonts.spec.ts)
-- [ ] Add post-load reflow assertions verifying wrapping, pagination, and autofit convergence after host/embedded fonts finish loading.
+- [x] Add post-load reflow assertions verifying wrapping, pagination, and autofit convergence after host/embedded fonts finish loading.
 
 ### F3: CAD Fonts
 
@@ -1385,7 +1385,7 @@ DRM, certificate-bound access, hardware keys, and enterprise rights management r
 - [x] Shared family classification, Office PANOSE/pitch traits, local SFNT TTF/OTF metadata/cmap reading, and host/pack candidate ranking by traits and sampled coverage.
 - [x] Metric-compatible font substitution covers Georgia (`Gelasio`), Arial Narrow (`Liberation Sans Narrow`), Palatino/Book Antiqua (`TeX Gyre Pagella`), Century Gothic (`TeX Gyre Adventor`) and Comic Sans MS (`Comic Neue`), alongside modern monospace/sans, regional East Asian Office/Source Han classification (`BIZ UDPGothic`, `MS Mincho`, `Gulim`, `Gungsuh`, `Source Han Sans/Serif TC/JP/KR`) and localized CJK Office font-name normalization (`微軟正黑體`, `ＭＳ 明朝`, `メイリオ`, `굴림`, `바탕`, etc.). [Font matching regression](../packages/core/test/font-matching.spec.ts)
 - [x] Visible target/score/reason, conservative unknown results, fallback candidates, managed loads, and layout refresh while preserving explicit mappings and symbol/SHX boundaries.
-- [ ] Add wrapping/pagination before-and-after metrics when higher-similarity substitute fonts load for missing Office families.
+- [x] Add wrapping/pagination before-and-after metrics when higher-similarity substitute fonts load for missing Office families.
 
 Evidence and API details for F0–F4: [font diagnostics and on-demand loading](fonts.md).
 
