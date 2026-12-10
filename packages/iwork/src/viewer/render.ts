@@ -320,7 +320,7 @@ export function samePagesTableGeometry(current: PagesTableMeasurement, previous?
     previous.rows.length === current.rows.length && previous.rows.every((height, index) => Math.abs(height - current.rows[index]) <= 0.25);
 }
 
-function findClippedPagesText(
+export function findClippedPagesText(
   frame: Element, paragraphs: TextParagraph[], sources: PagesBodyTextSource[], bottom: number
 ): number | undefined {
   const range = frame.ownerDocument.createRange();
@@ -331,19 +331,26 @@ function findClippedPagesText(
     range.selectNodeContents(element);
     if (range.getBoundingClientRect().bottom <= bottom) continue;
 
-    const runs = Array.from(element.children).filter(child => !child.classList.contains('pptxv-run--bullet'));
-    if (runs.length !== paragraph.runs.length) return pagesSourceTextOffset(source, 0);
+    const runs = Array.from(element.children).filter(child => !child.classList.contains('pptxv-run--bullet'))
+      .map(node => ({ node, text: node.textContent ?? '' }));
+    const sourceText = paragraph.runs.map(run => run.text).join('');
+    if (runs.map(run => run.text).join('') !== sourceText) return pagesSourceTextOffset(source, 0);
     let length = 0;
-    const ends = paragraph.runs.map(run => length += run.text.length);
+    const starts: number[] = [], ends: number[] = [];
+    for (const run of runs) {
+      starts.push(length);
+      length += run.text.length;
+      ends.push(length);
+    }
     let low = 0, high = length;
     while (low < high) {
       const middle = (low + high + 1) >>> 1;
       const runIndex = ends.findIndex(end => end >= middle);
       const run = runs[runIndex];
-      const node = run.firstChild;
-      if (node?.nodeType === Node.TEXT_NODE && node.textContent?.length === paragraph.runs[runIndex].text.length) {
-        range.setEnd(node, middle - (ends[runIndex - 1] ?? 0));
-      } else range.setEndAfter(run);
+      const node = run.node.firstChild;
+      if (node?.nodeType === Node.TEXT_NODE && node.textContent?.length === run.text.length) {
+        range.setEnd(node, middle - starts[runIndex]);
+      } else range.setEndAfter(run.node);
       if (range.getBoundingClientRect().bottom <= bottom) low = middle;
       else high = middle - 1;
     }

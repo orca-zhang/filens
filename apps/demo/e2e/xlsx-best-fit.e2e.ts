@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
-import { createBestFitWorkbook, createTabularBestFitWorkbook, createWideColumnWorkbook, tabularDigitFont } from '../../../packages/xlsx/test/fixtures/best-fit-workbook.mjs';
+import { createBestFitWorkbook, createRichTextBestFitWorkbook, createTabularBestFitWorkbook, createWideColumnWorkbook, tabularDigitFont } from '../../../packages/xlsx/test/fixtures/best-fit-workbook.mjs';
 import { createWideMergeWorkbook } from '../../../packages/xlsx/test/fixtures/wide-merge-workbook.mjs';
 import { countNearbyPixels } from './screenshot-pixels';
 
@@ -171,6 +171,32 @@ test('fits the painted tabular digits in a best-fit XLSX column', async ({ page 
   await grid.evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect(at(350)).toBeInViewport();
   expect((await fits(350)).fits).toBe(true);
+});
+
+test('fits rich-text runs using their authored font metrics in a best-fit column', async ({ page }) => {
+  await page.goto('./?view=preview');
+  await page.getByLabel('导入文件', { exact: true }).setInputFiles({
+    name: 'rich-best-fit.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await createRichTextBestFitWorkbook())
+  });
+  const grid = page.locator('.xlsxv-grid');
+  const cell = grid.locator('tr[aria-rowindex="2"] td[aria-colindex="2"]');
+  const header = grid.locator('.xlsxv-col-header[aria-colindex="2"]');
+  await expect(cell).toContainText('Normal label large rich text');
+  await expect(cell.locator('.xlsxv-phonetic')).toHaveCount(1);
+  await expect.poll(async () => Number.parseFloat(await cell.getByText('large rich text', { exact: true }).evaluate(element => getComputedStyle(element).fontSize))).toBeGreaterThan(50);
+  const fits = await cell.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const style = getComputedStyle(element);
+    const text = range.getBoundingClientRect().width;
+    const available = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return { text, available };
+  });
+  expect(fits.text).toBeGreaterThan(180);
+  expect(fits.text).toBeLessThanOrEqual(fits.available + 1);
+  expect(await header.evaluate(element => parseFloat(element.style.width))).toBeGreaterThan(600);
 });
 
 test('reuses formatted widths while scrolling and remeasures fixed columns after font loading', async ({ page }) => {

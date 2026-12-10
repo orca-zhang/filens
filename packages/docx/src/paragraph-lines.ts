@@ -5,7 +5,18 @@ export type FootnoteSpace = (ids: string[]) => number;
 
 export function textGeometry(paragraph: HTMLElement) {
   const document = paragraph.ownerDocument;
-  const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const element = node as HTMLElement;
+        if (Array.from(element.classList).some(name =>
+          name.endsWith('-comment-ref') || name.endsWith('-comment-popover'))) {
+          return NodeFilter.FILTER_REJECT;
+        }
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
   const positions: { node: Node; start: number; end: number }[] = [];
   const footnotes: { id: string; end: number }[] = [];
   let text = '';

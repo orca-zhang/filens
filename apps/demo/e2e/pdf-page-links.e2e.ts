@@ -235,6 +235,11 @@ test('activates PDF page links and cancels replaced destination reads', async ({
     })).toBe(false);
     await expect(external).toHaveAttribute('href', 'https://example.com/spec');
     await expect(external).toHaveAttribute('rel', 'noopener noreferrer');
+    const popup = page.waitForEvent('popup');
+    await external.locator('span').first().click();
+    const opened = await popup;
+    await expect(opened).toHaveURL('https://example.com/spec');
+    await opened.close();
     await expect(slot(0).locator('.pdfv-page-links > *')).toHaveCount(3);
     expect(requests()).toHaveLength(0);
 
@@ -267,6 +272,30 @@ test('activates PDF page links and cancels replaced destination reads', async ({
     await expect(root).toBeFocused();
     expect(requests()).toHaveLength(2);
     expect(errors).toEqual([]);
+  } finally { await server.close(); }
+});
+
+test('keeps external PDF links clickable when virtualization is disabled', async ({ page }) => {
+  const { bytes } = createPdfOutlineFixture({ pageLinks: true });
+  const server = await servePdfFixture(bytes);
+  try {
+    await page.goto('./');
+    const moduleUrl = new URL(`@fs${resolve('packages/pdf/src/index.ts')}`, page.url()).href;
+    await page.evaluate(async ({ moduleUrl, source }) => {
+      const { PdfPreviewSession } = await import(/* @vite-ignore */ moduleUrl);
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;width:800px;height:600px';
+      document.body.replaceChildren(host);
+      const session = new PdfPreviewSession(host, { fit: 'none', virtual: false });
+      Object.assign(window, { linkedPdf: session });
+      await session.load(source, { descriptor: { source, name: 'non-virtual-page-links.pdf' } });
+    }, { moduleUrl, source: server.url });
+
+    const link = page.locator('.pdfv-page-slot[data-page-index="0"] .pdfv-page-links a', { has: page.locator('span') }).first();
+    await expect(link).toHaveAttribute('href', 'https://example.com/spec');
+    const popup = page.waitForEvent('popup');
+    await link.locator('span').first().click();
+    await expect(await popup).toHaveURL('https://example.com/spec');
   } finally { await server.close(); }
 });
 

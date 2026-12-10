@@ -120,6 +120,27 @@ describe('iWork viewer', () => {
     document.body.innerHTML = '';
   });
 
+  it('maps Pages clipped text offsets after an embedded tab run is split', () => {
+    const frame = document.createElement('div');
+    const paragraph = document.createElement('p');
+    for (const value of ['A', '\t', 'B']) {
+      const run = document.createElement('span');
+      run.textContent = value;
+      paragraph.append(run);
+    }
+    frame.append(paragraph);
+    let endOffset = -1;
+    const range = {
+      selectNodeContents: vi.fn(() => { endOffset = 3; }),
+      setEnd: vi.fn((node: Node, offset: number) => { endOffset = (node.textContent?.startsWith('A') ? 0 : 1) + offset; }),
+      setEndAfter: vi.fn(),
+      getBoundingClientRect: vi.fn(() => ({ bottom: endOffset >= 2 ? 30 : 10 }))
+    };
+    vi.spyOn(document, 'createRange').mockReturnValue(range as unknown as Range);
+    const source = { start: 40, visibleStart: 1 };
+    expect(iworkRender.findClippedPagesText(frame, [{ runs: [{ text: 'A\tB' }] }], [source], 20)).toBe(42);
+  });
+
   it('supports fit height scaling', async () => {
     parseMock.mockResolvedValue(createPagesDocument());
     const container = document.createElement('div');

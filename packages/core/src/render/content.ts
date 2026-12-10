@@ -324,23 +324,28 @@ export function renderTextFrame(frame: TextFrame, fallbackColor: string, options
     const paragraphText = collectParagraphText(paragraph);
     // Advance widths only affect explicit tab stops. Let the browser lay out
     // ordinary text instead of creating a canvas and measuring every run.
-    const hasTabs = paragraph.runs.some((run) => run.text === '\t');
+    const hasTabs = paragraph.runs.some((run) => run.text.includes('\t'));
     for (const run of paragraph.runs) {
-      const span = renderTextRun(run, paragraphColor, paragraphText, defaultFontSize, frame.wrap === 'none');
-      if (fontMetricLineHeight != null && !span.style.lineHeight) {
-        applyFontMetricLineHeight(span.style, fontMetricLineHeight, paragraphElement.style);
+      const parts = run.text.split(/(\t|\r\n?|\n)/);
+      for (const part of parts) {
+        if (!part && run.text) continue;
+        const partRun = part === run.text ? run : { ...run, text: part };
+        const span = renderTextRun(partRun, paragraphColor, paragraphText, defaultFontSize, frame.wrap === 'none');
+        if (fontMetricLineHeight != null && !span.style.lineHeight) {
+          applyFontMetricLineHeight(span.style, fontMetricLineHeight, paragraphElement.style);
+        }
+        if (part === '\t') {
+          const tabWidth = resolveTabRunWidth(paragraph, lineAdvance, defaultFontSize);
+          span.classList.add('pptxv-run--tab');
+          span.style.width = String(Number(tabWidth.toFixed(3))) + 'px';
+          lineAdvance += tabWidth;
+        } else if (part === '\n' || part === '\r' || part === '\r\n') {
+          lineAdvance = resolveParagraphWrappedLineStart(paragraph, collapseBulletIndent);
+        } else if (hasTabs) {
+          lineAdvance += estimateRunAdvance(partRun, defaultFontSize);
+        }
+        paragraphElement.appendChild(span);
       }
-      if (run.text === '\t') {
-        const tabWidth = resolveTabRunWidth(paragraph, lineAdvance, defaultFontSize);
-        span.classList.add('pptxv-run--tab');
-        span.style.width = `${Number(tabWidth.toFixed(3))}px`;
-        lineAdvance += tabWidth;
-      } else if (run.text === '\n') {
-        lineAdvance = resolveParagraphWrappedLineStart(paragraph, collapseBulletIndent);
-      } else if (hasTabs) {
-        lineAdvance += estimateRunAdvance(run, defaultFontSize);
-      }
-      paragraphElement.appendChild(span);
     }
 
     element.appendChild(paragraphElement);
@@ -437,17 +442,21 @@ function estimateTextFrameMetrics(frame: TextFrame, element: HTMLElement): { wid
     let lineWidth = paragraphWidth;
     let lineCount = 1;
     for (const run of paragraph.runs) {
-      const parts = run.text.split(/\r\n?|\n/);
-      for (const [partIndex, part] of parts.entries()) {
-        lineWidth += estimateTextWidth(
-          run.capitalization === 'uppercase' ? part.toUpperCase() : part,
-          run.fontSize ?? defaultFontSize,
-          run.fontFamily,
-          run.bold,
-          run.italic,
-          run.letterSpacing
-        );
-        if (partIndex < parts.length - 1) {
+      const lines = run.text.split(/\r\n?|\n/);
+      for (const [lineIndex, line] of lines.entries()) {
+        const parts = line.split('\t');
+        for (const [partIndex, part] of parts.entries()) {
+          lineWidth += estimateTextWidth(
+            run.capitalization === 'uppercase' ? part.toUpperCase() : part,
+            run.fontSize ?? defaultFontSize,
+            run.fontFamily,
+            run.bold,
+            run.italic,
+            run.letterSpacing
+          );
+          if (partIndex < parts.length - 1) lineWidth += resolveTabRunWidth(paragraph, lineWidth, defaultFontSize);
+        }
+        if (lineIndex < lines.length - 1) {
           paragraphWidth = Math.max(paragraphWidth, lineWidth);
           lineCount++;
           lineWidth = wrappedLineStart + margin;

@@ -1964,7 +1964,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
 
   private startPageLayers(slot: PageSlot): void {
     if (this.virtual && !this.visibleTextPages?.has(slot.index)) return;
-    if (this.virtual && slot.canvas?.dataset.rendered === 'true') void this.loadPageLinks(slot);
+    if (slot.canvas?.dataset.rendered === 'true') void this.loadPageLinks(slot);
     const { page, textRender } = slot;
     if (!page || !textRender || textRender.started) return;
     textRender.started = true;

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import {
   createDocxAutomaticPaginationFixture, createDocxColumnBreakFixture, createDocxEndnotePaginationFixture,
   createDocxFixture, createFloatingDocxImageFixture, createDocxFootnotePaginationFixture, createDocxLinePaginationFixture,
-  createDocxPageScrollFixture, createDocxPaginationFixture,
+  createDocxInlineObjectPaginationFixture, createDocxPageScrollFixture, createDocxPaginationFixture,
   createDocxSectionsFixture, createDocxSharedFootnoteFixture, createDocxSharedGeometryFixture, createDocxSharedPageFixture, createDocxTablePaginationFixture
 } from '../../../packages/docx/test/fixtures/document.mjs';
 
@@ -133,6 +133,18 @@ test('measures DOCX pagination without saved breaks and preserves the reading ro
     Array.from(element.closest('.docx-wrapper')!.children).indexOf(element.closest('section')!))).not.toBe(oldPage);
   await expect.poll(() => row.evaluate(element =>
     element.closest('.docxv-preview')!.getBoundingClientRect().top - element.getBoundingClientRect().top)).toBeCloseTo(8, 0);
+});
+
+test('splits long DOCX paragraphs with inline objects, tabs, and comment markers at page boundaries', async ({ page }) => {
+  await prepare(page);
+  await page.evaluate(async bytes => {
+    const { session } = (window as any).docxTest;
+    await session.load(new Uint8Array(bytes), { descriptor: { source: new Uint8Array(bytes), name: 'inline-object-pagination.docx', extension: 'docx' } });
+  }, [...createDocxInlineObjectPaginationFixture()]);
+  const pages = page.locator('section.docx');
+  await expect.poll(() => pages.count()).toBeGreaterThan(1);
+  expect(await pages.evaluateAll(elements => elements.every(element => Math.round(element.getBoundingClientRect().height) === 1056))).toBe(true);
+  expect((await pages.allTextContents()).join('')).toContain('Inline object pagination');
 });
 
 for (const mode of ['shared', 'moves', 'columns', 'rows', 'long', 'endnotes']) {

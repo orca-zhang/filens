@@ -4,19 +4,32 @@ export function drawingTextEncoding(codepage: string | undefined): string | unde
   const label = codepage?.trim().toLowerCase() ?? '';
   const oem = Number(/^(?:(?:dos|cp|ibm|oem)[_-]*)?(\d{3})$/.exec(label)?.[1]);
   if (oemPages.includes(oem)) return `cp${oem}`;
-  const windows = /^(?:ansi_|windows-)(125[0-8]|874)$/.exec(label)?.[1];
+  if (oem === 858) return 'cp858';
+  const windows = /^(?:(?:ansi|windows|cp|ibm)[_-]?)(125[0-8]|874)$/.exec(label)?.[1];
   if (windows) return `windows-${windows}`;
   if (['ansi_932', 'dos932', 'shift_jis'].includes(label)) return 'shift_jis';
   if (['ansi_936', 'gb2312', 'gbk'].includes(label)) return 'gbk';
   if (['ansi_949', 'ksc5601', 'euc-kr'].includes(label)) return 'euc-kr';
   if (['ansi_950', 'big5'].includes(label)) return 'big5';
-  if (label === 'dos866' || label === 'ibm866') return 'ibm866';
-  const iso = /^iso-?8859-([1-9])$/.exec(label)?.[1];
+  if (['dos866', 'dos_866', 'cp866', 'cp-866', 'ibm866', 'ibm_866', 'ibm-866'].includes(label)) return 'ibm866';
+  const iso = /^iso[-_]?8859[-_](1[5]|[1-9])$/.exec(label)?.[1];
   if (iso) return `iso-8859-${iso}`;
   if (label === 'macintosh') return label;
 }
 
 export function createCadTextDecoder(encoding: string, fatal = false): { decode(bytes: Uint8Array): string } {
+  if (encoding === 'cp858') {
+    const decoder = createCadTextDecoder('cp850', fatal);
+    return {
+      decode(bytes) {
+        const text = decoder.decode(bytes);
+        if (!bytes.includes(0xd5)) return text;
+        let result = '';
+        for (let index = 0; index < bytes.length; index++) result += bytes[index] === 0xd5 ? '€' : text[index];
+        return result;
+      }
+    };
+  }
   const page = encoding.startsWith('cp') ? oemPages.indexOf(Number(encoding.slice(2))) : -1;
   if (page < 0) return new TextDecoder(encoding, { fatal });
 

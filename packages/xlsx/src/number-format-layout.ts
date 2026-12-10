@@ -146,7 +146,10 @@ export function createNumberWidthMeasurer(document: Document) {
   return {
     measure(cell: HTMLTableCellElement, text: string, format?: FormattedCellValue) {
       const style = cell.style;
-      return measureWidth(text, cellTextFont(style, Number.parseFloat(style.fontSize) || 12), cell.dir === 'rtl' ? 'rtl' : 'ltr', format);
+      const direction = cell.dir === 'rtl' ? 'rtl' : 'ltr';
+      const size = Number.parseFloat(style.fontSize) || 12;
+      const richWidth = measureRichRuns(cell, style, size, direction);
+      return richWidth ?? measureWidth(text, cellTextFont(style, size), direction, format);
     },
     fitGeneral(cell: HTMLTableCellElement, raw: string, text: string, width: number, numeralDigits: string) {
       const style = cell.style, direction = cell.dir === 'rtl' ? 'rtl' : 'ltr';
@@ -179,6 +182,47 @@ export function createNumberWidthMeasurer(document: Document) {
       generalFits.clear();
     }
   };
+
+  function measureRichRuns(cell: HTMLTableCellElement, base: CSSStyleDeclaration,
+    size: number, direction: CanvasDirection): number | undefined {
+    const wrapper = cell.firstElementChild;
+    if (!wrapper || wrapper.tagName !== 'SPAN' || wrapper.className || !wrapper.children.length) return;
+    let measured = 0;
+    for (const child of wrapper.children) {
+      const width = measureRichElement(child, base, size, direction);
+      if (width === undefined) return;
+      measured += width;
+    }
+    return measured;
+  }
+
+  function measureRichElement(element: Element, base: CSSStyleDeclaration, inheritedSize: number,
+    direction: CanvasDirection): number | undefined {
+    if (!(element instanceof HTMLElement)) return;
+    const style = element.style;
+    const isAnnotation = element.tagName === 'RT';
+    const size = Number.parseFloat(style.fontSize) || (isAnnotation ? inheritedSize * .55 : inheritedSize);
+    if (element.tagName === 'RUBY') {
+      let body = 0, annotation = 0;
+      for (const child of element.children) {
+        const width = measureRichElement(child, base, size, direction);
+        if (width === undefined) return;
+        if (child.tagName === 'RT') annotation = Math.max(annotation, width);
+        else body += width;
+      }
+      return Math.max(body, annotation);
+    }
+    if (element.children.length) {
+      let width = 0;
+      for (const child of element.children) {
+        const childWidth = measureRichElement(child, base, size, direction);
+        if (childWidth === undefined) return;
+        width += childWidth;
+      }
+      return width;
+    }
+    return measureWidth(element.textContent ?? '', cellTextFont(base, size, style), direction);
+  }
 }
 
 function measureTabularDigits(document: Document, context: CanvasRenderingContext2D, font: string,

@@ -38,6 +38,18 @@ export function createDocxFixture(images = 400) {
     ['word/media/noise.png', [png(), { mtime: new Date(2020, 0, 1) }]]]), { level: 6 });
 }
 
+export function createDocxInlineObjectPaginationFixture() {
+  const files = unzipSync(createDocxFixture(1));
+  const path = 'word/document.xml';
+  const text = 'Inline object pagination '.repeat(220);
+  let body = strFromU8(files[path]);
+  body = body.replace('<w:t>Image 1</w:t>', `<w:commentRangeStart w:id="1"/><w:t>${text}</w:t><w:commentRangeEnd w:id="1"/>`)
+    .replace('</w:r><w:r><w:drawing>', '</w:r><w:r><w:tab/></w:r><w:r><w:drawing>')
+    .replace('</w:drawing></w:r></w:p>', `</w:drawing></w:r><w:r><w:t>${text}</w:t></w:r></w:p>`);
+  files[path] = strToU8(body);
+  return zipSync(files, { level: 0 });
+}
+
 export function createFloatingDocxImageFixture() {
   const files = unzipSync(createDocxFixture(1));
   const path = 'word/document.xml';

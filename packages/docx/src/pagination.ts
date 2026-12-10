@@ -84,7 +84,12 @@ export interface DocxMeasuredPages {
   longFootnotes?: ReadonlySet<string>;
 }
 
-const inlineContainers = new Set(['run', 'hyperlink', 'smartTag', 'inserted']);
+const inlineContainers = new Set(['run', 'hyperlink', 'smartTag', 'inserted', 'deleted']);
+const visualInlineElements = new Set([
+  'drawing', 'image', 'vmlPicture', 'vmlElement', 'noBreakHyphen',
+  'commentRangeStart', 'commentRangeEnd', 'commentReference',
+  'simpleField', 'complexField', 'instruction', 'altChunk'
+]);
 const headerFooterTypes: readonly HeaderFooterType[] = ['default', 'first', 'even'];
 
 export function someDocxElement(elements: readonly DocxElement[], matches: (element: DocxElement) => boolean): boolean {
@@ -474,13 +479,17 @@ function splitParagraph(paragraph: DocxElement, savedOnly = false): Fragment[] |
 export function paragraphText(nodes: readonly DocxElement[]): string | undefined {
   let text = '';
   for (const node of nodes) {
-    if (node.type === 'text') text += node.text ?? '';
+    if (node.type === 'text' || node.type === 'deletedText') text += node.text ?? '';
     else if (isNoteReference(node)) text += '\uFFFC';
     else if (node.break === 'textWrapping') text += '\n';
     else if (inlineContainers.has(node.type)) {
       const content = paragraphText(node.children ?? []);
       if (content === undefined) return undefined;
       text += content;
+    } else if (node.type === 'tab') {
+      text += '\u2003';
+    } else if (visualInlineElements.has(node.type)) {
+      // Images occupy line space but have no source text offset.
     } else if (node.type !== 'bookmarkStart' && node.type !== 'bookmarkEnd') return undefined;
   }
   return text;
@@ -494,7 +503,8 @@ function insertLineBreaks(nodes: DocxElement[], { cuts, breakAfter }: { cuts: nu
   let offset = 0, cutIndex = 0;
   const visit = (nodes: DocxElement[]): DocxElement[] => nodes.flatMap(node => {
     if (inlineContainers.has(node.type) && node.children) return [{ ...node, children: visit(node.children) }];
-    const length = node.type === 'text' ? node.text?.length ?? 0 : Number(node.break === 'textWrapping' || isNoteReference(node));
+    const length = node.type === 'text' || node.type === 'deletedText' ? node.text?.length ?? 0
+      : node.type === 'tab' ? 1 : Number(node.break === 'textWrapping' || isNoteReference(node));
     const start = offset;
     offset += length;
     if (!(cuts[cutIndex] <= offset)) return [node];
@@ -502,8 +512,8 @@ function insertLineBreaks(nodes: DocxElement[], { cuts, breakAfter }: { cuts: nu
     let from = 0;
     while (cuts[cutIndex] <= offset) {
       const to = cuts[cutIndex++] - start;
-      if (node.type === 'text') result.push({ ...node, text: node.text!.slice(from, to) });
-      else if (isNoteReference(node)) result.push(node);
+      if (node.type === 'text' || node.type === 'deletedText') result.push({ ...node, text: node.text!.slice(from, to) });
+      else if (node.type === 'tab' || isNoteReference(node)) result.push(node);
       result.push({ type: 'break', break: breakAfter });
       from = to;
     }

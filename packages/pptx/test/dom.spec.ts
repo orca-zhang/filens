@@ -3302,6 +3302,124 @@ describe('renderSlideToElement', () => {
     expect(run?.style.whiteSpace).toBe('pre');
   });
 
+  it('includes explicit tab stops when shrinking shape autofit text', () => {
+    const slide = createBaseSlide([
+      {
+        id: 'text-shape-autofit-tab-1',
+        kind: 'text',
+        name: 'Shape autofit tab',
+        transform: {
+          x: 0,
+          y: 0,
+          width: 220,
+          height: 60,
+          rotation: 0,
+          flipH: false,
+          flipV: false
+        },
+        fill: {
+          type: 'none'
+        },
+        order: 1,
+        groupPath: [],
+        textFrame: {
+          verticalAlign: 'middle',
+          wrap: 'none',
+          padding: {
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0
+          },
+          autofit: {
+            type: 'shape'
+          },
+          paragraphs: [
+            {
+              tabStops: [200],
+              runs: [
+                {
+                  text: 'A',
+                  fontSize: 40
+                },
+                {
+                  text: '\t'
+                },
+                {
+                  text: 'B',
+                  fontSize: 40
+                }
+              ]
+            }
+          ]
+        }
+      } satisfies TextItem
+    ]);
+
+    const rendered = renderSlideToElement(slide, createPresentation(slide));
+    const run = rendered.querySelector('.pptxv-run') as HTMLSpanElement | null;
+    expect(parseFloat(run?.style.fontSize ?? '0')).toBeLessThan(40);
+  });
+
+  it('applies authored tab stops when a tab is embedded in a text run', () => {
+    const slide = createBaseSlide([
+      {
+        id: 'text-shape-autofit-embedded-tab',
+        kind: 'text',
+        name: 'Embedded tab',
+        transform: {
+          x: 0,
+          y: 0,
+          width: 220,
+          height: 60,
+          rotation: 0,
+          flipH: false,
+          flipV: false
+        },
+        fill: { type: 'none' },
+        order: 1,
+        groupPath: [],
+        textFrame: {
+          verticalAlign: 'middle',
+          wrap: 'none',
+          padding: { top: 0, right: 0, bottom: 0, left: 0 },
+          autofit: { type: 'shape' },
+          paragraphs: [{ tabStops: [200], runs: [{ text: 'A\tB', fontSize: 40 }] }]
+        }
+      } satisfies TextItem
+    ]);
+
+    const rendered = renderSlideToElement(slide, createPresentation(slide));
+    const tab = rendered.querySelector('.pptxv-run--tab') as HTMLSpanElement | null;
+    const run = rendered.querySelector('.pptxv-run:not(.pptxv-run--tab)') as HTMLSpanElement | null;
+    expect(tab).not.toBeNull();
+    expect(parseFloat(tab?.style.width ?? '0')).toBeGreaterThan(150);
+    expect(parseFloat(run?.style.fontSize ?? '0')).toBeLessThan(40);
+  });
+
+  it('keeps CRLF line breaks inside a text run as one control segment', () => {
+    const slide = createBaseSlide([
+      {
+        id: 'text-embedded-crlf',
+        kind: 'text',
+        name: 'Embedded CRLF',
+        transform: { x: 0, y: 0, width: 220, height: 60, rotation: 0, flipH: false, flipV: false },
+        fill: { type: 'none' },
+        order: 1,
+        groupPath: [],
+        textFrame: {
+          verticalAlign: 'middle',
+          wrap: 'none',
+          padding: { top: 0, right: 0, bottom: 0, left: 0 },
+          paragraphs: [{ runs: [{ text: 'First\r\nSecond' }] }]
+        }
+      } satisfies TextItem
+    ]);
+
+    const rendered = renderSlideToElement(slide, createPresentation(slide));
+    expect(Array.from(rendered.querySelectorAll('.pptxv-run'), run => run.textContent)).toEqual(['First', '\r\n', 'Second']);
+  });
+
   it('maps bodyPr overflow flags onto the rendered text frame', () => {
     const slide = createBaseSlide([
       {

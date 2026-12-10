@@ -48,7 +48,7 @@ export function getDocument(options: DocumentInitParameters, signal?: AbortSigna
       return readPdfFontAsset('font-' + filename.slice(0, -4), () => new URL(filename, pdfStandardFontBase()), signal);
     }
   }
-  return openDocument({ ...(pdfCMapBase && !options.cMapUrl && { CMapReaderFactory: PdfCMapReaderFactory }),
-    ...(pdfStandardFontBase && !options.standardFontDataUrl && { StandardFontDataFactory: PdfStandardFontDataFactory }),
+  return openDocument({ ...(!options.cMapUrl && { CMapReaderFactory: PdfCMapReaderFactory }),
+    ...(!options.standardFontDataUrl && { StandardFontDataFactory: PdfStandardFontDataFactory }),
     ...options, WasmFactory: PdfImageWasmFactory });
 }

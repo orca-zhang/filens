@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createCadPreviewDriver } from '../src';
 import { layoutShxText, parseShxFont, type ShxFont } from '../src/shx-font';
+import { createCadTextDecoder, drawingTextEncoding } from '../src/text-encoding';
 import { createShxDxf, createShxFixture, testOemShxFont, testShxFont, testVerticalBigFont, testVerticalShxFont } from './fixtures/shx.mjs';
 
 const budget = () => ({ instructions: 20_000, strokes: 10_000 });
@@ -12,6 +13,24 @@ const big = createShxFixture('bigfont 1.0', [
 ], [4, 0, 2, 4, 0], [[0x81, 0x9f]]);
 
 describe('SHX strokes', () => {
+  it.each(['cp1252', 'CP_1252', 'ibm-1252', 'windows-1252', 'ANSI-1252', 'ANSI1252'])('maps Windows code-page aliases for %s', codepage => {
+    expect(drawingTextEncoding(codepage)).toBe('windows-1252');
+  });
+
+  it('decodes the CP858 euro-byte variant without changing the CP850 table', () => {
+    expect(drawingTextEncoding('CP-858')).toBe('cp858');
+    expect(createCadTextDecoder('cp858').decode(Uint8Array.of(0xd5, 0xd6))).toBe('€Í');
+  });
+
+  it.each(['cp866', 'cp-866', 'dos_866', 'ibm-866'])('maps CP866 aliases for %s', codepage => {
+    expect(drawingTextEncoding(codepage)).toBe('ibm866');
+  });
+
+  it('maps ISO-8859-15 for legacy European CAD text', () => {
+    expect(drawingTextEncoding('iso-8859-15')).toBe('iso-8859-15');
+    expect(drawingTextEncoding('ISO_8859_15')).toBe('iso-8859-15');
+  });
+
   it('uses pen advances, width and per-line anchoring', () => {
     const font = parseShxFont(testShxFont);
     const result = layoutShxText(['AA', 'A'], font, undefined, 4, 'center', 'top', budget());

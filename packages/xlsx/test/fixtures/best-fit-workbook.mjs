@@ -48,6 +48,19 @@ export async function createTabularBestFitWorkbook({ unformatted = false, manual
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+export async function createRichTextBestFitWorkbook() {
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Rich Best Fit" sheetId="1" r:id="s1"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="s1" Target="worksheets/s1.xml"/>'
+    + '<Relationship Id="strings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="strings.xml"/></Relationships>');
+  zip.file('xl/styles.xml', '<styleSheet><fonts><font><sz val="11"/></font></fonts><cellXfs><xf fontId="0"/></cellXfs></styleSheet>');
+  zip.file('xl/strings.xml', '<sst><si><r><t>Normal label </t></r><r><rPr><sz val="40"/><b val="1"/></rPr><t>large rich text</t></r>'
+    + '<rPh sb="0" eb="28"><t>' + 'extremely-long-phonetic-reading-'.repeat(8) + '</t></rPh></si></sst>');
+  zip.file('xl/worksheets/s1.xml', '<worksheet><cols><col min="1" max="1" width="6" customWidth="1" bestFit="1"/></cols>'
+    + '<sheetData><row r="1"><c r="A1" t="s" ph="1"><v>0</v></c></row></sheetData></worksheet>');
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function createBestFitWorkbook(rtl = false, { delayedGrowth = false } = {}) {
   const zip = new JSZip();
   const names = ['Best Fit', 'Formula View', ...(delayedGrowth ? ['Late Growth'] : [])];

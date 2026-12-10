@@ -388,7 +388,8 @@ MTEXT also honors an explicit top-to-bottom or left-to-right direction.
 Non-ASCII glyphs in legacy SHX files use a supported drawing code page.
 Supported East Asian mappings include Shift JIS, GBK, Big5, and EUC-KR.
 DXF and DWG also support SHX glyph lookup for OEM code pages 437, 850, 852,
-855, 857, 860, 861, 863, 864, 865, and 869. Pre-2007 DXF uses the declared
+855, 857, 858, 860, 861, 863, 864, 865, and 869. CP858 follows CP850 except
+for its euro-byte mapping. Pre-2007 DXF uses the declared
 page to decode the drawing text and match it to the companion font's glyph IDs.
 Undefined bytes appear as Unicode replacement characters in browser text.
 Explicit `fontResolver` aliases take precedence. When a text entity has a missing
