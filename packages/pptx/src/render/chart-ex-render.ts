@@ -616,3 +616,90 @@ export function renderSunburstChart(svg: SVGSVGElement, item: ChartItem, bounds:
   drawLevel(roots, 0, 0, Math.PI * 2);
   svg.appendChild(group);
 }
+
+const SURFACE_BAND_COLORS = ['#2B5C8F', '#4E89AE', '#68B0AB', '#9FD8CB', '#F4D35E', '#EE964B', '#D95D39'];
+
+export function renderSurfaceChart(svg: SVGSVGElement, item: ChartItem, bounds: ChartExPlotBounds): void {
+  const rows = item.series.length;
+  const cols = item.series.reduce((max, s) => Math.max(max, s.values.length), item.categories.length);
+  if (rows === 0 || cols === 0) return;
+
+  const numericValues: number[] = [];
+  for (const series of item.series) {
+    for (const v of series.values) {
+      if (v !== null && Number.isFinite(v)) numericValues.push(v);
+    }
+  }
+  if (!numericValues.length) return;
+
+  const minVal = Math.min(...numericValues);
+  const maxVal = Math.max(...numericValues);
+  const span = maxVal - minVal || 1;
+  const wireframe = Boolean(item.surface?.wireframe);
+
+  const group = svgNode('g', { class: 'pptxv-chart-surface', 'data-wireframe': wireframe ? 'true' : 'false' });
+  const plotW = Math.max(bounds.plotRight - bounds.plotLeft, 1);
+  const plotH = Math.max(bounds.plotBottom - bounds.plotTop, 1);
+  const cellW = plotW / cols;
+  const cellH = plotH / rows;
+  const fontSize = Math.max(9, Math.min(11, bounds.height * 0.03));
+
+  for (let r = 0; r < rows; r++) {
+    const series = item.series[r];
+    const y = bounds.plotTop + (rows - 1 - r) * cellH;
+    for (let c = 0; c < cols; c++) {
+      const val = series.values[c];
+      if (val === null || val === undefined || !Number.isFinite(val)) continue;
+      const ratio = Math.min(1, Math.max(0, (val - minVal) / span));
+      const bandIdx = Math.min(SURFACE_BAND_COLORS.length - 1, Math.floor(ratio * SURFACE_BAND_COLORS.length));
+      const bandColor = SURFACE_BAND_COLORS[bandIdx];
+      const x = bounds.plotLeft + c * cellW;
+      group.appendChild(
+        svgNode('rect', {
+          x: formatGeometryNumber(x),
+          y: formatGeometryNumber(y),
+          width: formatGeometryNumber(cellW),
+          height: formatGeometryNumber(cellH),
+          fill: wireframe ? 'none' : bandColor,
+          stroke: wireframe ? bandColor : '#FFFFFF',
+          'stroke-width': wireframe ? 1.5 : 0.75,
+          'data-surface-band': bandIdx
+        })
+      );
+    }
+    group.appendChild(
+      svgNode(
+        'text',
+        {
+          x: formatGeometryNumber(bounds.plotLeft - 6),
+          y: formatGeometryNumber(y + cellH / 2 + fontSize * 0.35),
+          'text-anchor': 'end',
+          'font-size': formatGeometryNumber(fontSize),
+          fill: '#595959'
+        },
+        series.name
+      )
+    );
+  }
+
+  for (let c = 0; c < cols; c++) {
+    const label = item.categories[c];
+    if (!label) continue;
+    const cx = bounds.plotLeft + (c + 0.5) * cellW;
+    group.appendChild(
+      svgNode(
+        'text',
+        {
+          x: formatGeometryNumber(cx),
+          y: formatGeometryNumber(bounds.plotBottom + fontSize + 4),
+          'text-anchor': 'middle',
+          'font-size': formatGeometryNumber(fontSize),
+          fill: '#595959'
+        },
+        label
+      )
+    );
+  }
+
+  svg.appendChild(group);
+}

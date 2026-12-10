@@ -751,7 +751,7 @@ export interface ChartPlotGroup {
 
 export interface ChartItem extends BaseSlideItem {
   kind: 'chart';
-  chartType: 'column' | 'bar' | 'pie' | 'doughnut' | 'line' | 'area' | 'combo' | 'scatter' | 'bubble' | 'radar' | 'stock' | 'waterfall' | 'funnel' | 'boxWhisker' | 'treemap' | 'sunburst';
+  chartType: 'column' | 'bar' | 'pie' | 'doughnut' | 'line' | 'area' | 'combo' | 'scatter' | 'bubble' | 'radar' | 'stock' | 'surface' | 'waterfall' | 'funnel' | 'boxWhisker' | 'treemap' | 'sunburst';
   grouping: 'clustered' | 'stacked' | 'percentStacked';
   firstSliceAngle?: number;
   holeSize?: number;
@@ -772,6 +772,9 @@ export interface ChartItem extends BaseSlideItem {
   boxWhisker?: {
     showMeanMarker?: boolean;
     showOutliers?: boolean;
+  };
+  surface?: {
+    wireframe?: boolean;
   };
   displayBlanksAs?: 'gap' | 'zero' | 'span';
   title?: string;

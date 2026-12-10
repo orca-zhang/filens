@@ -2442,7 +2442,10 @@ function parseChartGraphicFrameDraft(
   const radarCharts = asArray<XmlRecord>(plotArea?.['c:radarChart']);
   const stockCharts = asArray<XmlRecord>(plotArea?.['c:stockChart']);
   const stockChart = stockCharts[0];
-  const chart = stockChart ?? barChart ?? pieChart ?? doughnutChart ?? lineChart ?? areaCharts[0] ?? scatterCharts[0] ?? bubbleCharts[0] ?? radarCharts[0];
+  const surfaceCharts = asArray<XmlRecord>(plotArea?.['c:surfaceChart']);
+  const surface3DCharts = asArray<XmlRecord>(plotArea?.['c:surface3DChart']);
+  const surfaceChart = surfaceCharts[0] ?? surface3DCharts[0];
+  const chart = stockChart ?? barChart ?? pieChart ?? doughnutChart ?? lineChart ?? areaCharts[0] ?? scatterCharts[0] ?? bubbleCharts[0] ?? radarCharts[0] ?? surfaceChart;
   const barDirection = String(barChart?.['c:barDir']?.val ?? 'col');
   if (!chartNode || !plotArea || !chart || (barChart && !['col', 'bar'].includes(barDirection))) {
     return undefined;
@@ -2450,10 +2453,12 @@ function parseChartGraphicFrameDraft(
 
   const chartType = stockChart ? 'stock' : barChart ? barDirection === 'bar' ? 'bar' : 'column'
     : pieChart ? 'pie' : doughnutChart ? 'doughnut' : lineChart ? 'line' : areaCharts.length ? 'area'
-      : scatterCharts.length ? 'scatter' : bubbleCharts.length ? 'bubble' : 'radar';
+      : scatterCharts.length ? 'scatter' : bubbleCharts.length ? 'bubble' : radarCharts.length ? 'radar' : 'surface';
   const xy = chartType === 'scatter' || chartType === 'bubble';
   const radar = chartType === 'radar';
-  const standaloneTag = bubbleCharts.length ? 'c:bubbleChart' : chartType === 'scatter' ? 'c:scatterChart' : radar ? 'c:radarChart' : undefined;
+  const surface = chartType === 'surface';
+  const standaloneTag = bubbleCharts.length ? 'c:bubbleChart' : chartType === 'scatter' ? 'c:scatterChart' : radar ? 'c:radarChart'
+    : surface ? (surfaceCharts.length ? 'c:surfaceChart' : 'c:surface3DChart') : undefined;
   if (standaloneTag && (asArray(plotArea[standaloneTag]).length !== 1
     || Object.keys(plotArea).some(key => key.endsWith('Chart') && key !== standaloneTag))) {
     return undefined;
@@ -2601,6 +2606,7 @@ function parseChartGraphicFrameDraft(
     ...(bubble ? { bubble } : {}),
     ...(radar ? { radarStyle: radarStyle === 'marker' || radarStyle === 'filled' ? radarStyle : 'standard' } : {}),
     ...(stockChart ? { stock: parseStockChartStyle(stockChart, context) } : {}),
+    ...(surfaceChart ? { surface: { wireframe: !['0', 'false'].includes(String(surfaceChart['c:wireframe']?.val ?? '0')) } } : {}),
     ...(combination || stockChart || chartType === 'line' || area || xy || radar
       ? { displayBlanksAs: blanks === 'span' || blanks === 'zero' ? blanks : 'gap' } : {}),
     title: title?.text,
