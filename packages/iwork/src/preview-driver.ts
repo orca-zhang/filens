@@ -141,7 +141,17 @@ export class IworkPreviewSession implements PreviewSession<IworkPreviewState> {
     return [...slides, { items: tables }];
   }
 
-  getFontReferences() { return collectSlideFontLoadingReferences(this.fontSlides()); }
+  private isFontDocumentComplete(): boolean {
+    if (!this.fontDocument) return false;
+    if (this.fontDocument.kind === 'numbers') {
+      return this.fontDocument.sheets.every((sheet) => sheet.loaded);
+    }
+    return true;
+  }
+
+  getFontReferences() {
+    return collectSlideFontLoadingReferences(this.fontSlides(), this.isFontDocumentComplete());
+  }
 
   refreshFontLayout(): void { this.fontLoading.refresh(); }
 

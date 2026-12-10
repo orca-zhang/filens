@@ -4233,8 +4233,20 @@ async function readShxBytes(source: PreviewSource, limit: number, signal: AbortS
   return ArrayBuffer.isView(source) ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength) : new Uint8Array(source);
 }
 
+const CAD_FONT_SAMPLE_LIMIT = 4096;
+
+function inferCadScriptFromText(text: string): NonNullable<PreviewFontReference['traits']>['script'] | undefined {
+  if (/[\u3040-\u30ff]/u.test(text)) return 'japanese';
+  if (/[\uac00-\ud7af\u1100-\u11ff]/u.test(text)) return 'korean';
+  if (/[\u4e00-\u9fff\u3400-\u4dbf]/u.test(text)) return 'cjk-sc';
+  if (/\p{Extended_Pictographic}/u.test(text)) return 'emoji';
+  if (/[\u2200-\u22ff\u2a00-\u2aff]/u.test(text)) return 'math';
+  return undefined;
+}
+
 function collectCadFontReferences(original: CadDrawing, resolved: RenderedCadDrawing): PreviewFontReference[] {
   const references: PreviewFontReference[] = [];
+  const byKey = new Map<string, { ref: PreviewFontReference; strings: Set<string>; text: string; complete: boolean }>();
   const usedStyles = new Set<string>();
   for (const [index, entity] of original.entities.entries()) {
     if (entity.type !== 'text') continue;
@@ -4242,11 +4254,49 @@ function collectCadFontReferences(original: CadDrawing, resolved: RenderedCadDra
     const mapped = resolved.entities[index];
     if (mapped.type !== 'text' || resolved.shxPaths?.has(mapped)) continue;
     const provided = mapped !== entity;
-    references.push({
-      fontFamily: entity.fontFamily, fontFile: entity.fontFile, styleName: entity.styleName,
-      resolvedFontFamily: provided ? mapped.fontFamily : undefined,
-      source: provided ? 'application' : undefined
-    });
+    const resolvedFontFamily = provided ? mapped.fontFamily : undefined;
+    const source = provided ? 'application' : undefined;
+    const key = JSON.stringify([
+      entity.fontFamily?.toLowerCase() ?? '',
+      entity.fontFile?.toLowerCase() ?? '',
+      entity.styleName?.toLowerCase() ?? '',
+      resolvedFontFamily?.toLowerCase() ?? '',
+      source ?? ''
+    ]);
+    let entry = byKey.get(key);
+    if (!entry) {
+      const ref: PreviewFontReference = {
+        fontFamily: entity.fontFamily,
+        fontFile: entity.fontFile,
+        styleName: entity.styleName,
+        resolvedFontFamily,
+        source
+      };
+      entry = { ref, strings: new Set(), text: '', complete: true };
+      byKey.set(key, entry);
+      references.push(ref);
+    }
+    const value = entity.value ?? '';
+    if (value && entry.complete && !entry.strings.has(value)) {
+      if (entry.text.length + value.length > CAD_FONT_SAMPLE_LIMIT) {
+        entry.complete = false;
+        entry.text = '';
+        entry.strings.clear();
+      } else {
+        entry.strings.add(value);
+        entry.text += value;
+      }
+    }
+  }
+  for (const entry of byKey.values()) {
+    if (entry.complete && entry.text) {
+      entry.ref.text = entry.text;
+      entry.ref.textComplete = true;
+      const script = inferCadScriptFromText(entry.text);
+      if (script) {
+        entry.ref.traits = { ...entry.ref.traits, script };
+      }
+    }
   }
   for (const style of original.textStyles) {
     if (!usedStyles.has(normalizeTextStyleName(style.name))) {
