@@ -106,11 +106,20 @@ function loadXmlParsers() {
     let relationshipPart = false;
     const namespaceOptions: X2jOptions = {
       ...xmlOptions,
-      jPath: false,
+      ...({ jPath: false } as Partial<X2jOptions>),
       updateTag(tag, path, attrs) {
-        if (typeof path === 'string' || tag.startsWith('?')) return tag;
-        const depth = path.getDepth();
-        if (!depth) return tag;
+        if (tag.startsWith('?')) return tag;
+        let depth: number;
+        if (typeof path === 'string') {
+          if (!path) return tag;
+          depth = 1;
+          for (let index = 0; index < path.length; index++) {
+            if (path.charCodeAt(index) === 46) depth++;
+          }
+        } else {
+          depth = (path as unknown as { getDepth(): number }).getDepth();
+          if (!depth) return tag;
+        }
         namespaces.length = depth - 1;
         const inherited = namespaces.at(-1);
         let bindings: Map<string, string> | undefined;
