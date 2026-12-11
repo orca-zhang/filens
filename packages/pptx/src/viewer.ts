@@ -181,11 +181,15 @@ export class PptxViewer implements ViewerInstance {
     this.renderLoadingState();
 
     try {
+      const sourceBytes = source instanceof Uint8Array ? source.byteLength
+        : source instanceof ArrayBuffer ? source.byteLength
+        : typeof Blob !== 'undefined' && source instanceof Blob ? source.size
+        : 0;
       const { presentation, embeddedFonts, readSlideMedia, releaseSource } = await readPptxPresentation(source, {
         signal: controller?.signal,
         zipEntries,
         sensitive,
-        deferSlideMedia: (Boolean(zipEntries) || sensitive) && this.options.virtual
+        deferSlideMedia: (Boolean(zipEntries) || sensitive || sourceBytes > 2 * 1024 * 1024) && this.options.virtual
       });
       const release = () => {
         releaseSource?.();

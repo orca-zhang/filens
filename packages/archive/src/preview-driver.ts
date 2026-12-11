@@ -281,8 +281,10 @@ export class ArchivePreviewSession implements PreviewSession<ArchivePreviewState
 
     const rootButton = document.createElement('button');
     rootButton.type = 'button';
-    rootButton.className = 'archivev-button';
-    rootButton.append(createArchiveIcon('home'), t('Root'));
+    rootButton.className = 'archivev-button archivev-icon-button';
+    rootButton.title = t('Root');
+    rootButton.setAttribute('aria-label', rootButton.title);
+    rootButton.append(createArchiveIcon('home'));
     rootButton.disabled = this.state.route === '/';
     rootButton.addEventListener('click', () => { if (isCurrent()) this.setRoute('/'); });
 

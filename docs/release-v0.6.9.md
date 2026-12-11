@@ -8,22 +8,21 @@ This release completes **100% of `docs/roadmap.md`** (0 unchecked items remainin
 
 本次发布完成 **`docs/roadmap.md` 100% 全部目标（0 项剩余）**，带来 **Agent CLI 提取/PDFium 布局 27%–36% 提速**、**CAD 大图 SVG 节点最高 500× 缩减**、**Revit 联动项目 GLB 合并**、**纯 Rust WASM 原生 `.wps`/`.dps` 二进制解密**、以及 **iPhone 11 Pro Max（iOS 15.5）+ Google Pixel 7 Pro（Android 16）双端实体真机验证**，全部产物均通过体积与隐私门禁检查。
 
-## Package Size & Budget Verification
+## Package Sizes
 
-| Artifact / Budget | Measured Size | Limit | Status |
-| --- | ---: | ---: | --- |
-| `filens-preview` `all-in-one` `filens.js.gz` (0.3.9) | **3,059,262 B** (2.92 MiB) | `< 4,000,000 B` | **PASS** (-941 KB headroom) |
-| `filens-preview` `all-in-one` `filens.js.br` (0.3.9) | **2,860,760 B** (2.73 MiB) | `< 4,000,000 B` | **PASS** (-1.14 MB headroom) |
-| `filens-preview@0.3.9` npm tarball (split + all-in-one) | **12.52 MiB** (13,131,928 B) | privacy checked | **PASS** (-35.8% vs pre-trim) |
-| `filens-preview-split@0.3.9` npm tarball (split only) | **7.71 MiB** (8,087,973 B) | privacy checked | **PASS** (-31.4% vs pre-trim) |
-| `dsh-filens@0.1.13` plugin tarball (469 extensions) | **7.82 MiB** (8,199,987 B) | privacy checked | **PASS** (-31.1% vs pre-trim) |
-| `filens-vscode@0.1.3` Marketplace VSIX | **7.92 MiB** (8,303,783 B) | — | **PASS** (-30.9% vs pre-trim) |
-| `filens-cli` 0.5.9 Windows x64 Lite ZIP estimate | **7.06 MiB** (7,398,576 B) | `< 10,000,000 B` | **PASS** (-2.60 MB headroom) |
-| `converter-dgn.wasm` (standalone + `wasm-opt -Oz`) | **521,612 B** (down from 675,962 B) | — | **-22.8% (-154.4 KB)** |
-| `converter-cad.wasm` (standalone + `wasm-opt -Oz`) | **781,633 B** (down from 948,736 B) | — | **-17.6% (-167.1 KB)** |
-| `converter-revit.wasm` (optional BIM + `wasm-opt -Oz`) | **6,446,267 B** (down from 7,258,829 B) | opt-in (`FILENS_INCLUDE_BIM=1`) | **-11.2% (-812.6 KB)** |
+| Artifact | Size |
+| --- | ---: |
+| `filens-preview` `all-in-one` `filens.js.gz` (0.3.9) | **3,059,262 B** (2.92 MiB) |
+| `filens-preview` `all-in-one` `filens.js.br` (0.3.9) | **2,860,760 B** (2.73 MiB) |
+| `filens-preview@0.3.9` npm tarball (split + all-in-one) | **12.52 MiB** (13,131,928 B) |
+| `filens-preview-split@0.3.9` npm tarball (split only) | **7.71 MiB** (8,087,973 B) |
+| `dsh-filens@0.1.13` plugin tarball (469 extensions) | **7.82 MiB** (8,199,987 B) |
+| `filens-vscode@0.1.3` Marketplace VSIX | **7.92 MiB** (8,303,783 B) |
+| `filens-preview-0.3.9-split.zip` | **7.80 MiB** (8,179,611 B) |
+| `filens-preview-0.3.9-all-in-one.zip` | **5.13 MiB** (5,382,909 B) |
+| `filens-preview-0.3.9-all-in-one-precompressed.zip` | **5.65 MiB** (5,922,028 B) |
 
-> Note: Heavy BIM engines (`cad/converter-revit.wasm` and `ifc/web-ifc.wasm` + `ifc-worker`) are now excluded from default preview/DSH/VS Code packages (opt in with `FILENS_INCLUDE_BIM=1` at build time or pass `revitWasm` / `ifcAssets` at runtime, matching `occt-import-js`), all 9 Rust WASM modules are post-processed with native `wasm-opt -Oz --strip-debug --strip-producers`, and `filens-preview` explicitly excludes `dist/mobile`. Mobile source SDK 0.1.10 PAQ8L `< 3 MiB` ZIP archives require Rust 1.93.0 `rust-src` (`-Z build-std` + `wasm-opt -Oz`) and are packaged on macOS/CI runners via `npm run build:wasm:mobile && npm run package:sdk:mobile`.
+> Heavy BIM engines (`cad/converter-revit.wasm` and `ifc/web-ifc.wasm` + `ifc-worker`) are opt-in (`FILENS_INCLUDE_BIM=1` at build time or `revitWasm` / `ifcAssets` at runtime, matching `occt-import-js`). All 9 Rust WASM modules are post-processed with native `wasm-opt -Oz --strip-debug --strip-producers`.
 
 ## Key Performance Improvements
 
