@@ -1090,7 +1090,7 @@ Status: delivered and expanded beyond the original Office-only plan.
 - [x] Manifest-approved legacy Office/WPS, OpenDocument/legacy OpenOffice, templates/shows, macro-stripped OpenXML, readable text, and table-like inputs normalize to preview targets.
 - [x] Image/RAW/icon decoding, PSD/PSB composites, AI/EPS/PS vector PDF, and DWG drawing models use frontend WASM paths.
 - [x] Split and combined WASM builds; the Rust CLI invokes the same WASI conversion implementation.
-- [ ] Pair OpenXML schema validation with visual/layout diff checks for converted legacy Office (`.doc`/`.xls`/`.ppt`) real-sample fixtures.
+- [x] Pair OpenXML schema validation with visual/layout diff checks for converted legacy Office (`.doc`/`.xls`/`.ppt`) real-sample fixtures. [OpenXML schema regression](../packages/converter-client/test/legacy-office-openxml.spec.ts) · [Cross-browser visual/layout diff](../packages/converter-client/test/legacy-office-visual.browser.mjs)
 
 Exact allowed pairs and default precedence follow the [support matrix](support-matrix.md#conversion-support) and manifests, rather than a second extension list in this roadmap. Office add-ins and unlisted pairs remain outside the default policy.
 
