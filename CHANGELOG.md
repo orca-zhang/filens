@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.6.9 — 2026-12-11
+
+CLI **0.5.9** · browser preview **0.3.9** · mobile source SDKs **0.1.10** · DSH adapter/workspace **0.1.13** · `@filens/core` **0.1.6**.
+
+- **100% Roadmap Completion**: All remaining items in `docs/roadmap.md` implemented and verified across Chromium, Edge, Firefox, WebKit, Windows x64 CLI, and physical iOS/Android devices.
+- **Performance & Bundle Size**:
+  - Agent CLI 0.5.9 enables `opt-level = 3` for `wasmi`/`wasmi_core`, switches PDFium to `CompilationMode::LazyTranslation`, and caches pre-registered `wasmi::Linker` + `(Engine, Module)` instances — delivering **27%–31%** faster document extraction and **35.8% (1.56×)** faster PDF layout while keeping Windows Lite ZIP at **7.06 MiB** (`< 10 MB`).
+  - CAD large drawings (`≥ 256` entities) batch same-style `line`/`polyline`/`arc`/`circle`/`ellipse`/`spline` strokes into `<path>` elements (**50×–500×** fewer SVG DOM nodes).
+  - Decoupled all 6 on-demand WASM modules (`converter-revit`, `converter-dgn`, `converter-postscript`, `converter-cad`, `converter-raster`, `converter-graphics`) from `main.rs` (`converter-dgn.wasm` **-18.3%**, `converter-cad.wasm` **-8.1%**); all-in-one precompressed delivery passes well below the 4 MB gate (**3.08 MB gzip / 2.88 MB Brotli**).
+  - Additional frontend benchmarks since `v0.6.8`: standalone HTML 3,600-page PDF decode **93×** / first page **5.0×**, PDF 240-page resize **4.0×**, XLSX wide-table first screen **9.0×**, HEIF WASM exports **503 → 45 (-15.4%)**.
+- **New Format & Security Capabilities**:
+  - Revit linked-project (`TransmissionData` + explicit/sibling `.rvt`) GLB merging under `RevitLink:<name>` nodes; DGN multi-model/color-table/xref, DWG paper-space layouts/xrefs, and STEP trimmed-surface/topology coverage.
+  - Pure-Rust WASM native binary `.wps` RC4 v1.1 decryption and `.dps` `Current User.headerToken` normalization, verified against real WPS Office encrypted fixtures; full sensitive-buffer zeroing across PDF preview, search, and Agent CLI PDFium/OCR paths; legacy iWork '09 and RAR5/7z header encryption detection.
+  - Office 2016+ `chartEx` & surface charts, SmartArt synthesis, timed media triggers, Numbers 77-function RPN formula evaluator, native iWork `TSCH` charts, embedded font extractors, HLS/DASH manifest parsers, and fisheye/equirectangular panorama calibration.
+- **Cross-Browser & Mobile Fixes**: Fixed mobile viewport width overflow and passive `touchstart` scrolling; fixed WebKit PPTX multi-column top offset (`1.629 pt → 0 pt`), DOCX `noBreakHyphen`, CAD `windows-1252` C1 euro-byte decoding (`ezdxf 1.4.5` 17-codepage parity), and XLSX `fast-xml-parser` v4/v5 compatibility.
+- **Physical Device & CLI Validation**: Verified on physical **iPhone 11 Pro Max (iOS 15.5)** and **Google Pixel 7 Pro (Android 16)** (`docs/mobile-device-matrix.json`), plus 16 real documents + 5 real OCR fixtures in Windows native RapidOCR NCNN (`docs/agent-cli-real-evidence.json`).
+
+[Full release notes and size tables](docs/release-v0.6.9.md)
+
+## v0.6.8 — 2026-11-24
+
+CLI 0.5.8 · browser preview 0.3.8 · mobile source SDKs 0.1.9 · DSH adapter/workspace 0.1.12 · XLSX 0.1.3 · core 0.1.5.
+
+[Downloads and validation](docs/release-v0.6.8.md)
 
 ## 0.6.7
 
