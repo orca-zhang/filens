@@ -1,5 +1,7 @@
 //! Office decryption belongs to the shared WASM core, including legacy formats.
 use super::*;
+#[path = "wps_binary_crypto.rs"]
+mod wps_binary_crypto;
 #[cfg(feature = "office-crypto")]
 use msoffice_crypto::{Error, IntegrityPolicy, decrypt_binary_office, decrypt_ooxml_to};
 use msoffice_crypto::{Family, classify_from};
@@ -43,7 +45,48 @@ fn decrypt(request: &mut Request) -> Option<Result<(Zeroizing<Vec<u8>>, bool), C
             "Encrypted document exceeds the 256 MiB limit.".into(),
         )));
     }
-    let class = classify_from(&mut input);
+    let mut class = classify_from(&mut input);
+    let mut normalized_dps: Option<Zeroizing<Vec<u8>>> = None;
+    let mut wps_rc4_v1_bytes: Option<Zeroizing<Vec<u8>>> = None;
+    if !class.is_encrypted() && is_word_binary_source(&request.source) {
+        if let Ok(raw) = fs::read(&request.input) {
+            if wps_binary_crypto::is_wps_rc4_v1(&raw) {
+                wps_rc4_v1_bytes = Some(Zeroizing::new(raw));
+            }
+        }
+    } else if !class.is_encrypted() && is_ppt_binary_source(&request.source) {
+        if let Ok(raw) = fs::read(&request.input) {
+            if let Some(patched) = wps_binary_crypto::normalize_wps_dps_header_token(&raw) {
+                class = classify_from(&mut std::io::Cursor::new(patched.as_slice()));
+                normalized_dps = Some(patched);
+            }
+        }
+    }
+    if let Some(raw_wps) = wps_rc4_v1_bytes {
+        return Some((|| {
+            let password = password.ok_or_else(|| ConvertError {
+                code: "password_required",
+                message: "This document requires a password.".into(),
+            })?;
+            let decrypted = wps_binary_crypto::decrypt_wps_rc4_v1(&raw_wps, &password).map_err(
+                |err| match err {
+                    wps_binary_crypto::WpsRc4Error::WrongPassword => ConvertError {
+                        code: "password_invalid",
+                        message: "Incorrect password. Please try again.".into(),
+                    },
+                    wps_binary_crypto::WpsRc4Error::Damaged => parse_error(
+                        "The encrypted document is damaged or has invalid encryption data.".into(),
+                    ),
+                },
+            )?;
+            if decrypted.len() as u64 > MAX_PACKAGE_BYTES {
+                return Err(parse_error(
+                    "Decrypted document exceeds the 256 MiB limit.".into(),
+                ));
+            }
+            Ok((decrypted, false))
+        })());
+    }
     let package_size = match cfb::CompoundFile::open(&mut input) {
         Ok(mut file)
             if file.is_stream("/EncryptionInfo") || file.is_stream("/EncryptedPackage") =>
@@ -129,8 +172,13 @@ fn decrypt(request: &mut Request) -> Option<Result<(Zeroizing<Vec<u8>>, bool), C
                 }
                 return Ok((output.bytes, true));
             }
-            let bytes = fs::read(&request.input)
-                .map_err(|_| io_error("Could not read encrypted document.".into()))?;
+            let bytes = match normalized_dps {
+                Some(patched) => patched,
+                None => Zeroizing::new(
+                    fs::read(&request.input)
+                        .map_err(|_| io_error("Could not read encrypted document.".into()))?,
+                ),
+            };
             let decrypted = decrypt_binary_office(&bytes, &password)
                 .map(Zeroizing::new)
                 .map_err(map_error)?;
