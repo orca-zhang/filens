@@ -86,4 +86,9 @@ const result = await build({
 });
 await writeFile(destination, `window.__ModuleLoader__.load({id:${JSON.stringify(id)},factory:(require)=>{var module={exports:{}};var exports=module.exports;\n${result.outputFiles[0].text}\nreturn module.exports;}});\n`);
 }
+// Materialize bundled @filens/dsh-workspace as real files so `npm pack` / `npm publish` always includes it.
+const bundledWorkspace = path.join(root, 'node_modules/@filens/dsh-workspace');
+await rm(bundledWorkspace, { recursive: true, force: true });
+await mkdir(path.dirname(bundledWorkspace), { recursive: true });
+await cp(path.join(root, 'workspace'), bundledWorkspace, { recursive: true });
 console.log(`Built dsh-filens: ${extensions.length} preview extensions, ${Object.keys(files).length} runtime files.`);

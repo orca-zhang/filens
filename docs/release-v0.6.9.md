@@ -1,6 +1,6 @@
 # v0.6.9 — Roadmap 100%, Faster CLI & CAD, Linked Revit, Native WPS/DPS Decryption, and Physical iOS/Android Verification
 
-CLI **0.5.9** · preview **0.3.10** · iOS/Android source SDKs **0.1.10** · DSH plugin and File workspace **0.1.15** · VS Code extension **0.1.4** · `@filens/core` **0.1.6** · **472** browser preview formats.
+CLI **0.5.9** · preview **0.3.10** · iOS/Android source SDKs **0.1.10** · DSH plugin and File workspace **0.1.16** · VS Code extension **0.1.4** · `@filens/core` **0.1.6** · **472** browser preview formats.
 
 Release date: **2026-12-11** (compared with **v0.6.8**, 2026-11-24).
 
@@ -20,7 +20,7 @@ This release completes **100% of `docs/roadmap.md`** (0 unchecked items remainin
 | [filens-0.5.9-linux-arm64-full.tar.gz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-linux-arm64-full.tar.gz) | 25.81 MiB |
 | [filens-0.5.9-windows-x64-lite.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-windows-x64-lite.zip) | 7.31 MiB |
 | [filens-0.5.9-windows-x64-full.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-windows-x64-full.zip) | 28.55 MiB |
-| [dsh-filens-0.1.15.tgz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/dsh-filens-0.1.15.tgz) | 7.82 MiB |
+| [dsh-filens-0.1.16.tgz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/dsh-filens-0.1.16.tgz) | 7.85 MiB |
 | [filens-vscode-0.1.4.vsix](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-vscode-0.1.4.vsix) | 7.95 MiB |
 | [filens-preview-0.3.10-split.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-split.zip) | 7.83 MiB |
 | [filens-preview-0.3.10-all-in-one.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-all-in-one.zip) | 5.17 MiB |
@@ -28,7 +28,7 @@ This release completes **100% of `docs/roadmap.md`** (0 unchecked items remainin
 | [filens-ios-sdk-0.1.10.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-ios-sdk-0.1.10.zip) | 2.98 MiB |
 | [filens-android-sdk-0.1.10.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-android-sdk-0.1.10.zip) | 2.98 MiB |
 
-**15 package downloads + checksums ([SHA256SUMS](https://github.com/orca-zhang/filens/releases/download/v0.6.9/SHA256SUMS)).** npm tarballs: `dsh-filens@0.1.15` (**7.82 MiB**), `filens-preview@0.3.10` (**12.59 MiB**), `filens-preview-split@0.3.10` (**7.74 MiB**), `all-in-one` `filens.js.gz` (**2.95 MiB**) / `filens.js.br` (**2.76 MiB**). Heavy BIM engines (`cad/converter-revit.wasm`, `ifc/web-ifc.wasm`) are opt-in (`FILENS_INCLUDE_BIM=1` or runtime `revitWasm` / `ifcAssets`).
+**15 package downloads + checksums ([SHA256SUMS](https://github.com/orca-zhang/filens/releases/download/v0.6.9/SHA256SUMS)).** npm tarballs: `dsh-filens@0.1.16` (**7.85 MiB**), `filens-preview@0.3.10` (**12.59 MiB**), `filens-preview-split@0.3.10` (**7.74 MiB**), `all-in-one` `filens.js.gz` (**2.95 MiB**) / `filens.js.br` (**2.76 MiB**). Heavy BIM engines (`cad/converter-revit.wasm`, `ifc/web-ifc.wasm`) are opt-in (`FILENS_INCLUDE_BIM=1` or runtime `revitWasm` / `ifcAssets`).
 
 ### DSH 0.1.14 Real-Machine Verification & Cold-Start Optimizations (Apple M4 Pro macOS, 9-round paired)
 - **PPTX (`Field Notes.pptx`)**: **165 ms first / 81 ms warm** (paired against `dsh-filens@0.1.12` **162 / 81 ms** on the same DSH Desktop build — full parity; **7.89×** faster than DSH built-in Office preview).
@@ -88,7 +88,7 @@ Measured on Windows x64 (`filens.exe` 4.69 MiB, median of 3 runs):
 npm install -g filens-cli@0.5.9
 # Or Lite: npm install -g filens-cli-lite@0.5.9
 
-dsh plugin --profile desktop add dsh-filens@0.1.15
+dsh plugin --profile desktop add dsh-filens@0.1.16
 
 npm install filens-preview@0.3.10
 # Split runtime only: npm install filens-preview-split@0.3.10
