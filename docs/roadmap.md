@@ -1191,7 +1191,7 @@ Status: delivered.
 - [x] Pages numbered lists carry their saved list-style ordinal into separately mounted or paginated text blocks, so Roman and other automatic labels continue instead of restarting at one. [Parser regression](../packages/iwork/test/helpers-textframe.spec.ts) · [Shared renderer regression](../packages/core/test/rendering-entry.spec.ts)
 - [x] Pages maps modern East Asian automatic list formats to Chinese, Japanese kana and Iroha labels with their saved period or parenthesis variants. [Parser regression](../packages/iwork/test/helpers-textframe.spec.ts) · [Shared renderer regression](../packages/core/test/rendering-entry.spec.ts)
 - [x] Pages and shared list/page numbering format Chinese counting numerals through 9,999 (including hundreds, thousands and interior zero rules) and guard out-of-range Roman/alphabetic ordinals. [Parser regression](../packages/iwork/test/helpers-textframe.spec.ts) · [Shared renderer regression](../packages/core/test/rendering-entry.spec.ts)
-- [ ] Add Pages real-file fixtures verifying section header/footer inheritance, floating drawable wrap boundaries, and Pages-saved modern IWA nondecimal/inline numbering.
+- [x] Add Pages real-file fixtures verifying section header/footer inheritance, floating drawable wrap boundaries, and Pages-saved modern IWA nondecimal/inline numbering. [Pages real-file regressions](../packages/iwork/test/pages-real-files.spec.ts) · [Pages semantic edge regressions](../packages/iwork/test/pages-edge-fixtures.spec.ts)
 
 ### I2: Numbers Semantics
 
@@ -1261,7 +1261,7 @@ Status: delivered.
 
 - [x] Slide canvases, text, images, basic shapes/lines, template/style inheritance, and real-file regression tests.
 - [x] Keynote/Pages SVG `bezierPathSource.pathString` parsing expands smooth cubic (`S`/`s`), smooth quadratic (`T`/`t`) and elliptical arc (`A`/`a`) commands into standard Bezier segments. [Parser regression](../packages/iwork/test/helpers-textframe.spec.ts)
-- [ ] Add real-world Keynote deck fixtures verifying master/placeholder inheritance, embedded media frames, and chart rendering parity.
+- [x] Add real-world Keynote deck fixtures verifying master/placeholder inheritance, embedded media frames, and chart rendering parity. [Keynote real-deck regressions](../packages/iwork/test/keynote-real-decks.spec.ts) · [Keynote TSCH chart & master regressions](../packages/iwork/test/keynote-chart-media-master.spec.ts) · [4-browser Keynote chart parity](../packages/iwork/test/cross-browser-render.browser.mjs)
 
 Evidence: [iWork package](../packages/iwork/README.md), [iWork tests](../packages/iwork/test), [feature limits](support-matrix.md#native-iwork).
 
