@@ -37,7 +37,7 @@
         "displayName": "FiLens Preview",
         "selector": [
           {
-            "filenamePattern": "*.{zip,rar,7z,tar,gz,tgz,bz2,xz,cbz,cbr,dwg,dxf,dgn,ifc,rvt,stl,obj,step,stp,glb,gltf,psd,psb,ai,heic,heif,avif,tif,tiff,mhtml,xmind,drawio,csv,tsv,rtf,svg}"
+            "filenamePattern": "*.{zip,rar,7z,tar,gz,tgz,bz2,xz,cbz,cbr,dwg,dxf,dgn,ifc,rvt,stl,obj,step,stp,glb,gltf,psd,psb,ai,heic,heif,avif,tif,tiff,mhtml,xmind,drawio,csv,tsv,rtf,svg,tex,latex,ltx,nb}"
           }
         ],
         "priority": "option"

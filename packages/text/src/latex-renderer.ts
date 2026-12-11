@@ -293,6 +293,8 @@ class LatexDocumentRenderer {
     flushPara();
   }
 
+  private lastAnchorNumber = '';
+
   private renderHeading(level: string, starred: boolean, title: string, container: HTMLElement): void {
     const tagMap: Record<string, string> = {
       part: 'h1', chapter: 'h1', section: 'h2', subsection: 'h3', subsubsection: 'h4', paragraph: 'h5'
@@ -303,14 +305,17 @@ class LatexDocumentRenderer {
         this.sectionCount++;
         this.subsectionCount = 0;
         this.subsubsectionCount = 0;
-        numPrefix = `${this.sectionCount} `;
+        this.lastAnchorNumber = `${this.sectionCount}`;
+        numPrefix = `${this.lastAnchorNumber} `;
       } else if (level === 'subsection') {
         this.subsectionCount++;
         this.subsubsectionCount = 0;
-        numPrefix = `${this.sectionCount}.${this.subsectionCount} `;
+        this.lastAnchorNumber = `${this.sectionCount}.${this.subsectionCount}`;
+        numPrefix = `${this.lastAnchorNumber} `;
       } else if (level === 'subsubsection') {
         this.subsubsectionCount++;
-        numPrefix = `${this.sectionCount}.${this.subsectionCount}.${this.subsubsectionCount} `;
+        this.lastAnchorNumber = `${this.sectionCount}.${this.subsectionCount}.${this.subsubsectionCount}`;
+        numPrefix = `${this.lastAnchorNumber} `;
       }
     }
     const h = this.doc.createElement(tagMap[level] ?? 'h3');
@@ -440,6 +445,9 @@ class LatexDocumentRenderer {
       if (captionText !== undefined) {
         const isTable = env.startsWith('table');
         const num = isTable ? ++this.tableCount : ++this.figureCount;
+        this.lastAnchorNumber = String(num);
+        const labelMatch = clean.match(/\\label\{([^}]+)\}/) ?? captionText.match(/\\label\{([^}]+)\}/);
+        if (labelMatch) this.labels.set(labelMatch[1].trim(), String(num));
         const cap = this.doc.createElement('figcaption');
         cap.className = 'filens-latex-caption';
         const strong = this.doc.createElement('strong');
@@ -580,8 +588,15 @@ class LatexDocumentRenderer {
       const cells = rowStr.split(/(?<!\\)&/);
       cells.forEach((cellStr, colIndex) => {
         const cell = this.doc.createElement(rowIndex === 0 ? 'th' : 'td');
+        let content = cellStr.trim();
+        const mcMatch = content.match(/^\\multicolumn\{(\d+)\}\{[^}]*\}/);
+        if (mcMatch) {
+          cell.colSpan = Math.max(1, Number(mcMatch[1]));
+          const mcBody = readBalanced(content, mcMatch[0].length);
+          if (mcBody) content = mcBody.content.trim();
+        }
         if (aligns[colIndex]) cell.style.textAlign = aligns[colIndex];
-        this.renderInline(cellStr.trim(), cell);
+        this.renderInline(content, cell);
         tr.appendChild(cell);
       });
       tbody.appendChild(tr);
@@ -714,7 +729,7 @@ class LatexDocumentRenderer {
           flushText();
           const el = this.doc.createElement('code');
           el.className = 'filens-sci-inline-code';
-          el.textContent = g.content;
+          el.textContent = g.content.replace(/\\([_%&$#{}])/g, '$1');
           target.appendChild(el);
           pos = g.end;
         }
@@ -860,7 +875,17 @@ class LatexDocumentRenderer {
       if (cmd === 'LaTeX') { textBuf += 'LaTeX'; continue; }
       if (cmd === 'TeX') { textBuf += 'TeX'; continue; }
       if (cmd === 'ldots' || cmd === 'dots') { textBuf += '…'; continue; }
-      if (cmd === 'label' || cmd === 'vspace' || cmd === 'hspace' || cmd === 'usepackage' || cmd === 'documentclass') {
+      if (cmd === 'label') {
+        const g = readBalanced(src, pos);
+        if (g) {
+          if (this.lastAnchorNumber && !this.labels.has(g.content.trim())) {
+            this.labels.set(g.content.trim(), this.lastAnchorNumber);
+          }
+          pos = g.end;
+        }
+        continue;
+      }
+      if (cmd === 'vspace' || cmd === 'hspace' || cmd === 'usepackage' || cmd === 'documentclass') {
         const opt = readBalanced(src, pos, '[', ']');
         if (opt) pos = opt.end;
         const g = readBalanced(src, pos);

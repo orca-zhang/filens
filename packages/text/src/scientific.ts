@@ -1,3 +1,4 @@
+import './scientific.css';
 import type {
   FlowPreviewState,
   PreviewDriver,
