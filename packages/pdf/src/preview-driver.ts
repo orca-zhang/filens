@@ -1437,7 +1437,7 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     for (const slot of this.pageSlots.values()) {
       const shown = visible.has(slot.index);
       if (slot.linkLayer) slot.linkLayer.hidden = !shown;
-      if (shown) this.startPageLayers(slot);
+      if (shown && !this.state.loading) this.startPageLayers(slot);
       else {
         this.cancelLinkNavigation(slot);
         slot.linkRequest?.abort();

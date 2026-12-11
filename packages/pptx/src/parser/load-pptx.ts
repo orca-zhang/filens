@@ -1000,12 +1000,14 @@ async function parseSlide(
     readSpeakerNotes(zip, relationships, caches, warnings, slidePath, signal),
     caches.readComments(Object.values(relationships).filter(isLocalRelationship), orderedXml, slidePath, warnings)
   ]);
-  const tableStyles = await parseTableStyles(zip, caches);
+  const [tableStyles, diagramParts, chartSpaces] = await Promise.all([
+    parseTableStyles(zip, caches),
+    preloadDiagramParts(zip, relationships),
+    preloadChartParts(zip, relationships)
+  ]);
   const theme = layout?.theme ?? DEFAULT_THEME;
   const themeFormatScheme = layout?.themeFormatScheme ?? createEmptyThemeFormatScheme();
   const colorMap = layout?.colorMap ?? { ...DEFAULT_CLR_MAP };
-  const diagramParts = await preloadDiagramParts(zip, relationships);
-  const chartSpaces = await preloadChartParts(zip, relationships);
   if (Object.keys(chartSpaces).length > 0) {
     await ensureSsf();
     if (!cachedParseChartExSpace && Object.values(relationships).some(rel => rel.type === REL_TYPES.chartEx)) {
