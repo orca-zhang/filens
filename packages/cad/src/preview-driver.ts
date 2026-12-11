@@ -2535,6 +2535,30 @@ function batchableStrokeSegment(
         strokeWidth: entity.lineWeight != null && entity.lineWeight > 0 ? entity.lineWeight : undefined
       };
     }
+    case 'ellipse': {
+      const strokeWidth = entity.lineWeight != null && entity.lineWeight > 0 ? entity.lineWeight : undefined;
+      if (isFullEllipse(entity)) {
+        const c = toSvgPoint(entity.center, bounds);
+        const rx = vectorLength(entity.majorAxis);
+        const ry = rx * entity.ratio;
+        if (!(rx > 0) || !(ry > 0)) return null;
+        const rotDeg = -vectorAngleDegrees(entity.majorAxis);
+        const rad = (rotDeg * Math.PI) / 180;
+        const dx = rx * Math.cos(rad);
+        const dy = rx * Math.sin(rad);
+        return {
+          segment: `M ${c.x - dx} ${c.y - dy} A ${rx} ${ry} ${rotDeg} 1 0 ${c.x + dx} ${c.y + dy} A ${rx} ${ry} ${rotDeg} 1 0 ${c.x - dx} ${c.y - dy}`,
+          strokeWidth
+        };
+      }
+      const points = sampleEllipsePoints(entity);
+      if (!points.length) return null;
+      const commands = points.map((cadPoint, index) => {
+        const current = toSvgPoint(cadPoint, bounds);
+        return `${index === 0 ? 'M' : 'L'} ${current.x} ${current.y}`;
+      });
+      return { segment: commands.join(' '), strokeWidth };
+    }
     case 'spline': {
       const d = splinePath(entity, bounds);
       if (!d) return null;

@@ -1,14 +1,19 @@
-// Share the WASI protocol and design parser with every host. LTO excludes the
-// unrelated document converters from this on-demand browser module.
-#![allow(dead_code)]
-include!("main.rs");
+// Standalone on-demand PostScript/EPS/AI -> PDF WASM module.
+mod design;
+mod postscript;
+mod standalone_contract;
+
+use standalone_contract::*;
+use std::fs;
+use std::process;
+use std::time::Instant;
 
 fn main() {
     let started = Instant::now();
     let mut request = Request::default();
     let parsed = parse_request(&mut request);
     let input_size = fs::metadata(&request.input).map_or(0, |m| m.len());
-    let conversion = parsed.map_err(|message| io_error(message)).and_then(|()| {
+    let conversion = parsed.map_err(io_error).and_then(|()| {
         if request.target != "pdf" || !matches!(request.source.as_str(), "eps" | "ps" | "ai") {
             return Err(ConvertError {
                 code: "unsupported_format",
