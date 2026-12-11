@@ -1,0 +1,28 @@
+{
+  "observedAt": "2026-12-11T02:12:17Z",
+  "runs": [
+    {
+      "platform": "android",
+      "serial": "emulator-5554",
+      "model": "sdk_gphone64_x86_64",
+      "manufacturer": "Google",
+      "osVersion": "Android 15 (SDK 35)",
+      "abi": "x86_64",
+      "isEmulator": true,
+      "browserEngine": "Chrome/WebView 124.0.6367.219",
+      "dpr": 2.625,
+      "viewport": {
+        "width": 968,
+        "height": 1727
+      },
+      "status": "passed",
+      "checks": {
+        "pptx": { "slides": 1, "widthPx": 1280, "heightPx": 720, "textLen": 1381, "hasNaN": false },
+        "cad": { "widthPx": 960, "heightPx": 770, "lines": 1, "circles": 1, "hasCjk": true, "hasNaN": false },
+        "keynote": { "slides": 3, "widthPx": 1200, "heightPx": 675, "images": 2, "textLen": 151, "hasNaN": false },
+        "pages": { "pages": 3, "textLen": 1473, "hasNaN": false }
+      },
+      "errors": []
+    }
+  ]
+}
