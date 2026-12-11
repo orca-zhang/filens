@@ -2479,6 +2479,113 @@ function skipEntityValues(pairs: DxfPair[], index: number): number {
   return index;
 }
 
+const CAD_SVG_BATCH_THRESHOLD = 256;
+
+interface BatchedStrokePath {
+  segments: string[];
+  color: string;
+  strokeWidth?: number;
+  dashArray?: string;
+  layer?: string;
+  colorIndex?: number;
+  trueColor?: string;
+  opacity?: number;
+  visible?: boolean;
+  entityVisible?: boolean;
+}
+
+function batchableStrokeSegment(
+  entity: CadEntity,
+  bounds: CadDrawing['bounds']
+): { segment: string; strokeWidth?: number } | null {
+  switch (entity.type) {
+    case 'line': {
+      const start = toSvgPoint(entity.start, bounds);
+      const end = toSvgPoint(entity.end, bounds);
+      return {
+        segment: `M ${start.x} ${start.y} L ${end.x} ${end.y}`,
+        strokeWidth: entity.lineWeight != null && entity.lineWeight > 0 ? entity.lineWeight : undefined
+      };
+    }
+    case 'polyline': {
+      if (entity.fillColor) return null;
+      const d = polylinePath(entity, bounds);
+      if (!d) return null;
+      const sw = entity.strokeWidth != null && entity.strokeWidth > 0
+        ? entity.strokeWidth
+        : entity.lineWeight != null && entity.lineWeight > 0
+          ? entity.lineWeight
+          : undefined;
+      return { segment: d, strokeWidth: sw };
+    }
+    case 'arc': {
+      const d = arcPath(entity, bounds);
+      if (!d) return null;
+      return {
+        segment: d,
+        strokeWidth: entity.lineWeight != null && entity.lineWeight > 0 ? entity.lineWeight : undefined
+      };
+    }
+    case 'spline': {
+      const d = splinePath(entity, bounds);
+      if (!d) return null;
+      return {
+        segment: d,
+        strokeWidth: entity.lineWeight != null && entity.lineWeight > 0 ? entity.lineWeight : undefined
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+function flushStrokeBatches(
+  batches: Map<string, BatchedStrokePath>,
+  group: SVGGElement,
+  layerElements: Map<string, SVGElement[]>
+): void {
+  if (!batches.size) return;
+  for (const batch of batches.values()) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', batch.segments.join(' '));
+    path.setAttribute('stroke', batch.color);
+    path.setAttribute('data-cad-batched', 'true');
+    path.setAttribute('data-cad-batch-count', String(batch.segments.length));
+    if (batch.strokeWidth != null) {
+      path.setAttribute('stroke-width', String(batch.strokeWidth));
+    }
+    if (batch.dashArray) {
+      path.setAttribute('stroke-dasharray', batch.dashArray);
+    }
+    if (batch.layer) {
+      path.setAttribute('data-layer', batch.layer);
+      const elements = layerElements.get(batch.layer);
+      if (elements) elements.push(path);
+      else layerElements.set(batch.layer, [path]);
+    }
+    if (batch.colorIndex != null) {
+      path.setAttribute('data-color-index', String(batch.colorIndex));
+    }
+    if (batch.trueColor) {
+      path.setAttribute('data-true-color', batch.trueColor);
+    }
+    if (batch.opacity != null) {
+      path.setAttribute('opacity', String(batch.opacity));
+    }
+    if (batch.entityVisible === false) {
+      path.setAttribute('data-entity-visible', 'false');
+    }
+    if (batch.visible === false) {
+      path.setAttribute('display', 'none');
+      path.setAttribute('data-layer-visible', 'false');
+    } else if (batch.layer) {
+      path.setAttribute('data-layer-visible', 'true');
+    }
+    group.appendChild(path);
+  }
+  batches.clear();
+}
+
 function renderDrawingToSvg(drawing: RenderedCadDrawing, layerElements: Map<string, SVGElement[]>): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.classList.add('cadv-canvas');
@@ -2504,11 +2611,44 @@ function renderDrawingToSvg(drawing: RenderedCadDrawing, layerElements: Map<stri
   group.setAttribute('stroke-linejoin', 'round');
   svg.appendChild(group);
 
+  const batching = drawing.entities.length >= CAD_SVG_BATCH_THRESHOLD;
+  const strokeBatches = batching ? new Map<string, BatchedStrokePath>() : null;
+
   for (const entity of drawing.entities) {
+    if (strokeBatches) {
+      const batched = batchableStrokeSegment(entity, drawing.bounds);
+      if (batched) {
+        const color = entity.color ?? DEFAULT_CAD_COLOR;
+        const dashArray = lineTypeDashArray(entity.lineType, entity.lineTypePattern, entity.lineTypeScale) ?? undefined;
+        const key = `${entity.layer ?? ''}\0${color}\0${batched.strokeWidth ?? ''}\0${dashArray ?? ''}\0${entity.opacity ?? ''}\0${entity.visible === false ? 0 : 1}\0${entity.entityVisible === false ? 0 : 1}\0${entity.colorIndex ?? ''}\0${entity.trueColor ?? ''}`;
+        const existing = strokeBatches.get(key);
+        if (existing) {
+          existing.segments.push(batched.segment);
+        } else {
+          strokeBatches.set(key, {
+            segments: [batched.segment],
+            color,
+            strokeWidth: batched.strokeWidth,
+            dashArray,
+            layer: entity.layer,
+            colorIndex: entity.colorIndex,
+            trueColor: entity.trueColor,
+            opacity: entity.opacity,
+            visible: entity.visible,
+            entityVisible: entity.entityVisible
+          });
+        }
+        continue;
+      }
+      flushStrokeBatches(strokeBatches, group, layerElements);
+    }
     const node = renderEntity(entity, drawing.bounds, layerElements, entity.type === 'text' ? drawing.shxPaths?.get(entity) : undefined);
     if (node) {
       group.appendChild(node);
     }
+  }
+  if (strokeBatches) {
+    flushStrokeBatches(strokeBatches, group, layerElements);
   }
 
   if (!drawing.entities.length) {
