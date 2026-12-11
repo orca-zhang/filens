@@ -57,5 +57,7 @@ export interface CadModel {
   text_styles: { name: string; font?: string | null; props?: Record<string, unknown> }[];
   blocks: { name: string; base_point: ModelPoint; entities: ModelEntity[]; is_xref?: boolean; xref_path?: string | null; props?: Record<string, unknown> }[];
   models: { kind: string; name?: string | null; entities: ModelEntity[] }[];
+  /** Optional DGN color table (indexed RGB triplets or map of extended color index -> [r, g, b]). */
+  color_table?: readonly [number, number, number][] | Record<string, readonly [number, number, number]>;
   warnings: { message: string }[];
 }

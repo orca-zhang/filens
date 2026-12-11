@@ -847,6 +847,15 @@ export function loadCadDrawing(source: string, options: LoadCadDrawingOptions = 
       ?? (typeof entityProps['dgn.reference_path'] === 'string' ? entityProps['dgn.reference_path'] : undefined);
     return raw && raw.trim() ? raw.trim() : undefined;
   };
+  const resolveDgnColorTableRgb = (index: number): string | undefined => {
+    const table = model.color_table;
+    if (!table || !Number.isInteger(index) || index < 0) return undefined;
+    const rgb: readonly [number, number, number] | undefined = Array.isArray(table)
+      ? (table as readonly [number, number, number][])[index]
+      : (table as Record<string, readonly [number, number, number]>)[String(index)];
+    if (!rgb || rgb.length < 3 || !rgb.every((c: number) => Number.isInteger(c) && c >= 0 && c <= 255)) return undefined;
+    return parseTrueColor((rgb[0] << 16) | (rgb[1] << 8) | rgb[2]);
+  };
   // Bound expansion as well as binary decoding: small files can contain huge INSERT arrays.
   let remaining = 500_000;
   const expand = (list: ModelEntity[], stack: string[] = [], depth = 0): CadEntity[] => {
@@ -855,7 +864,7 @@ export function loadCadDrawing(source: string, options: LoadCadDrawingOptions = 
     for (const entity of list) {
       if (--remaining < 0) throw new Error('CAD drawing exceeds the 500,000 entity preview limit.');
       const geometry = entity.kind;
-      const style = modelEntityStyle(entity);
+      const style = modelEntityStyle(entity, resolveDgnColorTableRgb);
       if (geometry.type === 'insert' || (geometry.type === 'dimension' && geometry.block)) {
         const name = geometry.block!;
         const block = blocks.get(name);
@@ -874,7 +883,7 @@ export function loadCadDrawing(source: string, options: LoadCadDrawingOptions = 
           warnings.push(`${formatLabel} block "${name}" is missing or cyclic; skipped.`);
           if (stack.includes(name)) for (const ancestor of stack) cyclicBlocks.add(ancestor);
           if (geometry.type === 'dimension') {
-            for (const child of modelGeometryEntities(entity, styles, warnings)) output.push({ ...style, ...child });
+            for (const child of modelGeometryEntities(entity, styles, warnings, resolveDgnColorTableRgb)) output.push({ ...style, ...child });
           }
           continue;
         }
@@ -909,7 +918,7 @@ export function loadCadDrawing(source: string, options: LoadCadDrawingOptions = 
           remaining -= Math.max(0, geometry.faces.length - 1);
           if (remaining < 0) throw new Error('CAD mesh exceeds the preview limit.');
         }
-        for (const child of modelGeometryEntities(entity, styles, warnings)) output.push({ ...style, ...child });
+        for (const child of modelGeometryEntities(entity, styles, warnings, resolveDgnColorTableRgb)) output.push({ ...style, ...child });
       }
       for (const attribute of entity.attributes) {
         if (attribute.invisible || !attribute.position || !attribute.display) continue;
@@ -933,6 +942,12 @@ export function loadCadDrawing(source: string, options: LoadCadDrawingOptions = 
         return space.name === requestedLayout || space.kind === requestedLayout;
       });
   const paperLayouts = model.models.filter((space) => space.kind === 'paper');
+  const designModels = model.models.filter((space) => space.kind === 'model');
+  if (requestedLayout === 'all' && designModels.length > 1) {
+    warnings.push(
+      `${formatLabel} contains ${designModels.length} design models (${designModels.map((s, idx) => s.name || `Model${idx + 1}`).join(', ')}); combined in 2D preview.`
+    );
+  }
   if (requestedLayout === 'all' && paperLayouts.length > 1) {
     warnings.push(
       `${formatLabel} contains ${paperLayouts.length} paper-space layouts (${paperLayouts.map((s, idx) => s.name || `Layout${idx + 1}`).join(', ')}); combined in 2D preview.`
@@ -960,13 +975,27 @@ export function loadCadDrawing(source: string, options: LoadCadDrawingOptions = 
       ...collectDrawingWarnings(resolvedEntities, styles)]) };
 }
 
-function modelEntityStyle(entity: ModelStyle): CadEntityMetadataSource {
+function modelEntityStyle(
+  entity: ModelStyle,
+  resolveDgnColorTableRgb?: (index: number) => string | undefined
+): CadEntityMetadataSource {
   const color = entity.color;
-  const foreground = entity.props['dgn.color_index'] === 0 && color.type === 'rgb'
+  const dgnColorIndex = entity.props['dgn.color_index'];
+  const foreground = dgnColorIndex === 0 && color.type === 'rgb'
     && color.r === 255 && color.g === 255 && color.b === 255;
+  const dgnTrueColorProp = entity.props['dgn.true_color'];
+  const resolvedExtendedRgb =
+    color.type === 'by_layer' && typeof dgnColorIndex === 'number' && dgnColorIndex >= 0 && dgnColorIndex < 0xffff_fffe
+      ? (resolveDgnColorTableRgb?.(dgnColorIndex)
+        ?? (typeof dgnTrueColorProp === 'number' && Number.isInteger(dgnTrueColorProp)
+          ? parseTrueColor(dgnTrueColorProp & 0xffffff)
+          : undefined))
+      : undefined;
   return { layer: entity.layer ?? undefined,
     colorIndex: foreground ? 7 : color.type === 'aci' ? color.index : color.type === 'by_block' ? 0 : undefined,
-    trueColor: color.type === 'rgb' && !foreground ? parseTrueColor((color.r! << 16) | (color.g! << 8) | color.b!) : undefined,
+    trueColor: color.type === 'rgb' && !foreground
+      ? parseTrueColor((color.r! << 16) | (color.g! << 8) | color.b!)
+      : resolvedExtendedRgb,
     entityVisible: entity.visible, lineType: normalizeLineType(entity.linetype ?? undefined),
     lineWeight: entity.lineweight.type === 'millimeters' ? normalizeLineWeight(entity.lineweight.value! * 100) : undefined,
     lineTypeScale: typeof entity.props['dwg.linetype_scale'] === 'number' ? entity.props['dwg.linetype_scale'] : undefined };
@@ -988,10 +1017,20 @@ function modelText(geometry: Extract<ModelGeometry, { type: 'text' | 'm_text' }>
     styleName: geometry.style ?? style?.name, fontFile: style?.fontFile, fontFamily: style?.fontFamily };
 }
 
-function modelGeometryEntities(entity: ModelEntity, styles: Map<string, CadTextStyle>, warnings: string[]): CadEntity[] {
+function modelGeometryEntities(
+  entity: ModelEntity,
+  styles: Map<string, CadTextStyle>,
+  warnings: string[],
+  resolveDgnColorTableRgb?: (index: number) => string | undefined
+): CadEntity[] {
   const g = entity.kind;
   const colorIndex = entity.props['dgn.color_index'];
-  if (entity.color.type === 'by_layer' && typeof colorIndex === 'number' && colorIndex >= 256 && colorIndex < 0xffff_fffe
+  const hasExtendedColor = typeof colorIndex === 'number' && colorIndex >= 256 && colorIndex < 0xffff_fffe;
+  const resolvedExtendedColor = hasExtendedColor
+    ? (resolveDgnColorTableRgb?.(colorIndex)
+      ?? (typeof entity.props['dgn.true_color'] === 'number' ? parseTrueColor(entity.props['dgn.true_color'] & 0xffffff) : undefined))
+    : undefined;
+  if (entity.color.type === 'by_layer' && hasExtendedColor && !resolvedExtendedColor
     && !warnings.includes('Some extended DGN colors use their layer colors.')) {
     warnings.push('Some extended DGN colors use their layer colors.');
   }
@@ -1008,8 +1047,15 @@ function modelGeometryEntities(entity: ModelEntity, styles: Map<string, CadTextS
     case 'polyline': {
       const fill = entity.props['dgn.fill_color'];
       const color = entity.color;
-      const fillColor = g.closed && typeof fill === 'number' && fill === entity.props['dgn.color_index'] && color.type === 'rgb'
-        ? parseTrueColor((color.r! << 16) | (color.g! << 8) | color.b!) : undefined;
+      const fillRgbProp = entity.props['dgn.fill_rgb'];
+      const fillColor = g.closed && typeof fill === 'number'
+        ? (resolveDgnColorTableRgb?.(fill)
+          ?? (Array.isArray(fillRgbProp) && fillRgbProp.length >= 3 && fillRgbProp.every((c) => Number.isInteger(c) && c >= 0 && c <= 255)
+            ? parseTrueColor((fillRgbProp[0] << 16) | (fillRgbProp[1] << 8) | fillRgbProp[2])
+            : fill === entity.props['dgn.color_index'] && color.type === 'rgb'
+              ? parseTrueColor((color.r! << 16) | (color.g! << 8) | color.b!)
+              : undefined))
+        : undefined;
       if (typeof fill === 'number' && !fillColor && !warnings.includes('Some DGN fill colors are unavailable.')) {
         warnings.push('Some DGN fill colors are unavailable.');
       }
@@ -1058,6 +1104,14 @@ function modelGeometryEntities(entity: ModelEntity, styles: Map<string, CadTextS
         && point.slice(0, 2).every(Number.isFinite) && direction.slice(0, 2).every(Number.isFinite)) {
         return [{ type: 'construction-line', point: { x: point[0], y: point[1] },
           direction: { x: direction[0], y: direction[1] }, ray: g.type_name === 'dwg.RAY' }];
+      }
+      if (g.type_name === 'dgn.REFERENCE' || g.type_name === 'dgn.XREF') {
+        const refPath = typeof entity.props['dgn.reference_path'] === 'string' ? entity.props['dgn.reference_path'].trim() : '';
+        const logical = typeof entity.props['dgn.logical_name'] === 'string' ? entity.props['dgn.logical_name'].trim() : '';
+        const label = logical || refPath || 'unnamed';
+        const message = `DGN external reference "${label}"${refPath && refPath !== label ? ` (${refPath})` : ''} is not embedded; skipped.`;
+        if (!warnings.includes(message)) warnings.push(message);
+        return [];
       }
       warnings.push(`DWG ${g.type_name.replace(/^dwg\./, '')} is not supported in the 2D preview; skipped.`);
       return [];
