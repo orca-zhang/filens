@@ -46,6 +46,7 @@ fn decrypt(request: &mut Request) -> Option<Result<(Zeroizing<Vec<u8>>, bool), C
         )));
     }
     let mut class = classify_from(&mut input);
+    #[allow(unused_variables, unused_assignments)]
     let mut normalized_dps: Option<Zeroizing<Vec<u8>>> = None;
     let mut wps_rc4_v1_bytes: Option<Zeroizing<Vec<u8>>> = None;
     if !class.is_encrypted() && is_word_binary_source(&request.source) {
