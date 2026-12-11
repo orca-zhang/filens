@@ -13,9 +13,71 @@ use wasmi::{
 use wasmi_wasi::{WasiCtx, WasiCtxBuilder};
 use zeroize::{Zeroize, Zeroizing};
 
-static PDFIUM_MODULE_CACHE: OnceLock<Mutex<HashMap<PathBuf, (Engine, Module)>>> = OnceLock::new();
+static PDFIUM_MODULE_CACHE: OnceLock<Mutex<HashMap<PathBuf, (Engine, Module, Linker<State>)>>> =
+    OnceLock::new();
 
-fn load_pdfium_module(path: &Path) -> Result<(Engine, Module)> {
+fn build_pdfium_linker(engine: &Engine, module: &Module) -> Result<Linker<State>> {
+    let mut linker = Linker::<State>::new(engine);
+    wasmi_wasi::add_to_linker(&mut linker, |s| &mut s.wasi)?;
+    for import in module.imports().filter(|i| i.module() == "env") {
+        let ExternType::Func(ty) = import.ty() else {
+            bail!("unsupported PDFium import");
+        };
+        let name = import.name().to_owned();
+        // In-memory loading uses no file/form callbacks. Unused callbacks
+        // trap explicitly rather than pretending a capability succeeded.
+        linker.func_new(
+            "env",
+            import.name(),
+            ty.clone(),
+            move |mut caller: Caller<'_, State>, params, results| match name.as_str() {
+                "emscripten_notify_memory_growth" => Ok(()),
+                "_emscripten_throw_longjmp" => {
+                    Err(wasmi::Error::new("_emscripten_throw_longjmp"))
+                }
+                n if n.starts_with("invoke_") => {
+                    let index = params[0].i32().unwrap() as u32;
+                    let table = caller
+                        .get_export("__indirect_function_table")
+                        .and_then(|t| t.into_table())
+                        .ok_or_else(|| wasmi::Error::new("missing PDFium function table"))?;
+                    let function = table
+                        .get(&caller, index.into())
+                        .and_then(|v| v.funcref().and_then(|r| r.func()).copied())
+                        .ok_or_else(|| wasmi::Error::new("invalid PDFium function pointer"))?;
+                    let save = caller
+                        .get_export("emscripten_stack_get_current")
+                        .and_then(|f| f.into_func())
+                        .unwrap();
+                    let mut stack = [Val::I32(0)];
+                    save.call(&mut caller, &[], &mut stack)?;
+                    match function.call(&mut caller, &params[1..], results) {
+                        Err(e) if e.to_string() == "_emscripten_throw_longjmp" => {
+                            let restore = caller
+                                .get_export("_emscripten_stack_restore")
+                                .and_then(|f| f.into_func())
+                                .unwrap();
+                            restore.call(&mut caller, &stack, &mut [])?;
+                            let threw = caller
+                                .get_export("setThrew")
+                                .and_then(|f| f.into_func())
+                                .unwrap();
+                            threw.call(&mut caller, &[Val::I32(1), Val::I32(0)], &mut [])?;
+                            Ok(())
+                        }
+                        result => result,
+                    }
+                }
+                _ => Err(wasmi::Error::new(format!(
+                    "unsupported PDFium callback {name}"
+                ))),
+            },
+        )?;
+    }
+    Ok(linker)
+}
+
+fn load_pdfium_module(path: &Path) -> Result<(Engine, Module, Linker<State>)> {
     let cache = PDFIUM_MODULE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(guard) = cache.lock()
         && let Some(cached) = guard.get(path)
@@ -26,10 +88,14 @@ fn load_pdfium_module(path: &Path) -> Result<(Engine, Module)> {
     config.compilation_mode(CompilationMode::LazyTranslation);
     let engine = Engine::new(&config);
     let module = Module::new(&engine, &crate::runtime::read_wasm(path)?[..])?;
+    let linker = build_pdfium_linker(&engine, &module)?;
     if let Ok(mut guard) = cache.lock() {
-        guard.insert(path.to_path_buf(), (engine.clone(), module.clone()));
+        guard.insert(
+            path.to_path_buf(),
+            (engine.clone(), module.clone(), linker.clone()),
+        );
     }
-    Ok((engine, module))
+    Ok((engine, module, linker))
 }
 
 struct State {
@@ -47,7 +113,7 @@ pub struct Pdf {
 
 impl Pdf {
     pub fn new(path: &Path) -> Result<Self> {
-        let (engine, module) = load_pdfium_module(path)?;
+        let (engine, module, linker) = load_pdfium_module(path)?;
         let mut store = Store::new(
             &engine,
             State {
@@ -56,63 +122,6 @@ impl Pdf {
             },
         );
         store.limiter(|s| &mut s.limits);
-        let mut linker = Linker::<State>::new(&engine);
-        wasmi_wasi::add_to_linker(&mut linker, |s| &mut s.wasi)?;
-        for import in module.imports().filter(|i| i.module() == "env") {
-            let ExternType::Func(ty) = import.ty() else {
-                bail!("unsupported PDFium import");
-            };
-            let name = import.name().to_owned();
-            // In-memory loading uses no file/form callbacks. Unused callbacks
-            // trap explicitly rather than pretending a capability succeeded.
-            linker.func_new(
-                "env",
-                import.name(),
-                ty.clone(),
-                move |mut caller: Caller<'_, State>, params, results| match name.as_str() {
-                    "emscripten_notify_memory_growth" => Ok(()),
-                    "_emscripten_throw_longjmp" => {
-                        Err(wasmi::Error::new("_emscripten_throw_longjmp"))
-                    }
-                    n if n.starts_with("invoke_") => {
-                        let index = params[0].i32().unwrap() as u32;
-                        let table = caller
-                            .get_export("__indirect_function_table")
-                            .and_then(|t| t.into_table())
-                            .ok_or_else(|| wasmi::Error::new("missing PDFium function table"))?;
-                        let function = table
-                            .get(&caller, index.into())
-                            .and_then(|v| v.funcref().and_then(|r| r.func()).copied())
-                            .ok_or_else(|| wasmi::Error::new("invalid PDFium function pointer"))?;
-                        let save = caller
-                            .get_export("emscripten_stack_get_current")
-                            .and_then(|f| f.into_func())
-                            .unwrap();
-                        let mut stack = [Val::I32(0)];
-                        save.call(&mut caller, &[], &mut stack)?;
-                        match function.call(&mut caller, &params[1..], results) {
-                            Err(e) if e.to_string() == "_emscripten_throw_longjmp" => {
-                                let restore = caller
-                                    .get_export("_emscripten_stack_restore")
-                                    .and_then(|f| f.into_func())
-                                    .unwrap();
-                                restore.call(&mut caller, &stack, &mut [])?;
-                                let threw = caller
-                                    .get_export("setThrew")
-                                    .and_then(|f| f.into_func())
-                                    .unwrap();
-                                threw.call(&mut caller, &[Val::I32(1), Val::I32(0)], &mut [])?;
-                                Ok(())
-                            }
-                            result => result,
-                        }
-                    }
-                    _ => Err(wasmi::Error::new(format!(
-                        "unsupported PDFium callback {name}"
-                    ))),
-                },
-            )?;
-        }
         let instance = linker.instantiate(&mut store, &module)?.start(&mut store)?;
         let memory = instance
             .get_memory(&store, "memory")

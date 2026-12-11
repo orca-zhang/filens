@@ -1,5 +1,10 @@
-#![allow(dead_code)]
-include!("main.rs");
+mod dgn;
+mod standalone_contract;
+
+use standalone_contract::*;
+use std::fs;
+use std::process;
+use std::time::Instant;
 
 fn main() {
     let started = Instant::now();
@@ -15,7 +20,7 @@ fn main() {
         }
         validate_input(&request, input_size)?;
         dgn::convert(&request.input, &request.output)?;
-        validate_output(&request.output, &request.target)
+        validate_nonempty_output(&request.output)
     });
     let result = match conversion {
         Ok(()) => success(

@@ -141,6 +141,7 @@ impl State {
 pub struct Runtime {
     engine: Option<Engine>,
     module: Option<Module>,
+    linker: Option<Linker<State>>,
     wasm: PathBuf,
     mode: CompilationMode,
     native_search: bool,
@@ -182,7 +183,10 @@ impl Runtime {
             let mut config = Config::default();
             config.compilation_mode(self.mode);
             let engine = Engine::new(&config);
-            self.module = Some(Module::new(&engine, &read_wasm(&self.wasm)?[..])?);
+            let module = Module::new(&engine, &read_wasm(&self.wasm)?[..])?;
+            let linker = build_text_linker(&engine)?;
+            self.module = Some(module);
+            self.linker = Some(linker);
             self.engine = Some(engine);
         }
         Ok(())
@@ -211,6 +215,7 @@ impl Runtime {
         let mut runtime = Self {
             engine: None,
             module: None,
+            linker: None,
             wasm: wasm.into(),
             mode,
             native_search,
@@ -229,6 +234,7 @@ impl Runtime {
         Ok(Self {
             engine: self.engine.clone(),
             module: self.module.clone(),
+            linker: self.linker.clone(),
             wasm: self.wasm.clone(),
             mode: self.mode,
             native_search: self.native_search,
@@ -286,55 +292,7 @@ impl Runtime {
         let wasi = builder.build();
         wasi.push_preopened_dir(work.directory()?, "/work")?;
         wasi.push_preopened_dir(scratch.directory()?, "/scratch")?;
-        let mut linker = Linker::<State>::new(engine);
-        wasmi_wasi::add_to_linker(&mut linker, |s| &mut s.wasi)?;
-        linker.func_wrap(
-            "filens_text",
-            "host_call",
-            |mut caller: Caller<'_, State>, ptr: i32, len: i32, out: i32, cap: i32| -> i32 {
-                let Some(memory) = caller.get_export("memory").and_then(|e| e.into_memory()) else {
-                    return 0;
-                };
-                if !(0..=65536).contains(&len) || cap <= 0 {
-                    return 0;
-                }
-                let mut data = vec![0; len as usize];
-                if memory
-                    .read(&caller, ptr as u32 as usize, &mut data)
-                    .is_err()
-                {
-                    return 0;
-                }
-                let mut result = serde_json::from_slice(&data)
-                    .map_err(anyhow::Error::from)
-                    .and_then(|request| caller.data_mut().call(request))
-                    .unwrap_or_else(|e| {
-                        let code = if e.to_string().starts_with("password_required") {
-                            "password_required"
-                        } else if e.to_string().starts_with("parse_error") {
-                            "parse_error"
-                        } else {
-                            "engine_unavailable"
-                        };
-                        json!({"error":e.to_string(),"errorCode":code})
-                    });
-                let bytes = serde_json::to_vec(&result).map(Zeroizing::new);
-                if caller.data().sensitive {
-                    clear_json_strings(&mut result);
-                }
-                let Ok(bytes) = bytes else {
-                    return 0;
-                };
-                if bytes.len() > cap as usize
-                    || memory
-                        .write(&mut caller, out as u32 as usize, &bytes)
-                        .is_err()
-                {
-                    return 0;
-                }
-                bytes.len() as i32
-            },
-        )?;
+        let linker = self.linker.as_ref().unwrap();
         let mut state = self.state.take().unwrap();
         state.wasi = wasi;
         state.scratch = Some(scratch.clone());
@@ -388,6 +346,59 @@ impl Runtime {
         );
         Ok((value, sensitive))
     }
+}
+
+fn build_text_linker(engine: &Engine) -> Result<Linker<State>> {
+    let mut linker = Linker::<State>::new(engine);
+    wasmi_wasi::add_to_linker(&mut linker, |s| &mut s.wasi)?;
+    linker.func_wrap(
+        "filens_text",
+        "host_call",
+        |mut caller: Caller<'_, State>, ptr: i32, len: i32, out: i32, cap: i32| -> i32 {
+            let Some(memory) = caller.get_export("memory").and_then(|e| e.into_memory()) else {
+                return 0;
+            };
+            if !(0..=65536).contains(&len) || cap <= 0 {
+                return 0;
+            }
+            let mut data = vec![0; len as usize];
+            if memory
+                .read(&caller, ptr as u32 as usize, &mut data)
+                .is_err()
+            {
+                return 0;
+            }
+            let mut result = serde_json::from_slice(&data)
+                .map_err(anyhow::Error::from)
+                .and_then(|request| caller.data_mut().call(request))
+                .unwrap_or_else(|e| {
+                    let code = if e.to_string().starts_with("password_required") {
+                        "password_required"
+                    } else if e.to_string().starts_with("parse_error") {
+                        "parse_error"
+                    } else {
+                        "engine_unavailable"
+                    };
+                    json!({"error":e.to_string(),"errorCode":code})
+                });
+            let bytes = serde_json::to_vec(&result).map(Zeroizing::new);
+            if caller.data().sensitive {
+                clear_json_strings(&mut result);
+            }
+            let Ok(bytes) = bytes else {
+                return 0;
+            };
+            if bytes.len() > cap as usize
+                || memory
+                    .write(&mut caller, out as u32 as usize, &bytes)
+                    .is_err()
+            {
+                return 0;
+            }
+            bytes.len() as i32
+        },
+    )?;
+    Ok(linker)
 }
 
 pub(crate) fn clear_json_strings(value: &mut Value) {
