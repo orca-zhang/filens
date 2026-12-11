@@ -1,6 +1,58 @@
 {
-  "observedAt": "2026-12-11T02:38:44Z",
+  "observedAt": "2026-12-11T04:05:20.430Z",
   "runs": [
+    {
+      "platform": "ios",
+      "model": "iPhone 11 Pro Max (iPhone12,5)",
+      "manufacturer": "Apple",
+      "osVersion": "iOS 15.5 (19F77)",
+      "abi": "arm64e",
+      "isEmulator": false,
+      "browserEngine": "Mobile Safari 15.5 (AppleWebKit/605.1.15)",
+      "dpr": 3,
+      "viewport": {
+        "width": 414,
+        "height": 719
+      },
+      "status": "passed",
+      "checks": {
+        "pptx": {
+          "slides": 3,
+          "widthPx": 390,
+          "heightPx": 219,
+          "textLen": 515,
+          "hasNaN": false
+        },
+        "cad": {
+          "widthPx": 350,
+          "heightPx": 316,
+          "lines": 173,
+          "circles": 34,
+          "paths": 1,
+          "hasCjk": false,
+          "hasNaN": false
+        },
+        "keynote": {
+          "slides": 1,
+          "widthPx": 414,
+          "heightPx": 713,
+          "images": 6,
+          "textLen": 376,
+          "hasNaN": false
+        },
+        "pages": {
+          "pages": 3,
+          "textLen": 1473,
+          "hasNaN": false
+        },
+        "mobileViewport": {
+          "innerWidth": 414,
+          "docScrollWidth": 414,
+          "noRootHorizontalOverflow": true
+        }
+      },
+      "errors": []
+    },
     {
       "platform": "android",
       "serial": "192.168.1.21:39859",
@@ -17,11 +69,39 @@
       },
       "status": "passed",
       "checks": {
-        "pptx": { "slides": 1, "widthPx": 1280, "heightPx": 720, "textLen": 1381, "hasNaN": false },
-        "cad": { "widthPx": 484, "heightPx": 388, "lines": 1, "circles": 1, "hasCjk": true, "hasNaN": false },
-        "keynote": { "slides": 3, "widthPx": 1200, "heightPx": 675, "images": 2, "textLen": 151, "hasNaN": false },
-        "pages": { "pages": 3, "textLen": 1473, "hasNaN": false },
-        "mobileViewport": { "innerWidth": 484, "docScrollWidth": 484, "noRootHorizontalOverflow": true }
+        "pptx": {
+          "slides": 1,
+          "widthPx": 1280,
+          "heightPx": 720,
+          "textLen": 1381,
+          "hasNaN": false
+        },
+        "cad": {
+          "widthPx": 484,
+          "heightPx": 388,
+          "lines": 1,
+          "circles": 1,
+          "hasCjk": true,
+          "hasNaN": false
+        },
+        "keynote": {
+          "slides": 3,
+          "widthPx": 1200,
+          "heightPx": 675,
+          "images": 2,
+          "textLen": 151,
+          "hasNaN": false
+        },
+        "pages": {
+          "pages": 3,
+          "textLen": 1473,
+          "hasNaN": false
+        },
+        "mobileViewport": {
+          "innerWidth": 484,
+          "docScrollWidth": 484,
+          "noRootHorizontalOverflow": true
+        }
       },
       "errors": []
     },
@@ -41,10 +121,34 @@
       },
       "status": "passed",
       "checks": {
-        "pptx": { "slides": 1, "widthPx": 1280, "heightPx": 720, "textLen": 1381, "hasNaN": false },
-        "cad": { "widthPx": 960, "heightPx": 770, "lines": 1, "circles": 1, "hasCjk": true, "hasNaN": false },
-        "keynote": { "slides": 3, "widthPx": 1200, "heightPx": 675, "images": 2, "textLen": 151, "hasNaN": false },
-        "pages": { "pages": 3, "textLen": 1473, "hasNaN": false }
+        "pptx": {
+          "slides": 1,
+          "widthPx": 1280,
+          "heightPx": 720,
+          "textLen": 1381,
+          "hasNaN": false
+        },
+        "cad": {
+          "widthPx": 960,
+          "heightPx": 770,
+          "lines": 1,
+          "circles": 1,
+          "hasCjk": true,
+          "hasNaN": false
+        },
+        "keynote": {
+          "slides": 3,
+          "widthPx": 1200,
+          "heightPx": 675,
+          "images": 2,
+          "textLen": 151,
+          "hasNaN": false
+        },
+        "pages": {
+          "pages": 3,
+          "textLen": 1473,
+          "hasNaN": false
+        }
       },
       "errors": []
     }
