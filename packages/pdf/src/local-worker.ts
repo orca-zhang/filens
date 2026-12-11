@@ -6,6 +6,27 @@ export interface LocalPdfWorker {
   close(destroying?: Promise<void>): Promise<void>;
 }
 
+const cachedWorkerBlobs = new Map<string, Promise<Blob | undefined>>();
+
+async function loadWorkerBlob(source: string, signal: AbortSignal): Promise<Blob | undefined> {
+  const existing = cachedWorkerBlobs.get(source);
+  if (existing) {
+    const blob = await waitForContainerTask(existing, signal);
+    signal.throwIfAborted();
+    return blob;
+  }
+  const load = fetch(source).then(async response => {
+    if (!response.ok) return undefined;
+    const raw = await response.blob();
+    return raw.type === 'text/javascript' ? raw : new Blob([raw], { type: 'text/javascript' });
+  }).catch(() => undefined);
+  cachedWorkerBlobs.set(source, load);
+  void load.then(blob => { if (!blob && cachedWorkerBlobs.get(source) === load) cachedWorkerBlobs.delete(source); });
+  const blob = await waitForContainerTask(load, signal);
+  signal.throwIfAborted();
+  return blob;
+}
+
 export async function createLocalPdfWorker(
   WorkerAdapter: typeof PDFWorker, source: string, signal: AbortSignal, onError: (error: Error) => void
 ): Promise<LocalPdfWorker | undefined> {
@@ -14,17 +35,22 @@ export async function createLocalPdfWorker(
   let startupTimer: ReturnType<typeof setTimeout> | undefined;
   const error = new Error('The local PDF worker stopped unexpectedly.');
   try {
-    const response = await fetch(source, { signal });
-    if (!response.ok) return;
-    const code = await response.text();
-    signal.throwIfAborted();
-    // Prefer a Blob module worker on non-file origins (such as dsh-app:, vscode-webview:,
-    // or cross-origin localhost) to avoid encoding 1+ MB into a data: URI and to satisfy
-    // strict worker-src blob: CSPs; fall back to data: on file: opaque origins.
+    // Prefer a cached Blob module worker on non-file origins (such as dsh-app:,
+    // vscode-webview:, or cross-origin localhost) to skip re-fetching and avoid
+    // 1+ MB UTF-16 string / data: URI encoding; fall back to data: on file:.
     const opaqueOrigin = typeof location !== 'undefined' && location.protocol === 'file:';
-    const workerUrl = !opaqueOrigin && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
-      ? (blobUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
-      : 'data:text/javascript;charset=utf-8,' + encodeURIComponent(code);
+    let workerUrl: string;
+    if (!opaqueOrigin && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      const blob = await loadWorkerBlob(source, signal);
+      if (!blob) return;
+      workerUrl = blobUrl = URL.createObjectURL(blob);
+    } else {
+      const response = await fetch(source, { signal });
+      if (!response.ok) return;
+      const code = await response.text();
+      signal.throwIfAborted();
+      workerUrl = 'data:text/javascript;charset=utf-8,' + encodeURIComponent(code);
+    }
     const native = port = new Worker(workerUrl, { type: 'module', name: 'FiLens PDF' });
     await waitForContainerTask(new Promise<void>((resolve, reject) => {
       startupTimer = setTimeout(() => reject(new Error('The local PDF worker did not start.')), 5000);

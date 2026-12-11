@@ -714,21 +714,38 @@ export class PptxViewer implements ViewerInstance {
     } else {
       allowed.add(this.state.currentSlide);
       if (this.navigationTargetSlide != null) allowed.add(this.navigationTargetSlide);
-      const viewport = this.getTrackingViewport();
-      if (viewport) {
-        let anchor = this.state.currentSlide;
-        const currentRect = this.shells[anchor]?.getBoundingClientRect();
-        if (currentRect && (currentRect.bottom <= viewport.top || currentRect.top >= viewport.bottom)) {
-          anchor = this.findTrackedSlideIndex() ?? anchor;
-          allowed.add(anchor);
+      const fastInitialTop = this.state.currentSlide === 0 && this.navigationTargetSlide == null
+        && this.mountedSlides.size === 0 && this.scrollArea.scrollTop === 0;
+      const viewportHeight = fastInitialTop ? this.scrollArea.clientHeight : 0;
+      if (fastInitialTop && viewportHeight > 0) {
+        // Compute initial visible slides from known slide heights without forcing a full-document
+        // getBoundingClientRect() layout right after inserting all slide shells.
+        const gap = 24;
+        let y = 0;
+        for (let index = 0; index < this.presentation.slides.length; index += 1) {
+          const slide = this.presentation.slides[index];
+          const height = (slide.height ?? this.presentation.size.height) * this.state.scale;
+          if (y >= viewportHeight && index > 0) break;
+          allowed.add(index);
+          y += height + gap;
         }
-        // Render every visible neighbor, including short slides at low zoom,
-        // without making offscreen fonts/images part of the first preview.
-        for (const direction of [-1, 1]) {
-          for (let index = anchor + direction; index >= 0 && index < this.shells.length; index += direction) {
-            const rect = this.shells[index].getBoundingClientRect();
-            if (rect.height <= 0 || rect.bottom <= viewport.top || rect.top >= viewport.bottom) break;
-            allowed.add(index);
+      } else {
+        const viewport = this.getTrackingViewport();
+        if (viewport) {
+          let anchor = this.state.currentSlide;
+          const currentRect = this.shells[anchor]?.getBoundingClientRect();
+          if (currentRect && (currentRect.bottom <= viewport.top || currentRect.top >= viewport.bottom)) {
+            anchor = this.findTrackedSlideIndex() ?? anchor;
+            allowed.add(anchor);
+          }
+          // Render every visible neighbor, including short slides at low zoom,
+          // without making offscreen fonts/images part of the first preview.
+          for (const direction of [-1, 1]) {
+            for (let index = anchor + direction; index >= 0 && index < this.shells.length; index += direction) {
+              const rect = this.shells[index].getBoundingClientRect();
+              if (rect.height <= 0 || rect.bottom <= viewport.top || rect.top >= viewport.bottom) break;
+              allowed.add(index);
+            }
           }
         }
       }

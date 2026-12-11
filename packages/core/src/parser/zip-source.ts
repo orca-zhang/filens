@@ -47,6 +47,26 @@ export async function openZipSource(source: string | ZipBlobSource, options: Zip
 
   const url = new URL(source, typeof location === 'undefined' ? undefined : location.href);
   const blobUrl = url.protocol === 'blob:';
+  const minRemoteBytes = options.minRemoteRangeBytes ?? 0;
+  if (!blobUrl && /^https?:$/.test(url.protocol) && minRemoteBytes > 0) {
+    // Avoid an extra bytes=0-0 round-trip for ordinary remote Office files (< 16 MiB).
+    // If the server advertises a huge Content-Length + Accept-Ranges, cancel and switch to Range reads.
+    const response = await fetch(source, { signal });
+    signal?.throwIfAborted();
+    if (!response.ok) throw responseError(response);
+    const len = Number(response.headers.get('Content-Length'));
+    const encoding = response.headers.get('Content-Encoding');
+    const acceptsRanges = /\bbytes\b/i.test(response.headers.get('Accept-Ranges') ?? '');
+    if (acceptsRanges && (!encoding || encoding.toLowerCase() === 'identity') && Number.isSafeInteger(len) && len >= minRemoteBytes) {
+      await discardResponse(response);
+      const archive = await openRangedZipArchive(len, (offset, size, requestSignal) =>
+        readUrlRange(source, offset, size, len, response, options, requestSignal), options, false).catch(() => undefined);
+      signal?.throwIfAborted();
+      if (archive) return archive;
+      return responseBytes(await fetch(source, { signal }), options);
+    }
+    return responseBytes(response, options);
+  }
   if (blobUrl || /^https?:$/.test(url.protocol)) {
     // A single explicit range is CORS-safelisted. A suffix range requires preflight.
     const probe = await fetch(source, { headers: { Range: 'bytes=0-0' }, signal }).catch(() => undefined);
