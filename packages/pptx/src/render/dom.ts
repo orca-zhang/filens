@@ -284,11 +284,25 @@ function renderShapeItem(item: ShapeItem, registry: MediaResolver): HTMLElement 
   return element;
 }
 
+function hasTightFirstLineLeading(frame: TextFrame): boolean {
+  const first = frame.paragraphs[0];
+  if (!first) return false;
+  if (first.lineHeight === undefined) return true;
+  if (first.lineHeightUnit === 'px') {
+    const maxFontPx = Math.max(12, ...first.runs.map((run) => run.fontSize ?? 0));
+    return first.lineHeight < maxFontPx * 1.25;
+  }
+  return first.lineHeight < 1.25;
+}
+
 function applyTextColumns(element: HTMLElement, frame: TextFrame): void {
   const count = frame.columns ?? 1;
   if (count <= 1 || !canFlowTextColumns(frame)) return;
 
   element.classList.add('pptxv-text-columns');
+  if (hasTightFirstLineLeading(frame)) {
+    element.classList.add('pptxv-text-columns--tight-first-line');
+  }
   element.dir = frame.rtlColumns ? 'rtl' : 'ltr';
   element.style.columnCount = String(count);
   element.style.columnGap = `${Math.max(0, frame.columnSpacing ?? 0)}px`;

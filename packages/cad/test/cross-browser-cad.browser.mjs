@@ -52,22 +52,35 @@ const server = createServer((req, res) => {
     return;
   }
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.end('<!doctype html><html><head><meta charset="utf-8"><style>#host{width:800px;height:600px;position:relative}</style></head><body><div id="host"></div></body></html>');
+  res.end('<!doctype html><html><head><meta charset="utf-8"><style>#host{width:800px;height:600px;position:relative}</style></head><body><div id="host"></div><script type="module">import * as m from "/cad.js"; window.__testMod = m;</script></body></html>');
 });
 
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
+const loopbackEnv = {
+  ...process.env,
+  HTTP_PROXY: '',
+  HTTPS_PROXY: '',
+  http_proxy: '',
+  https_proxy: '',
+  ALL_PROXY: '',
+  all_proxy: '',
+  NO_PROXY: '127.0.0.1,localhost',
+  no_proxy: '127.0.0.1,localhost'
+};
+
 async function runOnEngine(name, launcher, launchOptions = {}) {
-  const browser = await launcher.launch({ headless: true, ...launchOptions });
+  const browser = await launcher.launch({ headless: true, env: loopbackEnv, ...launchOptions });
   try {
     const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
     await page.goto(origin);
+    await page.waitForFunction(() => Boolean(window.__testMod));
 
     const metrics = await page.evaluate(async () => {
-      const { createCadPreviewDriver } = await import('/cad.js');
+      const { createCadPreviewDriver } = window.__testMod;
       const host = document.querySelector('#host');
       const session = createCadPreviewDriver().createSession(host);
       try {

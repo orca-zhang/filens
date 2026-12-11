@@ -57,7 +57,7 @@ Status: partially delivered.
 - [x] PPTX shape autofit and no-wrap rendering include authored tab-stop advances when tabs are separate runs or embedded in a text run, and preserve CRLF control segments, so tabbed and multiline text shrinks before it exceeds the shape. [DOM regression](../packages/pptx/test/dom.spec.ts)
 - [x] Extend long-tail preset shape text bounds and table style combinations. Arc text follows its authored sweep extrema. Frame, plus, corner and diagonal-stripe labels use their source rectangles, while heptagon, decagon and dodecagon labels retain polygon-specific insets. Medium and Light built-in table styles, banding, merged cells, right-to-left ordering, local overrides and explicit Clear Table behavior have parser and browser regressions. [PPTX geometry regression](../packages/pptx/test/geometry.spec.ts) · [PPTX table regressions](../packages/pptx/test/load-pptx.spec.ts) · [Browser regressions](../apps/demo/e2e/pptx-lifecycle.e2e.ts)
 - [ ] Match multi-column continuation top-alignment in WebKit (currently ~3.75 pt lower on `3columns.pptx`) and verify line-break parity against PowerPoint PDF exports with host Calibri subsets.
-- [ ] Add measured autofit/wrapping fixtures covering mixed Latin/CJK runs and explicit font-scale reductions across Chromium, Firefox and WebKit.
+- [x] Add measured autofit/wrapping fixtures covering mixed Latin/CJK runs and explicit font-scale reductions across Chromium, Firefox and WebKit. [Autofit parser regression](../packages/pptx/test/autofit-wrapping.spec.ts) · [Cross-browser layout regression](../packages/pptx/test/cross-browser-layout.browser.mjs)
 
 ### P2: Real Sample Regression
 

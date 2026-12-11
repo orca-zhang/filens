@@ -14,6 +14,14 @@
   direction: ltr;
 }
 
+@supports (-webkit-line-box-contain: font) {
+  /* WebKit's multicol fragmenter clamps negative half-leading at the top of continuation columns (col 2+).
+     Matching natural line-height on column 1's first line keeps all column tops aligned without affecting Chromium/Firefox. */
+  .pptxv-text-columns--tight-first-line > .pptxv-paragraph:first-child::first-line {
+    line-height: normal;
+  }
+}
+
 .pptxv-viewer {
   position: relative;
   display: flex;
