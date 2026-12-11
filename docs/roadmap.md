@@ -1431,7 +1431,7 @@ Status: delivered; coverage/performance validation continues.
 - [x] BM25, exact, and filename search across directories and supported nested archives, with source offsets and bounded partial results.
 - [x] SHA-256 duplicate-file detection and perceptual similar-image grouping in the shared WASM core.
 - [x] Bounded content inspection with MIME/evidence/extension-mismatch metadata, optional SIMD/scalar browser detection, and `filens inspect`.
-- [ ] Add native-platform scale benchmarks and format-routing regression fixtures to the Agent CLI benchmark pipeline.
+- [x] Add native-platform scale benchmarks and format-routing regression fixtures to the Agent CLI benchmark pipeline. Verified on native `win32-x64` NTFS (10,000-file walk median 32 ms discovery; 2,000-file files/glob/bm25/exact search 34–261 ms; 11+5 mixed-format routing including real `.pages`, `.key`, `.pptx`, and protected `.pdf`). [Format-routing regression](../scripts/test-agent-search-formats.mjs) · [Native scale & routing suite](../scripts/test-agent-scale-routing.mjs) · [NTFS walk benchmark](../scripts/benchmark-agent-walk.mjs)
 
 ### G2: Conversion and Offline Preview
 

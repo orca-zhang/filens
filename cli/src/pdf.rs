@@ -411,6 +411,14 @@ impl Pdf {
                 "invalid PDF bitmap stride"
             );
             let bgra = Zeroizing::new(self.read(ptr, stride as usize * h as usize)?);
+            if self.protected {
+                let start = ptr as usize;
+                let end = start.saturating_add(stride as usize * h as usize);
+                let mem = self.memory.data_mut(&mut self.store);
+                if end <= mem.len() {
+                    mem[start..end].zeroize();
+                }
+            }
             let mut rgb = Zeroizing::new(Vec::with_capacity(w as usize * h as usize * 3));
             for row in bgra.chunks_exact(stride as usize) {
                 for pixel in row[..w as usize * 4].chunks_exact(4) {
