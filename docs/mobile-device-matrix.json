@@ -1,6 +1,30 @@
 {
-  "observedAt": "2026-12-11T02:12:17Z",
+  "observedAt": "2026-12-11T02:38:44Z",
   "runs": [
+    {
+      "platform": "android",
+      "serial": "192.168.1.21:39859",
+      "model": "Pixel 7 Pro",
+      "manufacturer": "Google",
+      "osVersion": "Android 16 (SDK 36)",
+      "abi": "arm64-v8a",
+      "isEmulator": false,
+      "browserEngine": "Chrome 158.0.0.0 Mobile",
+      "dpr": 2.975,
+      "viewport": {
+        "width": 484,
+        "height": 920
+      },
+      "status": "passed",
+      "checks": {
+        "pptx": { "slides": 1, "widthPx": 1280, "heightPx": 720, "textLen": 1381, "hasNaN": false },
+        "cad": { "widthPx": 484, "heightPx": 388, "lines": 1, "circles": 1, "hasCjk": true, "hasNaN": false },
+        "keynote": { "slides": 3, "widthPx": 1200, "heightPx": 675, "images": 2, "textLen": 151, "hasNaN": false },
+        "pages": { "pages": 3, "textLen": 1473, "hasNaN": false },
+        "mobileViewport": { "innerWidth": 484, "docScrollWidth": 484, "noRootHorizontalOverflow": true }
+      },
+      "errors": []
+    },
     {
       "platform": "android",
       "serial": "emulator-5554",
