@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { createTextPreviewRoutes, SCIENTIFIC_FORMAT_ROUTES } from '../src/routes';
-import {
-  createScientificPreviewDriver,
-  renderLatexDocument,
-  renderLatexMath,
-  renderNotebookDocument
-} from '../src/scientific';
+import { createScientificPreviewDriver } from '../src/scientific';
+import { renderLatexDocument } from '../src/latex-renderer';
+import { renderLatexMath } from '../src/latex-math';
+import { renderNotebookDocument } from '../src/notebook-renderer';
 
 describe('LaTeX math and document renderer', () => {
   it('renders fractions, roots, big operators, matrices, and Greek letters to MathML', () => {

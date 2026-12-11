@@ -10,8 +10,10 @@ import type {
   PreviewSession,
   PreviewSource
 } from '@filens/core';
-import { renderLatexDocument } from './latex-renderer';
-import { renderNotebookDocument } from './notebook-renderer';
+
+type RenderFn = (doc: Document, source: string) => HTMLElement;
+let cachedLatexRenderer: RenderFn | undefined;
+let cachedNotebookRenderer: RenderFn | undefined;
 
 type PreviewListenerMap = {
   [K in PreviewEventName]: Set<(payload: PreviewEventMap[K]) => void>;
@@ -128,6 +130,12 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
 
       const ext = resolveExtension(context);
       this.mode = ext === 'nb' ? 'notebook' : 'latex';
+      if (this.mode === 'notebook' && !cachedNotebookRenderer) {
+        cachedNotebookRenderer = (await import('./notebook-renderer')).renderNotebookDocument;
+      } else if (this.mode === 'latex' && !cachedLatexRenderer) {
+        cachedLatexRenderer = (await import('./latex-renderer')).renderLatexDocument;
+      }
+      if (gen !== this.loadGeneration || context.signal?.aborted) return;
       this.rawText = text;
       this.showSource = false;
       this.badge.textContent = this.mode === 'notebook' ? 'Mathematica / Mathics Notebook' : 'LaTeX Document';
@@ -165,10 +173,9 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
       return;
     }
 
-    const rendered = this.mode === 'notebook'
-      ? renderNotebookDocument(doc, this.rawText)
-      : renderLatexDocument(doc, this.rawText);
-    this.page.replaceChildren(rendered);
+    const render = this.mode === 'notebook' ? cachedNotebookRenderer : cachedLatexRenderer;
+    if (!render) return;
+    this.page.replaceChildren(render(doc, this.rawText));
   }
 
   private applyZoom(): void {
@@ -229,7 +236,3 @@ export function createScientificPreviewDriver(): PreviewDriver {
     }
   };
 }
-
-export { renderLatexDocument } from './latex-renderer';
-export { renderLatexMath } from './latex-math';
-export { renderNotebookDocument } from './notebook-renderer';

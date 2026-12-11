@@ -55,7 +55,7 @@ import {
   type PatternFillStyle
 } from '@filens/core/presentation-support';
 import { getPptxEmbeddedFonts } from '../embedded-fonts';
-import { createPresetShapeNode, resolvePresetShapeTextBounds } from './preset-geometry';
+import { getPresetGeometry } from './lazy-preset-geometry';
 import { getChartExRenderer } from './lazy-chart-ex-render';
 
 export interface RenderSlideOptions {
@@ -347,7 +347,7 @@ function resolveShapeTextBounds(item: ShapeItem): { left: number; top: number; r
   }
 
   const resolved = item.geometry?.type === 'preset'
-    ? resolvePresetShapeTextBounds(item.shapeType, {
+    ? getPresetGeometry()?.resolvePresetShapeTextBounds(item.shapeType, {
         width: item.transform.width,
         height: item.transform.height,
         adjustments: item.geometry.adjustments
@@ -3252,7 +3252,7 @@ function createShapeNode(item: ShapeItem, registry: MediaResolver): { node: SVGE
     };
   }
 
-  const presetNode = createPresetShapeNode(item.shapeType, {
+  const presetNode = getPresetGeometry()?.createPresetShapeNode(item.shapeType, {
     width,
     height,
     fill: fill.paint,

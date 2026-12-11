@@ -1,6 +1,7 @@
 import { loadPptxArchive, type PptxArchive, type PptxArchiveOptions } from './archive';
 import { ensureSsf } from '../lazy-ssf';
 import { ensureChartExRenderer } from '../render/lazy-chart-ex-render';
+import { ensurePresetGeometry, itemsNeedPresetGeometry } from '../render/lazy-preset-geometry';
 type ParseChartExSpaceFn = typeof import('./chart-ex')['parseChartExSpace'];
 type BuildSmartArtFallbackFn = typeof import('./smartart-fallback')['buildSmartArtFallbackShapes'];
 type CreateSlideCommentReaderFn = typeof import('./slide-comments')['createSlideCommentReader'];
@@ -1129,7 +1130,10 @@ async function parseSlide(
       }
     });
   }
-  if (!deferMedia) await loadSlideMedia(zip, { items: visibleItems, background, transition, animations }, contentTypes, caches, signal);
+  const postSlideTasks: Promise<unknown>[] = [];
+  if (!deferMedia) postSlideTasks.push(loadSlideMedia(zip, { items: visibleItems, background, transition, animations }, contentTypes, caches, signal));
+  if (itemsNeedPresetGeometry(visibleItems)) postSlideTasks.push(ensurePresetGeometry());
+  if (postSlideTasks.length) await Promise.all(postSlideTasks);
   return {
     slide: {
       id: createId('slide'),

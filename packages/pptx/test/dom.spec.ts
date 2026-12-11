@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type {
   ChartItem,
   ImageItem,
@@ -12,6 +12,7 @@ import type {
 } from '../../core/src/types';
 import { MediaRegistry } from '@filens/core/presentation-support';
 import { renderSlideToElement } from '../src/render/dom';
+import { ensurePresetGeometry } from '../src/render/lazy-preset-geometry';
 import { loadPptx } from '../src/parser/load-pptx';
 import { fixtureExists, readFixture } from '../../core/test/helpers';
 
@@ -21,6 +22,9 @@ const SOFT_HYPHEN = '\u00AD';
 const NO_BREAK_HYPHEN = '\u2011';
 
 describe('renderSlideToElement', () => {
+  beforeAll(async () => {
+    await ensurePresetGeometry();
+  });
   it('renders bullet paragraph spacing and indentation styles', () => {
     const slide = createBaseSlide([
       {

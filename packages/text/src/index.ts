@@ -12,5 +12,8 @@ export function createTextPreviewDrivers(): PreviewDriver[] {
   return [createTextPreviewDriver(), createHtmlPreviewDriver(), createEbookPreviewDriver(), createScientificPreviewDriver()];
 }
 
-export { createScientificPreviewDriver, renderLatexDocument, renderLatexMath, renderNotebookDocument } from './scientific';
+export { createScientificPreviewDriver } from './scientific';
+export { renderLatexDocument } from './latex-renderer';
+export { renderLatexMath } from './latex-math';
+export { renderNotebookDocument } from './notebook-renderer';
 export { createTextPreviewRoutes, SCIENTIFIC_FORMAT_ROUTES } from './routes';
