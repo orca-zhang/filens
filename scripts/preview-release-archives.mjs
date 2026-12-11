@@ -46,9 +46,26 @@ async function createZip(directory, file, entries, cwd = directory) {
   const archive = path.resolve(directory, file);
   await rm(archive, { force: true });
   const result = spawnSync('zip', ['-X', '-q', '-r', archive, ...entries], { cwd, encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(`Runtime ZIP failed: ${result.stderr}`);
-  const verified = spawnSync('unzip', ['-tq', archive], { encoding: 'utf8' });
-  if (verified.status !== 0) throw new Error(`Runtime ZIP integrity check failed: ${file}`);
+  if (result.status === 0) {
+    const verified = spawnSync('unzip', ['-tq', archive], { encoding: 'utf8' });
+    if (verified.status !== 0) throw new Error(`Runtime ZIP integrity check failed: ${file}`);
+    return;
+  }
+  const py = spawnSync('python', [
+    '-c',
+    'import os,sys,zipfile; out=sys.argv[1]; entries=sys.argv[2:]; z=zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=9)\n'
+    + 'for e in entries:\n'
+    + '  if os.path.isfile(e): z.write(e, e.replace("\\\\","/"))\n'
+    + '  else:\n'
+    + '    for r,_,fs in os.walk(e):\n'
+    + '      for f in sorted(fs):\n'
+    + '        p=os.path.join(r,f); z.write(p, p.replace("\\\\","/"))\n'
+    + 'z.close()\n'
+    + 'with zipfile.ZipFile(out,"r") as v: assert v.testzip() is None',
+    archive,
+    ...entries
+  ], { cwd, encoding: 'utf8' });
+  if (py.status !== 0) throw new Error(`Runtime ZIP failed: ${py.stderr || result.stderr}`);
 }
 
 async function measure(directory, file, kind, unpackedBytes) {
