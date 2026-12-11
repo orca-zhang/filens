@@ -169,5 +169,8 @@
   "Publisher style": "Verlagsstil",
   "Light": "Hell",
   "Sepia": "Sepia",
-  "Dark": "Dunkel"
+  "Dark": "Dunkel",
+  "Fit width": "An Breite anpassen",
+  "Source": "Quelltext",
+  "Rendered": "Gerendert"
 }

@@ -169,5 +169,8 @@
   "Publisher style": "Estil de l’editorial",
   "Light": "Clar",
   "Sepia": "Sèpia",
-  "Dark": "Fosc"
+  "Dark": "Fosc",
+  "Fit width": "Ajusta a l'amplada",
+  "Source": "Codi font",
+  "Rendered": "Renderitzat"
 }

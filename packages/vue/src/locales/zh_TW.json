@@ -175,5 +175,8 @@
   "Publisher style": "原書樣式",
   "Light": "淺色",
   "Sepia": "暖色",
-  "Dark": "深色"
+  "Dark": "深色",
+  "Fit width": "適應寬度",
+  "Source": "原始碼",
+  "Rendered": "渲染"
 }

@@ -169,5 +169,8 @@
   "Publisher style": "Kiadói stílus",
   "Light": "Világos",
   "Sepia": "Szépia",
-  "Dark": "Sötét"
+  "Dark": "Sötét",
+  "Fit width": "Szélességhez igazítás",
+  "Source": "Forrás",
+  "Rendered": "Megjelenített"
 }

@@ -169,5 +169,8 @@
   "Publisher style": "Stile dell’editore",
   "Light": "Chiaro",
   "Sepia": "Seppia",
-  "Dark": "Scuro"
+  "Dark": "Scuro",
+  "Fit width": "Adatta alla larghezza",
+  "Source": "Sorgente",
+  "Rendered": "Renderizzato"
 }

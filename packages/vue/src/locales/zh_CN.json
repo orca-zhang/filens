@@ -183,5 +183,8 @@
   "Publisher style": "原书样式",
   "Light": "浅色",
   "Sepia": "暖色",
-  "Dark": "深色"
+  "Dark": "深色",
+  "Fit width": "适应宽度",
+  "Source": "源码",
+  "Rendered": "渲染"
 }

@@ -169,5 +169,8 @@
   "Publisher style": "書籍のスタイル",
   "Light": "ライト",
   "Sepia": "セピア",
-  "Dark": "ダーク"
+  "Dark": "ダーク",
+  "Fit width": "幅に合わせる",
+  "Source": "ソース",
+  "Rendered": "レンダリング"
 }

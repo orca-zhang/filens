@@ -169,5 +169,8 @@
   "Publisher style": "Estilo de la editorial",
   "Light": "Claro",
   "Sepia": "Sepia",
-  "Dark": "Oscuro"
+  "Dark": "Oscuro",
+  "Fit width": "Ajustar al ancho",
+  "Source": "Código",
+  "Rendered": "Renderizado"
 }

@@ -311,9 +311,12 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
     }
   }
 
-  private isZhLocale(): boolean {
-    const lang = (this.container.ownerDocument.documentElement.lang || (typeof navigator !== 'undefined' ? navigator.language : '') || '').toLowerCase();
-    return lang.startsWith('zh');
+  private translate(key: string): string {
+    return this.options.translate ? this.options.translate(key) : key;
+  }
+
+  refreshTranslations(): void {
+    this.syncZoomControls();
   }
 
   private syncZoomControls(): void {
@@ -324,12 +327,15 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
       doc.createTextNode(pct),
       Object.assign(doc.createElement('span'), { className: 'filens-sci-caret', textContent: '▾' })
     );
+    this.zoomOutBtn.setAttribute('aria-label', this.translate('Zoom out'));
+    this.zoomInBtn.setAttribute('aria-label', this.translate('Zoom in'));
+    this.toggleBtn.textContent = this.showSource ? this.translate('Rendered') : this.translate('Source');
     const min = this.options.minScale ?? 0.25;
     const max = this.options.maxScale ?? 4;
     this.zoomOutBtn.disabled = this.scale <= min + 0.001;
     this.zoomInBtn.disabled = this.scale >= max - 0.001;
 
-    const fitLabel = this.isZhLocale() ? '适应宽度' : 'Fit width';
+    const fitLabel = this.translate('Fit width');
     const presets = [0.25, 0.5, 1, 1.5, 2];
     this.zoomMenu.replaceChildren();
 
@@ -417,8 +423,7 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
 
   private paintContent(): void {
     const doc = this.container.ownerDocument;
-    const translate = this.options.translate ?? ((s: string) => s);
-    this.toggleBtn.textContent = this.showSource ? translate('Rendered') : translate('Source');
+    this.toggleBtn.textContent = this.showSource ? this.translate('Rendered') : this.translate('Source');
 
     if (this.showSource) {
       const pre = doc.createElement('pre');

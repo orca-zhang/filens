@@ -169,5 +169,8 @@
   "Publisher style": "Utgiverens stil",
   "Light": "Lys",
   "Sepia": "Sepia",
-  "Dark": "Mørk"
+  "Dark": "Mørk",
+  "Fit width": "Tilpass bredde",
+  "Source": "Kilde",
+  "Rendered": "Gjengitt"
 }

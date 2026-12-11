@@ -169,5 +169,8 @@
   "Publisher style": "Stijl van de uitgever",
   "Light": "Licht",
   "Sepia": "Sepia",
-  "Dark": "Donker"
+  "Dark": "Donker",
+  "Fit width": "Aan breedte aanpassen",
+  "Source": "Bron",
+  "Rendered": "Weergave"
 }

@@ -169,5 +169,8 @@
   "Publisher style": "Utgivarens stil",
   "Light": "Ljus",
   "Sepia": "Sepia",
-  "Dark": "Mörk"
+  "Dark": "Mörk",
+  "Fit width": "Anpassa bredd",
+  "Source": "Källkod",
+  "Rendered": "Renderad"
 }

@@ -169,5 +169,8 @@
   "Publisher style": "Styl wydawcy",
   "Light": "Jasny",
   "Sepia": "Sepia",
-  "Dark": "Ciemny"
+  "Dark": "Ciemny",
+  "Fit width": "Dopasuj do szerokości",
+  "Source": "Źródło",
+  "Rendered": "Render"
 }
