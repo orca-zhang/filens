@@ -17,6 +17,8 @@ export function bindPreviewTouchGestures(element: HTMLElement, options: PreviewT
   const handled = new WeakSet<Event>();
   let previous: Touch[] = [];
   let pinched = false;
+  let panStart: { x: number; y: number; active: boolean } | null = null;
+  const PAN_TAP_THRESHOLD_PX = 6;
   const previousTouchAction = element.style.touchAction ?? '';
   const touchAction = options.pan ? 'none' : 'pan-x pan-y';
   element.style.touchAction = touchAction;
@@ -33,6 +35,7 @@ export function bindPreviewTouchGestures(element: HTMLElement, options: PreviewT
     identifiers.clear();
     previous = [];
     pinched = false;
+    panStart = null;
   };
   const cancel = () => reset();
   const move = (event: TouchEvent) => {
@@ -41,7 +44,17 @@ export function bindPreviewTouchGestures(element: HTMLElement, options: PreviewT
     if (options.enabled?.() === false) { reset(); return; }
     const current = points(event);
     if (!current.length) return;
-    if (options.pan || current.length > 1 || pinched) event.preventDefault();
+    const isMultiTouch = current.length > 1;
+    if (isMultiTouch || pinched) {
+      event.preventDefault();
+    } else if (options.pan && current.length === 1) {
+      const t = current[0]!;
+      if (!panStart) panStart = { x: t.clientX, y: t.clientY, active: false };
+      if (!panStart.active && Math.hypot(t.clientX - panStart.x, t.clientY - panStart.y) >= PAN_TAP_THRESHOLD_PX) {
+        panStart.active = true;
+      }
+      if (panStart.active) event.preventDefault();
+    }
     if (current.length > 1 && previous.length > 1) {
       pinched = true;
       const before = distance(previous), after = distance(current);
@@ -61,7 +74,11 @@ export function bindPreviewTouchGestures(element: HTMLElement, options: PreviewT
           }
         }
       }
-    } else if (current.length === 1 && previous.length === 1 && current[0]!.identifier === previous[0]!.identifier) {
+    } else if (
+      current.length === 1 && previous.length === 1
+      && current[0]!.identifier === previous[0]!.identifier
+      && (!options.pan || panStart?.active)
+    ) {
       options.pan?.(current[0]!.clientX - previous[0]!.clientX, current[0]!.clientY - previous[0]!.clientY);
     }
     previous = current;
@@ -75,11 +92,13 @@ export function bindPreviewTouchGestures(element: HTMLElement, options: PreviewT
   element.addEventListener('touchstart', (event) => {
     if (options.enabled?.() === false) return;
     const target = event.target as Element | null;
-    if (!identifiers.size && target?.closest?.('button, input, select, textarea, video, audio, [contenteditable="true"]')) return;
+    if (!identifiers.size && target?.closest?.('a, button, input, select, textarea, label, summary, video, audio, [role="button"], [contenteditable="true"]')) return;
     for (const touch of Array.from(event.changedTouches)) identifiers.add(touch.identifier);
     previous = points(event);
     pinched ||= previous.length > 1;
-    if (options.pan || pinched) event.preventDefault();
+    if (previous.length === 1 && options.pan) {
+      panStart = { x: previous[0]!.clientX, y: previous[0]!.clientY, active: false };
+    }
     if (event.target && !targets.has(event.target)) {
       // Keep receiving a gesture when zooming replaces its original DOM content.
       targets.add(event.target);
@@ -87,7 +106,7 @@ export function bindPreviewTouchGestures(element: HTMLElement, options: PreviewT
       event.target.addEventListener('touchend', end as EventListener, { signal });
       event.target.addEventListener('touchcancel', cancel, { signal });
     }
-  }, { passive: false, signal });
+  }, { passive: true, signal });
   const dispose = () => controller.abort();
   signal.addEventListener('abort', () => {
     reset();

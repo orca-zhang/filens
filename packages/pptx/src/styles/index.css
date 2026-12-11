@@ -34,11 +34,23 @@
 
 .pptxv-scroll-area {
   flex: 1;
+  min-width: 0;
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
   padding: 12px;
   scroll-behavior: smooth;
   scroll-padding: 12px;
   scroll-snap-type: y proximity;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .pptxv-scroll-area {
+    padding: 6px;
+    scroll-padding: 6px;
+    scroll-snap-type: none;
+  }
 }
 
 .pptxv-scroll-area--comment-location {

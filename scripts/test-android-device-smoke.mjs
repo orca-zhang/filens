@@ -25,11 +25,12 @@ function findAdb() {
 const adb = findAdb();
 const adbExec = (args) => execFileSync(adb, args, { encoding: 'utf8', timeout: 30000 }).trim();
 
-// 1. Detect connected Android device
+// 1. Detect connected Android device (prefer physical device over emulator when both are attached)
 const devicesOut = adbExec(['devices', '-l']);
 const deviceLines = devicesOut.split(/\r?\n/).slice(1).filter((l) => /\sdevice\b/.test(l));
 assert.ok(deviceLines.length > 0, `No connected Android device found:\n${devicesOut}`);
-const serial = deviceLines[0].split(/\s+/)[0];
+const physicalLine = deviceLines.find((l) => !l.startsWith('emulator-'));
+const serial = (physicalLine ?? deviceLines[0]).split(/\s+/)[0];
 const adbDev = (args) => adbExec(['-s', serial, ...args]);
 
 const deviceInfo = {
@@ -82,7 +83,10 @@ const reportPromise = new Promise((res, rej) => { resolveReport = res; rejectRep
 
 const html = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>${pptxCss} #host{width:960px;height:640px;position:relative;overflow:auto}</style>
+<style>${pptxCss}
+  html,body{width:100%;max-width:100%;height:100dvh;margin:0;padding:0;overflow:hidden;overscroll-behavior:none;box-sizing:border-box}
+  #host{width:100%;height:calc(100dvh - 48px);position:relative;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-x pan-y}
+</style>
 </head><body>
 <h3 id="status">Running FiLens Android SDK Smoke...</h3>
 <div id="host"></div>
@@ -166,6 +170,11 @@ const html = `<!doctype html>
       textLen: (pagesSlideEl.textContent || '').trim().length,
       hasNaN: pagesSlideEl.outerHTML.includes('NaN')
     };
+    payload.checks.mobileViewport = {
+      innerWidth: window.innerWidth,
+      docScrollWidth: document.documentElement.scrollWidth,
+      noRootHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth
+    };
 
     statusEl.textContent = 'PASS: All Android SDK smoke checks completed.';
   } catch (err) {
@@ -229,6 +238,8 @@ try {
   assert.ok(report.checks.cad.widthPx > 100 && report.checks.cad.lines >= 1 && report.checks.cad.circles >= 1 && report.checks.cad.hasCjk && !report.checks.cad.hasNaN);
   assert.ok(report.checks.keynote.slides === 3 && report.checks.keynote.images >= 1 && !report.checks.keynote.hasNaN);
   assert.ok(report.checks.pages.pages === 3 && report.checks.pages.textLen > 20 && !report.checks.pages.hasNaN);
+  assert.equal(report.checks.mobileViewport.noRootHorizontalOverflow, true,
+    `Root horizontal overflow detected: scrollWidth=${report.checks.mobileViewport.docScrollWidth} > innerWidth=${report.checks.mobileViewport.innerWidth}`);
 
   console.log(JSON.stringify({ ok: true, deviceInfo, report }, null, 2));
 } finally {
