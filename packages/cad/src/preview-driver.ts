@@ -812,14 +812,20 @@ export function createCadPreviewDriver(): PreviewDriver<CadPreviewState> {
   };
 }
 
+export interface LoadCadDrawingOptions {
+  /** Select which DWG/DGN space to render: 'all' (default), 'model', 'paper', or a specific layout name. */
+  layout?: 'all' | 'model' | 'paper' | string;
+}
+
 /** Load the native drawing model emitted by the DWG or DGN WASM reader. */
-export function loadCadDrawing(source: string): CadDrawing {
+export function loadCadDrawing(source: string, options: LoadCadDrawingOptions = {}): CadDrawing {
   const model = JSON.parse(source) as CadModel;
   if (model.schema_version !== 1 || !['dwg', 'dgn_v7', 'dgn_v8'].includes(model.source?.format)
     || !Array.isArray(model.models) || !Array.isArray(model.blocks) || !Array.isArray(model.layers)) {
     throw new Error('Invalid CAD drawing model.');
   }
   const warnings: string[] = [];
+  const formatLabel = model.source.format === 'dwg' ? 'DWG' : 'DGN';
   const styles = new Map<string, CadTextStyle>(model.text_styles.map(style => [normalizeTextStyleName(style.name), {
     name: style.name, fontFile: style.font ?? undefined,
     bigFontFile: typeof style.props?.['dwg.big_font'] === 'string' ? style.props['dwg.big_font'] : undefined,
@@ -829,6 +835,18 @@ export function loadCadDrawing(source: string): CadDrawing {
   const blocks = new Map(model.blocks.map(block => [block.name, block]));
   const blockCache = new Map<string, CadEntity[]>();
   const cyclicBlocks = new Set<string>();
+  const reportedXrefs = new Set<string>();
+  const resolveXrefPath = (
+    block: CadModel['blocks'][number] | undefined,
+    entityProps: Record<string, unknown>
+  ): string | undefined => {
+    const raw = block?.xref_path
+      ?? (typeof block?.props?.['dwg.xref_path'] === 'string' ? block.props['dwg.xref_path'] : undefined)
+      ?? (typeof block?.props?.['dgn.reference_path'] === 'string' ? block.props['dgn.reference_path'] : undefined)
+      ?? (typeof entityProps['dwg.xref_path'] === 'string' ? entityProps['dwg.xref_path'] : undefined)
+      ?? (typeof entityProps['dgn.reference_path'] === 'string' ? entityProps['dgn.reference_path'] : undefined);
+    return raw && raw.trim() ? raw.trim() : undefined;
+  };
   // Bound expansion as well as binary decoding: small files can contain huge INSERT arrays.
   let remaining = 500_000;
   const expand = (list: ModelEntity[], stack: string[] = [], depth = 0): CadEntity[] => {
@@ -841,8 +859,19 @@ export function loadCadDrawing(source: string): CadDrawing {
       if (geometry.type === 'insert' || (geometry.type === 'dimension' && geometry.block)) {
         const name = geometry.block!;
         const block = blocks.get(name);
+        const xrefPath = resolveXrefPath(block, entity.props);
+        if ((block?.is_xref || xrefPath) && (!block || block.entities.length === 0)) {
+          const xrefKey = `${name}::${xrefPath ?? ''}`;
+          if (!reportedXrefs.has(xrefKey)) {
+            reportedXrefs.add(xrefKey);
+            warnings.push(
+              `${formatLabel} external reference (xref) "${name}"${xrefPath ? ` (${xrefPath})` : ''} is not embedded; skipped.`
+            );
+          }
+          continue;
+        }
         if (!block || stack.includes(name)) {
-          warnings.push(`${model.source.format === 'dwg' ? 'DWG' : 'DGN'} block "${name}" is missing or cyclic; skipped.`);
+          warnings.push(`${formatLabel} block "${name}" is missing or cyclic; skipped.`);
           if (stack.includes(name)) for (const ancestor of stack) cyclicBlocks.add(ancestor);
           if (geometry.type === 'dimension') {
             for (const child of modelGeometryEntities(entity, styles, warnings)) output.push({ ...style, ...child });
@@ -894,8 +923,22 @@ export function loadCadDrawing(source: string): CadDrawing {
     }
     return output;
   };
-  // Preserve model and paper-space content, as in the existing DXF preview.
-  const entities = expand(model.models.flatMap(space => space.entities));
+  // Preserve model and paper-space content by default, or filter to a requested layout/space.
+  const requestedLayout = options.layout ?? 'all';
+  const selectedModels = requestedLayout === 'all'
+    ? model.models
+    : model.models.filter((space) => {
+        if (requestedLayout === 'model') return space.kind === 'model';
+        if (requestedLayout === 'paper') return space.kind === 'paper';
+        return space.name === requestedLayout || space.kind === requestedLayout;
+      });
+  const paperLayouts = model.models.filter((space) => space.kind === 'paper');
+  if (requestedLayout === 'all' && paperLayouts.length > 1) {
+    warnings.push(
+      `${formatLabel} contains ${paperLayouts.length} paper-space layouts (${paperLayouts.map((s, idx) => s.name || `Layout${idx + 1}`).join(', ')}); combined in 2D preview.`
+    );
+  }
+  const entities = expand(selectedModels.flatMap(space => space.entities));
   const lineTypeMap = new Map<string, CadLineType>(model.linetypes.map(line => [normalizeLineTypeName(line.name)!, {
     name: line.name, description: line.description ?? undefined, pattern: line.pattern
   }]));
@@ -1017,6 +1060,33 @@ function modelGeometryEntities(entity: ModelEntity, styles: Map<string, CadTextS
           direction: { x: direction[0], y: direction[1] }, ray: g.type_name === 'dwg.RAY' }];
       }
       warnings.push(`DWG ${g.type_name.replace(/^dwg\./, '')} is not supported in the 2D preview; skipped.`);
+      return [];
+    }
+    case 'viewport': {
+      const center = g.center
+        ?? (Array.isArray(entity.props['dwg.center']) && entity.props['dwg.center'].length >= 2
+          ? { x: Number(entity.props['dwg.center'][0]), y: Number(entity.props['dwg.center'][1]), z: 0 }
+          : undefined);
+      const width = typeof g.width === 'number' ? g.width : Number(entity.props['dwg.width']);
+      const height = typeof g.height === 'number' ? g.height : Number(entity.props['dwg.height']);
+      if (center && Number.isFinite(center.x) && Number.isFinite(center.y)
+        && Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0) {
+        const hw = width / 2;
+        const hh = height / 2;
+        return [{
+          type: 'polyline',
+          closed: true,
+          points: [
+            { x: center.x - hw, y: center.y - hh },
+            { x: center.x + hw, y: center.y - hh },
+            { x: center.x + hw, y: center.y + hh },
+            { x: center.x - hw, y: center.y + hh }
+          ]
+        }];
+      }
+      if (!warnings.includes('Paper-space viewport clipping is approximated in the 2D preview.')) {
+        warnings.push('Paper-space viewport clipping is approximated in the 2D preview.');
+      }
       return [];
     }
     default: return [];

@@ -42,7 +42,8 @@ export type ModelGeometry =
   | { type: 'mesh'; vertices: ModelPoint[]; faces: number[][] }
   | { type: 'group'; children: ModelEntity[] }
   | { type: 'unknown'; type_name: string }
-  | { type: 'viewport' | 'polygon' };
+  | { type: 'viewport'; center?: ModelPoint; width?: number; height?: number }
+  | { type: 'polygon' };
 export interface ModelEntity extends ModelStyle {
   kind: ModelGeometry;
   attributes: { value: string; position?: ModelPoint | null; invisible: boolean; layer?: string | null; display?: { height: number; rotation: number; style?: string | null; halign: string; valign: string } | null }[];
@@ -54,7 +55,7 @@ export interface CadModel {
   layers: (ModelStyle & { name: string; frozen: boolean; locked: boolean })[];
   linetypes: { name: string; description?: string | null; pattern: number[] }[];
   text_styles: { name: string; font?: string | null; props?: Record<string, unknown> }[];
-  blocks: { name: string; base_point: ModelPoint; entities: ModelEntity[] }[];
-  models: { kind: string; entities: ModelEntity[] }[];
+  blocks: { name: string; base_point: ModelPoint; entities: ModelEntity[]; is_xref?: boolean; xref_path?: string | null; props?: Record<string, unknown> }[];
+  models: { kind: string; name?: string | null; entities: ModelEntity[] }[];
   warnings: { message: string }[];
 }
