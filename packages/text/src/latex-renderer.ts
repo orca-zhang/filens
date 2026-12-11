@@ -15,6 +15,36 @@ const BUILTIN_COLORS: Record<string, string> = {
   brown: '#92400e', olive: '#65a30d', pink: '#ec4899'
 };
 
+function parseLatexLengthPx(raw: string, fallback = 14): number {
+  const m = raw.trim().match(/^(-?[0-9.]+)\s*(cm|mm|pt|in|em|ex|px)?$/i);
+  if (!m) return fallback;
+  const val = Number(m[1]);
+  if (!Number.isFinite(val)) return fallback;
+  switch ((m[2] ?? 'pt').toLowerCase()) {
+    case 'cm': return val * 37.795;
+    case 'mm': return val * 3.7795;
+    case 'in': return val * 96;
+    case 'em': return val * 13;
+    case 'ex': return val * 6.5;
+    case 'px': return val;
+    case 'pt':
+    default: return val * 1.3333;
+  }
+}
+
+const FONT_SIZE_MAP: Record<string, string> = {
+  tiny: '0.72em',
+  scriptsize: '0.78em',
+  footnotesize: '0.84em',
+  small: '0.9em',
+  normalsize: '1em',
+  large: '1.12em',
+  Large: '1.28em',
+  LARGE: '1.46em',
+  huge: '1.68em',
+  Huge: '1.92em'
+};
+
 function resolveLatexColor(spec: string, customColors: Map<string, string>): string {
   const trimmed = spec.trim();
   const bang = trimmed.indexOf('!');
@@ -176,6 +206,505 @@ function renderTikzSvg(doc: Document, body: string, colors: Map<string, string>)
   return svg;
 }
 
+function formatPictureLabelText(raw: string): string {
+  return raw
+    .replace(/\\le\b|\\leq\b/g, '≤')
+    .replace(/\\ge\b|\\geq\b/g, '≥')
+    .replace(/\\neq\b|\\ne\b/g, '≠')
+    .replace(/\\times\b/g, '×')
+    .replace(/\\pm\b/g, '±')
+    .replace(/\\sim\b/g, '~')
+    .replace(/\\approx\b/g, '≈')
+    .replace(/\\to\b|\\rightarrow\b/g, '→')
+    .replace(/\\mu\b/g, 'μ')
+    .replace(/\\alpha\b/g, 'α')
+    .replace(/\\beta\b/g, 'β')
+    .replace(/\\gamma\b/g, 'γ')
+    .replace(/\\delta\b/g, 'δ')
+    .replace(/\\sigma\b/g, 'σ')
+    .replace(/\\lambda\b/g, 'λ')
+    .replace(/\\pi\b/g, 'π')
+    .replace(/\\bullet\b/g, '●')
+    .replace(/\\quad\b/g, '   ')
+    .replace(/\\qquad\b/g, '      ')
+    .replace(/\\[,;: ]/g, ' ')
+    .replace(/\\([%$&#_{}])/g, '$1')
+    .replace(/---/g, '—')
+    .replace(/--/g, '–')
+    .replace(/~/g, '\u00a0');
+}
+
+function renderPictureSvg(
+  doc: Document,
+  body: string,
+  colors: Map<string, string>,
+  unitLengthPx: number
+): SVGSVGElement {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  let clean = body.trim();
+  let w = 10, h = 6, x0 = 0, y0 = 0;
+  const sizeM = clean.match(/^\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*\)(?:\s*\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*\))?/);
+  if (sizeM) {
+    w = Math.max(0.5, Number(sizeM[1]));
+    h = Math.max(0.5, Number(sizeM[2]));
+    if (sizeM[3] !== undefined && sizeM[4] !== undefined) {
+      x0 = Number(sizeM[3]);
+      y0 = Number(sizeM[4]);
+    }
+    clean = clean.slice(sizeM[0].length);
+  }
+
+  const scale = Math.max(unitLengthPx, 1) * 1.45;
+  const pad = 18;
+  const W = Math.max(180, Math.round(w * scale + pad * 2));
+  const H = Math.max(120, Math.round(h * scale + pad * 2));
+  const mx = (x: number) => pad + (x - x0) * scale;
+  const my = (y: number) => pad + (y0 + h - y) * scale;
+
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('class', 'filens-nb-graphics filens-picture-svg');
+  svg.style.width = '100%';
+  svg.style.maxWidth = `${Math.min(W, 880)}px`;
+  svg.style.height = 'auto';
+
+  const defs = doc.createElementNS(SVG_NS, 'defs');
+  const marker = doc.createElementNS(SVG_NS, 'marker');
+  marker.setAttribute('id', 'filens-pic-arrow');
+  marker.setAttribute('viewBox', '0 0 10 10');
+  marker.setAttribute('refX', '8');
+  marker.setAttribute('refY', '5');
+  marker.setAttribute('markerWidth', '6');
+  marker.setAttribute('markerHeight', '6');
+  marker.setAttribute('orient', 'auto-start-reverse');
+  const arrowPath = doc.createElementNS(SVG_NS, 'path');
+  arrowPath.setAttribute('d', 'M 0 1 L 10 5 L 0 9 z');
+  arrowPath.setAttribute('fill', 'context-stroke');
+  marker.appendChild(arrowPath);
+  defs.appendChild(marker);
+  svg.appendChild(defs);
+
+  interface PicState {
+    x: number;
+    y: number;
+    color: string;
+    strokeWidth: number;
+    anchor: 'start' | 'middle' | 'end';
+    baseline: 'auto' | 'central' | 'hanging';
+    fontSize: number;
+    parent: SVGElement;
+  }
+
+  const readCoord = (s: string, start: number): { x: number; y: number; end: number } | null => {
+    const m = s.slice(start).match(/^\s*\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*\)/);
+    if (!m) return null;
+    return { x: Number(m[1]), y: Number(m[2]), end: start + m[0].length };
+  };
+
+  interface InlineRun {
+    kind: 'text' | 'swatch';
+    text?: string;
+    color: string;
+    bold?: boolean;
+    italic?: boolean;
+    w?: number;
+    h?: number;
+  }
+
+  const collectLabelRuns = (src: string, curColor: string, bold = false, italic = false): InlineRun[] => {
+    const runs: InlineRun[] = [];
+    let p = 0;
+    let buf = '';
+    const flush = () => {
+      if (!buf) return;
+      runs.push({ kind: 'text', text: formatPictureLabelText(buf), color: curColor, bold, italic });
+      buf = '';
+    };
+    while (p < src.length) {
+      if (src[p] === '$') {
+        const end = src.indexOf('$', p + 1);
+        if (end >= 0) {
+          flush();
+          const inner = src.slice(p + 1, end).trim();
+          const isSingleVar = /^[a-zA-Z]$/.test(inner);
+          runs.push({
+            kind: 'text',
+            text: formatPictureLabelText(inner),
+            color: curColor,
+            bold,
+            italic: italic || isSingleVar
+          });
+          p = end + 1;
+          continue;
+        }
+      }
+      if (src[p] === '{') {
+        const g = readBalanced(src, p);
+        if (g) {
+          flush();
+          runs.push(...collectLabelRuns(g.content, curColor, bold, italic));
+          p = g.end;
+          continue;
+        }
+      }
+      if (src[p] === '\\') {
+        const m = src.slice(p).match(/^\\([a-zA-Z]+)/);
+        if (m) {
+          const cmd = m[1];
+          const after = p + m[0].length;
+          if (cmd === 'textcolor') {
+            const c = readBalanced(src, after);
+            const b = c ? readBalanced(src, c.end) : null;
+            if (c && b) {
+              flush();
+              runs.push(...collectLabelRuns(b.content, resolveLatexColor(c.content, colors), bold, italic));
+              p = b.end;
+              continue;
+            }
+          } else if (cmd === 'textbf' || cmd === 'bf') {
+            const b = readBalanced(src, after);
+            if (b) {
+              flush();
+              runs.push(...collectLabelRuns(b.content, curColor, true, italic));
+              p = b.end;
+              continue;
+            }
+          } else if (cmd === 'textit' || cmd === 'emph') {
+            const b = readBalanced(src, after);
+            if (b) {
+              flush();
+              runs.push(...collectLabelRuns(b.content, curColor, bold, true));
+              p = b.end;
+              continue;
+            }
+          } else if (cmd === 'rule') {
+            const raise = readBalanced(src, after, '[', ']');
+            const wArg = readBalanced(src, raise ? raise.end : after);
+            const hArg = wArg ? readBalanced(src, wArg.end) : null;
+            if (wArg && hArg) {
+              flush();
+              runs.push({
+                kind: 'swatch',
+                color: curColor,
+                w: Math.max(8, parseLatexLengthPx(wArg.content, 16)),
+                h: Math.max(2, parseLatexLengthPx(hArg.content, 2.5))
+              });
+              p = hArg.end;
+              continue;
+            }
+          } else if (cmd === 'quad' || cmd === 'qquad') {
+            buf += cmd === 'qquad' ? '      ' : '   ';
+            p = after;
+            continue;
+          }
+        }
+      }
+      buf += src[p++];
+    }
+    flush();
+    return runs;
+  };
+
+  const renderLabel = (src: string, st: PicState) => {
+    const trimmed = src.trim();
+    if (!trimmed) return;
+    // Fast-path centered bullet marker (e.g. \textcolor{evidence}{$\bullet$})
+    const bulletM = trimmed.match(/^(?:\\textcolor\{([^}]+)\}\{)?\s*\$\\bullet\$\s*\}?$/);
+    if (bulletM) {
+      const c = doc.createElementNS(SVG_NS, 'circle');
+      c.setAttribute('cx', mx(st.x).toFixed(1));
+      c.setAttribute('cy', my(st.y).toFixed(1));
+      c.setAttribute('r', '3.5');
+      c.setAttribute('fill', bulletM[1] ? resolveLatexColor(bulletM[1], colors) : st.color);
+      st.parent.appendChild(c);
+      return;
+    }
+
+    const runs = collectLabelRuns(trimmed, st.color);
+    if (runs.length === 0) return;
+
+    const hasSwatch = runs.some(r => r.kind === 'swatch');
+    if (!hasSwatch) {
+      const t = doc.createElementNS(SVG_NS, 'text');
+      t.setAttribute('x', mx(st.x).toFixed(1));
+      t.setAttribute('y', my(st.y).toFixed(1));
+      t.setAttribute('text-anchor', st.anchor);
+      t.setAttribute('dominant-baseline', st.baseline);
+      t.setAttribute('font-size', String(st.fontSize));
+      t.setAttribute('font-family', 'system-ui, -apple-system, sans-serif');
+      for (const r of runs) {
+        if (!r.text) continue;
+        const ts = doc.createElementNS(SVG_NS, 'tspan');
+        ts.setAttribute('fill', r.color);
+        if (r.bold) ts.setAttribute('font-weight', '700');
+        if (r.italic) ts.setAttribute('font-style', 'italic');
+        ts.textContent = r.text;
+        t.appendChild(ts);
+      }
+      st.parent.appendChild(t);
+      return;
+    }
+
+    // Legend / mixed swatch + text line laid out horizontally
+    let cursorX = mx(st.x);
+    const cy = my(st.y);
+    for (const r of runs) {
+      if (r.kind === 'swatch') {
+        const sw = r.w ?? 16;
+        const sh = r.h ?? 2.5;
+        const rect = doc.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', cursorX.toFixed(1));
+        rect.setAttribute('y', (cy - sh / 2 - 2).toFixed(1));
+        rect.setAttribute('width', sw.toFixed(1));
+        rect.setAttribute('height', Math.max(2, sh).toFixed(1));
+        rect.setAttribute('rx', '1');
+        rect.setAttribute('fill', r.color);
+        st.parent.appendChild(rect);
+        cursorX += sw + 5;
+      } else if (r.text) {
+        const t = doc.createElementNS(SVG_NS, 'text');
+        t.setAttribute('x', cursorX.toFixed(1));
+        t.setAttribute('y', cy.toFixed(1));
+        t.setAttribute('text-anchor', 'start');
+        t.setAttribute('dominant-baseline', st.baseline);
+        t.setAttribute('font-size', String(st.fontSize));
+        t.setAttribute('font-family', 'system-ui, -apple-system, sans-serif');
+        t.setAttribute('fill', r.color);
+        if (r.bold) t.setAttribute('font-weight', '700');
+        if (r.italic) t.setAttribute('font-style', 'italic');
+        t.textContent = r.text;
+        st.parent.appendChild(t);
+        cursorX += r.text.length * st.fontSize * 0.56;
+      }
+    }
+  };
+
+  const execPicture = (src: string, st: PicState) => {
+    let p = 0;
+    let curColor = st.color;
+    let curStroke = st.strokeWidth;
+    let drewGraphics = false;
+
+    while (p < src.length) {
+      while (p < src.length && /\s/.test(src[p])) p++;
+      if (p >= src.length) break;
+
+      if (src[p] === '\\') {
+        const m = src.slice(p).match(/^\\([a-zA-Z]+\*?)/);
+        if (m) {
+          const cmd = m[1];
+          const after = p + m[0].length;
+
+          if (cmd === 'put') {
+            const c = readCoord(src, after);
+            const g = c ? readBalanced(src, c.end) : null;
+            if (c && g) {
+              drewGraphics = true;
+              execPicture(g.content, {
+                ...st,
+                x: st.x + c.x,
+                y: st.y + c.y,
+                color: curColor,
+                strokeWidth: curStroke,
+                anchor: 'start',
+                baseline: 'auto'
+              });
+              p = g.end;
+              continue;
+            }
+          }
+
+          if (cmd === 'multiput') {
+            const c1 = readCoord(src, after);
+            const c2 = c1 ? readCoord(src, c1.end) : null;
+            const nG = c2 ? readBalanced(src, c2.end) : null;
+            const bodyG = nG ? readBalanced(src, nG.end) : null;
+            if (c1 && c2 && nG && bodyG) {
+              drewGraphics = true;
+              const n = Math.min(200, Math.max(0, Math.round(Number(nG.content))));
+              for (let k = 0; k < n; k++) {
+                execPicture(bodyG.content, {
+                  ...st,
+                  x: st.x + c1.x + k * c2.x,
+                  y: st.y + c1.y + k * c2.y,
+                  color: curColor,
+                  strokeWidth: curStroke
+                });
+              }
+              p = bodyG.end;
+              continue;
+            }
+          }
+
+          if (cmd === 'textcolor') {
+            const cG = readBalanced(src, after);
+            const bG = cG ? readBalanced(src, cG.end) : null;
+            if (cG && bG) {
+              const col = resolveLatexColor(cG.content, colors);
+              if (/\\(line|vector|circle|qbezier|put|multiput|linethickness|makebox|rotatebox)\b/.test(bG.content)) {
+                drewGraphics = true;
+                execPicture(bG.content, { ...st, color: col, strokeWidth: curStroke });
+                p = bG.end;
+                continue;
+              }
+            }
+          }
+
+          if (cmd === 'color') {
+            const cG = readBalanced(src, after);
+            if (cG) { curColor = resolveLatexColor(cG.content, colors); p = cG.end; continue; }
+          }
+
+          if (cmd === 'linethickness') {
+            const g = readBalanced(src, after);
+            if (g) { curStroke = Math.max(0.7, parseLatexLengthPx(g.content, 1.2) * 1.15); p = g.end; continue; }
+          }
+          if (cmd === 'thicklines') { curStroke = 1.6; p = after; continue; }
+          if (cmd === 'thinlines') { curStroke = 0.85; p = after; continue; }
+
+          if (cmd === 'line' || cmd === 'vector') {
+            const dir = readCoord(src, after);
+            const lenG = dir ? readBalanced(src, dir.end) : null;
+            if (dir && lenG) {
+              drewGraphics = true;
+              const len = Number(lenG.content);
+              const x1 = st.x, y1 = st.y;
+              let x2 = x1, y2 = y1;
+              if (dir.x === 0) {
+                y2 = y1 + Math.sign(dir.y || 1) * len;
+              } else {
+                x2 = x1 + Math.sign(dir.x) * len;
+                y2 = y1 + (dir.y / Math.abs(dir.x)) * len;
+              }
+              const line = doc.createElementNS(SVG_NS, 'line');
+              line.setAttribute('x1', mx(x1).toFixed(1));
+              line.setAttribute('y1', my(y1).toFixed(1));
+              line.setAttribute('x2', mx(x2).toFixed(1));
+              line.setAttribute('y2', my(y2).toFixed(1));
+              line.setAttribute('stroke', curColor);
+              line.setAttribute('stroke-width', curStroke.toFixed(2));
+              line.setAttribute('stroke-linecap', 'round');
+              if (cmd === 'vector') line.setAttribute('marker-end', 'url(#filens-pic-arrow)');
+              st.parent.appendChild(line);
+              p = lenG.end;
+              continue;
+            }
+          }
+
+          if (cmd === 'circle' || cmd === 'circle*') {
+            const dG = readBalanced(src, after);
+            if (dG) {
+              drewGraphics = true;
+              const r = Math.max(1.5, (Number(dG.content) / 2) * scale);
+              const c = doc.createElementNS(SVG_NS, 'circle');
+              c.setAttribute('cx', mx(st.x).toFixed(1));
+              c.setAttribute('cy', my(st.y).toFixed(1));
+              c.setAttribute('r', r.toFixed(1));
+              c.setAttribute('fill', cmd === 'circle*' ? curColor : 'none');
+              c.setAttribute('stroke', curColor);
+              c.setAttribute('stroke-width', curStroke.toFixed(2));
+              st.parent.appendChild(c);
+              p = dG.end;
+              continue;
+            }
+          }
+
+          if (cmd === 'qbezier') {
+            let next = after;
+            const optN = readBalanced(src, next, '[', ']');
+            if (optN) next = optN.end;
+            const p1 = readCoord(src, next);
+            const p2 = p1 ? readCoord(src, p1.end) : null;
+            const p3 = p2 ? readCoord(src, p2.end) : null;
+            if (p1 && p2 && p3) {
+              drewGraphics = true;
+              const pathEl = doc.createElementNS(SVG_NS, 'path');
+              pathEl.setAttribute(
+                'd',
+                `M ${mx(p1.x).toFixed(1)} ${my(p1.y).toFixed(1)} Q ${mx(p2.x).toFixed(1)} ${my(p2.y).toFixed(1)} ${mx(p3.x).toFixed(1)} ${my(p3.y).toFixed(1)}`
+              );
+              pathEl.setAttribute('fill', 'none');
+              pathEl.setAttribute('stroke', curColor);
+              pathEl.setAttribute('stroke-width', curStroke.toFixed(2));
+              pathEl.setAttribute('stroke-linecap', 'round');
+              st.parent.appendChild(pathEl);
+              p = p3.end;
+              continue;
+            }
+          }
+
+          if (cmd === 'makebox') {
+            const dim = readCoord(src, after);
+            if (dim) {
+              let next = dim.end;
+              const posOpt = readBalanced(src, next, '[', ']');
+              let anchor: 'start' | 'middle' | 'end' = 'middle';
+              let baseline: 'auto' | 'central' | 'hanging' = 'central';
+              if (posOpt) {
+                next = posOpt.end;
+                const flags = posOpt.content;
+                if (flags.includes('l')) anchor = 'start';
+                else if (flags.includes('r')) anchor = 'end';
+                if (flags.includes('b')) baseline = 'auto';
+                else if (flags.includes('t')) baseline = 'hanging';
+              }
+              const bodyG = readBalanced(src, next);
+              if (bodyG) {
+                drewGraphics = true;
+                execPicture(bodyG.content, {
+                  ...st,
+                  x: st.x + dim.x / 2,
+                  y: st.y + dim.y / 2,
+                  color: curColor,
+                  strokeWidth: curStroke,
+                  anchor,
+                  baseline
+                });
+                p = bodyG.end;
+                continue;
+              }
+            }
+          }
+
+          if (cmd === 'rotatebox') {
+            const degG = readBalanced(src, after);
+            const bodyG = degG ? readBalanced(src, degG.end) : null;
+            if (degG && bodyG) {
+              drewGraphics = true;
+              const deg = Number(degG.content) || 0;
+              const g = doc.createElementNS(SVG_NS, 'g');
+              g.setAttribute('transform', `rotate(${-deg} ${mx(st.x).toFixed(1)} ${my(st.y).toFixed(1)})`);
+              st.parent.appendChild(g);
+              execPicture(bodyG.content, { ...st, color: curColor, strokeWidth: curStroke, parent: g });
+              p = bodyG.end;
+              continue;
+            }
+          }
+        }
+      }
+
+      // If no picture primitive matched, treat the remainder as a rich SVG text/legend label
+      if (!drewGraphics) {
+        renderLabel(src.slice(p), { ...st, color: curColor, strokeWidth: curStroke });
+        return;
+      }
+      p++;
+    }
+  };
+
+  execPicture(clean, {
+    x: 0,
+    y: 0,
+    color: '#0f172a',
+    strokeWidth: 0.9,
+    anchor: 'start',
+    baseline: 'auto',
+    fontSize: 11,
+    parent: svg
+  });
+  return svg;
+}
+
 const MATH_ENVS = new Set([
   'equation', 'equation*', 'align', 'align*', 'gather', 'gather*',
   'multline', 'multline*', 'eqnarray', 'eqnarray*', 'displaymath', 'flalign', 'flalign*'
@@ -317,14 +846,55 @@ class LatexDocumentRenderer {
   private tableCount = 0;
   private calloutCounts = new Map<string, number>();
   private labels = new Map<string, string>();
+  private bibNumbers = new Map<string, number>();
   private footnotes: string[] = [];
+  private unitLengthPx = 1.3333;
 
   constructor(
     private readonly doc: Document,
     private readonly meta: LatexMeta
   ) {}
 
+  private prescanReferences(body: string): void {
+    // 1. Pre-index \bibitem{key} -> 1, 2, ...
+    const bibRe = /\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}/g;
+    let bm: RegExpExecArray | null;
+    let bibIdx = 0;
+    while ((bm = bibRe.exec(body)) !== null) {
+      const key = bm[1].trim();
+      if (key && !this.bibNumbers.has(key)) {
+        this.bibNumbers.set(key, ++bibIdx);
+      }
+    }
+
+    // 2. Pre-index figure / table / equation / section labels for forward \ref / \eqref
+    let fig = 0, tab = 0, eq = 0, sec = 0, sub = 0, subsub = 0;
+    const tokenRe = /\\(begin\{(figure\*?|table\*?|equation|align|gather|eqnarray)\}|section\*?\{|subsection\*?\{|subsubsection\*?\{|label\{([^}]+)\})/g;
+    let m: RegExpExecArray | null;
+    let lastNum = '';
+    while ((m = tokenRe.exec(body)) !== null) {
+      const full = m[1];
+      if (full.startsWith('begin{figure')) {
+        lastNum = String(++fig);
+      } else if (full.startsWith('begin{table')) {
+        lastNum = String(++tab);
+      } else if (full.startsWith('begin{equation') || full.startsWith('begin{align') || full.startsWith('begin{gather') || full.startsWith('begin{eqnarray')) {
+        lastNum = String(++eq);
+      } else if (full.startsWith('section{')) {
+        sec++; sub = 0; subsub = 0; lastNum = `${sec}`;
+      } else if (full.startsWith('subsection{')) {
+        sub++; subsub = 0; lastNum = `${sec}.${sub}`;
+      } else if (full.startsWith('subsubsection{')) {
+        subsub++; lastNum = `${sec}.${sub}.${subsub}`;
+      } else if (full.startsWith('label{') && m[3]) {
+        const key = m[3].trim();
+        if (lastNum && !this.labels.has(key)) this.labels.set(key, lastNum);
+      }
+    }
+  }
+
   render(body: string): HTMLElement {
+    this.prescanReferences(body);
     const article = this.doc.createElement('article');
     article.className = 'filens-sci-article filens-latex-article';
     const hasMaketitle = /\\maketitle\b/.test(body);
@@ -415,6 +985,69 @@ class LatexDocumentRenderer {
           flushPara();
           this.appendDisplayMath(src.slice(pos + 2, end), container, false);
           pos = end + 2;
+          continue;
+        }
+      }
+
+      // Group wrapper {...} around block environments or font-size declarations
+      if (src[pos] === '{') {
+        const grp = readBalanced(src, pos);
+        if (grp && (/\\begin\{/.test(grp.content) || /^\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|centering|setlength)\b/.test(grp.content.trim()))) {
+          flushPara();
+          let inner = grp.content.trim();
+          let fontSize: string | undefined;
+          const fsM = inner.match(/^\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\b/);
+          if (fsM) {
+            fontSize = FONT_SIZE_MAP[fsM[1]];
+            inner = inner.slice(fsM[0].length);
+          }
+          const savedUnit = this.unitLengthPx;
+          if (fontSize) {
+            const wrap = this.doc.createElement('div');
+            wrap.style.fontSize = fontSize;
+            this.renderBlocks(inner, wrap);
+            container.appendChild(wrap);
+          } else {
+            this.renderBlocks(inner, container);
+          }
+          this.unitLengthPx = savedUnit;
+          pos = grp.end;
+          continue;
+        }
+      }
+
+      // \begingroup / \endgroup / font-size switches at block level
+      const grpCmdM = src.slice(pos).match(/^\\(begingroup|endgroup|centering|raggedright|raggedleft|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\b/);
+      if (grpCmdM) {
+        pos += grpCmdM[0].length;
+        continue;
+      }
+
+      // \setlength{\unitlength}{0.52cm} etc.
+      const setLenM = src.slice(pos).match(/^\\(setlength|addtolength|setcounter)\b/);
+      if (setLenM) {
+        const a1 = readBalanced(src, pos + setLenM[0].length);
+        const a2 = a1 ? readBalanced(src, a1.end) : null;
+        if (a1 && a2) {
+          if (setLenM[1] === 'setlength' && a1.content.trim() === '\\unitlength') {
+            this.unitLengthPx = parseLatexLengthPx(a2.content, 14);
+          }
+          pos = a2.end;
+          continue;
+        }
+      }
+
+      // \input{file} / \include{file}
+      const inputM = src.slice(pos).match(/^\\(input|include)\b/);
+      if (inputM) {
+        const g = readBalanced(src, pos + inputM[0].length);
+        if (g) {
+          flushPara();
+          const pill = this.doc.createElement('div');
+          pill.className = 'filens-latex-image-placeholder';
+          pill.textContent = `Included LaTeX file: ${g.content.trim()}`;
+          container.appendChild(pill);
+          pos = g.end;
           continue;
         }
       }
@@ -612,6 +1245,14 @@ class LatexDocumentRenderer {
       return;
     }
 
+    if (env === 'picture') {
+      const wrap = this.doc.createElement('div');
+      wrap.className = 'filens-latex-center';
+      wrap.appendChild(renderPictureSvg(this.doc, body, this.meta.colors, this.unitLengthPx));
+      container.appendChild(wrap);
+      return;
+    }
+
     if (env === 'tabular' || env === 'tabular*') {
       container.appendChild(this.renderTabular(body, env === 'tabular*'));
       return;
@@ -765,15 +1406,35 @@ class LatexDocumentRenderer {
     const spec = readBalanced(clean, 0);
     const aligns: string[] = [];
     if (spec) {
-      for (const ch of spec.content) {
+      // Strip @{...}, >{...}, <{...}, and p{width}/m{width}/b{width} brace arguments before reading l/c/r
+      let sp = 0;
+      const s = spec.content;
+      while (sp < s.length) {
+        const ch = s[sp];
+        if ((ch === '@' || ch === '>' || ch === '<' || ch === '!') && s[sp + 1] === '{') {
+          const skip = readBalanced(s, sp + 1);
+          sp = skip ? skip.end : sp + 1;
+          continue;
+        }
+        if ((ch === 'p' || ch === 'm' || ch === 'b') && s[sp + 1] === '{') {
+          aligns.push('left');
+          const skip = readBalanced(s, sp + 1);
+          sp = skip ? skip.end : sp + 1;
+          continue;
+        }
         if (ch === 'l') aligns.push('left');
         else if (ch === 'c') aligns.push('center');
         else if (ch === 'r') aligns.push('right');
-        else if (ch === 'p' || ch === 'm' || ch === 'b') aligns.push('left');
+        sp++;
       }
       clean = clean.slice(spec.end);
     }
-    clean = clean.replace(/\\(hline|toprule|midrule|bottomrule|cline\{[^}]*\})/g, '');
+    const midruleIdx = clean.search(/\\midrule\b/);
+    const hasHeaderRule = midruleIdx >= 0;
+    const headerRowCount = hasHeaderRule
+      ? clean.slice(0, midruleIdx).replace(/\\(hline|toprule|addlinespace(?:\[[^\]]*\])?)/g, '').split(/\\\\(?:\[[^\]]*\])?/).map(r => r.trim()).filter(Boolean).length
+      : 0;
+    clean = clean.replace(/\\(hline|toprule|midrule|bottomrule|addlinespace(?:\[[^\]]*\])?|cmidrule(?:\([^)]*\))?\{[^}]*\}|cline\{[^}]*\})/g, '');
     const rows = clean.split(/\\\\(?:\[[^\]]*\])?/).map(r => r.trim()).filter(Boolean);
     const table = this.doc.createElement('table');
     table.className = 'filens-sci-table';
@@ -782,15 +1443,23 @@ class LatexDocumentRenderer {
       const tr = this.doc.createElement('tr');
       const cells = rowStr.split(/(?<!\\)&/);
       cells.forEach((cellStr, colIndex) => {
-        const cell = this.doc.createElement(rowIndex === 0 ? 'th' : 'td');
+        const cell = this.doc.createElement(rowIndex < headerRowCount ? 'th' : 'td');
         let content = cellStr.trim();
-        const mcMatch = content.match(/^\\multicolumn\{(\d+)\}\{[^}]*\}/);
-        if (mcMatch) {
-          cell.colSpan = Math.max(1, Number(mcMatch[1]));
-          const mcBody = readBalanced(content, mcMatch[0].length);
-          if (mcBody) content = mcBody.content.trim();
+        if (content.startsWith('\\multicolumn')) {
+          const spanG = readBalanced(content, '\\multicolumn'.length);
+          const alignG = spanG ? readBalanced(content, spanG.end) : null;
+          const bodyG = alignG ? readBalanced(content, alignG.end) : null;
+          if (spanG && alignG && bodyG) {
+            cell.colSpan = Math.max(1, Number(spanG.content.trim()) || 1);
+            const mcAlign = alignG.content.replace(/@\{[^}]*\}/g, '');
+            if (mcAlign.includes('c')) cell.style.textAlign = 'center';
+            else if (mcAlign.includes('r')) cell.style.textAlign = 'right';
+            else if (mcAlign.includes('l')) cell.style.textAlign = 'left';
+            content = bodyG.content.trim();
+          }
+        } else if (aligns[colIndex]) {
+          cell.style.textAlign = aligns[colIndex];
         }
-        if (aligns[colIndex]) cell.style.textAlign = aligns[colIndex];
         this.renderInline(content, cell);
         tr.appendChild(cell);
       });
@@ -1107,9 +1776,14 @@ class LatexDocumentRenderer {
         const g = readBalanced(src, pos);
         if (g) {
           flushText();
+          const keys = g.content.split(',').map(k => k.trim()).filter(Boolean);
+          const resolved = keys.map(k => {
+            const num = this.bibNumbers.get(k);
+            return num !== undefined ? String(num) : k;
+          });
           const span = this.doc.createElement('span');
           span.className = 'filens-latex-cite';
-          span.textContent = `[${g.content.trim()}${opt ? `, ${opt.content.trim()}` : ''}]`;
+          span.textContent = `[${resolved.join(', ')}${opt ? `, ${opt.content.trim()}` : ''}]`;
           target.appendChild(span);
           pos = g.end;
         }
@@ -1148,6 +1822,22 @@ class LatexDocumentRenderer {
       if (cmd === 'LaTeX') { textBuf += 'LaTeX'; continue; }
       if (cmd === 'TeX') { textBuf += 'TeX'; continue; }
       if (cmd === 'ldots' || cmd === 'dots') { textBuf += '…'; continue; }
+      if (cmd === 'quad') { textBuf += '\u2003'; continue; }
+      if (cmd === 'qquad') { textBuf += '\u2003\u2003'; continue; }
+      if (cmd === 'rotatebox') {
+        const deg = readBalanced(src, pos);
+        const body = deg ? readBalanced(src, deg.end) : null;
+        if (deg && body) {
+          flushText();
+          const span = this.doc.createElement('span');
+          span.style.display = 'inline-block';
+          span.style.transform = `rotate(${-(Number(deg.content) || 0)}deg)`;
+          this.renderInline(body.content, span);
+          target.appendChild(span);
+          pos = body.end;
+        }
+        continue;
+      }
       if (cmd === 'label') {
         const g = readBalanced(src, pos);
         if (g) {
@@ -1158,7 +1848,18 @@ class LatexDocumentRenderer {
         }
         continue;
       }
-      if (cmd === 'vspace' || cmd === 'hspace' || cmd === 'usepackage' || cmd === 'documentclass') {
+      if (cmd === 'setlength' || cmd === 'addtolength' || cmd === 'setcounter') {
+        const a1 = readBalanced(src, pos);
+        const a2 = a1 ? readBalanced(src, a1.end) : null;
+        if (a1 && a2) {
+          if (cmd === 'setlength' && a1.content.trim() === '\\unitlength') {
+            this.unitLengthPx = parseLatexLengthPx(a2.content, 14);
+          }
+          pos = a2.end;
+        }
+        continue;
+      }
+      if (cmd === 'vspace' || cmd === 'hspace' || cmd === 'vspace*' || cmd === 'hspace*' || cmd === 'usepackage' || cmd === 'documentclass' || cmd === 'urlstyle' || cmd === 'bibliographystyle') {
         const opt = readBalanced(src, pos, '[', ']');
         if (opt) pos = opt.end;
         const g = readBalanced(src, pos);

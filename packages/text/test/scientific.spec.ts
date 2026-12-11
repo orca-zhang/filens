@@ -178,4 +178,37 @@ Fixed 32-bit & \makebox[13em][l]{\rlap{\textcolor{baseline!15}{\rule{13em}{0.85e
     expect(tikz?.querySelector('circle')).not.toBeNull();
     expect(tikz?.querySelector('text')?.textContent).toBe('Triangle');
   });
+
+  it('renders LaTeX picture environments to SVG and resolves forward cite/ref', () => {
+    const tex = String.raw`
+\definecolor{evidence}{HTML}{087E84}
+\definecolor{baseline}{HTML}{6B778D}
+See Figure~\ref{fig:surv} and~\cite{foo2026}.
+\begin{figure}[t]
+{\scriptsize\setlength{\unitlength}{0.52cm}
+\begin{picture}(10,5)(-1,-1)
+\put(0,0){\line(1,0){8}}
+\put(0,0){\textcolor{evidence}{\linethickness{1.6pt}\line(0,1){4}}}
+\textcolor{evidence}{\qbezier[60](0,0)(4,2)(8,4)}
+\put(4,2){\textcolor{evidence}{\circle*{0.3}}}
+\put(-0.8,2){\makebox(0,0)[c]{\rotatebox{90}{Y Axis}}}
+\end{picture}}
+\caption{Survival curve.}
+\label{fig:surv}
+\end{figure}
+\begin{thebibliography}{1}
+\bibitem{foo2026} Author. Title, 2026.
+\end{thebibliography}
+`;
+    const el = renderLatexDocument(document, tex);
+    expect(el.textContent).toContain('Figure\u00a01');
+    expect(el.textContent).toContain('[1]');
+    expect(el.textContent).not.toContain('0.52cm');
+    const pic = el.querySelector('svg.filens-picture-svg');
+    expect(pic).not.toBeNull();
+    expect(pic?.querySelectorAll('line').length).toBeGreaterThanOrEqual(2);
+    expect(pic?.querySelector('path[d^="M "]')).not.toBeNull();
+    expect(pic?.querySelector('circle')).not.toBeNull();
+    expect(pic?.querySelector('g[transform*="rotate(-90"]')).not.toBeNull();
+  });
 });
