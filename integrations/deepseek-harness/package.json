@@ -1,6 +1,6 @@
 {
   "name": "dsh-filens",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "Local previews for 472 file formats with a session file workspace, including Office, PDF, iWork, LaTeX, Mathics/Mathematica, CAD/3D, RAW and 360\u00b0 media.",
   "type": "module",
   "license": "MIT",

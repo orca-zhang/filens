@@ -1,6 +1,6 @@
 # v0.6.9 — Roadmap 100%, Faster CLI & CAD, Linked Revit, Native WPS/DPS Decryption, and Physical iOS/Android Verification
 
-CLI **0.5.9** · preview **0.3.9** · iOS/Android source SDKs **0.1.10** · DSH plugin and File workspace **0.1.14** · VS Code extension **0.1.3** · `@filens/core` **0.1.6** · **472** browser preview formats.
+CLI **0.5.9** · preview **0.3.10** · iOS/Android source SDKs **0.1.10** · DSH plugin and File workspace **0.1.15** · VS Code extension **0.1.3** · `@filens/core` **0.1.6** · **472** browser preview formats.
 
 Release date: **2026-12-11** (compared with **v0.6.8**, 2026-11-24).
 
@@ -20,15 +20,15 @@ This release completes **100% of `docs/roadmap.md`** (0 unchecked items remainin
 | [filens-0.5.9-linux-arm64-full.tar.gz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-linux-arm64-full.tar.gz) | 25.81 MiB |
 | [filens-0.5.9-windows-x64-lite.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-windows-x64-lite.zip) | 7.31 MiB |
 | [filens-0.5.9-windows-x64-full.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-windows-x64-full.zip) | 28.55 MiB |
-| [dsh-filens-0.1.14.tgz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/dsh-filens-0.1.14.tgz) | 7.83 MiB |
-| [filens-vscode-0.1.3.vsix](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-vscode-0.1.3.vsix) | 7.93 MiB |
-| [filens-preview-0.3.9-split.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.9-split.zip) | 7.81 MiB |
-| [filens-preview-0.3.9-all-in-one.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.9-all-in-one.zip) | 5.16 MiB |
-| [filens-preview-0.3.9-all-in-one-precompressed.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.9-all-in-one-precompressed.zip) | 5.69 MiB |
+| [dsh-filens-0.1.15.tgz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/dsh-filens-0.1.15.tgz) | 7.82 MiB |
+| [filens-vscode-0.1.3.vsix](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-vscode-0.1.3.vsix) | 7.95 MiB |
+| [filens-preview-0.3.10-split.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-split.zip) | 7.83 MiB |
+| [filens-preview-0.3.10-all-in-one.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-all-in-one.zip) | 5.17 MiB |
+| [filens-preview-0.3.10-all-in-one-precompressed.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-all-in-one-precompressed.zip) | 5.72 MiB |
 | [filens-ios-sdk-0.1.10.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-ios-sdk-0.1.10.zip) | 2.98 MiB |
 | [filens-android-sdk-0.1.10.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-android-sdk-0.1.10.zip) | 2.98 MiB |
 
-**15 package downloads + checksums ([SHA256SUMS](https://github.com/orca-zhang/filens/releases/download/v0.6.9/SHA256SUMS)).** npm tarballs: `dsh-filens@0.1.14` (**7.83 MiB**), `filens-preview@0.3.9` (**12.55 MiB**), `filens-preview-split@0.3.9` (**7.72 MiB**), `all-in-one` `filens.js.gz` (**2.94 MiB**) / `filens.js.br` (**2.75 MiB**). Heavy BIM engines (`cad/converter-revit.wasm`, `ifc/web-ifc.wasm`) are opt-in (`FILENS_INCLUDE_BIM=1` or runtime `revitWasm` / `ifcAssets`).
+**15 package downloads + checksums ([SHA256SUMS](https://github.com/orca-zhang/filens/releases/download/v0.6.9/SHA256SUMS)).** npm tarballs: `dsh-filens@0.1.15` (**7.82 MiB**), `filens-preview@0.3.10` (**12.59 MiB**), `filens-preview-split@0.3.10` (**7.74 MiB**), `all-in-one` `filens.js.gz` (**2.95 MiB**) / `filens.js.br` (**2.76 MiB**). Heavy BIM engines (`cad/converter-revit.wasm`, `ifc/web-ifc.wasm`) are opt-in (`FILENS_INCLUDE_BIM=1` or runtime `revitWasm` / `ifcAssets`).
 
 ### DSH 0.1.14 Real-Machine Verification & Cold-Start Optimizations (Apple M4 Pro macOS, 9-round paired)
 - **PPTX (`Field Notes.pptx`)**: **165 ms first / 81 ms warm** (paired against `dsh-filens@0.1.12` **162 / 81 ms** on the same DSH Desktop build — full parity; **7.89×** faster than DSH built-in Office preview).
@@ -59,9 +59,10 @@ Measured on Windows x64 (`filens.exe` 4.69 MiB, median of 3 runs):
 
 ## New Features & Bug Fixes
 
-- **LaTeX & Mathematica / Mathics Support (472 Preview Formats)**:
-  - Lazy-loaded **LaTeX** (`.tex` / `.latex` / `.ltx`) typesetting and native **MathML** formula renderer (titles, abstracts, numbered sections/equations, tables with `\multicolumn`, theorems/proofs, code blocks, citations, and Rendered/Source toggle — `30.2 kB` lazy chunk).
-  - Lazy-loaded **Mathematica / Wolfram / Mathics Notebook** (`.nb`) renderer parsing `Notebook`/`CellGroupData`/`Cell`/`BoxData` into MathML plus inline SVG for 2D `GraphicsBox` and 3D `Graphics3DBox` simulation plots (`22.6 kB` lazy chunk), alongside `.wl`/`.wls` syntax highlighting and new demo console samples (`harmonic-simulation.nb`, `wave-simulation.wl`).
+- **LaTeX & Mathematica / Mathics Visual Preview (472 Preview Formats)**:
+  - Lazy-loaded **LaTeX** (`.tex` / `.latex` / `.ltx`) academic typesetting & graphics renderer (`50.9 kB` / `15.4 kB` gzip): `pdflatex`-aligned article margins, typography, run-in `\paragraph` headings, native **MathML** formulas, two-pass forward `\cite`/`\ref`/`\eqref`, same-origin relative `\input`/`\include` auto-resolution with preamble macro expansion, `xcolor`/`\makebox`/`\rlap`/`\rule` bar charts, `tikzpicture` SVG, and full LaTeX `\begin{picture}` SVG (`\put`/`\multiput`/`\line`/`\vector`/`\circle*`/`\qbezier`/`\rotatebox`).
+  - Lazy-loaded **Mathematica / Wolfram / Mathics** visual engines: `.nb` Notebook renderer (`22.6 kB` lazy chunk, MathML + 2D/3D `GraphicsBox` SVG) and sandboxed pure-TS `.wl`/`.wls` simulation plotter (`26.6 kB` / `8.6 kB` gzip, executing `Plot`, `ParametricPlot`, `PolarPlot`, `Plot3D`, `ListPlot`, `ListLinePlot`, `BarChart`, and `Export["*.svg", ...]`).
+  - **DSH-style Auto-Hiding Floating Zoom Pill**: Clean canvas with zero top toolbar, bottom floating zoom pill (`− | 100% ▾ | + | Source/Rendered`) with upward preset menu (`Fit width`, `25%–200%`), 2.6s inactivity auto-hide, and full 28-locale i18n.
   - **Embedded TeX Math in Office**: Lazy-loaded MathML rendering for `$$...$$`, `\[...\]`, `\(...\)`, and unambiguous inline `$...$` inside DOCX and PPTX while ignoring currency amounts and code blocks.
 - **Revit Linked Projects & CAD/BIM Expansion**: `converter-revit.wasm` extracts `TransmissionData` external `.rvt` references and merges explicit/sibling linked `.rvt` projects into a single GLB under `RevitLink:<name>` transform nodes; DGN adds multi-model selection, extended color tables, and xref diagnostics; DWG adds paper-space layouts/viewports/xrefs; STEP adds trimmed-surface & topology checks.
 - **Native Binary `.wps` / `.dps` Decryption & Zeroing Hardening**: Pure-Rust MS-OFFCRYPTO §2.3.6 RC4 v1.1 (`.wps`) decryption and `.dps` `Current User.headerToken` normalization in the shared WASM core, verified against real WPS Office encrypted `.wps`/`.et`/`.dps` fixtures. Hardened sensitive decrypted-buffer zeroing (`fill(0)` / `zeroize`) across PDF preview cache, search vectors, and Agent CLI PDFium bitmaps; added legacy iWork '09 and RAR5/7z header encryption detection.
@@ -87,10 +88,10 @@ Measured on Windows x64 (`filens.exe` 4.69 MiB, median of 3 runs):
 npm install -g filens-cli@0.5.9
 # Or Lite: npm install -g filens-cli-lite@0.5.9
 
-dsh plugin --profile desktop add dsh-filens@0.1.14
+dsh plugin --profile desktop add dsh-filens@0.1.15
 
-npm install filens-preview@0.3.9
-# Split runtime only: npm install filens-preview-split@0.3.9
+npm install filens-preview@0.3.10
+# Split runtime only: npm install filens-preview-split@0.3.10
 ```
 
 For mainland China, add `--registry=https://registry.npmmirror.com` once published. See the [English README](../README.md), [中文 README](../README.zh-CN.md), [preview integration](../packages/preview/README.md) and [DSH setup](../integrations/deepseek-harness/README.md).
