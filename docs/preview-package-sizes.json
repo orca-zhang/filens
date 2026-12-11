@@ -4,10 +4,10 @@
   "name": "filens-preview",
   "version": "0.3.9",
   "file": "filens-preview-0.3.9.tgz",
-  "bytes": 13132095,
-  "unpackedBytes": 34043676,
-  "sha256": "4122ee2c01ec81d9e514ad2911847d667ae98944e3d1a77aa08d76f2cc4eca1c",
-  "integrity": "sha512-xLolz0r/+JnQZ59ehmaHIcF0Yw/kdMQb+gmL7oItyWgyg4OjSQTjD0+hVZ0petY6uoGXVvUGrzlvCOY0W/Cvog==",
+  "bytes": 13162379,
+  "unpackedBytes": 34127590,
+  "sha256": "993d5d81a8aa9ee95a52226d2452d02cac8a2cdde6cf490cf3526cef09530db3",
+  "integrity": "sha512-AYPzYS1RP5uacxIq7GtdLL3pY/D3XXCcwIb4Cp/8Ki/FRcgfQiU4RtWltZXDhJQrzcwR6UHpR+jm7ktNwzdgUg==",
   "files": [
     {
       "path": "LICENSE",
@@ -23,7 +23,7 @@
     },
     {
       "path": "dist/all-in-one/asset-packing.json",
-      "bytes": 33328
+      "bytes": 33366
     },
     {
       "path": "dist/all-in-one/assets/archive-worker-uiv_8EYe.js",
@@ -43,7 +43,7 @@
     },
     {
       "path": "dist/all-in-one/filens.js",
-      "bytes": 6638552
+      "bytes": 6723686
     },
     {
       "path": "dist/all-in-one/index.html",
@@ -786,59 +786,91 @@
       "bytes": 189825
     },
     {
-      "path": "dist/split/assets/iwork-worker-C76Jto9R.js",
-      "bytes": 546296
+      "path": "dist/split/assets/iwork-worker-Df2klMVf.js",
+      "bytes": 546857
     },
     {
       "path": "dist/split/cad/converter-dgn.wasm",
       "bytes": 521612
     },
     {
-      "path": "dist/split/chunks/archive-driver-3-JdmXnn.js",
+      "path": "dist/split/chunks/animation-duration-Cbboy__y.js",
+      "bytes": 166
+    },
+    {
+      "path": "dist/split/chunks/animation-property-CDAcN9-D.js",
+      "bytes": 405
+    },
+    {
+      "path": "dist/split/chunks/archive-driver-mMdnquMA.js",
       "bytes": 35884
     },
     {
-      "path": "dist/split/chunks/browser-video-session-BBC5nxmX.js",
+      "path": "dist/split/chunks/browser-video-session-BE7x-C5-.js",
       "bytes": 36225
     },
     {
-      "path": "dist/split/chunks/cad-driver-BYHH_eft.js",
+      "path": "dist/split/chunks/cad-driver-KkQCvuSs.js",
       "bytes": 96910
     },
     {
-      "path": "dist/split/chunks/cad-runtime-CDCV1RwN.js",
+      "path": "dist/split/chunks/cad-runtime-CaTsQSbl.js",
       "bytes": 1414
     },
     {
-      "path": "dist/split/chunks/client-CxFcWrYD.js",
+      "path": "dist/split/chunks/chart-ex-bCK12oVM.js",
+      "bytes": 5262
+    },
+    {
+      "path": "dist/split/chunks/chart-ex-render-fdrZn-FP.js",
+      "bytes": 10659
+    },
+    {
+      "path": "dist/split/chunks/client-CGn1K-9S.js",
       "bytes": 2651
     },
     {
-      "path": "dist/split/chunks/codec-preview-driver-Bb-txhi7.js",
+      "path": "dist/split/chunks/codec-preview-driver-CouAJA7G.js",
       "bytes": 5946
+    },
+    {
+      "path": "dist/split/chunks/comment-location-DwlUhUku.js",
+      "bytes": 4082
     },
     {
       "path": "dist/split/chunks/compression-DniKxzAi.js",
       "bytes": 12855
     },
     {
-      "path": "dist/split/chunks/diagram-driver-kR0OB3s_.js",
+      "path": "dist/split/chunks/content-C7cITgK4.js",
+      "bytes": 36553
+    },
+    {
+      "path": "dist/split/chunks/decode-embedded-font-DE8CRNRg.js",
+      "bytes": 781
+    },
+    {
+      "path": "dist/split/chunks/diagram-driver-BOf5_t5O.js",
       "bytes": 21833
     },
     {
-      "path": "dist/split/chunks/docx-driver-Dt7tq2lX.js",
-      "bytes": 65261
+      "path": "dist/split/chunks/docx-driver-CCIEN2o5.js",
+      "bytes": 65752
     },
     {
-      "path": "dist/split/chunks/docx-engine-Dq6GrGkm.js",
-      "bytes": 80241
+      "path": "dist/split/chunks/docx-engine-D46cMeDo.js",
+      "bytes": 81676
     },
     {
-      "path": "dist/split/chunks/dom-CnGJay-l.js",
-      "bytes": 286184
+      "path": "dist/split/chunks/dom-BcC05Sot.js",
+      "bytes": 140288
     },
     {
-      "path": "dist/split/chunks/ebook-driver-Bx4H17ya.js",
+      "path": "dist/split/chunks/drawingml-arc-9oIMNmcJ.js",
+      "bytes": 901
+    },
+    {
+      "path": "dist/split/chunks/ebook-driver-OpMGVzbP.js",
       "bytes": 29762
     },
     {
@@ -850,7 +882,11 @@
       "bytes": 1355
     },
     {
-      "path": "dist/split/chunks/engine-snapshot-DBcmDEsd.js",
+      "path": "dist/split/chunks/embedded-tex-bW89Mad2.js",
+      "bytes": 1980
+    },
+    {
+      "path": "dist/split/chunks/engine-snapshot-kqJSsEov.js",
       "bytes": 15372
     },
     {
@@ -870,19 +906,35 @@
       "bytes": 12829
     },
     {
+      "path": "dist/split/chunks/geometry-DvdzZBH1.js",
+      "bytes": 4636
+    },
+    {
       "path": "dist/split/chunks/ifc-client-qMcnKvIb.js",
       "bytes": 108
     },
     {
-      "path": "dist/split/chunks/index-x8_W3aLx.js",
-      "bytes": 425014
+      "path": "dist/split/chunks/index-CSsX1OGL.js",
+      "bytes": 181240
     },
     {
-      "path": "dist/split/chunks/iwork-driver-Ch7VFCY_.js",
-      "bytes": 50090
+      "path": "dist/split/chunks/index-DgWr82Jh.js",
+      "bytes": 338600
     },
     {
-      "path": "dist/split/chunks/media-runtime-DnldBMOm.js",
+      "path": "dist/split/chunks/iwork-driver-DeJKzgd8.js",
+      "bytes": 50094
+    },
+    {
+      "path": "dist/split/chunks/latex-math-C6jq2nt8.js",
+      "bytes": 14412
+    },
+    {
+      "path": "dist/split/chunks/latex-renderer-DbS2K9IP.js",
+      "bytes": 30154
+    },
+    {
+      "path": "dist/split/chunks/media-runtime-CR-nkL1M.js",
       "bytes": 111222
     },
     {
@@ -890,7 +942,7 @@
       "bytes": 79
     },
     {
-      "path": "dist/split/chunks/mindmap-driver-CdGTVvUQ.js",
+      "path": "dist/split/chunks/mindmap-driver-Bh0h2cjY.js",
       "bytes": 15680
     },
     {
@@ -934,7 +986,7 @@
       "bytes": 183189
     },
     {
-      "path": "dist/split/chunks/model3d-driver-7O68SW_N.js",
+      "path": "dist/split/chunks/model3d-driver-D6VMed7F.js",
       "bytes": 106580
     },
     {
@@ -942,15 +994,19 @@
       "bytes": 182354
     },
     {
-      "path": "dist/split/chunks/native-drivers-yf0b8gJ7.js",
-      "bytes": 68808
+      "path": "dist/split/chunks/native-drivers-CMzL59-t.js",
+      "bytes": 68819
+    },
+    {
+      "path": "dist/split/chunks/notebook-renderer-DK-4dzgS.js",
+      "bytes": 22595
     },
     {
       "path": "dist/split/chunks/office-attachments-B7XyQNMl.js",
       "bytes": 32513
     },
     {
-      "path": "dist/split/chunks/panorama-driver-D0XNeqcV.js",
+      "path": "dist/split/chunks/panorama-driver-DZBZSaQp.js",
       "bytes": 187854
     },
     {
@@ -958,31 +1014,59 @@
       "bytes": 421218
     },
     {
-      "path": "dist/split/chunks/pdf-driver-DmTPqqlA.js",
-      "bytes": 92337
+      "path": "dist/split/chunks/pdf-driver-D3MJDDfv.js",
+      "bytes": 93211
     },
     {
-      "path": "dist/split/chunks/pptx-driver-DK2QSB-K.js",
-      "bytes": 260702
+      "path": "dist/split/chunks/preset-geometry-Blv9jj_O.js",
+      "bytes": 130045
     },
     {
-      "path": "dist/split/chunks/rust-step-importer-Dy-u31ND.js",
+      "path": "dist/split/chunks/rust-step-importer-L8ayJGyL.js",
       "bytes": 2775
     },
     {
-      "path": "dist/split/chunks/ssf-D6ili-Qh.js",
-      "bytes": 60890
+      "path": "dist/split/chunks/scientific-D41Njz1V.js",
+      "bytes": 4864
+    },
+    {
+      "path": "dist/split/chunks/slide-animations-DkfGNh83.js",
+      "bytes": 34137
+    },
+    {
+      "path": "dist/split/chunks/slide-animations-DltuJgYR.js",
+      "bytes": 16655
+    },
+    {
+      "path": "dist/split/chunks/slide-comments-Cl9P4A6i.js",
+      "bytes": 8797
+    },
+    {
+      "path": "dist/split/chunks/slide-comments-DZReenGv.js",
+      "bytes": 4056
+    },
+    {
+      "path": "dist/split/chunks/slide-transition-SFgddIig.js",
+      "bytes": 4061
+    },
+    {
+      "path": "dist/split/chunks/smartart-fallback-B9zNVSFp.js",
+      "bytes": 5491
+    },
+    {
+      "path": "dist/split/chunks/ssf-BBj8r0Bs.js",
+      "bytes": 24093
     },
     {
       "path": "dist/split/chunks/svg-selection-IMnE-8rI.js",
       "bytes": 928
     },
     {
-      "path": "dist/split/chunks/table-Beh10ZWw.js",
-      "bytes": 577932
+      "path": "dist/split/chunks/table-CClaRTvV.js",
+      "bytes": 577962
     },
     {
-      "path": "dist/split/chunks/text-source-BDm2VNk9.js",
+      "path": "dist/split/chunks/text-source-QYelPMDf.js",
       "bytes": 5539
     },
     {
@@ -1002,7 +1086,7 @@
       "bytes": 69132
     },
     {
-      "path": "dist/split/chunks/xlsx-driver-BHme4ssj.js",
+      "path": "dist/split/chunks/xlsx-driver-B2FnKRDd.js",
       "bytes": 160175
     },
     {
@@ -1047,11 +1131,7 @@
     },
     {
       "path": "dist/split/filens.js",
-      "bytes": 95481
-    },
-    {
-      "path": "dist/split/index.html",
-      "bytes": 2169
+      "bytes": 100863
     },
     {
       "path": "dist/split/libheif.wasm",

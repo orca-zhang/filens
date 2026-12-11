@@ -31,10 +31,10 @@
           "brotli": 37573
         },
         {
-          "file": "assets/iwork-worker-C76Jto9R.js",
-          "raw": 546296,
-          "gzip": 168056,
-          "brotli": 141852
+          "file": "assets/iwork-worker-Df2klMVf.js",
+          "raw": 546857,
+          "gzip": 168199,
+          "brotli": 141940
         },
         {
           "file": "cad/converter-dgn.wasm",
@@ -43,40 +43,70 @@
           "brotli": 238103
         },
         {
-          "file": "chunks/archive-driver-3-JdmXnn.js",
+          "file": "chunks/animation-duration-Cbboy__y.js",
+          "raw": 166,
+          "gzip": 148,
+          "brotli": 129
+        },
+        {
+          "file": "chunks/animation-property-CDAcN9-D.js",
+          "raw": 405,
+          "gzip": 287,
+          "brotli": 239
+        },
+        {
+          "file": "chunks/archive-driver-mMdnquMA.js",
           "raw": 35884,
-          "gzip": 12015,
-          "brotli": 10855
+          "gzip": 12016,
+          "brotli": 10847
         },
         {
-          "file": "chunks/browser-video-session-BBC5nxmX.js",
+          "file": "chunks/browser-video-session-BE7x-C5-.js",
           "raw": 36225,
-          "gzip": 12425,
-          "brotli": 11209
+          "gzip": 12426,
+          "brotli": 11207
         },
         {
-          "file": "chunks/cad-driver-BYHH_eft.js",
+          "file": "chunks/cad-driver-KkQCvuSs.js",
           "raw": 96910,
           "gzip": 30875,
-          "brotli": 26281
+          "brotli": 26253
         },
         {
-          "file": "chunks/cad-runtime-CDCV1RwN.js",
+          "file": "chunks/cad-runtime-CaTsQSbl.js",
           "raw": 1414,
-          "gzip": 795,
-          "brotli": 677
+          "gzip": 796,
+          "brotli": 680
         },
         {
-          "file": "chunks/client-CxFcWrYD.js",
+          "file": "chunks/chart-ex-bCK12oVM.js",
+          "raw": 5262,
+          "gzip": 2155,
+          "brotli": 1983
+        },
+        {
+          "file": "chunks/chart-ex-render-fdrZn-FP.js",
+          "raw": 10659,
+          "gzip": 3982,
+          "brotli": 3540
+        },
+        {
+          "file": "chunks/client-CGn1K-9S.js",
           "raw": 2651,
-          "gzip": 1315,
-          "brotli": 1140
+          "gzip": 1316,
+          "brotli": 1141
         },
         {
-          "file": "chunks/codec-preview-driver-Bb-txhi7.js",
+          "file": "chunks/codec-preview-driver-CouAJA7G.js",
           "raw": 5946,
           "gzip": 2160,
-          "brotli": 1936
+          "brotli": 1938
+        },
+        {
+          "file": "chunks/comment-location-DwlUhUku.js",
+          "raw": 4082,
+          "gzip": 1853,
+          "brotli": 1667
         },
         {
           "file": "chunks/compression-DniKxzAi.js",
@@ -85,34 +115,52 @@
           "brotli": 5331
         },
         {
-          "file": "chunks/diagram-driver-kR0OB3s_.js",
+          "file": "chunks/content-C7cITgK4.js",
+          "raw": 36553,
+          "gzip": 12325,
+          "brotli": 11109
+        },
+        {
+          "file": "chunks/decode-embedded-font-DE8CRNRg.js",
+          "raw": 781,
+          "gzip": 461,
+          "brotli": 424
+        },
+        {
+          "file": "chunks/diagram-driver-BOf5_t5O.js",
           "raw": 21833,
           "gzip": 7042,
-          "brotli": 6260
+          "brotli": 6268
         },
         {
-          "file": "chunks/docx-driver-Dt7tq2lX.js",
-          "raw": 65261,
-          "gzip": 23757,
-          "brotli": 21515
+          "file": "chunks/docx-driver-CCIEN2o5.js",
+          "raw": 65752,
+          "gzip": 23941,
+          "brotli": 21653
         },
         {
-          "file": "chunks/docx-engine-Dq6GrGkm.js",
-          "raw": 80241,
-          "gzip": 21740,
-          "brotli": 19518
+          "file": "chunks/docx-engine-D46cMeDo.js",
+          "raw": 81676,
+          "gzip": 22219,
+          "brotli": 19968
         },
         {
-          "file": "chunks/dom-CnGJay-l.js",
-          "raw": 286184,
-          "gzip": 76709,
-          "brotli": 65273
+          "file": "chunks/dom-BcC05Sot.js",
+          "raw": 140288,
+          "gzip": 50107,
+          "brotli": 44057
         },
         {
-          "file": "chunks/ebook-driver-Bx4H17ya.js",
+          "file": "chunks/drawingml-arc-9oIMNmcJ.js",
+          "raw": 901,
+          "gzip": 528,
+          "brotli": 503
+        },
+        {
+          "file": "chunks/ebook-driver-OpMGVzbP.js",
           "raw": 29762,
-          "gzip": 10158,
-          "brotli": 9176
+          "gzip": 10157,
+          "brotli": 9180
         },
         {
           "file": "chunks/embedded-font-worker-DpZVCrXw.js",
@@ -127,9 +175,15 @@
           "brotli": 692
         },
         {
-          "file": "chunks/engine-snapshot-DBcmDEsd.js",
+          "file": "chunks/embedded-tex-bW89Mad2.js",
+          "raw": 1980,
+          "gzip": 895,
+          "brotli": 781
+        },
+        {
+          "file": "chunks/engine-snapshot-kqJSsEov.js",
           "raw": 15372,
-          "gzip": 5557,
+          "gzip": 5558,
           "brotli": 5045
         },
         {
@@ -157,28 +211,52 @@
           "brotli": 4312
         },
         {
+          "file": "chunks/geometry-DvdzZBH1.js",
+          "raw": 4636,
+          "gzip": 1711,
+          "brotli": 1582
+        },
+        {
           "file": "chunks/ifc-client-qMcnKvIb.js",
           "raw": 108,
           "gzip": 119,
           "brotli": 89
         },
         {
-          "file": "chunks/index-x8_W3aLx.js",
-          "raw": 425014,
-          "gzip": 108931,
-          "brotli": 89522
+          "file": "chunks/index-CSsX1OGL.js",
+          "raw": 181240,
+          "gzip": 57125,
+          "brotli": 50235
         },
         {
-          "file": "chunks/iwork-driver-Ch7VFCY_.js",
-          "raw": 50090,
-          "gzip": 16766,
-          "brotli": 15245
+          "file": "chunks/index-DgWr82Jh.js",
+          "raw": 338600,
+          "gzip": 89679,
+          "brotli": 77204
         },
         {
-          "file": "chunks/media-runtime-DnldBMOm.js",
+          "file": "chunks/iwork-driver-DeJKzgd8.js",
+          "raw": 50094,
+          "gzip": 16764,
+          "brotli": 15229
+        },
+        {
+          "file": "chunks/latex-math-C6jq2nt8.js",
+          "raw": 14412,
+          "gzip": 4642,
+          "brotli": 4023
+        },
+        {
+          "file": "chunks/latex-renderer-DbS2K9IP.js",
+          "raw": 30154,
+          "gzip": 9097,
+          "brotli": 8051
+        },
+        {
+          "file": "chunks/media-runtime-CR-nkL1M.js",
           "raw": 111222,
           "gzip": 36105,
-          "brotli": 32013
+          "brotli": 32025
         },
         {
           "file": "chunks/metafile-asset-sDmBaeCb.js",
@@ -187,10 +265,10 @@
           "brotli": 78
         },
         {
-          "file": "chunks/mindmap-driver-CdGTVvUQ.js",
+          "file": "chunks/mindmap-driver-Bh0h2cjY.js",
           "raw": 15680,
           "gzip": 5056,
-          "brotli": 4511
+          "brotli": 4515
         },
         {
           "file": "chunks/model-3ds-CfdbdB0Q.js",
@@ -253,10 +331,10 @@
           "brotli": 40643
         },
         {
-          "file": "chunks/model3d-driver-7O68SW_N.js",
+          "file": "chunks/model3d-driver-D6VMed7F.js",
           "raw": 106580,
-          "gzip": 30799,
-          "brotli": 27182
+          "gzip": 30800,
+          "brotli": 27132
         },
         {
           "file": "chunks/mp4box.all-Bw_Tlr0T-D0URDfA1.js",
@@ -265,10 +343,16 @@
           "brotli": 37203
         },
         {
-          "file": "chunks/native-drivers-yf0b8gJ7.js",
-          "raw": 68808,
-          "gzip": 21649,
-          "brotli": 19325
+          "file": "chunks/native-drivers-CMzL59-t.js",
+          "raw": 68819,
+          "gzip": 21652,
+          "brotli": 19368
+        },
+        {
+          "file": "chunks/notebook-renderer-DK-4dzgS.js",
+          "raw": 22595,
+          "gzip": 6509,
+          "brotli": 5787
         },
         {
           "file": "chunks/office-attachments-B7XyQNMl.js",
@@ -277,10 +361,10 @@
           "brotli": 11375
         },
         {
-          "file": "chunks/panorama-driver-D0XNeqcV.js",
+          "file": "chunks/panorama-driver-DZBZSaQp.js",
           "raw": 187854,
           "gzip": 54642,
-          "brotli": 46501
+          "brotli": 46461
         },
         {
           "file": "chunks/pdf-B_rUUhmm.js",
@@ -289,28 +373,70 @@
           "brotli": 104434
         },
         {
-          "file": "chunks/pdf-driver-DmTPqqlA.js",
-          "raw": 92337,
-          "gzip": 30149,
-          "brotli": 27067
+          "file": "chunks/pdf-driver-D3MJDDfv.js",
+          "raw": 93211,
+          "gzip": 30422,
+          "brotli": 27374
         },
         {
-          "file": "chunks/pptx-driver-DK2QSB-K.js",
-          "raw": 260702,
-          "gzip": 84176,
-          "brotli": 73520
+          "file": "chunks/preset-geometry-Blv9jj_O.js",
+          "raw": 130045,
+          "gzip": 21155,
+          "brotli": 17164
         },
         {
-          "file": "chunks/rust-step-importer-Dy-u31ND.js",
+          "file": "chunks/rust-step-importer-L8ayJGyL.js",
           "raw": 2775,
-          "gzip": 1387,
-          "brotli": 1215
+          "gzip": 1386,
+          "brotli": 1219
         },
         {
-          "file": "chunks/ssf-D6ili-Qh.js",
-          "raw": 60890,
-          "gzip": 19968,
-          "brotli": 18077
+          "file": "chunks/scientific-D41Njz1V.js",
+          "raw": 4864,
+          "gzip": 1834,
+          "brotli": 1604
+        },
+        {
+          "file": "chunks/slide-animations-DkfGNh83.js",
+          "raw": 34137,
+          "gzip": 12161,
+          "brotli": 11078
+        },
+        {
+          "file": "chunks/slide-animations-DltuJgYR.js",
+          "raw": 16655,
+          "gzip": 6427,
+          "brotli": 5931
+        },
+        {
+          "file": "chunks/slide-comments-Cl9P4A6i.js",
+          "raw": 8797,
+          "gzip": 3578,
+          "brotli": 3252
+        },
+        {
+          "file": "chunks/slide-comments-DZReenGv.js",
+          "raw": 4056,
+          "gzip": 1502,
+          "brotli": 1296
+        },
+        {
+          "file": "chunks/slide-transition-SFgddIig.js",
+          "raw": 4061,
+          "gzip": 1741,
+          "brotli": 1560
+        },
+        {
+          "file": "chunks/smartart-fallback-B9zNVSFp.js",
+          "raw": 5491,
+          "gzip": 2372,
+          "brotli": 2167
+        },
+        {
+          "file": "chunks/ssf-BBj8r0Bs.js",
+          "raw": 24093,
+          "gzip": 7622,
+          "brotli": 6975
         },
         {
           "file": "chunks/svg-selection-IMnE-8rI.js",
@@ -319,13 +445,13 @@
           "brotli": 397
         },
         {
-          "file": "chunks/table-Beh10ZWw.js",
-          "raw": 577932,
-          "gzip": 193203,
-          "brotli": 163033
+          "file": "chunks/table-CClaRTvV.js",
+          "raw": 577962,
+          "gzip": 193212,
+          "brotli": 163011
         },
         {
-          "file": "chunks/text-source-BDm2VNk9.js",
+          "file": "chunks/text-source-QYelPMDf.js",
           "raw": 5539,
           "gzip": 2433,
           "brotli": 2191
@@ -355,10 +481,10 @@
           "brotli": 24559
         },
         {
-          "file": "chunks/xlsx-driver-BHme4ssj.js",
+          "file": "chunks/xlsx-driver-B2FnKRDd.js",
           "raw": 160175,
           "gzip": 58269,
-          "brotli": 51508
+          "brotli": 51487
         },
         {
           "file": "chunks/xml-compat-Dauq2YrQ.js",
@@ -422,9 +548,9 @@
         },
         {
           "file": "filens.js",
-          "raw": 95481,
-          "gzip": 18902,
-          "brotli": 16554
+          "raw": 100863,
+          "gzip": 20079,
+          "brotli": 17544
         },
         {
           "file": "libheif.wasm",
@@ -488,9 +614,9 @@
         }
       ],
       "main": {
-        "raw": 17403631,
-        "gzip": 5962892,
-        "brotli": 4698207
+        "raw": 17404542,
+        "gzip": 5975274,
+        "brotli": 4716023
       },
       "archive": {
         "raw": 1168871,
@@ -559,9 +685,9 @@
         "brotli": 39236
       },
       "total": {
-        "raw": 21311001,
-        "gzip": 8046126,
-        "brotli": 6439197
+        "raw": 21311912,
+        "gzip": 8058508,
+        "brotli": 6457013
       }
     },
     "all-in-one": {
@@ -598,9 +724,9 @@
         },
         {
           "file": "filens.js",
-          "raw": 6638552,
-          "gzip": 3110391,
-          "brotli": 2860983
+          "raw": 6723686,
+          "gzip": 3134350,
+          "brotli": 2882472
         },
         {
           "file": "media/motion-photo.js",
@@ -646,9 +772,9 @@
         }
       ],
       "main": {
-        "raw": 6638552,
-        "gzip": 3110391,
-        "brotli": 2860983
+        "raw": 6723686,
+        "gzip": 3134350,
+        "brotli": 2882472
       },
       "archive": {
         "raw": 1168871,
@@ -717,14 +843,14 @@
         "brotli": 39236
       },
       "total": {
-        "raw": 10545922,
-        "gzip": 5193625,
-        "brotli": 4601973
+        "raw": 10631056,
+        "gzip": 5217584,
+        "brotli": 4623462
       },
       "delivery": {
-        "raw": 6638552,
-        "gzip": 3059365,
-        "brotli": 2860983,
+        "raw": 6723686,
+        "gzip": 3083097,
+        "brotli": 2882472,
         "gzipEncoder": "Zopfli 100 asset and 200 runtime iterations, joined DEFLATE blocks",
         "brotliEncoder": "Brotli quality 11",
         "gzipFile": "filens.js.gz",
