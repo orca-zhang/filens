@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     cssCodeSplit: false,
     lib: {
-      entry: { index: './src/index.ts', routes: './src/routes.ts' },
+      entry: { index: './src/index.ts', routes: './src/routes.ts', scientific: './src/scientific.ts' },
       formats: ['es'],
       fileName: (_format, name) => `${name}.js`
     },

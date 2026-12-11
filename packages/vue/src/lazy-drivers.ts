@@ -23,6 +23,7 @@ export function createVueDefaultPreviewDrivers(options: MediaPreviewDriverOption
     lazy('model3d', 'model3d', () => import('@filens/model3d').then(({ createModel3dPreviewDriver }) => createModel3dPreviewDriver())),
     lazy('archive', 'archive', () => import('@filens/archive').then(({ createArchivePreviewDriver }) => createArchivePreviewDriver())),
     lazy('ebook', 'ebook', () => import('@filens/books').then(({ createEbookPreviewDriver }) => createEbookPreviewDriver())),
+    lazy('scientific', 'flow', () => import('@filens/text/scientific').then(({ createScientificPreviewDriver }) => createScientificPreviewDriver())),
     lazy('heif-image', 'image', () => codec('heif-image')),
     lazy('media', 'video', () => codec('media')),
     lazy('panorama', 'panorama', () => import('@filens/panorama').then(({ createPanoramaPreviewDriver }) =>

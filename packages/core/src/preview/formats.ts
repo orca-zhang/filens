@@ -152,6 +152,9 @@ export const DIRECT_FORMAT_ROUTES: FormatDefinition[] = [
   defineRoute(['tex', 'latex', 'ltx', 'sty', 'cls'], 'code', 'text', {
     contentTypes: ['application/x-tex', 'text/x-tex']
   }),
+  defineRoute(['wl', 'wls'], 'code', 'text', {
+    contentTypes: ['application/vnd.wolfram.wl', 'text/x-wolfram']
+  }),
   defineRoute(['properties'], 'code', 'text', {
     contentTypes: ['text/x-java-properties']
   }),
@@ -1045,6 +1048,11 @@ function legacyContentTypesForSource(sourceFormat: string): string[] {
     case 'sty':
     case 'cls':
       return ['application/x-tex', 'text/x-tex'];
+    case 'wl':
+    case 'wls':
+      return ['application/vnd.wolfram.wl', 'text/x-wolfram'];
+    case 'nb':
+      return ['application/vnd.wolfram.mathematica', 'application/mathematica'];
     case 'properties':
       return ['text/x-java-properties'];
     case 'env':

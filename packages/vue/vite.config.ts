@@ -25,6 +25,7 @@ export default defineConfig({
       '@filens/office/routes': path.resolve(__dirname, '../office/src/routes.ts'),
       '@filens/pdf/routes': path.resolve(__dirname, '../pdf/src/routes.ts'),
       '@filens/text/routes': path.resolve(__dirname, '../text/src/routes.ts'),
+      '@filens/text/scientific': path.resolve(__dirname, '../text/src/scientific.ts'),
       '@filens/xlsx/routes': path.resolve(__dirname, '../xlsx/src/routes.ts'),
       '@filens/archive/style.css': path.resolve(__dirname, '../archive/dist/index.css'),
       '@filens/cad/style.css': path.resolve(__dirname, '../cad/dist/index.css'),

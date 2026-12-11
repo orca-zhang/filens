@@ -1,0 +1,139 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { createTextPreviewRoutes, SCIENTIFIC_FORMAT_ROUTES } from '../src/routes';
+import {
+  createScientificPreviewDriver,
+  renderLatexDocument,
+  renderLatexMath,
+  renderNotebookDocument
+} from '../src/scientific';
+
+describe('LaTeX math and document renderer', () => {
+  it('renders fractions, roots, big operators, matrices, and Greek letters to MathML', () => {
+    const math = renderLatexMath(
+      document,
+      String.raw`\sum_{i=1}^{n} \frac{\alpha_i + \sqrt[3]{x_i}}{\mathbb{R}} = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}`,
+      true
+    );
+    expect(math.tagName.toLowerCase()).toBe('math');
+    expect(math.getAttribute('display')).toBe('block');
+    expect(math.querySelector('munderover')).not.toBeNull();
+    expect(math.querySelector('mfrac')).not.toBeNull();
+    expect(math.querySelector('mroot')).not.toBeNull();
+    expect(math.querySelector('mtable')).not.toBeNull();
+    expect(math.textContent).toContain('∑');
+    expect(math.textContent).toContain('α');
+    expect(math.textContent).toContain('ℝ');
+  });
+
+  it('renders a complete LaTeX document with title, abstract, sections, equations, tables, and theorems', () => {
+    const tex = String.raw`
+\documentclass{article}
+\title{Quantum Harmonic Oscillator}
+\author{Ada Lovelace}
+\date{2026}
+\newcommand{\ket}[0]{\psi}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study $E_n = \hbar \omega (n + \frac{1}{2})$.
+\end{abstract}
+\section{Introduction}
+See \eqref{eq:schrodinger} and \textbf{bold} \emph{italic} \href{javascript:alert(1)}{unsafe} \href{https://example.com}{safe}.
+\begin{equation}\label{eq:schrodinger}
+i\hbar \frac{\partial \ket}{\partial t} = \hat{H}\ket
+\end{equation}
+\begin{theorem}[Energy Levels]
+All eigenvalues are positive.
+\end{theorem}
+\begin{proof}
+Follows from ladder operators.
+\end{proof}
+\begin{tabular}{lc}
+Level & Energy \\ \hline
+0 & $\frac{1}{2}\hbar\omega$ \\
+\end{tabular}
+\end{document}
+`;
+    const el = renderLatexDocument(document, tex);
+    expect(el.querySelector('.filens-latex-title')?.textContent).toBe('Quantum Harmonic Oscillator');
+    expect(el.querySelector('.filens-latex-author')?.textContent).toBe('Ada Lovelace');
+    expect(el.querySelector('.filens-latex-abstract')?.textContent).toContain('ℏ');
+    expect(el.querySelector('.filens-latex-section')?.textContent).toContain('1 Introduction');
+    expect(el.querySelector('.filens-latex-eqnum')?.textContent).toBe('(1)');
+    expect(el.querySelector('.filens-latex-callout--theorem')?.textContent).toContain('Theorem 1 (Energy Levels)');
+    expect(el.querySelector('.filens-latex-qed')?.textContent).toBe('□');
+    expect(el.querySelectorAll('.filens-sci-table tr').length).toBe(2);
+    const links = [...el.querySelectorAll('a')];
+    expect(links[0].getAttribute('href')).toBe('#');
+    expect(links[1].getAttribute('href')).toBe('https://example.com');
+  });
+});
+
+describe('Mathematica / Mathics Notebook (.nb) renderer', () => {
+  it('renders Notebook cells, BoxData MathML, Wolfram named chars, and 2D/3D Graphics SVG', () => {
+    const nb = String.raw`
+(* Content-type: application/vnd.wolfram.mathematica *)
+Notebook[{
+  Cell[CellGroupData[{
+    Cell["Harmonic Simulation", "Title"],
+    Cell[TextData[{"Energy for ", Cell[BoxData[RowBox[{"\[Alpha]", "+", "1"}]]], "."}], "Text"],
+    Cell[BoxData[RowBox[{"Integrate", "[", RowBox[{SuperscriptBox["x", "2"], ",", "x"}], "]"}]], "Input", CellLabel->"In[1]:="],
+    Cell[BoxData[FractionBox[SuperscriptBox["x", "3"], "3"]], "Output", CellLabel->"Out[1]="],
+    Cell[BoxData[GraphicsBox[{RGBColor[1, 0, 0], LineBox[{{0, 0}, {1, 1}, {2, 0}}], CircleBox[{1, 0.5}, 0.4]}, Axes->True]], "Output", CellLabel->"Out[2]="],
+    Cell[BoxData[Graphics3DBox[{Blue, CuboidBox[{0, 0, 0}, {1, 1, 1}], SphereBox[{1, 1, 1}, 0.3]}]], "Output", CellLabel->"Out[3]="]
+  }, Open]]
+}]
+`;
+    const el = renderNotebookDocument(document, nb);
+    expect(el.querySelector('.filens-nb-title')?.textContent).toBe('Harmonic Simulation');
+    expect(el.querySelector('.filens-nb-text math')?.textContent).toContain('α');
+    expect(el.querySelector('.filens-nb-code')?.textContent).toContain('Integrate[x^2,x]');
+    expect(el.querySelector('.filens-nb-math mfrac msup')?.textContent).toBe('x3');
+    const svgs = el.querySelectorAll('svg.filens-nb-graphics');
+    expect(svgs.length).toBe(2);
+    expect(svgs[0].querySelector('polyline')).not.toBeNull();
+    expect(svgs[0].querySelector('ellipse')).not.toBeNull();
+    expect(svgs[1].querySelectorAll('polyline').length).toBe(12); // 12 edges of Cuboid
+  });
+});
+
+describe('ScientificPreviewDriver and routes', () => {
+  it('routes tex/latex/ltx/nb to scientific while preserving sty/cls on text', () => {
+    const routes = createTextPreviewRoutes();
+    expect(SCIENTIFIC_FORMAT_ROUTES.flatMap(r => r.extensions)).toEqual(['tex', 'latex', 'ltx', 'nb']);
+    const texRoute = routes.find(r => r.extensions.includes('tex'));
+    const nbRoute = routes.find(r => r.extensions.includes('nb'));
+    const styRoute = routes.find(r => r.extensions.includes('sty'));
+    expect(texRoute?.driverId).toBe('scientific');
+    expect(nbRoute?.driverId).toBe('scientific');
+    expect(styRoute?.driverId).toBe('text');
+  });
+
+  it('loads LaTeX and toggles between Rendered and Source views', async () => {
+    const container = document.createElement('div');
+    const driver = createScientificPreviewDriver();
+    expect(driver.supports('tex')).toBe(true);
+    expect(driver.supports('nb')).toBe(true);
+    expect(driver.supports('pdf')).toBe(false);
+
+    const session = driver.createSession(container);
+    let rendered = false;
+    session.on('rendered', () => { rendered = true; });
+    const bytes = new TextEncoder().encode(String.raw`\section{Hello} $x^2 + 1$`);
+    await session.load(bytes, {
+      descriptor: {
+        source: bytes,
+        name: 'demo.tex',
+        extension: 'tex'
+      }
+    });
+    expect(rendered).toBe(true);
+    expect(container.querySelector('math msup')).not.toBeNull();
+
+    const toggle = container.querySelector<HTMLButtonElement>('.filens-sci-toggle')!;
+    toggle.click();
+    expect(container.querySelector('pre.filens-sci-code')?.textContent).toContain('\\section{Hello}');
+    session.destroy();
+  });
+});

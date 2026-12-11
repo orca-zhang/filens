@@ -6,9 +6,11 @@ import {
   type PreviewDriver
 } from '@filens/core';
 import { createEbookPreviewDriver } from '@filens/books';
+import { createScientificPreviewDriver } from './scientific';
 
 export function createTextPreviewDrivers(): PreviewDriver[] {
-  return [createTextPreviewDriver(), createHtmlPreviewDriver(), createEbookPreviewDriver()];
+  return [createTextPreviewDriver(), createHtmlPreviewDriver(), createEbookPreviewDriver(), createScientificPreviewDriver()];
 }
 
-export { createTextPreviewRoutes } from './routes';
+export { createScientificPreviewDriver, renderLatexDocument, renderLatexMath, renderNotebookDocument } from './scientific';
+export { createTextPreviewRoutes, SCIENTIFIC_FORMAT_ROUTES } from './routes';

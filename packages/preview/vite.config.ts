@@ -34,6 +34,7 @@ const alias = packages.flatMap(directory => {
   return [
     { find: `@filens/${name}/style.css`, replacement: path.join(root, `packages/${directory}/src/${['design', 'media', 'office', 'text', 'vue'].includes(name) ? 'style.css' : 'styles/index.css'}`) },
     ...(name === 'xlsx' ? [{ find: '@filens/xlsx/table', replacement: path.join(root, 'packages/xlsx/src/table.ts') }] : []),
+    ...(name === 'text' ? [{ find: '@filens/text/scientific', replacement: path.join(root, 'packages/text/src/scientific.ts') }] : []),
     ...(name === 'media' ? [{ find: '@filens/media/codecs', replacement: path.join(root, 'packages/media/src/codec-preview-driver.ts') }] : []),
     ...(name === 'core' ? [{ find: '@filens/core/preview-runtime', replacement: path.join(root, 'packages/core/src/preview-runtime.ts') }] : []),
     ...(name === 'core' ? [{ find: '@filens/core/presentation-support', replacement: path.join(root, 'packages/core/src/presentation-support.ts') }] : []),

@@ -18,6 +18,10 @@
     "./routes": {
       "types": "./dist/routes.d.ts",
       "import": "./dist/routes.js"
+    },
+    "./scientific": {
+      "types": "./dist/scientific.d.ts",
+      "import": "./dist/scientific.js"
     }
   },
   "files": [

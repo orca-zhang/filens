@@ -44,7 +44,7 @@ describe('createVueDefaultPreviewRoutes', () => {
 
     expect(conversionFormats.map((format) => `${format.extension}->${format.targetFormat}`).sort()).toEqual(
       conversionManifest
-        .filter((pair) => !['epub', 'apk', 'ipa'].includes(pair.sourceFormat) && pair.sourceFormat !== pair.targetFormat
+        .filter((pair) => !['epub', 'apk', 'ipa', 'tex', 'latex', 'ltx'].includes(pair.sourceFormat) && pair.sourceFormat !== pair.targetFormat
           && !(pair.sourceFormat === 'dwg' && pair.targetFormat === 'dxf'))
         .map((pair) => `${pair.sourceFormat}->${pair.targetFormat}`).sort()
     );

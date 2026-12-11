@@ -80,6 +80,8 @@ const CODE_FORMATS = new Set([
   'ltx',
   'sty',
   'cls',
+  'wl',
+  'wls',
   'properties',
   'env',
   'conf',
