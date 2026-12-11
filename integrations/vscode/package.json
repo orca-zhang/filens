@@ -27,7 +27,7 @@
         "displayName": "FiLens Preview",
         "selector": [
           {
-            "filenamePattern": "*.{pdf,doc,docx,xls,xlsx,xlsm,xlsb,ppt,pptx,pps,ppsx,odt,ods,odp,pages,numbers,key,epub,mobi,azw3}"
+            "filenamePattern": "*.{pdf,doc,docx,wps,xls,xlsx,xlsm,xlsb,et,ppt,pptx,pps,ppsx,dps,odt,ods,odp,pages,numbers,key,epub,mobi,azw3}"
           }
         ],
         "priority": "default"
@@ -37,7 +37,7 @@
         "displayName": "FiLens Preview",
         "selector": [
           {
-            "filenamePattern": "*.{zip,rar,7z,tar,gz,tgz,bz2,xz,cbz,cbr,dwg,dxf,stl,obj,step,stp,glb,gltf,psd,psb,ai,heic,heif,avif,tif,tiff,mhtml,xmind,drawio,csv,tsv,rtf,svg}"
+            "filenamePattern": "*.{zip,rar,7z,tar,gz,tgz,bz2,xz,cbz,cbr,dwg,dxf,dgn,ifc,rvt,stl,obj,step,stp,glb,gltf,psd,psb,ai,heic,heif,avif,tif,tiff,mhtml,xmind,drawio,csv,tsv,rtf,svg}"
           }
         ],
         "priority": "option"

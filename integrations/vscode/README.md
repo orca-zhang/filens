@@ -1,11 +1,13 @@
 # FiLens for VS Code
 
-Preview PDF, Office, iWork, ebooks, and more in a VS Code editor tab. Files are processed locally, and the preview interface follows your VS Code theme.
+Preview PDF, Office, WPS, iWork, ebooks, archives, CAD/BIM, 3D models, and media directly in a VS Code editor tab. All files are processed 100% locally via the bundled frontend and WebAssembly runtime — no file uploads, external CLI, or background server required.
 
-在 VS Code 标签页中本地预览文件。扩展内置 FiLens 前端和 WASM 运行时，无需上传文件、安装 CLI 或启动服务。
+在 VS Code 标签页中 100% 本地预览 **Office、WPS、PDF、iWork、电子书、压缩包、CAD/BIM、3D 模型与多媒体文件**。扩展内置 FiLens 前端与 WASM 运行时，无需上传文件、安装 CLI 或启动本地服务。
 
-- 右键点击资源管理器中的文件，选择「使用 FiLens 预览」。也可以从命令面板运行同名命令来选文件。
-- 直接打开 PDF、Office、iWork 和常见电子书。压缩包、CAD、3D 模型等也可以通过「重新打开编辑器的方式」选择 **FiLens Preview**。
-- 预览界面随 VS Code 主题变化，文档保留原本的颜色。切换标签页会保留预览位置。
-- 预览铺满编辑器区域。点击预览后按 `F` 切换 VS Code 窗口全屏。全屏时仍可使用编辑器标签栏。
-- 预览为只读。对于分卷压缩包或依赖配套文件的模型，扩展当前仅加载选中的文件。
+## 主要功能
+
+- **多格式直接打开**：直接点击即可预览 PDF、Word/Excel/PowerPoint（含传统二进制 `.doc`/`.xls`/`.ppt` 与 `.wps`/`.et`/`.dps`）、Apple Pages/Numbers/Keynote 及 EPUB/MOBI/AZW3 电子书。
+- **工程与压缩包预览**：支持压缩包（ZIP/RAR/7z/TAR）、CAD/BIM（DXF/DWG/DGN/IFC/RVT）、3D 模型（STEP/GLB/OBJ/STL）、设计稿（PSD/PSB/AI）、思维导图（XMind/Draw.io）及 HEIF/AVIF/TIFF 等图片；可通过「重新打开编辑器的方式」选择 **FiLens Preview**。
+- **右键快速预览**：右键点击资源管理器中的文件选择「使用 FiLens 预览」，或从命令面板运行同名命令。
+- **原生主题融合与全屏**：预览界面自动跟随 VS Code 明暗主题，文档内容保持原色；切换标签页保留阅读位置；点击预览后按 `F` 切换窗口全屏。
+- **本地只读安全**：所有解析与解密均在本地完成，受保护文档释放后立即清零内存；扩展当前为只读预览模式。
