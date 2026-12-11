@@ -48,17 +48,17 @@
 .filens-sci-scroll {
   flex: 1 1 auto;
   overflow: auto;
-  padding: 12px 16px 28px;
+  padding: 18px 16px 36px;
   -webkit-overflow-scrolling: touch;
 }
 
 .filens-sci-page {
-  max-width: 780px;
+  max-width: 816px;
   margin: 0 auto;
-  padding: 28px 52px 40px;
+  padding: 72px 76px;
   background: #ffffff;
-  border-radius: 3px;
-  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.1);
+  border-radius: 2px;
+  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.12);
   transform-origin: top center;
   line-height: 1.42;
   font-size: 14.7px;
@@ -78,7 +78,8 @@
 
 .filens-latex-titleblock {
   text-align: center;
-  margin-bottom: 1.4em;
+  padding-top: 2em;
+  margin-bottom: 1.5em;
   padding-bottom: 0;
 }
 
