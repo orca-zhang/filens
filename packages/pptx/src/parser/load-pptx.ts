@@ -1,6 +1,9 @@
 import { loadPptxArchive, type PptxArchive, type PptxArchiveOptions } from './archive';
-import { parseChartExSpace } from './chart-ex';
-import { buildSmartArtFallbackShapes } from './smartart-fallback';
+import { ensureSsf } from '../lazy-ssf';
+type ParseChartExSpaceFn = typeof import('./chart-ex')['parseChartExSpace'];
+type BuildSmartArtFallbackFn = typeof import('./smartart-fallback')['buildSmartArtFallbackShapes'];
+let cachedParseChartExSpace: ParseChartExSpaceFn | undefined;
+let cachedBuildSmartArtFallback: BuildSmartArtFallbackFn | undefined;
 import { customArcAsCubics } from '../drawingml-arc';
 import { formatChartDate, isChartDateSerial } from '../chart-dates';
 import { formatChartDataValue, formatChartPercent, formatXYLabelValue } from '../chart-number-format';
@@ -1003,6 +1006,15 @@ async function parseSlide(
   const colorMap = layout?.colorMap ?? { ...DEFAULT_CLR_MAP };
   const diagramParts = await preloadDiagramParts(zip, relationships);
   const chartSpaces = await preloadChartParts(zip, relationships);
+  if (Object.keys(chartSpaces).length > 0) {
+    await ensureSsf();
+    if (!cachedParseChartExSpace && Object.values(relationships).some(rel => rel.type === REL_TYPES.chartEx)) {
+      cachedParseChartExSpace = (await import('./chart-ex')).parseChartExSpace;
+    }
+  }
+  if (!cachedBuildSmartArtFallback && Object.keys(diagramParts.dataModels).length > 0) {
+    cachedBuildSmartArtFallback = (await import('./smartart-fallback')).buildSmartArtFallbackShapes;
+  }
   const slideWarnings = warnings;
   const context: ParseContext = {
     theme,
@@ -2447,7 +2459,7 @@ function parseChartExGraphicFrameDraft(
     const accents = ['accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6'] as const;
     return context.theme.colors[accents[index % accents.length]] ?? '#2F6BFF';
   };
-  const parsed = parseChartExSpace(chartSpace, accent);
+  const parsed = cachedParseChartExSpace?.(chartSpace, accent);
   if (!parsed) return undefined;
 
   const transformInfo = parseTransform(node['p:xfrm'], context.group);
@@ -3503,7 +3515,7 @@ function parseDiagramGraphicFrameDrafts(node: XmlRecord, graphicData: XmlRecord,
       : undefined;
   if (!drawing) {
     const transformInfo = parseTransform(node['p:xfrm'], context.group);
-    const fallback = buildSmartArtFallbackShapes(
+    const fallback = cachedBuildSmartArtFallback?.(
       dataModel,
       transformInfo.transform,
       context.theme,

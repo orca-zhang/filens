@@ -1,5 +1,5 @@
 import type { ChartDateAxis, ChartTimeUnit } from '@filens/core/presentation-support';
-import SSF from 'ssf';
+import { getSsf } from './lazy-ssf';
 
 const DAY = 86_400_000;
 const EPOCH_1900 = Date.UTC(1899, 11, 31);
@@ -8,20 +8,32 @@ const MARCH_1900 = Date.UTC(1900, 2, 1);
 const LAST_1900_DATE = 2_958_465;
 const EPOCH_OFFSET = 1_462;
 
+function fallbackDateCode(serial: number, date1904: boolean): { y: number; m: number; d: number } {
+  const days = Math.floor(serial);
+  const adjusted = !date1904 && days > 59 ? days - 1 : days;
+  const date = new Date((date1904 ? EPOCH_1904 : EPOCH_1900) + adjusted * DAY);
+  return { y: date.getUTCFullYear(), m: date.getUTCMonth() + 1, d: date.getUTCDate() };
+}
+
 export function isChartDateSerial(value: number, date1904: boolean): boolean {
   return value >= 0 && value < LAST_1900_DATE - (date1904 ? EPOCH_OFFSET : 0) + 1;
 }
 
 export function formatChartDate(serial: number, axis: ChartDateAxis): string {
+  const ssf = getSsf();
   const options = { date1904: axis.date1904 };
-  if (axis.formatCode && axis.formatCode.length <= 255) {
-    try {
-      return SSF.format(axis.formatCode, serial, options);
-    } catch {
-      // Keep labels readable when a chart uses a format SSF cannot interpret.
+  if (ssf) {
+    if (axis.formatCode && axis.formatCode.length <= 255) {
+      try {
+        return ssf.format(axis.formatCode, serial, options);
+      } catch {
+        // Keep labels readable when a chart uses a format SSF cannot interpret.
+      }
     }
+    return ssf.format('m/d/yyyy', serial, options);
   }
-  return SSF.format('m/d/yyyy', serial, options);
+  const { y, m, d } = fallbackDateCode(serial, axis.date1904);
+  return `${m}/${d}/${y}`;
 }
 
 function calendarSerial(timestamp: number, date1904: boolean): number {
@@ -32,7 +44,8 @@ function calendarSerial(timestamp: number, date1904: boolean): number {
 function shiftDate(serial: number, unit: ChartTimeUnit, amount: number, date1904: boolean): number {
   if (amount === 0) return serial;
   if (unit === 'days') return serial + amount;
-  const { y, m, d } = SSF.parse_date_code(serial, { date1904 });
+  const ssf = getSsf();
+  const { y, m, d } = ssf ? ssf.parse_date_code(serial, { date1904 }) : fallbackDateCode(serial, date1904);
   const first = new Date(Date.UTC(y, m - 1 + amount * (unit === 'years' ? 12 : 1), 1));
   const year = first.getUTCFullYear(), month = first.getUTCMonth();
   const syntheticFebruary = !date1904 && year === 1900 && month === 1;
@@ -43,7 +56,8 @@ function shiftDate(serial: number, unit: ChartTimeUnit, amount: number, date1904
 
 function floorDate(serial: number, unit: ChartTimeUnit, date1904: boolean): number {
   if (unit === 'days') return Math.floor(serial);
-  const { y, m } = SSF.parse_date_code(Math.floor(serial), { date1904 });
+  const ssf = getSsf();
+  const { y, m } = ssf ? ssf.parse_date_code(Math.floor(serial), { date1904 }) : fallbackDateCode(Math.floor(serial), date1904);
   return calendarSerial(Date.UTC(y, unit === 'years' ? 0 : m - 1, 1), date1904);
 }
 

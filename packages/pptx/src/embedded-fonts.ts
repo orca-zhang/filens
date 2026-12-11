@@ -1,6 +1,5 @@
 import { bindPreviewEmbeddedFonts, type ParsedPresentation } from '@filens/core/presentation-support';
 import type { PptxArchiveEntry } from './parser/archive';
-import { decodeEmbeddedPptxFont } from './decode-embedded-font';
 
 export interface EmbeddedPptxFont {
   family: string;
@@ -39,6 +38,7 @@ export function preparePptxEmbeddedFonts(presentation: ParsedPresentation, fonts
   }, { once: true });
 
   return async () => {
+    const { decodeEmbeddedPptxFont } = await import('./decode-embedded-font');
     for (const { family, faces } of fonts) {
       for (const { entry, descriptors } of faces) {
         if (signal.aborted) return false;

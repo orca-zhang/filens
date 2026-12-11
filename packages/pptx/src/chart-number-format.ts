@@ -1,4 +1,4 @@
-import SSF from 'ssf';
+import { getSsf } from './lazy-ssf';
 import type { ChartDataLabel } from '@filens/core/presentation-support';
 
 export function formatXYLabelValue(value: number, label: ChartDataLabel, cachedFormat: string | undefined): string {
@@ -18,10 +18,13 @@ export function formatChartDataValue(value: number, formatCode: string | undefin
   const format = /^([#,0]+)(?:\.([0#]+))?(%)?$/.exec(formatCode ?? '');
   if (!format) {
     if (formatCode && formatCode !== 'General' && formatCode.length <= 255) {
-      try {
-        return SSF.format(formatCode, value).trim();
-      } catch {
-        // An invalid format leaves the cached value visible.
+      const ssf = getSsf();
+      if (ssf) {
+        try {
+          return ssf.format(formatCode, value).trim();
+        } catch {
+          // An invalid format leaves the cached value visible.
+        }
       }
     }
     return String(value);
