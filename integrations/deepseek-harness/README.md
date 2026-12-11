@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md)
 
-`dsh-filens` integrates natively with DSH's document sidebar, providing **local previews for 450 file formats** and three independently switchable plugins:
+`dsh-filens` integrates natively with DSH's document sidebar, providing **local previews for 472 file formats** and three independently switchable plugins:
 
 | Entry | What it does |
 | --- | --- |
@@ -14,7 +14,7 @@ Native sidebar previews embed directly in DSH's existing file preview pane. FiLe
 
 **New in 0.1.7:** a third, independently switchable **File workspace** plugin adds a full-page file gallery and reading canvas. It gathers supported local file references and attachments from paginated session history, retains each source occurrence, and links back to its message or question. Local file selection, drag-and-drop, thumbnails, filters and search reuse the sidebar's preview core. Use **Refresh session files** to rescan. Browser-selected files must be reopened after a reload; deleted or inaccessible source files cannot be previewed. Developer information appears in the bottom corner. The reader’s **Related files** section lists up to six files by shared message, question, folder or session, explains each relationship, and opens the file on click. Recommendations use existing references only. Collapsed sessions use group cards aligned with the file grid with up to four real file thumbnails with type-cover fallbacks. Files without thumbnails use folded-page type covers. Session labels use short human-readable titles with the full title on hover. Temporary session artifacts are hidden by default with a reveal button; useful results in OS temporary directories and explicitly selected local files remain visible. The reader file list is 144–160px wide. The file details card follows ZimaOS Photos with a fixed filename header, scrolling sections, three-column related-file thumbnails and a bottom sheet in narrow windows. Sizes use actual bytes after reading; session reference dates are labeled separately from local modification dates. [Actual DSH screenshots, validation scope and reproduction](../../docs/assets/dsh-workspace/README.md).
 
-The **`dsh-filens@0.1.12` supports 450 source-file extensions** (451 route entries including internal `cad-json`). Counts use unique extensions and include direct previews and previews after local WASM conversion. Source builds use the current shared manifest; their exact count is in the build's `lib/support.json`. See the [support matrix](../../docs/support-matrix.md) and [validation record](VALIDATION.md) for format coverage and fidelity limits.
+The **`dsh-filens@0.1.13` supports 472 source-file extensions** (473 route entries including internal `cad-json`). Counts use unique extensions and include direct previews and previews after local WASM conversion. Source builds use the current shared manifest; their exact count is in the build's `lib/support.json`. See the [support matrix](../../docs/support-matrix.md) and [validation record](VALIDATION.md) for format coverage and fidelity limits.
 
 **0.1.12:** updates the shared preview runtime to 0.3.8 and CLI to 0.5.8, including deferred HEIF resources and the latest directory-search and transparent-scan OCR improvements. Supports same-origin runtime loading in DSH Desktop 0.2.3-alpha.2 while retaining 0.2.2-rc.1 compatibility. The peer declaration includes Cordis 4.2 for the latest Desktop.
 

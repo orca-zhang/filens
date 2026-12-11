@@ -1,5 +1,6 @@
 import {
   bindPreviewFontLoading,
+  renderEmbeddedTexMath,
   type PreviewFontReference,
   type PreviewFontRefresh,
   type FlowPreviewState,
@@ -316,7 +317,10 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
           for (const area of result.endnotes) for (const part of (yield* paginateNotes(area, paginator))) notes.push(part);
         };
         if ((result.footnotes.length || result.endnotes.length) && !await runDocxLayout(layoutNotes(), current)) return;
-        if (result.wrapper) updateDocxPageFields(result.wrapper);
+        if (result.wrapper) {
+          updateDocxPageFields(result.wrapper);
+          void renderEmbeddedTexMath(result.wrapper);
+        }
         const flow = result.areas || notes.length ? indexDocxFlow(result.areas ?? new Map(), notes) : undefined;
         return { ...result, flow };
       };

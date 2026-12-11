@@ -328,6 +328,7 @@ export default defineConfig({
       '@filens/office/routes': path.resolve(__dirname, '../../packages/office/src/routes.ts'),
       '@filens/pdf/routes': path.resolve(__dirname, '../../packages/pdf/src/routes.ts'),
       '@filens/text/routes': path.resolve(__dirname, '../../packages/text/src/routes.ts'),
+      '@filens/text/scientific': path.resolve(__dirname, '../../packages/text/src/scientific.ts'),
       '@filens/xlsx/routes': path.resolve(__dirname, '../../packages/xlsx/src/routes.ts'),
       'filens-step': path.resolve(__dirname, '../../packages/step/src/index.ts'),
       '@filens/archive/style.css': path.resolve(__dirname, '../../packages/archive/src/styles/index.css'),

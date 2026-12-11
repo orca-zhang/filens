@@ -1,0 +1,78 @@
+(* Content-type: application/vnd.wolfram.mathematica *)
+Notebook[{
+  Cell[CellGroupData[{
+    Cell["Damped Harmonic Oscillator Simulation", "Title"],
+    Cell["Symbolic solution and phase trajectory in Wolfram / Mathics", "Subtitle"],
+    Cell[CellGroupData[{
+      Cell["1. Governing Equation", "Section"],
+      Cell[TextData[{
+        "Consider a damped harmonic oscillator with damping ratio ",
+        Cell[BoxData[RowBox[{"\[Zeta]", "=", "0.15"}]]],
+        " and natural angular frequency ",
+        Cell[BoxData[RowBox[{"\[Omega]", "=", "2", "\[Pi]"}]]],
+        ". The symbolic solution is computed below:"
+      }], "Text"],
+      Cell[BoxData[RowBox[{
+        "DSolve", "[", RowBox[{
+          RowBox[{
+            RowBox[{SuperscriptBox["x", "''"], "[", "t", "]"}], "+",
+            RowBox[{"2", "\[Zeta]", "\[Omega]", RowBox[{SuperscriptBox["x", "'"], "[", "t", "]"}]}], "+",
+            RowBox[{SuperscriptBox["\[Omega]", "2"], RowBox[{"x", "[", "t", "]"}]}], "==", "0"
+          }], ",", RowBox[{"x", "[", "t", "]"}], ",", "t"
+        }], "]"
+      }]], "Input", CellLabel->"In[1]:="],
+      Cell[BoxData[RowBox[{
+        RowBox[{"x", "[", "t", "]"}], "->",
+        RowBox[{
+          SuperscriptBox["\[ExponentialE]", RowBox[{"-", "\[Zeta]", "\[Omega]", "t"}]],
+          RowBox[{"Cos", "[", RowBox[{SqrtBox[RowBox[{"1", "-", SuperscriptBox["\[Zeta]", "2"]}]], "\[Omega]", "t"}], "]"}]
+        }]
+      }]], "Output", CellLabel->"Out[1]="],
+      Cell[BoxData[RowBox[{
+        "Integrate", "[", RowBox[{
+          FractionBox[RowBox[{"Sin", "[", "x", "]"}], "x"], ",",
+          RowBox[{"{", RowBox[{"x", ",", "0", ",", "\[Infinity]"}], "}"}]
+        }], "]"
+      }]], "Input", CellLabel->"In[2]:="],
+      Cell[BoxData[FractionBox["\[Pi]", "2"]], "Output", CellLabel->"Out[2]="]
+    }, Open]],
+    Cell[CellGroupData[{
+      Cell["2. Damped Wave Response (2D Graphics)", "Section"],
+      Cell[BoxData[RowBox[{
+        "Plot", "[", RowBox[{
+          RowBox[{SuperscriptBox["\[ExponentialE]", RowBox[{"-", "0.18", "t"}]], RowBox[{"Cos", "[", RowBox[{"2", "t"}], "]"}]}],
+          ",", RowBox[{"{", RowBox[{"t", ",", "0", ",", "10"}], "}"}]
+        }], "]"
+      }]], "Input", CellLabel->"In[3]:="],
+      Cell[BoxData[GraphicsBox[{
+        RGBColor[0.09, 0.42, 0.72],
+        Thickness[0.008],
+        LineBox[{
+          {0, 1.0}, {0.4, 0.648}, {0.8, -0.025}, {1.2, -0.594}, {1.6, -0.748},
+          {2.0, -0.456}, {2.4, 0.057}, {2.8, 0.464}, {3.2, 0.558}, {3.6, 0.319},
+          {4.0, -0.071}, {4.4, -0.359}, {4.8, -0.415}, {5.2, -0.221}, {5.6, 0.073},
+          {6.0, 0.275}, {6.4, 0.308}, {6.8, 0.151}, {7.2, -0.068}, {7.6, -0.210},
+          {8.0, -0.227}, {8.4, -0.102}, {8.8, 0.061}, {9.2, 0.160}, {9.6, 0.167}, {10.0, 0.067}
+        }],
+        RGBColor[0.86, 0.25, 0.18],
+        Dashed,
+        LineBox[{{0, 1.0}, {1, 0.835}, {2, 0.698}, {3, 0.583}, {4, 0.487}, {5, 0.407}, {6, 0.340}, {7, 0.284}, {8, 0.237}, {9, 0.198}, {10, 0.165}}],
+        LineBox[{{0, -1.0}, {1, -0.835}, {2, -0.698}, {3, -0.583}, {4, -0.487}, {5, -0.407}, {6, -0.340}, {7, -0.284}, {8, -0.237}, {9, -0.198}, {10, -0.165}}]
+      }, Axes->True]], "Output", CellLabel->"Out[3]="]
+    }, Open]],
+    Cell[CellGroupData[{
+      Cell["3. 3D Phase-Space Spiral (Graphics3D)", "Section"],
+      Cell[BoxData[Graphics3DBox[{
+        RGBColor[0.45, 0.52, 0.62],
+        CuboidBox[{-1, -1, 0}, {1, 1, 2}],
+        RGBColor[0.05, 0.50, 0.52],
+        Line3DBox[{
+          {1.0, 0.0, 0.0}, {0.71, 0.71, 0.25}, {0.0, 0.90, 0.50}, {-0.60, 0.60, 0.75},
+          {-0.78, 0.0, 1.0}, {-0.52, -0.52, 1.25}, {0.0, -0.66, 1.50}, {0.42, -0.42, 1.75}, {0.54, 0.0, 2.0}
+        }],
+        RGBColor[0.86, 0.25, 0.18],
+        SphereBox[{0.54, 0.0, 2.0}, 0.12]
+      }]], "Output", CellLabel->"Out[4]="]
+    }, Open]]
+  }, Open]]
+}]

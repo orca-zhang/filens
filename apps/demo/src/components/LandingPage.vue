@@ -242,10 +242,10 @@ const formatFamilies = [
     formats: 'XMind · MM · OPML · MMAP', sample: 'mm'
   },
   {
-    zh: '代码与配置', en: 'Code & config', icon: '</>', color: '#597f9a',
-    descriptionZh: '查看源码、配置与行号。',
-    descriptionEn: 'Read source and configuration with line numbers.',
-    formats: 'TS · JS · Python · JSON · YAML', sample: 'ts'
+    zh: '代码与科学文档', en: 'Code & scientific docs', icon: '</>', color: '#597f9a',
+    descriptionZh: '查看源码与配置，或直接排版 LaTeX 公式与 Mathematica / Mathics 笔记本。',
+    descriptionEn: 'Read source and config, or render LaTeX MathML papers and Mathematica / Mathics notebooks.',
+    formats: 'TS · Python · LaTeX · NB · WL', sample: 'ts'
   },
   {
     zh: '电子书', en: 'Ebooks', icon: 'BOOK', color: '#9b7958',
@@ -278,8 +278,8 @@ function applyLocale(): void {
     ?.setAttribute(
       'content',
       t(
-        '探微（filens）：450 种格式纯前端预览，349 种格式 Agent CLI。原生 PPTX、iWork 15 协议解析、DJI / Insta360 厂商标定与实时全景视频。本地文件无需上传。',
-        'filens: browser previews for 450 formats and an Agent CLI for 349. Native PPTX, iWork 15 parsing, and calibrated DJI / Insta360 panoramas and video. Local files stay on your device.'
+        '探微（filens）：472 种格式纯前端预览，349 种格式 Agent CLI。原生 PPTX、iWork 15 协议解析、DJI / Insta360 厂商标定与实时全景视频。本地文件无需上传。',
+        'filens: browser previews for 472 formats and an Agent CLI for 349. Native PPTX, iWork 15 parsing, and calibrated DJI / Insta360 panoramas and video. Local files stay on your device.'
       )
     );
 }
@@ -389,7 +389,7 @@ async function playDemo(): Promise<void> {
               'Native PPTX. iWork 15. Camera panoramas. Right in your browser.'
             )
           }}<br />
-          {{ t('支持 450 种格式，在浏览器里打开。本地文件，无需上传。', 'Preview 450 file formats in your browser. Local files stay with you.') }}
+          {{ t('支持 472 种格式，在浏览器里打开。本地文件，无需上传。', 'Preview 472 file formats in your browser. Local files stay with you.') }}
         </p>
         <div class="hero-actions">
           <label class="button button-dark upload-button"

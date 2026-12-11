@@ -9,7 +9,7 @@ import type {
   ViewerState
 } from '@filens/core/presentation-support';
 import {
-  bindPreviewTouchGestures, clamp, collectSlideFontReferences, fontFamilyKey, MediaRegistry, observeHostFontLoads, throwIfAborted
+  bindPreviewTouchGestures, clamp, collectSlideFontReferences, fontFamilyKey, MediaRegistry, observeHostFontLoads, renderEmbeddedTexMath, throwIfAborted
 } from '@filens/core/presentation-support';
 import { preparePptxEmbeddedFonts } from './embedded-fonts';
 import { commentAnchors, slidesWithCommentSources } from './comment-references';
@@ -888,6 +888,7 @@ export class PptxViewer implements ViewerInstance {
       translate: this.options.translate,
       openAttachment: this.openAttachment
     });
+    void renderEmbeddedTexMath(slide);
     const focused = stage.ownerDocument.activeElement as HTMLElement | null;
     const trigger = stage.contains(focused) ? focused?.dataset.animationTrigger : undefined;
     stage.replaceChildren(slide);

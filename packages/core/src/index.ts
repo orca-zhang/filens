@@ -6,6 +6,7 @@ export type { ZipEntry, ZipArchiveOptions } from './parser/zip';
 export { attachmentFilename, describeAttachmentSource, readOfficeAttachments, unwrapOfficeAttachment } from './parser/attachments';
 export * from './archive-volumes';
 export { MediaRegistry } from './render/media-registry';
+export { renderEmbeddedTexMath } from './render/embedded-tex';
 export * from './rendering';
 export { applyTint, applyLumMod } from './utils/colors';
 export * from './preview';

@@ -15,6 +15,7 @@ export {
   resolvePathGradientOrigin, withTextMeasurementScope, type PatternFillStyle
 } from './render/content';
 export { MediaRegistry, type MediaResolver } from './render/media-registry';
+export { renderEmbeddedTexMath } from './render/embedded-tex';
 export { createMetafileDecoder } from './render/metafile';
 export { applyLinearTint, applyLumMod, applyLumOff, applyShade, applyTint, hexToRgb, hslToRgb, resolveThemeColor, rgbToHex, rgbToHsl } from './utils/colors';
 export { asArray, clamp, deepClone, resolvePartPath, toNumber } from './utils/common';
