@@ -1,17 +1,17 @@
 import { PreviewPasswordError } from '../preview/password';
 import { openUnencryptedZipArchive as openUnencryptedZipBytes, readEntryText, type ZipEntry, type ZipArchiveOptions } from './zip-reader';
-import { openZipSource, type ZipBlobSource } from './zip-source';
+import { openZipSource, type ZipBlobSource, type ZipSourceOptions } from './zip-source';
 
 export type { ZipEntry, ZipArchiveOptions } from './zip-reader';
-export type { ZipBlobSource } from './zip-source';
+export type { ZipBlobSource, ZipSourceOptions } from './zip-source';
 
 /** Open a ZIP whose encryption, if any, is handled by the document format. */
-export function openUnencryptedZipArchive(source: Uint8Array | string | ZipBlobSource, options: ZipArchiveOptions = {}): Promise<Map<string, ZipEntry>> {
+export function openUnencryptedZipArchive(source: Uint8Array | string | ZipBlobSource, options: ZipSourceOptions = {}): Promise<Map<string, ZipEntry>> {
   return openArchiveSource(source, options, openUnencryptedZipBytes);
 }
 
 /** Add lazy password support to the shared ordinary document ZIP reader. */
-export function openZipArchive(source: Uint8Array | string | Blob, options: ZipArchiveOptions = {}): Promise<Map<string, ZipEntry>> {
+export function openZipArchive(source: Uint8Array | string | Blob, options: ZipSourceOptions = {}): Promise<Map<string, ZipEntry>> {
   return openArchiveSource(source, options, async (bytes, options) => {
     try { return await openUnencryptedZipBytes(bytes, options); }
     catch (error) {
@@ -21,7 +21,7 @@ export function openZipArchive(source: Uint8Array | string | Blob, options: ZipA
   });
 }
 
-async function openArchiveSource(source: Uint8Array | string | ZipBlobSource, options: ZipArchiveOptions,
+async function openArchiveSource(source: Uint8Array | string | ZipBlobSource, options: ZipSourceOptions,
   open: (bytes: Uint8Array, options: ZipArchiveOptions) => Promise<Map<string, ZipEntry>>): Promise<Map<string, ZipEntry>> {
   if (ArrayBuffer.isView(source)) return open(source, options);
   const bytes = await openZipSource(source, options);

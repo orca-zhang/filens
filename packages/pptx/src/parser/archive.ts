@@ -62,7 +62,7 @@ export async function loadPptxArchive(source: PptxSource, { signal, zipEntries, 
   let indexed: ReadonlyMap<string, ZipEntry>;
   try {
     throwIfAborted(signal);
-    indexed = zipEntries ?? await openZipArchive(input!, { signal, sensitive });
+    indexed = zipEntries ?? await openZipArchive(input!, { signal, sensitive, minRemoteRangeBytes: 16 * 1024 * 1024 });
     throwIfAborted(signal);
     if (releaseSource) signal?.addEventListener('abort', releaseSource, { once: true });
   } catch (error) {
