@@ -1,5 +1,11 @@
-#![allow(dead_code)]
-include!("main.rs");
+use serde::Serialize;
+use std::collections::HashSet;
+use std::env;
+use std::fs::{self, File};
+use std::path::Path;
+use std::process;
+use std::time::Instant;
+use zeroize::Zeroizing;
 
 const MAX_REVIT_BYTES: u64 = 64 << 20;
 const MAX_REVIT_GLB_BIN_BYTES: usize = 64 << 20;
@@ -7,6 +13,178 @@ const MAX_REVIT_GLB_NODES: usize = 25_000;
 const MAX_REVIT_LINKED_PROJECTS: usize = 16;
 const MAX_REVIT_LINK_DEPTH: usize = 2;
 const REVIT_BACKEND: &str = "revit-preview";
+const FIDELITY: &str = "lightweight";
+
+#[derive(Default)]
+struct Request {
+    operation: String,
+    input: String,
+    output: String,
+    source: String,
+    target: String,
+    options: String,
+    result: String,
+    options_json: serde_json::Value,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Metrics {
+    elapsed_ms: u128,
+    input_size: u64,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ResultContract {
+    ok: bool,
+    source_format: String,
+    target_format: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    backend: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    fidelity: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    content_type: String,
+    warnings: Vec<String>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    error_code: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    error_message: String,
+    metrics: Metrics,
+}
+
+#[derive(Debug)]
+struct ConvertError {
+    code: &'static str,
+    message: String,
+}
+
+fn parse_error(message: String) -> ConvertError {
+    ConvertError { code: "parse_error", message }
+}
+
+fn conversion_error(message: String) -> ConvertError {
+    ConvertError { code: "conversion_error", message }
+}
+
+fn io_error(message: String) -> ConvertError {
+    ConvertError { code: "io_error", message }
+}
+
+fn normalize_format(value: &str) -> String {
+    value.trim().trim_start_matches('.').to_ascii_lowercase()
+}
+
+fn content_type(format: &str) -> &'static str {
+    match format {
+        "glb" => "model/gltf-binary",
+        _ => "application/octet-stream",
+    }
+}
+
+fn parse_request(request: &mut Request) -> Result<(), String> {
+    let mut args = env::args().skip(1);
+    while let Some(flag) = args.next() {
+        let value = args
+            .next()
+            .ok_or_else(|| format!("missing value for {flag}"))?;
+        match flag.as_str() {
+            "--operation" => request.operation = value,
+            "--input" => request.input = value,
+            "--output" => request.output = value,
+            "--source" => request.source = normalize_format(&value),
+            "--target" => request.target = normalize_format(&value),
+            "--options" => request.options = value,
+            "--result" => request.result = value,
+            _ => return Err(format!("flag provided but not defined: {flag}")),
+        }
+    }
+    for (value, message) in [
+        (&request.input, "missing --input"),
+        (&request.output, "missing --output"),
+        (&request.source, "missing --source"),
+        (&request.target, "missing --target"),
+        (&request.result, "missing --result"),
+    ] {
+        if value.is_empty() {
+            return Err(message.into());
+        }
+    }
+    if !request.options.is_empty() {
+        match fs::read_to_string(&request.options).map(Zeroizing::new) {
+            Ok(text) if !text.trim().is_empty() => {
+                let mut options = serde_json::from_str::<serde_json::Value>(&text)
+                    .map_err(|error| format!("parse options: {error}"))?;
+                if let Some(map) = options.as_object_mut() {
+                    map.remove("password");
+                }
+                request.options_json = options;
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("read options: {error}")),
+        }
+    }
+    Ok(())
+}
+
+fn validate_input(request: &Request, input_size: u64) -> Result<(), ConvertError> {
+    let metadata = fs::metadata(&request.input).map_err(|error| io_error(format!("stat input: {error}")))?;
+    if !metadata.is_file() {
+        return Err(io_error(format!("input is a directory: {}", request.input)));
+    }
+    debug_assert_eq!(metadata.len(), input_size);
+    Ok(())
+}
+
+fn success(request: &Request, input_size: u64, backend: &str, warning: &str) -> ResultContract {
+    ResultContract {
+        ok: true,
+        source_format: request.source.clone(),
+        target_format: request.target.clone(),
+        backend: backend.into(),
+        fidelity: FIDELITY.into(),
+        content_type: content_type(&request.target).into(),
+        warnings: if warning.is_empty() { Vec::new() } else { vec![warning.into()] },
+        metrics: Metrics { elapsed_ms: 0, input_size },
+        ..Default::default()
+    }
+}
+
+fn failure(
+    request: &Request,
+    code: &'static str,
+    message: String,
+    input_size: u64,
+    backend: Option<&str>,
+) -> ResultContract {
+    ResultContract {
+        source_format: request.source.clone(),
+        target_format: request.target.clone(),
+        backend: backend.unwrap_or_default().into(),
+        fidelity: if backend.is_some() { FIDELITY.into() } else { String::new() },
+        content_type: if backend.is_some() { content_type(&request.target).into() } else { String::new() },
+        warnings: Vec::new(),
+        error_code: code.into(),
+        error_message: message,
+        metrics: Metrics { elapsed_ms: 0, input_size },
+        ..Default::default()
+    }
+}
+
+fn write_result(path: &str, mut result: ResultContract, elapsed_ms: u128) -> Result<(), String> {
+    if path.is_empty() {
+        return Err(result.error_message);
+    }
+    result.metrics.elapsed_ms = elapsed_ms;
+    if let Some(parent) = Path::new(path).parent() {
+        fs::create_dir_all(parent).map_err(|error| format!("create result directory: {error}"))?;
+    }
+    let mut json = serde_json::to_vec_pretty(&result).map_err(|error| format!("encode result: {error}"))?;
+    json.push(b'\n');
+    fs::write(path, json).map_err(|error| format!("write result: {error}"))
+}
 
 #[derive(Clone, Debug)]
 struct LinkedProjectSpec {

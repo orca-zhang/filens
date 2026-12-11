@@ -2526,6 +2526,15 @@ function batchableStrokeSegment(
         strokeWidth: entity.lineWeight != null && entity.lineWeight > 0 ? entity.lineWeight : undefined
       };
     }
+    case 'circle': {
+      if (!(entity.radius > 0)) return null;
+      const c = toSvgPoint(entity.center, bounds);
+      const r = entity.radius;
+      return {
+        segment: `M ${c.x - r} ${c.y} A ${r} ${r} 0 1 0 ${c.x + r} ${c.y} A ${r} ${r} 0 1 0 ${c.x - r} ${c.y}`,
+        strokeWidth: entity.lineWeight != null && entity.lineWeight > 0 ? entity.lineWeight : undefined
+      };
+    }
     case 'spline': {
       const d = splinePath(entity, bounds);
       if (!d) return null;

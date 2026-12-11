@@ -83,6 +83,37 @@ describe('CAD SVG stroke path batching', () => {
     }
   });
 
+  it('batches circles alongside lines on large drawings', async () => {
+    const parts: string[] = [
+      '0', 'SECTION', '2', 'HEADER', '0', 'ENDSEC',
+      '0', 'SECTION', '2', 'ENTITIES'
+    ];
+    for (let i = 0; i < 400; i++) {
+      parts.push('0', 'CIRCLE', '8', 'VIAS', '62', '3', '10', String(i * 10), '20', '0', '40', '2');
+    }
+    parts.push('0', 'ENDSEC', '0', 'EOF', '');
+    const dxf = new TextEncoder().encode(parts.join('\n'));
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const driver = createCadPreviewDriver();
+    const session = driver.createSession(host);
+    try {
+      await session.load(dxf, {
+        descriptor: { source: dxf, format: 'dxf', name: 'vias.dxf' },
+        route: { sourceFormat: 'dxf', targetFormat: 'dxf', family: 'cad', driverId: 'cad' }
+      });
+      const svg = host.querySelector('svg.cadv-canvas');
+      expect(svg?.querySelectorAll('circle')).toHaveLength(0);
+      const batched = [...(svg?.querySelectorAll('path[data-cad-batched="true"]') ?? [])];
+      expect(batched).toHaveLength(1);
+      expect(batched[0].getAttribute('data-cad-batch-count')).toBe('400');
+      expect(batched[0].getAttribute('data-layer')).toBe('VIAS');
+    } finally {
+      session.destroy();
+      host.remove();
+    }
+  });
+
   it('keeps individual SVG line elements for small drawings below batch threshold', async () => {
     const dxf = buildMultiLayerLineDxf(5, ['WALLS', 'GRID']);
     const host = document.createElement('div');

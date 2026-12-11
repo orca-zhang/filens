@@ -3,12 +3,34 @@
 use crate::workspace::Workspace;
 use anyhow::{Result, bail, ensure};
 use serde_json::{Value, json};
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use wasmi::{
-    Caller, Engine, ExternType, Instance, Linker, Memory, Module, Store, StoreLimits, Val,
+    Caller, CompilationMode, Config, Engine, ExternType, Instance, Linker, Memory, Module, Store,
+    StoreLimits, Val,
 };
 use wasmi_wasi::{WasiCtx, WasiCtxBuilder};
 use zeroize::{Zeroize, Zeroizing};
+
+static PDFIUM_MODULE_CACHE: OnceLock<Mutex<HashMap<PathBuf, (Engine, Module)>>> = OnceLock::new();
+
+fn load_pdfium_module(path: &Path) -> Result<(Engine, Module)> {
+    let cache = PDFIUM_MODULE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock()
+        && let Some(cached) = guard.get(path)
+    {
+        return Ok(cached.clone());
+    }
+    let mut config = Config::default();
+    config.compilation_mode(CompilationMode::LazyTranslation);
+    let engine = Engine::new(&config);
+    let module = Module::new(&engine, &crate::runtime::read_wasm(path)?[..])?;
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(path.to_path_buf(), (engine.clone(), module.clone()));
+    }
+    Ok((engine, module))
+}
 
 struct State {
     wasi: WasiCtx,
@@ -25,8 +47,7 @@ pub struct Pdf {
 
 impl Pdf {
     pub fn new(path: &Path) -> Result<Self> {
-        let engine = Engine::default();
-        let module = Module::new(&engine, &crate::runtime::read_wasm(path)?[..])?;
+        let (engine, module) = load_pdfium_module(path)?;
         let mut store = Store::new(
             &engine,
             State {
