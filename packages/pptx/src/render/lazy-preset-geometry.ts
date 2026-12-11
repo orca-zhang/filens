@@ -11,9 +11,6 @@ export function itemsNeedPresetGeometry(items: readonly SlideItem[]): boolean {
     if (item.kind === 'shape' && item.geometry?.type !== 'custom' && !DIRECT_SHAPE_TYPES.has(item.shapeType)) {
       return true;
     }
-    if (item.kind === 'group' && itemsNeedPresetGeometry(item.children)) {
-      return true;
-    }
   }
   return false;
 }
