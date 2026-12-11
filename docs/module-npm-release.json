@@ -39,12 +39,12 @@
     },
     {
       "name": "@filens/core",
-      "version": "0.1.5",
-      "file": "filens-core-0.1.5.tgz",
-      "bytes": 150155,
-      "unpackedBytes": 621204,
-      "sha256": "1afcf0af7c9408e4ce6bf473f0c4f4a3d3895f68b8748dfad527d6a581db9261",
-      "integrity": "sha512-Vr8BOxUwId6nIAvkuiVVYDTbHvQE131BCYPvg70pTwkYISK2WxRrXdQRhNzUllIo6SvE2BYbCIHpBBbFqGeJvA=="
+      "version": "0.1.6",
+      "file": "filens-core-0.1.6.tgz",
+      "bytes": 321333,
+      "unpackedBytes": 978373,
+      "sha256": "3841ece2c8e6307fbeabd3cff7a4bffcfb7fa18bc3c5a319c87b22d185d78ddf",
+      "integrity": "sha512-0EXLRbPvQGIpWwQjJXDi0r0kDTeSw2wgO+oTQAxp59trL7MlMKGzGDmtHYECi+y2/sd8Gp/EHlZBsPw8IFoM3g=="
     },
     {
       "name": "@filens/design",
@@ -78,12 +78,12 @@
     },
     {
       "name": "@filens/iwork",
-      "version": "0.1.2",
-      "file": "filens-iwork-0.1.2.tgz",
-      "bytes": 1549381,
-      "unpackedBytes": 3693142,
-      "sha256": "eeaa51747739771b1c0f7edb8ccd36f2d9e4bf5044ddb61104aa6810d26960c9",
-      "integrity": "sha512-gAQOUMr6APMnUezR8aMLctPAA8dv2qpY8qIVBwiqWdvJ5vShPWF8oA0Fk3rM5W+I/D4SrLW743gNoli33VVL2g=="
+      "version": "0.1.3",
+      "file": "filens-iwork-0.1.3.tgz",
+      "bytes": 1548388,
+      "unpackedBytes": 3108053,
+      "sha256": "7511225cab21728fb490aefe9f1e23ba5e97eff58eb841f32dd4d7a260c6afad",
+      "integrity": "sha512-b+9JPrjqUXdObNupZt5fOA+2cwJFUAakuFSq749dbJEDog9YzOI6e3oOWQo/LiWJG6SXTNR+umyW4UId3DU06Q=="
     },
     {
       "name": "@filens/media",
@@ -116,12 +116,12 @@
     },
     {
       "name": "@filens/office",
-      "version": "0.1.2",
-      "file": "filens-office-0.1.2.tgz",
-      "bytes": 6744,
-      "unpackedBytes": 22624,
-      "sha256": "0668276b6775f7b52213aeec6c120b68c3ceb46f6f9240c36c2f0bc3dd46dfe6",
-      "integrity": "sha512-gk1JcjU8vUBIXJ6E9aY7qhSaO53wZRh+83vGObJo3u1LXm6VJUrf7IeGvaGO6aZ61LAGBTEZDWsPkmDVMFZesQ=="
+      "version": "0.1.3",
+      "file": "filens-office-0.1.3.tgz",
+      "bytes": 13756,
+      "unpackedBytes": 55455,
+      "sha256": "3d5557ac5bdd2a9543a138b5908ce179457839e5e0e71993ad1ba32a43835253",
+      "integrity": "sha512-gnQqCLGFvzZq4I2/szYDrrh6w6qUnSYdIEqVezUYtqX+eIspWhQg4JF+tyRIAwz5w0/48XJXM+526a3hTOQmzQ=="
     },
     {
       "name": "@filens/panorama",
@@ -141,6 +141,15 @@
       "sha256": "17e27c4c6d26f6a0ce2aa6f4406750ed69fb065f29cca69a334225fc3b8cfca8",
       "integrity": "sha512-aPVXw27xO4TEqNngCvIROS7hWWxhexeTf6WZfHzfb3X6DeBlcJ2FDHHRndYDhVmDlPz4RbWxqX+f77PU3Yn+qQ==",
       "reusedPublishedArtifact": true
+    },
+    {
+      "name": "@filens/pptx",
+      "version": "0.1.0",
+      "file": "filens-pptx-0.1.0.tgz",
+      "bytes": 217775,
+      "unpackedBytes": 862209,
+      "sha256": "a4e7af5d2cea7498ab2d6865954a6ec7969edfcc9a94f155a5582af699eb7b39",
+      "integrity": "sha512-3rA2ufLMf5/1f+OVfRpq6AaooECNFAPhW5JRGzYJIOk9douJCRdKqmE+ihf3TQUgWxbOoeILqeFhyprIwKGPxw=="
     },
     {
       "name": "@filens/text",
