@@ -1,0 +1,140 @@
+{
+  "observedAt": "2026-12-11T02:55:08.173Z",
+  "platform": "win32-x64",
+  "documentFixtures": 16,
+  "ocrFixtures": 5,
+  "requests": 22,
+  "results": [
+    {
+      "file": "filens-aurora-guide.docx",
+      "kind": "document",
+      "chars": 1429,
+      "blocks": 70
+    },
+    {
+      "file": "filens-aurora-guide.zh-CN.docx",
+      "kind": "document",
+      "chars": 578,
+      "blocks": 70
+    },
+    {
+      "file": "filens-observatory.xlsx",
+      "kind": "document",
+      "chars": 2923,
+      "blocks": 536
+    },
+    {
+      "file": "filens-observatory.zh-CN.xlsx",
+      "kind": "document",
+      "chars": 1883,
+      "blocks": 536
+    },
+    {
+      "file": "filens-field-notes.pptx",
+      "kind": "document",
+      "chars": 469,
+      "blocks": 19
+    },
+    {
+      "file": "filens-introduction.zh-CN.pptx",
+      "kind": "document",
+      "chars": 5594,
+      "blocks": 322
+    },
+    {
+      "file": "filens-cosmic-atlas.pdf",
+      "kind": "document",
+      "chars": 559,
+      "blocks": 20
+    },
+    {
+      "file": "a.pages",
+      "kind": "document",
+      "chars": 2667,
+      "blocks": 67
+    },
+    {
+      "file": "a.numbers",
+      "kind": "document",
+      "chars": 221997,
+      "blocks": 6285
+    },
+    {
+      "file": "filens-weekend.key",
+      "kind": "document",
+      "chars": 981,
+      "blocks": 30
+    },
+    {
+      "file": "legacy-project-workflow.doc",
+      "kind": "document",
+      "chars": 15961,
+      "blocks": 179
+    },
+    {
+      "file": "legacy-sample-show.ppt",
+      "kind": "document",
+      "chars": 220,
+      "blocks": 7
+    },
+    {
+      "file": "pepper-carrot.epub",
+      "kind": "document",
+      "chars": 802,
+      "blocks": 14
+    },
+    {
+      "file": "rich-spreadsheet.ods",
+      "kind": "document",
+      "chars": 201,
+      "blocks": 11
+    },
+    {
+      "file": "rich-text.rtf",
+      "kind": "document",
+      "chars": 1049,
+      "blocks": 19
+    },
+    {
+      "file": "filens-cafe.dxf",
+      "kind": "document",
+      "chars": 165,
+      "blocks": 15
+    },
+    {
+      "file": "invoice-zh.png",
+      "kind": "ocr",
+      "chars": 113,
+      "blocks": 7,
+      "unit": "px"
+    },
+    {
+      "file": "scan.png",
+      "kind": "ocr",
+      "chars": 37,
+      "blocks": 2,
+      "unit": "px"
+    },
+    {
+      "file": "scan-transparent.png",
+      "kind": "ocr",
+      "chars": 37,
+      "blocks": 2,
+      "unit": "px"
+    },
+    {
+      "file": "scan-exif.jpg",
+      "kind": "ocr",
+      "chars": 37,
+      "blocks": 2,
+      "unit": "px"
+    },
+    {
+      "file": "scan.pdf",
+      "kind": "ocr",
+      "chars": 75,
+      "blocks": 4,
+      "unit": "pt"
+    }
+  ]
+}

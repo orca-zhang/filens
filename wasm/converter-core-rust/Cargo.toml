@@ -64,7 +64,6 @@ test = false
 name = "converter-revit"
 path = "src/revit_main.rs"
 required-features = ["revit-preview"]
-test = false
 
 [[bin]]
 name = "converter-raster"

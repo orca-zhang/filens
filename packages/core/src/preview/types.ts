@@ -683,6 +683,17 @@ export interface PreviewDriver<TState extends PreviewItemState = PreviewItemStat
   createSession(host: HTMLElement, options?: PreviewOptions): PreviewSession<TState>;
 }
 
+export interface ConversionLinkedFile {
+  name: string;
+  source: PreviewSource;
+  /** Optional 16-element column-major 4x4 transform matrix in glTF Y-up metres. */
+  matrix?: number[];
+  /** Optional [x, y, z] translation in metres when matrix is omitted. */
+  translation?: [number, number, number];
+  /** Optional Y-axis rotation in radians when matrix is omitted. */
+  rotationY?: number;
+}
+
 export interface ConversionRequest {
   sourceFormat: string;
   targetFormat: string;
@@ -690,6 +701,8 @@ export interface ConversionRequest {
   name?: string;
   password?: string;
   locale?: string;
+  /** Optional companion/linked files (e.g. linked Revit .rvt projects). */
+  linkedFiles?: ConversionLinkedFile[];
 }
 
 export interface ConversionResult {

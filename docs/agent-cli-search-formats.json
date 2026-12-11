@@ -1,7 +1,7 @@
 {
-  "observedAt": "2026-12-11T02:06:56.661Z",
+  "observedAt": "2026-12-11T02:54:04.497Z",
   "platform": "win32-x64",
-  "cases": 11,
+  "cases": 13,
   "formats": [
     "txt",
     "md",
@@ -13,9 +13,10 @@
     "xlsx",
     "odt",
     "rtf",
-    "pdf"
+    "pdf",
+    "png"
   ],
-  "requests": 12,
+  "requests": 15,
   "rows": [
     {
       "file": "f00.txt",
@@ -179,6 +180,43 @@
       ],
       "pages": [
         1
+      ],
+      "rgAfterSameExtraction": true
+    },
+    {
+      "file": "f11.png",
+      "format": "png",
+      "query": "FILENS2026",
+      "read": true,
+      "search": true,
+      "utf8Evidence": true,
+      "blockKinds": [
+        "text"
+      ],
+      "coordinateUnits": [
+        "px"
+      ],
+      "pages": [
+        1
+      ],
+      "rgAfterSameExtraction": true
+    },
+    {
+      "file": "f12.pdf",
+      "format": "pdf",
+      "query": "FILENS2026",
+      "read": true,
+      "search": true,
+      "utf8Evidence": true,
+      "blockKinds": [
+        "text"
+      ],
+      "coordinateUnits": [
+        "pt"
+      ],
+      "pages": [
+        1,
+        2
       ],
       "rgAfterSameExtraction": true
     }

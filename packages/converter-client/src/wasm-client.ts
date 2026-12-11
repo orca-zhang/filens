@@ -127,9 +127,32 @@ export function createWasmConverterClient(options: WasmConverterClientOptions): 
         : runDgn && sourceFormat === 'dgn' ? runDgn : runCad && sourceFormat === 'dwg' ? runCad
         : useGraphicsConverter ? runGraphics! : usePostscriptConverter ? runPostscript! : useImageConverter ? runImage! : runCore;
       const invoke = async (runner: typeof runCore, bytes: Uint8Array, password: string | undefined, sensitive: boolean, inputFormat = sourceFormat) => {
+        const extraFiles: Record<string, Uint8Array> = {};
+        const ownedExtraBuffers: Uint8Array[] = [];
+        const linkedProjects: Array<Record<string, unknown>> = [];
+        if (sourceFormat === 'rvt' && request.linkedFiles?.length) {
+          for (let i = 0; i < request.linkedFiles.length; i++) {
+            const linked = request.linkedFiles[i];
+            const owned = !(linked.source instanceof ArrayBuffer) && !ArrayBuffer.isView(linked.source);
+            const linkedBytes = await sourceToBytes(linked.source, options.fetch, context.signal, 64 << 20, sensitive);
+            throwIfAborted(context.signal);
+            if (owned) ownedExtraBuffers.push(linkedBytes);
+            const safeName = linked.name.replace(/[/\\]/g, '_') || `link-${i}.rvt`;
+            const mountPath = `/work/links/${i}-${safeName}`;
+            extraFiles[mountPath] = linkedBytes;
+            linkedProjects.push({
+              path: mountPath,
+              name: linked.name,
+              ...(linked.matrix ? { matrix: linked.matrix } : {}),
+              ...(linked.translation ? { translation: linked.translation } : {}),
+              ...(linked.rotationY !== undefined ? { rotationY: linked.rotationY } : {})
+            });
+          }
+        }
         const payload = new TextEncoder().encode(JSON.stringify({
           ...(password !== undefined ? { password } : {}),
-          ...(request.locale ? { locale: request.locale } : {})
+          ...(request.locale ? { locale: request.locale } : {}),
+          ...(linkedProjects.length ? { linkedProjects } : {})
         }));
         try {
           return await runner({
@@ -142,12 +165,17 @@ export function createWasmConverterClient(options: WasmConverterClientOptions): 
               '--options', optionsPath,
               '--result', resultPath
             ],
-            files: { [inputPath]: bytes, [optionsPath]: payload },
+            files: { [inputPath]: bytes, [optionsPath]: payload, ...extraFiles },
             readFiles: [resultPath, outputPath],
             signal: context.signal,
             sensitive
           });
-        } finally { payload.fill(0); }
+        } finally {
+          payload.fill(0);
+          if (sensitive) {
+            for (const buf of ownedExtraBuffers) buf.fill(0);
+          }
+        }
       };
 
       let output: Uint8Array | undefined;
