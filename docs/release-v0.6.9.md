@@ -8,21 +8,34 @@ This release completes **100% of `docs/roadmap.md`** (0 unchecked items remainin
 
 本次发布完成 **`docs/roadmap.md` 100% 全部目标（0 项剩余）**，带来 **Agent CLI 提取/PDFium 布局 27%–36% 提速**、**CAD 大图 SVG 节点最高 500× 缩减**、**Revit 联动项目 GLB 合并**、**纯 Rust WASM 原生 `.wps`/`.dps` 二进制解密**、以及 **iPhone 11 Pro Max（iOS 15.5）+ Google Pixel 7 Pro（Android 16）双端实体真机验证**，全部产物均通过体积与隐私门禁检查。
 
-## Package Sizes
+## Downloads
 
-| Artifact | Size |
+| Artifact | Download size |
 | --- | ---: |
-| `filens-preview` `all-in-one` `filens.js.gz` (0.3.9) | **3,059,262 B** (2.92 MiB) |
-| `filens-preview` `all-in-one` `filens.js.br` (0.3.9) | **2,860,760 B** (2.73 MiB) |
-| `filens-preview@0.3.9` npm tarball (split + all-in-one) | **12.52 MiB** (13,131,928 B) |
-| `filens-preview-split@0.3.9` npm tarball (split only) | **7.71 MiB** (8,087,973 B) |
-| `dsh-filens@0.1.13` plugin tarball (469 extensions) | **7.82 MiB** (8,199,987 B) |
-| `filens-vscode@0.1.3` Marketplace VSIX | **7.92 MiB** (8,303,783 B) |
-| `filens-preview-0.3.9-split.zip` | **7.80 MiB** (8,179,611 B) |
-| `filens-preview-0.3.9-all-in-one.zip` | **5.13 MiB** (5,382,909 B) |
-| `filens-preview-0.3.9-all-in-one-precompressed.zip` | **5.65 MiB** (5,922,028 B) |
+| [filens-0.5.9-macos-arm64-lite.tar.gz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-macos-arm64-lite.tar.gz) | 7.89 MiB |
+| [filens-0.5.9-macos-arm64-full.tar.gz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-macos-arm64-full.tar.gz) | 26.91 MiB |
+| [filens-0.5.9-linux-x64-lite.tar.gz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-linux-x64-lite.tar.gz) | 7.37 MiB |
+| [filens-0.5.9-linux-x64-full.tar.gz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-linux-x64-full.tar.gz) | 28.17 MiB |
+| [filens-0.5.9-linux-arm64-lite.tar.gz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-linux-arm64-lite.tar.gz) | 7.20 MiB |
+| [filens-0.5.9-linux-arm64-full.tar.gz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-linux-arm64-full.tar.gz) | 25.81 MiB |
+| [filens-0.5.9-windows-x64-lite.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-windows-x64-lite.zip) | 7.31 MiB |
+| [filens-0.5.9-windows-x64-full.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-windows-x64-full.zip) | 28.55 MiB |
+| [dsh-filens-0.1.13.tgz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/dsh-filens-0.1.13.tgz) | 7.82 MiB |
+| [filens-vscode-0.1.3.vsix](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-vscode-0.1.3.vsix) | 7.92 MiB |
+| [filens-preview-0.3.9-split.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.9-split.zip) | 7.80 MiB |
+| [filens-preview-0.3.9-all-in-one.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.9-all-in-one.zip) | 5.13 MiB |
+| [filens-preview-0.3.9-all-in-one-precompressed.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.9-all-in-one-precompressed.zip) | 5.65 MiB |
+| [filens-ios-sdk-0.1.10.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-ios-sdk-0.1.10.zip) | 2.98 MiB |
+| [filens-android-sdk-0.1.10.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-android-sdk-0.1.10.zip) | 2.98 MiB |
 
-> Heavy BIM engines (`cad/converter-revit.wasm` and `ifc/web-ifc.wasm` + `ifc-worker`) are opt-in (`FILENS_INCLUDE_BIM=1` at build time or `revitWasm` / `ifcAssets` at runtime, matching `occt-import-js`). All 9 Rust WASM modules are post-processed with native `wasm-opt -Oz --strip-debug --strip-producers`.
+**15 package downloads + checksums ([SHA256SUMS](https://github.com/orca-zhang/filens/releases/download/v0.6.9/SHA256SUMS)).** npm tarballs: `filens-preview@0.3.9` (**12.52 MiB**), `filens-preview-split@0.3.9` (**7.71 MiB**), `all-in-one` `filens.js.gz` (**2.92 MiB**) / `filens.js.br` (**2.73 MiB**). Heavy BIM engines (`cad/converter-revit.wasm`, `ifc/web-ifc.wasm`) are opt-in (`FILENS_INCLUDE_BIM=1` or runtime `revitWasm` / `ifcAssets`).
+
+### DSH 0.1.13 Preview Loading Retest (Windows Chromium, 5-round median)
+- **PPTX (`filens-introduction.zh-CN.pptx`, 3.3 MiB)**: 494 ms first / 137 ms warm (with `> 2 MiB` virtual deferred slide media enabled; `vue-office-test.pptx` 11.1 MiB: 377 ms first / 122 ms warm).
+- **DOCX (`filens-aurora-guide.zh-CN.docx`)**: 282 ms first / 63 ms warm.
+- **PDF (`filens-cosmic-atlas.pdf`)**: 687 ms first / 322 ms warm.
+- **Remote OOXML URLs (`< 16 MiB`)**: Switched remote PPTX/DOCX/XLSX under 16 MiB from serial HTTP `206` Range requests to a single HTTP `GET`, eliminating multi-second range waterfalls and CDN `200`/`206` mismatch errors on hosted previews.
+- **Archive preview UI**: Removed the visible `Root` text beside the home icon (retained `title` and `aria-label`).
 
 ## Key Performance Improvements
 

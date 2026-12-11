@@ -79,9 +79,19 @@ async function stagePackage(platform) {
   await assertReleaseDirectory(directory);
   const file = `${name}.zip`;
   const result = spawnSync('zip', ['-9', '-X', '-q', '-r', file, name], { cwd: staging, encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(`SDK ZIP failed: ${result.stderr}`);
-  const verified = spawnSync('unzip', ['-tq', path.join(staging, file)], { encoding: 'utf8' });
-  if (verified.status !== 0) throw new Error('SDK ZIP integrity check failed');
+  if (result.error?.code === 'ENOENT') {
+    const py = spawnSync('python', ['-c',
+      'import sys, zipfile, pathlib; base = pathlib.Path(sys.argv[1]); name = sys.argv[2]; out = base / sys.argv[3];\n' +
+      'with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:\n' +
+      '  for p in sorted((base / name).rglob("*")): p.is_file() and zf.write(p, p.relative_to(base).as_posix())\n' +
+      'with zipfile.ZipFile(out, "r") as zf: assert zf.testzip() is None',
+      staging, name, file], { encoding: 'utf8' });
+    if (py.status !== 0) throw new Error(`SDK ZIP failed: ${py.stderr}`);
+  } else {
+    if (result.status !== 0) throw new Error(`SDK ZIP failed: ${result.stderr}`);
+    const verified = spawnSync('unzip', ['-tq', path.join(staging, file)], { encoding: 'utf8' });
+    if (verified.status !== 0) throw new Error('SDK ZIP integrity check failed');
+  }
   const bytes = await readFile(path.join(staging, file));
   return { platform, file, bytes: bytes.length, unpackedBytes: await totalBytes(directory),
     runtimeBytes: distribution.archiveBytes, preparedRuntimeBytes: distribution.preparedBytes, decodedRuntimeBytes: distribution.index.bytes,

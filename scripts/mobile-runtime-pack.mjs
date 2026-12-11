@@ -35,7 +35,7 @@ export async function stageRuntimeDecoder(destination, codec) {
 
 export async function packMobileRuntime(runtime, work) {
   await mkdir(work, { recursive: true });
-  const codec = 'paq8l', encoderLevel = 5, tooling = path.join(work, 'tooling');
+  const codec = 'paq8l', encoderLevel = 6, tooling = path.join(work, 'tooling');
   await stageRuntimeDecoder(tooling, codec);
   const encoderSha256 = sha(await readFile(path.join(tooling, 'paq8l.cpp')));
   const entries = [], chunks = [];
@@ -76,7 +76,7 @@ export async function packMobileRuntime(runtime, work) {
     await writeFile(input, bytes);
     const binary = await buildCodec(work, codec);
     const result = spawnSync(binary, [`-${encoderLevel}`, 'runtime.bin'], {
-      cwd: staging, encoding: 'utf8', timeout: 600000, windowsHide: true, maxBuffer: 1 << 20
+      cwd: staging, encoding: 'utf8', timeout: 1800000, windowsHide: true, maxBuffer: 1 << 20
     });
     if (result.status !== 0) throw new Error(`SDK distribution compression failed: ${result.error?.message || result.stderr}`);
     const archive = await readFile(path.join(staging, archiveFile));
