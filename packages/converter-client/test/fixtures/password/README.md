@@ -5,7 +5,7 @@ Office inputs come from the controlled converter fixture generator.
 - `agile.docx`, `agile.xlsx`, `agile.pptx`: password ` filens 密码🔐 `,
   including the leading and trailing spaces.
 - `empty-agile.docx` uses an empty Agile password. Regenerate it with `--empty-office-only`.
-- Tests using `.wps`, `.et`, and `.dps` exercise these Office envelopes through the WPS extension routes. WPS-native encryption needs separate source files.
+- Tests using `.wps`, `.et`, and `.dps` exercise these Office envelopes through the WPS extension routes. Real WPS-native encrypted fixtures generated with local WPS Office (`KWPS.Application`, `KET.Application`, `KWPP.Application`; password `wps-pass-2026`) live in `wps-native/` (`real-encrypted.wps`, `real-encrypted.et`, `real-encrypted.dps`) and are validated by `test/wps-native-encryption.spec.ts`.
 - `encrypted.pdf`: password `test123`.
 - `permissions-only.pdf` uses AES-128, an empty user password, and owner password `fixture-owner`. Printing is the only granted permission. It embeds a plain PDF as `private-notes.pdf`.
 - `permission-search.pdf` uses the same AES-128 permissions and contains twelve pages of synthetic text for offscreen search tests.
