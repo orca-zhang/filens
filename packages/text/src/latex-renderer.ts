@@ -947,14 +947,22 @@ class LatexDocumentRenderer {
   private renderBlocks(src: string, container: HTMLElement): void {
     let pos = 0;
     let paraBuf = '';
+    let pendingRunIn: string | null = null;
 
     const flushPara = () => {
       const trimmed = paraBuf.trim();
       paraBuf = '';
-      if (!trimmed) return;
+      if (!trimmed && !pendingRunIn) return;
       const p = this.doc.createElement('p');
-      p.className = 'filens-sci-p';
-      this.renderInline(trimmed, p);
+      p.className = pendingRunIn ? 'filens-sci-p filens-latex-p-runin' : 'filens-sci-p';
+      if (pendingRunIn) {
+        const strong = this.doc.createElement('strong');
+        strong.className = 'filens-latex-runin';
+        this.renderInline(pendingRunIn, strong);
+        p.appendChild(strong);
+        pendingRunIn = null;
+      }
+      if (trimmed) this.renderInline(trimmed, p);
       if (p.childNodes.length > 0) container.appendChild(p);
     };
 
@@ -1077,7 +1085,7 @@ class LatexDocumentRenderer {
       }
 
       // Sectioning commands
-      const secMatch = src.slice(pos).match(/^\\(part|chapter|section|subsection|subsubsection|paragraph)(\*)?(?=\s*[\[{])/);
+      const secMatch = src.slice(pos).match(/^\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*)?(?=\s*[\[{])/);
       if (secMatch) {
         flushPara();
         const level = secMatch[1];
@@ -1088,6 +1096,12 @@ class LatexDocumentRenderer {
         if (opt) next = opt.end;
         const titleGroup = readBalanced(src, next);
         if (titleGroup) {
+          if (level === 'paragraph' || level === 'subparagraph') {
+            pendingRunIn = titleGroup.content;
+            pos = titleGroup.end;
+            while (pos < src.length && (src[pos] === ' ' || src[pos] === '\t' || src[pos] === '\n')) pos++;
+            continue;
+          }
           this.renderHeading(level, starred, titleGroup.content, container);
           pos = titleGroup.end;
           continue;
@@ -1872,7 +1886,7 @@ class LatexDocumentRenderer {
 }
 
 export function renderLatexDocument(doc: Document, source: string): HTMLElement {
-  const clean = stripComments(source);
+  const clean = stripComments(source.replace(/\r\n?/g, '\n'));
   const { meta, body } = extractPreamble(clean);
   return new LatexDocumentRenderer(doc, meta).render(body);
 }
