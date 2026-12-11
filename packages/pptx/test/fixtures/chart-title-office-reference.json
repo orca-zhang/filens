@@ -1,0 +1,289 @@
+{
+  "exporter": "WPS Presentation COM PDF Export",
+  "pages": [
+    {
+      "page": 1,
+      "widthPt": 959.95,
+      "heightPt": 540,
+      "items": [
+        {
+          "text": "0",
+          "xPt": 89.8,
+          "topPt": 445.1,
+          "widthPt": 5.03,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "10",
+          "xPt": 84.75,
+          "topPt": 412.4,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "20",
+          "xPt": 84.75,
+          "topPt": 379.75,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "30",
+          "xPt": 84.75,
+          "topPt": 347.1,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "40",
+          "xPt": 84.75,
+          "topPt": 314.45,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "50",
+          "xPt": 84.75,
+          "topPt": 281.8,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "60",
+          "xPt": 84.75,
+          "topPt": 249.15,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "70",
+          "xPt": 84.75,
+          "topPt": 216.5,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "80",
+          "xPt": 84.75,
+          "topPt": 183.85,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "90",
+          "xPt": 84.75,
+          "topPt": 151.2,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "100",
+          "xPt": 79.7,
+          "topPt": 118.55,
+          "widthPt": 15.13,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "Q1",
+          "xPt": 184.7,
+          "topPt": 457.65,
+          "widthPt": 11.78,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "Q2",
+          "xPt": 363.25,
+          "topPt": 457.65,
+          "widthPt": 11.78,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "Q3",
+          "xPt": 541.8,
+          "topPt": 457.65,
+          "widthPt": 11.78,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "Manual Title Offset 2026",
+          "xPt": 178.48,
+          "topPt": 114.16,
+          "widthPt": 184.51,
+          "heightPt": 18,
+          "angleDeg": 0,
+          "fontSizePt": 18
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "widthPt": 959.95,
+      "heightPt": 540,
+      "items": [
+        {
+          "text": "0",
+          "xPt": 89.8,
+          "topPt": 445.1,
+          "widthPt": 5.03,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "10",
+          "xPt": 84.75,
+          "topPt": 422.55,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "20",
+          "xPt": 84.75,
+          "topPt": 400.05,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "30",
+          "xPt": 84.75,
+          "topPt": 377.5,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "40",
+          "xPt": 84.75,
+          "topPt": 355,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "50",
+          "xPt": 84.75,
+          "topPt": 332.45,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "60",
+          "xPt": 84.75,
+          "topPt": 309.95,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "70",
+          "xPt": 84.75,
+          "topPt": 287.4,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "80",
+          "xPt": 84.75,
+          "topPt": 264.85,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "90",
+          "xPt": 84.75,
+          "topPt": 242.35,
+          "widthPt": 10.08,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "100",
+          "xPt": 79.7,
+          "topPt": 219.85,
+          "widthPt": 15.13,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "Q1",
+          "xPt": 184.7,
+          "topPt": 457.65,
+          "widthPt": 11.78,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "Q2",
+          "xPt": 363.25,
+          "topPt": 457.65,
+          "widthPt": 11.78,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "Q3",
+          "xPt": 541.8,
+          "topPt": 457.65,
+          "widthPt": 11.78,
+          "heightPt": 9.95,
+          "angleDeg": 0,
+          "fontSizePt": 9.95
+        },
+        {
+          "text": "Vertical Chart Title",
+          "xPt": 354.6,
+          "topPt": 79.4,
+          "widthPt": 123.07,
+          "heightPt": 15.95,
+          "angleDeg": -90,
+          "fontSizePt": 15.95
+        }
+      ]
+    }
+  ]
+}

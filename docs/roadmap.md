@@ -1346,7 +1346,7 @@ DRM, certificate-bound access, hardware keys, and enterprise rights management r
 - [x] Mixed-script PPTX tick and legend labels apply authored Latin, East Asian and complex-script font slots. Theme and language hints resolve source faces. Font diagnostics and loading track the faces used by visible labels and preserve separate weight and style mappings. [Browser font regression](../apps/demo/e2e/pptx-lifecycle.e2e.ts)
 - [x] PPTX chart and axis titles retain manual edge coordinates and relative offsets. Invalid coordinates fall back to automatic placement. Chart titles can overlay the plot. [Browser layout regression](../apps/demo/e2e/pptx-lifecycle.e2e.ts)
 - [x] PPTX chart and axis titles retain East Asian and Mongolian vertical flow and upright WordArt columns in either direction. Authored breaks and cached line feeds split columns, and automatic placement leaves space for the plot. [Browser layout regression](../apps/demo/e2e/pptx-lifecycle.e2e.ts)
-- [ ] Add measured comparison fixtures for manual and vertical chart title bounds, font shaping, and plot reflow against Office exports.
+- [x] Add measured comparison fixtures for manual and vertical chart title bounds, font shaping, and plot reflow against Office exports. [Chart title reflow regression](../packages/pptx/test/chart-title-reflow.spec.ts) · [Office/WPS PDF export parity](../packages/pptx/test/chart-title-office-parity.spec.ts)
 
 ### F1: Optional Font Packs
 
