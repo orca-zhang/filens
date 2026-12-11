@@ -135,11 +135,19 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
     warnings: new Set()
   };
   private readonly root: HTMLDivElement;
-  private readonly bar: HTMLDivElement;
-  private readonly badge: HTMLSpanElement;
+  private readonly floatBar: HTMLDivElement;
+  private readonly zoomGroup: HTMLDivElement;
+  private readonly zoomOutBtn: HTMLButtonElement;
+  private readonly zoomMenuTrigger: HTMLButtonElement;
+  private readonly zoomInBtn: HTMLButtonElement;
+  private readonly zoomMenu: HTMLDivElement;
   private readonly toggleBtn: HTMLButtonElement;
   private readonly scroll: HTMLDivElement;
   private readonly page: HTMLDivElement;
+  private readonly cleanupFns: Array<() => void> = [];
+  private hideTimer: ReturnType<typeof setTimeout> | undefined;
+  private hoverBar = false;
+  private zoomMenuOpen = false;
   private scale: number;
   private fitMode: PreviewFitMode;
   private showSource = false;
@@ -171,27 +179,191 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
     this.root = doc.createElement('div');
     this.root.className = 'filens-sci-root';
 
-    this.bar = doc.createElement('div');
-    this.bar.className = 'filens-sci-bar';
-    this.badge = doc.createElement('span');
-    this.badge.className = 'filens-sci-badge';
-    this.toggleBtn = doc.createElement('button');
-    this.toggleBtn.type = 'button';
-    this.toggleBtn.className = 'filens-sci-toggle';
-    this.toggleBtn.addEventListener('click', () => {
-      this.showSource = !this.showSource;
-      this.paintContent();
-    });
-    this.bar.append(this.badge, this.toggleBtn);
-
     this.scroll = doc.createElement('div');
     this.scroll.className = 'filens-sci-scroll';
     this.page = doc.createElement('div');
     this.page.className = 'filens-sci-page';
     this.scroll.appendChild(this.page);
 
-    this.root.append(this.bar, this.scroll);
+    // DSH-style auto-hiding bottom floating zoom & source toolbar
+    this.floatBar = doc.createElement('div');
+    this.floatBar.className = 'filens-sci-floatbar is-visible';
+
+    this.zoomGroup = doc.createElement('div');
+    this.zoomGroup.className = 'filens-sci-zoom-group';
+
+    this.zoomOutBtn = doc.createElement('button');
+    this.zoomOutBtn.type = 'button';
+    this.zoomOutBtn.className = 'filens-sci-icon-btn';
+    this.zoomOutBtn.setAttribute('aria-label', 'Zoom out');
+    this.zoomOutBtn.textContent = '−';
+    this.zoomOutBtn.addEventListener('click', () => {
+      this.setScale(Math.round((this.scale - 0.25) * 100) / 100);
+      this.showFloatBar();
+    });
+
+    this.zoomMenuTrigger = doc.createElement('button');
+    this.zoomMenuTrigger.type = 'button';
+    this.zoomMenuTrigger.className = 'filens-sci-zoom-trigger';
+    this.zoomMenuTrigger.setAttribute('aria-haspopup', 'menu');
+    this.zoomMenuTrigger.setAttribute('aria-expanded', 'false');
+    this.zoomMenuTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setZoomMenuOpen(!this.zoomMenuOpen);
+    });
+
+    this.zoomInBtn = doc.createElement('button');
+    this.zoomInBtn.type = 'button';
+    this.zoomInBtn.className = 'filens-sci-icon-btn';
+    this.zoomInBtn.setAttribute('aria-label', 'Zoom in');
+    this.zoomInBtn.textContent = '+';
+    this.zoomInBtn.addEventListener('click', () => {
+      this.setScale(Math.round((this.scale + 0.25) * 100) / 100);
+      this.showFloatBar();
+    });
+
+    this.zoomMenu = doc.createElement('div');
+    this.zoomMenu.className = 'filens-sci-zoom-menu';
+    this.zoomMenu.setAttribute('role', 'menu');
+    this.zoomMenu.hidden = true;
+    this.zoomMenu.addEventListener('click', (e) => e.stopPropagation());
+
+    const divider = doc.createElement('span');
+    divider.className = 'filens-sci-divider';
+    divider.setAttribute('aria-hidden', 'true');
+
+    this.zoomGroup.append(this.zoomOutBtn, this.zoomMenuTrigger, this.zoomInBtn, divider);
+
+    this.toggleBtn = doc.createElement('button');
+    this.toggleBtn.type = 'button';
+    this.toggleBtn.className = 'filens-sci-toggle';
+    this.toggleBtn.addEventListener('click', () => {
+      this.showSource = !this.showSource;
+      this.paintContent();
+      this.showFloatBar();
+    });
+
+    this.floatBar.append(this.zoomMenu, this.zoomGroup, this.toggleBtn);
+    this.floatBar.addEventListener('mouseenter', () => {
+      this.hoverBar = true;
+      this.clearHideTimer();
+    });
+    this.floatBar.addEventListener('mouseleave', () => {
+      this.hoverBar = false;
+      this.scheduleHideFloatBar();
+    });
+
+    const onActivity = () => this.showFloatBar();
+    const onDocClick = () => {
+      if (this.zoomMenuOpen) this.setZoomMenuOpen(false);
+    };
+    this.root.addEventListener('pointermove', onActivity, { passive: true });
+    this.root.addEventListener('pointerdown', onActivity, { passive: true });
+    this.root.addEventListener('wheel', onActivity, { passive: true });
+    this.root.addEventListener('touchstart', onActivity, { passive: true });
+    doc.addEventListener('click', onDocClick);
+    this.cleanupFns.push(() => {
+      this.root.removeEventListener('pointermove', onActivity);
+      this.root.removeEventListener('pointerdown', onActivity);
+      this.root.removeEventListener('wheel', onActivity);
+      this.root.removeEventListener('touchstart', onActivity);
+      doc.removeEventListener('click', onDocClick);
+    });
+
+    this.root.append(this.scroll, this.floatBar);
     this.container.replaceChildren(this.root);
+    this.syncZoomControls();
+  }
+
+  private clearHideTimer(): void {
+    if (this.hideTimer !== undefined) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = undefined;
+    }
+  }
+
+  private scheduleHideFloatBar(): void {
+    this.clearHideTimer();
+    if (this.hoverBar || this.zoomMenuOpen) return;
+    this.hideTimer = setTimeout(() => {
+      this.hideTimer = undefined;
+      if (!this.hoverBar && !this.zoomMenuOpen) {
+        this.floatBar.classList.remove('is-visible');
+      }
+    }, 2600);
+  }
+
+  private showFloatBar(): void {
+    this.floatBar.classList.add('is-visible');
+    this.scheduleHideFloatBar();
+  }
+
+  private setZoomMenuOpen(open: boolean): void {
+    this.zoomMenuOpen = open;
+    this.zoomMenu.hidden = !open;
+    this.zoomMenuTrigger.setAttribute('aria-expanded', String(open));
+    if (open) {
+      this.floatBar.classList.add('is-visible');
+      this.clearHideTimer();
+      this.syncZoomControls();
+    } else {
+      this.scheduleHideFloatBar();
+    }
+  }
+
+  private isZhLocale(): boolean {
+    const lang = (this.container.ownerDocument.documentElement.lang || (typeof navigator !== 'undefined' ? navigator.language : '') || '').toLowerCase();
+    return lang.startsWith('zh');
+  }
+
+  private syncZoomControls(): void {
+    const doc = this.container.ownerDocument;
+    const pct = `${Math.round(this.scale * 100)}%`;
+    this.zoomMenuTrigger.innerHTML = '';
+    this.zoomMenuTrigger.append(
+      doc.createTextNode(pct),
+      Object.assign(doc.createElement('span'), { className: 'filens-sci-caret', textContent: '▾' })
+    );
+    const min = this.options.minScale ?? 0.25;
+    const max = this.options.maxScale ?? 4;
+    this.zoomOutBtn.disabled = this.scale <= min + 0.001;
+    this.zoomInBtn.disabled = this.scale >= max - 0.001;
+
+    const fitLabel = this.isZhLocale() ? '适应宽度' : 'Fit width';
+    const presets = [0.25, 0.5, 1, 1.5, 2];
+    this.zoomMenu.replaceChildren();
+
+    const makeItem = (label: string, active: boolean, onClick: () => void) => {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = active ? 'filens-sci-zoom-item is-active' : 'filens-sci-zoom-item';
+      btn.setAttribute('role', 'menuitemradio');
+      btn.setAttribute('aria-checked', String(active));
+      const text = doc.createElement('span');
+      text.textContent = label;
+      btn.appendChild(text);
+      if (active) {
+        const check = doc.createElement('span');
+        check.className = 'filens-sci-check';
+        check.textContent = '✓';
+        btn.appendChild(check);
+      }
+      btn.addEventListener('click', () => {
+        onClick();
+        this.setZoomMenuOpen(false);
+        this.showFloatBar();
+      });
+      return btn;
+    };
+
+    this.zoomMenu.appendChild(makeItem(fitLabel, this.fitMode === 'width', () => this.fit('width')));
+    const sep = doc.createElement('div');
+    sep.className = 'filens-sci-zoom-sep';
+    this.zoomMenu.appendChild(sep);
+    for (const p of presets) {
+      const active = this.fitMode === 'none' && Math.abs(this.scale - p) < 0.01;
+      this.zoomMenu.appendChild(makeItem(`${Math.round(p * 100)}%`, active, () => this.setScale(p)));
+    }
   }
 
   async load(source: PreviewSource, context: PreviewLoadContext): Promise<void> {
@@ -220,13 +392,10 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
         : text;
       if (gen !== this.loadGeneration || context.signal?.aborted) return;
       this.showSource = false;
-      this.badge.textContent = this.mode === 'notebook'
-        ? 'Mathematica / Mathics Notebook'
-        : this.mode === 'wolfram'
-          ? 'Wolfram / Mathics Simulation'
-          : 'LaTeX Document';
       this.paintContent();
       this.applyZoom();
+      this.syncZoomControls();
+      this.showFloatBar();
 
       this.state = {
         ...this.state,
@@ -278,6 +447,7 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
     this.scale = Math.min(max, Math.max(min, scale));
     this.fitMode = 'none';
     this.applyZoom();
+    this.syncZoomControls();
     this.state = { ...this.state, scale: this.scale };
     this.emit('statechange', this.state);
   }
@@ -286,6 +456,7 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
     this.fitMode = mode;
     if (mode !== 'none') this.scale = 1;
     this.applyZoom();
+    this.syncZoomControls();
     this.state = { ...this.state, scale: this.scale };
     this.emit('statechange', this.state);
   }
@@ -303,6 +474,9 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
 
   destroy(): void {
     this.loadGeneration++;
+    this.clearHideTimer();
+    for (const fn of this.cleanupFns) fn();
+    this.cleanupFns.length = 0;
     for (const set of Object.values(this.listeners)) set.clear();
     this.container.replaceChildren();
   }

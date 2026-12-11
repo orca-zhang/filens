@@ -60,6 +60,7 @@
 .filens-dsh-view .model3dv-hint { max-width: calc(100% - 160px); padding: 0; border: 0; background: transparent; font: 400 11px/1.5 var(--filens-font); opacity: .75; }
 .filens-dsh-view .pptxv-password-form { border-radius: 10px; font-family: var(--filens-font); }
 .filens-dsh-view .pptxv-overlay { background: var(--filens-surface); color: var(--filens-text); }
+.filens-dsh-view .filens-sci-zoom-group { display: none; }
 .filens-dsh-view .pptxv-password-form input { color: var(--filens-text); background: var(--filens-surface); }
 @media (max-width: 640px) {
   .filens-dsh-view .pptxv-toolbar-group + .pptxv-toolbar-group { flex-basis: 100%; }

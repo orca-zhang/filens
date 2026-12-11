@@ -150,6 +150,10 @@ const modelToggleRef = ref<HTMLButtonElement | null>(null);
 const isPreviewFullscreen = ref(false);
 const externalControlsTarget = computed(() => isPreviewFullscreen.value ? undefined : props.controlsTarget);
 const compactControls = computed(() => props.toolbar === 'minimal' && Boolean(props.controlsTarget));
+const isScientificPreview = computed(() => {
+  const ext = (props.extension ?? props.name?.split('.').pop() ?? '').replace(/^\./, '').toLowerCase();
+  return ['tex', 'latex', 'ltx', 'nb', 'wl', 'wls'].includes(ext);
+});
 const driverControlsHost = ref<HTMLElement | null>(null);
 const surfaceScale = ref(props.initialScale);
 let restoreDriverControls: (() => void) | undefined;
@@ -1383,7 +1387,7 @@ onUnmounted(() => {
     @keydown="onShellKeydown"
   >
     <Teleport :to="externalControlsTarget || 'body'" :disabled="!externalControlsTarget">
-    <div v-if="toolbar && (compactControls || previewState.family !== 'model3d') && (!controlsTarget || (hasViewerControls && (compactControls || !['audio', 'video', 'panorama-video'].includes(previewState.family))))" class="pptxv-toolbar">
+    <div v-if="toolbar && (compactControls || (previewState.family !== 'model3d' && !isScientificPreview)) && (!controlsTarget || (hasViewerControls && (compactControls || !['audio', 'video', 'panorama-video'].includes(previewState.family))))" class="pptxv-toolbar">
       <div v-if="toolbar !== 'minimal'" class="pptxv-toolbar-group">
         <button v-if="!controlsTarget || canNavigate" type="button" class="pptxv-button" :disabled="!canGoPrev" @click="previousPage">{{ t('Prev') }}</button>
         <button v-if="!controlsTarget || canNavigate" type="button" class="pptxv-button" :disabled="!canGoNext" @click="nextPage">{{ t('Next') }}</button>
