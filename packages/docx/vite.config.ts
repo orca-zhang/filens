@@ -20,7 +20,12 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    globals: true
+    globals: true,
+    server: {
+      deps: {
+        inline: ['docx-preview']
+      }
+    }
   },
   plugins: [
     docxPreviewZip({ notice: true }),

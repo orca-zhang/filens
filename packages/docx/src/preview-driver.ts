@@ -316,6 +316,7 @@ export class DocxPreviewSession implements PreviewSession<FlowPreviewState> {
           for (const area of result.endnotes) for (const part of (yield* paginateNotes(area, paginator))) notes.push(part);
         };
         if ((result.footnotes.length || result.endnotes.length) && !await runDocxLayout(layoutNotes(), current)) return;
+        if (result.wrapper) updateDocxPageFields(result.wrapper);
         const flow = result.areas || notes.length ? indexDocxFlow(result.areas ?? new Map(), notes) : undefined;
         return { ...result, flow };
       };
@@ -551,6 +552,29 @@ function indexedDocxZip(entries: ReadonlyMap<string, ZipEntry>, signal: AbortSig
       };
     }
   }) };
+}
+
+function updateDocxPageFields(wrapper: Element): void {
+  const pages = Array.from(wrapper.querySelectorAll<HTMLElement>(':scope > section.docx'));
+  const totalPages = String(pages.length);
+  let currentNumber = 0;
+  let lastDeclared: number | undefined;
+  for (const page of pages) {
+    const raw = page.dataset.docxPageNumber;
+    const declared = raw !== undefined ? Number(raw) : NaN;
+    if (Number.isSafeInteger(declared) && declared > 0 && declared !== lastDeclared) {
+      currentNumber = declared;
+      lastDeclared = declared;
+    } else {
+      currentNumber += 1;
+    }
+    const pageText = String(currentNumber);
+    for (const field of page.querySelectorAll<HTMLElement>('[data-docx-field]')) {
+      const kind = field.dataset.docxField;
+      if (kind === 'PAGE') field.textContent = pageText;
+      else if (kind === 'NUMPAGES') field.textContent = totalPages;
+    }
+  }
 }
 
 function normalizeFormat(format: string): string {

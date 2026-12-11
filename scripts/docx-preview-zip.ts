@@ -131,7 +131,8 @@ export function docxPreviewZip({ notice = false } = {}): Plugin {
     ['this.options.renderFooters && this.renderHeaderFooter(props.footerRefs, props, result.length, prevProps != props, pageElement);',
       `const footerProps = headerFooterType === undefined ? props : pageProps;
             this.options.renderFooters && this.renderHeaderFooter(footerProps.footerRefs, footerProps, result.length, prevProps != footerProps, pageElement, headerFooterType);`],
-    ['result.push(pageElement);', `this.options.filensPageFrames?.(pageElement, sections, pages[i].number ?? i + 1, sharedFlow,
+    ['result.push(pageElement);', `pageElement.dataset.docxPageNumber = String(pages[i].number ?? i + 1);
+            this.options.filensPageFrames?.(pageElement, sections, pages[i].number ?? i + 1, sharedFlow,
                 (section, type) => this.createPageFrame(section, document.cssStyle, type));
             result.push(pageElement);`],
     ['this.renderNotes(this.currentFootnoteIds, this.footnoteMap, pageElement);',
@@ -179,9 +180,80 @@ export function docxPreviewZip({ notice = false } = {}): Plugin {
             return result;`],
     ['this.currentFootnoteIds.push(elem.id);', 'result.dataset.docxFootnote = elem.id;\n        this.currentFootnoteIds.push(elem.id);'],
     ['this.currentEndnoteIds.push(elem.id);', 'result.dataset.docxEndnote = elem.id;\n        this.currentEndnoteIds.push(elem.id);'],
+    ['case "sdt":\n                    result.children.push(...this.parseSdt(el, e => this.parseParagraph(e).children));\n                    break;',
+      `case "sdt":
+                    result.children.push(...this.parseSdt(el, e => this.parseParagraph(e).children));
+                    break;
+                case "fldSimple":
+                    result.children.push({
+                        type: DomType.SimpleField,
+                        instruction: globalXmlParser.attr(el, "instr"),
+                        lock: globalXmlParser.boolAttr(el, "lock", false),
+                        dirty: globalXmlParser.boolAttr(el, "dirty", false),
+                        children: this.parseParagraph(el).children
+                    });
+                    break;`],
     ['renderHeaderFooter(refs, props, page, firstOfSection, into)', 'renderHeaderFooter(refs, props, page, firstOfSection, into, type)'],
     ['var ref = (props.titlePage && firstOfSection ? refs.find(x => x.type == "first") : null)',
-      'var ref = type !== undefined ? refs.find(x => x.type === type) : (props.titlePage && firstOfSection ? refs.find(x => x.type == "first") : null)']
+      'var ref = type !== undefined ? refs.find(x => x.type === type) : (props.titlePage && firstOfSection ? refs.find(x => x.type == "first") : null)'],
+    ['case DomType.AltChunk:\n                return this.renderAltChunk(elem);',
+      `case DomType.AltChunk:
+                return this.renderAltChunk(elem);
+            case DomType.SimpleField: {
+                const match = /^\\s*(PAGE|NUMPAGES)\\b/i.exec(elem.instruction || "");
+                const children = this.renderElements(elem.children);
+                if (!match) return children;
+                const span = this.createElement("span", null, children && children.length ? children : [document.createTextNode("")]);
+                span.dataset.docxField = match[1].toUpperCase();
+                return span;
+            }`],
+    ['var result = elems.flatMap(e => this.renderElement(e)).filter(e => e != null);',
+      `var result = [];
+        var fieldStack = [];
+        for (const e of elems) {
+            if (e && e.type === DomType.Run && Array.isArray(e.children)) {
+                let hasFieldMarker = false;
+                for (const child of e.children) {
+                    if (child.type === DomType.ComplexField) {
+                        hasFieldMarker = true;
+                        if (child.charType === "begin") fieldStack.push({ instr: "", sep: false, kind: null, tagged: false });
+                        else if (child.charType === "separate" && fieldStack.length) {
+                            const top = fieldStack[fieldStack.length - 1];
+                            top.sep = true;
+                            const m = /^\\s*(PAGE|NUMPAGES)\\b/i.exec(top.instr);
+                            top.kind = m ? m[1].toUpperCase() : null;
+                        } else if (child.charType === "end" && fieldStack.length) {
+                            const top = fieldStack.pop();
+                            if (top.kind && !top.tagged) {
+                                const placeholder = this.createElement("span", null, [document.createTextNode("")]);
+                                placeholder.dataset.docxField = top.kind;
+                                result.push(placeholder);
+                            }
+                        }
+                    } else if (child.type === DomType.Instruction && fieldStack.length) {
+                        hasFieldMarker = true;
+                        const top = fieldStack[fieldStack.length - 1];
+                        if (!top.sep) top.instr += child.text || "";
+                    }
+                }
+                const rendered = this.renderElement(e);
+                const nodes = Array.isArray(rendered) ? rendered : rendered != null ? [rendered] : [];
+                const active = fieldStack.length ? fieldStack[fieldStack.length - 1] : null;
+                if (active && active.sep && active.kind && !hasFieldMarker) {
+                    for (const node of nodes) {
+                        if (node && node.nodeType === 1) {
+                            node.dataset.docxField = active.kind;
+                            active.tagged = true;
+                        }
+                    }
+                }
+                result.push(...nodes);
+                continue;
+            }
+            const rendered = this.renderElement(e);
+            if (Array.isArray(rendered)) result.push(...rendered.filter(n => n != null));
+            else if (rendered != null) result.push(rendered);
+        }`]
   ];
   let license: URL | undefined;
   return {

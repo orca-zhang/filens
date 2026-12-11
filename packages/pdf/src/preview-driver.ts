@@ -901,7 +901,12 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
       const workerUrl = workerSource as string | (() => string);
       const pdfWorkerUrl = typeof workerUrl === 'function' ? workerUrl() : workerUrl;
       pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-      if (typeof location !== 'undefined' && ['file:', 'vscode-webview:'].includes(location.protocol)) {
+      const needsLocalWorker = typeof location !== 'undefined'
+        && !pdfWorkerUrl.startsWith('blob:') && !pdfWorkerUrl.startsWith('data:') && (
+          ['file:', 'vscode-webview:', 'dsh-app:'].includes(location.protocol)
+          || (/^https?:$/.test(location.protocol) && (() => { try { return new URL(pdfWorkerUrl, location.href).origin !== location.origin; } catch { return false; } })())
+        );
+      if (needsLocalWorker) {
         const worker = await createLocalPdfWorker(pdfjs.PDFWorker, pdfWorkerUrl, controller.signal, handleReadError);
         if (controller.signal.aborted || generation !== this.loadGeneration) {
           await worker?.close();

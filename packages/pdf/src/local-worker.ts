@@ -10,6 +10,7 @@ export async function createLocalPdfWorker(
   WorkerAdapter: typeof PDFWorker, source: string, signal: AbortSignal, onError: (error: Error) => void
 ): Promise<LocalPdfWorker | undefined> {
   let port: Worker | undefined;
+  let blobUrl: string | undefined;
   let startupTimer: ReturnType<typeof setTimeout> | undefined;
   const error = new Error('The local PDF worker stopped unexpectedly.');
   try {
@@ -17,10 +18,14 @@ export async function createLocalPdfWorker(
     if (!response.ok) return;
     const code = await response.text();
     signal.throwIfAborted();
-    // A standalone file has an opaque origin. Loading the module directly
-    // avoids the Blob-to-Blob import in PDF.js's cross-origin worker wrapper.
-    const native = port = new Worker('data:text/javascript;charset=utf-8,' + encodeURIComponent(code),
-      { type: 'module', name: 'FiLens PDF' });
+    // Prefer a Blob module worker on non-file origins (such as dsh-app:, vscode-webview:,
+    // or cross-origin localhost) to avoid encoding 1+ MB into a data: URI and to satisfy
+    // strict worker-src blob: CSPs; fall back to data: on file: opaque origins.
+    const opaqueOrigin = typeof location !== 'undefined' && location.protocol === 'file:';
+    const workerUrl = !opaqueOrigin && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+      ? (blobUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+      : 'data:text/javascript;charset=utf-8,' + encodeURIComponent(code);
+    const native = port = new Worker(workerUrl, { type: 'module', name: 'FiLens PDF' });
     await waitForContainerTask(new Promise<void>((resolve, reject) => {
       startupTimer = setTimeout(() => reject(new Error('The local PDF worker did not start.')), 5000);
       native.onmessage = ({ data }) => {
@@ -31,6 +36,7 @@ export async function createLocalPdfWorker(
       native.onmessageerror = fail;
     }), signal);
     signal.throwIfAborted();
+    if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = undefined; }
     const worker = WorkerAdapter.create({ port: native });
     const fail = (event: Event) => { event.preventDefault(); onError(error); };
     native.onerror = fail;
@@ -58,6 +64,7 @@ export async function createLocalPdfWorker(
     signal.throwIfAborted();
   } finally {
     clearTimeout(startupTimer);
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
     if (port) port.onmessage = null;
   }
 }
