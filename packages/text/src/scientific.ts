@@ -44,6 +44,80 @@ async function readSourceText(source: PreviewSource, signal?: AbortSignal): Prom
   throw new Error('Unsupported preview source.');
 }
 
+async function resolveLatexInputs(
+  text: string,
+  baseSource: PreviewSource,
+  signal?: AbortSignal,
+  depth = 0,
+  visited = new Set<string>()
+): Promise<string> {
+  if (depth >= 4 || visited.size >= 24 || typeof baseSource !== 'string') return text;
+  if (!/^(https?:|\/|\.\.?\/)/i.test(baseSource)) return text;
+
+  let baseUrl: URL;
+  try {
+    const originFallback = typeof location !== 'undefined' && /^https?:/i.test(location.href)
+      ? location.href
+      : 'http://localhost/';
+    baseUrl = new URL(baseSource, originFallback);
+  } catch {
+    return text;
+  }
+
+  const re = /\\(input|include)\{([^}]+)\}/g;
+  const matches: Array<{ full: string; start: number; end: number; target: string }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    // Skip if commented out on this line
+    const lineStart = text.lastIndexOf('\n', m.index) + 1;
+    const prefix = text.slice(lineStart, m.index);
+    if (/(?<!\\)%/.test(prefix)) continue;
+    matches.push({ full: m[0], start: m.index, end: m.index + m[0].length, target: m[2].trim() });
+  }
+  if (matches.length === 0) return text;
+
+  const resolvedParts = await Promise.all(
+    matches.map(async (item) => {
+      const raw = item.target;
+      if (!raw || /^(https?:|data:|blob:|file:|\/\/)/i.test(raw) || raw.includes('..')) {
+        return item.full;
+      }
+      const rel = /\.[a-zA-Z0-9]+$/.test(raw) ? raw : `${raw}.tex`;
+      let targetUrl: URL;
+      try {
+        targetUrl = new URL(rel, baseUrl);
+      } catch {
+        return item.full;
+      }
+      if (targetUrl.origin !== baseUrl.origin) return item.full;
+      const key = targetUrl.href;
+      if (visited.has(key) || visited.size >= 24) return item.full;
+      visited.add(key);
+
+      try {
+        const res = await fetch(targetUrl.href, { signal });
+        if (!res.ok) return item.full;
+        const ct = (res.headers.get('content-type') ?? '').toLowerCase();
+        if (ct.includes('text/html')) return item.full;
+        const childText = await res.text();
+        if (/^\s*<!doctype\s+html\b|^\s*<html\b/i.test(childText)) return item.full;
+        return await resolveLatexInputs(childText, targetUrl.href, signal, depth + 1, visited);
+      } catch {
+        return item.full;
+      }
+    })
+  );
+
+  let out = '';
+  let cursor = 0;
+  for (let i = 0; i < matches.length; i++) {
+    out += text.slice(cursor, matches[i].start) + resolvedParts[i];
+    cursor = matches[i].end;
+  }
+  out += text.slice(cursor);
+  return out;
+}
+
 function resolveExtension(context: PreviewLoadContext): string {
   const raw = context.route?.sourceFormat
     ?? context.descriptor.extension
@@ -70,6 +144,7 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
   private fitMode: PreviewFitMode;
   private showSource = false;
   private rawText = '';
+  private resolvedText = '';
   private mode: 'latex' | 'notebook' | 'wolfram' = 'latex';
   private loadGeneration = 0;
   private state: FlowPreviewState = {
@@ -140,6 +215,10 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
       }
       if (gen !== this.loadGeneration || context.signal?.aborted) return;
       this.rawText = text;
+      this.resolvedText = this.mode === 'latex'
+        ? await resolveLatexInputs(text, source, context.signal)
+        : text;
+      if (gen !== this.loadGeneration || context.signal?.aborted) return;
       this.showSource = false;
       this.badge.textContent = this.mode === 'notebook'
         ? 'Mathematica / Mathics Notebook'
@@ -186,7 +265,7 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
         ? cachedWolframRenderer
         : cachedLatexRenderer;
     if (!render) return;
-    this.page.replaceChildren(render(doc, this.rawText));
+    this.page.replaceChildren(render(doc, this.resolvedText));
   }
 
   private applyZoom(): void {

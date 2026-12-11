@@ -211,4 +211,28 @@ See Figure~\ref{fig:surv} and~\cite{foo2026}.
     expect(pic?.querySelector('circle')).not.toBeNull();
     expect(pic?.querySelector('g[transform*="rotate(-90"]')).not.toBeNull();
   });
+
+  it('expands zero-arg preamble macros in prose and tabular rows', () => {
+    const tex = String.raw`
+\newcommand{\FoldPct}{99.2}
+\newcommand{\MyRows}{%
+RowA & 10\% \\
+RowB & 20\% \\
+}
+\begin{document}
+Folding \FoldPct{}\% latency.
+\begin{tabular}{lr}
+Name & Val \\
+\midrule
+\MyRows
+\end{tabular}
+\end{document}
+`;
+    const el = renderLatexDocument(document, tex);
+    expect(el.textContent).toContain('99.2%');
+    const rows = el.querySelectorAll('table.filens-sci-table tr');
+    expect(rows.length).toBe(3);
+    expect(rows[1].textContent).toContain('RowA');
+    expect(rows[2].textContent).toContain('RowB');
+  });
 });

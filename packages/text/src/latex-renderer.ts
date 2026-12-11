@@ -825,6 +825,23 @@ function extractPreamble(clean: string): { meta: LatexMeta; body: string } {
     if (group) macros.set(m[1], group.content);
   }
 
+  // Expand zero-arg preamble macros in body so table rows (e.g. \BwTableRows) and inline metrics resolve everywhere
+  if (macros.size > 0) {
+    const macroRe = /\\([a-zA-Z]+)(?:\{\}|(?![a-zA-Z]))/g;
+    for (let pass = 0; pass < 2; pass++) {
+      let changed = false;
+      body = body.replace(macroRe, (full, name: string) => {
+        const replacement = macros.get(name);
+        if (replacement !== undefined) {
+          changed = true;
+          return replacement;
+        }
+        return full;
+      });
+      if (!changed) break;
+    }
+  }
+
   return {
     meta: {
       title: extractCmd('title'),
