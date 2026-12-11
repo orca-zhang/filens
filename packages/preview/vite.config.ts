@@ -268,7 +268,8 @@ export default defineConfig({
   plugins: [archiveEngineAssets(), ifcEngineAssets(!mobile && process.env.FILENS_INCLUDE_BIM === '1'), cadEngineAssets(mobile ? false : { dgn: true, revit: process.env.FILENS_INCLUDE_BIM === '1' }), motionPhotoAsset(),
     sharedCompression({ readOnlyContainers: single || mobile }), docxPreviewZip(), xmlParserOnly(), ssfLastDay(), xlsxRegexAsset(),
     pdfDocumentPages({ browserOnly: single || mobile }), pdfAssets({ includeFontAssets: !mobile }), embeddedAssets(), vue(), embeddedStyles(), minifiedRuntime(),
-    ...(single || mobile ? [packedLocaleDictionaries(), previewWebGlRenderer()] : []),
+    packedLocaleDictionaries(),
+    ...(single || mobile ? [previewWebGlRenderer()] : []),
     ...(single ? [deferredPreviewWorkers(), packedPreviewAssets(packedLocales)] : [])],
   resolve: { alias, preserveSymlinks: true },
   // The standalone mount and bundled components use Vue's Composition API.

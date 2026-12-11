@@ -1,16 +1,20 @@
 import { loadPptxArchive, type PptxArchive, type PptxArchiveOptions } from './archive';
 import { ensureSsf } from '../lazy-ssf';
+import { ensureChartExRenderer } from '../render/lazy-chart-ex-render';
 type ParseChartExSpaceFn = typeof import('./chart-ex')['parseChartExSpace'];
 type BuildSmartArtFallbackFn = typeof import('./smartart-fallback')['buildSmartArtFallbackShapes'];
+type CreateSlideCommentReaderFn = typeof import('./slide-comments')['createSlideCommentReader'];
+type ReadSlideAnimationsFn = typeof import('./slide-animations')['readSlideAnimations'];
 let cachedParseChartExSpace: ParseChartExSpaceFn | undefined;
 let cachedBuildSmartArtFallback: BuildSmartArtFallbackFn | undefined;
+let cachedCreateSlideCommentReader: CreateSlideCommentReaderFn | undefined;
+let cachedReadSlideAnimations: ReadSlideAnimationsFn | undefined;
 import { customArcAsCubics } from '../drawingml-arc';
 import { formatChartDate, isChartDateSerial } from '../chart-dates';
 import { formatChartDataValue, formatChartPercent, formatXYLabelValue } from '../chart-number-format';
 import { chartSliceFractions, largestSlicePercent } from '../chart-slices';
-import { createSlideCommentReader } from './slide-comments';
 import { readSlideTransition } from './slide-transition';
-import { readSlideAnimations, type AnimationGroup } from './slide-animations';
+import type { AnimationGroup } from './slide-animations';
 import { animationColorModifiers, applyColorTransform } from './animation-color';
 import { commentAnchors, matchSlideReference } from '../comment-references';
 import { clearSensitiveMedia, sensitiveMedia } from '../sensitive-media';
@@ -161,7 +165,7 @@ interface ParseCaches {
   layouts: Map<string, Promise<LayoutBundle>>;
   themes: Map<string, Promise<ThemeBundle>>;
   notesBodies: Map<string, Promise<ReadonlySet<string>>>;
-  readComments: ReturnType<typeof createSlideCommentReader>;
+  readComments: ReturnType<CreateSlideCommentReaderFn>;
   tableStylesPath?: string;
   tableStyles?: Promise<TableStyleRegistry>;
   media: Record<string, MediaAsset>;
@@ -425,12 +429,21 @@ async function parsePresentation(zip: PptxArchive, media: ParseCaches['media'], 
     showAnimation: show.showAnimation !== '0' && show.showAnimation !== 'false',
     ...(start && end && start <= end ? { range: { start, end } } : {})
   };
+  const localPresentationRels = Object.values(presentationRels).filter(isLocalRelationship);
+  let commentReader: ReturnType<CreateSlideCommentReaderFn> | undefined;
   const caches: ParseCaches = {
     masters: new Map(),
     layouts: new Map(),
     themes: new Map(),
     notesBodies: new Map(),
-    readComments: createSlideCommentReader(zip, Object.values(presentationRels).filter(isLocalRelationship), options.signal),
+    readComments: async (slideRels, slideXml, slidePath, slideWarnings) => {
+      if (!slideRels.some(rel => rel.type.endsWith('/comments'))) return [];
+      if (!commentReader) {
+        cachedCreateSlideCommentReader ??= (await import('./slide-comments')).createSlideCommentReader;
+        commentReader = cachedCreateSlideCommentReader(zip, localPresentationRels, options.signal);
+      }
+      return commentReader(slideRels, slideXml, slidePath, slideWarnings);
+    },
     tableStylesPath: findLocalRelationship(presentationRels, 'tableStyles')?.target,
     media
   };
@@ -1009,10 +1022,19 @@ async function parseSlide(
   const themeFormatScheme = layout?.themeFormatScheme ?? createEmptyThemeFormatScheme();
   const colorMap = layout?.colorMap ?? { ...DEFAULT_CLR_MAP };
   if (Object.keys(chartSpaces).length > 0) {
-    await ensureSsf();
-    if (!cachedParseChartExSpace && Object.values(relationships).some(rel => rel.type === REL_TYPES.chartEx)) {
-      cachedParseChartExSpace = (await import('./chart-ex')).parseChartExSpace;
+    const hasChartEx = Object.values(relationships).some(rel => rel.type === REL_TYPES.chartEx);
+    const hasSurface = Object.values(chartSpaces).some(space => {
+      const plotArea = (space as Record<string, any>)?.['c:chart']?.['c:plotArea'];
+      return Boolean(plotArea && (plotArea['c:surfaceChart'] || plotArea['c:surface3DChart']));
+    });
+    const chartDeps: Promise<unknown>[] = [ensureSsf()];
+    if (hasChartEx && !cachedParseChartExSpace) {
+      chartDeps.push(import('./chart-ex').then(m => { cachedParseChartExSpace = m.parseChartExSpace; }));
     }
+    if (hasChartEx || hasSurface) {
+      chartDeps.push(ensureChartExRenderer());
+    }
+    await Promise.all(chartDeps);
   }
   if (!cachedBuildSmartArtFallback && Object.keys(diagramParts.dataModels).length > 0) {
     cachedBuildSmartArtFallback = (await import('./smartart-fallback')).buildSmartArtFallbackShapes;
@@ -1093,16 +1115,20 @@ async function parseSlide(
   const transition = readSlideTransition(presentationRoot(orderedXml), resolveSound) ??
     (layout?.transition && deepClone(layout.transition));
   const timingXml = node['p:timing'] ? orderedXml : (layout?.timingXml ?? null);
-  const animations = readSlideAnimations(timingXml, visibleItems, size, context.animationGroups, {
-    sound: resolveSound,
-    color: (source, schemeBase) => {
-      const { val, lastClr } = source.attributes;
-      if (!(source.name === 'schemeClr' && typeof val === 'string' && val !== 'phClr') &&
-        !(source.name === 'srgbClr' && typeof val === 'string' && /^[0-9a-f]{6}$/i.test(val)) &&
-        !(source.name === 'sysClr' && typeof lastClr === 'string' && /^[0-9a-f]{6}$/i.test(lastClr))) return undefined;
-      return animationColorModifiers(parseColorValue({ [`a:${source.name}`]: source.attributes }, theme, colorMap), source, schemeBase);
-    }
-  });
+  let animations: ReturnType<ReadSlideAnimationsFn> = [];
+  if (timingXml) {
+    cachedReadSlideAnimations ??= (await import('./slide-animations')).readSlideAnimations;
+    animations = cachedReadSlideAnimations(timingXml, visibleItems, size, context.animationGroups, {
+      sound: resolveSound,
+      color: (source, schemeBase) => {
+        const { val, lastClr } = source.attributes;
+        if (!(source.name === 'schemeClr' && typeof val === 'string' && val !== 'phClr') &&
+          !(source.name === 'srgbClr' && typeof val === 'string' && /^[0-9a-f]{6}$/i.test(val)) &&
+          !(source.name === 'sysClr' && typeof lastClr === 'string' && /^[0-9a-f]{6}$/i.test(lastClr))) return undefined;
+        return animationColorModifiers(parseColorValue({ [`a:${source.name}`]: source.attributes }, theme, colorMap), source, schemeBase);
+      }
+    });
+  }
   if (!deferMedia) await loadSlideMedia(zip, { items: visibleItems, background, transition, animations }, contentTypes, caches, signal);
   return {
     slide: {

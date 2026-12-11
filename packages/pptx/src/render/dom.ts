@@ -56,7 +56,7 @@ import {
 } from '@filens/core/presentation-support';
 import { getPptxEmbeddedFonts } from '../embedded-fonts';
 import { createPresetShapeNode, resolvePresetShapeTextBounds } from './preset-geometry';
-import { renderBoxWhiskerChart, renderFunnelChart, renderSunburstChart, renderSurfaceChart, renderTreemapChart, renderWaterfallChart } from './chart-ex-render';
+import { getChartExRenderer } from './lazy-chart-ex-render';
 
 export interface RenderSlideOptions {
   className?: string;
@@ -981,17 +981,17 @@ function renderChartItem(item: ChartItem, registry: MediaResolver, categoryBuild
   } else if (item.chartType === 'scatter' || item.chartType === 'bubble') {
     renderXYChart(svg, item, bounds, registry, categoryBuilds);
   } else if (item.chartType === 'waterfall') {
-    renderWaterfallChart(svg, item, bounds);
+    getChartExRenderer()?.renderWaterfallChart(svg, item, bounds);
   } else if (item.chartType === 'funnel') {
-    renderFunnelChart(svg, item, bounds);
+    getChartExRenderer()?.renderFunnelChart(svg, item, bounds);
   } else if (item.chartType === 'boxWhisker') {
-    renderBoxWhiskerChart(svg, item, bounds);
+    getChartExRenderer()?.renderBoxWhiskerChart(svg, item, bounds);
   } else if (item.chartType === 'treemap') {
-    renderTreemapChart(svg, item, bounds);
+    getChartExRenderer()?.renderTreemapChart(svg, item, bounds);
   } else if (item.chartType === 'sunburst') {
-    renderSunburstChart(svg, item, bounds);
+    getChartExRenderer()?.renderSunburstChart(svg, item, bounds);
   } else if (item.chartType === 'surface') {
-    renderSurfaceChart(svg, item, bounds);
+    getChartExRenderer()?.renderSurfaceChart(svg, item, bounds);
   } else {
     renderCartesianChart(svg, item, bounds, seriesPaints, registry, categoryBuilds);
   }

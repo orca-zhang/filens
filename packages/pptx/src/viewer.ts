@@ -15,14 +15,22 @@ import { preparePptxEmbeddedFonts } from './embedded-fonts';
 import { commentAnchors, slidesWithCommentSources } from './comment-references';
 import type { PptxArchiveOptions } from './parser/archive';
 import { readPptxPresentation, type SlideMediaReader } from './parser/load-pptx';
-import { renderCommentLocation, resolveCommentLocation, type CommentLocation } from './render/comment-location';
+import type { CommentLocation } from './render/comment-location';
 import { renderSlideToElement, translateOleItem, type RenderSlideOptions } from './render/dom';
-import { renderSlideComments } from './render/slide-comments';
-import { playableSlideTransition, playSlideTransition } from './render/slide-transition';
-import { SlideAnimationPlayer } from './render/slide-animations';
 import { SlideSoundPlayer } from './render/slide-sound';
 import { SlideMediaCache } from './slide-media-cache';
 import { clearSensitiveMedia } from './sensitive-media';
+
+type CommentLocationModule = typeof import('./render/comment-location');
+type SlideCommentsModule = typeof import('./render/slide-comments');
+type SlideTransitionModule = typeof import('./render/slide-transition');
+type SlideAnimationsModule = typeof import('./render/slide-animations');
+type SlideAnimationPlayerInstance = InstanceType<SlideAnimationsModule['SlideAnimationPlayer']>;
+
+let cachedCommentLocation: CommentLocationModule | undefined;
+let cachedSlideComments: SlideCommentsModule | undefined;
+let cachedSlideTransition: SlideTransitionModule | undefined;
+let cachedSlideAnimations: SlideAnimationsModule | undefined;
 
 type ListenerMap = {
   [K in ViewerEventName]: Set<(payload: ViewerEventMap[K]) => void>;
@@ -41,7 +49,8 @@ export class PptxViewer implements ViewerInstance {
   private readonly scrollArea: HTMLDivElement;
   private readonly speakerNotes: SlidePanel;
   private readonly comments: SlidePanel;
-  private readonly animation: SlideAnimationPlayer;
+  private animation?: SlideAnimationPlayerInstance;
+  private readonly animationControlsSlot: HTMLDivElement;
   private readonly sound: SlideSoundPlayer;
   private readonly timingControls: HTMLDivElement;
   private readonly timingButton: HTMLButtonElement;
@@ -141,16 +150,9 @@ export class PptxViewer implements ViewerInstance {
       if (this.sound.animationPlaying) this.clearTimedAdvance();
       this.queueTimedUpdate();
     });
-    this.animation = new SlideAnimationPlayer(doc, () => this.slideRoots.get(this.state.currentSlide),
-      this.options.translate, () => {
-        this.clearSlideTransition();
-        this.clearTimedAdvance();
-        this.queueTimedUpdate();
-      }, () => {
-        this.flushFontRefresh();
-        this.queueTimedUpdate();
-      }, this.sound, () => this.stopTimedPlayback());
-    this.root.append(this.scrollArea, this.animation.controls, this.timingControls, this.speakerNotes.details, this.comments.details);
+    this.animationControlsSlot = doc.createElement('div');
+    this.animationControlsSlot.hidden = true;
+    this.root.append(this.scrollArea, this.animationControlsSlot, this.timingControls, this.speakerNotes.details, this.comments.details);
     this.root.addEventListener('click', this.handleSlideClick);
     this.root.addEventListener('keydown', this.handleTimedKeydown);
     this.refreshTranslations();
@@ -199,6 +201,24 @@ export class PptxViewer implements ViewerInstance {
       this.releasePresentationResources = release;
       throwIfAborted(controller?.signal);
       const loadFonts = preparePptxEmbeddedFonts(presentation, embeddedFonts, this.container.ownerDocument, controller?.signal);
+      const preload: Promise<unknown>[] = [];
+      if (!this.animation && presentation.slides.some(slide => slide.animations?.length)) {
+        preload.push(this.ensureAnimationPlayer());
+      }
+      if ((!cachedSlideComments || !cachedCommentLocation) && presentation.slides.some(slide => slide.comments?.length)) {
+        preload.push(
+          import('./render/slide-comments').then(m => { cachedSlideComments = m; }),
+          import('./render/comment-location').then(m => { cachedCommentLocation = m; })
+        );
+      }
+      if (!cachedSlideTransition && presentation.slides.some(slide => slide.transition)) {
+        preload.push(import('./render/slide-transition').then(m => { cachedSlideTransition = m; }));
+      }
+      if (preload.length) {
+        await Promise.all(preload);
+        if (token !== this.requestToken) { release(); return; }
+        throwIfAborted(controller?.signal);
+      }
       this.readSlideMedia = readSlideMedia;
       this.applyPresentation(presentation);
       if (loadFonts) void loadFonts().then(loaded => {
@@ -295,7 +315,7 @@ export class PptxViewer implements ViewerInstance {
     const presentation = this.presentation;
     const previous = this.state.currentSlide;
     const previousReady = this.slideRoots.has(previous);
-    const transition = normalized !== previous ? playableSlideTransition(presentation?.slides[normalized]?.transition) : undefined;
+    const transition = normalized !== previous ? cachedSlideTransition?.playableSlideTransition(presentation?.slides[normalized]?.transition) : undefined;
     const preferred = getPreferredScrollBehavior();
     const timed = this.timedPlayback;
     const behavior = transition || timed ? 'instant' : preferred;
@@ -307,7 +327,7 @@ export class PptxViewer implements ViewerInstance {
     const scroll = () => shell.scrollIntoView({ behavior, block: 'start' });
     if (timed && normalized !== previous) {
       const focused = this.root.ownerDocument.activeElement;
-      if (this.animation.controls.contains(focused) || this.slideRoots.get(previous)?.contains(focused)) {
+      if (this.animation?.controls.contains(focused) || this.slideRoots.get(previous)?.contains(focused)) {
         this.timingButton.focus({ preventScroll: true });
       }
     }
@@ -337,7 +357,7 @@ export class PptxViewer implements ViewerInstance {
       });
       outgoing.style.transform = incoming.style.transform;
       outgoing.style.transformOrigin = 'top left';
-      this.stopSlideTransition = playSlideTransition(stage, incoming, outgoing, animate, this.releaseSlideTransition);
+      this.stopSlideTransition = cachedSlideTransition?.playSlideTransition(stage, incoming, outgoing, animate, this.releaseSlideTransition);
     };
     if (loading) {
       this.pendingSlideTransition = play;
@@ -352,7 +372,7 @@ export class PptxViewer implements ViewerInstance {
 
   next(): void {
     if (this.timedPlayback) {
-      if (!this.animation.playSlideShowStep(true)) this.advanceTimedSlide();
+      if (!this.animation?.playSlideShowStep(true)) this.advanceTimedSlide();
       return;
     }
     this.goToSlide(this.state.currentSlide + 1);
@@ -380,7 +400,7 @@ export class PptxViewer implements ViewerInstance {
       const { transition, animations } = presentation.slides[index];
       return (transition?.sound && 'mediaId' in transition.sound) || animations?.some(step => step.sounds?.length);
     })) this.sound.unlock();
-    if (presentation.slideShow?.showAnimation === false) this.animation.select();
+    if (presentation.slideShow?.showAnimation === false) this.animation?.select();
     if (!this.timedSlides.includes(this.state.currentSlide)) this.goToSlide(this.timedSlides[0]);
     this.queueTimedUpdate();
   };
@@ -397,8 +417,8 @@ export class PptxViewer implements ViewerInstance {
     this.timingButton.setAttribute('aria-pressed', 'false');
     this.clearTimedAdvance();
     if (this.presentation?.slideShow?.showAnimation === false) {
-      this.animation.select(this.presentation.slides[this.state.currentSlide]);
-      this.animation.paint();
+      this.animation?.select(this.presentation.slides[this.state.currentSlide]);
+      this.animation?.paint();
     }
   }
 
@@ -420,9 +440,9 @@ export class PptxViewer implements ViewerInstance {
   private updateTimedPlayback(): void {
     const index = this.state.currentSlide;
     if (!this.timedPlayback || this.timedAdvance !== undefined || this.pendingSlideTransition ||
-      this.stopSlideTransition || !this.slideRoots.has(index) || this.animation.playing) return;
-    this.animation.prepareSlideShow();
-    if (this.animation.playSlideShowStep(false) || this.animation.hasPendingMain || this.sound.animationPlaying) return;
+      this.stopSlideTransition || !this.slideRoots.has(index) || this.animation?.playing) return;
+    this.animation?.prepareSlideShow();
+    if (this.animation?.playSlideShowStep(false) || this.animation?.hasPendingMain || this.sound.animationPlaying) return;
     const duration = this.presentation?.slides[index]?.transition?.advanceAfterMs;
     if (duration === undefined) return;
     // PPTX milliseconds are unsigned, while a browser timer accepts a signed 32-bit delay.
@@ -446,7 +466,7 @@ export class PptxViewer implements ViewerInstance {
     else if (next !== index) this.goToSlide(next);
     else if (presentation?.slideShow?.showAnimation !== false && presentation?.slides[index].animations?.length) {
       this.clearTimedAdvance();
-      this.animation.select(presentation.slides[index]);
+      this.animation?.select(presentation.slides[index]);
       this.queueTimedUpdate();
     }
   }
@@ -460,7 +480,7 @@ export class PptxViewer implements ViewerInstance {
   }
 
   refreshTranslations(): void {
-    this.animation.syncControls();
+    this.animation?.syncControls();
     this.timingButton.textContent = this.options.translate('Timed playback');
     for (const panel of [this.speakerNotes, this.comments]) {
       const label = this.options.translate(panel.label);
@@ -477,6 +497,31 @@ export class PptxViewer implements ViewerInstance {
     return () => {
       this.listeners[event].delete(handler as never);
     };
+  }
+
+  private async ensureAnimationPlayer(): Promise<SlideAnimationPlayerInstance> {
+    if (this.animation) return this.animation;
+    cachedSlideAnimations ??= await import('./render/slide-animations');
+    if (this.animation) return this.animation;
+    const player = new cachedSlideAnimations.SlideAnimationPlayer(
+      this.root.ownerDocument,
+      () => this.slideRoots.get(this.state.currentSlide),
+      this.options.translate,
+      () => {
+        this.clearSlideTransition();
+        this.clearTimedAdvance();
+        this.queueTimedUpdate();
+      },
+      () => {
+        this.flushFontRefresh();
+        this.queueTimedUpdate();
+      },
+      this.sound,
+      () => this.stopTimedPlayback()
+    );
+    this.animation = player;
+    this.animationControlsSlot.replaceWith(player.controls);
+    return player;
   }
 
   private emit<T extends ViewerEventName>(event: T, payload: ViewerEventMap[T]): void {
@@ -508,7 +553,7 @@ export class PptxViewer implements ViewerInstance {
     this.speakerNotes.details.hidden = !hasNotes;
     this.comments.details.hidden = !hasComments;
     this.root.classList.toggle('pptxv-viewer--slide-panels', hasNotes || hasComments || hasAnimations || !this.timingControls.hidden);
-    this.animation.select(presentation.slides[0]);
+    this.animation?.select(presentation.slides[0]);
 
     // Measuring the viewport should not lay out stale slides/loading text.
     this.clearRenderedSlides();
@@ -580,9 +625,10 @@ export class PptxViewer implements ViewerInstance {
     if (!this.comments.details.open || !slide || !presentation) {
       this.clearCommentLocation();
       body.replaceChildren();
-    } else if (slide.comments?.length) {
+    } else if (slide.comments?.length && cachedSlideComments && cachedCommentLocation) {
       const scrollTop = body.scrollTop;
-      body.replaceChildren(renderSlideComments(body.ownerDocument, slide.comments, this.options.translate, comment =>
+      const { resolveCommentLocation } = cachedCommentLocation;
+      body.replaceChildren(cachedSlideComments.renderSlideComments(body.ownerDocument, slide.comments, this.options.translate, comment =>
         commentAnchors(comment).flatMap(anchor => {
           const location = resolveCommentLocation(presentation, index, anchor);
           if (!location) return [];
@@ -609,7 +655,7 @@ export class PptxViewer implements ViewerInstance {
     this.stopTimedPlayback();
     this.timedSlides = [];
     this.timingControls.hidden = true;
-    this.animation.select();
+    this.animation?.select();
     for (const { details, body } of [this.speakerNotes, this.comments]) {
       details.open = false;
       details.hidden = true;
@@ -768,7 +814,7 @@ export class PptxViewer implements ViewerInstance {
 
   refreshFonts(): void {
     if (!this.presentation || this.state.loading) return;
-    if (this.pendingSlideTransition || this.stopSlideTransition || this.animation.playing) {
+    if (this.pendingSlideTransition || this.stopSlideTransition || this.animation?.playing) {
       // Font relayout replaces artwork. Keep the animated elements until playback settles.
       this.pendingFontRefresh = true;
       return;
@@ -848,7 +894,7 @@ export class PptxViewer implements ViewerInstance {
     this.slideRoots.set(index, slide);
     this.updateMountedSlide(index);
     if (this.state.currentSlide === index) {
-      this.animation.paint();
+      this.animation?.paint();
       this.queueTimedUpdate();
       if (trigger !== undefined) {
         slide.querySelector<HTMLElement>(`[data-animation-trigger="${trigger}"]`)?.focus({ preventScroll: true });
@@ -924,7 +970,7 @@ export class PptxViewer implements ViewerInstance {
       scene.style.transformOrigin = 'top left';
       stage.replaceChildren(scene);
       fit();
-      const highlight = renderCommentLocation(slide, scene, location);
+      const highlight = cachedCommentLocation?.renderCommentLocation(slide, scene, location);
       if (highlight) scene.append(highlight.element);
     };
     const close = () => {
@@ -953,7 +999,7 @@ export class PptxViewer implements ViewerInstance {
     const { slideIndex } = location;
     const presentation = this.presentation;
     const crossSlide = slideIndex !== this.state.currentSlide;
-    this.animation.reset();
+    this.animation?.reset();
     this.beginProgrammaticNavigation('instant');
     this.navigationTargetSlide = slideIndex;
     this.setCurrentSlide(slideIndex);
@@ -983,7 +1029,7 @@ export class PptxViewer implements ViewerInstance {
     const slide = this.presentation?.slides[location.slideIndex];
     const root = this.slideRoots.get(location.slideIndex);
     if (!slide || !root) return;
-    const highlight = renderCommentLocation(slide, root, location);
+    const highlight = cachedCommentLocation?.renderCommentLocation(slide, root, location);
     if (!highlight) return;
     this.commentHighlight = highlight.element;
     root.appendChild(highlight.element);
@@ -1177,7 +1223,7 @@ export class PptxViewer implements ViewerInstance {
   private readonly handleSlideClick = (event: MouseEvent) => {
     if (!event.defaultPrevented &&
       !(this.timedPlayback && this.presentation?.slideShow?.showAnimation === false) &&
-      this.animation.handleTrigger(event.target)) {
+      this.animation?.handleTrigger(event.target)) {
       event.preventDefault();
       return;
     }
@@ -1189,7 +1235,7 @@ export class PptxViewer implements ViewerInstance {
         !this.slideRoots.get(this.state.currentSlide)?.contains(click) ||
         click.closest('a,button,input,select,textarea,video,audio,[contenteditable]') ||
         this.root.ownerDocument.getSelection()?.isCollapsed === false) return;
-      if (this.animation.playSlideShowStep(true)) event.preventDefault();
+      if (this.animation?.playSlideShowStep(true)) event.preventDefault();
       else if (slide?.transition?.advanceOnClick !== false) {
         event.preventDefault();
         this.advanceTimedSlide();
@@ -1246,7 +1292,7 @@ export class PptxViewer implements ViewerInstance {
     const previousScale = this.state.scale;
     const previousSlide = this.state.currentSlide;
     this.lastViewedSlide = this.navigationSourceSlide ?? previousSlide;
-    this.animation.select(this.timedPlayback && this.presentation?.slideShow?.showAnimation === false
+    this.animation?.select(this.timedPlayback && this.presentation?.slideShow?.showAnimation === false
       ? undefined : this.presentation?.slides[index]);
     this.state.currentSlide = index;
     this.clearCommentLocation();
@@ -1259,7 +1305,7 @@ export class PptxViewer implements ViewerInstance {
     } else {
       this.syncMountedSlides();
     }
-    this.animation.paint();
+    this.animation?.paint();
     this.queueTimedUpdate();
     this.emit('slidechange', this.getState());
     if (this.state.scale !== previousScale) {
