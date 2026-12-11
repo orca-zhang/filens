@@ -21,7 +21,26 @@ export function drawingTextEncoding(codepage: string | undefined): string | unde
   if (['utf-8', 'utf8'].includes(label)) return 'utf-8';
 }
 
+const windows1252C1 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
+
 export function createCadTextDecoder(encoding: string, fatal = false): { decode(bytes: Uint8Array): string } {
+  if (encoding === 'windows-1252') {
+    return {
+      decode(bytes) {
+        const codes = new Uint16Array(Math.min(4096, bytes.length));
+        let text = '';
+        for (let offset = 0; offset < bytes.length; offset += codes.length) {
+          const length = Math.min(codes.length, bytes.length - offset);
+          for (let index = 0; index < length; index++) {
+            const byte = bytes[offset + index];
+            codes[index] = byte >= 0x80 && byte <= 0x9f ? windows1252C1.charCodeAt(byte - 0x80) : byte;
+          }
+          text += String.fromCharCode(...codes.subarray(0, length));
+        }
+        return text;
+      }
+    };
+  }
   if (encoding === 'cp858') {
     const decoder = createCadTextDecoder('cp850', fatal);
     return {
