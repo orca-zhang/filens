@@ -5,6 +5,7 @@ import { createScientificPreviewDriver } from '../src/scientific';
 import { renderLatexDocument } from '../src/latex-renderer';
 import { renderLatexMath } from '../src/latex-math';
 import { renderNotebookDocument } from '../src/notebook-renderer';
+import { evaluateWolframScript, renderWolframScriptDocument } from '../src/wolfram-eval';
 
 describe('LaTeX math and document renderer', () => {
   it('renders fractions, roots, big operators, matrices, and Greek letters to MathML', () => {
@@ -99,7 +100,7 @@ Notebook[{
 describe('ScientificPreviewDriver and routes', () => {
   it('routes tex/latex/ltx/nb to scientific while preserving sty/cls on text', () => {
     const routes = createTextPreviewRoutes();
-    expect(SCIENTIFIC_FORMAT_ROUTES.flatMap(r => r.extensions)).toEqual(['tex', 'latex', 'ltx', 'nb']);
+    expect(SCIENTIFIC_FORMAT_ROUTES.flatMap(r => r.extensions)).toEqual(['tex', 'latex', 'ltx', 'nb', 'wl', 'wls']);
     const texRoute = routes.find(r => r.extensions.includes('tex'));
     const nbRoute = routes.find(r => r.extensions.includes('nb'));
     const styRoute = routes.find(r => r.extensions.includes('sty'));
@@ -133,5 +134,48 @@ describe('ScientificPreviewDriver and routes', () => {
     toggle.click();
     expect(container.querySelector('pre.filens-sci-code')?.textContent).toContain('\\section{Hello}');
     session.destroy();
+  });
+
+  it('evaluates Wolfram/Mathics .wl scripts into real SVG simulation plots and exported SVGs', () => {
+    const wl = `
+zeta = 0.15;
+Plot[{Exp[-zeta * t] * Cos[2 * Pi * t], Exp[-zeta * t]}, {t, 0, 2}, PlotLabel -> "Wave"]
+Plot3D[Sin[x] * Cos[y], {x, -2, 2}, {y, -2, 2}, PlotLabel -> "Surface"]
+Export["bar.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='40'><rect x='0' y='0' width='120' height='20' fill='#086788'/></svg>", "Text"]
+Print["Done: ", zeta]
+`;
+    const res = evaluateWolframScript(wl);
+    expect(res.error).toBeUndefined();
+    expect(res.figures.length).toBe(3);
+    expect(res.prints).toEqual(['Done: 0.15']);
+
+    const el = renderWolframScriptDocument(document, wl);
+    expect(el.querySelectorAll('svg.filens-wl-svg').length).toBe(3);
+    expect(el.querySelector('.filens-wl-output')?.textContent).toContain('Done: 0.15');
+  });
+
+  it('renders LaTeX xcolor/makebox/rlap/rule bar charts and tikzpicture SVG graphics', () => {
+    const tex = String.raw`
+\definecolor{baseline}{HTML}{6B778D}
+\definecolor{warncol}{HTML}{C84B31}
+\begin{tabular}{llr}
+Fixed 32-bit & \makebox[13em][l]{\rlap{\textcolor{baseline!15}{\rule{13em}{0.85ex}}}\textcolor{warncol}{\rule{10em}{0.85ex}}} & 107\% \\
+\end{tabular}
+\begin{tikzpicture}
+\draw[blue, thick] (0,0) -- (3,0) -- (3,2) -- cycle;
+\draw[red] (1.5,1) circle (0.6);
+\node at (1.5,2.3) {Triangle};
+\end{tikzpicture}
+`;
+    const el = renderLatexDocument(document, tex);
+    expect(el.textContent).not.toContain('6B778D');
+    expect(el.textContent).not.toContain('HTML');
+    const rules = el.querySelectorAll('span[style*="background-color: currentcolor"]');
+    expect(rules.length).toBe(2);
+    const tikz = el.querySelector('svg.filens-tikz-svg');
+    expect(tikz).not.toBeNull();
+    expect(tikz?.querySelector('polyline')).not.toBeNull();
+    expect(tikz?.querySelector('circle')).not.toBeNull();
+    expect(tikz?.querySelector('text')?.textContent).toBe('Triangle');
   });
 });

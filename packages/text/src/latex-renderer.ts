@@ -5,6 +5,175 @@ interface LatexMeta {
   author?: string;
   date?: string;
   macros: Map<string, string>;
+  colors: Map<string, string>;
+}
+
+const BUILTIN_COLORS: Record<string, string> = {
+  black: '#111827', white: '#ffffff', red: '#dc2626', green: '#16a34a', blue: '#2563eb',
+  cyan: '#0891b2', magenta: '#db2777', yellow: '#ca8a04', orange: '#ea580c', purple: '#7c3aed',
+  gray: '#64748b', darkgray: '#334155', lightgray: '#cbd5e1', teal: '#0d9488', violet: '#7c3aed',
+  brown: '#92400e', olive: '#65a30d', pink: '#ec4899'
+};
+
+function resolveLatexColor(spec: string, customColors: Map<string, string>): string {
+  const trimmed = spec.trim();
+  const bang = trimmed.indexOf('!');
+  if (bang >= 0) {
+    const baseName = trimmed.slice(0, bang).trim();
+    const rest = trimmed.slice(bang + 1).split('!');
+    const pct = Math.min(100, Math.max(0, Number(rest[0])));
+    const baseHex = customColors.get(baseName) ?? BUILTIN_COLORS[baseName.toLowerCase()];
+    if (baseHex && /^#[0-9a-f]{6}$/i.test(baseHex) && Number.isFinite(pct)) {
+      const mixHex = rest[1] ? (customColors.get(rest[1].trim()) ?? BUILTIN_COLORS[rest[1].trim().toLowerCase()] ?? '#ffffff') : '#ffffff';
+      const f = pct / 100;
+      const r = Math.round(parseInt(baseHex.slice(1, 3), 16) * f + parseInt(mixHex.slice(1, 3), 16) * (1 - f));
+      const g = Math.round(parseInt(baseHex.slice(3, 5), 16) * f + parseInt(mixHex.slice(3, 5), 16) * (1 - f));
+      const b = Math.round(parseInt(baseHex.slice(5, 7), 16) * f + parseInt(mixHex.slice(5, 7), 16) * (1 - f));
+      return `rgb(${r},${g},${b})`;
+    }
+    return baseHex ?? baseName;
+  }
+  return customColors.get(trimmed) ?? BUILTIN_COLORS[trimmed.toLowerCase()] ?? trimmed;
+}
+
+function renderTikzSvg(doc: Document, body: string, colors: Map<string, string>): SVGSVGElement {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const scale = 38;
+  const cmds = body.split(';').map(s => s.trim()).filter(Boolean);
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const expand = (x: number, y: number) => {
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+  };
+
+  interface TikzOp {
+    kind: 'path' | 'rect' | 'circle' | 'node';
+    pts?: Array<[number, number]>;
+    cx?: number; cy?: number; r?: number;
+    text?: string;
+    stroke?: string; fill?: string; dash?: string; width?: number; arrow?: boolean;
+  }
+  const ops: TikzOp[] = [];
+
+  for (const cmd of cmds) {
+    const m = cmd.match(/^\\(draw|fill|filldraw|path|node)\b/);
+    if (!m) continue;
+    const verb = m[1];
+    let rest = cmd.slice(m[0].length).trim();
+    let opts = '';
+    if (rest.startsWith('[')) {
+      const optGroup = readBalanced(rest, 0, '[', ']');
+      if (optGroup) { opts = optGroup.content; rest = rest.slice(optGroup.end).trim(); }
+    }
+    let stroke = verb === 'fill' ? 'none' : '#1e293b';
+    let fill = verb === 'draw' ? 'none' : '#3b82f6';
+    let dash: string | undefined;
+    let width = 1.6;
+    let arrow = false;
+    for (const part of opts.split(',').map(s => s.trim()).filter(Boolean)) {
+      if (part === '->' || part === '-stealth' || part === '-latex') arrow = true;
+      else if (part === 'dashed') dash = '6,4';
+      else if (part === 'dotted') dash = '2,3';
+      else if (part === 'thick' || part === 'very thick') width = part === 'very thick' ? 2.8 : 2.2;
+      else if (part.startsWith('draw=')) stroke = resolveLatexColor(part.slice(5), colors);
+      else if (part.startsWith('fill=')) fill = resolveLatexColor(part.slice(5), colors);
+      else if (part.startsWith('color=')) { stroke = resolveLatexColor(part.slice(6), colors); if (verb !== 'draw') fill = stroke; }
+      else if (colors.has(part) || part.toLowerCase() in BUILTIN_COLORS || part.includes('!')) {
+        const c = resolveLatexColor(part, colors);
+        if (verb === 'fill') fill = c; else stroke = c;
+      }
+    }
+
+    if (verb === 'node') {
+      const atM = rest.match(/at\s*\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*\)/);
+      const braceIdx = rest.indexOf('{');
+      const label = braceIdx >= 0 ? (readBalanced(rest, braceIdx)?.content ?? '') : '';
+      const x = atM ? Number(atM[1]) : 0, y = atM ? Number(atM[2]) : 0;
+      expand(x, y);
+      ops.push({ kind: 'node', cx: x, cy: y, text: label, stroke });
+      continue;
+    }
+
+    const circleM = rest.match(/\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*\)\s*circle\s*(?:\(\s*([-0-9.]+)(?:cm|pt)?\s*\)|\[radius=([-0-9.]+))/);
+    if (circleM) {
+      const cx = Number(circleM[1]), cy = Number(circleM[2]), r = Number(circleM[3] ?? circleM[4] ?? 1);
+      expand(cx - r, cy - r); expand(cx + r, cy + r);
+      ops.push({ kind: 'circle', cx, cy, r, stroke, fill, dash, width });
+      continue;
+    }
+
+    const rectM = rest.match(/\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*\)\s*rectangle\s*\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*\)/);
+    if (rectM) {
+      const x1 = Number(rectM[1]), y1 = Number(rectM[2]), x2 = Number(rectM[3]), y2 = Number(rectM[4]);
+      expand(x1, y1); expand(x2, y2);
+      ops.push({ kind: 'rect', pts: [[x1, y1], [x2, y2]], stroke, fill, dash, width });
+      continue;
+    }
+
+    const pts: Array<[number, number]> = [];
+    for (const pm of rest.matchAll(/\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*\)/g)) {
+      const x = Number(pm[1]), y = Number(pm[2]);
+      expand(x, y);
+      pts.push([x, y]);
+    }
+    if (pts.length >= 2) {
+      ops.push({ kind: 'path', pts, stroke, fill: rest.includes('cycle') ? fill : 'none', dash, width, arrow });
+    }
+  }
+
+  if (!Number.isFinite(minX)) { minX = 0; maxX = 4; minY = 0; maxY = 2; }
+  const pad = 28;
+  const W = Math.max(180, Math.round((maxX - minX) * scale + pad * 2));
+  const H = Math.max(120, Math.round((maxY - minY) * scale + pad * 2));
+  const mx = (x: number) => pad + (x - minX) * scale;
+  const my = (y: number) => H - pad - (y - minY) * scale;
+
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('class', 'filens-nb-graphics filens-tikz-svg');
+
+  for (const op of ops) {
+    if (op.kind === 'path' && op.pts) {
+      const poly = doc.createElementNS(SVG_NS, 'polyline');
+      poly.setAttribute('fill', op.fill ?? 'none');
+      poly.setAttribute('stroke', op.stroke ?? '#1e293b');
+      poly.setAttribute('stroke-width', String(op.width ?? 1.6));
+      if (op.dash) poly.setAttribute('stroke-dasharray', op.dash);
+      poly.setAttribute('points', op.pts.map(([x, y]) => `${mx(x).toFixed(1)},${my(y).toFixed(1)}`).join(' '));
+      svg.appendChild(poly);
+    } else if (op.kind === 'rect' && op.pts) {
+      const [p1, p2] = op.pts;
+      const x = Math.min(mx(p1[0]), mx(p2[0])), y = Math.min(my(p1[1]), my(p2[1]));
+      const r = doc.createElementNS(SVG_NS, 'rect');
+      r.setAttribute('x', x.toFixed(1));
+      r.setAttribute('y', y.toFixed(1));
+      r.setAttribute('width', Math.abs(mx(p2[0]) - mx(p1[0])).toFixed(1));
+      r.setAttribute('height', Math.abs(my(p2[1]) - my(p1[1])).toFixed(1));
+      r.setAttribute('fill', op.fill ?? 'none');
+      r.setAttribute('stroke', op.stroke ?? '#1e293b');
+      r.setAttribute('stroke-width', String(op.width ?? 1.6));
+      svg.appendChild(r);
+    } else if (op.kind === 'circle' && op.cx !== undefined && op.cy !== undefined && op.r !== undefined) {
+      const c = doc.createElementNS(SVG_NS, 'circle');
+      c.setAttribute('cx', mx(op.cx).toFixed(1));
+      c.setAttribute('cy', my(op.cy).toFixed(1));
+      c.setAttribute('r', (op.r * scale).toFixed(1));
+      c.setAttribute('fill', op.fill ?? 'none');
+      c.setAttribute('stroke', op.stroke ?? '#1e293b');
+      c.setAttribute('stroke-width', String(op.width ?? 1.6));
+      svg.appendChild(c);
+    } else if (op.kind === 'node' && op.cx !== undefined && op.cy !== undefined && op.text) {
+      const t = doc.createElementNS(SVG_NS, 'text');
+      t.setAttribute('x', mx(op.cx).toFixed(1));
+      t.setAttribute('y', (my(op.cy) + 4).toFixed(1));
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('font-size', '12');
+      t.setAttribute('fill', '#0f172a');
+      t.textContent = op.text.replace(/\$+/g, '');
+      svg.appendChild(t);
+    }
+  }
+  return svg;
 }
 
 const MATH_ENVS = new Set([
@@ -86,6 +255,7 @@ function findMatchingEnvEnd(src: string, env: string, from: number): { bodyEnd: 
 
 function extractPreamble(clean: string): { meta: LatexMeta; body: string } {
   const macros = new Map<string, string>();
+  const colors = new Map<string, string>();
   const beginDoc = clean.search(/\\begin\{document\}/);
   const preamble = beginDoc >= 0 ? clean.slice(0, beginDoc) : clean;
   let body = clean;
@@ -94,6 +264,22 @@ function extractPreamble(clean: string): { meta: LatexMeta; body: string } {
     const endDoc = clean.indexOf('\\end{document}', start);
     body = endDoc >= 0 ? clean.slice(start, endDoc) : clean.slice(start);
   }
+
+  // Extract \definecolor{name}{HTML}{RRGGBB} and {rgb}{r,g,b}
+  const dcRe = /\\definecolor\{([^}]+)\}\{(HTML|html|rgb|RGB)\}\{([^}]+)\}/g;
+  let dcm: RegExpExecArray | null;
+  while ((dcm = dcRe.exec(clean)) !== null) {
+    const name = dcm[1].trim(), model = dcm[2], val = dcm[3].trim();
+    if (model.toLowerCase() === 'html') colors.set(name, `#${val.replace(/^#/, '')}`);
+    else if (model === 'RGB') {
+      const [r, g, b] = val.split(',').map(n => Math.min(255, Math.max(0, Math.round(Number(n)))));
+      colors.set(name, `#${[r, g, b].map(x => x.toString(16).padStart(2, '0')).join('')}`);
+    } else if (model === 'rgb') {
+      const [r, g, b] = val.split(',').map(n => Math.min(255, Math.max(0, Math.round(Number(n) * 255))));
+      colors.set(name, `#${[r, g, b].map(x => x.toString(16).padStart(2, '0')).join('')}`);
+    }
+  }
+  body = body.replace(dcRe, '');
 
   const extractCmd = (name: string): string | undefined => {
     const idx = preamble.indexOf(`\\${name}`);
@@ -115,7 +301,8 @@ function extractPreamble(clean: string): { meta: LatexMeta; body: string } {
       title: extractCmd('title'),
       author: extractCmd('author'),
       date: extractCmd('date'),
-      macros
+      macros,
+      colors
     },
     body
   };
@@ -414,6 +601,14 @@ class LatexDocumentRenderer {
         list.appendChild(li);
       }
       container.appendChild(list);
+      return;
+    }
+
+    if (env === 'tikzpicture') {
+      const wrap = this.doc.createElement('div');
+      wrap.className = 'filens-latex-center';
+      wrap.appendChild(renderTikzSvg(this.doc, body, this.meta.colors));
+      container.appendChild(wrap);
       return;
     }
 
@@ -757,7 +952,85 @@ class LatexDocumentRenderer {
         if (c && body) {
           flushText();
           const span = this.doc.createElement('span');
-          span.style.color = c.content.trim();
+          span.style.color = resolveLatexColor(c.content, this.meta.colors);
+          this.renderInline(body.content, span);
+          target.appendChild(span);
+          pos = body.end;
+        }
+        continue;
+      }
+
+      if (cmd === 'rule') {
+        const raise = readBalanced(src, pos, '[', ']');
+        let next = raise ? raise.end : pos;
+        const w = readBalanced(src, next);
+        const h = w ? readBalanced(src, w.end) : null;
+        if (w && h) {
+          flushText();
+          const bar = this.doc.createElement('span');
+          bar.style.display = 'inline-block';
+          bar.style.width = w.content.trim();
+          bar.style.height = h.content.trim();
+          bar.style.backgroundColor = 'currentColor';
+          bar.style.verticalAlign = raise ? raise.content.trim() : 'baseline';
+          bar.style.borderRadius = '2px';
+          target.appendChild(bar);
+          pos = h.end;
+        }
+        continue;
+      }
+
+      if (cmd === 'makebox') {
+        const w = readBalanced(src, pos, '[', ']');
+        let next = w ? w.end : pos;
+        const align = readBalanced(src, next, '[', ']');
+        if (align) next = align.end;
+        const body = readBalanced(src, next);
+        if (body) {
+          flushText();
+          const box = this.doc.createElement('span');
+          box.style.display = 'inline-block';
+          box.style.position = 'relative';
+          if (w) box.style.width = w.content.trim();
+          if (align) {
+            const a = align.content.trim();
+            box.style.textAlign = a === 'r' ? 'right' : a === 'c' ? 'center' : 'left';
+          }
+          this.renderInline(body.content, box);
+          target.appendChild(box);
+          pos = body.end;
+        }
+        continue;
+      }
+
+      if (cmd === 'rlap' || cmd === 'llap') {
+        const body = readBalanced(src, pos);
+        if (body) {
+          flushText();
+          const span = this.doc.createElement('span');
+          span.style.display = 'inline-block';
+          span.style.width = '0';
+          span.style.overflow = 'visible';
+          span.style.whiteSpace = 'nowrap';
+          if (cmd === 'llap') span.style.direction = 'rtl';
+          this.renderInline(body.content, span);
+          target.appendChild(span);
+          pos = body.end;
+        }
+        continue;
+      }
+
+      if (cmd === 'colorbox' || cmd === 'fbox') {
+        const c = cmd === 'colorbox' ? readBalanced(src, pos) : null;
+        const body = readBalanced(src, c ? c.end : pos);
+        if (body) {
+          flushText();
+          const span = this.doc.createElement('span');
+          span.style.display = 'inline-block';
+          span.style.padding = '1px 5px';
+          span.style.borderRadius = '3px';
+          if (c) span.style.backgroundColor = resolveLatexColor(c.content, this.meta.colors);
+          if (cmd === 'fbox') span.style.border = '1px solid currentColor';
           this.renderInline(body.content, span);
           target.appendChild(span);
           pos = body.end;

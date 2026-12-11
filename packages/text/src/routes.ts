@@ -10,11 +10,11 @@ export const SCIENTIFIC_FORMAT_ROUTES: FormatDefinition[] = [
     contentTypes: ['application/x-tex', 'text/x-tex']
   },
   {
-    extensions: ['nb'],
+    extensions: ['nb', 'wl', 'wls'],
     family: 'flow',
     driverId: 'scientific',
     targetFormat: 'nb',
-    contentTypes: ['application/vnd.wolfram.mathematica', 'application/mathematica']
+    contentTypes: ['application/vnd.wolfram.mathematica', 'application/mathematica', 'application/vnd.wolfram.wl', 'text/x-wolfram']
   }
 ];
 

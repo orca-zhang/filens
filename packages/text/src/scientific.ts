@@ -14,12 +14,13 @@ import type {
 type RenderFn = (doc: Document, source: string) => HTMLElement;
 let cachedLatexRenderer: RenderFn | undefined;
 let cachedNotebookRenderer: RenderFn | undefined;
+let cachedWolframRenderer: RenderFn | undefined;
 
 type PreviewListenerMap = {
   [K in PreviewEventName]: Set<(payload: PreviewEventMap[K]) => void>;
 };
 
-const SCIENTIFIC_EXTENSIONS = new Set(['tex', 'latex', 'ltx', 'nb']);
+const SCIENTIFIC_EXTENSIONS = new Set(['tex', 'latex', 'ltx', 'nb', 'wl', 'wls']);
 
 async function readSourceText(source: PreviewSource, signal?: AbortSignal): Promise<string> {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -69,7 +70,7 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
   private fitMode: PreviewFitMode;
   private showSource = false;
   private rawText = '';
-  private mode: 'latex' | 'notebook' = 'latex';
+  private mode: 'latex' | 'notebook' | 'wolfram' = 'latex';
   private loadGeneration = 0;
   private state: FlowPreviewState = {
     family: 'flow',
@@ -129,16 +130,22 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
       if (gen !== this.loadGeneration || context.signal?.aborted) return;
 
       const ext = resolveExtension(context);
-      this.mode = ext === 'nb' ? 'notebook' : 'latex';
+      this.mode = ext === 'nb' ? 'notebook' : (ext === 'wl' || ext === 'wls') ? 'wolfram' : 'latex';
       if (this.mode === 'notebook' && !cachedNotebookRenderer) {
         cachedNotebookRenderer = (await import('./notebook-renderer')).renderNotebookDocument;
+      } else if (this.mode === 'wolfram' && !cachedWolframRenderer) {
+        cachedWolframRenderer = (await import('./wolfram-eval')).renderWolframScriptDocument;
       } else if (this.mode === 'latex' && !cachedLatexRenderer) {
         cachedLatexRenderer = (await import('./latex-renderer')).renderLatexDocument;
       }
       if (gen !== this.loadGeneration || context.signal?.aborted) return;
       this.rawText = text;
       this.showSource = false;
-      this.badge.textContent = this.mode === 'notebook' ? 'Mathematica / Mathics Notebook' : 'LaTeX Document';
+      this.badge.textContent = this.mode === 'notebook'
+        ? 'Mathematica / Mathics Notebook'
+        : this.mode === 'wolfram'
+          ? 'Wolfram / Mathics Simulation'
+          : 'LaTeX Document';
       this.paintContent();
       this.applyZoom();
 
@@ -173,7 +180,11 @@ export class ScientificPreviewSession implements PreviewSession<FlowPreviewState
       return;
     }
 
-    const render = this.mode === 'notebook' ? cachedNotebookRenderer : cachedLatexRenderer;
+    const render = this.mode === 'notebook'
+      ? cachedNotebookRenderer
+      : this.mode === 'wolfram'
+        ? cachedWolframRenderer
+        : cachedLatexRenderer;
     if (!render) return;
     this.page.replaceChildren(render(doc, this.rawText));
   }
