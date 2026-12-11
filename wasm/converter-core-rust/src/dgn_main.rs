@@ -20,7 +20,7 @@ fn main() {
         }
         validate_input(&request, input_size)?;
         dgn::convert(&request.input, &request.output)?;
-        validate_nonempty_output(&request.output)
+        validate_output(&request.output, &request.target)
     });
     let result = match conversion {
         Ok(()) => success(

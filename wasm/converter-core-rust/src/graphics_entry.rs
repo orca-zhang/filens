@@ -1,5 +1,11 @@
-// Use the same protocol and validators; LTO removes unrelated document converters.
-include!("main.rs");
+// Standalone graphics/CAD/raster WASM entrypoint without monolithic main.rs.
+mod graphics;
+mod standalone_contract;
+
+use standalone_contract::*;
+use std::fs;
+use std::process;
+use std::time::Instant;
 
 fn graphics_entry<const CAD: bool, const RASTER: bool>() {
     let started = Instant::now();
@@ -14,6 +20,11 @@ fn graphics_entry<const CAD: bool, const RASTER: bool>() {
             });
         }
         validate_input(&request, input_size)?;
+        if input_size > (64 << 20) {
+            return Err(parse_error(
+                "Graphics input exceeds the 64 MiB limit".into(),
+            ));
+        }
         if CAD && request.source == "dwg" {
             graphics::convert_dwg(&request.input, &request.output, &request.target)?;
             match request.target.as_str() {
@@ -22,6 +33,12 @@ fn graphics_entry<const CAD: bool, const RASTER: bool>() {
                 _ => Err(ConvertError { code: "unsupported_format", message: "Unsupported CAD target".into() }),
             }
         } else if RASTER {
+            if request.target != "png" {
+                return Err(ConvertError {
+                    code: "unsupported_format",
+                    message: "Graphics raster preview supports PNG target only".into(),
+                });
+            }
             graphics::convert_raster(&request.input, &request.output, &request.source)?;
             validate_output(&request.output, "png")
         } else {

@@ -3,9 +3,9 @@
 //! monolithic `main.rs` office/document converters.
 #![allow(dead_code)]
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::env;
-use std::fs;
+use std::fs::{self, File};
 use std::path::Path;
 use zeroize::Zeroizing;
 
@@ -76,6 +76,8 @@ pub fn content_type(format: &str) -> &'static str {
     match format {
         "glb" => "model/gltf-binary",
         "cad-json" => "application/vnd.filens.cad+json",
+        "dxf" => "image/vnd.dxf",
+        "png" => "image/png",
         "pdf" => "application/pdf",
         _ => "application/octet-stream",
     }
@@ -136,8 +138,78 @@ pub fn validate_input(request: &Request, input_size: u64) -> Result<(), ConvertE
     Ok(())
 }
 
-pub fn validate_nonempty_output(output: &str) -> Result<(), ConvertError> {
-    let metadata = fs::metadata(output).map_err(|error| conversion_error(format!("stat output: {error}")))?;
+fn png_bounds(bytes: &[u8]) -> Option<usize> {
+    if bytes.len() < 8 || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return None;
+    }
+    let mut pos = 8usize;
+    while pos + 12 <= bytes.len() {
+        let len = u32::from_be_bytes(bytes[pos..pos + 4].try_into().ok()?) as usize;
+        let kind = &bytes[pos + 4..pos + 8];
+        let next = pos.checked_add(12)?.checked_add(len)?;
+        if next > bytes.len() {
+            return None;
+        }
+        pos = next;
+        if kind == b"IEND" {
+            return Some(pos);
+        }
+    }
+    None
+}
+
+pub fn validate_output(path: &str, target: &str) -> Result<(), ConvertError> {
+    if target == "cad-json" {
+        #[derive(Deserialize)]
+        struct CadSourceContract {
+            format: String,
+        }
+        #[derive(Deserialize)]
+        struct CadModelContract {
+            schema_version: u32,
+            source: CadSourceContract,
+            #[serde(rename = "models")]
+            _models: Vec<serde::de::IgnoredAny>,
+            #[serde(rename = "layers")]
+            _layers: Vec<serde::de::IgnoredAny>,
+        }
+        let file = File::open(path).map_err(|e| conversion_error(format!("read CAD model: {e}")))?;
+        let model: CadModelContract = serde_json::from_reader(std::io::BufReader::new(file))
+            .map_err(|e| conversion_error(format!("Invalid CAD model: {e}")))?;
+        if model.schema_version != 1
+            || !matches!(model.source.format.as_str(), "dwg" | "dgn_v7" | "dgn_v8")
+        {
+            return Err(conversion_error("Invalid CAD drawing model".into()));
+        }
+        return Ok(());
+    }
+    if target == "dxf" {
+        let bytes = fs::read(path).map_err(|e| conversion_error(format!("read DXF: {e}")))?;
+        if ![
+            b"  0\nSECTION".as_slice(),
+            b"0\nSECTION",
+            b"  0\r\nSECTION",
+            b"0\r\nSECTION",
+        ]
+        .iter()
+        .any(|prefix| bytes.starts_with(prefix))
+        {
+            return Err(conversion_error("Invalid ASCII DXF output".into()));
+        }
+        if !bytes.ends_with(b"EOF\n") && !bytes.ends_with(b"EOF\r\n") {
+            return Err(conversion_error("Incomplete DXF output".into()));
+        }
+        return Ok(());
+    }
+    if target == "png" {
+        let bytes = fs::read(path)
+            .map_err(|error| conversion_error(format!("read {path} as PNG: {error}")))?;
+        if png_bounds(&bytes) != Some(bytes.len()) {
+            return Err(conversion_error(format!("{path} is not a complete PNG")));
+        }
+        return Ok(());
+    }
+    let metadata = fs::metadata(path).map_err(|error| conversion_error(format!("stat output: {error}")))?;
     if !metadata.is_file() || metadata.len() == 0 {
         return Err(conversion_error("conversion produced an empty output".into()));
     }
