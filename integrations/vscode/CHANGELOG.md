@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 — 2026-12-11
+
+- Updated bundled FiLens runtime to **preview 0.3.10** (`v0.6.9`, **472** preview formats).
+- **LaTeX & Mathematica / Mathics Visual Preview**: Added lazy-loaded `pdflatex`-aligned LaTeX (`.tex`/`.latex`/`.ltx`) typesetting with MathML, `xcolor`/`\rule` bar charts, `tikzpicture` SVG, `\begin{picture}` SVG, two-pass forward `\cite`/`\ref`, and same-origin `\input`/`\include` macro expansion; added `.nb` Notebook MathML + 2D/3D SVG renderer and sandboxed `.wl`/`.wls` SVG simulation plotter (`Plot`/`ParametricPlot`/`PolarPlot`/`Plot3D`/`ListPlot`/`BarChart`/`Export`), plus embedded TeX math in DOCX/PPTX.
+- **Auto-Hiding Floating Zoom Pill**: Clean canvas with zero top toolbar, DSH-style bottom floating zoom pill (`− | 100% ▾ | + | Source/Rendered`) with 2.6s inactivity auto-hide and 28-locale i18n.
+- **Cold-Start & Viewer Fixes**: Lazy-loaded PPTX `preset-geometry` (`dom` -135.5 kB), animations, comments, transitions, and `chart-ex-render`; packed 28 locales; fixed DOCX page number auto-increment and archive home label.
+
 ## 0.1.3 — 2026-12-11
 
 - Updated bundled FiLens runtime to **preview 0.3.9** (`v0.6.9`).

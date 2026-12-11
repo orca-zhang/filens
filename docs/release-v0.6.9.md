@@ -1,6 +1,6 @@
 # v0.6.9 — Roadmap 100%, Faster CLI & CAD, Linked Revit, Native WPS/DPS Decryption, and Physical iOS/Android Verification
 
-CLI **0.5.9** · preview **0.3.10** · iOS/Android source SDKs **0.1.10** · DSH plugin and File workspace **0.1.15** · VS Code extension **0.1.3** · `@filens/core` **0.1.6** · **472** browser preview formats.
+CLI **0.5.9** · preview **0.3.10** · iOS/Android source SDKs **0.1.10** · DSH plugin and File workspace **0.1.15** · VS Code extension **0.1.4** · `@filens/core` **0.1.6** · **472** browser preview formats.
 
 Release date: **2026-12-11** (compared with **v0.6.8**, 2026-11-24).
 
@@ -21,7 +21,7 @@ This release completes **100% of `docs/roadmap.md`** (0 unchecked items remainin
 | [filens-0.5.9-windows-x64-lite.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-windows-x64-lite.zip) | 7.31 MiB |
 | [filens-0.5.9-windows-x64-full.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-0.5.9-windows-x64-full.zip) | 28.55 MiB |
 | [dsh-filens-0.1.15.tgz](https://github.com/orca-zhang/filens/releases/download/v0.6.9/dsh-filens-0.1.15.tgz) | 7.82 MiB |
-| [filens-vscode-0.1.3.vsix](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-vscode-0.1.3.vsix) | 7.95 MiB |
+| [filens-vscode-0.1.4.vsix](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-vscode-0.1.4.vsix) | 7.95 MiB |
 | [filens-preview-0.3.10-split.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-split.zip) | 7.83 MiB |
 | [filens-preview-0.3.10-all-in-one.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-all-in-one.zip) | 5.17 MiB |
 | [filens-preview-0.3.10-all-in-one-precompressed.zip](https://github.com/orca-zhang/filens/releases/download/v0.6.9/filens-preview-0.3.10-all-in-one-precompressed.zip) | 5.72 MiB |
