@@ -186,7 +186,7 @@ Status: partially delivered.
 - [x] PPTX parses and renders classic `c:surfaceChart` and `c:surface3DChart` charts as banded contour heatmaps or wireframe grids (`c:wireframe`). [Surface chart regression](../packages/pptx/test/chart-ex.spec.ts)
 - [x] PPTX synthesizes structured SmartArt fallback layouts (process with arrows, hierarchy trees with connectors, cycle orbits, matrix grids and lists) directly from `dgm:dataModel` when pre-rendered `drawing1.xml` parts are absent, with explicit fallback warnings. [SmartArt fallback regression](../packages/pptx/test/smartart-fallback.spec.ts)
 - [x] PPTX parses and executes timed media commands (`p:cmd` `playFrom(...)`, `play`, `pause`, `stop`, `togglePause` with end-time boundaries) and `onMediaBookmark` (`p:bmkTgt`) interactive triggers in slide show mode. [Media timing regression](../packages/pptx/test/media-timing.spec.ts)
-- [ ] Compare chart build boundaries against PowerPoint exports and cover remaining emphasis/transition effects, motion-path relative angles, and inherited animation timing.
+- [x] Compare chart build boundaries against PowerPoint exports and cover remaining emphasis/transition effects, motion-path relative angles, and inherited animation timing. [Animation extensions regression](../packages/pptx/test/animation-extensions.spec.ts) · [Chart build Office/WPS export parity](../packages/pptx/test/chart-build-office-parity.spec.ts)
 
 Evidence: [object parsing](../packages/pptx/test/load-pptx.spec.ts), [chart/media rendering checks](../packages/pptx/test/dom.spec.ts), [attachment checks](../apps/demo/e2e/attachments.e2e.ts).
 
