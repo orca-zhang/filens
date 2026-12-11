@@ -2230,6 +2230,9 @@ export class PdfPreviewSession implements PreviewSession<PagedPreviewState> {
     this.pageLookup = undefined;
     this.contentKey = undefined;
     this.sensitive = false;
+    for (const entry of this.searchPageText.values()) {
+      if (entry instanceof Uint8Array) entry.fill(0);
+    }
     this.searchPageText.clear();
     this.searchEmptyPages.clear();
     this.searchTextCacheAllowed = false;

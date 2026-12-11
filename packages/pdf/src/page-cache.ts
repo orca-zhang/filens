@@ -79,11 +79,15 @@ export class PdfPageCache {
 
 export const pdfPageCache = new PdfPageCache();
 
-export async function pdfContentKey(input: string | Uint8Array, password?: string): Promise<string | undefined> {
-  // URL contents can change; unlocked documents must not leave decrypted pixels
+export async function pdfContentKey(
+  input: string | Uint8Array,
+  password?: string,
+  sensitive = false
+): Promise<string | undefined> {
+  // URL contents can change; unlocked or container-sensitive documents must not leave decrypted pixels
   // in a cache after closing. Unsupported/insecure contexts simply render normally.
   // Web Crypto copies its input before hashing. Limit that copy to the raster cache budget.
-  if (typeof input === 'string' || input.byteLength > MAX_BYTES || password !== undefined || !globalThis.crypto?.subtle) return undefined;
+  if (typeof input === 'string' || input.byteLength > MAX_BYTES || password !== undefined || sensitive || !globalThis.crypto?.subtle) return undefined;
   try {
     const digest = await crypto.subtle.digest('SHA-256', input as Uint8Array<ArrayBuffer>);
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');

@@ -108,7 +108,10 @@ export function createWasmSearchClient({ inference, ...options }: WasmSearchOpti
   return {
     async search({ query, files, mode = 'bm25', limit = 10, maxChunks = 256, signal }: SearchRequest): Promise<SearchResult> {
       signal?.throwIfAborted();
-      if (!query.trim() || query.length > 4096 || new TextEncoder().encode(query).length > 4096
+      const queryBytes = new TextEncoder().encode(query);
+      const queryBytesLength = queryBytes.length;
+      queryBytes.fill(0);
+      if (!query.trim() || query.length > 4096 || queryBytesLength > 4096
           || !Number.isInteger(limit) || limit < 1 || limit > 100) {
         throw new RangeError('Expected a non-empty UTF-8 query of up to 4096 bytes and a result limit from 1 to 100.');
       }
@@ -163,7 +166,9 @@ async function scoreChunks(
   let texts: string[] = [];
   let bytes = 0;
   for (const chunk of chunks) {
-    const length = encoder.encode(chunk).length;
+    const encodedChunk = encoder.encode(chunk);
+    const length = encodedChunk.length;
+    encodedChunk.fill(0);
     if (length > limits.maxTextBytes) throw new RangeError('Embedding provider cannot accept a shared chunk within its byte limit.');
     if (texts.length === maxItems || bytes + length > limits.maxTextBytes) {
       batches.push({ kind: 'document', texts });
@@ -178,27 +183,35 @@ async function scoreChunks(
   let queryVector: Float32Array | undefined;
   let queryNorm = 0;
   const scores: number[] = [];
-  await inference.embedBatches(batches, result => {
-    if (result.model.id !== model.id || result.model.version !== model.version
-        || result.model.dimensions !== model.dimensions || result.model.normalization !== model.normalization) {
-      throw new Error('Embedding model changed during the search.');
-    }
-    if (!queryVector) {
-      queryVector = result.vectors[0];
-      queryNorm = Math.sqrt(queryVector.reduce((sum, value) => sum + value * value, 0));
-      return;
-    }
-    for (const vector of result.vectors) {
-      let dot = 0;
-      let squaredNorm = 0;
-      for (let i = 0; i < vector.length; i++) {
-        dot += queryVector[i] * vector[i];
-        squaredNorm += vector[i] * vector[i];
+  try {
+    await inference.embedBatches(batches, result => {
+      if (result.model.id !== model.id || result.model.version !== model.version
+          || result.model.dimensions !== model.dimensions || result.model.normalization !== model.normalization) {
+        throw new Error('Embedding model changed during the search.');
       }
-      const norm = queryNorm * Math.sqrt(squaredNorm);
-      scores.push(norm ? Math.min(1, Math.max(-1, dot / norm)) : 0);
-    }
-  }, signal);
+      if (!queryVector) {
+        queryVector = result.vectors[0];
+        queryNorm = Math.sqrt(queryVector.reduce((sum, value) => sum + value * value, 0));
+        return;
+      }
+      for (const vector of result.vectors) {
+        try {
+          let dot = 0;
+          let squaredNorm = 0;
+          for (let i = 0; i < vector.length; i++) {
+            dot += queryVector[i] * vector[i];
+            squaredNorm += vector[i] * vector[i];
+          }
+          const norm = queryNorm * Math.sqrt(squaredNorm);
+          scores.push(norm ? Math.min(1, Math.max(-1, dot / norm)) : 0);
+        } finally {
+          vector.fill(0);
+        }
+      }
+    }, signal);
+  } finally {
+    queryVector?.fill(0);
+  }
   if (scores.length !== chunks.length) throw new Error('Embedding provider did not score all shared chunks.');
   return scores;
 }
